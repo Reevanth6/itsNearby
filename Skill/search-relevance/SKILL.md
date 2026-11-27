@@ -13,13 +13,14 @@ Search is the product. Make the right local result appear in the top 3, for Engl
 
 `ReqSec/01 §3` (SRCH-01..08, ranking rules §3.6), `ReqSec/03 §3.13` (`search_documents`), `§4.7` (API-20.x, SearchResponse, ResultCard, acceptance SRCH-01.1…06.1, ranking formula), `ReqSec/05 §9` (seed/relevance corpus) and NFR-05, `ReqSec/06` ADR-05.
 
-## Ranking model (build default, provisional OD-08)
+## Ranking model (build default, provisional OD-08; storage and retrieval design in `ReqSec/07`)
 
 1. **Tiers first:** EXACT_OFFER > PROVIDER > POTENTIAL_SELLER (D002).
-2. **Within a tier:** `score = 0.40·text + 0.20·identity(brand/model/attrs) + 0.15·geo(distance decay, or coverage = 1) + 0.10·freshness + 0.10·trust(verified, Bayesian rating) + 0.05·quality(completeness)`.
-3. Deterministic tiebreak by branch id.
-4. Third-party potential sellers: ≤ 10 per page, fetched only when first-party exact results < `limit`, always labelled.
-5. Radius ladder 5/10/20/50 km. Expand when fewer than `MinResultsBeforeExpand` (5) relevant results exist.
+2. **Within a tier** (doc 01 §3.6, chosen in 07 SQ-5): `score = 0.40·match + 0.20·geo(1 − d/usedRadius; service-area covering origin = 0.8) + 0.15·freshness + 0.15·trust + 0.10·quality`.
+3. Deterministic tiebreak: score DESC, distance ASC, branch id ASC.
+4. Third-party potential sellers: ≤ 40 % of a page and ≤ 20 per query, fetched once at the final radius, always labelled.
+5. Radius ladder 5/10/20/50 km via **probe-then-rank** (07 §4.2). Stop at the first ring with ≥ 10 first-party results (relevance ≥ 0.5) or ≥ 3 exact offers.
+6. Distance is straight-line (spherical `ST_DWithin`/`ST_Distance`). Service pros match on generalised coverage and never get a distance (07 SD-3).
 
 Weights live in config (`Search:Weights`). **Hard rule:** the ranking function signature contains no plan, entitlement, sponsorship or payment input, and the search DB role has no grant on `entitle`/`billing` (D010, SRCH-04.1).
 

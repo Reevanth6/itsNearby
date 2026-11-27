@@ -52,6 +52,8 @@ The source requirement documents are the three `.docx` files in [Docs/](Docs/). 
 | [05_NFR_Security_Testing_Operations.md](ReqSec/05_NFR_Security_Testing_Operations.md) | NFR-01..14, threat model, authZ matrix, DPDP data inventory/retention, observability, CI/CD, test strategy, go/no-go checklist |
 | [06_Architecture_Decisions_and_Costs.md](ReqSec/06_Architecture_Decisions_and_Costs.md) | **Approved ADRs (2026-11-27). Overrides 01–05 on conflict**: release plan, .NET 10 stack, DigitalOcean BLR1, search strategy, maps, OTP cost, costs |
 
+| [07_Search_Architecture.md](ReqSec/07_Search_Architecture.md) | **Approved search design (2026-11-27)**: how search data is stored and how location-based retrieval and ranking run |
+
 **Precedence when documents disagree:** `06` (ADRs) > invariants in `01 §0.1`, `02 §0.2`, `04 §0` > `03` (data/API names) > everything else.
 Enums are stored in `UPPER_SNAKE` (e.g. `PENDING_OWNER_APPROVAL`); PascalCase names in 02/04 are the same values.
 

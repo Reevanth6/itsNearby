@@ -40,6 +40,7 @@ Requirements are written to be testable. Each one keeps its source ID and adds f
 | 04_V2_Monetization_and_Lifecycle.md | D031–D038: premium catalog, wallet/lots/ledger, payments, postpaid, refunds, account vs business closure, unmanaged listings, reclaim/transfer, audit, flags, V2 API, edge cases, Gherkin | §0–§17 |
 | 05_NFR_Security_Testing_Operations.md | NFR-01..14 expanded, threat model, authZ matrix, DPDP data inventory/retention, observability, degradation, CI/CD, test strategy, seed/relevance corpus, backlog by release phase, go/no-go checklist | §1–§11 |
 | **06_Architecture_Decisions_and_Costs.md** | **Approved ADRs (2026-11-27): Jan 1 2027 MVP scope and release plan, .NET 10 / Next.js / Flutter stack, DigitalOcean BLR1 hosting, Postgres search switchable to OpenSearch, cost-optimised maps, OTP cost controls, costs. OVERRIDES 01–05 on conflict.** | ADR-01..11 |
+| **07_Search_Architecture.md** | **Approved search storage and location retrieval design (2026-11-27): service pros as service-area providers, straight-line distance, probe-then-rank radius ladder, narrow search table, geohash cells, caching layers. Overrides 01–05 on search storage/retrieval.** | SQ-1..7, SD-1..7, SR-1..7 |
 
 ## 4. Product summary
 
