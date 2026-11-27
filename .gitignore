@@ -2,6 +2,8 @@
 .env
 *.local.json
 .claude/settings.local.json
+# Junction to Skill/ (created locally, see Skill/README.md); Skill/ is the tracked source
+.claude/skills
 
 # .NET
 bin/

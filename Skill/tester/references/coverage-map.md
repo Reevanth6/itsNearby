@@ -1,0 +1,79 @@
+# Coverage map (living)
+
+**Last synced:** 2026-11-27 against commit after "base project" scaffold.
+**Rule:** every built behaviour has a row. Developers add or modify rows in the same PR as the feature. Testers sync at the start of each session.
+
+**Build status:** `NOT_BUILT` · `PARTIAL` · `BUILT` · `FLAGGED_OFF`
+**Test status:** `NONE` · `MANUAL_PASS` · `AUTO_PASS` · `FAIL` · `RETEST`
+
+## A. Built today (base project)
+
+| ID | Behaviour | Release | Build | Test | Automation | Notes |
+|---|---|---|---|---|---|---|
+| ARC-09.3 | `/health/live` returns live; `/health/ready` returns ready with migration count, 503 when DB down | R0 | BUILT | NONE | — | |
+| API-20.6 | `GET /v1/categories?lang=en|kn` returns active root categories (and children via `parentId`) | R0 | BUILT | NONE | — | Seeded 4 roots + 5 children |
+| API-20.7 | `GET /v1/localities?q=` matches EN, KN, aliases and typos (trigram); ≤ 20 results | R0 | BUILT | NONE | — | Try `kora`, `kormangala`, `ಜಯನಗರ` |
+| ARC-03.1 | `X-Correlation-Id` echoed; generated when absent | R0 | BUILT | NONE | — | |
+| 03 §4.2 | Unhandled errors return problem+json `internal_error` with correlationId, no stack trace outside Development | R0 | BUILT | NONE | — | |
+| 03 §4.3 | Guest rate limit → `429 rate_limited` + `Retry-After` | R0 | PARTIAL | NONE | — | In-memory per IP; Valkey later |
+| API-01.7 | `/v2/*` returns `404 feature_disabled` while `v2_billing` is OFF | R4 | FLAGGED_OFF | NONE | — | |
+| ARC-06.3 | Fake adapters refuse to start in Production | R0 | BUILT | NONE | — | |
+| — | Dev OTP inbox `/dev/otp-inbox` only in Development | R0 | BUILT | NONE | — | Must 404 in staging/prod |
+| ARC-02.1 | Module boundary + search ⟂ entitlements/billing architecture tests | R0 | BUILT | NONE | `backend/tests/ItsNearby.ArchitectureTests` | |
+| ARC-07.1 | Web `/` redirects to `/en` (or `/kn` by Accept-Language); `/kn` renders Kannada | R0 | PARTIAL | NONE | — | Home + search shell only |
+| ARC-07.7 | Mobile starts in Customer mode; Provider switch hidden without a provider role | R0 | PARTIAL | NONE | `mobile/test/app_mode_test.dart` | |
+
+## B. Journeys (V1)
+
+Each journey row expands into test cases for every step and every exception (from `ReqSec/01 §14`).
+
+| Journey | Steps to cover | Exceptions to cover | Release | Build | Test |
+|---|---|---|---|---|---|
+| J01 Guest discovers exact product | Home without login → location (GPS / manual / saved) → suggestions → exact offers first → branch profile freshness/hours → Call / Directions logged | No precise match (no fabricated price); permission denied → manual + city-centre banner; third-party outage → first-party + notice; stale stock excluded from in-stock filter; radius expansion banner + chip | R0 | NOT_BUILT | NONE |
+| J02 Customer discovers service in Kannada | KN UI → KN-script or transliterated query → location from query overrides device → alias → category → service-area + storefront results → "Serves your area" → Call | Transliteration ambiguity → did-you-mean; low-confidence location not applied silently; **no private address anywhere**; no providers → widen / potential sellers | R0 | NOT_BUILT | NONE |
+| J03 Provider claims existing listing | OTP → find → Claim (UNCLAIMED) → branches → evidence (+ listing-phone OTP) → SUBMITTED (drafts private) → IN_REVIEW → APPROVED → Owner role + badge | Duplicate claims → CONFLICT_REVIEW; already VERIFIED → transfer path; hijack signals → hold; INFO_REQUESTED; rejection → appeal | R0 | NOT_BUILT | NONE |
+| J04 Provider creates multi-branch business | OTP → duplicate check → draft → branch 1 (type, address/coverage, phones, hours) → branches 2..n → verification → invite staff → publish | Service-area privacy; invalid coordinates (outside boundary, 0,0); staff privilege escalation → 403; suspended business blocks writes except appeal; duplicate branch | R0 (staff R1) | NOT_BUILT | NONE |
+| J05 Retailer imports catalog | Template → signed upload → scan/parse status → map categories → preview → confirm (idempotent) → background commit → result notification → freshness prompts | Oversize file/rows (5 MB / 5,000 rows); formulas as text; row errors; `DUPLICATE_IN_FILE`; resume after partial failure; retry idempotent; preview expired | R2 | NOT_BUILT | NONE |
+| J06 Service professional publishes offering | Template → STARTING_AT ₹199 or QUOTE → coverage + service/emergency hours → photo with rights attestation → optional AI → accept/reject → publish | AI misclassification rejected; QUOTE shows "Price on request"; coverage outside Bengaluru trimmed/rejected; stale live status expires | R0 (AI R2) | NOT_BUILT | NONE |
+| J07 Customer reviews and reports | OTP → review (stars, text, photos, dimensions) → published/pending → edit revision; report flow (guest allowed) → triage → provider notified anonymised → resolution | Review bombing hold; provider self-review blocked (`self_review_forbidden`); abusive photo; guest report rate limit (5/day); appeals | R0 basic (moderation R1) | NOT_BUILT | NONE |
+| J08 Saved alert fires | Notify-me → area/radius (1–20 km) → consent → ACTIVE → stock IN_STOCK → match → push/in-app → open listing | Stock stale at processing → no send; notifications off → in-app only; dedup; unsubscribed suppressed; expired alert (30 d) → renewal prompt; max 20 active | R3 | NOT_BUILT | NONE |
+| J09 Provider notification and analytics | Channel preferences + consent → event notifications → analytics per branch/range | Gateway failure → retry/fallback, in-app retained; WhatsApp template unapproved → SMS; dedup; k-anonymity suppression of low samples | R2/R3 | NOT_BUILT | NONE |
+| J10 Admin resolves verification dispute | Case view (evidence, history, conflicts, audit) → evidence access logged → request info / approve / deny with reason → applicant notified → appeal to another reviewer | CONFLICT_REVIEW four-eyes; moderator cannot decide own-related case; unauthorized access → 403 + audit | R0 | NOT_BUILT | NONE |
+
+## C. V2 journeys (flag-gated, `ReqSec/04`)
+
+| Journey | Release | Build | Test |
+|---|---|---|---|
+| V2 J1 Premium purchase and use (quote → reserve → settle/release) | R4 | NOT_BUILT | NONE |
+| V2 J2 Postpaid approval, invoice, overdue, grace | R4 | NOT_BUILT | NONE |
+| V2 J3 Refund (duplicate purchase, SLA) | R4 | NOT_BUILT | NONE |
+| V2 J4 Promotional credit expiry (T-7d, T-1d reminders) | R4 | NOT_BUILT | NONE |
+| V2 J5 Account closure ≠ business closure | R4 | NOT_BUILT | NONE |
+| V2 J6 Unmanaged listing reclaim | R4 | NOT_BUILT | NONE |
+| V2 J7 Support exception ownership transfer (2-person review) | R4 | NOT_BUILT | NONE |
+
+## D. Module features (add rows as they are built)
+
+| Area | IDs | Key behaviours to test | Release | Build | Test |
+|---|---|---|---|---|---|
+| OTP login & sessions | ID-01..02, DB-01.1/2 | Challenge, verify, resend limits, lockout, replay, refresh rotation + family revoke, logout all devices | R0 | NOT_BUILT | NONE |
+| Roles & invitations | ID-03..04, API-04.1 | Scoped permissions; cannot grant what you don't hold; invitation TTL 7 d | R0 / R1 | NOT_BUILT | NONE |
+| Account deletion/export | ID-05 | Step-up required; sole-owner blocker; anonymisation keeps reviews as "Former user" | R0 | NOT_BUILT | NONE |
+| Search | SRCH-01..08 | Tiers, EN/KN/translit, typos, location in query, filters, sort, cursor, map clusters, searchStateId | R0 | NOT_BUILT | NONE |
+| Profiles | API-21.x | Open now, special hours, live status expiry (2 h), permanently-closed banner, suspended → 404, offers preview | R0 | NOT_BUILT | NONE |
+| Catalog & freshness | CAT-01..07 | Price types, stock confirm, FRESH/AGING/STALE/EXPIRED transitions, reminders | R0 | NOT_BUILT | NONE |
+| Media | IMG-01..03 | Size/MIME limits (10 MB), malware (`eicar`) rejection, variants, AI optional | R2 | NOT_BUILT | NONE |
+| Reviews & reports | REV, RPT | One review per user per branch (`review_exists`), replies, ratings never merged | R0 / R1 | NOT_BUILT | NONE |
+| Engagement | ENG-01..04 | Saved/favourites, recents, guest merge on login, contact-click events | R0 | NOT_BUILT | NONE |
+| Notifications | NOT-01..02 | Channel order, preferences, consent, delivery status | R3 | NOT_BUILT | NONE |
+| Admin & audit | OPS-01 | Verification queue, taxonomy console, append-only audit (UPDATE/DELETE rejected) | R0 | NOT_BUILT | NONE |
+
+## E. NFR evidence (per release)
+
+| NFR | Evidence source | Last result | Date |
+|---|---|---|---|
+| NFR-01 search p95 ≤ 500 ms | `perf/history/search/` | — | — |
+| NFR-02 API p95 ≤ 300 ms | `perf/history/` | — | — |
+| NFR-04 cold start ≤ 3 s | mobile perf run | — | — |
+| NFR-05 relevance ≥ 90 % | relevance corpus run | — | — |
+| NFR-11 WCAG 2.1 AA + Kannada | accessibility audit | — | — |

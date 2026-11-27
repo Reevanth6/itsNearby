@@ -1,0 +1,79 @@
+# itsNearby role skills
+
+Each folder is one role skill. It is a `SKILL.md` with frontmatter (`name`, `description`) that tells an agent when to pick it, followed by the role's mission, sources of truth, workflow, rules, checklists and hand-offs. An agent should load **one primary skill** for the task. It may consult another skill's checklist when its work crosses into that role (for example, a developer runs the security checklist on an auth change).
+
+| Skill | Folder | Picks up work like |
+|---|---|---|
+| Product Owner | [product-owner/](product-owner/SKILL.md) | Clarifying requirements, answering "what should happen when…", acceptance criteria, scope/priority calls, logging decisions |
+| Developer | [developer/](developer/SKILL.md) | Backend (.NET), web (Next.js), mobile (Flutter Android/iOS), unit/integration/contract tests, **performance tests with history** |
+| Tester (QA) | [tester/](tester/SKILL.md) | End-to-end testing of every journey, regression, keeping the **living coverage map** current |
+| Architect | [architect/](architect/SKILL.md) | Technology choices, ADRs, design reviews, **code review before commit** |
+| DevOps / SRE | [devops/](devops/SKILL.md) | CI/CD, environments, deployment, scaling decisions, monitoring, backups, cost |
+| Security & Privacy *(added)* | [security-privacy/](security-privacy/SKILL.md) | Threat modelling, authZ/BOLA, OTP abuse, private-address leaks, DPDP compliance, secrets |
+| UX, Accessibility & Localization *(added)* | [ux-localization/](ux-localization/SKILL.md) | Screens and states, English/Kannada copy, WCAG, trust labelling in the UI |
+| Search Relevance *(added)* | [search-relevance/](search-relevance/SKILL.md) | Bilingual relevance corpus, ranking weights, synonyms/transliteration, Postgres → OpenSearch readiness |
+
+## Why the extra three
+
+- **Security & Privacy:** the product's core promises include "never expose a service-area provider's private address" (LOC-05), OTP abuse limits, anti-hijack claims and India DPDP compliance. These need a dedicated reviewer, not a line item in someone else's checklist.
+- **UX, Accessibility & Localization:** bilingual EN/KN, WCAG 2.1 AA and trust labelling ("availability not confirmed") are launch requirements (NFR-11, D002, D013).
+- **Search Relevance:** search is the product. NFR-05 (≥ 90 % relevance) needs someone who curates the corpus and tunes ranking without ever using money signals (D010).
+
+## How the roles work together
+
+```
+Product Owner ──requirements/answers──► Developer ──PR──► Architect review ──► merge
+      ▲                                    │  ▲                │
+      │ questions                          │  │ findings       ▼
+      └──────────── Tester ◄── build ──────┘  └── Security / UX / Relevance reviews (when touched)
+                       │
+                       ▼
+                    DevOps ──► staging ──► go/no-go (05 §11) ──► production
+```
+
+1. **Product Owner** settles what to build and its acceptance criteria (Given/When/Then) with requirement IDs.
+2. **Developer** builds it with tests, adds the feature to the tester's coverage map, and runs performance tests when search or hot paths change.
+3. **Architect** reviews every change before commit/merge. Security, UX or Relevance review is added when the change touches their area.
+4. **Tester** runs the end-to-end and regression suites from the coverage map and raises defects or questions.
+5. **DevOps** ships through CI/CD, watches health and cost, and decides on scaling.
+
+## Shared rules for every role
+
+- **Sources of truth:** `ReqSec/06` (approved ADRs) overrides `01`–`05`. `ReqSec/03` is authoritative for names (tables, fields, endpoints, error codes, enums). The source `.docx` files are in `Docs/`.
+- **Trace everything** to requirement IDs (`D0xx`, `SRCH-05.1`, `ARC-04.4`, `NFR-01`…).
+- **Never silently decide an open item** (`OD-xx`, `A-xx`, `V2-OI-xx`). Use the documented *Build default (provisional)*, keep it configurable and flag it.
+- **Product invariants** (README §3) are never traded away for speed.
+
+## Refining these skills
+
+Each `SKILL.md` ends with a **Project-specific rules (owner refinements)** section. Add your own rules and guidelines there. Rules in that section take precedence over the rest of the skill.
+
+## Making Claude Code discover them automatically
+
+Claude Code loads project skills from `.claude/skills/<name>/SKILL.md`. In this repo `.claude/skills` is a **directory junction** to `Skill/`, so `Skill/` stays the single tracked source and edits show up immediately. The junction is local, so it's git-ignored. Recreate it once per clone from the repo root:
+
+```powershell
+cmd /c mklink /J .claude\skills Skill      # Windows, no admin needed
+```
+
+```bash
+ln -s ../Skill .claude/skills              # macOS / Linux
+```
+
+## Architect review before every commit
+
+`.githooks/pre-commit` runs the **architect** skill on the staged diff through the Claude Code CLI before each commit.
+
+- **Reject blocks the commit.** A `VERDICT: REJECT` stops it. `APPROVE` and `APPROVE WITH CHANGES` let it through, and the findings are printed.
+- **Docs-only commits are not reviewed.** That covers changes only under `Docs/`, `ReqSec/`, `Skill/` or `*.md`.
+- **Report:** the full review is saved to `.git/architect-review.md`.
+- **Finding the CLI:** the hook uses `claude` from PATH, or else the newest copy bundled with the VS Code extension.
+- **Emergency bypass:** `ARCH_REVIEW=skip git commit …`. Give the reason in the commit message.
+
+Enable the hook once per clone:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+To change what the architect checks, edit `Skill/architect/SKILL.md`. Its "Project-specific rules" section is read on every review.

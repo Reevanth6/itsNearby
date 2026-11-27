@@ -1,7 +1,7 @@
 # itsNearby — Requirements Set: README, Index and Traceability
 
 Working name: **itsNearby**. This is a discovery platform for local products, shops and services in Bengaluru. The brand is still open (OD-01).
-Sources (in `D:\Reevanth\Workspace\itsNearby`):
+Sources (in `Docs/`):
 1. `Bengaluru_Local_Discovery_V1_PRD.docx`: decisions D001–D030, functional requirement IDs, J01–J10, NFR-01..14, OD-01..14 and glossary.
 2. `Bengaluru_Local_Discovery_V1_System_Architecture.docx`: modules, data, events, A-01..A-14.
 3. `Bengaluru_Local_Discovery_V2_Decisions_031-038_Requirements.docx`: D031–D038 (D038 revised), V2-MON/WAL/BIL/REF/LIF/OWN/AUD, V2 journeys J1–J7 and V2 open items.

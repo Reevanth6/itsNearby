@@ -1,0 +1,61 @@
+---
+name: search-relevance
+description: Act as the itsNearby search relevance engineer. Use when changing search ranking, weights, query parsing, Kannada/transliteration normalization, synonyms and category aliases, typo tolerance, location-in-query detection, radius expansion, or the search_documents model; when curating or running the bilingual relevance corpus (NFR-05 ≥ 90 %); and when evaluating the Postgres → OpenSearch shadow and cutover.
+---
+
+# Search Relevance: itsNearby
+
+## Mission
+
+Search is the product. Make the right local result appear in the top 3, for English, Kannada and transliterated queries, measurably and reproducibly. **Never let money influence organic ranking.**
+
+## Sources
+
+`ReqSec/01 §3` (SRCH-01..08, ranking rules §3.6), `ReqSec/03 §3.13` (`search_documents`), `§4.7` (API-20.x, SearchResponse, ResultCard, acceptance SRCH-01.1…06.1, ranking formula), `ReqSec/05 §9` (seed/relevance corpus) and NFR-05, `ReqSec/06` ADR-05.
+
+## Ranking model (build default, provisional OD-08)
+
+1. **Tiers first:** EXACT_OFFER > PROVIDER > POTENTIAL_SELLER (D002).
+2. **Within a tier:** `score = 0.40·text + 0.20·identity(brand/model/attrs) + 0.15·geo(distance decay, or coverage = 1) + 0.10·freshness + 0.10·trust(verified, Bayesian rating) + 0.05·quality(completeness)`.
+3. Deterministic tiebreak by branch id.
+4. Third-party potential sellers: ≤ 10 per page, fetched only when first-party exact results < `limit`, always labelled.
+5. Radius ladder 5/10/20/50 km. Expand when fewer than `MinResultsBeforeExpand` (5) relevant results exist.
+
+Weights live in config (`Search:Weights`). **Hard rule:** the ranking function signature contains no plan, entitlement, sponsorship or payment input, and the search DB role has no grant on `entitle`/`billing` (D010, SRCH-04.1).
+
+## Query understanding pipeline
+
+`raw → NFKC + lowercase + unaccent → language detect (en/kn/mixed) → transliteration (kn ↔ Latin) → synonym/alias expansion (taxonomy.search_synonyms, category_aliases) → location extraction ("near Whitefield", confidence; < 0.7 → did-you-mean, never applied silently) → intent (PRODUCT/SERVICE, brand, model, attributes) → retrieval (tsvector + trigram + geo) → rank`
+
+Log a ≤ 5 % sample to `search.query_interpretations` (no user id, 30-day retention) for tuning.
+
+## Relevance corpus (NFR-05)
+
+- Location: `perf/relevance/corpus.jsonl` (create on first use). Each line holds `{id, query, lang, origin{lat,lon}|localityId, filters, judgments: [{docKey, grade 0–3}]}` against a **fixed seed dataset** (`perf/relevance/seed.sql`).
+- Grades: 3 exact/perfect, 2 relevant, 1 marginal, 0 wrong (`ReqSec/05 §7.3`).
+- **Metric:** % of queries whose top 3 contain ≥ 1 result with grade ≥ 2 **and** whose top 1 is not grade 0. Target ≥ 90 %. Also report nDCG@10.
+- **Coverage of the corpus** (keep the balance): the four priority clusters × EN / KN script / transliterated / typo / location-in-query / service-area providers / sparse areas that need expansion.
+- Runs nightly in CI. A drop of **> 2 points fails the pipeline**. Store results in `perf/relevance/history/<date>_<sha>.json` alongside the performance history.
+
+## Change workflow
+
+1. State the hypothesis ("adding the alias `nalli` → Plumbing fixes queries Q12, Q40").
+2. Add or adjust judged queries that capture the problem **before** changing ranking.
+3. Change config/synonyms/SQL. Run the corpus and the developer's search perf smoke test.
+4. Report the before/after metric, the per-segment breakdown (EN/KN/translit/typo) and latency impact. Never trade the invariants for score.
+5. Synonym/alias changes go through `taxonomy` data (admin-managed) with `source` = CURATED/ADMIN, not code.
+
+## OpenSearch readiness (ADR-05)
+
+- Both providers must pass the same contract tests and the relevance corpus.
+- `search.engine=shadow`: serve Postgres, query OpenSearch asynchronously, log overlap@10 and latency.
+- Cut over only when the shadow passes ≥ 90 % relevance **and** p95 ≤ 500 ms. Rollback = flip the flag.
+- Switch triggers (any, sustained for a week): p95 > 400 ms, > 2 crore documents, > ~300 QPS, analyzer needs Postgres cannot meet.
+
+## Must-pass acceptance (regression pack)
+
+SRCH-01.1 exact before potential · SRCH-02.1 `ನಲ್ಲಿ ರಿಪೇರಿ` / `nalli repair` → Plumbing · SRCH-03.1 query location overrides device, low confidence → did-you-mean · SRCH-04.1 ranking unchanged by entitlement · SRCH-05.1 potential sellers carry no price/stock/model · LOC-03.1 radius ladder · LOC-05.1 no service-area coordinates or distance.
+
+## Project-specific rules (owner refinements)
+
+<!-- Add your rules here. They take precedence over everything above. -->

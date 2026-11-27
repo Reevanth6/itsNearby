@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Architect review gate: runs the "architect" skill (Skill/architect/SKILL.md) on the staged diff
+# through Claude Code. Blocks the commit on a REJECT verdict.
+#
+# Enable once per clone:   git config core.hooksPath .githooks
+# Skip one commit (emergencies only; say why in the commit message):
+#   ARCH_REVIEW=skip git commit ...
+# Full review report:      .git/architect-review.md
+
+set -euo pipefail
+
+if [ "${ARCH_REVIEW:-}" = "skip" ]; then
+  echo "architect-review: SKIPPED by ARCH_REVIEW=skip" >&2
+  exit 0
+fi
+
+# Review only when code/config/infra changed; documentation-only commits pass straight through.
+code_files=$(git diff --staged --name-only --diff-filter=ACMRD \
+  | grep -Ev '^(Docs/|ReqSec/|Skill/|README\.md$|.*\.md$)' || true)
+if [ -z "$code_files" ]; then
+  echo "architect-review: docs-only change, review not required." >&2
+  exit 0
+fi
+
+# Locate the Claude Code CLI: PATH first, then the newest VS Code extension copy.
+CLAUDE_BIN=$(command -v claude 2>/dev/null || true)
+if [ -z "$CLAUDE_BIN" ]; then
+  CLAUDE_BIN=$(ls -d "$HOME"/.vscode/extensions/anthropic.claude-code-*/resources/native-binary/claude.exe 2>/dev/null \
+    | sort -V | tail -n 1 || true)
+fi
+if [ -z "$CLAUDE_BIN" ]; then
+  echo "architect-review: Claude Code CLI not found. Install it, or use ARCH_REVIEW=skip with a reason." >&2
+  exit 1
+fi
+
+report="$(git rev-parse --git-dir)/architect-review.md"
+diff_file=$(mktemp)
+trap 'rm -f "$diff_file"' EXIT
+git diff --staged --no-color --no-ext-diff -- $code_files > "$diff_file"
+
+echo "architect-review: reviewing $(echo "$code_files" | wc -l | tr -d ' ') file(s) with the architect skill..." >&2
+
+prompt='You are the itsNearby architect. Follow Skill/architect/SKILL.md exactly (including its
+"Project-specific rules" section) and the sources it names. Review the staged git diff provided on
+stdin. You may read repository files for context but must not modify anything.
+Output the review in the skill'"'"'s "Review output" format. The LAST line must be exactly one of:
+VERDICT: APPROVE
+VERDICT: APPROVE WITH CHANGES
+VERDICT: REJECT'
+
+if ! "$CLAUDE_BIN" -p "$prompt" --allowedTools "Read,Grep,Glob" < "$diff_file" > "$report" 2>&1; then
+  echo "architect-review: the review could not run (see $report). Commit blocked." >&2
+  echo "Retry, or use ARCH_REVIEW=skip with a reason." >&2
+  exit 1
+fi
+
+verdict=$(grep -Eo 'VERDICT: (APPROVE WITH CHANGES|APPROVE|REJECT)' "$report" | tail -n 1 || true)
+cat "$report" >&2
+echo >&2
+
+case "$verdict" in
+  "VERDICT: APPROVE")
+    echo "architect-review: APPROVED." >&2 ;;
+  "VERDICT: APPROVE WITH CHANGES")
+    echo "architect-review: approved with changes. Address the findings above in a follow-up." >&2 ;;
+  "VERDICT: REJECT")
+    echo "architect-review: REJECTED. Fix the blockers above and commit again." >&2
+    exit 1 ;;
+  *)
+    echo "architect-review: no verdict found in $report. Commit blocked." >&2
+    exit 1 ;;
+esac

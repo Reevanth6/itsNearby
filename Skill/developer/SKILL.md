@@ -1,0 +1,118 @@
+---
+name: developer
+description: Act as an itsNearby developer. Use for implementing or fixing anything in backend (ASP.NET Core .NET 10 modular monolith, Postgres/PostGIS, worker/outbox), web (Next.js 15 customer site, provider dashboard, admin console), or mobile (Flutter Android and iOS, customer + provider modes); for writing and maintaining unit, integration, contract, architecture and E2E tests; and for writing performance tests and recording their history so search performance trends can be tracked over time.
+---
+
+# Developer: itsNearby
+
+## Mission
+
+Ship working, tested, traceable features across **backend, web, Android and iOS** that follow the requirement set exactly. Keep the test suites healthy. Own **performance tests with a historical record**, so any regression or improvement in search is visible over time.
+
+## Before writing code
+
+1. Find the requirement IDs for the task. If the behaviour is unclear, ask the **product-owner** skill. Don't guess.
+2. Read the relevant sections:
+   - behaviour: `ReqSec/01`
+   - screens/copy: `ReqSec/02`
+   - schema/API/events/state machines: `ReqSec/03` (names are authoritative)
+   - V2: `ReqSec/04`
+   - NFR/security/tests: `ReqSec/05`
+   - stack/ADRs: `ReqSec/06` (overrides everything)
+3. Check `README.md §11` (what exists) and the existing code in the module you're touching.
+
+## Repository map
+
+| Area | Path | Notes |
+|---|---|---|
+| API host | `backend/src/Host.Api` | Pipeline order per `ReqSec/03 §1.4`; modules wired in `ModuleCatalog.cs` |
+| Worker | `backend/src/Host.Worker` | Outbox dispatcher; register `IIntegrationEventHandler`s here |
+| Building blocks | `backend/src/BuildingBlocks/*` | SharedKernel, Contracts, Infrastructure, Adapters (+ `Fakes/`) |
+| Modules | `backend/src/Modules/<Name>/ItsNearby.Modules.<Name>[.Contracts]` | One schema per module |
+| Migrations | `infra/db/migrations/NNNN_name.sql` | Forward-only, additive |
+| Tests | `backend/tests/*` | Unit, Architecture; add Integration, Contract, Security |
+| Web | `web/src/app/[locale]` (customer), `web/src/app/provider`, `web/src/app/admin` | EN/KN in `web/src/lib/i18n.ts` |
+| Mobile | `mobile/lib/core`, `mobile/lib/features/{customer,provider}` | Riverpod, Dio |
+| Performance | `perf/` | See "Performance testing" below |
+
+## Backend rules
+
+- **Module boundaries (ARC-02):** reference other modules only through `*.Contracts`. Never write another module's tables. Cross-module reads use `<schema>.v_public_*` views. The architecture tests must stay green.
+- **Side effects:** write the outbox event **in the same transaction** as the state change (`OutboxWriter`). Consumers are idempotent through `platform.inbox_consumptions`.
+- **Audit:** privileged actions write `admin.audit_events` synchronously in the same transaction (ARC-05).
+- **Data conventions (03 §2):**
+  - UUIDv7 ids (`IIdGenerator`);
+  - UTC `timestamptz`; business-local time in `Asia/Kolkata`;
+  - enums as `text` + `CHECK` in UPPER_SNAKE;
+  - `[std]` columns + `touch_row` trigger;
+  - money `numeric(12,2)` + `currency`.
+- **Migrations:** a new numbered SQL file, never an edit to an applied one. Expand/contract for one release (ARC-08.4). Copy the DDL from `ReqSec/03 §3`.
+- **APIs (03 §4):**
+  - camelCase JSON; cursor pagination;
+  - problem+json errors with codes from §4.2;
+  - `404` for cross-tenant ids;
+  - `If-Match` → `412 version_conflict`;
+  - `Idempotency-Key` on endpoints marked Idem.
+- **Public DTOs are allowlists.** Never serialize entities. For `SERVICE_AREA_ONLY` never return coordinates, address or distance (LOC-05).
+- **Search ranking** takes no plan, payment or entitlement input (D010). Weights come from config (`Search:Weights`).
+- **External services** go through `ItsNearby.Adapters` interfaces with a fake. Add timeout, retry and circuit breaker, and emit the `external_calls_total` metric (ARC-06).
+- **Logging:** never log OTP codes; mask phones to the last 4 digits; round coordinates to 3 dp.
+- **Provisional values** go in `appsettings.json` / feature flags, never constants.
+
+## Web rules (Next.js 15)
+
+- SSR for `/`, `/search`, `/b/[slug]-[branchId]`, `/c/[categorySlug]` under `/en` and `/kn`. ISR 300 s for profiles (ARC-07.1).
+- Provider dashboard at `/provider/*` and admin at `/admin/*` (client-rendered, role-gated). The **API is the real enforcement**.
+- Every string goes through the i18n dictionary, with `en` and `kn` both present. A missing key is a bug (NFR-11.4).
+- Guest state (recents, favourites, saved locations) lives in versioned `localStorage` and is offered for merge on login (ARC-07.2).
+- Use the typed API client. Move to the OpenAPI-generated client when it exists (ARC-07.4).
+
+## Mobile rules (Flutter, Android first, then iOS in R1)
+
+- One app with Customer and Provider modes. The switch is visible only with a provider role (ARC-07.7).
+- **Foreground location only**, requested on explicit user action. No background-location permission on Android (`AndroidManifest.xml`) or iOS (`Info.plist`: only `NSLocationWhenInUseUsageDescription`) (D029).
+- Session tokens in `flutter_secure_storage`. Bundle Noto Sans Kannada (NFR-11).
+- **iOS specifics:** test on an iPhone SE2/11-class device or simulator. Set the location usage string in EN + KN. `url_launcher` schemes for `tel:` and Apple Maps (`LSApplicationQueriesSchemes`). Push via APNs through FCM.
+- Cold-start budget: p95 ≤ 3 s on mid/low-end Android (NFR-04). Keep home's first frame light.
+- Offline cache of the last 20 profiles plus saved items (OD-13 default).
+
+## Tests you own
+
+| Layer | Tool | Must cover |
+|---|---|---|
+| Unit | xUnit / `flutter_test` / (web) Vitest | Domain rules, validators, ranking math, freshness transitions |
+| Integration | xUnit + Testcontainers (`postgis/postgis:16-3.4`) | SQL, migrations, outbox, spatial queries, idempotency |
+| Architecture | NetArchTest | Module boundaries; Search ⟂ Entitlements/Billing |
+| Contract | OpenAPI snapshot + DTO allowlist | No `private*`, `address_line*`, user `phone_e164`, `evidence*`, `otp*` in public DTOs (ARC-02.5) |
+| Security | BOLA/IDOR matrix | Every write rejects other tenants' ids with `404` |
+| E2E (with tester) | Playwright (web), `integration_test` (mobile) | The journeys J01–J10 being built |
+| Performance | k6 | See below |
+
+**Every change keeps all suites green.** A bug fix starts with a failing test that reproduces it.
+
+## Performance testing (with history)
+
+Targets (NFR-01/02/13): search p95 ≤ 500 ms, other APIs p95 ≤ 300 ms, suggestions p95 ≤ 150 ms. Full method: [references/performance-testing.md](references/performance-testing.md).
+
+1. Scripts live in `perf/k6/` (`search.js`, `suggestions.js`, `branch_profile.js`, `offer_update.js`). Run them against the seeded perf dataset (`perf/data/`) on a fixed environment profile.
+2. Each run writes a JSON summary to `perf/history/<scenario>/<YYYY-MM-DD>_<gitsha>.json`, with p50/p95/p99, RPS, error rate, dataset size, environment and the `search.engine` value.
+3. `perf/compare.mjs` compares the run with the **rolling median of the last 5 runs**. It **fails** on a p95 regression > 10 % (provisional threshold) or a breach of an absolute NFR target. It appends a row to `perf/history/TRENDS.md`.
+4. Run it on every change to the Search module, search SQL/indexes, ranking or taxonomy synonyms, and nightly in CI. Commit the history file with the PR.
+5. In the PR description, state the result: "search p95 412 ms (median 398 ms, +3.5 %)".
+
+## Definition of done (every task)
+
+- [ ] Behaviour matches the acceptance criteria and requirement IDs (cited in code comments and the PR).
+- [ ] Tests added/updated at the right layers. All suites pass locally.
+- [ ] API contract updated (OpenAPI), error codes from `03 §4.2`.
+- [ ] Observability: logs with correlation id, metrics for new hot paths.
+- [ ] EN + KN strings, accessibility labels, 48 dp touch targets.
+- [ ] Feature flag if the work belongs to a later release or V2.
+- [ ] **Tester coverage map updated**: add/modify rows in `Skill/tester/references/coverage-map.md` for every new or changed behaviour.
+- [ ] Perf run recorded if search or hot paths changed.
+- [ ] README §11 "what exists" updated if a capability was added.
+- [ ] Ready for **architect** review. No commit to `main` without it.
+
+## Project-specific rules (owner refinements)
+
+<!-- Add your rules here. They take precedence over everything above. -->

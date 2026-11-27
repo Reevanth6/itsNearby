@@ -40,7 +40,7 @@
 
 ## 2. Requirements set (ReqSec)
 
-The source requirement documents are the three `.docx` files in the repo root. They are expanded into testable, ID-traceable Markdown in [ReqSec/](ReqSec/):
+The source requirement documents are the three `.docx` files in [Docs/](Docs/). They are expanded into testable, ID-traceable Markdown in [ReqSec/](ReqSec/):
 
 | File | Use it for |
 |---|---|
@@ -187,7 +187,8 @@ Measurement methods are in [05 §1](ReqSec/05_NFR_Security_Testing_Operations.md
 ```
 itsNearby/
 ├─ ReqSec/                         requirements (00–06)
-├─ *.docx                          source PRD, architecture, V2 decisions
+├─ Docs/                           source .docx: PRD, system architecture, V2 decisions
+├─ Skill/                          role skills for agents (PO, developer, tester, architect, devops, security, UX, relevance)
 ├─ backend/
 │  ├─ ItsNearby.slnx               solution
 │  ├─ Directory.Build.props        net10.0, nullable, warnings as errors
