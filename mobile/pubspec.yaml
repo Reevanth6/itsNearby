@@ -1,0 +1,28 @@
+name: itsnearby
+description: itsNearby — discover local products, shops and services in Bengaluru (customer + provider modes).
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  flutter_riverpod: ^2.6.1        # ARC-07.5 build default (OD-13)
+  dio: ^5.7.0
+  flutter_secure_storage: ^9.2.2  # session tokens
+  geolocator: ^13.0.2             # foreground-only location (D029, ARC-07.6)
+  maplibre_gl: ^0.20.0            # ADR-03 maps
+  url_launcher: ^6.3.1            # Call / Directions deep links (D011, ADR-06)
+  intl: any
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true

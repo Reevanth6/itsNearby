@@ -1,1 +1,340 @@
 # itsNearby
+
+**Bengaluru-first discovery platform for local products, shops and services.** Customers search in English, Kannada or transliterated Kannada ("nalli repair") and find exact products, services and nearby businesses. They then **call or get directions** directly. The platform handles **no transactions** in V1: no payments, booking, checkout, delivery or chat (D001).
+
+> Working name: *itsNearby* (brand/domain still open, OD-01).
+> First release target **R0 MVP: 2027-01-01** (ADR-01).
+
+---
+
+## Table of contents
+
+1. [Product summary](#1-product-summary)
+2. [Requirements set (ReqSec)](#2-requirements-set-reqsec)
+3. [Product invariants](#3-product-invariants-never-break-these)
+4. [Release plan and scope](#4-release-plan-and-scope)
+5. [Functional requirements overview](#5-functional-requirements-overview)
+6. [V2: monetization and lifecycle](#6-v2-monetization-and-lifecycle)
+7. [Non-functional requirements](#7-non-functional-requirements)
+8. [Architecture](#8-architecture)
+9. [Repository layout](#9-repository-layout)
+10. [Getting started](#10-getting-started)
+11. [What the base project contains today](#11-what-the-base-project-contains-today)
+12. [Conventions for contributors](#12-conventions-for-contributors)
+13. [Open decisions (provisional build defaults)](#13-open-decisions-provisional-build-defaults)
+14. [Glossary](#14-glossary)
+
+---
+
+## 1. Product summary
+
+| Area | What it means |
+|---|---|
+| **Discovery** | Search products, services and shops across all of Bengaluru. The radius starts at **5 km** and expands to **10, 20 and 50 km**; the user can override it (D003). Results show as a list first, with a map toggle (D019). |
+| **Trust** | Provider-confirmed **exact catalog matches** rank and are labelled ahead of "may carry" potential sellers and third-party listings (D002). Price, stock, service details and live status each carry their **own freshness timestamp** (D017). |
+| **Contact** | Guests can see public phone numbers and get directions without logging in (D011). Directions deep-link to the native maps app. |
+| **Location** | Device location, manual locality or a saved location. **No background tracking** (D029). Service-area-only providers' private addresses are **never exposed** (D008, LOC-05). |
+| **Providers** | Claim or create a listing, with ownership verification and anti-hijack controls (D004, D016). Multi-branch businesses with owner/staff roles (D005). Catalog by manual entry, templates or CSV/XLSX import (D026). Optional AI image help (D027). Notifications (D021) and privacy-preserving analytics (D022). |
+| **Fair ranking** | Organic ranking is relevance-based and **never** depends on subscription tier or payment (D010, D023). The free tier is permanent. |
+| **Languages & clients** | English + Kannada (D013). Android, iOS and web (D014). One mobile app with Customer and Provider modes, plus a provider web dashboard (D015). |
+
+## 2. Requirements set (ReqSec)
+
+The source requirement documents are the three `.docx` files in the repo root. They are expanded into testable, ID-traceable Markdown in [ReqSec/](ReqSec/):
+
+| File | Use it for |
+|---|---|
+| [00_README_Index_and_Traceability.md](ReqSec/00_README_Index_and_Traceability.md) | Index, glossary, traceability matrix (source ID → section), consolidated open-decision register |
+| [01_Functional_Requirements_V1.md](ReqSec/01_Functional_Requirements_V1.md) | V1 behaviour and business rules: ID, LOC, SRCH, PROV, CAT, IMG, REV, RPT, ENG, NOT, ANA, ENT, OPS; journeys J01–J10 |
+| [02_UX_Screens_and_Clients.md](ReqSec/02_UX_Screens_and_Clients.md) | Design system, i18n, analytics events, screens (`SCR-MC-*` mobile customer, `SCR-MP-*` mobile provider, `SCR-WC-*` web customer, `SCR-WP-*` web provider, admin), UI state machines, accessibility |
+| [03_Architecture_Data_API.md](ReqSec/03_Architecture_Data_API.md) | **Authoritative** for schema (DDL), table/field names, REST endpoints (`API-xx.y`), error codes, enums, events, state machines (`SM-xx`) |
+| [04_V2_Monetization_and_Lifecycle.md](ReqSec/04_V2_Monetization_and_Lifecycle.md) | V2 (D031–D038): wallet, credits, payments, postpaid, refunds, account vs business closure, unmanaged listings, ownership transfer |
+| [05_NFR_Security_Testing_Operations.md](ReqSec/05_NFR_Security_Testing_Operations.md) | NFR-01..14, threat model, authZ matrix, DPDP data inventory/retention, observability, CI/CD, test strategy, go/no-go checklist |
+| [06_Architecture_Decisions_and_Costs.md](ReqSec/06_Architecture_Decisions_and_Costs.md) | **Approved ADRs (2026-11-27). Overrides 01–05 on conflict**: release plan, .NET 10 stack, DigitalOcean BLR1, search strategy, maps, OTP cost, costs |
+
+**Precedence when documents disagree:** `06` (ADRs) > invariants in `01 §0.1`, `02 §0.2`, `04 §0` > `03` (data/API names) > everything else.
+Enums are stored in `UPPER_SNAKE` (e.g. `PENDING_OWNER_APPROVAL`); PascalCase names in 02/04 are the same values.
+
+**Definition of done for any requirement** (PRD §15, 05 §8/§11): implementation + automated tests + API contract + observability + accessibility/localization + documentation.
+
+## 3. Product invariants (never break these)
+
+1. **Discovery only in V1.** No payments, booking, checkout, delivery or chat (D001).
+2. **Ranking ignores money.** The ranking function takes no plan, payment or entitlement input. The Search module must not depend on `Entitlements` or `Billing` (D010, SRCH-04.1); an architecture test enforces this.
+3. **Exact before potential.** `EXACT_OFFER` > `PROVIDER` > `POTENTIAL_SELLER`. Potential-seller cards **never** show price, stock, model or "availability confirmed" (D002, SRCH-05.1).
+4. **Private addresses never leak.** For `SERVICE_AREA_ONLY` branches, no public endpoint returns coordinates, address text or distance; only `coversYourArea` (LOC-05.1).
+5. **Public DTOs are allowlists.** Persistence entities are never serialized (ARC-02.5).
+6. **Third-party data is labelled unverified**, kept separately with provenance and cache expiry, and never copied into first-party columns (ARC-06.5).
+7. **Freshness is per field.** Price, stock and service details have independent timestamps and Fresh → Aging/Stale → Expired policies (CAT-06, OD-07).
+8. **Privileged actions are audited synchronously** in the same transaction, in append-only tables (ARC-05).
+9. **V2 is behind feature flags, default OFF.** Real-money wallet stays off until legal/GST sign-off (04 §13).
+10. **Ownership transfer requires the existing owner's approval**; the only alternative is a support-reviewed exception (D038 revised).
+
+## 4. Release plan and scope
+
+| Release | Target | Scope (ADR-01) |
+|---|---|---|
+| **R0 MVP** | **2027-01-01** | Guest search (EN/KN/transliterated, typo-tolerant, list + map, 5/10/20/50 km); public business/branch profiles, hours, holidays, live status with expiry, Call and Directions; OTP login; create/claim business; admin verification queue; manual catalog entry, price types, freshness timestamps; basic reviews and reports; saved businesses and recent searches; owner and branch-manager roles; taxonomy + verification admin consoles, audit log; **Flutter Android + Next.js web** |
+| R1 | Jan 2027 | iOS, staff roles and invitations, report moderation workflow, provider replies |
+| R2 | Feb 2027 | CSV/XLSX import, templates, image pipeline + optional AI, provider analytics |
+| R3 | Mar 2027 | Availability alerts, push/SMS/WhatsApp orchestration, appeals, entitlements |
+| R4 | Q2 2027 | V2: wallet, metering, invoicing, refunds, lifecycle, ownership transfer (flags, shadow ledger first) |
+
+**Cut rule:** schema and API contracts for later releases may exist early, but their UI stays behind feature flags.
+
+## 5. Functional requirements overview
+
+Full detail, acceptance criteria and edge cases are in [01](ReqSec/01_Functional_Requirements_V1.md); APIs are in [03 §4](ReqSec/03_Architecture_Data_API.md).
+
+| Group | IDs | Summary | Key APIs |
+|---|---|---|---|
+| Identity & access | ID-01..05 | Guests browse freely. Phone OTP login (6 digits, 5 min TTL, 5 attempts, resend limits). Opaque/JWT sessions with rotating refresh and step-up OTP. Roles: Customer, Owner, Branch Manager, Catalog Editor, Moderator, Support, Admin. Consents, account deletion/export. | `POST /v1/auth/otp/challenges`, `POST /v1/auth/otp/verify`, `GET /v1/me` |
+| Location | LOC-01..05 | Device, manual locality or saved location; adaptive radius; Bengaluru boundary; private-address protection. | `GET /v1/localities`, `GET /v1/geocode/reverse` |
+| Search | SRCH-01..08 | Hybrid text + geo search; EN/KN/transliteration normalization and synonyms; location parsed from query ("near Whitefield") with confidence; tiered relevance ranking; filters; map pins/clusters; "did you mean". | `GET /v1/search`, `/v1/search/suggestions`, `/v1/search/map`, `/v1/search/filters`, `/v1/discovery/home` |
+| Providers | PROV-01..07 | Create or claim a business; verification with evidence; physical / service-area / hybrid branches; public contacts; hours, special hours, emergency availability; live status with automatic expiry; category proposals. | `/v1/provider/businesses`, `/v1/provider/branches/{id}/hours`, claims |
+| Catalog | CAT-01..07 | Products and services; price types (FIXED, STARTING_AT, RANGE, QUOTE…); stock status; independent freshness; templates; CSV/XLSX import with validation and preview. | `/v1/provider/.../offers`, `/v1/catalog/templates`, imports |
+| Images | IMG-01..03 | Signed uploads, malware scan, variants via CDN, optional AI cleanup/classification that the provider must accept. | `/v1/media` |
+| Reviews | REV-01..03 | Structured reviews (stars + dimensions), one per user per branch, provider replies, platform and third-party ratings never merged. | `/v1/branches/{id}/reviews` |
+| Reports | RPT-01..02 | Structured reports (wrong info, closed, fake…), moderation cases and decisions, appeals. | `/v1/reports`, `/v1/admin/...` |
+| Engagement | ENG-01..04 | Unified home; saved businesses and locations; recent searches; availability alerts; contact-click events. | `/v1/me/locations`, `/v1/me/favorites`, `/v1/events/contact-click` |
+| Notifications | NOT-01..02 | Preferences; channel order push → in-app → WhatsApp → SMS; templates; delivery tracking. | `/v1/me/push-devices`, provider notification settings |
+| Analytics | ANA-01..02 | Privacy-preserving provider analytics (views, calls, directions, demand) from aggregates only. | provider analytics endpoints |
+| Entitlements | ENT-01..02 | Permanent free tier; feature/quota entitlements that never affect ranking. | — |
+| Operations | OPS-01 | Admin/moderator consoles with least privilege, strong authentication and full audit. | `/v1/admin/*` |
+
+User journeys **J01–J10** are described step by step in [01 §14](ReqSec/01_Functional_Requirements_V1.md).
+
+## 6. V2: monetization and lifecycle
+
+All V2 features are flag-gated (`v2_*`, default OFF) and return `404 feature_disabled` while off. See [04](ReqSec/04_V2_Monetization_and_Lifecycle.md).
+
+| Group | IDs | Summary |
+|---|---|---|
+| Monetization | V2-MON-01..03 | Usage-based premium features from a versioned price catalog (1 credit = ₹1, provisional) |
+| Wallet | V2-WAL-01..04 | Prepaid credit lots (purchased / promotional / adjustment), reservations, double-entry ledger, promotional expiry |
+| Billing | V2-BIL-01..03 | Approved postpaid accounts, monthly invoices, credit limits |
+| Refunds | V2-REF-01..03 | Refund requests, decisions and transactions |
+| Lifecycle | V2-LIF-01..04 | Account closure ≠ business closure; orphaned listings become **Unmanaged** and can be reclaimed (D036, D037) |
+| Ownership | V2-OWN-01..04 | Transfers need existing-owner approval with step-up; support exception with two-person review (D038) |
+| Audit | V2-AUD-01 | Financial and security audit trail |
+
+## 7. Non-functional requirements
+
+Measurement methods are in [05 §1](ReqSec/05_NFR_Security_Testing_Operations.md).
+
+| ID | Requirement | Target |
+|---|---|---|
+| NFR-01 | Search latency | p95 ≤ 500 ms |
+| NFR-02 | API latency (non-search) | p95 ≤ 300 ms |
+| NFR-03 | Availability | 99.9 % monthly |
+| NFR-04 | Mobile cold launch | p95 ≤ 3 s on mid/low-end Android |
+| NFR-05 | Search relevance | ≥ 90 % on curated bilingual set (nightly in CI) |
+| NFR-06 | Critical alerts | fire within 5 min |
+| NFR-07 | Backup/recovery | RPO ≤ 1 h, RTO ≤ 4 h |
+| NFR-08 | Security | TLS 1.2+, secrets manager, encryption at rest + column encryption, least privilege, OTP limits, upload scanning |
+| NFR-09 | Observability | OpenTelemetry logs/traces/metrics with PII redaction |
+| NFR-10 | Deployment safety | CI/CD, expand/contract migrations, flags, rollback ≤ 15 min |
+| NFR-11 | Accessibility & localization | WCAG 2.1 AA, ≥ 48 dp targets, Kannada font bundled, all strings externalized |
+| NFR-12 | Cost discipline | budget alarms, per-provider quotas, cheapest channel first |
+| NFR-13 | Scalability | load-tested; horizontal scale without rewrite (long-term goal 10 crore users, ADR-02) |
+| NFR-14 | Privacy/compliance | India DPDP, retention, consent; legal sign-off is a go/no-go item |
+
+**Security baseline for R0 (ADR-08):** Cloudflare WAF and bot rules; rate limits per IP, user and route group; 15 min access tokens + rotating hashed refresh tokens; step-up OTP for sensitive actions; resource-scoped authorization with BOLA/IDOR tests in CI; private addresses in a separate table with a separate DB role; a privacy-leak test suite in CI.
+
+## 8. Architecture
+
+| Layer | Choice (ADR-03) |
+|---|---|
+| API | ASP.NET Core **.NET 10**, **modular monolith**, REST + OpenAPI, Minimal APIs grouped per module |
+| Data access | EF Core 10 for writes/migrations, **Dapper** for search and hot reads; Npgsql + NetTopologySuite |
+| Worker | Separate .NET worker: transactional **outbox** dispatch, jobs, indexing, notifications |
+| Database | **PostgreSQL 16 + PostGIS 3**, `pg_trgm`, `unaccent`, `citext`, `pgcrypto` |
+| Cache / rate limits | Valkey (Redis-compatible) |
+| Search | `ISearchService`: Postgres provider at launch, switchable to **OpenSearch** via the `search.engine` flag (`postgres` → `shadow` → `opensearch`) (ADR-05) |
+| Web | **Next.js 15** (React, TypeScript): customer SSR site, provider dashboard, admin console |
+| Mobile | **Flutter**: one app with Customer and Provider modes (Android first) |
+| Maps | MapLibre + self-hosted OpenStreetMap tiles (PMTiles), own `localities` table, Photon geocoder, native-maps deep links for directions (ADR-06) |
+| Hosting | DigitalOcean **Bangalore (BLR1)**: managed Postgres, Valkey, Spaces + CDN. Portable to AWS/Azure through Terraform and S3-compatible APIs (ADR-04) |
+| Observability / edge | OpenTelemetry → Grafana Cloud; Cloudflare DNS/TLS/WAF |
+
+**Module rules (ARC-02):**
+- Each module owns one Postgres schema.
+- Other modules may reference only a module's `*.Contracts` assembly.
+- No module writes another module's tables. Cross-module reads use `v_public_*` views.
+- Side effects travel through in-process contracts or **outbox events written in the same transaction**.
+
+| Module | Schema | Responsibility |
+|---|---|---|
+| Identity | `identity` | Users, OTP, sessions, step-up, roles, invitations, consents |
+| Provider | `provider` | Businesses, branches, claims, verification, hours, live status, service areas |
+| Taxonomy | `taxonomy` | Categories, translations, aliases, synonyms, localities, freshness policies |
+| Catalog | `catalog` | Items, offers, price/stock confirmations, templates, imports |
+| Media | `media` | Uploads, variants, AI suggestions |
+| Search | `search` | Denormalised `search_documents`, query interpretation, ranking |
+| Trust | `trust` | Reviews, replies, reports, moderation, appeals |
+| Engagement | `engagement` | Saved locations, favorites, history, alerts |
+| Notifications | `notify` | Preferences, templates, deliveries, push devices |
+| Analytics | `analytics` | Event ingest and daily aggregates |
+| Entitlements | `entitle` | Plans, entitlements, feature flags |
+| Admin | `admin` | Audit events, admin actions |
+| Billing (V2) | `billing` | Wallet, ledger, payments, invoices, refunds |
+| *(shared)* | `platform` | Outbox, inbox, jobs, dead letters, idempotency keys, rate limits, third-party cache |
+
+**External services** (OTP, SMS, WhatsApp, push, geocoder, places, AI, storage, malware scan, payment gateway) sit behind adapter interfaces with **local fakes**. Fakes refuse to start in Production (ARC-06.3).
+
+## 9. Repository layout
+
+```
+itsNearby/
+├─ ReqSec/                         requirements (00–06)
+├─ *.docx                          source PRD, architecture, V2 decisions
+├─ backend/
+│  ├─ ItsNearby.slnx               solution
+│  ├─ Directory.Build.props        net10.0, nullable, warnings as errors
+│  ├─ Directory.Packages.props     central package versions
+│  ├─ Dockerfile                   builds API or worker image
+│  ├─ src/
+│  │  ├─ Host.Api/                 ASP.NET Core host (pipeline, health, OpenAPI, module wiring)
+│  │  ├─ Host.Worker/              outbox dispatcher (+ jobs later)
+│  │  ├─ BuildingBlocks/
+│  │  │  ├─ ItsNearby.SharedKernel/   ids (UUIDv7), clock, errors, Result, paging, geo
+│  │  │  ├─ ItsNearby.Contracts/      integration event envelope + handler interface
+│  │  │  ├─ ItsNearby.Infrastructure/ IModule, DB, SQL migrator, outbox writer, flags, problem+json, correlation
+│  │  │  └─ ItsNearby.Adapters/       external-service interfaces + Fakes/
+│  │  └─ Modules/<Name>/ItsNearby.Modules.<Name>[.Contracts]/   13 modules
+│  └─ tests/
+│     ├─ ItsNearby.UnitTests/
+│     └─ ItsNearby.ArchitectureTests/  module-boundary + ranking-independence rules
+├─ web/                            Next.js 15 (src/app/[locale] customer, /provider, /admin)
+├─ mobile/                         Flutter app (lib/core, lib/features/{customer,provider})
+├─ infra/
+│  ├─ docker-compose.yml           postgis, valkey, minio, mailpit, photon (opt), api/worker (opt)
+│  ├─ db/migrations/               ordered SQL migrations (0001 bootstrap … 0004 seed)
+│  └─ terraform/digitalocean/      BLR1 baseline (skeleton)
+├─ .github/workflows/ci.yml        backend, migrations, web, mobile jobs
+└─ .env.example
+```
+
+## 10. Getting started
+
+### Prerequisites (ADR-11)
+
+- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- [Node.js 22 LTS](https://nodejs.org/) with pnpm (`corepack enable`)
+- [Flutter stable](https://docs.flutter.dev/get-started/install) + Android Studio (SDK and emulator)
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (running)
+- Git
+
+### 1. Start dependencies
+
+```bash
+cp .env.example .env
+docker compose -f infra/docker-compose.yml up -d     # postgres+postgis, valkey, minio, mailpit
+```
+
+### 2. Run the API and worker
+
+```bash
+cd backend
+dotnet build ItsNearby.slnx
+dotnet test ItsNearby.slnx
+dotnet run --project src/Host.Api       # http://localhost:5080, applies migrations in Development
+dotnet run --project src/Host.Worker    # in another terminal
+```
+
+Check it works:
+
+| URL | Expect |
+|---|---|
+| http://localhost:5080/health/live | `{"status":"live"}` |
+| http://localhost:5080/health/ready | `{"status":"ready","migrations":4}` |
+| http://localhost:5080/v1/categories?lang=kn | four seeded root categories in Kannada |
+| http://localhost:5080/v1/localities?q=kora | Koramangala with its centroid |
+| http://localhost:5080/openapi/v1.json | OpenAPI document |
+| http://localhost:5080/v2/billing/wallet | `404` problem+json `feature_disabled` |
+
+Or run everything in containers: `docker compose -f infra/docker-compose.yml --profile app up -d --build`.
+
+### 3. Run the web app
+
+```bash
+cd web
+pnpm install
+pnpm dev            # http://localhost:3000 → redirects to /en ; /kn for Kannada ; /provider ; /admin
+```
+
+### 4. Run the mobile app
+
+The repo contains `lib/`, `test/` and `pubspec.yaml`. Generate the platform folders once:
+
+```bash
+cd mobile
+flutter create --org app.itsnearby --platforms android,ios .
+flutter pub get
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:5080   # Android emulator → host API
+```
+
+After generating, keep `AndroidManifest.xml` free of background-location permissions (D029, ARC-07.6). Add only `ACCESS_FINE_LOCATION`/`ACCESS_COARSE_LOCATION` and `INTERNET`.
+
+## 11. What the base project contains today
+
+| Area | Done | Next (R0 backlog, see 05 §10) |
+|---|---|---|
+| Backend structure | Solution, 2 hosts, 4 building blocks, 13 modules × (impl + Contracts), central packages | EF Core DbContexts per module |
+| Request pipeline | Correlation id, problem+json errors, guest rate limit, health, OpenAPI, dev OTP inbox | Auth (OTP sessions), authorization policies, idempotency, localization, Valkey limiter |
+| Database | Bootstrap (extensions, 14 schemas, search config, triggers), `platform` tables, full `taxonomy` DDL, seed localities/categories/aliases/freshness | identity, provider, catalog, search, trust, engagement DDL from 03 §3 |
+| Endpoints | `GET /v1/categories`, `GET /v1/localities`, flag-gated `/v2` | API-10.x auth, API-20.x search, API-21.x profiles, provider/claims, admin |
+| Worker | Outbox dispatcher with SKIP LOCKED, inbox dedup, exponential backoff, dead letters | SearchIndexer, live-status expiry, scheduled jobs |
+| Adapters | Interfaces + fakes for OTP, push, geocoder, object storage, malware scan; production guard | Real WhatsApp/SMS OTP, FCM, Photon, S3/Spaces |
+| Tests | Unit tests; architecture tests (module boundaries, search ⟂ entitlements/billing, unique schemas) | Integration (Testcontainers), contract/privacy-leak, BOLA/IDOR, relevance corpus |
+| Web | Next.js 15 with `/en` `/kn` home (SSR categories), search shell, provider and admin shells, EN/KN dictionary | Search results, profiles, OTP login, provider dashboard, MapLibre map |
+| Mobile | Riverpod app with Customer/Provider mode switch, Dio client, categories on home, EN/KN locales | Search, profile, location flow, OTP, provider screens |
+| Infra / CI | Docker Compose, Dockerfile, Terraform DO skeleton, GitHub Actions (backend, migrations, web, mobile) | Image publish, staging deploy, OpenAPI drift check, SAST |
+
+## 12. Conventions for contributors
+
+- **Traceability:** reference requirement IDs (e.g. `SRCH-05.1`, `ARC-04.4`, `D010`) in code comments, tests and PR titles.
+- **Names come from 03.** Table, column, endpoint, error-code and enum names must match [03](ReqSec/03_Architecture_Data_API.md) exactly.
+- **IDs** are UUIDv7 (`Guid.CreateVersion7()`); timestamps are UTC `timestamptz`; business-local time uses `Asia/Kolkata`.
+- **Enums** are `text` + `CHECK` constraints in `UPPER_SNAKE`.
+- **Migrations** are additive (expand/contract) and live in `infra/db/migrations/NNNN_name.sql`. Never edit an applied migration; add a new one.
+- **Errors** use problem+json with a stable `code` (03 §4.2). Cross-tenant ids return `404 not_found`, not `403`.
+- **Provisional values** (marked *Build default (provisional)*) go in configuration or flags, never hard-coded.
+- **Logs** never contain OTP codes; phones are masked to the last 4 digits; coordinates are rounded to 3 dp.
+- **New external service:** add an interface + fake in `ItsNearby.Adapters`; select it via `Adapters:<Name>:Provider`.
+- **New module endpoint:** implement it in the module's `MapEndpoints`. Never reference another module's implementation project.
+
+## 13. Open decisions (provisional build defaults)
+
+These values let development proceed but are **not confirmed**. The full register is in [00 §7](ReqSec/00_README_Index_and_Traceability.md).
+
+| Item | Topic | Build default |
+|---|---|---|
+| OD-01 | Brand, domain | "itsNearby" |
+| OD-02 | Priority neighbourhoods | Whitefield, Koramangala, Jayanagar, Indiranagar, HSR Layout |
+| OD-03 | Launch taxonomy | Home services, electrical/hardware, appliance repair, everyday retail |
+| OD-04 | Maps/places vendor | OSM/self-hosted; third-party ≤ 40 % and ≤ 20 per query, always labelled |
+| OD-05 | OTP vendor | WhatsApp template first, DLT SMS fallback; 6 digits / 5 min / 5 attempts |
+| OD-07 | Freshness windows | Price 30 d, stock 72 h, service details 90 d; live status 2 h |
+| OD-08 | Ranking weights | 0.40 text, 0.20 identity, 0.15 geo, 0.10 freshness, 0.10 trust, 0.05 quality |
+| OD-11 | Retention | Account deletion ≤ 30 d; audit 3 y; V2 financial 8 y |
+| V2 legal | Wallet classification | **Launch blocker:** `wallet.live_payments` stays OFF until legal/GST sign-off |
+
+**Indicative running cost (ADR-10):** ≈ $30–45/month dev/staging; ≈ $130–190/month (₹11–16k) at R0 launch, plus OTP/SMS spend (capped).
+
+## 14. Glossary
+
+| Term | Meaning |
+|---|---|
+| Guest | Unauthenticated user; can search, view and contact |
+| Owner / Branch Manager / Catalog Editor | Provider roles on an account, scoped to a business or branch |
+| Business / Branch | Brand or legal entity, and its location or service unit (physical, service-area or hybrid) |
+| Service-area-only | Covers an area without publishing a location; private address hidden |
+| Verified provider | Ownership approved by the platform (not a verification of each offer) |
+| Exact catalog match | Provider-published offering matching the requested product/service |
+| Potential seller | Business inferred to maybe stock an item; never shown as confirmed |
+| Freshness | Per-field confirmation timestamp moving Fresh → Stale → Expired |
+| Live status | Temporary provider status that expires automatically |
+| Outbox | Transactional event table relayed by the worker |
+| Unmanaged listing | Listing with no active owner; reduced-trust labels; reclaimable (V2) |
+| P0 / P1 / P2 | Launch-blocking / V1 target / later |

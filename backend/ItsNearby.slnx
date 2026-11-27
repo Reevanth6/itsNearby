@@ -1,0 +1,38 @@
+<Solution>
+  <Project Path="src/BuildingBlocks/ItsNearby.Adapters/ItsNearby.Adapters.csproj" />
+  <Project Path="src/BuildingBlocks/ItsNearby.Contracts/ItsNearby.Contracts.csproj" />
+  <Project Path="src/BuildingBlocks/ItsNearby.Infrastructure/ItsNearby.Infrastructure.csproj" />
+  <Project Path="src/BuildingBlocks/ItsNearby.SharedKernel/ItsNearby.SharedKernel.csproj" />
+  <Project Path="src/Host.Api/ItsNearby.Api.csproj" />
+  <Project Path="src/Host.Worker/ItsNearby.Worker.csproj" />
+  <Project Path="src/Modules/Admin/ItsNearby.Modules.Admin.Contracts/ItsNearby.Modules.Admin.Contracts.csproj" />
+  <Project Path="src/Modules/Admin/ItsNearby.Modules.Admin/ItsNearby.Modules.Admin.csproj" />
+  <Project Path="src/Modules/Analytics/ItsNearby.Modules.Analytics.Contracts/ItsNearby.Modules.Analytics.Contracts.csproj" />
+  <Project Path="src/Modules/Analytics/ItsNearby.Modules.Analytics/ItsNearby.Modules.Analytics.csproj" />
+  <Project Path="src/Modules/Billing/ItsNearby.Modules.Billing.Contracts/ItsNearby.Modules.Billing.Contracts.csproj" />
+  <Project Path="src/Modules/Billing/ItsNearby.Modules.Billing/ItsNearby.Modules.Billing.csproj" />
+  <Project Path="src/Modules/Catalog/ItsNearby.Modules.Catalog.Contracts/ItsNearby.Modules.Catalog.Contracts.csproj" />
+  <Project Path="src/Modules/Catalog/ItsNearby.Modules.Catalog/ItsNearby.Modules.Catalog.csproj" />
+  <Project Path="src/Modules/Engagement/ItsNearby.Modules.Engagement.Contracts/ItsNearby.Modules.Engagement.Contracts.csproj" />
+  <Project Path="src/Modules/Engagement/ItsNearby.Modules.Engagement/ItsNearby.Modules.Engagement.csproj" />
+  <Project Path="src/Modules/Entitlements/ItsNearby.Modules.Entitlements.Contracts/ItsNearby.Modules.Entitlements.Contracts.csproj" />
+  <Project Path="src/Modules/Entitlements/ItsNearby.Modules.Entitlements/ItsNearby.Modules.Entitlements.csproj" />
+  <Project Path="src/Modules/Identity/ItsNearby.Modules.Identity.Contracts/ItsNearby.Modules.Identity.Contracts.csproj" />
+  <Project Path="src/Modules/Identity/ItsNearby.Modules.Identity/ItsNearby.Modules.Identity.csproj" />
+  <Project Path="src/Modules/Media/ItsNearby.Modules.Media.Contracts/ItsNearby.Modules.Media.Contracts.csproj" />
+  <Project Path="src/Modules/Media/ItsNearby.Modules.Media/ItsNearby.Modules.Media.csproj" />
+  <Project Path="src/Modules/Notifications/ItsNearby.Modules.Notifications.Contracts/ItsNearby.Modules.Notifications.Contracts.csproj" />
+  <Project Path="src/Modules/Notifications/ItsNearby.Modules.Notifications/ItsNearby.Modules.Notifications.csproj" />
+  <Project Path="src/Modules/Provider/ItsNearby.Modules.Provider.Contracts/ItsNearby.Modules.Provider.Contracts.csproj" />
+  <Project Path="src/Modules/Provider/ItsNearby.Modules.Provider/ItsNearby.Modules.Provider.csproj" />
+  <Project Path="src/Modules/Search/ItsNearby.Modules.Search.Contracts/ItsNearby.Modules.Search.Contracts.csproj" />
+  <Project Path="src/Modules/Search/ItsNearby.Modules.Search/ItsNearby.Modules.Search.csproj" />
+  <Project Path="src/Modules/Taxonomy/ItsNearby.Modules.Taxonomy.Contracts/ItsNearby.Modules.Taxonomy.Contracts.csproj" />
+  <Project Path="src/Modules/Taxonomy/ItsNearby.Modules.Taxonomy/ItsNearby.Modules.Taxonomy.csproj" />
+  <Project Path="src/Modules/Trust/ItsNearby.Modules.Trust.Contracts/ItsNearby.Modules.Trust.Contracts.csproj" />
+  <Project Path="src/Modules/Trust/ItsNearby.Modules.Trust/ItsNearby.Modules.Trust.csproj" />
+  <Folder Name="/tests/">
+    <Project Path="tests/ItsNearby.ArchitectureTests/ItsNearby.ArchitectureTests.csproj" />
+    <Project Path="tests/ItsNearby.UnitTests/ItsNearby.UnitTests.csproj" />
+  </Folder>
+</Solution>

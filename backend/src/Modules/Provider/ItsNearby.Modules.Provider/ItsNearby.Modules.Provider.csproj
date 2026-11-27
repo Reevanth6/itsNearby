@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\ItsNearby.Infrastructure\ItsNearby.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\ItsNearby.Adapters\ItsNearby.Adapters.csproj" />
+    <ProjectReference Include="..\ItsNearby.Modules.Provider.Contracts\ItsNearby.Modules.Provider.Contracts.csproj" />
+  </ItemGroup>
+</Project>

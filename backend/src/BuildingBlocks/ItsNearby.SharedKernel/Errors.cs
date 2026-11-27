@@ -1,0 +1,37 @@
+namespace ItsNearby.SharedKernel;
+
+/// <summary>Stable error codes from 03 §4.2 (problem+json "code").</summary>
+public static class ErrorCodes
+{
+    public const string ValidationFailed = "validation_failed";
+    public const string InvalidCursor = "invalid_cursor";
+    public const string Unauthenticated = "unauthenticated";
+    public const string Forbidden = "forbidden";
+    public const string StepUpRequired = "step_up_required";
+    public const string OwnershipNotVerified = "ownership_not_verified";
+    public const string NotFound = "not_found";
+    public const string FeatureDisabled = "feature_disabled";
+    public const string Conflict = "conflict";
+    public const string IdempotencyKeyReused = "idempotency_key_reused";
+    public const string IdempotencyInProgress = "idempotency_in_progress";
+    public const string VersionConflict = "version_conflict";
+    public const string InvalidStateTransition = "invalid_state_transition";
+    public const string RateLimited = "rate_limited";
+    public const string DependencyUnavailable = "dependency_unavailable";
+    public const string InternalError = "internal_error";
+}
+
+public sealed record Error(string Code, string Message, int Status);
+
+public sealed class Result<T>
+{
+    private Result(T? value, Error? error) { Value = value; Error = error; }
+    public T? Value { get; }
+    public Error? Error { get; }
+    public bool IsSuccess => Error is null;
+    public static Result<T> Ok(T value) => new(value, null);
+    public static Result<T> Fail(Error error) => new(default, error);
+}
+
+/// <summary>Cursor page envelope (API-01.4).</summary>
+public sealed record Page<T>(IReadOnlyList<T> Items, string? NextCursor);

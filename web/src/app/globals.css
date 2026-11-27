@@ -1,0 +1,24 @@
+:root {
+  --bg: #ffffff;
+  --fg: #1a1a1a;
+  --muted: #5f6368;
+  --accent: #0b6e4f;
+  --card: #f5f7f6;
+  font-family: system-ui, "Noto Sans Kannada", sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #121212; --fg: #ececec; --muted: #a0a4a8; --accent: #4cc39a; --card: #1e1e1e; }
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); }
+main { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+a { color: var(--accent); }
+.search { display: flex; gap: 8px; margin: 24px 0; }
+.search input { flex: 1; padding: 12px; font-size: 16px; border: 1px solid var(--muted); border-radius: 8px; background: var(--bg); color: var(--fg); }
+.search button { padding: 12px 20px; font-size: 16px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; padding: 0; list-style: none; }
+.card { background: var(--card); padding: 16px; border-radius: 10px; }
+.muted { color: var(--muted); }
+header.top { display: flex; justify-content: space-between; align-items: center; }

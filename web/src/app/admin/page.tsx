@@ -1,0 +1,14 @@
+// Admin and moderator console (OPS-01, ARC-07.3). The API enforces roles; route gating here is only for UX.
+export default function AdminHome() {
+  return (
+    <main>
+      <h1>Admin console</h1>
+      <ul>
+        <li>Verification queue (claims)</li>
+        <li>Taxonomy management</li>
+        <li>Reports and moderation</li>
+        <li>Audit log</li>
+      </ul>
+    </main>
+  );
+}

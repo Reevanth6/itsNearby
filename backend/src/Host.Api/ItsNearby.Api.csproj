@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <UserSecretsId>itsnearby-api</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\BuildingBlocks\ItsNearby.Infrastructure\ItsNearby.Infrastructure.csproj" />
+    <ProjectReference Include="..\BuildingBlocks\ItsNearby.Adapters\ItsNearby.Adapters.csproj" />
+    <ProjectReference Include="..\Modules\Identity\ItsNearby.Modules.Identity\ItsNearby.Modules.Identity.csproj" />
+    <ProjectReference Include="..\Modules\Provider\ItsNearby.Modules.Provider\ItsNearby.Modules.Provider.csproj" />
+    <ProjectReference Include="..\Modules\Taxonomy\ItsNearby.Modules.Taxonomy\ItsNearby.Modules.Taxonomy.csproj" />
+    <ProjectReference Include="..\Modules\Catalog\ItsNearby.Modules.Catalog\ItsNearby.Modules.Catalog.csproj" />
+    <ProjectReference Include="..\Modules\Media\ItsNearby.Modules.Media\ItsNearby.Modules.Media.csproj" />
+    <ProjectReference Include="..\Modules\Search\ItsNearby.Modules.Search\ItsNearby.Modules.Search.csproj" />
+    <ProjectReference Include="..\Modules\Trust\ItsNearby.Modules.Trust\ItsNearby.Modules.Trust.csproj" />
+    <ProjectReference Include="..\Modules\Engagement\ItsNearby.Modules.Engagement\ItsNearby.Modules.Engagement.csproj" />
+    <ProjectReference Include="..\Modules\Notifications\ItsNearby.Modules.Notifications\ItsNearby.Modules.Notifications.csproj" />
+    <ProjectReference Include="..\Modules\Analytics\ItsNearby.Modules.Analytics\ItsNearby.Modules.Analytics.csproj" />
+    <ProjectReference Include="..\Modules\Entitlements\ItsNearby.Modules.Entitlements\ItsNearby.Modules.Entitlements.csproj" />
+    <ProjectReference Include="..\Modules\Admin\ItsNearby.Modules.Admin\ItsNearby.Modules.Admin.csproj" />
+    <ProjectReference Include="..\Modules\Billing\ItsNearby.Modules.Billing\ItsNearby.Modules.Billing.csproj" />
+  </ItemGroup>
+</Project>

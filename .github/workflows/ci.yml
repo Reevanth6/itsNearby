@@ -1,0 +1,62 @@
+# CI baseline (ARC-08.3). Later stages (integration via Testcontainers, OpenAPI diff, SAST,
+# migration compatibility, image build, staging deploy) are added as the code grows.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { global-json-file: backend/global.json }
+      - run: dotnet restore ItsNearby.slnx
+      - run: dotnet build ItsNearby.slnx --no-restore -c Release
+      - run: dotnet test ItsNearby.slnx --no-build -c Release
+
+  migrations:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env: { POSTGRES_DB: itsnearby, POSTGRES_USER: itsnearby, POSTGRES_PASSWORD: itsnearby }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U itsnearby" --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply migrations in order
+        env: { PGPASSWORD: itsnearby }
+        run: |
+          for f in $(ls infra/db/migrations/*.sql | sort); do
+            echo "Applying $f"
+            psql -h localhost -U itsnearby -d itsnearby -v ON_ERROR_STOP=1 -1 -f "$f"
+          done
+
+  web:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: web } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      # Switch to --frozen-lockfile once pnpm-lock.yaml is committed.
+      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm build
+
+  mobile:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: mobile } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable }
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
