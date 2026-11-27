@@ -35,6 +35,18 @@ Ship working, tested, traceable features across **backend, web, Android and iOS*
 | Mobile | `mobile/lib/core`, `mobile/lib/features/{customer,provider}` | Riverpod, Dio |
 | Performance | `perf/` | See "Performance testing" below |
 
+## Coding standards (readability first)
+
+All code follows **[references/coding-standards.md](references/coding-standards.md)**. The architect reviews every diff against it and cites rule IDs (`CS-xx`). The essentials:
+
+- **Names say what things are, in `ReqSec` domain language:** `pendingClaim`, `ExpireLiveStatusAsync`, never `data`, `obj`, `temp`, `x`.
+- **No abbreviations.** Booleans read as questions (`isVerifiedProvider`). Numbers carry units (`radiusKm`, `timeoutSeconds`).
+- **Small units:** ≤ 40 lines per function, nesting ≤ 3, return early, ≤ 4 parameters.
+- **No magic values:** constants or config. No dead or commented-out code. Never swallow exceptions.
+- **Comments explain why** and cite the requirement ID. `TODO(R1, ID-04): …`, never a bare `TODO`.
+- **Indentation:** 4 spaces for C#; 2 for TS, Dart, SQL, JSON and YAML. LF line endings, 120/100-column limits. `.editorconfig` sets this for your editor.
+- **Format before every commit:** `dotnet format backend/ItsNearby.slnx`, `pnpm lint --fix` (web), `dart format .` (mobile). Keep formatting-only changes out of feature diffs.
+
 ## Backend rules
 
 - **Module boundaries (ARC-02):** reference other modules only through `*.Contracts`. Never write another module's tables. Cross-module reads use `<schema>.v_public_*` views. The architecture tests must stay green.
@@ -103,6 +115,7 @@ Targets (NFR-01/02/13): search p95 ≤ 500 ms, other APIs p95 ≤ 300 ms, sugges
 ## Definition of done (every task)
 
 - [ ] Behaviour matches the acceptance criteria and requirement IDs (cited in code comments and the PR).
+- [ ] Code follows the coding standards (names, size, comments). Formatters run with no remaining diff.
 - [ ] Tests added/updated at the right layers. All suites pass locally.
 - [ ] API contract updated (OpenAPI), error codes from `03 §4.2`.
 - [ ] Observability: logs with correlation id, metrics for new hot paths.

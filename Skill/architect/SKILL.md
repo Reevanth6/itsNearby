@@ -67,6 +67,16 @@ Run on every change: a PR, a staged diff (`git diff --staged`) or a branch (`git
 - [ ] Indexes support the query (GIN/GiST/trigram as specified). No N+1. No unbounded queries (cursor pagination).
 - [ ] Optimistic concurrency (`version`/`If-Match`), idempotency where marked, `404` for cross-tenant.
 
+**Readability & coding standards** ([../developer/references/coding-standards.md](../developer/references/coding-standards.md); cite `CS-xx` in findings)
+- [ ] **Names** (CS-01..08): every new variable, parameter, method, type, file, table and column name tells a reader what it is without opening the implementation. Domain words from `ReqSec`. No abbreviations or single letters outside short lambdas. Booleans as `is/has/can`. Units in numeric names. `ReqSec/03` names used exactly.
+- [ ] **Structure** (CS-10..17): functions do one thing (≤ 40 lines), nesting ≤ 3 with early returns, ≤ 4 parameters, no magic values, no dead/commented-out code, no swallowed exceptions, no premature abstraction.
+- [ ] **Comments** (CS-20..23): explain *why*, cite requirement IDs on business rules, doc comments on public contracts, TODOs carry release + ID.
+- [ ] **Formatting** (CS-30..34): indentation 4 (C#) / 2 (TS, Dart, SQL, YAML, JSON), no tabs, line length within limits, LF, formatter already applied. No unrelated reformatting in the diff.
+- [ ] **Language idioms** (§2–§5): C# file-scoped namespaces, `…Async` + `CancellationToken`, sealed/records, no unexplained `!`. TS strict with no `any`, copy through `t()`. Dart `const`, one widget per file, no logic in widgets. SQL uppercase keywords, schema-qualified, no `SELECT *`.
+- [ ] **Tests** read as specifications: behaviour-named, Arrange/Act/Assert, requirement ID cited.
+- Read-aloud check: if you can't explain a block in one sentence from its names alone, flag it.
+- Severity mapping is in coding-standards §7. Standards issues alone are MAJOR/MINOR/NIT and do not REJECT, unless they hide a defect or make the diff unreviewable.
+
 **Quality**
 - [ ] Tests at the right layers. Failing test first for bug fixes. Coverage map row added/updated.
 - [ ] Provisional values in config/flags, not code.
@@ -87,7 +97,8 @@ Run on every change: a PR, a staged diff (`git diff --staged`) or a branch (`git
 Verdict: APPROVE | APPROVE WITH CHANGES | REJECT
 Summary: one paragraph
 Findings (most severe first):
-  [BLOCKER|MAJOR|MINOR|NIT] path:line: problem → required change   (ADR/ID)
+  [BLOCKER|MAJOR|MINOR|NIT] path:line: problem → required change   (ADR/ID or CS-xx)
+  e.g. [MINOR] Provider/Hours/HoursEndpoint.cs:42: `var d = …` → rename to `dayOfWeek` (CS-03)
 Follow-ups (non-blocking): …
 ```
 
