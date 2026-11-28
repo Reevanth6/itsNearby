@@ -9,7 +9,7 @@ class ProviderAccessNotifier extends Notifier<bool> {
   @override
   bool build() => false;
 
-  void update({required bool hasProviderAccess}) => state = hasProviderAccess;
+  void setHasProviderAccess(bool hasProviderAccess) => state = hasProviderAccess;
 }
 
 final hasProviderAccessProvider = NotifierProvider<ProviderAccessNotifier, bool>(
@@ -17,9 +17,16 @@ final hasProviderAccessProvider = NotifierProvider<ProviderAccessNotifier, bool>
 );
 
 /// Current mode. The app always starts as a customer; provider mode needs a provider role (ARC-07.7).
+/// This gate is UX only: the API enforces roles on every provider endpoint (ID-03).
 class AppModeNotifier extends Notifier<AppMode> {
   @override
-  AppMode build() => AppMode.customer;
+  AppMode build() {
+    // Losing the role (sign-out, role removed) drops the user back to customer mode.
+    ref.listen(hasProviderAccessProvider, (_, hasProviderAccess) {
+      if (!hasProviderAccess) state = AppMode.customer;
+    });
+    return AppMode.customer;
+  }
 
   /// Ignored without a provider role, so a stray tap or deep link can never open provider screens.
   void switchToProvider() {

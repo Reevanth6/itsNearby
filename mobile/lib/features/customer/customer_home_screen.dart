@@ -55,7 +55,16 @@ class CustomerHomeScreen extends ConsumerWidget {
                       ],
                     ),
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (_, _) => Text(strings.categoriesUnavailable),
+              // A button, not only pull-to-refresh: one tap must be enough to retry (WCAG 2.1 AA 2.5.1).
+              error: (_, _) => Row(
+                children: [
+                  Expanded(child: Text(strings.categoriesUnavailable)),
+                  TextButton(
+                    onPressed: () => ref.invalidate(categoriesProvider(languageCode)),
+                    child: Text(strings.tryAgain),
+                  ),
+                ],
+              ),
             ),
           ],
         ),

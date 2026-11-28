@@ -12,7 +12,7 @@ Last updated: 2026-11-28
 
 | Release | Target | Stories | Done | In progress | Pending |
 |---|---|---|---|---|---|
-| R0 MVP (web + Android) | 2027-01-01 | 45 | 0 | 3 (2 in test, 1 building) | 42 (1 blocked) |
+| R0 MVP (web + Android) | 2027-01-01 | 46 | 0 | 3 (2 in test, 1 building) | 43 (1 blocked) |
 | R1 | Jan 2027 | 7 | 0 | 0 | 7 |
 | R2 | Feb 2027 | 5 | 0 | 0 | 5 |
 | R3 | Mar 2027 | 5 | 0 | 0 | 5 |
@@ -43,7 +43,7 @@ Last updated: 2026-11-28
 | ST-002 | Local stack: `docker compose up`; migrations 0001–0006 apply cleanly; `/health/live` and `/health/ready` | ARC-09.3, ADR-11 | BLOCKED | | | Docker Desktop cannot start: WSL2 / Virtual Machine Platform not enabled (needs admin + restart, owner decision) |
 | ST-003 | Integration test harness (Testcontainers PostGIS) and k6 perf harness with history and compare script | 05 §3, developer perf reference | TODO | | | |
 | ST-004 | Web builds (Next.js), lint, Vitest with coverage gate, Playwright E2E harness | ARC-08.3 | IN_TEST | st-004-web-build, PR #2 | 37 unit/component tests, coverage **100 %** (lines 47/47, branches 20/20, functions 17/17); 6 Playwright E2E × desktop + mobile pass in CI | Next 15.1.6 → 15.5.29 and React 19.0 → 19.3.1 (security); PostCSS advisories fixed by override; BUG-001 fixed |
-| ST-005 | Android app builds (Flutter): analyzer, widget tests with coverage gate, integration_test harness | ARC-08.3 | IN_REVIEW | st-005-mobile-build | 22 widget/unit tests, coverage **100 %** (lines 91/91, branches 30/30); on-device smoke test on an Android emulator in CI | Flutter 3.50 `material_ui`/`cupertino_ui` split; Riverpod 3 Notifiers; android/ios projects generated; all UI strings EN+KN via ARB. App id `app.itsnearby.itsnearby` is a placeholder until the domain is final |
+| ST-005 | Android app builds (Flutter): analyzer, widget tests with coverage gate, integration_test harness | ARC-08.3 | IN_REVIEW | st-005-mobile-build | 30 widget/unit tests, coverage **100 %** (lines 91/91, branches 36/36); debug + release APK builds and an on-device smoke test on an Android emulator in CI | Flutter 3.50 `material_ui`/`cupertino_ui` split; Riverpod 3 Notifiers; android/ios projects generated; all UI strings EN+KN via ARB. App id `app.itsnearby.itsnearby` is a placeholder until the domain is final |
 | ST-006 | CI green on GitHub Actions for all jobs, with coverage and perf gates; branch protection on `main` | ARC-08.3 | TODO | | | Branch protection needs the owner's GitHub settings. Architect follow-up (ST-004): pin actions to commit SHAs; set artifact retention |
 
 ### Epic 1: Identity and accounts
@@ -124,6 +124,7 @@ Last updated: 2026-11-28
 | ST-084 | Staging on DigitalOcean via Terraform; deploy pipeline; rollback | ADR-04, devops | TODO | | | Needs owner's DO account. Architect follow-up (ST-001): configure trusted proxies and `CF-Connecting-IP` so per-IP rate limits work behind the load balancer |
 | ST-085 | R0 regression: E2E suite, security review, perf/relevance sign-off; update launch tracker | 05 §11 | TODO | | | |
 | ST-086 | Remove the R0 "list and map" wording (ADR-13); align docs on the 8 value conflicts (live-status TTL, free branches, review photos, import size, AI confidence, freshness, guest reports) | ADR-13, decision log | TODO | | | Awaiting owner answer. Build uses the recommended values as config until then |
+| ST-087 | Store release setup: final application ID (from the owned domain), upload keystore in CI secrets, release signing, Play internal track | ADR-01, launch-readiness D-items | TODO | | | App ID is permanent after the first Play upload; needs the domain decision (OD-01) |
 
 ## Later releases (each expanded into stories when it starts)
 

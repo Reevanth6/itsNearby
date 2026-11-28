@@ -1,4 +1,5 @@
-// Fails when line or branch coverage in coverage/lcov.info is below the threshold.
+// Fails when line or branch coverage in coverage/lcov.info is below the threshold, or when a file
+// under lib/ is missing from the report (no test loads it, so lcov never sees it).
 // Owner rule (2026-11-28): 100 %. Generated localization code is excluded (mobile/coverage-exclusions.md).
 //
 // Usage: flutter test --coverage --branch-coverage && dart run tool/coverage_gate.dart [threshold]
@@ -14,39 +15,23 @@ void main(List<String> arguments) {
     exit(2);
   }
 
-  final totals = _CoverageTotals();
-  final uncovered = <String>[];
-  String? currentFile;
-  var isExcluded = false;
-
-  for (final line in report.readAsLinesSync()) {
-    if (line.startsWith('SF:')) {
-      currentFile = line.substring(3).replaceAll(r'\', '/');
-      isExcluded = _excludedPathFragments.any(currentFile.contains);
-    } else if (isExcluded) {
-      continue;
-    } else if (line.startsWith('DA:')) {
-      final parts = line.substring(3).split(',');
-      final isHit = int.parse(parts[1]) > 0;
-      totals.addLine(isHit: isHit);
-      if (!isHit) uncovered.add('$currentFile:${parts[0]}');
-    } else if (line.startsWith('BRDA:')) {
-      final parts = line.substring(5).split(',');
-      final isHit = parts[3] != '-' && int.parse(parts[3]) > 0;
-      totals.addBranch(isHit: isHit);
-      if (!isHit) uncovered.add('$currentFile:${parts[0]} (branch)');
-    }
-  }
+  final totals = _readTotals(report);
+  final unreportedFiles = _sourceFiles().difference(totals.reportedFiles);
 
   stdout
     ..writeln('Lines covered:    ${totals.coveredLines} / ${totals.totalLines}')
     ..writeln('Branches covered: ${totals.coveredBranches} / ${totals.totalBranches}');
-  for (final location in uncovered) {
+  for (final location in totals.uncovered) {
     stdout.writeln('  not covered: $location');
+  }
+  for (final file in unreportedFiles) {
+    stdout.writeln('  not loaded by any test: $file');
   }
 
   final isBelowGate =
-      totals.linePercent < thresholdPercent || totals.branchPercent < thresholdPercent;
+      unreportedFiles.isNotEmpty ||
+      totals.linePercent < thresholdPercent ||
+      totals.branchPercent < thresholdPercent;
   if (isBelowGate) {
     stderr.writeln('Coverage gate FAILED (threshold $thresholdPercent %).');
     exit(1);
@@ -54,20 +39,67 @@ void main(List<String> arguments) {
   stdout.writeln('Coverage gate passed (threshold $thresholdPercent %).');
 }
 
+bool _isExcluded(String path) => _excludedPathFragments.any(path.contains);
+
+String _normalise(String path) => path.replaceAll(r'\', '/');
+
+/// Every Dart file under lib/ that must appear in the report.
+Set<String> _sourceFiles() =>
+    Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .map((file) => _normalise(file.path))
+        .where((path) => path.endsWith('.dart') && !_isExcluded(path))
+        .toSet();
+
+_CoverageTotals _readTotals(File report) {
+  final totals = _CoverageTotals();
+  String? currentFile;
+  var isExcluded = false;
+
+  for (final line in report.readAsLinesSync()) {
+    if (line.startsWith('SF:')) {
+      currentFile = _normalise(line.substring(3));
+      isExcluded = _isExcluded(currentFile);
+      if (!isExcluded) totals.reportedFiles.add(currentFile);
+    } else if (isExcluded) {
+      continue;
+    } else if (line.startsWith('DA:')) {
+      final parts = line.substring(3).split(',');
+      totals.addLine(location: '$currentFile:${parts[0]}', isHit: int.parse(parts[1]) > 0);
+    } else if (line.startsWith('BRDA:')) {
+      final parts = line.substring(5).split(',');
+      final isHit = parts[3] != '-' && int.parse(parts[3]) > 0;
+      totals.addBranch(location: '$currentFile:${parts[0]} (branch)', isHit: isHit);
+    }
+  }
+  return totals;
+}
+
 class _CoverageTotals {
+  final Set<String> reportedFiles = {};
+  final List<String> uncovered = [];
   int totalLines = 0;
   int coveredLines = 0;
   int totalBranches = 0;
   int coveredBranches = 0;
 
-  void addLine({required bool isHit}) {
+  void addLine({required String location, required bool isHit}) {
     totalLines++;
-    if (isHit) coveredLines++;
+    if (isHit) {
+      coveredLines++;
+    } else {
+      uncovered.add(location);
+    }
   }
 
-  void addBranch({required bool isHit}) {
+  void addBranch({required String location, required bool isHit}) {
     totalBranches++;
-    if (isHit) coveredBranches++;
+    if (isHit) {
+      coveredBranches++;
+    } else {
+      uncovered.add(location);
+    }
   }
 
   // Exact ratios: 99.99 % must not pass a 100 % gate. No lines or branches counts as fully covered.

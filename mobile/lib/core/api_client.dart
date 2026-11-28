@@ -1,12 +1,27 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+/// Local-development API, reached from the Android emulator through 10.0.2.2.
+const developmentApiBaseUrl = 'http://10.0.2.2:5080';
+
 /// API base URL, set at build time with `--dart-define=API_BASE_URL=...`.
-/// The default reaches the developer machine from the Android emulator (10.0.2.2).
-const apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://10.0.2.2:5080');
+const apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: developmentApiBaseUrl);
 
 const _connectTimeout = Duration(seconds: 5);
 const _receiveTimeout = Duration(seconds: 10);
+
+/// Release builds must name their API; otherwise they would silently call a developer machine
+/// (architect review ST-005, CS-17).
+void ensureReleaseConfiguration({required bool isReleaseBuild, String baseUrl = apiBaseUrl}) {
+  if (isReleaseBuild && baseUrl == developmentApiBaseUrl) {
+    throw StateError('Release build without --dart-define=API_BASE_URL=https://...');
+  }
+}
+
+/// Riverpod 3 retries failing providers automatically. Cap it so a dead API shows the error state
+/// within a few seconds instead of a long spinner: 2 retries, after 1 s and 2 s.
+Duration? appRetryPolicy(int retryCount, Object error) =>
+    retryCount < 2 ? Duration(seconds: retryCount + 1) : null;
 
 final dioProvider = Provider<Dio>((ref) {
   return Dio(

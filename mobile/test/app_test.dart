@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:itsnearby/core/api_client.dart';
 import 'package:itsnearby/features/customer/customer_home_screen.dart';
 import 'package:itsnearby/main.dart' as app;
 import 'package:material_ui/material_ui.dart';
@@ -19,7 +20,7 @@ void main() {
     expect(materialApp.darkTheme?.brightness, Brightness.dark);
   });
 
-  testWidgets('app title is localized', (tester) async {
+  testWidgets('window title comes from the localization bundle', (tester) async {
     final container = testContainer(FakeHttpAdapter());
     addTearDown(container.dispose);
 
@@ -28,10 +29,16 @@ void main() {
     expect(tester.widget<Title>(find.byType(Title)).title, 'itsNearby');
   });
 
-  test('the app starts inside a Riverpod scope', () {
-    final root = app.itsNearbyRoot();
+  test('the app starts inside a Riverpod scope with the app retry policy', () {
+    final root = app.itsNearbyRoot(isReleaseBuild: false);
 
     expect(root, isA<ProviderScope>());
-    expect((root as ProviderScope).child, isA<app.ItsNearbyApp>());
+    final scope = root as ProviderScope;
+    expect(scope.child, isA<app.ItsNearbyApp>());
+    expect(scope.retry, same(appRetryPolicy));
+  });
+
+  test('a release build without an API URL does not start', () {
+    expect(() => app.itsNearbyRoot(isReleaseBuild: true), throwsStateError);
   });
 }

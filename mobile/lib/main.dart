@@ -1,8 +1,10 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'core/api_client.dart';
 import 'core/app_mode.dart';
 import 'features/customer/customer_home_screen.dart';
 import 'features/provider/provider_home_screen.dart';
@@ -12,10 +14,14 @@ import 'l10n/generated/app_localizations.dart';
 const brandSeedColor = Color(0xFF0B6E4F);
 
 // Entry point only; the root it starts is tested via itsNearbyRoot() (mobile/coverage-exclusions.md).
-void main() => runApp(itsNearbyRoot()); // coverage:ignore-line
+void main() => runApp(itsNearbyRoot(isReleaseBuild: kReleaseMode)); // coverage:ignore-line
 
-/// The widget tree the app starts with: Riverpod scope around the app.
-Widget itsNearbyRoot() => const ProviderScope(child: ItsNearbyApp());
+/// The widget tree the app starts with: Riverpod scope (with the app retry policy) around the app.
+/// Refuses to start a release build that has no API configured.
+Widget itsNearbyRoot({required bool isReleaseBuild}) {
+  ensureReleaseConfiguration(isReleaseBuild: isReleaseBuild);
+  return const ProviderScope(retry: appRetryPolicy, child: ItsNearbyApp());
+}
 
 class ItsNearbyApp extends ConsumerWidget {
   const ItsNearbyApp({super.key, this.locale});

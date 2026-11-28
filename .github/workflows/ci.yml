@@ -97,6 +97,8 @@ jobs:
       - run: flutter test --coverage --branch-coverage
       - run: dart run tool/coverage_gate.dart
       - run: flutter build apk --debug
+      # Release build too: release-only problems (like a missing INTERNET permission) must fail here.
+      - run: flutter build apk --release --dart-define=API_BASE_URL=https://api.staging.itsnearby.example
       - name: Upload mobile reports
         if: always()
         uses: actions/upload-artifact@v4

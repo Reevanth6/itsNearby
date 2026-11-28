@@ -40,13 +40,14 @@ class FakeHttpAdapter implements HttpClientAdapter {
 Dio fakeDio(FakeHttpAdapter adapter) =>
     Dio(BaseOptions(baseUrl: 'http://api.test'))..httpClientAdapter = adapter;
 
-/// A container wired to the fake API, with Riverpod's automatic retry off so failures are deterministic.
+/// A container wired to the fake API. It uses the same retry policy the app ships with, so error
+/// paths are tested the way users experience them (architect review ST-005).
 ProviderContainer testContainer(FakeHttpAdapter adapter, {bool hasProviderAccess = false}) {
   final container = ProviderContainer(
     overrides: [dioProvider.overrideWithValue(fakeDio(adapter))],
-    retry: (_, _) => null,
+    retry: appRetryPolicy,
   );
-  container.read(hasProviderAccessProvider.notifier).update(hasProviderAccess: hasProviderAccess);
+  container.read(hasProviderAccessProvider.notifier).setHasProviderAccess(hasProviderAccess);
   return container;
 }
 
