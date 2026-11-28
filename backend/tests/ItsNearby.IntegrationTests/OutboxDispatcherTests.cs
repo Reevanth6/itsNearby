@@ -200,9 +200,22 @@ public sealed class OutboxDispatcherTests(PostgresFixture database)
 
         await dispatcher.StartAsync(CancellationToken.None);
         await handler.WaitForFirstEventAsync(TimeSpan.FromSeconds(20));
+        // Wait for the cycle to commit, not just for the handler call, so a full cycle completes before stopping.
+        var publishedAt = await WaitUntilPublishedAsync(eventId, TimeSpan.FromSeconds(20));
         await dispatcher.StopAsync(CancellationToken.None);
 
         Assert.Contains(eventId, handler.ReceivedEventIds);
+        Assert.NotNull(publishedAt);
+        Assert.True(dispatcher.ExecuteTask!.IsCompletedSuccessfully);
+    }
+
+    private async Task<DateTime?> WaitUntilPublishedAsync(Guid eventId, TimeSpan timeout)
+    {
+        var deadline = DateTime.UtcNow + timeout;
+        DateTime? publishedAt;
+        while ((publishedAt = await ReadPublishedAtAsync(eventId)) is null && DateTime.UtcNow < deadline)
+            await Task.Delay(TimeSpan.FromMilliseconds(100));
+        return publishedAt;
     }
 
     [Fact]
