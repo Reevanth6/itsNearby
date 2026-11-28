@@ -8,14 +8,18 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const categories = await getCategories(locale);
+  const switchLocale = otherLocale(locale);
 
   return (
     <main>
       <header className="top">
         <strong>{t(locale, "app.name")}</strong>
         <nav>
-          <Link href={`/${otherLocale(locale)}`}>{t(locale, "nav.otherLanguage")}</Link> ·{" "}
-          <Link href="/provider">{t(locale, "nav.provider")}</Link>
+          {/* The label is written in the other language, so mark it (WCAG 2.1 AA 3.1.2). */}
+          <Link href={`/${switchLocale}`} lang={switchLocale} hrefLang={switchLocale}>
+            {t(locale, "nav.otherLanguage")}
+          </Link>{" "}
+          · <Link href="/provider">{t(locale, "nav.provider")}</Link>
         </nav>
       </header>
 

@@ -42,10 +42,12 @@ describe("api client", () => {
     });
   });
 
-  it("returns no categories when the API answers with an error status", async () => {
+  it("returns no categories and logs the status when the API answers with an error", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("down", { status: 503 })));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
 
     expect(await getCategories("en")).toEqual([]);
+    expect(warn).toHaveBeenCalledWith("Category request failed", 503);
   });
 
   it("returns no categories and logs a warning when the API is unreachable", async () => {

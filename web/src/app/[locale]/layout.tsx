@@ -8,6 +8,9 @@ type LocaleLayoutProps = {
   params: Promise<{ locale: string }>;
 };
 
+// Only /en and /kn exist: any other locale is a 404 at the router, before layout code runs.
+export const dynamicParams = false;
+
 // Pre-render both language trees (ARC-07.1).
 export function generateStaticParams() {
   return locales.map((locale) => ({ locale }));

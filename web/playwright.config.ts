@@ -19,7 +19,7 @@ export default defineConfig({
     { name: "mobile", use: { ...devices["Pixel 7"] } },
   ],
   webServer: {
-    command: `pnpm start -p ${port}`,
+    command: `pnpm exec next start -p ${port}`,
     url: `http://localhost:${port}/en`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

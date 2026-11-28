@@ -23,7 +23,10 @@ export async function getCategories(lang: string): Promise<Category[]> {
     const response = await fetch(`${apiBaseUrl()}/v1/categories?lang=${encodeURIComponent(lang)}`, {
       next: { revalidate: CATEGORY_REVALIDATE_SECONDS },
     });
-    if (!response.ok) return [];
+    if (!response.ok) {
+      console.warn("Category request failed", response.status);
+      return [];
+    }
     const body = (await response.json()) as { items: Category[] };
     return body.items;
   } catch (error) {

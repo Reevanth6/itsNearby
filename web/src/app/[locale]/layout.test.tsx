@@ -1,6 +1,7 @@
 import { isValidElement, type ReactElement } from "react";
 import { describe, expect, it } from "vitest";
-import LocaleLayout, { generateMetadata, generateStaticParams } from "./layout";
+import { expectNotFound } from "@/test/expect-not-found";
+import LocaleLayout, { dynamicParams, generateMetadata, generateStaticParams } from "./layout";
 
 // Root layouts render <html>, which cannot be mounted inside a test container, so the returned
 // element is inspected directly.
@@ -23,11 +24,12 @@ describe("customer root layout", () => {
   });
 
   it("returns 404 for an unsupported locale", async () => {
-    await expect(renderLayout("fr")).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
+    await expectNotFound(renderLayout("fr"));
   });
 
-  it("pre-renders both language trees", () => {
+  it("pre-renders both language trees and rejects any other locale at the router", () => {
     expect(generateStaticParams()).toEqual([{ locale: "en" }, { locale: "kn" }]);
+    expect(dynamicParams).toBe(false);
   });
 
   it("uses translated title and description", async () => {

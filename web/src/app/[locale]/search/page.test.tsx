@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { expectNotFound } from "@/test/expect-not-found";
 import Search from "./page";
 
 async function renderSearch(locale: string, q?: string) {
@@ -31,8 +32,8 @@ describe("search page shell (SCR-WC, ADR-13 list only)", () => {
   });
 
   it("returns 404 for an unsupported locale", async () => {
-    await expect(
+    await expectNotFound(
       Search({ params: Promise.resolve({ locale: "fr" }), searchParams: Promise.resolve({}) }),
-    ).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
+    );
   });
 });

@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { Category } from "@/lib/api";
+import { expectNotFound } from "@/test/expect-not-found";
 import Home from "./page";
 
 const getCategories = vi.hoisted(() => vi.fn<(lang: string) => Promise<Category[]>>());
@@ -45,7 +46,11 @@ describe("customer home (SCR-WC, D009)", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
       "ಬೆಂಗಳೂರಿನಲ್ಲಿ ನಿಮ್ಮ ಹತ್ತಿರದ ಉತ್ಪನ್ನಗಳು, ಅಂಗಡಿಗಳು ಮತ್ತು ಸೇವೆಗಳನ್ನು ಹುಡುಕಿ",
     );
-    expect(screen.getByRole("link", { name: "English" })).toHaveAttribute("href", "/en");
+    const languageSwitch = screen.getByRole("link", { name: "English" });
+    expect(languageSwitch).toHaveAttribute("href", "/en");
+    // WCAG 2.1 AA 3.1.2: the English label on a Kannada page is marked as English.
+    expect(languageSwitch).toHaveAttribute("lang", "en");
+    expect(languageSwitch).toHaveAttribute("hreflang", "en");
     expect(screen.getByRole("link", { name: "ವ್ಯಾಪಾರಗಳಿಗಾಗಿ" })).toHaveAttribute("href", "/provider");
   });
 
@@ -59,9 +64,7 @@ describe("customer home (SCR-WC, D009)", () => {
   });
 
   it("returns 404 for an unsupported locale without calling the API", async () => {
-    await expect(Home({ params: Promise.resolve({ locale: "fr" }) })).rejects.toThrow(
-      "NEXT_HTTP_ERROR_FALLBACK;404",
-    );
+    await expectNotFound(Home({ params: Promise.resolve({ locale: "fr" }) }));
     expect(getCategories).not.toHaveBeenCalled();
   });
 });
