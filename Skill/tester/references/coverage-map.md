@@ -11,8 +11,8 @@
 | ID | Behaviour | Release | Build | Test | Automation | Notes |
 |---|---|---|---|---|---|---|
 | ARC-09.3 | `/health/live` returns live; `/health/ready` returns ready with migration count, 503 when DB down | R0 | BUILT | AUTO_PASS | `ApiTests/PipelineTests`, `IntegrationTests/ApiDatabaseTests` | |
-| API-20.6 | `GET /v1/categories?lang=en|kn` returns active root categories (and children via `parentId`) | R0 | BUILT | RETEST | `IntegrationTests/ApiDatabaseTests` | Seeded 4 roots + 5 children |
-| API-20.7 | `GET /v1/localities?q=` matches EN, KN, aliases and typos (trigram); ≤ 20 results | R0 | BUILT | RETEST | `IntegrationTests/ApiDatabaseTests` | Manual: try `kora`, `kormangala`, `ಜಯನಗರ` |
+| API-20.6 | `GET /v1/categories?lang=en|kn` returns active root categories (and children via `parentId`) | R0 | BUILT | AUTO_PASS | `IntegrationTests/ApiDatabaseTests` | Seeded 4 roots + 5 children |
+| API-20.7 | `GET /v1/localities?q=` matches EN, KN, aliases and typos (trigram); ≤ 20 results | R0 | BUILT | AUTO_PASS | `IntegrationTests/ApiDatabaseTests` | Manual: try `kora`, `kormangala`, `ಜಯನಗರ` |
 | ARC-03.1 | `X-Correlation-Id` echoed; generated when absent; kept on 500 responses | R0 | BUILT | AUTO_PASS | `UnitTests/WebInfrastructureTests`, `ApiTests/PipelineTests` | Fixed in ST-001: was lost on 500s |
 | 03 §4.2 | Unhandled errors return problem+json `internal_error` with correlationId, no details outside Development | R0 | BUILT | AUTO_PASS | `UnitTests/WebInfrastructureTests`, `ApiTests/PipelineTests` | |
 | 03 §4.3 | Guest rate limit → `429 rate_limited` + `Retry-After`; limits from config, invalid config stops startup | R0 | PARTIAL | AUTO_PASS | `ApiTests/PipelineTests` | In-memory per IP; Valkey and trusted proxies before staging |
@@ -21,8 +21,8 @@
 | — | Dev OTP inbox `/dev/otp-inbox` only in Development | R0 | BUILT | AUTO_PASS | `ApiTests/PipelineTests` | 404 in staging/prod |
 | ARC-02.1 | Module boundary + search ⟂ entitlements/billing architecture tests | R0 | BUILT | AUTO_PASS | `backend/tests/ItsNearby.ArchitectureTests` | |
 | SRCH-05.1, LOC-05.1, SRCH-04.1 | Search contract shape: no price/stock/model, no coordinates/address, no plan/payment input | R0 | PARTIAL | AUTO_PASS | `ArchitectureTests/SearchContractTests` | Contract only; search itself is ST-032 |
-| ARC-08.4 | Migrations apply once, in order, idempotently; required extensions present | R0 | BUILT | RETEST | `IntegrationTests/MigrationTests` | |
-| ARC-04.1, 04.3–04.5 | Outbox: write in caller's transaction; dispatch once per consumer; failed handler retried with backoff; succeeded handlers not repeated; handler timeout = failed attempt; dead letter after 10; worker survives DB outage | R0 | BUILT | RETEST | `IntegrationTests/OutboxDispatcherTests` | Fixed in ST-001 review: failed events were silently dropped |
+| ARC-08.4 | Migrations apply once, in order, idempotently; required extensions present | R0 | BUILT | AUTO_PASS | `IntegrationTests/MigrationTests` | |
+| ARC-04.1, 04.3–04.5 | Outbox: write in caller's transaction; dispatch once per consumer; failed handler retried with backoff; succeeded handlers not repeated; handler timeout = failed attempt; dead letter after 10; worker survives DB outage | R0 | BUILT | AUTO_PASS | `IntegrationTests/OutboxDispatcherTests` | Fixed in ST-001 review: failed events were silently dropped |
 | ARC-07.1 | Web `/` redirects to `/en` (or `/kn` by Accept-Language); `/kn` renders Kannada | R0 | PARTIAL | NONE | — | Home + search shell only |
 | ARC-07.7 | Mobile starts in Customer mode; Provider switch hidden without a provider role | R0 | PARTIAL | NONE | `mobile/test/app_mode_test.dart` | |
 
