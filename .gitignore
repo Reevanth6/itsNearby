@@ -18,6 +18,9 @@ node_modules/
 out/
 *.tsbuildinfo
 next-env.d.ts
+web/coverage/
+web/playwright-report/
+web/test-results/
 
 # Flutter / Dart
 mobile/.dart_tool/

@@ -1,0 +1,45 @@
+import { isValidElement, type ReactElement } from "react";
+import { describe, expect, it } from "vitest";
+import LocaleLayout, { generateMetadata, generateStaticParams } from "./layout";
+
+// Root layouts render <html>, which cannot be mounted inside a test container, so the returned
+// element is inspected directly.
+async function renderLayout(locale: string): Promise<ReactElement<{ lang: string }>> {
+  const element = await LocaleLayout({
+    children: <p>page</p>,
+    params: Promise.resolve({ locale }),
+  });
+  if (!isValidElement(element)) throw new Error("layout did not return an element");
+  return element as ReactElement<{ lang: string }>;
+}
+
+describe("customer root layout", () => {
+  it.each(["en", "kn"])("sets the page language to the route locale (%s)", async (locale) => {
+    // BUG-001 regression, WCAG 2.1 AA 3.1.1
+    const html = await renderLayout(locale);
+
+    expect(html.type).toBe("html");
+    expect(html.props.lang).toBe(locale);
+  });
+
+  it("returns 404 for an unsupported locale", async () => {
+    await expect(renderLayout("fr")).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
+  });
+
+  it("pre-renders both language trees", () => {
+    expect(generateStaticParams()).toEqual([{ locale: "en" }, { locale: "kn" }]);
+  });
+
+  it("uses translated title and description", async () => {
+    const metadata = await generateMetadata({ params: Promise.resolve({ locale: "kn" }) });
+
+    expect(metadata.title).toBe("itsNearby");
+    expect(metadata.description).toBe("ಬೆಂಗಳೂರಿನಲ್ಲಿ ನಿಮ್ಮ ಹತ್ತಿರದ ಉತ್ಪನ್ನಗಳು, ಅಂಗಡಿಗಳು ಮತ್ತು ಸೇವೆಗಳನ್ನು ಹುಡುಕಿ");
+  });
+
+  it("falls back to English metadata for an unsupported locale", async () => {
+    const metadata = await generateMetadata({ params: Promise.resolve({ locale: "fr" }) });
+
+    expect(metadata.description).toBe("Find products, shops and services near you in Bengaluru");
+  });
+});

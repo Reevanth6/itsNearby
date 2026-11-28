@@ -1,5 +1,8 @@
 // Thin API client. Replaced by a client generated from /openapi/v1.json in CI (ARC-07.4).
-const BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:5080";
+export const DEFAULT_API_BASE_URL = "http://localhost:5080";
+
+// Category list changes rarely; cache it on the server for 5 minutes (03 API-20.6).
+const CATEGORY_REVALIDATE_SECONDS = 300;
 
 export type Category = {
   id: string;
@@ -11,13 +14,21 @@ export type Category = {
   iconUrl: string | null;
 };
 
+export function apiBaseUrl(): string {
+  return process.env.NEXT_PUBLIC_API_BASE_URL ?? DEFAULT_API_BASE_URL;
+}
+
 export async function getCategories(lang: string): Promise<Category[]> {
   try {
-    const res = await fetch(`${BASE}/v1/categories?lang=${lang}`, { next: { revalidate: 300 } });
-    if (!res.ok) return [];
-    const body = (await res.json()) as { items: Category[] };
+    const response = await fetch(`${apiBaseUrl()}/v1/categories?lang=${encodeURIComponent(lang)}`, {
+      next: { revalidate: CATEGORY_REVALIDATE_SECONDS },
+    });
+    if (!response.ok) return [];
+    const body = (await response.json()) as { items: Category[] };
     return body.items;
-  } catch {
-    return []; // API not running: render the empty state rather than failing the page.
+  } catch (error) {
+    // API unreachable: render the empty state instead of failing the page, but leave a trace.
+    console.warn("Category request failed", error);
+    return [];
   }
 }
