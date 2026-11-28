@@ -30,10 +30,10 @@ Make the product easy and trustworthy for everyone in Bengaluru, in **English an
 - [ ] Location permission is asked only after the user taps "Use my location", with a clear manual alternative.
 
 **Discovery UX**
-- [ ] Unified home: search first, then category shortcuts (D009). List-first with a map toggle that preserves state (D019, SRCH-06.1).
+- [ ] Unified home: search first, then category shortcuts (D009). Results are a list only, with no map, pins or "Pick on map" (ADR-13). The list state is preserved on Back (SRCH-06.1).
 - [ ] Radius expansion banner ("Showing results within 10 km") with an editable chip (LOC-03).
 - [ ] A location parsed from the query with low confidence is offered as "Did you mean Whitefield?", never applied silently (SRCH-03.1).
-- [ ] Call and Directions are prominent and work for guests (D011).
+- [ ] Call and Directions are prominent. For guests they read "Sign in to call / get directions", open OTP sign-in, then complete the action with state preserved. No phone number is ever shown to guests (ADR-12).
 
 ## Localization rules (D013, NFR-11.4)
 

@@ -53,6 +53,7 @@ Protect users, providers and the platform's trust promises. No private address l
 - **Deletion = anonymisation:** phone replaced with a marker, name nulled, reviews kept as "Former user", locations/history/alerts hard-deleted (DB-01.4).
 - **Analytics:** aggregates only, with k-anonymity suppression for low samples (ANA, J09).
 - **Data residency:** India region (DigitalOcean BLR1).
+- **Legal compliance (05 §4.1):** published Grievance Officer + grievance queue with SLAs (LEG-01); 18+ confirmation, with under-18s guest-only (LEG-02); breach runbook and notification of the Data Protection Board and users (LEG-03); versioned EN/KN Privacy Notice and Terms (LEG-04); open items in LEG-05.
 - Legal/privacy sign-off is a **launch go/no-go item** (NFR-14).
 
 ## Outputs

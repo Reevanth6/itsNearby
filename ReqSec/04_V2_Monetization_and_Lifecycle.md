@@ -36,6 +36,8 @@ Conventions
 | D036 | Provider account closure separate from business closure | V2-LIF-01 | V2-J5 | Identity, Provider, Lifecycle |
 | D037 | Unmanaged listings remain discoverable with stale safeguards and reclaim | V2-LIF-02..04 | V2-J5 | Provider, Catalog, Search |
 | D038 (REVISED) | Existing verified owner approval required for transfer; support handles exceptions | V2-OWN-01..04, V2-AUD-01 | V2-J6, V2-J7 | Ownership, Admin & Audit |
+| D039 (approved 2026-11-28, product owner) | **Hybrid model:** an optional **monthly plan** on top of usage-based credits. FREE stays permanent. The plan gives higher limits and monthly allowances; usage beyond them is paid in credits (D032 still applies) | V2-SUB-01..07 | V2-J8 | Entitlements, Billing, Payments |
+| D040 (approved 2026-11-28, product owner) | **Provider coupons** with **unique single-use codes generated in batches**. Benefits can be credits or features/plan; **any verified business** may redeem. **Customer-side coupons are out of scope** (D001) | V2-CPN-01..10 | V2-J9 | Billing, Entitlements, Admin |
 
 Change control note: the original D038 (evidence-based verification + manual dispute by default) is **cancelled**. Any implementation of a "claimant proves ownership, then takes over without owner approval" path outside the support-exception workflow is a defect.
 
@@ -52,6 +54,8 @@ Change control note: the original D038 (evidence-based verification + manual dis
 | V2-OI-07 Approval timeout, reauth, exception evidence | V2 §12, OD-09, A-02 | Owner approval window 7 days; reauth = fresh OTP within last 5 minutes; exception evidence = §11.3 list; 2-person review. |
 | V2-OI-08 Retention periods | V2 §12, OD-11, A-10 | See doc 05 §4 retention table (financial records 8 years provisional). |
 | V2-OI-09 Support SLAs/staffing | V2 §12 | Exception case first response 2 business days; decision 15 business days. |
+| V2-OI-10 Plan catalog and prices (D039) | 2026-11-28 | One paid plan `PRO` at ₹499/month + GST; limits and allowances in §18.3; grace 3 days; cancellation at period end with no partial refund. All PROVISIONAL and admin-configurable |
+| V2-OI-11 Coupon limits and legal treatment (D040) | 2026-11-28 | ≤ 10,000 codes per batch, ≤ 100,000 per campaign; campaign ≤ 12 months; trial ≤ 90 days; discount ≤ 12 billing periods. GST on discounted plan price and accounting of promotional credits need **legal/CA sign-off** before money-related benefits go live |
 | Legal / GST / stored-value classification | V2 §9 | **Launch blocker**: real-money wallet flag `wallet.live_payments` must stay OFF until sign-off recorded (§15). |
 
 ## 3. Premium feature catalog and price versions (V2-MON-01)
@@ -403,6 +407,8 @@ Audit tables append-only; retention per doc 05 §4; viewing audit itself is audi
 | `ownership.transfer_v2` | off | owner-approval transfer |
 | `ownership.support_exception` | off | exception path |
 | `billing.sponsored` | off | sponsored cards |
+| `billing.subscriptions` | off | monthly plan purchase, renewal, cancellation (§18) |
+| `billing.coupons` | off | coupon campaigns, generation and redemption (§19). Benefits that involve money (credits, plan discount) also need `wallet.live_payments` |
 
 Flags evaluated server-side; flag off → endpoints return 404 `feature.disabled`; flags never change V1 behaviour.
 
@@ -431,6 +437,10 @@ Flags evaluated server-side; flag off → endpoints return 404 `feature.disabled
 | POST /v2/ownership-transfers/{id}/support-exception | claimant | |
 | POST /v2/accounts/closure-requests | self + step-up | |
 | POST /v2/payments/webhooks/{gateway} | gateway (signature) | not user-auth |
+| GET /v2/provider/plans; GET /v2/provider/subscription | owner/staff, `billing.view` | §18 |
+| POST /v2/provider/subscription; POST …/subscription/cancel; POST …/subscription/resume | owner, `billing.manage` + step-up | Idempotency-Key required; §18 |
+| POST /v2/provider/coupons/preview; POST /v2/provider/coupons/redeem | owner, `billing.manage` | Idempotency-Key on redeem; rate-limited; §19 |
+| /v2/admin/coupon-campaigns (CRUD, activate, pause, end), …/{id}/batches (generate, export once), /v2/admin/coupon-codes/{id}/revoke | BILLING_ADMIN (+ second approver), step-up | audited; §19 |
 
 Every endpoint: business-scope authorization (BOLA checks), rate limiting, audit, problem+json errors.
 
@@ -481,4 +491,132 @@ Scenario: Last owner closes account
   When U's closure completes
   Then B.management_state = Unmanaged and B.operation_state is unchanged
   And B's stock statuses show "not recently confirmed"
+```
+
+## 18. Subscription plans (D039, V2-SUB-01..07)
+
+Approved 2026-11-28 by the product owner. The model is a **hybrid**: an optional monthly plan **plus** usage-based credits.
+- **FREE** is permanent and never degraded (INV-01).
+- A paid plan gives **higher limits** and **monthly allowances** on billable operations.
+- Anything used beyond the plan is paid in credits (D032).
+
+### 18.1 Requirements
+
+| ID | Requirement | Acceptance |
+|---|---|---|
+| V2-SUB-01 | **Plan catalog.** Admin-managed plans (`entitle.plans`): `code` (immutable), name EN/KN, description, `is_public`, status `DRAFT/ACTIVE/RETIRED`. FREE is the default and costs ₹0. Prices are **versioned** like V2-MON-01 (`billing.plan_prices`): `price_inr` per month, `effective_from/to`, immutable once in effect, and exactly one active version at any time. A price increase needs 30 days' notice to subscribers (V2-MON-01.5). | Given an increase effective in < 30 days, when saved without an override reason, then it is rejected. |
+| V2-SUB-02 | **What a plan gives.** (a) Limits through `plan_features` (e.g. `branches.max`, `analytics.history_days`). (b) **Monthly allowances** per billable operation (`billing.plan_operation_allowances`), consumed **before** credits and reset at each period start, with no carry-over. A plan **does not grant credits**, so paid value never expires (INV-04). | Given PRO with 10 `ANALYTICS_EXPORT` per period, when the 11th export is requested, then it is quoted in credits. |
+| V2-SUB-03 | **Purchase.** Owner (or `billing.manage`) with step-up chooses a plan and sees: price, GST, total, period start/end, renewal mode, and terms in EN/KN. Payment goes through `IPaymentGateway` (`payment_transactions.kind = 'SUBSCRIPTION'`). The plan activates **only on the confirmed payment webhook** (idempotent). The period is one month from the start date (anniversary billing; a start on the 31st renews on the last day of shorter months). A GST invoice is issued per payment. Postpaid accounts (§7) have the fee added to their monthly invoice instead. | Given a duplicated webhook, then exactly one period is created. |
+| V2-SUB-04 | **Renewal.** Auto-renew is **opt-in** and uses an RBI-compliant gateway e-mandate (UPI Autopay or card mandate, with the gateway's pre-debit notice ≥ 24 h). Without a mandate, renewal is manual, with reminders at T-7d and T-1d. Our own reminder goes out at T-3d in both cases. | Given no mandate, when the period ends unpaid, then the PAST_DUE rule (V2-SUB-05) applies. |
+| V2-SUB-05 | **Failed or missed renewal.** `PAST_DUE` for a grace period (3 days, provisional), with features kept. After the grace period the status becomes `EXPIRED` and the business returns to FREE **gracefully** (ENT-02.3): data above the FREE limits stays, read-only, and nothing is deleted. Listing, contact, reviews and organic rank are unchanged (INV-01/02). | AC-ENT-02 holds. Given PRO expires with 30 branches, then all 30 stay public and editing is limited to the FREE count. |
+| V2-SUB-06 | **Cancel and resume.** Cancel anytime; it takes effect **at period end** (`cancel_at_period_end`) with no partial refund of the current period (provisional, V2-OI-10). The provider can resume before the period ends. While only one paid plan exists there are no plan changes. When more plans exist: upgrade immediately with a pro-rata charge; downgrade at period end. | Given cancel on day 10, then features last until the period end, then the status is EXPIRED. |
+| V2-SUB-07 | **Invariants.** No customer-visible "Premium/Pro" badge or label. No effect on ranking, visibility, review handling or verification (INV-02, ENT-02.2). A subscription belongs to the **business's billing account**: an ownership transfer keeps it running and notifies the new owner. Account closure or `Unmanaged` stops auto-renew, and the plan runs to period end and then becomes FREE. Every subscription change is audited (`SUBSCRIPTION_CHANGED`). | Architecture test: Search has no grant on `entitle`/`billing`. |
+
+### 18.2 Subscription state machine (SM-V2-SUB)
+
+```
+NONE (FREE) --buy--> PENDING_PAYMENT --payment ok--> ACTIVE
+PENDING_PAYMENT --payment failed / 30 min timeout--> NONE (FREE)
+NONE (FREE) --PLAN_TRIAL coupon--> TRIALING --provider opts in + payment ok--> ACTIVE
+TRIALING --trial ends without opt-in--> EXPIRED (FREE)
+ACTIVE --renewal ok--> ACTIVE (new period)
+ACTIVE --renewal failed / not paid--> PAST_DUE --paid within grace--> ACTIVE
+PAST_DUE --grace over--> EXPIRED (FREE)
+ACTIVE --cancel--> CANCEL_SCHEDULED --resume--> ACTIVE
+CANCEL_SCHEDULED --period end--> EXPIRED (FREE)
+```
+
+### 18.3 Seed plan (Build default, PROVISIONAL, V2-OI-10)
+
+| | FREE | PRO (₹499/month + GST) |
+|---|---|---|
+| Branches | 10 | 50 |
+| Offers per branch | 1,000 | 5,000 |
+| Imports per month | 20 | 100 |
+| AI image operations per month | 200 | 1,000 |
+| Staff accounts | 10 | 50 |
+| Analytics history | 90 days | 365 days |
+| Allowances per period | none | `ANALYTICS_EXPORT` 10, `NOTIF_EXTRA_SMS` 200, `IMPORT_ROWS_EXTRA` 50 (×100 rows) |
+| Search ranking, listing, contact, reviews | same | **same** |
+
+### 18.4 Provider journey V2-J8 (subscribe)
+
+Billing → Plans → compare FREE vs PRO → "Subscribe" → step-up OTP → review price/GST/terms → optional coupon (§19) → pay → "Confirming" until the webhook arrives → plan active, with the renewal date shown → reminders before renewal → cancel/resume from the same screen.
+
+## 19. Provider coupons (D040, V2-CPN-01..10)
+
+Approved 2026-11-28 by the product owner. Coupons are for **businesses (providers) only**: a provider types a code and gets a benefit from the platform.
+- **Unique single-use codes**, generated in batches.
+- **Any verified business** may redeem.
+- **Out of scope:** customer-side coupons (a customer showing a code at a shop) and shared vanity codes such as `LAUNCH500`.
+
+### 19.1 Benefit kinds
+
+| Kind | What redemption creates | Rules |
+|---|---|---|
+| `CREDITS` | A `promotional_grant` and a **PROMOTIONAL** lot (§5) | Credits > 0. Expiry **required**, as days after redemption, and disclosed before confirmation (D034, V2-WAL-02.2). Spent first (V2-WAL-03.1). Never refundable or converted to purchased credits. Can be limited to some operation codes |
+| `FEATURE_GRANT` | An `entitle.entitlements` row with `source = 'PROMOTION'` | One feature key and its limit, for N days (≤ 365). Graceful expiry (ENT-02.3) |
+| `PLAN_TRIAL` | A subscription in `TRIALING` for plan X | N days (≤ 90). **No automatic charge at the end**: the provider must opt in and pay. One trial per business per plan, ever |
+| `PLAN_DISCOUNT` | A discount attached to the business's subscription | `percent` (1–100) or `flat_inr`, for the next M billing periods (≤ 12). Applies at the next purchase or renewal. Only one active plan discount per business |
+
+### 19.2 Requirements
+
+| ID | Requirement | Acceptance |
+|---|---|---|
+| V2-CPN-01 | **Campaign.** `BILLING_ADMIN` creates a campaign with: name, internal purpose, benefit kind and parameters, redemption window (`starts_at`, `ends_at`, ≤ 12 months), terms in EN/KN (shown verbatim at redemption), and an optional budget note. States: `DRAFT → PENDING_APPROVAL → ACTIVE ⇄ PAUSED → ENDED`. Benefit parameters are **immutable after activation** (a change means a new campaign). | Given an ACTIVE campaign, when its benefit is PATCHed, then `409 coupon.campaign.immutable`. |
+| V2-CPN-02 | **Two-person rule.** The admin who activates a campaign must differ from its creator (05 T-14). Activation and batch generation need step-up. | Given the creator tries to activate, then `403 coupon.second_approver_required`. |
+| V2-CPN-03 | **Batch generation.** A batch of N codes (1–10,000; ≤ 100,000 per campaign, provisional V2-OI-11). Codes come from a **CSPRNG** (`RandomNumberGenerator`): 11 random symbols from **Crockford Base32** (no I, L, O, U) plus **1 check symbol**, displayed as `XXXX-XXXX-XXXX` (≈ 55 random bits). Input is normalised: case-insensitive, spaces/hyphens ignored, O→0 and I/L→1. Batch states: `GENERATING → READY → EXPORTED`, or `REVOKED`; generation runs as a worker job for large N. | Given 10,000 codes, then all are unique and every check symbol validates. |
+| V2-CPN-04 | **Codes are stored only as a keyed hash.** `code_hmac = HMAC-SHA256(pepper, normalised code)` (unique), plus `code_suffix` (last 4) for support lookups. The pepper lives in the secret store with `key_version`. **Plaintext codes are never stored or logged.** | DB dump plus logs contain no plaintext code (security test). |
+| V2-CPN-05 | **Export once.** Plaintext codes are available **one time only**, as a CSV download when the batch becomes READY. The download needs step-up and is audited (`COUPON_BATCH_EXPORTED`). After that they cannot be retrieved. If codes are lost: revoke the batch and generate a new one. Codes are distributed outside the app (field sales, partners, events). | A second export → `409 coupon.batch.already_exported`. |
+| V2-CPN-06 | **Who can redeem.** Any **verified** business: claim approved, not suspended, management state `Managed`, redeemed by the OWNER or someone with `billing.manage`. **One redemption per business per campaign.** A code is a bearer token: whoever has it can use it once. | Given an unverified business, then `422 coupon.not_eligible`. |
+| V2-CPN-07 | **Preview, then redeem.** `POST /v2/provider/coupons/preview {code, businessId}` returns the benefit, expiry and terms with no side effects. `POST /v2/provider/coupons/redeem` (Idempotency-Key) does the following in **one transaction**: lock the code row (`FOR UPDATE`); check the code is `ISSUED`, the campaign is `ACTIVE` and in its window, business eligibility, the per-business uniqueness and the benefit-specific rules; insert the redemption; apply the benefit; write an outbox event `CouponRedeemed`. | Given two businesses redeeming the same code concurrently, then exactly one succeeds and the other gets `409 coupon.already_redeemed`. |
+| V2-CPN-08 | **Errors and brute-force protection.** An unknown, malformed or revoked code returns a **generic** `422 coupon.invalid`. Specific codes are returned only for a genuine code: `coupon.expired`, `coupon.already_redeemed`, `coupon.campaign_limit_reached_for_business`, `coupon.not_eligible`, `coupon.not_applicable`. Limits: 5 failures per user per hour, 20 per business per day, plus an IP limit; then `429 rate_limited` for 1 h. An alert fires on spikes in failure rate (code enumeration). | Given 5 wrong codes in an hour, then the next attempt gets 429 even if the code is valid. |
+| V2-CPN-09 | **Revoke, pause, end.** Admins can revoke one code or all unredeemed codes in a batch; pause or end a campaign. Benefits already granted **stay** (credits keep their disclosed expiry; features run their term). Fraud reversal is a separate admin action: reason required, 2-person, ledger `ADJUSTMENT`/`REVERSAL` entries, audited. | Given a campaign is ended, then existing promo lots are unchanged. |
+| V2-CPN-10 | **Invariants and reporting.** Coupons never affect ranking, visibility, badges or reviews (INV-02). They are never convertible into cash or purchased credits (INV-05). Provider item promotions (CAT-07) are a separate feature. Reports per campaign: codes issued/exported/redeemed/revoked, value granted, value consumed, and cost. | Ranking fixture is identical before and after redemption. |
+
+### 19.3 Data model (billing schema; DDL in 03 §3.14)
+
+| Table | Key columns |
+|---|---|
+| `coupon_campaigns` | id, name, purpose, benefit_kind, benefit_params jsonb (validated per kind), starts_at, ends_at, terms_en, terms_kn, status, created_by, approved_by, approved_at |
+| `coupon_batches` | id, campaign_id, quantity, status (`GENERATING/READY/EXPORTED/REVOKED`), generated_at, exported_at, exported_by, key_version |
+| `coupon_codes` | id, batch_id, campaign_id, code_hmac bytea UNIQUE, code_suffix char(4), status (`ISSUED/REDEEMED/REVOKED`), redeemed_at |
+| `coupon_redemptions` | id, code_id UNIQUE, campaign_id, business_id, redeemed_by, benefit_ref (grant/entitlement/subscription/discount id), idempotency_key; UNIQUE (campaign_id, business_id) |
+| `subscription_discounts` | id, business_id, subscription_id, redemption_id, percent or flat_inr, periods_total, periods_used, status (`PENDING/ACTIVE/USED_UP/EXPIRED`) |
+
+### 19.4 Journeys
+
+- **V2-J9 Redeem (provider):** Billing → "Have a coupon?" → type the code (auto-format `XXXX-XXXX-XXXX`; the check symbol catches typos on the device) → preview shows e.g. "500 promotional credits, expire 60 days after redemption" plus the terms → confirm → balance or plan updated → confirmation notification.
+- **Admin:** Coupons → New campaign → choose a benefit → a second admin approves → Generate batch (N) → Download CSV once → distribute → watch redemption reports → pause/end/revoke as needed.
+
+### 19.5 Edge cases
+
+| # | Case | Expected behaviour |
+|---|---|---|
+| 1 | Same code submitted twice by the same business (double tap) | Idempotency-Key gives an identical response and one redemption |
+| 2 | `PLAN_DISCOUNT` redeemed while no subscription exists | Discount stays `PENDING` and applies at the first purchase within 90 days, then expires |
+| 3 | `PLAN_TRIAL` for a business already on PRO | `422 coupon.not_applicable` (shown in preview) |
+| 4 | Business loses verification after redemption | Granted benefit continues; new redemptions blocked |
+| 5 | Ownership transfer after redemption | Benefit stays with the business (billing account), as for the wallet (V2-OWN-01.9) |
+| 6 | Campaign window ends between preview and redeem | Redeem returns `coupon.expired` |
+| 7 | CSV leaked | Revoke the batch's unredeemed codes; the incident note records how many were already redeemed |
+
+### 19.6 Acceptance scenarios
+
+```
+Scenario: Single-use code under concurrency
+  Given an ISSUED code C in an ACTIVE CREDITS campaign
+  When verified businesses B1 and B2 redeem C at the same time
+  Then exactly one redemption exists
+  And the other request gets 409 coupon.already_redeemed
+
+Scenario: Codes are never stored in plaintext
+  Given a batch of 1,000 generated codes
+  When the database and application logs are searched for any exported code
+  Then no match is found
+
+Scenario: Coupon does not change ranking
+  Given branches X and Y with identical signals
+  When X's business redeems a FEATURE_GRANT coupon
+  Then search order for X and Y is identical before and after
 ```

@@ -17,6 +17,8 @@ Where this file and 01–05 differ on search storage or retrieval, **this file w
 | SQ-5 | Doc conflict on ranking weights and stop rule (01 §3.4/§3.6 vs 03 §4.7) | **Doc 01 values** | Weights 0.40 match, 0.20 geo, 0.15 freshness, 0.15 trust, 0.10 quality. Stop expanding at ≥ 10 first-party results or ≥ 3 exact offers with relevance ≥ 0.5. 03 §4.7 corrected. |
 | SQ-6 | Cache search results? | **Cache page 1 keyed by geohash-7 (~150 m), 60 s TTL** | Popular searches answer in ~5 ms. Distances may be off by ≤ ~150 m and are shown with `~`. |
 | SQ-7 | Grid system for cells | **Geohash** | Built into PostGIS (`ST_GeoHash`), available on DO managed Postgres, native in OpenSearch. |
+| SQ-8 | Can a pro pick a locality that has no mapped boundary? | **No. Boundary required** (approved 2026-11-27) | Only localities with a `boundary` polygon can be chosen as coverage. API-40.8 returns `422 locality_boundary_missing` otherwise. All seeded launch localities (≥ 60, 05 §9) must have boundaries before launch (05 §11 checklist). Localities without a boundary can still be used for manual location and query parsing (centroid). |
+| SQ-9 | Should a pro with a small, specific coverage rank above a city-wide one? | **Yes, a small specificity bonus** (approved 2026-11-27) | Service-area `f_geo = 0.8 + bonus`. The bonus depends only on coverage size (§4.5), never on money (D010). It is small enough that trust, freshness and rating still dominate. |
 
 ## 2. Performance targets
 
@@ -52,7 +54,9 @@ These are measured by the performance history suite (`Skill/developer/references
   - clipped to the service region;
   - kept as `coverage geography(MultiPolygon, 4326)` with a GiST index.
 - The base point lives **only** in `provider.branch_private_addresses` (encrypted, separate DB role). It is never copied to `search_documents`.
-- Match: `ST_Covers(coverage, :origin)`. Radius is irrelevant. Geo score is a constant 0.8 (01 §3.6).
+- Localities used for coverage must have a mapped `boundary` (SQ-8). A centroid-only locality is rejected for coverage.
+- `coverage_area_km2` is computed once at index time from the generalised polygon (`ST_Area(coverage) / 1e6`) and stored on the document for the specificity bonus (SQ-9).
+- Match: `ST_Covers(coverage, :origin)`. Radius is irrelevant. Geo score is 0.8 plus the coverage-specificity bonus (§4.5).
 - Public output: `coversYourArea: true` and locality names. **Never** a distance, point or polygon centred on the base (LOC-05.1/05.2).
 - `HYBRID` branches match either way, and are scored by distance when the storefront point is within the radius.
 
@@ -100,7 +104,8 @@ ALTER TABLE search.search_documents
   ADD COLUMN geohash7 text,
   ADD COLUMN search_text_translit text,
   ADD COLUMN service_confirmed_at timestamptz,
-  ADD COLUMN doc_version bigint NOT NULL DEFAULT 1;
+  ADD COLUMN doc_version bigint NOT NULL DEFAULT 1,
+  ADD COLUMN coverage_area_km2 real;             -- SERVICE_AREA_ONLY / HYBRID coverage size (SQ-9)
 ALTER TABLE search.search_documents SET (fillfactor = 90);
 CREATE INDEX ix_sd_identity  ON search.search_documents (identity_key) WHERE is_searchable AND identity_key IS NOT NULL;
 CREATE INDEX ix_sd_geohash6  ON search.search_documents (region_code, geohash6) WHERE is_searchable;
@@ -151,9 +156,20 @@ When the interpretation has an `identity_key`, exact offers are fetched first vi
 ```
 tier   : EXACT_OFFER > PROVIDER > POTENTIAL_SELLER          (D002; third-party never above equal first-party)
 score  = 0.40·f_match + 0.20·f_geo + 0.15·f_fresh + 0.15·f_trust + 0.10·f_quality
-f_geo  = storefront: 1 − distance/usedRadius ; service-area covering origin: 0.8
+f_geo  = storefront: 1 − distance/usedRadius
+         service-area covering origin: 0.8 + specificity_bonus(coverage_area_km2)     (SQ-9)
 order  : tier, score DESC, distance ASC, branch_id ASC       (deterministic)
 ```
+
+**Coverage-specificity bonus (SQ-9, Build default (provisional), configurable):**
+
+| Coverage area | Typical meaning | Bonus | Service-area `f_geo` |
+|---|---|---|---|
+| ≤ 50 km² | A few neighbouring localities, or a radius up to ~4 km | +0.10 | 0.90 |
+| 50–200 km² | A zone of the city, or a radius up to ~8 km | +0.05 | 0.85 |
+| > 200 km² | Large part of the city or all of Bengaluru (~740 km²) | 0 | 0.80 |
+
+With the 0.20 geo weight, the largest possible effect on the final score is 0.02. It reorders pros who are otherwise equal, but cannot lift a poorly rated or stale pro above a well-rated, fresh one. Config keys: `Search:CoverageSpecificity:Tiers` (`[{maxAreaKm2: 50, bonus: 0.10}, {maxAreaKm2: 200, bonus: 0.05}]`).
 
 Config keys are `Search:Weights:{Match,Geo,Freshness,Trust,Quality}` and `Search:Expansion:{MinCount=10,MinExact=3,MinRelevance=0.5}`.
 

@@ -41,7 +41,7 @@ R0 cut rule: schema and API contracts for later features may exist, but their UI
 | Cache / rate limit | Valkey/Redis (OTP throttles, rate limiting, hot profile cache) |
 | Web | **Next.js 15 (React, TypeScript)**: customer SSR site, provider dashboard and admin console as separate route groups |
 | Mobile | **Flutter** (Android first, then iOS), one app with customer and provider modes |
-| Maps rendering | MapLibre (`maplibre_gl` for Flutter, `maplibre-gl` for web) |
+| Maps rendering | ~~MapLibre~~ **No in-app map anywhere (ADR-13) and no Google Maps Platform APIs (ADR-13.3).** Directions open the user's external maps app. |
 | Containers / IaC | Docker images, Terraform; GitHub Actions for CI/CD |
 | Observability | OpenTelemetry → Grafana Cloud (free tier at launch) |
 | Edge | Cloudflare (DNS, TLS, WAF, DDoS protection, bot rules against scraping) |
@@ -60,6 +60,7 @@ R0 cut rule: schema and API contracts for later features may exist, but their UI
   - Everything is defined in Terraform and containerised.
   - Moving to AWS Mumbai or Azure Central India = new Terraform target, `pg_dump`/logical replication, a DNS cutover.
 - **Environments:** local (Docker Compose), staging (smallest sizes), production.
+- **Go-live gate:** production is opened to the public only when `Docs/launch-readiness.md` shows READY, including legal sign-off (05 §11; product owner rule 2026-11-27).
 
 ## ADR-05 Search: Postgres at launch, switchable to OpenSearch
 
@@ -120,11 +121,11 @@ Both must pass the same contract and relevance test suite (bilingual corpus, see
 
 | Need | R0 choice | Paid fallback (capped) |
 |---|---|---|
-| Map display | MapLibre + **self-hosted OpenStreetMap vector tiles** (Protomaps PMTiles extract for Karnataka on Spaces/CDN) | MapTiler / Ola Maps tiles via adapter |
+| Map display | **Not needed: no in-app map (ADR-13)** | — |
 | Directions | **Deep link to the native maps app** (Google Maps / Apple Maps URL with lat,lng). No routing API | — |
-| Area / landmark search | **Own `localities` table** (Bengaluru wards, areas and landmarks in EN + KN + aliases) + self-hosted **Photon** (OSM geocoder) | Google Places Autocomplete, only in provider onboarding, budget-capped |
+| Area / landmark search | **Own `localities` table** (Bengaluru wards, areas and landmarks in EN + KN + aliases) + self-hosted **Photon** (OSM geocoder) | None: no Google (ADR-13.3). If needed later, a non-Google vendor via `IGeocoder` after legal review |
 | Reverse geocode (GPS → area) | PostGIS point-in-polygon on locality/ward boundaries | — |
-| Third-party "may sell" data | OSM POIs + seeded data + provider claims (stored first-party with provenance `OSM`, ODbL attribution) | Google Places only if licensing permits; never cached against terms |
+| Third-party "may sell" data | OSM POIs + seeded data + provider claims (stored first-party with provenance `OSM`, ODbL attribution) | None: no Google (ADR-13.3) |
 
 **Trade-offs.**
 - Pros:
@@ -219,6 +220,121 @@ These must be installed on the developer machine:
 - Flutter stable SDK + Android Studio (SDK and emulator)
 - Docker Desktop running
 - Git
+
+## ADR-12 Call and Directions require sign-in (supersedes D011)
+
+Status: **Approved by product owner on 2026-11-27.** Supersedes D011 ("public contacts for guests") and every rule derived from it (ID-01 contact part, UX-INV-05, AC-UX-09, SCR-MC-07 ID-01.1, T-06 last sentence).
+
+| Area | Rule |
+|---|---|
+| Still open to guests | Search, suggestions, categories, branch and offer profiles (name, categories, hours, live status, prices, stock, freshness, ratings, reviews, photos), storefront address text and distance, reports. (No in-app map, ADR-13.) |
+| Signed-in only | **Call** (phone numbers) and **Directions**. |
+| Phone numbers | Never sent to guests. Public DTOs (`PublicBranchDto.contacts`, `ResultCard.primaryPhone`, SSR HTML, JSON-LD, share text) omit them for unauthenticated requests and return `contactAccess: "SIGN_IN_REQUIRED"`. Signed-in requests get `contactAccess: "AVAILABLE"` and the numbers. |
+| Guest taps Call / Directions | OTP sign-in sheet (SCR-MC-18) opens with the copy "Sign in to call or get directions". After success the app returns to the same screen with state preserved and **completes the action** (opens the dialer or maps). Cancel returns with no action. |
+| Contact-click analytics | `POST /v1/events/contact-click` requires a session (Auth C). Clicks are still labelled "clicks" (ENG-04). |
+| Service-area pros | Unchanged: no Directions at all (LOC-05). Call requires sign-in like everyone else. |
+| Unchanged | No booking, payment or chat (D001). Ranking unaffected (D010). |
+
+**Consequences:**
+- \+ Stronger anti-scraping of provider phone numbers (T-06).
+- \+ Every contact click comes from a verified phone, which makes analytics and abuse detection cleaner.
+- − Friction on the core journey: first-time users must complete OTP before contacting anyone. Expect a lower search-to-contact rate. This is a key metric to watch (PRD §10).
+- − OTP volume and cost rise (ADR-07, ADR-10). OTP spend caps and alerts matter more.
+- − Phone numbers are no longer in SSR/JSON-LD, so search engines can't show "call" rich results.
+
+**Revisit when:** search-to-contact conversion or OTP spend is measured after launch.
+
+## ADR-13 No map display and no "Pick on map" (supersedes D019 map parts, SRCH-06 map toggle, SRCH-07)
+
+Status: **Approved by product owner on 2026-11-27.**
+
+| Area | Rule |
+|---|---|
+| Removed (customer) | Results map view (SCR-MC-06), list↔map toggle, map pins/clusters, "Search this area", map preview on branch profiles, "Pick on map" in the location picker. |
+| Removed (API) | `GET /v1/search/map` (API-20.3) and its rate-limit bucket. |
+| Removed (stack) | MapLibre (`maplibre-gl`, `maplibre_gl`), map tiles (PMTiles on Spaces/CDN), map style config. |
+| Kept | Results **list only** (still list-first, D019). Distance on storefront cards ("1.2 km"). "Serves your area" for service pros. **Directions** as a deep link that opens Google/Apple Maps outside our app (ADR-06, ADR-12; no map inside our app). Location by GPS, area search, saved places, query text. Shop **address text** on profiles. |
+| Provider shop location | Providers still need a precise shop point for distance. It is captured **without a map**; see ADR-13.1 below. |
+
+**Consequences:**
+- \+ Simpler apps, smaller downloads, faster cold start (NFR-04).
+- \+ No tile hosting or vendor cost: removes ~$5–10/month at launch and the tile refresh job.
+- − Users can't see results spatially or browse an area visually. The distance figure and locality name carry that job.
+- − Providers can't fine-tune their shop pin on a map. That needs a non-map method (ADR-13.1).
+
+**ADR-13.1 Shop location without a map (approved by product owner on 2026-11-27):** the provider enters the address (line, locality, pincode). The point is captured by **"I'm at my shop now – use my location"** (one-shot GPS, recommended), or by geocoding the typed address (`IGeocoder`) when they are not at the shop. The 300 m address-vs-point check (PROV-04) still applies, and a mismatch goes to moderator review instead of a map confirmation.
+
+~~**ADR-13.2 Google Maps in business registration**~~: **withdrawn on 2026-11-27** by the product owner, because Google's terms restrict storing Google-derived coordinates (legal risk).
+
+**ADR-13.3 No Google Maps Platform anywhere (approved by product owner on 2026-11-27):**
+
+- No Google Maps, Places or Geocoding API is used by any client or server. The only Google touchpoint is the customer's **Directions** deep link, which opens the user's own maps app (no API, no key, no data stored from it).
+- No map is shown anywhere in the app, including registration (ADR-13).
+- Shop location in registration uses ADR-13.1 with these accuracy safeguards:
+
+| # | Safeguard |
+|---|---|
+| 1 | **GPS first.** The registration screen leads with "I'm at my shop now – use my location". Points are stored with `location_source = OWNER_GPS` and the GPS accuracy (m). Accuracy worse than 100 m asks the owner to retry outdoors or near the entrance. |
+| 2 | **Address fallback.** Not at the shop → type the address (line, landmark, locality, pincode). The point comes from our `IGeocoder` (self-hosted Photon on OpenStreetMap + `localities`), with `location_source = GEOCODED_ADDRESS`. |
+| 3 | **Confirm later.** A branch with `GEOCODED_ADDRESS` can be published, but the owner gets a "Confirm your shop location" task: open the app at the shop and tap once. Until then, the customer card shows distance as "~1.2 km". |
+| 4 | **Sanity checks.** Inside the Bengaluru boundary; not (0,0); GPS point > 300 m from the geocoded address → moderator review flag (PROV-04). |
+| 5 | **Customer correction.** "Wrong location" reports (RPT-01) raise the branch for review. 3 independent reports → the owner is asked to reconfirm (RPT-02.1). |
+
+All of this is OpenStreetMap (ODbL, attribution required) or owner-supplied data, so we may store it indefinitely.
+
+## ADR-14 India-wide scaling plan (multi-city, then multi-region)
+
+Status: **Proposed (2026-11-27).** Recorded at the product owner's request. Stages 1–2 follow existing approved ADRs. Stages 3–5 need approval when their triggers are reached.
+
+**Principle:** keep one simple system as long as possible and grow in stages without rewrites (ADR-02). Searches are local, so the search workload splits naturally by city. Accounts, businesses, billing and audit stay national.
+
+### 14.1 What is national vs per city
+
+| Data | Placement | Scaling method |
+|---|---|---|
+| Users, sessions, consents, roles | National (one primary database) | Read replicas; few writes per user |
+| Businesses, branches, offers (source of truth) | National, every row tagged with `region_code` | Small, infrequent writes |
+| `search.search_documents` | **Per city**: `region_code` (07 SD-7) → Postgres list partitions, later one OpenSearch index per city or city group | A search touches only its city |
+| Search events, analytics, notifications, outbox | Monthly partitions (ADR-02) | Aggregate, archive; raw search logs 90 d |
+| Media | Object storage + CDN | Served at the edge, never through the API |
+| Caches (Valkey) | Per region; keys already include location | No cross-city mixing |
+| Localities, boundaries, aliases, categories | Per city as **data** (08 §1) | Adding a city needs no code |
+
+### 14.2 Request path
+
+Cloudflare edge (TLS, WAF, bot rules, CDN) → stateless API servers (auto-scaled) → Valkey caches → **search: resolve `region_code` from the search origin and query only that city** → reads from replicas → writes to the primary → outbox → workers update search within ~60 s (SRCH-X1). Searches (~95 % of traffic) never hit the primary.
+
+### 14.3 Stages and triggers
+
+| Stage | Trigger | Change |
+|---|---|---|
+| 1 Bengaluru launch (R0) | — | 1 managed Postgres (DO BLR1), 2–3 API, 1 worker, Valkey, Postgres search (ADR-04/05) |
+| 2 Bengaluru growth | ~2M offers or ~150 searches/s peak | Read replicas, more API/worker replicas, index tuning |
+| 3 Additional cities | Product decision to launch a city | City data (localities, boundaries, aliases, taxonomy), `search_documents` partitioned by `region_code`, city selector UI. Single region (Indian cities are ~20–50 ms from BLR) |
+| 4 Heavy search | Any ADR-05 trigger for a week: p95 > 400 ms, > 2 crore docs, > ~300 searches/s | OpenSearch, an index per city or city group, shadow → cutover by flag. Optionally split Search, Notifications and Analytics into separate deployments (module boundaries allow it) |
+| 5 National scale | Multi-crore users, or a resilience requirement for a second region | Second Indian region (north/west + south). Requires moving from DigitalOcean (BLR1 only) to AWS or Azure (multiple Indian regions) via ADR-04 portability: new Terraform target, logical replication, DNS cutover |
+
+Sizing reference: 1 crore DAU × 4 searches ≈ 450 searches/s average, ~1,500/s peak.
+
+### 14.4 Two-region model (stage 5)
+
+- **Search and caches are regional:** each region serves its nearby cities from its own search indexes.
+- **Single primary database** for accounts and writes. The other region holds a live replica for reads and disaster recovery (RPO ≤ 1 h, RTO ≤ 4 h, NFR-07). **No multi-primary writes.** Writes are rare enough that one primary suffices.
+- **Routing:** Cloudflare load balancing to the nearest healthy region, with automatic failover.
+- **Data residency:** both regions in India (05 §4).
+
+### 14.5 Invariants at every stage
+
+Ranking never uses money (D010). Private addresses never enter search data (LOC-05). Each city has its own locality data, aliases and language support. Performance history and relevance are measured **per city**. The launch gate (05 §11) applies to each new city's public launch.
+
+### 14.6 Prerequisites before stage 3+ (not needed for R0)
+
+1. **More languages** beyond EN + KN (Tamil, Telugu, Hindi, Marathi…) in the search pipeline and UI (extends D013).
+2. **City selector** in the location picker (deferred until a second city).
+3. **Cloud provider choice** for stage 5 (AWS vs Azure), decided by stage 4.
+4. Per-city launch checklist derived from `Docs/launch-readiness.md`.
+
+**Revisit when:** stage-2 metrics are reached, or a second city is planned.
 
 ## Open items carried forward
 

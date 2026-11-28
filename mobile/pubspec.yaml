@@ -15,7 +15,6 @@ dependencies:
   dio: ^5.7.0
   flutter_secure_storage: ^9.2.2  # session tokens
   geolocator: ^13.0.2             # foreground-only location (D029, ARC-07.6)
-  maplibre_gl: ^0.20.0            # ADR-03 maps
   url_launcher: ^6.3.1            # Call / Directions deep links (D011, ADR-06)
   intl: any
 

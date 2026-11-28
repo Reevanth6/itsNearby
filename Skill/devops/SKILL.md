@@ -79,9 +79,16 @@ Scale **horizontally first**: API and worker are stateless containers. Decide fr
 
 Use the cost table in ADR-10 as the baseline: R0 ≈ $130–190/month infra.
 
+**India-wide growth (ADR-14, proposed):** move through stages 1 → 5 only when their triggers are met (ADR-14 §14.3), and record each move in `Docs/ops/capacity-log.md`. Stage 3 adds a city as data plus a `region_code` partition. Stage 4 moves search to OpenSearch per city. Stage 5 adds a second Indian region on AWS/Azure via Terraform + logical replication + DNS cutover. Each new city's public launch must pass its own launch checklist.
+
 ## Release go/no-go (`ReqSec/05 §11`)
 
-Production promotion requires all of:
+**Hosting checklist gate (product owner rule, 2026-11-27):** the **first public production launch**, and any production deploy that makes the app publicly available, is allowed **only when [`Docs/launch-readiness.md`](../../Docs/launch-readiness.md) shows overall status READY**: every row `DONE` with evidence, including **legal/privacy sign-off (C1)**. Before any go-live step:
+1. Read the tracker and report "NOT READY: x/22 done; blockers: …" or "READY".
+2. If NOT READY: do not promote to public production, do not change DNS to public, and do not open app-store production tracks. Staging, internal testing and closed beta tracks are allowed.
+3. When it becomes READY: tell the product owner that the application is ready for launch, with the evidence list, and wait for their go decision in `Docs/decision-log.md`.
+
+Production promotion also requires all of:
 - tester sign-off (P0 rows pass, no S1/S2);
 - perf and relevance evidence;
 - security sign-off;

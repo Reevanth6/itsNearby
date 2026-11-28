@@ -1,0 +1,55 @@
+# Launch readiness tracker: R0 (target 2027-01-01)
+
+**Rule (product owner, 2026-11-27):** itsNearby launches **only when every item below is `DONE` with evidence**, including legal/privacy sign-off. No item may be skipped or waived without a written decision by the product owner in `Docs/decision-log.md`.
+Source checklist: `ReqSec/05 §11` (V1) plus the legal items in `ReqSec/05 §4.1`. Keep both in sync.
+
+Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` (with evidence link) · `BLOCKED`
+Overall status: **NOT READY** (0 / 22 done). Last reviewed: 2026-11-27.
+
+## A. Product and quality
+
+| # | Item | Owner role | Status | Evidence |
+|---|---|---|---|---|
+| A1 | All P0 requirements have passing acceptance evidence; P1 exceptions signed | Product owner + Tester | NOT_STARTED | |
+| A2 | E2E: guest search → profile → sign-in → Call/Directions; claim → verification → catalog publish; on Android, iOS, web | Tester | NOT_STARTED | |
+| A3 | English + Kannada flows, mixed-language search, accessibility pass (WCAG 2.1 AA) | UX & Localization + Tester | NOT_STARTED | |
+| A4 | Import, image and notification failure recovery without catalog corruption | Tester | NOT_STARTED | |
+| A5 | NFR-01/02 load tests pass (search p95 ≤ 500 ms, API ≤ 300 ms) with perf history | Developer | NOT_STARTED | |
+| A6 | Search relevance ≥ 90 % on the bilingual corpus (NFR-05) | Search Relevance | NOT_STARTED | |
+| A7 | Every seeded launch locality (≥ 60) has a mapped boundary (07 SQ-8) | Product owner + Admin | NOT_STARTED | |
+| A8 | Priority-neighbourhood coverage and freshness thresholds met (OD-02) | Product owner | NOT_STARTED | |
+
+## B. Security and privacy
+
+| # | Item | Owner role | Status | Evidence |
+|---|---|---|---|---|
+| B1 | No open critical/high exploitable security issues; pen test complete | Security & Privacy | NOT_STARTED | |
+| B2 | Privacy crawler: zero private addresses/coords in public endpoints, notifications, exports, logs | Security & Privacy | NOT_STARTED | |
+| B3 | BOLA/IDOR matrix and OTP abuse tests green in CI | Security & Privacy | NOT_STARTED | |
+
+## C. Legal (LEG-01..05)
+
+| # | Item | Owner role | Status | Evidence |
+|---|---|---|---|---|
+| C1 | **Legal/privacy assessment signed off by a qualified Indian lawyer** (DPDP Act and Rules, IT Rules, consumer protection, category regulations) | Product owner | NOT_STARTED | |
+| C2 | Grievance Officer published; grievance form, queue and SLAs live (LEG-01) | Product owner + Developer | NOT_STARTED | |
+| C3 | 18+ confirmation at sign-up live (LEG-02) | Developer | NOT_STARTED | |
+| C4 | Breach runbook + EN/KN notification templates approved; tabletop done (LEG-03) | DevOps + Legal | NOT_STARTED | |
+| C5 | Privacy Notice and Terms (EN + KN) published with versioned consent (LEG-04) | Legal + Developer | NOT_STARTED | |
+| C6 | Licences and templates: OSM attribution, DLT SMS templates, WhatsApp templates (OD-04, OD-05) | Product owner | NOT_STARTED | |
+
+## D. Operations
+
+| # | Item | Owner role | Status | Evidence |
+|---|---|---|---|---|
+| D1 | Backup + restore drill meets RPO ≤ 1 h / RTO ≤ 4 h | DevOps | NOT_STARTED | |
+| D2 | Rollback tested: API, web, DB migration, mobile staged-rollout halt | DevOps | NOT_STARTED | |
+| D3 | Availability instrumentation, alerts and cost alarms live | DevOps | NOT_STARTED | |
+| D4 | Runbooks: OTP outage, impersonation, leaked private location, bad import, index drift, cost spike | DevOps | NOT_STARTED | |
+| D5 | Moderation, support, incident response and rollback owners staffed | Product owner | NOT_STARTED | |
+
+## How "ready" is declared
+
+1. Every row is `DONE` with an evidence link (test report, sign-off document, drill record).
+2. The overall status line is updated to **READY**, with the date.
+3. The product owner records the go decision in `Docs/decision-log.md`.

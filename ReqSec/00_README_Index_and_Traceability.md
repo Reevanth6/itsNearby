@@ -37,14 +37,15 @@ Requirements are written to be testable. Each one keeps its source ID and adds f
 | 01_Functional_Requirements_V1.md | V1 functional requirements: ID, LOC, SRCH, PROV, CAT, IMG, REV, RPT, ENG, NOT, ANA, ENT, OPS; journeys J01–J10; business rules | §1–§13 modules, §14 journeys, §15 rules, §16 open items |
 | 02_UX_Screens_and_Clients.md | Design system, i18n, analytics events, navigation, screens (SCR-MC-*, SCR-MP-*, SCR-WC-*, SCR-WP-*, admin), UI state machines, accessibility | §1–§13 |
 | 03_Architecture_Data_API.md | Architecture, solution layout, modules, outbox/jobs, adapters, physical schema per module, REST API (API-xx.y), errors, rate limits, idempotency, event catalog, state machines (SM-xx) | §1–§7 |
-| 04_V2_Monetization_and_Lifecycle.md | D031–D038: premium catalog, wallet/lots/ledger, payments, postpaid, refunds, account vs business closure, unmanaged listings, reclaim/transfer, audit, flags, V2 API, edge cases, Gherkin | §0–§17 |
+| 04_V2_Monetization_and_Lifecycle.md | D031–D040: monthly plan + credits (§18), provider coupons (§19), premium catalog, wallet/lots/ledger, payments, postpaid, refunds, account vs business closure, unmanaged listings, reclaim/transfer, audit, flags, V2 API, edge cases, Gherkin | §0–§17 |
 | 05_NFR_Security_Testing_Operations.md | NFR-01..14 expanded, threat model, authZ matrix, DPDP data inventory/retention, observability, degradation, CI/CD, test strategy, seed/relevance corpus, backlog by release phase, go/no-go checklist | §1–§11 |
-| **06_Architecture_Decisions_and_Costs.md** | **Approved ADRs (2026-11-27): Jan 1 2027 MVP scope and release plan, .NET 10 / Next.js / Flutter stack, DigitalOcean BLR1 hosting, Postgres search switchable to OpenSearch, cost-optimised maps, OTP cost controls, costs. OVERRIDES 01–05 on conflict.** | ADR-01..11 |
+| **06_Architecture_Decisions_and_Costs.md** | **Approved ADRs (2026-11-27): Jan 1 2027 MVP scope and release plan, .NET 10 / Next.js / Flutter stack, DigitalOcean BLR1 hosting, Postgres search switchable to OpenSearch, cost-optimised maps, OTP cost controls, costs. OVERRIDES 01–05 on conflict.** | ADR-01..14 (ADR-14 India-wide scaling: proposed) |
+| **08_Taxonomy_Catalog.md** | **Approved (2026-11-27):** open-ended taxonomy, 26 admin-managed clusters with categories, category behaviour profiles, free-text price units, no online-only providers, restricted/blocked category rules | §1–§5 |
 | **07_Search_Architecture.md** | **Approved search storage and location retrieval design (2026-11-27): service pros as service-area providers, straight-line distance, probe-then-rank radius ladder, narrow search table, geohash cells, caching layers. Overrides 01–05 on search storage/retrieval.** | SQ-1..7, SD-1..7, SR-1..7 |
 
 ## 4. Product summary
 
-- **What it is:** a Bengaluru-wide discovery-and-contact platform in English and Kannada. Customers find exact products, services and nearby businesses, then **call or get directions** directly (D001, D011). The platform handles no transactions.
+- **What it is:** a Bengaluru-wide discovery-and-contact platform in English and Kannada. Customers find exact products, services and nearby businesses, then sign in to **call or get directions** directly (D001, ADR-12). The platform handles no transactions.
 - **Trust model:** results from provider-confirmed exact catalog entries rank and are labelled ahead of "may carry" potential sellers and third-party listings (D002, SRCH-05). Stock, price, service details and live status each carry their own freshness timestamp (D017).
 - **Location:** search starts at 5 km and expands to 10, 20 and 50 km; the user can override the radius (D003). Location comes from the device, manual selection or a saved location, with no background tracking (D029). The private addresses of service-area providers are **never** exposed (D008, LOC-05).
 - **Providers:** providers can claim or create a listing with ownership verification and anti-hijack controls (D004, D016). The model supports multiple branches with owner/staff RBAC (D005). Catalogs can be entered manually, from templates or by CSV/XLSX import (D026). AI image assistance is optional (D027). Providers receive notifications (D021) and privacy-preserving analytics (D022).
@@ -93,7 +94,7 @@ Requirements are written to be testable. Each one keeps its source ID and adds f
 | D008 | Physical/service-area/hybrid; private address hidden | 01 §4.4; 03 §3.2, §3.15; 05 §2 |
 | D009 | Unified home | 01 §3.8; 02 SCR-MC-03 |
 | D010 | Relevance-first organic ranking | 01 §3.6; 03 DB-10.1; 04 §0 |
-| D011 | Public contacts for guests | 01 §4.5; 02 SCR-MC-07 |
+| D011 | ~~Public contacts for guests~~ **Superseded by ADR-12: Call/Directions require sign-in** | 06 ADR-12; 01 §1.1, §4.5; 02 SCR-MC-07 |
 | D012 | Hours/holidays/emergency/live status | 01 §4.6–4.7; 02 SCR-MP-04, SCR-WP-07/08 |
 | D013 | English/Kannada + mixed-language matching | 02 §2; 03 §3.3, §3.13 |
 | D014 | Android, iOS, web at launch | 03 §1.8; 02 §4 |
@@ -101,7 +102,7 @@ Requirements are written to be testable. Each one keeps its source ID and adds f
 | D016 | Progressive onboarding, drafts, approval before control | 01 §4.11; 02 SCR-MP-02, SCR-WP-02 |
 | D017 | Freshness timestamps, reminders, expiry | 01 §5.4; 02 §9.2, SCR-WP-14; 03 §3.4 |
 | D018 | Structured reports, moderation | 01 §8; 02 SCR-MC-11, §10; 03 §3.6 |
-| D019 | List-first with map toggle | 01 §3.7; 02 SCR-MC-05/06 |
+| D019 | List-first ~~with map toggle~~. **List only: map removed by ADR-13** | 06 ADR-13; 01 §3.7; 02 SCR-MC-05 |
 | D020 | Saved businesses, recents, alerts | 01 §9; 02 SCR-MC-13/14; 03 §3.7 |
 | D021 | Notification orchestration | 01 §10; 02 SCR-WP-20; 03 §3.8 |
 | D022 | Privacy-preserving analytics | 01 §11; 02 SCR-WP-17; 03 §3.9 |
@@ -117,6 +118,8 @@ Requirements are written to be testable. Each one keeps its source ID and adds f
 | D036 | Account closure ≠ business closure | 04 §9; 01 §4.10; 02 SCR-WP-26 |
 | D037 | Unmanaged listings, reclaim | 04 §10–11.1; 01 §4.10; 02 §9.4 |
 | D038 (revised) | Transfer needs existing owner approval; support exception | 04 §11.2–11.4; 01 §4.9; 02 SCR-WP-19; 03 SM (transfer) |
+| D039 (2026-11-28) | Hybrid: optional monthly plan + usage credits | 04 §18; 01 ENT-02.5; 03 §3.10, §3.14, API-V2-23..26 |
+| D040 (2026-11-28) | Provider coupons, unique batch codes, any verified business; no customer coupons | 04 §19; 03 §3.14, API-V2-27..30; 01 §1.4 (Billing Admin) |
 
 ### 6.2 V1 functional requirements
 
@@ -148,6 +151,8 @@ Requirements are written to be testable. Each one keeps its source ID and adds f
 | V2 J5 Account closure | 04 §9.2; 02 SCR-WP-26 |
 | V2 J6 Unmanaged reclaim | 04 §10–11.1 |
 | V2 J7 Support exception transfer | 04 §11.3; 02 SCR-WP-19 |
+| V2 J8 Subscribe to monthly plan | 04 §18.4 |
+| V2 J9 Redeem provider coupon | 04 §19.4 |
 
 ### 6.4 V2 requirements
 
@@ -160,6 +165,8 @@ Requirements are written to be testable. Each one keeps its source ID and adds f
 | V2-LIF-01..04 | §9–§11.1 | §3.14 | §9.4, SCR-WP-26 |
 | V2-OWN-01..04 | §11.2–11.4 | §3.14, §6 | §9.3, SCR-WP-19 |
 | V2-AUD-01 | §12 | §3.11 | — |
+| V2-SUB-01..07 (D039 monthly plan) | §18 | §3.10, §3.14, §4.16 API-V2-23..26 | screens to be added (Billing → Plans) |
+| V2-CPN-01..10 (D040 provider coupons) | §19 | §3.14, §4.16 API-V2-27..30 | screens to be added (Billing → coupon; Admin → Coupons) |
 
 ### 6.5 NFRs, architecture assumptions, entities, endpoints, events
 
@@ -205,6 +212,7 @@ None of the values below is confirmed. Each one must be configurable and revisit
 | V2-OI-07 | Transfer approval timeout, re-authentication, exception evidence | 7-day approval window; step-up requires a fresh OTP within 5 min; 2-person review of exceptions | 04 §11; 03 §3.14; 01 §4.9 |
 | V2-OI-08 | V2 retention | See OD-11 | 05 §4 |
 | V2-OI-09 | Support SLAs | First response within 2 business days; decision within 15 business days | 04 §11.3 |
+| LEG-05 | Legal review items | k-anonymity k = 10; retention periods per 05 §4; grievance ack 24 h / resolve 15 days; under-18s guest-only (no parental-consent flow yet) | 05 §4.1 |
 | Legal/GST/stored value | Wallet classification | **Launch blocker:** `wallet.live_payments` stays OFF until sign-off | 04 §2, §15 |
 
 ## 8. Change log and known gaps

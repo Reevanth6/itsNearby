@@ -42,11 +42,12 @@
 
 | ID | Requirement |
 |---|---|
-| ID-01 | Guests can search, view public listings, see public phone and directions without authentication. |
-| ID-01.1 | Endpoints `GET /v1/search`, `GET /v1/search/map`, `GET /v1/search/suggestions`, `GET /v1/branches/{id}`, `GET /v1/businesses/{id}`, `GET /v1/categories`, `POST /v1/reports`, `POST /v1/events/contact-click` (call/directions clicks), `POST /v1/analytics/events` MUST be callable without a session. |
+| ID-01 | Guests can search and view public listings without authentication. **Call (phone numbers) and Directions require sign-in** (ADR-12, supersedes D011). |
+| ID-01.1 | Endpoints `GET /v1/search`, `GET /v1/search/suggestions`, `GET /v1/branches/{id}`, `GET /v1/businesses/{id}`, `GET /v1/categories`, `POST /v1/reports`, `POST /v1/analytics/events` MUST be callable without a session. For guests, responses omit phone numbers and return `contactAccess: "SIGN_IN_REQUIRED"`. `POST /v1/events/contact-click` requires a session (ADR-12). |
 | ID-01.2 | Guest public endpoints are protected by anonymous rate limits (per IP + per anonymous device ID). PROVISIONAL(OD-06, A-05): search 60 req/min/IP, branch detail 120 req/min/IP; exceeding returns `429` with `Retry-After`. |
 | ID-01.3 | Guest device receives an opaque anonymous `installationId` (mobile) / first-party cookie `anon_id` (web) used only for rate-limiting, local sync and aggregated analytics. |
 | ID-02 | Mobile-OTP authentication is required only for gated features: reviews, synced saves/locations, alerts, claims, provider dashboard, staff acceptance, admin. |
+| ID-02.0 | Account creation requires confirming "I am 18 or older" and accepting the current Terms and Privacy Notice (versioned consents `AGE_18_PLUS`, `TERMS`, `PRIVACY`). Under-18s may use guest features only (05 LEG-02, LEG-04). |
 | ID-02.1 | Phone numbers are normalized to E.164. V1 accepts Indian mobile numbers only (`+91` followed by 10 digits starting 6–9). |
 | ID-02.2 | OTP challenge rules (see 1.2). |
 | ID-02.3 | First successful verification of a new phone creates `User(status=ACTIVE)` and emits `UserRegistered`. Existing user: new session. |
@@ -126,6 +127,16 @@ AC-ID-02.e: Given an unregistered and a registered phone, when challenges are re
 | Catalog Editor | branch(es) | offers, imports, media; no ownership/verification/contacts change |
 | Moderator | platform | reviews, reports, verification cases, appeals |
 | Platform Admin | platform | taxonomy, verification policy, entitlements, flags; reason-coded audit |
+| Support Agent | platform | reads support cases; reviewer on V2 ownership-transfer exceptions (03 §4.5) |
+| Billing Admin (V2) | platform | price catalog, plans, coupon campaigns/batches, postpaid and refund decisions (04 §18–§19, D039/D040) |
+
+**Platform staff vs business roles (clarified 2026-11-28).** Owner, Branch Manager and Catalog Editor are **business roles**: anyone who signs in can register a business, and becomes its Owner only after the claim is approved. They are **not** admins and cannot see other businesses. Moderator, Platform Admin, Support Agent and Billing Admin are **platform staff roles** for the itsNearby team. Nobody can sign up into them:
+- Only a Platform Admin can grant or revoke them (step-up, audited `ROLE_GRANTED`/`ROLE_REVOKED`).
+- The **first** Platform Admin is created once at deployment by a one-time, audited bootstrap command, never by an API.
+- Staff sign-in needs OTP plus TOTP (§1.3).
+- **Build default (provisional):** at least **2** Platform Admins at all times, because two-person rules need a second approver. There is no maximum.
+- One person may hold several staff roles, except that a coupon campaign's creator and its approver must be different people (V2-CPN-02).
+- A staff member who also owns a business must not moderate or decide anything about that business (conflict of interest; blocked in code).
 
 Staff roles are "Branch Manager" and "Catalog Editor"; an owner may additionally toggle fine-grained permissions (below) per assignment.
 
@@ -136,7 +147,7 @@ Legend: Y = allowed; S = own scope only (assigned branch / own data); D = if del
 | Operation (permission key) | Guest | Customer | Owner | Branch Mgr | Catalog Editor | Moderator | Admin |
 |---|---|---|---|---|---|---|---|
 | search / view public listing | Y | Y | Y | Y | Y | Y | Y |
-| view public phone, directions | Y | Y | Y | Y | Y | Y | Y |
+| view public phone, directions (ADR-12) | N (sign-in prompt) | Y | Y | Y | Y | Y | Y |
 | submit report (`report.create`) | Y (rate-limited) | Y | Y | Y | Y | Y | Y |
 | save business / history (local) | Y | Y | Y | Y | Y | Y | Y |
 | synced saves, saved locations, alerts | N | S | S | S | S | S | S |
@@ -175,13 +186,16 @@ AC-ID-05.a: Given a deletion request, when processed, then the user's phone, nam
 
 | ID | Requirement |
 |---|---|
-| LOC-01 | Location sources: device GPS (explicit permission, foreground only), manual area/locality search, map pin selection, saved Home/Work/Other. |
+| LOC-01 | Location sources: device GPS (explicit permission, foreground only), manual area/locality search, saved Home/Work/Other, location in the query text. **No map pin selection** (ADR-13). |
 | LOC-01.1 | App MUST request location permission only on user action ("Use my location"), never at cold start without context. |
 | LOC-01.2 | No background location (`ACCESS_BACKGROUND_LOCATION`/"Always" MUST NOT be requested). |
 | LOC-01.3 | Denied/unavailable GPS: show manual selector; discovery never blocked. Default origin if nothing chosen: PROVISIONAL Bengaluru city centre (12.9716, 77.5946) with banner "Showing results around Bengaluru — set your area". |
 | LOC-01.4 | Device coordinates are client-provided per request; server MUST NOT persist raw device coordinates linked to a user. Search events store origin coarsened to PROVISIONAL ~1 km grid (H3 res 8 or geohash-6). |
 | LOC-01.5 | Locality gazetteer: curated Bengaluru localities with EN/KN names, aliases and centroid/polygon (admin-managed). |
 | LOC-01.6 | Origin outside Bengaluru service boundary (PROVISIONAL BBMP + metro buffer polygon, OD-02): allow search, show notice "itsNearby currently covers Bengaluru". |
+| LOC-01.7 | **Web approximate-area hint** (approved 2026-11-27). When a web visitor has no chosen, saved or last-used location, or has declined browser location, the server resolves the request IP to an approximate city/area using an **offline IP-geolocation database** (adapter `IIpGeolocator`, no external call per request). If the result is inside the Bengaluru boundary, the origin becomes the centroid of the nearest locality, with the chip "Approximate area: {locality} · Change". Otherwise it falls back to LOC-01.3. The IP and the derived point are used for that request only: never stored, never logged beyond the existing IP hash, never linked to a user. Mobile does not use IP location. |
+| LOC-01.8 | **Remember last-used location** (approved 2026-11-27). The last origin the user explicitly chose (locality, map pin, saved place or one-shot GPS fix) is stored **on the device only** (mobile secure storage / web `localStorage`, schema-versioned) as `{source, localityId?, point rounded to 3 dp, label, chosenAt}`. On next open the app reuses it with the chip "{label} · last used", and **does not** re-read GPS automatically. Tap "Use current location" for a fresh fix. A remembered GPS fix older than PROVISIONAL 24 h shows "Location may have changed – update?". It is cleared by "Clear location data" in settings, by sign-out on shared web devices, and on account deletion. Never synced to the server unless the user saves it as a saved location (LOC-02). |
+| LOC-01.9 | **Origin precedence** for a search: location in query text (SRCH-03.1) > location chosen in this session > last-used location (LOC-01.8) > default saved location (`isDefault`) > web approximate area (LOC-01.7) > Bengaluru centre (LOC-01.3). The chip always shows which source is in use. |
 | LOC-02 | Saved locations: guest local-only; signed-in synced with create/rename/delete. |
 | LOC-02.1 | Fields: `label` enum HOME/WORK/OTHER, `name` (1–40 chars, required for OTHER), `point` (lat −90..90, lon −180..180, must be inside service boundary + 50 km), optional `localityId`. Max PROVISIONAL 10 per user; only one HOME and one WORK. |
 | LOC-02.2 | Saved locations stored encrypted at rest (column-level) or under restrictive access; never exposed to providers or analytics. |
@@ -193,6 +207,8 @@ AC-ID-05.a: Given a deletion request, when processed, then the user's phone, nam
 | LOC-05.3 | Automated privacy regression tests assert absence of private fields in all public DTOs, map pins, notifications, exports and logs. |
 
 AC-LOC-01: Given denied GPS, when the user picks "Indiranagar" manually, then results use Indiranagar centroid.
+AC-LOC-01.7: Given a first-time web visitor whose IP resolves to Bengaluru and who declines browser location, then results use the nearest locality centroid, the chip reads "Approximate area: … · Change", and no IP or point is persisted (log and DB scan).
+AC-LOC-01.8: Given a user who chose "HSR Layout" yesterday, when the app reopens, then search uses HSR Layout with the chip "HSR Layout · last used" and no location permission prompt or GPS read occurs.
 AC-LOC-02: Given saved Work selected, then results use Work and Home is unchanged.
 AC-LOC-05: Given a service-area-only listing, when fetched via any public endpoint, then no precise address or coordinates are present (JSON schema + grep test).
 
@@ -215,13 +231,13 @@ AC-LOC-05: Given a service-area-only listing, when fetched via any public endpoi
 | SRCH-04 | Organic ranking by relevance, coverage/proximity, freshness, trust, quality; never subscription (INV-02). |
 | SRCH-04.1 | Ranking function signature MUST NOT accept entitlement/plan inputs; a unit test asserts the ranking feature vector contains no entitlement field and that results are identical across plan changes. |
 | SRCH-05 | Result labelling: EXACT_OFFER vs POTENTIAL_SELLER vs PROVIDER vs CATEGORY_PROVIDER (3.3). |
-| SRCH-06 | List-first; optional map; preserve query, filters, scroll, radius, sort across toggle. |
-| SRCH-07 | Map pan/zoom requires explicit "Search this area"; clustered pins; lazy-loaded map SDK. |
+| SRCH-06 | **List only** (ADR-13, no map view). Preserve query, filters, scroll, radius and sort across profile visits (back), app backgrounding and reload. |
+| SRCH-07 | ~~Map pan/zoom and "Search this area"~~ **Removed (ADR-13).** |
 | SRCH-08 | Filters (3.5). |
 | SRCH-X1 | Public search MUST NOT return unpublished, draft, suspended, archived, or expired offers/branches. Index updated via outbox; lag target PROVISIONAL p95 ≤ 60 s; index repair job available. |
 | SRCH-X2 | Degradation: parser failure → keyword search; third-party adapter failure/rate limit → first-party only with notice "Some nearby businesses may be missing". |
-| SRCH-X3 | Pagination: cursor-based, page size default 20, max 50. |
-| SRCH-X4 | Anti-scraping: rate limits, max cursor depth PROVISIONAL 10 pages for guests, bot detection. |
+| SRCH-X3 | Pagination: cursor-based, page size default 20, max 50. Clients use **infinite scroll**: the next page is prefetched when the user is ~5 cards from the end. Order is stable across pages (keyset cursor, 07 SR-5). At the end of the current radius the list shows "Widen search to {next} km" (until 50 km), then the empty-state guidance. |
+| SRCH-X4 | Anti-scraping depth caps (approved 2026-11-27): **guests 10 pages (200 results)**, after which the list shows "Sign in to see more results" (API `401 sign_in_required` for the next cursor). **Signed-in users up to 1,000 results** (the ranking candidate limit, 07 §4.2) under per-user rate limits. Plus rate limits and bot detection. |
 
 ### 3.2 Query pipeline
 
@@ -232,6 +248,8 @@ AC-LOC-05: Given a service-area-only listing, when fetched via any public endpoi
 | 3 Script detect + tokenize | Per token: Latin / Kannada / digit. Mixed allowed. |
 | 4 Transliterate | Kannada ↔ Latin candidate generation (dictionary + rule-based); keep both forms. |
 | 5 Location extraction | Match gazetteer locality names/aliases (EN, KN, transliterated) and patterns (`near X`, `in X`, `X alli`, `X hatra`). Remove from keyword set when confidence ≥ threshold. |
+| 5a Filler phrases (approved 2026-11-27) | Phrases meaning "close to me" with **no place name** (`near by`, `nearby`, `near me`, `close by`, `around me`, `ಹತ್ತಿರ`, `ಹತ್ರ`, `hatra`, `hattira`, `pakka`, admin-extendable as `search_synonyms.kind = FILLER`) are **removed** from the keywords. The search uses the current origin (LOC-01.9). They never become keywords or a location. Example: "silk saree near by" → keywords "silk saree", origin = current. |
+| 5b Joined / split words (approved 2026-11-27) | `search_synonyms.kind = COMPOUND` maps joined and split forms both ways (`tooth brush ⇄ toothbrush`, `silk saree ⇄ silksaree`, `bharatanatyam ⇄ bharata natyam`), admin-managed. Applied before matching, so either form finds the same results. |
 | 6 Alias/synonym expansion | `category_aliases` (locale, normalized_alias) → canonical category IDs (e.g. "nalli repair", "ನಲ್ಲಿ", "tap repair" → Plumbing/Tap repair). Brand/model alias table. |
 | 7 Spelling | pg_trgm similarity ≥ PROVISIONAL 0.4 against vocabulary when zero/low results; returns `didYouMean`. |
 | 8 Intent classify | `PRODUCT | SERVICE | PROVIDER_NAME | CATEGORY_BROWSE | MIXED` with confidence (rule-based in V1; optional lightweight model P1). |
@@ -302,7 +320,7 @@ Score = Σ wᵢ·fᵢ, weights configured (PROVISIONAL, calibrated offline again
 | Feature | Description | Provisional weight |
 |---|---|---|
 | f_match | exact identifier/brand/model > name/attribute > category match | 0.40 |
-| f_geo | storefront: 1 − d/usedRadius; service-area covering origin: 0.8 constant | 0.20 |
+| f_geo | storefront: 1 − d/usedRadius; service-area covering origin: 0.8 + coverage-specificity bonus (+0.10 if ≤ 50 km², +0.05 if ≤ 200 km², else 0; 07 SQ-9) | 0.20 |
 | f_fresh | freshness of stock/price/status relative to category window | 0.15 |
 | f_trust | verified provider, no open high-severity reports, account standing | 0.15 |
 | f_quality | Bayesian platform rating, profile completeness, photo presence | 0.10 |
@@ -311,17 +329,13 @@ Forbidden inputs: plan/tier, entitlement, payment, sponsorship, credits. Determi
 
 AC-SRCH-04: Given two branches with identical signals but Free vs Premium entitlements, then order is identical across 100 randomized runs and after toggling entitlements.
 
-### 3.7 List / map (SRCH-06, SRCH-07)
+### 3.7 Results list (SRCH-06; map removed by ADR-13)
 
-- Search state object `{q, location, radius, filters, sort, cursor, scrollAnchor}` lives in URL query (web) / navigation state (mobile); toggle list↔map preserves it.
-- Map SDK loaded only when map opened. Pins: `GET /v1/search/map?bbox=&…state` returns clustered pins (server-side clustering by zoom; max PROVISIONAL 200 pins/clusters per response).
-- Service-area-only branches never produce a pin; map shows a "N service providers cover this area" card instead.
-- Pan/zoom shows "Search this area" button; results unchanged until tapped; tapping sets location = bbox centre and radius = bbox half-diagonal (capped 50 km), mode MANUAL.
-- Selecting a pin shows a compact card; back returns to the same list position.
-- Maps provider attribution must be visible (OD-04).
+- Results are a **list only**. There is no map view, pin, cluster or "Search this area" (ADR-13).
+- Search state object `{q, location, radius, filters, sort, cursor, scrollAnchor}` lives in the URL query (web) / navigation state (mobile). Opening a profile and coming back restores it.
+- Storefront/hybrid cards show distance ("1.2 km", "850 m") and the locality name. Service-area cards show "Serves your area". **Directions** opens the external maps app (signed-in, ADR-12).
 
-AC-SRCH-06: Given a filtered list scrolled to item 15, when map toggled and back, then same filters, results and scroll position.
-AC-SRCH-07: Given a map pan without tapping "Search this area", then result list is unchanged.
+AC-SRCH-06: Given a filtered list scrolled to item 15, when a branch profile is opened and Back is pressed, then the same filters, results and scroll position are shown.
 
 ### 3.8 Home discovery (D009, ENG-01)
 
@@ -385,9 +399,9 @@ AC-PROV-03: Given a rejected claim, when appealed, then listing unchanged and ca
 | `name` | 2–120 chars |
 | `location_type` | `STOREFRONT`, `SERVICE_AREA_ONLY`, `HYBRID` |
 | `public_address` | STOREFRONT/HYBRID: required, line1 (≤ 120), locality ID, pincode (6 digits, Bengaluru ranges 560xxx/562xxx PROVISIONAL), landmark optional |
-| `public_point` | STOREFRONT/HYBRID: required; must be within service boundary; map-pin confirmation required; reject (0,0) and points > PROVISIONAL 300 m from geocoded address without user confirmation |
+| `public_point` | STOREFRONT/HYBRID: required; must be within service boundary. Captured in registration **without any map or Google API** (ADR-13.1, ADR-13.3): (a) "I'm at my shop now – use my location" (one-shot GPS, preferred; accuracy worse than 100 m → retry), or (b) the typed address geocoded by our own Photon/OSM + `localities`. Stored with `location_source` (`OWNER_GPS` / `GEOCODED_ADDRESS`), `location_accuracy_m` and `location_confirmed_at`. A `GEOCODED_ADDRESS` branch gets a "Confirm your shop location" task (tap once at the shop) and shows distances as "~". Reject (0,0). A GPS point > PROVISIONAL 300 m from the geocoded address is flagged for moderator review. Max 3 location changes per branch per 30 days without review |
 | `private_address` | SERVICE_AREA_ONLY: optional, encrypted, visible only to owner/admin/moderator with audit; never public |
-| `coverage` | SERVICE_AREA_ONLY/HYBRID: required: list of localities (1–30) or radius from a *generalized* anchor (1–25 km); stored as geography polygon; coverage must intersect Bengaluru boundary (outside portions trimmed with warning — J06 exception) |
+| `coverage` | SERVICE_AREA_ONLY/HYBRID: required: list of localities (1–30; **only localities with a mapped boundary are selectable**, else `422 locality_boundary_missing`, 07 SQ-8) or radius from a *generalized* anchor (1–25 km); stored as geography polygon; coverage must intersect Bengaluru boundary (outside portions trimmed with warning — J06 exception) |
 | `public_phones` | 1–3 E.164 numbers; one primary; optional WhatsApp-capable flag (link out only, no chat) |
 | `categories` | ⊆ business categories |
 
@@ -397,7 +411,7 @@ AC-PROV-03: Given a rejected claim, when appealed, then listing unchanged and ca
 
 ### 4.5 Contacts & directions (PROV-05, D011)
 
-- Public phone shown to guests with `tel:` action; directions open external maps app with public point (STOREFRONT/HYBRID only). Service-area-only: no directions button.
+- Phone with `tel:` action and Directions (external maps app with public point, STOREFRONT/HYBRID only) are available to **signed-in users only** (ADR-12). A guest tapping either gets OTP sign-in, then the action completes. Service-area-only: no Directions button.
 - Phone change by provider of a VERIFIED branch: effective immediately; audit; if changed > PROVISIONAL 3 times in 30 days → moderator review flag.
 
 ### 4.6 Hours, holidays, emergency (PROV-05, D012)
@@ -431,6 +445,7 @@ AC-PROV-06: Given status AVAILABLE expired 10 min ago, then UI shows "not recent
 
 ### 4.8 Categories & taxonomy proposals (PROV-07)
 
+- The taxonomy is **open-ended and admin-managed** (08 §1): 26 clusters at launch, extendable without code. Per-category rules (required credentials, restricted display, blocked categories) are in 08 §5. There are no online-only providers (08 G-2).
 - Providers pick from canonical taxonomy (≤ 5 categories). Free-text "Suggest a category" creates `TaxonomyProposal(PENDING)`; never injected into canonical taxonomy until admin approves (map to existing / create new / reject).
 - AC: Given unapproved free-text category, then it does not appear in public category lists or search aliases.
 
@@ -489,6 +504,10 @@ Progressive checklist: business basics → location type → branch contacts →
 | `STARTING_AT` | amount | "Starting from ₹299" + note "Final price depends on job" | same; optional `amount_max` ≥ amount ("₹299–₹999") |
 | `HOURLY` | amount, unit=HOUR | "₹400 / hour" | same; optional min hours 1–24 |
 | `QUOTE` | none | "Price on request — call for quote" | amount MUST be null; no number ever rendered |
+
+**Price unit (approved 2026-11-27, 08 G-1):** FIXED, STARTING_AT and HOURLY may carry an optional **free-text unit** typed by the provider (1–20 characters, e.g. "month", "sq ft", "plate", "session"; no digits-only, phone numbers or URLs; optional KN version). Displayed as "₹1,500 / month". HOURLY defaults to "hour". QUOTE has no amount and no unit. Price filter and sort compare amounts only; the unit is always displayed.
+
+**Class batches (08 G-3):** class offers may list `batches[]` (days, start–end time, age group, level, note), shown as information only. No booking or seats (D001).
 
 Products allow FIXED or QUOTE (STARTING_AT for variants PROVISIONAL); services allow all four. Optional MRP (products) must be ≥ amount. Price change updates `price_confirmed_at` and appends `PriceHistory`.
 
@@ -721,6 +740,7 @@ AC-ANA-02: Given dashboard, then label reads "Call clicks", never "Leads" or "Sa
 | ENT-02.2 | Candidate premium features (PROVISIONAL OD-12): extended analytics history, higher AI/import quotas, extra photos, multi-channel SMS/WhatsApp volume. Not: ranking, visibility, review handling. |
 | ENT-02.3 | Expiry/downgrade: features above free degrade gracefully (read-only extra data retained, no deletion); listing visibility & organic rank unchanged. |
 | ENT-02.4 | Sponsored placement: model + label `SPONSORED` exists but feature flag OFF in V1. |
+| ENT-02.5 | **V2 (approved 2026-11-28):** monetisation is a **hybrid**: an optional monthly plan (D039, 04 §18) plus usage credits (D032). **Provider coupons** with unique batch codes (D040, 04 §19). Customer-side coupons are out of scope. V1 keeps the data model only; no payment UI. |
 
 AC-ENT-02: Given premium expired, then listing still appears with identical organic rank.
 
@@ -737,6 +757,7 @@ AC-ENT-02: Given premium expired, then listing still appears with identical orga
 | OPS-01.4 | Four-eyes PROVISIONAL for: support-exception transfer, revoking verified owner, bulk taxonomy deletion. |
 | OPS-01.5 | Taxonomy changes: categories never hard-deleted (deactivate/merge with redirect); IDs stable and language-independent. |
 | OPS-01.6 | Feature flags per environment with audit; kill switches for third-party search, AI, WhatsApp, SMS. |
+| OPS-01.7 | Grievance queue (05 LEG-01): grievances from the app/web form with ticket numbers, SLA timers (ack 24 h, resolve 15 days, provisional), assignment, decision with reason code, complainant notification, audit. Takedown of unlawful content uses the moderation actions in RPT-02.3. |
 
 AC-OPS-01: Given a moderator hides a review, then audit shows actor, target, time, action and reason.
 

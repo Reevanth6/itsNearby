@@ -58,7 +58,7 @@ Automated: yes (path) | no (reason)
 3. Ranking is identical with and without a premium entitlement (SRCH-04.1).
 4. Exact offers precede potential sellers regardless of distance (SRCH-01.1).
 5. No payment, booking, checkout or chat UI anywhere in V1 (D001).
-6. Guest can search, view and call/get directions without logging in (D011).
+6. Guest can search and view without logging in, but never sees a phone number. Call/Directions prompt OTP sign-in, then complete the action (ADR-12).
 7. Radius ladder 5 → 10 → 20 → 50 km with a visible notice. A user-chosen radius disables expansion (LOC-03.1).
 8. Cross-tenant ids return `404`, never data or `403` (API-04.2).
 9. OTP limits: 5 attempts → LOCKED; reused code → `otp_already_used`; resend throttled (DB-01.1).

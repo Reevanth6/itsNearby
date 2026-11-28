@@ -174,6 +174,7 @@ All adapters live in `ItsNearby.Adapters` and are chosen by configuration `Adapt
 | `IPushSender` | FCM/APNs push | `SendAsync(deviceToken, platform, title, body, data)` | FCM HTTP v1 (Build default (provisional)) | Fake: console; marks delivered | OD-05, OD-13 |
 | `IPlacesProvider` | Third-party potential sellers | `SearchNearbyAsync(query, categoryHints, point, radiusM, lang)` → list of `{externalPlaceId, source, displayName, licensedFields, attribution, retrievedAt, allowedCacheUntil, rating?, ratingCount?}` | Maps/Places vendor TBD | `FakePlacesProvider` returns deterministic fixtures from `infra/db/seed/places.json` | OD-04, A-03 |
 | `IGeocoder` | Address/locality ↔ point for provider onboarding and manual location | `GeocodeAsync(text)`, `ReverseAsync(point)` | TBD | Fake using seeded Bengaluru locality table `taxonomy.localities` | OD-04 |
+| `IIpGeolocator` | Web approximate-area hint (LOC-01.7) | `LookupAsync(ipAddress)` → `{countryCode, city?, point?, accuracyKm}` | Offline IP database file refreshed monthly by a worker job (vendor/licence TBD, e.g. a free CC-BY city-level database with attribution); never an external call per request | Fake: maps `127.0.0.1`/private ranges to Bengaluru centre, everything else to unknown | OD-04 |
 | `IMapTiles` (client-side config only) | Map rendering in web/mobile | — | TBD | OpenStreetMap tiles dev-only | OD-04 |
 | `IAiImageService` | Cleanup, quality guidance, classification, duplicate hint | `AnalyzeAsync(imageRef, tasks[])` → `{suggestions[], confidence, modelVersion, costUnits}` | Vendor TBD via model gateway | Fake: returns category suggestion from filename keywords with confidence 0.5; cleanup = copy | OD-10, A-07 |
 | `IObjectStorage` | Blobs | `CreateSignedUploadAsync(key, mime, maxBytes, ttl)`, `GetSignedReadAsync`, `CopyAsync`, `DeleteAsync`, `HeadAsync` | S3-compatible | Fake: MinIO container in docker-compose (or local filesystem `./.data/blobs`) | A-01 |
@@ -342,7 +343,7 @@ CREATE TABLE identity.step_up_grants (          -- reauth for ownership transfer
 
 CREATE TABLE identity.consents (               -- append-only
   id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES identity.users(id),
-  consent_type text NOT NULL CHECK (consent_type IN ('TERMS','PRIVACY','MARKETING','ALERTS_PUSH','ALERTS_SMS','ALERTS_WHATSAPP','PROVIDER_WHATSAPP','PROVIDER_SMS','AI_PROCESSING')),
+  consent_type text NOT NULL CHECK (consent_type IN ('TERMS','PRIVACY','AGE_18_PLUS','MARKETING','ALERTS_PUSH','ALERTS_SMS','ALERTS_WHATSAPP','PROVIDER_WHATSAPP','PROVIDER_SMS','AI_PROCESSING')),
   granted boolean NOT NULL, policy_version text NOT NULL, source text NOT NULL CHECK (source IN ('WEB','ANDROID','IOS','ADMIN')),
   created_at timestamptz NOT NULL DEFAULT now());
 CREATE INDEX ix_consents_user_type ON identity.consents(user_id, consent_type, created_at DESC);
@@ -584,7 +585,7 @@ CREATE TABLE taxonomy.categories (
   id uuid PRIMARY KEY, parent_id uuid REFERENCES taxonomy.categories(id),
   slug citext NOT NULL UNIQUE CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
   kind text NOT NULL CHECK (kind IN ('PRODUCT','SERVICE','MIXED')),
-  cluster text CHECK (cluster IN ('HOME_SERVICES','ELECTRICAL_HARDWARE','APPLIANCE_REPAIR','EVERYDAY_RETAIL','OTHER')),
+  cluster text REFERENCES taxonomy.clusters(code),   -- admin-managed list (migration 0005, ReqSec/08); was a fixed CHECK
   depth smallint NOT NULL CHECK (depth BETWEEN 0 AND 4), path text NOT NULL, -- materialised id path '/root/child/'
   is_active boolean NOT NULL DEFAULT true, sort_order int NOT NULL DEFAULT 0, icon_key text, [std]);
 CREATE INDEX ix_categories_parent ON taxonomy.categories(parent_id);
@@ -612,7 +613,8 @@ CREATE TABLE taxonomy.attribute_definitions (
 
 CREATE TABLE taxonomy.search_synonyms (
   id uuid PRIMARY KEY, locale text NOT NULL, term_normalized text NOT NULL, expands_to text[] NOT NULL,
-  kind text NOT NULL CHECK (kind IN ('SYNONYM','TRANSLITERATION','SPELLING','BRAND','UNIT')), is_active boolean NOT NULL DEFAULT true, [std]);
+  kind text NOT NULL CHECK (kind IN ('SYNONYM','TRANSLITERATION','SPELLING','BRAND','UNIT','COMPOUND','FILLER')), is_active boolean NOT NULL DEFAULT true, [std]);
+-- COMPOUND: joined/split forms ("tooth brush" ⇄ "toothbrush"); FILLER: "near me"-type phrases removed from keywords (01 §3.2 5a/5b; migration 0006)
 CREATE UNIQUE INDEX ux_synonym ON taxonomy.search_synonyms(locale, term_normalized, kind);
 
 CREATE TABLE taxonomy.freshness_policies (        -- CAT-07, OD-07
@@ -1000,15 +1002,22 @@ ANA rules: provider-facing figures < **Build default (provisional)** k = 10 per 
 ### 3.10 Entitlements & flags (`entitle`) — ENT-01..02, D010, D023, D031
 
 ```sql
-CREATE TABLE entitle.plans (id uuid PRIMARY KEY, code text NOT NULL UNIQUE CHECK (code IN ('FREE','PREMIUM')), name text NOT NULL, is_default boolean NOT NULL DEFAULT false, [std]);
+CREATE TABLE entitle.plans (id uuid PRIMARY KEY, code text NOT NULL UNIQUE CHECK (code ~ '^[A-Z][A-Z0-9_]{1,31}$'), name text NOT NULL, name_kn text, is_default boolean NOT NULL DEFAULT false,
+  is_public boolean NOT NULL DEFAULT true, status text NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('DRAFT','ACTIVE','RETIRED')), [std]);   -- seed FREE (default) + PRO (V2, D039); prices in billing.plan_prices
 CREATE TABLE entitle.plan_features (plan_id uuid NOT NULL REFERENCES entitle.plans(id), feature_key text NOT NULL, limit_value integer, enabled boolean NOT NULL, PRIMARY KEY (plan_id, feature_key));
 CREATE TABLE entitle.entitlements (
   id uuid PRIMARY KEY, business_id uuid NOT NULL, feature_key text NOT NULL, source text NOT NULL CHECK (source IN ('PLAN','ADMIN_GRANT','PROMOTION','V2_USAGE')),
   limit_value integer, starts_at timestamptz NOT NULL, ends_at timestamptz, status text NOT NULL CHECK (status IN ('ACTIVE','EXPIRED','REVOKED')), [std]);
 CREATE INDEX ix_entitlements_business ON entitle.entitlements(business_id, feature_key, status);
-CREATE TABLE entitle.subscriptions (                -- V1: data model only; no billing; never read by Search
-  id uuid PRIMARY KEY, business_id uuid NOT NULL, plan_id uuid NOT NULL, status text NOT NULL CHECK (status IN ('ACTIVE','EXPIRED','CANCELLED')),
-  starts_at timestamptz NOT NULL, ends_at timestamptz, [std]);
+CREATE TABLE entitle.subscriptions (                -- V1: data model only; V2 lifecycle per 04 §18 (D039); never read by Search
+  id uuid PRIMARY KEY, business_id uuid NOT NULL, plan_id uuid NOT NULL,
+  status text NOT NULL CHECK (status IN ('PENDING_PAYMENT','TRIALING','ACTIVE','PAST_DUE','CANCEL_SCHEDULED','EXPIRED','CANCELLED')),
+  starts_at timestamptz NOT NULL, ends_at timestamptz,
+  current_period_start timestamptz, current_period_end timestamptz, grace_until timestamptz,
+  auto_renew boolean NOT NULL DEFAULT false, mandate_ref_ciphertext bytea, key_version smallint,
+  plan_price_id uuid, source text NOT NULL DEFAULT 'PURCHASE' CHECK (source IN ('PURCHASE','COUPON_TRIAL','ADMIN_GRANT')), [std]);
+CREATE UNIQUE INDEX ux_subscription_open ON entitle.subscriptions(business_id)
+  WHERE status IN ('PENDING_PAYMENT','TRIALING','ACTIVE','PAST_DUE','CANCEL_SCHEDULED');   -- one live subscription per business
 CREATE TABLE entitle.sponsorships (                 -- disabled in V1 (flag sponsored_cards=false); separate from organic
   id uuid PRIMARY KEY, business_id uuid NOT NULL, branch_id uuid, category_id uuid, locality_id uuid,
   label text NOT NULL DEFAULT 'Sponsored', starts_at timestamptz NOT NULL, ends_at timestamptz NOT NULL, status text NOT NULL CHECK (status IN ('DRAFT','ACTIVE','ENDED')), [std]);
@@ -1189,13 +1198,56 @@ CREATE INDEX ix_ledger_wallet_time ON billing.credit_ledger_entries(wallet_id, c
 CREATE TABLE billing.promotional_grants (id uuid PRIMARY KEY, business_id uuid NOT NULL, credits numeric(18,4) NOT NULL CHECK (credits > 0), expires_at timestamptz, terms_text text NOT NULL, disclosed_at timestamptz NOT NULL, granted_by uuid NOT NULL, campaign_code text, created_at timestamptz NOT NULL DEFAULT now());
 
 CREATE TABLE billing.payment_transactions (
-  id uuid PRIMARY KEY, billing_account_id uuid NOT NULL, kind text NOT NULL CHECK (kind IN ('TOPUP','INVOICE_PAYMENT')),
+  id uuid PRIMARY KEY, billing_account_id uuid NOT NULL, kind text NOT NULL CHECK (kind IN ('TOPUP','INVOICE_PAYMENT','SUBSCRIPTION')),
   amount_inr numeric(12,2) NOT NULL CHECK (amount_inr > 0), credits numeric(18,4), credit_to_inr_rate numeric(12,6),
   gateway text NOT NULL, gateway_order_id text NOT NULL, gateway_payment_ref_ciphertext bytea, key_version smallint,
   status text NOT NULL CHECK (status IN ('CREATED','PENDING','SUCCEEDED','FAILED','REFUNDED_PARTIAL','REFUNDED_FULL','DISPUTED')),
   invoice_id uuid, idempotency_key text NOT NULL, succeeded_at timestamptz, [std], UNIQUE (gateway, gateway_order_id), UNIQUE (billing_account_id, idempotency_key));
 CREATE TABLE billing.gateway_webhook_events (id uuid PRIMARY KEY, gateway text NOT NULL, gateway_event_id text NOT NULL, payload_hash bytea NOT NULL, received_at timestamptz NOT NULL DEFAULT now(), processed_at timestamptz, UNIQUE (gateway, gateway_event_id));
 CREATE TABLE billing.reconciliation_records (id uuid PRIMARY KEY, payment_transaction_id uuid, refund_transaction_id uuid, gateway_status text NOT NULL, ledger_status text NOT NULL, outcome text NOT NULL CHECK (outcome IN ('MATCHED','MISMATCH','RESOLVED')), details jsonb, resolved_by uuid, created_at timestamptz NOT NULL DEFAULT now());
+
+-- Subscription prices and allowances (04 §18, D039)
+CREATE TABLE billing.plan_prices (
+  id uuid PRIMARY KEY, plan_id uuid NOT NULL, version int NOT NULL, price_inr numeric(12,2) NOT NULL CHECK (price_inr >= 0),
+  billing_period text NOT NULL DEFAULT 'MONTH' CHECK (billing_period = 'MONTH'),
+  effective_from timestamptz NOT NULL, effective_to timestamptz, created_by uuid NOT NULL, reason text, created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (plan_id, version),
+  EXCLUDE USING gist (plan_id WITH =, tstzrange(effective_from, coalesce(effective_to,'infinity')) WITH &&));
+CREATE TABLE billing.plan_operation_allowances (plan_id uuid NOT NULL, feature_id uuid NOT NULL REFERENCES billing.billable_features(id),
+  units_per_period numeric(18,4) NOT NULL CHECK (units_per_period >= 0), PRIMARY KEY (plan_id, feature_id));
+
+-- Provider coupons (04 §19, D040). Plaintext codes are never stored (V2-CPN-04).
+CREATE TABLE billing.coupon_campaigns (
+  id uuid PRIMARY KEY, name text NOT NULL, purpose text NOT NULL,
+  benefit_kind text NOT NULL CHECK (benefit_kind IN ('CREDITS','FEATURE_GRANT','PLAN_TRIAL','PLAN_DISCOUNT')),
+  benefit_params jsonb NOT NULL,                     -- validated per kind in the application (04 §19.1)
+  starts_at timestamptz NOT NULL, ends_at timestamptz NOT NULL, terms_en text NOT NULL, terms_kn text NOT NULL,
+  status text NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT','PENDING_APPROVAL','ACTIVE','PAUSED','ENDED')),
+  created_by uuid NOT NULL, approved_by uuid, approved_at timestamptz, [std],
+  CONSTRAINT ck_campaign_window CHECK (ends_at > starts_at),
+  CONSTRAINT ck_campaign_two_person CHECK (approved_by IS NULL OR approved_by <> created_by));
+CREATE TABLE billing.coupon_batches (
+  id uuid PRIMARY KEY, campaign_id uuid NOT NULL REFERENCES billing.coupon_campaigns(id),
+  quantity int NOT NULL CHECK (quantity BETWEEN 1 AND 10000),
+  status text NOT NULL DEFAULT 'GENERATING' CHECK (status IN ('GENERATING','READY','EXPORTED','REVOKED')),
+  key_version smallint NOT NULL, generated_by uuid NOT NULL, generated_at timestamptz, exported_at timestamptz, exported_by uuid, [std]);
+CREATE TABLE billing.coupon_codes (
+  id uuid PRIMARY KEY, batch_id uuid NOT NULL REFERENCES billing.coupon_batches(id), campaign_id uuid NOT NULL,
+  code_hmac bytea NOT NULL UNIQUE, code_suffix char(4) NOT NULL,
+  status text NOT NULL DEFAULT 'ISSUED' CHECK (status IN ('ISSUED','REDEEMED','REVOKED')), redeemed_at timestamptz, [std]);
+CREATE INDEX ix_coupon_codes_batch ON billing.coupon_codes(batch_id, status);
+CREATE TABLE billing.coupon_redemptions (
+  id uuid PRIMARY KEY, code_id uuid NOT NULL UNIQUE REFERENCES billing.coupon_codes(id), campaign_id uuid NOT NULL,
+  business_id uuid NOT NULL, redeemed_by uuid NOT NULL, benefit_kind text NOT NULL, benefit_ref uuid NOT NULL,
+  idempotency_key text NOT NULL, correlation_id uuid NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (campaign_id, business_id), UNIQUE (business_id, idempotency_key));
+CREATE TABLE billing.subscription_discounts (
+  id uuid PRIMARY KEY, business_id uuid NOT NULL, subscription_id uuid, redemption_id uuid NOT NULL REFERENCES billing.coupon_redemptions(id),
+  percent_off numeric(5,2) CHECK (percent_off > 0 AND percent_off <= 100), flat_inr_off numeric(12,2) CHECK (flat_inr_off > 0),
+  periods_total smallint NOT NULL CHECK (periods_total BETWEEN 1 AND 12), periods_used smallint NOT NULL DEFAULT 0,
+  status text NOT NULL CHECK (status IN ('PENDING','ACTIVE','USED_UP','EXPIRED')), pending_until timestamptz, [std],
+  CONSTRAINT ck_discount_one CHECK (num_nonnulls(percent_off, flat_inr_off) = 1));
+CREATE UNIQUE INDEX ux_discount_open ON billing.subscription_discounts(business_id) WHERE status IN ('PENDING','ACTIVE');
 
 CREATE TABLE billing.invoices (
   id uuid PRIMARY KEY, billing_account_id uuid NOT NULL, invoice_number text NOT NULL UNIQUE, period_month date NOT NULL,
@@ -1260,7 +1312,7 @@ V2 rules: wallet balance mutations MUST lock `credit_wallets` row (`SELECT ... F
 | API-01.1 | Base URL `https://api.<domain>/` (OD-01); versions `/v1`, `/v2`. JSON UTF-8, camelCase fields, ISO-8601 UTC timestamps, money as `{ "amount": "2499.00", "currency": "INR" }` (string decimal). |
 | API-01.2 | Auth: `Authorization: Bearer <accessToken>`. Guest endpoints accept but do not require it. |
 | API-01.3 | Headers: `X-Correlation-Id` (optional in, always out), `X-Device-Id` (stable per install, required on OTP endpoints), `Accept-Language: en|kn`, `Idempotency-Key` (see API-03), `If-Match: "<version>"` on PATCH/PUT of versioned resources (mismatch → `412 version_conflict`). |
-| API-01.4 | Pagination: cursor-based. Query `cursor` (opaque base64url), `limit` (default 20, max 50; admin lists max 100). Response `{ "items": [...], "nextCursor": "..." | null }`. Deep offsets not supported. |
+| API-01.4 | Pagination: cursor-based. Query `cursor` (opaque base64url), `limit` (default 20, max 50; admin lists max 100). Response `{ "items": [...], "nextCursor": "..." | null }`. Deep offsets not supported. Search depth caps (SRCH-X4): a guest cursor beyond 200 results → `401 sign_in_required`; signed-in beyond 1,000 → `nextCursor: null`. |
 | API-01.5 | Public DTOs are allowlists (ARC-02.5). Any field not documented below MUST NOT appear. |
 | API-01.6 | OpenAPI 3.1 generated from code at `/openapi/v1.json`, `/openapi/v2.json` (non-prod: Swagger UI). |
 | API-01.7 | V2 routes are proposals (V2 §8); implement as listed but keep behind flags; returning `404 feature_disabled` when flag off. |
@@ -1278,6 +1330,7 @@ V2 rules: wallet balance mutations MUST lock `credit_wallets` row (`SELECT ... F
 | 400 | `validation_failed` | Field validation; `errors[]` populated |
 | 400 | `invalid_cursor` | Bad/expired cursor |
 | 401 | `unauthenticated` | Missing/expired token |
+| 401 | `sign_in_required` | Guest action that needs sign-in: Call/Directions contacts (ADR-12), search beyond 200 results (SRCH-X4) |
 | 401 | `otp_invalid` / `otp_expired` / `otp_already_used` | OTP verify failures (ID-02) — same message text shown to user to avoid enumeration |
 | 403 | `forbidden` | Role/scope insufficient (ID-03) |
 | 403 | `step_up_required` | Action needs fresh reauth (V2-OWN-01, closures, admin) |
@@ -1302,7 +1355,6 @@ V2 rules: wallet balance mutations MUST lock `credit_wallets` row (`SELECT ... F
 | Bucket | Limit |
 |---|---|
 | Guest search (IP + device) | 60 req/min, burst 20 |
-| Map pins | 30 req/min |
 | OTP challenge | see DB-01.1 |
 | OTP verify | 10/min per IP; 5 attempts per challenge |
 | Anonymous reports | 5/day per fingerprint |
@@ -1329,6 +1381,7 @@ Fine-grained permissions evaluated by `ProviderScope` policy: `business.profile.
 | CATALOG_EDITOR | catalog.offer.edit, catalog.stock.confirm, catalog.import, media.upload, media.approve | — |
 | MODERATOR | moderation, reports, verification queue (decide STANDARD claims) | — |
 | SUPPORT_AGENT | read cases, support exceptions (V2) as reviewer | — |
+| BILLING_ADMIN (V2) | price catalog, plans and plan prices, coupon campaigns and batches, postpaid and refund decisions, reconciliation; a second admin must approve coupon activation and adjustments | — |
 | PLATFORM_ADMIN | all admin; must use step-up for destructive actions | — |
 
 Rule API-04.1: a user MUST NOT grant a permission they do not hold (privilege escalation, J04). API-04.2: cross-business ids return `404 not_found`.
@@ -1360,7 +1413,7 @@ Acceptance (ID-02.1): Given a challenge verified once, When the same code is re-
 |---|---|---|---|---|---|
 | API-20.1 | `GET /v1/search` | G | `q` (0–200 chars), `lat`,`lon` (Bengaluru bbox ±; required unless `localityId` or `savedLocationId`), `localityId?`, `savedLocationId?`, `radiusKm?` (5|10|20|50; if supplied disables auto-expansion beyond it — LOC-03), `autoExpand` (default true), `lang`, `categoryId?`, `resultKinds?` (EXACT_OFFER,PROVIDER,POTENTIAL_SELLER), `priceType?[]`, `minPrice?`,`maxPrice?` (applies only to FIXED and STARTING_AT; STARTING_AT labelled "from"), `minRating?`, `openNow?`, `liveStatus?` (AVAILABLE), `inStockOnly?`, `verifiedOnly?`, `sort` (RELEVANCE default | DISTANCE | PRICE_LOW — price sort only among FIXED/STARTING_AT), `cursor`, `limit` | `SearchResponse` (below) | SRCH-01..08 |
 | API-20.2 | `GET /v1/search/suggestions` | G | `q` (≥1 char), `lang`, `lat?`,`lon?` | `{ suggestions: [{ text, kind: CATEGORY|BRAND|MODEL|PROVIDER|LOCALITY|RECENT, id?, locale }], didYouMean? }` | ≤ 10 items; p95 ≤ 150 ms target (Build default (provisional)) |
-| API-20.3 | `GET /v1/search/map` | G | `searchStateId` OR same filters as 20.1 + `bbox=minLon,minLat,maxLon,maxLat`, `zoom` | `{ clusters: [{ point:{lat,lon}, count }], pins: [{ branchId, point, resultKind, label }], serviceAreaResults: [{branchId, label, coverageSummary}], searchStateId }` | Service-area-only providers are NEVER pins (LOC-05); shown as list chips. SRCH-07: client only calls on explicit "Search this area". |
+| ~~API-20.3~~ | ~~`GET /v1/search/map`~~ | — | — | — | **Removed (ADR-13):** no in-app map. |
 | API-20.4 | `GET /v1/search/filters` | G | `q`, `categoryId?` | `{ facets: [{ key, type, options[] }] }` | SRCH-08 |
 | API-20.5 | `GET /v1/discovery/home` | G | `lat`,`lon` or `localityId`, `lang` | `{ categoryShortcuts[], nearby: [ResultCard], recentlyUpdated: [ResultCard] }` | ENG-01, D009 |
 | API-20.6 | `GET /v1/categories` | G | `parentId?`, `lang` | `{ items: [{ id, slug, name, kind, cluster, hasChildren, iconUrl }] }` | |
@@ -1408,7 +1461,7 @@ Search acceptance criteria:
 | SRCH-05.1 | POTENTIAL_SELLER cards never contain `price`, `stock`, `model`, or `availabilityConfirmed=true`. Contract test. |
 | LOC-03.1 | Given fewer than 10 first-party results with relevance ≥ 0.5 and fewer than 3 exact offers within 5 km (Build default (provisional), OD-08; aligned to 01 §3.4 by 07 SQ-5), When `autoExpand=true`, Then the server checks 10, 20, 50 km in order (probe-then-rank, 07 §4.2), stopping at the first sufficient radius, and returns `radiusExpandedFromKm`; UI shows "Showing results within 10 km". Given `radiusKm=5`, Then no expansion. |
 | LOC-05.1 | For any branch with `locationType=SERVICE_AREA_ONLY`, no endpoint in the public API returns lat/lon, address text, pincode-level point, or a distance figure (only `coversYourArea`). Automated scanner over all public responses. |
-| SRCH-06.1 | `searchStateId` (signed, 30 min TTL) re-hydrates query, filters, radius, cursor so map/list toggle preserves state. |
+| SRCH-06.1 | `searchStateId` (signed, 30 min TTL) re-hydrates query, filters, radius, cursor so returning from a profile or reloading preserves state (list only, ADR-13). |
 
 Ranking (SRCH-04, A-09): **Build default (provisional)** weights, configurable, calibrated on the fixture set. They follow 01 §3.6, per 07 SQ-5 (2026-11-27): `score = 0.40·match(identity/brand/model > name/attribute > category) + 0.20·geo(1 − d/usedRadius; service-area covering origin = 0.8) + 0.15·freshness + 0.15·trust(verified, no open high-severity reports) + 0.10·quality(Bayesian rating, completeness, photos)`. Tiers are applied *before* score: EXACT_OFFER > PROVIDER > POTENTIAL_SELLER (D002). Third-party potential sellers capped at **Build default (provisional)** 10 per page and only fetched when first-party exact results < `limit` (OD-08).
 
@@ -1421,7 +1474,8 @@ Ranking (SRCH-04, A-09): **Build default (provisional)** weights, configurable, 
 | API-21.3 | `GET /v1/offers/{offerId}` | G | `OfferDetailDto` (OfferCard + description, attributes, priceHistorySummary? (P1), branch summary) |
 | API-21.4 | `GET /v1/businesses/{businessId}` | G | `{ id, name, categories[], branches: [branch summary], isVerifiedProvider }` |
 | API-21.5 | `GET /v1/branches/{branchId}/reviews` | G | paged `ReviewDto { id, authorDisplay ("Ravi K." or "Former user"), stars, title, body, context, dimensions, edited: bool, publishedAt, reply?: {body, publishedAt, attributedTo: businessName} }`; sort `RECENT|HIGHEST|LOWEST` |
-| API-21.6 | `POST /v1/events/contact-click` | G | `{ branchId, kind: CALL|DIRECTIONS|WHATSAPP, anonSessionId, resultKind?, rankPosition? }` → `202`. Recorded as click only (ENG-04). |
+| API-21.0 | Contact visibility (ADR-12) | — | Applies to API-20.x and 21.x responses: unauthenticated requests receive no phone values (`contacts: []`, `primaryPhone` omitted) plus `contactAccess: "SIGN_IN_REQUIRED"` and `directionsAvailable: false`. Authenticated requests receive `contactAccess: "AVAILABLE"` and the public contacts. Caches (07 SR-6) store the guest variant only; contacts are added per request after the session check. |
+| API-21.6 | `POST /v1/events/contact-click` | C (ADR-12) | `{ branchId, kind: CALL|DIRECTIONS|WHATSAPP, anonSessionId, resultKind?, rankPosition? }` → `202`. Recorded as click only (ENG-04). |
 | API-21.7 | `POST /v1/analytics/events` | G | batch ≤ 50 `{ eventName, occurredAt, anonSessionId, branchId?, offerId?, … }` → `202` |
 
 Error/empty states: unpublished/suspended branch → `404 not_found` (suspended shows nothing publicly); `PERMANENTLY_CLOSED` → 200 with `operationalStatus` and UI banner "Permanently closed"; no offers → `offersPreview: []` and UI "No products listed yet. Call to ask."
@@ -1451,6 +1505,7 @@ Error/empty states: unpublished/suspended branch → `404 not_found` (suspended 
 | API-40.4 | `GET/PATCH /v1/provider/businesses/{id}` | P(business.profile.edit) or draft creator | — | PATCH partial + If-Match | Changes on verified published business publish immediately (subject to moderation filters); on unverified business remain draft (PROV-02). |
 | API-40.5 | `POST /v1/provider/businesses/{id}/taxonomy-proposals` | P(business.profile.edit) | — | `{ proposedName, locale, parentCategoryId? }` | `201` — never added to canonical taxonomy (PROV-07) |
 | API-40.6 | `POST /v1/provider/branches` | P(business.profile.edit) / draft creator | ✓ | `BranchUpsert { businessId, name, nameKn?, locationType, publicLocation?: {lat, lon, addressText} (required STOREFRONT/HYBRID), privateAddress?: {line1, line2?, landmark?, pincode, lat?, lon?} (required SERVICE_AREA_ONLY), localityId?, pincode? }` | `201 ProviderBranchDto` (DRAFT). Validation: lat/lon inside service region, else `422 coverage_outside_service_region`; SERVICE_AREA_ONLY with publicLocation → `400 public_location_not_allowed`. |
+| API-40.6a | `POST /v1/provider/geo/geocode-address` | C, inside an onboarding / branch-location flow | — | `{ line1, landmark?, localityId, pincode }` | `200 { point, confidence, source: "GEOCODED_ADDRESS" }` via `IGeocoder` (Photon/OSM + `localities`; no Google, ADR-13.3). Rate limit 20/user/day. Branch location is saved via API-40.6/40.7 with `locationSource` (`OWNER_GPS` + `accuracyM`, or `GEOCODED_ADDRESS`). |
 | API-40.7 | `GET/PATCH /v1/provider/branches/{id}` | P(branch.profile.edit) | — | | `ProviderBranchDto` includes `privateAddress` (decrypted) only for OWNER/BRANCH_MANAGER; viewing writes audit `PRIVATE_ADDRESS_VIEWED` only for platform staff. |
 | API-40.8 | `PUT /v1/provider/branches/{id}/service-areas` | P(branch.profile.edit) | — | `{ areas: [{ kind: RADIUS|LOCALITIES|POLYGON, radiusKm?, localityIds?, polygon? (GeoJSON, ≤ 500 vertices) }] }` | `200 { areas, generalizedSummary }`; radius center derived server-side from generalized location — client cannot supply it. |
 | API-40.9 | `PUT /v1/provider/branches/{id}/contacts` | P(branch.profile.edit) | — | `{ contacts: [{ kind, value, isPrimary }] }` (≥1 PHONE required before publish) | Primary phone change triggers optional OTP verification (`BRANCH_PHONE_VERIFY`) → `verifiedAt`. |
@@ -1476,7 +1531,7 @@ Error/empty states: unpublished/suspended branch → `404 not_found` (suspended 
 | API-50.1 | `GET /v1/catalog/templates` | C | — | `q?`, `categoryId?`, `kind?` | `[{ id, catalogItemId, name, nameKn, brand?, model?, suggestedPriceType, representativeImageUrl, isRepresentative:true }]` |
 | API-50.2 | `GET /v1/catalog/items/match` | P(catalog.offer.edit) | — | `q`, `brand?`, `model?`, `gtin?` | candidate canonical items for dedup (A-06) |
 | API-50.3 | `GET /v1/provider/branches/{branchId}/offers` | P(catalog.offer.edit) | — | `status?`, `freshness?` (STALE_PRICE, STALE_STOCK), `q?`, cursor | `ProviderOfferDto` (all fields incl. sku, status, confirmations, freshness flags) |
-| API-50.4 | `POST /v1/provider/offers` | P(catalog.offer.edit) on branchId | ✓ | `OfferUpsert { branchId, catalogItemId? | newItem?: {categoryId, kind, name, nameKn?, brand?, model?, gtin?, attributes{}}, templateId?, titleOverride?, description?, sku?, priceType, priceAmount?, priceMaxAmount?, priceUnit?, stockStatus?, stockQuantity?, validFrom?, validUntil?, mediaIds[] (≤8), publish: bool }` | `201 ProviderOfferDto`. Validation: QUOTE ⇒ no amount (`price_forbidden_for_quote`); FIXED/STARTING_AT/HOURLY ⇒ amount > 0; HOURLY ⇒ unit PER_HOUR; SERVICE kind ⇒ stock fields forbidden; template ⇒ price & stock MUST be supplied by provider when publish=true (CAT-03); attributes validated vs definitions; `409 conflict` if branch already has active offer for item. Setting price/stock sets respective `*_confirmed_at = now()` (server). |
+| API-50.4 | `POST /v1/provider/offers` | P(catalog.offer.edit) on branchId | ✓ | `OfferUpsert { branchId, catalogItemId? | newItem?: {categoryId, kind, name, nameKn?, brand?, model?, gtin?, attributes{}}, templateId?, titleOverride?, description?, sku?, priceType, priceAmount?, priceMaxAmount?, priceUnit?, stockStatus?, stockQuantity?, validFrom?, validUntil?, mediaIds[] (≤8), publish: bool }` | `201 ProviderOfferDto`. Validation: QUOTE ⇒ no amount (`price_forbidden_for_quote`); FIXED/STARTING_AT/HOURLY ⇒ amount > 0; `priceUnit` is optional free text (1–20 chars, moderated; 08 G-1), HOURLY defaults to "hour"; QUOTE ⇒ no unit; `batches[]` optional for class offers (info only, 08 G-3); SERVICE kind ⇒ stock fields forbidden; template ⇒ price & stock MUST be supplied by provider when publish=true (CAT-03); attributes validated vs definitions; `409 conflict` if branch already has active offer for item. Setting price/stock sets respective `*_confirmed_at = now()` (server). |
 | API-50.5 | `PATCH /v1/provider/offers/{id}` | P(catalog.offer.edit) | — | partial OfferUpsert + If-Match | Changing price writes price history; changing only description does NOT touch price/stock confirmation (CAT-06). |
 | API-50.6 | `POST /v1/provider/offers/{id}/confirm` | P(catalog.stock.confirm) | ✓ | `{ fields: [PRICE, STOCK, SERVICE_DETAILS], stockStatus?, stockQuantity? }` | One-tap reconfirmation (CAT-07); emits `PriceReconfirmed` / `AvailabilityConfirmed`. Blocked (`422`) if business UNMANAGED or user lacks scope. |
 | API-50.7 | `POST /v1/provider/offers/bulk-confirm` | P(catalog.stock.confirm) | ✓ | `{ branchId, offerIds[] (≤ 200), fields[] }` | `{ confirmed, skipped: [{id, reason}] }` |
@@ -1528,6 +1583,7 @@ IMG-03.1: Given a file failing malware scan or decode, Then `processingStatus=BL
 | API-70.8 | `GET /v1/me/reports` | C | — | — | own reports + status |
 | API-70.9 | `GET /v1/provider/reports?branchId` | P(branch.profile.edit) | — | — | reports on own branches WITHOUT reporter identity/fingerprint (RPT-01.1) |
 | API-70.10 | `POST /v1/provider/reports/{id}/response` | P(branch.profile.edit) | — | `{ note, correctedValue? }` | adds provider response to case |
+| API-70.12 | `POST /v1/grievances` | G (rate-limited 3/day/device) / C | ✓ | `{ category: CONTENT|PRIVACY|ACCOUNT|IMPERSONATION|OTHER, targetType?, targetId?, description (20–2000), contactEmail? , contactPhone? }` | `201 { ticketNumber, status: RECEIVED, acknowledgeBy, resolveBy }` (05 LEG-01). `GET /v1/grievances/{ticketNumber}?contact=` returns status. Admin queue in API-90.21. |
 | API-70.11 | `POST /v1/moderation-decisions/{id}/appeals` | affected author/provider | ✓ | `{ reason }` | `201` |
 
 ### 4.14 Provider analytics & notifications
@@ -1562,6 +1618,7 @@ IMG-03.1: Given a file failing malware scan or decode, Then `processingStatus=BL
 | API-90.17 | Ops: `GET /v1/admin/ops/dead-letters`, `POST /v1/admin/ops/dead-letters/{id}/replay`, `POST /v1/admin/ops/search-index/rebuild` `{ scope: ALL|BRANCH, id? }`, `GET /v1/admin/ops/queues` | A | |
 | API-90.18 | Notifications: `GET/POST/PATCH /v1/admin/message-templates` | A | approval status tracked |
 | API-90.19 | Third-party: `POST /v1/admin/third-party-places/{id}/link` `{ businessId }`, `/suppress` | A | dedup governance |
+| API-90.21 | Grievances: `GET /v1/admin/grievances?status&slaBreach`, `POST /v1/admin/grievances/{id}/assign`, `POST /v1/admin/grievances/{id}/decision` `{ outcome, reasonCode, note, linkedModerationCaseId? }` | M/A ✓Idem | SLA timers, complainant notified, audited (OPS-01.7) |
 | API-90.20 | Seeding: `POST /v1/admin/businesses` (ADMIN_SEEDED unclaimed listings), `POST /v1/admin/localities` | A | |
 
 ### 4.16 V2 endpoints (flag-gated)
@@ -1590,6 +1647,14 @@ IMG-03.1: Given a file failing malware scan or decode, Then `processingStatus=BL
 | API-V2-20 | `GET /v2/admin/...`: `support-exceptions`, `ownership-transfers?status=ON_SECURITY_HOLD`, `postpaid-requests`, `refunds`, `reconciliation`; decisions: `POST /v2/admin/support-exceptions/{id}/decision` (S+A, 2 distinct reviewers), `POST /v2/admin/ownership-transfers/{id}/security-review` `{ outcome: RELEASE|CANCEL }`, `POST /v2/admin/postpaid-requests/{id}/decision` `{ approve, creditLimitCredits }`, `POST /v2/admin/refunds/{id}/decision` `{ decision, approvedCredits, reasonCode, note }`, `POST /v2/admin/billing/features`, `POST /v2/admin/billing/price-schedules`, `POST /v2/admin/promotional-grants` | S/A/BILLING_ADMIN + step-up | all ✓Idem, audited category FINANCIAL/OWNERSHIP |
 | API-V2-21 | `POST /v2/accounts/closure-requests` | C + step-up | ✓ | `{ confirm: true }` | `202 { id, status, blockers: [{ type: UNPAID_INVOICE|PENDING_REFUND|SOLE_OWNER, businessId, action }] }` (J5) |
 | API-V2-22 | `GET /v2/accounts/closure-requests/{id}`, `POST …/cancel` | requester | — | — | |
+| API-V2-23 | `GET /v2/provider/plans?businessId` | P(billing.view) | — | — | `[{ code, name, priceInr, gstInr, limits[{key, value}], allowances[{featureCode, unitsPerPeriod}] }]` (V2-SUB-01/02); flag `billing.subscriptions` |
+| API-V2-24 | `GET /v2/provider/subscription?businessId` | P(billing.view) | — | — | `{ planCode, status, currentPeriodStart, currentPeriodEnd, autoRenew, graceUntil?, discount?{ percentOff or flatInrOff, periodsLeft } }` |
+| API-V2-25 | `POST /v2/provider/subscription` | P(billing.manage) + step-up | ✓ | `{ businessId, planCode, autoRenew }` | `201 { subscriptionId, status: PENDING_PAYMENT, gatewayOrder }`; activates on the payment webhook only (V2-SUB-03). Errors: `409 subscription.already_active` |
+| API-V2-26 | `POST /v2/provider/subscription/cancel`, `…/resume`, `…/trial/convert` | P(billing.manage) + step-up | ✓ | `{ businessId }` | cancel → `CANCEL_SCHEDULED` (period end); resume → `ACTIVE`; convert trial → `PENDING_PAYMENT` (V2-SUB-06) |
+| API-V2-27 | `POST /v2/provider/coupons/preview` | P(billing.manage) | — | `{ businessId, code }` | `200 { benefitKind, summary, summaryKn, expiresAt?, termsEn, termsKn }`; no side effects; rate-limited (V2-CPN-08) |
+| API-V2-28 | `POST /v2/provider/coupons/redeem` | P(billing.manage) | ✓ | `{ businessId, code }` | `201 { redemptionId, benefitKind, benefitRef }`. Errors: `422 coupon.invalid` (generic), `coupon.expired`, `coupon.not_eligible`, `coupon.not_applicable`; `409 coupon.already_redeemed`, `coupon.campaign_limit_reached_for_business`; `429 rate_limited`. Flag `billing.coupons` |
+| API-V2-29 | `GET/POST /v2/admin/coupon-campaigns`, `PATCH …/{id}` (DRAFT only), `POST …/{id}/submit`, `…/approve` (second admin), `…/pause`, `…/end`, `GET …/{id}/report` | BILLING_ADMIN + step-up | ✓ | campaign fields (04 §19.2) | audited; `403 coupon.second_approver_required`, `409 coupon.campaign.immutable` |
+| API-V2-30 | `POST /v2/admin/coupon-campaigns/{id}/batches` `{ quantity }`; `POST /v2/admin/coupon-batches/{id}/export` (once, CSV); `POST /v2/admin/coupon-batches/{id}/revoke`; `POST /v2/admin/coupon-codes/revoke` `{ batchId, codeSuffix }` | BILLING_ADMIN + step-up | ✓ | — | repeat export → `409 coupon.batch.already_exported`; audit `COUPON_BATCH_GENERATED/EXPORTED/REVOKED` |
 
 V2 acceptance highlights:
 

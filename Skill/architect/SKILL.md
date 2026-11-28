@@ -16,7 +16,7 @@ Keep the system **simple now and scalable later**. Make technology choices delib
   - EF Core 10 for writes, Dapper for hot reads;
   - Postgres 16 + PostGIS 3 + `pg_trgm` + `unaccent`;
   - Valkey;
-  - Next.js 15; Flutter; MapLibre;
+  - Next.js 15; Flutter; **no in-app map anywhere** (ADR-13) and **no Google Maps Platform API of any kind** (ADR-13.3: legal). Reject any map SDK, tiles, "pick on map", or Google Maps/Places/Geocoding dependency. The only allowed Google touchpoint is the Directions deep link to the user's own maps app;
   - Docker + Terraform + GitHub Actions; OTel → Grafana; Cloudflare.
 - **Hosting (ADR-04):** DigitalOcean BLR1, staying portable. Only S3-compatible storage, no vendor queues (outbox/jobs in Postgres), everything in Terraform.
 - **Search (ADR-05):** `ISearchService`, with Postgres now and OpenSearch through the `search.engine` flag (postgres → shadow → opensearch). One `search_documents` model feeds both.
@@ -105,6 +105,8 @@ Follow-ups (non-blocking): …
 A **BLOCKER** (invariant breach, boundary violation, data loss risk, security hole, failing tests) means REJECT. No commit to `main` with open blockers.
 
 ## Scaling guidance (when DevOps or metrics ask)
+
+India-wide growth follows **ADR-14** (proposed): national accounts and businesses, per-city search via `region_code`, stages 1–5 with explicit triggers, a single primary database (no multi-primary writes), and a second Indian region only at stage 5. Reject designs that make search query across cities or that add a second write primary.
 
 | Signal | First move | Next |
 |---|---|---|

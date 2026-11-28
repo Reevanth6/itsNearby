@@ -30,7 +30,7 @@ These apply to every screen. If any screen spec below seems to conflict with one
 | UX-INV-02 | An exact provider-confirmed offer always looks different from a potential seller. A potential seller card never shows a price, a stock state or an exact model as fact. | D002, SRCH-01, SRCH-05 |
 | UX-INV-03 | Subscription tier, premium entitlement or credit balance never changes organic order and never adds a visual emphasis to organic cards. Sponsored content, if added later, sits in a separate slot labelled "Sponsored". | D010, SRCH-04, ENT-02, V2 §3.2 |
 | UX-INV-04 | A service-area-only branch never shows a pin, an address, a precise distance computed from a private point, or a map preview of a private location. This applies on every surface, including share links, push text, the provider's own public preview and analytics exports. | D008, LOC-05 |
-| UX-INV-05 | Guests can search, view profiles, Call and get Directions with no sign-in wall. | ID-01, D011 |
+| UX-INV-05 | Guests can search and view profiles with no sign-in wall. **Call and Directions require sign-in**: a guest tap opens OTP sign-in and, on success, completes the action with screen state preserved. Phone numbers are never shown to guests. | ID-01, ADR-12 (supersedes D011) |
 | UX-INV-06 | Contact clicks are labelled "clicks". The UI never says "calls", "leads", "conversions" or "sales". | ENG-04, ANA-02, D022 |
 | UX-INV-07 | Platform reviews are never labelled "verified purchase" or "verified service". Third-party ratings are shown separately, each with its own source label and count. | REV-03 |
 | UX-INV-08 | Stale or expired live status, stock or price is never shown as current. It must carry the "Not recently confirmed" treatment. | PROV-06, CAT-06, V2-LIF-03 |
@@ -84,7 +84,7 @@ Every label below is a design-system token. Use only these labels. Do not create
 | `HoursBlock` | Hours | Today's hours are emphasised. Holiday or closure overrides normal hours (PROV-05). Shows emergency hours separately. |
 | `LiveStatusPill` | Available / Busy / Unavailable | Shows "Updated {relative}". Expired status is replaced by `trust.not_recently_confirmed` (PROV-06). |
 | `RatingSummary` | Ratings | Platform and third-party ratings appear in separate rows, each with its own source label and count (REV-03). |
-| `MapView` | Map | Lazy-loaded. Pins are clustered. "Search this area" button appears after a pan or zoom (SRCH-07). Only public points get pins. Attribution is always visible (OD-04). |
+| ~~`MapView`~~ | **Removed (ADR-13).** No in-app map anywhere | — |
 | `RadiusSelector` | 5/10/20/50 km and Auto | Defaults to Auto (LOC-03). A manual choice stops auto-expansion. |
 | `EmptyState`, `ErrorState`, `OfflineBanner`, `Skeleton` | State primitives | See §1.4. |
 | `ConfirmSheet` | In-app confirmation | Used for destructive or step-up actions. Browser `confirm()` must not be used. |
@@ -173,8 +173,6 @@ Common event catalog (screen sections reference these):
 | `result_opened` | result_kind, branch_id, position | ANA-01 |
 | `call_clicked` | branch_id, surface, result_kind | ENG-04 |
 | `directions_clicked` | branch_id, surface | ENG-04 |
-| `map_toggled` | to (map/list) | SRCH-06 |
-| `map_search_area_clicked` | zoom | SRCH-07 |
 | `radius_changed` | from, to, mode | LOC-03 |
 | `location_set` | origin_type, permission_state | LOC-01 |
 | `business_saved` / `business_unsaved` | branch_id, signed_in | ENG-02 |
@@ -202,9 +200,7 @@ flowchart TD
   subgraph Customer mode - bottom nav
     Home --> Search[SCR-MC-04 Search input]
     Search --> Results[SCR-MC-05 Results list]
-    Results <--> Map[SCR-MC-06 Results map]
     Results --> Branch[SCR-MC-07 Branch profile]
-    Map --> Branch
     Branch --> Offer[SCR-MC-08 Offer detail]
     Branch --> Reviews[SCR-MC-09 Reviews list]
     Reviews --> WriteRev[SCR-MC-10 Write review]
@@ -333,14 +329,17 @@ OG/Twitter image: business photo if provider-original, otherwise a branded gener
 
 ### SCR-MC-02 Location setup / Location picker
 - **Purpose:** Set the search origin without blocking discovery. **Entry:** first run, `LocationChip`, Search.
-- **Components:** "Use current location" button (one-shot OS prompt); locality search (autocomplete of Bengaluru localities); "Pick on map" (map with centre pin); saved locations list (Home/Work/Other); "Skip – use Bengaluru centre" link.
-- **Actions:** grant permission → one-shot fix; select locality; pick on map; choose saved location; save current as a named location (signed-in users sync, guests store locally, LOC-02).
+- **Components:** "Use current location" button (one-shot OS prompt); locality search (autocomplete of Bengaluru localities); saved locations list (Home/Work/Other); "Skip – use Bengaluru centre" link. **No "Pick on map"** (ADR-13).
+- **Actions:** grant permission → one-shot fix; select locality; choose saved location; save current as a named location (signed-in users sync, guests store locally, LOC-02).
 - **Sub-requirements:**
   - LOC-01.1 A permission prompt appears only after the user taps "Use current location". Never at cold start.
   - LOC-01.2 Permission denied or permanently denied: show inline text "Location is off. Choose an area instead." with the locality search focused, plus an "Open settings" link. Discovery continues (LOC-01 AC).
   - LOC-01.3 The fix uses foreground, single-request mode. No background permission is requested on iOS or Android (D029).
   - LOC-01.4 Accuracy worse than 1 km shows "Approximate location" on the chip.
   - LOC-04.1 A location outside Bengaluru shows "itsNearby currently covers Bengaluru" with the nearest supported area. Searching is still allowed (results may be empty). Build default (provisional): the coverage boundary is the BBMP/BMRDA polygon supplied by the backend config (OD-02).
+  - LOC-01.8 On later launches the picker is skipped. The chip shows the last-used origin ("{label} · last used"), with no GPS read and no prompt. A remembered GPS fix older than 24 h shows "Location may have changed – update?".
+  - LOC-01.7 (web only) With no chosen or remembered location, the chip shows "Approximate area: {locality} · Change", derived from IP and not stored.
+  - LOC-01.9 The chip always names its source: "Current location", "{locality}", "Home", "In {place} (from your search)", "{label} · last used", "Approximate area: …" or "Bengaluru centre".
 - **States:** loading fix (spinner on the button, 10 s timeout → "Couldn't get location"); offline (only saved locations, plus last-used locality); error from locality autocomplete → free-text fallback.
 - **Validation:** saved location name 1–30 characters, unique per user, types Home/Work max 1 each, Other max 10 (Build default (provisional)).
 - **A11y:** the map picker has a non-map alternative (locality search), as required.
@@ -369,7 +368,7 @@ OG/Twitter image: business photo if provider-original, otherwise a branded gener
 
 ### SCR-MC-05 Search results – list (default)
 - **Purpose:** List-first results (D019). **Entry:** search submit, category tap, deep link `/s`.
-- **Components:** header with query, origin chip and result-count summary; filter bar (Category, Price type, Rating ≥, Open now, Live status Available, Distance/Radius, Verified only); `RadiusSelector`; results grouped into **"Confirmed by providers"** (EXACT_OFFER, ranked first, SRCH-01) then **"Businesses that may sell this"** (POTENTIAL_SELLER) with an explanatory info icon; business/service matches mixed in organic order within their group; map toggle FAB.
+- **Components:** header with query, origin chip and result-count summary; filter bar (Category, Price type, Rating ≥, Open now, Live status Available, Distance/Radius, Verified only); `RadiusSelector`; results grouped into **"Confirmed by providers"** (EXACT_OFFER, ranked first, SRCH-01) then **"Businesses that may sell this"** (POTENTIAL_SELLER) with an explanatory info icon; business/service matches mixed in organic order within their group. **No map toggle** (ADR-13).
 - **Sub-requirements:**
   - SRCH-01.1 For a precise brand/model query, all EXACT_OFFER results render above any POTENTIAL_SELLER results, regardless of distance.
   - SRCH-05.1 A POTENTIAL_SELLER card has no price, stock or model fields and always carries `trust.may_sell_unconfirmed` and source attribution.
@@ -377,8 +376,8 @@ OG/Twitter image: business photo if provider-original, otherwise a branded gener
   - SRCH-08.1 The price filter offers "Fixed price", "Starting at", "Hourly", "Quote" as types. A price-range filter applies only to FIXED and is labelled "Fixed prices between…". STARTING_AT values are listed with "from" and never summed or treated as totals.
   - SRCH-08.2 The "Open now" filter uses holiday/closure overrides (PROV-05) via server evaluation.
   - SRCH-04.1 No card styling depends on entitlement. Snapshot tests compare a free and a premium provider with equal data and expect visually identical output.
-  - SRCH-06.1 Scroll position, filters, radius and query persist across list↔map toggles, profile visits (back) and app backgrounding of up to 30 min.
-  - Pagination is infinite scroll by cursor, 20 per page. The end of the list shows "Widen search to {next} km" if not at 50.
+  - SRCH-06.1 Scroll position, filters, radius and query persist across profile visits (back) and app backgrounding of up to 30 min.
+  - Pagination is infinite scroll by cursor, 20 per page, prefetched ~5 cards before the end (skeleton cards only on slow networks). The end of the list shows "Widen search to {next} km" if not at 50. **Guests** reaching 200 results see "Sign in to see more results" (opens SCR-MC-18 and continues the list after sign-in). Signed-in users can scroll to 1,000 results (SRCH-X4).
 - **States:**
   - Loading: 6 card skeletons.
   - Empty (no exact and no potential results): "No matches within 50 km" with suggestions: check spelling (did-you-mean), browse category, change area.
@@ -390,25 +389,17 @@ OG/Twitter image: business photo if provider-original, otherwise a branded gener
 - **Analytics:** `search_results_shown`, `result_impression` (≥50% visible for 1 s), `result_opened`, `call_clicked`, `directions_clicked`, `filter_applied`, `radius_changed`.
 - **Links:** D002, D003, D010, D019, SRCH-01, -04, -05, -06, -08, LOC-03, LOC-04, J01, J02.
 
-### SCR-MC-06 Search results – map
-- **Components:** `MapView` with clustered pins (first-party storefront/hybrid public points and third-party places allowed by licence); a bottom sheet with the same cards; "Search this area" button; recenter button; attribution.
-- **Sub-requirements:**
-  - SRCH-07.1 Pan or zoom never refetches automatically. "Search this area" appears after the viewport moves more than 20% or the zoom changes; tapping it reruns the search with the bbox while keeping query and filters.
-  - SRCH-07.2 The map SDK lazy-loads on first toggle. Until it is ready, show a placeholder with the list still accessible.
-  - LOC-05.1 Service-area-only providers are listed in the sheet with the "Serves this area" tag but have **no pin**. Optionally a generalised coverage overlay (locality-level polygon only, never a centroid at a private point) may be shown (Build default (provisional): no overlay in V1).
-  - Pins are differentiated: confirmed (filled) versus may-sell (outlined), with a legend.
-- **States:** map load failure → "Map unavailable" with a button back to the list (state preserved); no pins in the area → empty message in the sheet.
-- **A11y:** the map is supplementary. Every pin result is reachable via the sheet list, and the "Search this area" button is announced.
-- **Analytics:** `map_toggled`, `map_search_area_clicked`, `map_pin_tapped`.
-- **Links:** SRCH-06, SRCH-07, LOC-05, OD-04.
+### ~~SCR-MC-06 Search results – map~~
+
+**Removed (ADR-13, 2026-11-27).** There is no map view. Results are shown only as the list in SCR-MC-05.
 
 ### SCR-MC-07 Branch profile
 - **Purpose:** Transparent listing data, Call and Directions. **Entry:** result, saved item, deep link, alert push.
-- **Components (in order):** header (name, verified/unverified/unmanaged badges, categories, operational status: Active / Temporarily closed / Permanently closed); `ContactActions` (sticky bottom bar); `LiveStatusPill`; `HoursBlock` (today, week, holidays, emergency hours); location block: storefront → address + mini map; service-area-only → "Serves: {localities}" with **no address or map**; hybrid → shop address + "Also serves: …" shown as two distinct blocks (PROV-04); catalog section (offers with price type, stock badge and freshness per field, "See all"); photos (provider originals, template images with `trust.illustrative_image`); `RatingSummary` (platform plus third-party separately); provider replies visible beneath reviews; actions: Save, Share, Report an issue, Write review; "Is this your business? Claim it" link (unclaimed or unmanaged, PROV-01, V2-LIF-04); provenance footer ("Some info from {source}, retrieved {date}").
+- **Components (in order):** header (name, verified/unverified/unmanaged badges, categories, operational status: Active / Temporarily closed / Permanently closed); `ContactActions` (sticky bottom bar); `LiveStatusPill`; `HoursBlock` (today, week, holidays, emergency hours); location block: storefront → address text + locality + distance (no map, ADR-13); service-area-only → "Serves: {localities}" with **no address or map**; hybrid → shop address + "Also serves: …" shown as two distinct blocks (PROV-04); catalog section (offers with price type, stock badge and freshness per field, "See all"); photos (provider originals, template images with `trust.illustrative_image`); `RatingSummary` (platform plus third-party separately); provider replies visible beneath reviews; actions: Save, Share, Report an issue, Write review; "Is this your business? Claim it" link (unclaimed or unmanaged, PROV-01, V2-LIF-04); provenance footer ("Some info from {source}, retrieved {date}").
 - **Sub-requirements:**
   - PROV-06.1 A live status past `expiresAt` renders `trust.not_recently_confirmed` and never "Available".
   - V2-LIF-03.1 Unmanaged listings: stock badges are suppressed (rendered as "Stock not confirmed"), prices appear as `trust.historical_price`, live status is hidden, and the `trust.unmanaged` banner reads "This business isn't currently managed on itsNearby. Details may be out of date."
-  - ID-01.1 Phone is shown in full and Call works without sign-in.
+  - ID-01.1 (ADR-12) Signed-in users see the phone in full and Call works directly. Guests see "Sign in to call" in place of the number. Tapping Call or Directions opens SCR-MC-18, and after sign-in the dialer or maps app opens automatically.
   - ENG-04.1 Call uses the `tel:` intent. After returning, nothing like "How was your call?" asks about the outcome (no inferred outcomes).
   - Directions launches an external maps app with the public point. It is hidden for service-area-only branches.
   - Share produces the web URL. The share text contains name + category + locality and no address for service-area branches.
@@ -480,12 +471,12 @@ OG/Twitter image: business photo if provider-original, otherwise a branded gener
 - CRUD with rename and delete. Choosing a location sets the active origin without changing others (LOC-02 AC). Validation as in SCR-MC-02.
 
 ### SCR-MC-17 Settings and privacy
-- Language; analytics consent; notification toggles (alerts, review replies); location permission status with a link to OS settings; clear recent searches; download/delete my data request; legal links.
+- Language; analytics consent; notification toggles (alerts, review replies); location permission status with a link to OS settings; clear recent searches and "Clear location data" (LOC-01.8); download/delete my data request; **Legal**: Privacy Notice and Terms with version and effective date (LEG-04), Grievance Officer contact and a **"Raise a grievance"** form with ticket status (LEG-01; also on web and reachable by guests).
 - ID-05.1 Account deletion: a two-step `ConfirmSheet` → OTP re-auth → the request is submitted and the status is shown as "Deletion requested on {date}". The explanation text states the retention exceptions (copy pending legal review, OD-11). If the user is the last owner of a business, show the warning "Your business listing will stay public but become unmanaged" (V2-LIF-01), and offer a transfer link first.
 - Links: ID-05, NFR-14, V2-LIF-01.
 
 ### SCR-MC-18 OTP sign-in
-- **Step 1, phone:** country fixed to +91 (Build default (provisional)), 10-digit Indian mobile, regex `^[6-9]\d{9}$`, consent checkbox for terms/privacy.
+- **Step 1, phone:** country fixed to +91 (Build default (provisional)), 10-digit Indian mobile, regex `^[6-9]\d{9}$`, consent checkbox for terms/privacy (links open the current versions, LEG-04), and a required checkbox **"I am 18 or older"** (LEG-02). Without it the user stays a guest: "You need to be 18 or older to create an account. You can still search and browse."
 - **Step 2, OTP:** 6 digits with autofill. Resend is enabled after 30 s. Maximum 5 verification attempts per challenge and maximum 3 resends per 15 min (Build defaults (provisional), ID-02, OD-05). The challenge expires after 5 min.
 - **Errors:** `err.OTP_INVALID` "Incorrect code. {n} attempts left." / `err.OTP_EXPIRED` "Code expired. Request a new one." / `err.OTP_RATE_LIMITED` with countdown / `err.OTP_DELIVERY_FAILED` "Couldn't send SMS. Try again shortly."
 - **Rules:** responses never reveal whether a phone is registered (enumeration safety). Return to the originating screen with preserved state.
@@ -524,7 +515,7 @@ Provider mode is optimised for frequent, quick upkeep tasks (status, reconfirmat
 | Primary category | Required, from taxonomy. Up to 5 additional categories (PROV-07) |
 | Proposed new category | Optional free text 3–50 characters. Saved as a proposal and **not** added to the taxonomy (PROV-07 AC) |
 | Location model | Required: Storefront / Service-area only / Hybrid (PROV-04) |
-| Shop address + map pin | Required for Storefront/Hybrid. The pin must be inside the coverage polygon, otherwise show "Outside Bengaluru service area" (J06 exception) |
+| Shop address + shop location | Required for Storefront/Hybrid. **No map and no Google** (ADR-13.1, ADR-13.3). **1.** Primary button "I'm at my shop now – use my location" (one-shot GPS; if accuracy is worse than 100 m: "Move closer to your shop entrance and try again"). **2.** Address fields: line, landmark, locality (our locality search), pincode. This is the text customers see. **3.** Not at the shop → "Use my address instead": the point is geocoded from the address, and the owner later gets the task "Confirm your shop location: open the app at your shop and tap once". The point must be inside the service boundary, otherwise "Outside Bengaluru service area" (J06 exception). A GPS point > 300 m from the address is accepted but flagged for moderator review |
 | Private base address | Service-area only, optional, with the label "Private – never shown to customers" and a lock icon (LOC-05) |
 | Service area | Required for Service-area/Hybrid: choose localities (multi-select) or a radius from a public base locality (2–25 km, Build default (provisional)) |
 | Public phone | Required, E.164 +91 mobile or landline, with an optional OTP check of the phone number (Build default (provisional): verify the mobile by OTP, landlines by moderator) |
@@ -591,7 +582,7 @@ Web customer screens mirror the mobile customer screens in behaviour, labels and
 | Screen | Mirrors | Web-specific requirements |
 |---|---|---|
 | SCR-WC-01 Home | MC-03 | SSR. Location defaults to "Bengaluru" until the user acts. Geolocation is requested only on button click. Category links are crawlable anchors to `/bengaluru/{category}` |
-| SCR-WC-02 Results | MC-05/06 | All search state lives in the URL (`q, loc, lat, lon, r, f, view=map\|list, cursor`), so back/forward and reload restore state (SRCH-06). The desktop layout may show the list and map side by side, with the map still lazy-loaded and "Search this area" still explicit (SRCH-07). `noindex` |
+| SCR-WC-02 Results | MC-05 | All search state lives in the URL (`q, loc, lat, lon, r, f, cursor`), so back/forward and reload restore state (SRCH-06). List only, no map (ADR-13). `noindex` |
 | SCR-WC-03/04 Category pages | — | ISR landing pages listing first-party verified branches ranked by organic signals. Potential sellers are **excluded** from indexable lists. Includes a freshness summary and FAQ copy. Pagination uses `?page=` with canonical links |
 | SCR-WC-05 Branch | MC-07 | `tel:` link works on desktop (shows the number prominently for copying). Directions opens the map provider URL. JSON-LD per §4.2. On-demand ISR revalidation is triggered by BranchUpdated/OfferChanged/ReviewPublished events |
 | SCR-WC-06 Reviews | MC-09 | SSR paginated |
@@ -804,12 +795,12 @@ Global rules:
 | AC-UX-01 (SRCH-05) | **Given** a POTENTIAL_SELLER result, **when** rendered on any client, **then** no price, stock or model value is present in the DOM/widget tree and `trust.may_sell_unconfirmed` is visible. |
 | AC-UX-02 (SRCH-04) | **Given** two branches with identical organic signals and different entitlements, **when** results render, **then** their order is the server order and their cards are pixel-identical apart from data. |
 | AC-UX-03 (LOC-05) | **Given** a service-area-only branch, **when** its profile, map, share text, SSR HTML, JSON-LD and provider preview are inspected, **then** no address or coordinates appear and Directions is not offered. |
-| AC-UX-04 (SRCH-06) | **Given** a filtered, scrolled list at radius 10 km, **when** toggling to map and back, **then** query, filters, radius and scroll position are restored. |
-| AC-UX-05 (SRCH-07) | **Given** the map view, **when** the user pans without tapping "Search this area", **then** no new search request is sent. |
+| AC-UX-04 (SRCH-06) | **Given** a filtered, scrolled list at radius 10 km, **when** opening a branch profile and pressing Back, **then** query, filters, radius and scroll position are restored. |
+| AC-UX-05 (ADR-13) | **Given** any client build, **when** screens are inventoried, **then** no in-app map, pin or "Pick on map" control exists. |
 | AC-UX-06 (LOC-03) | **Given** sparse results, **when** the server expands to 20 km, **then** the banner states 20 km and offers Change. **Given** the user then selects 5 km, **then** results stay at 5 km with no auto-expansion. |
 | AC-UX-07 (PROV-06) | **Given** a live status that expired 1 minute ago, **when** viewed (online or offline cache), **then** "Not recently confirmed" is shown and not "Available". |
 | AC-UX-08 (CAT-06) | **Given** fresh price and stale stock, **when** the offer is shown, **then** price shows `provider_confirmed` and stock shows `not_recently_confirmed`. |
-| AC-UX-09 (ID-01) | **Given** a guest, **when** opening a branch and tapping Call, **then** the dialer opens without any sign-in prompt. |
+| AC-UX-09 (ID-01, ADR-12) | **Given** a guest, **when** opening a branch, **then** no phone number is present in the UI, DOM or response, and Call shows "Sign in to call". **When** the guest taps Call and completes OTP, **then** the app returns to the branch and the dialer opens. **Given** a signed-in user, **when** tapping Call, **then** the dialer opens with no prompt. |
 | AC-UX-10 (ENG-02) | **Given** a guest with 3 local saves signing into an account with 2 saves, **when** the merge sheet is shown and Merge is selected, **then** 5 (union) saves exist and none were deleted. |
 | AC-UX-11 (CAT-03) | **Given** a template is selected, **when** the editor opens, **then** price and stock are empty and publish is blocked until the provider enters them. |
 | AC-UX-12 (CAT-05) | **Given** an import commit is double-clicked or replayed, **then** one job result exists and no duplicate offers are created. |

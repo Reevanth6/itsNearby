@@ -37,12 +37,12 @@ Method: STRIDE per trust boundary (clients ↔ CDN/WAF ↔ API; API ↔ DB; work
 | T-03 BOLA/IDOR | Staff of branch A edits branch B / reads another business's billing | Resource-scoped policy check in application service for every request (`business_id`, `branch_id` derived from DB, not body); deny-by-default; UUIDs (not enumerable) but never relied upon. | Generated test matrix: every mutating endpoint × {other business owner, other branch staff, customer, guest} → 403/404. |
 | T-04 Claim hijack | Fraudster claims a popular business; former employee | Pending claim cannot edit public data (PROV-02); evidence review; conflicting claims queue; owner notifications; D038 owner approval; SecurityHold signals (doc 04 §11.4); phone control ≠ ownership. | |
 | T-05 Privilege escalation | Staff invites self as owner | Only OWNER can grant OWNER; invitation scoped; audit. | |
-| T-06 Scraping | Bulk harvesting of provider phones | Rate limit per IP/session on search & detail (Build default 60 req/min guest); phone number revealed in detail response but not in list pins for bots flagged by WAF; bot detection; robots policy; cursor pagination cap 50/page, max 20 pages. Public contact remains guest-accessible (ID-01/D011) — controls must not require login. | |
+| T-06 Scraping | Bulk harvesting of provider phones | Rate limit per IP/session on search & detail (Build default 60 req/min guest); phone number revealed in detail response but not in list pins for bots flagged by WAF; bot detection; robots policy; cursor pagination cap 50/page; depth cap guests 10 pages (200 results), signed-in 1,000 results (SRCH-X4). Phone numbers are returned to signed-in users only (ADR-12, supersedes D011). Signed-in contact access is also rate-limited per user. | |
 | T-07 Review/report manipulation | Review bombing | 1 active review per user per branch; velocity limits; device/IP clustering signals → moderation; reporter identity hidden. | |
 | T-08 Malicious uploads | Polyglot images, decompression bombs, EXIF GPS | Signed upload to quarantine bucket; MIME sniff + allowlist (JPEG/PNG/WebP/HEIC; ≤10 MB, ≤40 MP); re-encode all images; strip metadata (EXIF GPS); AV scan; only derivatives public. | |
 | T-09 Spreadsheet formula / CSV injection | Cells beginning `= + - @ \t \r` executed when exported/opened | Import: parse values only (no formula evaluation), reject macros (.xlsm), XLSX zip-bomb limits (uncompressed ≤ 50 MB), XXE disabled; Export: prefix risky cells with `'`. File limits Build default 5 MB CSV/10 MB XLSX, 10k rows (A-13). | Fixture with `=HYPERLINK(...)` → stored as text; export escaped. |
 | T-10 SSRF | Media "import from URL", AI vendor callbacks, webhook URLs | V1: no user-supplied URL fetch (Build default). If enabled later: egress allowlist, block private/link-local/metadata IPs, DNS rebinding protection, no redirects. | Test fetch to 169.254.169.254 blocked. |
-| T-11 PII leaks | Private service-area address in JSON, pins, push, logs, analytics, invoices | Explicit public DTO allowlists; separate encrypted columns; log redaction middleware (phone masked `+91******1234`); analytics k-anonymity threshold (Build default k ≥ 5) for demand insights. | Privacy regression: crawl all public endpoints for seeded private address strings/coords (and coords within 200 m). |
+| T-11 PII leaks | Private service-area address in JSON, pins, push, logs, analytics, invoices | Explicit public DTO allowlists; separate encrypted columns; log redaction middleware (phone masked `+91******1234`); analytics k-anonymity threshold (Build default k ≥ 10, aligned to ANA-01.2 per LEG-05) for demand insights. | Privacy regression: crawl all public endpoints for seeded private address strings/coords (and coords within 200 m). |
 | T-12 Notification abuse | Triggering mass SMS via alerts | Dedup keys, per-user/day caps, consent check, channel budgets. | |
 | T-13 Payment fraud (V2) | Forged webhooks, replay, chargebacks | Signature verification, unique event ids, server-side status verification, amounts from server. | |
 | T-14 Insider misuse | Moderator browsing evidence | Least privilege roles, evidence access audited with reason, 2-person rule for exceptions/adjustments. | |
@@ -74,6 +74,8 @@ All retention values are **Build default (provisional)** pending OD-11 / A-10 / 
 | Sessions/refresh tokens | Security | Auth | Hashed | Expiry + 30 d |
 | Device location (lat/lon) | Personal | Per-request search | Not persisted server-side except coarse (rounded to ~1 km) in search events | Coarse search events 90 d, then aggregated |
 | Saved locations | Personal | Convenience | Encrypted | Until deleted by user / account closure |
+| Last-used location (LOC-01.8) | Personal | Convenience | **Device only** (secure storage / localStorage), point rounded to 3 dp | Until replaced, cleared in settings, sign-out (web) or account deletion; never sent to server storage |
+| IP-derived approximate area (LOC-01.7, web) | Personal-ish | Default origin | Computed per request from an offline IP database; **not persisted**, not logged beyond the existing IP hash | None (request lifetime) |
 | Search queries | Personal-ish | Relevance, analytics | Anonymous session id, no user id in analytics store | 90 d raw, aggregates indefinite |
 | Favorites, alerts | Personal | Engagement | | Until deleted |
 | Reviews | Personal + public | Trust | | Life of listing; on account deletion → anonymized "Former user" (policy pending) |
@@ -86,6 +88,16 @@ All retention values are **Build default (provisional)** pending OD-11 / A-10 / 
 | Media originals | Content | Processing | Private bucket | Deleted 30 d after derivative approval rejection or offer deletion |
 
 Rights handling (ID-05): access/export, correction, deletion requests via account settings; SLA Build default 30 days; consent records (notifications, WhatsApp, alerts) stored with timestamp, version, channel. Notification consent and DLT/WhatsApp templates per OD-05.
+
+### 4.1 Legal-compliance requirements (approved 2026-11-27; final wording and timelines need legal review)
+
+| ID | Requirement |
+|---|---|
+| LEG-01 Grievance redressal (IT Rules, intermediary guidelines) | A **Grievance Officer** (name, email, postal address) is published in the app (Settings → Legal), on the website and in the Terms. An in-app and web **"Raise a grievance"** form (`POST /v1/grievances`, guest allowed, rate-limited) takes `{category: CONTENT|PRIVACY|ACCOUNT|IMPERSONATION|OTHER, targetType?, targetId?, description, contactEmail|phone}` and returns a ticket number. Acknowledge within **24 h**, resolve within **15 days** (provisional; legal to confirm current statutory timelines). Content takedown requests on unlawful content follow the shorter statutory window. Grievances form a moderation queue with SLA timers, audit and status shown to the complainant. |
+| LEG-02 Age and children's data (DPDP) | Sign-up (SCR-MC-18) requires confirming **"I am 18 or older"** (recorded as consent `AGE_18_PLUS` with policy version). Under-18 users can still browse as guests but cannot create an account at R0. Verifiable parental consent for minors is deferred until legal confirms the mechanism. No profiling or targeted notifications aimed at children. Class listings show the age group taught, but no child data is collected. |
+| LEG-03 Personal-data breach response (DPDP) | Runbook `Docs/ops/runbooks/data-breach.md`: detect → contain → assess (which data, which users) → notify the **Data Protection Board** and **affected users** without delay, in the manner and timelines the DPDP Rules require (legal to confirm) → post-incident review. EN + KN user-notification templates pre-approved by legal. The privacy canary (§5.3) and anomaly alerts are detection inputs. Quarterly tabletop exercise. |
+| LEG-04 Privacy notice and Terms | Legal drafts the **Privacy Notice** and **Terms of Use** in EN + KN before launch. They are shown at sign-up with versioned consent, and in Settings → Legal with version and effective date. A material change prompts re-consent at next sign-in. The notice lists purposes, data categories, retention (§4), rights, grievance contact (LEG-01) and data location (India). |
+| LEG-05 Open conflicts to settle in legal review | (a) Analytics low-sample threshold k = 10 (01 ANA-01.2) vs k = 5 (02, 05 T-11): use **k = 10** until decided. (b) All §4 retention periods. (c) Statutory grievance/takedown timelines. (d) Parental-consent mechanism. Tracked in 00 §7. |
 
 ## 5. Observability
 
@@ -157,10 +169,10 @@ Migration rules: additive first (expand), backfill in worker, switch reads, cont
 | Unit | TC-U-01 Unicode NFKC + Kannada normalization ("ನಲ್ಲಿ ರಿಪೇರಿ" ↔ "nalli repair" ↔ "tap repair") (SRCH-02). TC-U-02 Radius expansion 5→10→20→50 stops at user max (LOC-03). TC-U-03 Ranking invariant: identical signals, different tier → identical score (SRCH-04, INV-02). TC-U-04 Price type rendering; QUOTE never shows amount (CAT-02). TC-U-05 Freshness: stock stale while price fresh (CAT-06). TC-U-06 Live status expiry (PROV-06). TC-U-07 RBAC policy table. TC-U-08 Import validators (formula prefix, duplicate SKU). TC-U-09 Consumption ordering examples A–F (doc 04 §5.3). TC-U-10 Price-version resolution (V2-MON-01.4). |
 | Integration | TC-I-01 `ST_Covers` service-area match without returning point (LOC-05). TC-I-02 Partial unique index: one active review per user/branch (REV-01). TC-I-03 Outbox atomicity: rollback domain txn → no event. TC-I-04 Import staging/commit replay → no duplicates (CAT-05). TC-I-05 Claim conflict transitions (PROV-03). TC-I-06 50 parallel charges (V2-WAL-01.7). TC-I-07 Webhook duplicate/delay (V2-WAL-01.3). TC-I-08 Ledger UPDATE/DELETE rejected. |
 | Contract | TC-C-01 Public DTO schema snapshot has no private fields. TC-C-02 problem+json shape. TC-C-03 Cursor pagination stability. TC-C-04 Event schema versions. |
-| E2E (Playwright web, Flutter integration_test/Patrol mobile) | J01–J10 happy + exception paths; V2-J1–J7 with fake gateway. E.g. TC-E-01 Guest "1200mm fan" → exact offer before potential seller → Call click recorded. TC-E-02 Kannada service query with "ವೈಟ್‌ಫೀಲ್ಡ್" overrides device location. TC-E-03 Map pan doesn't change results until "Search this area" (SRCH-07). TC-E-04 Guest favorites merge on login (ENG-02). |
+| E2E (Playwright web, Flutter integration_test/Patrol mobile) | J01–J10 happy + exception paths; V2-J1–J7 with fake gateway. E.g. TC-E-01 Guest "1200mm fan" → exact offer before potential seller → Call click recorded. TC-E-02 Kannada service query with "ವೈಟ್‌ಫೀಲ್ಡ್" overrides device location. TC-E-03 Back from a branch profile restores list, filters and scroll (SRCH-06); no map control exists (ADR-13). TC-E-04 Guest favorites merge on login (ENG-02). |
 | Security | TC-S-01 BOLA matrix (§2 T-03). TC-S-02 OTP throttling/replay. TC-S-03 Claim hijack: pending claim cannot publish. TC-S-04 Upload polyglot/zip bomb rejected. TC-S-05 Formula injection fixtures. TC-S-06 SSRF metadata IP. TC-S-07 Privacy crawler. TC-S-08 Replayed transfer approval. TC-S-09 ZAP baseline DAST in staging. Pen test pre-launch. |
 | Localization | TC-L-01 All screens in kn with no missing keys; TC-L-02 text scale 200%; TC-L-03 locale-independent category IDs. |
-| Performance | k6: search 150 RPS peak; map pins; branch detail; 10 concurrent 10k-row imports; OTP peak 20/s; notifications burst. |
+| Performance | k6: search 150 RPS peak; branch detail; 10 concurrent 10k-row imports; OTP peak 20/s; notifications burst. |
 | Resilience | Toxiproxy/fault injection for each §6 row; job replay; DB restore drill; rollback drill. |
 | Accessibility | axe-core in Playwright; Flutter semantics tests; manual TalkBack/VoiceOver pass. |
 
@@ -194,7 +206,7 @@ Relevance corpus (NFR-05):
 | 1 Core discovery | E1.1 Provider/branch model | storefront/service-area/hybrid (PROV-04, LOC-05) | private address tests |
 | | E1.2 Location | device/manual/saved (LOC-01/02), radius (LOC-03), citywide (LOC-04) | |
 | | E1.3 Search | universal search, normalization, intent/location (SRCH-01..05), filters (SRCH-08) | relevance ≥ 90% |
-| | E1.4 Clients | home (ENG-01), list/map (SRCH-06/07), profile, call/directions (ENG-04, ID-01) on Flutter + Next.js SSR | guest E2E J01, J02 |
+| | E1.4 Clients | home (ENG-01), results list (SRCH-06; no map, ADR-13), profile, call/directions (ENG-04, ID-01) on Flutter + Next.js SSR | guest E2E J01, J02 |
 | 2 Provider ops | E2.1 Claims/verification | PROV-01..03, J03, J10 | fraud/appeal tests |
 | | E2.2 Roles/staff | ID-04, D005 | |
 | | E2.3 Catalog manual/templates | CAT-01..03, CAT-06/07 | |
@@ -219,6 +231,8 @@ Definition of done (PRD §15): implementation, automated tests, API contract, ob
 
 ## 11. Launch go/no-go checklist
 
+**Launch gate (product owner rule, 2026-11-27):** public launch happens only when every item below is done with evidence, including legal sign-off. Progress is tracked in [`Docs/launch-readiness.md`](../Docs/launch-readiness.md), and the hosting/deployment process (Skill/devops) blocks public production go-live until that tracker shows READY.
+
 V1 (Bengaluru launch):
 - [ ] All P0 requirements have passing acceptance evidence; P1 exceptions signed by product + engineering.
 - [ ] No open critical/high exploitable security issues; pen test complete.
@@ -232,6 +246,10 @@ V1 (Bengaluru launch):
 - [ ] Maps/third-party licensing & attribution, DLT/WhatsApp templates, privacy/legal assessment signed off (OD-04, OD-05, OD-11).
 - [ ] Moderation, support, incident response, rollback owners staffed; runbooks: OTP outage, provider impersonation, leaked private location, bad import, index drift, cost spike.
 - [ ] Priority-neighborhood coverage and freshness thresholds met (OD-02 — thresholds to be agreed).
+- [ ] Grievance Officer published; grievance form, queue and SLAs live (LEG-01).
+- [ ] 18+ confirmation at sign-up live (LEG-02); breach runbook and notification templates approved; tabletop done (LEG-03).
+- [ ] Privacy Notice and Terms (EN + KN) published with versioned consent (LEG-04).
+- [ ] Every seeded launch locality (≥ 60) has a mapped boundary polygon, so service pros can select it as coverage (07 SQ-8).
 
 V2 additional:
 - [ ] Legal/tax/GST/stored-value/payment-provider review complete before `wallet.live_payments`.

@@ -21,12 +21,15 @@ Search is the product. Make the right local result appear in the top 3, for Engl
 4. Third-party potential sellers: ≤ 40 % of a page and ≤ 20 per query, fetched once at the final radius, always labelled.
 5. Radius ladder 5/10/20/50 km via **probe-then-rank** (07 §4.2). Stop at the first ring with ≥ 10 first-party results (relevance ≥ 0.5) or ≥ 3 exact offers.
 6. Distance is straight-line (spherical `ST_DWithin`/`ST_Distance`). Service pros match on generalised coverage and never get a distance (07 SD-3).
+7. Service-area geo score = 0.8 + coverage-specificity bonus (+0.10 ≤ 50 km², +0.05 ≤ 200 km², 0 above; 07 SQ-9). Coverage can only be built from localities with mapped boundaries (07 SQ-8). Keep corpus queries that compare a local pro against a city-wide pro.
 
 Weights live in config (`Search:Weights`). **Hard rule:** the ranking function signature contains no plan, entitlement, sponsorship or payment input, and the search DB role has no grant on `entitle`/`billing` (D010, SRCH-04.1).
 
 ## Query understanding pipeline
 
 `raw → NFKC + lowercase + unaccent → language detect (en/kn/mixed) → transliteration (kn ↔ Latin) → synonym/alias expansion (taxonomy.search_synonyms, category_aliases) → location extraction ("near Whitefield", confidence; < 0.7 → did-you-mean, never applied silently) → intent (PRODUCT/SERVICE, brand, model, attributes) → retrieval (tsvector + trigram + geo) → rank`
+
+FILLER phrases ("near by", "near me", "ಹತ್ತಿರ", "hatra") are removed before matching and never become keywords or a location. COMPOUND synonyms make joined and split forms equivalent ("tooth brush" ⇄ "toothbrush"). Both are admin-managed rows in `taxonomy.search_synonyms` (01 §3.2 5a/5b). Keep corpus queries for both.
 
 Log a ≤ 5 % sample to `search.query_interpretations` (no user id, 30-day retention) for tuning.
 

@@ -30,9 +30,9 @@
 
 | Area | What it means |
 |---|---|
-| **Discovery** | Search products, services and shops across all of Bengaluru. The radius starts at **5 km** and expands to **10, 20 and 50 km**; the user can override it (D003). Results show as a list first, with a map toggle (D019). |
+| **Discovery** | Search products, services and shops across all of Bengaluru. The radius starts at **5 km** and expands to **10, 20 and 50 km**; the user can override it (D003). Results are a **list only**, with no in-app map (ADR-13). Directions open Google/Apple Maps. |
 | **Trust** | Provider-confirmed **exact catalog matches** rank and are labelled ahead of "may carry" potential sellers and third-party listings (D002). Price, stock, service details and live status each carry their **own freshness timestamp** (D017). |
-| **Contact** | Guests can see public phone numbers and get directions without logging in (D011). Directions deep-link to the native maps app. |
+| **Contact** | Anyone can search and view listings, but **Call and Directions require OTP sign-in** (ADR-12, supersedes D011). A guest who taps Call is signed in and then the call starts. Directions deep-link to the native maps app. |
 | **Location** | Device location, manual locality or a saved location. **No background tracking** (D029). Service-area-only providers' private addresses are **never exposed** (D008, LOC-05). |
 | **Providers** | Claim or create a listing, with ownership verification and anti-hijack controls (D004, D016). Multi-branch businesses with owner/staff roles (D005). Catalog by manual entry, templates or CSV/XLSX import (D026). Optional AI image help (D027). Notifications (D021) and privacy-preserving analytics (D022). |
 | **Fair ranking** | Organic ranking is relevance-based and **never** depends on subscription tier or payment (D010, D023). The free tier is permanent. |
@@ -52,6 +52,7 @@ The source requirement documents are the three `.docx` files in [Docs/](Docs/). 
 | [05_NFR_Security_Testing_Operations.md](ReqSec/05_NFR_Security_Testing_Operations.md) | NFR-01..14, threat model, authZ matrix, DPDP data inventory/retention, observability, CI/CD, test strategy, go/no-go checklist |
 | [06_Architecture_Decisions_and_Costs.md](ReqSec/06_Architecture_Decisions_and_Costs.md) | **Approved ADRs (2026-11-27). Overrides 01–05 on conflict**: release plan, .NET 10 stack, DigitalOcean BLR1, search strategy, maps, OTP cost, costs |
 
+| [08_Taxonomy_Catalog.md](ReqSec/08_Taxonomy_Catalog.md) | **Approved category catalog (2026-11-27)**: 26 admin-managed groups, ~400 business types, category behaviour rules, restricted and blocked categories |
 | [07_Search_Architecture.md](ReqSec/07_Search_Architecture.md) | **Approved search design (2026-11-27)**: how search data is stored and how location-based retrieval and ranking run |
 
 **Precedence when documents disagree:** `06` (ADRs) > invariants in `01 §0.1`, `02 §0.2`, `04 §0` > `03` (data/API names) > everything else.
@@ -92,7 +93,7 @@ Full detail, acceptance criteria and edge cases are in [01](ReqSec/01_Functional
 |---|---|---|---|
 | Identity & access | ID-01..05 | Guests browse freely. Phone OTP login (6 digits, 5 min TTL, 5 attempts, resend limits). Opaque/JWT sessions with rotating refresh and step-up OTP. Roles: Customer, Owner, Branch Manager, Catalog Editor, Moderator, Support, Admin. Consents, account deletion/export. | `POST /v1/auth/otp/challenges`, `POST /v1/auth/otp/verify`, `GET /v1/me` |
 | Location | LOC-01..05 | Device, manual locality or saved location; adaptive radius; Bengaluru boundary; private-address protection. | `GET /v1/localities`, `GET /v1/geocode/reverse` |
-| Search | SRCH-01..08 | Hybrid text + geo search; EN/KN/transliteration normalization and synonyms; location parsed from query ("near Whitefield") with confidence; tiered relevance ranking; filters; map pins/clusters; "did you mean". | `GET /v1/search`, `/v1/search/suggestions`, `/v1/search/map`, `/v1/search/filters`, `/v1/discovery/home` |
+| Search | SRCH-01..08 | Hybrid text + geo search; EN/KN/transliteration normalization and synonyms; location parsed from query ("near Whitefield") with confidence; tiered relevance ranking; filters; "did you mean". | `GET /v1/search`, `/v1/search/suggestions`, `/v1/search/filters`, `/v1/discovery/home` |
 | Providers | PROV-01..07 | Create or claim a business; verification with evidence; physical / service-area / hybrid branches; public contacts; hours, special hours, emergency availability; live status with automatic expiry; category proposals. | `/v1/provider/businesses`, `/v1/provider/branches/{id}/hours`, claims |
 | Catalog | CAT-01..07 | Products and services; price types (FIXED, STARTING_AT, RANGE, QUOTE…); stock status; independent freshness; templates; CSV/XLSX import with validation and preview. | `/v1/provider/.../offers`, `/v1/catalog/templates`, imports |
 | Images | IMG-01..03 | Signed uploads, malware scan, variants via CDN, optional AI cleanup/classification that the provider must accept. | `/v1/media` |
@@ -155,7 +156,7 @@ Measurement methods are in [05 §1](ReqSec/05_NFR_Security_Testing_Operations.md
 | Search | `ISearchService`: Postgres provider at launch, switchable to **OpenSearch** via the `search.engine` flag (`postgres` → `shadow` → `opensearch`) (ADR-05) |
 | Web | **Next.js 15** (React, TypeScript): customer SSR site, provider dashboard, admin console |
 | Mobile | **Flutter**: one app with Customer and Provider modes (Android first) |
-| Maps | MapLibre + self-hosted OpenStreetMap tiles (PMTiles), own `localities` table, Photon geocoder, native-maps deep links for directions (ADR-06) |
+| Maps | **No in-app map** (ADR-13). Own `localities` table, Photon geocoder, PostGIS distances, and native-maps deep links for directions (ADR-06) |
 | Hosting | DigitalOcean **Bangalore (BLR1)**: managed Postgres, Valkey, Spaces + CDN. Portable to AWS/Azure through Terraform and S3-compatible APIs (ADR-04) |
 | Observability / edge | OpenTelemetry → Grafana Cloud; Cloudflare DNS/TLS/WAF |
 
@@ -250,7 +251,7 @@ Check it works:
 | URL | Expect |
 |---|---|
 | http://localhost:5080/health/live | `{"status":"live"}` |
-| http://localhost:5080/health/ready | `{"status":"ready","migrations":4}` |
+| http://localhost:5080/health/ready | `{"status":"ready","migrations":6}` |
 | http://localhost:5080/v1/categories?lang=kn | four seeded root categories in Kannada |
 | http://localhost:5080/v1/localities?q=kora | Koramangala with its centroid |
 | http://localhost:5080/openapi/v1.json | OpenAPI document |
@@ -290,7 +291,7 @@ After generating, keep `AndroidManifest.xml` free of background-location permiss
 | Worker | Outbox dispatcher with SKIP LOCKED, inbox dedup, exponential backoff, dead letters | SearchIndexer, live-status expiry, scheduled jobs |
 | Adapters | Interfaces + fakes for OTP, push, geocoder, object storage, malware scan; production guard | Real WhatsApp/SMS OTP, FCM, Photon, S3/Spaces |
 | Tests | Unit tests; architecture tests (module boundaries, search ⟂ entitlements/billing, unique schemas) | Integration (Testcontainers), contract/privacy-leak, BOLA/IDOR, relevance corpus |
-| Web | Next.js 15 with `/en` `/kn` home (SSR categories), search shell, provider and admin shells, EN/KN dictionary | Search results, profiles, OTP login, provider dashboard, MapLibre map |
+| Web | Next.js 15 with `/en` `/kn` home (SSR categories), search shell, provider and admin shells, EN/KN dictionary | Search results list, profiles, OTP login, provider dashboard |
 | Mobile | Riverpod app with Customer/Provider mode switch, Dio client, categories on home, EN/KN locales | Search, profile, location flow, OTP, provider screens |
 | Infra / CI | Docker Compose, Dockerfile, Terraform DO skeleton, GitHub Actions (backend, migrations, web, mobile) | Image publish, staging deploy, OpenAPI drift check, SAST |
 
