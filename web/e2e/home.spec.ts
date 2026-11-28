@@ -1,0 +1,53 @@
+import { expect, test } from "@playwright/test";
+
+// R0 smoke journey for the web shell. The API is not running here, so the home shows its empty state.
+
+test("bare root redirects to English by default", async ({ page }) => {
+  await page.goto("/");
+
+  await expect(page).toHaveURL(/\/en$/);
+  await expect(page.getByRole("search")).toBeVisible();
+});
+
+test("Kannada browsers are redirected to /kn", async ({ browser }) => {
+  const context = await browser.newContext({ locale: "kn-IN" });
+  const page = await context.newPage();
+
+  await page.goto("/");
+
+  await expect(page).toHaveURL(/\/kn$/);
+  await context.close();
+});
+
+test("Kannada home declares lang=kn", async ({ page }) => {
+  // BUG-001 regression
+  await page.goto("/kn");
+
+  await expect(page.locator("html")).toHaveAttribute("lang", "kn");
+  await expect(page.getByRole("button", { name: "ಹುಡುಕಿ" })).toBeVisible();
+});
+
+test("searching from the home keeps the query on the search page", async ({ page }) => {
+  await page.goto("/en");
+
+  await page.getByRole("textbox", { name: "Search a product, service or shop" }).fill("plumber");
+  await page.getByRole("button", { name: "Search" }).click();
+
+  await expect(page).toHaveURL(/\/en\/search\?q=plumber$/);
+  await expect(page.getByRole("textbox")).toHaveValue("plumber");
+});
+
+test("unsupported locale returns 404", async ({ page }) => {
+  const response = await page.goto("/fr");
+
+  expect(response?.status()).toBe(404);
+});
+
+test("provider console is in English and reachable from the home", async ({ page }) => {
+  await page.goto("/en");
+
+  await page.getByRole("link", { name: "For businesses" }).click();
+
+  await expect(page).toHaveURL(/\/provider$/);
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+});

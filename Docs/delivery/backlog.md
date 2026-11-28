@@ -40,11 +40,11 @@ Last updated: 2026-11-28
 | ID | Story | Requirement refs | Status | Branch / PR | Tests / coverage | Notes |
 |---|---|---|---|---|---|---|
 | ST-001 | Backend compiles on .NET 10. Unit and architecture tests pass. Coverage tooling with the 100 % gate | ARC-08.3, ADR-03 | IN_TEST | st-001-backend-build, PR #1 | 101 tests pass in CI (35 unit, 18 API, 21 architecture, 27 integration on PostGIS). Coverage **100 %**: 372/372 lines, 62/62 branches | Fixed: vulnerable Microsoft.OpenApi 2.0.0 (patch 10.0.15); correlation id lost on 500s; rate limits moved to config. Docker blocked locally (WSL2) |
-| ST-002 | Local stack: `docker compose up`; migrations 0001–0006 apply cleanly; `/health/live` and `/health/ready` | ARC-09.3, ADR-11 | TODO | | | |
+| ST-002 | Local stack: `docker compose up`; migrations 0001–0006 apply cleanly; `/health/live` and `/health/ready` | ARC-09.3, ADR-11 | BLOCKED | | | Docker Desktop cannot start: WSL2 / Virtual Machine Platform not enabled (needs admin + restart, owner decision) |
 | ST-003 | Integration test harness (Testcontainers PostGIS) and k6 perf harness with history and compare script | 05 §3, developer perf reference | TODO | | | |
-| ST-004 | Web builds (Next.js), lint, Vitest with coverage gate, Playwright E2E harness | ARC-08.3 | TODO | | | |
+| ST-004 | Web builds (Next.js), lint, Vitest with coverage gate, Playwright E2E harness | ARC-08.3 | IN_REVIEW | st-004-web-build | 37 unit/component tests, coverage **100 %** (lines 41/41, branches 20/20, functions 16/16); 6 Playwright E2E × desktop + mobile (run in CI) | Next 15.1.6 → 15.5.29 and React 19.0 → 19.3.1 (security); PostCSS advisories fixed by override; BUG-001 fixed |
 | ST-005 | Android app builds (Flutter): analyzer, widget tests with coverage gate, integration_test harness | ARC-08.3 | TODO | | | |
-| ST-006 | CI green on GitHub Actions for all jobs, with coverage and perf gates; branch protection on `main` | ARC-08.3 | TODO | | | Branch protection needs the owner's GitHub settings |
+| ST-006 | CI green on GitHub Actions for all jobs, with coverage and perf gates; branch protection on `main` | ARC-08.3 | TODO | | | Branch protection needs the owner's GitHub settings. Architect follow-up (ST-004): pin actions to commit SHAs; set artifact retention |
 
 ### Epic 1: Identity and accounts
 
@@ -82,7 +82,7 @@ Last updated: 2026-11-28
 |---|---|---|---|---|---|---|
 | ST-040 | Public business and branch profile API: hours, holidays, live status with expiry, freshness labels | PROV-05/06, API-21.x, 01 §5.4 | TODO | | | |
 | ST-041 | Contact gating: phone and Directions only when signed in; contact-click events | ADR-12, API-21.0, API-21.6 | TODO | | | |
-| ST-042 | Web profile pages, SEO locality and category pages, JSON-LD, sitemap | SCR-WC-*, idea 6 | TODO | | | |
+| ST-042 | Web profile pages, SEO locality and category pages, JSON-LD, sitemap | SCR-WC-*, idea 6 | TODO | | | Architect follow-up (ST-004): `alternates.languages` hreflang for /en and /kn in metadata |
 | ST-043 | Android profile, share sheet, Directions deep link | SCR-MC-07, idea 7 | TODO | | | |
 
 ### Epic 5: Provider onboarding and verification
@@ -139,3 +139,10 @@ Last updated: 2026-11-28
 | Date | Change |
 |---|---|
 | 2026-11-28 | Backlog created. R0 = web + Android; iOS in R1. Ideas 1–7 added as stories (ST-033, ST-042, ST-043, ST-062, ST-063, ST-071, ST-083) |
+
+## Temporary measures to remove
+
+| Measure | Added | Remove when | Owner |
+|---|---|---|---|
+| `web/package.json` → `pnpm.overrides.postcss = 8.5.34` (Next 15.5.29 pins PostCSS 8.4.31, which has 4 advisories) | ST-004, 2026-11-28 | A Next 15.x release pins a patched PostCSS, or the Next 16 upgrade (needs an ADR) | developer |
+| ESLint 9 (deprecated upstream) | ST-004 | Next 16 / ESLint 10 upgrade | developer |

@@ -56,13 +56,29 @@ jobs:
     defaults: { run: { working-directory: web } }
     steps:
       - uses: actions/checkout@v4
+      # The pnpm version comes from "packageManager" in web/package.json (not the repo root).
       - uses: pnpm/action-setup@v4
+        with: { package_json_file: web/package.json }
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      # Switch to --frozen-lockfile once pnpm-lock.yaml is committed.
-      - run: pnpm install --no-frozen-lockfile
+        with: { node-version: 24, cache: pnpm, cache-dependency-path: web/pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
       - run: pnpm typecheck
+      # Unit and component tests; vitest fails below 100 % lines, branches, functions and statements.
+      - run: pnpm test:coverage
       - run: pnpm build
+        env: { NEXT_TELEMETRY_DISABLED: "1" }
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm e2e
+      - name: Upload web reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-reports
+          path: |
+            web/coverage
+            web/playwright-report
 
   mobile:
     runs-on: ubuntu-latest
