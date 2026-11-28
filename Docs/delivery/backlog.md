@@ -12,7 +12,7 @@ Last updated: 2026-11-28
 
 | Release | Target | Stories | Done | In progress | Pending |
 |---|---|---|---|---|---|
-| R0 MVP (web + Android) | 2027-01-01 | 45 | 0 | 1 (in test) | 44 |
+| R0 MVP (web + Android) | 2027-01-01 | 45 | 0 | 3 (2 in test, 1 building) | 42 (1 blocked) |
 | R1 | Jan 2027 | 7 | 0 | 0 | 7 |
 | R2 | Feb 2027 | 5 | 0 | 0 | 5 |
 | R3 | Mar 2027 | 5 | 0 | 0 | 5 |
@@ -42,8 +42,8 @@ Last updated: 2026-11-28
 | ST-001 | Backend compiles on .NET 10. Unit and architecture tests pass. Coverage tooling with the 100 % gate | ARC-08.3, ADR-03 | IN_TEST | st-001-backend-build, PR #1 | 101 tests pass in CI (35 unit, 18 API, 21 architecture, 27 integration on PostGIS). Coverage **100 %**: 372/372 lines, 62/62 branches | Fixed: vulnerable Microsoft.OpenApi 2.0.0 (patch 10.0.15); correlation id lost on 500s; rate limits moved to config. Docker blocked locally (WSL2) |
 | ST-002 | Local stack: `docker compose up`; migrations 0001–0006 apply cleanly; `/health/live` and `/health/ready` | ARC-09.3, ADR-11 | BLOCKED | | | Docker Desktop cannot start: WSL2 / Virtual Machine Platform not enabled (needs admin + restart, owner decision) |
 | ST-003 | Integration test harness (Testcontainers PostGIS) and k6 perf harness with history and compare script | 05 §3, developer perf reference | TODO | | | |
-| ST-004 | Web builds (Next.js), lint, Vitest with coverage gate, Playwright E2E harness | ARC-08.3 | IN_REVIEW | st-004-web-build | 37 unit/component tests, coverage **100 %** (lines 41/41, branches 20/20, functions 16/16); 6 Playwright E2E × desktop + mobile (run in CI) | Next 15.1.6 → 15.5.29 and React 19.0 → 19.3.1 (security); PostCSS advisories fixed by override; BUG-001 fixed |
-| ST-005 | Android app builds (Flutter): analyzer, widget tests with coverage gate, integration_test harness | ARC-08.3 | TODO | | | |
+| ST-004 | Web builds (Next.js), lint, Vitest with coverage gate, Playwright E2E harness | ARC-08.3 | IN_TEST | st-004-web-build, PR #2 | 37 unit/component tests, coverage **100 %** (lines 47/47, branches 20/20, functions 17/17); 6 Playwright E2E × desktop + mobile pass in CI | Next 15.1.6 → 15.5.29 and React 19.0 → 19.3.1 (security); PostCSS advisories fixed by override; BUG-001 fixed |
+| ST-005 | Android app builds (Flutter): analyzer, widget tests with coverage gate, integration_test harness | ARC-08.3 | IN_REVIEW | st-005-mobile-build | 22 widget/unit tests, coverage **100 %** (lines 91/91, branches 30/30); on-device smoke test on an Android emulator in CI | Flutter 3.50 `material_ui`/`cupertino_ui` split; Riverpod 3 Notifiers; android/ios projects generated; all UI strings EN+KN via ARB. App id `app.itsnearby.itsnearby` is a placeholder until the domain is final |
 | ST-006 | CI green on GitHub Actions for all jobs, with coverage and perf gates; branch protection on `main` | ARC-08.3 | TODO | | | Branch protection needs the owner's GitHub settings. Architect follow-up (ST-004): pin actions to commit SHAs; set artifact retention |
 
 ### Epic 1: Identity and accounts

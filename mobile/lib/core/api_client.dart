@@ -1,30 +1,43 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Base URL. The Android emulator reaches the host machine at 10.0.2.2.
+/// API base URL, set at build time with `--dart-define=API_BASE_URL=...`.
+/// The default reaches the developer machine from the Android emulator (10.0.2.2).
 const apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://10.0.2.2:5080');
 
+const _connectTimeout = Duration(seconds: 5);
+const _receiveTimeout = Duration(seconds: 10);
+
 final dioProvider = Provider<Dio>((ref) {
-  return Dio(BaseOptions(
-    baseUrl: apiBaseUrl,
-    connectTimeout: const Duration(seconds: 5),
-    receiveTimeout: const Duration(seconds: 10),
-  ));
+  return Dio(
+    BaseOptions(
+      baseUrl: apiBaseUrl,
+      connectTimeout: _connectTimeout,
+      receiveTimeout: _receiveTimeout,
+    ),
+  );
 });
 
+/// Category shortcut on the home screen (API-20.6).
 class Category {
-  Category({required this.id, required this.slug, required this.name});
+  const Category({required this.id, required this.slug, required this.name});
+
+  factory Category.fromJson(Map<String, dynamic> json) => Category(
+    id: json['id'] as String,
+    slug: json['slug'] as String,
+    name: json['name'] as String,
+  );
+
   final String id;
   final String slug;
   final String name;
-
-  factory Category.fromJson(Map<String, dynamic> j) =>
-      Category(id: j['id'] as String, slug: j['slug'] as String, name: j['name'] as String);
 }
 
-/// GET /v1/categories (API-20.6). Replaced by an OpenAPI-generated client later (ARC-07.5).
-final categoriesProvider = FutureProvider.family<List<Category>, String>((ref, lang) async {
-  final res = await ref.watch(dioProvider).get<Map<String, dynamic>>('/v1/categories', queryParameters: {'lang': lang});
-  final items = (res.data?['items'] as List<dynamic>? ?? []);
-  return items.map((e) => Category.fromJson(e as Map<String, dynamic>)).toList();
+/// GET /v1/categories?lang= (API-20.6). Replaced by an OpenAPI-generated client later (ARC-07.5).
+final categoriesProvider = FutureProvider.family<List<Category>, String>((ref, languageCode) async {
+  final response = await ref
+      .watch(dioProvider)
+      .get<Map<String, dynamic>>('/v1/categories', queryParameters: {'lang': languageCode});
+  final items = response.data?['items'] as List<dynamic>? ?? const [];
+  return [for (final item in items) Category.fromJson(item as Map<String, dynamic>)];
 });
