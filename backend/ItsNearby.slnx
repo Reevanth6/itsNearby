@@ -32,7 +32,9 @@
   <Project Path="src/Modules/Trust/ItsNearby.Modules.Trust.Contracts/ItsNearby.Modules.Trust.Contracts.csproj" />
   <Project Path="src/Modules/Trust/ItsNearby.Modules.Trust/ItsNearby.Modules.Trust.csproj" />
   <Folder Name="/tests/">
+    <Project Path="tests/ItsNearby.ApiTests/ItsNearby.ApiTests.csproj" />
     <Project Path="tests/ItsNearby.ArchitectureTests/ItsNearby.ArchitectureTests.csproj" />
+    <Project Path="tests/ItsNearby.IntegrationTests/ItsNearby.IntegrationTests.csproj" />
     <Project Path="tests/ItsNearby.UnitTests/ItsNearby.UnitTests.csproj" />
   </Folder>
 </Solution>

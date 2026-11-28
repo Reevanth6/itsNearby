@@ -11,8 +11,9 @@ var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
 
 // --- Infrastructure ---------------------------------------------------------
-var connectionString = config.GetConnectionString("Postgres")
-    ?? throw new InvalidOperationException("ConnectionStrings:Postgres is required.");
+var connectionString = config.GetConnectionString("Postgres");
+if (string.IsNullOrWhiteSpace(connectionString))
+    throw new InvalidOperationException("ConnectionStrings:Postgres is required.");
 builder.Services.AddNpgsqlDataSource(connectionString);
 builder.Services.AddSingleton<IDbConnectionFactory, NpgsqlConnectionFactory>();
 builder.Services.AddSingleton<IIdGenerator, UuidV7Generator>();
@@ -26,7 +27,11 @@ builder.Services.AddExceptionHandler<ProblemExceptionHandler>();
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi("v1");
 
-// Guest rate limit: 60 req/min per IP (03 §4.3, build default). Moves to a Valkey token bucket in R0 hardening (ADR-08).
+// Guest rate limit per IP (03 §4.3). Values are provisional and therefore configurable ("RateLimiting:Guest").
+// Moves to a Valkey token bucket in R0 hardening (ADR-08).
+var guestRateLimit = new GuestRateLimitOptions();
+config.GetSection("RateLimiting:Guest").Bind(guestRateLimit);
+guestRateLimit.EnsureValid();
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -34,8 +39,11 @@ builder.Services.AddRateLimiter(o =>
         RateLimitPartition.GetTokenBucketLimiter(ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             _ => new TokenBucketRateLimiterOptions
             {
-                TokenLimit = 20, TokensPerPeriod = 60, ReplenishmentPeriod = TimeSpan.FromMinutes(1),
-                QueueLimit = 0, AutoReplenishment = true
+                TokenLimit = guestRateLimit.BurstRequests,
+                TokensPerPeriod = guestRateLimit.RequestsPerMinute,
+                ReplenishmentPeriod = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
             }));
     o.OnRejected = async (ctx, ct) =>
     {
@@ -66,16 +74,18 @@ app.MapOpenApi("/openapi/{documentName}.json");
 
 // ARC-09.3 health endpoints
 app.MapGet("/health/live", () => Results.Ok(new { status = "live" })).ExcludeFromDescription();
-app.MapGet("/health/ready", async (NpgsqlDataSource ds, CancellationToken ct) =>
+app.MapGet("/health/ready", async (NpgsqlDataSource dataSource, ILogger<Program> logger, CancellationToken ct) =>
 {
     try
     {
-        await using var conn = await ds.OpenConnectionAsync(ct);
-        var migrations = await conn.ExecuteScalarAsync<int>("SELECT count(*) FROM platform.schema_migrations");
-        return Results.Ok(new { status = "ready", migrations });
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        var appliedMigrationCount = await connection.ExecuteScalarAsync<int>("SELECT count(*) FROM platform.schema_migrations");
+        return Results.Ok(new { status = "ready", migrations = appliedMigrationCount });
     }
-    catch (Exception)
+    catch (NpgsqlException exception)
     {
+        // Not ready: the load balancer stops routing here until the database is reachable (ARC-09.3).
+        logger.LogWarning(exception, "Readiness check failed");
         return Results.Json(new { status = "unavailable" }, statusCode: 503);
     }
 }).ExcludeFromDescription();
@@ -90,3 +100,19 @@ foreach (var module in ModuleCatalog.All)
 app.Run();
 
 public partial class Program;
+
+/// <summary>Guest token bucket per IP (03 §4.3, provisional build default: burst 20, 60 per minute).</summary>
+internal sealed class GuestRateLimitOptions
+{
+    public int BurstRequests { get; set; } = 20;
+    public int RequestsPerMinute { get; set; } = 60;
+
+    /// <summary>Fails at startup, not on the first request, when the configured limits are unusable.</summary>
+    public void EnsureValid()
+    {
+        if (BurstRequests <= 0)
+            throw new InvalidOperationException("RateLimiting:Guest:BurstRequests must be greater than 0.");
+        if (RequestsPerMinute <= 0)
+            throw new InvalidOperationException("RateLimiting:Guest:RequestsPerMinute must be greater than 0.");
+    }
+}

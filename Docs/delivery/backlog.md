@@ -39,7 +39,7 @@ Last updated: 2026-11-28
 
 | ID | Story | Requirement refs | Status | Branch / PR | Tests / coverage | Notes |
 |---|---|---|---|---|---|---|
-| ST-001 | Backend compiles on .NET 10. Unit and architecture tests pass. Coverage tooling with the 100 % gate | ARC-08.3, ADR-03 | IN_PROGRESS | st-001-backend-build | | First compile ever; the toolchain was installed 2026-11-28 |
+| ST-001 | Backend compiles on .NET 10. Unit and architecture tests pass. Coverage tooling with the 100 % gate | ARC-08.3, ADR-03 | IN_REVIEW | st-001-backend-build | 85 tests (35 unit, 16 API, 18 architecture, 16 integration). Without Docker: 90.2 % line / 87 % branch; the rest is DB code covered by the integration tests in CI | Fixed: vulnerable Microsoft.OpenApi 2.0.0 (patch 10.0.15); correlation id lost on 500s; rate limits moved to config. Docker blocked locally (WSL2) |
 | ST-002 | Local stack: `docker compose up`; migrations 0001–0006 apply cleanly; `/health/live` and `/health/ready` | ARC-09.3, ADR-11 | TODO | | | |
 | ST-003 | Integration test harness (Testcontainers PostGIS) and k6 perf harness with history and compare script | 05 §3, developer perf reference | TODO | | | |
 | ST-004 | Web builds (Next.js), lint, Vitest with coverage gate, Playwright E2E harness | ARC-08.3 | TODO | | | |
@@ -68,7 +68,7 @@ Last updated: 2026-11-28
 
 | ID | Story | Requirement refs | Status | Branch / PR | Tests / coverage | Notes |
 |---|---|---|---|---|---|---|
-| ST-030 | `search_documents` projection with outbox-driven indexing worker and its schema changes | 07 SD-1..7, ARC-04 | TODO | | | |
+| ST-030 | `search_documents` projection with outbox-driven indexing worker and its schema changes | 07 SD-1..7, ARC-04 | TODO | | | Architect follow-up (ST-001): add per-consumer job fan-out (ARC-04.5) before registering the first handler |
 | ST-031 | Query understanding: normalise, Kannada/transliteration, synonyms, filler/compound, location-in-query | 07 SQ-1..9, SRCH-02/03 | TODO | | | |
 | ST-032 | `GET /v1/search`: probe-then-rank, radius ladder, ranking weights, coverage specificity, keyset pagination, guest/signed-in depth caps, caches | SRCH-01..08, 07 SR-1..7, 01 §3.6–3.7 | TODO | | | |
 | ST-033 | Suggestions as you type, recent searches, "Did you mean", zero-result log with admin report | SRCH-X3/X4, idea 5 | TODO | | | |
@@ -121,7 +121,7 @@ Last updated: 2026-11-28
 | ST-081 | Admin console essentials: user/business lookup, suspend, feature flags, taxonomy edit | OPS-01, API-90.x | TODO | | | |
 | ST-082 | Audit log, observability (OTel), alerts wiring | ARC-05, ARC-09 | TODO | | | |
 | ST-083 | Pilot-locality seed data: OSM import of unclaimed listings with attribution | idea 1, 06 ADR-06 | TODO | | | |
-| ST-084 | Staging on DigitalOcean via Terraform; deploy pipeline; rollback | ADR-04, devops | TODO | | | Needs owner's DO account |
+| ST-084 | Staging on DigitalOcean via Terraform; deploy pipeline; rollback | ADR-04, devops | TODO | | | Needs owner's DO account. Architect follow-up (ST-001): configure trusted proxies and `CF-Connecting-IP` so per-IP rate limits work behind the load balancer |
 | ST-085 | R0 regression: E2E suite, security review, perf/relevance sign-off; update launch tracker | 05 §11 | TODO | | | |
 | ST-086 | Remove the R0 "list and map" wording (ADR-13); align docs on the 8 value conflicts (live-status TTL, free branches, review photos, import size, AI confidence, freshness, guest reports) | ADR-13, decision log | TODO | | | Awaiting owner answer. Build uses the recommended values as config until then |
 

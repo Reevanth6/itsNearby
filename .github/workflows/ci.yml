@@ -17,7 +17,21 @@ jobs:
         with: { global-json-file: backend/global.json }
       - run: dotnet restore ItsNearby.slnx
       - run: dotnet build ItsNearby.slnx --no-restore -c Release
-      - run: dotnet test ItsNearby.slnx --no-build -c Release
+      # Unit, API, architecture and Testcontainers integration tests, merged coverage, 100 % line+branch gate
+      # (owner rule 2026-11-28; exclusions in backend/coverage-exclusions.md).
+      - name: Test with coverage gate
+        shell: pwsh
+        run: ./scripts/coverage.ps1 -NoBuild
+      - name: Coverage summary
+        if: always()
+        shell: bash
+        run: cat artifacts/coverage/report/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-coverage
+          path: backend/artifacts/coverage/report
 
   migrations:
     runs-on: ubuntu-latest

@@ -17,80 +17,146 @@ public sealed class OutboxDispatcher(
 {
     private const int BatchSize = 100;
     private const int MaxAttempts = 10;
+    private const double BackoffBaseSeconds = 5;
+    private const double MaxBackoffSeconds = 1800;
+    private const int MaxJitterSeconds = 5;
+    private const string HandlerSavepoint = "outbox_handler";
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(500);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var byType = handlers.ToLookup(h => h.EventType);
+        var handlersByEventType = handlers.ToLookup(handler => handler.EventType);
         while (!stoppingToken.IsCancellationRequested)
         {
-            try
-            {
-                await DispatchBatchAsync(byType, stoppingToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogError(ex, "Outbox dispatch cycle failed");
-            }
-            await Task.Delay(PollInterval, stoppingToken);
+            await DispatchSafelyAsync(handlersByEventType, stoppingToken);
+            await WaitForNextPollAsync(stoppingToken);
         }
     }
 
-    private async Task DispatchBatchAsync(ILookup<string, IIntegrationEventHandler> byType, CancellationToken ct)
+    /// <summary>
+    /// Runs one cycle and never throws: a database outage or a shutdown must not crash the worker.
+    /// The next cycle retries (ARC-04.5).
+    /// </summary>
+    internal async Task DispatchSafelyAsync(ILookup<string, IIntegrationEventHandler> handlersByEventType,
+        CancellationToken stoppingToken)
     {
-        await using var conn = await dataSource.OpenConnectionAsync(ct);
-        await using var tx = await conn.BeginTransactionAsync(ct);
+        try
+        {
+            await DispatchBatchAsync(handlersByEventType, stoppingToken);
+        }
+        catch (OperationCanceledException)
+        {
+            // Shutdown during a cycle: the open transaction rolls back and the events stay pending.
+            logger.LogInformation("Outbox dispatch cycle cancelled");
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Outbox dispatch cycle failed");
+        }
+    }
 
-        var rows = (await conn.QueryAsync<OutboxRow>(
+    /// <summary>One dispatch cycle. Internal so integration tests can run a single deterministic cycle.</summary>
+    internal async Task DispatchBatchAsync(ILookup<string, IIntegrationEventHandler> handlersByEventType,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+
+        var pendingRows = (await connection.QueryAsync<OutboxRow>(
             "SELECT id, type, version, aggregate_type AS AggregateType, aggregate_id AS AggregateId, " +
             "occurred_at AS OccurredAt, correlation_id AS CorrelationId, causation_id AS CausationId, " +
             "actor_user_id AS ActorUserId, payload::text AS Payload, attempts " +
             "FROM platform.outbox_events WHERE published_at IS NULL AND available_at <= now() " +
-            "ORDER BY id FOR UPDATE SKIP LOCKED LIMIT @BatchSize", new { BatchSize }, tx)).ToList();
+            "ORDER BY id FOR UPDATE SKIP LOCKED LIMIT @BatchSize", new { BatchSize }, transaction)).ToList();
 
-        foreach (var row in rows)
+        foreach (var row in pendingRows)
         {
-            var evt = new IntegrationEvent(row.Id, row.Type, row.Version, row.AggregateType, row.AggregateId,
-                new DateTimeOffset(DateTime.SpecifyKind(row.OccurredAt, DateTimeKind.Utc)),row.CorrelationId, row.CausationId, row.ActorUserId, row.Payload);
             try
             {
-                foreach (var handler in byType[row.Type])
-                {
-                    var inserted = await conn.ExecuteAsync(
-                        "INSERT INTO platform.inbox_consumptions (consumer, event_id) VALUES (@c, @e) ON CONFLICT DO NOTHING",
-                        new { c = handler.ConsumerName, e = row.Id }, tx);
-                    if (inserted == 1) await handler.HandleAsync(evt, ct);
-                }
-                await conn.ExecuteAsync("UPDATE platform.outbox_events SET published_at = now() WHERE id = @id",
-                    new { id = row.Id }, tx);
+                await DeliverToHandlersAsync(connection, transaction, row, handlersByEventType[row.Type], cancellationToken);
+                await connection.ExecuteAsync("UPDATE platform.outbox_events SET published_at = now() WHERE id = @id",
+                    new { id = row.Id }, transaction);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                logger.LogWarning(ex, "Event {EventId} ({Type}) failed, attempt {Attempt}", row.Id, row.Type, row.Attempts + 1);
-                await RecordFailureAsync(conn, tx, row, ex);
+                // Real shutdown: roll the whole batch back; every event stays pending for the next worker.
+                throw;
+            }
+            catch (Exception exception)
+            {
+                // Includes a handler's own timeout (TaskCanceledException without shutdown): retry with backoff.
+                logger.LogWarning(exception, "Event {EventId} ({Type}) failed, attempt {Attempt}",
+                    row.Id, row.Type, row.Attempts + 1);
+                await RecordFailureAsync(connection, transaction, row, exception);
             }
         }
 
-        await tx.CommitAsync(ct);
+        await transaction.CommitAsync(cancellationToken);
     }
 
-    private static async Task RecordFailureAsync(NpgsqlConnection conn, NpgsqlTransaction tx, OutboxRow row, Exception ex)
+    private static async Task DeliverToHandlersAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        OutboxRow row, IEnumerable<IIntegrationEventHandler> eventHandlers, CancellationToken cancellationToken)
     {
-        var attempts = row.Attempts + 1;
+        var integrationEvent = new IntegrationEvent(row.Id, row.Type, row.Version, row.AggregateType, row.AggregateId,
+            new DateTimeOffset(DateTime.SpecifyKind(row.OccurredAt, DateTimeKind.Utc)), row.CorrelationId,
+            row.CausationId, row.ActorUserId, row.Payload);
+
+        foreach (var handler in eventHandlers)
+        {
+            // Savepoint per handler: if the handler fails, its inbox row is rolled back, so the retry calls it again.
+            // Handlers that already succeeded keep their row and are not called twice (ARC-04.4, ARC-04.5).
+            await transaction.SaveAsync(HandlerSavepoint, cancellationToken);
+            var isFirstDelivery = await connection.ExecuteAsync(
+                "INSERT INTO platform.inbox_consumptions (consumer, event_id) VALUES (@consumer, @eventId) " +
+                "ON CONFLICT DO NOTHING",
+                new { consumer = handler.ConsumerName, eventId = row.Id }, transaction) == 1;
+            if (!isFirstDelivery)
+                continue;
+
+            try
+            {
+                await handler.HandleAsync(integrationEvent, cancellationToken);
+            }
+            catch
+            {
+                await transaction.RollbackAsync(HandlerSavepoint, CancellationToken.None);
+                throw;
+            }
+        }
+    }
+
+    private static async Task RecordFailureAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        OutboxRow row, Exception exception)
+    {
+        var attempts = (short)(row.Attempts + 1);
         if (attempts >= MaxAttempts)
         {
-            await conn.ExecuteAsync(
+            await connection.ExecuteAsync(
                 "INSERT INTO platform.dead_letters (id, source, source_id, payload, error) " +
                 "VALUES (gen_random_uuid(), 'OUTBOX', @id, @payload::jsonb, @error); " +
                 "UPDATE platform.outbox_events SET published_at = now(), attempts = @attempts, last_error = @error WHERE id = @id",
-                new { id = row.Id, payload = row.Payload, error = ex.Message, attempts = (short)attempts }, tx);
+                new { id = row.Id, payload = row.Payload, error = exception.Message, attempts }, transaction);
             return;
         }
-        var backoff = TimeSpan.FromSeconds(Math.Min(Math.Pow(2, attempts) * 5, 1800) + Random.Shared.Next(0, 5));
-        await conn.ExecuteAsync(
+
+        var backoffSeconds = Math.Min(Math.Pow(2, attempts) * BackoffBaseSeconds, MaxBackoffSeconds);
+        var backoff = TimeSpan.FromSeconds(backoffSeconds + Random.Shared.Next(0, MaxJitterSeconds));
+        await connection.ExecuteAsync(
             "UPDATE platform.outbox_events SET attempts = @attempts, last_error = @error, " +
             "available_at = now() + @backoff WHERE id = @id",
-            new { id = row.Id, attempts = (short)attempts, error = ex.Message, backoff }, tx);
+            new { id = row.Id, attempts, error = exception.Message, backoff }, transaction);
+    }
+
+    private static async Task WaitForNextPollAsync(CancellationToken stoppingToken)
+    {
+        try
+        {
+            await Task.Delay(PollInterval, stoppingToken);
+        }
+        catch (OperationCanceledException)
+        {
+            // Stopping: the loop condition ends the service.
+        }
     }
 
     private sealed record OutboxRow(Guid Id, string Type, short Version, string AggregateType, Guid AggregateId,

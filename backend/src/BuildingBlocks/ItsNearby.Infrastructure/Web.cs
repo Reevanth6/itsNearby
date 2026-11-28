@@ -13,10 +13,17 @@ public sealed class CorrelationMiddleware(RequestDelegate next, ILogger<Correlat
 
     public async Task InvokeAsync(HttpContext context)
     {
-        var id = Guid.TryParse(context.Request.Headers[Header], out var parsed) ? parsed : Guid.CreateVersion7();
-        context.Items[Header] = id;
-        context.Response.Headers[Header] = id.ToString();
-        using (logger.BeginScope(new Dictionary<string, object> { ["correlationId"] = id }))
+        var correlationId = Guid.TryParse(context.Request.Headers[Header], out var parsed) ? parsed : Guid.CreateVersion7();
+        context.Items[Header] = correlationId;
+        context.Response.Headers[Header] = correlationId.ToString();
+        // The exception handler clears response headers before writing a 500, so re-apply the id just before
+        // the response starts. Error responses are exactly where support needs it.
+        context.Response.OnStarting(() =>
+        {
+            context.Response.Headers[Header] = correlationId.ToString();
+            return Task.CompletedTask;
+        });
+        using (logger.BeginScope(new Dictionary<string, object> { ["correlationId"] = correlationId }))
             await next(context);
     }
 }

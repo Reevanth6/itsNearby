@@ -8,8 +8,8 @@ var connectionString = builder.Configuration.GetConnectionString("Postgres")
 builder.Services.AddNpgsqlDataSource(connectionString);
 builder.Services.AddSingleton<IIdGenerator, UuidV7Generator>();
 
-// Register IIntegrationEventHandler implementations from modules here (e.g. SearchIndexer, NotificationFanout):
-// builder.Services.AddSingleton<IIntegrationEventHandler, SearchIndexer>();
+// TODO(R0, ST-030): register module event handlers (IIntegrationEventHandler) here, starting with the search indexer.
+// Before the first handler, add per-consumer job fan-out (ARC-04.5) so one slow consumer cannot hold the batch.
 
 builder.Services.AddHostedService<OutboxDispatcher>();
 
