@@ -125,6 +125,16 @@ Targets (NFR-01/02/13): search p95 ≤ 500 ms, other APIs p95 ≤ 300 ms, sugges
 - [ ] Perf run recorded if search or hot paths changed.
 - [ ] README §11 "what exists" updated if a capability was added.
 - [ ] Ready for **architect** review. No commit to `main` without it.
+- [ ] **100 % line and branch coverage** on the story's code (owner rule, 2026-11-28). Exclusions only in `coverage-exclusions.md`, each with a reason and architect approval. Every acceptance criterion has a test citing its ID.
+- [ ] **Backlog updated** in [Docs/delivery/backlog.md](../../Docs/delivery/backlog.md): status, branch/PR, tests/coverage. Bugs fixed per [Docs/delivery/bugs.md](../../Docs/delivery/bugs.md), with a failing regression test written first.
+
+## Working order (owner rule, 2026-11-28)
+
+1. Take the **first `TODO` story** in the backlog (in order) and set it `IN_PROGRESS`.
+2. Create branch `st-<nnn>-<slug>` from `main`.
+3. Build it to the Definition of Done.
+4. Open a PR; CI must be green.
+5. Merge, set the story to `IN_TEST` for the tester, and move to the next story.
 
 ## Project-specific rules (owner refinements)
 

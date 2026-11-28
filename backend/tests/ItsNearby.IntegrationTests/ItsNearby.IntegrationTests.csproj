@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Alias: both hosts define a top-level Program class. -->
+    <ProjectReference Include="..\..\src\Host.Api\ItsNearby.Api.csproj" Aliases="api" />
+    <ProjectReference Include="..\..\src\Host.Worker\ItsNearby.Worker.csproj" />
+  </ItemGroup>
+</Project>

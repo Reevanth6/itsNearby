@@ -37,3 +37,6 @@ mobile/ios/Pods/
 Thumbs.db
 .idea/
 ~$*.docx
+
+# Build and coverage output
+artifacts/

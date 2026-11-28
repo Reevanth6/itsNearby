@@ -1,0 +1,141 @@
+# itsNearby delivery backlog
+
+This is the single place to see **what is done and what is pending**. Stories are worked **in the order listed**, one branch per story (`st-<nnn>-<slug>`), merged into `main` when the Definition of Done is met.
+
+- **Updated by:** the developer, when a story starts, moves to review or is done; the tester, when verification is done.
+- **Bugs:** tracked in [bugs.md](bugs.md). A story with an open S1/S2 bug cannot be `DONE`.
+- **Launch:** gated separately by [../launch-readiness.md](../launch-readiness.md).
+
+Last updated: 2026-11-28
+
+## Progress summary
+
+| Release | Target | Stories | Done | In progress | Pending |
+|---|---|---|---|---|---|
+| R0 MVP (web + Android) | 2027-01-01 | 45 | 0 | 1 (in test) | 44 |
+| R1 | Jan 2027 | 7 | 0 | 0 | 7 |
+| R2 | Feb 2027 | 5 | 0 | 0 | 5 |
+| R3 | Mar 2027 | 5 | 0 | 0 | 5 |
+| R4 (V2, flagged) | Q2 2027 | 8 | 0 | 0 | 8 |
+
+**Status values:** `TODO` → `IN_PROGRESS` → `IN_REVIEW` (architect review + CI) → `IN_TEST` (tester) → `DONE`. `BLOCKED` needs a reason in Notes.
+
+## Definition of Done (every story)
+
+1. **Acceptance criteria:** every acceptance criterion in the referenced requirement IDs has an automated test that cites the ID.
+2. **Coverage, 100 %:** line **and** branch coverage on all code in the story (backend: coverlet; web: Vitest v8; Flutter: `flutter test --coverage`).
+   - CI fails below 100 %.
+   - Exclusions are allowed only in `coverage-exclusions.md`, each with a reason, and the architect approves them.
+   - Allowed exclusion types: generated code, thin host bootstrap and migration SQL. Migration SQL is still exercised by integration tests.
+3. **Performance:** no p95 regression > 10 % against the rolling median, and no NFR breach (`perf/history`). Required for anything that touches search, profile or hot paths.
+4. **Quality gates:** formatters, analyzers and the architecture tests pass. The architect review (pre-commit hook) has no BLOCKER.
+5. **Localisation:** EN + KN strings and accessibility labels.
+6. **Tester coverage map:** rows added or updated in `Skill/tester/references/coverage-map.md`.
+7. **Verification:** the tester has verified the story (status `IN_TEST` → `DONE`), and none of its bugs are open at S1/S2.
+
+## R0 MVP backlog (in build order)
+
+### Epic 0: Foundation
+
+| ID | Story | Requirement refs | Status | Branch / PR | Tests / coverage | Notes |
+|---|---|---|---|---|---|---|
+| ST-001 | Backend compiles on .NET 10. Unit and architecture tests pass. Coverage tooling with the 100 % gate | ARC-08.3, ADR-03 | IN_TEST | st-001-backend-build, PR #1 | 101 tests pass in CI (35 unit, 18 API, 21 architecture, 27 integration on PostGIS). Coverage **100 %**: 372/372 lines, 62/62 branches | Fixed: vulnerable Microsoft.OpenApi 2.0.0 (patch 10.0.15); correlation id lost on 500s; rate limits moved to config. Docker blocked locally (WSL2) |
+| ST-002 | Local stack: `docker compose up`; migrations 0001–0006 apply cleanly; `/health/live` and `/health/ready` | ARC-09.3, ADR-11 | TODO | | | |
+| ST-003 | Integration test harness (Testcontainers PostGIS) and k6 perf harness with history and compare script | 05 §3, developer perf reference | TODO | | | |
+| ST-004 | Web builds (Next.js), lint, Vitest with coverage gate, Playwright E2E harness | ARC-08.3 | TODO | | | |
+| ST-005 | Android app builds (Flutter): analyzer, widget tests with coverage gate, integration_test harness | ARC-08.3 | TODO | | | |
+| ST-006 | CI green on GitHub Actions for all jobs, with coverage and perf gates; branch protection on `main` | ARC-08.3 | TODO | | | Branch protection needs the owner's GitHub settings |
+
+### Epic 1: Identity and accounts
+
+| ID | Story | Requirement refs | Status | Branch / PR | Tests / coverage | Notes |
+|---|---|---|---|---|---|---|
+| ST-010 | OTP challenge, resend, verify, refresh rotation, logout. Fake OTP sender. Attempt, resend and IP limits; lockout | ID-01, ID-02, API-10.1–10.5, DB-01.1 | TODO | | | Real SMS vendor waits for DLT (see Docs/guides/sms-otp-dlt.md) |
+| ST-011 | `/me`, profile, consents (incl. AGE_18_PLUS, policy versions), sessions list/revoke, deletion and export request | ID-02.0, ID-05, API-10.7–10.11 | TODO | | | |
+| ST-012 | Step-up OTP (5-minute grant) | API-10.6 | TODO | | | |
+| ST-013 | Web sign-in flow (EN/KN), "sign in to call" return-to-action | ADR-12, SCR-WC-* | TODO | | | |
+| ST-014 | Android sign-in flow (EN/KN), return-to-action | ADR-12, SCR-MC-* | TODO | | | |
+
+### Epic 2: Taxonomy and location
+
+| ID | Story | Requirement refs | Status | Branch / PR | Tests / coverage | Notes |
+|---|---|---|---|---|---|---|
+| ST-020 | Categories (clusters, aliases, behaviour profiles) and localities APIs, cached | 01 §4.8, 08, API-20.x | TODO | | | Base endpoints exist; to be finished |
+| ST-021 | Location resolution: device, manual locality, saved, last-used, IP hint; outside-city handling | LOC-01..01.9, LOC-02 | TODO | | | |
+| ST-022 | Location picker on web and Android (no map), 8 home shortcuts | SCR-MC-02, ADR-13, 08 | TODO | | | |
+
+### Epic 3: Search (the core of the product)
+
+| ID | Story | Requirement refs | Status | Branch / PR | Tests / coverage | Notes |
+|---|---|---|---|---|---|---|
+| ST-030 | `search_documents` projection with outbox-driven indexing worker and its schema changes | 07 SD-1..7, ARC-04 | TODO | | | Architect follow-up (ST-001): add per-consumer job fan-out (ARC-04.5) before registering the first handler |
+| ST-031 | Query understanding: normalise, Kannada/transliteration, synonyms, filler/compound, location-in-query | 07 SQ-1..9, SRCH-02/03 | TODO | | | |
+| ST-032 | `GET /v1/search`: probe-then-rank, radius ladder, ranking weights, coverage specificity, keyset pagination, guest/signed-in depth caps, caches | SRCH-01..08, 07 SR-1..7, 01 §3.6–3.7 | TODO | | | |
+| ST-033 | Suggestions as you type, recent searches, "Did you mean", zero-result log with admin report | SRCH-X3/X4, idea 5 | TODO | | | |
+| ST-034 | Perf dataset (5 lakh offers), perf baseline and gates; relevance corpus ≥ 90 % | NFR-01, NFR-05, 05 §9 | TODO | | | |
+| ST-035 | Web results page: list only, lazy loading, filters, sort, notices | SCR-WC-02, SCR-MC-05 | TODO | | | |
+| ST-036 | Android results: list, infinite scroll, offline last results | SCR-MC-05, OD-13 | TODO | | | |
+
+### Epic 4: Business profiles and contact
+
+| ID | Story | Requirement refs | Status | Branch / PR | Tests / coverage | Notes |
+|---|---|---|---|---|---|---|
+| ST-040 | Public business and branch profile API: hours, holidays, live status with expiry, freshness labels | PROV-05/06, API-21.x, 01 §5.4 | TODO | | | |
+| ST-041 | Contact gating: phone and Directions only when signed in; contact-click events | ADR-12, API-21.0, API-21.6 | TODO | | | |
+| ST-042 | Web profile pages, SEO locality and category pages, JSON-LD, sitemap | SCR-WC-*, idea 6 | TODO | | | |
+| ST-043 | Android profile, share sheet, Directions deep link | SCR-MC-07, idea 7 | TODO | | | |
+
+### Epic 5: Provider onboarding and verification
+
+| ID | Story | Requirement refs | Status | Branch / PR | Tests / coverage | Notes |
+|---|---|---|---|---|---|---|
+| ST-050 | Create business draft, claim, evidence upload (scan adapter), claim state machine | PROV-01..03, SM-02 | TODO | | | |
+| ST-051 | Branch creation: shop location by GPS + address (no map), service areas from localities, privacy | PROV-04, ADR-13.1, LOC-05 | TODO | | | |
+| ST-052 | Admin verification queue: evidence view audited, decisions, SLA | OPS-01, 01 §4.3 | TODO | | | |
+| ST-053 | Provider dashboard (web): business, branches, hours, live status | SCR-WP-* | TODO | | | |
+| ST-054 | Android provider mode: same essentials | SCR-MP-* | TODO | | | |
+
+### Epic 6: Catalog and freshness
+
+| ID | Story | Requirement refs | Status | Branch / PR | Tests / coverage | Notes |
+|---|---|---|---|---|---|---|
+| ST-060 | Offers CRUD: price types and free-text unit, stock, batches info, confirmations, freshness states | CAT-01..06, 01 §5, 08 G-1/G-3 | TODO | | | |
+| ST-061 | Offer promotions with expiry | CAT-07 | TODO | | | |
+| ST-062 | **One-tap daily "All still correct ✓" confirmation** (in-app for R0) | idea 2, 01 §5.4 | TODO | | | Push version in R3 |
+| ST-063 | **Provider impact card:** "N people called you this week" (k ≥ 10 rule) | idea 3, ANA-01 | TODO | | | |
+| ST-064 | Category behaviour rules enforced (restricted, directory-only, credentials) | 08 §5 Q1–Q15 | TODO | | | |
+
+### Epic 7: Trust and engagement
+
+| ID | Story | Requirement refs | Status | Branch / PR | Tests / coverage | Notes |
+|---|---|---|---|---|---|---|
+| ST-070 | Reviews: one per branch, moderation states, photos ≤ 3 | REV-01..03 | TODO | | | |
+| ST-071 | Reports ("Report wrong info" in one tap), moderation queue | REP-*, OPS-01 | TODO | | | |
+| ST-072 | Saved businesses and saved locations (synced when signed in) | ENG-01/02 | TODO | | | |
+
+### Epic 8: Legal, admin and operations
+
+| ID | Story | Requirement refs | Status | Branch / PR | Tests / coverage | Notes |
+|---|---|---|---|---|---|---|
+| ST-080 | Legal pages with **placeholders** (privacy, terms, grievance officer), consent capture, grievance API, 18+ gate | LEG-01..05, API-70.12, API-90.21 | TODO | | | Lawyer review later (launch C1–C6) |
+| ST-081 | Admin console essentials: user/business lookup, suspend, feature flags, taxonomy edit | OPS-01, API-90.x | TODO | | | |
+| ST-082 | Audit log, observability (OTel), alerts wiring | ARC-05, ARC-09 | TODO | | | |
+| ST-083 | Pilot-locality seed data: OSM import of unclaimed listings with attribution | idea 1, 06 ADR-06 | TODO | | | |
+| ST-084 | Staging on DigitalOcean via Terraform; deploy pipeline; rollback | ADR-04, devops | TODO | | | Needs owner's DO account. Architect follow-up (ST-001): configure trusted proxies and `CF-Connecting-IP` so per-IP rate limits work behind the load balancer |
+| ST-085 | R0 regression: E2E suite, security review, perf/relevance sign-off; update launch tracker | 05 §11 | TODO | | | |
+| ST-086 | Remove the R0 "list and map" wording (ADR-13); align docs on the 8 value conflicts (live-status TTL, free branches, review photos, import size, AI confidence, freshness, guest reports) | ADR-13, decision log | TODO | | | Awaiting owner answer. Build uses the recommended values as config until then |
+
+## Later releases (each expanded into stories when it starts)
+
+| Release | Stories |
+|---|---|
+| R1 | ST-101 iOS release · ST-102 staff roles and invitations · ST-103 report moderation workflow · ST-104 provider review replies · ST-105 appeals groundwork · ST-106 Kannada copy review by a native speaker · ST-107 accessibility audit |
+| R2 | ST-201 CSV/XLSX import · ST-202 catalog templates · ST-203 image pipeline · ST-204 optional AI suggestions · ST-205 provider analytics |
+| R3 | ST-301 availability alerts · ST-302 push (FCM) · ST-303 SMS/WhatsApp orchestration · ST-304 appeals · ST-305 entitlements and daily-nudge push |
+| R4 (V2, flags off) | ST-401 shadow ledger and wallet · ST-402 metering and quotes · ST-403 monthly plan (D039) · ST-404 coupons (D040) · ST-405 invoicing and postpaid · ST-406 refunds · ST-407 lifecycle and unmanaged listings · ST-408 ownership transfer |
+
+## Change log
+
+| Date | Change |
+|---|---|
+| 2026-11-28 | Backlog created. R0 = web + Android; iOS in R1. Ideas 1–7 added as stories (ST-033, ST-042, ST-043, ST-062, ST-063, ST-071, ST-083) |

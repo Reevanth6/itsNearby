@@ -87,6 +87,17 @@ Evidence: screenshot, response body (redact phones/OTP), correlation id (X-Corre
 
 Any invariant violation is **S1**.
 
+## Reporting and verifying bugs ([Docs/delivery/bugs.md](../../Docs/delivery/bugs.md))
+
+1. **Report:** add a `BUG-<nnn>` section using the template, plus a row in "Open bugs" with status `NEW`, and update the summary counts. Link the story (`ST-nnn`) from [Docs/delivery/backlog.md](../../Docs/delivery/backlog.md).
+2. **Block:** an open S1/S2 bug keeps its story out of `DONE`. Note the bug in the story's Notes column.
+3. **Verify** when the status is `FIXED`:
+   - re-run the original steps on the same client, role and language;
+   - run the named regression test and confirm it fails without the fix (read the test; it must assert the expected behaviour, not just run);
+   - run the P0 invariant pack for the affected area.
+4. **Close or reopen:** pass → `VERIFIED` → move the row to "Closed bugs" with the date. Fail → `REOPENED`, with what still fails.
+5. **Story sign-off:** when every acceptance criterion of an `IN_TEST` story passes and none of its S1/S2 bugs are open, set the story to `DONE` in the backlog and record the date in its Tests column.
+
 ## When the requirement is unclear
 
 Don't assume. Ask the **product-owner** skill with the exact scenario. Record the answer as an expected result and cite the decision (`DEC-nnn`).
