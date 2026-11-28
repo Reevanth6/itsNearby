@@ -6,29 +6,75 @@ import 'package:itsnearby/core/api_client.dart';
 import '../support/test_app.dart';
 
 void main() {
-  group('release configuration (CS-17)', () {
-    test('a release build without an API URL refuses to start', () {
+  group('release configuration (CS-17, NFR-08)', () {
+    for (final (description, baseUrl) in [
+      ('the development default', developmentApiBaseUrl),
+      ('plain http', 'http://api.itsnearby.example'),
+      ('an empty value', ''),
+    ]) {
+      test('a release build with $description refuses to start', () {
+        expect(
+          () => ensureReleaseConfiguration(isReleaseBuild: true, baseUrl: baseUrl),
+          throwsStateError,
+        );
+      });
+    }
+
+    test('a release build with an HTTPS API starts', () {
       expect(
-        () => ensureReleaseConfiguration(isReleaseBuild: true, baseUrl: developmentApiBaseUrl),
-        throwsStateError,
+        () => ensureReleaseConfiguration(
+          isReleaseBuild: true,
+          baseUrl: 'https://api.itsnearby.example',
+        ),
+        returnsNormally,
       );
     });
 
-    test('a release build with an API URL starts', () {
-      ensureReleaseConfiguration(isReleaseBuild: true, baseUrl: 'https://api.itsnearby.example');
-    });
-
     test('debug builds may use the development API', () {
-      ensureReleaseConfiguration(isReleaseBuild: false);
+      expect(() => ensureReleaseConfiguration(isReleaseBuild: false), returnsNormally);
     });
   });
 
-  test('failing requests retry twice, after 1 s then 2 s, then give up', () {
-    final error = Exception('network down');
+  group('automatic retry policy', () {
+    DioException failure(DioExceptionType type, {int? statusCode}) => DioException(
+      requestOptions: RequestOptions(path: '/v1/categories'),
+      type: type,
+      response: statusCode == null
+          ? null
+          : Response<void>(requestOptions: RequestOptions(), statusCode: statusCode),
+    );
 
-    expect(appRetryPolicy(0, error), const Duration(seconds: 1));
-    expect(appRetryPolicy(1, error), const Duration(seconds: 2));
-    expect(appRetryPolicy(2, error), isNull);
+    test('transient failures retry twice, after 1 s then 2 s, then give up', () {
+      final timeout = failure(DioExceptionType.receiveTimeout);
+
+      expect(appRetryPolicy(0, timeout), const Duration(seconds: 1));
+      expect(appRetryPolicy(1, timeout), const Duration(seconds: 2));
+      expect(appRetryPolicy(2, timeout), isNull);
+    });
+
+    for (final type in [
+      DioExceptionType.connectionTimeout,
+      DioExceptionType.sendTimeout,
+      DioExceptionType.connectionError,
+    ]) {
+      test('$type is retried', () {
+        expect(appRetryPolicy(0, failure(type)), isNotNull);
+      });
+    }
+
+    test('server errors (5xx) are retried', () {
+      expect(appRetryPolicy(0, failure(DioExceptionType.badResponse, statusCode: 503)), isNotNull);
+    });
+
+    test('client errors (4xx) and missing statuses fail at once', () {
+      expect(appRetryPolicy(0, failure(DioExceptionType.badResponse, statusCode: 404)), isNull);
+      expect(appRetryPolicy(0, failure(DioExceptionType.badResponse)), isNull);
+    });
+
+    test('cancelled requests and bad payloads fail at once', () {
+      expect(appRetryPolicy(0, failure(DioExceptionType.cancel)), isNull);
+      expect(appRetryPolicy(0, TypeError()), isNull);
+    });
   });
 
   test('default client points at the configured base URL with timeouts', () {

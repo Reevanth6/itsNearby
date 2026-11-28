@@ -16,7 +16,7 @@ void main(List<String> arguments) {
   }
 
   final totals = _readTotals(report);
-  final unreportedFiles = _sourceFiles().difference(totals.reportedFiles);
+  final unreportedFiles = _sourceFiles().difference(totals.reportedFiles).toList()..sort();
 
   stdout
     ..writeln('Lines covered:    ${totals.coveredLines} / ${totals.totalLines}')

@@ -10,18 +10,37 @@ const apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: developm
 const _connectTimeout = Duration(seconds: 5);
 const _receiveTimeout = Duration(seconds: 10);
 
-/// Release builds must name their API; otherwise they would silently call a developer machine
-/// (architect review ST-005, CS-17).
+const _maxAutomaticRetries = 2;
+const _retryBackoffStep = Duration(seconds: 1);
+const _serverErrorStatus = 500;
+
+/// Release builds must call an HTTPS API; otherwise they would silently call a developer machine
+/// or send traffic in clear text (architect review ST-005, CS-17, NFR-08 TLS everywhere).
 void ensureReleaseConfiguration({required bool isReleaseBuild, String baseUrl = apiBaseUrl}) {
-  if (isReleaseBuild && baseUrl == developmentApiBaseUrl) {
-    throw StateError('Release build without --dart-define=API_BASE_URL=https://...');
+  if (isReleaseBuild && Uri.tryParse(baseUrl)?.scheme != 'https') {
+    throw StateError('Release build needs --dart-define=API_BASE_URL=https://... (got "$baseUrl")');
   }
 }
 
-/// Riverpod 3 retries failing providers automatically. Cap it so a dead API shows the error state
-/// within a few seconds instead of a long spinner: 2 retries, after 1 s and 2 s.
-Duration? appRetryPolicy(int retryCount, Object error) =>
-    retryCount < 2 ? Duration(seconds: retryCount + 1) : null;
+/// Riverpod 3 retries failing providers automatically. Retry only failures that can succeed later
+/// (network trouble, timeouts, 5xx), at most twice, after 1 s then 2 s, so a dead API shows the
+/// error state within seconds. Bad payloads and 4xx answers fail at once.
+Duration? appRetryPolicy(int retryCount, Object error) {
+  if (retryCount >= _maxAutomaticRetries || !_isTransient(error)) return null;
+  return _retryBackoffStep * (retryCount + 1);
+}
+
+bool _isTransient(Object error) {
+  if (error is! DioException) return false;
+  return switch (error.type) {
+    DioExceptionType.connectionTimeout ||
+    DioExceptionType.sendTimeout ||
+    DioExceptionType.receiveTimeout ||
+    DioExceptionType.connectionError => true,
+    DioExceptionType.badResponse => (error.response?.statusCode ?? 0) >= _serverErrorStatus,
+    _ => false,
+  };
+}
 
 final dioProvider = Provider<Dio>((ref) {
   return Dio(
