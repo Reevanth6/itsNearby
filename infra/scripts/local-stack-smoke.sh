@@ -41,7 +41,14 @@ http_body() { curl -s "$api_base_url$1" || true; }
 # Signed S3 request; prints the HTTP status. Extra curl arguments follow the object path.
 signed_object_request_status() {
   local object_path="$1"; shift
-  curl -s -o /dev/null -w '%{http_code}' --aws-sigv4 "$object_storage_signature" \n    --user "$object_storage_credentials" "$@" "$object_storage_url/$object_path" || true
+  curl -s -o /dev/null -w '%{http_code}' --aws-sigv4 "$object_storage_signature" \
+    --user "$object_storage_credentials" "$@" "$object_storage_url/$object_path" || true
+}
+
+# Signed S3 GET; prints the object body.
+signed_object_body() {
+  curl -s --aws-sigv4 "$object_storage_signature" --user "$object_storage_credentials" \
+    "$object_storage_url/$1" || true
 }
 
 # Waits until GET $1 returns status $2; returns non-zero on timeout.
@@ -110,11 +117,14 @@ else fail "ADR-15 object storage did not become healthy within ${status_wait_tim
 smoke_bucket="smoke-test"
 smoke_object="$smoke_bucket/probe.txt"
 smoke_content="itsnearby local stack"
-signed_object_request_status "$smoke_bucket" -X PUT >/dev/null
-signed_object_request_status "$smoke_object" -X PUT --data-binary "$smoke_content" >/dev/null
-stored_content="$(curl -s --aws-sigv4 "$object_storage_signature" --user "$object_storage_credentials" \n  "$object_storage_url/$smoke_object" || true)"
-if [[ "$stored_content" == "$smoke_content" ]]; then pass "ADR-15 object storage stores and returns an object (S3 API)"
-else fail "ADR-15 object storage round trip failed, got: ${stored_content:0:120}"; fi
+bucket_create_status="$(signed_object_request_status "$smoke_bucket" -X PUT)"
+object_put_status="$(signed_object_request_status "$smoke_object" -X PUT --data-binary "$smoke_content")"
+stored_content="$(signed_object_body "$smoke_object")"
+if [[ "$bucket_create_status" == 200 && "$object_put_status" == 200 && "$stored_content" == "$smoke_content" ]]; then
+  pass "ADR-15 object storage stores and returns an object (S3 API)"
+else
+  fail "ADR-15 object storage round trip failed (bucket $bucket_create_status, put $object_put_status, got: ${stored_content:0:120})"
+fi
 unsigned_status="$(curl -s -o /dev/null -w '%{http_code}' "$object_storage_url/$smoke_object" || true)"
 if [[ "$unsigned_status" == 403 ]]; then pass "ADR-15 object storage rejects unsigned requests (403)"
 else fail "ADR-15 object storage answered an unsigned request with $unsigned_status, expected 403"; fi
