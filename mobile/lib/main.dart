@@ -1,34 +1,55 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/foundation.dart' show kReleaseMode;
+import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
+import 'core/api_client.dart';
 import 'core/app_mode.dart';
 import 'features/customer/customer_home_screen.dart';
 import 'features/provider/provider_home_screen.dart';
+import 'l10n/generated/app_localizations.dart';
 
-void main() {
-  runApp(const ProviderScope(child: ItsNearbyApp()));
+/// Brand seed colour for the Material 3 colour scheme.
+const brandSeedColor = Color(0xFF0B6E4F);
+
+// Entry point only; the root it starts is tested via itsNearbyRoot() (mobile/coverage-exclusions.md).
+void main() => runApp(itsNearbyRoot(isReleaseBuild: kReleaseMode)); // coverage:ignore-line
+
+/// The widget tree the app starts with: Riverpod scope (with the app retry policy) around the app.
+/// Refuses to start a release build that has no API configured.
+Widget itsNearbyRoot({required bool isReleaseBuild}) {
+  ensureReleaseConfiguration(isReleaseBuild: isReleaseBuild);
+  return const ProviderScope(retry: appRetryPolicy, child: ItsNearbyApp());
 }
 
 class ItsNearbyApp extends ConsumerWidget {
-  const ItsNearbyApp({super.key});
+  const ItsNearbyApp({super.key, this.locale});
+
+  /// Forces a language (tests, later the in-app language setting). Null follows the device.
+  final Locale? locale;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(appModeProvider);
     return MaterialApp(
-      title: 'itsNearby',
-      theme: ThemeData(colorSchemeSeed: const Color(0xFF0B6E4F), useMaterial3: true),
-      darkTheme: ThemeData(
-          colorSchemeSeed: const Color(0xFF0B6E4F), brightness: Brightness.dark, useMaterial3: true),
-      supportedLocales: const [Locale('en'), Locale('kn')],
+      onGenerateTitle: (context) => AppLocalizations.of(context).appName,
+      theme: ThemeData(colorSchemeSeed: brandSeedColor),
+      darkTheme: ThemeData(colorSchemeSeed: brandSeedColor, brightness: Brightness.dark),
+      locale: locale,
+      supportedLocales: AppLocalizations.supportedLocales,
+      // Material and Cupertino delegates come from the standalone packages (Flutter 3.47+ split).
       localizationsDelegates: const [
+        AppLocalizations.delegate,
         GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
       ],
       // D015 / ARC-07.7: one app with Customer and Provider modes.
-      home: mode == AppMode.customer ? const CustomerHomeScreen() : const ProviderHomeScreen(),
+      home: switch (mode) {
+        AppMode.customer => const CustomerHomeScreen(),
+        AppMode.provider => const ProviderHomeScreen(),
+      },
     );
   }
 }

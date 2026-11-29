@@ -1,6 +1,6 @@
 # Coverage map (living)
 
-**Last synced:** 2026-11-28 (ST-001: backend build and test suites).
+**Last synced:** 2026-11-29 (ST-005: on-device smoke status corrected).
 **Rule:** every built behaviour has a row. Developers add or modify rows in the same PR as the feature. Testers sync at the start of each session.
 
 **Build status:** `NOT_BUILT` · `PARTIAL` · `BUILT` · `FLAGGED_OFF`
@@ -24,7 +24,7 @@
 | ARC-08.4 | Migrations apply once, in order, idempotently; required extensions present | R0 | BUILT | AUTO_PASS | `IntegrationTests/MigrationTests` | |
 | ARC-04.1, 04.3–04.5 | Outbox: write in caller's transaction; dispatch once per consumer; failed handler retried with backoff; succeeded handlers not repeated; handler timeout = failed attempt; dead letter after 10; worker survives DB outage | R0 | BUILT | AUTO_PASS | `IntegrationTests/OutboxDispatcherTests` | Fixed in ST-001 review: failed events were silently dropped |
 | ARC-07.1 | Web `/` redirects to `/en` (or `/kn` by Accept-Language); `/kn` renders Kannada with `<html lang="kn">`; unsupported locale 404 | R0 | PARTIAL | AUTO_PASS | `web/src/**/*.test.tsx`, `web/e2e/home.spec.ts` | Home + search shell only; BUG-001 fixed |
-| ARC-07.7 | Mobile starts in Customer mode; Provider switch hidden without a provider role | R0 | PARTIAL | NONE | `mobile/test/app_mode_test.dart` | |
+| ARC-07.7 | Mobile starts in Customer mode; Provider switch hidden and blocked without a provider role; switch back to customer | R0 | PARTIAL | AUTO_PASS | `mobile/test/**` | EN + KN rendering tested; categories load, empty, error + pull-to-refresh. On-device smoke `mobile/integration_test/app_smoke_test.dart` has **not passed yet**: the CI emulator never booted (PR #3, run 46138428999). Emulator switched to ATD API 30; RETEST when `mobile-device` is green |
 
 ## B. Journeys (V1)
 

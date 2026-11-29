@@ -1,0 +1,15 @@
+{
+  "@@locale": "kn",
+  "appName": "itsNearby",
+  "searchHint": "ಉತ್ಪನ್ನ, ಸೇವೆ ಅಥವಾ ಅಂಗಡಿಯನ್ನು ಹುಡುಕಿ",
+  "browseCategories": "ವರ್ಗಗಳನ್ನು ನೋಡಿ",
+  "categoriesUnavailable": "ವರ್ಗಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗಲಿಲ್ಲ.",
+  "tryAgain": "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
+  "noCategories": "ಇನ್ನೂ ಯಾವುದೇ ವರ್ಗಗಳಿಲ್ಲ.",
+  "providerMode": "ವ್ಯಾಪಾರ ಮೋಡ್",
+  "customerMode": "ಗ್ರಾಹಕ ಮೋಡ್",
+  "myBranches": "ನನ್ನ ಶಾಖೆಗಳು",
+  "offersAndStock": "ಕೊಡುಗೆಗಳು ಮತ್ತು ಸ್ಟಾಕ್",
+  "liveStatus": "ಈಗಿನ ಸ್ಥಿತಿ",
+  "reviews": "ವಿಮರ್ಶೆಗಳು"
+}

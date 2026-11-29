@@ -6,13 +6,13 @@ This is the single place to see **what is done and what is pending**. Stories ar
 - **Bugs:** tracked in [bugs.md](bugs.md). A story with an open S1/S2 bug cannot be `DONE`.
 - **Launch:** gated separately by [../launch-readiness.md](../launch-readiness.md).
 
-Last updated: 2026-11-28
+Last updated: 2026-11-29
 
 ## Progress summary
 
 | Release | Target | Stories | Done | In progress | Pending |
 |---|---|---|---|---|---|
-| R0 MVP (web + Android) | 2027-01-01 | 45 | 0 | 1 (in test) | 44 |
+| R0 MVP (web + Android) | 2027-01-01 | 46 | 0 | 3 (2 in test, 1 in review) | 43 |
 | R1 | Jan 2027 | 7 | 0 | 0 | 7 |
 | R2 | Feb 2027 | 5 | 0 | 0 | 5 |
 | R3 | Mar 2027 | 5 | 0 | 0 | 5 |
@@ -40,11 +40,11 @@ Last updated: 2026-11-28
 | ID | Story | Requirement refs | Status | Branch / PR | Tests / coverage | Notes |
 |---|---|---|---|---|---|---|
 | ST-001 | Backend compiles on .NET 10. Unit and architecture tests pass. Coverage tooling with the 100 % gate | ARC-08.3, ADR-03 | IN_TEST | st-001-backend-build, PR #1 | 101 tests pass in CI (35 unit, 18 API, 21 architecture, 27 integration on PostGIS). Coverage **100 %**: 372/372 lines, 62/62 branches | Fixed: vulnerable Microsoft.OpenApi 2.0.0 (patch 10.0.15); correlation id lost on 500s; rate limits moved to config. Docker blocked locally (WSL2) |
-| ST-002 | Local stack: `docker compose up`; migrations 0001–0006 apply cleanly; `/health/live` and `/health/ready` | ARC-09.3, ADR-11 | BLOCKED | | | Docker Desktop cannot start: WSL2 / Virtual Machine Platform not enabled (needs admin + restart, owner decision) |
+| ST-002 | Local stack: `docker compose up`; migrations 0001–0006 apply cleanly; `/health/live` and `/health/ready` | ARC-09.3, ADR-11 | TODO | | | Unblocked 2026-11-29: owner enabled WSL2; Docker Desktop 29.9.3 runs locally |
 | ST-003 | Integration test harness (Testcontainers PostGIS) and k6 perf harness with history and compare script | 05 §3, developer perf reference | TODO | | | |
-| ST-004 | Web builds (Next.js), lint, Vitest with coverage gate, Playwright E2E harness | ARC-08.3 | IN_REVIEW | st-004-web-build | 37 unit/component tests, coverage **100 %** (lines 41/41, branches 20/20, functions 16/16); 6 Playwright E2E × desktop + mobile (run in CI) | Next 15.1.6 → 15.5.29 and React 19.0 → 19.3.1 (security); PostCSS advisories fixed by override; BUG-001 fixed |
-| ST-005 | Android app builds (Flutter): analyzer, widget tests with coverage gate, integration_test harness | ARC-08.3 | TODO | | | |
-| ST-006 | CI green on GitHub Actions for all jobs, with coverage and perf gates; branch protection on `main` | ARC-08.3 | TODO | | | Branch protection needs the owner's GitHub settings. Architect follow-up (ST-004): pin actions to commit SHAs; set artifact retention |
+| ST-004 | Web builds (Next.js), lint, Vitest with coverage gate, Playwright E2E harness | ARC-08.3 | IN_TEST | st-004-web-build, PR #2 | 37 unit/component tests, coverage **100 %** (lines 47/47, branches 20/20, functions 17/17); 6 Playwright E2E × desktop + mobile pass in CI | Next 15.1.6 → 15.5.29 and React 19.0 → 19.3.1 (security); PostCSS advisories fixed by override; BUG-001 fixed |
+| ST-005 | Android app builds (Flutter): analyzer, widget tests with coverage gate, integration_test harness | ARC-08.3 | IN_REVIEW | st-005-mobile-build, PR #3 | 30 widget/unit tests, coverage **100 %** (lines 91/91, branches 36/36); debug + release APK builds pass in CI. On-device smoke test **not yet passed**: the API-34 emulator never booted on the 2-vCPU runner (run 46138428999); switched to ATD API 30, re-running | Follow-up: add ATD API 33 (matrix or nightly) when notifications land (Android 13+ permission rules). Flutter 3.50 `material_ui`/`cupertino_ui` split; Riverpod 3 Notifiers; android/ios projects generated; all UI strings EN+KN via ARB. App id `app.itsnearby.itsnearby` is a placeholder until the domain is final |
+| ST-006 | CI green on GitHub Actions for all jobs, with coverage and perf gates; branch protection on `main` | ARC-08.3 | TODO | | | Branch protection is unavailable on a free private repo (API 403, "Upgrade to GitHub Pro or make this repository public"); owner decision pending. Architect follow-ups: pin actions (incl. android-emulator-runner) to commit SHAs; set artifact retention; move off Node-20 actions (checkout@v4, setup-java@v4); cache the AVD |
 
 ### Epic 1: Identity and accounts
 
@@ -121,9 +121,10 @@ Last updated: 2026-11-28
 | ST-081 | Admin console essentials: user/business lookup, suspend, feature flags, taxonomy edit | OPS-01, API-90.x | TODO | | | |
 | ST-082 | Audit log, observability (OTel), alerts wiring | ARC-05, ARC-09 | TODO | | | |
 | ST-083 | Pilot-locality seed data: OSM import of unclaimed listings with attribution | idea 1, 06 ADR-06 | TODO | | | |
-| ST-084 | Staging on DigitalOcean via Terraform; deploy pipeline; rollback | ADR-04, devops | TODO | | | Needs owner's DO account. Architect follow-up (ST-001): configure trusted proxies and `CF-Connecting-IP` so per-IP rate limits work behind the load balancer |
+| ST-084 | Staging on DigitalOcean via Terraform; deploy pipeline; rollback | ADR-04, devops | TODO | | | Needs owner's DO account (owner creating it 2026-11-30). Architect follow-up (ST-001): configure trusted proxies and `CF-Connecting-IP` so per-IP rate limits work behind the load balancer |
 | ST-085 | R0 regression: E2E suite, security review, perf/relevance sign-off; update launch tracker | 05 §11 | TODO | | | |
 | ST-086 | Remove the R0 "list and map" wording (ADR-13); align docs on the 8 value conflicts (live-status TTL, free branches, review photos, import size, AI confidence, freshness, guest reports) | ADR-13, decision log | TODO | | | Awaiting owner answer. Build uses the recommended values as config until then |
+| ST-087 | Store release setup: final application ID (from the owned domain), upload keystore in CI secrets, release signing, Play internal track | ADR-01, launch-readiness D-items | TODO | | | App ID is permanent after the first Play upload; needs the domain decision (OD-01) |
 
 ## Later releases (each expanded into stories when it starts)
 
@@ -138,6 +139,7 @@ Last updated: 2026-11-28
 
 | Date | Change |
 |---|---|
+| 2026-11-29 | ST-002 unblocked (Docker running). ST-005 corrected: on-device smoke had not passed in CI. ST-006: branch protection needs GitHub Pro or a public repo |
 | 2026-11-28 | Backlog created. R0 = web + Android; iOS in R1. Ideas 1–7 added as stories (ST-033, ST-042, ST-043, ST-062, ST-063, ST-071, ST-083) |
 
 ## Temporary measures to remove

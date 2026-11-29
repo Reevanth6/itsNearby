@@ -37,7 +37,7 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-001 | Kannada pages declare `<html lang="en">` | S3 | FIXED | ST-004 | 02 §11 (WCAG 2.1 AA 3.1.1), D013 | 2026-11-28, web (code review) | branch st-004-web-build | `web/src/app/[locale]/layout.test.tsx`, `web/e2e/home.spec.ts` | |
+| BUG-001 | Kannada pages declare `<html lang="en">` | S3 | FIXED | ST-004 | 02 §11 (WCAG 2.1 AA 3.1.1), D013 | 2026-11-28, web (code review) | PR #2 (4abef75) | `web/src/app/[locale]/layout.test.tsx`, `web/e2e/home.spec.ts` | |
 
 ## Closed bugs
 
