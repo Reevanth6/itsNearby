@@ -1,4 +1,5 @@
 using ItsNearby.Modules.Identity;
+using ItsNearby.Modules.Identity.Contracts;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
@@ -244,7 +245,7 @@ public sealed class IdentityTests
         Assert.Equal(5, new StepUpOptions().GrantMinutes);
         var error = Assert.Throws<InvalidOperationException>(new StepUpOptions { GrantMinutes = 0 }.EnsureValid);
         Assert.Contains("Identity:StepUp:GrantMinutes", error.Message);
-        Assert.Equal(5, ItsNearby.Modules.Identity.Contracts.StepUpPurposes.All.Distinct().Count()); // V1 only
+        Assert.Equal(5, StepUpPurposes.All.Distinct().Count()); // V1 only
     }
 
     [Fact]

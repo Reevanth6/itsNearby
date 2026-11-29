@@ -1,5 +1,5 @@
-using Dapper;
 using System.Data.Common;
+using Dapper;
 using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Identity.Contracts;
 using ItsNearby.SharedKernel;
@@ -82,22 +82,24 @@ public sealed class StepUpService(IDbConnectionFactory database, IIdGenerator id
         DbTransaction transaction, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(stepUpToken)) return false;
-        // A live transaction always has its connection; a finished one makes Npgsql throw (a caller bug).
-        var connection = transaction.Connection!;
-        // The session must still be live: the JWT outlives logout by up to 15 min (01 §1.3).
+        var connection = transaction.Connection
+            ?? throw new InvalidOperationException("Step-up grants must be spent inside an open transaction.");
+        // The session must still be live and its user active: the JWT outlives logout by up to 15 min, and a
+        // locked or deleted user must not finish a sensitive action (01 §1.3, T-02).
         var consumedId = await connection.QuerySingleOrDefaultAsync<Guid?>(new CommandDefinition("""
             UPDATE identity.step_up_grants g SET used_at = @now
-            FROM identity.sessions s
+            FROM identity.sessions s JOIN identity.users u ON u.id = s.user_id
             WHERE g.token_hash = @tokenHash AND g.session_id = @sessionId AND g.purpose = @purpose
               AND g.used_at IS NULL AND g.expires_at > @now
-              AND s.id = g.session_id AND s.revoked_at IS NULL
+              AND s.id = g.session_id AND s.revoked_at IS NULL AND u.status = @active
             RETURNING g.id
             """, new
         {
             now = clock.UtcNow,
             tokenHash = SecretHasher.HashToken(stepUpToken),
             sessionId,
-            purpose
+            purpose,
+            active = UserStatus.Active
         }, transaction, cancellationToken: ct));
         return consumedId is not null;
     }

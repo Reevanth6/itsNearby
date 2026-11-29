@@ -60,6 +60,20 @@ public sealed class AuthStepUpTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task A_grant_cannot_be_spent_once_its_user_is_no_longer_active()
+    {
+        // A user locked or suspended after getting a grant must not finish the sensitive action (T-02).
+        await using var host = new AuthTestHost(database);
+        var (phone, signedIn) = await SignInAsync(host);
+        var token = await GrantAsync(host, phone, signedIn);
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await connection.ExecuteAsync("UPDATE identity.users SET status = 'LOCKED' WHERE phone_e164 = @phone",
+            new { phone });
+
+        Assert.False(await ConsumeAsync(host, signedIn, Purpose, token));
+    }
+
+    [Fact]
     public async Task A_grant_cannot_be_spent_in_a_finished_transaction()
     {
         // A consumer bug must never silently spend (or lose) a grant.
@@ -193,6 +207,26 @@ public sealed class AuthStepUpTests(PostgresFixture database)
             JsonContent.Create(new { challengeId = Guid.CreateVersion7(), code = "123456", purpose = Purpose }));
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_grant_is_never_spent_through_a_transaction_without_a_connection()
+    {
+        // IStepUpGrants: a caller bug (no open transaction) fails loudly instead of skipping the check.
+        // Kept in this suite with the normal path, so branch coverage of the check is measured in one run.
+        await using var host = new AuthTestHost(database);
+        var grants = host.Services.GetRequiredService<IStepUpGrants>();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => grants.TryConsumeAsync(Guid.CreateVersion7(),
+            Purpose, "token", new ConnectionlessTransaction(), CancellationToken.None));
+    }
+
+    private sealed class ConnectionlessTransaction : System.Data.Common.DbTransaction
+    {
+        public override System.Data.IsolationLevel IsolationLevel => System.Data.IsolationLevel.ReadCommitted;
+        protected override System.Data.Common.DbConnection? DbConnection => null;
+        public override void Commit() { }
+        public override void Rollback() { }
     }
 
     /// <summary>Spends a grant the way a consuming module does: through the contract, in its own transaction.</summary>
