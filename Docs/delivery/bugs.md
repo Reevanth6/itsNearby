@@ -12,7 +12,7 @@ Last updated: 2026-11-29
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 0 |
 | S2 major | 0 | 0 | 0 |
-| S3 minor | 0 | 2 | 0 |
+| S3 minor | 2 | 0 | 2 |
 | S4 cosmetic | 0 | 0 | 0 |
 
 ## Lifecycle
@@ -37,13 +37,15 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-002 | `GET /v1/categories` returns 500 after the API migrates a fresh database, until it restarts | S3 | FIXED | ST-001 | API-20.6, ARC-08.4 | 2026-11-29, API (ST-003 perf run) | branch fix/bug-002-stale-types-after-migration | `IntegrationTests/MigrationTests::Types_created_by_migrations_are_readable_through_the_same_data_source`, `infra/scripts/local-stack-smoke.sh` (API-20.6/20.7 checks) | |
-| BUG-001 | Kannada pages declare `<html lang="en">` | S3 | FIXED | ST-004 | 02 §11 (WCAG 2.1 AA 3.1.1), D013 | 2026-11-28, web (code review) | PR #2 (4abef75) | `web/src/app/[locale]/layout.test.tsx`, `web/e2e/home.spec.ts` | |
+| BUG-004 | Local smoke and perf scripts can silently test a non-compose process on `localhost:5080` | S3 | NEW | ST-002 | ARC-08.1 (test harness) | 2026-11-29, local (tester session) | | | |
+| BUG-003 | `/health/live` and `/health/ready` share the guest rate limit, so load-balancer probes can get 429 | S3 | NEW | ST-002 | ARC-09.3 | 2026-11-29, API (tester session) | | | |
 
 ## Closed bugs
 
 | ID | Title | Sev | Story | Fix | Regression test | Closed |
 |---|---|---|---|---|---|---|
+| BUG-002 | `GET /v1/categories` returns 500 after the API migrates a fresh database, until it restarts | S3 | ST-001 | PR #5 (36ef494) | `IntegrationTests/MigrationTests::Types_created_by_migrations_are_readable_through_the_same_data_source`, `local-stack-smoke.sh` | 2026-11-29 (tester: fresh compose stack on main 23cbd54, `/v1/categories?lang=en|kn` 200 with Kannada names; regression test shown to fail without the fix) |
+| BUG-001 | Kannada pages declare `<html lang="en">` | S3 | ST-004 | PR #2 (4abef75) | `web/src/app/[locale]/layout.test.tsx`, `web/e2e/home.spec.ts` | 2026-11-29 (tester: production build, `/kn` and `/kn/search` → `lang="kn"`, `/en` and `/provider` → `lang="en"`; tests assert the attribute; e2e green in CI) |
 
 ## Bug template (copy into a section below)
 
@@ -65,6 +67,35 @@ Verification: <date, client, result>
 ## Bug details
 
 <!-- Add BUG-nnn sections here, newest first. -->
+
+### BUG-004: Local smoke and perf scripts can silently test a non-compose process on `localhost:5080`
+Severity: S3        Status: NEW        Story: ST-002
+IDs violated: ARC-08.1 (the local stack check must check the stack)
+Client / version: local harness, main @ 23cbd54 (Windows, Docker Desktop)
+Role / language / location: n/a
+Steps to reproduce:
+  1. Run the API on the host: `dotnet run --project backend/src/Host.Api --launch-profile http` (listens on 127.0.0.1:5080 and [::1]:5080).
+  2. Run `bash infra/scripts/local-stack-smoke.sh` or `bash perf/run.sh localities`.
+Expected: the scripts check the compose API container (or stop with "port 5080 is taken by another process").
+Actual: `localhost` resolves to the loopback listener of the host process, which wins over Docker's 0.0.0.0 mapping. Health, data and storage checks run against the wrong API, so they can pass or fail for reasons unrelated to the stack. In this session a host process started at 22:33 IST served the requests; its type cache was stale after the compose database was recreated, so it returned 500 for categories while the container was correct.
+Evidence: `Get-NetTCPConnection -LocalPort 5080` → `ItsNearby.Api` (pid 4784) on 127.0.0.1/::1 and `com.docker.backend` on `::`; the container logs had no request lines for the calls.
+Suggested fix: before starting, fail if anything other than Docker already listens on 5080, or address the API through the compose network / container port rather than `localhost`. CI is not affected (clean runners).
+Regression test: pending.
+
+### BUG-003: Health endpoints share the guest rate limit, so load-balancer probes can get 429
+Severity: S3        Status: NEW        Story: ST-002
+IDs violated: ARC-09.3 (`/health/live` and `/health/ready` are for the load balancer), NFR-03 availability
+Client / version: API, main @ 23cbd54 (compose stack)
+Role / language / location: guest (load balancer) / n/a / n/a
+Steps to reproduce:
+  1. From one IP, send about 20 API requests within a few seconds (any endpoints).
+  2. `GET /health/ready` from the same IP.
+Expected: health endpoints always answer with the real health (200 or 503); they are not rate-limited.
+Actual: `429 rate_limited`. The guest token bucket (03 §4.3, burst 20, 60/min per IP) covers every endpoint, including health.
+Why it matters: behind the DigitalOcean load balancer, probes come from the balancer's IPs. If `Network:TrustedProxies` is missing or wrong in an environment, all user traffic also appears to come from those IPs, the bucket empties, readiness returns 429, and the balancer takes every instance out of rotation: a full outage caused by load.
+Evidence: tester exploratory run, after ~30 requests: `/health/ready -> 429`, then `200` after the bucket refilled.
+Suggested fix: exempt `/health/*` from the global limiter (`DisableRateLimiting()` on the health endpoints, or skip them in the partitioner). Add an API test: exhaust the guest bucket, then `/health/ready` still answers 200/503.
+Regression test: pending.
 
 ### BUG-002: `GET /v1/categories` returns 500 after the API migrates a fresh database
 Severity: S3        Status: FIXED        Story: ST-001
