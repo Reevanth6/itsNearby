@@ -49,12 +49,17 @@ applied_migration_count() {
 }
 
 is_service_running() {
-  "${compose[@]}" ps --status running --services | grep -qx "$1"
+  # grep reads all input (no -q): an early exit would SIGPIPE compose and fail under pipefail.
+  "${compose[@]}" ps --status running --services | grep -x -- "$1" >/dev/null
 }
 
 # Restarts made by the restart policy (a manual `compose restart` does not count).
+# Prints "unknown" when the container is missing, so the caller records a FAIL instead of set -e aborting.
 policy_restart_count() {
-  docker inspect -f '{{.RestartCount}}' "$("${compose[@]}" ps -q "$1")"
+  local container_id
+  container_id="$("${compose[@]}" ps -q "$1" || true)"
+  [[ -n "$container_id" ]] || { echo unknown; return; }
+  docker inspect -f '{{.RestartCount}}' "$container_id" || echo unknown
 }
 
 expected_migration_count="$(find "$repo_root/infra/db/migrations" -name '*.sql' | wc -l | tr -d ' ')"
@@ -94,8 +99,12 @@ else fail "ARC-09.3 /health/live failed while the database is down"; fi
 if wait_for_status /health/ready 200; then pass "ARC-09.3 /health/ready recovers when the database is back"
 else fail "ARC-09.3 /health/ready did not recover after the database restarted"; fi
 
-if is_service_running worker && [[ "$(policy_restart_count worker)" == 0 ]]; then
-  pass "ARC-04 worker survives the database outage"
+# Counted since the manual restart above, so this covers exactly the outage phase.
+outage_restart_count="$(policy_restart_count api)"
+if [[ "$outage_restart_count" == 0 ]]; then pass "ARC-09.3 API stayed up (no crash-restart) during the database outage"
+else fail "ARC-09.3 API crashed and was restarted $outage_restart_count time(s) during the database outage"; fi
+
+if is_service_running worker; then pass "ARC-04 worker survives the database outage"
 else fail "ARC-04 worker is not running"; fi
 
 if [[ "$failures" -gt 0 ]]; then echo "$failures check(s) failed"; exit 1; fi
