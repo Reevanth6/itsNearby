@@ -1,6 +1,6 @@
 # Coverage map (living)
 
-**Last synced:** 2026-11-29 (BUG-002: types readable after migrating).
+**Last synced:** 2026-11-29 (tester session on main 23cbd54: ST-001–006, ST-010 verified; BUG-003/004 filed).
 **Rule:** every built behaviour has a row. Developers add or modify rows in the same PR as the feature. Testers sync at the start of each session.
 
 **Build status:** `NOT_BUILT` · `PARTIAL` · `BUILT` · `FLAGGED_OFF`
@@ -10,7 +10,7 @@
 
 | ID | Behaviour | Release | Build | Test | Automation | Notes |
 |---|---|---|---|---|---|---|
-| ARC-09.3 | `/health/live` returns live; `/health/ready` returns ready with migration count, 503 when DB down | R0 | BUILT | AUTO_PASS | `ApiTests/PipelineTests`, `IntegrationTests/ApiDatabaseTests`, `infra/scripts/local-stack-smoke.sh` | Smoke script checks it in the real compose stack, incl. 503 with DB stopped and recovery (ST-002) |
+| ARC-09.3 | `/health/live` returns live; `/health/ready` returns ready with migration count, 503 when DB down | R0 | BUILT | AUTO_PASS | `ApiTests/PipelineTests`, `IntegrationTests/ApiDatabaseTests`, `infra/scripts/local-stack-smoke.sh` | Smoke script checks it in the real compose stack, incl. 503 with DB stopped and recovery (ST-002) BUG-003 (S3) open: health endpoints share the guest rate limit |
 | API-20.6 | `GET /v1/categories?lang=en|kn` returns active root categories (and children via `parentId`) | R0 | BUILT | AUTO_PASS | `IntegrationTests/ApiDatabaseTests` | Seeded 4 roots + 5 children |
 | API-20.7 | `GET /v1/localities?q=` matches EN, KN, aliases and typos (trigram); ≤ 20 results | R0 | BUILT | AUTO_PASS | `IntegrationTests/ApiDatabaseTests` | Manual: try `kora`, `kormangala`, `ಜಯನಗರ` |
 | ARC-03.1 | `X-Correlation-Id` echoed; generated when absent; kept on 500 responses | R0 | BUILT | AUTO_PASS | `UnitTests/WebInfrastructureTests`, `ApiTests/PipelineTests` | Fixed in ST-001: was lost on 500s |
