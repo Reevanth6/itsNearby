@@ -4,4 +4,10 @@ namespace ItsNearby.Modules.Identity.Contracts;
 public static class IdentityEvents
 {
     public const string Module = "Identity";
+
+    /// <summary>EVT-01: a new user signed in for the first time (03 §5).</summary>
+    public const string UserRegistered = "UserRegistered";
 }
+
+/// <summary>EVT-01 payload: ids and locale only, never the phone (ARC-09.1).</summary>
+public sealed record UserRegisteredPayload(Guid UserId, string Locale);

@@ -1,0 +1,244 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Security.Claims;
+using System.Text;
+using Dapper;
+using ItsNearby.Modules.Identity;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
+
+namespace ItsNearby.IntegrationTests;
+
+/// <summary>
+/// Abuse and robustness rules from the ST-010 review: sends (not just challenges) are limited, the phone
+/// lockout, the verify rate limit, recovery from failed sends, the real client IP behind proxies (01 §1.2,
+/// 03 §1.4/§4.3, DB-01.1, T-01).
+/// </summary>
+[Collection(PostgresCollection.Name)]
+public sealed class AuthAbuseTests(PostgresFixture database)
+{
+    [Fact]
+    public async Task Resends_count_towards_the_hourly_limit_of_5_sends_per_phone()
+    {
+        // T-01 / ADR-07: a challenge and each of its resends is one SMS.
+        await using var host = new AuthTestHost(database);
+        var phone = AuthTestHost.NewPhone();
+        var challengeId = await host.StartChallengeAsync(phone);
+        for (var resend = 0; resend < 3; resend++)
+        {
+            host.Clock.Advance(TimeSpan.FromSeconds(30));
+            Assert.Equal(HttpStatusCode.Accepted, (await host.ResendAsync(challengeId)).StatusCode);
+        }
+        Assert.Equal(HttpStatusCode.Accepted, (await host.RequestChallengeAsync(phone)).StatusCode); // 5th send
+
+        var limited = await host.RequestChallengeAsync(phone);
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_resend_is_refused_once_the_phone_has_used_its_hourly_sends()
+    {
+        await using var host = new AuthTestHost(database);
+        var phone = AuthTestHost.NewPhone();
+        var firstChallengeId = await host.StartChallengeAsync(phone);
+        for (var challenge = 0; challenge < 4; challenge++) await host.StartChallengeAsync(phone);
+        host.Clock.Advance(TimeSpan.FromSeconds(30));
+
+        var resend = await host.ResendAsync(firstChallengeId);
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, resend.StatusCode);
+        Assert.True(AuthTestHost.RetryAfterSecondsOf(resend) > 3000);
+    }
+
+    [Fact]
+    public async Task Three_locked_challenges_in_a_day_block_the_phone_for_an_hour()
+    {
+        // 01 §1.2 phone lockout. The verify rate limit is raised so 15 wrong codes fit in one test minute.
+        await using var host = new AuthTestHost(database, settings: new Dictionary<string, string?>
+        {
+            ["Identity:Otp:VerifyRequestsPerIpPerMinute"] = "100"
+        });
+        var phone = AuthTestHost.NewPhone();
+        for (var lockedChallenge = 0; lockedChallenge < 3; lockedChallenge++)
+        {
+            var challengeId = await host.StartChallengeAsync(phone);
+            var wrongCode = host.LatestCodeFor(phone) == "000000" ? "111111" : "000000";
+            for (var attempt = 0; attempt < 5; attempt++) await host.VerifyAsync(challengeId, wrongCode);
+        }
+
+        var blocked = await host.RequestChallengeAsync(phone);
+        host.Clock.Advance(TimeSpan.FromMinutes(60));
+        var afterTheBlock = await host.RequestChallengeAsync(phone);
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, blocked.StatusCode);
+        Assert.Equal(3600, AuthTestHost.RetryAfterSecondsOf(blocked));
+        Assert.Equal(HttpStatusCode.Accepted, afterTheBlock.StatusCode);
+    }
+
+    [Fact]
+    public async Task Verify_is_limited_to_10_requests_a_minute_per_ip()
+    {
+        // 03 §4.3: OTP verify 10/min per IP (brute force across many challenges).
+        await using var host = new AuthTestHost(database);
+        for (var request = 0; request < 10; request++)
+            Assert.Equal(HttpStatusCode.Unauthorized,
+                (await host.VerifyAsync(Guid.CreateVersion7(), "123456")).StatusCode);
+
+        var limited = await host.VerifyAsync(Guid.CreateVersion7(), "123456");
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        Assert.Equal("rate_limited", await AuthTestHost.ErrorCodeOf(limited));
+        Assert.True(limited.Headers.Contains("Retry-After"));
+    }
+
+    [Fact]
+    public async Task A_challenge_whose_send_failed_can_be_resent_and_then_verified()
+    {
+        // 01 §1.2: SEND_FAILED → (retry by resend) → SENT.
+        var sender = new SwitchableOtpSender { IsRejecting = true };
+        await using var host = new AuthTestHost(database, new TestHostOverrides(OtpSender: sender));
+        var phone = AuthTestHost.NewPhone();
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await host.RequestChallengeAsync(phone)).StatusCode);
+        var challengeId = await ChallengeIdForAsync(phone);
+        sender.IsRejecting = false;
+        host.Clock.Advance(TimeSpan.FromSeconds(30));
+
+        var resend = await host.ResendAsync(challengeId);
+
+        Assert.Equal(HttpStatusCode.Accepted, resend.StatusCode);
+        Assert.Equal(OtpStatus.Pending, await StatusOfAsync(challengeId));
+        Assert.Equal(HttpStatusCode.OK, (await host.VerifyAsync(challengeId, sender.LatestCodes[phone])).StatusCode);
+    }
+
+    [Fact]
+    public async Task One_failed_resend_does_not_end_a_working_challenge()
+    {
+        var sender = new SwitchableOtpSender();
+        await using var host = new AuthTestHost(database, new TestHostOverrides(OtpSender: sender));
+        var phone = AuthTestHost.NewPhone();
+        var challengeId = await host.StartChallengeAsync(phone);
+        sender.IsRejecting = true;
+        host.Clock.Advance(TimeSpan.FromSeconds(30));
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await host.ResendAsync(challengeId)).StatusCode);
+        sender.IsRejecting = false;
+        host.Clock.Advance(TimeSpan.FromSeconds(30));
+
+        var retry = await host.ResendAsync(challengeId);
+
+        Assert.Equal(HttpStatusCode.Accepted, retry.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await host.VerifyAsync(challengeId, sender.LatestCodes[phone])).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(true, "203.0.113.9")]
+    [InlineData(false, "10.1.2.3")]
+    public async Task Limits_use_the_client_ip_only_when_a_trusted_proxy_forwards_it(bool isProxyTrusted,
+        string expectedLimitedIp)
+    {
+        // 03 §1.4 step 1: behind the load balancer every request comes from the proxy; trust only known CIDRs.
+        var settings = isProxyTrusted
+            ? new Dictionary<string, string?> { ["Network:TrustedProxies:Networks:0"] = "10.0.0.0/8" }
+            : null;
+        await using var host = new AuthTestHost(database,
+            new TestHostOverrides(ClientIpAddress: IPAddress.Parse("10.1.2.3")), settings);
+        var phone = AuthTestHost.NewPhone();
+        var request = new HttpRequestMessage(HttpMethod.Post, "/v1/auth/otp/challenges")
+        {
+            Content = JsonContent.Create(new { phone, purpose = "LOGIN" })
+        };
+        request.Headers.Add("X-Forwarded-For", "203.0.113.9");
+
+        Assert.Equal(HttpStatusCode.Accepted, (await host.Client.SendAsync(request)).StatusCode);
+
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        var storedIpHash = await connection.ExecuteScalarAsync<byte[]>(
+            "SELECT ip_hash FROM identity.otp_challenges WHERE phone_e164 = @phone", new { phone });
+        Assert.Equal(host.Services.GetRequiredService<SecretHasher>().HashIp(expectedLimitedIp), storedIpHash);
+    }
+
+    [Fact]
+    public async Task A_first_sign_in_publishes_user_registered_without_the_phone()
+    {
+        // EVT-01 via the outbox in the same transaction (ARC-04.1); no PII in the payload (ARC-09.1).
+        await using var host = new AuthTestHost(database);
+        var phone = AuthTestHost.NewPhone();
+        var userId = (await host.SignInAsync(phone)).GetProperty("user").GetProperty("id").GetGuid();
+        await host.SignInAsync(phone);
+
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        var events = (await connection.QueryAsync<string>(
+            "SELECT payload::text FROM platform.outbox_events WHERE type = 'UserRegistered' AND aggregate_id = @userId",
+            new { userId })).ToList();
+        var payload = Assert.Single(events);
+        Assert.Contains(userId.ToString(), payload);
+        Assert.Contains("\"Locale\": \"en\"", payload);
+        Assert.DoesNotContain(phone[3..], payload);
+    }
+
+    [Fact]
+    public async Task A_signed_token_without_the_session_claims_cannot_log_out()
+    {
+        await using var host = new AuthTestHost(database);
+        var options = host.Services.GetRequiredService<SessionOptions>();
+        var tokenWithoutClaims = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+        {
+            Issuer = options.Issuer,
+            Audience = options.Audience,
+            Subject = new ClaimsIdentity([new Claim("role", "nobody")]),
+            Expires = DateTime.UtcNow.AddMinutes(5),
+            SigningCredentials = new SigningCredentials(
+                new SymmetricSecurityKey(Encoding.UTF8.GetBytes(DatabaseApiFactory.TestSigningKey)),
+                SecurityAlgorithms.HmacSha256)
+        });
+
+        var response = await host.LogoutAsync(tokenWithoutClaims, null);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Timestamps_are_sent_in_utc_with_a_z_suffix()
+    {
+        // DB-00.2
+        await using var host = new AuthTestHost(database);
+
+        var response = await host.RequestChallengeAsync(AuthTestHost.NewPhone());
+
+        var json = await response.Content.ReadAsStringAsync();
+        Assert.Matches("\"expiresAt\":\"[0-9T:.-]+Z\"", json);
+        Assert.DoesNotContain("+00:00", json);
+    }
+
+    [Fact]
+    public async Task An_over_long_device_id_in_the_verify_body_is_rejected()
+    {
+        await using var host = new AuthTestHost(database);
+
+        var response = await host.Client.PostAsync("/v1/auth/otp/verify", JsonContent.Create(new
+        {
+            challengeId = Guid.CreateVersion7(),
+            code = "123456",
+            clientType = "WEB",
+            deviceId = new string('d', 129)
+        }));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    private async Task<Guid> ChallengeIdForAsync(string phone)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        return await connection.ExecuteScalarAsync<Guid>(
+            "SELECT id FROM identity.otp_challenges WHERE phone_e164 = @phone", new { phone });
+    }
+
+    private async Task<string?> StatusOfAsync(Guid challengeId)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        return await connection.ExecuteScalarAsync<string>(
+            "SELECT status FROM identity.otp_challenges WHERE id = @challengeId", new { challengeId });
+    }
+}

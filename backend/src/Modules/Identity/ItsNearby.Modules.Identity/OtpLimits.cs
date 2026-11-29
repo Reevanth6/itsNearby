@@ -1,44 +1,62 @@
 using Dapper;
 using ItsNearby.SharedKernel;
-using Npgsql;
 
 namespace ItsNearby.Modules.Identity;
 
 public sealed record LimitSubjects(string Phone, byte[]? IpHash, string? DeviceId);
 
 /// <summary>
-/// Challenge limits per phone (hour and day), per IP and per device (DB-01.1, T-01 SMS pumping). Counted
-/// from identity.otp_challenges, so they hold across API replicas with no extra store (ARC-01.4).
+/// Abuse limits for sending codes (01 §1.2, DB-01.1, T-01 SMS pumping), counted from
+/// identity.otp_challenges so they hold across API replicas with no extra store (ARC-01.4):
+/// - sends per phone (hour and day), per IP and per device, where a challenge and each resend is one send;
+/// - phone lockout: after 3 locked challenges in 24 h the phone is blocked for 1 h.
+/// Windows are measured from each challenge's creation; its resends follow within the code TTL.
 /// </summary>
 public sealed class OtpLimits(IClock clock, OtpOptions options)
 {
     private static readonly TimeSpan Hour = TimeSpan.FromHours(1);
     private static readonly TimeSpan Day = TimeSpan.FromDays(1);
 
-    /// <summary>Serialises challenge creation per phone, so concurrent requests can't slip past the limit.</summary>
-    public static Task LockPhoneAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string phone,
-        CancellationToken ct) =>
-        connection.ExecuteAsync(new CommandDefinition(
-            "SELECT pg_advisory_xact_lock(hashtextextended('otp:' || @phone, 0))",
-            new { phone }, transaction, cancellationToken: ct));
+    /// <summary>
+    /// Serialises sends per phone, IP and device (always in that order, so two requests never deadlock),
+    /// so a burst of concurrent requests can't slip past a limit.
+    /// </summary>
+    public static async Task LockAsync(DbScope scope, LimitSubjects subjects, CancellationToken ct)
+    {
+        var lockKeys = new[]
+        {
+            $"otp-phone:{subjects.Phone}",
+            subjects.IpHash is null ? null : $"otp-ip:{Convert.ToHexString(subjects.IpHash)}",
+            subjects.DeviceId is null ? null : $"otp-device:{subjects.DeviceId}"
+        };
+        foreach (var lockKey in lockKeys.OfType<string>())
+            await scope.Connection.ExecuteAsync(new CommandDefinition(
+                "SELECT pg_advisory_xact_lock(hashtextextended(@lockKey, 0))",
+                new { lockKey }, scope.Transaction, cancellationToken: ct));
+    }
 
     /// <summary>
-    /// 0 when a new challenge is allowed, otherwise seconds until the oldest one in a full window ages out.
+    /// 0 when another send is allowed, otherwise seconds until the oldest send in a full window ages out or the
+    /// phone block ends.
     /// </summary>
-    public async Task<int> SecondsUntilAllowedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        LimitSubjects subjects, CancellationToken ct)
+    public async Task<int> SecondsUntilAllowedAsync(DbScope scope, LimitSubjects subjects, CancellationToken ct)
     {
         var now = clock.UtcNow;
-        var windows = await connection.QuerySingleAsync<LimitWindows>(new CommandDefinition("""
+        var usage = await scope.Connection.QuerySingleAsync<SendUsage>(new CommandDefinition("""
             SELECT
-              count(*) FILTER (WHERE phone_e164 = @phone AND created_at > @hourAgo) AS phoneHourCount,
+              coalesce(sum(1 + resend_count) FILTER (WHERE phone_e164 = @phone AND created_at > @hourAgo), 0)
+                AS phoneHourSends,
               min(created_at) FILTER (WHERE phone_e164 = @phone AND created_at > @hourAgo) AS phoneHourOldest,
-              count(*) FILTER (WHERE phone_e164 = @phone) AS phoneDayCount,
+              coalesce(sum(1 + resend_count) FILTER (WHERE phone_e164 = @phone), 0) AS phoneDaySends,
               min(created_at) FILTER (WHERE phone_e164 = @phone) AS phoneDayOldest,
-              count(*) FILTER (WHERE ip_hash = @ipHash AND created_at > @hourAgo) AS ipHourCount,
+              coalesce(sum(1 + resend_count) FILTER (WHERE ip_hash = @ipHash AND created_at > @hourAgo), 0)
+                AS ipHourSends,
               min(created_at) FILTER (WHERE ip_hash = @ipHash AND created_at > @hourAgo) AS ipHourOldest,
-              count(*) FILTER (WHERE device_id = @deviceId AND created_at > @hourAgo) AS deviceHourCount,
-              min(created_at) FILTER (WHERE device_id = @deviceId AND created_at > @hourAgo) AS deviceHourOldest
+              coalesce(sum(1 + resend_count) FILTER (WHERE device_id = @deviceId AND created_at > @hourAgo), 0)
+                AS deviceHourSends,
+              min(created_at) FILTER (WHERE device_id = @deviceId AND created_at > @hourAgo) AS deviceHourOldest,
+              count(*) FILTER (WHERE phone_e164 = @phone AND status = 'LOCKED') AS phoneLockedCount,
+              max(created_at) FILTER (WHERE phone_e164 = @phone AND status = 'LOCKED') AS phoneLatestLocked
             FROM identity.otp_challenges
             WHERE created_at > @dayAgo
               AND (phone_e164 = @phone OR ip_hash = @ipHash OR device_id = @deviceId)
@@ -49,23 +67,33 @@ public sealed class OtpLimits(IClock clock, OtpOptions options)
             deviceId = subjects.DeviceId,
             hourAgo = now - Hour,
             dayAgo = now - Day
-        }, transaction, cancellationToken: ct));
+        }, scope.Transaction, cancellationToken: ct));
 
         return new[]
         {
-            Wait(windows.PhoneHourCount, options.ChallengesPerPhonePerHour, windows.PhoneHourOldest, Hour, now),
-            Wait(windows.PhoneDayCount, options.ChallengesPerPhonePerDay, windows.PhoneDayOldest, Day, now),
-            Wait(windows.IpHourCount, options.ChallengesPerIpPerHour, windows.IpHourOldest, Hour, now),
-            Wait(windows.DeviceHourCount, options.ChallengesPerDevicePerHour, windows.DeviceHourOldest, Hour, now)
+            Wait(new Window(usage.PhoneHourSends, options.SendsPerPhonePerHour, usage.PhoneHourOldest, Hour), now),
+            Wait(new Window(usage.PhoneDaySends, options.SendsPerPhonePerDay, usage.PhoneDayOldest, Day), now),
+            Wait(new Window(usage.IpHourSends, options.SendsPerIpPerHour, usage.IpHourOldest, Hour), now),
+            Wait(new Window(usage.DeviceHourSends, options.SendsPerDevicePerHour, usage.DeviceHourOldest, Hour), now),
+            Wait(new Window(usage.PhoneLockedCount, options.LockedChallengesBeforeBlock, usage.PhoneLatestLocked,
+                TimeSpan.FromMinutes(options.PhoneBlockMinutes)), now)
         }.Max();
     }
 
-    private static int Wait(long count, int limit, DateTime? oldestUtc, TimeSpan window, DateTimeOffset now) =>
-        count < limit
-            ? 0
-            : (int)Math.Ceiling((new DateTimeOffset(oldestUtc!.Value, TimeSpan.Zero) + window - now).TotalSeconds);
+    /// <summary>Seconds until the window's anchor (oldest send, or latest lock) plus its length has passed.</summary>
+    private static int Wait(Window window, DateTimeOffset now)
+    {
+        if (window.Used < window.Limit) return 0;
+        // A full window always has an anchor (limits are > 0, and every counted row has a created_at).
+        var openAt = new DateTimeOffset(window.AnchorUtc.GetValueOrDefault(), TimeSpan.Zero) + window.Length;
+        return (int)Math.Ceiling((openAt - now).TotalSeconds);
+    }
 
-    private sealed record LimitWindows(
-        long PhoneHourCount, DateTime? PhoneHourOldest, long PhoneDayCount, DateTime? PhoneDayOldest,
-        long IpHourCount, DateTime? IpHourOldest, long DeviceHourCount, DateTime? DeviceHourOldest);
+    private sealed record Window(long Used, int Limit, DateTime? AnchorUtc, TimeSpan Length);
+
+    // Npgsql reads timestamptz as UTC DateTime; Dapper's constructor mapping needs the exact type.
+    private sealed record SendUsage(
+        long PhoneHourSends, DateTime? PhoneHourOldest, long PhoneDaySends, DateTime? PhoneDayOldest,
+        long IpHourSends, DateTime? IpHourOldest, long DeviceHourSends, DateTime? DeviceHourOldest,
+        long PhoneLockedCount, DateTime? PhoneLatestLocked);
 }

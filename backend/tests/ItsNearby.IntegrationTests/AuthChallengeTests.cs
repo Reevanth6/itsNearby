@@ -186,17 +186,28 @@ public sealed class AuthChallengeTests(PostgresFixture database)
     }
 
     [Fact]
-    public async Task A_cancelled_send_is_not_swallowed()
+    public async Task A_cancelled_request_is_not_swallowed_as_a_failed_send()
     {
         await using var host = new AuthTestHost(database,
             new TestHostOverrides(OtpSender: new FailingOtpSender(new OperationCanceledException())));
         var dispatch = host.Services.GetRequiredService<OtpDispatch>();
-        await using var connection = await database.DataSource.OpenConnectionAsync();
-
         var message = new OtpMessage(Guid.CreateVersion7(), AuthTestHost.NewPhone(), "123456", "en", "SMS");
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
 
-        await Assert.ThrowsAsync<OperationCanceledException>(
-            () => dispatch.SendAsync(connection, message, CancellationToken.None));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => dispatch.SendAsync(message, cancelled.Token));
+    }
+
+    [Fact]
+    public async Task A_provider_that_does_not_answer_in_time_is_a_failed_send()
+    {
+        // ARC-06.1: the OTP call times out (Identity:Otp:SendTimeoutSeconds) instead of holding the request.
+        await using var host = new AuthTestHost(database, new TestHostOverrides(OtpSender: new HangingOtpSender()),
+            new Dictionary<string, string?> { ["Identity:Otp:SendTimeoutSeconds"] = "1" });
+
+        var response = await host.RequestChallengeAsync(AuthTestHost.NewPhone());
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
     }
 
     [Fact]
@@ -219,6 +230,7 @@ public sealed class AuthChallengeTests(PostgresFixture database)
             (await AuthTestHost.ReadJsonAsync(resent)).GetProperty("resendAvailableAt").GetDateTimeOffset());
 
         var secondCode = host.LatestCodeFor(phone);
+        // Codes are random: a 1-in-a-million repeat makes the old-code check meaningless, so skip it then.
         if (secondCode != firstCode)
             Assert.Equal(HttpStatusCode.Unauthorized, (await host.VerifyAsync(challengeId, firstCode)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await host.VerifyAsync(challengeId, secondCode)).StatusCode);

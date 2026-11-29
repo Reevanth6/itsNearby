@@ -85,15 +85,27 @@ public sealed class IdentityTests
 
         var token = accessTokens.Create(userId, sessionId, now, now.AddMinutes(options.AccessTokenMinutes));
 
-        var validation = await new JsonWebTokenHandler().ValidateTokenAsync(token, new TokenValidationParameters
-        {
-            ValidIssuer = options.Issuer,
-            ValidAudience = options.Audience,
-            IssuerSigningKey = accessTokens.SigningKey
-        });
+        var validation = await new JsonWebTokenHandler().ValidateTokenAsync(token, accessTokens.ValidationParameters);
         Assert.True(validation.IsValid);
         Assert.Equal(userId.ToString(), validation.Claims[JwtRegisteredClaimNames.Sub]);
         Assert.Equal(sessionId.ToString(), validation.Claims[IdentityClaims.SessionId]);
+    }
+
+    [Fact]
+    public void The_me_dto_is_an_explicit_allowlist_with_no_phone_field()
+    {
+        // ARC-02.5 / API-10.7: only these fields leave the API; never phone_e164.
+        var me = new MeDto(Guid.CreateVersion7(), PhoneNumbers.Mask("+919876543210"), "Asha", "kn",
+            [new RoleDto("OWNER", Guid.CreateVersion7(), BranchId: null, ["catalog.edit"])], HasProviderAccess: true);
+
+        var json = System.Text.Json.JsonSerializer.SerializeToElement(me,
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+
+        Assert.Equal(["id", "phoneMasked", "displayName", "preferredLocale", "roles", "hasProviderAccess"],
+            json.EnumerateObject().Select(property => property.Name));
+        Assert.Equal(["role", "businessId", "branchId", "permissions"],
+            json.GetProperty("roles")[0].EnumerateObject().Select(property => property.Name));
+        Assert.DoesNotContain("9876543210", json.GetRawText());
     }
 
     [Fact]
@@ -125,8 +137,10 @@ public sealed class IdentityTests
         otp.EnsureValid();
         Assert.Equal((300, 5, 3, 30),
             (otp.CodeTtlSeconds, otp.MaxVerifyAttempts, otp.MaxResends, otp.ResendIntervalSeconds));
-        Assert.Equal((5, 10, 20, 10), (otp.ChallengesPerPhonePerHour, otp.ChallengesPerPhonePerDay,
-            otp.ChallengesPerIpPerHour, otp.ChallengesPerDevicePerHour));
+        Assert.Equal((5, 10, 20, 10), (otp.SendsPerPhonePerHour, otp.SendsPerPhonePerDay,
+            otp.SendsPerIpPerHour, otp.SendsPerDevicePerHour));
+        Assert.Equal((3, 60, 10, 5), (otp.LockedChallengesBeforeBlock, otp.PhoneBlockMinutes,
+            otp.VerifyRequestsPerIpPerMinute, otp.SendTimeoutSeconds));
         Assert.Equal((15, 30, 90),
             (sessions.AccessTokenMinutes, sessions.RefreshSlidingDays, sessions.RefreshAbsoluteDays));
     }
@@ -136,10 +150,14 @@ public sealed class IdentityTests
     [InlineData(nameof(OtpOptions.MaxVerifyAttempts))]
     [InlineData(nameof(OtpOptions.MaxResends))]
     [InlineData(nameof(OtpOptions.ResendIntervalSeconds))]
-    [InlineData(nameof(OtpOptions.ChallengesPerPhonePerHour))]
-    [InlineData(nameof(OtpOptions.ChallengesPerPhonePerDay))]
-    [InlineData(nameof(OtpOptions.ChallengesPerIpPerHour))]
-    [InlineData(nameof(OtpOptions.ChallengesPerDevicePerHour))]
+    [InlineData(nameof(OtpOptions.SendsPerPhonePerHour))]
+    [InlineData(nameof(OtpOptions.SendsPerPhonePerDay))]
+    [InlineData(nameof(OtpOptions.SendsPerIpPerHour))]
+    [InlineData(nameof(OtpOptions.SendsPerDevicePerHour))]
+    [InlineData(nameof(OtpOptions.LockedChallengesBeforeBlock))]
+    [InlineData(nameof(OtpOptions.PhoneBlockMinutes))]
+    [InlineData(nameof(OtpOptions.VerifyRequestsPerIpPerMinute))]
+    [InlineData(nameof(OtpOptions.SendTimeoutSeconds))]
     public void A_zero_otp_limit_stops_startup(string optionName)
     {
         var options = new OtpOptions();
@@ -174,6 +192,43 @@ public sealed class IdentityTests
         new SessionOptions { SigningKey = SigningKey }.EnsureValid();
         var error = Assert.Throws<InvalidOperationException>(new SessionOptions { SigningKey = "short" }.EnsureValid);
         Assert.Contains("Identity:Sessions:SigningKey", error.Message);
+    }
+
+    [Fact]
+    public void The_env_example_placeholder_is_never_accepted_as_a_secret()
+    {
+        // ARC-08.2
+        var error = Assert.Throws<InvalidOperationException>(new SecurityOptions
+        {
+            OtpPepper = "change-me-to-at-least-32-random-bytes"
+        }.EnsureValid);
+        Assert.Contains("placeholder", error.Message);
+    }
+
+    [Theory]
+    [InlineData("Development", false)]
+    [InlineData("Staging", true)]
+    [InlineData("Production", true)]
+    public void Local_development_secrets_only_run_in_development(string environmentName, bool isRefused)
+    {
+        // ARC-08.2: appsettings.Development.json values must never reach staging or production.
+        var environment = new TestHostEnvironment(environmentName);
+        const string localDevelopmentKey = "local-dev-signing-key-0123456789abcd";
+        var check = () => SecretRules.EnsureNotLocalDevelopment(environment, Pepper, localDevelopmentKey);
+
+        if (isRefused) Assert.Throws<InvalidOperationException>(check);
+        else check();
+        SecretRules.EnsureNotLocalDevelopment(environment, Pepper, SigningKey); // real-looking values pass anywhere
+    }
+
+    [Fact]
+    public void A_failure_keeps_its_error_and_retry_after_when_passed_on()
+    {
+        var passedOn = Outcome<int>.RateLimited(42).As<string>();
+
+        Assert.False(passedOn.IsSuccess);
+        Assert.Equal(42, passedOn.RetryAfterSeconds);
+        Assert.Equal("rate_limited", passedOn.Error.Code);
     }
 
     [Fact]

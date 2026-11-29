@@ -50,7 +50,7 @@ Last updated: 2026-11-29
 
 | ID | Story | Requirement refs | Status | Branch / PR | Tests / coverage | Notes |
 |---|---|---|---|---|---|---|
-| ST-010 | OTP challenge, resend, verify, refresh rotation, logout. Fake OTP sender. Attempt, resend and IP limits; lockout | ID-01, ID-02, API-10.1–10.5, DB-01.1 | IN_REVIEW | st-010-otp-auth | 29 unit + 33 integration tests (Testcontainers PostGIS, real HTTP): limits, replay, concurrency, brute-force lock, expiry, enumeration, rotation, family revoke, logout; backend coverage **100 %** (873/873 lines, 184/184 branches); no vulnerable packages | Migration 0007 (users, otp_challenges, sessions). Access token = JWT per ADR-08 (03 still says opaque: DEC-003, ST-086). Real SMS vendor waits for DLT (Docs/guides/sms-otp-dlt.md). Not in scope: web refresh cookie (ST-013), step-up (ST-012), daily OTP spend cap alert (ADR-07, ops) |
+| ST-010 | OTP challenge, resend, verify, refresh rotation, logout. Fake OTP sender. Attempt, resend and IP limits; lockout | ID-01, ID-02, API-10.1–10.5, DB-01.1 | IN_REVIEW | st-010-otp-auth | 42 unit + 65 integration (Testcontainers PostGIS, real HTTP) + 2 API tests: send limits incl. resends, phone lockout, verify rate limit, replay, concurrency, brute-force lock, expiry, enumeration, send failure/timeout and recovery, trusted-proxy IP, rotation, family revoke, logout, UserRegistered; backend coverage **100 %** (975/975 lines, 210/210 branches); no vulnerable packages | Migration 0007 (users, otp_challenges, sessions). JWT per ADR-08 (DEC-003). Dapper writes need owner approval (DEC-004). Also in this story: signed-in-by-default authorization with explicit guest endpoints, 404 fallback, trusted proxies (`Network:TrustedProxies`), UTC `Z` timestamps. Follow-ups: resilience decorator (retry, breaker, `external_calls_total`) with the real SMS vendor after DLT; verify limiter is per replica until Valkey (ADR-08); a JSON endpoint sent a non-JSON body answers 404, not 415; web refresh cookie (ST-013); step-up (ST-012); daily OTP spend alarm (ADR-07, ops) |
 | ST-011 | `/me`, profile, consents (incl. AGE_18_PLUS, policy versions), sessions list/revoke, deletion and export request | ID-02.0, ID-05, API-10.7–10.11 | TODO | | | |
 | ST-012 | Step-up OTP (5-minute grant) | API-10.6 | TODO | | | |
 | ST-013 | Web sign-in flow (EN/KN), "sign in to call" return-to-action | ADR-12, SCR-WC-* | TODO | | | |
@@ -121,7 +121,7 @@ Last updated: 2026-11-29
 | ST-081 | Admin console essentials: user/business lookup, suspend, feature flags, taxonomy edit | OPS-01, API-90.x | TODO | | | |
 | ST-082 | Audit log, observability (OTel), alerts wiring | ARC-05, ARC-09 | TODO | | | |
 | ST-083 | Pilot-locality seed data: OSM import of unclaimed listings with attribution | idea 1, 06 ADR-06 | TODO | | | |
-| ST-084 | Staging on DigitalOcean via Terraform; deploy pipeline; rollback | ADR-04, devops | TODO | | | Needs owner's DO account (owner creating it 2026-11-30). Architect follow-up (ST-001): configure trusted proxies and `CF-Connecting-IP` so per-IP rate limits work behind the load balancer |
+| ST-084 | Staging on DigitalOcean via Terraform; deploy pipeline; rollback | ADR-04, devops | TODO | | | Needs owner's DO account (owner creating it 2026-11-30). Set `Network__TrustedProxies__Networks__0` (load balancer CIDR) and `Network__TrustedProxies__ClientIpHeader=CF-Connecting-IP` (support built in ST-010) so per-IP limits see real clients |
 | ST-085 | R0 regression: E2E suite, security review, perf/relevance sign-off; update launch tracker | 05 §11 | TODO | | | |
 | ST-086 | Remove the R0 "list and map" wording (ADR-13); align docs on the 8 value conflicts (live-status TTL, free branches, review photos, import size, AI confidence, freshness, guest reports) | ADR-13, decision log | TODO | | | Awaiting owner answer. Build uses the recommended values as config until then |
 | ST-087 | Store release setup: final application ID (from the owned domain), upload keystore in CI secrets, release signing, Play internal track | ADR-01, launch-readiness D-items | TODO | | | App ID is permanent after the first Play upload; needs the domain decision (OD-01) |
@@ -139,7 +139,7 @@ Last updated: 2026-11-29
 
 | Date | Change |
 |---|---|
-| 2026-11-29 | ST-006 merged (PR #7) → IN_TEST. ST-010 built (OTP sign-in). DEC-003 |
+| 2026-11-29 | ST-006 merged (PR #7) → IN_TEST. ST-010 built (OTP sign-in). DEC-003; DEC-004 proposed (owner) |
 | 2026-11-29 | ST-002, ST-003 merged (PR #4, #6) → IN_TEST. ST-006 built (CI hardening). DEC-002: repo public for now |
 | 2026-11-29 | ST-003 built (perf harness). BUG-002 found and fixed (PR #5) |
 | 2026-11-29 | ST-002 unblocked (Docker running) and built. ST-005 corrected: on-device smoke had not passed in CI. DEC-001: no branch protection for now |

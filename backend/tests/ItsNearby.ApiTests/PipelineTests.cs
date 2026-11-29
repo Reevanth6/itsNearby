@@ -150,6 +150,33 @@ public sealed class PipelineTests
     }
 
     [Fact]
+    public async Task Unknown_paths_are_404_problem_json_for_guests()
+    {
+        // 03 §4.2; the signed-in fallback policy (ST-010) must not turn a missing route into 401.
+        await using var factory = new ApiFactory();
+
+        var response = await factory.CreateClient().GetAsync("/v1/does-not-exist");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
+    public async Task Local_development_secrets_stop_the_api_outside_development()
+    {
+        // ARC-08.2: appsettings.Development.json values never run in staging or production.
+        await using var factory = new ApiFactory("Staging", new Dictionary<string, string?>
+        {
+            ["Security:OtpPepper"] = "local-dev-otp-pepper-not-a-secret-change-in-staging"
+        });
+
+        var error = await Record.ExceptionAsync(() => factory.CreateClient().GetAsync("/health/live"));
+
+        Assert.IsType<InvalidOperationException>(error);
+        Assert.Contains("Local development secrets", error.Message);
+    }
+
+    [Fact]
     public void Api_refuses_to_start_in_production_with_fake_adapters()
     {
         // ARC-06.3

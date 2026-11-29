@@ -20,7 +20,8 @@ public sealed class TaxonomyModule : IModule
 
     public void MapEndpoints(IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/v1").WithTags("Taxonomy");
+        // Guest endpoints (ID-01.1): open to everyone despite the signed-in fallback policy.
+        var group = app.MapGroup("/v1").WithTags("Taxonomy").AllowAnonymous();
 
         // API-20.6 GET /v1/categories?parentId&lang
         group.MapGet("/categories", async (Guid? parentId, string? lang, IDbConnectionFactory db, CancellationToken ct) =>

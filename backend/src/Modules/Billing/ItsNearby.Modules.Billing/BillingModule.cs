@@ -20,7 +20,8 @@ public sealed class BillingModule : IModule
 
     public void MapEndpoints(IEndpointRouteBuilder app)
     {
-        var v2 = app.MapGroup("/v2").WithTags("Billing (V2)");
+        // AllowAnonymous so a flagged-off /v2 answers 404 feature_disabled to everyone (API-01.7), not 401.
+        var v2 = app.MapGroup("/v2").WithTags("Billing (V2)").AllowAnonymous();
         v2.AddEndpointFilter(async (ctx, next) =>
         {
             var flags = ctx.HttpContext.RequestServices.GetRequiredService<IFeatureFlags>();

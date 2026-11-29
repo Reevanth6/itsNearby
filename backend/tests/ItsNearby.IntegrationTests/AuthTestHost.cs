@@ -28,8 +28,14 @@ internal sealed class AuthTestHost : IAsyncDisposable
 
     public IServiceProvider Services => _factory.Services;
 
-    /// <summary>A phone no other test uses, so the per-phone limits never collide across tests.</summary>
-    public static string NewPhone() => $"+919{Random.Shared.NextInt64(100_000_000, 999_999_999)}";
+    private static int _nextPhone;
+
+    /// <summary>
+    /// A phone no other test in this run uses, so per-phone limits never collide. From the fake range of
+    /// CS §6 (+91 99999 000xx), widened to 3 digits because one run needs more than 100 numbers. Each run
+    /// starts with an empty database (one container per run), so the counter restarting is fine.
+    /// </summary>
+    public static string NewPhone() => $"+919999900{Interlocked.Increment(ref _nextPhone) % 1000:D3}";
 
     public Task<HttpResponseMessage> RequestChallengeAsync(string phone, string? deviceId = null,
         string? channel = null) =>
@@ -125,6 +131,17 @@ internal sealed class RecordingLocaleOtpSender : IOtpSender
     {
         LastLocale = locale;
         return Task.FromResult(new SendResult("recorded", Accepted: true));
+    }
+}
+
+/// <summary>An OTP provider that never answers; only the caller's cancellation ends the call.</summary>
+internal sealed class HangingOtpSender : IOtpSender
+{
+    public async Task<SendResult> SendAsync(string phoneE164, string code, string locale, OtpChannel channel,
+        CancellationToken ct)
+    {
+        await Task.Delay(Timeout.Infinite, ct);
+        return new SendResult("never", Accepted: true);
     }
 }
 
