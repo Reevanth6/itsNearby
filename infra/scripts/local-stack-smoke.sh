@@ -104,6 +104,8 @@ outage_restart_count="$(policy_restart_count api)"
 if [[ "$outage_restart_count" == 0 ]]; then pass "ARC-09.3 API stayed up (no crash-restart) during the database outage"
 else fail "ARC-09.3 API crashed and was restarted $outage_restart_count time(s) during the database outage"; fi
 
+# Relies on the worker having no restart policy (a crash leaves it exited). If one is added,
+# also assert policy_restart_count worker == 0 here.
 if is_service_running worker; then pass "ARC-04 worker survives the database outage"
 else fail "ARC-04 worker is not running"; fi
 
