@@ -36,6 +36,30 @@ public sealed class MigrationTests(PostgresFixture database)
         Assert.Equal(countBefore, countAfter);
     }
 
+    [Fact]
+    public async Task Types_created_by_migrations_are_readable_through_the_same_data_source()
+    {
+        // BUG-002 (ARC-08.4, API-20.6): the API migrates on start with the data source it then serves from.
+        // Its first connection cached the type catalogue before 0001 created citext, so reading
+        // taxonomy.categories.slug failed ("DataTypeName '-.-'") until the API restarted.
+        var freshDatabaseName = $"fresh_{Guid.CreateVersion7():N}";
+        await using (var adminConnection = await database.DataSource.OpenConnectionAsync())
+            await adminConnection.ExecuteAsync($"CREATE DATABASE {freshDatabaseName}");
+        var freshConnectionString = new Npgsql.NpgsqlConnectionStringBuilder(database.ConnectionString)
+        {
+            Database = freshDatabaseName
+        }.ConnectionString;
+        await using var freshDataSource = Npgsql.NpgsqlDataSource.Create(freshConnectionString);
+
+        await new SqlMigrator(freshDataSource, NullLogger<SqlMigrator>.Instance)
+            .MigrateAsync(PostgresFixture.MigrationsDirectory);
+
+        await using var connection = await freshDataSource.OpenConnectionAsync();
+        var slug = await connection.ExecuteScalarAsync<object>(
+            "SELECT slug FROM taxonomy.categories ORDER BY slug LIMIT 1");
+        Assert.IsType<string>(slug);
+    }
+
     [Theory]
     [InlineData("postgis")]
     [InlineData("pg_trgm")]

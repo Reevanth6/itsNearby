@@ -32,6 +32,7 @@ public sealed class SqlMigrator(NpgsqlDataSource dataSource, ILogger<SqlMigrator
             "CREATE TABLE IF NOT EXISTS platform.schema_migrations (" +
             "name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now());");
         var applied = (await conn.QueryAsync<string>("SELECT name FROM platform.schema_migrations")).ToHashSet();
+        var appliedNowCount = 0;
 
         foreach (var file in Directory.GetFiles(migrationsDirectory, "*.sql").Order(StringComparer.Ordinal))
         {
@@ -42,7 +43,13 @@ public sealed class SqlMigrator(NpgsqlDataSource dataSource, ILogger<SqlMigrator
             await conn.ExecuteAsync(await File.ReadAllTextAsync(file, ct), transaction: tx);
             await conn.ExecuteAsync("INSERT INTO platform.schema_migrations(name) VALUES (@name)", new { name }, tx);
             await tx.CommitAsync(ct);
+            appliedNowCount++;
         }
+
+        // BUG-002: the first connection cached the type catalogue before these migrations created
+        // types (citext, enums, PostGIS types). Reload it, or reads of those columns fail until restart.
+        if (appliedNowCount > 0)
+            await dataSource.ReloadTypesAsync(ct);
     }
 }
 

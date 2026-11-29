@@ -3,6 +3,7 @@
 # Starts the compose stack from an empty database and checks that:
 #   - every migration in infra/db/migrations applies once, in order, and is not re-applied on restart;
 #   - /health/live is 200, and /health/ready is 200 with the migration count;
+#   - the seeded data endpoints answer 200 from the API process that just migrated (BUG-002);
 #   - /health/ready is 503 while the database is down and recovers when it is back;
 #   - the worker keeps running throughout;
 #   - object storage (SeaweedFS, ADR-15) stores and returns an object and rejects unsigned requests.
@@ -111,6 +112,14 @@ else fail "ARC-08.4 expected $expected_migration_count migrations, got: $ready_b
 
 if [[ "$(http_status /health/live)" == 200 ]]; then pass "ARC-09.3 /health/live is 200"
 else fail "ARC-09.3 /health/live is not 200"; fi
+
+# BUG-002: right after the first migration run, data reads failed until the API restarted.
+# Must run before the restart below, against the API process that applied the migrations.
+for data_path in "/v1/categories?lang=en" "/v1/categories?lang=kn" "/v1/localities?q=kora"; do
+  data_status="$(http_status "$data_path")"
+  if [[ "$data_status" == 200 ]]; then pass "API-20.6/20.7 GET $data_path is 200 straight after migrating"
+  else fail "API-20.6/20.7 GET $data_path is $data_status straight after migrating (BUG-002)"; fi
+done
 
 if wait_for_healthy_service object-storage; then pass "ADR-15 object storage healthcheck is healthy"
 else fail "ADR-15 object storage did not become healthy within ${status_wait_timeout_seconds}s"; fi
