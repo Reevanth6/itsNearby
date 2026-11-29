@@ -74,13 +74,36 @@ public sealed class PipelineTests
             clientIpAddress: IPAddress.Parse("203.0.113.7"));
         var client = factory.CreateClient();
 
-        await client.GetAsync("/health/live");
-        await client.GetAsync("/health/live");
-        var limitedResponse = await client.GetAsync("/health/live");
+        // Any guest endpoint counts; health endpoints are exempt (BUG-003), so use a plain path here.
+        await client.GetAsync("/v1/does-not-exist");
+        await client.GetAsync("/v1/does-not-exist");
+        var limitedResponse = await client.GetAsync("/v1/does-not-exist");
 
         Assert.Equal(HttpStatusCode.TooManyRequests, limitedResponse.StatusCode);
         Assert.Equal("60", limitedResponse.Headers.GetValues("Retry-After").Single());
         Assert.Equal("rate_limited", (await ReadJsonAsync(limitedResponse)).GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task Health_endpoints_answer_even_when_the_guest_rate_limit_is_used_up()
+    {
+        // BUG-003 (ARC-09.3): load-balancer probes must see the real health, never 429.
+        await using var factory = new ApiFactory(
+            settings: new Dictionary<string, string?>
+            {
+                ["RateLimiting:Guest:BurstRequests"] = "1",
+                ["RateLimiting:Guest:RequestsPerMinute"] = "1"
+            },
+            clientIpAddress: IPAddress.Parse("203.0.113.8"));
+        var client = factory.CreateClient();
+        await client.GetAsync("/v1/does-not-exist"); // uses the only token
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await client.GetAsync("/v1/does-not-exist")).StatusCode);
+
+        var live = await client.GetAsync("/health/live");
+        var ready = await client.GetAsync("/health/ready");
+
+        Assert.Equal(HttpStatusCode.OK, live.StatusCode);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, ready.StatusCode); // the test database is unreachable
     }
 
     [Theory]
@@ -110,8 +133,8 @@ public sealed class PipelineTests
         });
         var client = factory.CreateClient();
 
-        await client.GetAsync("/health/live");
-        var limitedResponse = await client.GetAsync("/health/live");
+        await client.GetAsync("/v1/does-not-exist");
+        var limitedResponse = await client.GetAsync("/v1/does-not-exist");
 
         Assert.Equal(HttpStatusCode.TooManyRequests, limitedResponse.StatusCode);
     }
