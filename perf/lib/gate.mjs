@@ -1,5 +1,7 @@
 // Performance regression gate (NFR-01/02/13; developer performance-testing reference).
 // Pure functions: no file or process access, so every rule is unit-tested.
+// Also imported by k6 (perf/k6/lib/profiles.js): plain ECMAScript only, so no node: imports and
+// no process, fs or other Node-only APIs. Only k6 would break, and unit tests would not notice.
 
 /** @typedef {{ searchDocuments: number }} Dataset */
 /** @typedef {{ scenario: string, profile: string, environment: string, searchEngine: string,
