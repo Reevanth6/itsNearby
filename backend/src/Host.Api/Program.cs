@@ -83,8 +83,10 @@ app.MapOpenApi("/openapi/{documentName}.json").AllowAnonymous();
 
 // ARC-09.3 health endpoints
 // Health and OpenAPI stay open (load balancer, client generation); every other endpoint opts in to guests.
+// BUG-003: health is for the load balancer (ARC-09.3) and must never be rate-limited, or probes get 429 under
+// load and healthy instances are taken out of rotation.
 app.MapGet("/health/live", () => Results.Ok(new { status = "live" }))
-    .ExcludeFromDescription().AllowAnonymous();
+    .ExcludeFromDescription().AllowAnonymous().DisableRateLimiting();
 app.MapGet("/health/ready", async (NpgsqlDataSource dataSource, ILogger<Program> logger, CancellationToken ct) =>
 {
     try
@@ -99,7 +101,7 @@ app.MapGet("/health/ready", async (NpgsqlDataSource dataSource, ILogger<Program>
         logger.LogWarning(exception, "Readiness check failed");
         return Results.Json(new { status = "unavailable" }, statusCode: 503);
     }
-}).ExcludeFromDescription().AllowAnonymous();
+}).ExcludeFromDescription().AllowAnonymous().DisableRateLimiting();
 
 // Development-only OTP inbox (03 §1.7). Never mapped outside Development.
 if (app.Environment.IsDevelopment())
