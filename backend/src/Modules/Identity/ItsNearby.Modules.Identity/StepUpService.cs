@@ -76,7 +76,8 @@ public sealed class StepUpService(IDbConnectionFactory database, IIdGenerator id
 
     /// <summary>
     /// IStepUpGrants: uses up a grant inside the caller's transaction. Expired, used, other-session, other-purpose
-    /// and logged-out tokens all fail (the endpoint then answers 403 step_up_required).
+    /// and logged-out tokens fail, as do tokens whose user is no longer active (the endpoint then answers
+    /// 403 step_up_required).
     /// </summary>
     public async Task<bool> TryConsumeAsync(Guid sessionId, string purpose, string? stepUpToken,
         DbTransaction transaction, CancellationToken ct)

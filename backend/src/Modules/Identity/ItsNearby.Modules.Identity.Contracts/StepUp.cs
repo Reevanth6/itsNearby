@@ -19,12 +19,17 @@ public static class StepUpPurposes
 
 /// <summary>
 /// Spends a step-up grant (ARC-02.1: other modules use Identity only through this contract). A grant is used once,
-/// for its own session and purpose, within its lifetime, and only while the session is still live. Pass the
+/// for its own session and purpose, within its lifetime, and only while the session is still live and its user is
+/// still active. Pass the
 /// action's transaction so the grant, the action and its audit row commit together (ARC-05.1).
 /// </summary>
 public interface IStepUpGrants
 {
-    /// <summary>True once for a valid token; false for a missing, used, expired, foreign or logged-out one.</summary>
+    /// <summary>
+    /// True once for a valid token; false for a missing, used, expired, foreign or logged-out one, or when the
+    /// user is no longer active.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The transaction has no open connection (a caller bug).</exception>
     Task<bool> TryConsumeAsync(Guid sessionId, string purpose, string? stepUpToken, DbTransaction transaction,
         CancellationToken ct);
 }
