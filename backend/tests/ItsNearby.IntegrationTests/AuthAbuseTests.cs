@@ -159,23 +159,30 @@ public sealed class AuthAbuseTests(PostgresFixture database)
         host.Clock.Advance(TimeSpan.FromSeconds(14 * 60 + 30));
         var afterThePause = await host.RequestChallengeAsync(phone);
 
-        Assert.Equal(HttpStatusCode.TooManyRequests, paused.StatusCode);
+        // 503 (a provider problem, API-10.1) with Retry-After, so the app can say "SMS isn't working right now".
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, paused.StatusCode);
+        Assert.Equal("dependency_unavailable", await AuthTestHost.ErrorCodeOf(paused));
         Assert.Equal(900, AuthTestHost.RetryAfterSecondsOf(paused));
-        Assert.Equal(HttpStatusCode.TooManyRequests, pausedResend.StatusCode);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, pausedResend.StatusCode);
+        Assert.Equal(870, AuthTestHost.RetryAfterSecondsOf(pausedResend));
         Assert.Equal(HttpStatusCode.Accepted, afterThePause.StatusCode);
     }
 
     [Fact]
     public async Task One_failed_send_followed_by_a_good_one_does_not_pause_the_phone()
     {
+        // DEC-005: only failures *in a row* pause sending. Each step is a minute apart, so "latest" is well defined.
         var sender = new SwitchableOtpSender { IsRejecting = true };
         await using var host = new AuthTestHost(database, new TestHostOverrides(OtpSender: sender));
         var phone = AuthTestHost.NewPhone();
-        await host.RequestChallengeAsync(phone);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await host.RequestChallengeAsync(phone)).StatusCode);
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
         sender.IsRejecting = false;
         Assert.Equal(HttpStatusCode.Accepted, (await host.RequestChallengeAsync(phone)).StatusCode);
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
         sender.IsRejecting = true;
-        await host.RequestChallengeAsync(phone); // failed, but the one before it worked
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await host.RequestChallengeAsync(phone)).StatusCode);
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
         sender.IsRejecting = false;
 
         var next = await host.RequestChallengeAsync(phone);

@@ -9,7 +9,8 @@ public sealed record LimitSubjects(string Phone, byte[]? IpHash, string? DeviceI
 /// Abuse limits for sending codes (01 §1.2, DB-01.1, T-01 SMS pumping), counted from
 /// identity.otp_challenges so they hold across API replicas with no extra store (ARC-01.4):
 /// - sends per phone (hour and day), per IP and per device, where a challenge and each resend is one send;
-/// - phone lockout: after 3 locked challenges in 24 h the phone is blocked for 1 h.
+/// - phone lockout: after 3 locked challenges in 24 h the phone is blocked for 1 h;
+/// - send-failure pause (DEC-005): after 2 failed sends in a row the phone pauses for 15 min (503, not 429).
 /// Send windows are measured from each challenge's creation (its resends come within a few minutes); the block
 /// runs 1 h from the moment the latest challenge locked (locked_at).
 /// </summary>
@@ -40,9 +41,22 @@ public sealed class OtpLimits(IClock clock, OtpOptions options)
     /// 0 when another send is allowed, otherwise seconds until the oldest send in a full window ages out or the
     /// phone block ends.
     /// </summary>
-    public async Task<int> SecondsUntilAllowedAsync(DbScope scope, LimitSubjects subjects, CancellationToken ct)
+    /// <summary>
+    /// null when another send is allowed; otherwise the refusal to return. A send-failure pause is a provider
+    /// problem, so it is 503 dependency_unavailable (API-10.1) rather than 429; both carry Retry-After.
+    /// </summary>
+    public async Task<Outcome<T>?> RefusalAsync<T>(DbScope scope, LimitSubjects subjects, CancellationToken ct)
     {
         var now = clock.UtcNow;
+        var pauseSeconds = await SendFailurePauseSecondsAsync(scope, subjects.Phone, now, ct);
+        if (pauseSeconds > 0) return Outcome<T>.Unavailable(pauseSeconds);
+        var limitSeconds = await SecondsUntilAllowedAsync(scope, subjects, now, ct);
+        return limitSeconds > 0 ? Outcome<T>.RateLimited(limitSeconds) : null;
+    }
+
+    private async Task<int> SecondsUntilAllowedAsync(DbScope scope, LimitSubjects subjects, DateTimeOffset now,
+        CancellationToken ct)
+    {
         var usage = await scope.Connection.QuerySingleAsync<SendUsage>(new CommandDefinition("""
             SELECT
               coalesce(sum(1 + resend_count) FILTER (WHERE phone_e164 = @phone AND created_at > @hourAgo), 0)
@@ -71,7 +85,7 @@ public sealed class OtpLimits(IClock clock, OtpOptions options)
             lockedStatus = OtpStatus.Locked
         }, scope.Transaction, cancellationToken: ct));
 
-        var limitWait = new[]
+        return new[]
         {
             Wait(new Window(usage.PhoneHourSends, options.SendsPerPhonePerHour, usage.PhoneHourOldest, Hour), now),
             Wait(new Window(usage.PhoneDaySends, options.SendsPerPhonePerDay, usage.PhoneDayOldest, Day), now),
@@ -80,7 +94,6 @@ public sealed class OtpLimits(IClock clock, OtpOptions options)
             Wait(new Window(usage.PhoneLockedCount, options.LockedChallengesBeforeBlock, usage.PhoneLatestLockedAt,
                 TimeSpan.FromMinutes(options.PhoneBlockMinutes)), now)
         }.Max();
-        return Math.Max(limitWait, await SendFailurePauseSecondsAsync(scope, subjects.Phone, now, ct));
     }
 
     /// <summary>
@@ -92,7 +105,7 @@ public sealed class OtpLimits(IClock clock, OtpOptions options)
     {
         var latestSends = (await scope.Connection.QueryAsync<RecentSend>(new CommandDefinition("""
             SELECT status, last_sent_at AS lastSentAtUtc FROM identity.otp_challenges
-            WHERE phone_e164 = @phone ORDER BY created_at DESC LIMIT @count
+            WHERE phone_e164 = @phone ORDER BY created_at DESC, id DESC LIMIT @count
             """, new { phone, count = options.SendFailuresBeforePause }, scope.Transaction,
             cancellationToken: ct))).ToList();
         var failedInRow = latestSends.TakeWhile(send => send.Status == OtpStatus.SendFailed).Count();
@@ -101,7 +114,10 @@ public sealed class OtpLimits(IClock clock, OtpOptions options)
         return Wait(new Window(failedInRow, options.SendFailuresBeforePause, latestAttemptUtc, pause), now);
     }
 
-    /// <summary>Seconds until the window's anchor (oldest send, or latest lock) plus its length has passed.</summary>
+    /// <summary>
+    /// Seconds until the window's anchor (oldest send, latest lock, or latest attempt of a failed-send streak)
+    /// plus its length has passed.
+    /// </summary>
     private static int Wait(Window window, DateTimeOffset now)
     {
         if (window.Used < window.Limit) return 0;

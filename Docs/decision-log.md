@@ -5,9 +5,9 @@ Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Ski
 ## DEC-005 After 2 failed OTP sends in a row, pause sending to that phone   (2026-11-29)
 Status: APPROVED (by owner)
 Question: When the first SMS of a sign-in fails, should the 503 include the challenge id so the app can resend it, or should the user request a new code? And how many failures before stopping?
-Decision: The user just requests a new code (the 503 carries no challenge id; a challenge that later fails on resend can still be resent). When a phone's **2 most recent challenges both ended in SEND_FAILED**, sending to that number pauses for **15 minutes** from the latest attempt: new challenges and resends get 429 with `Retry-After`. The client shows "SMS isn't working right now, try again later". Both values are in config (`Identity:Otp:SendFailuresBeforePause`, `SendFailurePauseMinutes`).
+Decision: The user just requests a new code (the 503 carries no challenge id; a challenge that later fails on resend can still be resent). When a phone's **2 most recent challenges both ended in SEND_FAILED**, sending to that number pauses for **15 minutes** from the latest attempt: new challenges and resends get **503 `dependency_unavailable` with `Retry-After`** (a provider problem, already in API-10.1's error set; the other limits stay 429). The client shows "SMS isn't working right now, try again later". Both values are in config (`Identity:Otp:SendFailuresBeforePause`, `SendFailurePauseMinutes`).
 Rationale / citations: owner decision; 01 §1.2 (gateway outage → friendly message, guest features unaffected); SM-01 (client may request new).
-Affects: Identity OTP limits; web and Android sign-in screens (ST-013/ST-014) map this 429 to the message above.
+Affects: Identity OTP limits; web and Android sign-in screens (ST-013/ST-014) map a 503 that has `Retry-After` to the message above (a 503 without it is a single failed send: offer "request a new code").
 Revisit when: the real SMS vendor and the WhatsApp fallback (OD-05) arrive; switching channel may replace the pause.
 
 ## DEC-004 Dapper and SQL for writes and migrations, instead of EF Core   (2026-11-29)

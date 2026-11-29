@@ -115,6 +115,8 @@ public sealed class IdentityTests
         Assert.Equal(1, Outcome<int>.RateLimited(0).RetryAfterSeconds);
         Assert.Equal(30, Outcome<int>.RateLimited(30).RetryAfterSeconds);
         Assert.Equal(429, Outcome<int>.RateLimited(30).Error!.Status);
+        Assert.Equal(1, Outcome<int>.Unavailable(0).RetryAfterSeconds); // DEC-005 pause: 503 + Retry-After
+        Assert.Equal(503, Outcome<int>.Unavailable(900).Error!.Status);
     }
 
     [Fact]

@@ -30,8 +30,8 @@ public sealed class OtpChallengeService(
             var scope = new DbScope(connection, transaction);
             var subjects = new LimitSubjects(challenge.Phone, challenge.IpHash, challenge.DeviceId);
             await OtpLimits.LockAsync(scope, subjects, ct);
-            var retryAfterSeconds = await limits.SecondsUntilAllowedAsync(scope, subjects, ct);
-            if (retryAfterSeconds > 0) return Outcome<ChallengeCreated>.RateLimited(retryAfterSeconds);
+            var refusal = await limits.RefusalAsync<ChallengeCreated>(scope, subjects, ct);
+            if (refusal is not null) return refusal;
             await InsertAsync(scope, challenge, ct);
             await transaction.CommitAsync(ct);
         }
@@ -83,8 +83,7 @@ public sealed class OtpChallengeService(
 
         var subjects = new LimitSubjects(challenge.Phone, challenge.IpHash, challenge.DeviceId);
         await OtpLimits.LockAsync(scope, subjects, ct);
-        var retryAfterSeconds = await limits.SecondsUntilAllowedAsync(scope, subjects, ct);
-        return retryAfterSeconds > 0 ? Outcome<ChallengeResent>.RateLimited(retryAfterSeconds) : null;
+        return await limits.RefusalAsync<ChallengeResent>(scope, subjects, ct);
     }
 
     private static Outcome<ValidChallengeRequest> Validate(ChallengeRequest request)
