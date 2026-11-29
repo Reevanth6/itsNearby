@@ -12,7 +12,7 @@ Last updated: 2026-11-29
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 0 |
 | S2 major | 0 | 0 | 0 |
-| S3 minor | 2 | 0 | 2 |
+| S3 minor | 1 | 1 | 2 |
 | S4 cosmetic | 0 | 0 | 0 |
 
 ## Lifecycle
@@ -38,7 +38,7 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
 | BUG-004 | Local smoke and perf scripts can silently test a non-compose process on `localhost:5080` | S3 | NEW | ST-002 | ARC-08.1 (test harness) | 2026-11-29, local (tester session) | | | |
-| BUG-003 | `/health/live` and `/health/ready` share the guest rate limit, so load-balancer probes can get 429 | S3 | NEW | ST-002 | ARC-09.3 | 2026-11-29, API (tester session) | | | |
+| BUG-003 | `/health/live` and `/health/ready` share the guest rate limit, so load-balancer probes can get 429 | S3 | FIXED | ST-002 | ARC-09.3 | 2026-11-29, API (tester session) | branch fix/bug-003-health-rate-limit | `ApiTests/PipelineTests::Health_endpoints_answer_even_when_the_guest_rate_limit_is_used_up` | |
 
 ## Closed bugs
 
@@ -83,7 +83,7 @@ Suggested fix: before starting, fail if anything other than Docker already liste
 Regression test: pending.
 
 ### BUG-003: Health endpoints share the guest rate limit, so load-balancer probes can get 429
-Severity: S3        Status: NEW        Story: ST-002
+Severity: S3        Status: FIXED        Story: ST-002
 IDs violated: ARC-09.3 (`/health/live` and `/health/ready` are for the load balancer), NFR-03 availability
 Client / version: API, main @ 23cbd54 (compose stack)
 Role / language / location: guest (load balancer) / n/a / n/a
@@ -94,8 +94,9 @@ Expected: health endpoints always answer with the real health (200 or 503); they
 Actual: `429 rate_limited`. The guest token bucket (03 §4.3, burst 20, 60/min per IP) covers every endpoint, including health.
 Why it matters: behind the DigitalOcean load balancer, probes come from the balancer's IPs. If `Network:TrustedProxies` is missing or wrong in an environment, all user traffic also appears to come from those IPs, the bucket empties, readiness returns 429, and the balancer takes every instance out of rotation: a full outage caused by load.
 Evidence: tester exploratory run, after ~30 requests: `/health/ready -> 429`, then `200` after the bucket refilled.
-Suggested fix: exempt `/health/*` from the global limiter (`DisableRateLimiting()` on the health endpoints, or skip them in the partitioner). Add an API test: exhaust the guest bucket, then `/health/ready` still answers 200/503.
-Regression test: pending.
+Fix: `DisableRateLimiting()` on both health endpoints. Because readiness opens a DB connection and is now unthrottled, it must not be reachable from the internet: ST-084 denies `/health/*` at Cloudflare and the load balancer except for the probe source.
+Regression test: `backend/tests/ItsNearby.ApiTests/PipelineTests.cs::Health_endpoints_answer_even_when_the_guest_rate_limit_is_used_up` (fails before the fix with 429).
+Verification: pending tester.
 
 ### BUG-002: `GET /v1/categories` returns 500 after the API migrates a fresh database
 Severity: S3        Status: FIXED        Story: ST-001
