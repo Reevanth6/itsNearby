@@ -1,6 +1,6 @@
 # Coverage map (living)
 
-**Last synced:** 2026-11-29 (ST-005 on-device status; ST-002 local stack).
+**Last synced:** 2026-11-29 (BUG-002: types readable after migrating).
 **Rule:** every built behaviour has a row. Developers add or modify rows in the same PR as the feature. Testers sync at the start of each session.
 
 **Build status:** `NOT_BUILT` · `PARTIAL` · `BUILT` · `FLAGGED_OFF`
@@ -21,7 +21,7 @@
 | — | Dev OTP inbox `/dev/otp-inbox` only in Development | R0 | BUILT | AUTO_PASS | `ApiTests/PipelineTests` | 404 in staging/prod |
 | ARC-02.1 | Module boundary + search ⟂ entitlements/billing architecture tests | R0 | BUILT | AUTO_PASS | `backend/tests/ItsNearby.ArchitectureTests` | |
 | SRCH-05.1, LOC-05.1, SRCH-04.1 | Search contract shape: no price/stock/model, no coordinates/address, no plan/payment input | R0 | PARTIAL | AUTO_PASS | `ArchitectureTests/SearchContractTests` | Contract only; search itself is ST-032 |
-| ARC-08.4 | Migrations apply once, in order, idempotently; required extensions present | R0 | BUILT | AUTO_PASS | `IntegrationTests/MigrationTests` | |
+| ARC-08.4 | Migrations apply once, in order, idempotently; required extensions present; types they create (citext, …) are readable through the data source that migrated, with no restart | R0 | BUILT | AUTO_PASS | `IntegrationTests/MigrationTests` (incl. `Types_created_by_migrations_are_readable_through_the_same_data_source`), `infra/scripts/local-stack-smoke.sh` (API-20.6/20.7 checks) | BUG-002 fixed: categories returned 500 after a fresh migrate until restart |
 | ARC-08.1 | Local stack: `docker compose --profile app up` from an empty DB starts postgres, valkey, object storage (SeaweedFS, ADR-15), mailpit, API and worker; API migrates on start without crash-restart; worker survives a DB outage; storage S3 round trip, unsigned → 403 | R0 | BUILT | AUTO_PASS | `infra/scripts/local-stack-smoke.sh` (CI job `local-stack`) | Manual: `bash infra/scripts/local-stack-smoke.sh` |
 | ARC-04.1, 04.3–04.5 | Outbox: write in caller's transaction; dispatch once per consumer; failed handler retried with backoff; succeeded handlers not repeated; handler timeout = failed attempt; dead letter after 10; worker survives DB outage | R0 | BUILT | AUTO_PASS | `IntegrationTests/OutboxDispatcherTests` | Fixed in ST-001 review: failed events were silently dropped |
 | ARC-07.1 | Web `/` redirects to `/en` (or `/kn` by Accept-Language); `/kn` renders Kannada with `<html lang="kn">`; unsupported locale 404 | R0 | PARTIAL | AUTO_PASS | `web/src/**/*.test.tsx`, `web/e2e/home.spec.ts` | Home + search shell only; BUG-001 fixed |

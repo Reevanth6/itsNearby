@@ -1,6 +1,7 @@
 using Dapper;
 using ItsNearby.Infrastructure;
 using Microsoft.Extensions.Logging.Abstractions;
+using Npgsql;
 
 namespace ItsNearby.IntegrationTests;
 
@@ -43,22 +44,36 @@ public sealed class MigrationTests(PostgresFixture database)
         // Its first connection cached the type catalogue before 0001 created citext, so reading
         // taxonomy.categories.slug failed ("DataTypeName '-.-'") until the API restarted.
         var freshDatabaseName = $"fresh_{Guid.CreateVersion7():N}";
-        await using (var adminConnection = await database.DataSource.OpenConnectionAsync())
-            await adminConnection.ExecuteAsync($"CREATE DATABASE {freshDatabaseName}");
-        var freshConnectionString = new Npgsql.NpgsqlConnectionStringBuilder(database.ConnectionString)
+        await ExecuteOnServerAsync($"CREATE DATABASE {freshDatabaseName}");
+        try
         {
-            Database = freshDatabaseName
-        }.ConnectionString;
-        await using var freshDataSource = Npgsql.NpgsqlDataSource.Create(freshConnectionString);
+            object? slug;
+            await using (var freshDataSource = NpgsqlDataSource.Create(ConnectionStringFor(freshDatabaseName)))
+            {
+                await new SqlMigrator(freshDataSource, NullLogger<SqlMigrator>.Instance)
+                    .MigrateAsync(PostgresFixture.MigrationsDirectory);
 
-        await new SqlMigrator(freshDataSource, NullLogger<SqlMigrator>.Instance)
-            .MigrateAsync(PostgresFixture.MigrationsDirectory);
+                await using var connection = await freshDataSource.OpenConnectionAsync();
+                slug = await connection.ExecuteScalarAsync<object>(
+                    "SELECT slug FROM taxonomy.categories ORDER BY slug LIMIT 1");
+            }
 
-        await using var connection = await freshDataSource.OpenConnectionAsync();
-        var slug = await connection.ExecuteScalarAsync<object>(
-            "SELECT slug FROM taxonomy.categories ORDER BY slug LIMIT 1");
-        Assert.IsType<string>(slug);
+            Assert.IsType<string>(slug);
+        }
+        finally
+        {
+            await ExecuteOnServerAsync($"DROP DATABASE IF EXISTS {freshDatabaseName} WITH (FORCE)");
+        }
     }
+
+    private async Task ExecuteOnServerAsync(string sql)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await connection.ExecuteAsync(sql);
+    }
+
+    private string ConnectionStringFor(string databaseName) =>
+        new NpgsqlConnectionStringBuilder(database.ConnectionString) { Database = databaseName }.ConnectionString;
 
     [Theory]
     [InlineData("postgis")]
