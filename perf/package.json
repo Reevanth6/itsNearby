@@ -1,0 +1,13 @@
+{
+  "name": "itsnearby-perf",
+  "private": true,
+  "type": "module",
+  "description": "k6 performance harness with run history and a regression gate (ST-003). No dependencies.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test test/",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=lib/** --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 test/"
+  }
+}

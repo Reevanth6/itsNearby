@@ -60,6 +60,31 @@ jobs:
       - uses: actions/checkout@v4
       - run: bash infra/scripts/local-stack-smoke.sh
 
+  # ST-003: perf harness tests (100 % gate), then k6 smoke runs gated on the NFR targets.
+  # CI runners are noisy and not comparable with local runs (PERF_ENVIRONMENT=ci-github); records are
+  # uploaded as an artifact, not committed.
+  perf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Harness tests with coverage gate
+        working-directory: perf
+        run: npm run test:coverage
+      - name: k6 smoke (localities, categories)
+        env: { PERF_ENVIRONMENT: ci-github }
+        run: bash perf/run.sh localities categories
+      - name: Upload perf records
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-records
+          path: |
+            perf/history
+            perf/out
+
   web:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: web } }

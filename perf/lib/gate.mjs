@@ -1,0 +1,126 @@
+// Performance regression gate (NFR-01/02/13; developer performance-testing reference).
+// Pure functions: no file or process access, so every rule is unit-tested.
+
+/** @typedef {{ searchDocuments: number }} Dataset */
+/** @typedef {{ scenario: string, profile: string, environment: string, searchEngine: string,
+ *   date: string, gitSha: string, dataset: Dataset,
+ *   latencyMs: { p50: number, p95: number, p99: number },
+ *   rps: number, errorRate: number }} RunRecord */
+
+export const Verdict = Object.freeze({
+  fail: "fail",
+  warn: "warn",
+  ok: "ok",
+  improved: "improved",
+});
+
+/** Median of a non-empty list of numbers. */
+export function median(values) {
+  const sorted = [...values].sort((first, second) => first - second);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
+/** Order-of-magnitude band of the dataset, so 20 000 and 2 crore documents are never compared. */
+export function datasetSizeBand(dataset) {
+  const documentCount = dataset.searchDocuments;
+  return documentCount <= 0 ? 0 : Math.floor(Math.log10(documentCount)) + 1;
+}
+
+/** Runs are comparable only with the same profile, environment, engine and dataset band. */
+export function isComparable(run, previousRun) {
+  return (
+    run.scenario === previousRun.scenario &&
+    run.profile === previousRun.profile &&
+    run.environment === previousRun.environment &&
+    run.searchEngine === previousRun.searchEngine &&
+    datasetSizeBand(run.dataset) === datasetSizeBand(previousRun.dataset)
+  );
+}
+
+export function p95TargetFor(scenario, gate) {
+  return gate.p95TargetMs[scenario] ?? gate.p95TargetMs.default;
+}
+
+/** The last `comparableRunCount` comparable runs before this one, oldest first. */
+export function baselineRuns(run, history, gate) {
+  return history
+    .filter((previousRun) => previousRun.date < run.date && isComparable(run, previousRun))
+    .sort((first, second) => first.date.localeCompare(second.date))
+    .slice(-gate.comparableRunCount);
+}
+
+/**
+ * Evaluates a run against the NFR target and the rolling median of comparable runs.
+ * @returns {{ verdict: string, p95TargetMs: number, baselineMedianP95Ms: number | null,
+ *   changePercent: number | null, reasons: string[] }}
+ */
+export function evaluateRun(run, history, gate) {
+  const p95TargetMs = p95TargetFor(run.scenario, gate);
+  const baseline = baselineRuns(run, history, gate);
+  const baselineMedianP95Ms =
+    baseline.length > 0 ? median(baseline.map((previousRun) => previousRun.latencyMs.p95)) : null;
+  const changePercent =
+    baselineMedianP95Ms === null
+      ? null
+      : ((run.latencyMs.p95 - baselineMedianP95Ms) / baselineMedianP95Ms) * 100;
+
+  const failures = [];
+  const warnings = [];
+  if (run.latencyMs.p95 > p95TargetMs)
+    failures.push(`p95 ${run.latencyMs.p95} ms is over the ${p95TargetMs} ms target`);
+  if (changePercent !== null && changePercent > gate.regressionFailPercent) {
+    failures.push(
+      `p95 regressed ${formatPercent(changePercent)} against the median of ${baseline.length} runs`,
+    );
+  } else if (changePercent !== null && changePercent > gate.regressionWarnPercent) {
+    warnings.push(
+      `p95 is ${formatPercent(changePercent)} worse than the median of ${baseline.length} runs`,
+    );
+  }
+  // Failed requests are fast, so a high error rate makes the latency meaningless: fail, don't warn.
+  const errorRateText = `error rate ${(run.errorRate * 100).toFixed(2)}%`;
+  if (run.errorRate > gate.errorRateFail)
+    failures.push(`${errorRateText} is over ${gate.errorRateFail * 100}%`);
+  else if (run.errorRate > gate.errorRateWarn) warnings.push(`${errorRateText} is high`);
+
+  const isImprovement = changePercent !== null && changePercent < -gate.improvementPercent;
+  const verdict = chooseVerdict(failures, warnings, isImprovement);
+  return {
+    verdict,
+    p95TargetMs,
+    baselineMedianP95Ms,
+    changePercent,
+    reasons: [...failures, ...warnings],
+  };
+}
+
+function chooseVerdict(failures, warnings, isImprovement) {
+  if (failures.length > 0) return Verdict.fail;
+  if (warnings.length > 0) return Verdict.warn;
+  return isImprovement ? Verdict.improved : Verdict.ok;
+}
+
+export function formatPercent(changePercent) {
+  const sign = changePercent > 0 ? "+" : "";
+  return `${sign}${changePercent.toFixed(1)}%`;
+}
+
+/** One TRENDS.md row: date, sha, scenario, profile, engine, p95 (median, change), verdict, note. */
+export function trendsRow(run, evaluation, note) {
+  const comparison =
+    evaluation.baselineMedianP95Ms === null
+      ? "no baseline"
+      : `median ${evaluation.baselineMedianP95Ms}, ${formatPercent(evaluation.changePercent)}`;
+  const cells = [
+    run.date.slice(0, 10),
+    run.gitSha,
+    run.scenario,
+    `${run.profile} @ ${run.environment}`,
+    run.searchEngine,
+    `p95 ${run.latencyMs.p95} (${comparison})`,
+    evaluation.verdict,
+    note || evaluation.reasons.join("; "),
+  ];
+  return `| ${cells.join(" | ")} |`;
+}
