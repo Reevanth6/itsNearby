@@ -4,7 +4,7 @@ The tester **reports** bugs here and **verifies** them once they are fixed. The 
 
 **Rule:** a bug is closed only after the tester has verified the fix **and** an automated regression test exists.
 
-Last updated: 2026-11-28
+Last updated: 2026-11-29
 
 ## Summary
 
@@ -12,7 +12,7 @@ Last updated: 2026-11-28
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 0 |
 | S2 major | 0 | 0 | 0 |
-| S3 minor | 0 | 1 | 0 |
+| S3 minor | 0 | 2 | 0 |
 | S4 cosmetic | 0 | 0 | 0 |
 
 ## Lifecycle
@@ -37,6 +37,7 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-002 | `GET /v1/categories` returns 500 after the API migrates a fresh database, until it restarts | S3 | FIXED | ST-001 | API-20.6, ARC-08.4 | 2026-11-29, API (ST-003 perf run) | branch fix/bug-002-stale-types-after-migration | `IntegrationTests/MigrationTests::Types_created_by_migrations_are_readable_through_the_same_data_source`, `infra/scripts/local-stack-smoke.sh` (API-20.6/20.7 checks) | |
 | BUG-001 | Kannada pages declare `<html lang="en">` | S3 | FIXED | ST-004 | 02 §11 (WCAG 2.1 AA 3.1.1), D013 | 2026-11-28, web (code review) | PR #2 (4abef75) | `web/src/app/[locale]/layout.test.tsx`, `web/e2e/home.spec.ts` | |
 
 ## Closed bugs
@@ -64,6 +65,23 @@ Verification: <date, client, result>
 ## Bug details
 
 <!-- Add BUG-nnn sections here, newest first. -->
+
+### BUG-002: `GET /v1/categories` returns 500 after the API migrates a fresh database
+Severity: S3        Status: FIXED        Story: ST-001
+IDs violated: API-20.6 (categories), ARC-08.4 (migrations)
+Client / version: API, main @ 6644b99 (local compose stack, `Database:MigrateOnStartup=true`)
+Role / language / location: guest / en and kn / any
+Steps to reproduce:
+  1. `docker compose -f infra/docker-compose.yml --profile app up -d --build` on an empty volume.
+  2. `curl "localhost:5080/v1/categories?lang=en"`.
+Expected (API-20.6): 200 with the seeded root categories.
+Actual: 500 `internal_error`: "Reading as 'System.Object' is not supported for fields having DataTypeName '-.-'". It returns 200 once the API restarts.
+Cause: the API migrates with the same `NpgsqlDataSource` it then serves from. The migrator's first connection loads Npgsql's type catalogue before migration 0001 creates `citext`, so `taxonomy.categories.slug` (citext) has no known type. Integration tests missed it because the API under test gets its own data source after migration.
+Severity reasoning: S3. Only local/dev migrate on start; staging and production run migrations as a separate deploy step before the app starts (devops deploy rules). But it broke the README "check it works" table on every first start, and the same thing would happen to any migration that adds a type while the app runs on that data source.
+Evidence: first ST-003 smoke run (`categories`: 100 % failed requests); `docker compose logs api` → `System.InvalidCastException` in Npgsql `AdoSerializerHelpers`.
+Fix: `SqlMigrator` reloads the data source's types (`NpgsqlDataSource.ReloadTypesAsync`) after applying at least one migration.
+Regression test: `backend/tests/ItsNearby.IntegrationTests/MigrationTests.cs::Types_created_by_migrations_are_readable_through_the_same_data_source` (fails before the fix with the same exception). Stack level: `infra/scripts/local-stack-smoke.sh` checks `/v1/categories?lang=en|kn` and `/v1/localities` return 200 from the API process that just migrated (fails before the fix with 500).
+Verification: pending tester.
 
 ### BUG-001: Kannada pages declare `<html lang="en">`
 Severity: S3        Status: FIXED        Story: ST-004

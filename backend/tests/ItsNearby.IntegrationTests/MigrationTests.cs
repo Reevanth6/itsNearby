@@ -1,6 +1,7 @@
 using Dapper;
 using ItsNearby.Infrastructure;
 using Microsoft.Extensions.Logging.Abstractions;
+using Npgsql;
 
 namespace ItsNearby.IntegrationTests;
 
@@ -35,6 +36,44 @@ public sealed class MigrationTests(PostgresFixture database)
         var countAfter = await connection.ExecuteScalarAsync<int>("SELECT count(*) FROM platform.schema_migrations");
         Assert.Equal(countBefore, countAfter);
     }
+
+    [Fact]
+    public async Task Types_created_by_migrations_are_readable_through_the_same_data_source()
+    {
+        // BUG-002 (ARC-08.4, API-20.6): the API migrates on start with the data source it then serves from.
+        // Its first connection cached the type catalogue before 0001 created citext, so reading
+        // taxonomy.categories.slug failed ("DataTypeName '-.-'") until the API restarted.
+        var freshDatabaseName = $"fresh_{Guid.CreateVersion7():N}";
+        await ExecuteOnServerAsync($"CREATE DATABASE {freshDatabaseName}");
+        try
+        {
+            object? slug;
+            await using (var freshDataSource = NpgsqlDataSource.Create(ConnectionStringFor(freshDatabaseName)))
+            {
+                await new SqlMigrator(freshDataSource, NullLogger<SqlMigrator>.Instance)
+                    .MigrateAsync(PostgresFixture.MigrationsDirectory);
+
+                await using var connection = await freshDataSource.OpenConnectionAsync();
+                slug = await connection.ExecuteScalarAsync<object>(
+                    "SELECT slug FROM taxonomy.categories ORDER BY slug LIMIT 1");
+            }
+
+            Assert.IsType<string>(slug);
+        }
+        finally
+        {
+            await ExecuteOnServerAsync($"DROP DATABASE IF EXISTS {freshDatabaseName} WITH (FORCE)");
+        }
+    }
+
+    private async Task ExecuteOnServerAsync(string sql)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await connection.ExecuteAsync(sql);
+    }
+
+    private string ConnectionStringFor(string databaseName) =>
+        new NpgsqlConnectionStringBuilder(database.ConnectionString) { Database = databaseName }.ConnectionString;
 
     [Theory]
     [InlineData("postgis")]
