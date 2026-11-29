@@ -1,0 +1,16 @@
+# Keeps the SHA-pinned actions in .github/workflows current (ST-006).
+# cooldown: only versions released at least 14 days ago are proposed (supply-chain rule: let a
+# release age before adopting it). One grouped PR a week, which CI must pass like any other PR.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    groups:
+      github-actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci

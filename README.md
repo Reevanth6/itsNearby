@@ -216,7 +216,8 @@ itsNearby/
 │  ├─ scripts/local-stack-smoke.sh  cold-start smoke test of the compose stack (ST-002)
 │  ├─ db/migrations/               ordered SQL migrations (0001 bootstrap … 0006)
 │  └─ terraform/digitalocean/      BLR1 baseline (skeleton)
-├─ .github/workflows/ci.yml        backend, migrations, local-stack, web, mobile jobs
+├─ .github/workflows/ci.yml        backend, migrations, local-stack, perf, web, mobile, mobile-device jobs
+├─ .github/dependabot.yml          weekly SHA-pinned action updates (14-day cooldown)
 └─ .env.example
 ```
 

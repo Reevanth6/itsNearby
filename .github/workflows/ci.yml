@@ -7,13 +7,22 @@ on:
     branches: [main]
   pull_request:
 
+# Least privilege (ST-006): jobs only read the repo. Matters while the repo is public (fork PRs).
+permissions:
+  contents: read
+
+# A new push to a PR cancels its older run; main keeps every run (its history must stay complete).
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   backend:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: backend } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with: { global-json-file: backend/global.json }
       - run: dotnet restore ItsNearby.slnx
       - run: dotnet build ItsNearby.slnx --no-restore -c Release
@@ -28,8 +37,9 @@ jobs:
         run: cat artifacts/coverage/report/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY" || true
       - name: Upload coverage report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
+          retention-days: 14
           name: backend-coverage
           path: backend/artifacts/coverage/report
 
@@ -42,7 +52,7 @@ jobs:
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -h 127.0.0.1 -U itsnearby -d itsnearby" --health-interval 5s --health-retries 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Apply migrations in order
         env: { PGPASSWORD: itsnearby }
         run: |
@@ -57,7 +67,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: bash infra/scripts/local-stack-smoke.sh
 
   # ST-003: perf harness tests (100 % gate), then k6 smoke runs gated on the NFR targets.
@@ -67,8 +77,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: 24 }
       - name: Format check (perf/.prettierrc.json, same rules as web)
         run: npx --yes prettier@3.10.1 --check "perf/**/*.{js,mjs,json}"
@@ -80,8 +90,9 @@ jobs:
         run: bash perf/run.sh localities categories
       - name: Upload perf records
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
+          retention-days: 14
           name: perf-records
           path: |
             perf/history
@@ -91,11 +102,11 @@ jobs:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: web } }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The pnpm version comes from "packageManager" in web/package.json (not the repo root).
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with: { package_json_file: web/package.json }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: 24, cache: pnpm, cache-dependency-path: web/pnpm-lock.yaml }
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
@@ -109,8 +120,9 @@ jobs:
       - run: pnpm e2e
       - name: Upload web reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
+          retention-days: 14
           name: web-reports
           path: |
             web/coverage
@@ -120,11 +132,11 @@ jobs:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: mobile } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: 17 }
       # Pinned so a new stable release can't change analyzer or framework behaviour under us.
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with: { flutter-version: 3.50.1, channel: stable, cache: true }
       - run: flutter pub get
       - run: dart format --set-exit-if-changed --output=none lib test tool integration_test
@@ -139,8 +151,9 @@ jobs:
         env: { RELEASE_API_BASE_URL: "https://api.staging.itsnearby.example" }
       - name: Upload mobile reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
+          retention-days: 14
           name: mobile-reports
           path: |
             mobile/coverage/lcov.info
@@ -153,10 +166,10 @@ jobs:
     timeout-minutes: 35
     defaults: { run: { working-directory: mobile } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: 17 }
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with: { flutter-version: 3.50.1, channel: stable, cache: true }
       - name: Enable KVM for the emulator
         run: |
@@ -176,8 +189,7 @@ jobs:
       - run: flutter pub get
       # Headless Automated Test Device image: lighter than google_apis on 2-vCPU runners.
       # API 30 (Android 11): a proven aosp_atd x86_64 image that matches the NFR-04.1 low-end device.
-      # -verbose is temporary for boot diagnosis; drop it once the job is reliably green.
-      - uses: reactivecircus/android-emulator-runner@v2
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 30
           arch: x86_64
@@ -187,6 +199,6 @@ jobs:
           disk-size: 4096M
           disable-animations: true
           emulator-boot-timeout: 900
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -verbose
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           working-directory: mobile
           script: flutter test integration_test
