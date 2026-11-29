@@ -12,7 +12,7 @@ Last updated: 2026-11-29
 
 | Release | Target | Stories | Done | In progress | Pending |
 |---|---|---|---|---|---|
-| R0 MVP (web + Android) | 2027-01-01 | 46 | 0 | 7 (6 in test, 1 in review) | 39 |
+| R0 MVP (web + Android) | 2027-01-01 | 46 | 0 | 7 (7 in test) | 39 |
 | R1 | Jan 2027 | 7 | 0 | 0 | 7 |
 | R2 | Feb 2027 | 5 | 0 | 0 | 5 |
 | R3 | Mar 2027 | 5 | 0 | 0 | 5 |
@@ -50,7 +50,7 @@ Last updated: 2026-11-29
 
 | ID | Story | Requirement refs | Status | Branch / PR | Tests / coverage | Notes |
 |---|---|---|---|---|---|---|
-| ST-010 | OTP challenge, resend, verify, refresh rotation, logout. Fake OTP sender. Attempt, resend and IP limits; lockout | ID-01, ID-02, API-10.1–10.5, DB-01.1 | IN_REVIEW | st-010-otp-auth | 43 unit + 68 integration (Testcontainers PostGIS, real HTTP) + 3 API tests: send limits incl. resends, phone lockout, verify rate limit, replay, concurrency, brute-force lock, expiry, enumeration, send failure/timeout and recovery, trusted-proxy IP, rotation, family revoke, logout, UserRegistered; backend coverage **100 %** (1012/1012 lines, 216/216 branches); no vulnerable packages | Migrations 0007 (users, otp_challenges, sessions) and 0008 (`otp_challenges.locked_at`). JWT per ADR-08 (DEC-003). Dapper writes need owner approval (DEC-004). Also in this story: signed-in-by-default authorization with explicit guest endpoints, 404 fallback, trusted proxies (`Network:TrustedProxies`), UTC `Z` timestamps. Open for the product owner: return `challengeId` with a first-send 503 so the client can resend (01 §1.2), or have it request a new challenge (SM-01)? Follow-ups: resilience decorator (retry, breaker, `external_calls_total`) with the real SMS vendor after DLT; verify limiter is per replica until Valkey (ADR-08); a JSON endpoint sent a non-JSON body answers 404, not 415; web refresh cookie (ST-013); step-up (ST-012); daily OTP spend alarm (ADR-07, ops) |
+| ST-010 | OTP challenge, resend, verify, refresh rotation, logout. Fake OTP sender. Attempt, resend and IP limits; lockout | ID-01, ID-02, API-10.1–10.5, DB-01.1 | IN_TEST | st-010-otp-auth, PR #8 (merged); st-010-send-failure-pause (DEC-005) | 43 unit + 68 integration (Testcontainers PostGIS, real HTTP) + 3 API tests: send limits incl. resends, phone lockout, verify rate limit, replay, concurrency, brute-force lock, expiry, enumeration, send failure/timeout and recovery, trusted-proxy IP, rotation, family revoke, logout, UserRegistered; backend coverage **100 %** (1012/1012 lines, 216/216 branches); no vulnerable packages | Migrations 0007 (users, otp_challenges, sessions) and 0008 (`otp_challenges.locked_at`). JWT per ADR-08 (DEC-003). Dapper writes approved (DEC-004). Also in this story: signed-in-by-default authorization with explicit guest endpoints, 404 fallback, trusted proxies (`Network:TrustedProxies`), UTC `Z` timestamps. First-send failure: the user requests a new code; 2 failures in a row pause the phone 15 min (DEC-005). Follow-ups: resilience decorator (retry, breaker, `external_calls_total`) with the real SMS vendor after DLT; verify limiter is per replica until Valkey (ADR-08); a JSON endpoint sent a non-JSON body answers 404, not 415; web refresh cookie (ST-013); step-up (ST-012); daily OTP spend alarm (ADR-07, ops) |
 | ST-011 | `/me`, profile, consents (incl. AGE_18_PLUS, policy versions), sessions list/revoke, deletion and export request | ID-02.0, ID-05, API-10.7–10.11 | TODO | | | |
 | ST-012 | Step-up OTP (5-minute grant) | API-10.6 | TODO | | | |
 | ST-013 | Web sign-in flow (EN/KN), "sign in to call" return-to-action | ADR-12, SCR-WC-* | TODO | | | |
@@ -121,9 +121,9 @@ Last updated: 2026-11-29
 | ST-081 | Admin console essentials: user/business lookup, suspend, feature flags, taxonomy edit | OPS-01, API-90.x | TODO | | | |
 | ST-082 | Audit log, observability (OTel), alerts wiring | ARC-05, ARC-09 | TODO | | | |
 | ST-083 | Pilot-locality seed data: OSM import of unclaimed listings with attribution | idea 1, 06 ADR-06 | TODO | | | |
-| ST-084 | Staging on DigitalOcean via Terraform; deploy pipeline; rollback | ADR-04, devops | TODO | | | Needs owner's DO account (owner creating it 2026-11-30). Set `Network__TrustedProxies__Networks__0` (load balancer CIDR) and `Network__TrustedProxies__ClientIpHeader=CF-Connecting-IP` (support built in ST-010) so per-IP limits see real clients |
+| ST-084 | Staging on DigitalOcean via Terraform; deploy pipeline; rollback | ADR-04, devops | TODO | | | Needs owner's DO account. Owner decided 2026-11-29 to create it only when this story is reached (no cost during feature development; local docker-compose and CI cover dev). Set `Network__TrustedProxies__Networks__0` (load balancer CIDR) and `Network__TrustedProxies__ClientIpHeader=CF-Connecting-IP` (support built in ST-010) so per-IP limits see real clients |
 | ST-085 | R0 regression: E2E suite, security review, perf/relevance sign-off; update launch tracker | 05 §11 | TODO | | | |
-| ST-086 | Remove the R0 "list and map" wording (ADR-13); align docs on the 8 value conflicts (live-status TTL, free branches, review photos, import size, AI confidence, freshness, guest reports) | ADR-13, decision log | TODO | | | Awaiting owner answer. Build uses the recommended values as config until then Also from ST-010 (DEC-003): JWT vs opaque access token (03 §1.4, ARC-02.6), DB-01.2 lifetimes, ID-02.2 LOCKED status code, and schema additions to copy into 03 §3.1: `otp_challenges.last_sent_at`, `otp_challenges.locked_at` + `ck_otp_locked_has_locked_at`, `ix_otp_ip_created`, `ix_otp_device_created`, `ix_sessions_family` |
+| ST-086 | Remove the R0 "list and map" wording (ADR-13); align docs on the 8 value conflicts (live-status TTL, free branches, review photos, import size, AI confidence, freshness, guest reports) | ADR-13, decision log | TODO | | | Awaiting owner answer. Build uses the recommended values as config until then Also from ST-010 (DEC-003): JWT vs opaque access token (03 §1.4, ARC-02.6), DB-01.2 lifetimes, ID-02.2 LOCKED status code, API-10.2 error set gains `503 dependency_unavailable` (DEC-005), and schema additions to copy into 03 §3.1: `otp_challenges.last_sent_at`, `otp_challenges.locked_at` + `ck_otp_locked_has_locked_at`, `ix_otp_ip_created`, `ix_otp_device_created`, `ix_sessions_family` |
 | ST-087 | Store release setup: final application ID (from the owned domain), upload keystore in CI secrets, release signing, Play internal track | ADR-01, launch-readiness D-items | TODO | | | App ID is permanent after the first Play upload; needs the domain decision (OD-01) |
 
 ## Later releases (each expanded into stories when it starts)
@@ -139,6 +139,7 @@ Last updated: 2026-11-29
 
 | Date | Change |
 |---|---|
+| 2026-11-29 | ST-010 merged (PR #8) → IN_TEST. DEC-004 approved (SQL + Dapper), DEC-003 SMS limit confirmed, DEC-005 send-failure pause |
 | 2026-11-29 | ST-006 merged (PR #7) → IN_TEST. ST-010 built (OTP sign-in). DEC-003; DEC-004 proposed (owner) |
 | 2026-11-29 | ST-002, ST-003 merged (PR #4, #6) → IN_TEST. ST-006 built (CI hardening). DEC-002: repo public for now |
 | 2026-11-29 | ST-003 built (perf harness). BUG-002 found and fixed (PR #5) |

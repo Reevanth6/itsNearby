@@ -115,6 +115,8 @@ public sealed class IdentityTests
         Assert.Equal(1, Outcome<int>.RateLimited(0).RetryAfterSeconds);
         Assert.Equal(30, Outcome<int>.RateLimited(30).RetryAfterSeconds);
         Assert.Equal(429, Outcome<int>.RateLimited(30).Error!.Status);
+        Assert.Equal(1, Outcome<int>.Unavailable(0).RetryAfterSeconds); // DEC-005 pause: 503 + Retry-After
+        Assert.Equal(503, Outcome<int>.Unavailable(900).Error!.Status);
     }
 
     [Fact]
@@ -141,6 +143,7 @@ public sealed class IdentityTests
             otp.SendsPerIpPerHour, otp.SendsPerDevicePerHour));
         Assert.Equal((3, 60, 10, 5), (otp.LockedChallengesBeforeBlock, otp.PhoneBlockMinutes,
             otp.VerifyRequestsPerIpPerMinute, otp.SendTimeoutSeconds));
+        Assert.Equal((2, 15), (otp.SendFailuresBeforePause, otp.SendFailurePauseMinutes)); // DEC-005
         Assert.Equal((15, 30, 90),
             (sessions.AccessTokenMinutes, sessions.RefreshSlidingDays, sessions.RefreshAbsoluteDays));
     }
@@ -158,6 +161,8 @@ public sealed class IdentityTests
     [InlineData(nameof(OtpOptions.PhoneBlockMinutes))]
     [InlineData(nameof(OtpOptions.VerifyRequestsPerIpPerMinute))]
     [InlineData(nameof(OtpOptions.SendTimeoutSeconds))]
+    [InlineData(nameof(OtpOptions.SendFailuresBeforePause))]
+    [InlineData(nameof(OtpOptions.SendFailurePauseMinutes))]
     public void A_zero_otp_limit_stops_startup(string optionName)
     {
         var options = new OtpOptions();

@@ -2,16 +2,25 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-005 After 2 failed OTP sends in a row, pause sending to that phone   (2026-11-29)
+Status: APPROVED (by owner)
+Question: When the first SMS of a sign-in fails, should the 503 include the challenge id so the app can resend it, or should the user request a new code? And how many failures before stopping?
+Decision (approved): The user just requests a new code (the 503 carries no challenge id; a challenge that later fails on resend can still be resent). When a phone's **2 most recent challenges both ended in SEND_FAILED**, sending to that number pauses for **15 minutes** from the latest attempt. The client shows "SMS isn't working right now, try again later". Both values are in config (`Identity:Otp:SendFailuresBeforePause`, `SendFailurePauseMinutes`).
+Amended 2026-11-29 (developer, from the architect review; **confirmed by owner 2026-11-29**): the pause answers **503 `dependency_unavailable` with `Retry-After`**, not 429, because it is a provider problem and the app must be able to tell it apart from the other limits (which stay 429). During a pause, `Retry-After` is the longer of the pause and any full limit window. `Retry-After` on a 503 is the signal ST-013/ST-014 rely on: present = paused ("SMS isn't working right now"), absent = one failed send ("request a new code").
+Rationale / citations: owner decision; 01 §1.2 (gateway outage → friendly message, guest features unaffected); SM-01 (client may request new).
+Affects: Identity OTP limits; web and Android sign-in screens (ST-013/ST-014). ReqSec/03 API-10.2 must add `503 dependency_unavailable` to its error set (resend can be paused or fail to send) in ST-086.
+Revisit when: the real SMS vendor and the WhatsApp fallback (OD-05) arrive; switching channel may replace the pause.
+
 ## DEC-004 Dapper and SQL for writes and migrations, instead of EF Core   (2026-11-29)
-Status: PROPOSED (developer and architect; **owner approval needed**)
+Status: APPROVED (by owner, 2026-11-29)
 Question: ADR-03 says "EF Core 10 for writes and migrations, Dapper for hot reads". Since ST-001 the code has used forward-only SQL migrations (`infra/db/migrations`, `SqlMigrator`) and Dapper for the outbox. ST-010 writes all Identity data with Dapper.
 Decision (proposed): Keep SQL migrations and Dapper for writes where the SQL is the point. Identity needs `SELECT … FOR UPDATE` row locks, transaction-scoped advisory locks for the abuse limits, and `ON CONFLICT` against a partial unique index. These are clearer and easier to test as SQL than through EF Core. EF Core stays available for modules whose writes are plain entity saves (provider, catalog), with migrations still in SQL so there is one schema history.
 Rationale / citations: ADR-03; ARC-08.4 (forward-only migrations); 03 §3 DDL is normative and copied verbatim into the SQL migrations; DB-01.1 (atomic verify).
 Affects: every module's data access, and the ADR-03 wording.
-Revisit when: the owner approves (then update ADR-03), or rejects (then move module writes to a DbContext per module before ST-020).
+Revisit when: a module's writes become plain entity saves at scale where EF Core would remove real boilerplate; that needs a new ADR. ADR-03 carries an amendment note pointing here.
 
 ## DEC-003 Sign-in token and limit values where the documents disagree   (2026-11-29)
-Status: PROVISIONAL (developer, per the ReqSec/06 precedence rule; owner to confirm in ST-086)
+Status: PROVISIONAL (developer, per the ReqSec/06 precedence rule; owner to confirm in ST-086). Point 3 (up to 5 SMS per number per hour) APPROVED by owner, 2026-11-29.
 Question: ST-010 found three conflicts.
 1. Access token format: ReqSec/03 §1.4 step 5, ARC-02.6 and the `identity.sessions` DDL describe opaque, DB-backed access tokens. ReqSec/06 ADR-08 and 01 §1.3 say a 15-minute JWT.
 2. Lifetimes: ReqSec/03 DB-01.2 says a 30-minute access token and a 60-day sliding refresh. 01 §1.3, 05 T-02 and 06 ADR-08 say 15 minutes, and a refresh of 30 days sliding and 90 days absolute.
@@ -23,7 +32,7 @@ Decision:
 4. **A locked challenge returns 429** (01 §1.2 `OTP_LOCKED`). 03 ID-02.2 instead says 401 `otp_invalid`, with 429 only after the IP threshold.
 Rationale / citations: ReqSec/06 header ("This file overrides files 01–05"), ADR-08, 01 §1.3, 03 DB-01.1/01.2, 05 T-01/T-02.
 Affects: Identity module, `identity.sessions`, every authenticated endpoint, web/mobile token handling (ST-013/ST-014).
-Revisit when: ST-086 aligns the documents. ReqSec/03 §1.4, ARC-02.6, DB-01.2 and ID-02.2 need updating to match, or a new ADR is needed to switch to opaque tokens. The owner should also confirm 5 SMS per number per hour against T-01's 3 per 15 min.
+Revisit when: ST-086 aligns the documents. ReqSec/03 §1.4, ARC-02.6, DB-01.2 and ID-02.2 need updating to match, or a new ADR is needed to switch to opaque tokens. The owner confirmed 5 SMS per number per hour (T-01's 3 per 15 min to be updated).
 
 ## DEC-002 Repository public for now; still no branch protection   (2026-11-29)
 Status: APPROVED (by owner)

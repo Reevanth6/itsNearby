@@ -140,6 +140,88 @@ public sealed class AuthAbuseTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.OK, (await host.VerifyAsync(challengeId, sender.LatestCodes[phone])).StatusCode);
     }
 
+    [Fact]
+    public async Task Two_failed_sends_in_a_row_pause_sending_to_that_phone_for_15_minutes()
+    {
+        // DEC-005: after 2 consecutive failed sends the user is told to try later; no new code is sent meanwhile.
+        var sender = new SwitchableOtpSender { IsRejecting = true };
+        await using var host = new AuthTestHost(database, new TestHostOverrides(OtpSender: sender));
+        var phone = AuthTestHost.NewPhone();
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await host.RequestChallengeAsync(phone)).StatusCode);
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await host.RequestChallengeAsync(phone)).StatusCode);
+        var failedChallengeId = await LatestChallengeIdForAsync(phone);
+        sender.IsRejecting = false;
+
+        var paused = await host.RequestChallengeAsync(phone);
+        host.Clock.Advance(TimeSpan.FromSeconds(30));
+        var pausedResend = await host.ResendAsync(failedChallengeId);
+        host.Clock.Advance(TimeSpan.FromSeconds(14 * 60 + 30));
+        var afterThePause = await host.RequestChallengeAsync(phone);
+
+        // 503 (a provider problem, API-10.1) with Retry-After, so the app can say "SMS isn't working right now".
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, paused.StatusCode);
+        Assert.Equal("dependency_unavailable", await AuthTestHost.ErrorCodeOf(paused));
+        Assert.Equal(900, AuthTestHost.RetryAfterSecondsOf(paused));
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, pausedResend.StatusCode);
+        Assert.Equal(870, AuthTestHost.RetryAfterSecondsOf(pausedResend));
+        Assert.Equal(HttpStatusCode.Accepted, afterThePause.StatusCode);
+    }
+
+    [Fact]
+    public async Task During_a_pause_retry_after_also_covers_a_full_hourly_limit()
+    {
+        // DEC-005 + DB-01.1: a client that waits Retry-After must not be refused again by another limit.
+        var sender = new SwitchableOtpSender();
+        await using var host = new AuthTestHost(database, new TestHostOverrides(OtpSender: sender));
+        var phone = AuthTestHost.NewPhone();
+        for (var send = 0; send < 5; send++)
+        {
+            sender.IsRejecting = send >= 3; // 3 good sends, then 2 failures: hourly cap full and the pause active
+            await host.RequestChallengeAsync(phone);
+            if (send < 4) host.Clock.Advance(TimeSpan.FromMinutes(1));
+        }
+
+        var refused = await host.RequestChallengeAsync(phone);
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, refused.StatusCode);
+        Assert.Equal(56 * 60, AuthTestHost.RetryAfterSecondsOf(refused)); // hourly window, not the 15-min pause
+    }
+
+    [Fact]
+    public async Task A_single_failed_send_is_503_without_retry_after()
+    {
+        // DEC-005 contract for ST-013/ST-014: Retry-After on a 503 means "paused"; none means "request a new code".
+        await using var host = new AuthTestHost(database, new TestHostOverrides(OtpSender: new FailingOtpSender()));
+
+        var response = await host.RequestChallengeAsync(AuthTestHost.NewPhone());
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.False(response.Headers.Contains("Retry-After"));
+    }
+
+    [Fact]
+    public async Task One_failed_send_followed_by_a_good_one_does_not_pause_the_phone()
+    {
+        // DEC-005: only failures *in a row* pause sending. Each step is a minute apart, so "latest" is well defined.
+        var sender = new SwitchableOtpSender { IsRejecting = true };
+        await using var host = new AuthTestHost(database, new TestHostOverrides(OtpSender: sender));
+        var phone = AuthTestHost.NewPhone();
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await host.RequestChallengeAsync(phone)).StatusCode);
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        sender.IsRejecting = false;
+        Assert.Equal(HttpStatusCode.Accepted, (await host.RequestChallengeAsync(phone)).StatusCode);
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        sender.IsRejecting = true;
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await host.RequestChallengeAsync(phone)).StatusCode);
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        sender.IsRejecting = false;
+
+        var next = await host.RequestChallengeAsync(phone);
+
+        Assert.Equal(HttpStatusCode.Accepted, next.StatusCode);
+    }
+
     [Theory]
     [InlineData(true, "203.0.113.9")]
     [InlineData(false, "10.1.2.3")]
@@ -280,6 +362,14 @@ public sealed class AuthAbuseTests(PostgresFixture database)
         await using var connection = await database.DataSource.OpenConnectionAsync();
         return await connection.ExecuteScalarAsync<Guid>(
             "SELECT id FROM identity.otp_challenges WHERE phone_e164 = @phone", new { phone });
+    }
+
+    private async Task<Guid> LatestChallengeIdForAsync(string phone)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        return await connection.ExecuteScalarAsync<Guid>(
+            "SELECT id FROM identity.otp_challenges WHERE phone_e164 = @phone ORDER BY created_at DESC LIMIT 1",
+            new { phone });
     }
 
     private async Task<string?> StatusOfAsync(Guid challengeId)

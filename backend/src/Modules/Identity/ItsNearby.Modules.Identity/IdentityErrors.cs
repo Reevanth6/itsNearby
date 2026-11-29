@@ -21,6 +21,9 @@ public static class IdentityErrors
         new(ErrorCodes.InvalidStateTransition, "This sign-in request can no longer be resent.", 422);
     public static readonly Error SendFailed =
         new(ErrorCodes.DependencyUnavailable, "We couldn't send the code. Try again in a moment.", 503);
+    /// <summary>DEC-005: the client shows "SMS isn't working right now, try again later".</summary>
+    public static readonly Error SendPaused =
+        new(ErrorCodes.DependencyUnavailable, "SMS isn't working right now. Try again later.", 503);
     public static readonly Error SessionInvalid = new(ErrorCodes.Unauthenticated, "Please sign in again.", 401);
     public static readonly Error AccountUnavailable = new(ErrorCodes.Forbidden, "This account can't sign in.", 403);
 

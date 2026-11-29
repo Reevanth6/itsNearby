@@ -31,6 +31,10 @@ public sealed class Outcome<T>
     public static Outcome<T> RateLimited(int retryAfterSeconds) =>
         new(default, IdentityErrors.RateLimited, Math.Max(1, retryAfterSeconds));
 
+    /// <summary>DEC-005: sending is paused after repeated provider failures; 503 with Retry-After.</summary>
+    public static Outcome<T> Unavailable(int retryAfterSeconds) =>
+        new(default, IdentityErrors.SendPaused, Math.Max(1, retryAfterSeconds));
+
     /// <summary>The same failure for a caller with a different success type.</summary>
     public Outcome<TOther> As<TOther>() => new(default, Error, RetryAfterSeconds);
 }

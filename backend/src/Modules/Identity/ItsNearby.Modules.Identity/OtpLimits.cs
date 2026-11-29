@@ -9,7 +9,8 @@ public sealed record LimitSubjects(string Phone, byte[]? IpHash, string? DeviceI
 /// Abuse limits for sending codes (01 §1.2, DB-01.1, T-01 SMS pumping), counted from
 /// identity.otp_challenges so they hold across API replicas with no extra store (ARC-01.4):
 /// - sends per phone (hour and day), per IP and per device, where a challenge and each resend is one send;
-/// - phone lockout: after 3 locked challenges in 24 h the phone is blocked for 1 h.
+/// - phone lockout: after 3 locked challenges in 24 h the phone is blocked for 1 h;
+/// - send-failure pause (DEC-005): after 2 failed sends in a row the phone pauses for 15 min (503, not 429).
 /// Send windows are measured from each challenge's creation (its resends come within a few minutes); the block
 /// runs 1 h from the moment the latest challenge locked (locked_at).
 /// </summary>
@@ -37,12 +38,23 @@ public sealed class OtpLimits(IClock clock, OtpOptions options)
     }
 
     /// <summary>
-    /// 0 when another send is allowed, otherwise seconds until the oldest send in a full window ages out or the
-    /// phone block ends.
+    /// null when another send is allowed; otherwise the refusal to return. A send-failure pause is a provider
+    /// problem, so it is 503 dependency_unavailable rather than 429. Both carry Retry-After, and during a pause it
+    /// is the longer of the pause and any full limit window, so a client that waits Retry-After is not refused again
+    /// by these limits.
     /// </summary>
-    public async Task<int> SecondsUntilAllowedAsync(DbScope scope, LimitSubjects subjects, CancellationToken ct)
+    public async Task<Outcome<T>?> RefusalAsync<T>(DbScope scope, LimitSubjects subjects, CancellationToken ct)
     {
         var now = clock.UtcNow;
+        var pauseSeconds = await SendFailurePauseSecondsAsync(scope, subjects.Phone, now, ct);
+        var limitSeconds = await SecondsUntilAllowedAsync(scope, subjects, now, ct);
+        if (pauseSeconds > 0) return Outcome<T>.Unavailable(Math.Max(pauseSeconds, limitSeconds));
+        return limitSeconds > 0 ? Outcome<T>.RateLimited(limitSeconds) : null;
+    }
+
+    private async Task<int> SecondsUntilAllowedAsync(DbScope scope, LimitSubjects subjects, DateTimeOffset now,
+        CancellationToken ct)
+    {
         var usage = await scope.Connection.QuerySingleAsync<SendUsage>(new CommandDefinition("""
             SELECT
               coalesce(sum(1 + resend_count) FILTER (WHERE phone_e164 = @phone AND created_at > @hourAgo), 0)
@@ -82,17 +94,40 @@ public sealed class OtpLimits(IClock clock, OtpOptions options)
         }.Max();
     }
 
-    /// <summary>Seconds until the window's anchor (oldest send, or latest lock) plus its length has passed.</summary>
+    /// <summary>
+    /// DEC-005: when the phone's latest challenges all failed to send (2 in a row by default), sending pauses until
+    /// the pause has passed since the latest attempt, so a broken route doesn't keep taking requests.
+    /// </summary>
+    private async Task<int> SendFailurePauseSecondsAsync(DbScope scope, string phone, DateTimeOffset now,
+        CancellationToken ct)
+    {
+        var latestSends = (await scope.Connection.QueryAsync<RecentSend>(new CommandDefinition("""
+            SELECT status, last_sent_at AS lastSentAtUtc FROM identity.otp_challenges
+            WHERE phone_e164 = @phone ORDER BY created_at DESC, id DESC LIMIT @count
+            """, new { phone, count = options.SendFailuresBeforePause }, scope.Transaction,
+            cancellationToken: ct))).ToList();
+        var failedInRow = latestSends.TakeWhile(send => send.Status == OtpStatus.SendFailed).Count();
+        var pause = TimeSpan.FromMinutes(options.SendFailurePauseMinutes);
+        var latestAttemptUtc = latestSends.FirstOrDefault()?.LastSentAtUtc;
+        return Wait(new Window(failedInRow, options.SendFailuresBeforePause, latestAttemptUtc, pause), now);
+    }
+
+    /// <summary>
+    /// Seconds until the window's anchor (oldest send, latest lock, or latest attempt of a failed-send streak)
+    /// plus its length has passed.
+    /// </summary>
     private static int Wait(Window window, DateTimeOffset now)
     {
         if (window.Used < window.Limit) return 0;
-        // A full window always has an anchor: limits are > 0, every row has created_at, and every LOCKED row
-        // has locked_at.
+        // A full window always has an anchor: limits are > 0, every row has created_at and last_sent_at, and
+        // every LOCKED row has locked_at.
         var openAt = new DateTimeOffset(window.AnchorUtc.GetValueOrDefault(), TimeSpan.Zero) + window.Length;
         return (int)Math.Ceiling((openAt - now).TotalSeconds);
     }
 
     private sealed record Window(long Used, int Limit, DateTime? AnchorUtc, TimeSpan Length);
+
+    private sealed record RecentSend(string Status, DateTime LastSentAtUtc);
 
     // Npgsql reads timestamptz as UTC DateTime; Dapper's constructor mapping needs the exact type.
     private sealed record SendUsage(
