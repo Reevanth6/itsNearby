@@ -237,6 +237,17 @@ public sealed class IdentityTests
     }
 
     [Fact]
+    public void Step_up_grants_last_5_minutes_by_default_and_must_last_some_time()
+    {
+        // 01 §1.3 (provisional 5 min)
+        new StepUpOptions().EnsureValid();
+        Assert.Equal(5, new StepUpOptions().GrantMinutes);
+        var error = Assert.Throws<InvalidOperationException>(new StepUpOptions { GrantMinutes = 0 }.EnsureValid);
+        Assert.Contains("Identity:StepUp:GrantMinutes", error.Message);
+        Assert.Equal(7, StepUpPurposes.All.Distinct().Count());
+    }
+
+    [Fact]
     public void A_short_or_missing_otp_pepper_stops_startup()
     {
         new SecurityOptions { OtpPepper = Pepper }.EnsureValid();

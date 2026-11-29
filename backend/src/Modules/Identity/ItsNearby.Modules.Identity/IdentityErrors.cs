@@ -24,6 +24,11 @@ public static class IdentityErrors
     /// <summary>DEC-005: the client shows "SMS isn't working right now, try again later".</summary>
     public static readonly Error SendPaused =
         new(ErrorCodes.DependencyUnavailable, "SMS isn't working right now. Try again later.", 503);
+    /// <summary>03 §4.2: the action needs a fresh step-up grant (X-Step-Up-Token).</summary>
+    public static readonly Error StepUpRequired =
+        new(ErrorCodes.StepUpRequired, "Confirm it's you with a new code first.", 403);
+    public static readonly Error StepUpPhoneMismatch =
+        new(ErrorCodes.Forbidden, "Confirmation codes go only to your account's phone.", 403);
     public static readonly Error SessionInvalid = new(ErrorCodes.Unauthenticated, "Please sign in again.", 401);
     public static readonly Error AccountUnavailable = new(ErrorCodes.Forbidden, "This account can't sign in.", 403);
 
