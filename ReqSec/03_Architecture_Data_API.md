@@ -177,7 +177,7 @@ All adapters live in `ItsNearby.Adapters` and are chosen by configuration `Adapt
 | `IIpGeolocator` | Web approximate-area hint (LOC-01.7) | `LookupAsync(ipAddress)` → `{countryCode, city?, point?, accuracyKm}` | Offline IP database file refreshed monthly by a worker job (vendor/licence TBD, e.g. a free CC-BY city-level database with attribution); never an external call per request | Fake: maps `127.0.0.1`/private ranges to Bengaluru centre, everything else to unknown | OD-04 |
 | `IMapTiles` (client-side config only) | Map rendering in web/mobile | — | TBD | OpenStreetMap tiles dev-only | OD-04 |
 | `IAiImageService` | Cleanup, quality guidance, classification, duplicate hint | `AnalyzeAsync(imageRef, tasks[])` → `{suggestions[], confidence, modelVersion, costUnits}` | Vendor TBD via model gateway | Fake: returns category suggestion from filename keywords with confidence 0.5; cleanup = copy | OD-10, A-07 |
-| `IObjectStorage` | Blobs | `CreateSignedUploadAsync(key, mime, maxBytes, ttl)`, `GetSignedReadAsync`, `CopyAsync`, `DeleteAsync`, `HeadAsync` | S3-compatible | Fake: MinIO container in docker-compose (or local filesystem `./.data/blobs`) | A-01 |
+| `IObjectStorage` | Blobs | `CreateSignedUploadAsync(key, mime, maxBytes, ttl)`, `GetSignedReadAsync`, `CopyAsync`, `DeleteAsync`, `HeadAsync` | S3-compatible | Fake: SeaweedFS S3 container in docker-compose (ADR-15; was MinIO) (or local filesystem `./.data/blobs`) | A-01 |
 | `ICdnUrlBuilder` | Public URLs for approved variants | `PublicUrl(variantKey)` | CDN TBD | Fake: `http://localhost:9000/public/...` | A-01 |
 | `IMalwareScanner` | Upload scanning | `ScanAsync(objectKey)` → `CLEAN/INFECTED/ERROR` | ClamAV or vendor | Fake: CLEAN unless filename contains `eicar` | NFR-08 |
 | `IPaymentGateway` (V2) | Top-ups, refunds, webhooks | `CreateOrderAsync`, `VerifyWebhook`, `RefundAsync` | TBD | Fake gateway with dev "pay" page; can simulate delayed/duplicate webhooks | V2-OI-03 |
@@ -207,7 +207,7 @@ All adapters live in `ItsNearby.Adapters` and are chosen by configuration `Adapt
 
 | ID | Requirement |
 |---|---|
-| ARC-08.1 | Environments: `dev` (local docker-compose: postgis, minio, api, worker, web apps, mailhog-like dev inbox), `staging`, `production`; separate DBs, buckets, secrets, notification credentials (Arch §4). |
+| ARC-08.1 | Environments: `dev` (local docker-compose: postgis, S3-compatible object storage (SeaweedFS, ADR-15), api, worker, web apps, mailhog-like dev inbox), `staging`, `production`; separate DBs, buckets, secrets, notification credentials (Arch §4). |
 | ARC-08.2 | Secrets via environment/secret store only; never committed. `.env.example` lists keys with placeholder values. |
 | ARC-08.3 | CI pipeline: lint → unit → integration (Testcontainers) → architecture tests → contract/OpenAPI diff → SAST/dependency scan → migration compatibility check (apply on copy of previous schema; additive-only rule) → build images → staging deploy → smoke → manual promote → prod → rollback ready (NFR-10). |
 | ARC-08.4 | Migrations MUST be backward compatible for one release (expand/contract). Destructive changes require a two-release plan. |

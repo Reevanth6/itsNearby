@@ -212,7 +212,7 @@ itsNearby/
 ├─ web/                            Next.js 15 (src/app/[locale] customer, /provider, /admin)
 ├─ mobile/                         Flutter app (lib/core, lib/features/{customer,provider})
 ├─ infra/
-│  ├─ docker-compose.yml           postgis, valkey, mailpit; api/worker, photon, object storage (opt profiles)
+│  ├─ docker-compose.yml           postgis, valkey, object storage (SeaweedFS), mailpit; api/worker, photon (opt profiles)
 │  ├─ scripts/local-stack-smoke.sh  cold-start smoke test of the compose stack (ST-002)
 │  ├─ db/migrations/               ordered SQL migrations (0001 bootstrap … 0006)
 │  └─ terraform/digitalocean/      BLR1 baseline (skeleton)
@@ -234,7 +234,7 @@ itsNearby/
 
 ```bash
 cp .env.example .env
-docker compose -f infra/docker-compose.yml up -d     # postgres+postgis, valkey, mailpit
+docker compose -f infra/docker-compose.yml up -d     # postgres+postgis, valkey, object storage, mailpit
 ```
 
 ### 2. Run the API and worker
@@ -260,7 +260,7 @@ Check it works:
 
 Or run everything in containers: `docker compose -f infra/docker-compose.yml --profile app up -d --build`.
 To check the whole stack from an empty database (what CI's `local-stack` job runs): `bash infra/scripts/local-stack-smoke.sh`.
-Object storage (`--profile storage`) is opt-in: the MinIO image is no longer published and nothing uses storage until uploads (ST-050).
+Object storage is SeaweedFS with an S3 API on http://localhost:9000 (ADR-15; dev credentials in `infra/seaweedfs/s3.json`).
 
 ### 3. Run the web app
 

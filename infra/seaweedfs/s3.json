@@ -1,0 +1,11 @@
+{
+  "identities": [
+    {
+      "name": "itsnearby-local",
+      "credentials": [
+        { "accessKey": "itsnearby", "secretKey": "itsnearby-dev-secret" }
+      ],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

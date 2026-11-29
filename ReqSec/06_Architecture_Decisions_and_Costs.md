@@ -181,7 +181,7 @@ itsNearby/
   web/                         Next.js (customer, provider, admin route groups)
   mobile/                      Flutter app
   infra/
-    docker-compose.yml         postgres+postgis, valkey, minio, photon, mailpit
+    docker-compose.yml         postgres+postgis, valkey, object storage (SeaweedFS), photon, mailpit
     terraform/digitalocean/
   .github/workflows/
 ```
@@ -335,6 +335,10 @@ Ranking never uses money (D010). Private addresses never enter search data (LOC-
 4. Per-city launch checklist derived from `Docs/launch-readiness.md`.
 
 **Revisit when:** stage-2 metrics are reached, or a second city is planned.
+
+## ADR-15 Local object storage: SeaweedFS replaces MinIO   (APPROVED 2026-11-29)
+
+Local dev and CI only; staging/production keep Spaces (ADR-04). MinIO stopped publishing images. Full record: [`Docs/adr/ADR-15-local-object-storage.md`](../Docs/adr/ADR-15-local-object-storage.md).
 
 ## Open items carried forward
 

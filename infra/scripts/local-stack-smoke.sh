@@ -4,13 +4,18 @@
 #   - every migration in infra/db/migrations applies once, in order, and is not re-applied on restart;
 #   - /health/live is 200, and /health/ready is 200 with the migration count;
 #   - /health/ready is 503 while the database is down and recovers when it is back;
-#   - the worker keeps running throughout.
+#   - the worker keeps running throughout;
+#   - object storage (SeaweedFS, ADR-15) stores and returns an object and rejects unsigned requests.
 # Usage: infra/scripts/local-stack-smoke.sh [--keep]   (--keep leaves the stack running afterwards)
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 compose=(docker compose -f "$repo_root/infra/docker-compose.yml" --profile app)
 api_base_url="${API_BASE_URL:-http://localhost:5080}"
+# Dev-only credentials from infra/seaweedfs/s3.json (same as .env.example Storage__*).
+object_storage_url="${OBJECT_STORAGE_URL:-http://localhost:9000}"
+object_storage_credentials="itsnearby:itsnearby-dev-secret"
+object_storage_signature="aws:amz:us-east-1:s3"
 status_wait_timeout_seconds=180
 poll_interval_seconds=2
 keep_stack=false
@@ -22,7 +27,7 @@ fail() { echo "FAIL  $1"; failures=$((failures + 1)); }
 
 cleanup() {
   if [[ "$failures" -gt 0 ]]; then
-    "${compose[@]}" logs --tail 60 api worker postgres || true
+    "${compose[@]}" logs --tail 60 api worker postgres object-storage || true
   fi
   if [[ "$keep_stack" == false ]]; then
     "${compose[@]}" down -v >/dev/null 2>&1 || true
@@ -32,6 +37,12 @@ trap cleanup EXIT
 
 http_status() { curl -s -o /dev/null -w '%{http_code}' "$api_base_url$1" || true; }
 http_body() { curl -s "$api_base_url$1" || true; }
+
+# Signed S3 request; prints the HTTP status. Extra curl arguments follow the object path.
+signed_object_request_status() {
+  local object_path="$1"; shift
+  curl -s -o /dev/null -w '%{http_code}' --aws-sigv4 "$object_storage_signature" \n    --user "$object_storage_credentials" "$@" "$object_storage_url/$object_path" || true
+}
 
 # Waits until GET $1 returns status $2; returns non-zero on timeout.
 wait_for_status() {
@@ -51,6 +62,16 @@ applied_migration_count() {
 is_service_running() {
   # grep reads all input (no -q): an early exit would SIGPIPE compose and fail under pipefail.
   "${compose[@]}" ps --status running --services | grep -x -- "$1" >/dev/null
+}
+
+# Waits until a service's healthcheck reports healthy; returns non-zero on timeout.
+wait_for_healthy_service() {
+  local service="$1" waited_seconds=0
+  until [[ "$(docker inspect -f '{{.State.Health.Status}}' "$("${compose[@]}" ps -q "$service")" 2>/dev/null)" == healthy ]]; do
+    if [[ "$waited_seconds" -ge "$status_wait_timeout_seconds" ]]; then return 1; fi
+    sleep "$poll_interval_seconds"
+    waited_seconds=$((waited_seconds + poll_interval_seconds))
+  done
 }
 
 # Restarts made by the restart policy (a manual `compose restart` does not count).
@@ -83,6 +104,20 @@ else fail "ARC-08.4 expected $expected_migration_count migrations, got: $ready_b
 
 if [[ "$(http_status /health/live)" == 200 ]]; then pass "ARC-09.3 /health/live is 200"
 else fail "ARC-09.3 /health/live is not 200"; fi
+
+if wait_for_healthy_service object-storage; then pass "ADR-15 object storage healthcheck is healthy"
+else fail "ADR-15 object storage did not become healthy within ${status_wait_timeout_seconds}s"; fi
+smoke_bucket="smoke-test"
+smoke_object="$smoke_bucket/probe.txt"
+smoke_content="itsnearby local stack"
+signed_object_request_status "$smoke_bucket" -X PUT >/dev/null
+signed_object_request_status "$smoke_object" -X PUT --data-binary "$smoke_content" >/dev/null
+stored_content="$(curl -s --aws-sigv4 "$object_storage_signature" --user "$object_storage_credentials" \n  "$object_storage_url/$smoke_object" || true)"
+if [[ "$stored_content" == "$smoke_content" ]]; then pass "ADR-15 object storage stores and returns an object (S3 API)"
+else fail "ADR-15 object storage round trip failed, got: ${stored_content:0:120}"; fi
+unsigned_status="$(curl -s -o /dev/null -w '%{http_code}' "$object_storage_url/$smoke_object" || true)"
+if [[ "$unsigned_status" == 403 ]]; then pass "ADR-15 object storage rejects unsigned requests (403)"
+else fail "ADR-15 object storage answered an unsigned request with $unsigned_status, expected 403"; fi
 
 "${compose[@]}" restart api >/dev/null
 if wait_for_status /health/ready 200 && [[ "$(applied_migration_count)" == "$expected_migration_count" ]]; then
