@@ -162,6 +162,17 @@ public sealed class PipelineTests
     }
 
     [Fact]
+    public async Task A_known_path_with_the_wrong_method_is_404()
+    {
+        // Accepted trade-off of the 404 fallback (Program.cs): no 405, nothing revealed either way.
+        await using var factory = new ApiFactory();
+
+        var response = await factory.CreateClient().PostAsync("/v1/categories", null);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Local_development_secrets_stop_the_api_outside_development()
     {
         // ARC-08.2: appsettings.Development.json values never run in staging or production.

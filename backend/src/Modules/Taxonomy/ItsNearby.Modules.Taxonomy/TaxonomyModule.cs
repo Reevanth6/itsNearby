@@ -20,8 +20,8 @@ public sealed class TaxonomyModule : IModule
 
     public void MapEndpoints(IEndpointRouteBuilder app)
     {
-        // Guest endpoints (ID-01.1): open to everyone despite the signed-in fallback policy.
-        var group = app.MapGroup("/v1").WithTags("Taxonomy").AllowAnonymous();
+        // Guest endpoints (ID-01.1) opt in one by one; never on the group, or every later /v1 endpoint is public.
+        var group = app.MapGroup("/v1").WithTags("Taxonomy");
 
         // API-20.6 GET /v1/categories?parentId&lang
         group.MapGet("/categories", async (Guid? parentId, string? lang, IDbConnectionFactory db, CancellationToken ct) =>
@@ -39,7 +39,7 @@ public sealed class TaxonomyModule : IModule
                 ORDER BY c.sort_order, c.slug
                 """, new { parentId, lang = Locale(lang) }, cancellationToken: ct));
             return Results.Ok(new { items });
-        });
+        }).AllowAnonymous();
 
         // API-20.7 GET /v1/localities?q&lang (manual location, LOC-01)
         group.MapGet("/localities", async (string? q, string? lang, IDbConnectionFactory db, CancellationToken ct) =>
@@ -59,7 +59,7 @@ public sealed class TaxonomyModule : IModule
                 LIMIT 20
                 """, new { q = q?.Trim(), lang = Locale(lang) }, cancellationToken: ct));
             return Results.Ok(new { items = rows.Select(r => new { r.Id, r.Name, centroid = new { r.Lat, r.Lon } }) });
-        });
+        }).AllowAnonymous();
     }
 
     private static string Locale(string? lang) => lang == "kn" ? "kn" : "en";

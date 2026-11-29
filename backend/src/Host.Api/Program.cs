@@ -110,7 +110,8 @@ foreach (var module in ModuleCatalog.All)
     module.MapEndpoints(app);
 
 // Unknown paths are 404 not_found for everyone. Without this, the signed-in fallback policy would answer 401 to
-// guests for paths that don't exist (and so reveal nothing either way).
+// guests for paths that don't exist. Accepted trade-off: a known path with the wrong method (POST /v1/categories)
+// or a non-JSON body on a JSON endpoint is also 404, not 405/415; neither reveals anything.
 app.MapFallback((HttpContext context) =>
         Problems.ToResult(context, new Error(ErrorCodes.NotFound, "Not found.", StatusCodes.Status404NotFound)))
     .ExcludeFromDescription().AllowAnonymous();

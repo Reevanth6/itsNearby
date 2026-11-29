@@ -56,6 +56,9 @@ public sealed class SqlMigrator(NpgsqlDataSource dataSource, ILogger<SqlMigrator
 /// <summary>Writes outbox rows inside the caller's transaction (ARC-04.1).</summary>
 public sealed class OutboxWriter(IIdGenerator ids)
 {
+    // Event payloads use the API's camelCase field names (03 §5 EVT-xx), so consumers see one naming style.
+    private static readonly JsonSerializerOptions PayloadJson = new(JsonSerializerDefaults.Web);
+
     public Task WriteAsync(NpgsqlConnection conn, NpgsqlTransaction tx, string type, string aggregateType,
         Guid aggregateId, object payload, Guid correlationId, Guid? actorUserId = null, int version = 1) =>
         conn.ExecuteAsync(
@@ -64,7 +67,13 @@ public sealed class OutboxWriter(IIdGenerator ids)
             "VALUES (@id, @type, @version, @aggregateType, @aggregateId, @payload::jsonb, @correlationId, @actorUserId)",
             new
             {
-                id = ids.NewId(), type, version = (short)version, aggregateType, aggregateId,
-                payload = JsonSerializer.Serialize(payload), correlationId, actorUserId
+                id = ids.NewId(),
+                type,
+                version = (short)version,
+                aggregateType,
+                aggregateId,
+                payload = JsonSerializer.Serialize(payload, PayloadJson),
+                correlationId,
+                actorUserId
             }, tx);
 }

@@ -26,11 +26,17 @@ public sealed class OtpDispatch(IOtpSender sender, IDbConnectionFactory database
         await using var connection = await database.OpenAsync(ct);
         await connection.ExecuteAsync(new CommandDefinition("""
             UPDATE identity.otp_challenges
-            SET status = CASE WHEN @isSent THEN 'PENDING' ELSE 'SEND_FAILED' END,
+            SET status = CASE WHEN @isSent THEN @pending ELSE @sendFailed END,
                 provider_message_id = coalesce(@providerMessageId, provider_message_id)
-            WHERE id = @challengeId AND status IN ('PENDING', 'SEND_FAILED')
-            """, new { isSent, providerMessageId = result?.ProviderMessageId, challengeId = message.ChallengeId },
-            cancellationToken: ct));
+            WHERE id = @challengeId AND status IN (@pending, @sendFailed)
+            """, new
+        {
+            isSent,
+            providerMessageId = result?.ProviderMessageId,
+            challengeId = message.ChallengeId,
+            pending = OtpStatus.Pending,
+            sendFailed = OtpStatus.SendFailed
+        }, cancellationToken: ct));
         return isSent;
     }
 

@@ -90,9 +90,16 @@ public sealed partial class OtpVerifier(IDbConnectionFactory database, IClock cl
         scope.Connection.ExecuteAsync(new CommandDefinition("""
             UPDATE identity.otp_challenges
             SET status = @status, attempts = @attempts,
-                verified_at = CASE WHEN @status = 'VERIFIED' THEN @now ELSE verified_at END
+                verified_at = CASE WHEN @status = @verified THEN @now ELSE verified_at END
             WHERE id = @challengeId
-            """, new { challengeId = update.ChallengeId, update.Status, update.Attempts, update.Now },
+            """, new
+        {
+            challengeId = update.ChallengeId,
+            update.Status,
+            update.Attempts,
+            update.Now,
+            verified = OtpStatus.Verified
+        },
             scope.Transaction, cancellationToken: ct));
 
     private static int SecondsUntil(DateTimeOffset moment, DateTimeOffset now) =>

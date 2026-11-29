@@ -10,7 +10,9 @@ public sealed record LimitSubjects(string Phone, byte[]? IpHash, string? DeviceI
 /// identity.otp_challenges so they hold across API replicas with no extra store (ARC-01.4):
 /// - sends per phone (hour and day), per IP and per device, where a challenge and each resend is one send;
 /// - phone lockout: after 3 locked challenges in 24 h the phone is blocked for 1 h.
-/// Windows are measured from each challenge's creation; its resends follow within the code TTL.
+/// Send windows are measured from each challenge's creation (its resends come within a few minutes). The block
+/// is measured from the latest locked challenge's expiry: it locked before then, so the block is never shorter
+/// than 1 h.
 /// </summary>
 public sealed class OtpLimits(IClock clock, OtpOptions options)
 {
@@ -55,8 +57,8 @@ public sealed class OtpLimits(IClock clock, OtpOptions options)
               coalesce(sum(1 + resend_count) FILTER (WHERE device_id = @deviceId AND created_at > @hourAgo), 0)
                 AS deviceHourSends,
               min(created_at) FILTER (WHERE device_id = @deviceId AND created_at > @hourAgo) AS deviceHourOldest,
-              count(*) FILTER (WHERE phone_e164 = @phone AND status = 'LOCKED') AS phoneLockedCount,
-              max(created_at) FILTER (WHERE phone_e164 = @phone AND status = 'LOCKED') AS phoneLatestLocked
+              count(*) FILTER (WHERE phone_e164 = @phone AND status = @lockedStatus) AS phoneLockedCount,
+              max(expires_at) FILTER (WHERE phone_e164 = @phone AND status = @lockedStatus) AS phoneLatestLocked
             FROM identity.otp_challenges
             WHERE created_at > @dayAgo
               AND (phone_e164 = @phone OR ip_hash = @ipHash OR device_id = @deviceId)
@@ -66,7 +68,8 @@ public sealed class OtpLimits(IClock clock, OtpOptions options)
             ipHash = subjects.IpHash,
             deviceId = subjects.DeviceId,
             hourAgo = now - Hour,
-            dayAgo = now - Day
+            dayAgo = now - Day,
+            lockedStatus = OtpStatus.Locked
         }, scope.Transaction, cancellationToken: ct));
 
         return new[]

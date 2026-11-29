@@ -54,14 +54,28 @@ public static class AuthEndpoints
             {
                 if (!TryReadSession(context.User, out var userId, out var sessionId))
                     return Problems.ToResult(context, IdentityErrors.SessionInvalid);
-                var request = context.Request.HasJsonContentType()
-                    ? await context.Request.ReadFromJsonAsync<LogoutRequest>(ct)
-                    : null;
-                await sessions.LogoutAsync(userId, sessionId, request?.AllDevices ?? false, ct);
+                var body = await ReadOptionalBodyAsync<LogoutRequest>(context, ct);
+                if (!body.IsSuccess) return Problems.ToResult(context, body.Error);
+                await sessions.LogoutAsync(userId, sessionId, body.Value.AllDevices ?? false, ct);
                 return Results.NoContent();
             })
             .WithName("Logout").Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status401Unauthorized);
+    }
+
+    /// <summary>An optional JSON body: absent means defaults; malformed JSON is 400, not a 500.</summary>
+    private static async Task<Outcome<T>> ReadOptionalBodyAsync<T>(HttpContext context, CancellationToken ct)
+        where T : new()
+    {
+        if (!context.Request.HasJsonContentType()) return Outcome<T>.Ok(new T());
+        try
+        {
+            return Outcome<T>.Ok(await context.Request.ReadFromJsonAsync<T>(ct) ?? new T());
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return Outcome<T>.Fail(IdentityErrors.Validation("The request body is not valid JSON."));
+        }
     }
 
     /// <summary>Our access tokens always carry both claims; a token without them is treated as signed out.</summary>
@@ -69,7 +83,7 @@ public static class AuthEndpoints
     {
         sessionId = Guid.Empty;
         return Guid.TryParse(user.FindFirst(IdentityClaims.UserId)?.Value, out userId)
-            & Guid.TryParse(user.FindFirst(IdentityClaims.SessionId)?.Value, out sessionId);
+            && Guid.TryParse(user.FindFirst(IdentityClaims.SessionId)?.Value, out sessionId);
     }
 
     private static IResult Accepted<T>(T body) => Results.Json(body, statusCode: StatusCodes.Status202Accepted);

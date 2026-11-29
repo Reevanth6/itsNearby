@@ -17,7 +17,10 @@ public sealed record VerifyRequest(Guid? ChallengeId, string? Code, string? Devi
 public sealed record RefreshRequest(string? RefreshToken);
 
 /// <summary>API-10.5 request body (optional).</summary>
-public sealed record LogoutRequest(bool? AllDevices);
+public sealed record LogoutRequest(bool? AllDevices = null)
+{
+    public LogoutRequest() : this(AllDevices: null) { }
+}
 
 /// <summary>A role in MeDto (API-10.7). Explicit allowlist (ARC-02.5); filled from role assignments (ST-011).</summary>
 public sealed record RoleDto(string Role, Guid? BusinessId, Guid? BranchId, IReadOnlyList<string> Permissions);

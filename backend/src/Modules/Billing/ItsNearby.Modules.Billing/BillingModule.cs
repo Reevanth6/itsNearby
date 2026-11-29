@@ -20,8 +20,7 @@ public sealed class BillingModule : IModule
 
     public void MapEndpoints(IEndpointRouteBuilder app)
     {
-        // AllowAnonymous so a flagged-off /v2 answers 404 feature_disabled to everyone (API-01.7), not 401.
-        var v2 = app.MapGroup("/v2").WithTags("Billing (V2)").AllowAnonymous();
+        var v2 = app.MapGroup("/v2").WithTags("Billing (V2)");
         v2.AddEndpointFilter(async (ctx, next) =>
         {
             var flags = ctx.HttpContext.RequestServices.GetRequiredService<IFeatureFlags>();
@@ -29,6 +28,8 @@ public sealed class BillingModule : IModule
                 ? await next(ctx)
                 : Problems.ToResult(ctx.HttpContext, new Error(ErrorCodes.FeatureDisabled, "Feature is not enabled.", 404));
         });
-        v2.MapGet("/billing/wallet", () => Results.Problem("Not implemented", statusCode: 501));
+        // Placeholder only, so guests see 404 feature_disabled (API-01.7). Real V2 endpoints are signed-in:
+        // never put AllowAnonymous on the group, or every endpoint added later would be public.
+        v2.MapGet("/billing/wallet", () => Results.Problem("Not implemented", statusCode: 501)).AllowAnonymous();
     }
 }

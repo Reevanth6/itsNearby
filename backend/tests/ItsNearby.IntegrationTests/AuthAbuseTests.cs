@@ -56,10 +56,12 @@ public sealed class AuthAbuseTests(PostgresFixture database)
     [Fact]
     public async Task Three_locked_challenges_in_a_day_block_the_phone_for_an_hour()
     {
-        // 01 §1.2 phone lockout. The verify rate limit is raised so 15 wrong codes fit in one test minute.
+        // 01 §1.2 phone lockout. The verify and guest per-IP limits are raised: this test alone makes 21 requests
+        // from one test client within a real-time minute.
         await using var host = new AuthTestHost(database, settings: new Dictionary<string, string?>
         {
-            ["Identity:Otp:VerifyRequestsPerIpPerMinute"] = "100"
+            ["Identity:Otp:VerifyRequestsPerIpPerMinute"] = "100",
+            ["RateLimiting:Guest:BurstRequests"] = "100"
         });
         var phone = AuthTestHost.NewPhone();
         for (var lockedChallenge = 0; lockedChallenge < 3; lockedChallenge++)
@@ -71,10 +73,14 @@ public sealed class AuthAbuseTests(PostgresFixture database)
 
         var blocked = await host.RequestChallengeAsync(phone);
         host.Clock.Advance(TimeSpan.FromMinutes(60));
+        var stillBlocked = await host.RequestChallengeAsync(phone);
+        host.Clock.Advance(TimeSpan.FromMinutes(5));
         var afterTheBlock = await host.RequestChallengeAsync(phone);
 
+        // Measured from the locked challenge's expiry (5 min after it was sent), so never shorter than 1 h.
         Assert.Equal(HttpStatusCode.TooManyRequests, blocked.StatusCode);
-        Assert.Equal(3600, AuthTestHost.RetryAfterSecondsOf(blocked));
+        Assert.Equal(3900, AuthTestHost.RetryAfterSecondsOf(blocked));
+        Assert.Equal(HttpStatusCode.TooManyRequests, stillBlocked.StatusCode);
         Assert.Equal(HttpStatusCode.Accepted, afterTheBlock.StatusCode);
     }
 
@@ -174,12 +180,14 @@ public sealed class AuthAbuseTests(PostgresFixture database)
             new { userId })).ToList();
         var payload = Assert.Single(events);
         Assert.Contains(userId.ToString(), payload);
-        Assert.Contains("\"Locale\": \"en\"", payload);
+        Assert.Contains("\"locale\": \"en\"", payload); // camelCase, as named in EVT-01
         Assert.DoesNotContain(phone[3..], payload);
     }
 
-    [Fact]
-    public async Task A_signed_token_without_the_session_claims_cannot_log_out()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_signed_token_without_the_session_claims_cannot_log_out(bool hasUserClaim)
     {
         await using var host = new AuthTestHost(database);
         var options = host.Services.GetRequiredService<SessionOptions>();
@@ -187,7 +195,9 @@ public sealed class AuthAbuseTests(PostgresFixture database)
         {
             Issuer = options.Issuer,
             Audience = options.Audience,
-            Subject = new ClaimsIdentity([new Claim("role", "nobody")]),
+            Subject = new ClaimsIdentity(hasUserClaim
+                ? [new Claim(IdentityClaims.UserId, Guid.CreateVersion7().ToString())]
+                : [new Claim("role", "nobody")]),
             Expires = DateTime.UtcNow.AddMinutes(5),
             SigningCredentials = new SigningCredentials(
                 new SymmetricSecurityKey(Encoding.UTF8.GetBytes(DatabaseApiFactory.TestSigningKey)),
@@ -197,6 +207,39 @@ public sealed class AuthAbuseTests(PostgresFixture database)
         var response = await host.LogoutAsync(tokenWithoutClaims, null);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Malformed_json_in_the_logout_body_is_400_not_500()
+    {
+        await using var host = new AuthTestHost(database);
+        var accessToken = (await host.SignInAsync(AuthTestHost.NewPhone())).GetProperty("accessToken").GetString();
+        var request = new HttpRequestMessage(HttpMethod.Post, "/v1/auth/logout")
+        {
+            Content = new StringContent("{not json", Encoding.UTF8, "application/json")
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+
+        var response = await host.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("validation_failed", await AuthTestHost.ErrorCodeOf(response));
+    }
+
+    [Fact]
+    public async Task A_json_null_logout_body_means_this_device_only()
+    {
+        await using var host = new AuthTestHost(database);
+        var accessToken = (await host.SignInAsync(AuthTestHost.NewPhone())).GetProperty("accessToken").GetString();
+        var request = new HttpRequestMessage(HttpMethod.Post, "/v1/auth/logout")
+        {
+            Content = new StringContent("null", Encoding.UTF8, "application/json")
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+
+        var response = await host.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
     }
 
     [Fact]
