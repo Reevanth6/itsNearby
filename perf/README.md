@@ -25,7 +25,9 @@ It exits non-zero when any scenario fails.
 2. Run perf. The sha is now clean.
 3. Commit `perf/history` as a follow-up commit on the same PR.
 
-Runs made before committing get a `-dirty` sha, so they're never mistaken for a commit's result, and they never join a baseline. Failed runs never join a baseline either. Otherwise re-running a regression over a few days would pull the median up until the gate passed.
+A run gets a `-dirty` sha when `backend/`, `infra/` or `perf/` has uncommitted changes. That covers scripts, `gate.json` and gate code, but not `perf/history`, `perf/out` or docs. A `-dirty` run is never mistaken for a commit's result, and it never joins a baseline. Failed runs never join a baseline either. Otherwise re-running a regression over a few days would pull the median up until the gate passed.
+
+**Accepting a deliberate slowdown:** this isn't supported yet. Say a needed change makes p95 12 % slower but still within the NFR target. Every later run then fails against the old median. Until an owner-approved, traceable way to accept it exists (follow-up in ST-034), raise it with the product owner and record the decision in `Docs/decision-log.md`. Never hand-edit history JSON.
 
 ## The gate (`gate.json`, provisional)
 

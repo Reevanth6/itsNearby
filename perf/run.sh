@@ -59,9 +59,14 @@ dataset_json() {
     "$(count_rows taxonomy.categories)" "$(count_rows taxonomy.localities)"
 }
 
-# Records from uncommitted code are marked, so they are not mistaken for a commit's result.
+# Records from uncommitted code are marked, so they are not mistaken for a commit's result and never
+# join a baseline. Anything that changes what is measured or how it is judged counts: the API, the
+# stack, and all of perf/ (scripts, gate.json, gate code) except its output and docs.
+dirty_relevant_paths=(backend infra perf ":(exclude)perf/history" ":(exclude)perf/out" ":(exclude)perf/*.md")
 git_sha="$(git -C "$repo_root" rev-parse --short HEAD)"
-if [[ -n "$(git -C "$repo_root" status --porcelain -- backend infra perf/k6 perf/compose.perf.yml)" ]]; then git_sha="$git_sha-dirty"; fi
+if [[ -n "$(git -C "$repo_root" status --porcelain -- "${dirty_relevant_paths[@]}")" ]]; then
+  git_sha="$git_sha-dirty"
+fi
 
 echo "Starting the stack with perf settings (perf/compose.perf.yml)..."
 "${compose[@]}" up -d --build --quiet-pull

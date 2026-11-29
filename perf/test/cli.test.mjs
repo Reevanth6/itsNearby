@@ -1,4 +1,4 @@
-// perf/record.mjs behaviour: record, gate, trends row and exit code.
+// perf/record.mjs behaviour: record, gate, trends row and exit code (ST-003; NFR-01/02/13).
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -121,17 +121,13 @@ describe("main", () => {
     await writeFile(summaryPath, JSON.stringify(slowSummary));
     await main(recordArguments(), () => {});
     await writeFile(summaryPath, JSON.stringify(k6Summary()));
-    const logLines = [];
 
-    await main(recordArguments({ date: "2026-12-11T02:00:00.000Z" }), (line) =>
-      logLines.push(line),
-    );
+    const exitCode = await main(recordArguments({ date: "2026-12-11T02:00:00.000Z" }), () => {});
 
+    assert.equal(exitCode, 0);
     const trends = await readFile(path.join(historyDirectory, "TRENDS.md"), "utf8");
-    assert.ok(trends.includes("| 2026-12-11 | abc1234 | localities"), trends);
-    assert.ok(
-      trends.split("\n").some((row) => row.includes("2026-12-11") && row.includes("(no baseline)")),
-    );
+    const nextRunRow = trends.split("\n").find((row) => row.startsWith("| 2026-12-11 |"));
+    assert.match(nextRunRow, /\(no baseline\)/);
   });
 
   it("explains a missing k6 summary instead of a bare ENOENT", async () => {

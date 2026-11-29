@@ -1,5 +1,6 @@
 // Load profiles (developer performance-testing reference). Pick one with PERF_PROFILE.
 // peak and soak are added with the search scenarios (ST-034), once NFR-13 peak RPS is fixed.
+import { p95TargetFor } from "../../lib/gate.mjs";
 
 const profiles = {
   // Every PR touching search or hot paths: 5 VUs for 1 minute.
@@ -31,7 +32,7 @@ export function optionsFor(profileName, gate, scenario, queryKinds) {
   const profile = profiles[profileName];
   if (!profile)
     throw new Error(`Unknown PERF_PROFILE "${profileName}"; use one of: ${Object.keys(profiles)}`);
-  const p95TargetMs = gate.p95TargetMs[scenario] ?? gate.p95TargetMs.default;
+  const p95TargetMs = p95TargetFor(scenario, gate);
   const thresholds = {
     http_req_duration: [`p(95)<${p95TargetMs}`],
     http_req_failed: [`rate<${gate.errorRateFail}`],

@@ -55,7 +55,7 @@ describe("p95TargetFor", () => {
     assert.equal(p95TargetFor("localities", gate), 300));
 });
 
-describe("baselineRuns", () => {
+describe("baselineRuns (NFR-01/02: regression baseline)", () => {
   it("keeps only the last 5 earlier comparable runs, oldest first", () => {
     const history = [
       ...historyWithP95([10, 20, 30, 40, 50, 60]).reverse(),
@@ -92,7 +92,7 @@ describe("baselineRuns", () => {
   });
 });
 
-describe("isBaselineCandidate", () => {
+describe("isBaselineCandidate (NFR-01/02)", () => {
   it("accepts ok, warn and improved runs, and older records with no verdict", () => {
     for (const verdict of [Verdict.ok, Verdict.warn, Verdict.improved, undefined]) {
       assert.equal(isBaselineCandidate(runRecord({ verdict })), true);

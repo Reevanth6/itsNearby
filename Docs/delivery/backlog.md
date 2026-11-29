@@ -72,7 +72,7 @@ Last updated: 2026-11-29
 | ST-031 | Query understanding: normalise, Kannada/transliteration, synonyms, filler/compound, location-in-query | 07 SQ-1..9, SRCH-02/03 | TODO | | | |
 | ST-032 | `GET /v1/search`: probe-then-rank, radius ladder, ranking weights, coverage specificity, keyset pagination, guest/signed-in depth caps, caches | SRCH-01..08, 07 SR-1..7, 01 §3.6–3.7 | TODO | | | |
 | ST-033 | Suggestions as you type, recent searches, "Did you mean", zero-result log with admin report | SRCH-X3/X4, idea 5 | TODO | | | |
-| ST-034 | Perf dataset (5 lakh offers), perf baseline and gates; relevance corpus ≥ 90 % | NFR-01, NFR-05, 05 §9 | TODO | | | |
+| ST-034 | Perf dataset (5 lakh offers), perf baseline and gates; relevance corpus ≥ 90 % | NFR-01, NFR-05, 05 §9 | TODO | | | Follow-ups from ST-003 review: an owner-approved, traceable way to accept a deliberate p95 increase (e.g. `--accept-regression` with a required note; failed runs never join the baseline today); nightly `baseline` job on a stable environment with history kept between runs; Production-like config for staging numbers; dataset band beyond `searchDocuments`; EXPLAIN capture with ST-032 |
 | ST-035 | Web results page: list only, lazy loading, filters, sort, notices | SCR-WC-02, SCR-MC-05 | TODO | | | |
 | ST-036 | Android results: list, infinite scroll, offline last results | SCR-MC-05, OD-13 | TODO | | | |
 
