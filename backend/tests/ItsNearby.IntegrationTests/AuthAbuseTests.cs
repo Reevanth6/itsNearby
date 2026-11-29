@@ -81,6 +81,7 @@ public sealed class AuthAbuseTests(PostgresFixture database)
         // Exactly 1 h from the moment the third challenge locked (locked_at).
         Assert.Equal(HttpStatusCode.TooManyRequests, blocked.StatusCode);
         Assert.Equal(3600, AuthTestHost.RetryAfterSecondsOf(blocked));
+        Assert.Equal(HttpStatusCode.TooManyRequests, stillBlocked.StatusCode);
         Assert.Equal(60, AuthTestHost.RetryAfterSecondsOf(stillBlocked));
         Assert.Equal(HttpStatusCode.Accepted, afterTheBlock.StatusCode);
     }
