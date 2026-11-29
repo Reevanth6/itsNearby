@@ -71,7 +71,7 @@ public sealed class OtpLimits(IClock clock, OtpOptions options)
             lockedStatus = OtpStatus.Locked
         }, scope.Transaction, cancellationToken: ct));
 
-        return new[]
+        var limitWait = new[]
         {
             Wait(new Window(usage.PhoneHourSends, options.SendsPerPhonePerHour, usage.PhoneHourOldest, Hour), now),
             Wait(new Window(usage.PhoneDaySends, options.SendsPerPhonePerDay, usage.PhoneDayOldest, Day), now),
@@ -80,19 +80,40 @@ public sealed class OtpLimits(IClock clock, OtpOptions options)
             Wait(new Window(usage.PhoneLockedCount, options.LockedChallengesBeforeBlock, usage.PhoneLatestLockedAt,
                 TimeSpan.FromMinutes(options.PhoneBlockMinutes)), now)
         }.Max();
+        return Math.Max(limitWait, await SendFailurePauseSecondsAsync(scope, subjects.Phone, now, ct));
+    }
+
+    /// <summary>
+    /// DEC-005: when the phone's latest challenges all failed to send (2 in a row by default), sending pauses until
+    /// the pause has passed since the latest attempt, so a broken route doesn't keep taking requests.
+    /// </summary>
+    private async Task<int> SendFailurePauseSecondsAsync(DbScope scope, string phone, DateTimeOffset now,
+        CancellationToken ct)
+    {
+        var latestSends = (await scope.Connection.QueryAsync<RecentSend>(new CommandDefinition("""
+            SELECT status, last_sent_at AS lastSentAtUtc FROM identity.otp_challenges
+            WHERE phone_e164 = @phone ORDER BY created_at DESC LIMIT @count
+            """, new { phone, count = options.SendFailuresBeforePause }, scope.Transaction,
+            cancellationToken: ct))).ToList();
+        var failedInRow = latestSends.TakeWhile(send => send.Status == OtpStatus.SendFailed).Count();
+        var pause = TimeSpan.FromMinutes(options.SendFailurePauseMinutes);
+        var latestAttemptUtc = latestSends.FirstOrDefault()?.LastSentAtUtc;
+        return Wait(new Window(failedInRow, options.SendFailuresBeforePause, latestAttemptUtc, pause), now);
     }
 
     /// <summary>Seconds until the window's anchor (oldest send, or latest lock) plus its length has passed.</summary>
     private static int Wait(Window window, DateTimeOffset now)
     {
         if (window.Used < window.Limit) return 0;
-        // A full window always has an anchor: limits are > 0, every row has created_at, and every LOCKED row
-        // has locked_at.
+        // A full window always has an anchor: limits are > 0, every row has created_at and last_sent_at, and
+        // every LOCKED row has locked_at.
         var openAt = new DateTimeOffset(window.AnchorUtc.GetValueOrDefault(), TimeSpan.Zero) + window.Length;
         return (int)Math.Ceiling((openAt - now).TotalSeconds);
     }
 
     private sealed record Window(long Used, int Limit, DateTime? AnchorUtc, TimeSpan Length);
+
+    private sealed record RecentSend(string Status, DateTime LastSentAtUtc);
 
     // Npgsql reads timestamptz as UTC DateTime; Dapper's constructor mapping needs the exact type.
     private sealed record SendUsage(

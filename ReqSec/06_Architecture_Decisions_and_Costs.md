@@ -35,7 +35,7 @@ R0 cut rule: schema and API contracts for later features may exist, but their UI
 | Layer | Decision |
 |---|---|
 | API | **ASP.NET Core on .NET 10 LTS**, modular monolith, REST + OpenAPI, Minimal APIs grouped by module |
-| Data access | EF Core 10 (writes and migrations) and Dapper (search and other hot read paths); Npgsql + NetTopologySuite |
+| Data access | ~~EF Core 10 (writes and migrations) and Dapper (search and other hot read paths)~~ **Amended 2026-11-29 (owner, DEC-004):** forward-only SQL migrations (`infra/db/migrations`) and Dapper for reads and writes; EF Core only by a new ADR. Npgsql + NetTopologySuite |
 | Worker | Separate .NET worker host (outbox dispatch, indexing, jobs, notifications) |
 | Database | PostgreSQL 16 + PostGIS 3, `pg_trgm`, `unaccent` |
 | Cache / rate limit | Valkey/Redis (OTP throttles, rate limiting, hot profile cache) |

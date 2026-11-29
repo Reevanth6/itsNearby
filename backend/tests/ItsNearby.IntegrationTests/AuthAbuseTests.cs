@@ -140,6 +140,49 @@ public sealed class AuthAbuseTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.OK, (await host.VerifyAsync(challengeId, sender.LatestCodes[phone])).StatusCode);
     }
 
+    [Fact]
+    public async Task Two_failed_sends_in_a_row_pause_sending_to_that_phone_for_15_minutes()
+    {
+        // DEC-005: after 2 consecutive failed sends the user is told to try later; no new code is sent meanwhile.
+        var sender = new SwitchableOtpSender { IsRejecting = true };
+        await using var host = new AuthTestHost(database, new TestHostOverrides(OtpSender: sender));
+        var phone = AuthTestHost.NewPhone();
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await host.RequestChallengeAsync(phone)).StatusCode);
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await host.RequestChallengeAsync(phone)).StatusCode);
+        var failedChallengeId = await LatestChallengeIdForAsync(phone);
+        sender.IsRejecting = false;
+
+        var paused = await host.RequestChallengeAsync(phone);
+        host.Clock.Advance(TimeSpan.FromSeconds(30));
+        var pausedResend = await host.ResendAsync(failedChallengeId);
+        host.Clock.Advance(TimeSpan.FromSeconds(14 * 60 + 30));
+        var afterThePause = await host.RequestChallengeAsync(phone);
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, paused.StatusCode);
+        Assert.Equal(900, AuthTestHost.RetryAfterSecondsOf(paused));
+        Assert.Equal(HttpStatusCode.TooManyRequests, pausedResend.StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, afterThePause.StatusCode);
+    }
+
+    [Fact]
+    public async Task One_failed_send_followed_by_a_good_one_does_not_pause_the_phone()
+    {
+        var sender = new SwitchableOtpSender { IsRejecting = true };
+        await using var host = new AuthTestHost(database, new TestHostOverrides(OtpSender: sender));
+        var phone = AuthTestHost.NewPhone();
+        await host.RequestChallengeAsync(phone);
+        sender.IsRejecting = false;
+        Assert.Equal(HttpStatusCode.Accepted, (await host.RequestChallengeAsync(phone)).StatusCode);
+        sender.IsRejecting = true;
+        await host.RequestChallengeAsync(phone); // failed, but the one before it worked
+        sender.IsRejecting = false;
+
+        var next = await host.RequestChallengeAsync(phone);
+
+        Assert.Equal(HttpStatusCode.Accepted, next.StatusCode);
+    }
+
     [Theory]
     [InlineData(true, "203.0.113.9")]
     [InlineData(false, "10.1.2.3")]
@@ -280,6 +323,14 @@ public sealed class AuthAbuseTests(PostgresFixture database)
         await using var connection = await database.DataSource.OpenConnectionAsync();
         return await connection.ExecuteScalarAsync<Guid>(
             "SELECT id FROM identity.otp_challenges WHERE phone_e164 = @phone", new { phone });
+    }
+
+    private async Task<Guid> LatestChallengeIdForAsync(string phone)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        return await connection.ExecuteScalarAsync<Guid>(
+            "SELECT id FROM identity.otp_challenges WHERE phone_e164 = @phone ORDER BY created_at DESC LIMIT 1",
+            new { phone });
     }
 
     private async Task<string?> StatusOfAsync(Guid challengeId)

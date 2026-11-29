@@ -32,6 +32,13 @@ public sealed class OtpOptions
     /// <summary>ARC-06.1: an OTP provider call gives up after this long and counts as a failed send.</summary>
     public int SendTimeoutSeconds { get; set; } = 5;
 
+    /// <summary>
+    /// DEC-005: when this many of a phone's latest challenges failed to send in a row, sending to that number
+    /// pauses (the user is told to try later instead of burning more requests).
+    /// </summary>
+    public int SendFailuresBeforePause { get; set; } = 2;
+    public int SendFailurePauseMinutes { get; set; } = 15;
+
     /// <summary>Fails at startup, not on the first sign-in, when a limit is unusable.</summary>
     public void EnsureValid()
     {
@@ -48,7 +55,9 @@ public sealed class OtpOptions
             [nameof(LockedChallengesBeforeBlock)] = LockedChallengesBeforeBlock,
             [nameof(PhoneBlockMinutes)] = PhoneBlockMinutes,
             [nameof(VerifyRequestsPerIpPerMinute)] = VerifyRequestsPerIpPerMinute,
-            [nameof(SendTimeoutSeconds)] = SendTimeoutSeconds
+            [nameof(SendTimeoutSeconds)] = SendTimeoutSeconds,
+            [nameof(SendFailuresBeforePause)] = SendFailuresBeforePause,
+            [nameof(SendFailurePauseMinutes)] = SendFailurePauseMinutes
         };
         foreach (var (name, value) in values.Where(entry => entry.Value <= 0))
             throw new InvalidOperationException($"{Section}:{name} must be greater than 0 (was {value}).");

@@ -141,6 +141,7 @@ public sealed class IdentityTests
             otp.SendsPerIpPerHour, otp.SendsPerDevicePerHour));
         Assert.Equal((3, 60, 10, 5), (otp.LockedChallengesBeforeBlock, otp.PhoneBlockMinutes,
             otp.VerifyRequestsPerIpPerMinute, otp.SendTimeoutSeconds));
+        Assert.Equal((2, 15), (otp.SendFailuresBeforePause, otp.SendFailurePauseMinutes)); // DEC-005
         Assert.Equal((15, 30, 90),
             (sessions.AccessTokenMinutes, sessions.RefreshSlidingDays, sessions.RefreshAbsoluteDays));
     }
@@ -158,6 +159,8 @@ public sealed class IdentityTests
     [InlineData(nameof(OtpOptions.PhoneBlockMinutes))]
     [InlineData(nameof(OtpOptions.VerifyRequestsPerIpPerMinute))]
     [InlineData(nameof(OtpOptions.SendTimeoutSeconds))]
+    [InlineData(nameof(OtpOptions.SendFailuresBeforePause))]
+    [InlineData(nameof(OtpOptions.SendFailurePauseMinutes))]
     public void A_zero_otp_limit_stops_startup(string optionName)
     {
         var options = new OtpOptions();
