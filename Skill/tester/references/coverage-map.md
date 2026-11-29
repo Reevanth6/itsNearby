@@ -90,7 +90,7 @@ Each journey row expands into test cases for every step and every exception (fro
 | NFR | Evidence source | Last result | Date |
 |---|---|---|---|
 | NFR-01 search p95 ≤ 500 ms | `perf/history/search/` | — | — |
-| NFR-02 API p95 ≤ 300 ms | `perf/history/` | — | — |
+| NFR-02 API p95 ≤ 300 ms | `perf/history/` (TRENDS.md) | localities p95 8.6 ms, categories p95 9.4 ms (smoke @ local, 9 categories / 7 localities; not representative until the ST-034 dataset) | 2026-11-29 |
 | NFR-04 cold start ≤ 3 s | mobile perf run | — | — |
 | NFR-05 relevance ≥ 90 % | relevance corpus run | — | — |
 | NFR-11 WCAG 2.1 AA + Kannada | accessibility audit | — | — |
