@@ -2,6 +2,29 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-004 Dapper and SQL for writes and migrations, instead of EF Core   (2026-11-29)
+Status: PROPOSED (developer and architect; **owner approval needed**)
+Question: ADR-03 says "EF Core 10 for writes and migrations, Dapper for hot reads". Since ST-001 the code has used forward-only SQL migrations (`infra/db/migrations`, `SqlMigrator`) and Dapper for the outbox. ST-010 writes all Identity data with Dapper.
+Decision (proposed): Keep SQL migrations and Dapper for writes where the SQL is the point. Identity needs `SELECT … FOR UPDATE` row locks, transaction-scoped advisory locks for the abuse limits, and `ON CONFLICT` against a partial unique index. These are clearer and easier to test as SQL than through EF Core. EF Core stays available for modules whose writes are plain entity saves (provider, catalog), with migrations still in SQL so there is one schema history.
+Rationale / citations: ADR-03; ARC-08.4 (forward-only migrations); 03 §3 DDL is normative and copied verbatim into the SQL migrations; DB-01.1 (atomic verify).
+Affects: every module's data access, and the ADR-03 wording.
+Revisit when: the owner approves (then update ADR-03), or rejects (then move module writes to a DbContext per module before ST-020).
+
+## DEC-003 Sign-in token and limit values where the documents disagree   (2026-11-29)
+Status: PROVISIONAL (developer, per the ReqSec/06 precedence rule; owner to confirm in ST-086)
+Question: ST-010 found three conflicts.
+1. Access token format: ReqSec/03 §1.4 step 5, ARC-02.6 and the `identity.sessions` DDL describe opaque, DB-backed access tokens. ReqSec/06 ADR-08 and 01 §1.3 say a 15-minute JWT.
+2. Lifetimes: ReqSec/03 DB-01.2 says a 30-minute access token and a 60-day sliding refresh. 01 §1.3, 05 T-02 and 06 ADR-08 say 15 minutes, and a refresh of 30 days sliding and 90 days absolute.
+3. OTP limits: ReqSec/05 T-01 says 3 per number per 15 min. ReqSec/03 DB-01.1 says 5 per phone per hour, 10 per day, 20 per IP per hour and 10 per device per hour.
+Decision:
+1. **JWT access token, 15 min** (06 overrides 01–05, and changing ADR-08 needs a new owner-approved ADR). The session row still stores the token's SHA-256 (`access_token_hash`). Logout revokes the refresh token, so the access token lives out its 15 minutes, as 01 §1.3 accepts ("within access token lifetime").
+2. **Refresh 30 days sliding, 90 days absolute.** 01, 05 and 06 agree.
+3. **The DB-01.1 and 01 §1.2 numbers, applied to sends:** a challenge and each of its resends counts as one SMS. The limits are 5 per phone per hour, 10 per phone per day, 20 per IP per hour and 10 per device per hour. After 3 locked challenges in 24 h, the phone is blocked for 1 h. Verify is limited to 10 per IP per minute. At most 5 SMS go to one number in any hour, which is still more than T-01's 3 per 15 min. All values are in config (`Identity:Otp`, `Identity:Sessions`).
+4. **A locked challenge returns 429** (01 §1.2 `OTP_LOCKED`). 03 ID-02.2 instead says 401 `otp_invalid`, with 429 only after the IP threshold.
+Rationale / citations: ReqSec/06 header ("This file overrides files 01–05"), ADR-08, 01 §1.3, 03 DB-01.1/01.2, 05 T-01/T-02.
+Affects: Identity module, `identity.sessions`, every authenticated endpoint, web/mobile token handling (ST-013/ST-014).
+Revisit when: ST-086 aligns the documents. ReqSec/03 §1.4, ARC-02.6, DB-01.2 and ID-02.2 need updating to match, or a new ADR is needed to switch to opaque tokens. The owner should also confirm 5 SMS per number per hour against T-01's 3 per 15 min.
+
 ## DEC-002 Repository public for now; still no branch protection   (2026-11-29)
 Status: APPROVED (by owner)
 Question: The owner made the repository public (no GitHub Pro for now). That makes branch protection free. Should it be turned on while public? Should commits use the GitHub no-reply email instead of a personal one?

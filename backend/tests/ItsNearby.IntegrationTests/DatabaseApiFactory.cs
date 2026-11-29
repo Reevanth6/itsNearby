@@ -1,0 +1,67 @@
+extern alias api;
+using System.Net;
+using ItsNearby.Adapters;
+using ItsNearby.SharedKernel;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using ApiEntryPoint = api::Program;
+
+namespace ItsNearby.IntegrationTests;
+
+/// <summary>Test seams for the API host: a controllable clock, a replacement OTP sender and a client IP.</summary>
+internal sealed record TestHostOverrides(TestClock? Clock = null, IOtpSender? OtpSender = null,
+    IPAddress? ClientIpAddress = null);
+
+/// <summary>Boots the real API against the test container. Disposed by each test (no leaked parent factory).</summary>
+internal sealed class DatabaseApiFactory(
+    string connectionString, IDictionary<string, string?>? settings = null, TestHostOverrides? overrides = null)
+    : WebApplicationFactory<ApiEntryPoint>
+{
+    // Test-only secrets (ARC-08.2: real values come from the secret store, never from the repo).
+    public const string TestOtpPepper = "integration-test-otp-pepper-not-a-secret-0123456789";
+    public const string TestSigningKey = "integration-test-jwt-signing-key-not-a-secret-0123456789";
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Staging");
+        builder.UseSetting("ConnectionStrings:Postgres", connectionString);
+        builder.UseSetting("Database:MigrateOnStartup", "false");
+        builder.UseSetting("Security:OtpPepper", TestOtpPepper);
+        builder.UseSetting("Identity:Sessions:SigningKey", TestSigningKey);
+        foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
+            builder.UseSetting(key, value);
+
+        builder.ConfigureTestServices(services =>
+        {
+            if (overrides?.Clock is { } clock) services.AddSingleton<IClock>(clock);
+            if (overrides?.OtpSender is { } otpSender) services.AddSingleton(otpSender);
+            if (overrides?.ClientIpAddress is { } clientIpAddress)
+                services.AddSingleton<IStartupFilter>(new ClientIpStartupFilter(clientIpAddress));
+        });
+    }
+
+    /// <summary>The in-memory test server has no client IP; per-IP limits need one.</summary>
+    private sealed class ClientIpStartupFilter(IPAddress clientIpAddress) : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use(async (context, nextMiddleware) =>
+            {
+                context.Connection.RemoteIpAddress = clientIpAddress;
+                await nextMiddleware(context);
+            });
+            next(app);
+        };
+    }
+}
+
+/// <summary>Starts at the real time (JWT validation uses the real clock) and moves only when a test says so.</summary>
+internal sealed class TestClock : IClock
+{
+    public DateTimeOffset UtcNow { get; private set; } = DateTimeOffset.UtcNow;
+
+    public void Advance(TimeSpan duration) => UtcNow += duration;
+}

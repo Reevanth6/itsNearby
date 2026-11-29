@@ -17,11 +17,17 @@ internal sealed class ApiFactory(
 {
     public const string UnreachableDatabase = "Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=2";
 
+    // Test-only secrets (ARC-08.2: real values come from the secret store, never from the repo).
+    public const string TestOtpPepper = "api-test-otp-pepper-not-a-secret-0123456789abcdef";
+    public const string TestSigningKey = "api-test-jwt-signing-key-not-a-secret-0123456789ab";
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(environmentName);
         builder.UseSetting("ConnectionStrings:Postgres", UnreachableDatabase);
         builder.UseSetting("Database:MigrateOnStartup", "false");
+        builder.UseSetting("Security:OtpPepper", TestOtpPepper);
+        builder.UseSetting("Identity:Sessions:SigningKey", TestSigningKey);
         foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
             builder.UseSetting(key, value);
 

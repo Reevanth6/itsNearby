@@ -5,6 +5,7 @@ using ItsNearby.Adapters.Fakes;
 using ItsNearby.Api;
 using ItsNearby.Infrastructure;
 using ItsNearby.SharedKernel;
+using Microsoft.AspNetCore.HttpOverrides;
 using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -24,6 +25,12 @@ builder.Services.AddSingleton<SqlMigrator>();
 builder.Services.AddItsNearbyAdapters(config, builder.Environment);
 
 builder.Services.AddExceptionHandler<ProblemExceptionHandler>();
+// 03 §1.4 step 1: forwarded client IPs only from configured proxy CIDRs ("Network:TrustedProxies").
+var trustedProxies = TrustedProxyOptions.From(config);
+builder.Services.Configure<ForwardedHeadersOptions>(trustedProxies.ApplyTo);
+// DB-00.2: timestamps go out in UTC with a "Z" suffix.
+builder.Services.ConfigureHttpJsonOptions(json =>
+    json.SerializerOptions.Converters.Add(new UtcDateTimeOffsetConverter()));
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi("v1");
 
@@ -69,11 +76,15 @@ app.UseForwardedHeaders();
 app.UseMiddleware<CorrelationMiddleware>();
 app.UseExceptionHandler();
 app.UseRateLimiter();
+app.UseAuthentication(); // 03 §1.4 step 5: JWT access tokens (ADR-08), registered by the Identity module
+app.UseAuthorization();  // step 6
 
-app.MapOpenApi("/openapi/{documentName}.json");
+app.MapOpenApi("/openapi/{documentName}.json").AllowAnonymous();
 
 // ARC-09.3 health endpoints
-app.MapGet("/health/live", () => Results.Ok(new { status = "live" })).ExcludeFromDescription();
+// Health and OpenAPI stay open (load balancer, client generation); every other endpoint opts in to guests.
+app.MapGet("/health/live", () => Results.Ok(new { status = "live" }))
+    .ExcludeFromDescription().AllowAnonymous();
 app.MapGet("/health/ready", async (NpgsqlDataSource dataSource, ILogger<Program> logger, CancellationToken ct) =>
 {
     try
@@ -88,14 +99,22 @@ app.MapGet("/health/ready", async (NpgsqlDataSource dataSource, ILogger<Program>
         logger.LogWarning(exception, "Readiness check failed");
         return Results.Json(new { status = "unavailable" }, statusCode: 503);
     }
-}).ExcludeFromDescription();
+}).ExcludeFromDescription().AllowAnonymous();
 
 // Development-only OTP inbox (03 §1.7). Never mapped outside Development.
 if (app.Environment.IsDevelopment())
-    app.MapGet("/dev/otp-inbox", (DevOtpInbox inbox) => Results.Ok(inbox.Snapshot())).ExcludeFromDescription();
+    app.MapGet("/dev/otp-inbox", (DevOtpInbox inbox) => Results.Ok(inbox.Snapshot()))
+        .ExcludeFromDescription().AllowAnonymous();
 
 foreach (var module in ModuleCatalog.All)
     module.MapEndpoints(app);
+
+// Unknown paths are 404 not_found for everyone. Without this, the signed-in fallback policy would answer 401 to
+// guests for paths that don't exist. Accepted trade-off: a known path with the wrong method (POST /v1/categories)
+// or a non-JSON body on a JSON endpoint is also 404, not 405/415; neither reveals anything.
+app.MapFallback((HttpContext context) =>
+        Problems.ToResult(context, new Error(ErrorCodes.NotFound, "Not found.", StatusCodes.Status404NotFound)))
+    .ExcludeFromDescription().AllowAnonymous();
 
 app.Run();
 

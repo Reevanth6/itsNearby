@@ -28,6 +28,8 @@ public sealed class BillingModule : IModule
                 ? await next(ctx)
                 : Problems.ToResult(ctx.HttpContext, new Error(ErrorCodes.FeatureDisabled, "Feature is not enabled.", 404));
         });
-        v2.MapGet("/billing/wallet", () => Results.Problem("Not implemented", statusCode: 501));
+        // Placeholder only, so guests see 404 feature_disabled (API-01.7). Real V2 endpoints are signed-in:
+        // never put AllowAnonymous on the group, or every endpoint added later would be public.
+        v2.MapGet("/billing/wallet", () => Results.Problem("Not implemented", statusCode: 501)).AllowAnonymous();
     }
 }

@@ -1,0 +1,148 @@
+using Dapper;
+using ItsNearby.Infrastructure;
+using ItsNearby.SharedKernel;
+
+namespace ItsNearby.Modules.Identity;
+
+public sealed record SessionClient(string ClientType, string? DeviceId, byte[]? IpHash, string? UserAgent);
+
+/// <summary>
+/// Sessions (ID-X1, DB-01.2): issue on sign-in, rotate on refresh, revoke on logout. Each refresh creates a
+/// new session row in the same family and marks the old one ROTATED; presenting a ROTATED token again
+/// means it was stolen or replayed, so the whole family is revoked (T-02 account takeover).
+/// </summary>
+public sealed class SessionService(IDbConnectionFactory database, IIdGenerator ids, IClock clock,
+    AccessTokens accessTokens, SessionOptions options)
+{
+    private const string RotatedReason = "ROTATED";
+    private const string ReuseReason = "REFRESH_REUSE";
+    private const string LogoutReason = "LOGOUT";
+
+    /// <summary>Starts a new refresh family (sign-in), inside the caller's transaction.</summary>
+    public Task<SignedIn> StartAsync(DbScope scope, UserRow user, SessionClient client, bool isNewUser,
+        CancellationToken ct) =>
+        IssueAsync(scope, new SessionSeed(user, client, ids.NewId(), clock.UtcNow, isNewUser), ct);
+
+    public async Task<Outcome<SignedIn>> RefreshAsync(string? refreshToken, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(refreshToken)) return Outcome<SignedIn>.Fail(IdentityErrors.SessionInvalid);
+        await using var connection = await database.OpenAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        var scope = new DbScope(connection, transaction);
+        var session = await FindByRefreshTokenAsync(scope, refreshToken, ct);
+        var now = clock.UtcNow;
+        if (session is null) return Outcome<SignedIn>.Fail(IdentityErrors.SessionInvalid);
+        if (session.RevokeReason == RotatedReason)
+        {
+            await RevokeAsync(scope, "refresh_family_id = @familyId",
+                new { familyId = session.RefreshFamilyId, now, reason = ReuseReason }, ct);
+            await transaction.CommitAsync(ct);
+            return Outcome<SignedIn>.Fail(IdentityErrors.SessionInvalid);
+        }
+        if (!IsRefreshable(session, now)) return Outcome<SignedIn>.Fail(IdentityErrors.SessionInvalid);
+
+        await RevokeAsync(scope, "id = @sessionId", new { sessionId = session.Id, now, reason = RotatedReason }, ct);
+        var user = new UserRow(session.UserId, session.Phone, session.DisplayName, session.PreferredLocale,
+            session.UserStatus);
+        var client = new SessionClient(session.ClientType, session.DeviceId, session.IpHash, session.UserAgent);
+        var signedIn = await IssueAsync(scope,
+            new SessionSeed(user, client, session.RefreshFamilyId, session.FamilyStartedAt, IsNewUser: false), ct);
+        await transaction.CommitAsync(ct);
+        return Outcome<SignedIn>.Ok(signedIn);
+    }
+
+    /// <summary>API-10.5: revokes this session, or every active session of the user.</summary>
+    public async Task LogoutAsync(Guid userId, Guid sessionId, bool isAllDevices, CancellationToken ct)
+    {
+        await using var connection = await database.OpenAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        var whereClause = isAllDevices ? "user_id = @userId" : "id = @sessionId AND user_id = @userId";
+        await RevokeAsync(new DbScope(connection, transaction), whereClause,
+            new { userId, sessionId, now = clock.UtcNow, reason = LogoutReason }, ct);
+        await transaction.CommitAsync(ct);
+    }
+
+    /// <summary>Not revoked, within the 30-day sliding expiry and the 90-day family cap, user still active.</summary>
+    private bool IsRefreshable(RefreshableSession session, DateTimeOffset now) =>
+        session.RevokedAtUtc is null && session.RefreshExpiresAt > now && session.UserStatus == UserStatus.Active
+        && session.FamilyStartedAt.AddDays(options.RefreshAbsoluteDays) > now;
+
+    private async Task<SignedIn> IssueAsync(DbScope scope, SessionSeed seed, CancellationToken ct)
+    {
+        var sessionId = ids.NewId();
+        var now = clock.UtcNow;
+        var accessExpiresAt = now.AddMinutes(options.AccessTokenMinutes);
+        var slidingExpiry = now.AddDays(options.RefreshSlidingDays);
+        var absoluteExpiry = seed.FamilyStartedAt.AddDays(options.RefreshAbsoluteDays);
+        var refreshExpiresAt = slidingExpiry < absoluteExpiry ? slidingExpiry : absoluteExpiry;
+        var accessToken = accessTokens.Create(seed.User.Id, sessionId, now, accessExpiresAt);
+        var refreshToken = SecretHasher.NewOpaqueToken();
+
+        await scope.Connection.ExecuteAsync(new CommandDefinition("""
+            INSERT INTO identity.sessions
+              (id, user_id, access_token_hash, refresh_token_hash, refresh_family_id, client_type, device_id,
+               ip_hash, user_agent, access_expires_at, refresh_expires_at, last_seen_at, created_at)
+            VALUES (@sessionId, @userId, @accessHash, @refreshHash, @familyId, @clientType, @deviceId,
+                    @ipHash, @userAgent, @accessExpiresAt, @refreshExpiresAt, @now, @now)
+            """, new
+        {
+            sessionId,
+            userId = seed.User.Id,
+            accessHash = SecretHasher.HashToken(accessToken),
+            refreshHash = SecretHasher.HashToken(refreshToken),
+            familyId = seed.FamilyId,
+            clientType = seed.Client.ClientType,
+            deviceId = seed.Client.DeviceId,
+            ipHash = seed.Client.IpHash,
+            userAgent = seed.Client.UserAgent,
+            accessExpiresAt,
+            refreshExpiresAt,
+            now
+        }, scope.Transaction, cancellationToken: ct));
+
+        return new SignedIn(accessToken, accessExpiresAt, refreshToken, refreshExpiresAt, ToMe(seed.User),
+            seed.IsNewUser);
+    }
+
+    // Roles and provider access come from role assignments in ST-011; until then every user is a customer.
+    private static MeDto ToMe(UserRow user) =>
+        new(user.Id, PhoneNumbers.Mask(user.Phone), user.DisplayName, user.PreferredLocale, Roles: [],
+            HasProviderAccess: false);
+
+    private static Task<RefreshableSession?> FindByRefreshTokenAsync(DbScope scope, string refreshToken,
+        CancellationToken ct) =>
+        scope.Connection.QuerySingleOrDefaultAsync<RefreshableSession>(new CommandDefinition("""
+            SELECT s.id, s.user_id AS userId, s.refresh_family_id AS refreshFamilyId, s.client_type AS clientType,
+                   s.device_id AS deviceId, s.ip_hash AS ipHash, s.user_agent AS userAgent,
+                   s.refresh_expires_at AS refreshExpiresAtUtc, s.revoked_at AS revokedAtUtc,
+                   s.revoke_reason AS revokeReason,
+                   (SELECT min(f.created_at) FROM identity.sessions f
+                    WHERE f.refresh_family_id = s.refresh_family_id) AS familyStartedAtUtc,
+                   u.phone_e164 AS phone, u.display_name AS displayName, u.preferred_locale AS preferredLocale,
+                   u.status AS userStatus
+            FROM identity.sessions s JOIN identity.users u ON u.id = s.user_id
+            WHERE s.refresh_token_hash = @refreshHash
+            FOR UPDATE OF s
+            """, new { refreshHash = SecretHasher.HashToken(refreshToken) }, scope.Transaction,
+            cancellationToken: ct));
+
+    // whereClause is one of the fixed SQL fragments in this class, never user input.
+    private static Task RevokeAsync(DbScope scope, string whereClause, object parameters, CancellationToken ct) =>
+        scope.Connection.ExecuteAsync(new CommandDefinition(
+            "UPDATE identity.sessions SET revoked_at = @now, revoke_reason = @reason "
+            + $"WHERE {whereClause} AND revoked_at IS NULL",
+            parameters, scope.Transaction, cancellationToken: ct));
+
+    private sealed record SessionSeed(UserRow User, SessionClient Client, Guid FamilyId,
+        DateTimeOffset FamilyStartedAt, bool IsNewUser);
+
+    // Npgsql reads timestamptz as UTC DateTime; Dapper's constructor mapping needs the exact type.
+    private sealed record RefreshableSession(Guid Id, Guid UserId, Guid RefreshFamilyId, string ClientType,
+        string? DeviceId, byte[]? IpHash, string? UserAgent, DateTime RefreshExpiresAtUtc, DateTime? RevokedAtUtc,
+        string? RevokeReason, DateTime FamilyStartedAtUtc, string Phone, string? DisplayName, string PreferredLocale,
+        string UserStatus)
+    {
+        public DateTimeOffset RefreshExpiresAt => new(RefreshExpiresAtUtc, TimeSpan.Zero);
+        public DateTimeOffset FamilyStartedAt => new(FamilyStartedAtUtc, TimeSpan.Zero);
+    }
+}

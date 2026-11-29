@@ -1,11 +1,10 @@
 extern alias api;
-
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using ApiEntryPoint = api::Program;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using ApiEntryPoint = api::Program;
 
 namespace ItsNearby.IntegrationTests;
 
@@ -122,18 +121,4 @@ public sealed class ApiDatabaseTests(PostgresFixture database)
 
     private static async Task<JsonElement> ReadJsonAsync(HttpResponseMessage response) =>
         await response.Content.ReadFromJsonAsync<JsonElement>();
-
-    /// <summary>Boots the real API against the test container. Disposed by each test (no leaked parent factory).</summary>
-    private sealed class DatabaseApiFactory(string connectionString, IDictionary<string, string?>? settings)
-        : WebApplicationFactory<ApiEntryPoint>
-    {
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
-        {
-            builder.UseEnvironment("Staging");
-            builder.UseSetting("ConnectionStrings:Postgres", connectionString);
-            builder.UseSetting("Database:MigrateOnStartup", "false");
-            foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
-                builder.UseSetting(key, value);
-        }
-    }
 }

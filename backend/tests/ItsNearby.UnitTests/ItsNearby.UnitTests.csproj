@@ -7,5 +7,6 @@
     <ProjectReference Include="..\..\src\BuildingBlocks\ItsNearby.Contracts\ItsNearby.Contracts.csproj" />
     <ProjectReference Include="..\..\src\BuildingBlocks\ItsNearby.Infrastructure\ItsNearby.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\BuildingBlocks\ItsNearby.Adapters\ItsNearby.Adapters.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Identity\ItsNearby.Modules.Identity\ItsNearby.Modules.Identity.csproj" />
   </ItemGroup>
 </Project>

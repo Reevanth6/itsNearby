@@ -1,16 +1,102 @@
+using System.Threading.RateLimiting;
 using ItsNearby.Infrastructure;
+using ItsNearby.SharedKernel;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace ItsNearby.Modules.Identity;
 
-/// <summary>Identity &amp; Access: OTP login, sessions, step-up, roles, invitations, consents, deletion (ID-01..05, 03 §3.1, API-10.x).</summary>
+/// <summary>
+/// Identity &amp; Access: OTP login, sessions, step-up, roles, invitations, consents, deletion
+/// (ID-01..05, 03 §3.1, API-10.x).
+/// </summary>
 public sealed class IdentityModule : IModule
 {
+    /// <summary>03 §4.3: OTP verify requests per IP per minute.</summary>
+    public const string OtpVerifyRateLimitPolicy = "otp-verify";
+
     public string Schema => "identity";
 
-    public void RegisterServices(IServiceCollection services, IConfiguration configuration) { }
+    public void RegisterServices(IServiceCollection services, IConfiguration configuration)
+    {
+        var otpOptions = Bind<OtpOptions>(configuration, OtpOptions.Section);
+        otpOptions.EnsureValid();
+        var sessionOptions = Bind<SessionOptions>(configuration, SessionOptions.Section);
+        sessionOptions.EnsureValid();
+        var securityOptions = Bind<SecurityOptions>(configuration, SecurityOptions.Section);
+        securityOptions.EnsureValid();
+        var accessTokens = new AccessTokens(sessionOptions);
 
-    public void MapEndpoints(IEndpointRouteBuilder app) { }
+        services.AddSingleton(otpOptions).AddSingleton(sessionOptions).AddSingleton(securityOptions);
+        services.AddSingleton(accessTokens).AddSingleton<SecretHasher>().AddSingleton<OtpLimits>();
+        services.AddSingleton<OtpDispatch>().AddSingleton<OtpChallengeService>().AddSingleton<UserAccounts>();
+        services.AddSingleton<SessionService>().AddSingleton<OtpVerifier>();
+        services.AddHostedService<IdentitySecretsGuard>();
+        AddBearerAuthentication(services, accessTokens);
+        AddVerifyRateLimit(services, otpOptions);
+    }
+
+    public void MapEndpoints(IEndpointRouteBuilder app) => AuthEndpoints.Map(app);
+
+    private static T Bind<T>(IConfiguration configuration, string section) where T : new()
+    {
+        var options = new T();
+        configuration.GetSection(section).Bind(options);
+        return options;
+    }
+
+    /// <summary>
+    /// JWT access tokens (ADR-08). Every endpoint needs a signed-in user unless it opts out with
+    /// AllowAnonymous (03 §1.4 steps 5–6), so a new endpoint is never public by accident.
+    /// </summary>
+    private static void AddBearerAuthentication(IServiceCollection services, AccessTokens accessTokens)
+    {
+        services.AddAuthorization(authorization =>
+            authorization.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(bearer =>
+        {
+            bearer.MapInboundClaims = false;
+            bearer.TokenValidationParameters = accessTokens.ValidationParameters;
+            bearer.Events = new JwtBearerEvents
+            {
+                OnChallenge = async context =>
+                {
+                    context.HandleResponse();
+                    await Problems.Write(context.HttpContext,
+                        new Error(ErrorCodes.Unauthenticated, "Sign in to continue.", 401));
+                }
+            };
+        });
+    }
+
+    private static void AddVerifyRateLimit(IServiceCollection services, OtpOptions otpOptions) =>
+        services.Configure<RateLimiterOptions>(rateLimits => rateLimits.AddPolicy(OtpVerifyRateLimitPolicy,
+            context => RateLimitPartition.GetFixedWindowLimiter(
+                context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = otpOptions.VerifyRequestsPerIpPerMinute,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0
+                })));
+}
+
+/// <summary>Stops startup when local development secrets reach any other environment (ARC-08.2).</summary>
+public sealed class IdentitySecretsGuard(IHostEnvironment environment, SecurityOptions securityOptions,
+    SessionOptions sessionOptions) : IHostedService
+{
+    public Task StartAsync(CancellationToken cancellationToken)
+    {
+        SecretRules.EnsureNotLocalDevelopment(environment, securityOptions.OtpPepper, sessionOptions.SigningKey);
+        return Task.CompletedTask;
+    }
+
+    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }

@@ -6,6 +6,8 @@
     <PackageVersion Include="Dapper" Version="2.1.66" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.15" />
+    <!-- ST-010: JWT access tokens (ADR-08). Same patch line as the ASP.NET Core runtime. -->
+    <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
 
     <!-- Tests and coverage (100 % gate, Docs/delivery/backlog.md Definition of Done). -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
