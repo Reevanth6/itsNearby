@@ -130,6 +130,8 @@ jobs:
       - run: flutter pub get
       # Private-repo runners have 2 vCPUs; a full google_apis API-34 image never finished booting
       # in 10 min (PR #3). The headless Automated Test Device image boots in a fraction of that.
+      # API 30 (Android 11): a proven aosp_atd x86_64 image that matches the NFR-04.1 low-end device.
+      # -verbose is temporary for boot diagnosis; drop it once the job is reliably green.
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 30
