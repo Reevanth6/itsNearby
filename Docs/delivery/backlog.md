@@ -12,7 +12,7 @@ Last updated: 2026-11-29
 
 | Release | Target | Stories | Done | In progress | Pending |
 |---|---|---|---|---|---|
-| R0 MVP (web + Android) | 2027-01-01 | 46 | 0 | 4 (3 in test, 1 in review) | 42 |
+| R0 MVP (web + Android) | 2027-01-01 | 46 | 0 | 5 (3 in test, 2 in review) | 41 |
 | R1 | Jan 2027 | 7 | 0 | 0 | 7 |
 | R2 | Feb 2027 | 5 | 0 | 0 | 5 |
 | R3 | Mar 2027 | 5 | 0 | 0 | 5 |
@@ -41,7 +41,7 @@ Last updated: 2026-11-29
 |---|---|---|---|---|---|---|
 | ST-001 | Backend compiles on .NET 10. Unit and architecture tests pass. Coverage tooling with the 100 % gate | ARC-08.3, ADR-03 | IN_TEST | st-001-backend-build, PR #1 | 101 tests pass in CI (35 unit, 18 API, 21 architecture, 27 integration on PostGIS). Coverage **100 %**: 372/372 lines, 62/62 branches | Fixed: vulnerable Microsoft.OpenApi 2.0.0 (patch 10.0.15); correlation id lost on 500s; rate limits moved to config. Docker blocked locally (WSL2) |
 | ST-002 | Local stack: `docker compose up`; migrations 0001–0006 apply cleanly; `/health/live` and `/health/ready` | ARC-09.3, ADR-11 | IN_REVIEW | st-002-local-stack, PR #4 | `infra/scripts/local-stack-smoke.sh`, 13 checks, pass locally and run in CI job `local-stack`: cold start with no API crash-restart → 6 migrations applied once; live 200; ready 200, 503 with DB down (API stays up), recovers; worker survives; object storage healthy, S3 round trip, unsigned → 403 | Fixed: Postgres healthcheck passed before TCP was open on first start (API crashed migrating); GSS probe log noise. MinIO image no longer published: replaced by SeaweedFS 4.53 (ADR-15), checked in the smoke test (S3 round trip, unsigned → 403) |
-| ST-003 | Integration test harness (Testcontainers PostGIS) and k6 perf harness with history and compare script | 05 §3, developer perf reference | TODO | | | |
+| ST-003 | Integration test harness (Testcontainers PostGIS) and k6 perf harness with history and compare script | 05 §3, developer perf reference | IN_REVIEW | st-003-perf-harness | Perf: `perf/` with k6 2.4.0 (Docker image, nothing installed) scenarios `localities` and `categories`, run records in `perf/history`, gate `perf/lib/gate.mjs` (NFR target, > 10 % vs median of last 5 comparable runs, error rate > 1 %), `TRENDS.md`; 43 `node:test` specs, coverage **100 %** lines/branches/functions; CI job `perf`. Testcontainers PostGIS harness: delivered in ST-001 (`IntegrationTests` on `postgis/postgis:16-3.4`: 27 tests in ST-001, 28 with the BUG-002 regression test) | First real run found BUG-002 (categories 500 after a fresh migrate) and a gate gap (100 % errors only warned; now fails). `search`, `suggestions`, `branch_profile` scripts come with ST-032/033/040; 5-lakh dataset and peak/soak profiles with ST-034 |
 | ST-004 | Web builds (Next.js), lint, Vitest with coverage gate, Playwright E2E harness | ARC-08.3 | IN_TEST | st-004-web-build, PR #2 | 37 unit/component tests, coverage **100 %** (lines 47/47, branches 20/20, functions 17/17); 6 Playwright E2E × desktop + mobile pass in CI | Next 15.1.6 → 15.5.29 and React 19.0 → 19.3.1 (security); PostCSS advisories fixed by override; BUG-001 fixed |
 | ST-005 | Android app builds (Flutter): analyzer, widget tests with coverage gate, integration_test harness | ARC-08.3 | IN_TEST | st-005-mobile-build, PR #3 (merged) | 30 widget/unit tests, coverage **100 %** (lines 91/91, branches 36/36); debug + release APK builds; on-device smoke `integration_test/app_smoke_test.dart` passes on an ATD API-30 emulator in CI (run 46236707691, boot 30 s) | Emulator fix: runner disk was full ("Not enough space to create userdata partition"), so the job frees unused toolchains and caps the AVD disk at 4 GB. Follow-up: add ATD API 33 (matrix or nightly) when notifications land (Android 13+ permission rules). Flutter 3.50 `material_ui`/`cupertino_ui` split; Riverpod 3 Notifiers; android/ios projects generated; all UI strings EN+KN via ARB. App id `app.itsnearby.itsnearby` is a placeholder until the domain is final |
 | ST-006 | CI green on GitHub Actions for all jobs, with coverage and perf gates; branch protection on `main` | ARC-08.3 | TODO | | | Branch protection dropped for now (DEC-001: free private repo; rule = never merge on red). Architect follow-ups: pin actions (incl. android-emulator-runner) to commit SHAs; set artifact retention; move off Node-20 actions (checkout@v4, setup-java@v4); cache the AVD |
@@ -72,7 +72,7 @@ Last updated: 2026-11-29
 | ST-031 | Query understanding: normalise, Kannada/transliteration, synonyms, filler/compound, location-in-query | 07 SQ-1..9, SRCH-02/03 | TODO | | | |
 | ST-032 | `GET /v1/search`: probe-then-rank, radius ladder, ranking weights, coverage specificity, keyset pagination, guest/signed-in depth caps, caches | SRCH-01..08, 07 SR-1..7, 01 §3.6–3.7 | TODO | | | |
 | ST-033 | Suggestions as you type, recent searches, "Did you mean", zero-result log with admin report | SRCH-X3/X4, idea 5 | TODO | | | |
-| ST-034 | Perf dataset (5 lakh offers), perf baseline and gates; relevance corpus ≥ 90 % | NFR-01, NFR-05, 05 §9 | TODO | | | |
+| ST-034 | Perf dataset (5 lakh offers), perf baseline and gates; relevance corpus ≥ 90 % | NFR-01, NFR-05, 05 §9 | TODO | | | Follow-ups from ST-003 review: an owner-approved, traceable way to accept a deliberate p95 increase (e.g. `--accept-regression` with a required note; failed runs never join the baseline today); nightly `baseline` job on a stable environment with history kept between runs; Production-like config for staging numbers; dataset band beyond `searchDocuments`; EXPLAIN capture with ST-032 |
 | ST-035 | Web results page: list only, lazy loading, filters, sort, notices | SCR-WC-02, SCR-MC-05 | TODO | | | |
 | ST-036 | Android results: list, infinite scroll, offline last results | SCR-MC-05, OD-13 | TODO | | | |
 
@@ -139,6 +139,7 @@ Last updated: 2026-11-29
 
 | Date | Change |
 |---|---|
+| 2026-11-29 | ST-003 built (perf harness). BUG-002 found and fixed (PR #5) |
 | 2026-11-29 | ST-002 unblocked (Docker running) and built. ST-005 corrected: on-device smoke had not passed in CI. DEC-001: no branch protection for now |
 | 2026-11-28 | Backlog created. R0 = web + Android; iOS in R1. Ideas 1–7 added as stories (ST-033, ST-042, ST-043, ST-062, ST-063, ST-071, ST-083) |
 

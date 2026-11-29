@@ -1,0 +1,14 @@
+{
+  "$comment": "Regression gate settings (developer performance-testing reference). Provisional: tune with history. p95 targets are NFR-01/02/13.",
+  "p95TargetMs": {
+    "search": 500,
+    "suggestions": 150,
+    "default": 300
+  },
+  "regressionFailPercent": 10,
+  "regressionWarnPercent": 5,
+  "improvementPercent": 10,
+  "errorRateWarn": 0.005,
+  "errorRateFail": 0.01,
+  "comparableRunCount": 5
+}

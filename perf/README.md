@@ -1,0 +1,86 @@
+# Performance harness (ST-003)
+
+This harness load-tests the API with [k6](https://k6.io/) and keeps a history of every recorded run, so a search slowdown (or speed-up) shows up over time. It covers NFR-01/02/13, and the method is in `Skill/developer/references/performance-testing.md`.
+
+## Run it locally
+
+Requires Docker Desktop (running) and Node 24+. k6 runs from the pinned `grafana/k6:2.4.0` image, so there's nothing to install.
+
+```bash
+bash perf/run.sh localities categories                  # smoke profile: 5 VUs × 1 min each
+bash perf/run.sh localities --profile baseline          # nightly shape: 50 req/s for 10 min
+bash perf/run.sh localities --note "new trigram index"  # the note goes into TRENDS.md
+```
+
+`run.sh` does the following:
+1. Starts the compose stack with `perf/compose.perf.yml`. That file raises the guest per-IP rate limit, because all load comes from one IP. The limiter stays on, so its cost is still measured.
+2. Runs each scenario in a k6 container on the compose network.
+3. Writes a run record to `history/<scenario>/<date>_<sha>.json`.
+4. Gates the run and adds a row to `history/TRENDS.md`.
+
+It exits non-zero when any scenario fails.
+
+**Committing results:**
+1. Commit the code change.
+2. Run perf. The sha is now clean.
+3. Commit `perf/history` as a follow-up commit on the same PR.
+
+A run gets a `-dirty` sha when `backend/`, `infra/` or `perf/` has uncommitted changes. That covers scripts, `gate.json` and gate code, but not `perf/history`, `perf/out` or docs. A `-dirty` run is never mistaken for a commit's result, and it never joins a baseline. Failed runs never join a baseline either. Otherwise re-running a regression over a few days would pull the median up until the gate passed.
+
+**Accepting a deliberate slowdown:** this isn't supported yet. Say a needed change makes p95 12 % slower but still within the NFR target. Every later run then fails against the old median. Until an owner-approved, traceable way to accept it exists (follow-up in ST-034), raise it with the product owner and record the decision in `Docs/decision-log.md`. Never hand-edit history JSON.
+
+## The gate (`gate.json`, provisional)
+
+| Rule | Result |
+|---|---|
+| p95 over the NFR target (search 500 ms, suggestions 150 ms, other APIs 300 ms) | **fail** |
+| p95 more than 10 % worse than the median of the last 5 comparable runs | **fail** |
+| Error rate over 1 % (failed requests are fast, so their latency would mislead) | **fail** |
+| p95 5–10 % worse, or error rate over 0.5 % | warn |
+| p95 more than 10 % better | improved (note the cause in TRENDS.md) |
+
+Runs are comparable only if all of these match:
+- scenario;
+- profile;
+- environment (`PERF_ENVIRONMENT`: `local` by default, `ci-github` in CI);
+- search engine;
+- dataset size band (order of magnitude of `searchDocuments`).
+
+The first run in a series has no baseline and is checked against the NFR targets only.
+
+## Scenarios
+
+| Scenario | Endpoint | Query mix | Target |
+|---|---|---|---|
+| `localities` | `GET /v1/localities?q=` (API-20.7) | English, Kannada script, typos | p95 ≤ 300 ms |
+| `categories` | `GET /v1/categories?lang=` (API-20.6) | `en`, `kn` | p95 ≤ 300 ms |
+
+Each request is tagged with its query kind, so the record has a p95 for each kind (`byQueryKind`).
+
+**Still to come:**
+- `search.js` with the full query mix (ST-032);
+- `suggestions.js` (ST-033);
+- `branch_profile.js` (ST-040);
+- the 5-lakh-offer perf dataset with the `peak` and `soak` profiles (ST-034).
+
+## Layout
+
+```
+perf/
+├─ run.sh               run scenarios against the compose stack, record and gate each run
+├─ record.mjs           entry point: k6 summary → history record → gate → TRENDS.md row
+├─ gate.json            gate thresholds (provisional)
+├─ compose.perf.yml     perf-only compose override (rate limit)
+├─ k6/                  scenarios and shared profiles/summary writer
+├─ lib/                 record, gate and history logic (100 % covered)
+├─ test/                node:test specs (`npm run test:coverage` in perf/)
+└─ history/             committed run records and TRENDS.md
+```
+
+## Tests
+
+```bash
+cd perf && npm run test:coverage   # node:test, fails below 100 % lines/branches/functions
+```
+
+Exclusions are listed in [coverage-exclusions.md](coverage-exclusions.md).

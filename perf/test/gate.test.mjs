@@ -1,0 +1,214 @@
+// Regression gate rules (developer performance-testing reference: Gate; NFR-01/02/13).
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  baselineRuns,
+  datasetSizeBand,
+  evaluateRun,
+  formatPercent,
+  isBaselineCandidate,
+  isComparable,
+  median,
+  p95TargetFor,
+  trendsRow,
+  Verdict,
+} from "../lib/gate.mjs";
+import { gate, historyWithP95, runRecord } from "./fixtures.mjs";
+
+describe("median", () => {
+  it("takes the middle value of an odd-length list", () =>
+    assert.equal(median([300, 100, 200]), 200));
+  it("averages the two middle values of an even-length list", () =>
+    assert.equal(median([400, 100, 300, 200]), 250));
+});
+
+describe("datasetSizeBand", () => {
+  it("puts an empty dataset in band 0", () =>
+    assert.equal(datasetSizeBand({ searchDocuments: 0 }), 0));
+  it("bands by order of magnitude", () => {
+    assert.equal(datasetSizeBand({ searchDocuments: 20_000 }), 5);
+    assert.equal(datasetSizeBand({ searchDocuments: 99_999 }), 5);
+    assert.equal(datasetSizeBand({ searchDocuments: 20_000_000 }), 8);
+  });
+});
+
+describe("isComparable", () => {
+  it("accepts a run with the same scenario, profile, environment, engine and dataset band", () => {
+    assert.equal(isComparable(runRecord(), runRecord({ dataset: { searchDocuments: 0 } })), true);
+  });
+  for (const [field, value] of [
+    ["scenario", "categories"],
+    ["profile", "baseline"],
+    ["environment", "ci-github"],
+    ["searchEngine", "opensearch"],
+    ["dataset", { searchDocuments: 2_000_000 }],
+  ]) {
+    it(`rejects a run with a different ${field}`, () => {
+      assert.equal(isComparable(runRecord(), runRecord({ [field]: value })), false);
+    });
+  }
+});
+
+describe("p95TargetFor", () => {
+  it("uses the scenario's own NFR target", () => assert.equal(p95TargetFor("search", gate), 500));
+  it("falls back to the default API target", () =>
+    assert.equal(p95TargetFor("localities", gate), 300));
+});
+
+describe("baselineRuns (NFR-01/02: regression baseline)", () => {
+  it("keeps only the last 5 earlier comparable runs, oldest first", () => {
+    const history = [
+      ...historyWithP95([10, 20, 30, 40, 50, 60]).reverse(),
+      runRecord({ date: "2026-12-11T02:00:00.000Z", gitSha: "later" }),
+      runRecord({ date: "2026-12-09T02:00:00.000Z", environment: "ci-github" }),
+    ];
+    const baseline = baselineRuns(runRecord(), history, gate);
+    assert.deepEqual(
+      baseline.map((previousRun) => previousRun.latencyMs.p95),
+      [20, 30, 40, 50, 60],
+    );
+  });
+
+  it("leaves out failed runs, so a repeated regression never becomes the median", () => {
+    const history = historyWithP95([100, 115, 115, 115]).map((previousRun, index) =>
+      index === 0 ? previousRun : { ...previousRun, verdict: Verdict.fail },
+    );
+    const baseline = baselineRuns(runRecord(), history, gate);
+    assert.deepEqual(
+      baseline.map((previousRun) => previousRun.latencyMs.p95),
+      [100],
+    );
+  });
+
+  it("leaves out runs of uncommitted code", () => {
+    const history = [
+      ...historyWithP95([100]),
+      runRecord({ date: "2026-12-05T02:00:00.000Z", gitSha: "abc1234-dirty" }),
+    ];
+    assert.deepEqual(
+      baselineRuns(runRecord(), history, gate).map((previousRun) => previousRun.gitSha),
+      ["sha0"],
+    );
+  });
+});
+
+describe("isBaselineCandidate (NFR-01/02)", () => {
+  it("accepts ok, warn and improved runs, and older records with no verdict", () => {
+    for (const verdict of [Verdict.ok, Verdict.warn, Verdict.improved, undefined]) {
+      assert.equal(isBaselineCandidate(runRecord({ verdict })), true);
+    }
+  });
+});
+
+describe("evaluateRun", () => {
+  it("passes a first run under the target with no baseline", () => {
+    const evaluation = evaluateRun(runRecord(), [], gate);
+    assert.equal(evaluation.verdict, Verdict.ok);
+    assert.equal(evaluation.baselineMedianP95Ms, null);
+    assert.equal(evaluation.changePercent, null);
+    assert.equal(evaluation.p95TargetMs, 300);
+    assert.deepEqual(evaluation.reasons, []);
+  });
+
+  it("fails when p95 is over the NFR target, even with no baseline", () => {
+    const evaluation = evaluateRun(
+      runRecord({ latencyMs: { p50: 100, p95: 301, p99: 400 } }),
+      [],
+      gate,
+    );
+    assert.equal(evaluation.verdict, Verdict.fail);
+    assert.match(evaluation.reasons[0], /p95 301 ms is over the 300 ms target/);
+  });
+
+  it("fails when p95 regresses more than 10 % against the rolling median", () => {
+    const evaluation = evaluateRun(
+      runRecord({ latencyMs: { p50: 4, p95: 111, p99: 150 } }),
+      historyWithP95([100]),
+      gate,
+    );
+    assert.equal(evaluation.verdict, Verdict.fail);
+    assert.equal(evaluation.baselineMedianP95Ms, 100);
+    assert.match(evaluation.reasons[0], /regressed \+11\.0% against the median of 1 runs/);
+  });
+
+  it("warns when p95 is 5–10 % worse", () => {
+    const evaluation = evaluateRun(
+      runRecord({ latencyMs: { p50: 4, p95: 107, p99: 150 } }),
+      historyWithP95([100]),
+      gate,
+    );
+    assert.equal(evaluation.verdict, Verdict.warn);
+    assert.match(evaluation.reasons[0], /\+7\.0% worse/);
+  });
+
+  it("does not warn at exactly 5 % worse", () => {
+    const evaluation = evaluateRun(
+      runRecord({ latencyMs: { p50: 4, p95: 105, p99: 150 } }),
+      historyWithP95([100]),
+      gate,
+    );
+    assert.equal(evaluation.verdict, Verdict.ok);
+  });
+
+  it("warns when the error rate is over 0.5 %", () => {
+    const evaluation = evaluateRun(runRecord({ errorRate: 0.006 }), [], gate);
+    assert.equal(evaluation.verdict, Verdict.warn);
+    assert.match(evaluation.reasons[0], /error rate 0\.60% is high/);
+  });
+
+  it("fails when the error rate is over 1 %, however fast the requests were", () => {
+    // Found in the first real run: every request failed (BUG-002) and the gate only warned.
+    const evaluation = evaluateRun(runRecord({ errorRate: 1 }), [], gate);
+    assert.equal(evaluation.verdict, Verdict.fail);
+    assert.match(evaluation.reasons[0], /error rate 100\.00% is over 1%/);
+  });
+
+  it("marks an improvement of more than 10 %", () => {
+    const evaluation = evaluateRun(
+      runRecord({ latencyMs: { p50: 4, p95: 80, p99: 150 } }),
+      historyWithP95([100]),
+      gate,
+    );
+    assert.equal(evaluation.verdict, Verdict.improved);
+    assert.equal(evaluation.changePercent, -20);
+  });
+
+  it("reports a failure ahead of a warning", () => {
+    const run = runRecord({ errorRate: 0.006, latencyMs: { p50: 4, p95: 350, p99: 400 } });
+    const evaluation = evaluateRun(run, [], gate);
+    assert.equal(evaluation.verdict, Verdict.fail);
+    assert.deepEqual(evaluation.reasons, [
+      "p95 350 ms is over the 300 ms target",
+      "error rate 0.60% is high",
+    ]);
+  });
+});
+
+describe("formatPercent", () => {
+  it("signs regressions with +", () => assert.equal(formatPercent(3.456), "+3.5%"));
+  it("keeps the minus sign for improvements", () => assert.equal(formatPercent(-12), "-12.0%"));
+  it("shows no sign for no change", () => assert.equal(formatPercent(0), "0.0%"));
+});
+
+describe("trendsRow", () => {
+  it("shows 'no baseline' and the reasons when there is no history and no note", () => {
+    const run = runRecord({ latencyMs: { p50: 100, p95: 301, p99: 400 } });
+    const row = trendsRow(run, evaluateRun(run, [], gate), "");
+    assert.equal(
+      row,
+      "| 2026-12-10 | abc1234 | localities | smoke @ local | postgres " +
+        "| p95 301 (no baseline) | fail | " +
+        "p95 301 ms is over the 300 ms target |",
+    );
+  });
+
+  it("shows the baseline median, the change and the note", () => {
+    const run = runRecord({ latencyMs: { p50: 4, p95: 103, p99: 150 } });
+    const row = trendsRow(run, evaluateRun(run, historyWithP95([100]), gate), "new index");
+    assert.equal(
+      row,
+      "| 2026-12-10 | abc1234 | localities | smoke @ local | postgres " +
+        "| p95 103 (median 100, +3.0%) | ok | new index |",
+    );
+  });
+});

@@ -108,7 +108,7 @@ Targets (NFR-01/02/13): search p95 ≤ 500 ms, other APIs p95 ≤ 300 ms, sugges
 
 1. Scripts live in `perf/k6/` (`search.js`, `suggestions.js`, `branch_profile.js`, `offer_update.js`). Run them against the seeded perf dataset (`perf/data/`) on a fixed environment profile.
 2. Each run writes a JSON summary to `perf/history/<scenario>/<YYYY-MM-DD>_<gitsha>.json`, with p50/p95/p99, RPS, error rate, dataset size, environment and the `search.engine` value.
-3. `perf/compare.mjs` compares the run with the **rolling median of the last 5 runs**. It **fails** on a p95 regression > 10 % (provisional threshold) or a breach of an absolute NFR target. It appends a row to `perf/history/TRENDS.md`.
+3. `perf/run.sh` (via `perf/record.mjs` and `perf/lib/gate.mjs`) compares the run with the **rolling median of the last 5 comparable runs**, leaving out failed and `-dirty` runs. It **fails** on a p95 regression > 10 %, a breach of an absolute NFR target, or an error rate > 1 % (thresholds in `perf/gate.json`, provisional). It adds a row to `perf/history/TRENDS.md`.
 4. Run it on every change to the Search module, search SQL/indexes, ranking or taxonomy synonyms, and nightly in CI. Commit the history file with the PR.
 5. In the PR description, state the result: "search p95 412 ms (median 398 ms, +3.5 %)".
 

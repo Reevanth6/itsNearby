@@ -6,20 +6,27 @@ Goal: every search-affecting change and every nightly build produces a comparabl
 
 ```
 perf/
+├─ run.sh                  run scenarios against the compose stack; record and gate each run
+├─ record.mjs              k6 summary → history record → gate → TRENDS.md row (logic in lib/)
+├─ gate.json               gate thresholds and p95 targets (provisional; k6 thresholds read it too)
+├─ compose.perf.yml        perf-only compose override (guest per-IP rate limit raised)
 ├─ k6/
-│  ├─ search.js            GET /v1/search: mixed query mix (below)
-│  ├─ suggestions.js       GET /v1/search/suggestions
-│  ├─ branch_profile.js    GET /v1/branches/{id}
-│  └─ offer_update.js      authenticated write path (NFR-02.2)
-├─ data/
-│  ├─ queries.csv          query mix: text, lang, lat, lon, radiusKm, expected_kind
-│  └─ seed.sql             perf dataset (or a generator script); size recorded in each run
+│  ├─ localities.js        GET /v1/localities (built, ST-003)
+│  ├─ categories.js        GET /v1/categories (built, ST-003)
+│  ├─ search.js            GET /v1/search: mixed query mix (below) (ST-032)
+│  ├─ suggestions.js       GET /v1/search/suggestions (ST-033)
+│  ├─ branch_profile.js    GET /v1/branches/{id} (ST-040)
+│  ├─ offer_update.js      authenticated write path (NFR-02.2)
+│  └─ lib/                 profiles and summary writer
+├─ data/                   perf dataset generator and query mix (ST-034)
+├─ lib/  test/             gate, records, history: node:test, 100 % covered
 ├─ history/
 │  ├─ search/2026-12-01_ab12cd3.json
 │  └─ TRENDS.md            one table row per run, newest first
-├─ compare.mjs             regression gate
 └─ README.md               how to run locally and in CI
 ```
+
+k6 runs from the pinned `grafana/k6` Docker image on the compose network; nothing is installed locally.
 
 ## Query mix for `search.js` (keep stable; changing it starts a new series)
 
@@ -59,11 +66,13 @@ Origins are sampled from the priority neighbourhoods (OD-02). 20 % of requests u
 
 Only compare runs with the same `profile`, `environment`, dataset size band and `searchEngine`.
 
-## Gate (`compare.mjs`), provisional thresholds
+## Gate (`perf/lib/gate.mjs`, thresholds in `perf/gate.json`), provisional
 
 - **Fail** if p95 > the NFR target (search 500 ms, API 300 ms, suggestions 150 ms).
 - **Fail** if p95 regresses > 10 % against the median of the last 5 comparable runs.
-- **Warn** if 5–10 % worse, or error rate > 0.5 %.
+- **Fail** if the error rate is > 1 %. Failed requests are fast, so their latency would mislead.
+- The baseline never includes failed runs or `-dirty` runs (uncommitted code). The first run of a series has no baseline and is checked against the NFR targets and the error rate only.
+- **Warn** if 5–10 % worse, or the error rate is > 0.5 % (up to 1 %).
 - **Celebrate** an improvement > 10 %. Note what caused it in `TRENDS.md`.
 
 ## TRENDS.md row

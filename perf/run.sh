@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# Runs k6 scenarios against the local compose stack and records each run in perf/history (ST-003).
+# Usage: perf/run.sh <scenario>... [--profile smoke|baseline] [--note "text"]
+#   scenarios: localities, categories (search, suggestions, branch_profile arrive with ST-032/033/040)
+# Env: PERF_ENVIRONMENT (default "local"; CI sets "ci-github") names the machine profile, since only
+#      runs on the same environment are compared.
+set -euo pipefail
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+compose=(docker compose -f "$repo_root/infra/docker-compose.yml" -f "$repo_root/perf/compose.perf.yml" --profile app)
+k6_image="grafana/k6:2.4.0"
+compose_network="itsnearby_default"
+api_base_url_in_network="http://api:8080"
+api_base_url_on_host="http://localhost:5080"
+ready_timeout_seconds=180
+perf_environment="${PERF_ENVIRONMENT:-local}"
+
+profile="smoke"
+note=""
+scenarios=()
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --profile) profile="$2"; shift 2 ;;
+    --note) note="$2"; shift 2 ;;
+    *) scenarios+=("$1"); shift ;;
+  esac
+done
+if [[ ${#scenarios[@]} -eq 0 ]]; then
+  echo "Usage: perf/run.sh <scenario>... [--profile smoke|baseline] [--note \"text\"]" >&2
+  exit 2
+fi
+
+# Docker on Windows (Git Bash) needs a Windows-style path for the bind mount.
+host_perf_directory="$repo_root/perf"
+if command -v cygpath >/dev/null; then host_perf_directory="$(cygpath -m "$host_perf_directory")"; fi
+
+wait_for_ready_api() {
+  local waited_seconds=0
+  until [[ "$(curl -s "$api_base_url_on_host/health/ready" || true)" == *'"ready"'* ]]; do
+    if [[ "$waited_seconds" -ge "$ready_timeout_seconds" ]]; then
+      echo "API not ready after ${ready_timeout_seconds}s" >&2
+      return 1
+    fi
+    sleep 2
+    waited_seconds=$((waited_seconds + 2))
+  done
+}
+
+count_rows() {
+  local table="$1" table_exists
+  table_exists="$("${compose[@]}" exec -T postgres psql -U itsnearby -d itsnearby -tAc "SELECT to_regclass('$table') IS NOT NULL")"
+  if [[ "$table_exists" != t ]]; then echo 0; return; fi
+  "${compose[@]}" exec -T postgres psql -U itsnearby -d itsnearby -tAc "SELECT count(*) FROM $table"
+}
+
+dataset_json() {
+  printf '{"searchDocuments":%s,"offers":%s,"categories":%s,"localities":%s}' \
+    "$(count_rows search.search_documents)" "$(count_rows catalog.offers)" \
+    "$(count_rows taxonomy.categories)" "$(count_rows taxonomy.localities)"
+}
+
+# Records from uncommitted code are marked, so they are not mistaken for a commit's result and never
+# join a baseline. Anything that changes what is measured or how it is judged counts: the API, the
+# stack, and all of perf/ (scripts, gate.json, gate code) except its output and docs.
+dirty_relevant_paths=(backend infra perf ":(exclude)perf/history" ":(exclude)perf/out" ":(exclude)perf/*.md")
+git_sha="$(git -C "$repo_root" rev-parse --short HEAD)"
+if [[ -n "$(git -C "$repo_root" status --porcelain -- "${dirty_relevant_paths[@]}")" ]]; then
+  git_sha="$git_sha-dirty"
+fi
+
+echo "Starting the stack with perf settings (perf/compose.perf.yml)..."
+"${compose[@]}" up -d --build --quiet-pull
+wait_for_ready_api
+dataset="$(dataset_json)"
+mkdir -p "$repo_root/perf/out"
+# The k6 image runs as a non-root user (uid 12345); on Linux it can't write to a runner-owned 755 directory.
+chmod a+rwx "$repo_root/perf/out"
+
+failed_scenarios=()
+for scenario in "${scenarios[@]}"; do
+  echo "== $scenario ($profile @ $perf_environment, dataset $dataset)"
+  rm -f "$repo_root/perf/out/$scenario.json"
+  k6_exit_code=0
+  MSYS_NO_PATHCONV=1 docker run --rm --network "$compose_network" -v "$host_perf_directory:/perf" \
+    -e BASE_URL="$api_base_url_in_network" -e PERF_PROFILE="$profile" \
+    "$k6_image" run --quiet "/perf/k6/$scenario.js" || k6_exit_code=$?
+
+  gate_exit_code=0
+  node "$repo_root/perf/record.mjs" --summary "$repo_root/perf/out/$scenario.json" --scenario "$scenario" \
+    --profile "$profile" --environment "$perf_environment" --git-sha "$git_sha" --dataset "$dataset" \
+    --note "$note" --history-dir "$repo_root/perf/history" --gate "$repo_root/perf/gate.json" || gate_exit_code=$?
+
+  # k6 exits 99 when a threshold is crossed; the gate also fails on NFR breach or > 10 % regression.
+  if [[ "$k6_exit_code" -ne 0 || "$gate_exit_code" -ne 0 ]]; then failed_scenarios+=("$scenario"); fi
+done
+
+if [[ ${#failed_scenarios[@]} -gt 0 ]]; then
+  echo "Perf gate FAILED: ${failed_scenarios[*]}" >&2
+  exit 1
+fi
+echo "Perf gate passed: ${scenarios[*]}"
