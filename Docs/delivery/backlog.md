@@ -12,7 +12,7 @@ Last updated: 2026-11-29
 
 | Release | Target | Stories | Done | In progress | Pending |
 |---|---|---|---|---|---|
-| R0 MVP (web + Android) | 2027-01-01 | 46 | 0 | 6 (5 in test, 1 in review) | 40 |
+| R0 MVP (web + Android) | 2027-01-01 | 46 | 0 | 7 (6 in test, 1 in review) | 39 |
 | R1 | Jan 2027 | 7 | 0 | 0 | 7 |
 | R2 | Feb 2027 | 5 | 0 | 0 | 5 |
 | R3 | Mar 2027 | 5 | 0 | 0 | 5 |
@@ -44,13 +44,13 @@ Last updated: 2026-11-29
 | ST-003 | Integration test harness (Testcontainers PostGIS) and k6 perf harness with history and compare script | 05 §3, developer perf reference | IN_TEST | st-003-perf-harness, PR #6 (merged) | Perf: `perf/` with k6 2.4.0 (Docker image, nothing installed) scenarios `localities` and `categories`, run records in `perf/history`, gate `perf/lib/gate.mjs` (NFR target, > 10 % vs median of last 5 comparable runs, error rate > 1 %), `TRENDS.md`; 43 `node:test` specs, coverage **100 %** lines/branches/functions; CI job `perf`. Testcontainers PostGIS harness: delivered in ST-001 (`IntegrationTests` on `postgis/postgis:16-3.4`: 27 tests in ST-001, 28 with the BUG-002 regression test) | First real run found BUG-002 (categories 500 after a fresh migrate) and a gate gap (100 % errors only warned; now fails). `search`, `suggestions`, `branch_profile` scripts come with ST-032/033/040; 5-lakh dataset and peak/soak profiles with ST-034 |
 | ST-004 | Web builds (Next.js), lint, Vitest with coverage gate, Playwright E2E harness | ARC-08.3 | IN_TEST | st-004-web-build, PR #2 | 37 unit/component tests, coverage **100 %** (lines 47/47, branches 20/20, functions 17/17); 6 Playwright E2E × desktop + mobile pass in CI | Next 15.1.6 → 15.5.29 and React 19.0 → 19.3.1 (security); PostCSS advisories fixed by override; BUG-001 fixed |
 | ST-005 | Android app builds (Flutter): analyzer, widget tests with coverage gate, integration_test harness | ARC-08.3 | IN_TEST | st-005-mobile-build, PR #3 (merged) | 30 widget/unit tests, coverage **100 %** (lines 91/91, branches 36/36); debug + release APK builds; on-device smoke `integration_test/app_smoke_test.dart` passes on an ATD API-30 emulator in CI (run 46236707691, boot 30 s) | Emulator fix: runner disk was full ("Not enough space to create userdata partition"), so the job frees unused toolchains and caps the AVD disk at 4 GB. Follow-up: add ATD API 33 (matrix or nightly) when notifications land (Android 13+ permission rules). Flutter 3.50 `material_ui`/`cupertino_ui` split; Riverpod 3 Notifiers; android/ios projects generated; all UI strings EN+KN via ARB. App id `app.itsnearby.itsnearby` is a placeholder until the domain is final |
-| ST-006 | CI green on GitHub Actions for all jobs, with coverage and perf gates; branch protection on `main` | ARC-08.3 | IN_REVIEW | st-006-ci-hardening | All 7 jobs green on `main` since PR #3 (backend, migrations, local-stack, perf, web, mobile, mobile-device); 100 % coverage gates in backend, web, mobile and perf; perf gate on NFR targets. All 20 action references pinned to commit SHAs (releases ≥ 14 days old), all on Node 24; `permissions: contents: read`; superseded PR runs cancelled; artifacts kept 14 days; Dependabot (actions, 14-day cooldown, weekly grouped PR); emulator `-verbose` removed | Branch protection not enabled (DEC-001; DEC-002: repo public for now, owner still declines protection). Not done, by choice: AVD snapshot cache (emulator boots in ~30 s, so the saving is small); `paths:` filters for the perf job (public repo: Actions minutes are free) |
+| ST-006 | CI green on GitHub Actions for all jobs, with coverage and perf gates; branch protection on `main` | ARC-08.3 | IN_TEST | st-006-ci-hardening, PR #7 (merged) | All 7 jobs green on `main` since PR #3 (backend, migrations, local-stack, perf, web, mobile, mobile-device); 100 % coverage gates in backend, web, mobile and perf; perf gate on NFR targets. All 20 action references pinned to commit SHAs (releases ≥ 14 days old), all on Node 24; `permissions: contents: read`; superseded PR runs cancelled; artifacts kept 14 days; Dependabot (actions, 14-day cooldown, weekly grouped PR); emulator `-verbose` removed | Branch protection not enabled (DEC-001; DEC-002: repo public for now, owner still declines protection). Not done, by choice: AVD snapshot cache (emulator boots in ~30 s, so the saving is small); `paths:` filters for the perf job (public repo: Actions minutes are free) |
 
 ### Epic 1: Identity and accounts
 
 | ID | Story | Requirement refs | Status | Branch / PR | Tests / coverage | Notes |
 |---|---|---|---|---|---|---|
-| ST-010 | OTP challenge, resend, verify, refresh rotation, logout. Fake OTP sender. Attempt, resend and IP limits; lockout | ID-01, ID-02, API-10.1–10.5, DB-01.1 | TODO | | | Real SMS vendor waits for DLT (see Docs/guides/sms-otp-dlt.md) |
+| ST-010 | OTP challenge, resend, verify, refresh rotation, logout. Fake OTP sender. Attempt, resend and IP limits; lockout | ID-01, ID-02, API-10.1–10.5, DB-01.1 | IN_REVIEW | st-010-otp-auth | 29 unit + 33 integration tests (Testcontainers PostGIS, real HTTP): limits, replay, concurrency, brute-force lock, expiry, enumeration, rotation, family revoke, logout; backend coverage **100 %** (873/873 lines, 184/184 branches); no vulnerable packages | Migration 0007 (users, otp_challenges, sessions). Access token = JWT per ADR-08 (03 still says opaque: DEC-003, ST-086). Real SMS vendor waits for DLT (Docs/guides/sms-otp-dlt.md). Not in scope: web refresh cookie (ST-013), step-up (ST-012), daily OTP spend cap alert (ADR-07, ops) |
 | ST-011 | `/me`, profile, consents (incl. AGE_18_PLUS, policy versions), sessions list/revoke, deletion and export request | ID-02.0, ID-05, API-10.7–10.11 | TODO | | | |
 | ST-012 | Step-up OTP (5-minute grant) | API-10.6 | TODO | | | |
 | ST-013 | Web sign-in flow (EN/KN), "sign in to call" return-to-action | ADR-12, SCR-WC-* | TODO | | | |
@@ -139,6 +139,7 @@ Last updated: 2026-11-29
 
 | Date | Change |
 |---|---|
+| 2026-11-29 | ST-006 merged (PR #7) → IN_TEST. ST-010 built (OTP sign-in). DEC-003 |
 | 2026-11-29 | ST-002, ST-003 merged (PR #4, #6) → IN_TEST. ST-006 built (CI hardening). DEC-002: repo public for now |
 | 2026-11-29 | ST-003 built (perf harness). BUG-002 found and fixed (PR #5) |
 | 2026-11-29 | ST-002 unblocked (Docker running) and built. ST-005 corrected: on-device smoke had not passed in CI. DEC-001: no branch protection for now |

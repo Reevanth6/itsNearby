@@ -69,6 +69,8 @@ app.UseForwardedHeaders();
 app.UseMiddleware<CorrelationMiddleware>();
 app.UseExceptionHandler();
 app.UseRateLimiter();
+app.UseAuthentication(); // 03 §1.4 step 5: JWT access tokens (ADR-08), registered by the Identity module
+app.UseAuthorization();  // step 6
 
 app.MapOpenApi("/openapi/{documentName}.json");
 
