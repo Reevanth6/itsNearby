@@ -89,7 +89,7 @@ public static class AuthEndpoints
     }
 
     /// <summary>Our access tokens always carry both claims; a token without them is treated as signed out.</summary>
-    public static SignedInSession? SignedInOf(ClaimsPrincipal user) =>
+    private static SignedInSession? SignedInOf(ClaimsPrincipal user) =>
         Guid.TryParse(user.FindFirst(IdentityClaims.UserId)?.Value, out var userId)
         && Guid.TryParse(user.FindFirst(IdentityClaims.SessionId)?.Value, out var sessionId)
             ? new SignedInSession(userId, sessionId)

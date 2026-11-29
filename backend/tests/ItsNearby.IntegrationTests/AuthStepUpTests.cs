@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Dapper;
 using ItsNearby.Modules.Identity;
+using ItsNearby.Modules.Identity.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ItsNearby.IntegrationTests;
@@ -27,9 +28,8 @@ public sealed class AuthStepUpTests(PostgresFixture database)
         var grant = await AuthTestHost.ReadJsonAsync(response);
         Assert.Equal(host.Clock.UtcNow.AddMinutes(5), grant.GetProperty("expiresAt").GetDateTimeOffset());
         var token = grant.GetProperty("stepUpToken").GetString();
-        var stepUp = host.Services.GetRequiredService<StepUpService>();
-        Assert.True(await stepUp.ConsumeAsync(SessionOf(signedIn), Purpose, token, CancellationToken.None));
-        Assert.False(await stepUp.ConsumeAsync(SessionOf(signedIn), Purpose, token, CancellationToken.None));
+        Assert.True(await ConsumeAsync(host, signedIn, Purpose, token));
+        Assert.False(await ConsumeAsync(host, signedIn, Purpose, token));
     }
 
     [Fact]
@@ -39,14 +39,42 @@ public sealed class AuthStepUpTests(PostgresFixture database)
         var (phone, signedIn) = await SignInAsync(host);
         var token = await GrantAsync(host, phone, signedIn);
         var otherSession = (await SignInAsync(host, phone)).SignedIn;
-        var stepUp = host.Services.GetRequiredService<StepUpService>();
 
-        Assert.False(await stepUp.ConsumeAsync(SessionOf(signedIn), StepUpPurposes.OwnershipTransfer, token,
-            CancellationToken.None));
-        Assert.False(await stepUp.ConsumeAsync(SessionOf(otherSession), Purpose, token, CancellationToken.None));
-        Assert.False(await stepUp.ConsumeAsync(SessionOf(signedIn), Purpose, null, CancellationToken.None));
+        Assert.False(await ConsumeAsync(host, signedIn, StepUpPurposes.OwnershipTransfer, token));
+        Assert.False(await ConsumeAsync(host, otherSession, Purpose, token));
+        Assert.False(await ConsumeAsync(host, signedIn, Purpose, null));
         host.Clock.Advance(TimeSpan.FromMinutes(5));
-        Assert.False(await stepUp.ConsumeAsync(SessionOf(signedIn), Purpose, token, CancellationToken.None));
+        Assert.False(await ConsumeAsync(host, signedIn, Purpose, token));
+    }
+
+    [Fact]
+    public async Task A_grant_dies_with_its_session()
+    {
+        // Logout revokes the session; the 15-min JWT must not keep a grant usable (01 §1.3).
+        await using var host = new AuthTestHost(database);
+        var (phone, signedIn) = await SignInAsync(host);
+        var token = await GrantAsync(host, phone, signedIn);
+        Assert.Equal(HttpStatusCode.NoContent, (await host.LogoutAsync(AccessTokenOf(signedIn), null)).StatusCode);
+
+        Assert.False(await ConsumeAsync(host, signedIn, Purpose, token));
+    }
+
+    [Fact]
+    public async Task A_grant_cannot_be_spent_in_a_finished_transaction()
+    {
+        // A consumer bug must never silently spend (or lose) a grant.
+        await using var host = new AuthTestHost(database);
+        var (phone, signedIn) = await SignInAsync(host);
+        var token = await GrantAsync(host, phone, signedIn);
+        var grants = host.Services.GetRequiredService<IStepUpGrants>();
+        var sessionId = SessionOf(signedIn).SessionId;
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await using var committed = await connection.BeginTransactionAsync();
+        await committed.CommitAsync();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            grants.TryConsumeAsync(sessionId, Purpose, token, committed, CancellationToken.None));
+        Assert.True(await ConsumeAsync(host, signedIn, Purpose, token)); // still unspent
     }
 
     [Fact]
@@ -165,6 +193,17 @@ public sealed class AuthStepUpTests(PostgresFixture database)
             JsonContent.Create(new { challengeId = Guid.CreateVersion7(), code = "123456", purpose = Purpose }));
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    /// <summary>Spends a grant the way a consuming module does: through the contract, in its own transaction.</summary>
+    private async Task<bool> ConsumeAsync(AuthTestHost host, JsonElement signedIn, string purpose, string? token)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        var isConsumed = await host.Services.GetRequiredService<IStepUpGrants>().TryConsumeAsync(
+            SessionOf(signedIn).SessionId, purpose, token, transaction, CancellationToken.None);
+        await transaction.CommitAsync();
+        return isConsumed;
     }
 
     private static async Task<(string Phone, JsonElement SignedIn)> SignInAsync(AuthTestHost host, string? phone = null)

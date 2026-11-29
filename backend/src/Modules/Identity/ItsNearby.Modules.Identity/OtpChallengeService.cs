@@ -78,7 +78,7 @@ public sealed class OtpChallengeService(
         ValidChallengeRequest valid, SignedInSession? caller, CancellationToken ct)
     {
         if (valid.Purpose != OtpPurpose.StepUp) return null;
-        var accountPhone = caller is null ? null : await StepUpService.LiveSessionPhoneAsync(scope, caller, ct);
+        var accountPhone = caller is null ? null : await UserAccounts.LiveSessionPhoneAsync(scope, caller, ct);
         if (accountPhone is null) return Outcome<ChallengeCreated>.Fail(IdentityErrors.SessionInvalid);
         return accountPhone == valid.Phone ? null : Outcome<ChallengeCreated>.Fail(IdentityErrors.StepUpPhoneMismatch);
     }

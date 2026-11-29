@@ -1,0 +1,30 @@
+using System.Data.Common;
+
+namespace ItsNearby.Modules.Identity.Contracts;
+
+/// <summary>
+/// What a step-up grant unlocks (01 §1.3, ID-04.3, 03 API-10.10/90.14/90.15). A grant works for one purpose only.
+/// V1 purposes only (D001); V2 adds its own (account closure, billing) when it ships. Provisional list.
+/// </summary>
+public static class StepUpPurposes
+{
+    public const string AccountDeletion = "ACCOUNT_DELETION";
+    public const string OwnershipTransfer = "OWNERSHIP_TRANSFER";
+    public const string OwnerRemoval = "OWNER_REMOVAL";
+    public const string OwnerGrant = "OWNER_GRANT";
+    public const string AdminAction = "ADMIN_ACTION";
+
+    public static readonly string[] All = [AccountDeletion, OwnershipTransfer, OwnerRemoval, OwnerGrant, AdminAction];
+}
+
+/// <summary>
+/// Spends a step-up grant (ARC-02.1: other modules use Identity only through this contract). A grant is used once,
+/// for its own session and purpose, within its lifetime, and only while the session is still live. Pass the
+/// action's transaction so the grant, the action and its audit row commit together (ARC-05.1).
+/// </summary>
+public interface IStepUpGrants
+{
+    /// <summary>True once for a valid token; false for a missing, used, expired, foreign or logged-out one.</summary>
+    Task<bool> TryConsumeAsync(Guid sessionId, string purpose, string? stepUpToken, DbTransaction transaction,
+        CancellationToken ct);
+}

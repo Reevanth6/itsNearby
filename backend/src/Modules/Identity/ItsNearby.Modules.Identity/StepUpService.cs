@@ -1,26 +1,10 @@
 using Dapper;
+using System.Data.Common;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Identity.Contracts;
 using ItsNearby.SharedKernel;
 
 namespace ItsNearby.Modules.Identity;
-
-/// <summary>
-/// What a step-up grant unlocks (01 §1.3, 03 API-10.10/90.14/90.15, V2-OWN-01.3). A grant works for one purpose
-/// only. Provisional list; each consumer endpoint names its purpose.
-/// </summary>
-public static class StepUpPurposes
-{
-    public const string AccountDeletion = "ACCOUNT_DELETION";
-    public const string AccountClosure = "ACCOUNT_CLOSURE";
-    public const string OwnershipTransfer = "OWNERSHIP_TRANSFER";
-    public const string OwnerRemoval = "OWNER_REMOVAL";
-    public const string OwnerGrant = "OWNER_GRANT";
-    public const string AdminAction = "ADMIN_ACTION";
-    public const string BillingChange = "BILLING_CHANGE";
-
-    public static readonly string[] All =
-        [AccountDeletion, AccountClosure, OwnershipTransfer, OwnerRemoval, OwnerGrant, AdminAction, BillingChange];
-}
 
 /// <summary>Step-up rules (01 §1.3): a fresh OTP unlocks one sensitive action for 5 minutes (provisional).</summary>
 public sealed class StepUpOptions
@@ -45,7 +29,7 @@ public sealed record SignedInSession(Guid UserId, Guid SessionId);
 /// single-use token (X-Step-Up-Token) bound to that session and one purpose, stored only as its SHA-256.
 /// </summary>
 public sealed class StepUpService(IDbConnectionFactory database, IIdGenerator ids, IClock clock,
-    OtpCodeChecker codes, StepUpOptions options)
+    OtpCodeChecker codes, StepUpOptions options) : IStepUpGrants
 {
     public async Task<Outcome<StepUpGranted>> GrantAsync(SignedInSession caller, StepUpRequest request,
         CancellationToken ct)
@@ -57,7 +41,7 @@ public sealed class StepUpService(IDbConnectionFactory database, IIdGenerator id
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
         var scope = new DbScope(connection, transaction);
-        var phone = await LiveSessionPhoneAsync(scope, caller, ct);
+        var phone = await UserAccounts.LiveSessionPhoneAsync(scope, caller, ct);
         if (phone is null) return Outcome<StepUpGranted>.Fail(IdentityErrors.SessionInvalid);
 
         var verified = await codes.CheckAsync(scope,
@@ -69,7 +53,8 @@ public sealed class StepUpService(IDbConnectionFactory database, IIdGenerator id
         }
 
         var token = SecretHasher.NewOpaqueToken();
-        var expiresAt = clock.UtcNow.AddMinutes(options.GrantMinutes);
+        var now = clock.UtcNow;
+        var expiresAt = now.AddMinutes(options.GrantMinutes);
         await connection.ExecuteAsync(new CommandDefinition("""
             INSERT INTO identity.step_up_grants
               (id, session_id, purpose, otp_challenge_id, expires_at, created_at, token_hash)
@@ -81,7 +66,7 @@ public sealed class StepUpService(IDbConnectionFactory database, IIdGenerator id
             purpose = valid.Purpose,
             challengeId = valid.ChallengeId,
             expiresAt,
-            now = clock.UtcNow,
+            now,
             tokenHash = SecretHasher.HashToken(token)
         }, transaction, cancellationToken: ct));
         // TODO(R0, ST-082): write the AUTH_STEPUP audit event in this transaction once admin.audit_events exists.
@@ -90,35 +75,32 @@ public sealed class StepUpService(IDbConnectionFactory database, IIdGenerator id
     }
 
     /// <summary>
-    /// Uses up a grant for this session and purpose: true once, then false. Expired, used, other-session or
-    /// other-purpose tokens all fail (the endpoint then answers 403 step_up_required).
+    /// IStepUpGrants: uses up a grant inside the caller's transaction. Expired, used, other-session, other-purpose
+    /// and logged-out tokens all fail (the endpoint then answers 403 step_up_required).
     /// </summary>
-    public async Task<bool> ConsumeAsync(SignedInSession caller, string purpose, string? token, CancellationToken ct)
+    public async Task<bool> TryConsumeAsync(Guid sessionId, string purpose, string? stepUpToken,
+        DbTransaction transaction, CancellationToken ct)
     {
-        if (string.IsNullOrEmpty(token)) return false;
-        await using var connection = await database.OpenAsync(ct);
+        if (string.IsNullOrEmpty(stepUpToken)) return false;
+        // A live transaction always has its connection; a finished one makes Npgsql throw (a caller bug).
+        var connection = transaction.Connection!;
+        // The session must still be live: the JWT outlives logout by up to 15 min (01 §1.3).
         var consumedId = await connection.QuerySingleOrDefaultAsync<Guid?>(new CommandDefinition("""
-            UPDATE identity.step_up_grants SET used_at = @now
-            WHERE token_hash = @tokenHash AND session_id = @sessionId AND purpose = @purpose
-              AND used_at IS NULL AND expires_at > @now
-            RETURNING id
+            UPDATE identity.step_up_grants g SET used_at = @now
+            FROM identity.sessions s
+            WHERE g.token_hash = @tokenHash AND g.session_id = @sessionId AND g.purpose = @purpose
+              AND g.used_at IS NULL AND g.expires_at > @now
+              AND s.id = g.session_id AND s.revoked_at IS NULL
+            RETURNING g.id
             """, new
         {
             now = clock.UtcNow,
-            tokenHash = SecretHasher.HashToken(token),
-            sessionId = caller.SessionId,
+            tokenHash = SecretHasher.HashToken(stepUpToken),
+            sessionId,
             purpose
-        }, cancellationToken: ct));
+        }, transaction, cancellationToken: ct));
         return consumedId is not null;
     }
-
-    /// <summary>The account phone, when the session is the user's, not revoked, and the user is active.</summary>
-    public static Task<string?> LiveSessionPhoneAsync(DbScope scope, SignedInSession caller, CancellationToken ct) =>
-        scope.Connection.QuerySingleOrDefaultAsync<string?>(new CommandDefinition("""
-            SELECT u.phone_e164 FROM identity.sessions s JOIN identity.users u ON u.id = s.user_id
-            WHERE s.id = @sessionId AND s.user_id = @userId AND s.revoked_at IS NULL AND u.status = @active
-            """, new { sessionId = caller.SessionId, userId = caller.UserId, active = UserStatus.Active },
-            scope.Transaction, cancellationToken: ct));
 
     private static Outcome<ValidStepUpRequest> Validate(StepUpRequest request)
     {
