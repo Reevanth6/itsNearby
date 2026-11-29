@@ -127,9 +127,18 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      # The emulator exited at once with "Not enough space to create userdata partition"
+      # (7.2 GB free, 7.4 GB needed; run 46234236247). Remove preinstalled toolchains this job
+      # never uses (the Android SDK and NDK stay), and give the AVD a smaller data partition.
+      - name: Free disk space for the emulator
+        working-directory: .
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h /
       - run: flutter pub get
-      # Private-repo runners have 2 vCPUs; a full google_apis API-34 image never finished booting
-      # in 10 min (PR #3). The headless Automated Test Device image boots in a fraction of that.
+      # Headless Automated Test Device image: lighter than google_apis on 2-vCPU runners.
       # API 30 (Android 11): a proven aosp_atd x86_64 image that matches the NFR-04.1 low-end device.
       # -verbose is temporary for boot diagnosis; drop it once the job is reliably green.
       - uses: reactivecircus/android-emulator-runner@v2
@@ -139,6 +148,7 @@ jobs:
           target: aosp_atd
           cores: 2
           ram-size: 3072M
+          disk-size: 4096M
           disable-animations: true
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -verbose
