@@ -13,7 +13,7 @@ Make build and deployment **boring, fast and reversible**. Keep production healt
 
 | Env | Where | Notes |
 |---|---|---|
-| local | `infra/docker-compose.yml` | postgis 16-3.4, valkey, minio, mailpit; photon (`--profile geo`); api/worker (`--profile app`) |
+| local | `infra/docker-compose.yml` | postgis 16-3.4, valkey, SeaweedFS object storage (S3 on :9000, ADR-15), mailpit; photon (`--profile geo`); api/worker (`--profile app`) |
 | staging | DigitalOcean BLR1, smallest sizes | Separate DB, bucket, secrets, notification credentials |
 | production | DigitalOcean BLR1 | Managed Postgres (+standby), managed Valkey, Spaces + CDN, App Platform or Droplets + Docker |
 | edge | Cloudflare | DNS, TLS, WAF, DDoS, bot rules against scraping |

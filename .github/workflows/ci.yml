@@ -40,7 +40,7 @@ jobs:
         image: postgis/postgis:16-3.4
         env: { POSTGRES_DB: itsnearby, POSTGRES_USER: itsnearby, POSTGRES_PASSWORD: itsnearby }
         ports: ["5432:5432"]
-        options: --health-cmd "pg_isready -U itsnearby" --health-interval 5s --health-retries 20
+        options: --health-cmd "pg_isready -h 127.0.0.1 -U itsnearby -d itsnearby" --health-interval 5s --health-retries 20
     steps:
       - uses: actions/checkout@v4
       - name: Apply migrations in order
@@ -50,6 +50,15 @@ jobs:
             echo "Applying $f"
             psql -h localhost -U itsnearby -d itsnearby -v ON_ERROR_STOP=1 -1 -f "$f"
           done
+
+  # ST-002: the real compose stack (API + worker images) from an empty database:
+  # migrations, health endpoints, DB-outage readiness and worker survival (ARC-08.1, ARC-09.3).
+  local-stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash infra/scripts/local-stack-smoke.sh
 
   web:
     runs-on: ubuntu-latest

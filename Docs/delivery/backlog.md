@@ -12,7 +12,7 @@ Last updated: 2026-11-29
 
 | Release | Target | Stories | Done | In progress | Pending |
 |---|---|---|---|---|---|
-| R0 MVP (web + Android) | 2027-01-01 | 46 | 0 | 3 (2 in test, 1 in review) | 43 |
+| R0 MVP (web + Android) | 2027-01-01 | 46 | 0 | 4 (3 in test, 1 in review) | 42 |
 | R1 | Jan 2027 | 7 | 0 | 0 | 7 |
 | R2 | Feb 2027 | 5 | 0 | 0 | 5 |
 | R3 | Mar 2027 | 5 | 0 | 0 | 5 |
@@ -40,11 +40,11 @@ Last updated: 2026-11-29
 | ID | Story | Requirement refs | Status | Branch / PR | Tests / coverage | Notes |
 |---|---|---|---|---|---|---|
 | ST-001 | Backend compiles on .NET 10. Unit and architecture tests pass. Coverage tooling with the 100 % gate | ARC-08.3, ADR-03 | IN_TEST | st-001-backend-build, PR #1 | 101 tests pass in CI (35 unit, 18 API, 21 architecture, 27 integration on PostGIS). Coverage **100 %**: 372/372 lines, 62/62 branches | Fixed: vulnerable Microsoft.OpenApi 2.0.0 (patch 10.0.15); correlation id lost on 500s; rate limits moved to config. Docker blocked locally (WSL2) |
-| ST-002 | Local stack: `docker compose up`; migrations 0001–0006 apply cleanly; `/health/live` and `/health/ready` | ARC-09.3, ADR-11 | TODO | | | Unblocked 2026-11-29: owner enabled WSL2; Docker Desktop 29.9.3 runs locally |
+| ST-002 | Local stack: `docker compose up`; migrations 0001–0006 apply cleanly; `/health/live` and `/health/ready` | ARC-09.3, ADR-11 | IN_REVIEW | st-002-local-stack, PR #4 | `infra/scripts/local-stack-smoke.sh`, 13 checks, pass locally and run in CI job `local-stack`: cold start with no API crash-restart → 6 migrations applied once; live 200; ready 200, 503 with DB down (API stays up), recovers; worker survives; object storage healthy, S3 round trip, unsigned → 403 | Fixed: Postgres healthcheck passed before TCP was open on first start (API crashed migrating); GSS probe log noise. MinIO image no longer published: replaced by SeaweedFS 4.53 (ADR-15), checked in the smoke test (S3 round trip, unsigned → 403) |
 | ST-003 | Integration test harness (Testcontainers PostGIS) and k6 perf harness with history and compare script | 05 §3, developer perf reference | TODO | | | |
 | ST-004 | Web builds (Next.js), lint, Vitest with coverage gate, Playwright E2E harness | ARC-08.3 | IN_TEST | st-004-web-build, PR #2 | 37 unit/component tests, coverage **100 %** (lines 47/47, branches 20/20, functions 17/17); 6 Playwright E2E × desktop + mobile pass in CI | Next 15.1.6 → 15.5.29 and React 19.0 → 19.3.1 (security); PostCSS advisories fixed by override; BUG-001 fixed |
-| ST-005 | Android app builds (Flutter): analyzer, widget tests with coverage gate, integration_test harness | ARC-08.3 | IN_REVIEW | st-005-mobile-build, PR #3 | 30 widget/unit tests, coverage **100 %** (lines 91/91, branches 36/36); debug + release APK builds pass in CI. On-device smoke test **not yet passed**: the API-34 emulator never booted on the 2-vCPU runner (run 46138428999); switched to ATD API 30, re-running | Follow-up: add ATD API 33 (matrix or nightly) when notifications land (Android 13+ permission rules). Flutter 3.50 `material_ui`/`cupertino_ui` split; Riverpod 3 Notifiers; android/ios projects generated; all UI strings EN+KN via ARB. App id `app.itsnearby.itsnearby` is a placeholder until the domain is final |
-| ST-006 | CI green on GitHub Actions for all jobs, with coverage and perf gates; branch protection on `main` | ARC-08.3 | TODO | | | Branch protection is unavailable on a free private repo (API 403, "Upgrade to GitHub Pro or make this repository public"); owner decision pending. Architect follow-ups: pin actions (incl. android-emulator-runner) to commit SHAs; set artifact retention; move off Node-20 actions (checkout@v4, setup-java@v4); cache the AVD |
+| ST-005 | Android app builds (Flutter): analyzer, widget tests with coverage gate, integration_test harness | ARC-08.3 | IN_TEST | st-005-mobile-build, PR #3 (merged) | 30 widget/unit tests, coverage **100 %** (lines 91/91, branches 36/36); debug + release APK builds; on-device smoke `integration_test/app_smoke_test.dart` passes on an ATD API-30 emulator in CI (run 46236707691, boot 30 s) | Emulator fix: runner disk was full ("Not enough space to create userdata partition"), so the job frees unused toolchains and caps the AVD disk at 4 GB. Follow-up: add ATD API 33 (matrix or nightly) when notifications land (Android 13+ permission rules). Flutter 3.50 `material_ui`/`cupertino_ui` split; Riverpod 3 Notifiers; android/ios projects generated; all UI strings EN+KN via ARB. App id `app.itsnearby.itsnearby` is a placeholder until the domain is final |
+| ST-006 | CI green on GitHub Actions for all jobs, with coverage and perf gates; branch protection on `main` | ARC-08.3 | TODO | | | Branch protection dropped for now (DEC-001: free private repo; rule = never merge on red). Architect follow-ups: pin actions (incl. android-emulator-runner) to commit SHAs; set artifact retention; move off Node-20 actions (checkout@v4, setup-java@v4); cache the AVD |
 
 ### Epic 1: Identity and accounts
 
@@ -139,7 +139,7 @@ Last updated: 2026-11-29
 
 | Date | Change |
 |---|---|
-| 2026-11-29 | ST-002 unblocked (Docker running). ST-005 corrected: on-device smoke had not passed in CI. ST-006: branch protection needs GitHub Pro or a public repo |
+| 2026-11-29 | ST-002 unblocked (Docker running) and built. ST-005 corrected: on-device smoke had not passed in CI. DEC-001: no branch protection for now |
 | 2026-11-28 | Backlog created. R0 = web + Android; iOS in R1. Ideas 1–7 added as stories (ST-033, ST-042, ST-043, ST-062, ST-063, ST-071, ST-083) |
 
 ## Temporary measures to remove
