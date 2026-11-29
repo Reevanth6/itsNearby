@@ -11,7 +11,7 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 compose=(docker compose -f "$repo_root/infra/docker-compose.yml" --profile app)
 api_base_url="${API_BASE_URL:-http://localhost:5080}"
-ready_timeout_seconds=180
+status_wait_timeout_seconds=180
 poll_interval_seconds=2
 keep_stack=false
 [[ "${1:-}" == "--keep" ]] && keep_stack=true
@@ -37,7 +37,7 @@ http_body() { curl -s "$api_base_url$1" || true; }
 wait_for_status() {
   local path="$1" expected_status="$2" waited_seconds=0
   until [[ "$(http_status "$path")" == "$expected_status" ]]; do
-    if [[ "$waited_seconds" -ge "$ready_timeout_seconds" ]]; then return 1; fi
+    if [[ "$waited_seconds" -ge "$status_wait_timeout_seconds" ]]; then return 1; fi
     sleep "$poll_interval_seconds"
     waited_seconds=$((waited_seconds + poll_interval_seconds))
   done
@@ -49,7 +49,12 @@ applied_migration_count() {
 }
 
 is_service_running() {
-  [[ "$("${compose[@]}" ps --status running --services)" == *"$1"* ]]
+  "${compose[@]}" ps --status running --services | grep -qx "$1"
+}
+
+# Restarts made by the restart policy (a manual `compose restart` does not count).
+policy_restart_count() {
+  docker inspect -f '{{.RestartCount}}' "$("${compose[@]}" ps -q "$1")"
 }
 
 expected_migration_count="$(find "$repo_root/infra/db/migrations" -name '*.sql' | wc -l | tr -d ' ')"
@@ -59,7 +64,12 @@ echo "Starting the stack from an empty database (expecting $expected_migration_c
 "${compose[@]}" up -d --build --quiet-pull
 
 if wait_for_status /health/ready 200; then pass "ARC-09.3 /health/ready is 200 after a cold start"
-else fail "ARC-09.3 /health/ready did not become 200 within ${ready_timeout_seconds}s"; exit 1; fi
+else fail "ARC-09.3 /health/ready did not become 200 within ${status_wait_timeout_seconds}s"; exit 1; fi
+
+# restart: on-failure would hide a crash during the first migration run (the ST-002 healthcheck bug).
+api_restart_count="$(policy_restart_count api)"
+if [[ "$api_restart_count" == 0 ]]; then pass "ARC-08.1 API started first time, no crash-restart"
+else fail "ARC-08.1 API crashed and was restarted $api_restart_count time(s) during the cold start"; fi
 
 ready_body="$(http_body /health/ready)"
 if [[ "$ready_body" == *"\"migrations\":$expected_migration_count"* ]]; then
@@ -84,7 +94,8 @@ else fail "ARC-09.3 /health/live failed while the database is down"; fi
 if wait_for_status /health/ready 200; then pass "ARC-09.3 /health/ready recovers when the database is back"
 else fail "ARC-09.3 /health/ready did not recover after the database restarted"; fi
 
-if is_service_running worker; then pass "ARC-04 worker survives the database outage"
+if is_service_running worker && [[ "$(policy_restart_count worker)" == 0 ]]; then
+  pass "ARC-04 worker survives the database outage"
 else fail "ARC-04 worker is not running"; fi
 
 if [[ "$failures" -gt 0 ]]; then echo "$failures check(s) failed"; exit 1; fi

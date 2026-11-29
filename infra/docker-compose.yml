@@ -60,6 +60,7 @@ services:
       Database__MigrateOnStartup: "true"
       Database__MigrationsPath: /app/migrations
     ports: ["5080:8080"]
+    # Local convenience only: the smoke test fails if the API ever restarts, so a start-up crash is not hidden.
     restart: on-failure
     depends_on:
       postgres: { condition: service_healthy }

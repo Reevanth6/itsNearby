@@ -214,7 +214,7 @@ itsNearby/
 ├─ infra/
 │  ├─ docker-compose.yml           postgis, valkey, mailpit; api/worker, photon, object storage (opt profiles)
 │  ├─ scripts/local-stack-smoke.sh  cold-start smoke test of the compose stack (ST-002)
-│  ├─ db/migrations/               ordered SQL migrations (0001 bootstrap … 0004 seed)
+│  ├─ db/migrations/               ordered SQL migrations (0001 bootstrap … 0006)
 │  └─ terraform/digitalocean/      BLR1 baseline (skeleton)
 ├─ .github/workflows/ci.yml        backend, migrations, local-stack, web, mobile jobs
 └─ .env.example
