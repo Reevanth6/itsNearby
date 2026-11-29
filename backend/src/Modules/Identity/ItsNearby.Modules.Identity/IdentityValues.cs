@@ -16,6 +16,7 @@ public static class OtpStatus
 public static class OtpPurpose
 {
     public const string Login = "LOGIN";
+    public const string StepUp = "STEP_UP";
 }
 
 /// <summary>identity.otp_challenges.channel values (03 §3.1).</summary>

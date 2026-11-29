@@ -1,5 +1,6 @@
 using System.Threading.RateLimiting;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Identity.Contracts;
 using ItsNearby.SharedKernel;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -32,12 +33,17 @@ public sealed class IdentityModule : IModule
         sessionOptions.EnsureValid();
         var securityOptions = Bind<SecurityOptions>(configuration, SecurityOptions.Section);
         securityOptions.EnsureValid();
+        var stepUpOptions = Bind<StepUpOptions>(configuration, StepUpOptions.Section);
+        stepUpOptions.EnsureValid();
         var accessTokens = new AccessTokens(sessionOptions);
 
-        services.AddSingleton(otpOptions).AddSingleton(sessionOptions).AddSingleton(securityOptions);
+        services.AddSingleton(otpOptions).AddSingleton(sessionOptions).AddSingleton(securityOptions)
+            .AddSingleton(stepUpOptions);
         services.AddSingleton(accessTokens).AddSingleton<SecretHasher>().AddSingleton<OtpLimits>();
         services.AddSingleton<OtpDispatch>().AddSingleton<OtpChallengeService>().AddSingleton<UserAccounts>();
-        services.AddSingleton<SessionService>().AddSingleton<OtpVerifier>();
+        services.AddSingleton<SessionService>().AddSingleton<OtpCodeChecker>().AddSingleton<OtpVerifier>();
+        services.AddSingleton<StepUpService>()
+            .AddSingleton<IStepUpGrants>(provider => provider.GetRequiredService<StepUpService>());
         services.AddHostedService<IdentitySecretsGuard>();
         AddBearerAuthentication(services, accessTokens);
         AddVerifyRateLimit(services, otpOptions);

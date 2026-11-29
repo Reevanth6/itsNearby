@@ -1,4 +1,5 @@
 using ItsNearby.Modules.Identity;
+using ItsNearby.Modules.Identity.Contracts;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
@@ -234,6 +235,17 @@ public sealed class IdentityTests
         Assert.False(passedOn.IsSuccess);
         Assert.Equal(42, passedOn.RetryAfterSeconds);
         Assert.Equal("rate_limited", passedOn.Error.Code);
+    }
+
+    [Fact]
+    public void Step_up_grants_last_5_minutes_by_default_and_must_last_some_time()
+    {
+        // 01 §1.3 (provisional 5 min)
+        new StepUpOptions().EnsureValid();
+        Assert.Equal(5, new StepUpOptions().GrantMinutes);
+        var error = Assert.Throws<InvalidOperationException>(new StepUpOptions { GrantMinutes = 0 }.EnsureValid);
+        Assert.Contains("Identity:StepUp:GrantMinutes", error.Message);
+        Assert.Equal(5, StepUpPurposes.All.Distinct().Count()); // V1 only
     }
 
     [Fact]

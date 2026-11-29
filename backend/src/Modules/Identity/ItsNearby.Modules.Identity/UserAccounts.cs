@@ -14,6 +14,14 @@ public sealed class UserAccounts(IIdGenerator ids, IClock clock, OutboxWriter ou
 {
     private const string UserAggregate = "User";
 
+    /// <summary>The account phone, when the session is the user's, not revoked, and the user is active.</summary>
+    public static Task<string?> LiveSessionPhoneAsync(DbScope scope, SignedInSession caller, CancellationToken ct) =>
+        scope.Connection.QuerySingleOrDefaultAsync<string?>(new CommandDefinition("""
+            SELECT u.phone_e164 FROM identity.sessions s JOIN identity.users u ON u.id = s.user_id
+            WHERE s.id = @sessionId AND s.user_id = @userId AND s.revoked_at IS NULL AND u.status = @active
+            """, new { sessionId = caller.SessionId, userId = caller.UserId, active = UserStatus.Active },
+            scope.Transaction, cancellationToken: ct));
+
     public async Task<(UserRow User, bool IsNewUser)> SignInAsync(DbScope scope, string phone, Guid correlationId,
         CancellationToken ct)
     {

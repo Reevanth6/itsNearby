@@ -68,9 +68,10 @@ public sealed class AuthChallengeTests(PostgresFixture database)
     [Theory]
     [InlineData("+14155550123", "LOGIN", null)]
     [InlineData("9876543210", "LOGIN", null)]
-    [InlineData("+919876543210", "STEP_UP", null)]
+    [InlineData("+919876543210", "PHONE_CHANGE", null)]
+    [InlineData("+919876543210", null, null)]
     [InlineData("+919876543210", "LOGIN", "EMAIL")]
-    public async Task Invalid_challenge_requests_are_rejected(string phone, string purpose, string? channel)
+    public async Task Invalid_challenge_requests_are_rejected(string phone, string? purpose, string? channel)
     {
         await using var host = new AuthTestHost(database);
 
