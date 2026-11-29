@@ -17,8 +17,9 @@ public sealed record VerifyRequest(Guid? ChallengeId, string? Code, string? Devi
 public sealed record RefreshRequest(string? RefreshToken);
 
 /// <summary>API-10.5 request body (optional).</summary>
-public sealed record LogoutRequest(bool? AllDevices = null)
+public sealed record LogoutRequest(bool? AllDevices)
 {
+    /// <summary>No body: this device only.</summary>
     public LogoutRequest() : this(AllDevices: null) { }
 }
 

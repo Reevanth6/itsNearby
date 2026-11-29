@@ -10,9 +10,8 @@ public sealed record LimitSubjects(string Phone, byte[]? IpHash, string? DeviceI
 /// identity.otp_challenges so they hold across API replicas with no extra store (ARC-01.4):
 /// - sends per phone (hour and day), per IP and per device, where a challenge and each resend is one send;
 /// - phone lockout: after 3 locked challenges in 24 h the phone is blocked for 1 h.
-/// Send windows are measured from each challenge's creation (its resends come within a few minutes). The block
-/// is measured from the latest locked challenge's expiry: it locked before then, so the block is never shorter
-/// than 1 h.
+/// Send windows are measured from each challenge's creation (its resends come within a few minutes); the block
+/// runs 1 h from the moment the latest challenge locked (locked_at).
 /// </summary>
 public sealed class OtpLimits(IClock clock, OtpOptions options)
 {
@@ -58,7 +57,7 @@ public sealed class OtpLimits(IClock clock, OtpOptions options)
                 AS deviceHourSends,
               min(created_at) FILTER (WHERE device_id = @deviceId AND created_at > @hourAgo) AS deviceHourOldest,
               count(*) FILTER (WHERE phone_e164 = @phone AND status = @lockedStatus) AS phoneLockedCount,
-              max(expires_at) FILTER (WHERE phone_e164 = @phone AND status = @lockedStatus) AS phoneLatestLocked
+              max(locked_at) FILTER (WHERE phone_e164 = @phone AND status = @lockedStatus) AS phoneLatestLockedAt
             FROM identity.otp_challenges
             WHERE created_at > @dayAgo
               AND (phone_e164 = @phone OR ip_hash = @ipHash OR device_id = @deviceId)
@@ -78,7 +77,7 @@ public sealed class OtpLimits(IClock clock, OtpOptions options)
             Wait(new Window(usage.PhoneDaySends, options.SendsPerPhonePerDay, usage.PhoneDayOldest, Day), now),
             Wait(new Window(usage.IpHourSends, options.SendsPerIpPerHour, usage.IpHourOldest, Hour), now),
             Wait(new Window(usage.DeviceHourSends, options.SendsPerDevicePerHour, usage.DeviceHourOldest, Hour), now),
-            Wait(new Window(usage.PhoneLockedCount, options.LockedChallengesBeforeBlock, usage.PhoneLatestLocked,
+            Wait(new Window(usage.PhoneLockedCount, options.LockedChallengesBeforeBlock, usage.PhoneLatestLockedAt,
                 TimeSpan.FromMinutes(options.PhoneBlockMinutes)), now)
         }.Max();
     }
@@ -87,7 +86,8 @@ public sealed class OtpLimits(IClock clock, OtpOptions options)
     private static int Wait(Window window, DateTimeOffset now)
     {
         if (window.Used < window.Limit) return 0;
-        // A full window always has an anchor (limits are > 0, and every counted row has a created_at).
+        // A full window always has an anchor: limits are > 0, every row has created_at, and every LOCKED row
+        // has locked_at.
         var openAt = new DateTimeOffset(window.AnchorUtc.GetValueOrDefault(), TimeSpan.Zero) + window.Length;
         return (int)Math.Ceiling((openAt - now).TotalSeconds);
     }
@@ -98,5 +98,5 @@ public sealed class OtpLimits(IClock clock, OtpOptions options)
     private sealed record SendUsage(
         long PhoneHourSends, DateTime? PhoneHourOldest, long PhoneDaySends, DateTime? PhoneDayOldest,
         long IpHourSends, DateTime? IpHourOldest, long DeviceHourSends, DateTime? DeviceHourOldest,
-        long PhoneLockedCount, DateTime? PhoneLatestLocked);
+        long PhoneLockedCount, DateTime? PhoneLatestLockedAt);
 }

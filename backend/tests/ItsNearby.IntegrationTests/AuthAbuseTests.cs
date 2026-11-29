@@ -66,21 +66,22 @@ public sealed class AuthAbuseTests(PostgresFixture database)
         var phone = AuthTestHost.NewPhone();
         for (var lockedChallenge = 0; lockedChallenge < 3; lockedChallenge++)
         {
+            host.Clock.Advance(TimeSpan.FromMinutes(2)); // challenges lock at different times; the latest counts
             var challengeId = await host.StartChallengeAsync(phone);
             var wrongCode = host.LatestCodeFor(phone) == "000000" ? "111111" : "000000";
             for (var attempt = 0; attempt < 5; attempt++) await host.VerifyAsync(challengeId, wrongCode);
         }
 
         var blocked = await host.RequestChallengeAsync(phone);
-        host.Clock.Advance(TimeSpan.FromMinutes(60));
+        host.Clock.Advance(TimeSpan.FromMinutes(59));
         var stillBlocked = await host.RequestChallengeAsync(phone);
-        host.Clock.Advance(TimeSpan.FromMinutes(5));
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
         var afterTheBlock = await host.RequestChallengeAsync(phone);
 
-        // Measured from the locked challenge's expiry (5 min after it was sent), so never shorter than 1 h.
+        // Exactly 1 h from the moment the third challenge locked (locked_at).
         Assert.Equal(HttpStatusCode.TooManyRequests, blocked.StatusCode);
-        Assert.Equal(3900, AuthTestHost.RetryAfterSecondsOf(blocked));
-        Assert.Equal(HttpStatusCode.TooManyRequests, stillBlocked.StatusCode);
+        Assert.Equal(3600, AuthTestHost.RetryAfterSecondsOf(blocked));
+        Assert.Equal(60, AuthTestHost.RetryAfterSecondsOf(stillBlocked));
         Assert.Equal(HttpStatusCode.Accepted, afterTheBlock.StatusCode);
     }
 
@@ -212,6 +213,7 @@ public sealed class AuthAbuseTests(PostgresFixture database)
     [Fact]
     public async Task Malformed_json_in_the_logout_body_is_400_not_500()
     {
+        // API-10.5, 03 §4.2
         await using var host = new AuthTestHost(database);
         var accessToken = (await host.SignInAsync(AuthTestHost.NewPhone())).GetProperty("accessToken").GetString();
         var request = new HttpRequestMessage(HttpMethod.Post, "/v1/auth/logout")
@@ -229,6 +231,7 @@ public sealed class AuthAbuseTests(PostgresFixture database)
     [Fact]
     public async Task A_json_null_logout_body_means_this_device_only()
     {
+        // API-10.5: allDevices is optional and defaults to this session only.
         await using var host = new AuthTestHost(database);
         var accessToken = (await host.SignInAsync(AuthTestHost.NewPhone())).GetProperty("accessToken").GetString();
         var request = new HttpRequestMessage(HttpMethod.Post, "/v1/auth/logout")
