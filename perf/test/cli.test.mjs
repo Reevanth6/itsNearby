@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, it, mock } from "node:test";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import { main, parseRecordArguments } from "../lib/cli.mjs";
 import { gate, k6Summary } from "./fixtures.mjs";
 
@@ -24,29 +24,35 @@ afterEach(async () => {
   await rm(workDirectory, { recursive: true, force: true });
 });
 
-function recordArguments(extraArguments = []) {
-  return [
-    ...[
-      "--summary",
-      summaryPath,
-      "--scenario",
-      "localities",
-      "--profile",
-      "smoke",
-      "--environment",
-      "local",
-    ],
-    ...[
-      "--git-sha",
-      "abc1234",
-      "--dataset",
-      '{"searchDocuments":0}',
-      "--date",
-      "2026-12-10T02:00:00.000Z",
-    ],
-    ...["--history-dir", historyDirectory, "--gate", gatePath],
-    ...extraArguments,
-  ];
+/** Command-line arguments from a { name: value } map, in the form `--name value`. */
+function toArguments(optionValues) {
+  return Object.entries(optionValues).flatMap(([name, value]) => [`--${name}`, value]);
+}
+
+function requiredOptions() {
+  return {
+    summary: summaryPath,
+    scenario: "localities",
+    profile: "smoke",
+    environment: "local",
+    "git-sha": "abc1234",
+    dataset: '{"searchDocuments":0}',
+  };
+}
+
+/** Required options plus a fixed date and the test's own history directory and gate file. */
+function recordArguments(extraOptions = {}) {
+  return toArguments({
+    ...requiredOptions(),
+    date: "2026-12-10T02:00:00.000Z",
+    "history-dir": historyDirectory,
+    gate: gatePath,
+    ...extraOptions,
+  });
+}
+
+async function readRecord(fileName) {
+  return JSON.parse(await readFile(path.join(historyDirectory, "localities", fileName), "utf8"));
 }
 
 describe("parseRecordArguments", () => {
@@ -65,7 +71,7 @@ describe("parseRecordArguments", () => {
   });
 
   it("defaults the engine, note, date, history directory and gate file", () => {
-    const options = parseRecordArguments(recordArguments().slice(0, 12));
+    const options = parseRecordArguments(toArguments(requiredOptions()));
     assert.equal(options["search-engine"], "postgres");
     assert.equal(options.note, "");
     assert.equal(options.date, undefined);
@@ -75,9 +81,9 @@ describe("parseRecordArguments", () => {
 });
 
 describe("main", () => {
-  it("records the run, adds a trends row and exits 0 when the gate passes", async () => {
+  it("records the run with its verdict, adds a trends row and exits 0 when it passes", async () => {
     const logLines = [];
-    const exitCode = await main(recordArguments(["--note", "first run"]), (line) =>
+    const exitCode = await main(recordArguments({ note: "first run" }), (line) =>
       logLines.push(line),
     );
 
@@ -85,6 +91,7 @@ describe("main", () => {
     assert.deepEqual(await readdir(path.join(historyDirectory, "localities")), [
       "2026-12-10_abc1234.json",
     ]);
+    assert.equal((await readRecord("2026-12-10_abc1234.json")).verdict, "ok");
     const trends = await readFile(path.join(historyDirectory, "TRENDS.md"), "utf8");
     const expectedRow =
       "| 2026-12-10 | abc1234 | localities | smoke @ local | postgres " +
@@ -94,7 +101,7 @@ describe("main", () => {
     assert.match(logLines.at(-1), /recorded .*2026-12-10_abc1234\.json/);
   });
 
-  it("logs the reasons and exits 1 when the gate fails", async () => {
+  it("logs the reasons, stores the fail verdict and exits 1 when the gate fails", async () => {
     const slowSummary = k6Summary();
     slowSummary.metrics.http_req_duration.values["p(95)"] = 450;
     await writeFile(summaryPath, JSON.stringify(slowSummary));
@@ -105,13 +112,51 @@ describe("main", () => {
     assert.equal(exitCode, 1);
     assert.match(logLines[0], /→ fail/);
     assert.match(logLines[1], /p95 450 ms is over the 300 ms target/);
+    assert.equal((await readRecord("2026-12-10_abc1234.json")).verdict, "fail");
+  });
+
+  it("does not let a failed run become the next run's baseline", async () => {
+    const slowSummary = k6Summary();
+    slowSummary.metrics.http_req_duration.values["p(95)"] = 450;
+    await writeFile(summaryPath, JSON.stringify(slowSummary));
+    await main(recordArguments(), () => {});
+    await writeFile(summaryPath, JSON.stringify(k6Summary()));
+    const logLines = [];
+
+    await main(recordArguments({ date: "2026-12-11T02:00:00.000Z" }), (line) =>
+      logLines.push(line),
+    );
+
+    const trends = await readFile(path.join(historyDirectory, "TRENDS.md"), "utf8");
+    assert.ok(trends.includes("| 2026-12-11 | abc1234 | localities"), trends);
+    assert.ok(
+      trends.split("\n").some((row) => row.includes("2026-12-11") && row.includes("(no baseline)")),
+    );
+  });
+
+  it("explains a missing k6 summary instead of a bare ENOENT", async () => {
+    await rm(summaryPath);
+    await assert.rejects(
+      main(recordArguments(), () => {}),
+      /k6 wrote no summary for "localities"/,
+    );
+  });
+
+  it("rethrows other errors reading the summary", async () => {
+    await writeFile(summaryPath, "not json");
+    await assert.rejects(
+      main(recordArguments(), () => {}),
+      SyntaxError,
+    );
   });
 
   it("stamps the current time and logs to the console by default", async (context) => {
     const consoleLog = context.mock.method(console, "log", () => {});
-    const argumentsWithoutDate = recordArguments().filter(
-      (_, index, all) => all[index - 1] !== "--date" && all[index] !== "--date",
-    );
+    const argumentsWithoutDate = toArguments({
+      ...requiredOptions(),
+      "history-dir": historyDirectory,
+      gate: gatePath,
+    });
 
     const exitCode = await main(argumentsWithoutDate);
 
@@ -119,6 +164,5 @@ describe("main", () => {
     const [recordFile] = await readdir(path.join(historyDirectory, "localities"));
     assert.match(recordFile, /^\d{4}-\d{2}-\d{2}_abc1234\.json$/);
     assert.ok(consoleLog.mock.callCount() >= 2);
-    mock.restoreAll();
   });
 });

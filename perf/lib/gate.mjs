@@ -42,10 +42,22 @@ export function p95TargetFor(scenario, gate) {
   return gate.p95TargetMs[scenario] ?? gate.p95TargetMs.default;
 }
 
-/** The last `comparableRunCount` comparable runs before this one, oldest first. */
+/** Marks a run of uncommitted code (perf/run.sh appends it to the sha). */
+export const dirtyShaSuffix = "-dirty";
+
+/**
+ * Failed runs and runs of uncommitted code never join the baseline. Otherwise a regression
+ * re-run on a few days would become the median and then pass the gate.
+ */
+export function isBaselineCandidate(previousRun) {
+  return previousRun.verdict !== Verdict.fail && !previousRun.gitSha.endsWith(dirtyShaSuffix);
+}
+
+/** The last `comparableRunCount` comparable baseline runs before this one, oldest first. */
 export function baselineRuns(run, history, gate) {
   return history
     .filter((previousRun) => previousRun.date < run.date && isComparable(run, previousRun))
+    .filter(isBaselineCandidate)
     .sort((first, second) => first.date.localeCompare(second.date))
     .slice(-gate.comparableRunCount);
 }

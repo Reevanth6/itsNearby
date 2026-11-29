@@ -40,11 +40,23 @@ async function readJson(filePath) {
   return JSON.parse(await readFile(filePath, "utf8"));
 }
 
+/** k6 writes no summary when the script fails to start, so say that instead of a bare ENOENT. */
+async function readK6Summary(summaryPath, scenario) {
+  try {
+    return await readJson(summaryPath);
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+    throw new Error(
+      `k6 wrote no summary for "${scenario}" (${summaryPath}); see the k6 output above`,
+    );
+  }
+}
+
 /** Returns the process exit code: 1 when the gate fails, otherwise 0. */
 export async function main(argv, log = console.log) {
   const options = parseRecordArguments(argv);
   const gate = await readJson(options.gate);
-  const run = toRunRecord(await readJson(options.summary), {
+  const run = toRunRecord(await readK6Summary(options.summary, options.scenario), {
     scenario: options.scenario,
     profile: options.profile,
     environment: options.environment,
@@ -56,7 +68,11 @@ export async function main(argv, log = console.log) {
 
   const history = await readHistory(options["history-dir"], run.scenario);
   const evaluation = evaluateRun(run, history, gate);
-  const recordPath = await writeRunRecord(options["history-dir"], run);
+  // The verdict is stored so later baselines can leave failed runs out.
+  const recordPath = await writeRunRecord(options["history-dir"], {
+    ...run,
+    verdict: evaluation.verdict,
+  });
   await prependTrendsRow(
     path.join(options["history-dir"], "TRENDS.md"),
     trendsRow(run, evaluation, options.note),

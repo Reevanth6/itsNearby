@@ -22,14 +22,19 @@ const profiles = {
   },
 };
 
-/** k6 options for the profile: p50/p95/p99 in the summary, a p95 threshold per query kind. */
-export function optionsFor(profileName, p95TargetMs, queryKinds) {
+/**
+ * k6 options for the profile: p50/p95/p99 in the summary, and thresholds from perf/gate.json
+ * (the same file the gate uses, so the provisional values live in one place).
+ * `gate` is read by the scenario script with open(), which k6 allows only in the init context.
+ */
+export function optionsFor(profileName, gate, scenario, queryKinds) {
   const profile = profiles[profileName];
   if (!profile)
     throw new Error(`Unknown PERF_PROFILE "${profileName}"; use one of: ${Object.keys(profiles)}`);
+  const p95TargetMs = gate.p95TargetMs[scenario] ?? gate.p95TargetMs.default;
   const thresholds = {
     http_req_duration: [`p(95)<${p95TargetMs}`],
-    http_req_failed: ["rate<0.01"],
+    http_req_failed: [`rate<${gate.errorRateFail}`],
   };
   for (const kind of queryKinds)
     thresholds[`http_req_duration{kind:${kind}}`] = [`p(95)<${p95TargetMs}`];

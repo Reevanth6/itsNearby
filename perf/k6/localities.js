@@ -1,5 +1,5 @@
 // GET /v1/localities?q= (API-20.7, manual location LOC-01).
-// Other-API target: p95 ≤ 300 ms (NFR-02).
+// Other-API target: p95 ≤ 300 ms (NFR-02; value in perf/gate.json).
 // Query mix: English names, Kannada script, typos (trigram path).
 // Keep it stable: changing the mix starts a new series.
 import http from "k6/http";
@@ -8,7 +8,7 @@ import { optionsFor } from "./lib/profiles.js";
 import { summaryWriter } from "./lib/summary.js";
 
 const baseUrl = __ENV.BASE_URL || "http://api:8080";
-const p95TargetMs = 300;
+const gate = JSON.parse(open("../gate.json"));
 
 const queries = [
   { kind: "en", q: "koramangala", lang: "en" },
@@ -22,7 +22,7 @@ const queries = [
 ];
 const queryKinds = [...new Set(queries.map((query) => query.kind))];
 
-export const options = optionsFor(__ENV.PERF_PROFILE || "smoke", p95TargetMs, queryKinds);
+export const options = optionsFor(__ENV.PERF_PROFILE || "smoke", gate, "localities", queryKinds);
 
 export default function () {
   const query = queries[Math.floor(Math.random() * queries.length)];

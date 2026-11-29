@@ -61,13 +61,15 @@ dataset_json() {
 
 # Records from uncommitted code are marked, so they are not mistaken for a commit's result.
 git_sha="$(git -C "$repo_root" rev-parse --short HEAD)"
-if [[ -n "$(git -C "$repo_root" status --porcelain -- backend infra perf/k6)" ]]; then git_sha="$git_sha-dirty"; fi
+if [[ -n "$(git -C "$repo_root" status --porcelain -- backend infra perf/k6 perf/compose.perf.yml)" ]]; then git_sha="$git_sha-dirty"; fi
 
 echo "Starting the stack with perf settings (perf/compose.perf.yml)..."
 "${compose[@]}" up -d --build --quiet-pull
 wait_for_ready_api
 dataset="$(dataset_json)"
 mkdir -p "$repo_root/perf/out"
+# The k6 image runs as a non-root user (uid 12345); on Linux it can't write to a runner-owned 755 directory.
+chmod a+rwx "$repo_root/perf/out"
 
 failed_scenarios=()
 for scenario in "${scenarios[@]}"; do

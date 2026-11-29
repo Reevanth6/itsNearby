@@ -6,6 +6,7 @@ import {
   datasetSizeBand,
   evaluateRun,
   formatPercent,
+  isBaselineCandidate,
   isComparable,
   median,
   p95TargetFor,
@@ -66,6 +67,36 @@ describe("baselineRuns", () => {
       baseline.map((previousRun) => previousRun.latencyMs.p95),
       [20, 30, 40, 50, 60],
     );
+  });
+
+  it("leaves out failed runs, so a repeated regression never becomes the median", () => {
+    const history = historyWithP95([100, 115, 115, 115]).map((previousRun, index) =>
+      index === 0 ? previousRun : { ...previousRun, verdict: Verdict.fail },
+    );
+    const baseline = baselineRuns(runRecord(), history, gate);
+    assert.deepEqual(
+      baseline.map((previousRun) => previousRun.latencyMs.p95),
+      [100],
+    );
+  });
+
+  it("leaves out runs of uncommitted code", () => {
+    const history = [
+      ...historyWithP95([100]),
+      runRecord({ date: "2026-12-05T02:00:00.000Z", gitSha: "abc1234-dirty" }),
+    ];
+    assert.deepEqual(
+      baselineRuns(runRecord(), history, gate).map((previousRun) => previousRun.gitSha),
+      ["sha0"],
+    );
+  });
+});
+
+describe("isBaselineCandidate", () => {
+  it("accepts ok, warn and improved runs, and older records with no verdict", () => {
+    for (const verdict of [Verdict.ok, Verdict.warn, Verdict.improved, undefined]) {
+      assert.equal(isBaselineCandidate(runRecord({ verdict })), true);
+    }
   });
 });
 

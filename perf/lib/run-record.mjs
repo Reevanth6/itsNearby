@@ -3,7 +3,7 @@
 const durationMetric = "http_req_duration";
 const queryKindSubmetricPattern = /^http_req_duration\{kind:([a-z_]+)\}$/;
 
-function roundedMs(value) {
+function roundToTenth(value) {
   return Math.round(value * 10) / 10;
 }
 
@@ -15,9 +15,9 @@ function requireMetric(summary, metricName) {
 
 function latencyFrom(values) {
   return {
-    p50: roundedMs(values["p(50)"]),
-    p95: roundedMs(values["p(95)"]),
-    p99: roundedMs(values["p(99)"]),
+    p50: roundToTenth(values["p(50)"]),
+    p95: roundToTenth(values["p(95)"]),
+    p99: roundToTenth(values["p(99)"]),
   };
 }
 
@@ -26,7 +26,7 @@ export function latencyByQueryKind(summary) {
   const byQueryKind = {};
   for (const [metricName, metric] of Object.entries(summary.metrics)) {
     const match = queryKindSubmetricPattern.exec(metricName);
-    if (match) byQueryKind[match[1]] = { p95: roundedMs(metric.values["p(95)"]) };
+    if (match) byQueryKind[match[1]] = { p95: roundToTenth(metric.values["p(95)"]) };
   }
   return byQueryKind;
 }
@@ -46,7 +46,7 @@ export function toRunRecord(summary, metadata) {
     searchEngine: metadata.searchEngine,
     dataset: metadata.dataset,
     latencyMs: latencyFrom(durationValues),
-    rps: roundedMs(requireMetric(summary, "http_reqs").rate),
+    rps: roundToTenth(requireMetric(summary, "http_reqs").rate),
     errorRate: requireMetric(summary, "http_req_failed").rate,
     byQueryKind: latencyByQueryKind(summary),
   };

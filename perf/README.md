@@ -20,7 +20,12 @@ bash perf/run.sh localities --note "new trigram index"  # the note goes into TRE
 
 It exits non-zero when any scenario fails.
 
-**Committing results:** commit the history files with the PR that caused them. Records from uncommitted backend, infra or k6 changes get a `-dirty` sha, so they're never mistaken for a commit's result.
+**Committing results:**
+1. Commit the code change.
+2. Run perf. The sha is now clean.
+3. Commit `perf/history` as a follow-up commit on the same PR.
+
+Runs made before committing get a `-dirty` sha, so they're never mistaken for a commit's result, and they never join a baseline. Failed runs never join a baseline either. Otherwise re-running a regression over a few days would pull the median up until the gate passed.
 
 ## The gate (`gate.json`, provisional)
 
