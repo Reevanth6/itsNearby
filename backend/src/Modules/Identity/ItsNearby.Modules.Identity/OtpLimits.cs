@@ -40,7 +40,8 @@ public sealed class OtpLimits(IClock clock, OtpOptions options)
     /// <summary>
     /// null when another send is allowed; otherwise the refusal to return. A send-failure pause is a provider
     /// problem, so it is 503 dependency_unavailable rather than 429. Both carry Retry-After, and during a pause it
-    /// is the longer of the pause and any full limit window, so a client that obeys it is never refused again.
+    /// is the longer of the pause and any full limit window, so a client that waits Retry-After is not refused again
+    /// by these limits.
     /// </summary>
     public async Task<Outcome<T>?> RefusalAsync<T>(DbScope scope, LimitSubjects subjects, CancellationToken ct)
     {
