@@ -51,6 +51,15 @@ jobs:
             psql -h localhost -U itsnearby -d itsnearby -v ON_ERROR_STOP=1 -1 -f "$f"
           done
 
+  # ST-002: the real compose stack (API + worker images) from an empty database:
+  # migrations, health endpoints, DB-outage readiness and worker survival (ARC-08.1, ARC-09.3).
+  local-stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash infra/scripts/local-stack-smoke.sh
+
   web:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: web } }

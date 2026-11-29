@@ -212,10 +212,11 @@ itsNearby/
 ├─ web/                            Next.js 15 (src/app/[locale] customer, /provider, /admin)
 ├─ mobile/                         Flutter app (lib/core, lib/features/{customer,provider})
 ├─ infra/
-│  ├─ docker-compose.yml           postgis, valkey, minio, mailpit, photon (opt), api/worker (opt)
+│  ├─ docker-compose.yml           postgis, valkey, mailpit; api/worker, photon, object storage (opt profiles)
+│  ├─ scripts/local-stack-smoke.sh  cold-start smoke test of the compose stack (ST-002)
 │  ├─ db/migrations/               ordered SQL migrations (0001 bootstrap … 0004 seed)
 │  └─ terraform/digitalocean/      BLR1 baseline (skeleton)
-├─ .github/workflows/ci.yml        backend, migrations, web, mobile jobs
+├─ .github/workflows/ci.yml        backend, migrations, local-stack, web, mobile jobs
 └─ .env.example
 ```
 
@@ -233,7 +234,7 @@ itsNearby/
 
 ```bash
 cp .env.example .env
-docker compose -f infra/docker-compose.yml up -d     # postgres+postgis, valkey, minio, mailpit
+docker compose -f infra/docker-compose.yml up -d     # postgres+postgis, valkey, mailpit
 ```
 
 ### 2. Run the API and worker
@@ -258,6 +259,8 @@ Check it works:
 | http://localhost:5080/v2/billing/wallet | `404` problem+json `feature_disabled` |
 
 Or run everything in containers: `docker compose -f infra/docker-compose.yml --profile app up -d --build`.
+To check the whole stack from an empty database (what CI's `local-stack` job runs): `bash infra/scripts/local-stack-smoke.sh`.
+Object storage (`--profile storage`) is opt-in: the MinIO image is no longer published and nothing uses storage until uploads (ST-050).
 
 ### 3. Run the web app
 

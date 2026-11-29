@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Local stack smoke test (ST-002; ARC-08.1, ARC-08.4, ARC-09.3, ADR-11).
+# Starts the compose stack from an empty database and checks that:
+#   - every migration in infra/db/migrations applies once, in order, and is not re-applied on restart;
+#   - /health/live is 200, and /health/ready is 200 with the migration count;
+#   - /health/ready is 503 while the database is down and recovers when it is back;
+#   - the worker keeps running throughout.
+# Usage: infra/scripts/local-stack-smoke.sh [--keep]   (--keep leaves the stack running afterwards)
+set -euo pipefail
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+compose=(docker compose -f "$repo_root/infra/docker-compose.yml" --profile app)
+api_base_url="${API_BASE_URL:-http://localhost:5080}"
+ready_timeout_seconds=180
+poll_interval_seconds=2
+keep_stack=false
+[[ "${1:-}" == "--keep" ]] && keep_stack=true
+
+failures=0
+pass() { echo "PASS  $1"; }
+fail() { echo "FAIL  $1"; failures=$((failures + 1)); }
+
+cleanup() {
+  if [[ "$failures" -gt 0 ]]; then
+    "${compose[@]}" logs --tail 60 api worker postgres || true
+  fi
+  if [[ "$keep_stack" == false ]]; then
+    "${compose[@]}" down -v >/dev/null 2>&1 || true
+  fi
+}
+trap cleanup EXIT
+
+http_status() { curl -s -o /dev/null -w '%{http_code}' "$api_base_url$1" || true; }
+http_body() { curl -s "$api_base_url$1" || true; }
+
+# Waits until GET $1 returns status $2; returns non-zero on timeout.
+wait_for_status() {
+  local path="$1" expected_status="$2" waited_seconds=0
+  until [[ "$(http_status "$path")" == "$expected_status" ]]; do
+    if [[ "$waited_seconds" -ge "$ready_timeout_seconds" ]]; then return 1; fi
+    sleep "$poll_interval_seconds"
+    waited_seconds=$((waited_seconds + poll_interval_seconds))
+  done
+}
+
+applied_migration_count() {
+  "${compose[@]}" exec -T postgres psql -U itsnearby -d itsnearby -tAc \
+    "SELECT count(*) FROM platform.schema_migrations"
+}
+
+is_service_running() {
+  [[ "$("${compose[@]}" ps --status running --services)" == *"$1"* ]]
+}
+
+expected_migration_count="$(find "$repo_root/infra/db/migrations" -name '*.sql' | wc -l | tr -d ' ')"
+
+echo "Starting the stack from an empty database (expecting $expected_migration_count migrations)..."
+"${compose[@]}" down -v >/dev/null 2>&1 || true
+"${compose[@]}" up -d --build --quiet-pull
+
+if wait_for_status /health/ready 200; then pass "ARC-09.3 /health/ready is 200 after a cold start"
+else fail "ARC-09.3 /health/ready did not become 200 within ${ready_timeout_seconds}s"; exit 1; fi
+
+ready_body="$(http_body /health/ready)"
+if [[ "$ready_body" == *"\"migrations\":$expected_migration_count"* ]]; then
+  pass "ARC-08.4 all $expected_migration_count migrations applied ($ready_body)"
+else fail "ARC-08.4 expected $expected_migration_count migrations, got: $ready_body"; fi
+
+if [[ "$(http_status /health/live)" == 200 ]]; then pass "ARC-09.3 /health/live is 200"
+else fail "ARC-09.3 /health/live is not 200"; fi
+
+"${compose[@]}" restart api >/dev/null
+if wait_for_status /health/ready 200 && [[ "$(applied_migration_count)" == "$expected_migration_count" ]]; then
+  pass "ARC-08.4 restart re-applies nothing (still $expected_migration_count rows)"
+else fail "ARC-08.4 migration rows changed after an API restart"; fi
+
+"${compose[@]}" stop postgres >/dev/null
+if wait_for_status /health/ready 503; then pass "ARC-09.3 /health/ready is 503 while the database is down"
+else fail "ARC-09.3 /health/ready did not report 503 with the database down"; fi
+if [[ "$(http_status /health/live)" == 200 ]]; then pass "ARC-09.3 /health/live stays 200 while the database is down"
+else fail "ARC-09.3 /health/live failed while the database is down"; fi
+
+"${compose[@]}" start postgres >/dev/null
+if wait_for_status /health/ready 200; then pass "ARC-09.3 /health/ready recovers when the database is back"
+else fail "ARC-09.3 /health/ready did not recover after the database restarted"; fi
+
+if is_service_running worker; then pass "ARC-04 worker survives the database outage"
+else fail "ARC-04 worker is not running"; fi
+
+if [[ "$failures" -gt 0 ]]; then echo "$failures check(s) failed"; exit 1; fi
+echo "Local stack smoke test passed"

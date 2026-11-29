@@ -1,6 +1,6 @@
 # Coverage map (living)
 
-**Last synced:** 2026-11-29 (ST-005: on-device smoke status corrected).
+**Last synced:** 2026-11-29 (ST-005 on-device status; ST-002 local stack).
 **Rule:** every built behaviour has a row. Developers add or modify rows in the same PR as the feature. Testers sync at the start of each session.
 
 **Build status:** `NOT_BUILT` · `PARTIAL` · `BUILT` · `FLAGGED_OFF`
@@ -10,7 +10,7 @@
 
 | ID | Behaviour | Release | Build | Test | Automation | Notes |
 |---|---|---|---|---|---|---|
-| ARC-09.3 | `/health/live` returns live; `/health/ready` returns ready with migration count, 503 when DB down | R0 | BUILT | AUTO_PASS | `ApiTests/PipelineTests`, `IntegrationTests/ApiDatabaseTests` | |
+| ARC-09.3 | `/health/live` returns live; `/health/ready` returns ready with migration count, 503 when DB down | R0 | BUILT | AUTO_PASS | `ApiTests/PipelineTests`, `IntegrationTests/ApiDatabaseTests`, `infra/scripts/local-stack-smoke.sh` | Smoke script checks it in the real compose stack, incl. 503 with DB stopped and recovery (ST-002) |
 | API-20.6 | `GET /v1/categories?lang=en|kn` returns active root categories (and children via `parentId`) | R0 | BUILT | AUTO_PASS | `IntegrationTests/ApiDatabaseTests` | Seeded 4 roots + 5 children |
 | API-20.7 | `GET /v1/localities?q=` matches EN, KN, aliases and typos (trigram); ≤ 20 results | R0 | BUILT | AUTO_PASS | `IntegrationTests/ApiDatabaseTests` | Manual: try `kora`, `kormangala`, `ಜಯನಗರ` |
 | ARC-03.1 | `X-Correlation-Id` echoed; generated when absent; kept on 500 responses | R0 | BUILT | AUTO_PASS | `UnitTests/WebInfrastructureTests`, `ApiTests/PipelineTests` | Fixed in ST-001: was lost on 500s |
@@ -22,6 +22,7 @@
 | ARC-02.1 | Module boundary + search ⟂ entitlements/billing architecture tests | R0 | BUILT | AUTO_PASS | `backend/tests/ItsNearby.ArchitectureTests` | |
 | SRCH-05.1, LOC-05.1, SRCH-04.1 | Search contract shape: no price/stock/model, no coordinates/address, no plan/payment input | R0 | PARTIAL | AUTO_PASS | `ArchitectureTests/SearchContractTests` | Contract only; search itself is ST-032 |
 | ARC-08.4 | Migrations apply once, in order, idempotently; required extensions present | R0 | BUILT | AUTO_PASS | `IntegrationTests/MigrationTests` | |
+| ARC-08.1 | Local stack: `docker compose --profile app up` from an empty DB starts postgres, valkey, mailpit, API and worker; API migrates on start; worker survives a DB outage | R0 | BUILT | AUTO_PASS | `infra/scripts/local-stack-smoke.sh` (CI job `local-stack`) | Object storage opt-in (`--profile storage`) until the MinIO replacement is chosen; manual: `bash infra/scripts/local-stack-smoke.sh` |
 | ARC-04.1, 04.3–04.5 | Outbox: write in caller's transaction; dispatch once per consumer; failed handler retried with backoff; succeeded handlers not repeated; handler timeout = failed attempt; dead letter after 10; worker survives DB outage | R0 | BUILT | AUTO_PASS | `IntegrationTests/OutboxDispatcherTests` | Fixed in ST-001 review: failed events were silently dropped |
 | ARC-07.1 | Web `/` redirects to `/en` (or `/kn` by Accept-Language); `/kn` renders Kannada with `<html lang="kn">`; unsupported locale 404 | R0 | PARTIAL | AUTO_PASS | `web/src/**/*.test.tsx`, `web/e2e/home.spec.ts` | Home + search shell only; BUG-001 fixed |
 | ARC-07.7 | Mobile starts in Customer mode; Provider switch hidden and blocked without a provider role; switch back to customer | R0 | PARTIAL | AUTO_PASS | `mobile/test/**` | EN + KN rendering tested; categories load, empty, error + pull-to-refresh. On-device smoke `mobile/integration_test/app_smoke_test.dart` has **not passed yet**: the CI emulator never booted (PR #3, run 46138428999). Emulator switched to ATD API 30; RETEST when `mobile-device` is green |

@@ -13,7 +13,9 @@ services:
     ports: ["5432:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U itsnearby -d itsnearby"]
+      # -h 127.0.0.1 checks TCP: on first start the image's temporary init server accepts only
+      # socket connections, so a socket check reports healthy before the API can connect.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U itsnearby -d itsnearby"]
       interval: 5s
       retries: 20
 
@@ -22,6 +24,9 @@ services:
     ports: ["6379:6379"]
 
   minio:
+    # Opt-in (--profile storage) until a replacement is chosen: MinIO no longer publishes images, so
+    # this pull fails. Nothing uses object storage yet (the IObjectStorage adapter is the fake).
+    profiles: ["storage"]
     image: minio/minio:RELEASE.2025-04-22T22-12-26Z
     command: server /data --console-address ":9001"
     environment:
@@ -51,10 +56,11 @@ services:
       args: { PROJECT: Host.Api/ItsNearby.Api.csproj }
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=itsnearby;Username=itsnearby;Password=itsnearby
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=itsnearby;Username=itsnearby;Password=itsnearby;GSS Encryption Mode=Disable
       Database__MigrateOnStartup: "true"
       Database__MigrationsPath: /app/migrations
     ports: ["5080:8080"]
+    restart: on-failure
     depends_on:
       postgres: { condition: service_healthy }
 
@@ -67,7 +73,7 @@ services:
     entrypoint: ["dotnet", "ItsNearby.Worker.dll"]
     environment:
       DOTNET_ENVIRONMENT: Development
-      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=itsnearby;Username=itsnearby;Password=itsnearby
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=itsnearby;Username=itsnearby;Password=itsnearby;GSS Encryption Mode=Disable
     depends_on:
       api: { condition: service_started }
 
