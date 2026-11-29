@@ -169,6 +169,38 @@ public sealed class AuthAbuseTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task During_a_pause_retry_after_also_covers_a_full_hourly_limit()
+    {
+        // DEC-005 + DB-01.1: a client that waits Retry-After must not be refused again by another limit.
+        var sender = new SwitchableOtpSender();
+        await using var host = new AuthTestHost(database, new TestHostOverrides(OtpSender: sender));
+        var phone = AuthTestHost.NewPhone();
+        for (var send = 0; send < 5; send++)
+        {
+            sender.IsRejecting = send >= 3; // 3 good sends, then 2 failures: hourly cap full and the pause active
+            await host.RequestChallengeAsync(phone);
+            if (send < 4) host.Clock.Advance(TimeSpan.FromMinutes(1));
+        }
+
+        var refused = await host.RequestChallengeAsync(phone);
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, refused.StatusCode);
+        Assert.Equal(56 * 60, AuthTestHost.RetryAfterSecondsOf(refused)); // hourly window, not the 15-min pause
+    }
+
+    [Fact]
+    public async Task A_single_failed_send_is_503_without_retry_after()
+    {
+        // DEC-005 contract for ST-013/ST-014: Retry-After on a 503 means "paused"; none means "request a new code".
+        await using var host = new AuthTestHost(database, new TestHostOverrides(OtpSender: new FailingOtpSender()));
+
+        var response = await host.RequestChallengeAsync(AuthTestHost.NewPhone());
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.False(response.Headers.Contains("Retry-After"));
+    }
+
+    [Fact]
     public async Task One_failed_send_followed_by_a_good_one_does_not_pause_the_phone()
     {
         // DEC-005: only failures *in a row* pause sending. Each step is a minute apart, so "latest" is well defined.

@@ -38,19 +38,16 @@ public sealed class OtpLimits(IClock clock, OtpOptions options)
     }
 
     /// <summary>
-    /// 0 when another send is allowed, otherwise seconds until the oldest send in a full window ages out or the
-    /// phone block ends.
-    /// </summary>
-    /// <summary>
     /// null when another send is allowed; otherwise the refusal to return. A send-failure pause is a provider
-    /// problem, so it is 503 dependency_unavailable (API-10.1) rather than 429; both carry Retry-After.
+    /// problem, so it is 503 dependency_unavailable rather than 429. Both carry Retry-After, and during a pause it
+    /// is the longer of the pause and any full limit window, so a client that obeys it is never refused again.
     /// </summary>
     public async Task<Outcome<T>?> RefusalAsync<T>(DbScope scope, LimitSubjects subjects, CancellationToken ct)
     {
         var now = clock.UtcNow;
         var pauseSeconds = await SendFailurePauseSecondsAsync(scope, subjects.Phone, now, ct);
-        if (pauseSeconds > 0) return Outcome<T>.Unavailable(pauseSeconds);
         var limitSeconds = await SecondsUntilAllowedAsync(scope, subjects, now, ct);
+        if (pauseSeconds > 0) return Outcome<T>.Unavailable(Math.Max(pauseSeconds, limitSeconds));
         return limitSeconds > 0 ? Outcome<T>.RateLimited(limitSeconds) : null;
     }
 
