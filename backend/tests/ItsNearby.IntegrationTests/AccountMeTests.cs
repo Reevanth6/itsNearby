@@ -46,23 +46,29 @@ public sealed class AccountMeTests(PostgresFixture database)
         Assert.Equal("kn", reread.GetProperty("preferredLocale").GetString());
     }
 
-    [Fact]
-    public async Task A_kannada_display_name_is_kept_as_typed()
+    [Theory]
+    [InlineData("ಆಶಾ")]
+    [InlineData("ಕನ್\u200Cನಡ")] // zero-width non-joiner
+    [InlineData("ಕನ್\u200Dನಡ")] // zero-width joiner
+    public async Task A_kannada_display_name_is_kept_as_typed(string displayName)
     {
-        // D013 bilingual: Kannada script is ordinary text, not "control characters".
+        // D013 bilingual: Kannada script, including the joiners its spelling needs, is ordinary text.
         await using var host = new AuthTestHost(database);
         var signedIn = await host.SignInAsync(AuthTestHost.NewPhone());
 
-        var response = await PatchMeAsync(host, signedIn, new { displayName = "ಆಶಾ" });
+        var response = await PatchMeAsync(host, signedIn, new { displayName });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal("ಆಶಾ", (await AuthTestHost.ReadJsonAsync(response)).GetProperty("displayName").GetString());
+        Assert.Equal(displayName,
+            (await AuthTestHost.ReadJsonAsync(response)).GetProperty("displayName").GetString());
     }
 
     [Theory]
     [InlineData("   ", null)]
     [InlineData("a-name-that-is-far-too-long-for-a-display-name-on-itsnearby-x", null)]
     [InlineData("Asha\u0007", null)]
+    [InlineData("Asha\u202Eahsa", null)] // right-to-left override: reads differently from what it is
+    [InlineData("Asha\u200B", null)] // zero-width space
     [InlineData(null, "fr")]
     public async Task Invalid_profile_changes_are_400(string? displayName, string? preferredLocale)
     {

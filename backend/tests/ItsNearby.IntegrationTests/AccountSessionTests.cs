@@ -43,7 +43,8 @@ public sealed class AccountSessionTests(PostgresFixture database)
     {
         await using var host = new AuthTestHost(database);
         var phone = AuthTestHost.NewPhone();
-        var lostPhone = await host.SignInAsync(phone);
+        var lostPhone = await AuthTestHost.ReadJsonAsync(await host.RefreshAsync(
+            (await host.SignInAsync(phone)).GetProperty("refreshToken").GetString())); // its family has 2 rows now
         var laptop = await host.SignInAsync(phone);
         var lostDeviceId = Id((await ListAsync(host, laptop)).Single(device => !IsCurrent(device)));
 
@@ -56,11 +57,13 @@ public sealed class AccountSessionTests(PostgresFixture database)
             (await host.SendSignedInAsync(HttpMethod.Get, "/v1/me", AuthTestHost.AccessTokenOf(lostPhone)))
             .StatusCode);
         Assert.Single(await ListAsync(host, laptop));
-        // The stored reason tells this apart from LOGOUT (and from ROTATED / REFRESH_REUSE) for support and audit.
+        // The stored reason tells this apart from LOGOUT (and ROTATED / REFRESH_REUSE) for support and audit; the
+        // family's older row keeps ROTATED.
         await using var connection = await database.DataSource.OpenConnectionAsync();
-        Assert.Equal("SIGNED_OUT_FROM_SESSION_LIST", await connection.ExecuteScalarAsync<string>(
+        var reasons = await connection.QueryAsync<string>(
             "SELECT revoke_reason FROM identity.sessions WHERE refresh_family_id = @lostDeviceId",
-            new { lostDeviceId }));
+            new { lostDeviceId });
+        Assert.Equal(["ROTATED", "SIGNED_OUT_FROM_SESSION_LIST"], reasons.Order());
     }
 
     [Fact]
