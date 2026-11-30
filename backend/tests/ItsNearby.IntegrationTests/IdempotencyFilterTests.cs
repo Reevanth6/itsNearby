@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Identity;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.DependencyInjection;
@@ -77,7 +78,8 @@ public sealed class IdempotencyFilterTests(PostgresFixture database)
     {
         var context = new DefaultHttpContext { RequestServices = host.Services };
         if (userId is not null)
-            context.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", userId)], "test"));
+            context.User = new ClaimsPrincipal(new ClaimsIdentity(
+                [new Claim(IdentityClaims.UserId, userId)], "test")); // the claim the filter scopes by
         context.Request.Method = HttpMethods.Post;
         context.Request.Path = "/v1/test-idempotent";
         context.Request.Headers[Idempotency.KeyHeader] = key;

@@ -17,7 +17,7 @@ public sealed class SessionService(IDbConnectionFactory database, IIdGenerator i
     private const string RotatedReason = "ROTATED";
     private const string ReuseReason = "REFRESH_REUSE";
     private const string LogoutReason = "LOGOUT";
-    private const string SignedOutReason = "SIGNED_OUT";
+    private const string RemoteSignOutReason = "SIGNED_OUT_FROM_SESSION_LIST";
 
     /// <summary>API-10.11 list cap: far above a real user's devices, and the query stays bounded.</summary>
     public const int MaxListedSessions = 50;
@@ -109,7 +109,7 @@ public sealed class SessionService(IDbConnectionFactory database, IIdGenerator i
         if (await UserAccounts.LiveSessionAsync(scope, caller, ct) is null)
             return Outcome<bool>.Fail(IdentityErrors.SessionInvalid);
         var revoked = await RevokeAsync(scope, "refresh_family_id = @refreshFamilyId AND user_id = @userId",
-            new { refreshFamilyId, userId = caller.UserId, now = clock.UtcNow, reason = SignedOutReason }, ct);
+            new { refreshFamilyId, userId = caller.UserId, now = clock.UtcNow, reason = RemoteSignOutReason }, ct);
         // TODO(R0, ST-082): write the SESSION_REVOKED audit event in this transaction once admin.audit_events exists.
         await transaction.CommitAsync(ct);
         return revoked == 0 ? Outcome<bool>.Fail(IdentityErrors.SessionNotFound) : Outcome<bool>.Ok(true);

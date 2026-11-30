@@ -22,6 +22,9 @@ namespace ItsNearby.Infrastructure;
 /// resends the same bytes, and a client that rebuilds its JSON differently gets 409 instead of a silent replay.
 /// Signed-in endpoints only for now. The guest scope ('anon:' + fingerprint) arrives with the first guest Idem
 /// endpoint (API-70.7 reports, API-70.12 grievances); until then a guest reaching the filter is a wiring bug.
+/// A replay carries the stored status and JSON value only: response headers (Location, ETag) are not replayed, and
+/// a non-JSON body (Results.Text, a bare string) does not round-trip. An Idem endpoint that needs either extends
+/// the stored entry first.
 /// </summary>
 public static class Idempotency
 {
@@ -117,6 +120,8 @@ internal sealed class IdempotencyFilter(IDbConnectionFactory database, IClock cl
             return Problems.ToResult(context, new Error(ErrorCodes.IdempotencyInProgress,
                 "The first request with this Idempotency-Key is still running.", 409));
         context.Response.Headers[Idempotency.ReplayedHeader] = "true";
+        // COMPLETED is only ever written by TryStoreAsync, in the same UPDATE that sets response_status, so a
+        // completed entry always has a status (the body may be null, e.g. 204).
         return earlier.ResponseBody is null
             ? Results.StatusCode(earlier.ResponseStatus!.Value)
             : Results.Content(earlier.ResponseBody, "application/json", Encoding.UTF8, earlier.ResponseStatus);
