@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using ItsNearby.Modules.Identity.Contracts;
 using Npgsql;
 
 namespace ItsNearby.Modules.Identity;
@@ -43,6 +45,55 @@ public static class IdentityClaims
 {
     public const string UserId = "sub";
     public const string SessionId = "sid";
+}
+
+/// <summary>The caller behind an access token. The bearer handler rejects tokens without both claims.</summary>
+public static class Callers
+{
+    /// <summary>The caller, or null for a guest or a token without both claims (checked once per request).</summary>
+    public static SignedInSession? Read(ClaimsPrincipal user) =>
+        Guid.TryParse(user.FindFirst(IdentityClaims.UserId)?.Value, out var userId)
+        && Guid.TryParse(user.FindFirst(IdentityClaims.SessionId)?.Value, out var sessionId)
+            ? new SignedInSession(userId, sessionId)
+            : null;
+
+    /// <summary>
+    /// The caller of a signed-in endpoint. Its token passed OnTokenValidated (IdentityModule), which already
+    /// refused tokens without both claims, so both are here and parse.
+    /// </summary>
+    public static SignedInSession Of(ClaimsPrincipal user) =>
+        new(Guid.Parse(user.FindFirst(IdentityClaims.UserId)!.Value),
+            Guid.Parse(user.FindFirst(IdentityClaims.SessionId)!.Value));
+}
+
+/// <summary>identity.consents.consent_type values (03 §3.1) and the ones an account needs (ID-02.0).</summary>
+public static class ConsentTypes
+{
+    public const string Terms = "TERMS";
+    public const string Privacy = "PRIVACY";
+    public const string Age18Plus = "AGE_18_PLUS";
+
+    public static readonly string[] All =
+    [
+        Terms, Privacy, Age18Plus, "MARKETING", "ALERTS_PUSH", "ALERTS_SMS", "ALERTS_WHATSAPP", "PROVIDER_WHATSAPP",
+        "PROVIDER_SMS", "AI_PROCESSING"
+    ];
+
+    /// <summary>ID-02.0, LEG-02, LEG-04: 18+, Terms and Privacy Notice, granted for the current versions.</summary>
+    public static readonly string[] Required = [Terms, Privacy, Age18Plus];
+}
+
+/// <summary>identity.deletion_requests.kind values (API-10.10) and the step-up purpose each needs.</summary>
+public static class DeletionKinds
+{
+    public const string AccountDeletion = "ACCOUNT_DELETION";
+    public const string DataExport = "DATA_EXPORT";
+
+    public static readonly IReadOnlyDictionary<string, string> StepUpPurpose = new Dictionary<string, string>
+    {
+        [AccountDeletion] = StepUpPurposes.AccountDeletion,
+        [DataExport] = StepUpPurposes.DataExport
+    };
 }
 
 /// <summary>An open connection and its transaction, passed together so callers never need `Connection!`.</summary>

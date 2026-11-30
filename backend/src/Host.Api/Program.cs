@@ -78,6 +78,7 @@ app.UseExceptionHandler();
 app.UseRateLimiter();
 app.UseAuthentication(); // 03 §1.4 step 5: JWT access tokens (ADR-08), registered by the Identity module
 app.UseAuthorization();  // step 6
+app.UseIdempotencyBuffering(); // step 7: Idempotency-Key endpoints re-read the body (API-03)
 
 app.MapOpenApi("/openapi/{documentName}.json").AllowAnonymous();
 

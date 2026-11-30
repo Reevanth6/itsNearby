@@ -1,0 +1,68 @@
+using Dapper;
+using ItsNearby.Infrastructure;
+using ItsNearby.SharedKernel;
+
+namespace ItsNearby.Modules.Identity;
+
+/// <summary>API-10.7 and API-10.8: the signed-in user's own profile (ID-05: display name, preferred language).</summary>
+public sealed class MeService(IDbConnectionFactory database)
+{
+    public const int MaxDisplayNameLength = 60;
+    private static readonly string[] Locales = ["en", "kn"];
+
+    // Both statements need a live session (not logged out) and an active user, like every account endpoint.
+    private const string LiveCaller = """
+        u.id = @userId AND u.status = @active AND s.id = @sessionId AND s.user_id = u.id AND s.revoked_at IS NULL
+        """;
+    private const string UserColumns = """
+        u.id, u.phone_e164 AS phone, u.display_name AS displayName, u.preferred_locale AS preferredLocale, u.status
+        """;
+
+    public async Task<Outcome<MeDto>> GetAsync(SignedInSession caller, CancellationToken ct)
+    {
+        await using var connection = await database.OpenAsync(ct);
+        var user = await connection.QuerySingleOrDefaultAsync<UserRow>(new CommandDefinition(
+            $"SELECT {UserColumns} FROM identity.users u JOIN identity.sessions s ON {LiveCaller}",
+            new { userId = caller.UserId, sessionId = caller.SessionId, active = UserStatus.Active },
+            cancellationToken: ct));
+        return ToOutcome(user);
+    }
+
+    /// <summary>Changes only the fields sent (API-10.8).</summary>
+    public async Task<Outcome<MeDto>> UpdateAsync(SignedInSession caller, UpdateMeRequest request, CancellationToken ct)
+    {
+        var validation = Validate(request);
+        if (!validation.IsSuccess) return validation.As<MeDto>();
+        await using var connection = await database.OpenAsync(ct);
+        var user = await connection.QuerySingleOrDefaultAsync<UserRow>(new CommandDefinition($"""
+            UPDATE identity.users u
+            SET display_name = coalesce(@displayName, u.display_name),
+                preferred_locale = coalesce(@preferredLocale, u.preferred_locale)
+            FROM identity.sessions s
+            WHERE {LiveCaller}
+            RETURNING {UserColumns}
+            """, new
+        {
+            userId = caller.UserId, sessionId = caller.SessionId, validation.Value.DisplayName,
+            validation.Value.PreferredLocale, active = UserStatus.Active
+        }, cancellationToken: ct));
+        return ToOutcome(user);
+    }
+
+    private static Outcome<MeDto> ToOutcome(UserRow? user) =>
+        user is null ? Outcome<MeDto>.Fail(IdentityErrors.SessionInvalid) : Outcome<MeDto>.Ok(UserAccounts.ToMe(user));
+
+    /// <summary>Trims the name (1–60 characters, no control characters); the locale is en or kn (D013).</summary>
+    private static Outcome<UpdateMeRequest> Validate(UpdateMeRequest request)
+    {
+        var displayName = request.DisplayName?.Trim();
+        var isDisplayNameValid = displayName is null
+            || (displayName.Length is >= 1 and <= MaxDisplayNameLength && !displayName.Any(char.IsControl));
+        if (!isDisplayNameValid)
+            return Outcome<UpdateMeRequest>.Fail(IdentityErrors.Validation(
+                $"displayName must be 1–{MaxDisplayNameLength} characters with no control characters."));
+        if (request.PreferredLocale is not null && !Locales.Contains(request.PreferredLocale))
+            return Outcome<UpdateMeRequest>.Fail(IdentityErrors.Validation("preferredLocale must be en or kn."));
+        return Outcome<UpdateMeRequest>.Ok(new UpdateMeRequest(displayName, request.PreferredLocale));
+    }
+}

@@ -245,7 +245,41 @@ public sealed class IdentityTests
         Assert.Equal(5, new StepUpOptions().GrantMinutes);
         var error = Assert.Throws<InvalidOperationException>(new StepUpOptions { GrantMinutes = 0 }.EnsureValid);
         Assert.Contains("Identity:StepUp:GrantMinutes", error.Message);
-        Assert.Equal(5, StepUpPurposes.All.Distinct().Count()); // V1 only
+        Assert.Equal(6, StepUpPurposes.All.Distinct().Count()); // V1 only
+        // API-10.10: each request kind has its own purpose, so one confirmation can't be reused for the other.
+        Assert.All(DeletionKinds.StepUpPurpose.Values, purpose => Assert.Contains(purpose, StepUpPurposes.All));
+        Assert.Equal(2, DeletionKinds.StepUpPurpose.Values.Distinct().Count());
+    }
+
+    [Fact]
+    public void Terms_and_18_plus_follow_the_terms_version_and_every_other_consent_the_privacy_notice()
+    {
+        // LEG-02, LEG-04: a new Terms version asks for 18+ again; a new Privacy Notice asks for every purpose.
+        var privacy = new PrivacyOptions { TermsVersion = "terms-2", PrivacyVersion = "privacy-7" };
+
+        Assert.Equal("terms-2", privacy.CurrentVersionOf(ConsentTypes.Terms));
+        Assert.Equal("terms-2", privacy.CurrentVersionOf(ConsentTypes.Age18Plus));
+        Assert.Equal("privacy-7", privacy.CurrentVersionOf(ConsentTypes.Privacy));
+        Assert.Equal("privacy-7", privacy.CurrentVersionOf("ALERTS_WHATSAPP"));
+        Assert.Equal(30, privacy.RequestDueDays); // ID-05.1, OD-11 provisional
+        privacy.EnsureValid();
+    }
+
+    [Theory]
+    [InlineData("", "v1", 30)]
+    [InlineData(" v1", "v1", 30)]
+    [InlineData("v1", "a-policy-version-name-over-32-chars", 30)]
+    [InlineData("v1", "v1", 0)]
+    public void Unusable_privacy_settings_stop_startup(string termsVersion, string privacyVersion, int dueDays)
+    {
+        var options = new PrivacyOptions
+        {
+            TermsVersion = termsVersion, PrivacyVersion = privacyVersion, RequestDueDays = dueDays
+        };
+
+        var error = Assert.Throws<InvalidOperationException>(options.EnsureValid);
+
+        Assert.StartsWith("Identity:Privacy:", error.Message);
     }
 
     [Fact]

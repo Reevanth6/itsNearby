@@ -78,9 +78,9 @@ public sealed class OtpChallengeService(
         ValidChallengeRequest valid, SignedInSession? caller, CancellationToken ct)
     {
         if (valid.Purpose != OtpPurpose.StepUp) return null;
-        var accountPhone = caller is null ? null : await UserAccounts.LiveSessionPhoneAsync(scope, caller, ct);
-        if (accountPhone is null) return Outcome<ChallengeCreated>.Fail(IdentityErrors.SessionInvalid);
-        return accountPhone == valid.Phone ? null : Outcome<ChallengeCreated>.Fail(IdentityErrors.StepUpPhoneMismatch);
+        var session = caller is null ? null : await UserAccounts.LiveSessionAsync(scope, caller, ct);
+        if (session is null) return Outcome<ChallengeCreated>.Fail(IdentityErrors.SessionInvalid);
+        return session.Phone == valid.Phone ? null : Outcome<ChallengeCreated>.Fail(IdentityErrors.StepUpPhoneMismatch);
     }
 
     /// <summary>null when this challenge may be resent now; otherwise why not.</summary>

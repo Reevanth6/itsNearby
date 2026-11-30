@@ -1,8 +1,9 @@
-using System.Security.Claims;
 using ItsNearby.Infrastructure;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+
+using static ItsNearby.Modules.Identity.IdentityHttp;
 
 namespace ItsNearby.Modules.Identity;
 
@@ -52,8 +53,7 @@ public static class AuthEndpoints
         // body-less requests before they reach this endpoint.
         auth.MapPost("/logout", async (HttpContext context, SessionService sessions, CancellationToken ct) =>
             {
-                if (SignedInOf(context.User) is not { } caller)
-                    return Problems.ToResult(context, IdentityErrors.SessionInvalid);
+                var caller = Callers.Of(context.User);
                 var body = await ReadOptionalBodyAsync<LogoutRequest>(context, ct);
                 if (!body.IsSuccess) return Problems.ToResult(context, body.Error);
                 await sessions.LogoutAsync(caller.UserId, caller.SessionId, body.Value.AllDevices ?? false, ct);
@@ -65,9 +65,7 @@ public static class AuthEndpoints
         // API-10.6 (signed-in only). Code checks are limited per IP like sign-in (03 §4.3).
         auth.MapPost("/step-up", async (StepUpRequest request, HttpContext context, StepUpService stepUp,
                 CancellationToken ct) =>
-                SignedInOf(context.User) is { } caller
-                    ? Respond(context, await stepUp.GrantAsync(caller, request, ct), Results.Ok)
-                    : Problems.ToResult(context, IdentityErrors.SessionInvalid))
+                Respond(context, await stepUp.GrantAsync(Callers.Of(context.User), request, ct), Results.Ok))
             .WithName("StepUp").RequireRateLimiting(IdentityModule.OtpVerifyRateLimitPolicy)
             .Produces<StepUpGranted>().ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized).ProducesProblem(StatusCodes.Status429TooManyRequests);
@@ -88,30 +86,13 @@ public static class AuthEndpoints
         }
     }
 
-    /// <summary>Our access tokens always carry both claims; a token without them is treated as signed out.</summary>
-    private static SignedInSession? SignedInOf(ClaimsPrincipal user) =>
-        Guid.TryParse(user.FindFirst(IdentityClaims.UserId)?.Value, out var userId)
-        && Guid.TryParse(user.FindFirst(IdentityClaims.SessionId)?.Value, out var sessionId)
-            ? new SignedInSession(userId, sessionId)
-            : null;
-
-    private static IResult Accepted<T>(T body) => Results.Json(body, statusCode: StatusCodes.Status202Accepted);
-
-    private static IResult Respond<T>(HttpContext context, Outcome<T> outcome, Func<T, IResult> onSuccess)
-    {
-        if (outcome.IsSuccess) return onSuccess(outcome.Value);
-        if (outcome.RetryAfterSeconds is { } retryAfterSeconds)
-            context.Response.Headers.RetryAfter = retryAfterSeconds.ToString();
-        return Problems.ToResult(context, outcome.Error);
-    }
-
     private static RequestOrigin OriginOf(HttpContext context) => new(
         context.Connection.RemoteIpAddress?.ToString(),
         Truncate(context.Request.Headers[DeviceIdHeader].ToString(), OtpVerifier.MaxDeviceIdLength),
         Truncate(context.Request.Headers.UserAgent.ToString(), MaxUserAgentLength),
         context.CorrelationId())
     {
-        SignedIn = SignedInOf(context.User)
+        SignedIn = Callers.Read(context.User)
     };
 
     private static string? Truncate(string value, int maxLength) =>
