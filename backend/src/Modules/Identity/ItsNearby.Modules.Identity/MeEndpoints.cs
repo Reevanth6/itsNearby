@@ -1,4 +1,5 @@
 using ItsNearby.Infrastructure;
+using ItsNearby.SharedKernel;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -41,13 +42,15 @@ public static class MeEndpoints
 
         me.MapGet("/sessions", async (HttpContext context, SessionService sessions, CancellationToken ct) =>
                 Respond(context, await sessions.ListAsync(Callers.Of(context.User), ct), Results.Ok))
-            .WithName("ListSessions").Produces<SessionsDto>().ProducesProblem(StatusCodes.Status401Unauthorized);
+            .WithName("ListSessions").Produces<Page<SessionDto>>()
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
 
-        me.MapDelete("/sessions/{deviceId:guid}", async (Guid deviceId, HttpContext context, SessionService sessions,
+        // {id} is the session family id from the list (SessionDto.Id).
+        me.MapDelete("/sessions/{id:guid}", async (Guid id, HttpContext context, SessionService sessions,
                 CancellationToken ct) =>
-                Respond(context, await sessions.SignOutDeviceAsync(Callers.Of(context.User), deviceId, ct),
+                Respond(context, await sessions.SignOutSessionFamilyAsync(Callers.Of(context.User), id, ct),
                     _ => Results.NoContent()))
-            .WithName("SignOutDevice").Produces(StatusCodes.Status204NoContent)
+            .WithName("SignOutSession").Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status401Unauthorized).ProducesProblem(StatusCodes.Status404NotFound);
 
         me.MapPost("/deletion-requests", async (DeletionRequestInput request, HttpContext context,

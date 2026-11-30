@@ -28,11 +28,13 @@ public sealed class AccountSessionTests(PostgresFixture database)
         Assert.Equal(2, before.Length);
         Assert.Equal(2, after.Length);
         Assert.Equal(before.Select(Id).Order(), after.Select(Id).Order());
-        var current = Assert.Single(after, device => device.GetProperty("current").GetBoolean());
+        var current = Assert.Single(after, IsCurrent);
         Assert.Equal(after[0], current); // most recent activity first: the device that just refreshed
         Assert.Equal("ANDROID", current.GetProperty("clientType").GetString());
-        Assert.True(before.Single(device => device.GetProperty("current").GetBoolean()).GetProperty("lastSeenAt")
-            .GetDateTimeOffset() < current.GetProperty("lastSeenAt").GetDateTimeOffset());
+        Assert.True(before.Single(IsCurrent).GetProperty("lastSeenAt").GetDateTimeOffset()
+            < current.GetProperty("lastSeenAt").GetDateTimeOffset());
+        Assert.Equal(JsonValueKind.Null, (await AuthTestHost.ReadJsonAsync(await ListResponseAsync(host, refreshed)))
+            .GetProperty("nextCursor").ValueKind);
     }
 
     [Fact]
@@ -42,9 +44,9 @@ public sealed class AccountSessionTests(PostgresFixture database)
         var phone = AuthTestHost.NewPhone();
         var lostPhone = await host.SignInAsync(phone);
         var laptop = await host.SignInAsync(phone);
-        var lostDeviceId = Id((await ListAsync(host, laptop)).Single(device => !device.GetProperty("current").GetBoolean()));
+        var lostDeviceId = Id((await ListAsync(host, laptop)).Single(device => !IsCurrent(device)));
 
-        var response = await SignOutDeviceAsync(host, laptop, lostDeviceId);
+        var response = await SignOutAsync(host, laptop, lostDeviceId);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized,
@@ -62,7 +64,7 @@ public sealed class AccountSessionTests(PostgresFixture database)
         var signedIn = await host.SignInAsync(AuthTestHost.NewPhone());
         var deviceId = Id(Assert.Single(await ListAsync(host, signedIn)));
 
-        var response = await SignOutDeviceAsync(host, signedIn, deviceId);
+        var response = await SignOutAsync(host, signedIn, deviceId);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await ListResponseAsync(host, signedIn)).StatusCode);
@@ -78,12 +80,12 @@ public sealed class AccountSessionTests(PostgresFixture database)
         var attacker = await host.SignInAsync(attackerPhone);
         var attackerOldDevice = await host.SignInAsync(attackerPhone);
         var victimDeviceId = Id(Assert.Single(await ListAsync(host, victim)));
-        var oldDeviceId = Id((await ListAsync(host, attackerOldDevice)).Single(d => d.GetProperty("current").GetBoolean()));
-        await SignOutDeviceAsync(host, attacker, oldDeviceId);
+        var oldDeviceId = Id((await ListAsync(host, attackerOldDevice)).Single(IsCurrent));
+        await SignOutAsync(host, attacker, oldDeviceId);
 
-        var otherUsers = await SignOutDeviceAsync(host, attacker, victimDeviceId);
-        var unknown = await SignOutDeviceAsync(host, attacker, Guid.CreateVersion7());
-        var alreadySignedOut = await SignOutDeviceAsync(host, attacker, oldDeviceId);
+        var otherUsers = await SignOutAsync(host, attacker, victimDeviceId);
+        var unknown = await SignOutAsync(host, attacker, Guid.CreateVersion7());
+        var alreadySignedOut = await SignOutAsync(host, attacker, oldDeviceId);
 
         Assert.All([otherUsers, unknown, alreadySignedOut],
             response => Assert.Equal(HttpStatusCode.NotFound, response.StatusCode));
@@ -98,11 +100,12 @@ public sealed class AccountSessionTests(PostgresFixture database)
         var phone = AuthTestHost.NewPhone();
         var other = await host.SignInAsync(phone);
         var signedIn = await host.SignInAsync(phone);
-        var otherDeviceId = Id((await ListAsync(host, signedIn)).Single(d => !d.GetProperty("current").GetBoolean()));
+        var otherDeviceId = Id((await ListAsync(host, signedIn)).Single(device => !IsCurrent(device)));
         await host.LogoutAsync(AuthTestHost.AccessTokenOf(signedIn), null);
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await ListResponseAsync(host, signedIn)).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await SignOutDeviceAsync(host, signedIn, otherDeviceId)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await SignOutAsync(host, signedIn, otherDeviceId)).StatusCode);
         Assert.Single(await ListAsync(host, other));
     }
 
@@ -116,9 +119,12 @@ public sealed class AccountSessionTests(PostgresFixture database)
         return (await AuthTestHost.ReadJsonAsync(response)).GetProperty("items").EnumerateArray().ToArray();
     }
 
-    private static Task<HttpResponseMessage> SignOutDeviceAsync(AuthTestHost host, JsonElement signedIn,
+    private static Task<HttpResponseMessage> SignOutAsync(AuthTestHost host, JsonElement signedIn,
         Guid deviceId) =>
-        host.SendSignedInAsync(HttpMethod.Delete, $"/v1/me/sessions/{deviceId}", AuthTestHost.AccessTokenOf(signedIn));
+        host.SendSignedInAsync(HttpMethod.Delete, $"/v1/me/sessions/{deviceId}",
+            AuthTestHost.AccessTokenOf(signedIn));
 
     private static Guid Id(JsonElement device) => device.GetProperty("id").GetGuid();
+
+    private static bool IsCurrent(JsonElement device) => device.GetProperty("current").GetBoolean();
 }

@@ -12,15 +12,16 @@ namespace ItsNearby.Infrastructure;
 
 /// <summary>
 /// API-03 idempotency for endpoints marked "Idem" (03 §1.4 step 7, §4.4):
-/// - Idempotency-Key is required (8–128 characters) and scoped per signed-in user;
-/// - the key is stored with the SHA-256 of method + path + body; a replay within 24 h returns the stored response
-///   with Idempotent-Replayed: true;
+/// - Idempotency-Key is required (8–128 characters) and scoped per signed-in user (03 §3.12 scope = user id);
+/// - the key is stored with the SHA-256 of method + path + raw body bytes; a replay within 24 h returns the stored
+///   status and body with Idempotent-Replayed: true;
 /// - the same key with a different request is 409 idempotency_key_reused; a duplicate while the first is still
 ///   running is 409 idempotency_in_progress.
-/// Only successful (2xx) responses are stored; an error response or an exception frees the key for a retry.
-/// Contract for an Idem endpoint: signed-in only for now, and its results carry a status code and a JSON value
-/// (Results.Json, Problems.ToResult). The guest scope of API-03.2 (an anonymous fingerprint) arrives with the
-/// first guest Idem endpoint (API-70.7 reports, API-70.12 grievances).
+/// Only successful (2xx) answers are stored; an error answer or an exception frees the key for a retry.
+/// The hash covers the raw body, not a normalised one (API-03.2 says "normalized"; listed for ST-086): a retry
+/// resends the same bytes, and a client that rebuilds its JSON differently gets 409 instead of a silent replay.
+/// Signed-in endpoints only for now. The guest scope ('anon:' + fingerprint) arrives with the first guest Idem
+/// endpoint (API-70.7 reports, API-70.12 grievances); until then a guest reaching the filter is a wiring bug.
 /// </summary>
 public static class Idempotency
 {
@@ -59,10 +60,13 @@ internal sealed class IdempotencyFilter(IDbConnectionFactory database, IClock cl
                 $"{Idempotency.KeyHeader} is required ({Idempotency.MinimumKeyLength}–"
                 + $"{Idempotency.MaximumKeyLength} characters).", 400));
 
-        var entry = new IdempotencyEntry($"user:{context.User.FindFirst(UserClaim)!.Value}", key,
-            context.Request.Method, context.Request.Path, await RequestHashAsync(context));
-        var claim = await ClaimAsync(entry, context.RequestAborted);
-        if (!claim.IsClaimed) return Answer(context, entry, claim);
+        var scope = context.User.FindFirst(UserClaim)?.Value
+            ?? throw new InvalidOperationException(
+                "Idempotent endpoints are signed-in only until the guest scope of API-03.2 is built.");
+        var entry = new IdempotencyEntry(scope, key, context.Request.Method, context.Request.Path,
+            await RequestHashAsync(context));
+        var reservation = await ReserveKeyAsync(entry, context.RequestAborted);
+        if (!reservation.IsNew) return Answer(context, entry, reservation);
 
         var isStored = false;
         try
@@ -73,7 +77,7 @@ internal sealed class IdempotencyFilter(IDbConnectionFactory database, IClock cl
         }
         finally
         {
-            // An error response or an exception frees the key, so the client can retry with it.
+            // An error answer or an exception frees the key, so the client can retry with it.
             if (!isStored) await ReleaseAsync(entry);
         }
     }
@@ -82,7 +86,7 @@ internal sealed class IdempotencyFilter(IDbConnectionFactory database, IClock cl
     /// Stores the key as IN_PROGRESS, or returns the entry already stored under it, in one statement so a
     /// concurrent release can't slip in between. xmax = 0 only on a freshly inserted row (Postgres upsert idiom).
     /// </summary>
-    private async Task<Claim> ClaimAsync(IdempotencyEntry entry, CancellationToken ct)
+    private async Task<KeyReservation> ReserveKeyAsync(IdempotencyEntry entry, CancellationToken ct)
     {
         await using var connection = await database.OpenAsync(ct);
         var now = clock.UtcNow;
@@ -90,11 +94,12 @@ internal sealed class IdempotencyFilter(IDbConnectionFactory database, IClock cl
         await connection.ExecuteAsync(new CommandDefinition(
             "DELETE FROM platform.idempotency_keys WHERE scope = @Scope AND key = @Key AND expires_at <= @now",
             new { entry.Scope, entry.Key, now }, cancellationToken: ct));
-        return await connection.QuerySingleAsync<Claim>(new CommandDefinition("""
-            INSERT INTO platform.idempotency_keys (scope, key, method, path, request_hash, status, created_at, expires_at)
+        return await connection.QuerySingleAsync<KeyReservation>(new CommandDefinition("""
+            INSERT INTO platform.idempotency_keys
+              (scope, key, method, path, request_hash, status, created_at, expires_at)
             VALUES (@Scope, @Key, @method, @path, @RequestHash, 'IN_PROGRESS', @now, @expiresAt)
             ON CONFLICT (scope, key) DO UPDATE SET scope = EXCLUDED.scope
-            RETURNING xmax = 0 AS isClaimed, request_hash AS requestHash, status,
+            RETURNING xmax = 0 AS isNew, request_hash AS requestHash, status,
                       response_status::int AS responseStatus, response_body::text AS responseBody
             """, new
         {
@@ -103,7 +108,7 @@ internal sealed class IdempotencyFilter(IDbConnectionFactory database, IClock cl
         }, cancellationToken: ct));
     }
 
-    private static IResult Answer(HttpContext context, IdempotencyEntry entry, Claim earlier)
+    private static IResult Answer(HttpContext context, IdempotencyEntry entry, KeyReservation earlier)
     {
         if (!earlier.RequestHash.AsSpan().SequenceEqual(entry.RequestHash))
             return Problems.ToResult(context, new Error(ErrorCodes.IdempotencyKeyReused,
@@ -112,18 +117,26 @@ internal sealed class IdempotencyFilter(IDbConnectionFactory database, IClock cl
             return Problems.ToResult(context, new Error(ErrorCodes.IdempotencyInProgress,
                 "The first request with this Idempotency-Key is still running.", 409));
         context.Response.Headers[Idempotency.ReplayedHeader] = "true";
-        return Results.Content(earlier.ResponseBody, "application/json", Encoding.UTF8, earlier.ResponseStatus);
+        return earlier.ResponseBody is null
+            ? Results.StatusCode(earlier.ResponseStatus!.Value)
+            : Results.Content(earlier.ResponseBody, "application/json", Encoding.UTF8, earlier.ResponseStatus);
     }
 
     /// <summary>
-    /// Stores a 2xx response for replays. Not cancellable: the action is done, and a client that hung up will
-    /// retry with the same key and must get this answer, not a second action.
+    /// Stores a 2xx answer for replays: its status code (200 when the result has none) and its JSON value (none for
+    /// e.g. 204). A handler may also return a plain object, which ASP.NET sends as 200 JSON. Not cancellable: the
+    /// action is done, and a client that hung up will retry with the same key and must get this answer.
     /// </summary>
     private async Task<bool> TryStoreAsync(IdempotencyEntry entry, object? result)
     {
-        var status = ((IStatusCodeHttpResult)result!).StatusCode.GetValueOrDefault(StatusCodes.Status200OK);
+        var (status, hasBody, value) = result switch
+        {
+            IResult answer => ((answer as IStatusCodeHttpResult)?.StatusCode ?? StatusCodes.Status200OK,
+                answer is IValueHttpResult, (answer as IValueHttpResult)?.Value),
+            _ => (StatusCodes.Status200OK, true, result)
+        };
         if (status / 100 != 2) return false;
-        var body = JsonSerializer.Serialize(((IValueHttpResult)result).Value, json.Value.SerializerOptions);
+        var body = hasBody ? JsonSerializer.Serialize(value, json.Value.SerializerOptions) : null;
         await using var connection = await database.OpenAsync(CancellationToken.None);
         await connection.ExecuteAsync(new CommandDefinition($"""
             UPDATE platform.idempotency_keys
@@ -156,6 +169,6 @@ internal sealed class IdempotencyFilter(IDbConnectionFactory database, IClock cl
 
     private sealed record IdempotencyEntry(string Scope, string Key, string Method, string Path, byte[] RequestHash);
 
-    private sealed record Claim(bool IsClaimed, byte[] RequestHash, string Status, int? ResponseStatus,
+    private sealed record KeyReservation(bool IsNew, byte[] RequestHash, string Status, int? ResponseStatus,
         string? ResponseBody);
 }

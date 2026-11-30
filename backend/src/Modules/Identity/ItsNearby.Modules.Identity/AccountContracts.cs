@@ -21,13 +21,10 @@ public sealed record ConsentsDto(IReadOnlyList<ConsentDto> Consents, IReadOnlyLi
     IReadOnlyDictionary<string, string> CurrentVersions);
 
 /// <summary>
-/// API-10.11 item: one signed-in device. Id is the refresh family, which stays the same across token refreshes,
-/// so a device keeps its id in the list and DELETE signs out the whole device.
+/// API-10.11 item: one signed-in session family (in practice, one device). Id is the refresh family id, which stays
+/// the same across token refreshes, so an entry keeps its id and DELETE signs the whole family out.
 /// </summary>
 public sealed record SessionDto(Guid Id, string ClientType, DateTimeOffset LastSeenAt, bool Current);
-
-/// <summary>API-10.11 200 body.</summary>
-public sealed record SessionsDto(IReadOnlyList<SessionDto> Items);
 
 /// <summary>API-10.10 request body.</summary>
 public sealed record DeletionRequestInput(string? Kind);

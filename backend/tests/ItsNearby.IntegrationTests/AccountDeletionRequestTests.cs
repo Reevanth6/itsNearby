@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Dapper;
+using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Identity.Contracts;
 
 namespace ItsNearby.IntegrationTests;
@@ -144,7 +145,10 @@ public sealed class AccountDeletionRequestTests(PostgresFixture database)
         await connection.ExecuteAsync("""
             INSERT INTO platform.idempotency_keys (scope, key, method, path, request_hash, status, expires_at)
             VALUES (@scope, @key, 'POST', @path, @hash, 'IN_PROGRESS', now() + interval '1 day')
-            """, new { scope = $"user:{UserIdOf(signedIn)}", key, path = Path, hash = HashOf(Body("ACCOUNT_DELETION")) });
+            """, new
+        {
+            scope = UserIdOf(signedIn).ToString(), key, path = Path, hash = HashOf(Body("ACCOUNT_DELETION"))
+        });
 
         var response = await RequestAsync(host, signedIn, "ACCOUNT_DELETION", key, stepUpToken: null);
 
@@ -171,10 +175,15 @@ public sealed class AccountDeletionRequestTests(PostgresFixture database)
         Assert.Equal("step_up_required", await AuthTestHost.ErrorCodeOf(afterExpiry));
     }
 
+    public static TheoryData<string?> MalformedKeys =>
+    [
+        null,
+        new string('k', Idempotency.MinimumKeyLength - 1),
+        new string('k', Idempotency.MaximumKeyLength + 1)
+    ];
+
     [Theory]
-    [InlineData(null)]
-    [InlineData("1234567")]
-    [InlineData("an-idempotency-key-longer-than-128-characters-an-idempotency-key-longer-than-128-characters-an-idempotency-key-longer-than-128-chars")]
+    [MemberData(nameof(MalformedKeys))]
     public async Task A_missing_or_malformed_key_is_400(string? key)
     {
         // API-03.1
@@ -184,7 +193,8 @@ public sealed class AccountDeletionRequestTests(PostgresFixture database)
         var response = await RequestAsync(host, signedIn, "ACCOUNT_DELETION", key, stepUpToken: null);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Contains("Idempotency-Key", (await AuthTestHost.ReadJsonAsync(response)).GetProperty("detail").GetString());
+        var detail = (await AuthTestHost.ReadJsonAsync(response)).GetProperty("detail").GetString();
+        Assert.Contains("Idempotency-Key", detail);
     }
 
     [Theory]

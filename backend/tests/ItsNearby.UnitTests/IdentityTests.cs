@@ -247,8 +247,8 @@ public sealed class IdentityTests
         Assert.Contains("Identity:StepUp:GrantMinutes", error.Message);
         Assert.Equal(6, StepUpPurposes.All.Distinct().Count()); // V1 only
         // API-10.10: each request kind has its own purpose, so one confirmation can't be reused for the other.
-        Assert.All(DeletionKinds.StepUpPurpose.Values, purpose => Assert.Contains(purpose, StepUpPurposes.All));
-        Assert.Equal(2, DeletionKinds.StepUpPurpose.Values.Distinct().Count());
+        Assert.All(DeletionKinds.StepUpPurposeByKind.Values, purpose => Assert.Contains(purpose, StepUpPurposes.All));
+        Assert.Equal(2, DeletionKinds.StepUpPurposeByKind.Values.Distinct().Count());
     }
 
     [Fact]

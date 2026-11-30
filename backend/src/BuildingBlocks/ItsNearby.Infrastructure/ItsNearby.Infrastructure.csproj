@@ -9,4 +9,8 @@
     <ProjectReference Include="..\ItsNearby.SharedKernel\ItsNearby.SharedKernel.csproj" />
     <ProjectReference Include="..\ItsNearby.Contracts\ItsNearby.Contracts.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- IdempotencyFilter is tested directly for result shapes no endpoint returns yet (API-03). -->
+    <InternalsVisibleTo Include="ItsNearby.IntegrationTests" />
+  </ItemGroup>
 </Project>

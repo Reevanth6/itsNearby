@@ -4,7 +4,10 @@ using ItsNearby.SharedKernel;
 
 namespace ItsNearby.Modules.Identity;
 
-/// <summary>API-10.7 and API-10.8: the signed-in user's own profile (ID-05: display name, preferred language).</summary>
+/// <summary>
+/// API-10.7 and API-10.8: the signed-in user's own profile (ID-05: display name, preferred language). PATCH has no
+/// If-Match: the user is the only writer of their profile, so the last write wins (listed for ST-086).
+/// </summary>
 public sealed class MeService(IDbConnectionFactory database)
 {
     public const int MaxDisplayNameLength = 60;

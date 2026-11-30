@@ -8,9 +8,9 @@ namespace ItsNearby.Modules.Identity;
 /// <summary>
 /// API-10.10 account deletion and data export requests (ID-05.1, ID-05.3, 05 §4 rights handling). Each needs a
 /// fresh step-up grant for its own purpose, spent in the same transaction as the request (01 §1.3). A user has at
-/// most one open request per kind (ux_deletion_open): asking again returns the open one. Carrying out the request
-/// (purge or anonymise, the export file) is the worker's job in a later story; this records it and, for a
-/// deletion, publishes AccountDeletionRequested (EVT-04) for the modules that hold the user's data.
+/// most one open request per kind (ux_deletion_open): asking again returns the open one. This records the request
+/// and, for a deletion, publishes AccountDeletionRequested (EVT-04) for the modules that hold the user's data.
+/// Carrying it out by the due date (purge or anonymise, the export file; AC-ID-05.a, ID-05.2) is ST-015.
 /// </summary>
 public sealed class DeletionRequestService(IDbConnectionFactory database, IIdGenerator ids, IClock clock,
     IStepUpGrants stepUpGrants, OutboxWriter outbox, PrivacyOptions privacy)
@@ -20,7 +20,7 @@ public sealed class DeletionRequestService(IDbConnectionFactory database, IIdGen
     public async Task<Outcome<DeletionRequestDto>> RequestAsync(SignedInSession caller, DeletionRequestInput input,
         string? stepUpToken, Guid correlationId, CancellationToken ct)
     {
-        if (input.Kind is not { } kind || !DeletionKinds.StepUpPurpose.TryGetValue(kind, out var purpose))
+        if (input.Kind is not { } kind || !DeletionKinds.StepUpPurposeByKind.TryGetValue(kind, out var purpose))
             return Outcome<DeletionRequestDto>.Fail(IdentityErrors.Validation(
                 $"kind must be {DeletionKinds.AccountDeletion} or {DeletionKinds.DataExport}."));
 
@@ -37,8 +37,10 @@ public sealed class DeletionRequestService(IDbConnectionFactory database, IIdGen
             VALUES (@id, @userId, @kind, @dueBy, @now, @now)
             ON CONFLICT (user_id, kind) WHERE status IN ('REQUESTED','BLOCKED','PROCESSING') DO NOTHING
             RETURNING id
-            """, new { id = ids.NewId(), userId = caller.UserId, kind, dueBy = now.AddDays(privacy.RequestDueDays), now },
-            transaction, cancellationToken: ct));
+            """, new
+        {
+            id = ids.NewId(), userId = caller.UserId, kind, dueBy = now.AddDays(privacy.RequestDueDays), now
+        }, transaction, cancellationToken: ct));
         if (createdId is { } requestId && kind == DeletionKinds.AccountDeletion)
             await outbox.WriteAsync(connection, transaction, IdentityEvents.AccountDeletionRequested, UserAggregate,
                 caller.UserId, new AccountDeletionRequestedPayload(caller.UserId, requestId), correlationId,
@@ -49,6 +51,8 @@ public sealed class DeletionRequestService(IDbConnectionFactory database, IIdGen
             FROM identity.deletion_requests
             WHERE user_id = @userId AND kind = @kind AND status IN ('REQUESTED','BLOCKED','PROCESSING')
             """, new { userId = caller.UserId, kind }, transaction, cancellationToken: ct));
+        // TODO(R0, ST-082): write the ACCOUNT_DELETION_REQUESTED / DATA_EXPORT_REQUESTED audit event in this
+        // transaction once admin.audit_events exists (ARC-05.1).
         await transaction.CommitAsync(ct);
         // TODO(ST-050): blockers from role assignments, e.g. SOLE_OWNER (ID-05.2: allowed, business becomes
         // unmanaged; the client shows the warning and offers a transfer first, 02 ID-05.1).

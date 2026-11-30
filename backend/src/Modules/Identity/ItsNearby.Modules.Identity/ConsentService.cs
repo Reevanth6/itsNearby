@@ -62,7 +62,8 @@ public sealed class ConsentService(IDbConnectionFactory database, IIdGenerator i
         var consents = latest.Select(consent => new ConsentDto(consent.Type, consent.Granted, consent.PolicyVersion,
             consent.RecordedAt, consent.PolicyVersion == privacy.CurrentVersionOf(consent.Type))).ToList();
         var missing = ConsentTypes.Required
-            .Where(type => !consents.Any(consent => consent.Type == type && consent.Granted && consent.IsCurrentVersion))
+            .Where(type => !consents.Any(consent =>
+                consent.Type == type && consent.Granted && consent.IsCurrentVersion))
             .ToList();
         var currentVersions = ConsentTypes.All.ToDictionary(type => type, privacy.CurrentVersionOf);
         return new ConsentsDto(consents, missing, currentVersions);

@@ -95,7 +95,9 @@ internal sealed class AuthTestHost : IAsyncDisposable
         return Client.SendAsync(request);
     }
 
-    /// <summary>API-10.6: confirms with a STEP_UP code sent to the account phone; returns the X-Step-Up-Token.</summary>
+    /// <summary>
+    /// API-10.6: confirms with a STEP_UP code sent to the account phone; returns the X-Step-Up-Token.
+    /// </summary>
     public async Task<string> GrantStepUpAsync(string phone, string accessToken, string purpose)
     {
         var challenge = await SendSignedInAsync(HttpMethod.Post, "/v1/auth/otp/challenges", accessToken,

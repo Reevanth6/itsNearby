@@ -51,7 +51,8 @@ public sealed class AccountConsentTests(PostgresFixture database)
         Assert.True((recordedAt - host.Clock.UtcNow).Duration() < TimeSpan.FromMilliseconds(1));
         await using var connection = await database.DataSource.OpenConnectionAsync();
         var sources = await connection.QueryAsync<string>(
-            "SELECT DISTINCT source FROM identity.consents WHERE user_id = @userId", new { userId = UserIdOf(signedIn) });
+            "SELECT DISTINCT source FROM identity.consents WHERE user_id = @userId",
+            new { userId = UserIdOf(signedIn) });
         Assert.Equal(["ANDROID"], sources);
     }
 

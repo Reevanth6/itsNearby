@@ -89,7 +89,7 @@ public static class DeletionKinds
     public const string AccountDeletion = "ACCOUNT_DELETION";
     public const string DataExport = "DATA_EXPORT";
 
-    public static readonly IReadOnlyDictionary<string, string> StepUpPurpose = new Dictionary<string, string>
+    public static readonly IReadOnlyDictionary<string, string> StepUpPurposeByKind = new Dictionary<string, string>
     {
         [AccountDeletion] = StepUpPurposes.AccountDeletion,
         [DataExport] = StepUpPurposes.DataExport

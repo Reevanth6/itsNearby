@@ -3,7 +3,9 @@ using System.Text.Json;
 
 namespace ItsNearby.IntegrationTests;
 
-/// <summary>ST-011 profile: API-10.7 GET /v1/me, API-10.8 PATCH /v1/me (ID-05: display name, preferred language).</summary>
+/// <summary>
+/// ST-011 profile: API-10.7 GET /v1/me, API-10.8 PATCH /v1/me (ID-05: display name, preferred language).
+/// </summary>
 [Collection(PostgresCollection.Name)]
 public sealed class AccountMeTests(PostgresFixture database)
 {
