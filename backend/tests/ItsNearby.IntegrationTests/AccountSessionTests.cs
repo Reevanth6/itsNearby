@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Dapper;
 
 namespace ItsNearby.IntegrationTests;
 
@@ -55,6 +56,11 @@ public sealed class AccountSessionTests(PostgresFixture database)
             (await host.SendSignedInAsync(HttpMethod.Get, "/v1/me", AuthTestHost.AccessTokenOf(lostPhone)))
             .StatusCode);
         Assert.Single(await ListAsync(host, laptop));
+        // The stored reason tells this apart from LOGOUT (and from ROTATED / REFRESH_REUSE) for support and audit.
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        Assert.Equal("SIGNED_OUT_FROM_SESSION_LIST", await connection.ExecuteScalarAsync<string>(
+            "SELECT revoke_reason FROM identity.sessions WHERE refresh_family_id = @lostDeviceId",
+            new { lostDeviceId }));
     }
 
     [Fact]
