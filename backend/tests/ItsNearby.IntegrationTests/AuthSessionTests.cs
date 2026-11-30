@@ -17,7 +17,7 @@ public sealed class AuthSessionTests(PostgresFixture database)
         var refreshed = await RefreshOkAsync(host, AuthTestHost.RefreshTokenOf(signedIn));
 
         Assert.NotEqual(AuthTestHost.RefreshTokenOf(signedIn), AuthTestHost.RefreshTokenOf(refreshed));
-        Assert.NotEqual(AccessTokenOf(signedIn), AccessTokenOf(refreshed));
+        Assert.NotEqual(AuthTestHost.AccessTokenOf(signedIn), AuthTestHost.AccessTokenOf(refreshed));
         Assert.False(refreshed.GetProperty("isNewUser").GetBoolean());
         Assert.Equal(UserIdOf(signedIn), UserIdOf(refreshed));
         await RefreshOkAsync(host, AuthTestHost.RefreshTokenOf(refreshed));
@@ -137,7 +137,8 @@ public sealed class AuthSessionTests(PostgresFixture database)
         var thisDevice = await host.SignInAsync(phone);
         var otherDevice = await host.SignInAsync(phone);
 
-        var logout = await host.LogoutAsync(AccessTokenOf(thisDevice), isBodySent ? new { allDevices = false } : null);
+        var logout = await host.LogoutAsync(AuthTestHost.AccessTokenOf(thisDevice),
+            isBodySent ? new { allDevices = false } : null);
 
         Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized,
@@ -153,7 +154,7 @@ public sealed class AuthSessionTests(PostgresFixture database)
         var thisDevice = await host.SignInAsync(phone);
         var otherDevice = await host.SignInAsync(phone);
 
-        var logout = await host.LogoutAsync(AccessTokenOf(thisDevice), new { allDevices = true });
+        var logout = await host.LogoutAsync(AuthTestHost.AccessTokenOf(thisDevice), new { allDevices = true });
 
         Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized,
@@ -181,8 +182,6 @@ public sealed class AuthSessionTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return await AuthTestHost.ReadJsonAsync(response);
     }
-
-    private static string AccessTokenOf(JsonElement signedIn) => signedIn.GetProperty("accessToken").GetString()!;
 
     private static Guid UserIdOf(JsonElement signedIn) => signedIn.GetProperty("user").GetProperty("id").GetGuid();
 }

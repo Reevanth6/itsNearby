@@ -1,3 +1,4 @@
+using System.Text;
 using ItsNearby.Modules.Identity;
 using ItsNearby.Modules.Identity.Contracts;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -263,10 +264,18 @@ public sealed class IdentityTests
     [InlineData(0x202E, false)] // right-to-left override
     [InlineData(0x200B, false)] // zero-width space
     [InlineData(0xE0041, false)] // tag character above U+FFFF ("ASCII smuggling")
+    [InlineData(0x034F, false)] // combining grapheme joiner
+    [InlineData(0x115F, false)] // Hangul choseong filler
+    [InlineData(0x2800, false)] // braille pattern blank
+    [InlineData(0x3164, false)] // Hangul filler: looks empty, survives Trim()
+    [InlineData(0xFE00, false)] // variation selector 1
+    [InlineData(0xFE0F, true)] // variation selector 16: emoji presentation
+    [InlineData(0xFFA0, false)] // halfwidth Hangul filler
+    [InlineData(0xE0100, false)] // variation selectors supplement
     public void Display_names_refuse_characters_that_hide_or_reshape_text(int codePoint, bool isAllowed)
     {
         // Security review S-3; D013 for the joiners.
-        Assert.Equal(isAllowed, MeService.IsAllowedInName(new System.Text.Rune(codePoint)));
+        Assert.Equal(isAllowed, MeService.IsAllowedInName(new Rune(codePoint)));
     }
 
     [Fact]

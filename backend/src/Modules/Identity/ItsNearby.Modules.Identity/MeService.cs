@@ -65,9 +65,10 @@ public sealed class MeService(IDbConnectionFactory database)
     private static Outcome<UpdateMeRequest> Validate(UpdateMeRequest request)
     {
         var displayName = request.DisplayName?.Trim();
+        // Counted in code points, like char_length in the identity.users CHECK (03 §3.1).
+        var runes = displayName?.EnumerateRunes().ToList() ?? [];
         var isDisplayNameValid = displayName is null
-            || (displayName.Length is >= 1 and <= MaxDisplayNameLength
-                && displayName.EnumerateRunes().All(IsAllowedInName));
+            || (runes.Count is >= 1 and <= MaxDisplayNameLength && runes.All(IsAllowedInName));
         if (!isDisplayNameValid)
             return Outcome<UpdateMeRequest>.Fail(IdentityErrors.Validation(
                 $"displayName must be 1–{MaxDisplayNameLength} characters, "
@@ -89,6 +90,21 @@ public sealed class MeService(IDbConnectionFactory database)
     {
         UnicodeCategory.Control or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator => false,
         UnicodeCategory.Format => rune.Value is ZeroWidthNonJoiner or ZeroWidthJoiner,
-        _ => true
+        _ => !InvisibleOrBlank.Any(range => rune.Value >= range.First && rune.Value <= range.Last)
     };
+
+    /// <summary>
+    /// Invisible or blank-looking characters outside the Format category: they hide data after a letter, or make
+    /// a name look empty (Trim() doesn't remove them). U+FE0E/U+FE0F stay allowed for emoji presentation.
+    /// </summary>
+    private static readonly (int First, int Last)[] InvisibleOrBlank =
+    [
+        (0x034F, 0x034F), // combining grapheme joiner
+        (0x115F, 0x1160), // Hangul choseong and jungseong fillers
+        (0x2800, 0x2800), // braille pattern blank
+        (0x3164, 0x3164), // Hangul filler
+        (0xFE00, 0xFE0D), // variation selectors 1–14
+        (0xFFA0, 0xFFA0), // halfwidth Hangul filler
+        (0xE0100, 0xE01EF) // variation selectors supplement
+    ];
 }
