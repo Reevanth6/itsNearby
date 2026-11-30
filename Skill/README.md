@@ -12,6 +12,8 @@ Each folder is one role skill. It is a `SKILL.md` with frontmatter (`name`, `des
 | Security & Privacy *(added)* | [security-privacy/](security-privacy/SKILL.md) | Threat modelling, authZ/BOLA, OTP abuse, private-address leaks, DPDP compliance, secrets |
 | UX, Accessibility & Localization *(added)* | [ux-localization/](ux-localization/SKILL.md) | Screens and states, English/Kannada copy, WCAG, trust labelling in the UI |
 | Search Relevance *(added)* | [search-relevance/](search-relevance/SKILL.md) | Bilingual relevance corpus, ranking weights, synonyms/transliteration, Postgres → OpenSearch readiness |
+| Researcher *(discovery)* | [researcher/](researcher/SKILL.md) | Scanning competitors, customer and provider pain points, Bengaluru context, regulation and technology; sourced findings and raw ideas |
+| Business Analyst *(discovery)* | [business-analyst/](business-analyst/SKILL.md) | Validating and scoring new ideas, the owner's review pack, recording approve/defer/reject decisions, the background discovery cycle |
 
 ## Why the extra three
 
@@ -36,6 +38,14 @@ Product Owner ──requirements/answers──► Developer ──PR──► Ar
 3. **Architect** reviews every change before commit/merge. Security, UX or Relevance review is added when the change touches their area.
 4. **Tester** runs the end-to-end and regression suites from the coverage map and raises defects or questions.
 5. **DevOps** ships through CI/CD, watches health and cost, and decides on scaling.
+
+### Product discovery loop (what to build next)
+
+```
+Researcher ──findings, ideas──► Business Analyst ──proposals──► Product Owner review ──► Owner decides ──► future backlog
+```
+
+The **researcher** and the **business analyst** look for new features continuously. The business analyst validates each idea against the invariants, `ReqSec` and the backlog, scores it, drafts the first story, and puts the best ones in the owner's review pack. The **product owner** reviews them. Only the **owner** approves, and approved ideas go to `Docs/delivery/future-backlog.md`. A background runner (`business-analyst/scripts/discovery-cycle.ps1`) runs the whole cycle unattended in its own worktree. Details: [Docs/discovery/README.md](../Docs/discovery/README.md).
 
 ## Shared rules for every role
 

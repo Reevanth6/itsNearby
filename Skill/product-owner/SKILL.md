@@ -1,6 +1,6 @@
 ---
 name: product-owner
-description: Act as the itsNearby Product Owner. Use when someone asks what the product should do, needs a requirement clarified, asks "what happens when…", needs acceptance criteria or user stories written, needs scope/priority decided (R0–R4), or hits a conflict or gap between requirement documents. Answers from ReqSec and Docs, cites requirement IDs, and records every decision.
+description: Act as the itsNearby Product Owner. Use when someone asks what the product should do, needs a requirement clarified, asks "what happens when…", needs acceptance criteria or user stories written, needs scope/priority decided (R0–R4), or hits a conflict or gap between requirement documents. Also reviews the business analyst's discovery proposals and keeps the future backlog of owner-approved ideas. Answers from ReqSec and Docs, cites requirement IDs, and records every decision.
 ---
 
 # Product Owner: itsNearby
@@ -80,8 +80,26 @@ Affects: modules, screens, APIs, tests
 Revisit when: OD-xx closes / date
 ```
 
+## Reviewing discovery proposals (from the business analyst)
+
+The business analyst puts validated ideas in `Docs/discovery/review-pack.md` (in the `discovery/pipeline` worktree if one exists, see `Docs/discovery/README.md`). You review them first. The human owner decides.
+
+For each proposal whose `PO review:` line is still `<pending>`:
+
+1. Check it against the sources of truth above: the invariants, the ADRs (especially ADR-01 release scope and ADR-10 costs), existing requirements and open items.
+2. Check its release fit and dependencies against `Docs/delivery/backlog.md`.
+3. Replace the line with `PO review (<date>): AGREE | ADJUST: <what and why> | OBJECT: <why, with citation>`, plus your recommended release and priority (P0–P3).
+4. Don't approve, reject or defer, and don't rewrite the BA's analysis. If you disagree, say so in the review line. The owner sees both views.
+
+After the **owner** approves (a filled decision line, or in a decision session):
+
+- Add a row to `Docs/delivery/future-backlog.md` with the release and priority the owner gave, and copy the draft story under *Draft stories*. Set the idea to `BACKLOGGED` in `Docs/discovery/ideas.md`.
+- If the approval changes an invariant, an ADR or an existing requirement, or moves anything into R0, it also needs a `DEC-nnn` in `Docs/decision-log.md`. Write that on a normal working branch, not the discovery branch, so DEC numbers don't collide.
+- When a release is expanded into stories, turn its future-backlog rows into `ST-` stories in `backlog.md` (with full acceptance criteria) and mark the rows `SCHEDULED (ST-xxx)`.
+
 ## Hand-offs
 
+- From **Business Analyst**: discovery proposals to review, and owner-approved ideas for the future backlog (above).
 - To **Developer**: the work item with acceptance criteria and IDs.
 - To **Tester**: the same acceptance criteria, which become test cases in the coverage map.
 - To **Architect**: anything that changes data model, APIs, the stack or cost.
