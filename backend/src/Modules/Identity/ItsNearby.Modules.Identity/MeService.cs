@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using Dapper;
 using ItsNearby.Infrastructure;
 using ItsNearby.SharedKernel;
@@ -13,8 +14,8 @@ public sealed class MeService(IDbConnectionFactory database)
 {
     public const int MaxDisplayNameLength = 60;
     private static readonly string[] Locales = ["en", "kn"];
-    private const char ZeroWidthNonJoiner = '\u200C';
-    private const char ZeroWidthJoiner = '\u200D';
+    private const int ZeroWidthNonJoiner = 0x200C;
+    private const int ZeroWidthJoiner = 0x200D;
 
     // Both statements need a live session (not logged out) and an active user, like every account endpoint.
     private const string LiveCaller = """
@@ -59,30 +60,35 @@ public sealed class MeService(IDbConnectionFactory database)
         user is null ? Outcome<MeDto>.Fail(IdentityErrors.SessionInvalid) : Outcome<MeDto>.Ok(UserAccounts.ToMe(user));
 
     /// <summary>
-    /// Trims the name (1–60 characters, no control or invisible formatting characters); the locale is en or kn
-    /// (D013).
+    /// Trims the name: 1–60 characters, each allowed by <see cref="IsAllowedInName"/>. The locale is en or kn (D013).
     /// </summary>
     private static Outcome<UpdateMeRequest> Validate(UpdateMeRequest request)
     {
         var displayName = request.DisplayName?.Trim();
         var isDisplayNameValid = displayName is null
-            || (displayName.Length is >= 1 and <= MaxDisplayNameLength && displayName.All(IsAllowedInName));
+            || (displayName.Length is >= 1 and <= MaxDisplayNameLength
+                && displayName.EnumerateRunes().All(IsAllowedInName));
         if (!isDisplayNameValid)
             return Outcome<UpdateMeRequest>.Fail(IdentityErrors.Validation(
                 $"displayName must be 1–{MaxDisplayNameLength} characters, "
-                + "with no control or formatting characters."));
+                + "with no control, line-break or invisible formatting characters."));
         if (request.PreferredLocale is not null && !Locales.Contains(request.PreferredLocale))
             return Outcome<UpdateMeRequest>.Fail(IdentityErrors.Validation("preferredLocale must be en or kn."));
         return Outcome<UpdateMeRequest>.Ok(new UpdateMeRequest(displayName, request.PreferredLocale));
     }
 
     /// <summary>
-    /// No control characters and no invisible formatting characters: a right-to-left override (U+202E) or a
-    /// zero-width space would let a name shown to others (reviews) read differently from what it is. The zero-width
-    /// non-joiner and joiner (U+200C, U+200D) stay allowed: Kannada spelling needs them.
+    /// Security review S-3 (Docs/security/reviews/ST-011-ST-012.md): a name shown to others (reviews) must read as
+    /// what it is. Refused: control characters, line and paragraph separators (U+2028, U+2029), and invisible
+    /// formatting characters such as a right-to-left override (U+202E), a zero-width space (U+200B) or the tag
+    /// characters above U+FFFF. Checked per Unicode scalar (Rune), so characters outside the BMP can't slip through
+    /// as surrogate pairs. The zero-width non-joiner and joiner (U+200C, U+200D) stay allowed: Kannada spelling
+    /// needs them (D013).
     /// </summary>
-    private static bool IsAllowedInName(char character) =>
-        !char.IsControl(character)
-        && (char.GetUnicodeCategory(character) != UnicodeCategory.Format
-            || character is ZeroWidthNonJoiner or ZeroWidthJoiner);
+    public static bool IsAllowedInName(Rune rune) => Rune.GetUnicodeCategory(rune) switch
+    {
+        UnicodeCategory.Control or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator => false,
+        UnicodeCategory.Format => rune.Value is ZeroWidthNonJoiner or ZeroWidthJoiner,
+        _ => true
+    };
 }

@@ -22,7 +22,7 @@ public sealed class AccountSessionTests(PostgresFixture database)
         // Less than the 30 s token clock skew: JWTs are validated against the real clock.
         host.Clock.Advance(TimeSpan.FromSeconds(10));
         var refreshed = await AuthTestHost.ReadJsonAsync(
-            await host.RefreshAsync(phoneSession.GetProperty("refreshToken").GetString()));
+            await host.RefreshAsync(AuthTestHost.RefreshTokenOf(phoneSession)));
 
         var after = await ListAsync(host, refreshed);
 
@@ -43,8 +43,10 @@ public sealed class AccountSessionTests(PostgresFixture database)
     {
         await using var host = new AuthTestHost(database);
         var phone = AuthTestHost.NewPhone();
-        var lostPhone = await AuthTestHost.ReadJsonAsync(await host.RefreshAsync(
-            (await host.SignInAsync(phone)).GetProperty("refreshToken").GetString())); // its family has 2 rows now
+        var lostPhoneSignIn = await host.SignInAsync(phone);
+        // One refresh, so the lost phone's family holds a ROTATED row and a live one.
+        var lostPhone = await AuthTestHost.ReadJsonAsync(
+            await host.RefreshAsync(AuthTestHost.RefreshTokenOf(lostPhoneSignIn)));
         var laptop = await host.SignInAsync(phone);
         var lostDeviceId = Id((await ListAsync(host, laptop)).Single(device => !IsCurrent(device)));
 
@@ -52,7 +54,7 @@ public sealed class AccountSessionTests(PostgresFixture database)
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized,
-            (await host.RefreshAsync(lostPhone.GetProperty("refreshToken").GetString())).StatusCode);
+            (await host.RefreshAsync(AuthTestHost.RefreshTokenOf(lostPhone))).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized,
             (await host.SendSignedInAsync(HttpMethod.Get, "/v1/me", AuthTestHost.AccessTokenOf(lostPhone)))
             .StatusCode);

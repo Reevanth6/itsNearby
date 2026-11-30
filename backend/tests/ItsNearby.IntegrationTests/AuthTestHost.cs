@@ -112,6 +112,8 @@ internal sealed class AuthTestHost : IAsyncDisposable
 
     public static string AccessTokenOf(JsonElement signedIn) => signedIn.GetProperty("accessToken").GetString()!;
 
+    public static string RefreshTokenOf(JsonElement signedIn) => signedIn.GetProperty("refreshToken").GetString()!;
+
     public static async Task<JsonElement> ReadJsonAsync(HttpResponseMessage response) =>
         await response.Content.ReadFromJsonAsync<JsonElement>();
 

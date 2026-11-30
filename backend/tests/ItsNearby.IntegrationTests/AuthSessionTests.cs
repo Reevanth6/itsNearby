@@ -14,13 +14,13 @@ public sealed class AuthSessionTests(PostgresFixture database)
         await using var host = new AuthTestHost(database);
         var signedIn = await host.SignInAsync(AuthTestHost.NewPhone());
 
-        var refreshed = await RefreshOkAsync(host, RefreshTokenOf(signedIn));
+        var refreshed = await RefreshOkAsync(host, AuthTestHost.RefreshTokenOf(signedIn));
 
-        Assert.NotEqual(RefreshTokenOf(signedIn), RefreshTokenOf(refreshed));
+        Assert.NotEqual(AuthTestHost.RefreshTokenOf(signedIn), AuthTestHost.RefreshTokenOf(refreshed));
         Assert.NotEqual(AccessTokenOf(signedIn), AccessTokenOf(refreshed));
         Assert.False(refreshed.GetProperty("isNewUser").GetBoolean());
         Assert.Equal(UserIdOf(signedIn), UserIdOf(refreshed));
-        await RefreshOkAsync(host, RefreshTokenOf(refreshed));
+        await RefreshOkAsync(host, AuthTestHost.RefreshTokenOf(refreshed));
     }
 
     [Fact]
@@ -29,10 +29,10 @@ public sealed class AuthSessionTests(PostgresFixture database)
         // DB-01.2 / T-02: the old token reappearing means theft; every session in the family ends.
         await using var host = new AuthTestHost(database);
         var signedIn = await host.SignInAsync(AuthTestHost.NewPhone());
-        var refreshed = await RefreshOkAsync(host, RefreshTokenOf(signedIn));
+        var refreshed = await RefreshOkAsync(host, AuthTestHost.RefreshTokenOf(signedIn));
 
-        var reuse = await host.RefreshAsync(RefreshTokenOf(signedIn));
-        var newestAfterReuse = await host.RefreshAsync(RefreshTokenOf(refreshed));
+        var reuse = await host.RefreshAsync(AuthTestHost.RefreshTokenOf(signedIn));
+        var newestAfterReuse = await host.RefreshAsync(AuthTestHost.RefreshTokenOf(refreshed));
 
         Assert.Equal(HttpStatusCode.Unauthorized, reuse.StatusCode);
         Assert.Equal("unauthenticated", await AuthTestHost.ErrorCodeOf(reuse));
@@ -51,7 +51,7 @@ public sealed class AuthSessionTests(PostgresFixture database)
         var signedIn = await host.SignInAsync(AuthTestHost.NewPhone());
         host.Clock.Advance(TimeSpan.FromDays(30));
 
-        var response = await host.RefreshAsync(RefreshTokenOf(signedIn));
+        var response = await host.RefreshAsync(AuthTestHost.RefreshTokenOf(signedIn));
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -61,12 +61,12 @@ public sealed class AuthSessionTests(PostgresFixture database)
     {
         // ID-X1: 30 days sliding, 90 days absolute.
         await using var host = new AuthTestHost(database);
-        var refreshToken = RefreshTokenOf(await host.SignInAsync(AuthTestHost.NewPhone()));
+        var refreshToken = AuthTestHost.RefreshTokenOf(await host.SignInAsync(AuthTestHost.NewPhone()));
         var signedInAt = host.Clock.UtcNow;
         for (var refresh = 0; refresh < 3; refresh++)
         {
             host.Clock.Advance(TimeSpan.FromDays(29));
-            refreshToken = RefreshTokenOf(await RefreshOkAsync(host, refreshToken));
+            refreshToken = AuthTestHost.RefreshTokenOf(await RefreshOkAsync(host, refreshToken));
         }
 
         var last = await RefreshOkAsync(host, refreshToken, advanceDays: 2); // day 89
@@ -74,7 +74,8 @@ public sealed class AuthSessionTests(PostgresFixture database)
         var cappedAt = last.GetProperty("refreshExpiresAt").GetDateTimeOffset();
         Assert.True((signedInAt.AddDays(90) - cappedAt).Duration() < TimeSpan.FromMilliseconds(1), $"{cappedAt}");
         host.Clock.Advance(TimeSpan.FromDays(1));
-        Assert.Equal(HttpStatusCode.Unauthorized, (await host.RefreshAsync(RefreshTokenOf(last))).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await host.RefreshAsync(AuthTestHost.RefreshTokenOf(last))).StatusCode);
     }
 
     [Fact]
@@ -84,7 +85,7 @@ public sealed class AuthSessionTests(PostgresFixture database)
         var clock = new TestClock();
         string refreshToken;
         await using (var host = new AuthTestHost(database, new TestHostOverrides(Clock: clock)))
-            refreshToken = RefreshTokenOf(await host.SignInAsync(AuthTestHost.NewPhone()));
+            refreshToken = AuthTestHost.RefreshTokenOf(await host.SignInAsync(AuthTestHost.NewPhone()));
         clock.Advance(TimeSpan.FromDays(25));
         await using var shorterHost = new AuthTestHost(database, new TestHostOverrides(Clock: clock),
             new Dictionary<string, string?>
@@ -121,7 +122,7 @@ public sealed class AuthSessionTests(PostgresFixture database)
         await connection.ExecuteAsync("UPDATE identity.users SET status = 'SUSPENDED' WHERE phone_e164 = @phone",
             new { phone });
 
-        var response = await host.RefreshAsync(RefreshTokenOf(signedIn));
+        var response = await host.RefreshAsync(AuthTestHost.RefreshTokenOf(signedIn));
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -139,8 +140,9 @@ public sealed class AuthSessionTests(PostgresFixture database)
         var logout = await host.LogoutAsync(AccessTokenOf(thisDevice), isBodySent ? new { allDevices = false } : null);
 
         Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await host.RefreshAsync(RefreshTokenOf(thisDevice))).StatusCode);
-        await RefreshOkAsync(host, RefreshTokenOf(otherDevice));
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await host.RefreshAsync(AuthTestHost.RefreshTokenOf(thisDevice))).StatusCode);
+        await RefreshOkAsync(host, AuthTestHost.RefreshTokenOf(otherDevice));
     }
 
     [Fact]
@@ -154,7 +156,8 @@ public sealed class AuthSessionTests(PostgresFixture database)
         var logout = await host.LogoutAsync(AccessTokenOf(thisDevice), new { allDevices = true });
 
         Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await host.RefreshAsync(RefreshTokenOf(otherDevice))).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await host.RefreshAsync(AuthTestHost.RefreshTokenOf(otherDevice))).StatusCode);
     }
 
     [Theory]
@@ -178,8 +181,6 @@ public sealed class AuthSessionTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return await AuthTestHost.ReadJsonAsync(response);
     }
-
-    private static string RefreshTokenOf(JsonElement signedIn) => signedIn.GetProperty("refreshToken").GetString()!;
 
     private static string AccessTokenOf(JsonElement signedIn) => signedIn.GetProperty("accessToken").GetString()!;
 

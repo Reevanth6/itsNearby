@@ -69,6 +69,7 @@ public sealed class AccountMeTests(PostgresFixture database)
     [InlineData("Asha\u0007", null)]
     [InlineData("Asha\u202Eahsa", null)] // right-to-left override: reads differently from what it is
     [InlineData("Asha\u200B", null)] // zero-width space
+    [InlineData("Asha\U000E0041", null)] // tag character above U+FFFF, sent as a surrogate pair
     [InlineData(null, "fr")]
     public async Task Invalid_profile_changes_are_400(string? displayName, string? preferredLocale)
     {

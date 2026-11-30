@@ -251,6 +251,24 @@ public sealed class IdentityTests
         Assert.Equal(2, DeletionKinds.StepUpPurposeByKind.Values.Distinct().Count());
     }
 
+    [Theory]
+    [InlineData(0x0041, true)] // A
+    [InlineData(0x0C95, true)] // ಕ Kannada KA
+    [InlineData(0x200C, true)] // zero-width non-joiner (Kannada spelling)
+    [InlineData(0x200D, true)] // zero-width joiner (Kannada spelling)
+    [InlineData(0x1F600, true)] // an emoji above U+FFFF is visible text
+    [InlineData(0x0007, false)] // control
+    [InlineData(0x2028, false)] // line separator
+    [InlineData(0x2029, false)] // paragraph separator
+    [InlineData(0x202E, false)] // right-to-left override
+    [InlineData(0x200B, false)] // zero-width space
+    [InlineData(0xE0041, false)] // tag character above U+FFFF ("ASCII smuggling")
+    public void Display_names_refuse_characters_that_hide_or_reshape_text(int codePoint, bool isAllowed)
+    {
+        // Security review S-3; D013 for the joiners.
+        Assert.Equal(isAllowed, MeService.IsAllowedInName(new System.Text.Rune(codePoint)));
+    }
+
     [Fact]
     public void Terms_and_18_plus_follow_the_terms_version_and_every_other_consent_the_privacy_notice()
     {
