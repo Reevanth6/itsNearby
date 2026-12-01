@@ -10,23 +10,11 @@ namespace ItsNearby.Worker;
 /// and the job runner runs it like any other job. The schedules are checked when the worker starts
 /// (<see cref="RecurringJob.EnsureValid"/>).
 /// </summary>
-public sealed class RecurringJobScheduler : BackgroundService
+public sealed class RecurringJobScheduler(NpgsqlDataSource dataSource, IEnumerable<RecurringJob> schedules,
+    IEnumerable<IJobHandler> handlers, PlatformRetentionOptions retention, JobScheduler jobs, IClock clock,
+    ILogger<RecurringJobScheduler> logger) : BackgroundService
 {
-    private readonly NpgsqlDataSource _dataSource;
-    private readonly RecurringJob[] _schedules;
-    private readonly JobScheduler _jobs;
-    private readonly IClock _clock;
-    private readonly ILogger<RecurringJobScheduler> _logger;
-
-    public RecurringJobScheduler(NpgsqlDataSource dataSource, IEnumerable<RecurringJob> schedules,
-        IEnumerable<IJobHandler> handlers, PlatformRetentionOptions retention, JobScheduler jobs, IClock clock,
-        ILogger<RecurringJobScheduler> logger)
-    {
-        _schedules = schedules.ToArray();
-        RecurringJob.EnsureValid(_schedules, handlers.Select(handler => handler.JobType).ToHashSet(),
-            retention.ShortestJobRetention);
-        (_dataSource, _jobs, _clock, _logger) = (dataSource, jobs, clock, logger);
-    }
+    private readonly RecurringJob[] _schedules = Validated(schedules, handlers, retention);
 
     /// <summary>How often each replica checks; windows are much longer, so a check every 30 s is plenty.</summary>
     internal TimeSpan CheckInterval { get; init; } = TimeSpan.FromSeconds(30);
@@ -51,23 +39,32 @@ public sealed class RecurringJobScheduler : BackgroundService
         }
         catch (OperationCanceledException)
         {
-            _logger.LogInformation("Recurring job check cancelled");
+            logger.LogInformation("Recurring job check cancelled");
         }
         catch (Exception exception)
         {
-            _logger.LogError(exception, "Recurring job check failed");
+            logger.LogError(exception, "Recurring job check failed");
         }
     }
 
     /// <summary>Enqueues every schedule's current window. Internal so integration tests can run one check.</summary>
     internal async Task ScheduleDueAsync(CancellationToken ct)
     {
-        await using var connection = await _dataSource.OpenConnectionAsync(ct);
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
-        var now = _clock.UtcNow;
+        var now = clock.UtcNow;
         foreach (var schedule in _schedules)
-            await _jobs.EnqueueForWindowAsync(connection, transaction, schedule, schedule.GetWindowStart(now), ct);
+            await jobs.EnqueueForWindowAsync(connection, transaction, schedule, schedule.GetWindowStart(now), ct);
         await transaction.CommitAsync(ct);
+    }
+
+    private static RecurringJob[] Validated(IEnumerable<RecurringJob> schedules, IEnumerable<IJobHandler> handlers,
+        PlatformRetentionOptions retention)
+    {
+        var all = schedules.ToArray();
+        RecurringJob.EnsureValid(all, handlers.Select(handler => handler.JobType).ToHashSet(),
+            retention.ShortestJobRetention);
+        return all;
     }
 
     private async Task WaitForNextCheckAsync(CancellationToken stoppingToken)

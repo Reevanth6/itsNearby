@@ -133,20 +133,46 @@ public sealed class RetentionTests(PostgresFixture database)
     }
 
     [Fact]
-    public async Task The_worker_registration_wires_the_hourly_platform_purge()
+    public async Task A_dead_job_without_any_dead_letter_goes_after_30_days()
     {
+        // Nothing left to replay, so nothing to keep (e.g. once dead letters themselves get a retention rule).
+        var dead = await SeedJobAsync("DEAD", TimeSpan.FromDays(31));
+
+        await RunPlatformPurgeAsync();
+
+        Assert.False(await ExistsAsync("platform.jobs", dead));
+    }
+
+    [Fact]
+    public void The_worker_refuses_to_start_with_a_schedule_no_handler_runs()
+    {
+        // ARC-04.8: such a schedule would queue one job per window that nothing ever runs or purges.
+        var orphan = new RecurringJob($"test.orphan.{Guid.NewGuid():N}", TimeSpan.FromHours(1));
+
+        var error = Assert.Throws<InvalidOperationException>(() => new RecurringJobScheduler(database.DataSource,
+            [orphan], handlers: [], new PlatformRetentionOptions(), new JobScheduler(new UuidV7Generator(), _clock),
+            _clock, NullLogger<RecurringJobScheduler>.Instance));
+
+        Assert.Contains("has no job handler", error.Message);
+    }
+
+    [Fact]
+    public async Task The_real_worker_registrations_start_the_scheduler()
+    {
+        // Composition: every schedule Identity and the platform register has its handler, as the worker builds them.
         var services = new ServiceCollection();
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["Platform:Retention:FinishedJobDays"] = "3" })
-            .Build();
-
-        services.AddSingleton<IClock>(_clock); // the worker registers the clock itself
+        services.AddSingleton(database.DataSource).AddSingleton<IClock>(_clock)
+            .AddSingleton<IIdGenerator, UuidV7Generator>().AddSingleton<JobScheduler>().AddLogging();
+        var configuration = new ConfigurationBuilder().Build();
+        IdentityModule.RegisterJobs(services, configuration);
         PlatformJobs.Register(services, configuration);
-
+        services.AddSingleton<RecurringJobScheduler>();
         await using var provider = services.BuildServiceProvider();
-        Assert.Equal(3, provider.GetRequiredService<PlatformRetentionOptions>().FinishedJobDays);
-        Assert.Contains(provider.GetServices<IJobHandler>(), handler => handler is PlatformRetentionCleanup);
-        Assert.Contains(PlatformRetentionCleanup.Schedule, provider.GetServices<RecurringJob>());
+
+        var scheduler = provider.GetRequiredService<RecurringJobScheduler>();
+
+        Assert.NotNull(scheduler);
+        Assert.Equal(2, provider.GetServices<RecurringJob>().Count());
     }
 
     [Fact]

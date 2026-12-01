@@ -8,8 +8,8 @@ namespace ItsNearby.Infrastructure;
 /// <summary>
 /// Retention of the platform tables ("Platform:Retention"). Idempotency keys go when they expire (API-03.2: 24 h).
 /// Finished jobs have no period in 05 §4, so these are provisional and listed for ST-086: SUCCEEDED or CANCELLED jobs
-/// after 7 days; DEAD jobs after 30 days, and only once their dead letter has been replayed, so a failure nobody has
-/// dealt with stays replayable (ARC-04.9).
+/// after 7 days; DEAD jobs after 30 days, unless they have a dead letter nobody has replayed yet, so a failure nobody
+/// has dealt with stays replayable (ARC-04.9). A DEAD job with no unreplayed dead letter (replayed, or none) goes.
 /// </summary>
 public sealed class PlatformRetentionOptions
 {
@@ -19,7 +19,7 @@ public sealed class PlatformRetentionOptions
     public int DeadJobDays { get; set; } = 30;
 
     /// <summary>
-    /// A recurring job must run more often than this, or a purged window's job could be created again.
+    /// A recurring job must run at least as often as this, or a purged window's job could be created again.
     /// </summary>
     public TimeSpan ShortestJobRetention => TimeSpan.FromDays(Math.Min(FinishedJobDays, DeadJobDays));
 
@@ -43,16 +43,18 @@ public sealed class PlatformRetentionCleanup(IClock clock, PlatformRetentionOpti
     public Task HandleAsync(JobExecution job, CancellationToken ct)
     {
         var now = clock.UtcNow;
+        // The jobs and their attempts go in one statement (one snapshot; the foreign key is checked at its end).
         return job.Connection.ExecuteAsync(new CommandDefinition("""
             DELETE FROM platform.idempotency_keys WHERE expires_at <= @now;
-            CREATE TEMP TABLE purged_jobs ON COMMIT DROP AS
+            WITH purged AS (
               SELECT j.id FROM platform.jobs j
               WHERE (j.status IN ('SUCCEEDED','CANCELLED') AND j.updated_at < @finishedBefore)
                  OR (j.status = 'DEAD' AND j.updated_at < @deadBefore
                      AND NOT EXISTS (SELECT 1 FROM platform.dead_letters d
-                                     WHERE d.source = 'JOB' AND d.source_id = j.id AND d.replayed_at IS NULL));
-            DELETE FROM platform.job_attempts WHERE job_id IN (SELECT id FROM purged_jobs);
-            DELETE FROM platform.jobs WHERE id IN (SELECT id FROM purged_jobs);
+                                     WHERE d.source = 'JOB' AND d.source_id = j.id AND d.replayed_at IS NULL))),
+            purged_attempts AS (
+              DELETE FROM platform.job_attempts WHERE job_id IN (SELECT id FROM purged))
+            DELETE FROM platform.jobs WHERE id IN (SELECT id FROM purged);
             """, new
         {
             now, finishedBefore = now.AddDays(-options.FinishedJobDays), deadBefore = now.AddDays(-options.DeadJobDays)

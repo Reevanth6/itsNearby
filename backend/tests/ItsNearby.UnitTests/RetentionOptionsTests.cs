@@ -1,5 +1,8 @@
 using System.Globalization;
 using ItsNearby.Infrastructure;
+using ItsNearby.SharedKernel;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using ItsNearby.Modules.Identity;
 
 namespace ItsNearby.UnitTests;
@@ -85,7 +88,7 @@ public sealed class RetentionOptionsTests
         {
             CultureInfo.CurrentCulture = new CultureInfo(culture);
 
-            var key = hourly.DedupKey(new DateTimeOffset(2026, 12, 1, 11, 0, 0, TimeSpan.Zero));
+            var key = hourly.GetDedupKey(new DateTimeOffset(2026, 12, 1, 11, 0, 0, TimeSpan.Zero));
 
             Assert.Equal("platform.retention-cleanup:2026-12-01T11:00Z", key);
         }
@@ -95,28 +98,43 @@ public sealed class RetentionOptionsTests
         }
     }
 
-    public static TheoryData<string, string> UnusableSchedules => new()
+    public static TheoryData<string, string, double> UnusableSchedules => new()
     {
-        { "has no job handler", "test.no-handler|60" },
-        { "whole number of minutes", "test.handled|0.5" },
-        { "whole number of minutes", "test.handled|90.5" },
-        { "less often than finished jobs are kept", "test.handled|20160" }
+        { "has no job handler", "test.no-handler", 60 },
+        { "whole number of minutes", "test.handled", 0.5 },
+        { "whole number of minutes", "test.handled", 90.5 },
+        { "less often than finished jobs are kept", "test.handled", 20160 }
     };
 
     [Theory]
     [MemberData(nameof(UnusableSchedules))]
-    public void Unusable_schedules_stop_the_worker_at_startup(string reason, string schedule)
+    public void Unusable_schedules_are_refused(string reason, string type, double minutes)
     {
         // ARC-04.8: a schedule without a handler queues jobs forever; sub-minute windows collide in the dedup key;
         // a window longer than job retention could run again once its finished job is purged.
-        var parts = schedule.Split('|');
-        var interval = TimeSpan.FromMinutes(double.Parse(parts[1], CultureInfo.InvariantCulture));
-        var job = new RecurringJob(parts[0], interval);
+        var job = new RecurringJob(type, TimeSpan.FromMinutes(minutes));
 
         var error = Assert.Throws<InvalidOperationException>(() =>
             RecurringJob.EnsureValid([job], new HashSet<string> { "test.handled" }, TimeSpan.FromDays(7)));
 
         Assert.Contains(reason, error.Message);
+    }
+
+    [Fact]
+    public void The_worker_registration_wires_the_hourly_platform_purge()
+    {
+        var services = new ServiceCollection();
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Platform:Retention:FinishedJobDays"] = "3" })
+            .Build();
+        services.AddSingleton<IClock, SystemClock>(); // the worker registers the clock itself
+
+        PlatformJobs.Register(services, configuration);
+
+        using var provider = services.BuildServiceProvider();
+        Assert.Equal(3, provider.GetRequiredService<PlatformRetentionOptions>().FinishedJobDays);
+        Assert.Contains(provider.GetServices<IJobHandler>(), handler => handler is PlatformRetentionCleanup);
+        Assert.Contains(PlatformRetentionCleanup.Schedule, provider.GetServices<RecurringJob>());
     }
 
     [Fact]

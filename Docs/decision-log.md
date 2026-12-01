@@ -67,6 +67,9 @@ Amended 2026-11-29 (developer, from the architect review; **confirmed by owner 2
 Rationale / citations: owner decision; 01 §1.2 (gateway outage → friendly message, guest features unaffected); SM-01 (client may request new).
 Affects: Identity OTP limits; web and Android sign-in screens (ST-013/ST-014). ReqSec/03 API-10.2 must add `503 dependency_unavailable` to its error set (resend can be paused or fail to send) in ST-086.
 Revisit when: the real SMS vendor and the WhatsApp fallback (OD-05) arrive; switching channel may replace the pause.
+Edge (developer, 2026-12-01, ST-017; owner to confirm): the pause reads the phone's latest challenges with no time
+window, and challenges are purged after 24 h (05 §4). So a failure more than 24 h old counts towards the pause only
+until the hourly purge removes it. Proposed: count only failures within 24 h, which makes it deterministic.
 
 ## DEC-004 Dapper and SQL for writes and migrations, instead of EF Core   (2026-11-29)
 Status: APPROVED (by owner, 2026-11-29)

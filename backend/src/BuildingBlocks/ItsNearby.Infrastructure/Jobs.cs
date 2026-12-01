@@ -78,7 +78,7 @@ public sealed class JobScheduler(IIdGenerator ids, IClock clock)
         {
             id = ids.NewId(), queue = Jobs.DefaultQueue, job.Type, windowStart,
             payload = JsonSerializer.Serialize(new { windowStart }, Jobs.PayloadJson),
-            dedupKey = job.DedupKey(windowStart)
+            dedupKey = job.GetDedupKey(windowStart)
         }, transaction, cancellationToken: ct));
 }
 
@@ -95,7 +95,7 @@ public sealed record RecurringJob(string Type, TimeSpan Interval)
     /// The key that makes a window run once. Culture-invariant: replicas with different locales (another time
     /// separator or calendar) must build the same key.
     /// </summary>
-    public string DedupKey(DateTimeOffset windowStart) =>
+    public string GetDedupKey(DateTimeOffset windowStart) =>
         string.Create(CultureInfo.InvariantCulture, $"{Type}:{windowStart.UtcDateTime:yyyy-MM-ddTHH:mm}Z");
 
     /// <summary>

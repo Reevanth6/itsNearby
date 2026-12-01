@@ -7,7 +7,9 @@ namespace ItsNearby.Modules.Identity;
 /// <summary>
 /// 05 §4 retention of Identity's security records ("Identity:Retention", provisional per OD-11): OTP challenges 24 h,
 /// sessions 30 days after their refresh expiry. The send limits (DB-01.1) look back at most
-/// <see cref="OtpLimits.LongestLookback"/>, so purging older challenges never changes a limit.
+/// <see cref="OtpLimits.LongestLookback"/>, so purging older challenges never changes them. The DEC-005 send-failure
+/// pause reads the phone's latest challenges with no time window: a failure older than 24 h no longer counts towards
+/// it once purged (recorded in DEC-005).
 /// </summary>
 public sealed class IdentityRetentionOptions
 {

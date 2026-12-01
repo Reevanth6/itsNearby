@@ -19,7 +19,10 @@ public sealed class OtpLimits(IClock clock, OtpOptions options)
     private static readonly TimeSpan Hour = TimeSpan.FromHours(1);
     private static readonly TimeSpan Day = TimeSpan.FromDays(1);
 
-    /// <summary>The longest look-back of any limit: OTP retention must keep at least this much (T-01).</summary>
+    /// <summary>
+    /// The longest look-back of the send limits: OTP retention must keep at least this much (T-01). The DEC-005 pause
+    /// has no window; the hourly purge bounds it to this as well.
+    /// </summary>
     internal static readonly TimeSpan LongestLookback = Day;
 
     /// <summary>
