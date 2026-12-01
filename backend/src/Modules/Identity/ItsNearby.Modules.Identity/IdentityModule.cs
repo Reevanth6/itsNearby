@@ -61,8 +61,12 @@ public sealed class IdentityModule : IModule
     {
         var exportOptions = Bind<DataExportOptions>(configuration, DataExportOptions.Section);
         exportOptions.EnsureValid();
-        services.AddSingleton(exportOptions);
+        var retentionOptions = Bind<IdentityRetentionOptions>(configuration, IdentityRetentionOptions.Section);
+        retentionOptions.EnsureValid();
+        services.AddSingleton(exportOptions).AddSingleton(retentionOptions);
         services.AddSingleton<IJobHandler, DeletionRequestProcessor>().AddSingleton<IJobHandler, DataExportCleanup>();
+        // ARC-04.8 hourly purge of sign-in codes, sessions and expired exports (ST-017).
+        services.AddSingleton<IJobHandler, IdentityRetentionCleanup>().AddSingleton(IdentityRetentionCleanup.Schedule);
     }
 
     public void MapEndpoints(IEndpointRouteBuilder app)

@@ -61,4 +61,32 @@ public sealed class JobScheduler(IIdGenerator ids, IClock clock)
             payload = JsonSerializer.Serialize(job.Payload, Jobs.PayloadJson),
             runAt = job.RunAt ?? clock.UtcNow, job.DedupKey, job.CorrelationId
         }, transaction, cancellationToken: ct));
+
+    /// <summary>
+    /// ARC-04.8 scheduled work: enqueues a recurring job for one window, at most once per type and window, even after
+    /// the window's job has finished (the dedup key is checked in every status).
+    /// </summary>
+    public Task EnqueueForWindowAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, RecurringJob job,
+        DateTimeOffset windowStart, CancellationToken ct) =>
+        connection.ExecuteAsync(new CommandDefinition("""
+            INSERT INTO platform.jobs (id, queue, type, payload, run_at, dedup_key)
+            SELECT @id, @queue, @Type, @payload::jsonb, @windowStart, @dedupKey
+            WHERE NOT EXISTS (SELECT 1 FROM platform.jobs WHERE dedup_key = @dedupKey)
+            ON CONFLICT (dedup_key) WHERE dedup_key IS NOT NULL AND status IN ('QUEUED','RUNNING') DO NOTHING
+            """, new
+        {
+            id = ids.NewId(), queue = Jobs.DefaultQueue, job.Type, windowStart,
+            payload = JsonSerializer.Serialize(new { windowStart }, Jobs.PayloadJson),
+            dedupKey = $"{job.Type}:{windowStart:yyyy-MM-ddTHH:mm}Z"
+        }, transaction, cancellationToken: ct));
+}
+
+/// <summary>
+/// A job that runs once every <see cref="Every"/> (ARC-04.8). Windows are aligned to UTC multiples of the interval, so
+/// every worker replica agrees on them.
+/// </summary>
+public sealed record RecurringJob(string Type, TimeSpan Every)
+{
+    public DateTimeOffset WindowStart(DateTimeOffset now) =>
+        new(now.UtcTicks - now.UtcTicks % Every.Ticks, TimeSpan.Zero);
 }

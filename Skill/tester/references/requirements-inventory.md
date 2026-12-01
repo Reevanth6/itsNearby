@@ -4,7 +4,7 @@ Every requirement ID defined in `ReqSec/0*.md`, with its status in the coverage 
 `python Skill/tester/scripts/requirements_trace.py --inventory`; do not edit by hand. The tester re-runs it
 at the start of every session (tester SKILL.md, project rules).
 
-**620 requirements; 103 tracked in the coverage map; 54 passing.**
+**620 requirements; 104 tracked in the coverage map; 55 passing.**
 
 
 ## ReqSec/00
@@ -291,7 +291,7 @@ at the start of every session (tester SKILL.md, project rules).
 | ARC-04.5 | 1.5 Transactional outbox and job design | Failure: increment `attempts`, set `available_at = now() + backoff` with exponential backoff `min(2^attempts ×… | - | NOT TRACKED |
 | ARC-04.6 | 1.5 Transactional outbox and job design | Long-running or scheduled work uses `platform.jobs` (`queue`, `type`, `payload`, `run_at`, `status`, `attempts… | PARTIAL | AUTO_PASS |
 | ARC-04.7 | 1.5 Transactional outbox and job design | Queues (each with its own concurrency, **Build default (provisional)**): `default`(8), `imports`(2), `media`(4… | PARTIAL | AUTO_PASS |
-| ARC-04.8 | 1.5 Transactional outbox and job design | Scheduled jobs (cron in worker, single-run guaranteed by `dedup_key = type + window`): live-status expiry swee… | - | NOT TRACKED |
+| ARC-04.8 | 1.5 Transactional outbox and job design | Scheduled jobs (cron in worker, single-run guaranteed by `dedup_key = type + window`): live-status expiry swee… | PARTIAL | AUTO_PASS |
 | ARC-04.9 | 1.5 Transactional outbox and job design | Replay tooling: admin endpoint to requeue a dead letter; replay MUST be safe due to ARC-04.4. | - | NOT TRACKED |
 | ARC-04.10 | 1.5 Transactional outbox and job design | Observability: metrics `outbox_pending_count`, `outbox_oldest_pending_seconds`, `job_queue_depth{queue}`, `job… | - | NOT TRACKED |
 | ARC-05.1 | 1.6 Audit | Privileged / security-relevant actions MUST write `admin.audit_events` synchronously in the same transaction (… | - | NOT TRACKED |
