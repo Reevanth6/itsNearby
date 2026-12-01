@@ -124,9 +124,18 @@ public sealed class PrivacyOptions
             if (value.Length is 0 or > MaxVersionLength || value.Trim() != value)
                 throw new InvalidOperationException(
                     $"{Section}:{name} must be 1–{MaxVersionLength} characters with no surrounding spaces.");
-        if (RequestDueDays <= 0 || ExportDownloadDays <= 0)
-            throw new InvalidOperationException(
-                $"{Section}:RequestDueDays and {Section}:ExportDownloadDays must be greater than 0.");
+        if (RequestDueDays <= 0)
+            throw new InvalidOperationException($"{Section}:RequestDueDays must be greater than 0.");
+        EnsureValidForJobs();
+    }
+
+    /// <summary>
+    /// What the worker's jobs use: they never read the policy versions, so the worker doesn't carry them.
+    /// </summary>
+    public void EnsureValidForJobs()
+    {
+        if (ExportDownloadDays <= 0)
+            throw new InvalidOperationException($"{Section}:ExportDownloadDays must be greater than 0.");
     }
 }
 

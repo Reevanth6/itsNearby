@@ -45,7 +45,8 @@ public sealed class DeletionRequestService(IDbConnectionFactory database, IIdGen
         {
             // DEC-008: carried out right away by the worker (DeletionRequestProcessor), in its own transaction.
             await jobs.EnqueueAsync(connection, transaction, new NewJob(DeletionRequestProcessor.JobTypeName,
-                new DeletionJobPayload(requestId), DedupKey: $"{DeletionRequestProcessor.JobTypeName}:{requestId}",
+                new DeletionRequestJobPayload(requestId),
+                DedupKey: $"{DeletionRequestProcessor.JobTypeName}:{requestId}",
                 CorrelationId: correlationId), ct);
             if (kind == DeletionKinds.AccountDeletion)
                 await outbox.WriteAsync(connection, transaction, IdentityEvents.AccountDeletionRequested,

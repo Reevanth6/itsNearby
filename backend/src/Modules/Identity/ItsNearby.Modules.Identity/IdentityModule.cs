@@ -60,7 +60,7 @@ public sealed class IdentityModule : IModule
     public static void RegisterJobs(IServiceCollection services, IConfiguration configuration)
     {
         var privacyOptions = Bind<PrivacyOptions>(configuration, PrivacyOptions.Section);
-        privacyOptions.EnsureValid();
+        privacyOptions.EnsureValidForJobs();
         services.AddSingleton(privacyOptions);
         services.AddSingleton<IJobHandler, DeletionRequestProcessor>().AddSingleton<IJobHandler, DataExportCleanup>();
     }

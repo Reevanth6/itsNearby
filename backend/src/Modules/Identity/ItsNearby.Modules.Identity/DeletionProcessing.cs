@@ -5,8 +5,8 @@ using ItsNearby.SharedKernel;
 
 namespace ItsNearby.Modules.Identity;
 
-/// <summary>Job payload: the deletion or export request to act on.</summary>
-public sealed record DeletionJobPayload(Guid RequestId);
+/// <summary>Job payload: the deletion or export request (identity.deletion_requests, either kind) to act on.</summary>
+public sealed record DeletionRequestJobPayload(Guid RequestId);
 
 /// <summary>
 /// ST-015 (DEC-008): carries out one deletion or export request right away, in the job's transaction, so the
@@ -21,7 +21,7 @@ public sealed class DeletionRequestProcessor(IClock clock, PrivacyOptions privac
 
     public async Task HandleAsync(JobExecution job, CancellationToken ct)
     {
-        var requestId = job.PayloadAs<DeletionJobPayload>().RequestId;
+        var requestId = job.PayloadAs<DeletionRequestJobPayload>().RequestId;
         var connection = job.Connection;
         // Every request of a user locks the user's row first, so a deletion and an export of the same user take
         // turns even on two workers: a finished export can't outlive the anonymisation. Then the request is re-read
@@ -102,7 +102,7 @@ public sealed class DeletionRequestProcessor(IClock clock, PrivacyOptions privac
             """, new { request.Id, request.UserId, content, now, expiresAt }, job.Transaction,
             cancellationToken: ct));
         await jobs.EnqueueAsync(job.Connection, job.Transaction, new NewJob(DataExportCleanup.JobTypeName,
-            new DeletionJobPayload(request.Id), RunAt: expiresAt,
+            new DeletionRequestJobPayload(request.Id), RunAt: expiresAt,
             DedupKey: $"{DataExportCleanup.JobTypeName}:{request.Id}", CorrelationId: job.CorrelationId), ct);
     }
 
@@ -121,8 +121,9 @@ public sealed class DeletionRequestProcessor(IClock clock, PrivacyOptions privac
             FROM identity.consents WHERE user_id = @userId ORDER BY created_at, id
             """, parameters, job.Transaction, cancellationToken: ct));
         var sessions = await connection.QueryAsync<ExportedSession>(new CommandDefinition("""
-            SELECT client_type AS clientType, created_at AS createdAt, last_seen_at AS lastSeenAt,
-                   revoked_at AS revokedAt, revoke_reason AS revokeReason
+            SELECT client_type AS clientType, device_id AS deviceId, user_agent AS userAgent,
+                   created_at AS createdAt, last_seen_at AS lastSeenAt, revoked_at AS revokedAt,
+                   revoke_reason AS revokeReason
             FROM identity.sessions WHERE user_id = @userId ORDER BY created_at, id
             """, parameters, job.Transaction, cancellationToken: ct));
         var requests = await connection.QueryAsync<ExportedRequest>(new CommandDefinition("""
@@ -151,7 +152,7 @@ public sealed class DataExportCleanup : IJobHandler
     public Task HandleAsync(JobExecution job, CancellationToken ct) =>
         job.Connection.ExecuteAsync(new CommandDefinition(
             "DELETE FROM identity.data_exports WHERE request_id = @RequestId",
-            new { job.PayloadAs<DeletionJobPayload>().RequestId }, job.Transaction, cancellationToken: ct));
+            new { job.PayloadAs<DeletionRequestJobPayload>().RequestId }, job.Transaction, cancellationToken: ct));
 }
 
 /// <summary>ID-05.3 export file. Format is versioned so clients and support can read old files.</summary>
@@ -169,7 +170,7 @@ public sealed record ExportedAccount(Guid Id, string Phone, string? DisplayName,
 public sealed record ExportedConsent(string Type, bool Granted, string PolicyVersion, string Source,
     DateTime RecordedAt);
 
-public sealed record ExportedSession(string ClientType, DateTime CreatedAt, DateTime? LastSeenAt,
-    DateTime? RevokedAt, string? RevokeReason);
+public sealed record ExportedSession(string ClientType, string? DeviceId, string? UserAgent, DateTime CreatedAt,
+    DateTime? LastSeenAt, DateTime? RevokedAt, string? RevokeReason);
 
 public sealed record ExportedRequest(string Kind, string Status, DateTime RequestedAt, DateTime? CompletedAt);

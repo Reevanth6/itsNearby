@@ -105,14 +105,17 @@ public sealed class JobRunner(NpgsqlDataSource dataSource, IEnumerable<IJobHandl
             SET status = 'RUNNING', locked_by = @workerId, locked_until = @lockedUntil, attempts = j.attempts + 1
             WHERE j.id = (
               SELECT id FROM platform.jobs
-              WHERE type = ANY(@types)
+              WHERE queue = @queue AND type = ANY(@types)
                 AND ((status = 'QUEUED' AND run_at <= @now) OR (status = 'RUNNING' AND locked_until < @now))
               ORDER BY run_at, id
               FOR UPDATE SKIP LOCKED
               LIMIT 1)
             RETURNING j.id, j.type, j.payload::text AS payload, j.attempts::int AS attempts,
                       j.max_attempts::int AS maxAttempts, j.correlation_id AS correlationId
-            """, new { workerId = WorkerId, types, now, lockedUntil = now + LeaseDuration }, cancellationToken: ct));
+            """, new
+        {
+            workerId = WorkerId, queue = Jobs.DefaultQueue, types, now, lockedUntil = now + LeaseDuration
+        }, cancellationToken: ct));
     }
 
     private async Task RunAsync(LeasedJob job, DateTimeOffset startedAt, IJobHandler handler, CancellationToken ct)

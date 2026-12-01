@@ -9,8 +9,8 @@ using Npgsql;
 namespace ItsNearby.IntegrationTests;
 
 /// <summary>
-/// ARC-04.6 job runner (ST-015). Each test uses its own job type. Jobs left by other tests may be leased too; they
-/// fail without a handler and move into the future, which these tests never look at.
+/// ARC-04.6 job runner (ST-015). Each test uses its own job type, and a runner leases only the types it has
+/// handlers for, so tests never see each other's jobs.
 /// </summary>
 [Collection(PostgresCollection.Name)]
 public sealed class JobRunnerTests(PostgresFixture database)

@@ -196,7 +196,9 @@ public sealed class AccountDeletionProcessingTests(PostgresFixture database)
         Assert.Equal(phone, account.GetProperty("phone").GetString()); // the user's own data: the full number
         Assert.Equal("Asha", account.GetProperty("displayName").GetString());
         Assert.Equal(3, export.GetProperty("consents").GetArrayLength());
-        Assert.Equal("ANDROID", export.GetProperty("sessions")[0].GetProperty("clientType").GetString());
+        var session = export.GetProperty("sessions")[0];
+        Assert.Equal("ANDROID", session.GetProperty("clientType").GetString());
+        Assert.Equal("device-1", session.GetProperty("deviceId").GetString());
         Assert.Equal("DATA_EXPORT", export.GetProperty("requests")[0].GetProperty("kind").GetString());
 
         host.Clock.Advance(TimeSpan.FromDays(7));
@@ -218,11 +220,14 @@ public sealed class AccountDeletionProcessingTests(PostgresFixture database)
         var someoneElse = await host.SignInAsync(AuthTestHost.NewPhone());
         var exportId = await RequestAsync(host, phone, owner, DeletionKinds.DataExport);
         await RunJobsAsync(host);
+        var deletionId = await RequestAsync(host, phone, owner, DeletionKinds.AccountDeletion); // not run yet
 
         var otherUsers = await DownloadAsync(host, someoneElse, exportId);
         var unknown = await DownloadAsync(host, owner, Guid.CreateVersion7());
+        var deletionRequest = await DownloadAsync(host, owner, deletionId);
 
-        Assert.All([otherUsers, unknown], response => Assert.Equal(HttpStatusCode.NotFound, response.StatusCode));
+        Assert.All([otherUsers, unknown, deletionRequest],
+            response => Assert.Equal(HttpStatusCode.NotFound, response.StatusCode));
         Assert.Equal("not_found", await AuthTestHost.ErrorCodeOf(otherUsers));
     }
 
@@ -278,7 +283,7 @@ public sealed class AccountDeletionProcessingTests(PostgresFixture database)
         : IAsyncDisposable
     {
         public JobExecution Run(Guid requestId) => new(Guid.CreateVersion7(), DeletionRequestProcessor.JobTypeName,
-            JsonSerializer.Serialize(new DeletionJobPayload(requestId), JsonSerializerOptions.Web), 1, null,
+            JsonSerializer.Serialize(new DeletionRequestJobPayload(requestId), JsonSerializerOptions.Web), 1, null,
             connection, transaction);
 
         public Task CommitAsync() => transaction.CommitAsync();

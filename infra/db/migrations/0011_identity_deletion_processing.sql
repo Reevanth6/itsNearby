@@ -7,13 +7,13 @@
 --                           today, so it lives here, not in object storage; revisit when exports carry media.
 --   ix_sessions_user        anonymisation and the export read every session of a user, revoked ones included
 --                           (ix_sessions_user_active only covers live ones).
+--   ix_deletion_requests_user  the export lists every request of a user (ux_deletion_open only covers open ones).
 --   ix_jobs_lease_expiry    the job runner polls for expired leases every second (ARC-04.6).
 
 ALTER TABLE identity.users DROP CONSTRAINT users_phone_e164_check;
 ALTER TABLE identity.users ADD CONSTRAINT ck_users_phone_e164 CHECK (
   phone_e164 ~ '^\+[1-9][0-9]{7,14}$'
-  OR (status = 'ANONYMISED' AND phone_e164 ~ '^anon:[0-9a-f]{64}$')) NOT VALID;
-ALTER TABLE identity.users VALIDATE CONSTRAINT ck_users_phone_e164;
+  OR (status = 'ANONYMISED' AND phone_e164 ~ '^anon:[0-9a-f]{64}$'));
 
 CREATE TABLE identity.data_exports (
   request_id uuid PRIMARY KEY REFERENCES identity.deletion_requests(id),
@@ -24,4 +24,5 @@ CREATE TABLE identity.data_exports (
 CREATE INDEX ix_data_exports_user ON identity.data_exports(user_id);
 
 CREATE INDEX ix_sessions_user ON identity.sessions(user_id);
+CREATE INDEX ix_deletion_requests_user ON identity.deletion_requests(user_id, created_at);
 CREATE INDEX ix_jobs_lease_expiry ON platform.jobs(locked_until) WHERE status = 'RUNNING';
