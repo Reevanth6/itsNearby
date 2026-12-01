@@ -13,6 +13,19 @@ public sealed class WebClientOptions
 
     public string[] AllowedOrigins { get; set; } = [];
 
+    /// <summary>
+    /// How long a browser may cache a CORS preflight. Every signed-in call sends Authorization and needs one, so
+    /// the default is Chrome's cap (2 h) instead of the browser default of about 5 s.
+    /// </summary>
+    public int PreflightMaxAgeSeconds { get; set; } = 7200;
+
+    /// <summary>The request headers web clients send (API-01.3).</summary>
+    public static readonly string[] RequestHeaders =
+    [
+        "Authorization", "Content-Type", "Accept-Language", "X-Device-Id", "X-Correlation-Id", "Idempotency-Key",
+        "If-Match", "X-Step-Up-Token"
+    ];
+
     public static WebClientOptions From(IConfiguration configuration)
     {
         var options = new WebClientOptions();
@@ -30,6 +43,8 @@ public sealed class WebClientOptions
     /// </summary>
     public void EnsureValid(IHostEnvironment environment)
     {
+        if (PreflightMaxAgeSeconds <= 0)
+            throw new InvalidOperationException($"{Section}:PreflightMaxAgeSeconds must be greater than 0.");
         foreach (var origin in AllowedOrigins)
         {
             if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri) || uri.Scheme is not ("https" or "http")

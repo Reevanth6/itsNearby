@@ -30,7 +30,7 @@ public sealed class AuthWebCookieTests(PostgresFixture database)
         Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("secure", cookie, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("samesite=lax", cookie, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("path=/v1/auth", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("path=/v1/auth/token/refresh", cookie, StringComparison.OrdinalIgnoreCase);
         Assert.False(string.IsNullOrEmpty(CookieValueOf(cookie)));
     }
 
@@ -61,6 +61,40 @@ public sealed class AuthWebCookieTests(PostgresFixture database)
             (await AuthTestHost.ReadJsonAsync(refreshed)).GetProperty("refreshToken").ValueKind);
         Assert.NotEqual(firstToken, secondToken);
         Assert.Equal(HttpStatusCode.Unauthorized, replay.StatusCode); // reuse revokes the family (DB-01.2)
+        Assert.Contains("expires=Thu, 01 Jan 1970", SetCookieOf(replay), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task A_refused_origin_does_not_clear_the_cookie()
+    {
+        // A same-site page must not be able to sign the user out by provoking a refusal.
+        await using var host = new AuthTestHost(database, settings: Settings);
+        var (signIn, _) = await SignInAsync(host, clientType: "WEB");
+
+        var refused = await RefreshWithCookieAsync(host, CookieValueOf(SetCookieOf(signIn)), "https://evil.example");
+
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        Assert.False(refused.Headers.Contains("Set-Cookie"));
+    }
+
+    [Fact]
+    public async Task A_token_in_the_body_wins_over_a_cookie()
+    {
+        // A mobile client that also holds a stale cookie: no origin check, token in the body, no cookie touched.
+        await using var host = new AuthTestHost(database, settings: Settings);
+        var (_, body) = await SignInAsync(host, clientType: "ANDROID");
+        var request = new HttpRequestMessage(HttpMethod.Post, "/v1/auth/token/refresh")
+        {
+            Content = JsonContent.Create(new { refreshToken = body.GetProperty("refreshToken").GetString() })
+        };
+        request.Headers.Add("Cookie", $"{CookieName}=stale-cookie-token");
+
+        var response = await host.CreateClientWithoutCookieHandling().SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.False(string.IsNullOrEmpty(
+            (await AuthTestHost.ReadJsonAsync(response)).GetProperty("refreshToken").GetString()));
+        Assert.False(response.Headers.Contains("Set-Cookie"));
     }
 
     [Theory]
@@ -120,6 +154,7 @@ public sealed class AuthWebCookieTests(PostgresFixture database)
 
         Assert.Equal(WebOrigin, allowed.Headers.GetValues("Access-Control-Allow-Origin").Single());
         Assert.Equal("true", allowed.Headers.GetValues("Access-Control-Allow-Credentials").Single());
+        Assert.Equal("7200", allowed.Headers.GetValues("Access-Control-Max-Age").Single()); // one preflight per 2 h
         Assert.False(other.Headers.Contains("Access-Control-Allow-Origin"));
     }
 

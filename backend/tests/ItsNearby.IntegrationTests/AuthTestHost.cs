@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using ItsNearby.Adapters;
 using ItsNearby.Adapters.Fakes;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ItsNearby.IntegrationTests;
@@ -28,7 +29,7 @@ internal sealed class AuthTestHost : IAsyncDisposable
 
     /// <summary>A client that leaves Set-Cookie headers alone, so a test can read and send cookies itself.</summary>
     public HttpClient CreateClientWithoutCookieHandling() =>
-        _factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
+        _factory.CreateClient(new WebApplicationFactoryClientOptions
         {
             HandleCookies = false
         });

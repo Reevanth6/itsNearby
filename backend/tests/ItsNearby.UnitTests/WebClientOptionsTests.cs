@@ -35,6 +35,17 @@ public sealed class WebClientOptionsTests
     }
 
     [Fact]
+    public void A_preflight_cache_of_zero_stops_startup()
+    {
+        var options = new WebClientOptions { PreflightMaxAgeSeconds = 0 };
+
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            options.EnsureValid(new TestHostEnvironment("Production")));
+
+        Assert.Contains("PreflightMaxAgeSeconds", error.Message);
+    }
+
+    [Fact]
     public void Plain_http_origins_are_refused_outside_development()
     {
         // The refresh cookie is Secure: credentials must never come from an unencrypted page.

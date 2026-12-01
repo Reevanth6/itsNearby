@@ -9,17 +9,29 @@ protection and a CORS allowlist. Who sets the cookie: the API, or a Next.js rout
 Decision: **The API.**
 - For `clientType: WEB`, verify (API-10.3) and refresh (API-10.4) put the refresh token in `__Secure-refresh`
   (HttpOnly, Secure, SameSite=Lax, `Path=/v1/auth`) and leave it out of the JSON body.
-- A refresh with no body token uses the cookie, and only when `Origin` is in `Web:AllowedOrigins` (CSRF).
+- A refresh with no body token uses the cookie, and only when `Origin` is in `Web:AllowedOrigins`. **This Origin
+  allowlist stands in for the "CSRF tokens" of 05 §2** (ST-086 to align the wording). It is enough because:
+  - only refresh reads the cookie, and the cookie's path limits it to that endpoint;
+  - the cookie is host-only on the API host and SameSite=Lax, so cross-site requests don't carry it;
+  - the JSON body forces a CORS preflight, and browsers always send `Origin` on cross-origin requests;
+  - a forged refresh could only rotate the victim's own cookie, and its response can't be read.
+- A refresh the cookie can no longer pass (401) expires the cookie; a refused origin (403) never does.
 - Logout expires the cookie.
-- CORS allows those origins with credentials.
+- CORS allows those origins with credentials, with a 2-hour preflight cache.
 - The access token stays in the page's memory only.
+Consequence for the web client: page loads and tabs share one refresh cookie, and two overlapping refreshes would
+present the same token twice, which reuse detection (DB-01.2) answers by signing the user out everywhere. So the
+web client refreshes **one at a time across tabs** (a `navigator.locks` lock) and shares the new access token with
+the other tabs (BroadcastChannel). Acceptance check: two tabs opened at once both stay signed in. Signing out with an
+expired access token refreshes first, because page script can't remove an HttpOnly cookie.
 Rationale / citations:
 - 05 §2 lists a CORS allowlist, so the browser calls the API directly.
 - The API sees the real client IP for the per-IP OTP limits (DB-01.1) without trusting a web server as a proxy.
 - It is one hop fewer.
 - Web and API are same-site (itsnearby.app / api.itsnearby.app; localhost in development), so Lax cookies flow.
 Affects: API-10.3/10.4 response (`refreshToken` is null for web clients; ST-086); Host.Api CORS; the web client
-(ST-013); deploy config `Web__AllowedOrigins` per environment (ST-084).
+(ST-013); deploy config `Web__AllowedOrigins` per environment (ST-084: an empty list starts cleanly but makes every
+web refresh 403, so the deploy smoke test must cover it).
 Revisit when: web and API end up on different sites (SameSite=None and stronger CSRF), or a backend-for-frontend
 is introduced.
 

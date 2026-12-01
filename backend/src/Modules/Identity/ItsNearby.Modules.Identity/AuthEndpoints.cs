@@ -37,7 +37,7 @@ public static class AuthEndpoints
         auth.MapPost("/otp/verify", async (VerifyRequest request, HttpContext context, OtpVerifier verifier,
                 CancellationToken ct) =>
             Respond(context, await verifier.VerifyAsync(request, OriginOf(context), ct), signedIn =>
-                RefreshCookie.Deliver(context, signedIn, request.ClientType == RefreshCookie.WebClientType)))
+                RefreshCookie.Deliver(context, signedIn, request.ClientType == ClientTypes.Web)))
             .WithName("VerifyOtp").AllowAnonymous().RequireRateLimiting(IdentityModule.OtpVerifyRateLimitPolicy)
             .Produces<SignedIn>().ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized).ProducesProblem(StatusCodes.Status403Forbidden)
@@ -52,6 +52,9 @@ public static class AuthEndpoints
                 if (cookieToken is not null && !RefreshCookie.IsFromAllowedOrigin(context, web))
                     return Problems.ToResult(context, IdentityErrors.CookieRefreshForbidden);
                 var outcome = await sessions.RefreshAsync(request.RefreshToken ?? cookieToken, ct);
+                // A dead cookie (rotated, revoked, expired) is dropped so the browser stops sending it. Never on the
+                // 403 above: a same-site page must not be able to sign the user out.
+                if (!outcome.IsSuccess && cookieToken is not null) RefreshCookie.Clear(context);
                 return Respond(context, outcome,
                     signedIn => RefreshCookie.Deliver(context, signedIn, isWebClient: cookieToken is not null));
             })

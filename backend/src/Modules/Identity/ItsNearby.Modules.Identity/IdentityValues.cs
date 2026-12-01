@@ -60,7 +60,11 @@ public static class DeletionStatuses
 /// <summary>identity.sessions.client_type values (03 §3.1).</summary>
 public static class ClientTypes
 {
-    public static readonly string[] All = ["WEB", "ANDROID", "IOS"];
+    public const string Web = "WEB";
+    public const string Android = "ANDROID";
+    public const string Ios = "IOS";
+
+    public static readonly string[] All = [Web, Android, Ios];
 }
 
 public static class IdentityClaims

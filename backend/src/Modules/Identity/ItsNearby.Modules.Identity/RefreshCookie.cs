@@ -13,12 +13,14 @@ public static class RefreshCookie
     /// <summary>The __Secure- prefix makes browsers refuse the cookie unless it is Secure.</summary>
     public const string Name = "__Secure-refresh";
 
-    /// <summary>Sent only to the auth endpoints that need it (refresh, logout), never to every API call.</summary>
-    public const string Path = "/v1/auth";
+    /// <summary>
+    /// Sent only to the one endpoint that reads it; logout can still expire it (Set-Cookie with this path).
+    /// </summary>
+    public const string Path = "/v1/auth/token/refresh";
 
-    public const string WebClientType = "WEB";
-
-    /// <summary>The token from the cookie, if the request carries one (an empty one is refused by RefreshAsync).</summary>
+    /// <summary>
+    /// The token from the cookie, if the request carries one (an empty one is refused by RefreshAsync).
+    /// </summary>
     public static string? Read(HttpContext context) =>
         context.Request.Cookies.TryGetValue(Name, out var token) ? token : null;
 
@@ -29,13 +31,17 @@ public static class RefreshCookie
     {
         if (!isWebClient) return Results.Ok(signedIn);
         // SessionService always issues a refresh token; only this method removes it from the body.
-        context.Response.Cookies.Append(Name, signedIn.RefreshToken!, Options(signedIn.RefreshExpiresAt));
+        context.Response.Cookies.Append(Name, signedIn.RefreshToken!,
+            CookieOptionsExpiringAt(signedIn.RefreshExpiresAt));
         return Results.Ok(signedIn with { RefreshToken = null });
     }
 
-    /// <summary>Logout: the browser drops the cookie (same name, path and flags, already expired).</summary>
+    /// <summary>
+    /// Logout, or a refresh the cookie can no longer pass: the browser drops the cookie (same name, path and flags,
+    /// already expired), so it stops sending a dead token on every page load.
+    /// </summary>
     public static void Clear(HttpContext context) =>
-        context.Response.Cookies.Append(Name, "", Options(DateTimeOffset.UnixEpoch));
+        context.Response.Cookies.Delete(Name, CookieOptionsExpiringAt(DateTimeOffset.UnixEpoch));
 
     /// <summary>
     /// CSRF check for a cookie-authenticated refresh: the request must come from an allowed web origin. SameSite=Lax
@@ -44,7 +50,7 @@ public static class RefreshCookie
     public static bool IsFromAllowedOrigin(HttpContext context, WebClientOptions web) =>
         web.IsAllowed(context.Request.Headers.Origin.ToString());
 
-    private static CookieOptions Options(DateTimeOffset expires) => new()
+    private static CookieOptions CookieOptionsExpiringAt(DateTimeOffset expires) => new()
     {
         HttpOnly = true, Secure = true, SameSite = SameSiteMode.Lax, Path = Path, Expires = expires, IsEssential = true
     };

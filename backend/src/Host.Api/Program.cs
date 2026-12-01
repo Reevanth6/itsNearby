@@ -6,6 +6,7 @@ using ItsNearby.Api;
 using ItsNearby.Infrastructure;
 using ItsNearby.SharedKernel;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.Net.Http.Headers;
 using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -31,8 +32,10 @@ var webClients = WebClientOptions.From(config);
 webClients.EnsureValid(builder.Environment);
 builder.Services.AddSingleton(webClients);
 builder.Services.AddCors(cors => cors.AddDefaultPolicy(policy => policy.WithOrigins(webClients.AllowedOrigins)
-    .AllowCredentials().AllowAnyHeader().AllowAnyMethod()
-    .WithExposedHeaders("Retry-After", "X-Correlation-Id", Idempotency.ReplayedHeader)));
+    .AllowCredentials().WithHeaders(WebClientOptions.RequestHeaders)
+    .WithMethods(HttpMethods.Get, HttpMethods.Post, HttpMethods.Put, HttpMethods.Patch, HttpMethods.Delete)
+    .WithExposedHeaders(HeaderNames.RetryAfter, CorrelationMiddleware.Header, Idempotency.ReplayedHeader)
+    .SetPreflightMaxAge(TimeSpan.FromSeconds(webClients.PreflightMaxAgeSeconds))));
 // 03 §1.4 step 1: forwarded client IPs only from configured proxy CIDRs ("Network:TrustedProxies").
 var trustedProxies = TrustedProxyOptions.From(config);
 builder.Services.Configure<ForwardedHeadersOptions>(trustedProxies.ApplyTo);
