@@ -72,8 +72,9 @@ public sealed class IdentityModule : IModule
     /// the user and session claims is refused here, once, so endpoints can rely on them (Callers.Of).
     /// The same policy also needs the required consents (DEC-006 consent gate). It is both the fallback policy (no
     /// authorization metadata) and the default policy (a bare RequireAuthorization()), so neither skips the gate.
-    /// Account-management endpoints opt out one by one with AllowBeforeConsents. A module's own named policy must
-    /// add RequiredConsentsRequirement too; ConsentGateTests fails for any endpoint that skips it.
+    /// Account-management endpoints opt out one by one with AllowBeforeConsents. Other modules can't add the gate to
+    /// their own named policies yet: the requirement is internal to Identity (ARC-02.1), and the mechanism is due
+    /// before ST-050 (backlog ST-016). Until then ConsentGateTests fails for any endpoint that skips the gate.
     /// </summary>
     private static void AddBearerAuthentication(IServiceCollection services, AccessTokens accessTokens)
     {

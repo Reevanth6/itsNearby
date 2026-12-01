@@ -8,7 +8,7 @@ namespace ItsNearby.Modules.Identity;
 
 /// <summary>
 /// DEC-006 consent gate (ID-02.0, LEG-02, LEG-04; security review S-1): a signed-in caller needs TERMS, PRIVACY and
-/// AGE_18_PLUS granted for their current versions. Part of the default (fallback) policy, so every signed-in
+/// AGE_18_PLUS granted for their current versions. Part of both the default and the fallback policy, so every signed-in
 /// endpoint is gated unless it opts out with <see cref="ConsentGate.AllowBeforeConsents"/>.
 /// </summary>
 public sealed class RequiredConsentsRequirement : IAuthorizationRequirement;
@@ -21,7 +21,7 @@ public sealed class RequiredConsentsHandler(ConsentService consents)
     {
         // A guest never meets it; the authenticated-user requirement answers them with 401 first.
         // With endpoint routing the resource is the request, so an abandoned request stops the query.
-        var ct = context.Resource is HttpContext http ? http.RequestAborted : CancellationToken.None;
+        var ct = context.Resource is HttpContext httpContext ? httpContext.RequestAborted : CancellationToken.None;
         if (Callers.Read(context.User) is { } caller && await consents.HasRequiredAsync(caller.UserId, ct))
             context.Succeed(requirement);
     }

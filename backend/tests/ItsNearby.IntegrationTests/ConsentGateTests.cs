@@ -20,6 +20,7 @@ namespace ItsNearby.IntegrationTests;
 public sealed class ConsentGateTests(PostgresFixture database)
 {
     private const string Version = "draft-2026-11"; // appsettings.json Identity:Privacy
+    private const string NewTermsVersion = "terms-2027-01";
 
     [Fact]
     public async Task A_signed_in_user_passes_the_gate_only_with_all_three_required_consents()
@@ -33,7 +34,7 @@ public sealed class ConsentGateTests(PostgresFixture database)
         var under18 = await AuthorizeAsync(host, user);
         host.Clock.Advance(TimeSpan.FromSeconds(1));
         await RecordAsync(host, signedIn, Version, ("AGE_18_PLUS", true));
-        var withAll = await AuthorizeAsync(host, user, resource: new DefaultHttpContext());
+        var withAll = await AuthorizeAsync(host, user);
 
         Assert.Contains(withNone.Failure!.FailedRequirements,
             requirement => requirement is RequiredConsentsRequirement);
@@ -52,15 +53,29 @@ public sealed class ConsentGateTests(PostgresFixture database)
             await RecordAsync(before, signedIn, Version, ("TERMS", true), ("PRIVACY", true), ("AGE_18_PLUS", true));
         }
         await using var after = new AuthTestHost(database,
-            settings: new Dictionary<string, string?> { ["Identity:Privacy:TermsVersion"] = "terms-2027-01" });
+            settings: new Dictionary<string, string?> { ["Identity:Privacy:TermsVersion"] = NewTermsVersion });
         var signedInAgain = await after.SignInAsync(phone);
 
         var beforeReconsent = await AuthorizeAsync(after, PrincipalOf(signedInAgain));
-        await RecordAsync(after, signedInAgain, "terms-2027-01", ("TERMS", true), ("AGE_18_PLUS", true));
+        await RecordAsync(after, signedInAgain, NewTermsVersion, ("TERMS", true), ("AGE_18_PLUS", true));
         var afterReconsent = await AuthorizeAsync(after, PrincipalOf(signedInAgain));
 
         Assert.False(beforeReconsent.Succeeded);
         Assert.True(afterReconsent.Succeeded);
+    }
+
+    [Fact]
+    public async Task An_abandoned_request_stops_the_consent_query()
+    {
+        // With endpoint routing the authorization resource is the request; its RequestAborted reaches the query.
+        await using var host = new AuthTestHost(database);
+        var signedIn = await host.SignInAsync(AuthTestHost.NewPhone());
+        using var abandoned = new CancellationTokenSource();
+        await abandoned.CancelAsync();
+        var request = new DefaultHttpContext { RequestAborted = abandoned.Token };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            AuthorizeAsync(host, PrincipalOf(signedIn), request));
     }
 
     [Fact]
@@ -104,7 +119,8 @@ public sealed class ConsentGateTests(PostgresFixture database)
         var fallbackPolicy = await provider.GetFallbackPolicyAsync();
 
         Assert.Contains(defaultPolicy.Requirements, requirement => requirement is RequiredConsentsRequirement);
-        Assert.Contains(fallbackPolicy!.Requirements, requirement => requirement is RequiredConsentsRequirement);
+        Assert.NotNull(fallbackPolicy);
+        Assert.Contains(fallbackPolicy.Requirements, requirement => requirement is RequiredConsentsRequirement);
     }
 
     [Fact]
@@ -142,14 +158,18 @@ public sealed class ConsentGateTests(PostgresFixture database)
     private static bool IsPublic(RouteEndpoint endpoint) =>
         endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null;
 
-    /// <summary>The policy the authorization middleware applies: the endpoint's own, else the fallback.</summary>
+    /// <summary>
+    /// The policy the authorization middleware applies: the endpoint's combined policy, else the fallback. The
+    /// middleware's IAuthorizationRequirementData step is left out: it can only add requirements, never drop the gate.
+    /// </summary>
     private static async Task<AuthorizationPolicy> EffectivePolicyAsync(AuthTestHost host, RouteEndpoint endpoint)
     {
         var provider = PolicyProvider(host);
         var policy = await AuthorizationPolicy.CombineAsync(provider,
             endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>(),
             endpoint.Metadata.GetOrderedMetadata<AuthorizationPolicy>());
-        return policy ?? (await provider.GetFallbackPolicyAsync())!;
+        return policy ?? await provider.GetFallbackPolicyAsync()
+            ?? throw new InvalidOperationException($"{Describe(endpoint)} has no authorization policy.");
     }
 
     private static string Describe(RouteEndpoint endpoint)
