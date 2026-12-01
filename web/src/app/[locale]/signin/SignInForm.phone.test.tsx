@@ -1,0 +1,216 @@
+import { fireEvent, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/lib/auth";
+import {
+  alert,
+  button,
+  challengeOf,
+  click,
+  fillPhone,
+  inSeconds,
+  MOBILE,
+  reachCodeStep,
+  renderForm,
+  tick,
+} from "@/test/sign-in-form";
+
+// SCR-WC-12 / SCR-MC-18 step 1 (ST-013): the +91 mobile, Terms and Privacy, 18 or older.
+
+const auth = vi.hoisted(() => ({
+  startChallenge: vi.fn(),
+  resendChallenge: vi.fn(),
+  verifyCode: vi.fn(),
+  recordRequiredConsents: vi.fn(),
+  signOut: vi.fn(),
+}));
+vi.mock("@/lib/auth", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/auth")>()),
+  ...auth,
+}));
+
+const router = vi.hoisted(() => ({ replace: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  auth.startChallenge.mockImplementation(async () => challengeOf("challenge-1"));
+  auth.resendChallenge.mockImplementation(async () => ({ resendAvailableAt: inSeconds(30) }));
+  auth.verifyCode.mockResolvedValue(undefined);
+  auth.recordRequiredConsents.mockResolvedValue(undefined);
+  auth.signOut.mockResolvedValue(undefined);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("step 1: phone and consents", () => {
+  it("shows +91, the consent boxes and links to the current Terms and Privacy Notice", () => {
+    renderForm();
+
+    expect(screen.getByLabelText("Mobile number")).toHaveAttribute("type", "tel");
+    expect(screen.getByLabelText("Mobile number")).toHaveAccessibleDescription("+91");
+    expect(screen.getByRole("checkbox", { name: /Terms of Use/ })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "I am 18 or older" })).not.toBeChecked();
+    const terms = screen.getByRole("link", { name: "Terms of Use" });
+    expect(terms).toHaveAttribute("href", "/en/legal/terms");
+    expect(terms).toHaveAttribute("target", "_blank");
+    expect(screen.getByRole("link", { name: "Privacy Notice" })).toHaveAttribute(
+      "href",
+      "/en/legal/privacy",
+    );
+  });
+
+  it("keeps the last 10 digits of a pasted number", () => {
+    renderForm();
+
+    fireEvent.change(screen.getByLabelText("Mobile number"), {
+      target: { value: "+91 99999 00001" },
+    });
+
+    expect(screen.getByLabelText("Mobile number")).toHaveValue(MOBILE);
+  });
+
+  it.each(["999990000", "5999900001", ""])("refuses %j without calling the API", async (phone) => {
+    renderForm();
+    fillPhone(phone);
+
+    await click("Send code");
+
+    expect(alert()).toHaveTextContent(
+      "Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9.",
+    );
+    // The error is tied to the field for screen readers.
+    const field = screen.getByLabelText("Mobile number");
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field).toHaveAccessibleDescription(
+      "+91 Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9.",
+    );
+    expect(auth.startChallenge).not.toHaveBeenCalled();
+  });
+
+  it("needs the Terms and Privacy Notice accepted", async () => {
+    renderForm();
+    fillPhone(MOBILE, { legal: false });
+
+    await click("Send code");
+
+    expect(alert()).toHaveTextContent(
+      "Accept the Terms of Use and the Privacy Notice to continue.",
+    );
+    expect(auth.startChallenge).not.toHaveBeenCalled();
+  });
+
+  it("points only the control in error at the message (WCAG 3.3.1)", async () => {
+    renderForm();
+    fillPhone(MOBILE, { legal: false });
+
+    await click("Send code");
+
+    const legal = screen.getByRole("checkbox", { name: /Terms of Use/ });
+    expect(legal).toHaveAttribute("aria-invalid", "true");
+    expect(legal).toHaveAccessibleDescription(
+      "Accept the Terms of Use and the Privacy Notice to continue.",
+    );
+    expect(screen.getByLabelText("Mobile number")).toHaveAttribute("aria-invalid", "false");
+  });
+
+  it("marks no control for an error about the request itself", async () => {
+    auth.startChallenge.mockRejectedValueOnce(new ApiError(0, "network", null));
+    renderForm();
+    fillPhone(MOBILE);
+
+    await click("Send code");
+
+    expect(alert()).toHaveTextContent("We couldn't reach itsNearby.");
+    expect(screen.getByLabelText("Mobile number")).toHaveAttribute("aria-invalid", "false");
+    expect(screen.getByLabelText("Mobile number")).toHaveAccessibleDescription("+91");
+  });
+
+  it("keeps under-18s as guests: no code is sent and browsing stays open (LEG-02)", async () => {
+    renderForm();
+    fillPhone(MOBILE, { adult: false });
+
+    await click("Send code");
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "You need to be 18 or older to create an account. You can still search and browse.",
+    );
+    expect(screen.getByRole("link", { name: "Continue browsing" })).toHaveAttribute("href", "/en");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(auth.startChallenge).not.toHaveBeenCalled();
+  });
+
+  it("sends the code and moves to step 2 with the masked number", async () => {
+    await reachCodeStep();
+
+    expect(auth.startChallenge).toHaveBeenCalledWith(MOBILE, "en");
+    expect(screen.getByText("We sent a code to +91******0001.")).toBeVisible();
+    const code = screen.getByLabelText("6-digit code");
+    expect(code).toHaveAttribute("autocomplete", "one-time-code");
+    expect(code).toHaveAttribute("inputmode", "numeric");
+    expect(code).toHaveAttribute("aria-invalid", "false");
+    expect(code).toHaveFocus();
+  });
+
+  it.each([
+    [new ApiError(503, "dependency_unavailable", 30), "Couldn't send SMS. Try again shortly."],
+    [
+      new ApiError(400, "validation_failed", null),
+      "Enter a 10-digit Indian mobile number starting",
+    ],
+    [new ApiError(0, "network", null), "We couldn't reach itsNearby. Check your connection"],
+    [new ApiError(500, "internal_error", null), "Something went wrong. Try again."],
+    [new Error("unexpected"), "Something went wrong. Try again."],
+  ])("explains a failed send (%s)", async (failure, message) => {
+    auth.startChallenge.mockRejectedValueOnce(failure);
+    renderForm();
+    fillPhone(MOBILE);
+
+    await click("Send code");
+
+    expect(alert()).toHaveTextContent(message);
+    expect(screen.getByLabelText("Mobile number")).toBeVisible(); // still on step 1
+  });
+
+  it("counts down a rate limit from Retry-After and then lets the user try again", async () => {
+    auth.startChallenge.mockRejectedValueOnce(new ApiError(429, "rate_limited", 3));
+    renderForm();
+    fillPhone(MOBILE);
+
+    await click("Send code");
+
+    expect(alert()).toHaveTextContent("Too many attempts. Try again in 3 s.");
+    expect(button("Send code")).toBeDisabled();
+    tick(1);
+    expect(alert()).toHaveTextContent("Try again in 2 s.");
+    tick(2);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(button("Send code")).toBeEnabled();
+  });
+
+  it("waits a minute on a rate limit without Retry-After", async () => {
+    auth.startChallenge.mockRejectedValueOnce(new ApiError(429, "rate_limited", null));
+    renderForm();
+    fillPhone(MOBILE);
+
+    await click("Send code");
+
+    expect(alert()).toHaveTextContent("Try again in 60 s.");
+  });
+
+  it("renders in Kannada", async () => {
+    renderForm("kn");
+    fireEvent.change(screen.getByLabelText("ಮೊಬೈಲ್ ಸಂಖ್ಯೆ"), { target: { value: "12" } });
+
+    await click("ಕೋಡ್ ಕಳುಹಿಸಿ");
+
+    expect(alert()).toHaveTextContent(
+      "6, 7, 8 ಅಥವಾ 9 ರಿಂದ ಆರಂಭವಾಗುವ 10 ಅಂಕಿಯ ಭಾರತೀಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ.",
+    );
+    expect(screen.getByRole("link", { name: "ಬಳಕೆಯ ನಿಯಮಗಳು" })).toHaveAttribute(
+      "href",
+      "/kn/legal/terms",
+    );
+  });
+});

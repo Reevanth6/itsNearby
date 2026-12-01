@@ -36,7 +36,7 @@ export const NOTICE_ID = "signin-notice";
 const MAX_ATTEMPTS = 5;
 const DEFAULT_WAIT_SECONDS = 60; // a 429 without Retry-After
 
-export const errorNotice = (key: CopyKey): Notice => ({ key, tone: "error" });
+const errorNotice = (key: CopyKey): Notice => ({ key, tone: "error" });
 
 export const fieldError = (
   field: InvalidField,

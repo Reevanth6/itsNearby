@@ -323,8 +323,8 @@ async function oneTabAtATime<T>(work: () => Promise<T>): Promise<T> {
   return locks ? await locks.request(REFRESH_LOCK, work) : work();
 }
 
-// Next.js supports browsers older than these two APIs (iOS 15, older in-app browsers): without the
-// fallbacks every call there would fail as "network" (AbortSignal.timeout needs Safari 16).
+// Next.js supports browsers older than these two APIs, so each has a fallback.
+// AbortSignal.timeout needs Safari 16 / Chrome 103: without it every call would fail as "network".
 function timeoutSignal(ms: number): AbortSignal {
   if (typeof AbortSignal.timeout === "function") return AbortSignal.timeout(ms);
   const controller = new AbortController();
@@ -332,6 +332,8 @@ function timeoutSignal(ms: number): AbortSignal {
   return controller.signal;
 }
 
+// crypto.randomUUID needs Safari 15.4 and a secure context (not plain http): without it sending and
+// checking a code would fail with the generic error.
 function randomId(): string {
   if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
   const bytes = crypto.getRandomValues(new Uint8Array(16));
