@@ -21,6 +21,7 @@ builder.Services.AddSingleton<IIdGenerator, UuidV7Generator>();
 builder.Services.AddSingleton<IClock, SystemClock>();
 builder.Services.AddSingleton<IFeatureFlags, ConfigFeatureFlags>();
 builder.Services.AddSingleton<OutboxWriter>();
+builder.Services.AddSingleton<JobScheduler>();
 builder.Services.AddSingleton<SqlMigrator>();
 builder.Services.AddItsNearbyAdapters(config, builder.Environment);
 

@@ -295,15 +295,18 @@ public sealed class IdentityTests
     }
 
     [Theory]
-    [InlineData("", "v1", 30)]
-    [InlineData(" v1", "v1", 30)]
-    [InlineData("v1", "a-policy-version-name-over-32-chars", 30)]
-    [InlineData("v1", "v1", 0)]
-    public void Unusable_privacy_settings_stop_startup(string termsVersion, string privacyVersion, int dueDays)
+    [InlineData("", "v1", 30, 7)]
+    [InlineData(" v1", "v1", 30, 7)]
+    [InlineData("v1", "a-policy-version-name-over-32-chars", 30, 7)]
+    [InlineData("v1", "v1", 0, 7)]
+    [InlineData("v1", "v1", 30, 0)] // DEC-008: an export must stay downloadable for some time
+    public void Unusable_privacy_settings_stop_startup(string termsVersion, string privacyVersion, int dueDays,
+        int exportDays)
     {
         var options = new PrivacyOptions
         {
-            TermsVersion = termsVersion, PrivacyVersion = privacyVersion, RequestDueDays = dueDays
+            TermsVersion = termsVersion, PrivacyVersion = privacyVersion, RequestDueDays = dueDays,
+            ExportDownloadDays = exportDays
         };
 
         var error = Assert.Throws<InvalidOperationException>(options.EnsureValid);

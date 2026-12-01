@@ -1,0 +1,313 @@
+using Dapper;
+using ItsNearby.Infrastructure;
+using ItsNearby.SharedKernel;
+using ItsNearby.Worker;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Npgsql;
+
+namespace ItsNearby.IntegrationTests;
+
+/// <summary>
+/// ARC-04.6 job runner (ST-015). Each test uses its own job type. Jobs left by other tests may be leased too; they
+/// fail without a handler and move into the future, which these tests never look at.
+/// </summary>
+[Collection(PostgresCollection.Name)]
+public sealed class JobRunnerTests(PostgresFixture database)
+{
+    private readonly TestClock _clock = new();
+
+    [Fact]
+    public async Task A_successful_job_commits_its_writes_with_SUCCEEDED_and_records_the_attempt()
+    {
+        var handler = new TestHandler(writeMarker: true);
+        var jobId = await EnqueueAsync(handler.JobType);
+
+        await DrainAsync(handler);
+
+        var job = await ReadJobAsync(jobId);
+        Assert.Equal(("SUCCEEDED", 1, null), (job.Status, job.Attempts, job.LockedBy));
+        Assert.True(await HasMarkerAsync(jobId));
+        Assert.Equal("SUCCEEDED", await ReadAttemptOutcomeAsync(jobId));
+    }
+
+    [Fact]
+    public async Task A_failed_job_rolls_back_its_writes_and_is_retried_later_with_backoff()
+    {
+        // ARC-04.5: min(2^attempts × 5 s, 30 min) plus up to 5 s of jitter.
+        var handler = new TestHandler(writeMarker: true, failWith: "provider down");
+        var jobId = await EnqueueAsync(handler.JobType);
+
+        await DrainAsync(handler);
+
+        var job = await ReadJobAsync(jobId);
+        Assert.Equal(("QUEUED", 1, "provider down"), (job.Status, job.Attempts, job.LastError));
+        var delay = new DateTimeOffset(job.RunAtUtc, TimeSpan.Zero) - _clock.UtcNow;
+        Assert.InRange(delay, TimeSpan.FromSeconds(9.99), TimeSpan.FromSeconds(10 + JobRunner.MaxJitterSeconds));
+        Assert.False(await HasMarkerAsync(jobId));
+        Assert.Equal("FAILED", await ReadAttemptOutcomeAsync(jobId));
+    }
+
+    [Fact]
+    public async Task A_job_that_fails_its_last_attempt_is_dead_and_dead_lettered()
+    {
+        var handler = new TestHandler(failWith: "still broken");
+        var jobId = await EnqueueAsync(handler.JobType);
+        await ExecuteAsync("UPDATE platform.jobs SET max_attempts = 1 WHERE id = @jobId", new { jobId });
+
+        await DrainAsync(handler);
+
+        Assert.Equal("DEAD", (await ReadJobAsync(jobId)).Status);
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        Assert.Equal("still broken", await connection.ExecuteScalarAsync<string>(
+            "SELECT error FROM platform.dead_letters WHERE source = 'JOB' AND source_id = @jobId", new { jobId }));
+    }
+
+    [Fact]
+    public async Task A_worker_leaves_job_types_it_has_no_handler_for()
+    {
+        // Rolling deploy: an older worker must not lease (and burn the attempts of) a type only newer workers know.
+        var jobId = await EnqueueAsync($"test.unknown.{Guid.NewGuid():N}");
+
+        await DrainAsync(new TestHandler());
+
+        Assert.Equal(("QUEUED", 0), Summary(await ReadJobAsync(jobId)));
+    }
+
+    [Fact]
+    public async Task A_job_reclaimed_after_its_last_attempt_is_dead_and_not_run_again()
+    {
+        // A job that crashed its worker (or outran the lease) on its last attempt must not be reclaimed forever.
+        var handler = new TestHandler();
+        var jobId = await EnqueueAsync(handler.JobType);
+        await ExecuteAsync("""
+            UPDATE platform.jobs SET status = 'RUNNING', attempts = 1, max_attempts = 1,
+                   locked_by = 'crashed-worker', locked_until = @expired
+            WHERE id = @jobId
+            """, new { jobId, expired = _clock.UtcNow.AddSeconds(-1) });
+
+        await DrainAsync(handler);
+
+        Assert.Equal("DEAD", (await ReadJobAsync(jobId)).Status);
+        Assert.Equal(0, handler.CallCount);
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        Assert.Contains("lease expired", await connection.ExecuteScalarAsync<string>(
+            "SELECT error FROM platform.dead_letters WHERE source = 'JOB' AND source_id = @jobId", new { jobId }));
+    }
+
+    [Fact]
+    public async Task A_job_is_not_run_before_its_time()
+    {
+        var handler = new TestHandler();
+        var jobId = await EnqueueAsync(handler.JobType, runAt: _clock.UtcNow.AddHours(1));
+
+        await DrainAsync(handler);
+
+        Assert.Equal(("QUEUED", 0), Summary(await ReadJobAsync(jobId)));
+        Assert.Equal(0, handler.CallCount);
+    }
+
+    [Fact]
+    public async Task An_expired_lease_is_reclaimed_by_another_worker()
+    {
+        // ARC-04.6: a worker that crashed mid-job leaves a RUNNING job; once its lease expires it runs again.
+        var handler = new TestHandler();
+        var jobId = await EnqueueAsync(handler.JobType);
+        await ExecuteAsync("""
+            UPDATE platform.jobs SET status = 'RUNNING', locked_by = 'crashed-worker', locked_until = @expired
+            WHERE id = @jobId
+            """, new { jobId, expired = _clock.UtcNow.AddSeconds(-1) });
+
+        await DrainAsync(handler);
+
+        Assert.Equal("SUCCEEDED", (await ReadJobAsync(jobId)).Status);
+        Assert.Equal(1, handler.CallCount);
+    }
+
+    [Fact]
+    public async Task A_run_that_lost_its_lease_rolls_its_writes_back()
+    {
+        // Fencing: another worker reclaimed the job while this run was still busy; only one run may commit.
+        var jobId = Guid.Empty;
+        var handler = new TestHandler(writeMarker: true, onHandle: () => ExecuteAsync(
+            "UPDATE platform.jobs SET locked_by = 'other-worker' WHERE id = @jobId", new { jobId }));
+        jobId = await EnqueueAsync(handler.JobType);
+
+        await DrainAsync(handler);
+
+        var job = await ReadJobAsync(jobId);
+        Assert.Equal(("RUNNING", "other-worker"), (job.Status, job.LockedBy));
+        Assert.False(await HasMarkerAsync(jobId));
+    }
+
+    [Fact]
+    public async Task A_shutdown_during_a_job_keeps_its_lease_for_another_worker()
+    {
+        using var stopping = new CancellationTokenSource();
+        var handler = new TestHandler(onHandle: async () =>
+        {
+            await stopping.CancelAsync();
+            stopping.Token.ThrowIfCancellationRequested();
+        });
+        var jobId = await EnqueueAsync(handler.JobType);
+        var runner = CreateRunner(handler);
+
+        var hasRun = await runner.RunSafelyAsync(Handlers(handler), stopping.Token);
+
+        Assert.False(hasRun);
+        var job = await ReadJobAsync(jobId);
+        Assert.Equal(("RUNNING", runner.WorkerId), (job.Status, job.LockedBy));
+    }
+
+    [Fact]
+    public async Task Background_service_runs_due_jobs_until_stopped()
+    {
+        var handler = new TestHandler();
+        var jobId = await EnqueueAsync(handler.JobType);
+        var runner = CreateRunner(handler);
+
+        await runner.StartAsync(CancellationToken.None);
+        var status = await WaitForStatusAsync(jobId, "SUCCEEDED", TimeSpan.FromSeconds(20));
+        await runner.StopAsync(CancellationToken.None);
+
+        Assert.Equal("SUCCEEDED", status);
+        Assert.True(runner.ExecuteTask!.IsCompletedSuccessfully);
+    }
+
+    [Fact]
+    public async Task Background_service_keeps_running_after_failing_runs()
+    {
+        // A database outage must not crash the worker; the next run retries.
+        await using var unreachable = NpgsqlDataSource.Create(
+            "Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=1");
+        var logger = new ErrorCountingLogger(errorsToWaitFor: 2);
+        var runner = new JobRunner(unreachable, [], _clock, new UuidV7Generator(), logger);
+
+        await runner.StartAsync(CancellationToken.None);
+        await logger.WaitAsync(TimeSpan.FromSeconds(30));
+        var isRunningAfterFailures = runner.ExecuteTask is { IsCompleted: false };
+        await runner.StopAsync(CancellationToken.None);
+
+        Assert.True(isRunningAfterFailures);
+        Assert.True(runner.ExecuteTask!.IsCompletedSuccessfully);
+    }
+
+    [Fact]
+    public async Task The_scheduler_keeps_one_active_job_per_dedup_key()
+    {
+        var type = $"test.dedup.{Guid.NewGuid():N}";
+
+        await EnqueueAsync(type, dedupKey: type);
+        await EnqueueAsync(type, dedupKey: type);
+
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        Assert.Equal(1, await connection.ExecuteScalarAsync<int>(
+            "SELECT count(*) FROM platform.jobs WHERE type = @type", new { type }));
+    }
+
+    private JobRunner CreateRunner(params IJobHandler[] handlers) =>
+        new(database.DataSource, handlers, _clock, new UuidV7Generator(), NullLogger<JobRunner>.Instance);
+
+    private static Dictionary<string, IJobHandler> Handlers(params IJobHandler[] handlers) =>
+        handlers.ToDictionary(handler => handler.JobType);
+
+    /// <summary>Runs due jobs until none is left. Failed jobs move into the future, so this always ends.</summary>
+    private async Task DrainAsync(params IJobHandler[] handlers)
+    {
+        var runner = CreateRunner(handlers);
+        while (await runner.RunNextAsync(Handlers(handlers), CancellationToken.None)) { }
+    }
+
+    private async Task<Guid> EnqueueAsync(string type, DateTimeOffset? runAt = null, string? dedupKey = null)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        await new JobScheduler(new UuidV7Generator(), _clock).EnqueueAsync(connection, transaction,
+            new NewJob(type, new { note = "test" }, runAt, dedupKey), CancellationToken.None);
+        await transaction.CommitAsync();
+        return await connection.ExecuteScalarAsync<Guid>(
+            "SELECT id FROM platform.jobs WHERE type = @type ORDER BY created_at DESC LIMIT 1", new { type });
+    }
+
+    private async Task ExecuteAsync(string sql, object parameters)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await connection.ExecuteAsync(sql, parameters);
+    }
+
+    private async Task<JobRow> ReadJobAsync(Guid jobId)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        return await connection.QuerySingleAsync<JobRow>("""
+            SELECT status, attempts::int AS attempts, locked_by AS lockedBy, last_error AS lastError,
+                   run_at AS runAtUtc
+            FROM platform.jobs WHERE id = @jobId
+            """, new { jobId });
+    }
+
+    private async Task<string?> WaitForStatusAsync(Guid jobId, string status, TimeSpan timeout)
+    {
+        var deadline = DateTime.UtcNow + timeout;
+        string current;
+        while ((current = (await ReadJobAsync(jobId)).Status) != status && DateTime.UtcNow < deadline)
+            await Task.Delay(TimeSpan.FromMilliseconds(100));
+        return current;
+    }
+
+    /// <summary>The handler's own write: an inbox row keyed by the job id, in the job's transaction.</summary>
+    private async Task<bool> HasMarkerAsync(Guid jobId)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        return await connection.ExecuteScalarAsync<bool>(
+            "SELECT EXISTS (SELECT 1 FROM platform.inbox_consumptions WHERE event_id = @jobId)", new { jobId });
+    }
+
+    private async Task<string?> ReadAttemptOutcomeAsync(Guid jobId)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        return await connection.ExecuteScalarAsync<string?>(
+            "SELECT outcome FROM platform.job_attempts WHERE job_id = @jobId", new { jobId });
+    }
+
+    private static (string Status, int Attempts) Summary(JobRow job) => (job.Status, job.Attempts);
+
+    private sealed record JobRow(string Status, int Attempts, string? LockedBy, string? LastError, DateTime RunAtUtc);
+
+    private sealed class TestHandler(bool writeMarker = false, string? failWith = null, Func<Task>? onHandle = null)
+        : IJobHandler
+    {
+        public string JobType { get; } = $"test.{Guid.NewGuid():N}";
+
+        public int CallCount { get; private set; }
+
+        public async Task HandleAsync(JobExecution job, CancellationToken ct)
+        {
+            CallCount++;
+            if (writeMarker)
+                await job.Connection.ExecuteAsync(
+                    "INSERT INTO platform.inbox_consumptions (consumer, event_id) VALUES ('job-runner-test', @Id)",
+                    new { job.Id }, job.Transaction);
+            if (onHandle is not null) await onHandle();
+            if (failWith is not null) throw new InvalidOperationException(failWith);
+        }
+    }
+
+    private sealed class ErrorCountingLogger(int errorsToWaitFor) : ILogger<JobRunner>
+    {
+        private readonly TaskCompletionSource _enoughErrors = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _errorCount;
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel == LogLevel.Error && Interlocked.Increment(ref _errorCount) >= errorsToWaitFor)
+                _enoughErrors.TrySetResult();
+        }
+
+        public Task WaitAsync(TimeSpan timeout) => _enoughErrors.Task.WaitAsync(timeout);
+    }
+}

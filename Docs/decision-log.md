@@ -2,6 +2,30 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-008 Account deletion runs right away; the data export is downloaded in the app for 7 days   (2026-12-01)
+Status: APPROVED (by owner)
+Question: ST-015 carries out the requests of API-10.10. 01 ID-05.1 only says "within 30 days". The DDL has a
+CANCELLED status, but there is no cancel endpoint. When should a confirmed deletion run? And how does the user get
+their export (ID-05.3)?
+Decision:
+1. **Deletion runs right away**, on the worker's next pass (minutes), with no grace period and no cancel. The fresh
+   step-up OTP already guards against mistakes and account takeover. The user is anonymised as DB-01.4 describes:
+   phone replaced by an `anon:` marker, name removed, status ANONYMISED. Their sessions, stored idempotent answers
+   and export files are deleted. Consent records and the request itself are kept as the documented retention records
+   (AC-ID-05.a). Signing in again with the same phone creates a new account.
+   Amended 2026-12-01 (developer, from the ST-015 architect review; owner to confirm): **sign-in codes sent to the
+   phone are kept** for their 24-hour security retention (05 §4), then purged hourly (ARC-04.8, ST-017). The SMS
+   abuse limits count them (DB-01.1, T-01), so deleting them would let delete-and-sign-up-again reset the limits.
+2. **The export is a JSON file downloaded in the app**: `GET /v1/me/data-exports/{id}` (signed-in owner only) for
+   **7 days**, then it is deleted. There is no shareable link that could leak.
+Rationale / citations: owner decision. DPDP erasure "without delay" and access rights (05 §4); ID-05.1, ID-05.3,
+DB-01.4, AC-ID-05.a; security review S-2.
+Affects: Identity (`identity.data_exports`; the `users` phone CHECK allows the marker); the worker hosts the job
+runner (ARC-04.6) and Identity's jobs; web and Android settings screens (download, "deletion done"). ST-086: 03 §3.1
+DDL changes, the new endpoint, and 02 ID-05.1 copy (no "Deletion requested on {date}" period).
+Revisit when: legal review (OD-11) asks for a grace period, or exports carry media (move the file to object
+storage).
+
 ## DEC-007 Deletion and export processing (ST-015) is next; rights handling joins the launch gate   (2026-12-01)
 Status: APPROVED (by owner)
 Question: The security review of ST-011 (S-2) found that deletion and export requests are accepted with a 30-day

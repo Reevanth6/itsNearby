@@ -21,7 +21,7 @@ INVENTORY = ROOT / "Skill" / "tester" / "references" / "requirements-inventory.m
 BACKLOG = ROOT / "Docs" / "delivery" / "backlog.md"
 
 # SRCH-05.1, ID-02.0, API-10.3, V2-OWN-01.3, UX-INV-05, AC-ID-02.a, EVT-01
-ID = r"[A-Z][A-Z0-9]{1,5}(?:-[A-Z]{1,4})?-[0-9X]{1,3}(?:\.[0-9]{1,3})?[a-z]?"
+ID = r"[A-Z][A-Z0-9]{1,5}(?:-[A-Z]{1,4})?-[0-9X]{1,3}(?:\.(?:[0-9]{1,3}|[a-z]))?[a-z]?"
 ID_PATTERN = re.compile(rf"\b{ID}\b")
 # ID-01..05, LOC-01..01.9, API-10.1–10.5, API-10.1-10.5, SQ-1..9
 RANGE_PATTERN = re.compile(rf"\b({ID})\s*(?:\.\.|–|—)\s*((?:[A-Z][A-Z0-9-]*-)?[0-9]{{1,3}}(?:\.[0-9]{{1,3}})?)\b")
@@ -29,6 +29,8 @@ RANGE_PATTERN = re.compile(rf"\b({ID})\s*(?:\.\.|–|—)\s*((?:[A-Z][A-Z0-9-]*-
 TABLE_ID_ROW = re.compile(rf"^\|\s*\**({ID})\**(?:\s[^|]*)?\|(.*)$")
 # "- DB-01.1 OTP code: ..." (rule lists in 03)
 BULLET_ID_ROW = re.compile(rf"^-\s+\**({ID})\**\s+(.*)$")
+# "AC-ID-05.a: Given a deletion request, ..." (acceptance criteria in 01)
+ACCEPTANCE_ROW = re.compile(r"^(AC-[A-Z]{1,6}-[0-9]{1,3}\.[a-z]):\s+(.*)$")
 PASSING = {"AUTO_PASS", "MANUAL_PASS"}
 ID_COLUMNS = {"ID", "IDs", "Journey"}
 TEST_STATUSES = ["AUTO_PASS", "MANUAL_PASS", "FAIL", "RETEST", "NONE"]
@@ -68,7 +70,7 @@ def ids_in(text):
 
 
 def read_requirements():
-    """ID -> (document, section, short text) for every table row that defines a requirement."""
+    """ID -> (document, section, short text) for every table row, rule bullet or acceptance criterion."""
     requirements = OrderedDict()
     for document in sorted(REQSEC.glob("0*.md")):
         section = ""
@@ -76,7 +78,7 @@ def read_requirements():
             if line.startswith("#"):
                 section = line.lstrip("#").strip()
                 continue
-            match = TABLE_ID_ROW.match(line) or BULLET_ID_ROW.match(line)
+            match = TABLE_ID_ROW.match(line) or BULLET_ID_ROW.match(line) or ACCEPTANCE_ROW.match(line)
             if match and match.group(1) not in requirements:
                 text = re.sub(r"\s+", " ", match.group(2).split("|")[0]).strip(" *")
                 requirements[match.group(1)] = (document.name[:2], section, text)

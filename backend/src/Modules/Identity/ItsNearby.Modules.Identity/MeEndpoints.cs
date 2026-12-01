@@ -1,3 +1,4 @@
+using System.Text;
 using ItsNearby.Infrastructure;
 using ItsNearby.SharedKernel;
 using Microsoft.AspNetCore.Builder;
@@ -20,7 +21,12 @@ public static class MeEndpoints
 
     public static void Map(IEndpointRouteBuilder app)
     {
-        var me = app.MapGroup("/v1/me").WithTags("Me");
+        // Every answer here is the user's own personal data: never stored by a browser or proxy (05 §4).
+        var me = app.MapGroup("/v1/me").WithTags("Me").AddEndpointFilter(async (invocation, next) =>
+        {
+            invocation.HttpContext.Response.Headers.CacheControl = "no-store";
+            return await next(invocation);
+        });
 
         me.MapGet("", async (HttpContext context, MeService profiles, CancellationToken ct) =>
                 Respond(context, await profiles.GetAsync(Callers.Of(context.User), ct), Results.Ok))
@@ -67,5 +73,16 @@ public static class MeEndpoints
             .Produces<DeletionRequestDto>(StatusCodes.Status202Accepted)
             .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status409Conflict);
+
+        // DEC-008: the export file, for its owner only; a right, so it works before consents.
+        me.MapGet("/data-exports/{id:guid}", async (Guid id, HttpContext context, DeletionRequestService requests,
+                CancellationToken ct) =>
+                Respond(context, await requests.DownloadExportAsync(Callers.Of(context.User), id, ct),
+                    content => Results.File(Encoding.UTF8.GetBytes(content), "application/json",
+                        fileDownloadName: "itsnearby-data-export.json")))
+            .WithName("DownloadDataExport").AllowBeforeConsents()
+            .Produces(StatusCodes.Status200OK, contentType: "application/json")
+            .ProducesProblem(StatusCodes.Status401Unauthorized).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
     }
 }

@@ -4,7 +4,7 @@ Every requirement ID defined in `ReqSec/0*.md`, with its status in the coverage 
 `python Skill/tester/scripts/requirements_trace.py --inventory`; do not edit by hand. The tester re-runs it
 at the start of every session (tester SKILL.md, project rules).
 
-**611 requirements; 94 tracked in the coverage map; 45 passing.**
+**620 requirements; 97 tracked in the coverage map; 48 passing.**
 
 
 ## ReqSec/00
@@ -76,6 +76,15 @@ at the start of every session (tester SKILL.md, project rules).
 | ID-05.1 | 1.1 Requirements | Deletion request: user confirms with fresh OTP; state `Requested → Processing → Completed`. Within PROVISIONAL… | PARTIAL | AUTO_PASS |
 | ID-05.2 | 1.1 Requirements | If the user is sole Owner of a verified business, deletion is allowed (D036): roles revoked, business becomes … | NOT_BUILT | NONE |
 | ID-05.3 | 1.1 Requirements | Data export of own data (P1). | PARTIAL | AUTO_PASS |
+| AC-ID-02.a | 1.2 OTP rules | Given a challenge, when the correct code is submitted after 5 min, then `OTP_EXPIRED` and no session. | - | NOT TRACKED |
+| AC-ID-02.b | 1.2 OTP rules | Given a consumed challenge, when the same code is resubmitted, then `OTP_INVALID`. | - | NOT TRACKED |
+| AC-ID-02.c | 1.2 OTP rules | Given 5 wrong codes, when a 6th (even correct) is submitted, then `OTP_LOCKED`. | - | NOT TRACKED |
+| AC-ID-02.d | 1.2 OTP rules | Given 6 challenge requests in 1 hour for one phone, then the 6th returns `429` with `Retry-After`. | - | NOT TRACKED |
+| AC-ID-02.e | 1.2 OTP rules | Given an unregistered and a registered phone, when challenges are requested, then responses are byte-for-byte … | - | NOT TRACKED |
+| AC-ID-03.a | 1.5 RBAC permission matrix | Given staff assigned to branch A, when `PUT /v1/provider/branches/{B}/hours`, then `403` regardless of UI stat… | - | NOT TRACKED |
+| AC-ID-03.b | 1.5 RBAC permission matrix | Given a Catalog Editor, when calling `PATCH /v1/branches/{id}` to change public phone, then `403`. | - | NOT TRACKED |
+| AC-ID-04.a | 1.5 RBAC permission matrix | Given a Branch Manager with `staff.manage`, when inviting someone as Owner, then `403 PRIVILEGE_ESCALATION`. | - | NOT TRACKED |
+| AC-ID-05.a | 1.5 RBAC permission matrix | Given a deletion request, when processed, then the user's phone, name, saved locations, history, alerts are de… | BUILT | AUTO_PASS |
 | LOC-01 | 2. Location (LOC) | Location sources: device GPS (explicit permission, foreground only), manual area/locality search, saved Home/W… | - | NOT TRACKED |
 | LOC-01.1 | 2. Location (LOC) | App MUST request location permission only on user action ("Use my location"), never at cold start without cont… | NOT_BUILT | NONE |
 | LOC-01.2 | 2. Location (LOC) | No background location (`ACCESS_BACKGROUND_LOCATION`/"Always" MUST NOT be requested). | NOT_BUILT | NONE |
@@ -280,7 +289,7 @@ at the start of every session (tester SKILL.md, project rules).
 | ARC-04.3 | 1.5 Transactional outbox and job design | Worker `OutboxDispatcher` polls `SELECT ... WHERE published_at IS NULL AND available_at <= now() ORDER BY id F… | - | NOT TRACKED |
 | ARC-04.4 | 1.5 Transactional outbox and job design | Each consumer MUST be idempotent: before applying, insert `(consumer_name, event_id)` into `platform.inbox_con… | - | NOT TRACKED |
 | ARC-04.5 | 1.5 Transactional outbox and job design | Failure: increment `attempts`, set `available_at = now() + backoff` with exponential backoff `min(2^attempts ×… | - | NOT TRACKED |
-| ARC-04.6 | 1.5 Transactional outbox and job design | Long-running or scheduled work uses `platform.jobs` (`queue`, `type`, `payload`, `run_at`, `status`, `attempts… | - | NOT TRACKED |
+| ARC-04.6 | 1.5 Transactional outbox and job design | Long-running or scheduled work uses `platform.jobs` (`queue`, `type`, `payload`, `run_at`, `status`, `attempts… | PARTIAL | AUTO_PASS |
 | ARC-04.7 | 1.5 Transactional outbox and job design | Queues (each with its own concurrency, **Build default (provisional)**): `default`(8), `imports`(2), `media`(4… | - | NOT TRACKED |
 | ARC-04.8 | 1.5 Transactional outbox and job design | Scheduled jobs (cron in worker, single-run guaranteed by `dedup_key = type + window`): live-status expiry swee… | - | NOT TRACKED |
 | ARC-04.9 | 1.5 Transactional outbox and job design | Replay tooling: admin endpoint to requeue a dead letter; replay MUST be safe due to ARC-04.4. | - | NOT TRACKED |
@@ -324,7 +333,7 @@ at the start of every session (tester SKILL.md, project rules).
 | DB-01.1 | 3.1 Identity & Access (`identity`) — ID- | OTP code: 6 numeric digits; TTL **Build default (provisional)** 5 min; max 5 verify attempts per challenge; ma… | BUILT | AUTO_PASS |
 | DB-01.2 | 3.1 Identity & Access (`identity`) — ID- | Access token TTL **Build default (provisional)** 30 min; refresh 60 days sliding; refresh rotation per use; re… | BUILT | AUTO_PASS |
 | DB-01.3 | 3.1 Identity & Access (`identity`) — ID- | Invitation TTL **Build default (provisional)** 7 days. | - | NOT TRACKED |
-| DB-01.4 | 3.1 Identity & Access (`identity`) — ID- | Deleting a user anonymises: phone replaced by `anon:<uuid>`-hash marker, display name nulled, status `ANONYMIS… | - | NOT TRACKED |
+| DB-01.4 | 3.1 Identity & Access (`identity`) — ID- | Deleting a user anonymises: phone replaced by `anon:<uuid>`-hash marker, display name nulled, status `ANONYMIS… | BUILT | AUTO_PASS |
 | DB-02.1 | 3.2 Provider registry (`provider`) — PRO | (LOC-05, D008) `branch_private_addresses` is accessible only to the `provider_private` DB role used by the Pro… | - | NOT TRACKED |
 | DB-02.2 | 3.2 Provider registry (`provider`) — PRO | For `RADIUS` service areas the `center_generalized` MUST be snapped: **Build default (provisional)** to the ce… | - | NOT TRACKED |
 | DB-02.3 | 3.2 Provider registry (`provider`) — PRO | Coverage MUST be within the Bengaluru service boundary (`taxonomy.service_regions` code `BLR`) — partial overl… | - | NOT TRACKED |
