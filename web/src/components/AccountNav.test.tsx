@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Session } from "@/lib/auth";
-import { AccountNav } from "./account-nav";
+import { AccountNav } from "./AccountNav";
 
 const auth = vi.hoisted(() => ({
   useSession: vi.fn<() => Session>(),

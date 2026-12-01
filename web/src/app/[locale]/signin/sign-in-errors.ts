@@ -4,15 +4,21 @@ import { format, t, type CopyKey, type Locale } from "@/lib/i18n";
 // What the sign-in form shows for each API problem (SCR-MC-18 errors, 03 §4.2 codes).
 
 /** The three requests with their own limits; a 429 holds only the one that got it. */
-export type Action = "send" | "resend" | "verify";
+export type SignInRequest = "send" | "resend" | "verify";
+
+/** The control an error is about (WCAG 3.3.1); errors about the request itself have none. */
+export type InvalidField = "mobile" | "legal" | "code";
 
 export type Notice = {
   key: CopyKey;
   values?: Record<string, number>;
   tone: "error" | "info";
-  /** A rate-limit message counts down this action's wait and goes away at zero. */
-  countdown?: Action;
+  field?: InvalidField;
+  /** A rate-limit message counts down this request's wait and goes away at zero. */
+  countdown?: SignInRequest;
 };
+
+export type ShownNotice = { text: string; tone: Notice["tone"]; field?: InvalidField };
 
 export type Outcome = {
   notice: Notice;
@@ -22,48 +28,55 @@ export type Outcome = {
   isSpent?: boolean;
 };
 
-// The API locks a code after the fifth wrong try (ID-02, DB-01.1). It doesn't report the attempts left
-// (enumeration safety), so the page counts its own wrong tries; ST-086 asks whether the API should expose them.
+/** The notice paragraph; a field in error points at it with aria-describedby. */
+export const NOTICE_ID = "signin-notice";
+
+// The API locks a code after the fifth wrong try (ID-02, DB-01.1). It doesn't report the attempts
+// left (enumeration safety), so the page counts its own; ST-086 asks whether the API should.
 const MAX_ATTEMPTS = 5;
 const DEFAULT_WAIT_SECONDS = 60; // a 429 without Retry-After
 
-export const errorNotice = (key: CopyKey, values?: Record<string, number>): Notice => ({
-  key,
-  values,
-  tone: "error",
-});
+export const errorNotice = (key: CopyKey): Notice => ({ key, tone: "error" });
 
-/** The notice's text in the page language; a countdown notice reads its live wait and is gone at zero. */
+export const fieldError = (
+  field: InvalidField,
+  key: CopyKey,
+  values?: Record<string, number>,
+): Notice => ({ key, values, tone: "error", field });
+
+/** The notice in the page language; a countdown notice reads its live wait and is gone at zero. */
 export function noticeToShow(
   notice: Notice | null,
   locale: Locale,
-  secondsLeft: (action: Action) => number,
-): { text: string; tone: Notice["tone"] } | null {
+  secondsLeft: (request: SignInRequest) => number,
+): ShownNotice | null {
   if (!notice) return null;
   const text = t(locale, notice.key);
-  if (!notice.countdown) return { text: format(text, notice.values ?? {}), tone: notice.tone };
+  const { tone, field } = notice;
+  if (!notice.countdown) return { text: format(text, notice.values ?? {}), tone, field };
   const seconds = secondsLeft(notice.countdown);
-  return seconds > 0 ? { text: format(text, { seconds }), tone: notice.tone } : null;
+  return seconds > 0 ? { text: format(text, { seconds }), tone } : null;
 }
 
-export function explain(problem: unknown, action: Action, wrongCodes: number): Outcome {
+export function explain(problem: unknown, request: SignInRequest, wrongCodeCount: number): Outcome {
   const apiError = problem instanceof ApiError ? problem : new ApiError(0, "unknown", null);
   switch (apiError.code) {
     case "rate_limited":
       return {
-        notice: { key: "err.OTP_RATE_LIMITED", tone: "error", countdown: action },
+        notice: { key: "err.OTP_RATE_LIMITED", tone: "error", countdown: request },
         waitSeconds: apiError.retryAfterSeconds ?? DEFAULT_WAIT_SECONDS,
       };
     case "dependency_unavailable":
       return { notice: errorNotice("err.OTP_DELIVERY_FAILED") };
     case "validation_failed":
       return {
-        notice: errorNotice(
-          action === "send" ? "signin.phone.invalid" : "signin.code.invalidFormat",
-        ),
+        notice:
+          request === "send"
+            ? fieldError("mobile", "signin.phone.invalid")
+            : fieldError("code", "signin.code.invalidFormat"),
       };
     case "otp_invalid":
-      return wrongCode(MAX_ATTEMPTS - wrongCodes - 1);
+      return wrongCode(MAX_ATTEMPTS - wrongCodeCount - 1);
     case "otp_expired":
     case "otp_already_used":
     case "not_found":
@@ -83,7 +96,7 @@ function wrongCode(attemptsLeft: number): Outcome {
     return { notice: errorNotice("err.OTP_ATTEMPTS_USED"), isWrongCode: true, isSpent: true };
   const notice =
     attemptsLeft === 1
-      ? errorNotice("err.OTP_INVALID_ONE")
-      : errorNotice("err.OTP_INVALID", { n: attemptsLeft });
+      ? fieldError("code", "err.OTP_INVALID_ONE")
+      : fieldError("code", "err.OTP_INVALID", { n: attemptsLeft });
   return { notice, isWrongCode: true };
 }

@@ -1,5 +1,5 @@
-// English + Kannada copy (D013, 02 §2). Keys mirror the copy keys in ReqSec/02; err.* follow the API
-// error codes. Kannada strings are drafts until the native-speaker review (02 §2.1, NFR-11).
+// English + Kannada copy (D013, 02 §2). Keys mirror the copy keys in ReqSec/02; err.* follow the
+// API error codes. Kannada strings are drafts until the native-speaker review (02 §2.1, NFR-11).
 export const locales = ["en", "kn"] as const;
 export type Locale = (typeof locales)[number];
 

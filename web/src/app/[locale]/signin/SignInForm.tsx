@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import {
@@ -11,18 +10,24 @@ import {
   verifyCode,
   type Challenge,
 } from "@/lib/auth";
-import { t, type Locale } from "@/lib/i18n";
-import { CodeStep } from "./code-step";
-import { PhoneStep, type PhoneConsents } from "./phone-step";
-import { errorNotice, explain, noticeToShow, type Action, type Notice } from "./sign-in-errors";
-import { secondsUntil, useCountdown } from "./use-countdown";
+import type { Locale } from "@/lib/i18n";
+import { CodeStep } from "./CodeStep";
+import { PhoneStep, type PhoneConsents } from "./PhoneStep";
+import {
+  NOTICE_ID,
+  explain,
+  fieldError,
+  noticeToShow,
+  type Notice,
+  type SignInRequest,
+} from "./sign-in-errors";
+import { secondsUntil, useRequestCountdowns } from "./use-countdown";
 
-// SCR-WC-12 / SCR-MC-18 OTP sign-in. Step 1: +91 mobile, Terms/Privacy and 18+ (LEG-02, LEG-04). Step 2: the
-// 6-digit code. Afterwards the user goes back to where they came from, query included (ADR-12).
+// SCR-WC-12 / SCR-MC-18 OTP sign-in. Step 1: +91 mobile, Terms/Privacy and 18+ (LEG-02, LEG-04).
+// Step 2: the 6-digit code. Then back to where the user came from, query included (ADR-12).
 
 const MOBILE = /^[6-9]\d{9}$/;
 const CODE = /^\d{6}$/;
-const NOTICE_ID = "signin-notice";
 
 export function SignInForm({ locale, returnTo }: { locale: Locale; returnTo: string }) {
   const router = useRouter();
@@ -31,29 +36,22 @@ export function SignInForm({ locale, returnTo }: { locale: Locale; returnTo: str
   const [isUnderAgeNoticeShown, setIsUnderAgeNoticeShown] = useState(false);
   const [challenge, setChallenge] = useState<Challenge | null>(null);
   const [code, setCode] = useState("");
-  const [wrongCodes, setWrongCodes] = useState(0);
+  const [wrongCodeCount, setWrongCodeCount] = useState(0);
   const [isSpent, setIsSpent] = useState(false);
   const [isVerified, setIsVerified] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
-  // Each request has its own limit (03 §4.3): a resend limit must not stop the user entering the code they have.
-  const sendWait = useCountdown();
-  const resendWait = useCountdown();
-  const verifyWait = useCountdown();
-  const waits: Record<Action, typeof sendWait> = {
-    send: sendWait,
-    resend: resendWait,
-    verify: verifyWait,
-  };
+  // Each request has its own limit (03 §4.3): a resend limit must not block the code already sent.
+  const countdowns = useRequestCountdowns();
 
-  async function run(action: Action, work: () => Promise<void>): Promise<void> {
+  async function run(request: SignInRequest, work: () => Promise<void>): Promise<void> {
     setIsBusy(true);
     try {
       await work();
     } catch (problem) {
-      const outcome = explain(problem, action, wrongCodes);
-      if (outcome.waitSeconds) waits[action].start(outcome.waitSeconds);
-      if (outcome.isWrongCode) setWrongCodes(wrongCodes + 1);
+      const outcome = explain(problem, request, wrongCodeCount);
+      if (outcome.waitSeconds) countdowns[request].start(outcome.waitSeconds);
+      if (outcome.isWrongCode) setWrongCodeCount(wrongCodeCount + 1);
       if (outcome.isSpent) setIsSpent(true);
       setNotice(outcome.notice);
     } finally {
@@ -65,16 +63,17 @@ export function SignInForm({ locale, returnTo }: { locale: Locale; returnTo: str
     const created = await startChallenge(mobile, locale);
     setChallenge(created);
     setCode("");
-    setWrongCodes(0);
+    setWrongCodeCount(0);
     setIsSpent(false);
-    resendWait.start(secondsUntil(created.resendAvailableAt));
+    countdowns.resend.start(secondsUntil(created.resendAvailableAt));
   }
 
   async function send(event: FormEvent): Promise<void> {
     event.preventDefault();
     setIsUnderAgeNoticeShown(false);
-    if (!MOBILE.test(mobile)) return setNotice(errorNotice("signin.phone.invalid"));
-    if (!consents.acceptsLegal) return setNotice(errorNotice("signin.consent.legalRequired"));
+    if (!MOBILE.test(mobile)) return setNotice(fieldError("mobile", "signin.phone.invalid"));
+    if (!consents.acceptsLegal)
+      return setNotice(fieldError("legal", "signin.consent.legalRequired"));
     setNotice(null);
     // LEG-02: under-18s stay guests; no code is sent.
     if (!consents.isAdult) return setIsUnderAgeNoticeShown(true);
@@ -83,14 +82,15 @@ export function SignInForm({ locale, returnTo }: { locale: Locale; returnTo: str
 
   async function verify(event: FormEvent, current: Challenge): Promise<void> {
     event.preventDefault();
-    if (!isVerified && !CODE.test(code)) return setNotice(errorNotice("signin.code.invalidFormat"));
+    if (!isVerified && !CODE.test(code))
+      return setNotice(fieldError("code", "signin.code.invalidFormat"));
     setNotice(null);
     await run("verify", async () => {
       if (!isVerified) {
         await verifyCode(current.challengeId, code);
         setIsVerified(true);
       }
-      // ID-02.0: the gate needs these before any signed-in feature works; a retry only repeats this step.
+      // ID-02.0: the gate needs these before any signed-in feature; a retry repeats only this.
       await recordRequiredConsents();
       router.replace(returnTo);
     });
@@ -98,28 +98,31 @@ export function SignInForm({ locale, returnTo }: { locale: Locale; returnTo: str
 
   async function resend(current: Challenge): Promise<void> {
     setNotice(null);
-    // A spent code needs a new challenge, which counts against the send limits, not the resend ones.
+    // A spent code needs a new challenge, which counts against the send limits, not resend's.
     await run(isSpent ? "send" : "resend", async () => {
       if (isSpent) await newCode();
       else {
         const resent = await resendChallenge(current.challengeId, locale);
-        resendWait.start(secondsUntil(resent.resendAvailableAt));
+        countdowns.resend.start(secondsUntil(resent.resendAvailableAt));
       }
       setNotice({ key: "signin.resent", tone: "info" });
     });
   }
 
-  function changeNumber(): void {
-    // A code that worked but whose consents failed left a session open: end it before another number signs in.
-    if (isVerified) void signOut();
+  async function changeNumber(): Promise<void> {
+    // A code that worked but whose consents failed left a session open. End it first, and wait:
+    // a late logout reply would otherwise sign out the next number's session (DEC-009).
+    if (isVerified) {
+      setIsBusy(true);
+      await signOut();
+      setIsBusy(false);
+    }
     setChallenge(null);
     setIsVerified(false);
     setNotice(null);
   }
 
-  const shown = noticeToShow(notice, locale, (action) => waits[action].seconds);
-  const describedBy = shown ? NOTICE_ID : undefined;
-  const isInvalid = shown?.tone === "error";
+  const shownNotice = noticeToShow(notice, locale, (request) => countdowns[request].seconds);
 
   return (
     <>
@@ -132,14 +135,13 @@ export function SignInForm({ locale, returnTo }: { locale: Locale; returnTo: str
           isBusy={isBusy}
           isSpent={isSpent}
           isVerified={isVerified}
-          verifyWaitSeconds={verifyWait.seconds}
-          resendWaitSeconds={resendWait.seconds}
-          newCodeWaitSeconds={sendWait.seconds}
+          verifyWaitSeconds={countdowns.verify.seconds}
+          resendWaitSeconds={countdowns.resend.seconds}
+          newCodeWaitSeconds={countdowns.send.seconds}
           onVerify={(event) => void verify(event, challenge)}
           onResend={() => void resend(challenge)}
-          onChangeNumber={changeNumber}
-          describedBy={describedBy}
-          isInvalid={isInvalid}
+          onChangeNumber={() => void changeNumber()}
+          invalidField={shownNotice?.field}
         />
       ) : (
         <PhoneStep
@@ -149,21 +151,19 @@ export function SignInForm({ locale, returnTo }: { locale: Locale; returnTo: str
           consents={consents}
           onConsentsChange={setConsents}
           isBusy={isBusy}
-          waitSeconds={sendWait.seconds}
+          waitSeconds={countdowns.send.seconds}
           onSend={(event) => void send(event)}
-          describedBy={describedBy}
-          isInvalid={isInvalid}
+          invalidField={shownNotice?.field}
+          isUnderAgeNoticeShown={isUnderAgeNoticeShown}
         />
       )}
-      {isUnderAgeNoticeShown && (
-        <p role="status">
-          {t(locale, "signin.consent.ageRequired")}{" "}
-          <Link href={`/${locale}`}>{t(locale, "signin.browse")}</Link>
-        </p>
-      )}
-      {shown && (
-        <p id={NOTICE_ID} role={shown.tone === "error" ? "alert" : "status"} className={shown.tone}>
-          {shown.text}
+      {shownNotice && (
+        <p
+          id={NOTICE_ID}
+          role={shownNotice.tone === "error" ? "alert" : "status"}
+          className={shownNotice.tone}
+        >
+          {shownNotice.text}
         </p>
       )}
     </>

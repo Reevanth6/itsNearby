@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AccountNav } from "@/components/account-nav";
+import { AccountNav } from "@/components/AccountNav";
 import { getCategories } from "@/lib/api";
 import { isLocale, otherLocale, t } from "@/lib/i18n";
 

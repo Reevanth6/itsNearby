@@ -3,8 +3,8 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// ST-013, DEC-009: the web session. The refresh token is an HttpOnly cookie the API manages; the access token
-// lives in memory; refreshes run one at a time across tabs and tabs share the result.
+// ST-013, DEC-009: the web session. The refresh token is an HttpOnly cookie the API manages; the
+// access token lives in memory; refreshes run one at a time across tabs and tabs share the result.
 
 type Auth = typeof import("./auth");
 
@@ -211,6 +211,38 @@ describe("sign-in calls (API-10.1 to 10.3)", () => {
     expect(headersAt(1)["X-Device-Id"]).toBe(headersAt(0)["X-Device-Id"]);
   });
 
+  it("makes a device id where crypto.randomUUID is missing (iOS 15.3 and older)", async () => {
+    Object.defineProperty(crypto, "randomUUID", { value: undefined, configurable: true });
+    fetchMock.mockResolvedValueOnce(json(202, { challengeId: "c", maskedPhone: "m" }));
+
+    try {
+      await auth.startChallenge("9999900001", "en");
+    } finally {
+      Reflect.deleteProperty(crypto, "randomUUID");
+    }
+
+    expect(headersAt(0)["X-Device-Id"]).toMatch(/^[0-9a-f]{32}$/);
+  });
+
+  it("still times requests out where AbortSignal.timeout is missing (iOS 15)", async () => {
+    // Without the fallback every call there would fail as "network" (architect review, ST-013).
+    const timeout = AbortSignal.timeout;
+    Object.defineProperty(AbortSignal, "timeout", { value: undefined, configurable: true });
+    vi.useFakeTimers();
+    fetchMock.mockResolvedValueOnce(json(202, { challengeId: "c", maskedPhone: "m" }));
+
+    try {
+      await auth.startChallenge("9999900001", "en");
+      const signal = requestAt(0).init.signal!;
+      expect(signal.aborted).toBe(false);
+      vi.advanceTimersByTime(15_000);
+      expect(signal.aborted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+      Object.defineProperty(AbortSignal, "timeout", { value: timeout, configurable: true });
+    }
+  });
+
   it("still signs in when storage is blocked", async () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new DOMException("blocked", "QuotaExceededError");
@@ -352,7 +384,8 @@ describe("access token and refresh (API-10.4, DEC-009)", () => {
   });
 
   it("uses the token another tab shared while this one waited for the lock", async () => {
-    // Two tabs opened at once: the first refreshes and shares; the second must not present the same cookie.
+    // Two tabs opened at once: the first refreshes and shares; the second must not present the same
+    // cookie.
     withLocks();
     auth.subscribe(() => {}); // the page is listening to the other tabs
     let releaseOtherTab!: () => void;

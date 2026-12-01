@@ -2,9 +2,10 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/auth";
 import type { Locale } from "@/lib/i18n";
-import { SignInForm } from "./sign-in-form";
+import { SignInForm } from "./SignInForm";
 
-// SCR-WC-12 / SCR-MC-18 (ST-013): step 1 phone + consents, step 2 code, then back to where the user came from.
+// SCR-WC-12 / SCR-MC-18 (ST-013): step 1 phone + consents, step 2 code, then back to where the user
+// came from.
 
 const auth = vi.hoisted(() => ({
   startChallenge: vi.fn(),
@@ -134,6 +135,32 @@ describe("step 1: phone and consents", () => {
       "Accept the Terms of Use and the Privacy Notice to continue.",
     );
     expect(auth.startChallenge).not.toHaveBeenCalled();
+  });
+
+  it("points only the control in error at the message (WCAG 3.3.1)", async () => {
+    renderForm();
+    fillPhone(MOBILE, { legal: false });
+
+    await click("Send code");
+
+    const legal = screen.getByRole("checkbox", { name: /Terms of Use/ });
+    expect(legal).toHaveAttribute("aria-invalid", "true");
+    expect(legal).toHaveAccessibleDescription(
+      "Accept the Terms of Use and the Privacy Notice to continue.",
+    );
+    expect(screen.getByLabelText("Mobile number")).toHaveAttribute("aria-invalid", "false");
+  });
+
+  it("marks no control for an error about the request itself", async () => {
+    auth.startChallenge.mockRejectedValueOnce(new ApiError(0, "network", null));
+    renderForm();
+    fillPhone(MOBILE);
+
+    await click("Send code");
+
+    expect(alert()).toHaveTextContent("We couldn't reach itsNearby.");
+    expect(screen.getByLabelText("Mobile number")).toHaveAttribute("aria-invalid", "false");
+    expect(screen.getByLabelText("Mobile number")).toHaveAccessibleDescription("+91");
   });
 
   it("keeps under-18s as guests: no code is sent and browsing stays open (LEG-02)", async () => {
@@ -385,6 +412,17 @@ describe("step 2: the code", () => {
     expect(button("Resend code in 30 s")).toBeDisabled();
   });
 
+  it("catches up after the page was in the background (timers pause while reading the SMS)", async () => {
+    await reachCodeStep();
+
+    vi.setSystemTime(Date.now() + 20_000); // the clock moved on, no interval ran
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+
+    expect(button("Resend code in 10 s")).toBeDisabled();
+  });
+
   it("allows a resend straight away when the API's resend time has passed", async () => {
     auth.startChallenge.mockImplementationOnce(async () => challengeOf("challenge-1", -5));
 
@@ -431,6 +469,22 @@ describe("step 2: the code", () => {
     expect(auth.signOut).toHaveBeenCalledOnce();
     expect(auth.verifyCode).toHaveBeenLastCalledWith("challenge-1", "654321");
     expect(router.replace).toHaveBeenCalledWith(RETURN_TO);
+  });
+
+  it("waits for that sign-out before starting over", async () => {
+    // A late logout reply would otherwise sign out the next number's session (DEC-009).
+    let finishSignOut!: () => void;
+    auth.signOut.mockReturnValueOnce(new Promise<void>((resolve) => (finishSignOut = resolve)));
+    auth.recordRequiredConsents.mockRejectedValueOnce(new ApiError(0, "network", null));
+    await reachCodeStep();
+    await submitCode("123456");
+
+    await click("Change number");
+
+    expect(button("Change number")).toBeDisabled();
+    expect(screen.queryByLabelText("Mobile number")).not.toBeInTheDocument();
+    await act(async () => finishSignOut());
+    expect(screen.getByLabelText("Mobile number")).toBeVisible();
   });
 
   it("disables the buttons while a request is running", async () => {

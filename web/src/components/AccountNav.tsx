@@ -14,7 +14,7 @@ export function AccountNav({ locale, returnTo }: { locale: Locale; returnTo: str
     void restoreSession();
   }, []);
 
-  // Nothing until the session is known, so a returning user never sees "Sign in" flash before "Sign out".
+  // Nothing until the session is known: a returning user never sees "Sign in" flash first.
   if (session.status === "unknown") return null;
   if (session.status === "signed-in")
     return (

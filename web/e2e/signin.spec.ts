@@ -1,7 +1,8 @@
 import { expect, test, type BrowserContext, type Page, type Request } from "@playwright/test";
 
-// ST-013 web sign-in (SCR-WC-12, ADR-12, DEC-009) against a scripted API: the browser calls the API origin
-// directly with credentials, as in production, and these routes answer in its place (CORS included).
+// ST-013 web sign-in (SCR-WC-12, ADR-12, DEC-009) against a scripted API: the browser calls the API
+// origin directly with credentials, as in production, and these routes answer in its place (CORS
+// included).
 
 const API = "http://localhost:5080";
 const SITE = "http://localhost:3100";
@@ -36,7 +37,9 @@ function signedIn(accessToken: string) {
   };
 }
 
-/** The sign-in API as the browser sees it; `overrides` replace an endpoint's answer ("POST /v1/…"). */
+/**
+ * The sign-in API as the browser sees it; `overrides` replace an endpoint's answer ("POST /v1/…").
+ */
 class ScriptedApi {
   readonly calls: Call[] = [];
   private readonly overrides = new Map<string, (call: Call) => Reply>();
@@ -260,7 +263,8 @@ test("two tabs opened at once both stay signed in, refreshing one at a time (DEC
 
   await expect(first.getByRole("button", { name: "Sign out" })).toBeVisible();
   await expect(second.getByRole("button", { name: "Sign out" })).toBeVisible();
-  // Overlapping refreshes would present the same cookie twice, which signs the user out everywhere (DB-01.2).
+  // Overlapping refreshes would present the same cookie twice, which signs the user out everywhere
+  // (DB-01.2).
   expect(mostAtOnce).toBe(1);
   expect(api.callsTo("POST", "/v1/auth/token/refresh").length).toBeGreaterThanOrEqual(1);
 });

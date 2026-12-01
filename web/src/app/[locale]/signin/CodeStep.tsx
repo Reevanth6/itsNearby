@@ -3,6 +3,7 @@
 import type { FormEvent } from "react";
 import type { Challenge } from "@/lib/auth";
 import { format, t, type CopyKey, type Locale } from "@/lib/i18n";
+import { NOTICE_ID, type InvalidField } from "./sign-in-errors";
 
 type CodeStepProps = {
   locale: Locale;
@@ -10,7 +11,7 @@ type CodeStepProps = {
   code: string;
   onCodeChange: (code: string) => void;
   isBusy: boolean;
-  /** The code can no longer be checked or resent; the resend button asks for a new code instead. */
+  /** The code can no longer be checked or resent; the resend button asks for a new code. */
   isSpent: boolean;
   /** The code worked and only recording the consents is left. */
   isVerified: boolean;
@@ -20,14 +21,15 @@ type CodeStepProps = {
   onVerify: (event: FormEvent) => void;
   onResend: () => void;
   onChangeNumber: () => void;
-  describedBy?: string;
-  isInvalid: boolean;
+  /** The control the shown error is about, if any. */
+  invalidField?: InvalidField;
 };
 
 /** SCR-MC-18 step 2: the 6-digit code, resend, change number. */
 export function CodeStep(props: CodeStepProps) {
   const { locale, isBusy, isSpent } = props;
   const text = (key: CopyKey) => t(locale, key);
+  const isCodeInvalid = props.invalidField === "code";
   const resendLabel = isSpent
     ? text("signin.newCode")
     : props.resendWaitSeconds > 0
@@ -45,8 +47,8 @@ export function CodeStep(props: CodeStepProps) {
         onChange={(event) => props.onCodeChange(event.target.value.replace(/\D/g, "").slice(0, 6))}
         inputMode="numeric"
         autoComplete="one-time-code"
-        aria-describedby={props.describedBy}
-        aria-invalid={props.isInvalid}
+        aria-describedby={isCodeInvalid ? NOTICE_ID : undefined}
+        aria-invalid={isCodeInvalid}
         autoFocus
       />
       <button

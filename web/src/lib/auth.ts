@@ -2,9 +2,9 @@ import { useSyncExternalStore } from "react";
 import { apiBaseUrl } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 
-// Web sign-in (ST-013, ID-02, DEC-009). The API keeps the refresh token in an HttpOnly cookie that page script
-// never sees; the access token lives only in this module's memory. Every call sends credentials so the cookie
-// flows on refresh.
+// Web sign-in (ST-013, ID-02, DEC-009). The API keeps the refresh token in an HttpOnly cookie that
+// page script never sees; the access token lives only in this module's memory. Every call sends
+// credentials so the cookie flows on refresh.
 
 export type SessionUser = {
   id: string;
@@ -18,10 +18,12 @@ export type Session =
   | { status: "guest"; user: null }
   | { status: "signed-in"; user: SessionUser };
 
-/** API-10.1: `resendAvailableAt` is the API's own resend wait (OD-05 config), so the client never copies it. */
+/** API-10.1: `resendAvailableAt` is the API's resend wait (OD-05 config); never copied here. */
 export type Challenge = { challengeId: string; maskedPhone: string; resendAvailableAt: string };
 
-/** The access token and who it belongs to: what verify and refresh return, minus the refresh token. */
+/**
+ * The access token and who it belongs to: what verify and refresh return, minus the refresh token.
+ */
 type Access = { accessToken: string; accessExpiresAt: string; user: SessionUser };
 
 type TabMessage = { type: "signed-in"; access: Access } | { type: "signed-out" };
@@ -47,7 +49,7 @@ const REFRESH_LOCK = "itsnearby-refresh";
 const CHANNEL_NAME = "itsnearby-auth";
 // Refresh a little before expiry, so a request never leaves with a token that dies on the way.
 const EARLY_REFRESH_MS = 30_000;
-// A stalled request on a slow mobile network must not hold the cross-tab refresh lock (or the form) for ever.
+// A stalled request on a slow network must not hold the cross-tab refresh lock or the form.
 const API_TIMEOUT_MS = 15_000;
 
 const UNKNOWN: Session = { status: "unknown", user: null };
@@ -61,7 +63,7 @@ let memoryDeviceId: string | null = null;
 let channel: BroadcastChannel | null | undefined;
 const listeners = new Set<() => void>();
 
-// --- session state, for React (useSyncExternalStore) -------------------------------------------------------
+// --- session state, for React (useSyncExternalStore) ------------------------------------------
 
 export function getSession(): Session {
   return session;
@@ -109,29 +111,29 @@ function tabChannel(): BroadcastChannel | null {
   return channel;
 }
 
-// --- browser storage: conveniences only, never the session itself --------------------------------------------
+// --- browser storage: conveniences only, never the session itself -----------------------------
 
-/** A random id per browser for the per-device OTP limits (DB-01.1); in memory when storage is blocked. */
+/** A random id per browser for the per-device OTP limits (DB-01.1); in memory if storage fails. */
 function deviceId(): string {
   try {
     const stored = localStorage.getItem(DEVICE_KEY);
     if (stored) return stored;
-    const created = crypto.randomUUID();
+    const created = randomId();
     localStorage.setItem(DEVICE_KEY, created);
     return created;
   } catch {
-    memoryDeviceId ??= crypto.randomUUID();
+    memoryDeviceId ??= randomId();
     return memoryDeviceId;
   }
 }
 
-// "This browser signed in": guests skip the refresh call on every page load. Not a secret: the cookie is.
+// "This browser signed in": guests skip the refresh on page load. Not a secret: the cookie is.
 function rememberSignedIn(isSignedIn: boolean): void {
   try {
     if (isSignedIn) localStorage.setItem(HINT_KEY, "1");
     else localStorage.removeItem(HINT_KEY);
   } catch {
-    // Storage blocked (private mode): the session still works in this page; a reload asks to sign in again.
+    // Storage blocked (private mode): the session works in this page; a reload asks again.
   }
 }
 
@@ -143,13 +145,13 @@ function signedInBefore(): boolean {
   }
 }
 
-// --- API calls ------------------------------------------------------------------------------------------------
+// --- API calls ---------------------------------------------------------------------------------
 
 type CallOptions = { method?: string; body?: unknown; headers?: Record<string, string> };
 
 async function call(path: string, options: CallOptions = {}): Promise<Response> {
   const headers: Record<string, string> = { ...options.headers };
-  // Only with a body: logout reads an optional JSON body, and an empty one with this header is a 400.
+  // Only with a body: logout reads an optional JSON body; an empty one with this header is 400.
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   let response: Response;
   try {
@@ -158,7 +160,7 @@ async function call(path: string, options: CallOptions = {}): Promise<Response> 
       credentials: "include",
       headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
-      signal: AbortSignal.timeout(API_TIMEOUT_MS),
+      signal: timeoutSignal(API_TIMEOUT_MS),
     });
   } catch {
     // Unreachable, or timed out: either way the user should check the connection and retry.
@@ -198,7 +200,10 @@ export async function startChallenge(mobile: string, locale: Locale): Promise<Ch
   return (await response.json()) as Challenge;
 }
 
-/** API-10.2: send the same challenge's code again (the API picks the SMS language from Accept-Language). */
+/**
+ * API-10.2: send the same challenge's code again (the API picks the SMS language from
+ * Accept-Language).
+ */
 export async function resendChallenge(
   challengeId: string,
   locale: Locale,
@@ -209,7 +214,9 @@ export async function resendChallenge(
   return (await response.json()) as { resendAvailableAt: string };
 }
 
-/** API-10.3 as a WEB client: the refresh token arrives as the cookie, the access token stays here. */
+/**
+ * API-10.3 as a WEB client: the refresh token arrives as the cookie, the access token stays here.
+ */
 export async function verifyCode(challengeId: string, code: string): Promise<void> {
   const id = deviceId();
   const response = await call("/v1/auth/otp/verify", {
@@ -220,8 +227,8 @@ export async function verifyCode(challengeId: string, code: string): Promise<voi
 }
 
 /**
- * API-10.9: record the consents the user just ticked, for the policy versions in force, but only those the
- * account is missing (a returning user who already accepted the current versions adds no rows).
+ * API-10.9: record the consents the user just ticked, for the policy versions in force, but only
+ * those the account is missing (a returning user on the current versions adds no rows).
  */
 export async function recordRequiredConsents(): Promise<void> {
   const response = await withToken("/v1/me/consents", { method: "GET" });
@@ -243,7 +250,7 @@ export async function recordRequiredConsents(): Promise<void> {
   });
 }
 
-/** A usable access token, refreshing first if it is missing or about to expire; null when signed out. */
+/** A usable access token, refreshed first if missing or about to expire; null when signed out. */
 export function accessToken(): Promise<string | null> {
   if (access && access.expiresAt - Date.now() > EARLY_REFRESH_MS)
     return Promise.resolve(access.token);
@@ -251,9 +258,9 @@ export function accessToken(): Promise<string | null> {
 }
 
 /**
- * API-10.4 with the cookie. One refresh at a time in this tab (a shared promise) and across tabs (a Web Lock),
- * because two overlapping refreshes would present the same cookie twice and reuse detection would sign the
- * user out everywhere (DEC-009, DB-01.2). Null when the session is gone.
+ * API-10.4 with the cookie. One refresh at a time in this tab (a shared promise) and across tabs (a
+ * Web Lock), because two overlapping refreshes would present the same cookie twice and reuse
+ * detection would sign the user out everywhere (DEC-009, DB-01.2). Null when the session is gone.
  */
 export function refreshSession(): Promise<string | null> {
   if (inFlightRefresh) return inFlightRefresh;
@@ -295,8 +302,9 @@ export function restoreSession(): Promise<void> {
 }
 
 /**
- * API-10.5. Page script can't remove the HttpOnly cookie, so the API must: with an expired access token this
- * refreshes first (DEC-009). This tab and the others are signed out even if the API can't be reached.
+ * API-10.5. Page script can't remove the HttpOnly cookie, so the API must: with an expired access
+ * token this refreshes first (DEC-009). This tab and the others are signed out even if the API
+ * can't be reached.
  */
 export async function signOut(): Promise<void> {
   try {
@@ -309,10 +317,25 @@ export async function signOut(): Promise<void> {
 }
 
 async function oneTabAtATime<T>(work: () => Promise<T>): Promise<T> {
-  // Only ever called from the browser (effects and event handlers). Web Locks need a secure context (https, or
-  // localhost in development); without them, only this tab is serialised.
+  // Only ever called from the browser (effects and event handlers). Web Locks need a secure context
+  // (https, or localhost in development); without them, only this tab is serialised.
   const locks = navigator.locks as LockManager | undefined;
   return locks ? await locks.request(REFRESH_LOCK, work) : work();
+}
+
+// Next.js supports browsers older than these two APIs (iOS 15, older in-app browsers): without the
+// fallbacks every call there would fail as "network" (AbortSignal.timeout needs Safari 16).
+function timeoutSignal(ms: number): AbortSignal {
+  if (typeof AbortSignal.timeout === "function") return AbortSignal.timeout(ms);
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), ms);
+  return controller.signal;
+}
+
+function randomId(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 function accessOf(body: unknown): Access {

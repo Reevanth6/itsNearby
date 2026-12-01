@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { isLocale, t } from "@/lib/i18n";
 import { safeReturnTo } from "@/lib/returnTo";
-import { SignInForm } from "./sign-in-form";
+import { SignInForm } from "./SignInForm";
 
 type SignInPageProps = {
   params: Promise<{ locale: string }>;
