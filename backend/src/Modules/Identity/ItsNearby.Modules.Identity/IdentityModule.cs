@@ -70,15 +70,19 @@ public sealed class IdentityModule : IModule
     /// JWT access tokens (ADR-08). Every endpoint needs a signed-in user unless it opts out with
     /// AllowAnonymous (03 §1.4 steps 5–6), so a new endpoint is never public by accident. A token without both
     /// the user and session claims is refused here, once, so endpoints can rely on them (Callers.Of).
-    /// The same default also needs the required consents (DEC-006 consent gate); account-management endpoints
-    /// opt out one by one with AllowBeforeConsents.
+    /// The same policy also needs the required consents (DEC-006 consent gate). It is both the fallback policy (no
+    /// authorization metadata) and the default policy (a bare RequireAuthorization()), so neither skips the gate.
+    /// Account-management endpoints opt out one by one with AllowBeforeConsents. A module's own named policy must
+    /// add RequiredConsentsRequirement too; ConsentGateTests fails for any endpoint that skips it.
     /// </summary>
     private static void AddBearerAuthentication(IServiceCollection services, AccessTokens accessTokens)
     {
         services.AddAuthorization(authorization =>
         {
-            authorization.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser()
+            var signedInWithConsents = new AuthorizationPolicyBuilder().RequireAuthenticatedUser()
                 .AddRequirements(new RequiredConsentsRequirement()).Build();
+            authorization.DefaultPolicy = signedInWithConsents;
+            authorization.FallbackPolicy = signedInWithConsents;
             authorization.AddPolicy(ConsentGate.AccountManagementPolicy, policy => policy.RequireAuthenticatedUser());
         });
         services.AddSingleton<IAuthorizationHandler, RequiredConsentsHandler>();

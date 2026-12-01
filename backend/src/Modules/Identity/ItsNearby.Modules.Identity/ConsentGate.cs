@@ -20,8 +20,9 @@ public sealed class RequiredConsentsHandler(ConsentService consents)
         RequiredConsentsRequirement requirement)
     {
         // A guest never meets it; the authenticated-user requirement answers them with 401 first.
-        if (Callers.Read(context.User) is { } caller
-            && await consents.HasRequiredAsync(caller.UserId, CancellationToken.None))
+        // With endpoint routing the resource is the request, so an abandoned request stops the query.
+        var ct = context.Resource is HttpContext http ? http.RequestAborted : CancellationToken.None;
+        if (Callers.Read(context.User) is { } caller && await consents.HasRequiredAsync(caller.UserId, ct))
             context.Succeed(requirement);
     }
 }
