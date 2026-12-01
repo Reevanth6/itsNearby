@@ -36,7 +36,6 @@ public sealed class AuthAbuseTests(PostgresFixture database)
         var limited = await host.RequestChallengeAsync(phone);
 
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
-        Assert.True(AuthTestHost.RetryAfterSecondsOf(limited) > 0); // AC-ID-02.d: the client is told when to retry
     }
 
     [Fact]

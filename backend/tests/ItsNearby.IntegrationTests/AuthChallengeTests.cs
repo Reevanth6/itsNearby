@@ -32,11 +32,12 @@ public sealed class AuthChallengeTests(PostgresFixture database)
         await using var host = new AuthTestHost(database);
         var registeredPhone = AuthTestHost.NewPhone();
         await host.SignInAsync(registeredPhone);
-        host.Clock.Advance(TimeSpan.FromMinutes(1)); // past the resend interval of the sign-in challenge
+        // So a send gap between challenges (DB-01.1 "min 30 s between sends") can't be what makes the answers differ.
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
         var unregisteredPhone = AuthTestHost.NewPhone();
 
-        var registered = await host.RequestChallengeAsync(registeredPhone, deviceId: "device-registered");
-        var unregistered = await host.RequestChallengeAsync(unregisteredPhone, deviceId: "device-unregistered");
+        var registered = await host.RequestChallengeAsync(registeredPhone);
+        var unregistered = await host.RequestChallengeAsync(unregisteredPhone);
 
         Assert.Equal(HttpStatusCode.Accepted, registered.StatusCode);
         Assert.Equal(registered.StatusCode, unregistered.StatusCode);
@@ -110,7 +111,7 @@ public sealed class AuthChallengeTests(PostgresFixture database)
     [Fact]
     public async Task A_phone_gets_at_most_5_challenges_an_hour()
     {
-        // DB-01.1 per phone ≤ 5/hour
+        // DB-01.1 per phone ≤ 5/hour; AC-ID-02.d: the 6th in the hour is 429 with Retry-After
         await using var host = new AuthTestHost(database);
         var phone = AuthTestHost.NewPhone();
         for (var request = 0; request < 5; request++)
