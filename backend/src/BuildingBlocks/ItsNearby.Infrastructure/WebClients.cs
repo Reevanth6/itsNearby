@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Configuration;
-using Microsoft.Net.Http.Headers;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Net.Http.Headers;
 
 namespace ItsNearby.Infrastructure;
 
@@ -22,7 +22,7 @@ public sealed class WebClientOptions
 
     /// <summary>
     /// The request headers web clients send (API-01.3). X-Device-Id and X-Step-Up-Token belong to Identity, which
-    /// Infrastructure can't reference (ARC-02.1); a unit test pins them to Identity's constants.
+    /// references Infrastructure, so Infrastructure can't reference it back; a unit test pins the copies.
     /// </summary>
     public static readonly string[] RequestHeaders =
     [

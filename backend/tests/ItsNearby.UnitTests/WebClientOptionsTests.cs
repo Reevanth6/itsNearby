@@ -37,7 +37,7 @@ public sealed class WebClientOptionsTests
     [Fact]
     public void Cors_lets_the_web_client_send_identity_s_own_headers()
     {
-        // Infrastructure can't reference Identity (ARC-02.1): this pins the copies to Identity's constants.
+        // Identity references Infrastructure, so Infrastructure keeps copies; this pins them to Identity's constants.
         Assert.Contains(ItsNearby.Modules.Identity.AuthEndpoints.DeviceIdHeader, WebClientOptions.RequestHeaders);
         Assert.Contains(ItsNearby.Modules.Identity.MeEndpoints.StepUpTokenHeader, WebClientOptions.RequestHeaders);
     }

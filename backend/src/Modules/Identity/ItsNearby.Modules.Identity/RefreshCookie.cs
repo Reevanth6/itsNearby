@@ -4,9 +4,9 @@ using Microsoft.AspNetCore.Http;
 namespace ItsNearby.Modules.Identity;
 
 /// <summary>
-/// DEC-009 (01 §1.3 tokens, 05 §2): a web client's refresh token lives in an HttpOnly, Secure, SameSite=Lax cookie
-/// that only the refresh endpoint receives, never in a response body JavaScript could read. Mobile clients keep receiving
-/// it in the body and store it in secure storage.
+/// DEC-009 (01 §1.3 tokens, 05 §2): a web client's refresh token lives in an HttpOnly, Secure, SameSite=Lax
+/// cookie that only the refresh endpoint receives, never in a response body JavaScript could read. Mobile clients
+/// keep receiving it in the body and store it in secure storage.
 /// </summary>
 public static class RefreshCookie
 {

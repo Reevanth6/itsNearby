@@ -175,6 +175,7 @@ public sealed class AuthWebCookieTests(PostgresFixture database)
     public async Task Cors_allows_every_header_the_web_client_sends_and_nothing_else()
     {
         // API-01.3. A missing header only ever shows as an opaque CORS failure in a browser, so pin the list.
+        // Accept-Language is CORS-safelisted, so browsers never ask for it in a preflight.
         await using var host = new AuthTestHost(database, settings: Settings);
         var client = host.CreateClientWithoutCookieHandling();
         const string webHeaders =
