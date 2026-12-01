@@ -1,0 +1,61 @@
+using Dapper;
+using ItsNearby.Infrastructure;
+using ItsNearby.SharedKernel;
+
+namespace ItsNearby.Modules.Identity;
+
+/// <summary>
+/// 05 §4 retention of Identity's security records ("Identity:Retention", provisional per OD-11): OTP challenges 24 h,
+/// sessions 30 days after their refresh expiry. The send limits (DB-01.1) look back at most
+/// <see cref="OtpLimits.LongestLookback"/>, so purging older challenges never changes them. The DEC-005 send-failure
+/// pause reads the phone's latest challenges with no time window: a failure older than 24 h no longer counts towards
+/// it once purged (recorded in DEC-005).
+/// </summary>
+public sealed class IdentityRetentionOptions
+{
+    public const string Section = "Identity:Retention";
+
+    public int OtpChallengeHours { get; set; } = 24;
+    public int SessionDaysAfterExpiry { get; set; } = 30;
+
+    public void EnsureValid()
+    {
+        if (TimeSpan.FromHours(OtpChallengeHours) < OtpLimits.LongestLookback)
+            throw new InvalidOperationException(
+                $"{Section}:OtpChallengeHours must cover the send limits' look-back "
+                + $"({OtpLimits.LongestLookback.TotalHours} h): they count the challenges in it.");
+        if (SessionDaysAfterExpiry <= 0)
+            throw new InvalidOperationException($"{Section}:SessionDaysAfterExpiry must be greater than 0.");
+    }
+}
+
+/// <summary>
+/// ARC-04.8 hourly purge of Identity's security records (ST-017). In foreign-key order: expired step-up grants (a
+/// grant lives 5 minutes, so none still points at a purged code), sign-in codes past their retention, grants of
+/// purged sessions, the sessions, and export files past their window (a safety net if their own cleanup job died).
+/// </summary>
+public sealed class IdentityRetentionCleanup(IClock clock, IdentityRetentionOptions options) : IJobHandler
+{
+    public const string JobTypeName = "identity.retention-cleanup";
+
+    public static readonly RecurringJob Schedule = new(JobTypeName, TimeSpan.FromHours(1));
+
+    public string JobType => JobTypeName;
+
+    public Task HandleAsync(JobExecution job, CancellationToken ct)
+    {
+        var now = clock.UtcNow;
+        return job.Connection.ExecuteAsync(new CommandDefinition("""
+            DELETE FROM identity.step_up_grants WHERE expires_at < @now;
+            DELETE FROM identity.otp_challenges WHERE created_at < @codesBefore;
+            DELETE FROM identity.step_up_grants g USING identity.sessions s
+              WHERE g.session_id = s.id AND s.refresh_expires_at < @sessionsBefore;
+            DELETE FROM identity.sessions WHERE refresh_expires_at < @sessionsBefore;
+            DELETE FROM identity.data_exports WHERE expires_at <= @now;
+            """, new
+        {
+            now, codesBefore = now.AddHours(-options.OtpChallengeHours),
+            sessionsBefore = now.AddDays(-options.SessionDaysAfterExpiry)
+        }, job.Transaction, cancellationToken: ct));
+    }
+}
