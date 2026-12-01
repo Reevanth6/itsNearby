@@ -272,6 +272,8 @@ public sealed class IdentityTests
     [InlineData(0xFE0F, true)] // variation selector 16: emoji presentation
     [InlineData(0xFFA0, false)] // halfwidth Hangul filler
     [InlineData(0xE0100, false)] // variation selectors supplement
+    [InlineData(0xE0080, false)] // unassigned, default ignorable: renders as nothing
+    [InlineData(0x17B4, false)] // Khmer inherent vowel
     public void Display_names_refuse_characters_that_hide_or_reshape_text(int codePoint, bool isAllowed)
     {
         // Security review S-3; D013 for the joiners.

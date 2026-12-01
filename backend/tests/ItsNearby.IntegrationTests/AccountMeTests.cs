@@ -70,7 +70,7 @@ public sealed class AccountMeTests(PostgresFixture database)
     [InlineData("Asha\u202Eahsa", null)] // right-to-left override: reads differently from what it is
     [InlineData("Asha\u200B", null)] // zero-width space
     [InlineData("Asha\U000E0041", null)] // tag character above U+FFFF, sent as a surrogate pair
-    [InlineData("ㅤ", null)] // a Hangul filler alone: a name that looks empty
+    [InlineData("\u3164", null)] // a Hangul filler alone: a name that looks empty
     [InlineData(null, "fr")]
     public async Task Invalid_profile_changes_are_400(string? displayName, string? preferredLocale)
     {
@@ -81,6 +81,22 @@ public sealed class AccountMeTests(PostgresFixture database)
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("validation_failed", await AuthTestHost.ErrorCodeOf(response));
+    }
+
+    [Fact]
+    public async Task Display_name_length_counts_characters_not_utf16_units()
+    {
+        // 03 §3.1 identity.users CHECK uses char_length (code points); an emoji is 2 UTF-16 units.
+        await using var host = new AuthTestHost(database);
+        var signedIn = await host.SignInAsync(AuthTestHost.NewPhone());
+        var sixtyEmoji = string.Concat(Enumerable.Repeat("\U0001F600", 60));
+
+        var accepted = await PatchMeAsync(host, signedIn, new { displayName = sixtyEmoji });
+        var refused = await PatchMeAsync(host, signedIn, new { displayName = sixtyEmoji + "\U0001F600" });
+
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+        Assert.Equal(sixtyEmoji, (await AuthTestHost.ReadJsonAsync(accepted)).GetProperty("displayName").GetString());
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
     }
 
     [Fact]
