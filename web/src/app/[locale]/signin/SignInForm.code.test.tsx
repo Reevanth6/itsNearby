@@ -2,7 +2,7 @@ import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/auth";
 import {
-  alert,
+  errorAlert,
   button,
   challengeOf,
   click,
@@ -68,7 +68,7 @@ describe("step 2: the code", () => {
 
     await submitCode("12345");
 
-    expect(alert()).toHaveTextContent("Enter the 6-digit code.");
+    expect(errorAlert()).toHaveTextContent("Enter the 6-digit code.");
     expect(screen.getByLabelText("6-digit code")).toHaveAccessibleDescription(
       "Enter the 6-digit code.",
     );
@@ -80,16 +80,16 @@ describe("step 2: the code", () => {
     await reachCodeStep();
 
     await submitCode("000000");
-    expect(alert()).toHaveTextContent("Incorrect code. 4 attempts left.");
+    expect(errorAlert()).toHaveTextContent("Incorrect code. 4 attempts left.");
     // A wrong code is about the code field (WCAG 3.3.1).
     const codeField = screen.getByLabelText("6-digit code");
     expect(codeField).toHaveAttribute("aria-invalid", "true");
     expect(codeField).toHaveAccessibleDescription("Incorrect code. 4 attempts left.");
     for (let i = 0; i < 3; i++) await click("Verify and sign in");
-    expect(alert()).toHaveTextContent("Incorrect code. 1 attempt left.");
+    expect(errorAlert()).toHaveTextContent("Incorrect code. 1 attempt left.");
     await click("Verify and sign in");
 
-    expect(alert()).toHaveTextContent("No attempts left. Request a new code.");
+    expect(errorAlert()).toHaveTextContent("No attempts left. Request a new code.");
     // Editing the code can't help any more, so the field is no longer marked.
     expect(screen.getByLabelText("6-digit code")).toHaveAttribute("aria-invalid", "false");
     expect(button("Verify and sign in")).toBeDisabled();
@@ -102,7 +102,7 @@ describe("step 2: the code", () => {
 
     await submitCode("123456");
 
-    expect(alert()).toHaveTextContent("Code expired. Request a new one.");
+    expect(errorAlert()).toHaveTextContent("Code expired. Request a new one.");
     expect(screen.getByLabelText("6-digit code")).toHaveAttribute("aria-invalid", "false");
     expect(button("Verify and sign in")).toBeDisabled();
   });
@@ -121,7 +121,7 @@ describe("step 2: the code", () => {
     expect(button("Resend code in 30 s")).toBeDisabled();
     auth.verifyCode.mockRejectedValueOnce(new ApiError(401, "otp_invalid", null));
     await submitCode("000000");
-    expect(alert()).toHaveTextContent("4 attempts left.");
+    expect(errorAlert()).toHaveTextContent("4 attempts left.");
     expect(auth.verifyCode).toHaveBeenLastCalledWith("challenge-2", "000000");
   });
 
@@ -133,7 +133,7 @@ describe("step 2: the code", () => {
 
     await click("Get a new code");
 
-    expect(alert()).toHaveTextContent("Too many attempts. Try again in 90 s.");
+    expect(errorAlert()).toHaveTextContent("Too many attempts. Try again in 90 s.");
     expect(button("Get a new code")).toBeDisabled();
     expect(button("Change number")).toBeEnabled();
   });
@@ -144,7 +144,7 @@ describe("step 2: the code", () => {
 
     await submitCode("123456");
 
-    expect(alert()).toHaveTextContent("This account can't sign in.");
+    expect(errorAlert()).toHaveTextContent("This account can't sign in.");
   });
 
   it("explains a code the API refused as malformed", async () => {
@@ -153,7 +153,10 @@ describe("step 2: the code", () => {
 
     await submitCode("123456");
 
-    expect(alert()).toHaveTextContent("Enter the 6-digit code.");
+    expect(errorAlert()).toHaveTextContent("Enter the 6-digit code.");
+    const codeField = screen.getByLabelText("6-digit code");
+    expect(codeField).toHaveAttribute("aria-invalid", "true");
+    expect(codeField).toHaveAccessibleDescription("Enter the 6-digit code.");
   });
 
   it("holds Verify, and only Verify, while the sign-in limit counts down", async () => {
@@ -163,7 +166,7 @@ describe("step 2: the code", () => {
 
     await submitCode("123456");
 
-    expect(alert()).toHaveTextContent("Too many attempts. Try again in 20 s.");
+    expect(errorAlert()).toHaveTextContent("Too many attempts. Try again in 20 s.");
     expect(screen.getByLabelText("6-digit code")).toHaveAttribute("aria-invalid", "false");
     expect(button("Verify and sign in")).toBeDisabled();
     expect(button("Resend code")).toBeEnabled();
@@ -171,7 +174,7 @@ describe("step 2: the code", () => {
     expect(button("Verify and sign in")).toBeEnabled();
   });
 
-  it("keeps Verify usable when the resend limit is reached, so the code already sent still works", async () => {
+  it("keeps Verify usable at the resend limit: the code already sent still works", async () => {
     // After the third resend the API answers 429 until the code expires (OtpChallengeService).
     auth.resendChallenge.mockRejectedValueOnce(new ApiError(429, "rate_limited", 240));
     await reachCodeStep();
@@ -179,7 +182,7 @@ describe("step 2: the code", () => {
 
     await click("Resend code");
 
-    expect(alert()).toHaveTextContent("Too many attempts. Try again in 240 s.");
+    expect(errorAlert()).toHaveTextContent("Too many attempts. Try again in 240 s.");
     expect(button("Resend code in 240 s")).toBeDisabled();
     expect(button("Verify and sign in")).toBeEnabled();
     await submitCode("123456");
@@ -190,7 +193,7 @@ describe("step 2: the code", () => {
     auth.recordRequiredConsents.mockRejectedValueOnce(new ApiError(0, "network", null));
     await reachCodeStep();
     await submitCode("123456");
-    expect(alert()).toHaveTextContent("We couldn't reach itsNearby.");
+    expect(errorAlert()).toHaveTextContent("We couldn't reach itsNearby.");
     expect(router.replace).not.toHaveBeenCalled();
 
     await click("Verify and sign in");
@@ -200,7 +203,7 @@ describe("step 2: the code", () => {
     expect(router.replace).toHaveBeenCalledWith(RETURN_TO);
   });
 
-  it("waits as long as the API says before a resend, then resends in the page language", async () => {
+  it("waits as long as the API says, then resends in the page language", async () => {
     auth.startChallenge.mockImplementationOnce(async () => challengeOf("challenge-1", 45));
     await reachCodeStep();
     expect(button("Resend code in 45 s")).toBeDisabled();
@@ -213,7 +216,7 @@ describe("step 2: the code", () => {
     expect(button("Resend code in 30 s")).toBeDisabled();
   });
 
-  it("catches up after the page was in the background (timers pause while reading the SMS)", async () => {
+  it("catches up after the page was in the background (timers pause there)", async () => {
     await reachCodeStep();
 
     vi.setSystemTime(Date.now() + 20_000); // the clock moved on, no interval ran
@@ -241,7 +244,7 @@ describe("step 2: the code", () => {
 
       await click("Resend code");
 
-      expect(alert()).toHaveTextContent("Code expired. Request a new one.");
+      expect(errorAlert()).toHaveTextContent("Code expired. Request a new one.");
       expect(button("Get a new code")).toBeEnabled();
     },
   );

@@ -51,5 +51,6 @@ export function tick(seconds: number) {
   for (let i = 0; i < seconds; i++) act(() => vi.advanceTimersByTime(1000));
 }
 
-export const alert = () => screen.getByRole("alert");
+/** The page's error message (role="alert"; named so it doesn't hide window.alert). */
+export const errorAlert = () => screen.getByRole("alert");
 export const button = (name: string | RegExp) => screen.getByRole("button", { name });

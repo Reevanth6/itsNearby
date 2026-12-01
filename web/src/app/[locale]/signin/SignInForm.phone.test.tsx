@@ -2,7 +2,7 @@ import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/auth";
 import {
-  alert,
+  errorAlert,
   button,
   challengeOf,
   click,
@@ -77,7 +77,7 @@ describe("step 1: phone and consents", () => {
 
     await click("Send code");
 
-    expect(alert()).toHaveTextContent(
+    expect(errorAlert()).toHaveTextContent(
       "Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9.",
     );
     // The error is tied to the field for screen readers.
@@ -95,7 +95,7 @@ describe("step 1: phone and consents", () => {
 
     await click("Send code");
 
-    expect(alert()).toHaveTextContent(
+    expect(errorAlert()).toHaveTextContent(
       "Accept the Terms of Use and the Privacy Notice to continue.",
     );
     expect(auth.startChallenge).not.toHaveBeenCalled();
@@ -122,7 +122,7 @@ describe("step 1: phone and consents", () => {
 
     await click("Send code");
 
-    expect(alert()).toHaveTextContent("We couldn't reach itsNearby.");
+    expect(errorAlert()).toHaveTextContent("We couldn't reach itsNearby.");
     expect(screen.getByLabelText("Mobile number")).toHaveAttribute("aria-invalid", "false");
     expect(screen.getByLabelText("Mobile number")).toHaveAccessibleDescription("+91");
   });
@@ -153,23 +153,29 @@ describe("step 1: phone and consents", () => {
     expect(code).toHaveFocus();
   });
 
+  // Only the API's validation answer is about the mobile field; the rest are about the request.
   it.each([
-    [new ApiError(503, "dependency_unavailable", 30), "Couldn't send SMS. Try again shortly."],
     [
-      new ApiError(400, "validation_failed", null),
-      "Enter a 10-digit Indian mobile number starting",
+      new ApiError(503, "dependency_unavailable", 30),
+      "Couldn't send SMS. Try again shortly.",
+      false,
     ],
-    [new ApiError(0, "network", null), "We couldn't reach itsNearby. Check your connection"],
-    [new ApiError(500, "internal_error", null), "Something went wrong. Try again."],
-    [new Error("unexpected"), "Something went wrong. Try again."],
-  ])("explains a failed send (%s)", async (failure, message) => {
+    [new ApiError(400, "validation_failed", null), "Enter a 10-digit Indian mobile number", true],
+    [new ApiError(0, "network", null), "We couldn't reach itsNearby. Check your connection", false],
+    [new ApiError(500, "internal_error", null), "Something went wrong. Try again.", false],
+    [new Error("unexpected"), "Something went wrong. Try again.", false],
+  ])("explains a failed send (%s)", async (failure, message, isMobileInvalid) => {
     auth.startChallenge.mockRejectedValueOnce(failure);
     renderForm();
     fillPhone(MOBILE);
 
     await click("Send code");
 
-    expect(alert()).toHaveTextContent(message);
+    expect(errorAlert()).toHaveTextContent(message);
+    expect(screen.getByLabelText("Mobile number")).toHaveAttribute(
+      "aria-invalid",
+      String(isMobileInvalid),
+    );
     expect(screen.getByLabelText("Mobile number")).toBeVisible(); // still on step 1
   });
 
@@ -180,10 +186,10 @@ describe("step 1: phone and consents", () => {
 
     await click("Send code");
 
-    expect(alert()).toHaveTextContent("Too many attempts. Try again in 3 s.");
+    expect(errorAlert()).toHaveTextContent("Too many attempts. Try again in 3 s.");
     expect(button("Send code")).toBeDisabled();
     tick(1);
-    expect(alert()).toHaveTextContent("Try again in 2 s.");
+    expect(errorAlert()).toHaveTextContent("Try again in 2 s.");
     tick(2);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(button("Send code")).toBeEnabled();
@@ -196,7 +202,7 @@ describe("step 1: phone and consents", () => {
 
     await click("Send code");
 
-    expect(alert()).toHaveTextContent("Try again in 60 s.");
+    expect(errorAlert()).toHaveTextContent("Try again in 60 s.");
   });
 
   it("renders in Kannada", async () => {
@@ -205,7 +211,7 @@ describe("step 1: phone and consents", () => {
 
     await click("ಕೋಡ್ ಕಳುಹಿಸಿ");
 
-    expect(alert()).toHaveTextContent(
+    expect(errorAlert()).toHaveTextContent(
       "6, 7, 8 ಅಥವಾ 9 ರಿಂದ ಆರಂಭವಾಗುವ 10 ಅಂಕಿಯ ಭಾರತೀಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ.",
     );
     expect(screen.getByRole("link", { name: "ಬಳಕೆಯ ನಿಯಮಗಳು" })).toHaveAttribute(
