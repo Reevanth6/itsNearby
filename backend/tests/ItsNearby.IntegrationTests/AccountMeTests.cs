@@ -97,6 +97,7 @@ public sealed class AccountMeTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
         Assert.Equal(sixtyEmoji, (await AuthTestHost.ReadJsonAsync(accepted)).GetProperty("displayName").GetString());
         Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Equal("validation_failed", await AuthTestHost.ErrorCodeOf(refused));
     }
 
     [Fact]

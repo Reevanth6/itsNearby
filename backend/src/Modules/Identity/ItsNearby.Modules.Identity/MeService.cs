@@ -18,7 +18,7 @@ public sealed class MeService(IDbConnectionFactory database)
     private const int ZeroWidthJoiner = 0x200D;
 
     /// <summary>
-    /// Unicode Default_Ignorable_Code_Point characters outside the Format category, plus blank-looking letters.
+    /// Unicode Default_Ignorable_Code_Point characters outside the Format category, plus blank-looking characters.
     /// Renderers draw them as nothing (even unassigned ones), so they can hide data after a letter, or make a name
     /// look empty (Trim() doesn't remove them). U+FE0E/U+FE0F stay allowed for emoji presentation.
     /// </summary>
@@ -95,14 +95,17 @@ public sealed class MeService(IDbConnectionFactory database)
 
     /// <summary>
     /// 1–60 code points (like char_length in the identity.users CHECK, 03 §3.1), each allowed by
-    /// <see cref="IsAllowedInName"/>. Stops at the first refused or the 61st character, so an oversized body costs
-    /// no more than 61 steps.
+    /// <see cref="IsAllowedInName"/>. The scan stops at the first refused or the 61st character instead of listing
+    /// every character of the name.
     /// </summary>
-    public static bool IsValidDisplayName(string displayName)
+    private static bool IsValidDisplayName(string displayName)
     {
         var count = 0;
         foreach (var rune in displayName.EnumerateRunes())
-            if (++count > MaxDisplayNameLength || !IsAllowedInName(rune)) return false;
+        {
+            count++;
+            if (count > MaxDisplayNameLength || !IsAllowedInName(rune)) return false;
+        }
         return count > 0;
     }
 
