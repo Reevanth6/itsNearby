@@ -36,6 +36,11 @@ describe("customer home (SCR-WC, D009)", () => {
       "/en/c/home-services",
     );
     expect(getCategories).toHaveBeenCalledWith("en");
+    // ST-013: guests can sign in from the header and come back here.
+    expect(await screen.findByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      "/en/signin?returnTo=%2Fen",
+    );
   });
 
   it("renders in Kannada with a switch back to English", async () => {

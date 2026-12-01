@@ -6,6 +6,7 @@ using ItsNearby.Api;
 using ItsNearby.Infrastructure;
 using ItsNearby.SharedKernel;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.Net.Http.Headers;
 using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -26,6 +27,15 @@ builder.Services.AddSingleton<SqlMigrator>();
 builder.Services.AddItsNearbyAdapters(config, builder.Environment);
 
 builder.Services.AddExceptionHandler<ProblemExceptionHandler>();
+// DEC-009, 05 §2: browsers on the allowed web origins may call the API with credentials (the refresh cookie).
+var webClients = WebClientOptions.From(config);
+webClients.EnsureValid(builder.Environment);
+builder.Services.AddSingleton(webClients);
+builder.Services.AddCors(cors => cors.AddDefaultPolicy(policy => policy.WithOrigins(webClients.AllowedOrigins)
+    .AllowCredentials().WithHeaders(WebClientOptions.RequestHeaders)
+    .WithMethods(HttpMethods.Get, HttpMethods.Post, HttpMethods.Put, HttpMethods.Patch, HttpMethods.Delete)
+    .WithExposedHeaders(HeaderNames.RetryAfter, CorrelationMiddleware.Header, Idempotency.ReplayedHeader)
+    .SetPreflightMaxAge(TimeSpan.FromSeconds(webClients.PreflightMaxAgeSeconds))));
 // 03 §1.4 step 1: forwarded client IPs only from configured proxy CIDRs ("Network:TrustedProxies").
 var trustedProxies = TrustedProxyOptions.From(config);
 builder.Services.Configure<ForwardedHeadersOptions>(trustedProxies.ApplyTo);
@@ -75,6 +85,7 @@ if (config.GetValue("Database:MigrateOnStartup", false))
 // --- Request pipeline (03 §1.4) -------------------------------------------
 app.UseForwardedHeaders();
 app.UseMiddleware<CorrelationMiddleware>();
+app.UseCors(); // before the rate limiter: a CORS preflight is answered here and never costs a token
 app.UseExceptionHandler();
 app.UseRateLimiter();
 app.UseAuthentication(); // 03 §1.4 step 5: JWT access tokens (ADR-08), registered by the Identity module
