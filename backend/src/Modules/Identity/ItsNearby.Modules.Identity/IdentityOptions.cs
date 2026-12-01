@@ -95,6 +95,37 @@ public sealed class SessionOptions
     }
 }
 
+/// <summary>
+/// Privacy rules ("Identity:Privacy"). The current Terms and Privacy Notice versions come from legal (LEG-04); a
+/// new version makes the required consents missing again, so clients ask for re-consent at the next sign-in.
+/// 18+ (LEG-02) is a condition of the Terms, so it follows the Terms version; every other consent is a purpose
+/// described in the Privacy Notice. Requests are due within RequestDueDays (ID-05.1, OD-11, provisional 30).
+/// </summary>
+public sealed class PrivacyOptions
+{
+    public const string Section = "Identity:Privacy";
+    public const int MaxVersionLength = 32;
+
+    public string TermsVersion { get; set; } = "";
+    public string PrivacyVersion { get; set; } = "";
+    public int RequestDueDays { get; set; } = 30;
+
+    /// <summary>The policy version a consent of this type is given for.</summary>
+    public string CurrentVersionOf(string consentType) =>
+        consentType is ConsentTypes.Terms or ConsentTypes.Age18Plus ? TermsVersion : PrivacyVersion;
+
+    public void EnsureValid()
+    {
+        var versions = new[] { (nameof(TermsVersion), TermsVersion), (nameof(PrivacyVersion), PrivacyVersion) };
+        foreach (var (name, value) in versions)
+            if (value.Length is 0 or > MaxVersionLength || value.Trim() != value)
+                throw new InvalidOperationException(
+                    $"{Section}:{name} must be 1–{MaxVersionLength} characters with no surrounding spaces.");
+        if (RequestDueDays <= 0)
+            throw new InvalidOperationException($"{Section}:RequestDueDays must be greater than 0.");
+    }
+}
+
 /// <summary>Server-side secret mixed into OTP and IP hashes (03 §3.1: HMAC-SHA256 with a server pepper).</summary>
 public sealed class SecurityOptions
 {

@@ -17,6 +17,10 @@ public sealed class SessionService(IDbConnectionFactory database, IIdGenerator i
     private const string RotatedReason = "ROTATED";
     private const string ReuseReason = "REFRESH_REUSE";
     private const string LogoutReason = "LOGOUT";
+    private const string RemoteSignOutReason = "SIGNED_OUT_FROM_SESSION_LIST";
+
+    /// <summary>API-10.11 list cap: far above a real user's devices, and the query stays bounded.</summary>
+    public const int MaxListedSessions = 50;
 
     /// <summary>Starts a new refresh family (sign-in), inside the caller's transaction.</summary>
     public Task<SignedIn> StartAsync(DbScope scope, UserRow user, SessionClient client, bool isNewUser,
@@ -62,6 +66,55 @@ public sealed class SessionService(IDbConnectionFactory database, IIdGenerator i
         await transaction.CommitAsync(ct);
     }
 
+    /// <summary>
+    /// API-10.11: the user's signed-in sessions, one per refresh family (its live row), most recent activity first,
+    /// at most <see cref="MaxListedSessions"/> (API-01.4 page envelope; nextCursor stays null). The caller's own
+    /// session must be live, so a logged-out access token gets 401, not a list.
+    /// </summary>
+    public async Task<Outcome<Page<SessionDto>>> ListAsync(SignedInSession caller, CancellationToken ct)
+    {
+        await using var connection = await database.OpenAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        var scope = new DbScope(connection, transaction);
+        if (await UserAccounts.LiveSessionAsync(scope, caller, ct) is null)
+            return Outcome<Page<SessionDto>>.Fail(IdentityErrors.SessionInvalid);
+        var families = await connection.QueryAsync<ListedSession>(new CommandDefinition("""
+            SELECT s.refresh_family_id AS id, s.client_type AS clientType,
+                   coalesce(s.last_seen_at, s.created_at) AS lastSeenAtUtc,
+                   s.refresh_family_id = c.refresh_family_id AS current
+            FROM identity.sessions s JOIN identity.sessions c ON c.id = @sessionId
+            WHERE s.user_id = @userId AND s.revoked_at IS NULL AND s.refresh_expires_at > @now
+            ORDER BY lastSeenAtUtc DESC, s.id DESC
+            LIMIT @limit
+            """, new
+        {
+            userId = caller.UserId, sessionId = caller.SessionId, now = clock.UtcNow, limit = MaxListedSessions
+        }, transaction, cancellationToken: ct));
+        var items = families
+            .Select(family => new SessionDto(family.Id, family.ClientType, family.LastSeenAt, family.Current))
+            .ToList();
+        return Outcome<Page<SessionDto>>.Ok(new Page<SessionDto>(items, NextCursor: null));
+    }
+
+    /// <summary>
+    /// API-10.11 DELETE: signs one session family out (every row of it, so its refresh token stops working).
+    /// Another user's family, or one already signed out, is 404 (API-04.2: never reveal other users' ids).
+    /// </summary>
+    public async Task<Outcome<bool>> SignOutSessionFamilyAsync(SignedInSession caller, Guid refreshFamilyId,
+        CancellationToken ct)
+    {
+        await using var connection = await database.OpenAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        var scope = new DbScope(connection, transaction);
+        if (await UserAccounts.LiveSessionAsync(scope, caller, ct) is null)
+            return Outcome<bool>.Fail(IdentityErrors.SessionInvalid);
+        var revoked = await RevokeAsync(scope, "refresh_family_id = @refreshFamilyId AND user_id = @userId",
+            new { refreshFamilyId, userId = caller.UserId, now = clock.UtcNow, reason = RemoteSignOutReason }, ct);
+        // TODO(R0, ST-082): write the SESSION_REVOKED audit event in this transaction once admin.audit_events exists.
+        await transaction.CommitAsync(ct);
+        return revoked == 0 ? Outcome<bool>.Fail(IdentityErrors.SessionNotFound) : Outcome<bool>.Ok(true);
+    }
+
     /// <summary>Not revoked, within the 30-day sliding expiry and the 90-day family cap, user still active.</summary>
     private bool IsRefreshable(RefreshableSession session, DateTimeOffset now) =>
         session.RevokedAtUtc is null && session.RefreshExpiresAt > now && session.UserStatus == UserStatus.Active
@@ -100,14 +153,9 @@ public sealed class SessionService(IDbConnectionFactory database, IIdGenerator i
             now
         }, scope.Transaction, cancellationToken: ct));
 
-        return new SignedIn(accessToken, accessExpiresAt, refreshToken, refreshExpiresAt, ToMe(seed.User),
+        return new SignedIn(accessToken, accessExpiresAt, refreshToken, refreshExpiresAt, UserAccounts.ToMe(seed.User),
             seed.IsNewUser);
     }
-
-    // Roles and provider access come from role assignments in ST-011; until then every user is a customer.
-    private static MeDto ToMe(UserRow user) =>
-        new(user.Id, PhoneNumbers.Mask(user.Phone), user.DisplayName, user.PreferredLocale, Roles: [],
-            HasProviderAccess: false);
 
     private static Task<RefreshableSession?> FindByRefreshTokenAsync(DbScope scope, string refreshToken,
         CancellationToken ct) =>
@@ -126,15 +174,21 @@ public sealed class SessionService(IDbConnectionFactory database, IIdGenerator i
             """, new { refreshHash = SecretHasher.HashToken(refreshToken) }, scope.Transaction,
             cancellationToken: ct));
 
-    // whereClause is one of the fixed SQL fragments in this class, never user input.
-    private static Task RevokeAsync(DbScope scope, string whereClause, object parameters, CancellationToken ct) =>
-        scope.Connection.ExecuteAsync(new CommandDefinition(
-            "UPDATE identity.sessions SET revoked_at = @now, revoke_reason = @reason "
-            + $"WHERE {whereClause} AND revoked_at IS NULL",
-            parameters, scope.Transaction, cancellationToken: ct));
+    /// <summary>Revokes the live sessions matching whereClause; returns how many were revoked.</summary>
+    /// <remarks>whereClause is one of the fixed SQL fragments in this class, never user input.</remarks>
+    private static Task<int> RevokeAsync(DbScope scope, string whereClause, object parameters, CancellationToken ct) =>
+        scope.Connection.ExecuteAsync(new CommandDefinition($"""
+            UPDATE identity.sessions SET revoked_at = @now, revoke_reason = @reason
+            WHERE {whereClause} AND revoked_at IS NULL
+            """, parameters, scope.Transaction, cancellationToken: ct));
 
     private sealed record SessionSeed(UserRow User, SessionClient Client, Guid FamilyId,
         DateTimeOffset FamilyStartedAt, bool IsNewUser);
+
+    private sealed record ListedSession(Guid Id, string ClientType, DateTime LastSeenAtUtc, bool Current)
+    {
+        public DateTimeOffset LastSeenAt => new(LastSeenAtUtc, TimeSpan.Zero);
+    }
 
     // Npgsql reads timestamptz as UTC DateTime; Dapper's constructor mapping needs the exact type.
     private sealed record RefreshableSession(Guid Id, Guid UserId, Guid RefreshFamilyId, string ClientType,

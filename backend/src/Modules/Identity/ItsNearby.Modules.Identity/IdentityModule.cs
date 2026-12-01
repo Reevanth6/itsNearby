@@ -35,21 +35,28 @@ public sealed class IdentityModule : IModule
         securityOptions.EnsureValid();
         var stepUpOptions = Bind<StepUpOptions>(configuration, StepUpOptions.Section);
         stepUpOptions.EnsureValid();
+        var privacyOptions = Bind<PrivacyOptions>(configuration, PrivacyOptions.Section);
+        privacyOptions.EnsureValid();
         var accessTokens = new AccessTokens(sessionOptions);
 
         services.AddSingleton(otpOptions).AddSingleton(sessionOptions).AddSingleton(securityOptions)
-            .AddSingleton(stepUpOptions);
+            .AddSingleton(stepUpOptions).AddSingleton(privacyOptions);
         services.AddSingleton(accessTokens).AddSingleton<SecretHasher>().AddSingleton<OtpLimits>();
         services.AddSingleton<OtpDispatch>().AddSingleton<OtpChallengeService>().AddSingleton<UserAccounts>();
         services.AddSingleton<SessionService>().AddSingleton<OtpCodeChecker>().AddSingleton<OtpVerifier>();
         services.AddSingleton<StepUpService>()
             .AddSingleton<IStepUpGrants>(provider => provider.GetRequiredService<StepUpService>());
+        services.AddSingleton<MeService>().AddSingleton<ConsentService>().AddSingleton<DeletionRequestService>();
         services.AddHostedService<IdentitySecretsGuard>();
         AddBearerAuthentication(services, accessTokens);
         AddVerifyRateLimit(services, otpOptions);
     }
 
-    public void MapEndpoints(IEndpointRouteBuilder app) => AuthEndpoints.Map(app);
+    public void MapEndpoints(IEndpointRouteBuilder app)
+    {
+        AuthEndpoints.Map(app);
+        MeEndpoints.Map(app);
+    }
 
     private static T Bind<T>(IConfiguration configuration, string section) where T : new()
     {
@@ -60,7 +67,8 @@ public sealed class IdentityModule : IModule
 
     /// <summary>
     /// JWT access tokens (ADR-08). Every endpoint needs a signed-in user unless it opts out with
-    /// AllowAnonymous (03 §1.4 steps 5–6), so a new endpoint is never public by accident.
+    /// AllowAnonymous (03 §1.4 steps 5–6), so a new endpoint is never public by accident. A token without both
+    /// the user and session claims is refused here, once, so endpoints can rely on them (Callers.Of).
     /// </summary>
     private static void AddBearerAuthentication(IServiceCollection services, AccessTokens accessTokens)
     {
@@ -72,6 +80,11 @@ public sealed class IdentityModule : IModule
             bearer.TokenValidationParameters = accessTokens.ValidationParameters;
             bearer.Events = new JwtBearerEvents
             {
+                OnTokenValidated = context =>
+                {
+                    if (Callers.Read(context.Principal!) is null) context.Fail("The access token has no session.");
+                    return Task.CompletedTask;
+                },
                 OnChallenge = async context =>
                 {
                     context.HandleResponse();

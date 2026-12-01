@@ -41,11 +41,11 @@ public sealed class StepUpService(IDbConnectionFactory database, IIdGenerator id
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
         var scope = new DbScope(connection, transaction);
-        var phone = await UserAccounts.LiveSessionPhoneAsync(scope, caller, ct);
-        if (phone is null) return Outcome<StepUpGranted>.Fail(IdentityErrors.SessionInvalid);
+        var session = await UserAccounts.LiveSessionAsync(scope, caller, ct);
+        if (session is null) return Outcome<StepUpGranted>.Fail(IdentityErrors.SessionInvalid);
 
         var verified = await codes.CheckAsync(scope,
-            new CodeCheck(valid.ChallengeId, valid.Code, OtpPurpose.StepUp, ExpectedPhone: phone), ct);
+            new CodeCheck(valid.ChallengeId, valid.Code, OtpPurpose.StepUp, ExpectedPhone: session.Phone), ct);
         if (!verified.IsSuccess)
         {
             await transaction.CommitAsync(ct); // keep the counted attempt or the new EXPIRED/LOCKED status

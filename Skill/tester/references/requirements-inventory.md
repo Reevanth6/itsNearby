@@ -4,7 +4,7 @@ Every requirement ID defined in `ReqSec/0*.md`, with its status in the coverage 
 `python Skill/tester/scripts/requirements_trace.py --inventory`; do not edit by hand. The tester re-runs it
 at the start of every session (tester SKILL.md, project rules).
 
-**611 requirements; 81 tracked in the coverage map; 32 passing.**
+**611 requirements; 94 tracked in the coverage map; 45 passing.**
 
 
 ## ReqSec/00
@@ -57,7 +57,7 @@ at the start of every session (tester SKILL.md, project rules).
 | ID-01.2 | 1.1 Requirements | Guest public endpoints are protected by anonymous rate limits (per IP + per anonymous device ID). PROVISIONAL(… | PARTIAL | AUTO_PASS |
 | ID-01.3 | 1.1 Requirements | Guest device receives an opaque anonymous `installationId` (mobile) / first-party cookie `anon_id` (web) used … | - | NOT TRACKED |
 | ID-02 | 1.1 Requirements | Mobile-OTP authentication is required only for gated features: reviews, synced saves/locations, alerts, claims… | BUILT | AUTO_PASS |
-| ID-02.0 | 1.1 Requirements | Account creation requires confirming "I am 18 or older" and accepting the current Terms and Privacy Notice (ve… | - | NOT TRACKED |
+| ID-02.0 | 1.1 Requirements | Account creation requires confirming "I am 18 or older" and accepting the current Terms and Privacy Notice (ve… | PARTIAL | AUTO_PASS |
 | ID-02.1 | 1.1 Requirements | Phone numbers are normalized to E.164. V1 accepts Indian mobile numbers only (`+91` followed by 10 digits star… | BUILT | AUTO_PASS |
 | ID-02.2 | 1.1 Requirements | OTP challenge rules (see 1.2). | BUILT | AUTO_PASS |
 | ID-02.3 | 1.1 Requirements | First successful verification of a new phone creates `User(status=ACTIVE)` and emits `UserRegistered`. Existin… | BUILT | AUTO_PASS |
@@ -72,10 +72,10 @@ at the start of every session (tester SKILL.md, project rules).
 | ID-04.2 | 1.1 Requirements | A user cannot grant permissions they do not hold, nor grant Owner via invitation (privilege escalation guard). | - | NOT TRACKED |
 | ID-04.3 | 1.1 Requirements | Ownership transfer follows D038 revised (Section 4.9): existing verified owner must approve after step-up re-a… | - | NOT TRACKED |
 | ID-04.4 | 1.1 Requirements | Owner cannot remove the last Owner of a verified business except via transfer or account closure (closure → Un… | - | NOT TRACKED |
-| ID-05 | 1.1 Requirements | Account/privacy controls: profile (display name, preferred language), saved locations, notification preference… | NOT_BUILT | NONE |
-| ID-05.1 | 1.1 Requirements | Deletion request: user confirms with fresh OTP; state `Requested → Processing → Completed`. Within PROVISIONAL… | - | NOT TRACKED |
-| ID-05.2 | 1.1 Requirements | If the user is sole Owner of a verified business, deletion is allowed (D036): roles revoked, business becomes … | - | NOT TRACKED |
-| ID-05.3 | 1.1 Requirements | Data export of own data (P1). | - | NOT TRACKED |
+| ID-05 | 1.1 Requirements | Account/privacy controls: profile (display name, preferred language), saved locations, notification preference… | PARTIAL | AUTO_PASS |
+| ID-05.1 | 1.1 Requirements | Deletion request: user confirms with fresh OTP; state `Requested → Processing → Completed`. Within PROVISIONAL… | PARTIAL | AUTO_PASS |
+| ID-05.2 | 1.1 Requirements | If the user is sole Owner of a verified business, deletion is allowed (D036): roles revoked, business becomes … | NOT_BUILT | NONE |
+| ID-05.3 | 1.1 Requirements | Data export of own data (P1). | PARTIAL | AUTO_PASS |
 | LOC-01 | 2. Location (LOC) | Location sources: device GPS (explicit permission, foreground only), manual area/locality search, saved Home/W… | - | NOT TRACKED |
 | LOC-01.1 | 2. Location (LOC) | App MUST request location permission only on user action ("Use my location"), never at cold start without cont… | NOT_BUILT | NONE |
 | LOC-01.2 | 2. Location (LOC) | No background location (`ACCESS_BACKGROUND_LOCATION`/"Always" MUST NOT be requested). | NOT_BUILT | NONE |
@@ -337,9 +337,9 @@ at the start of every session (tester SKILL.md, project rules).
 | API-01.5 | 4.1 Global API rules | Public DTOs are allowlists (ARC-02.5). Any field not documented below MUST NOT appear. | - | NOT TRACKED |
 | API-01.6 | 4.1 Global API rules | OpenAPI 3.1 generated from code at `/openapi/v1.json`, `/openapi/v2.json` (non-prod: Swagger UI). | - | NOT TRACKED |
 | API-01.7 | 4.1 Global API rules | V2 routes are proposals (V2 §8); implement as listed but keep behind flags; returning `404 feature_disabled` w… | FLAGGED_OFF | AUTO_PASS |
-| API-03.1 | 4.4 Idempotency (API-03) | Endpoints marked **Idem** REQUIRE `Idempotency-Key` (UUID recommended). Missing → `400 validation_failed (Idem… | - | NOT TRACKED |
-| API-03.2 | 4.4 Idempotency (API-03) | Key scoped per user (or anon fingerprint); stored with SHA-256 of normalized body + method + path; replay with… | - | NOT TRACKED |
-| API-03.3 | 4.4 Idempotency (API-03) | Same key + different body → `409 idempotency_key_reused`. In-flight duplicate → `409 idempotency_in_progress`. | - | NOT TRACKED |
+| API-03.1 | 4.4 Idempotency (API-03) | Endpoints marked **Idem** REQUIRE `Idempotency-Key` (UUID recommended). Missing → `400 validation_failed (Idem… | PARTIAL | AUTO_PASS |
+| API-03.2 | 4.4 Idempotency (API-03) | Key scoped per user (or anon fingerprint); stored with SHA-256 of normalized body + method + path; replay with… | PARTIAL | AUTO_PASS |
+| API-03.3 | 4.4 Idempotency (API-03) | Same key + different body → `409 idempotency_key_reused`. In-flight duplicate → `409 idempotency_in_progress`. | PARTIAL | AUTO_PASS |
 | API-03.4 | 4.4 Idempotency (API-03) | Financial V2 operations additionally carry a domain `operationId` uniquely constrained in DB (defence in depth… | - | NOT TRACKED |
 | API-10.1 | 4.6 Identity & account — `/v1/auth`, `/v | `POST /v1/auth/otp/challenges` | BUILT | AUTO_PASS |
 | API-10.2 | 4.6 Identity & account — `/v1/auth`, `/v | `POST /v1/auth/otp/challenges/{id}/resend` | BUILT | AUTO_PASS |
@@ -347,11 +347,11 @@ at the start of every session (tester SKILL.md, project rules).
 | API-10.4 | 4.6 Identity & account — `/v1/auth`, `/v | `POST /v1/auth/token/refresh` | BUILT | AUTO_PASS |
 | API-10.5 | 4.6 Identity & account — `/v1/auth`, `/v | `POST /v1/auth/logout` | BUILT | AUTO_PASS |
 | API-10.6 | 4.6 Identity & account — `/v1/auth`, `/v | `POST /v1/auth/step-up` | BUILT | AUTO_PASS |
-| API-10.7 | 4.6 Identity & account — `/v1/auth`, `/v | `GET /v1/me` | - | NOT TRACKED |
-| API-10.8 | 4.6 Identity & account — `/v1/auth`, `/v | `PATCH /v1/me` | - | NOT TRACKED |
-| API-10.9 | 4.6 Identity & account — `/v1/auth`, `/v | `GET/PUT /v1/me/consents` | - | NOT TRACKED |
-| API-10.10 | 4.6 Identity & account — `/v1/auth`, `/v | `POST /v1/me/deletion-requests` | - | NOT TRACKED |
-| API-10.11 | 4.6 Identity & account — `/v1/auth`, `/v | `GET /v1/me/sessions`, `DELETE /v1/me/sessions/{id}` | - | NOT TRACKED |
+| API-10.7 | 4.6 Identity & account — `/v1/auth`, `/v | `GET /v1/me` | PARTIAL | AUTO_PASS |
+| API-10.8 | 4.6 Identity & account — `/v1/auth`, `/v | `PATCH /v1/me` | PARTIAL | AUTO_PASS |
+| API-10.9 | 4.6 Identity & account — `/v1/auth`, `/v | `GET/PUT /v1/me/consents` | PARTIAL | AUTO_PASS |
+| API-10.10 | 4.6 Identity & account — `/v1/auth`, `/v | `POST /v1/me/deletion-requests` | PARTIAL | AUTO_PASS |
+| API-10.11 | 4.6 Identity & account — `/v1/auth`, `/v | `GET /v1/me/sessions`, `DELETE /v1/me/sessions/{id}` | BUILT | AUTO_PASS |
 | API-10.12 | 4.6 Identity & account — `/v1/auth`, `/v | `POST /v1/me/push-devices`, `DELETE /v1/me/push-devices/{id}` | - | NOT TRACKED |
 | API-20.1 | 4.7 Location & discovery — `/v1/search`, | `GET /v1/search` | - | NOT TRACKED |
 | API-20.2 | 4.7 Location & discovery — `/v1/search`, | `GET /v1/search/suggestions` | - | NOT TRACKED |
@@ -483,7 +483,7 @@ at the start of every session (tester SKILL.md, project rules).
 | EVT-01 | 5. Event catalog | `UserRegistered` | - | NOT TRACKED |
 | EVT-02 | 5. Event catalog | `RoleGranted` / `RoleRevoked` | - | NOT TRACKED |
 | EVT-03 | 5. Event catalog | `InvitationAccepted` | - | NOT TRACKED |
-| EVT-04 | 5. Event catalog | `AccountDeletionRequested` / `AccountClosed` | - | NOT TRACKED |
+| EVT-04 | 5. Event catalog | `AccountDeletionRequested` / `AccountClosed` | PARTIAL | AUTO_PASS |
 | EVT-05 | 5. Event catalog | `BusinessCreated` | - | NOT TRACKED |
 | EVT-06 | 5. Event catalog | `ClaimSubmitted` | - | NOT TRACKED |
 | EVT-07 | 5. Event catalog | `ClaimApproved` / `ClaimRejected` | - | NOT TRACKED |

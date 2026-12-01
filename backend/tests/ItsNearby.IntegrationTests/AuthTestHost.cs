@@ -82,6 +82,38 @@ internal sealed class AuthTestHost : IAsyncDisposable
         return Client.SendAsync(request);
     }
 
+    /// <summary>A request with the caller's access token, a JSON body and extra headers when given.</summary>
+    public Task<HttpResponseMessage> SendSignedInAsync(HttpMethod method, string path, string? accessToken,
+        object? body = null, IReadOnlyDictionary<string, string>? headers = null)
+    {
+        var request = new HttpRequestMessage(method, path);
+        if (accessToken is not null)
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        if (body is not null) request.Content = JsonContent.Create(body);
+        foreach (var (name, value) in headers ?? new Dictionary<string, string>())
+            request.Headers.Add(name, value);
+        return Client.SendAsync(request);
+    }
+
+    /// <summary>
+    /// API-10.6: confirms with a STEP_UP code sent to the account phone; returns the X-Step-Up-Token.
+    /// </summary>
+    public async Task<string> GrantStepUpAsync(string phone, string accessToken, string purpose)
+    {
+        var challenge = await SendSignedInAsync(HttpMethod.Post, "/v1/auth/otp/challenges", accessToken,
+            new { phone, purpose = "STEP_UP" });
+        Assert.Equal(HttpStatusCode.Accepted, challenge.StatusCode);
+        var challengeId = (await ReadJsonAsync(challenge)).GetProperty("challengeId").GetGuid();
+        var grant = await SendSignedInAsync(HttpMethod.Post, "/v1/auth/step-up", accessToken,
+            new { challengeId, code = LatestCodeFor(phone), purpose });
+        Assert.Equal(HttpStatusCode.OK, grant.StatusCode);
+        return (await ReadJsonAsync(grant)).GetProperty("stepUpToken").GetString()!;
+    }
+
+    public static string AccessTokenOf(JsonElement signedIn) => signedIn.GetProperty("accessToken").GetString()!;
+
+    public static string RefreshTokenOf(JsonElement signedIn) => signedIn.GetProperty("refreshToken").GetString()!;
+
     public static async Task<JsonElement> ReadJsonAsync(HttpResponseMessage response) =>
         await response.Content.ReadFromJsonAsync<JsonElement>();
 

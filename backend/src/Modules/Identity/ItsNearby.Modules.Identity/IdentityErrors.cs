@@ -30,6 +30,7 @@ public static class IdentityErrors
     public static readonly Error StepUpPhoneMismatch =
         new(ErrorCodes.Forbidden, "Confirmation codes go only to your account's phone.", 403);
     public static readonly Error SessionInvalid = new(ErrorCodes.Unauthenticated, "Please sign in again.", 401);
+    public static readonly Error SessionNotFound = new(ErrorCodes.NotFound, "Session not found.", 404);
     public static readonly Error AccountUnavailable = new(ErrorCodes.Forbidden, "This account can't sign in.", 403);
 
     public static Error Validation(string message) => new(ErrorCodes.ValidationFailed, message, 400);

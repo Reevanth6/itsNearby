@@ -30,6 +30,7 @@ TABLE_ID_ROW = re.compile(rf"^\|\s*\**({ID})\**(?:\s[^|]*)?\|(.*)$")
 # "- DB-01.1 OTP code: ..." (rule lists in 03)
 BULLET_ID_ROW = re.compile(rf"^-\s+\**({ID})\**\s+(.*)$")
 PASSING = {"AUTO_PASS", "MANUAL_PASS"}
+ID_COLUMNS = {"ID", "IDs", "Journey"}
 TEST_STATUSES = ["AUTO_PASS", "MANUAL_PASS", "FAIL", "RETEST", "NONE"]
 BUILD_STATUSES = ["NOT_BUILT", "PARTIAL", "BUILT", "FLAGGED_OFF"]
 
@@ -83,27 +84,42 @@ def read_requirements():
 
 
 def read_coverage():
-    """ID -> (build, test) from the coverage map rows that mention it (ranges expanded)."""
+    """
+    ID -> [(build, test), ...] for every coverage-map row that names it in its ID column ("ID", "IDs" or
+    "Journey"; ranges expanded). IDs mentioned in behaviour or notes text don't count: "guest scope arrives with
+    API-70.7" says nothing about API-70.7 being built.
+    """
     coverage = {}
+    id_column = None
     for line in COVERAGE_MAP.read_text(encoding="utf-8").splitlines():
-        if not line.startswith("|") or line.startswith("|---"):
+        if not line.startswith("|"):
+            id_column = None  # the next table starts with its own header
             continue
-        cells = [cell.strip() for cell in line.strip("|").split("|")]
+        if line.startswith("|---"):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if id_column is None:
+            id_column = next((i for i, cell in enumerate(cells) if cell in ID_COLUMNS), 0)
+            continue
         test = next((cell for cell in cells if cell in TEST_STATUSES), None)
         build = next((cell for cell in cells if cell in BUILD_STATUSES), None)
         if test is None:
             continue
-        for requirement_id in ids_in(line):
-            coverage.setdefault(requirement_id, (build, test))
+        for requirement_id in ids_in(cells[id_column]):
+            coverage.setdefault(requirement_id, []).append((build, test))
     return coverage
 
 
 def status_of(requirement_id, coverage):
     """
     Coverage of exactly this ID. A parent row does not vouch for a sub-requirement (ID-02 sign-in says nothing
-    about ID-02.0 consents): map rows name sub-IDs explicitly, or use a range (ID-02.1..02.2).
+    about ID-02.0 consents): map rows name sub-IDs explicitly, or use a range (ID-02.1..02.2). When several rows
+    name the ID, the worst one counts: it passes only when every row naming it passes.
     """
-    return coverage.get(requirement_id, (None, None))
+    rows = coverage.get(requirement_id)
+    if not rows:
+        return None, None
+    return next((row for row in rows if row[1] not in PASSING), rows[0])
 
 
 def summary(requirements, coverage):

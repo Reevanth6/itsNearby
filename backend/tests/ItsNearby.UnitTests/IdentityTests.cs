@@ -1,3 +1,4 @@
+using System.Text;
 using ItsNearby.Modules.Identity;
 using ItsNearby.Modules.Identity.Contracts;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -245,7 +246,69 @@ public sealed class IdentityTests
         Assert.Equal(5, new StepUpOptions().GrantMinutes);
         var error = Assert.Throws<InvalidOperationException>(new StepUpOptions { GrantMinutes = 0 }.EnsureValid);
         Assert.Contains("Identity:StepUp:GrantMinutes", error.Message);
-        Assert.Equal(5, StepUpPurposes.All.Distinct().Count()); // V1 only
+        Assert.Equal(6, StepUpPurposes.All.Distinct().Count()); // V1 only
+        // API-10.10: each request kind has its own purpose, so one confirmation can't be reused for the other.
+        Assert.All(DeletionKinds.StepUpPurposeByKind.Values, purpose => Assert.Contains(purpose, StepUpPurposes.All));
+        Assert.Equal(2, DeletionKinds.StepUpPurposeByKind.Values.Distinct().Count());
+    }
+
+    [Theory]
+    [InlineData(0x0041, true)] // A
+    [InlineData(0x0C95, true)] // ಕ Kannada KA
+    [InlineData(0x200C, true)] // zero-width non-joiner (Kannada spelling)
+    [InlineData(0x200D, true)] // zero-width joiner (Kannada spelling)
+    [InlineData(0x1F600, true)] // an emoji above U+FFFF is visible text
+    [InlineData(0x0007, false)] // control
+    [InlineData(0x2028, false)] // line separator
+    [InlineData(0x2029, false)] // paragraph separator
+    [InlineData(0x202E, false)] // right-to-left override
+    [InlineData(0x200B, false)] // zero-width space
+    [InlineData(0xE0041, false)] // tag character above U+FFFF ("ASCII smuggling")
+    [InlineData(0x034F, false)] // combining grapheme joiner
+    [InlineData(0x115F, false)] // Hangul choseong filler
+    [InlineData(0x2800, false)] // braille pattern blank
+    [InlineData(0x3164, false)] // Hangul filler: looks empty, survives Trim()
+    [InlineData(0xFE00, false)] // variation selector 1
+    [InlineData(0xFE0F, true)] // variation selector 16: emoji presentation
+    [InlineData(0xFFA0, false)] // halfwidth Hangul filler
+    [InlineData(0xE0100, false)] // variation selectors supplement
+    [InlineData(0xE0080, false)] // unassigned, default ignorable: renders as nothing
+    [InlineData(0x17B4, false)] // Khmer inherent vowel
+    public void Display_names_refuse_characters_that_hide_or_reshape_text(int codePoint, bool isAllowed)
+    {
+        // Security review S-3; D013 for the joiners.
+        Assert.Equal(isAllowed, MeService.IsAllowedInName(new Rune(codePoint)));
+    }
+
+    [Fact]
+    public void Terms_and_18_plus_follow_the_terms_version_and_every_other_consent_the_privacy_notice()
+    {
+        // LEG-02, LEG-04: a new Terms version asks for 18+ again; a new Privacy Notice asks for every purpose.
+        var privacy = new PrivacyOptions { TermsVersion = "terms-2", PrivacyVersion = "privacy-7" };
+
+        Assert.Equal("terms-2", privacy.CurrentVersionOf(ConsentTypes.Terms));
+        Assert.Equal("terms-2", privacy.CurrentVersionOf(ConsentTypes.Age18Plus));
+        Assert.Equal("privacy-7", privacy.CurrentVersionOf(ConsentTypes.Privacy));
+        Assert.Equal("privacy-7", privacy.CurrentVersionOf("ALERTS_WHATSAPP"));
+        Assert.Equal(30, privacy.RequestDueDays); // ID-05.1, OD-11 provisional
+        privacy.EnsureValid();
+    }
+
+    [Theory]
+    [InlineData("", "v1", 30)]
+    [InlineData(" v1", "v1", 30)]
+    [InlineData("v1", "a-policy-version-name-over-32-chars", 30)]
+    [InlineData("v1", "v1", 0)]
+    public void Unusable_privacy_settings_stop_startup(string termsVersion, string privacyVersion, int dueDays)
+    {
+        var options = new PrivacyOptions
+        {
+            TermsVersion = termsVersion, PrivacyVersion = privacyVersion, RequestDueDays = dueDays
+        };
+
+        var error = Assert.Throws<InvalidOperationException>(options.EnsureValid);
+
+        Assert.StartsWith("Identity:Privacy:", error.Message);
     }
 
     [Fact]

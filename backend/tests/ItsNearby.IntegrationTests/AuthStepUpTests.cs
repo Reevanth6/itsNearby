@@ -54,7 +54,8 @@ public sealed class AuthStepUpTests(PostgresFixture database)
         await using var host = new AuthTestHost(database);
         var (phone, signedIn) = await SignInAsync(host);
         var token = await GrantAsync(host, phone, signedIn);
-        Assert.Equal(HttpStatusCode.NoContent, (await host.LogoutAsync(AccessTokenOf(signedIn), null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await host.LogoutAsync(AuthTestHost.AccessTokenOf(signedIn), null)).StatusCode);
 
         Assert.False(await ConsumeAsync(host, signedIn, Purpose, token));
     }
@@ -122,7 +123,8 @@ public sealed class AuthStepUpTests(PostgresFixture database)
         await using var host = new AuthTestHost(database);
         var (phone, signedIn) = await SignInAsync(host);
         var challengeId = await StartStepUpAsync(host, signedIn, phone);
-        Assert.Equal(HttpStatusCode.NoContent, (await host.LogoutAsync(AccessTokenOf(signedIn), null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await host.LogoutAsync(AuthTestHost.AccessTokenOf(signedIn), null)).StatusCode);
 
         var newChallenge = await RequestStepUpChallengeAsync(host, signedIn, phone);
         var grant = await StepUpAsync(host, signedIn, challengeId, host.LatestCodeFor(phone), Purpose);
@@ -272,16 +274,14 @@ public sealed class AuthStepUpTests(PostgresFixture database)
         object body)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body) };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", AccessTokenOf(signedIn));
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", AuthTestHost.AccessTokenOf(signedIn));
         return host.Client.SendAsync(request);
     }
-
-    private static string AccessTokenOf(JsonElement signedIn) => signedIn.GetProperty("accessToken").GetString()!;
 
     /// <summary>The caller as the API sees it, read from the access token's claims.</summary>
     private static SignedInSession SessionOf(JsonElement signedIn)
     {
-        var token = new Microsoft.IdentityModel.JsonWebTokens.JsonWebToken(AccessTokenOf(signedIn));
+        var token = new Microsoft.IdentityModel.JsonWebTokens.JsonWebToken(AuthTestHost.AccessTokenOf(signedIn));
         var sessionId = token.GetClaim(IdentityClaims.SessionId).Value;
         return new SignedInSession(Guid.Parse(token.Subject), Guid.Parse(sessionId));
     }
