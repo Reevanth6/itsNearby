@@ -1,9 +1,9 @@
 using System.Globalization;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Identity;
 using ItsNearby.SharedKernel;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using ItsNearby.Modules.Identity;
 
 namespace ItsNearby.UnitTests;
 
@@ -108,11 +108,11 @@ public sealed class RetentionOptionsTests
 
     [Theory]
     [MemberData(nameof(UnusableSchedules))]
-    public void Unusable_schedules_are_refused(string reason, string type, double minutes)
+    public void Unusable_schedules_are_refused(string reason, string type, double intervalMinutes)
     {
         // ARC-04.8: a schedule without a handler queues jobs forever; sub-minute windows collide in the dedup key;
         // a window longer than job retention could run again once its finished job is purged.
-        var job = new RecurringJob(type, TimeSpan.FromMinutes(minutes));
+        var job = new RecurringJob(type, TimeSpan.FromMinutes(intervalMinutes));
 
         var error = Assert.Throws<InvalidOperationException>(() =>
             RecurringJob.EnsureValid([job], new HashSet<string> { "test.handled" }, TimeSpan.FromDays(7)));

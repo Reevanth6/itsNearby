@@ -21,7 +21,7 @@ public sealed class OtpLimits(IClock clock, OtpOptions options)
 
     /// <summary>
     /// The longest look-back of the send limits: OTP retention must keep at least this much (T-01). The DEC-005 pause
-    /// has no window; the hourly purge bounds it to this as well.
+    /// has no window: older failures still count until the hourly purge removes them (see the DEC-005 edge note).
     /// </summary>
     internal static readonly TimeSpan LongestLookback = Day;
 

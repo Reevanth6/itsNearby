@@ -157,9 +157,9 @@ public sealed class RetentionTests(PostgresFixture database)
     }
 
     [Fact]
-    public async Task The_real_worker_registrations_start_the_scheduler()
+    public async Task Every_registered_schedule_has_a_handler_when_the_scheduler_is_built()
     {
-        // Composition: every schedule Identity and the platform register has its handler, as the worker builds them.
+        // ARC-04.8 composition: Identity's and the platform's job registrations, as the worker uses them.
         var services = new ServiceCollection();
         services.AddSingleton(database.DataSource).AddSingleton<IClock>(_clock)
             .AddSingleton<IIdGenerator, UuidV7Generator>().AddSingleton<JobScheduler>().AddLogging();
@@ -169,10 +169,10 @@ public sealed class RetentionTests(PostgresFixture database)
         services.AddSingleton<RecurringJobScheduler>();
         await using var provider = services.BuildServiceProvider();
 
-        var scheduler = provider.GetRequiredService<RecurringJobScheduler>();
+        provider.GetRequiredService<RecurringJobScheduler>(); // throws if a schedule has no handler
 
-        Assert.NotNull(scheduler);
-        Assert.Equal(2, provider.GetServices<RecurringJob>().Count());
+        Assert.Equivalent(new[] { IdentityRetentionCleanup.Schedule, PlatformRetentionCleanup.Schedule },
+            provider.GetServices<RecurringJob>());
     }
 
     [Fact]

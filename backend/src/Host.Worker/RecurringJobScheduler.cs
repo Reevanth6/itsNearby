@@ -14,7 +14,7 @@ public sealed class RecurringJobScheduler(NpgsqlDataSource dataSource, IEnumerab
     IEnumerable<IJobHandler> handlers, PlatformRetentionOptions retention, JobScheduler jobs, IClock clock,
     ILogger<RecurringJobScheduler> logger) : BackgroundService
 {
-    private readonly RecurringJob[] _schedules = Validated(schedules, handlers, retention);
+    private readonly RecurringJob[] _schedules = ValidateSchedules(schedules, handlers, retention);
 
     /// <summary>How often each replica checks; windows are much longer, so a check every 30 s is plenty.</summary>
     internal TimeSpan CheckInterval { get; init; } = TimeSpan.FromSeconds(30);
@@ -58,13 +58,13 @@ public sealed class RecurringJobScheduler(NpgsqlDataSource dataSource, IEnumerab
         await transaction.CommitAsync(ct);
     }
 
-    private static RecurringJob[] Validated(IEnumerable<RecurringJob> schedules, IEnumerable<IJobHandler> handlers,
-        PlatformRetentionOptions retention)
+    private static RecurringJob[] ValidateSchedules(IEnumerable<RecurringJob> schedules,
+        IEnumerable<IJobHandler> handlers, PlatformRetentionOptions retention)
     {
-        var all = schedules.ToArray();
-        RecurringJob.EnsureValid(all, handlers.Select(handler => handler.JobType).ToHashSet(),
+        var checkedSchedules = schedules.ToArray();
+        RecurringJob.EnsureValid(checkedSchedules, handlers.Select(handler => handler.JobType).ToHashSet(),
             retention.ShortestJobRetention);
-        return all;
+        return checkedSchedules;
     }
 
     private async Task WaitForNextCheckAsync(CancellationToken stoppingToken)
