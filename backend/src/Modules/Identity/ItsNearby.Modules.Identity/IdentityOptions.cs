@@ -132,13 +132,15 @@ public sealed class PrivacyOptions
 /// </summary>
 public sealed class DataExportOptions
 {
+    public const string Section = PrivacyOptions.Section;
+
     public int ExportDownloadDays { get; set; } = 7;
 
     public void EnsureValid()
     {
         if (ExportDownloadDays <= 0)
             throw new InvalidOperationException(
-                $"{PrivacyOptions.Section}:ExportDownloadDays must be greater than 0.");
+                $"{Section}:ExportDownloadDays must be greater than 0.");
     }
 }
 

@@ -281,14 +281,22 @@ public sealed class IdentityTests
     }
 
     [Fact]
-    public void A_data_export_stays_downloadable_for_7_days_and_never_for_none()
+    public void A_data_export_stays_downloadable_for_7_days_by_default()
     {
         // DEC-008
-        Assert.Equal(7, new DataExportOptions().ExportDownloadDays);
-        new DataExportOptions().EnsureValid();
+        var options = new DataExportOptions();
 
-        var error = Assert.Throws<InvalidOperationException>(
-            new DataExportOptions { ExportDownloadDays = 0 }.EnsureValid);
+        options.EnsureValid();
+
+        Assert.Equal(7, options.ExportDownloadDays);
+    }
+
+    [Fact]
+    public void An_export_download_window_of_zero_days_stops_startup()
+    {
+        var options = new DataExportOptions { ExportDownloadDays = 0 };
+
+        var error = Assert.Throws<InvalidOperationException>(options.EnsureValid);
 
         Assert.Equal("Identity:Privacy:ExportDownloadDays must be greater than 0.", error.Message);
     }
