@@ -26,6 +26,33 @@ public sealed class AuthChallengeTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task Registered_and_unregistered_phones_get_the_same_challenge_answer()
+    {
+        // AC-ID-02.e, ID-02.4: the challenge must not reveal whether a phone has an account.
+        await using var host = new AuthTestHost(database);
+        var registeredPhone = AuthTestHost.NewPhone();
+        await host.SignInAsync(registeredPhone);
+        // If DB-01.1's 30 s gap is extended to new challenges (open, ST-086), the recent sign-in
+        // mustn't be what makes the answers differ.
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        var unregisteredPhone = AuthTestHost.NewPhone();
+
+        var registered = await host.RequestChallengeAsync(registeredPhone);
+        var unregistered = await host.RequestChallengeAsync(unregisteredPhone);
+
+        Assert.Equal(HttpStatusCode.Accepted, registered.StatusCode);
+        Assert.Equal(registered.StatusCode, unregistered.StatusCode);
+        var registeredBody = await AuthTestHost.ReadJsonAsync(registered);
+        var unregisteredBody = await AuthTestHost.ReadJsonAsync(unregistered);
+        Assert.Equal(registeredBody.EnumerateObject().Select(property => (property.Name, property.Value.ValueKind)),
+            unregisteredBody.EnumerateObject().Select(property => (property.Name, property.Value.ValueKind)));
+        Assert.Equal(registeredBody.GetProperty("expiresAt").GetDateTimeOffset(),
+            unregisteredBody.GetProperty("expiresAt").GetDateTimeOffset());
+        Assert.Equal(registeredBody.GetProperty("resendAvailableAt").GetDateTimeOffset(),
+            unregisteredBody.GetProperty("resendAvailableAt").GetDateTimeOffset());
+    }
+
+    [Fact]
     public async Task The_code_is_stored_only_as_a_keyed_hash()
     {
         // 03 §3.1: code_hash = HMAC-SHA256(code, pepper); the code itself never reaches the database.
@@ -85,7 +112,7 @@ public sealed class AuthChallengeTests(PostgresFixture database)
     [Fact]
     public async Task A_phone_gets_at_most_5_challenges_an_hour()
     {
-        // DB-01.1 per phone ≤ 5/hour
+        // DB-01.1 per phone ≤ 5/hour; AC-ID-02.d: the 6th in the hour is 429 with Retry-After
         await using var host = new AuthTestHost(database);
         var phone = AuthTestHost.NewPhone();
         for (var request = 0; request < 5; request++)
