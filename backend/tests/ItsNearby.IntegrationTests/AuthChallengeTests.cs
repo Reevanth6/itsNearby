@@ -26,6 +26,31 @@ public sealed class AuthChallengeTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task Registered_and_unregistered_phones_get_the_same_challenge_answer()
+    {
+        // AC-ID-02.e, ID-02.4: the challenge must not reveal whether a phone has an account.
+        await using var host = new AuthTestHost(database);
+        var registeredPhone = AuthTestHost.NewPhone();
+        await host.SignInAsync(registeredPhone);
+        host.Clock.Advance(TimeSpan.FromMinutes(1)); // past the resend interval of the sign-in challenge
+        var unregisteredPhone = AuthTestHost.NewPhone();
+
+        var registered = await host.RequestChallengeAsync(registeredPhone, deviceId: "device-registered");
+        var unregistered = await host.RequestChallengeAsync(unregisteredPhone, deviceId: "device-unregistered");
+
+        Assert.Equal(HttpStatusCode.Accepted, registered.StatusCode);
+        Assert.Equal(registered.StatusCode, unregistered.StatusCode);
+        var registeredBody = await AuthTestHost.ReadJsonAsync(registered);
+        var unregisteredBody = await AuthTestHost.ReadJsonAsync(unregistered);
+        Assert.Equal(registeredBody.EnumerateObject().Select(property => (property.Name, property.Value.ValueKind)),
+            unregisteredBody.EnumerateObject().Select(property => (property.Name, property.Value.ValueKind)));
+        Assert.Equal(registeredBody.GetProperty("expiresAt").GetDateTimeOffset(),
+            unregisteredBody.GetProperty("expiresAt").GetDateTimeOffset());
+        Assert.Equal(registeredBody.GetProperty("resendAvailableAt").GetDateTimeOffset(),
+            unregisteredBody.GetProperty("resendAvailableAt").GetDateTimeOffset());
+    }
+
+    [Fact]
     public async Task The_code_is_stored_only_as_a_keyed_hash()
     {
         // 03 §3.1: code_hash = HMAC-SHA256(code, pepper); the code itself never reaches the database.

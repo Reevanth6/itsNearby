@@ -4,7 +4,7 @@ Every requirement ID defined in `ReqSec/0*.md`, with its status in the coverage 
 `python Skill/tester/scripts/requirements_trace.py --inventory`; do not edit by hand. The tester re-runs it
 at the start of every session (tester SKILL.md, project rules).
 
-**620 requirements; 98 tracked in the coverage map; 49 passing.**
+**620 requirements; 103 tracked in the coverage map; 54 passing.**
 
 
 ## ReqSec/00
@@ -76,15 +76,15 @@ at the start of every session (tester SKILL.md, project rules).
 | ID-05.1 | 1.1 Requirements | Deletion request: user confirms with fresh OTP; state `Requested → Processing → Completed`. Within PROVISIONAL… | PARTIAL | AUTO_PASS |
 | ID-05.2 | 1.1 Requirements | If the user is sole Owner of a verified business, deletion is allowed (D036): roles revoked, business becomes … | NOT_BUILT | NONE |
 | ID-05.3 | 1.1 Requirements | Data export of own data (P1). | PARTIAL | AUTO_PASS |
-| AC-ID-02.a | 1.2 OTP rules | Given a challenge, when the correct code is submitted after 5 min, then `OTP_EXPIRED` and no session. | - | NOT TRACKED |
-| AC-ID-02.b | 1.2 OTP rules | Given a consumed challenge, when the same code is resubmitted, then `OTP_INVALID`. | - | NOT TRACKED |
-| AC-ID-02.c | 1.2 OTP rules | Given 5 wrong codes, when a 6th (even correct) is submitted, then `OTP_LOCKED`. | - | NOT TRACKED |
-| AC-ID-02.d | 1.2 OTP rules | Given 6 challenge requests in 1 hour for one phone, then the 6th returns `429` with `Retry-After`. | - | NOT TRACKED |
-| AC-ID-02.e | 1.2 OTP rules | Given an unregistered and a registered phone, when challenges are requested, then responses are byte-for-byte … | - | NOT TRACKED |
+| AC-ID-02.a | 1.2 OTP rules | Given a challenge, when the correct code is submitted after 5 min, then `OTP_EXPIRED` and no session. | BUILT | AUTO_PASS |
+| AC-ID-02.b | 1.2 OTP rules | Given a consumed challenge, when the same code is resubmitted, then `OTP_INVALID`. | BUILT | AUTO_PASS |
+| AC-ID-02.c | 1.2 OTP rules | Given 5 wrong codes, when a 6th (even correct) is submitted, then `OTP_LOCKED`. | BUILT | AUTO_PASS |
+| AC-ID-02.d | 1.2 OTP rules | Given 6 challenge requests in 1 hour for one phone, then the 6th returns `429` with `Retry-After`. | BUILT | AUTO_PASS |
+| AC-ID-02.e | 1.2 OTP rules | Given an unregistered and a registered phone, when challenges are requested, then responses are byte-for-byte … | BUILT | AUTO_PASS |
 | AC-ID-03.a | 1.5 RBAC permission matrix | Given staff assigned to branch A, when `PUT /v1/provider/branches/{B}/hours`, then `403` regardless of UI stat… | - | NOT TRACKED |
 | AC-ID-03.b | 1.5 RBAC permission matrix | Given a Catalog Editor, when calling `PATCH /v1/branches/{id}` to change public phone, then `403`. | - | NOT TRACKED |
 | AC-ID-04.a | 1.5 RBAC permission matrix | Given a Branch Manager with `staff.manage`, when inviting someone as Owner, then `403 PRIVILEGE_ESCALATION`. | - | NOT TRACKED |
-| AC-ID-05.a | 1.5 RBAC permission matrix | Given a deletion request, when processed, then the user's phone, name, saved locations, history, alerts are de… | BUILT | AUTO_PASS |
+| AC-ID-05.a | 1.5 RBAC permission matrix | Given a deletion request, when processed, then the user's phone, name, saved locations, history, alerts are de… | PARTIAL | AUTO_PASS |
 | LOC-01 | 2. Location (LOC) | Location sources: device GPS (explicit permission, foreground only), manual area/locality search, saved Home/W… | - | NOT TRACKED |
 | LOC-01.1 | 2. Location (LOC) | App MUST request location permission only on user action ("Use my location"), never at cold start without cont… | NOT_BUILT | NONE |
 | LOC-01.2 | 2. Location (LOC) | No background location (`ACCESS_BACKGROUND_LOCATION`/"Always" MUST NOT be requested). | NOT_BUILT | NONE |
@@ -333,7 +333,7 @@ at the start of every session (tester SKILL.md, project rules).
 | DB-01.1 | 3.1 Identity & Access (`identity`) — ID- | OTP code: 6 numeric digits; TTL **Build default (provisional)** 5 min; max 5 verify attempts per challenge; ma… | BUILT | AUTO_PASS |
 | DB-01.2 | 3.1 Identity & Access (`identity`) — ID- | Access token TTL **Build default (provisional)** 30 min; refresh 60 days sliding; refresh rotation per use; re… | BUILT | AUTO_PASS |
 | DB-01.3 | 3.1 Identity & Access (`identity`) — ID- | Invitation TTL **Build default (provisional)** 7 days. | - | NOT TRACKED |
-| DB-01.4 | 3.1 Identity & Access (`identity`) — ID- | Deleting a user anonymises: phone replaced by `anon:<uuid>`-hash marker, display name nulled, status `ANONYMIS… | BUILT | AUTO_PASS |
+| DB-01.4 | 3.1 Identity & Access (`identity`) — ID- | Deleting a user anonymises: phone replaced by `anon:<uuid>`-hash marker, display name nulled, status `ANONYMIS… | PARTIAL | AUTO_PASS |
 | DB-02.1 | 3.2 Provider registry (`provider`) — PRO | (LOC-05, D008) `branch_private_addresses` is accessible only to the `provider_private` DB role used by the Pro… | - | NOT TRACKED |
 | DB-02.2 | 3.2 Provider registry (`provider`) — PRO | For `RADIUS` service areas the `center_generalized` MUST be snapped: **Build default (provisional)** to the ce… | - | NOT TRACKED |
 | DB-02.3 | 3.2 Provider registry (`provider`) — PRO | Coverage MUST be within the Bengaluru service boundary (`taxonomy.service_regions` code `BLR`) — partial overl… | - | NOT TRACKED |
