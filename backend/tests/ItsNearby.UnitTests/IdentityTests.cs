@@ -281,6 +281,27 @@ public sealed class IdentityTests
     }
 
     [Fact]
+    public void A_data_export_stays_downloadable_for_7_days_by_default()
+    {
+        // DEC-008
+        var options = new DataExportOptions();
+
+        options.EnsureValid();
+
+        Assert.Equal(7, options.ExportDownloadDays);
+    }
+
+    [Fact]
+    public void An_export_download_window_of_zero_days_stops_startup()
+    {
+        var options = new DataExportOptions { ExportDownloadDays = 0 };
+
+        var error = Assert.Throws<InvalidOperationException>(options.EnsureValid);
+
+        Assert.Equal("Identity:Privacy:ExportDownloadDays must be greater than 0.", error.Message);
+    }
+
+    [Fact]
     public void Terms_and_18_plus_follow_the_terms_version_and_every_other_consent_the_privacy_notice()
     {
         // LEG-02, LEG-04: a new Terms version asks for 18+ again; a new Privacy Notice asks for every purpose.

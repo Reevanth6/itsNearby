@@ -29,10 +29,32 @@ public static class OtpChannels
     public static readonly string[] All = [Sms, WhatsApp];
 }
 
-/// <summary>identity.users.status values used by sign-in (03 §3.1).</summary>
+/// <summary>identity.users.status values in use (03 §3.1).</summary>
 public static class UserStatus
 {
     public const string Active = "ACTIVE";
+
+    /// <summary>DB-01.4: a deleted account; the phone is an `anon:` marker and the row is no longer a login.</summary>
+    public const string Anonymised = "ANONYMISED";
+}
+
+/// <summary>identity.deletion_requests.status values (03 §3.1).</summary>
+public static class DeletionStatuses
+{
+    public const string Requested = "REQUESTED";
+    public const string Blocked = "BLOCKED";
+    public const string Processing = "PROCESSING";
+    public const string Completed = "COMPLETED";
+    public const string Cancelled = "CANCELLED";
+
+    /// <summary>Open requests, as ux_deletion_open defines them.</summary>
+    public static readonly string[] Open = [Requested, Blocked, Processing];
+
+    /// <summary>
+    /// Stored in blocked_reason when a request is cancelled because the account was deleted first (ST-015; the
+    /// column also holding cancel reasons is listed for ST-086).
+    /// </summary>
+    public const string AccountDeletedReason = "ACCOUNT_DELETED";
 }
 
 /// <summary>identity.sessions.client_type values (03 §3.1).</summary>

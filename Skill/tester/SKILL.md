@@ -116,8 +116,8 @@ Don't assume. Ask the **product-owner** skill with the exact scenario. Record th
 
 The tester validates **every requirement ID in `ReqSec/0*.md`**, not just the ones a story happened to mention.
 
-1. **Inventory.** `references/requirements-inventory.md` lists every requirement ID defined in ReqSec (table rows
-   and rule bullets, 600+), with its build and test status from the coverage map. It is generated: never edit it.
+1. **Inventory.** `references/requirements-inventory.md` lists every requirement ID defined in ReqSec (table rows,
+   rule bullets and `AC-…:` acceptance criteria, 620+), with its build and test status from the coverage map. It is generated: never edit it.
    - Regenerate it at the start of every session: `python Skill/tester/scripts/requirements_trace.py --inventory`.
    - The summary line (defined / tracked / passing) goes into the session report, so progress is visible.
 2. **Exact IDs.** A coverage-map row vouches only for the IDs it names. A parent row (`ID-02`) does not cover its

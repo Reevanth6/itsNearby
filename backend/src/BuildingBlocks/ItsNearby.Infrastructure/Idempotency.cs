@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.Extensions.Options;
+using Npgsql;
 
 namespace ItsNearby.Infrastructure;
 
@@ -33,6 +34,18 @@ public static class Idempotency
     public const int MinimumKeyLength = 8;
     public const int MaximumKeyLength = 128;
     public static readonly TimeSpan ReplayWindow = TimeSpan.FromHours(24);
+
+    /// <summary>The stored scope of a signed-in user's keys (03 §3.12: the user id).</summary>
+    internal static string UserScope(string userId) => userId;
+
+    /// <summary>
+    /// Deletes every stored answer of a user, inside the caller's transaction (account deletion, DB-01.4). The
+    /// scope format stays owned here.
+    /// </summary>
+    public static Task DeleteForUserAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid userId,
+        CancellationToken ct) =>
+        connection.ExecuteAsync(new CommandDefinition("DELETE FROM platform.idempotency_keys WHERE scope = @scope",
+            new { scope = UserScope(userId.ToString()) }, transaction, cancellationToken: ct));
 
     /// <summary>Marks an endpoint "Idem" (API-03.1).</summary>
     public static RouteHandlerBuilder RequireIdempotencyKey(this RouteHandlerBuilder endpoint) =>
@@ -63,9 +76,9 @@ internal sealed class IdempotencyFilter(IDbConnectionFactory database, IClock cl
                 $"{Idempotency.KeyHeader} is required ({Idempotency.MinimumKeyLength}–"
                 + $"{Idempotency.MaximumKeyLength} characters).", 400));
 
-        var scope = context.User.FindFirst(UserClaim)?.Value
+        var scope = Idempotency.UserScope(context.User.FindFirst(UserClaim)?.Value
             ?? throw new InvalidOperationException(
-                "Idempotent endpoints are signed-in only until the guest scope of API-03.2 is built.");
+                "Idempotent endpoints are signed-in only until the guest scope of API-03.2 is built."));
         var entry = new IdempotencyEntry(scope, key, context.Request.Method, context.Request.Path,
             await RequestHashAsync(context));
         var reservation = await ReserveKeyAsync(entry, context.RequestAborted);

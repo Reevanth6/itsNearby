@@ -37,6 +37,10 @@ public static class IdentityErrors
         new(ErrorCodes.Forbidden, "Confirmation codes go only to your account's phone.", 403);
     public static readonly Error SessionInvalid = new(ErrorCodes.Unauthenticated, "Please sign in again.", 401);
     public static readonly Error SessionNotFound = new(ErrorCodes.NotFound, "Session not found.", 404);
+    public static readonly Error ExportNotFound = new(ErrorCodes.NotFound, "Export not found.", 404);
+    /// <summary>DEC-008: the worker prepares the file within minutes; the app retries.</summary>
+    public static readonly Error ExportNotReady =
+        new(ErrorCodes.Conflict, "Your export is still being prepared. Try again in a few minutes.", 409);
     public static readonly Error AccountUnavailable = new(ErrorCodes.Forbidden, "This account can't sign in.", 403);
 
     public static Error Validation(string message) => new(ErrorCodes.ValidationFailed, message, 400);

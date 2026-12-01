@@ -126,6 +126,24 @@ public sealed class PrivacyOptions
     }
 }
 
+/// <summary>
+/// DEC-008: how long the owner can download a data export before it is deleted (same "Identity:Privacy" section).
+/// Its own type, so the worker holds only settings it has fully checked: its jobs never read the policy versions.
+/// </summary>
+public sealed class DataExportOptions
+{
+    public const string Section = PrivacyOptions.Section;
+
+    public int ExportDownloadDays { get; set; } = 7;
+
+    public void EnsureValid()
+    {
+        if (ExportDownloadDays <= 0)
+            throw new InvalidOperationException(
+                $"{Section}:ExportDownloadDays must be greater than 0.");
+    }
+}
+
 /// <summary>Server-side secret mixed into OTP and IP hashes (03 §3.1: HMAC-SHA256 with a server pepper).</summary>
 public sealed class SecurityOptions
 {

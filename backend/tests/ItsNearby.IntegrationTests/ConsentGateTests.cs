@@ -141,7 +141,8 @@ public sealed class ConsentGateTests(PostgresFixture database)
 
         Assert.Equal(
         [
-            "DELETE /v1/me/sessions/{id:guid}", "GET /v1/me/", "GET /v1/me/consents", "GET /v1/me/sessions",
+            "DELETE /v1/me/sessions/{id:guid}", "GET /v1/me/", "GET /v1/me/consents",
+            "GET /v1/me/data-exports/{id:guid}", "GET /v1/me/sessions",
             "PATCH /v1/me/", "POST /v1/auth/logout", "POST /v1/auth/step-up", "POST /v1/me/deletion-requests",
             "PUT /v1/me/consents"
         ], notGated.Order());

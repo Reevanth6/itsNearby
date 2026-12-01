@@ -53,6 +53,18 @@ public sealed class IdentityModule : IModule
         AddVerifyRateLimit(services, otpOptions);
     }
 
+    /// <summary>
+    /// The worker's part of Identity (ARC-04.6 jobs): carrying out deletion and export requests (ST-015, DEC-008).
+    /// The worker registers the clock, ids and JobScheduler itself.
+    /// </summary>
+    public static void RegisterJobs(IServiceCollection services, IConfiguration configuration)
+    {
+        var exportOptions = Bind<DataExportOptions>(configuration, DataExportOptions.Section);
+        exportOptions.EnsureValid();
+        services.AddSingleton(exportOptions);
+        services.AddSingleton<IJobHandler, DeletionRequestProcessor>().AddSingleton<IJobHandler, DataExportCleanup>();
+    }
+
     public void MapEndpoints(IEndpointRouteBuilder app)
     {
         AuthEndpoints.Map(app);
