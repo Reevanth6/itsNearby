@@ -32,7 +32,8 @@ public sealed class AuthChallengeTests(PostgresFixture database)
         await using var host = new AuthTestHost(database);
         var registeredPhone = AuthTestHost.NewPhone();
         await host.SignInAsync(registeredPhone);
-        // So a send gap between challenges (DB-01.1 "min 30 s between sends") can't be what makes the answers differ.
+        // If DB-01.1's 30 s gap is extended to new challenges (open, ST-086), the recent sign-in
+        // mustn't be what makes the answers differ.
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         var unregisteredPhone = AuthTestHost.NewPhone();
 

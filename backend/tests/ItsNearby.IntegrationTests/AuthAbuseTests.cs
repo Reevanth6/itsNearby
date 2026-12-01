@@ -36,6 +36,8 @@ public sealed class AuthAbuseTests(PostgresFixture database)
         var limited = await host.RequestChallengeAsync(phone);
 
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        // The hour runs from the first send (T0); resends count toward it, and this refusal comes at T0 + 90 s.
+        Assert.Equal(3600 - 90, AuthTestHost.RetryAfterSecondsOf(limited));
     }
 
     [Fact]
