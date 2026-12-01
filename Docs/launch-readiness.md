@@ -4,7 +4,7 @@
 Source checklist: `ReqSec/05 §11` (V1) plus the legal items in `ReqSec/05 §4.1`. Keep both in sync.
 
 Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` (with evidence link) · `BLOCKED`
-Overall status: **NOT READY** (0 / 22 done). Last reviewed: 2026-11-27.
+Overall status: **NOT READY** (0 / 23 done). Last reviewed: 2026-12-01 (B4 added, DEC-007).
 
 ## A. Product and quality
 
@@ -26,6 +26,7 @@ Overall status: **NOT READY** (0 / 22 done). Last reviewed: 2026-11-27.
 | B1 | No open critical/high exploitable security issues; pen test complete | Security & Privacy | NOT_STARTED | |
 | B2 | Privacy crawler: zero private addresses/coords in public endpoints, notifications, exports, logs | Security & Privacy | NOT_STARTED | |
 | B3 | BOLA/IDOR matrix and OTP abuse tests green in CI | Security & Privacy | NOT_STARTED | |
+| B4 | Data-principal rights: account deletion and data export requests completed within the SLA (ID-05.1, ID-05.3, AC-ID-05.a; 30 days, OD-11), with evidence (DEC-007, ST-015) | Security & Privacy + Developer | NOT_STARTED | |
 
 ## C. Legal (LEG-01..05)
 

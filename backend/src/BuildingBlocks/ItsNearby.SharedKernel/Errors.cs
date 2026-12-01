@@ -8,6 +8,8 @@ public static class ErrorCodes
     public const string Unauthenticated = "unauthenticated";
     public const string Forbidden = "forbidden";
     public const string StepUpRequired = "step_up_required";
+    /// <summary>DEC-006: signed in, but TERMS, PRIVACY or AGE_18_PLUS is missing for the current version.</summary>
+    public const string ConsentRequired = "consent_required";
     public const string OwnershipNotVerified = "ownership_not_verified";
     public const string NotFound = "not_found";
     public const string FeatureDisabled = "feature_disabled";

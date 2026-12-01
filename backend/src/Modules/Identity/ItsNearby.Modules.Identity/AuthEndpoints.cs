@@ -59,14 +59,14 @@ public static class AuthEndpoints
                 await sessions.LogoutAsync(caller.UserId, caller.SessionId, body.Value.AllDevices ?? false, ct);
                 return Results.NoContent();
             })
-            .WithName("Logout").Produces(StatusCodes.Status204NoContent)
+            .WithName("Logout").AllowBeforeConsents().Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status401Unauthorized);
 
         // API-10.6 (signed-in only). Code checks are limited per IP like sign-in (03 §4.3).
         auth.MapPost("/step-up", async (StepUpRequest request, HttpContext context, StepUpService stepUp,
                 CancellationToken ct) =>
                 Respond(context, await stepUp.GrantAsync(Callers.Of(context.User), request, ct), Results.Ok))
-            .WithName("StepUp").RequireRateLimiting(IdentityModule.OtpVerifyRateLimitPolicy)
+            .WithName("StepUp").AllowBeforeConsents().RequireRateLimiting(IdentityModule.OtpVerifyRateLimitPolicy)
             .Produces<StepUpGranted>().ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized).ProducesProblem(StatusCodes.Status429TooManyRequests);
     }
