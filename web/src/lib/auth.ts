@@ -1,0 +1,312 @@
+import { useSyncExternalStore } from "react";
+import { apiBaseUrl } from "@/lib/api";
+import type { Locale } from "@/lib/i18n";
+
+// Web sign-in (ST-013, ID-02, DEC-009). The API keeps the refresh token in an HttpOnly cookie that page script
+// never sees; the access token lives only in this module's memory. Every call sends credentials so the cookie
+// flows on refresh.
+
+export type SessionUser = {
+  id: string;
+  phoneMasked: string;
+  displayName: string | null;
+  preferredLocale: string;
+};
+
+export type Session =
+  | { status: "unknown"; user: null }
+  | { status: "guest"; user: null }
+  | { status: "signed-in"; user: SessionUser };
+
+export type Challenge = { challengeId: string; maskedPhone: string };
+
+/** The access token and who it belongs to: what verify and refresh return, minus the refresh token. */
+type Access = { accessToken: string; accessExpiresAt: string; user: SessionUser };
+
+type TabMessage = { type: "signed-in"; access: Access } | { type: "signed-out" };
+
+/** An API problem (03 §4.2). `status` 0 with code `network` means the API could not be reached. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    readonly retryAfterSeconds: number | null,
+  ) {
+    super(code);
+    this.name = "ApiError";
+  }
+}
+
+/** The consents every account needs (ID-02.0, LEG-02, LEG-04); the sign-in form collects them. */
+export const REQUIRED_CONSENTS = ["TERMS", "PRIVACY", "AGE_18_PLUS"] as const;
+
+const DEVICE_KEY = "itsnearby.deviceId";
+const HINT_KEY = "itsnearby.signedIn";
+const REFRESH_LOCK = "itsnearby-refresh";
+const CHANNEL_NAME = "itsnearby-auth";
+// Refresh a little before expiry, so a request never leaves with a token that dies on the way.
+const EARLY_REFRESH_MS = 30_000;
+
+const UNKNOWN: Session = { status: "unknown", user: null };
+const GUEST: Session = { status: "guest", user: null };
+
+let session: Session = UNKNOWN;
+let access: { token: string; expiresAt: number } | null = null;
+let inFlightRefresh: Promise<string | null> | null = null;
+let restoring: Promise<void> | null = null;
+let memoryDeviceId: string | null = null;
+let channel: BroadcastChannel | null | undefined;
+const listeners = new Set<() => void>();
+
+// --- session state, for React (useSyncExternalStore) -------------------------------------------------------
+
+export function getSession(): Session {
+  return session;
+}
+
+export function subscribe(listener: () => void): () => void {
+  tabChannel(); // start listening to the other tabs as soon as anything shows the session
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** The current session; the server render always sees `unknown`. */
+export function useSession(): Session {
+  return useSyncExternalStore(subscribe, getSession, () => UNKNOWN);
+}
+
+function setSession(next: Session): void {
+  session = next;
+  listeners.forEach((listener) => listener());
+}
+
+function adopt(next: Access, announce: boolean): void {
+  access = { token: next.accessToken, expiresAt: Date.parse(next.accessExpiresAt) };
+  remember(true);
+  setSession({ status: "signed-in", user: next.user });
+  if (announce) tabChannel()?.postMessage({ type: "signed-in", access: next } satisfies TabMessage);
+}
+
+function forget(announce: boolean): void {
+  access = null;
+  remember(false);
+  setSession(GUEST);
+  if (announce) tabChannel()?.postMessage({ type: "signed-out" } satisfies TabMessage);
+}
+
+// DEC-009: tabs share the new access token (and sign-outs), so one refresh serves every tab.
+function tabChannel(): BroadcastChannel | null {
+  if (channel === undefined) {
+    channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(CHANNEL_NAME);
+    channel?.addEventListener("message", (event: MessageEvent<TabMessage>) => {
+      if (event.data.type === "signed-in") adopt(event.data.access, false);
+      else forget(false);
+    });
+  }
+  return channel;
+}
+
+// --- browser storage: conveniences only, never the session itself --------------------------------------------
+
+/** A random id per browser for the per-device OTP limits (DB-01.1); in memory when storage is blocked. */
+export function deviceId(): string {
+  try {
+    const stored = localStorage.getItem(DEVICE_KEY);
+    if (stored) return stored;
+    const created = crypto.randomUUID();
+    localStorage.setItem(DEVICE_KEY, created);
+    return created;
+  } catch {
+    memoryDeviceId ??= crypto.randomUUID();
+    return memoryDeviceId;
+  }
+}
+
+// "This browser signed in": guests skip the refresh call on every page load. Not a secret: the cookie is.
+function remember(signedIn: boolean): void {
+  try {
+    if (signedIn) localStorage.setItem(HINT_KEY, "1");
+    else localStorage.removeItem(HINT_KEY);
+  } catch {
+    // Storage blocked (private mode): the session still works in this page; a reload asks to sign in again.
+  }
+}
+
+function signedInBefore(): boolean {
+  try {
+    return localStorage.getItem(HINT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+// --- API calls ------------------------------------------------------------------------------------------------
+
+type CallOptions = { method?: string; body?: unknown; headers?: Record<string, string> };
+
+async function call(path: string, options: CallOptions = {}): Promise<Response> {
+  const headers: Record<string, string> = { ...options.headers };
+  // Only with a body: logout reads an optional JSON body, and an empty one with this header is a 400.
+  if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  let response: Response;
+  try {
+    response = await fetch(`${apiBaseUrl()}${path}`, {
+      method: options.method ?? "POST",
+      credentials: "include",
+      headers,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    });
+  } catch {
+    throw new ApiError(0, "network", null);
+  }
+  if (!response.ok) throw await problemOf(response);
+  return response;
+}
+
+async function problemOf(response: Response): Promise<ApiError> {
+  const retryAfter = Number.parseInt(response.headers.get("Retry-After") ?? "", 10);
+  let code = "unknown";
+  try {
+    const body = (await response.json()) as { code?: unknown };
+    if (typeof body.code === "string") code = body.code;
+  } catch {
+    // Not problem+json (a proxy error page): keep "unknown".
+  }
+  return new ApiError(response.status, code, Number.isNaN(retryAfter) ? null : retryAfter);
+}
+
+async function withToken(path: string, options: CallOptions = {}): Promise<Response> {
+  const token = await accessToken();
+  if (token === null) throw new ApiError(401, "unauthenticated", null);
+  return call(path, {
+    ...options,
+    headers: { ...options.headers, Authorization: `Bearer ${token}` },
+  });
+}
+
+/** API-10.1: send a sign-in code to +91 and the 10 digits. */
+export async function startChallenge(mobile: string, locale: Locale): Promise<Challenge> {
+  const response = await call("/v1/auth/otp/challenges", {
+    body: { phone: `+91${mobile}`, purpose: "LOGIN", locale },
+    headers: { "X-Device-Id": deviceId() },
+  });
+  return (await response.json()) as Challenge;
+}
+
+/** API-10.2: send the same challenge's code again (the API picks the SMS language from Accept-Language). */
+export async function resendChallenge(challengeId: string, locale: Locale): Promise<void> {
+  await call(`/v1/auth/otp/challenges/${encodeURIComponent(challengeId)}/resend`, {
+    headers: { "Accept-Language": locale },
+  });
+}
+
+/** API-10.3 as a WEB client: the refresh token arrives as the cookie, the access token stays here. */
+export async function verifyCode(challengeId: string, code: string): Promise<void> {
+  const id = deviceId();
+  const response = await call("/v1/auth/otp/verify", {
+    body: { challengeId, code, deviceId: id, clientType: "WEB" },
+    headers: { "X-Device-Id": id },
+  });
+  adopt(accessOf(await response.json()), true);
+}
+
+/**
+ * API-10.9: record the consents the user just ticked, for the policy versions in force, but only those the
+ * account is missing (a returning user who already accepted the current versions adds no rows).
+ */
+export async function recordRequiredConsents(): Promise<void> {
+  const response = await withToken("/v1/me/consents", { method: "GET" });
+  const current = (await response.json()) as {
+    missing: string[];
+    currentVersions: Record<string, string>;
+  };
+  const missing = REQUIRED_CONSENTS.filter((type) => current.missing.includes(type));
+  if (missing.length === 0) return;
+  await withToken("/v1/me/consents", {
+    method: "PUT",
+    body: {
+      consents: missing.map((type) => ({
+        type,
+        granted: true,
+        policyVersion: current.currentVersions[type],
+      })),
+    },
+  });
+}
+
+/** A usable access token, refreshing first if it is missing or about to expire; null when signed out. */
+export function accessToken(): Promise<string | null> {
+  if (access && access.expiresAt - Date.now() > EARLY_REFRESH_MS)
+    return Promise.resolve(access.token);
+  return refreshSession();
+}
+
+/**
+ * API-10.4 with the cookie. One refresh at a time in this tab (a shared promise) and across tabs (a Web Lock),
+ * because two overlapping refreshes would present the same cookie twice and reuse detection would sign the
+ * user out everywhere (DEC-009, DB-01.2). Null when the session is gone.
+ */
+export function refreshSession(): Promise<string | null> {
+  if (inFlightRefresh) return inFlightRefresh;
+  const before = access?.token;
+  inFlightRefresh = oneTabAtATime(async () => {
+    // While this tab waited for the lock, another may have refreshed and shared its token.
+    if (access && access.token !== before) return access.token;
+    try {
+      const response = await call("/v1/auth/token/refresh", { body: {} });
+      const next = accessOf(await response.json());
+      adopt(next, true);
+      return next.accessToken;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        forget(true); // the cookie is gone or dead, in every tab
+        return null;
+      }
+      throw error;
+    }
+  }).finally(() => {
+    inFlightRefresh = null;
+  });
+  return inFlightRefresh;
+}
+
+/** On page load: a browser that signed in before gets its session back from the cookie. */
+export function restoreSession(): Promise<void> {
+  restoring ??= (async () => {
+    if (session.status !== "unknown") return;
+    if (!signedInBefore()) return setSession(GUEST);
+    try {
+      await refreshSession();
+    } catch {
+      // API unreachable or refusing: show the guest view; the next page load tries again.
+      if (session.status === "unknown") setSession(GUEST);
+    }
+  })();
+  return restoring;
+}
+
+/**
+ * API-10.5. Page script can't remove the HttpOnly cookie, so the API must: with an expired access token this
+ * refreshes first (DEC-009). This tab and the others are signed out even if the API can't be reached.
+ */
+export async function signOut(): Promise<void> {
+  try {
+    await withToken("/v1/auth/logout");
+  } catch {
+    // Already signed out on the server, or unreachable: the local sign-out below still happens.
+  } finally {
+    forget(true);
+  }
+}
+
+async function oneTabAtATime<T>(work: () => Promise<T>): Promise<T> {
+  // Only ever called from the browser (effects and event handlers). Web Locks need a secure context (https, or
+  // localhost in development); without them, only this tab is serialised.
+  const locks = navigator.locks as LockManager | undefined;
+  return locks ? await locks.request(REFRESH_LOCK, work) : work();
+}
+
+function accessOf(body: unknown): Access {
+  const { accessToken: token, accessExpiresAt, user } = body as Access;
+  return { accessToken: token, accessExpiresAt, user };
+}

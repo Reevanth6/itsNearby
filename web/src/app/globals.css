@@ -4,6 +4,7 @@
   --muted: #5f6368;
   --accent: #0b6e4f;
   --card: #f5f7f6;
+  --error: #b3261e;
   font-family: system-ui, "Noto Sans Kannada", sans-serif;
 }
 
@@ -14,6 +15,7 @@
     --muted: #a0a4a8;
     --accent: #4cc39a;
     --card: #1e1e1e;
+    --error: #f2b8b5;
   }
 }
 
@@ -74,4 +76,62 @@ header.top {
   display: flex;
   justify-content: space-between;
   align-items: center;
+}
+.signin {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 420px;
+}
+.signin input:not([type="checkbox"]) {
+  width: 100%;
+  padding: 12px;
+  font-size: 16px;
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+}
+.signin .phone {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.signin .check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.signin .check input {
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+}
+.signin button {
+  padding: 12px 20px;
+  font-size: 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+}
+.signin button.secondary {
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+}
+.signin button:disabled {
+  opacity: 0.6;
+}
+.error {
+  color: var(--error);
+}
+button.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }

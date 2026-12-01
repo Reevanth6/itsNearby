@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isLocale, locales, otherLocale, t } from "./i18n";
+import { format, isLocale, locales, otherLocale, t } from "./i18n";
 
 describe("i18n (D013)", () => {
   it("supports exactly English and Kannada", () => {
@@ -23,6 +23,12 @@ describe("i18n (D013)", () => {
   it("labels the language switch in the language it switches to", () => {
     expect(t("en", "nav.otherLanguage")).toBe("ಕನ್ನಡ");
     expect(t("kn", "nav.otherLanguage")).toBe("English");
+  });
+
+  it("fills placeholders and leaves unknown ones visible", () => {
+    expect(format(t("en", "err.OTP_INVALID"), { n: 3 })).toBe("Incorrect code. 3 attempts left.");
+    expect(format(t("kn", "err.OTP_INVALID"), { n: 3 })).toBe("ತಪ್ಪಾದ ಕೋಡ್. ಇನ್ನೂ 3 ಪ್ರಯತ್ನಗಳು ಉಳಿದಿವೆ.");
+    expect(format("{a} and {b}", { a: "x" })).toBe("x and {b}");
   });
 
   it.each([

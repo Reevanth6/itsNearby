@@ -4,7 +4,7 @@ Every requirement ID defined in `ReqSec/0*.md`, with its status in the coverage 
 `python Skill/tester/scripts/requirements_trace.py --inventory`; do not edit by hand. The tester re-runs it
 at the start of every session (tester SKILL.md, project rules).
 
-**620 requirements; 104 tracked in the coverage map; 55 passing.**
+**620 requirements; 106 tracked in the coverage map; 56 passing.**
 
 
 ## ReqSec/00
@@ -200,7 +200,7 @@ at the start of every session (tester SKILL.md, project rules).
 | UX-INV-02 | 0.2 Non-negotiable UX invariants | An exact provider-confirmed offer always looks different from a potential seller. A potential seller card neve… | - | NOT TRACKED |
 | UX-INV-03 | 0.2 Non-negotiable UX invariants | Subscription tier, premium entitlement or credit balance never changes organic order and never adds a visual e… | - | NOT TRACKED |
 | UX-INV-04 | 0.2 Non-negotiable UX invariants | A service-area-only branch never shows a pin, an address, a precise distance computed from a private point, or… | - | NOT TRACKED |
-| UX-INV-05 | 0.2 Non-negotiable UX invariants | Guests can search and view profiles with no sign-in wall. **Call and Directions require sign-in**: a guest tap… | - | NOT TRACKED |
+| UX-INV-05 | 0.2 Non-negotiable UX invariants | Guests can search and view profiles with no sign-in wall. **Call and Directions require sign-in**: a guest tap… | PARTIAL | NONE |
 | UX-INV-06 | 0.2 Non-negotiable UX invariants | Contact clicks are labelled "clicks". The UI never says "calls", "leads", "conversions" or "sales". | - | NOT TRACKED |
 | UX-INV-07 | 0.2 Non-negotiable UX invariants | Platform reviews are never labelled "verified purchase" or "verified service". Third-party ratings are shown s… | - | NOT TRACKED |
 | UX-INV-08 | 0.2 Non-negotiable UX invariants | Stale or expired live status, stock or price is never shown as current. It must carry the "Not recently confir… | - | NOT TRACKED |
@@ -216,7 +216,7 @@ at the start of every session (tester SKILL.md, project rules).
 | SCR-WC-07 | 7. Next.js customer web | MC-08 | - | NOT TRACKED |
 | SCR-WC-08 | 7. Next.js customer web | MC-11 | - | NOT TRACKED |
 | SCR-WC-09 | 7. Next.js customer web | MC-13/14/15–17 | - | NOT TRACKED |
-| SCR-WC-12 | 7. Next.js customer web | MC-18 | - | NOT TRACKED |
+| SCR-WC-12 | 7. Next.js customer web | MC-18 | BUILT | AUTO_PASS |
 | SCR-WC-13 | 7. Next.js customer web | — | - | NOT TRACKED |
 | SCR-WC-14 | 7. Next.js customer web | — | - | NOT TRACKED |
 | WP-22 | SCR-WP-22..25 V2 billing (feature flag ` | Balances separated: Purchased (never expires), Promotional (with each lot's expiry date), Reserved, Available.… | - | NOT TRACKED |

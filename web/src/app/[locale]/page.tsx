@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AccountNav } from "@/components/account-nav";
 import { getCategories } from "@/lib/api";
 import { isLocale, otherLocale, t } from "@/lib/i18n";
 
@@ -19,7 +20,8 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
           <Link href={`/${switchLocale}`} lang={switchLocale} hrefLang={switchLocale}>
             {t(locale, "nav.otherLanguage")}
           </Link>{" "}
-          · <Link href="/provider">{t(locale, "nav.provider")}</Link>
+          · <Link href="/provider">{t(locale, "nav.provider")}</Link> ·{" "}
+          <AccountNav locale={locale} returnTo={`/${locale}`} />
         </nav>
       </header>
 

@@ -83,6 +83,7 @@ Expected: no error logs on a normal start.
 Actual: `OutboxDispatcher` and `JobRunner` each log `42P01: relation "platform.outbox_events" / "platform.jobs" does not exist`
 once. The worker only waits for the API container to start (`depends_on: service_started`), while the API is still
 applying the migrations. Both loops recover on the next poll, and the export and deletion jobs then ran fine.
+Since ST-017 the worker has a third loop, `RecurringJobScheduler`, which queries `platform.jobs` at start-up too, so a fresh start can log a third error from it; the fix below covers all three.
 Evidence: worker log lines 9 and 46 of the session.
 Suggested fix: give the API a compose healthcheck on `/health/ready` and make the worker wait for `service_healthy`.
 In deployed environments the migrations run as a deploy step before the worker (ARC-08), so this is local only.
