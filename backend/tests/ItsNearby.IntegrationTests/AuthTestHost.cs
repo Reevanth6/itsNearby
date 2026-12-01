@@ -26,6 +26,13 @@ internal sealed class AuthTestHost : IAsyncDisposable
 
     public HttpClient Client { get; }
 
+    /// <summary>A client that leaves Set-Cookie headers alone, so a test can read and send cookies itself.</summary>
+    public HttpClient CreateClientWithoutCookieHandling() =>
+        _factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
+        {
+            HandleCookies = false
+        });
+
     public IServiceProvider Services => _factory.Services;
 
     private static int _nextPhone;

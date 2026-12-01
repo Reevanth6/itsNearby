@@ -1,0 +1,175 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+
+namespace ItsNearby.IntegrationTests;
+
+/// <summary>
+/// ST-013 (DEC-009, 01 §1.3 tokens, 05 §2 web hardening): a web client's refresh token lives in an HttpOnly, Secure,
+/// SameSite=Lax cookie scoped to /v1/auth, refreshable only from an allowed web origin; CORS allows that origin with
+/// credentials. Cookies are read and sent by hand: the in-memory server is http, where a Secure cookie isn't sent.
+/// </summary>
+[Collection(PostgresCollection.Name)]
+public sealed class AuthWebCookieTests(PostgresFixture database)
+{
+    private const string WebOrigin = "https://itsnearby.test";
+    private const string CookieName = "__Secure-refresh";
+
+    private static readonly Dictionary<string, string?> Settings = new() { ["Web:AllowedOrigins:0"] = WebOrigin };
+
+    [Fact]
+    public async Task A_web_sign_in_puts_the_refresh_token_in_a_locked_down_cookie_not_the_body()
+    {
+        await using var host = new AuthTestHost(database, settings: Settings);
+
+        var (response, body) = await SignInAsync(host, clientType: "WEB");
+
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("refreshToken").ValueKind);
+        var cookie = SetCookieOf(response);
+        Assert.StartsWith($"{CookieName}=", cookie);
+        Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("secure", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("samesite=lax", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("path=/v1/auth", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.False(string.IsNullOrEmpty(CookieValueOf(cookie)));
+    }
+
+    [Fact]
+    public async Task A_mobile_sign_in_still_gets_the_refresh_token_in_the_body_and_no_cookie()
+    {
+        await using var host = new AuthTestHost(database, settings: Settings);
+
+        var (response, body) = await SignInAsync(host, clientType: "ANDROID");
+
+        Assert.False(string.IsNullOrEmpty(body.GetProperty("refreshToken").GetString()));
+        Assert.False(response.Headers.Contains("Set-Cookie"));
+    }
+
+    [Fact]
+    public async Task The_web_origin_refreshes_with_the_cookie_which_rotates_and_cannot_be_replayed()
+    {
+        await using var host = new AuthTestHost(database, settings: Settings);
+        var (signIn, _) = await SignInAsync(host, clientType: "WEB");
+        var firstToken = CookieValueOf(SetCookieOf(signIn));
+
+        var refreshed = await RefreshWithCookieAsync(host, firstToken, WebOrigin);
+        var secondToken = CookieValueOf(SetCookieOf(refreshed));
+        var replay = await RefreshWithCookieAsync(host, firstToken, WebOrigin);
+
+        Assert.Equal(HttpStatusCode.OK, refreshed.StatusCode);
+        Assert.Equal(JsonValueKind.Null,
+            (await AuthTestHost.ReadJsonAsync(refreshed)).GetProperty("refreshToken").ValueKind);
+        Assert.NotEqual(firstToken, secondToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, replay.StatusCode); // reuse revokes the family (DB-01.2)
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("https://evil.example")]
+    [InlineData("https://itsnearby.test.evil.example")]
+    public async Task The_cookie_cannot_refresh_from_another_origin(string? origin)
+    {
+        // CSRF: SameSite=Lax keeps the cookie off cross-site POSTs; the origin check also stops other same-site hosts.
+        await using var host = new AuthTestHost(database, settings: Settings);
+        var (signIn, _) = await SignInAsync(host, clientType: "WEB");
+        var token = CookieValueOf(SetCookieOf(signIn));
+
+        var refused = await RefreshWithCookieAsync(host, token, origin);
+        var allowed = await RefreshWithCookieAsync(host, token, WebOrigin);
+
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        Assert.Equal("forbidden", await AuthTestHost.ErrorCodeOf(refused));
+        Assert.Equal(HttpStatusCode.OK, allowed.StatusCode); // the refused request did not spend the token
+    }
+
+    [Fact]
+    public async Task An_empty_cookie_counts_as_no_session()
+    {
+        await using var host = new AuthTestHost(database, settings: Settings);
+
+        var response = await RefreshWithCookieAsync(host, "", WebOrigin);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Logout_expires_the_refresh_cookie()
+    {
+        await using var host = new AuthTestHost(database, settings: Settings);
+        var (_, body) = await SignInAsync(host, clientType: "WEB");
+        var client = host.CreateClientWithoutCookieHandling();
+        var request = new HttpRequestMessage(HttpMethod.Post, "/v1/auth/logout");
+        request.Headers.Authorization = new("Bearer", AuthTestHost.AccessTokenOf(body));
+
+        var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var cookie = SetCookieOf(response);
+        Assert.StartsWith($"{CookieName}=;", cookie);
+        Assert.Contains("expires=Thu, 01 Jan 1970", cookie, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Cors_allows_the_web_origin_with_credentials_and_no_other()
+    {
+        await using var host = new AuthTestHost(database, settings: Settings);
+        var client = host.CreateClientWithoutCookieHandling();
+
+        var allowed = await client.SendAsync(Preflight("/v1/auth/token/refresh", WebOrigin));
+        var other = await client.SendAsync(Preflight("/v1/auth/token/refresh", "https://evil.example"));
+
+        Assert.Equal(WebOrigin, allowed.Headers.GetValues("Access-Control-Allow-Origin").Single());
+        Assert.Equal("true", allowed.Headers.GetValues("Access-Control-Allow-Credentials").Single());
+        Assert.False(other.Headers.Contains("Access-Control-Allow-Origin"));
+    }
+
+    [Fact]
+    public async Task Cors_lets_the_web_page_read_retry_after()
+    {
+        // The sign-in page shows a countdown from Retry-After (02 SCR-MC-18, err.OTP_RATE_LIMITED).
+        await using var host = new AuthTestHost(database, settings: Settings);
+        var request = new HttpRequestMessage(HttpMethod.Get, "/health/live");
+        request.Headers.Add("Origin", WebOrigin);
+
+        var response = await host.CreateClientWithoutCookieHandling().SendAsync(request);
+
+        Assert.Contains("Retry-After", response.Headers.GetValues("Access-Control-Expose-Headers").Single());
+    }
+
+    private static HttpRequestMessage Preflight(string path, string origin)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Options, path);
+        request.Headers.Add("Origin", origin);
+        request.Headers.Add("Access-Control-Request-Method", "POST");
+        request.Headers.Add("Access-Control-Request-Headers", "content-type");
+        return request;
+    }
+
+    private static async Task<(HttpResponseMessage Response, JsonElement Body)> SignInAsync(AuthTestHost host,
+        string clientType)
+    {
+        var phone = AuthTestHost.NewPhone();
+        var challengeId = await host.StartChallengeAsync(phone);
+        var response = await host.CreateClientWithoutCookieHandling().PostAsJsonAsync("/v1/auth/otp/verify",
+            new { challengeId, code = host.LatestCodeFor(phone), deviceId = "browser-1", clientType });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (response, await AuthTestHost.ReadJsonAsync(response));
+    }
+
+    private static Task<HttpResponseMessage> RefreshWithCookieAsync(AuthTestHost host, string token, string? origin)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "/v1/auth/token/refresh")
+        {
+            Content = JsonContent.Create(new { })
+        };
+        request.Headers.Add("Cookie", $"{CookieName}={token}");
+        if (origin is not null) request.Headers.Add("Origin", origin);
+        return host.CreateClientWithoutCookieHandling().SendAsync(request);
+    }
+
+    private static string SetCookieOf(HttpResponseMessage response) =>
+        response.Headers.GetValues("Set-Cookie")
+            .Single(cookie => cookie.StartsWith(CookieName, StringComparison.Ordinal));
+
+    private static string CookieValueOf(string setCookie) => setCookie.Split(';')[0][(CookieName.Length + 1)..];
+}

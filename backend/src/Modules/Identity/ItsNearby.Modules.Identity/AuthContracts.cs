@@ -36,8 +36,10 @@ public sealed record RoleDto(string Role, Guid? BusinessId, Guid? BranchId, IRea
 public sealed record MeDto(Guid Id, string PhoneMasked, string? DisplayName, string PreferredLocale,
     IReadOnlyList<RoleDto> Roles, bool HasProviderAccess);
 
-/// <summary>API-10.3 and API-10.4 200 body.</summary>
-public sealed record SignedIn(string AccessToken, DateTimeOffset AccessExpiresAt, string RefreshToken,
+/// <summary>
+/// API-10.3 and API-10.4 200 body. RefreshToken is null for web clients: theirs is in the refresh cookie (DEC-009).
+/// </summary>
+public sealed record SignedIn(string AccessToken, DateTimeOffset AccessExpiresAt, string? RefreshToken,
     DateTimeOffset RefreshExpiresAt, MeDto User, bool IsNewUser);
 
 /// <summary>

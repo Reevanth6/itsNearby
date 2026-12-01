@@ -2,6 +2,27 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-009 Web sessions: the API sets the refresh token as an HttpOnly cookie   (2026-12-01)
+Status: PROVISIONAL (developer, ST-013; architect and security-privacy review on the PR)
+Question: 01 §1.3 puts the web refresh token in an `HttpOnly; Secure; SameSite=Lax` cookie, and 05 §2 asks for CSRF
+protection and a CORS allowlist. Who sets the cookie: the API, or a Next.js route handler on the web origin?
+Decision: **The API.**
+- For `clientType: WEB`, verify (API-10.3) and refresh (API-10.4) put the refresh token in `__Secure-refresh`
+  (HttpOnly, Secure, SameSite=Lax, `Path=/v1/auth`) and leave it out of the JSON body.
+- A refresh with no body token uses the cookie, and only when `Origin` is in `Web:AllowedOrigins` (CSRF).
+- Logout expires the cookie.
+- CORS allows those origins with credentials.
+- The access token stays in the page's memory only.
+Rationale / citations:
+- 05 §2 lists a CORS allowlist, so the browser calls the API directly.
+- The API sees the real client IP for the per-IP OTP limits (DB-01.1) without trusting a web server as a proxy.
+- It is one hop fewer.
+- Web and API are same-site (itsnearby.app / api.itsnearby.app; localhost in development), so Lax cookies flow.
+Affects: API-10.3/10.4 response (`refreshToken` is null for web clients; ST-086); Host.Api CORS; the web client
+(ST-013); deploy config `Web__AllowedOrigins` per environment (ST-084).
+Revisit when: web and API end up on different sites (SameSite=None and stronger CSRF), or a backend-for-frontend
+is introduced.
+
 ## DEC-008 Account deletion runs right away; the data export is downloaded in the app for 7 days   (2026-12-01)
 Status: APPROVED (by owner)
 Question: ST-015 carries out the requests of API-10.10. 01 ID-05.1 only says "within 30 days". The DDL has a

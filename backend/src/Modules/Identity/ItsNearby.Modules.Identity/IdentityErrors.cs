@@ -37,6 +37,9 @@ public static class IdentityErrors
         new(ErrorCodes.Forbidden, "Confirmation codes go only to your account's phone.", 403);
     public static readonly Error SessionInvalid = new(ErrorCodes.Unauthenticated, "Please sign in again.", 401);
     public static readonly Error SessionNotFound = new(ErrorCodes.NotFound, "Session not found.", 404);
+    /// <summary>DEC-009: the refresh cookie is usable only from an allowed web origin (CSRF).</summary>
+    public static readonly Error CookieRefreshForbidden =
+        new(ErrorCodes.Forbidden, "This site can't refresh the session.", 403);
     public static readonly Error ExportNotFound = new(ErrorCodes.NotFound, "Export not found.", 404);
     /// <summary>DEC-008: the worker prepares the file within minutes; the app retries.</summary>
     public static readonly Error ExportNotReady =
