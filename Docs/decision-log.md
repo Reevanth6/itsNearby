@@ -2,6 +2,39 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-007 Deletion and export processing (ST-015) is next; rights handling joins the launch gate   (2026-12-01)
+Status: APPROVED (by owner)
+Question: The security review of ST-011 (S-2) found that deletion and export requests are accepted with a 30-day
+`dueBy` (ID-05.1, OD-11), but nothing carries them out yet. When should ST-015 be built, and should "rights requests
+completed within the SLA" be a launch go/no-go item? 05 §11 doesn't list it today.
+Decision: **ST-015 is the next story** (after the consent gate, DEC-006). Launch readiness gains item **B4: deletion
+and export requests completed within the SLA, with evidence**.
+Rationale / citations: DPDP rights handling (05 §4, ID-05.1, ID-05.3, AC-ID-05.a); security review
+`Docs/security/reviews/ST-011-ST-012.md` S-2.
+Affects: backlog order (ST-015 before Epic 2), `Docs/launch-readiness.md` (23 items). ReqSec/05 §11 must add the
+same item in ST-086, so the tracker and its source stay in sync.
+Revisit when: never for the gate item. Priority only changes if a legal review changes the SLA (OD-11).
+
+## DEC-006 Required consents are enforced by the server, as a default authorization gate   (2026-12-01)
+Status: APPROVED (by owner)
+Question: The account is created when the OTP is verified, before 18+, Terms and Privacy are recorded
+(`PUT /v1/me/consents`). A client that skips that call (a minor, a modified client, a crash) holds a signed-in account
+without consent (ID-02.0, LEG-02). Should the verify call carry the consents, or should the server gate signed-in
+features until they are recorded?
+Decision: **A gate.** Every signed-in endpoint requires TERMS, PRIVACY and AGE_18_PLUS, each granted for its current
+policy version. Otherwise it answers **403 `consent_required`** (a new 03 §4.2 code), and the app shows the consent
+screen. The gate is part of the default (fallback) authorization policy, so a new endpoint can't forget it.
+Account management is exempt, endpoint by endpoint, never by route group: giving consent, profile and language,
+sessions, logout, step-up, and deletion/export requests, so users can always consent, sign out or exercise their
+rights.
+Rationale / citations: ID-02.0, LEG-02 (under-18s guest-only), LEG-04 (re-consent after a policy change: a new
+version makes the consents missing again, so the gate asks again); security review S-1. Verify-time consents were
+rejected because they don't cover re-consent.
+Affects: every signed-in endpoint outside account management; web and Android sign-in screens (ST-013/ST-014) handle
+`consent_required`; 03 §4.2 gains `consent_required` (ST-086). Built in ST-016.
+Revisit when: a consent type becomes required for only some features (e.g. AI_PROCESSING for AI imports). That
+would need per-feature requirements, not a change to this default.
+
 ## DEC-005 After 2 failed OTP sends in a row, pause sending to that phone   (2026-11-29)
 Status: APPROVED (by owner)
 Question: When the first SMS of a sign-in fails, should the 503 include the challenge id so the app can resend it, or should the user request a new code? And how many failures before stopping?
