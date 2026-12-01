@@ -10,7 +10,7 @@ const auth = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/auth", () => auth);
 
-const user = { id: "u1", phoneMasked: "+91******3210", displayName: null, preferredLocale: "en" };
+const user = { id: "u1", phoneMasked: "+91******0001", displayName: null, preferredLocale: "en" };
 
 beforeEach(() => {
   auth.restoreSession.mockResolvedValue(undefined);
@@ -18,11 +18,16 @@ beforeEach(() => {
 });
 
 describe("header account link (ST-013)", () => {
-  it.each([
-    { status: "unknown", user: null },
-    { status: "guest", user: null },
-  ] as Session[])("offers sign-in, coming back to this page ($status)", (session) => {
-    auth.useSession.mockReturnValue(session);
+  it("shows nothing until the session is known, so a signed-in user sees no Sign in flash", () => {
+    auth.useSession.mockReturnValue({ status: "unknown", user: null });
+
+    const { container } = render(<AccountNav locale="en" returnTo="/en" />);
+
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("offers a guest sign-in, coming back to this page", () => {
+    auth.useSession.mockReturnValue({ status: "guest", user: null });
 
     render(<AccountNav locale="kn" returnTo="/kn/search?q=plumber" />);
 

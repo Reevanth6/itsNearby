@@ -29,6 +29,7 @@ describe("i18n (D013)", () => {
     expect(format(t("en", "err.OTP_INVALID"), { n: 3 })).toBe("Incorrect code. 3 attempts left.");
     expect(format(t("kn", "err.OTP_INVALID"), { n: 3 })).toBe("ತಪ್ಪಾದ ಕೋಡ್. ಇನ್ನೂ 3 ಪ್ರಯತ್ನಗಳು ಉಳಿದಿವೆ.");
     expect(format("{a} and {b}", { a: "x" })).toBe("x and {b}");
+    expect(format("{constructor}", {})).toBe("{constructor}"); // inherited keys are not values
   });
 
   it.each([

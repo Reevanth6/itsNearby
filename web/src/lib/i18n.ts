@@ -42,6 +42,7 @@ const english = {
   "signin.resent": "A new code is on its way.",
   "signin.changeNumber": "Change number",
   "err.OTP_INVALID": "Incorrect code. {n} attempts left.",
+  "err.OTP_INVALID_ONE": "Incorrect code. 1 attempt left.",
   "err.OTP_EXPIRED": "Code expired. Request a new one.",
   "err.OTP_ATTEMPTS_USED": "No attempts left. Request a new code.",
   "err.OTP_RATE_LIMITED": "Too many attempts. Try again in {seconds} s.",
@@ -90,6 +91,7 @@ const kannada: Record<CopyKey, string> = {
   "signin.resent": "ಹೊಸ ಕೋಡ್ ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ.",
   "signin.changeNumber": "ಸಂಖ್ಯೆ ಬದಲಿಸಿ",
   "err.OTP_INVALID": "ತಪ್ಪಾದ ಕೋಡ್. ಇನ್ನೂ {n} ಪ್ರಯತ್ನಗಳು ಉಳಿದಿವೆ.",
+  "err.OTP_INVALID_ONE": "ತಪ್ಪಾದ ಕೋಡ್. ಇನ್ನೂ 1 ಪ್ರಯತ್ನ ಉಳಿದಿದೆ.",
   "err.OTP_EXPIRED": "ಕೋಡ್ ಅವಧಿ ಮುಗಿದಿದೆ. ಹೊಸ ಕೋಡ್ ಕೇಳಿ.",
   "err.OTP_ATTEMPTS_USED": "ಪ್ರಯತ್ನಗಳು ಮುಗಿದಿವೆ. ಹೊಸ ಕೋಡ್ ಕೇಳಿ.",
   "err.OTP_RATE_LIMITED": "ಹಲವು ಪ್ರಯತ್ನಗಳು. {seconds} ಸೆಕೆಂಡುಗಳ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
@@ -108,7 +110,7 @@ export function t(locale: Locale, key: CopyKey): string {
 /** Copy with {placeholders} filled in, e.g. format(t(locale, "err.OTP_INVALID"), { n: 3 }). */
 export function format(text: string, values: Record<string, string | number>): string {
   return text.replace(/\{(\w+)\}/g, (placeholder, name: string) =>
-    name in values ? String(values[name]) : placeholder,
+    Object.hasOwn(values, name) ? String(values[name]) : placeholder,
   );
 }
 

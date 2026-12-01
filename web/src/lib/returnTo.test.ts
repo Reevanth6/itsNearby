@@ -25,6 +25,7 @@ describe("return to after sign-in (ADR-12, SCR-MC-18)", () => {
     ["relative", "en/search"],
     ["the sign-in page itself", "/kn/signin?returnTo=%2Fkn"],
     ["a page under sign-in", "/en/signin/extra"],
+    ["the bare sign-in path", "/signin?returnTo=%2Fkn"],
   ])("goes home for a %s value", (_case, value) => {
     expect(safeReturnTo(value, "kn")).toBe("/kn");
   });

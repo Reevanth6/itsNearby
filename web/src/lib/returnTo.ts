@@ -19,6 +19,7 @@ export function safeReturnTo(value: string | string[] | undefined, locale: Local
   const url = new URL(value, SITE);
   // Dot segments can collapse into a leading "//" ("/..//evil.example"), which a browser reads as another host.
   if (url.origin !== SITE || url.pathname.startsWith("//")) return home;
-  if (/^\/(en|kn)\/signin(\/|$)/.test(url.pathname)) return home;
+  // The sign-in page, with or without a locale (the middleware sends a bare /signin there too).
+  if (/^\/((en|kn)\/)?signin(\/|$)/.test(url.pathname)) return home;
   return `${url.pathname}${url.search}${url.hash}`;
 }

@@ -5,6 +5,7 @@
   --accent: #0b6e4f;
   --card: #f5f7f6;
   --error: #b3261e;
+  --on-accent: #ffffff;
   font-family: system-ui, "Noto Sans Kannada", sans-serif;
 }
 
@@ -16,6 +17,8 @@
     --accent: #4cc39a;
     --card: #1e1e1e;
     --error: #f2b8b5;
+    /* Dark text on the light dark-mode accent: white would be about 2.2:1 (NFR-11.1). */
+    --on-accent: #0b1f17;
   }
 }
 
@@ -55,7 +58,7 @@ a {
   border: 0;
   border-radius: 8px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .grid {
   display: grid;
@@ -76,6 +79,13 @@ header.top {
   display: flex;
   justify-content: space-between;
   align-items: center;
+}
+/* Touch targets of at least 48 px (NFR-11.1). */
+header.top nav a,
+header.top nav button.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
 }
 .signin {
   display: flex;
@@ -113,7 +123,7 @@ header.top {
   border: 0;
   border-radius: 8px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .signin button.secondary {
   background: transparent;

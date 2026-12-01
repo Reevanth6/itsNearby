@@ -11,6 +11,7 @@ const auth = vi.hoisted(() => ({
   resendChallenge: vi.fn(),
   verifyCode: vi.fn(),
   recordRequiredConsents: vi.fn(),
+  signOut: vi.fn(),
 }));
 vi.mock("@/lib/auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/auth")>()),
@@ -21,14 +22,23 @@ const router = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 const RETURN_TO = "/en/b/ravi-plumbing-ab12?action=call";
-const challenge = { challengeId: "challenge-1", maskedPhone: "+91******3210" };
+const MOBILE = "9999900001"; // the fake range (coding standards §6)
+
+const inSeconds = (seconds: number) => new Date(Date.now() + seconds * 1000).toISOString();
+const challengeOf = (challengeId: string, resendAfterSeconds = 30) => ({
+  challengeId,
+  maskedPhone: "+91******0001",
+  expiresAt: inSeconds(300),
+  resendAvailableAt: inSeconds(resendAfterSeconds),
+});
 
 beforeEach(() => {
   vi.useFakeTimers();
-  auth.startChallenge.mockResolvedValue(challenge);
-  auth.resendChallenge.mockResolvedValue(undefined);
+  auth.startChallenge.mockImplementation(async () => challengeOf("challenge-1"));
+  auth.resendChallenge.mockImplementation(async () => ({ resendAvailableAt: inSeconds(30) }));
   auth.verifyCode.mockResolvedValue(undefined);
   auth.recordRequiredConsents.mockResolvedValue(undefined);
+  auth.signOut.mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -53,7 +63,7 @@ function fillPhone(value: string, { legal = true, adult = true } = {}) {
 
 async function reachCodeStep() {
   renderForm();
-  fillPhone("9876543210");
+  fillPhone(MOBILE);
   await click("Send code");
 }
 
@@ -67,6 +77,7 @@ function tick(seconds: number) {
 }
 
 const alert = () => screen.getByRole("alert");
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
 
 describe("step 1: phone and consents", () => {
   it("shows +91, the consent boxes and links to the current Terms and Privacy Notice", () => {
@@ -89,13 +100,13 @@ describe("step 1: phone and consents", () => {
     renderForm();
 
     fireEvent.change(screen.getByLabelText("Mobile number"), {
-      target: { value: "+91 98765 43210" },
+      target: { value: "+91 99999 00001" },
     });
 
-    expect(screen.getByLabelText("Mobile number")).toHaveValue("9876543210");
+    expect(screen.getByLabelText("Mobile number")).toHaveValue(MOBILE);
   });
 
-  it.each(["987654321", "5876543210", ""])("refuses %j without calling the API", async (phone) => {
+  it.each(["999990000", "5999900001", ""])("refuses %j without calling the API", async (phone) => {
     renderForm();
     fillPhone(phone);
 
@@ -104,12 +115,18 @@ describe("step 1: phone and consents", () => {
     expect(alert()).toHaveTextContent(
       "Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9.",
     );
+    // The error is tied to the field for screen readers.
+    const field = screen.getByLabelText("Mobile number");
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field).toHaveAccessibleDescription(
+      "+91 Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9.",
+    );
     expect(auth.startChallenge).not.toHaveBeenCalled();
   });
 
   it("needs the Terms and Privacy Notice accepted", async () => {
     renderForm();
-    fillPhone("9876543210", { legal: false });
+    fillPhone(MOBILE, { legal: false });
 
     await click("Send code");
 
@@ -121,7 +138,7 @@ describe("step 1: phone and consents", () => {
 
   it("keeps under-18s as guests: no code is sent and browsing stays open (LEG-02)", async () => {
     renderForm();
-    fillPhone("9876543210", { adult: false });
+    fillPhone(MOBILE, { adult: false });
 
     await click("Send code");
 
@@ -136,11 +153,12 @@ describe("step 1: phone and consents", () => {
   it("sends the code and moves to step 2 with the masked number", async () => {
     await reachCodeStep();
 
-    expect(auth.startChallenge).toHaveBeenCalledWith("9876543210", "en");
-    expect(screen.getByText("We sent a code to +91******3210.")).toBeVisible();
+    expect(auth.startChallenge).toHaveBeenCalledWith(MOBILE, "en");
+    expect(screen.getByText("We sent a code to +91******0001.")).toBeVisible();
     const code = screen.getByLabelText("6-digit code");
     expect(code).toHaveAttribute("autocomplete", "one-time-code");
     expect(code).toHaveAttribute("inputmode", "numeric");
+    expect(code).toHaveAttribute("aria-invalid", "false");
     expect(code).toHaveFocus();
   });
 
@@ -148,18 +166,15 @@ describe("step 1: phone and consents", () => {
     [new ApiError(503, "dependency_unavailable", 30), "Couldn't send SMS. Try again shortly."],
     [
       new ApiError(400, "validation_failed", null),
-      "Enter a 10-digit Indian mobile number starting with 6",
+      "Enter a 10-digit Indian mobile number starting",
     ],
-    [
-      new ApiError(0, "network", null),
-      "We couldn't reach itsNearby. Check your connection and try again.",
-    ],
+    [new ApiError(0, "network", null), "We couldn't reach itsNearby. Check your connection"],
     [new ApiError(500, "internal_error", null), "Something went wrong. Try again."],
     [new Error("unexpected"), "Something went wrong. Try again."],
   ])("explains a failed send (%s)", async (failure, message) => {
     auth.startChallenge.mockRejectedValueOnce(failure);
     renderForm();
-    fillPhone("9876543210");
+    fillPhone(MOBILE);
 
     await click("Send code");
 
@@ -170,23 +185,23 @@ describe("step 1: phone and consents", () => {
   it("counts down a rate limit from Retry-After and then lets the user try again", async () => {
     auth.startChallenge.mockRejectedValueOnce(new ApiError(429, "rate_limited", 3));
     renderForm();
-    fillPhone("9876543210");
+    fillPhone(MOBILE);
 
     await click("Send code");
 
     expect(alert()).toHaveTextContent("Too many attempts. Try again in 3 s.");
-    expect(screen.getByRole("button", { name: "Send code" })).toBeDisabled();
+    expect(button("Send code")).toBeDisabled();
     tick(1);
     expect(alert()).toHaveTextContent("Try again in 2 s.");
     tick(2);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Send code" })).toBeEnabled();
+    expect(button("Send code")).toBeEnabled();
   });
 
   it("waits a minute on a rate limit without Retry-After", async () => {
     auth.startChallenge.mockRejectedValueOnce(new ApiError(429, "rate_limited", null));
     renderForm();
-    fillPhone("9876543210");
+    fillPhone(MOBILE);
 
     await click("Send code");
 
@@ -234,6 +249,9 @@ describe("step 2: the code", () => {
     await submitCode("12345");
 
     expect(alert()).toHaveTextContent("Enter the 6-digit code.");
+    expect(screen.getByLabelText("6-digit code")).toHaveAccessibleDescription(
+      "Enter the 6-digit code.",
+    );
     expect(auth.verifyCode).not.toHaveBeenCalled();
   });
 
@@ -244,12 +262,12 @@ describe("step 2: the code", () => {
     await submitCode("000000");
     expect(alert()).toHaveTextContent("Incorrect code. 4 attempts left.");
     for (let i = 0; i < 3; i++) await click("Verify and sign in");
-    expect(alert()).toHaveTextContent("Incorrect code. 1 attempts left.");
+    expect(alert()).toHaveTextContent("Incorrect code. 1 attempt left.");
     await click("Verify and sign in");
 
     expect(alert()).toHaveTextContent("No attempts left. Request a new code.");
-    expect(screen.getByRole("button", { name: "Verify and sign in" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Get a new code" })).toBeEnabled();
+    expect(button("Verify and sign in")).toBeDisabled();
+    expect(button("Get a new code")).toBeEnabled();
   });
 
   it.each(["otp_expired", "otp_already_used"])("offers a new code after %s", async (code) => {
@@ -259,28 +277,38 @@ describe("step 2: the code", () => {
     await submitCode("123456");
 
     expect(alert()).toHaveTextContent("Code expired. Request a new one.");
-    expect(screen.getByRole("button", { name: "Verify and sign in" })).toBeDisabled();
+    expect(button("Verify and sign in")).toBeDisabled();
   });
 
   it("starts a new code for the same number, with fresh attempts", async () => {
     auth.verifyCode.mockRejectedValueOnce(new ApiError(401, "otp_expired", null));
     await reachCodeStep();
     await submitCode("123456");
-    auth.startChallenge.mockResolvedValueOnce({
-      challengeId: "challenge-2",
-      maskedPhone: "+91******3210",
-    });
+    auth.startChallenge.mockImplementationOnce(async () => challengeOf("challenge-2"));
 
     await click("Get a new code");
 
-    expect(auth.startChallenge).toHaveBeenLastCalledWith("9876543210", "en");
+    expect(auth.startChallenge).toHaveBeenLastCalledWith(MOBILE, "en");
     expect(screen.getByRole("status")).toHaveTextContent("A new code is on its way.");
     expect(screen.getByLabelText("6-digit code")).toHaveValue("");
-    expect(screen.getByRole("button", { name: "Resend code in 30 s" })).toBeDisabled();
+    expect(button("Resend code in 30 s")).toBeDisabled();
     auth.verifyCode.mockRejectedValueOnce(new ApiError(401, "otp_invalid", null));
     await submitCode("000000");
     expect(alert()).toHaveTextContent("4 attempts left.");
     expect(auth.verifyCode).toHaveBeenLastCalledWith("challenge-2", "000000");
+  });
+
+  it("holds only 'Get a new code' when the send limit answers it", async () => {
+    auth.verifyCode.mockRejectedValueOnce(new ApiError(401, "otp_expired", null));
+    await reachCodeStep();
+    await submitCode("123456");
+    auth.startChallenge.mockRejectedValueOnce(new ApiError(429, "rate_limited", 90));
+
+    await click("Get a new code");
+
+    expect(alert()).toHaveTextContent("Too many attempts. Try again in 90 s.");
+    expect(button("Get a new code")).toBeDisabled();
+    expect(button("Change number")).toBeEnabled();
   });
 
   it("tells a blocked account it can't sign in", async () => {
@@ -301,16 +329,33 @@ describe("step 2: the code", () => {
     expect(alert()).toHaveTextContent("Enter the 6-digit code.");
   });
 
-  it("holds verify while the sign-in limit counts down (10 a minute per IP)", async () => {
+  it("holds Verify, and only Verify, while the sign-in limit counts down", async () => {
     auth.verifyCode.mockRejectedValueOnce(new ApiError(429, "rate_limited", 20));
     await reachCodeStep();
+    tick(30);
 
     await submitCode("123456");
 
     expect(alert()).toHaveTextContent("Too many attempts. Try again in 20 s.");
-    expect(screen.getByRole("button", { name: "Verify and sign in" })).toBeDisabled();
+    expect(button("Verify and sign in")).toBeDisabled();
+    expect(button("Resend code")).toBeEnabled();
     tick(20);
-    expect(screen.getByRole("button", { name: "Verify and sign in" })).toBeEnabled();
+    expect(button("Verify and sign in")).toBeEnabled();
+  });
+
+  it("keeps Verify usable when the resend limit is reached, so the code already sent still works", async () => {
+    // After the third resend the API answers 429 until the code expires (OtpChallengeService).
+    auth.resendChallenge.mockRejectedValueOnce(new ApiError(429, "rate_limited", 240));
+    await reachCodeStep();
+    tick(30);
+
+    await click("Resend code");
+
+    expect(alert()).toHaveTextContent("Too many attempts. Try again in 240 s.");
+    expect(button("Resend code in 240 s")).toBeDisabled();
+    expect(button("Verify and sign in")).toBeEnabled();
+    await submitCode("123456");
+    expect(router.replace).toHaveBeenCalledWith(RETURN_TO);
   });
 
   it("retries only the consents when recording them failed after a good code", async () => {
@@ -327,16 +372,25 @@ describe("step 2: the code", () => {
     expect(router.replace).toHaveBeenCalledWith(RETURN_TO);
   });
 
-  it("enables resend after 30 seconds and resends in the page language", async () => {
+  it("waits as long as the API says before a resend, then resends in the page language", async () => {
+    auth.startChallenge.mockImplementationOnce(async () => challengeOf("challenge-1", 45));
     await reachCodeStep();
-    expect(screen.getByRole("button", { name: "Resend code in 30 s" })).toBeDisabled();
+    expect(button("Resend code in 45 s")).toBeDisabled();
 
-    tick(30);
+    tick(45);
     await click("Resend code");
 
     expect(auth.resendChallenge).toHaveBeenCalledWith("challenge-1", "en");
     expect(screen.getByRole("status")).toHaveTextContent("A new code is on its way.");
-    expect(screen.getByRole("button", { name: "Resend code in 30 s" })).toBeDisabled();
+    expect(button("Resend code in 30 s")).toBeDisabled();
+  });
+
+  it("allows a resend straight away when the API's resend time has passed", async () => {
+    auth.startChallenge.mockImplementationOnce(async () => challengeOf("challenge-1", -5));
+
+    await reachCodeStep();
+
+    expect(button("Resend code")).toBeEnabled();
   });
 
   it.each(["invalid_state_transition", "not_found"])(
@@ -349,39 +403,32 @@ describe("step 2: the code", () => {
       await click("Resend code");
 
       expect(alert()).toHaveTextContent("Code expired. Request a new one.");
-      expect(screen.getByRole("button", { name: "Get a new code" })).toBeEnabled();
+      expect(button("Get a new code")).toBeEnabled();
     },
   );
 
-  it("holds resend during a rate limit", async () => {
-    auth.resendChallenge.mockRejectedValueOnce(new ApiError(429, "rate_limited", 120));
-    await reachCodeStep();
-    tick(30);
-
-    await click("Resend code");
-
-    expect(alert()).toHaveTextContent("Too many attempts. Try again in 120 s.");
-    expect(screen.getByRole("button", { name: "Resend code" })).toBeDisabled();
-  });
-
-  it("goes back to step 1 with the number kept", async () => {
+  it("goes back to step 1 with the number and boxes kept", async () => {
     await reachCodeStep();
 
     await click("Change number");
 
-    expect(screen.getByLabelText("Mobile number")).toHaveValue("9876543210");
+    expect(screen.getByLabelText("Mobile number")).toHaveValue(MOBILE);
+    expect(screen.getByRole("checkbox", { name: "I am 18 or older" })).toBeChecked();
     expect(screen.queryByLabelText("6-digit code")).not.toBeInTheDocument();
+    expect(auth.signOut).not.toHaveBeenCalled();
   });
 
-  it("verifies a new number after a change, even if the old one had signed in", async () => {
+  it("ends a half-finished sign-in before another number", async () => {
+    // The code worked but the consents didn't save: that session must not stay open.
     auth.recordRequiredConsents.mockRejectedValueOnce(new ApiError(0, "network", null));
     await reachCodeStep();
     await submitCode("123456");
+
     await click("Change number");
     await click("Send code");
-
     await submitCode("654321");
 
+    expect(auth.signOut).toHaveBeenCalledOnce();
     expect(auth.verifyCode).toHaveBeenLastCalledWith("challenge-1", "654321");
     expect(router.replace).toHaveBeenCalledWith(RETURN_TO);
   });
@@ -394,8 +441,8 @@ describe("step 2: the code", () => {
 
     await click("Verify and sign in");
 
-    expect(screen.getByRole("button", { name: "Verify and sign in" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Change number" })).toBeDisabled();
+    expect(button("Verify and sign in")).toBeDisabled();
+    expect(button("Change number")).toBeDisabled();
     await act(async () => finish());
     expect(router.replace).toHaveBeenCalled();
   });

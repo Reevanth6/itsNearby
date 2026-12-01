@@ -18,7 +18,8 @@ export type Session =
   | { status: "guest"; user: null }
   | { status: "signed-in"; user: SessionUser };
 
-export type Challenge = { challengeId: string; maskedPhone: string };
+/** API-10.1: `resendAvailableAt` is the API's own resend wait (OD-05 config), so the client never copies it. */
+export type Challenge = { challengeId: string; maskedPhone: string; resendAvailableAt: string };
 
 /** The access token and who it belongs to: what verify and refresh return, minus the refresh token. */
 type Access = { accessToken: string; accessExpiresAt: string; user: SessionUser };
@@ -38,7 +39,7 @@ export class ApiError extends Error {
 }
 
 /** The consents every account needs (ID-02.0, LEG-02, LEG-04); the sign-in form collects them. */
-export const REQUIRED_CONSENTS = ["TERMS", "PRIVACY", "AGE_18_PLUS"] as const;
+const REQUIRED_CONSENTS = ["TERMS", "PRIVACY", "AGE_18_PLUS"] as const;
 
 const DEVICE_KEY = "itsnearby.deviceId";
 const HINT_KEY = "itsnearby.signedIn";
@@ -46,6 +47,8 @@ const REFRESH_LOCK = "itsnearby-refresh";
 const CHANNEL_NAME = "itsnearby-auth";
 // Refresh a little before expiry, so a request never leaves with a token that dies on the way.
 const EARLY_REFRESH_MS = 30_000;
+// A stalled request on a slow mobile network must not hold the cross-tab refresh lock (or the form) for ever.
+const API_TIMEOUT_MS = 15_000;
 
 const UNKNOWN: Session = { status: "unknown", user: null };
 const GUEST: Session = { status: "guest", user: null };
@@ -82,14 +85,14 @@ function setSession(next: Session): void {
 
 function adopt(next: Access, announce: boolean): void {
   access = { token: next.accessToken, expiresAt: Date.parse(next.accessExpiresAt) };
-  remember(true);
+  rememberSignedIn(true);
   setSession({ status: "signed-in", user: next.user });
   if (announce) tabChannel()?.postMessage({ type: "signed-in", access: next } satisfies TabMessage);
 }
 
 function forget(announce: boolean): void {
   access = null;
-  remember(false);
+  rememberSignedIn(false);
   setSession(GUEST);
   if (announce) tabChannel()?.postMessage({ type: "signed-out" } satisfies TabMessage);
 }
@@ -109,7 +112,7 @@ function tabChannel(): BroadcastChannel | null {
 // --- browser storage: conveniences only, never the session itself --------------------------------------------
 
 /** A random id per browser for the per-device OTP limits (DB-01.1); in memory when storage is blocked. */
-export function deviceId(): string {
+function deviceId(): string {
   try {
     const stored = localStorage.getItem(DEVICE_KEY);
     if (stored) return stored;
@@ -123,9 +126,9 @@ export function deviceId(): string {
 }
 
 // "This browser signed in": guests skip the refresh call on every page load. Not a secret: the cookie is.
-function remember(signedIn: boolean): void {
+function rememberSignedIn(isSignedIn: boolean): void {
   try {
-    if (signedIn) localStorage.setItem(HINT_KEY, "1");
+    if (isSignedIn) localStorage.setItem(HINT_KEY, "1");
     else localStorage.removeItem(HINT_KEY);
   } catch {
     // Storage blocked (private mode): the session still works in this page; a reload asks to sign in again.
@@ -155,8 +158,10 @@ async function call(path: string, options: CallOptions = {}): Promise<Response> 
       credentials: "include",
       headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      signal: AbortSignal.timeout(API_TIMEOUT_MS),
     });
   } catch {
+    // Unreachable, or timed out: either way the user should check the connection and retry.
     throw new ApiError(0, "network", null);
   }
   if (!response.ok) throw await problemOf(response);
@@ -194,10 +199,14 @@ export async function startChallenge(mobile: string, locale: Locale): Promise<Ch
 }
 
 /** API-10.2: send the same challenge's code again (the API picks the SMS language from Accept-Language). */
-export async function resendChallenge(challengeId: string, locale: Locale): Promise<void> {
-  await call(`/v1/auth/otp/challenges/${encodeURIComponent(challengeId)}/resend`, {
+export async function resendChallenge(
+  challengeId: string,
+  locale: Locale,
+): Promise<{ resendAvailableAt: string }> {
+  const response = await call(`/v1/auth/otp/challenges/${encodeURIComponent(challengeId)}/resend`, {
     headers: { "Accept-Language": locale },
   });
+  return (await response.json()) as { resendAvailableAt: string };
 }
 
 /** API-10.3 as a WEB client: the refresh token arrives as the cookie, the access token stays here. */
@@ -248,10 +257,10 @@ export function accessToken(): Promise<string | null> {
  */
 export function refreshSession(): Promise<string | null> {
   if (inFlightRefresh) return inFlightRefresh;
-  const before = access?.token;
+  const tokenBeforeLock = access?.token;
   inFlightRefresh = oneTabAtATime(async () => {
     // While this tab waited for the lock, another may have refreshed and shared its token.
-    if (access && access.token !== before) return access.token;
+    if (access && access.token !== tokenBeforeLock) return access.token;
     try {
       const response = await call("/v1/auth/token/refresh", { body: {} });
       const next = accessOf(await response.json());

@@ -26,7 +26,7 @@ function signedIn(accessToken: string) {
     refreshExpiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
     user: {
       id: "0193b000-0000-7000-8000-0000000000aa",
-      phoneMasked: "+91******3210",
+      phoneMasked: "+91******0001",
       displayName: null,
       preferredLocale: "en",
       roles: [],
@@ -87,8 +87,13 @@ function defaultReply(call: Call): Reply {
           challengeId: "challenge-1",
           expiresAt: new Date(Date.now() + 300_000).toISOString(),
           resendAvailableAt: new Date(Date.now() + 30_000).toISOString(),
-          maskedPhone: "+91******3210",
+          maskedPhone: "+91******0001",
         },
+      };
+    case "POST /v1/auth/otp/challenges/challenge-1/resend":
+      return {
+        status: 202,
+        body: { resendAvailableAt: new Date(Date.now() + 30_000).toISOString() },
       };
     case "POST /v1/auth/otp/verify":
       return (call.body as { code: string }).code === GOOD_CODE
@@ -149,8 +154,8 @@ test("a guest signs in from the home header and comes back signed in", async ({ 
 
   await page.getByRole("link", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/en\/signin\?returnTo=%2Fen$/);
-  await requestCode(page, "9876543210");
-  await expect(page.getByText("We sent a code to +91******3210.")).toBeVisible();
+  await requestCode(page, "9999900001");
+  await expect(page.getByText("We sent a code to +91******0001.")).toBeVisible();
   await enterCode(page, "000000");
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(
     "Incorrect code. 4 attempts left.",
@@ -160,7 +165,7 @@ test("a guest signs in from the home header and comes back signed in", async ({ 
   await expect(page).toHaveURL(/\/en$/);
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   expect(api.callsTo("POST", "/v1/auth/otp/challenges")[0].body).toEqual({
-    phone: "+919876543210",
+    phone: "+919999900001",
     purpose: "LOGIN",
     locale: "en",
   });
@@ -185,7 +190,7 @@ test("Kannada sign-in returns to the page the guest came from, query included", 
   await page.goto(`/kn/signin?returnTo=${encodeURIComponent("/kn/search?q=plumber")}`);
 
   await expect(page.locator("html")).toHaveAttribute("lang", "kn");
-  await requestCode(page, "9876543210", kannada);
+  await requestCode(page, "9999900001", kannada);
   await enterCode(page, GOOD_CODE, kannada);
 
   await expect(page).toHaveURL(/\/kn\/search\?q=plumber$/);
@@ -196,7 +201,7 @@ test("a return link to another site lands on the home page instead", async ({ pa
   await new ScriptedApi().attach(page);
   await page.goto(`/en/signin?returnTo=${encodeURIComponent("//evil.example/phish")}`);
 
-  await requestCode(page, "9876543210");
+  await requestCode(page, "9999900001");
   await enterCode(page, GOOD_CODE);
 
   await expect(page).toHaveURL(`${SITE}/en`);
@@ -207,7 +212,7 @@ test("under-18s stay guests and no code is sent (LEG-02)", async ({ page }) => {
   await api.attach(page);
   await page.goto("/kn/signin");
 
-  await page.getByLabel(kannada.mobile).fill("9876543210");
+  await page.getByLabel(kannada.mobile).fill("9999900001");
   await page.getByRole("checkbox", { name: kannada.legal }).check();
   await page.getByRole("button", { name: kannada.send }).click();
 
@@ -226,7 +231,7 @@ test("a rate-limited send counts down from Retry-After", async ({ page }) => {
   await api.attach(page);
   await page.goto("/en/signin");
 
-  await requestCode(page, "9876543210");
+  await requestCode(page, "9999900001");
 
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(
     /^Too many attempts\. Try again in (40|39|38) s\.$/,

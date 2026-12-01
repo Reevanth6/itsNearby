@@ -37,7 +37,7 @@ describe("customer home (SCR-WC, D009)", () => {
     );
     expect(getCategories).toHaveBeenCalledWith("en");
     // ST-013: guests can sign in from the header and come back here.
-    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "Sign in" })).toHaveAttribute(
       "href",
       "/en/signin?returnTo=%2Fen",
     );

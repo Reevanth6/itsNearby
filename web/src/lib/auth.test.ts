@@ -36,7 +36,7 @@ class FakeChannel {
 
 const user = {
   id: "0193b000-0000-7000-8000-0000000000aa",
-  phoneMasked: "+91******3210",
+  phoneMasked: "+91******0001",
   displayName: null,
   preferredLocale: "en",
 };
@@ -129,29 +129,36 @@ afterEach(() => {
 
 describe("sign-in calls (API-10.1 to 10.3)", () => {
   it("asks for a LOGIN code for the +91 number, with this browser's device id", async () => {
-    fetchMock.mockResolvedValueOnce(
-      json(202, { challengeId: "challenge-1", maskedPhone: "+91******3210" }),
-    );
+    const created = {
+      challengeId: "challenge-1",
+      expiresAt: "2026-12-01T10:05:00Z",
+      resendAvailableAt: "2026-12-01T10:00:30Z",
+      maskedPhone: "+91******0001",
+    };
+    fetchMock.mockResolvedValueOnce(json(202, created));
 
-    const challenge = await auth.startChallenge("9876543210", "kn");
+    const challenge = await auth.startChallenge("9999900001", "kn");
 
-    expect(challenge).toEqual({ challengeId: "challenge-1", maskedPhone: "+91******3210" });
+    expect(challenge).toEqual(created);
     const { url, init } = requestAt(0);
     expect(url).toBe(`${API}/v1/auth/otp/challenges`);
     expect(init.method).toBe("POST");
     expect(init.credentials).toBe("include");
-    expect(bodyAt(0)).toEqual({ phone: "+919876543210", purpose: "LOGIN", locale: "kn" });
+    // A stalled request must not hold the cross-tab refresh lock or the form (15 s timeout).
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+    expect(bodyAt(0)).toEqual({ phone: "+919999900001", purpose: "LOGIN", locale: "kn" });
     expect(headersAt(0)).toEqual({
       "X-Device-Id": localStorage.getItem("itsnearby.deviceId"),
       "Content-Type": "application/json",
     });
   });
 
-  it("resends in the page language, with no body", async () => {
+  it("resends in the page language, with no body, and returns the API's next resend time", async () => {
     fetchMock.mockResolvedValueOnce(json(202, { resendAvailableAt: "2026-12-01T10:00:30Z" }));
 
-    await auth.resendChallenge("challenge-1", "kn");
+    const resent = await auth.resendChallenge("challenge-1", "kn");
 
+    expect(resent).toEqual({ resendAvailableAt: "2026-12-01T10:00:30Z" });
     expect(requestAt(0).url).toBe(`${API}/v1/auth/otp/challenges/challenge-1/resend`);
     expect(requestAt(0).init.body).toBeUndefined();
     expect(headersAt(0)).toEqual({ "Accept-Language": "kn" });
@@ -184,8 +191,8 @@ describe("sign-in calls (API-10.1 to 10.3)", () => {
   it("keeps one device id per browser", async () => {
     fetchMock.mockImplementation(async () => json(202, { challengeId: "c", maskedPhone: "m" }));
 
-    await auth.startChallenge("9876543210", "en");
-    await auth.startChallenge("9876543210", "en");
+    await auth.startChallenge("9999900001", "en");
+    await auth.startChallenge("9999900001", "en");
 
     expect(headersAt(0)["X-Device-Id"]).toMatch(/^[0-9a-f-]{36}$/);
     expect(headersAt(1)["X-Device-Id"]).toBe(headersAt(0)["X-Device-Id"]);
@@ -197,8 +204,8 @@ describe("sign-in calls (API-10.1 to 10.3)", () => {
     });
     fetchMock.mockImplementation(async () => json(202, { challengeId: "c", maskedPhone: "m" }));
 
-    await auth.startChallenge("9876543210", "en");
-    await auth.startChallenge("9876543210", "en");
+    await auth.startChallenge("9999900001", "en");
+    await auth.startChallenge("9999900001", "en");
 
     expect(headersAt(0)["X-Device-Id"]).toMatch(/^[0-9a-f-]{36}$/);
     expect(headersAt(1)["X-Device-Id"]).toBe(headersAt(0)["X-Device-Id"]);
@@ -219,7 +226,7 @@ describe("API problems (03 §4.2)", () => {
   it("carries the problem code, status and Retry-After", async () => {
     fetchMock.mockResolvedValueOnce(problem(429, "rate_limited", { "Retry-After": "42" }));
 
-    const failure = auth.startChallenge("9876543210", "en");
+    const failure = auth.startChallenge("9999900001", "en");
 
     await expect(failure).rejects.toEqual(
       expect.objectContaining({
@@ -238,15 +245,18 @@ describe("API problems (03 §4.2)", () => {
   ])("falls back to `unknown` and no wait for %s", async (_case, response) => {
     fetchMock.mockResolvedValueOnce(response);
 
-    await expect(auth.startChallenge("9876543210", "en")).rejects.toEqual(
+    await expect(auth.startChallenge("9999900001", "en")).rejects.toEqual(
       expect.objectContaining({ code: "unknown", retryAfterSeconds: null }),
     );
   });
 
-  it("reports an unreachable API as `network`", async () => {
-    fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  it.each([
+    ["an unreachable API", new TypeError("Failed to fetch")],
+    ["a timeout", new DOMException("The operation timed out.", "TimeoutError")],
+  ])("reports %s as `network`", async (_case, failure) => {
+    fetchMock.mockRejectedValueOnce(failure);
 
-    await expect(auth.startChallenge("9876543210", "en")).rejects.toEqual(
+    await expect(auth.startChallenge("9999900001", "en")).rejects.toEqual(
       expect.objectContaining({ status: 0, code: "network" }),
     );
   });
