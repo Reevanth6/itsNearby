@@ -54,7 +54,8 @@ public static class AuthEndpoints
                 var outcome = await sessions.RefreshAsync(request.RefreshToken ?? cookieToken, ct);
                 // A dead cookie (rotated, revoked, expired) is dropped so the browser stops sending it. Never on the
                 // 403 above: a same-site page must not be able to sign the user out.
-                if (!outcome.IsSuccess && cookieToken is not null) RefreshCookie.Clear(context);
+                if (outcome.Error == IdentityErrors.SessionInvalid && cookieToken is not null)
+                    RefreshCookie.Clear(context);
                 return Respond(context, outcome,
                     signedIn => RefreshCookie.Deliver(context, signedIn, isWebClient: cookieToken is not null));
             })

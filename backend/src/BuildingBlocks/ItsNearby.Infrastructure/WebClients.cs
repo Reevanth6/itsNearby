@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Configuration;
+using Microsoft.Net.Http.Headers;
 using Microsoft.Extensions.Hosting;
 
 namespace ItsNearby.Infrastructure;
@@ -19,11 +20,14 @@ public sealed class WebClientOptions
     /// </summary>
     public int PreflightMaxAgeSeconds { get; set; } = 7200;
 
-    /// <summary>The request headers web clients send (API-01.3).</summary>
+    /// <summary>
+    /// The request headers web clients send (API-01.3). X-Device-Id and X-Step-Up-Token belong to Identity, which
+    /// Infrastructure can't reference (ARC-02.1); a unit test pins them to Identity's constants.
+    /// </summary>
     public static readonly string[] RequestHeaders =
     [
-        "Authorization", "Content-Type", "Accept-Language", "X-Device-Id", "X-Correlation-Id", "Idempotency-Key",
-        "If-Match", "X-Step-Up-Token"
+        HeaderNames.Authorization, HeaderNames.ContentType, HeaderNames.AcceptLanguage, HeaderNames.IfMatch,
+        CorrelationMiddleware.Header, Idempotency.KeyHeader, "X-Device-Id", "X-Step-Up-Token"
     ];
 
     public static WebClientOptions From(IConfiguration configuration)

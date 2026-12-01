@@ -8,7 +8,7 @@ Question: 01 §1.3 puts the web refresh token in an `HttpOnly; Secure; SameSite=
 protection and a CORS allowlist. Who sets the cookie: the API, or a Next.js route handler on the web origin?
 Decision: **The API.**
 - For `clientType: WEB`, verify (API-10.3) and refresh (API-10.4) put the refresh token in `__Secure-refresh`
-  (HttpOnly, Secure, SameSite=Lax, `Path=/v1/auth`) and leave it out of the JSON body.
+  (HttpOnly, Secure, SameSite=Lax, `Path=/v1/auth/token/refresh`) and leave it out of the JSON body.
 - A refresh with no body token uses the cookie, and only when `Origin` is in `Web:AllowedOrigins`. **This Origin
   allowlist stands in for the "CSRF tokens" of 05 §2** (ST-086 to align the wording). It is enough because:
   - only refresh reads the cookie, and the cookie's path limits it to that endpoint;

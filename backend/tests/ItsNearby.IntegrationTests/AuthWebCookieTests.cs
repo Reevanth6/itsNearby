@@ -6,8 +6,9 @@ namespace ItsNearby.IntegrationTests;
 
 /// <summary>
 /// ST-013 (DEC-009, 01 §1.3 tokens, 05 §2 web hardening): a web client's refresh token lives in an HttpOnly, Secure,
-/// SameSite=Lax cookie scoped to /v1/auth, refreshable only from an allowed web origin; CORS allows that origin with
-/// credentials. Cookies are read and sent by hand: the in-memory server is http, where a Secure cookie isn't sent.
+/// SameSite=Lax cookie scoped to /v1/auth/token/refresh, refreshable only from an allowed web origin; CORS allows
+/// that origin with credentials. Cookies are read and sent by hand: the in-memory server is http, where a Secure
+/// cookie isn't sent.
 /// </summary>
 [Collection(PostgresCollection.Name)]
 public sealed class AuthWebCookieTests(PostgresFixture database)
@@ -61,7 +62,7 @@ public sealed class AuthWebCookieTests(PostgresFixture database)
             (await AuthTestHost.ReadJsonAsync(refreshed)).GetProperty("refreshToken").ValueKind);
         Assert.NotEqual(firstToken, secondToken);
         Assert.Equal(HttpStatusCode.Unauthorized, replay.StatusCode); // reuse revokes the family (DB-01.2)
-        Assert.Contains("expires=Thu, 01 Jan 1970", SetCookieOf(replay), StringComparison.OrdinalIgnoreCase);
+        AssertExpiresTheCookie(SetCookieOf(replay));
     }
 
     [Fact]
@@ -138,9 +139,7 @@ public sealed class AuthWebCookieTests(PostgresFixture database)
         var response = await client.SendAsync(request);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        var cookie = SetCookieOf(response);
-        Assert.StartsWith($"{CookieName}=;", cookie);
-        Assert.Contains("expires=Thu, 01 Jan 1970", cookie, StringComparison.OrdinalIgnoreCase);
+        AssertExpiresTheCookie(SetCookieOf(response));
     }
 
     [Fact]
@@ -154,7 +153,8 @@ public sealed class AuthWebCookieTests(PostgresFixture database)
 
         Assert.Equal(WebOrigin, allowed.Headers.GetValues("Access-Control-Allow-Origin").Single());
         Assert.Equal("true", allowed.Headers.GetValues("Access-Control-Allow-Credentials").Single());
-        Assert.Equal("7200", allowed.Headers.GetValues("Access-Control-Max-Age").Single()); // one preflight per 2 h
+        // A browser caches a preflight per origin and URL: one preflight per distinct URL every 2 h.
+        Assert.Equal("7200", allowed.Headers.GetValues("Access-Control-Max-Age").Single());
         Assert.False(other.Headers.Contains("Access-Control-Allow-Origin"));
     }
 
@@ -171,12 +171,46 @@ public sealed class AuthWebCookieTests(PostgresFixture database)
         Assert.Contains("Retry-After", response.Headers.GetValues("Access-Control-Expose-Headers").Single());
     }
 
-    private static HttpRequestMessage Preflight(string path, string origin)
+    [Fact]
+    public async Task Cors_allows_every_header_the_web_client_sends_and_nothing_else()
+    {
+        // API-01.3. A missing header only ever shows as an opaque CORS failure in a browser, so pin the list.
+        await using var host = new AuthTestHost(database, settings: Settings);
+        var client = host.CreateClientWithoutCookieHandling();
+        const string webHeaders =
+            "authorization, if-match, idempotency-key, x-step-up-token, x-device-id, x-correlation-id, content-type";
+
+        var allowed = await client.SendAsync(Preflight("/v1/me", WebOrigin, "PATCH", webHeaders));
+        var unlisted = await client.SendAsync(Preflight("/v1/me", WebOrigin, "PATCH", "x-not-in-the-list"));
+
+        // ASP.NET answers with the allowed list and the browser enforces it, so compare the list itself.
+        var allowedHeaders = AllowedHeadersOf(allowed);
+        Assert.All(webHeaders.Split(", "), header => Assert.Contains(header, allowedHeaders));
+        Assert.DoesNotContain("x-not-in-the-list", AllowedHeadersOf(unlisted));
+    }
+
+    private static string[] AllowedHeadersOf(HttpResponseMessage preflight) =>
+        string.Join(",", preflight.Headers.GetValues("Access-Control-Allow-Headers"))
+            .Split(',', StringSplitOptions.TrimEntries).Select(header => header.ToLowerInvariant()).ToArray();
+
+    /// <summary>
+    /// A browser deletes the cookie only if the expiring Set-Cookie has the same name, path and Secure.
+    /// </summary>
+    private static void AssertExpiresTheCookie(string setCookie)
+    {
+        Assert.StartsWith($"{CookieName}=;", setCookie);
+        Assert.Contains("expires=Thu, 01 Jan 1970", setCookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("secure", setCookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("path=/v1/auth/token/refresh", setCookie, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static HttpRequestMessage Preflight(string path, string origin, string method = "POST",
+        string headers = "content-type")
     {
         var request = new HttpRequestMessage(HttpMethod.Options, path);
         request.Headers.Add("Origin", origin);
-        request.Headers.Add("Access-Control-Request-Method", "POST");
-        request.Headers.Add("Access-Control-Request-Headers", "content-type");
+        request.Headers.Add("Access-Control-Request-Method", method);
+        request.Headers.Add("Access-Control-Request-Headers", headers);
         return request;
     }
 
