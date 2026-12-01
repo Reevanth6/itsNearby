@@ -75,6 +75,20 @@ public sealed class JobRunnerTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task A_runner_leaves_jobs_in_queues_it_does_not_serve()
+    {
+        // ARC-04.7: today the runner serves only the default queue; a job in another queue waits for its own runner.
+        var handler = new TestHandler();
+        var jobId = await EnqueueAsync(handler.JobType);
+        await ExecuteAsync("UPDATE platform.jobs SET queue = 'media' WHERE id = @jobId", new { jobId });
+
+        await DrainAsync(handler);
+
+        Assert.Equal(("QUEUED", 0), Summary(await ReadJobAsync(jobId)));
+        Assert.Equal(0, handler.CallCount);
+    }
+
+    [Fact]
     public async Task A_job_reclaimed_after_its_last_attempt_is_dead_and_not_run_again()
     {
         // A job that crashed its worker (or outran the lease) on its last attempt must not be reclaimed forever.

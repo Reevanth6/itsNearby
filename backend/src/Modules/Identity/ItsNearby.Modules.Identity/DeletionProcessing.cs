@@ -12,7 +12,7 @@ public sealed record DeletionRequestJobPayload(Guid RequestId);
 /// ST-015 (DEC-008): carries out one deletion or export request right away, in the job's transaction, so the
 /// request is COMPLETED exactly when its effects commit (ID-05.1, ID-05.3, DB-01.4, AC-ID-05.a).
 /// </summary>
-public sealed class DeletionRequestProcessor(IClock clock, PrivacyOptions privacy, JobScheduler jobs)
+public sealed class DeletionRequestProcessor(IClock clock, DataExportOptions exports, JobScheduler jobs)
     : IJobHandler
 {
     public const string JobTypeName = "identity.process-deletion-request";
@@ -95,7 +95,7 @@ public sealed class DeletionRequestProcessor(IClock clock, PrivacyOptions privac
     private async Task ExportAsync(JobExecution job, OpenRequest request, DateTimeOffset now, CancellationToken ct)
     {
         var content = await BuildExportAsync(job, request.UserId, now, ct);
-        var expiresAt = now.AddDays(privacy.ExportDownloadDays);
+        var expiresAt = now.AddDays(exports.ExportDownloadDays);
         await job.Connection.ExecuteAsync(new CommandDefinition("""
             INSERT INTO identity.data_exports (request_id, user_id, content, created_at, expires_at)
             VALUES (@Id, @UserId, @content::jsonb, @now, @expiresAt)

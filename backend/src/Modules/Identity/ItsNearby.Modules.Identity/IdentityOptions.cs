@@ -110,9 +110,6 @@ public sealed class PrivacyOptions
     public string PrivacyVersion { get; set; } = "";
     public int RequestDueDays { get; set; } = 30;
 
-    /// <summary>DEC-008: how long the owner can download a data export before it is deleted.</summary>
-    public int ExportDownloadDays { get; set; } = 7;
-
     /// <summary>The policy version a consent of this type is given for.</summary>
     public string CurrentVersionOf(string consentType) =>
         consentType is ConsentTypes.Terms or ConsentTypes.Age18Plus ? TermsVersion : PrivacyVersion;
@@ -126,16 +123,22 @@ public sealed class PrivacyOptions
                     $"{Section}:{name} must be 1–{MaxVersionLength} characters with no surrounding spaces.");
         if (RequestDueDays <= 0)
             throw new InvalidOperationException($"{Section}:RequestDueDays must be greater than 0.");
-        EnsureValidForJobs();
     }
+}
 
-    /// <summary>
-    /// What the worker's jobs use: they never read the policy versions, so the worker doesn't carry them.
-    /// </summary>
-    public void EnsureValidForJobs()
+/// <summary>
+/// DEC-008: how long the owner can download a data export before it is deleted (same "Identity:Privacy" section).
+/// Its own type, so the worker holds only settings it has fully checked: its jobs never read the policy versions.
+/// </summary>
+public sealed class DataExportOptions
+{
+    public int ExportDownloadDays { get; set; } = 7;
+
+    public void EnsureValid()
     {
         if (ExportDownloadDays <= 0)
-            throw new InvalidOperationException($"{Section}:ExportDownloadDays must be greater than 0.");
+            throw new InvalidOperationException(
+                $"{PrivacyOptions.Section}:ExportDownloadDays must be greater than 0.");
     }
 }
 

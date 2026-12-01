@@ -281,6 +281,19 @@ public sealed class IdentityTests
     }
 
     [Fact]
+    public void A_data_export_stays_downloadable_for_7_days_and_never_for_none()
+    {
+        // DEC-008
+        Assert.Equal(7, new DataExportOptions().ExportDownloadDays);
+        new DataExportOptions().EnsureValid();
+
+        var error = Assert.Throws<InvalidOperationException>(
+            new DataExportOptions { ExportDownloadDays = 0 }.EnsureValid);
+
+        Assert.Equal("Identity:Privacy:ExportDownloadDays must be greater than 0.", error.Message);
+    }
+
+    [Fact]
     public void Terms_and_18_plus_follow_the_terms_version_and_every_other_consent_the_privacy_notice()
     {
         // LEG-02, LEG-04: a new Terms version asks for 18+ again; a new Privacy Notice asks for every purpose.
@@ -295,18 +308,15 @@ public sealed class IdentityTests
     }
 
     [Theory]
-    [InlineData("", "v1", 30, 7)]
-    [InlineData(" v1", "v1", 30, 7)]
-    [InlineData("v1", "a-policy-version-name-over-32-chars", 30, 7)]
-    [InlineData("v1", "v1", 0, 7)]
-    [InlineData("v1", "v1", 30, 0)] // DEC-008: an export must stay downloadable for some time
-    public void Unusable_privacy_settings_stop_startup(string termsVersion, string privacyVersion, int dueDays,
-        int exportDays)
+    [InlineData("", "v1", 30)]
+    [InlineData(" v1", "v1", 30)]
+    [InlineData("v1", "a-policy-version-name-over-32-chars", 30)]
+    [InlineData("v1", "v1", 0)]
+    public void Unusable_privacy_settings_stop_startup(string termsVersion, string privacyVersion, int dueDays)
     {
         var options = new PrivacyOptions
         {
-            TermsVersion = termsVersion, PrivacyVersion = privacyVersion, RequestDueDays = dueDays,
-            ExportDownloadDays = exportDays
+            TermsVersion = termsVersion, PrivacyVersion = privacyVersion, RequestDueDays = dueDays
         };
 
         var error = Assert.Throws<InvalidOperationException>(options.EnsureValid);
