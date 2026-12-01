@@ -19,6 +19,9 @@ public sealed class OtpLimits(IClock clock, OtpOptions options)
     private static readonly TimeSpan Hour = TimeSpan.FromHours(1);
     private static readonly TimeSpan Day = TimeSpan.FromDays(1);
 
+    /// <summary>The longest look-back of any limit: OTP retention must keep at least this much (T-01).</summary>
+    internal static readonly TimeSpan LongestLookback = Day;
+
     /// <summary>
     /// Serialises sends per phone, IP and device (always in that order, so two requests never deadlock),
     /// so a burst of concurrent requests can't slip past a limit.

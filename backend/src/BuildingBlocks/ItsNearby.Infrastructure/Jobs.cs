@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Dapper;
 using ItsNearby.SharedKernel;
@@ -77,16 +78,44 @@ public sealed class JobScheduler(IIdGenerator ids, IClock clock)
         {
             id = ids.NewId(), queue = Jobs.DefaultQueue, job.Type, windowStart,
             payload = JsonSerializer.Serialize(new { windowStart }, Jobs.PayloadJson),
-            dedupKey = $"{job.Type}:{windowStart:yyyy-MM-ddTHH:mm}Z"
+            dedupKey = job.DedupKey(windowStart)
         }, transaction, cancellationToken: ct));
 }
 
 /// <summary>
-/// A job that runs once every <see cref="Every"/> (ARC-04.8). Windows are aligned to UTC multiples of the interval, so
-/// every worker replica agrees on them.
+/// A job that runs once every <see cref="Interval"/> (ARC-04.8). Windows are aligned to UTC multiples of the interval,
+/// so every worker replica agrees on them.
 /// </summary>
-public sealed record RecurringJob(string Type, TimeSpan Every)
+public sealed record RecurringJob(string Type, TimeSpan Interval)
 {
-    public DateTimeOffset WindowStart(DateTimeOffset now) =>
-        new(now.UtcTicks - now.UtcTicks % Every.Ticks, TimeSpan.Zero);
+    public DateTimeOffset GetWindowStart(DateTimeOffset now) =>
+        new(now.UtcTicks - now.UtcTicks % Interval.Ticks, TimeSpan.Zero);
+
+    /// <summary>
+    /// The key that makes a window run once. Culture-invariant: replicas with different locales (another time
+    /// separator or calendar) must build the same key.
+    /// </summary>
+    public string DedupKey(DateTimeOffset windowStart) =>
+        string.Create(CultureInfo.InvariantCulture, $"{Type}:{windowStart.UtcDateTime:yyyy-MM-ddTHH:mm}Z");
+
+    /// <summary>
+    /// Checked at worker startup. Every schedule needs a handler (otherwise its jobs queue up forever), a whole number
+    /// of minutes of at least one (the dedup key has minute resolution), and an interval no longer than the shortest
+    /// job retention (otherwise a purged window's job could be created again).
+    /// </summary>
+    public static void EnsureValid(IEnumerable<RecurringJob> schedules, IReadOnlySet<string> handledTypes,
+        TimeSpan shortestJobRetention)
+    {
+        foreach (var schedule in schedules)
+        {
+            if (!handledTypes.Contains(schedule.Type))
+                throw new InvalidOperationException($"Recurring job '{schedule.Type}' has no job handler.");
+            if (schedule.Interval < TimeSpan.FromMinutes(1) || schedule.Interval.Ticks % TimeSpan.TicksPerMinute != 0)
+                throw new InvalidOperationException(
+                    $"Recurring job '{schedule.Type}' needs a whole number of minutes, at least one.");
+            if (schedule.Interval > shortestJobRetention)
+                throw new InvalidOperationException(
+                    $"Recurring job '{schedule.Type}' runs less often than finished jobs are kept.");
+        }
+    }
 }

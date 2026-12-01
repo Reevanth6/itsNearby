@@ -5,22 +5,23 @@ using ItsNearby.SharedKernel;
 namespace ItsNearby.Modules.Identity;
 
 /// <summary>
-/// 05 §4 retention of Identity's security records ("Identity:Retention", provisional per OD-11): sign-in codes 24 h,
-/// sessions 30 days after their refresh expiry. The send limits (DB-01.1) look back at most 24 h, so purging older
-/// codes never changes a limit.
+/// 05 §4 retention of Identity's security records ("Identity:Retention", provisional per OD-11): OTP challenges 24 h,
+/// sessions 30 days after their refresh expiry. The send limits (DB-01.1) look back at most
+/// <see cref="OtpLimits.LongestLookback"/>, so purging older challenges never changes a limit.
 /// </summary>
 public sealed class IdentityRetentionOptions
 {
     public const string Section = "Identity:Retention";
 
-    public int SignInCodeHours { get; set; } = 24;
+    public int OtpChallengeHours { get; set; } = 24;
     public int SessionDaysAfterExpiry { get; set; } = 30;
 
     public void EnsureValid()
     {
-        if (SignInCodeHours < 24)
+        if (TimeSpan.FromHours(OtpChallengeHours) < OtpLimits.LongestLookback)
             throw new InvalidOperationException(
-                $"{Section}:SignInCodeHours must be at least 24: the daily send limit counts the last 24 h of codes.");
+                $"{Section}:OtpChallengeHours must cover the send limits' look-back "
+                + $"({OtpLimits.LongestLookback.TotalHours} h): they count the challenges in it.");
         if (SessionDaysAfterExpiry <= 0)
             throw new InvalidOperationException($"{Section}:SessionDaysAfterExpiry must be greater than 0.");
     }
@@ -51,7 +52,7 @@ public sealed class IdentityRetentionCleanup(IClock clock, IdentityRetentionOpti
             DELETE FROM identity.data_exports WHERE expires_at <= @now;
             """, new
         {
-            now, codesBefore = now.AddHours(-options.SignInCodeHours),
+            now, codesBefore = now.AddHours(-options.OtpChallengeHours),
             sessionsBefore = now.AddDays(-options.SessionDaysAfterExpiry)
         }, job.Transaction, cancellationToken: ct));
     }

@@ -20,11 +20,7 @@ builder.Services.AddHostedService<OutboxDispatcher>();
 // ARC-04.6 jobs. Identity carries out deletion and export requests (ST-015, DEC-008) and purges its security records.
 IdentityModule.RegisterJobs(builder.Services, builder.Configuration);
 // ARC-04.8 hourly purge of the platform tables (ST-017).
-var platformRetention = new PlatformRetentionOptions();
-builder.Configuration.GetSection(PlatformRetentionOptions.Section).Bind(platformRetention);
-platformRetention.EnsureValid();
-builder.Services.AddSingleton(platformRetention)
-    .AddSingleton<IJobHandler, PlatformRetentionCleanup>().AddSingleton(PlatformRetentionCleanup.Schedule);
+PlatformJobs.Register(builder.Services, builder.Configuration);
 builder.Services.AddHostedService<JobRunner>();
 builder.Services.AddHostedService<RecurringJobScheduler>();
 

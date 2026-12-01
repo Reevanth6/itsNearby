@@ -1,3 +1,4 @@
+using System.Globalization;
 using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Identity;
 
@@ -13,18 +14,18 @@ public sealed class RetentionOptionsTests
 
         options.EnsureValid();
 
-        Assert.Equal((24, 30), (options.SignInCodeHours, options.SessionDaysAfterExpiry));
+        Assert.Equal((24, 30), (options.OtpChallengeHours, options.SessionDaysAfterExpiry));
     }
 
     [Fact]
-    public void Sign_in_codes_cannot_be_purged_before_the_daily_send_limit_stops_counting_them()
+    public void Otp_challenges_cannot_be_purged_before_the_daily_send_limit_stops_counting_them()
     {
-        // T-01: purging codes younger than 24 h would let the per-phone daily limit reset early.
-        var options = new IdentityRetentionOptions { SignInCodeHours = 23 };
+        // T-01: purging challenges younger than 24 h would let the per-phone daily limit reset early.
+        var options = new IdentityRetentionOptions { OtpChallengeHours = 23 };
 
         var error = Assert.Throws<InvalidOperationException>(options.EnsureValid);
 
-        Assert.Contains("Identity:Retention:SignInCodeHours", error.Message);
+        Assert.Contains("Identity:Retention:OtpChallengeHours", error.Message);
     }
 
     [Fact]
@@ -66,8 +67,63 @@ public sealed class RetentionOptionsTests
         var hourly = new RecurringJob("test", TimeSpan.FromHours(1));
         var ist = new DateTimeOffset(2026, 12, 1, 16, 47, 13, TimeSpan.FromHours(5.5)); // 11:17:13 UTC
 
-        var window = hourly.WindowStart(ist);
+        var window = hourly.GetWindowStart(ist);
 
         Assert.Equal(new DateTimeOffset(2026, 12, 1, 11, 0, 0, TimeSpan.Zero), window);
+    }
+
+    [Theory]
+    [InlineData("fi-FI")] // "." as the time separator
+    [InlineData("th-TH")] // Buddhist calendar year
+    [InlineData("en-IN")]
+    public void The_dedup_key_is_the_same_on_every_replica_whatever_its_locale(string culture)
+    {
+        // ARC-04.8: replicas with different locales must build the same key, or a window would run twice.
+        var hourly = new RecurringJob("platform.retention-cleanup", TimeSpan.FromHours(1));
+        var original = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo(culture);
+
+            var key = hourly.DedupKey(new DateTimeOffset(2026, 12, 1, 11, 0, 0, TimeSpan.Zero));
+
+            Assert.Equal("platform.retention-cleanup:2026-12-01T11:00Z", key);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = original;
+        }
+    }
+
+    public static TheoryData<string, string> UnusableSchedules => new()
+    {
+        { "has no job handler", "test.no-handler|60" },
+        { "whole number of minutes", "test.handled|0.5" },
+        { "whole number of minutes", "test.handled|90.5" },
+        { "less often than finished jobs are kept", "test.handled|20160" }
+    };
+
+    [Theory]
+    [MemberData(nameof(UnusableSchedules))]
+    public void Unusable_schedules_stop_the_worker_at_startup(string reason, string schedule)
+    {
+        // ARC-04.8: a schedule without a handler queues jobs forever; sub-minute windows collide in the dedup key;
+        // a window longer than job retention could run again once its finished job is purged.
+        var parts = schedule.Split('|');
+        var interval = TimeSpan.FromMinutes(double.Parse(parts[1], CultureInfo.InvariantCulture));
+        var job = new RecurringJob(parts[0], interval);
+
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            RecurringJob.EnsureValid([job], new HashSet<string> { "test.handled" }, TimeSpan.FromDays(7)));
+
+        Assert.Contains(reason, error.Message);
+    }
+
+    [Fact]
+    public void An_hourly_schedule_with_a_handler_is_valid()
+    {
+        RecurringJob.EnsureValid([PlatformRetentionCleanup.Schedule],
+            new HashSet<string> { PlatformRetentionCleanup.JobTypeName },
+            new PlatformRetentionOptions().ShortestJobRetention);
     }
 }

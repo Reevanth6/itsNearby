@@ -4,6 +4,8 @@ using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Identity;
 using ItsNearby.SharedKernel;
 using ItsNearby.Worker;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
@@ -102,7 +104,8 @@ public sealed class RetentionTests(PostgresFixture database)
     {
         var oldSucceeded = await SeedJobAsync("SUCCEEDED", TimeSpan.FromDays(8), withAttempt: true);
         var recentSucceeded = await SeedJobAsync("SUCCEEDED", TimeSpan.FromDays(6));
-        var oldDead = await SeedJobAsync("DEAD", TimeSpan.FromDays(31));
+        var oldDeadReplayed = await SeedJobAsync("DEAD", TimeSpan.FromDays(31));
+        await SeedDeadLetterAsync(oldDeadReplayed, replayed: true);
         var recentDead = await SeedJobAsync("DEAD", TimeSpan.FromDays(10)); // still replayable (ARC-04.9)
         var oldQueued = await SeedJobAsync("QUEUED", TimeSpan.FromDays(40)); // waiting work is never purged
 
@@ -111,10 +114,39 @@ public sealed class RetentionTests(PostgresFixture database)
         Assert.False(await ExistsAsync("platform.jobs", oldSucceeded));
         Assert.Equal(0, await CountAsync(
             "SELECT count(*) FROM platform.job_attempts WHERE job_id = @id", oldSucceeded));
-        Assert.False(await ExistsAsync("platform.jobs", oldDead));
+        Assert.False(await ExistsAsync("platform.jobs", oldDeadReplayed));
         Assert.True(await ExistsAsync("platform.jobs", recentSucceeded));
         Assert.True(await ExistsAsync("platform.jobs", recentDead));
         Assert.True(await ExistsAsync("platform.jobs", oldQueued));
+    }
+
+    [Fact]
+    public async Task A_dead_job_nobody_has_replayed_is_kept_whatever_its_age()
+    {
+        // ARC-04.9: a failure nobody dealt with (e.g. a DPDP deletion job) must stay replayable.
+        var unreplayed = await SeedJobAsync("DEAD", TimeSpan.FromDays(90));
+        await SeedDeadLetterAsync(unreplayed, replayed: false);
+
+        await RunPlatformPurgeAsync();
+
+        Assert.True(await ExistsAsync("platform.jobs", unreplayed));
+    }
+
+    [Fact]
+    public async Task The_worker_registration_wires_the_hourly_platform_purge()
+    {
+        var services = new ServiceCollection();
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Platform:Retention:FinishedJobDays"] = "3" })
+            .Build();
+
+        services.AddSingleton<IClock>(_clock); // the worker registers the clock itself
+        PlatformJobs.Register(services, configuration);
+
+        await using var provider = services.BuildServiceProvider();
+        Assert.Equal(3, provider.GetRequiredService<PlatformRetentionOptions>().FinishedJobDays);
+        Assert.Contains(provider.GetServices<IJobHandler>(), handler => handler is PlatformRetentionCleanup);
+        Assert.Contains(PlatformRetentionCleanup.Schedule, provider.GetServices<RecurringJob>());
     }
 
     [Fact]
@@ -137,18 +169,15 @@ public sealed class RetentionTests(PostgresFixture database)
         await using var connection = await database.DataSource.OpenConnectionAsync();
         var runAt = await connection.QueryFirstAsync<DateTime>(
             "SELECT run_at FROM platform.jobs WHERE type = @Type ORDER BY run_at DESC", new { schedule.Type });
-        Assert.Equal(schedule.WindowStart(_clock.UtcNow), new DateTimeOffset(runAt, TimeSpan.Zero));
+        Assert.Equal(schedule.GetWindowStart(_clock.UtcNow), new DateTimeOffset(runAt, TimeSpan.Zero));
     }
 
     [Fact]
     public async Task Background_scheduler_checks_repeatedly_and_still_creates_one_job_per_window()
     {
         var schedule = new RecurringJob($"test.recurring.{Guid.NewGuid():N}", TimeSpan.FromHours(1));
-        var scheduler = new RecurringJobScheduler(database.DataSource, [schedule],
-            new JobScheduler(new UuidV7Generator(), _clock), _clock, NullLogger<RecurringJobScheduler>.Instance)
-        {
-            CheckInterval = TimeSpan.FromMilliseconds(50)
-        };
+        var scheduler = NewScheduler(database.DataSource, [schedule], NullLogger<RecurringJobScheduler>.Instance,
+            checkInterval: TimeSpan.FromMilliseconds(50));
 
         await scheduler.StartAsync(CancellationToken.None);
         var created = await WaitUntilAsync(async () => await CountJobsAsync(schedule.Type) > 0,
@@ -167,8 +196,7 @@ public sealed class RetentionTests(PostgresFixture database)
         using var stopping = new CancellationTokenSource();
         await stopping.CancelAsync();
         var logger = new ErrorCountingLogger(errorsToWaitFor: 1);
-        var scheduler = new RecurringJobScheduler(database.DataSource, [PlatformRetentionCleanup.Schedule],
-            new JobScheduler(new UuidV7Generator(), _clock), _clock, logger);
+        var scheduler = NewScheduler(database.DataSource, [PlatformRetentionCleanup.Schedule], logger);
 
         await scheduler.ScheduleSafelyAsync(stopping.Token);
 
@@ -182,8 +210,7 @@ public sealed class RetentionTests(PostgresFixture database)
         await using var unreachable = NpgsqlDataSource.Create(
             "Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=1");
         var logger = new ErrorCountingLogger(errorsToWaitFor: 1);
-        var scheduler = new RecurringJobScheduler(unreachable, [PlatformRetentionCleanup.Schedule],
-            new JobScheduler(new UuidV7Generator(), _clock), _clock, logger);
+        var scheduler = NewScheduler(unreachable, [PlatformRetentionCleanup.Schedule], logger);
 
         await scheduler.StartAsync(CancellationToken.None);
         await logger.WaitAsync(TimeSpan.FromSeconds(30));
@@ -206,8 +233,34 @@ public sealed class RetentionTests(PostgresFixture database)
     }
 
     private RecurringJobScheduler CreateScheduler(params RecurringJob[] schedules) =>
-        new(database.DataSource, schedules, new JobScheduler(new UuidV7Generator(), _clock), _clock,
-            NullLogger<RecurringJobScheduler>.Instance);
+        NewScheduler(database.DataSource, schedules, NullLogger<RecurringJobScheduler>.Instance);
+
+    /// <summary>A scheduler whose schedules each have a handler, as the worker's startup check requires.</summary>
+    private RecurringJobScheduler NewScheduler(NpgsqlDataSource dataSource, RecurringJob[] schedules,
+        ILogger<RecurringJobScheduler> logger, TimeSpan? checkInterval = null) =>
+        new(dataSource, schedules, schedules.Select(schedule => new NamedHandler(schedule.Type)),
+            new PlatformRetentionOptions(), new JobScheduler(new UuidV7Generator(), _clock), _clock, logger)
+        {
+            CheckInterval = checkInterval ?? TimeSpan.FromSeconds(30)
+        };
+
+    private sealed class NamedHandler(string jobType) : IJobHandler
+    {
+        public string JobType => jobType;
+
+        public Task HandleAsync(JobExecution job, CancellationToken ct) => Task.CompletedTask;
+    }
+
+    private async Task SeedDeadLetterAsync(Guid jobId, bool replayed)
+    {
+        await ExecuteAsync("""
+            INSERT INTO platform.dead_letters (id, source, source_id, payload, error, replayed_at)
+            VALUES (@id, 'JOB', @jobId, '{}'::jsonb, 'failed', @replayedAt)
+            """, new
+        {
+            id = Guid.CreateVersion7(), jobId, replayedAt = replayed ? _clock.UtcNow : (DateTimeOffset?)null
+        });
+    }
 
     private Task RunIdentityPurgeAsync() =>
         RunAsync(new IdentityRetentionCleanup(_clock, new IdentityRetentionOptions()));
