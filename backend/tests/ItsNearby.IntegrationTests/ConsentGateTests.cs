@@ -159,8 +159,9 @@ public sealed class ConsentGateTests(PostgresFixture database)
         endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null;
 
     /// <summary>
-    /// The policy the authorization middleware applies: the endpoint's combined policy, else the fallback. The
-    /// middleware's IAuthorizationRequirementData step is left out: it can only add requirements, never drop the gate.
+    /// The policy the authorization middleware applies. CombineAsync applies the fallback itself when the endpoint
+    /// has no authorization metadata, as the middleware does. The middleware's IAuthorizationRequirementData step is
+    /// left out: it can only add requirements, never drop the gate.
     /// </summary>
     private static async Task<AuthorizationPolicy> EffectivePolicyAsync(AuthTestHost host, RouteEndpoint endpoint)
     {
@@ -168,8 +169,7 @@ public sealed class ConsentGateTests(PostgresFixture database)
         var policy = await AuthorizationPolicy.CombineAsync(provider,
             endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>(),
             endpoint.Metadata.GetOrderedMetadata<AuthorizationPolicy>());
-        return policy ?? await provider.GetFallbackPolicyAsync()
-            ?? throw new InvalidOperationException($"{Describe(endpoint)} has no authorization policy.");
+        return policy ?? throw new InvalidOperationException($"{Describe(endpoint)} has no authorization policy.");
     }
 
     private static string Describe(RouteEndpoint endpoint)
