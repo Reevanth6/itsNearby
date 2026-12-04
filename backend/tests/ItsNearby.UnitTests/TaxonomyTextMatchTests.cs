@@ -13,6 +13,9 @@ public sealed class TaxonomyTextMatchTests
     [InlineData("  AC   Repair ", "ac repair")]
     [InlineData("ＡＣ　ｒｅｐａｉｒ", "ac repair")] // full-width letters and space (NFKC)
     [InlineData("ಕೊಳಾಯಿ", "ಕೊಳಾಯಿ")] // Kannada vowel signs are kept
+    [InlineData("Home Décor", "home decor")] // Latin accents folded, as unaccent does
+    [InlineData("ಫ್ಯಾನ್\u200Cಗಳು", "ಫ್ಯಾನ್ಗಳು")] // zero-width non-joiner dropped
+    [InlineData("ಕ್\u200Dಷ", "ಕ್ಷ")] // zero-width joiner dropped
     public void Text_is_normalised_the_same_way_on_both_sides(string text, string expected)
     {
         Assert.Equal(expected, TextMatch.Normalize(text));

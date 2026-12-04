@@ -173,6 +173,20 @@ public sealed class TaxonomyApiTests(PostgresFixture database)
         }
     }
 
+    [Theory]
+    [InlineData("{\"\"}")]
+    [InlineData("{Punctuality}")]
+    [InlineData("{price_fairness,a}")] // a key needs at least two characters
+    public async Task Review_dimension_keys_are_checked_by_the_database(string dimensions)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+
+        await Assert.ThrowsAsync<Npgsql.PostgresException>(() => connection.ExecuteAsync(
+            "INSERT INTO taxonomy.category_profiles (id, category_id, review_dimensions) " +
+            "VALUES (gen_random_uuid(), @category::uuid, @dimensions::text[])",
+            new { category = PlumbingId, dimensions }));
+    }
+
     [Fact]
     public async Task Locality_search_is_cached_publicly_and_refuses_oversized_queries()
     {

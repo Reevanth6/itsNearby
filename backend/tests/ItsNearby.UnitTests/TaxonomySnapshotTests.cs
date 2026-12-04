@@ -193,6 +193,77 @@ public sealed class TaxonomySnapshotTests
     }
 
     [Fact]
+    public void Kannada_names_match_with_or_without_a_zero_width_non_joiner()
+    {
+        // Keyboards differ: "ಫ್ಯಾನ್‌ಗಳು" (with U+200C) and "ಫ್ಯಾನ್ಗಳು" must be the same word (08 §1.4, NFR-11).
+        var taxonomy = Build(categories:
+        [
+            .. Categories(),
+            Category(Guid.Parse("00000000-0000-0000-0000-000000000051"), null, "fans", null, 5, "Fans",
+                "ಫ್ಯಾನ್\u200Cಗಳು")
+        ]);
+
+        var found = Assert.Single(taxonomy.Search("ಫ್ಯಾನ್ಗಳು", null, 20));
+
+        Assert.Equal("fans", found.Row.Slug);
+    }
+
+    [Fact]
+    public void A_parent_loop_fails_the_load_instead_of_overflowing_the_stack()
+    {
+        var looped = Categories().Select(row => row.Id == HomeServices ? row with { ParentId = TapRepair } : row);
+
+        var error = Assert.Throws<InvalidOperationException>(() => Build(categories: [.. looped]));
+
+        Assert.Contains("parent loop", error.Message);
+    }
+
+    [Fact]
+    public void A_tree_deeper_than_four_levels_fails_the_load()
+    {
+        // 08 §1.3: depth 0–4. Six levels: a root and five below it.
+        var levels = Enumerable.Range(1, 6).Select(level => Guid.Parse($"00000000-0000-0000-0000-00000000060{level}"))
+            .ToList();
+        var deep = levels.Select((id, index) => Category(id, index == 0 ? null : levels[index - 1], $"level-{index}",
+            null, 1, $"Level {index}", null));
+
+        Assert.Throws<InvalidOperationException>(() => Build(categories: [.. deep]));
+    }
+
+    [Theory]
+    [InlineData(nameof(ProfileRow.TypicalLocationType))]
+    [InlineData(nameof(ProfileRow.AllowedLocationTypes))]
+    [InlineData(nameof(ProfileRow.AllowedPriceTypes))]
+    [InlineData(nameof(ProfileRow.RequiredCredential))]
+    [InlineData(nameof(ProfileRow.IsStockTracked))]
+    [InlineData(nameof(ProfileRow.IsRestricted))]
+    [InlineData(nameof(ProfileRow.IsDirectoryOnly))]
+    [InlineData(nameof(ProfileRow.AreReviewsEnabled))]
+    [InlineData(nameof(ProfileRow.ReviewDimensions))]
+    [InlineData(nameof(ProfileRow.ArePromotionsAllowed))]
+    public void A_default_profile_missing_a_field_fails_the_load(string field)
+    {
+        // ck_category_profiles_default_complete guards this; the load checks it too, once, instead of each request.
+        var incomplete = field switch
+        {
+            nameof(ProfileRow.TypicalLocationType) => DefaultProfile with { TypicalLocationType = null },
+            nameof(ProfileRow.AllowedLocationTypes) => DefaultProfile with { AllowedLocationTypes = null },
+            nameof(ProfileRow.AllowedPriceTypes) => DefaultProfile with { AllowedPriceTypes = null },
+            nameof(ProfileRow.RequiredCredential) => DefaultProfile with { RequiredCredential = null },
+            nameof(ProfileRow.IsStockTracked) => DefaultProfile with { IsStockTracked = null },
+            nameof(ProfileRow.IsRestricted) => DefaultProfile with { IsRestricted = null },
+            nameof(ProfileRow.IsDirectoryOnly) => DefaultProfile with { IsDirectoryOnly = null },
+            nameof(ProfileRow.AreReviewsEnabled) => DefaultProfile with { AreReviewsEnabled = null },
+            nameof(ProfileRow.ReviewDimensions) => DefaultProfile with { ReviewDimensions = null },
+            _ => DefaultProfile with { ArePromotionsAllowed = null }
+        };
+
+        var error = Assert.Throws<InvalidOperationException>(() => Build(profiles: [incomplete]));
+
+        Assert.Contains(field, error.Message);
+    }
+
+    [Fact]
     public void A_taxonomy_without_a_default_profile_is_refused()
     {
         var error = Assert.Throws<InvalidOperationException>(() => Build(profiles: []));

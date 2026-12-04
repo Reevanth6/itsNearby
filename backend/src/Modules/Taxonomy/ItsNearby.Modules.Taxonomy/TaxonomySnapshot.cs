@@ -6,19 +6,6 @@ public sealed record CategoryEntry(CategoryRow Row, IReadOnlyList<SearchableText
     public Guid Id => Row.Id;
 }
 
-/// <summary>The effective behaviour profile of a category after inheritance (08 §1.6, §2; DEC-010).</summary>
-public sealed record CategoryProfile(
-    string TypicalLocationType,
-    IReadOnlyList<string> AllowedLocationTypes,
-    IReadOnlyList<string> AllowedPriceTypes,
-    string? RequiredCredential,
-    bool IsStockTracked,
-    bool IsRestricted,
-    bool IsDirectoryOnly,
-    bool AreReviewsEnabled,
-    IReadOnlyList<string> ReviewDimensions,
-    bool ArePromotionsAllowed);
-
 /// <summary>
 /// The whole taxonomy in memory (ARC-01.4, DEC-010). Only visible categories are reachable: a category is visible
 /// when it, every ancestor and its cluster are active. Immutable, so requests share it without locks.
@@ -28,12 +15,15 @@ public sealed class TaxonomySnapshot
     /// <summary>The stored marker for "no credential needed" (migration 0013); the API shows it as null.</summary>
     public const string NoCredential = "NONE";
 
+    /// <summary>08 §1.3: categories are at most 4 levels below a cluster (depth 0–4).</summary>
+    public const int MaxDepth = 4;
+
     private readonly Dictionary<Guid, CategoryEntry> visible;
     private readonly ILookup<Guid?, CategoryEntry> childrenByParent;
     private readonly Dictionary<string, ClusterRow> clustersByCode;
     private readonly HashSet<string> clusterCodesInUse;
     private readonly Dictionary<Guid, ProfileRow> profilesByCategory;
-    private readonly ProfileRow defaultProfile;
+    private readonly ProfileDefaults defaultProfile;
     private readonly ILookup<Guid, AttributeRow> attributesByCategory;
     private readonly double misspellingThreshold;
 
@@ -47,14 +37,14 @@ public sealed class TaxonomySnapshot
             .Where(category => IsVisible(category, allCategories))
             .Select(category => new CategoryEntry(category, SearchTextsOf(category, aliasesByCategory[category.Id])))
             .ToDictionary(entry => entry.Id);
-        childrenByParent = visible.Values.OrderBy(entry => entry.Row.SortOrder).ThenBy(entry => entry.Row.Slug)
-            .ToLookup(entry => entry.Row.ParentId);
+        childrenByParent = visible.Values.OrderBy(entry => entry.Row.SortOrder)
+            .ThenBy(entry => entry.Row.Slug, StringComparer.Ordinal).ToLookup(entry => entry.Row.ParentId);
         clusterCodesInUse = visible.Values.Select(entry => entry.Row.Cluster).OfType<string>().ToHashSet();
         profilesByCategory = rows.Profiles.Where(profile => profile.CategoryId.HasValue)
-            .ToDictionary(profile => profile.CategoryId!.Value);
-        defaultProfile = rows.Profiles.SingleOrDefault(profile => profile.CategoryId is null)
-            ?? throw new InvalidOperationException("The taxonomy has no default behaviour profile (migration 0013).");
-        attributesByCategory = rows.Attributes.OrderBy(attribute => attribute.Key)
+            .ToDictionary(profile => profile.CategoryId.GetValueOrDefault());
+        defaultProfile = CompleteDefault(rows.Profiles.SingleOrDefault(profile => profile.CategoryId is null)
+            ?? throw new InvalidOperationException("The taxonomy has no default behaviour profile (migration 0013)."));
+        attributesByCategory = rows.Attributes.OrderBy(attribute => attribute.Key, StringComparer.Ordinal)
             .ToLookup(attribute => attribute.CategoryId);
     }
 
@@ -90,7 +80,8 @@ public sealed class TaxonomySnapshot
             .Select(entry => (Entry: entry, Match: BestMatch(searched, entry)))
             .Where(candidate => candidate.Match.Strength != MatchStrength.None)
             .OrderByDescending(candidate => candidate.Match)
-            .ThenBy(candidate => candidate.Entry.Row.SortOrder).ThenBy(candidate => candidate.Entry.Row.Slug)
+            .ThenBy(candidate => candidate.Entry.Row.SortOrder)
+            .ThenBy(candidate => candidate.Entry.Row.Slug, StringComparer.Ordinal)
             .Take(limit).Select(candidate => candidate.Entry).ToList();
     }
 
@@ -99,7 +90,9 @@ public sealed class TaxonomySnapshot
     {
         var ancestors = new List<CategoryEntry>();
         for (var parentId = category.Row.ParentId; parentId is { } id; parentId = visible[id].Row.ParentId)
+        {
             ancestors.Insert(0, visible[id]);
+        }
         return ancestors;
     }
 
@@ -111,23 +104,25 @@ public sealed class TaxonomySnapshot
     {
         var chain = AncestorsOf(category).Append(category).Reverse()
             .Select(entry => profilesByCategory.GetValueOrDefault(entry.Id)).OfType<ProfileRow>().ToList();
-        T Pick<T>(Func<ProfileRow, T?> field) where T : class =>
-            chain.Select(field).FirstOrDefault(value => value is not null) ?? field(defaultProfile)!;
-        bool PickFlag(Func<ProfileRow, bool?> field, bool? clusterValue = null) =>
-            chain.Select(field).FirstOrDefault(value => value.HasValue) ?? clusterValue ?? field(defaultProfile)!.Value;
+        T Pick<T>(Func<ProfileRow, T?> stored, T fallback) where T : class =>
+            chain.Select(stored).FirstOrDefault(value => value is not null) ?? fallback;
+        bool PickFlag(Func<ProfileRow, bool?> stored, bool fallback) =>
+            chain.Select(stored).FirstOrDefault(value => value.HasValue) ?? fallback;
 
-        var credential = Pick(profile => profile.RequiredCredential);
+        var fallback = defaultProfile;
+        var credential = Pick(profile => profile.RequiredCredential, fallback.RequiredCredential);
         return new CategoryProfile(
-            Pick(profile => profile.TypicalLocationType),
-            Pick(profile => profile.AllowedLocationTypes),
-            Pick(profile => profile.AllowedPriceTypes),
+            Pick(profile => profile.TypicalLocationType, fallback.TypicalLocationType),
+            Pick(profile => profile.AllowedLocationTypes, fallback.AllowedLocationTypes),
+            Pick(profile => profile.AllowedPriceTypes, fallback.AllowedPriceTypes),
             credential == NoCredential ? null : credential,
-            PickFlag(profile => profile.IsStockTracked),
-            PickFlag(profile => profile.IsRestricted, Cluster(category.Row.Cluster)?.IsRestricted),
-            PickFlag(profile => profile.IsDirectoryOnly),
-            PickFlag(profile => profile.AreReviewsEnabled),
-            Pick(profile => profile.ReviewDimensions),
-            PickFlag(profile => profile.ArePromotionsAllowed));
+            PickFlag(profile => profile.IsStockTracked, fallback.IsStockTracked),
+            PickFlag(profile => profile.IsRestricted,
+                Cluster(category.Row.Cluster)?.IsRestricted ?? fallback.IsRestricted),
+            PickFlag(profile => profile.IsDirectoryOnly, fallback.IsDirectoryOnly),
+            PickFlag(profile => profile.AreReviewsEnabled, fallback.AreReviewsEnabled),
+            Pick(profile => profile.ReviewDimensions, fallback.ReviewDimensions),
+            PickFlag(profile => profile.ArePromotionsAllowed, fallback.ArePromotionsAllowed));
     }
 
     /// <summary>
@@ -145,13 +140,56 @@ public sealed class TaxonomySnapshot
     private TextMatchResult BestMatch(SearchableText query, CategoryEntry entry) =>
         entry.SearchTexts.Select(text => TextMatch.Compare(query, text, misspellingThreshold)).Max();
 
+    /// <summary>
+    /// Walks up at most <see cref="MaxDepth"/> parents: a parent loop or a deeper tree fails the load loudly instead
+    /// of overflowing the stack and taking the API down.
+    /// </summary>
     private bool IsVisible(CategoryRow category, IReadOnlyDictionary<Guid, CategoryRow> allCategories)
     {
-        if (!category.IsActive || category.Cluster is { } code && !clustersByCode[code].IsActive) return false;
-        if (category.ParentId is not { } parentId) return true;
-        // A parent without an English name is not loaded (TaxonomyStore), so its children stay hidden too.
-        return allCategories.TryGetValue(parentId, out var parent) && IsVisible(parent, allCategories);
+        var current = category;
+        for (var level = 0; level <= MaxDepth; level++)
+        {
+            if (!current.IsActive || current.Cluster is { } code && !clustersByCode[code].IsActive) return false;
+            if (current.ParentId is not { } parentId) return true;
+            // A parent without an English name is not loaded (TaxonomyStore), so its children stay hidden too.
+            if (!allCategories.TryGetValue(parentId, out var parent)) return false;
+            current = parent;
+        }
+        throw new InvalidOperationException(
+            $"Category {category.Id} is more than {MaxDepth} levels deep or in a parent loop (08 §1.3).");
     }
+
+    /// <summary>
+    /// The platform default must set every field (ck_category_profiles_default_complete). Checked once at load,
+    /// so a broken default fails the load instead of every category request.
+    /// </summary>
+    private static ProfileDefaults CompleteDefault(ProfileRow row) => new(
+        row.TypicalLocationType ?? throw Incomplete(nameof(row.TypicalLocationType)),
+        row.AllowedLocationTypes ?? throw Incomplete(nameof(row.AllowedLocationTypes)),
+        row.AllowedPriceTypes ?? throw Incomplete(nameof(row.AllowedPriceTypes)),
+        row.RequiredCredential ?? throw Incomplete(nameof(row.RequiredCredential)),
+        row.IsStockTracked ?? throw Incomplete(nameof(row.IsStockTracked)),
+        row.IsRestricted ?? throw Incomplete(nameof(row.IsRestricted)),
+        row.IsDirectoryOnly ?? throw Incomplete(nameof(row.IsDirectoryOnly)),
+        row.AreReviewsEnabled ?? throw Incomplete(nameof(row.AreReviewsEnabled)),
+        row.ReviewDimensions ?? throw Incomplete(nameof(row.ReviewDimensions)),
+        row.ArePromotionsAllowed ?? throw Incomplete(nameof(row.ArePromotionsAllowed)));
+
+    private static InvalidOperationException Incomplete(string field) =>
+        new($"The default behaviour profile has no {field} (migration 0013).");
+
+    /// <summary>The platform default with every field set: what a category falls back to.</summary>
+    private sealed record ProfileDefaults(
+        string TypicalLocationType,
+        string[] AllowedLocationTypes,
+        string[] AllowedPriceTypes,
+        string RequiredCredential,
+        bool IsStockTracked,
+        bool IsRestricted,
+        bool IsDirectoryOnly,
+        bool AreReviewsEnabled,
+        string[] ReviewDimensions,
+        bool ArePromotionsAllowed);
 
     private static IReadOnlyList<SearchableText> SearchTextsOf(CategoryRow category, IEnumerable<string> aliases) =>
         new[] { category.NameEn, category.NameKn }.OfType<string>().Concat(aliases)

@@ -1,5 +1,6 @@
 using ItsNearby.Modules.Taxonomy;
 using ItsNearby.SharedKernel;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ItsNearby.UnitTests;
 
@@ -12,7 +13,7 @@ public sealed class TaxonomyCacheTests
     [Fact]
     public async Task The_snapshot_is_reused_until_it_expires_then_reloaded()
     {
-        var cache = new TaxonomyCache(source, clock, new TaxonomyOptions { CacheSeconds = 300 });
+        var cache = CacheWith(new TaxonomyOptions { CacheSeconds = 300 });
 
         var first = await cache.GetAsync(CancellationToken.None);
         clock.Advance(TimeSpan.FromSeconds(299));
@@ -28,7 +29,7 @@ public sealed class TaxonomyCacheTests
     [Fact]
     public async Task Requests_during_a_reload_wait_for_it_instead_of_loading_again()
     {
-        var cache = new TaxonomyCache(source, clock, new TaxonomyOptions());
+        var cache = CacheWith(new TaxonomyOptions());
         source.Gate = new TaskCompletionSource();
 
         var loading = cache.GetAsync(CancellationToken.None);
@@ -40,9 +41,9 @@ public sealed class TaxonomyCacheTests
     }
 
     [Fact]
-    public async Task A_failed_load_is_reported_and_the_next_request_tries_again()
+    public async Task A_failed_first_load_is_reported_and_the_next_request_tries_again()
     {
-        var cache = new TaxonomyCache(source, clock, new TaxonomyOptions());
+        var cache = CacheWith(new TaxonomyOptions());
         source.Failure = new InvalidOperationException("database down");
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => cache.GetAsync(CancellationToken.None));
@@ -52,13 +53,52 @@ public sealed class TaxonomyCacheTests
         Assert.Equal(2, source.Loads);
     }
 
-    [Theory]
-    [InlineData(0, 0.3)]
-    [InlineData(300, 0)]
-    [InlineData(300, 1.5)]
-    public void Unusable_settings_stop_startup(int cacheSeconds, double misspellingThreshold)
+    [Fact]
+    public async Task A_failed_reload_keeps_serving_the_last_good_snapshot_and_retries_later()
     {
-        var options = new TaxonomyOptions { CacheSeconds = cacheSeconds, MisspellingThreshold = misspellingThreshold };
+        // A database blip must not turn every taxonomy request into a 500 (DEC-010).
+        var cache = CacheWith(new TaxonomyOptions { CacheSeconds = 300, ReloadRetrySeconds = 30 });
+        var good = await cache.GetAsync(CancellationToken.None);
+        clock.Advance(TimeSpan.FromSeconds(300));
+        source.Failure = new InvalidOperationException("database down");
+
+        var duringOutage = await cache.GetAsync(CancellationToken.None);
+        clock.Advance(TimeSpan.FromSeconds(29));
+        var beforeRetry = await cache.GetAsync(CancellationToken.None);
+        source.Failure = null;
+        clock.Advance(TimeSpan.FromSeconds(1));
+        var afterRetry = await cache.GetAsync(CancellationToken.None);
+
+        Assert.Same(good, duringOutage);
+        Assert.Same(good, beforeRetry); // no new try before ReloadRetrySeconds
+        Assert.NotSame(good, afterRetry);
+        Assert.Equal(3, source.Loads);
+    }
+
+    [Fact]
+    public async Task A_cancelled_reload_is_not_mistaken_for_an_outage()
+    {
+        var cache = CacheWith(new TaxonomyOptions { CacheSeconds = 300 });
+        await cache.GetAsync(CancellationToken.None);
+        clock.Advance(TimeSpan.FromSeconds(300));
+        source.Failure = new OperationCanceledException();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => cache.GetAsync(CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData(0, 30, 0.3)]
+    [InlineData(300, 0, 0.3)]
+    [InlineData(300, 30, 0)]
+    [InlineData(300, 30, 1.5)]
+    public void Unusable_settings_stop_startup(int cacheSeconds, int reloadRetrySeconds, double misspellingThreshold)
+    {
+        var options = new TaxonomyOptions
+        {
+            CacheSeconds = cacheSeconds,
+            ReloadRetrySeconds = reloadRetrySeconds,
+            MisspellingThreshold = misspellingThreshold
+        };
 
         Assert.Throws<InvalidOperationException>(options.EnsureValid);
     }
@@ -69,6 +109,9 @@ public sealed class TaxonomyCacheTests
         new TaxonomyOptions().EnsureValid();
         new TaxonomyOptions { MisspellingThreshold = 1 }.EnsureValid();
     }
+
+    private TaxonomyCache CacheWith(TaxonomyOptions options) =>
+        new(source, clock, options, NullLogger<TaxonomyCache>.Instance);
 
     private sealed class ManualClock : IClock
     {

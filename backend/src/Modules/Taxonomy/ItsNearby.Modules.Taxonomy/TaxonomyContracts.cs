@@ -11,6 +11,19 @@ public sealed record CategoryItem(
 /// <summary>DEC-010 `GET /v1/category-clusters` item.</summary>
 public sealed record ClusterItem(string Code, string Name, bool IsRestricted);
 
+/// <summary>The effective behaviour profile of a category after inheritance (08 §1.6, §2; DEC-010).</summary>
+public sealed record CategoryProfile(
+    string TypicalLocationType,
+    IReadOnlyList<string> AllowedLocationTypes,
+    IReadOnlyList<string> AllowedPriceTypes,
+    string? RequiredCredential,
+    bool IsStockTracked,
+    bool IsRestricted,
+    bool IsDirectoryOnly,
+    bool AreReviewsEnabled,
+    IReadOnlyList<string> ReviewDimensions,
+    bool ArePromotionsAllowed);
+
 /// <summary>A category in a breadcrumb.</summary>
 public sealed record CategoryReference(Guid Id, string Slug, string Name);
 

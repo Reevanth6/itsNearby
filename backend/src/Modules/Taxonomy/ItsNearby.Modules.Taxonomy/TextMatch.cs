@@ -37,10 +37,18 @@ public sealed record SearchableText(string Normalized, IReadOnlySet<string> Trig
 /// </summary>
 public static class TextMatch
 {
-    /// <summary>NFKC, lower case, single spaces. Kannada vowel signs are kept: they are part of the letters.</summary>
-    public static string Normalize(string text) =>
-        string.Join(' ', text.Normalize(NormalizationForm.FormKC).ToLowerInvariant()
+    /// <summary>
+    /// NFKC, lower case, single spaces. Latin accents are folded ("décor" finds "decor", as the database's unaccent
+    /// does) and zero-width (non-)joiners dropped: Kannada keyboards type them inconsistently (ಫ್ಯಾನ್‌ಗಳು).
+    /// Only U+0300–U+036F marks are folded, so Kannada vowel signs are kept.
+    /// </summary>
+    public static string Normalize(string text)
+    {
+        var folded = new string(text.Normalize(NormalizationForm.FormKD).Where(character => !IsIgnored(character))
+            .ToArray());
+        return string.Join(' ', folded.Normalize(NormalizationForm.FormKC).ToLowerInvariant()
             .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    }
 
     /// <summary>As pg_trgm: each word padded with two spaces before and one after, then every 3 characters.</summary>
     public static IReadOnlySet<string> Trigrams(string normalizedText)
@@ -49,7 +57,10 @@ public static class TextMatch
         foreach (var word in Words(normalizedText))
         {
             var padded = "  " + word + " ";
-            for (var start = 0; start + 3 <= padded.Length; start++) trigrams.Add(padded.Substring(start, 3));
+            for (var start = 0; start + 3 <= padded.Length; start++)
+            {
+                trigrams.Add(padded.Substring(start, 3));
+            }
         }
         return trigrams;
     }
@@ -92,6 +103,12 @@ public static class TextMatch
         }
         if (word.Length > 0) yield return word.ToString();
     }
+
+    private static bool IsIgnored(char character) =>
+        character is >= '\u0300' and <= '\u036F' or ZeroWidthNonJoiner or ZeroWidthJoiner;
+
+    private const char ZeroWidthNonJoiner = '\u200C';
+    private const char ZeroWidthJoiner = '\u200D';
 
     private static bool IsWordBreak(char character) =>
         char.IsWhiteSpace(character) || char.IsPunctuation(character) || char.IsSymbol(character);

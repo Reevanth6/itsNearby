@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using ItsNearby.Infrastructure;
 using ItsNearby.SharedKernel;
 using Microsoft.AspNetCore.Builder;
@@ -8,8 +9,9 @@ using Microsoft.Extensions.DependencyInjection;
 namespace ItsNearby.Modules.Taxonomy;
 
 /// <summary>
-/// Guest taxonomy endpoints (API-20.6, API-20.7, DEC-010). Answers come from the in-memory snapshot and carry
-/// <c>Cache-Control: public</c>, so browsers and the CDN reuse them for the same time (ARC-01.4).
+/// Guest taxonomy endpoints (API-20.6, API-20.7, DEC-010). Categories and clusters come from the in-memory snapshot;
+/// localities are queried each time. Every 200 carries <c>Cache-Control: public</c>, so browsers and the CDN reuse
+/// it for the same time (ARC-01.4).
 /// </summary>
 public static class TaxonomyEndpoints
 {
@@ -75,7 +77,7 @@ public static class TaxonomyEndpoints
         var taxonomy = await cache.GetAsync(context.RequestAborted);
         var locale = Locale(lang);
         return Results.Ok(new ItemsResponse<ClusterItem>(taxonomy.ClustersInUse()
-            .Select(cluster => new ClusterItem(cluster.Code, Localized(locale, cluster.NameEn, cluster.NameKn)!,
+            .Select(cluster => new ClusterItem(cluster.Code, Localized(locale, cluster.NameEn, cluster.NameKn),
                 cluster.IsRestricted)).ToList()));
     }
 
@@ -98,11 +100,12 @@ public static class TaxonomyEndpoints
 
     private static AttributeDefinitionItem AttributeOf(AttributeRow attribute, string locale) =>
         new(attribute.Key, attribute.DataType, attribute.Unit, attribute.EnumValues, attribute.IsRequired,
-            attribute.IsIdentity, Localized(locale, attribute.LabelEn, attribute.LabelKn)!);
+            attribute.IsIdentity, Localized(locale, attribute.LabelEn, attribute.LabelKn));
 
-    private static string NameOf(CategoryRow row, string locale) => Localized(locale, row.NameEn, row.NameKn)!;
+    private static string NameOf(CategoryRow row, string locale) => Localized(locale, row.NameEn, row.NameKn);
 
     /// <summary>The Kannada text when Kannada is asked for and exists, else the English one (D013).</summary>
+    [return: NotNullIfNotNull(nameof(english))]
     private static string? Localized(string locale, string? english, string? kannada) =>
         locale == "kn" && kannada is not null ? kannada : english;
 

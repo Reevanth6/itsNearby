@@ -14,7 +14,9 @@ CREATE TABLE taxonomy.category_profiles (
   is_restricted boolean,
   is_directory_only boolean,                                                          -- 08 §5 Q4 lawyers, Q11 banks
   are_reviews_enabled boolean,
-  review_dimensions text[] CHECK (array_to_string(review_dimensions, ',') ~ '^([a-z][a-z0-9_]{1,40}(,|$))*$'),
+  -- Keys like price_fairness; '*' stands in for a NULL element so it fails the pattern, and '{""}' fails too.
+  review_dimensions text[] CHECK (cardinality(review_dimensions) = 0
+    OR array_to_string(review_dimensions, ',', '*') ~ '^[a-z][a-z0-9_]{1,40}(,[a-z][a-z0-9_]{1,40})*$'),
   are_promotions_allowed boolean,
   created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
   version integer NOT NULL DEFAULT 1,
