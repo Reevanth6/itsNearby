@@ -70,7 +70,7 @@ start a task; update it before you finish one.
 - Follow-up for **devops**, before ST-084 brings the first shared environment: store a checksum per migration and
   fail startup on a mismatch, so "never edit an applied file" is enforced by code.
 
-**Migration 0013 changed on 2026-12-04 (ST-020)**
+**Migration 0013 changed on 2026-12-04 (ST-020); it is now on `main` and frozen**
 - Commits `e8106cb` and `670901f` named every column CHECK in `taxonomy.category_profiles` and made its three array
   columns one-dimensional. A local database that ran 0013 from commit `4bafc76` keeps the old, unnamed checks.
   Recreate it as above.
@@ -116,7 +116,7 @@ files; check that it found the `migrations` folder (`Database:MigrationsPath`).
 
 Remove a story's section once its items are done.
 
-### ST-020 taxonomy APIs (`st-020-taxonomy-apis`, IN_REVIEW, PR #21)
+### ST-020 taxonomy APIs (PR #21 merged 2026-12-04, IN_TEST)
 
 - Optional nits from the third architect review (2026-12-04), not yet done:
   - tests that a NULL element is refused in `allowed_location_types` and `allowed_price_types` (today it relies on
