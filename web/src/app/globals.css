@@ -69,8 +69,32 @@ a {
 }
 .card {
   background: var(--card);
-  padding: 16px;
   border-radius: 10px;
+}
+/* The whole tile is the link, at least 48 px tall (NFR-11.1). */
+.card > a {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 16px;
+}
+.breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.breadcrumb li + li::before {
+  content: "›";
+  margin-right: 8px;
+  color: var(--muted);
+}
+.breadcrumb a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
 }
 .muted {
   color: var(--muted);
@@ -81,6 +105,12 @@ header.top {
   align-items: center;
 }
 /* Touch targets of at least 48 px (NFR-11.1). */
+header.top .brand {
+  font-weight: 700;
+  color: var(--fg);
+  text-decoration: none;
+}
+header.top .brand,
 header.top nav a,
 header.top nav button.link {
   display: inline-flex;

@@ -32,6 +32,14 @@ start a task; update it before you finish one.
 - To stop it for good, on a clean tree (commit or stash first, this discards uncommitted work):
   `git config core.autocrlf input`, then `git rm -r --cached -q . ; git reset --hard`.
 
+**The same happens to `pnpm format:check` in `web/`** (2026-12-04, ST-022)
+- Prettier flags every CRLF file. Check only your own files, ignoring line endings; run Prettier through `node`
+  with stdin closed (in Git Bash, `pnpm exec prettier` with a `[locale]` path hung until it was killed):
+  ```bash
+  node node_modules/prettier/bin/prettier.cjs --check --end-of-line auto "src/app/[locale]/page.tsx" < /dev/null
+  ```
+  `--write` on a file fixes it and writes LF, which Git accepts.
+
 **CI does not check backend formatting** (2026-12-04)
 - CI checks Prettier (web, perf) and `dart format` (mobile), but not `dotnet format`. Run the check above before
   every backend commit. Follow-up for **devops**: add a backend format check to CI.
@@ -75,7 +83,7 @@ start a task; update it before you finish one.
   columns one-dimensional. A local database that ran 0013 from commit `4bafc76` keeps the old, unnamed checks.
   Recreate it as above.
 
-**`/health/ready` counts applied migrations** (13 since 0013). A lower number means the API didn't apply the newest
+**`/health/ready` counts applied migrations** (14 since 0014, ST-022). A lower number means the API didn't apply the newest
 files; check that it found the `migrations` folder (`Database:MigrationsPath`).
 
 ## 3. Testing and coverage
@@ -94,6 +102,16 @@ files; check that it found the `migrations` folder (`Database:MigrationsPath`).
   wrongly lets in can't leak into later tests. It asserts `SqlState` (`PostgresErrorCodes.CheckViolation`) and the
   constraint name, not just "some `PostgresException`".
 
+**Web end-to-end tests need a production build** (ST-022)
+- `pnpm e2e` starts `next start`, so run `pnpm build` first or it tests the previous build. Without the API the
+  pages show their "couldn't load" and empty states, which is what the e2e specs expect.
+
+**Mobile category lists are auto-disposed** (ST-022, CS-42)
+- `categoriesProvider` is `autoDispose` because every search text is its own key. A test that reads it must keep it
+  alive while it loads (`container.listen`), or the provider is dropped before it answers; `readKeptAlive` in
+  `test/core/api_client_test.dart` does this. `clustersProvider` is not disposed (two keys per language).
+- `FakeHttpAdapter(respond: …)` answers per request (path and query), for tests that navigate between screens.
+
 **Race tests**
 - Hold the work at a gate (`TaskCompletionSource`) so the race really happens, then assert the outcome, including
   that a failed or cancelled path released its lock (CS-48). `TaxonomyCacheTests` shows the pattern.
@@ -108,6 +126,13 @@ files; check that it found the `migrations` folder (`Database:MigrationsPath`).
 - A failed reload keeps serving the last good snapshot and retries every `Taxonomy:ReloadRetrySeconds` (30 s); the
   only sign is the warning log "Taxonomy reload failed". A fresh API with a broken taxonomy answers 500.
 - Localities are queried on every request, but their responses carry the same cache header.
+
+**Categories are reached through their cluster** (ST-022, DEC-011)
+- The All-categories screens (web `/{locale}/categories`, Android) start from the clusters. A root category with no
+  cluster appears only in a search within categories. Every seeded category has a cluster; ST-023 must keep it so.
+- Choosing a category without sub-categories opens `/{locale}/search?categoryId=…` on the web, which the search
+  shell ignores until ST-035; Android shows "Search results are coming soon." The home shortcuts come from
+  `taxonomy.clusters.home_shortcut_rank` (migration 0014): change them there, not in code.
 
 **Web builds need `NEXT_PUBLIC_API_BASE_URL`** (ST-013)
 - Without it the browser calls `http://localhost:5080`. Every build outside local development must set it (ST-084).

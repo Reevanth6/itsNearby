@@ -1,6 +1,6 @@
 namespace ItsNearby.Modules.Taxonomy;
 
-// The taxonomy as loaded from the database (03 §3.3, migrations 0005 and 0013). Everything public reads a
+// The taxonomy as loaded from the database (03 §3.3, migrations 0005, 0013 and 0014). Everything public reads a
 // TaxonomySnapshot built from these rows.
 
 /// <summary>A category with its English and (optional) Kannada name and description.</summary>
@@ -21,9 +21,18 @@ public sealed record CategoryRow(
 /// <summary>An alias in any locale, including transliterations and misspellings (08 §1.4).</summary>
 public sealed record AliasRow(Guid CategoryId, string Alias);
 
-/// <summary>A cluster (08 §1.1, migration 0005): the top of the hierarchy.</summary>
+/// <summary>
+/// A cluster (08 §1.1, migration 0005): the top of the hierarchy. <paramref name="HomeShortcutRank"/> (1–8) places
+/// it among the home's shortcuts; null means it is not one (08 §4 G-4, DEC-011).
+/// </summary>
 public sealed record ClusterRow(
-    string Code, string NameEn, string? NameKn, int SortOrder, bool IsActive, bool IsRestricted);
+    string Code,
+    string NameEn,
+    string? NameKn,
+    int SortOrder,
+    bool IsActive,
+    bool IsRestricted,
+    int? HomeShortcutRank = null);
 
 // ProfileRow and AttributeRow use init properties, not a positional constructor: Npgsql reports text[] columns as
 // System.Array, which Dapper can't match to a string[] constructor parameter, but it can set a string[] property.

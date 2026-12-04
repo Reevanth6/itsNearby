@@ -1,44 +1,85 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/app_mode.dart';
+import 'package:itsnearby/features/customer/category_screens.dart';
 import 'package:itsnearby/features/provider/provider_home_screen.dart';
 import 'package:itsnearby/main.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/test_app.dart';
 
-const _plumbing = {'id': 'c1', 'slug': 'plumbing', 'name': 'Plumbing'};
+const _homeServices = {'code': 'HOME_SERVICES', 'name': 'Home services', 'isRestricted': false};
+const _applianceRepair = {
+  'code': 'APPLIANCE_REPAIR',
+  'name': 'Appliance repair',
+  'isRestricted': false,
+};
 
 void _recover(FakeHttpAdapter adapter) {
   adapter
     ..statusCode = 200
     ..body = {
-      'items': [_plumbing],
+      'items': [_homeServices],
     };
 }
 
+/// The home's tiles, in the order shown.
+List<String> _tiles(WidgetTester tester) => [
+  for (final button in tester.widgetList<FilledButton>(find.byType(FilledButton)))
+    (button.child! as Text).data!,
+];
+
 void main() {
-  testWidgets('home shows the search box first, then category shortcuts (SCR-MC-03, D009)', (
-    tester,
-  ) async {
-    final container = testContainer(
-      FakeHttpAdapter(
-        body: {
-          'items': [_plumbing],
-        },
-      ),
+  testWidgets('home shows the search box first, then the shortcuts and All categories last '
+      '(SCR-MC-03, DEC-011)', (tester) async {
+    final adapter = FakeHttpAdapter(
+      body: {
+        'items': [_homeServices, _applianceRepair],
+      },
     );
+    final container = testContainer(adapter);
     addTearDown(container.dispose);
 
     await pumpApp(tester, container);
 
     expect(find.widgetWithText(TextField, 'Search a product, service or shop'), findsOneWidget);
     expect(find.text('Browse categories'), findsOneWidget);
-    expect(find.widgetWithText(ActionChip, 'Plumbing'), findsOneWidget);
-    // Opening a category's results arrives with ST-035; today the tap must simply not fail.
-    await tester.tap(find.widgetWithText(ActionChip, 'Plumbing'));
+    expect(_tiles(tester), ['Home services', 'Appliance repair', 'All categories']);
+    expect(adapter.requests.single.path, '/v1/category-clusters');
+    expect(adapter.requests.single.queryParameters, {'lang': 'en', 'shortcuts': 'true'});
+    // NFR-11.1: every tile is at least 48 dp tall.
+    for (final tile in tester.widgetList<FilledButton>(find.byType(FilledButton))) {
+      expect(tester.getSize(find.byWidget(tile)).height, greaterThanOrEqualTo(48));
+    }
+  });
+
+  testWidgets('a shortcut opens its cluster\'s categories', (tester) async {
+    final adapter = FakeHttpAdapter(
+      body: {
+        'items': [_homeServices],
+      },
+    );
+    final container = testContainer(adapter);
+    addTearDown(container.dispose);
+    await pumpApp(tester, container);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Home services'));
     await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
+
+    expect(find.byType(CategoryListScreen), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Home services'), findsOneWidget);
+    expect(adapter.requests.last.queryParameters, {'lang': 'en', 'cluster': 'HOME_SERVICES'});
+  });
+
+  testWidgets('All categories opens the All-categories screen', (tester) async {
+    final container = testContainer(FakeHttpAdapter());
+    addTearDown(container.dispose);
+    await pumpApp(tester, container);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'All categories'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AllCategoriesScreen), findsOneWidget);
   });
 
   testWidgets('home is fully Kannada on a Kannada device (D013)', (tester) async {
@@ -50,20 +91,21 @@ void main() {
 
     expect(find.text('ಉತ್ಪನ್ನ, ಸೇವೆ ಅಥವಾ ಅಂಗಡಿಯನ್ನು ಹುಡುಕಿ'), findsOneWidget);
     expect(find.text('ವರ್ಗಗಳನ್ನು ನೋಡಿ'), findsOneWidget);
-    expect(adapter.requests.single.queryParameters, {'lang': 'kn'});
+    expect(adapter.requests.single.queryParameters, {'lang': 'kn', 'shortcuts': 'true'});
   });
 
-  testWidgets('empty category list shows the empty state', (tester) async {
+  testWidgets('with no shortcuts set, All categories is still offered', (tester) async {
     final container = testContainer(FakeHttpAdapter());
     addTearDown(container.dispose);
 
-    await pumpApp(tester, container);
+    await pumpApp(tester, container, locale: const Locale('kn'));
 
-    expect(find.text('No categories yet.'), findsOneWidget);
-    expect(find.byType(ActionChip), findsNothing);
+    expect(_tiles(tester), ['ಎಲ್ಲಾ ವರ್ಗಗಳು']);
   });
 
-  testWidgets('a dead API shows the error after 2 automatic retries', (tester) async {
+  testWidgets('a dead API shows the error after 2 automatic retries, and All categories stays', (
+    tester,
+  ) async {
     final adapter = FakeHttpAdapter(statusCode: 503);
     final container = testContainer(adapter);
     addTearDown(container.dispose);
@@ -72,6 +114,7 @@ void main() {
 
     expect(find.text('Categories could not be loaded.'), findsOneWidget);
     expect(find.widgetWithText(TextButton, 'Try again'), findsOneWidget);
+    expect(_tiles(tester), ['All categories']);
     expect(adapter.requests, hasLength(3));
   });
 
@@ -85,7 +128,7 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Try again'));
     await tester.pumpAndSettle();
 
-    expect(find.widgetWithText(ActionChip, 'Plumbing'), findsOneWidget);
+    expect(_tiles(tester), ['Home services', 'All categories']);
   });
 
   testWidgets('pull-to-refresh also recovers', (tester) async {
@@ -98,10 +141,10 @@ void main() {
     await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
     await tester.pumpAndSettle();
 
-    expect(find.widgetWithText(ActionChip, 'Plumbing'), findsOneWidget);
+    expect(_tiles(tester), ['Home services', 'All categories']);
   });
 
-  testWidgets('shows a spinner while categories load', (tester) async {
+  testWidgets('shows a spinner while the shortcuts load', (tester) async {
     final container = testContainer(FakeHttpAdapter());
     addTearDown(container.dispose);
 

@@ -52,26 +52,94 @@ final dioProvider = Provider<Dio>((ref) {
   );
 });
 
-/// Category shortcut on the home screen (API-20.6).
+/// A category as listed by API-20.6, named in the requested language.
 class Category {
-  const Category({required this.id, required this.slug, required this.name});
+  const Category({
+    required this.id,
+    required this.slug,
+    required this.name,
+    this.cluster,
+    this.hasChildren = false,
+  });
 
   factory Category.fromJson(Map<String, dynamic> json) => Category(
     id: json['id'] as String,
     slug: json['slug'] as String,
     name: json['name'] as String,
+    cluster: json['cluster'] as String?,
+    hasChildren: json['hasChildren'] as bool? ?? false,
   );
 
   final String id;
   final String slug;
   final String name;
+
+  /// The cluster code (DEC-010); null for a category outside every cluster.
+  final String? cluster;
+
+  /// Whether choosing it opens its sub-categories rather than Results (DEC-011).
+  final bool hasChildren;
 }
 
-/// GET /v1/categories?lang= (API-20.6). Replaced by an OpenAPI-generated client later (ARC-07.5).
-final categoriesProvider = FutureProvider.family<List<Category>, String>((ref, languageCode) async {
+/// A category cluster (DEC-010), named in the requested language.
+class Cluster {
+  const Cluster({required this.code, required this.name});
+
+  factory Cluster.fromJson(Map<String, dynamic> json) =>
+      Cluster(code: json['code'] as String, name: json['name'] as String);
+
+  final String code;
+  final String name;
+}
+
+/// DEC-010: a search within categories is 1–60 characters; the API refuses a longer one.
+const maxCategoryQueryLength = 60;
+
+/// API-20.6 filters: at most one of [cluster] and [parentId]; [q] may be narrowed by [cluster].
+/// A record, so equal queries share one cached request.
+typedef CategoryQuery = ({String languageCode, String? cluster, String? parentId, String? q});
+
+/// GET /v1/categories (API-20.6): root categories, a cluster's roots, a category's children, or a
+/// search within categories. Replaced by an OpenAPI-generated client later (ARC-07.5).
+/// Auto-disposed: every search text is its own key, so kept lists would grow for the whole session
+/// (CS-42). The clusters below are few and stay cached.
+final categoriesProvider = FutureProvider.autoDispose.family<List<Category>, CategoryQuery>((
+  ref,
+  query,
+) async {
   final response = await ref
       .watch(dioProvider)
-      .get<Map<String, dynamic>>('/v1/categories', queryParameters: {'lang': languageCode});
-  final items = response.data?['items'] as List<dynamic>? ?? const [];
-  return [for (final item in items) Category.fromJson(item as Map<String, dynamic>)];
+      .get<Map<String, dynamic>>(
+        '/v1/categories',
+        queryParameters: {
+          'lang': query.languageCode,
+          'cluster': ?query.cluster,
+          'parentId': ?query.parentId,
+          'q': ?query.q,
+        },
+      );
+  return _itemsOf(response, Category.fromJson);
 });
+
+/// GET /v1/category-clusters (DEC-010): the clusters that have categories, or with [shortcuts]
+/// only the home's shortcuts in their admin-chosen order (DEC-011).
+typedef ClusterQuery = ({String languageCode, bool shortcuts});
+
+final clustersProvider = FutureProvider.family<List<Cluster>, ClusterQuery>((ref, query) async {
+  final response = await ref
+      .watch(dioProvider)
+      .get<Map<String, dynamic>>(
+        '/v1/category-clusters',
+        queryParameters: {'lang': query.languageCode, if (query.shortcuts) 'shortcuts': 'true'},
+      );
+  return _itemsOf(response, Cluster.fromJson);
+});
+
+/// The `items` of a list answer; none when the body has no list.
+List<T> _itemsOf<T>(
+  Response<Map<String, dynamic>> response,
+  T Function(Map<String, dynamic> json) parse,
+) {
+  final items = response.data?['items'] as List<dynamic>? ?? const [];
+  return [for (final item in items) parse(item as Map<String, dynamic>)];
+}

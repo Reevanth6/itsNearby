@@ -1,29 +1,28 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AccountNav } from "@/components/AccountNav";
-import { getCategories } from "@/lib/api";
-import { isLocale, otherLocale, t } from "@/lib/i18n";
+import { LinkGrid } from "@/components/LinkGrid";
+import { SiteHeader } from "@/components/SiteHeader";
+import { getClusters } from "@/lib/api";
+import { isLocale, t } from "@/lib/i18n";
 
-// SCR-WC unified home (D009): search box first, category shortcuts below. SSR for SEO (ARC-07.1).
+// SCR-WC unified home (D009): search box first, then the cluster shortcuts and "All categories" (SCR-MC-03,
+// DEC-011). SSR for SEO (ARC-07.1).
 export default async function Home({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
-  const categories = await getCategories(locale);
-  const switchLocale = otherLocale(locale);
+  // Admin-chosen, in their order, only clusters that have categories (08 G-4).
+  const shortcuts = await getClusters(locale, { shortcuts: true });
+  const shortcutTiles =
+    shortcuts.status === "found"
+      ? shortcuts.value.map((cluster) => ({
+          key: cluster.code,
+          href: `/${locale}/categories?cluster=${encodeURIComponent(cluster.code)}`,
+          label: cluster.name,
+        }))
+      : [];
 
   return (
     <main>
-      <header className="top">
-        <strong>{t(locale, "app.name")}</strong>
-        <nav>
-          {/* The label is written in the other language, so mark it (WCAG 2.1 AA 3.1.2). */}
-          <Link href={`/${switchLocale}`} lang={switchLocale} hrefLang={switchLocale}>
-            {t(locale, "nav.otherLanguage")}
-          </Link>{" "}
-          · <Link href="/provider">{t(locale, "nav.provider")}</Link> ·{" "}
-          <AccountNav locale={locale} returnTo={`/${locale}`} />
-        </nav>
-      </header>
+      <SiteHeader locale={locale} path="" />
 
       <h1>{t(locale, "home.tagline")}</h1>
 
@@ -37,17 +36,18 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
       </form>
 
       <h2>{t(locale, "home.categories")}</h2>
-      {categories.length === 0 ? (
-        <p className="muted">{t(locale, "home.noCategories")}</p>
-      ) : (
-        <ul className="grid">
-          {categories.map((category) => (
-            <li key={category.id} className="card">
-              <Link href={`/${locale}/c/${category.slug}`}>{category.name}</Link>
-            </li>
-          ))}
-        </ul>
-      )}
+      {shortcuts.status !== "found" && <p className="muted">{t(locale, "home.noCategories")}</p>}
+      {/* "All categories" is always last, so every category stays reachable (SCR-MC-03). */}
+      <LinkGrid
+        tiles={[
+          ...shortcutTiles,
+          {
+            key: "all",
+            href: `/${locale}/categories`,
+            label: t(locale, "home.allCategories"),
+          },
+        ]}
+      />
     </main>
   );
 }

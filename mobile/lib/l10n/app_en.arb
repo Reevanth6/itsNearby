@@ -12,6 +12,22 @@
   "@tryAgain": { "description": "Button that retries a failed request; pull-to-refresh also works." },
   "noCategories": "No categories yet.",
   "@noCategories": { "description": "Shown when the API returns an empty category list." },
+  "allCategories": "All categories",
+  "@allCategories": { "description": "Last home shortcut and title of the All-categories screen (SCR-MC-03, SCR-MC-12)." },
+  "searchCategories": "Search categories",
+  "@searchCategories": { "description": "Search-within-categories field on the category screens (SCR-MC-12)." },
+  "categoriesMatching": "Categories matching “{query}”",
+  "@categoriesMatching": {
+    "description": "Title of a search within categories.",
+    "placeholders": { "query": { "type": "String" } }
+  },
+  "noCategoryMatch": "No categories match “{query}”.",
+  "@noCategoryMatch": {
+    "description": "Shown when a search within categories finds nothing.",
+    "placeholders": { "query": { "type": "String" } }
+  },
+  "resultsComingSoon": "Search results are coming soon.",
+  "@resultsComingSoon": { "description": "Shown on choosing a category until the Results screen exists (ST-035)." },
   "providerMode": "Provider mode",
   "@providerMode": { "description": "Switch to and title of the provider mode (ARC-07.7)." },
   "customerMode": "Customer mode",

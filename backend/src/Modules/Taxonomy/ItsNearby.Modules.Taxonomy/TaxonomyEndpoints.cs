@@ -71,12 +71,17 @@ public static class TaxonomyEndpoints
             taxonomy.AttributesOf(category).Select(attribute => AttributeOf(attribute, locale)).ToList()));
     }
 
-    /// <summary>DEC-010: clusters for the All-categories screen (SCR-MC-12) and, later, the home grid.</summary>
-    private static async Task<IResult> ListClustersAsync(string? lang, HttpContext context, TaxonomyCache cache)
+    /// <summary>
+    /// DEC-010: clusters for the All-categories screen (SCR-MC-12); with <paramref name="shortcuts"/>, only the
+    /// home's shortcuts in their admin-chosen order (SCR-MC-03, 08 §4 G-4, DEC-011).
+    /// </summary>
+    private static async Task<IResult> ListClustersAsync(string? lang, HttpContext context, TaxonomyCache cache,
+        bool shortcuts = false)
     {
         var taxonomy = await cache.GetAsync(context.RequestAborted);
         var locale = Locale(lang);
-        return Results.Ok(new ItemsResponse<ClusterItem>(taxonomy.ClustersInUse()
+        var clusters = shortcuts ? taxonomy.HomeShortcuts() : taxonomy.ClustersInUse();
+        return Results.Ok(new ItemsResponse<ClusterItem>(clusters
             .Select(cluster => new ClusterItem(cluster.Code, Localized(locale, cluster.NameEn, cluster.NameKn),
                 cluster.IsRestricted)).ToList()));
     }
