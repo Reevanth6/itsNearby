@@ -15,7 +15,7 @@ namespace ItsNearby.Modules.Taxonomy;
 /// </summary>
 public static class TaxonomyEndpoints
 {
-    /// <summary>DEC-010: a search within categories or localities is 1–60 characters.</summary>
+    /// <summary>DEC-010: a search within categories or localities is 1–60 UTF-16 code units.</summary>
     public const int MaxQueryLength = 60;
     private const int MaxSearchResults = 20;
 
@@ -29,7 +29,7 @@ public static class TaxonomyEndpoints
         group.MapGet("/categories/{id:guid}", GetCategoryAsync).WithName("GetCategory").AllowAnonymous()
             .Produces<CategoryDetail>().ProducesProblem(StatusCodes.Status404NotFound);
         group.MapGet("/category-clusters", ListClustersAsync).WithName("ListCategoryClusters").AllowAnonymous()
-            .Produces<ItemsResponse<ClusterItem>>();
+            .Produces<ItemsResponse<ClusterItem>>().ProducesProblem(StatusCodes.Status400BadRequest);
         group.MapGet("/localities", ListLocalitiesAsync).WithName("ListLocalities").AllowAnonymous()
             .Produces<ItemsResponse<LocalityItem>>().ProducesProblem(StatusCodes.Status400BadRequest);
     }

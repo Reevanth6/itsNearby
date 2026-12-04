@@ -73,7 +73,8 @@ public sealed class TaxonomySnapshot
     public IReadOnlyList<ClusterRow> HomeShortcuts() =>
         clustersByCode.Values
             .Where(cluster => cluster.HomeShortcutRank.HasValue && clusterCodesInUse.Contains(cluster.Code))
-            .OrderBy(cluster => cluster.HomeShortcutRank).ToList();
+            .OrderBy(cluster => cluster.HomeShortcutRank).ThenBy(cluster => cluster.Code, StringComparer.Ordinal)
+            .ToList();
 
     public ClusterRow? Cluster(string? code) => code is null ? null : clustersByCode.GetValueOrDefault(code);
 

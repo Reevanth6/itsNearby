@@ -6,7 +6,7 @@ export type LinkTile = {
   label: string;
 };
 
-/** Category and cluster tiles. Each is a link with a 48 px target (NFR-11.1), named by its label. */
+/** Category and cluster tiles: each a link named by its label, with a 48 px target (NFR-11.1). */
 export function LinkGrid({ tiles }: { tiles: LinkTile[] }) {
   return (
     <ul className="grid">

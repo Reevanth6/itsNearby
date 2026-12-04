@@ -1,7 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/app_mode.dart';
-import 'package:itsnearby/features/customer/category_screens.dart';
+import 'package:itsnearby/features/customer/all_categories_screen.dart';
+import 'package:itsnearby/features/customer/category_list_screen.dart';
 import 'package:itsnearby/features/provider/provider_home_screen.dart';
 import 'package:itsnearby/main.dart';
 import 'package:material_ui/material_ui.dart';

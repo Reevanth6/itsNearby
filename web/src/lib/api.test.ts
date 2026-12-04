@@ -93,7 +93,7 @@ describe("api client", () => {
     );
   });
 
-  it("reports categories unavailable and logs the status when the API answers with an error", async () => {
+  it("reports categories unavailable and logs the status on an error answer", async () => {
     answer(new Response("down", { status: 503 }));
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
 

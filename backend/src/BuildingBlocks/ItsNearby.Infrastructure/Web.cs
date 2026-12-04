@@ -34,12 +34,23 @@ public static class HttpContextExtensions
         ctx.Items.TryGetValue(CorrelationMiddleware.Header, out var v) && v is Guid g ? g : Guid.Empty;
 }
 
-/// <summary>Unhandled exception → 500 internal_error problem+json; no details outside Development (03 §1.4).</summary>
+/// <summary>
+/// Unhandled exception → 500 internal_error problem+json; a bad request (a value that doesn't bind, a malformed body)
+/// → its 4xx as validation_failed. No details outside Development (03 §1.4, §4.2).
+/// </summary>
 public sealed class ProblemExceptionHandler(IHostEnvironment env, ILogger<ProblemExceptionHandler> logger)
     : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext ctx, Exception ex, CancellationToken ct)
     {
+        if (ex is BadHttpRequestException badRequest)
+        {
+            // The caller's mistake, not a fault. The message quotes the value sent, so it is not logged (PII).
+            logger.LogInformation("Request refused as invalid ({Status})", badRequest.StatusCode);
+            await Problems.Write(ctx, new Error(ErrorCodes.ValidationFailed,
+                env.IsDevelopment() ? ex.Message : "A value in the request is not valid.", badRequest.StatusCode));
+            return true;
+        }
         logger.LogError(ex, "Unhandled exception");
         await Problems.Write(ctx, new Error(ErrorCodes.InternalError,
             env.IsDevelopment() ? ex.Message : "An unexpected error occurred.", 500));

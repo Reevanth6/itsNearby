@@ -91,6 +91,20 @@ public sealed class TaxonomySnapshotTests
     }
 
     [Fact]
+    public void Home_shortcuts_with_the_same_rank_fall_back_to_code_order()
+    {
+        // The unique index rules this out in the database; a snapshot built by hand still sorts the same way.
+        var taxonomy = Build(clusters:
+        [
+            new("HOME_SERVICES", "Home services", null, 1, true, false, HomeShortcutRank: 1),
+            new("HEALTH", "Health & medical", null, 2, true, true),
+            new("CLASSES", "Classes & learning", null, 3, true, false, HomeShortcutRank: 1)
+        ]);
+
+        Assert.Equal(["CLASSES", "HOME_SERVICES"], taxonomy.HomeShortcuts().Select(cluster => cluster.Code));
+    }
+
+    [Fact]
     public void Search_ranks_exact_then_word_prefix_then_contains_then_misspellings()
     {
         var taxonomy = Build(aliases:

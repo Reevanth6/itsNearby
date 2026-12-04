@@ -3,8 +3,8 @@ import { AccountNav } from "@/components/AccountNav";
 import { otherLocale, t, type Locale } from "@/lib/i18n";
 
 /**
- * The customer site header: the home link, a language switch to this same page, the business link and the
- * account link. `path` is this page below the locale, query included ("" on the home).
+ * The customer site header: the home link, a language switch to this same page, the business link
+ * and the account link. `path` is this page below the locale, query included ("" on the home).
  */
 export function SiteHeader({ locale, path }: { locale: Locale; path: string }) {
   const switchLocale = otherLocale(locale);

@@ -160,7 +160,7 @@ describe("All categories (SCR-MC-12, DEC-011)", () => {
   });
 
   describe("a cluster", () => {
-    it("lists its categories: one with sub-categories opens them, any other opens Results", async () => {
+    it("lists its categories; a parent opens its children, a leaf opens Results", async () => {
       await renderCategories("en", { cluster: "HOME_SERVICES" });
 
       expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Home services");
@@ -259,6 +259,14 @@ describe("All categories (SCR-MC-12, DEC-011)", () => {
         }),
       );
       expect(api.getCategory).not.toHaveBeenCalled();
+      expect(api.getClusters).not.toHaveBeenCalled();
+    });
+
+    it("ignores a parentId during a search", async () => {
+      await renderCategories("en", { q: "plumb", parentId: "not-a-category" });
+
+      expect(api.getCategory).not.toHaveBeenCalled();
+      expect(api.getCategories).toHaveBeenCalledWith("en", { q: "plumb", cluster: undefined });
     });
 
     it("is a 404 for an unknown or hidden category", async () => {
@@ -339,7 +347,8 @@ describe("All categories (SCR-MC-12, DEC-011)", () => {
     });
   });
 
-  it("is kept out of search indexes, with its links followed (SCR-WC-03 pages are the indexed ones)", () => {
+  // SCR-WC-03 category pages are the indexed ones.
+  it("is kept out of search indexes, with its links followed", () => {
     expect(metadata.robots).toEqual({ index: false, follow: true });
   });
 

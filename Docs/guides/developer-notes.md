@@ -126,6 +126,22 @@ files; check that it found the `migrations` folder (`Database:MigrationsPath`).
 - A failed reload keeps serving the last good snapshot and retries every `Taxonomy:ReloadRetrySeconds` (30 s); the
   only sign is the warning log "Taxonomy reload failed". A fresh API with a broken taxonomy answers 500.
 - Localities are queried on every request, but their responses carry the same cache header.
+- The web home and category pages add Next's own `revalidate` (300 s) on top, so after a taxonomy edit the web can
+  be stale for up to about 15 minutes in the worst case: snapshot TTL + browser/CDN max-age + Next revalidate
+  (architect review ST-022).
+
+**Text limits count UTF-16 code units, not characters** (ST-022, DEC-010)
+- The API checks `q.Length` (.NET counts UTF-16 code units), and the web's `maxLength` and `.slice` count the same.
+  Flutter's `LengthLimitingTextInputFormatter` counts characters (grapheme clusters), and a Kannada letter is often
+  2–4 code units, so it let through Kannada searches the API refused with 400. Use
+  `Utf16LengthLimitingTextInputFormatter` (`mobile/lib/core/`) for any box whose text the API length-checks.
+- Unicode splits Kannada conjuncts at the virama: "ಕ್ಷ" is two characters, "ಕ್" and "ಷ". Write Kannada test data
+  with that in mind (a vowel sign stays with its consonant: "ಕಿ" is one character).
+
+**A value that doesn't bind is a `validation_failed` problem** (ST-022, 03 §4.2)
+- `RouteHandlerOptions.ThrowOnBadRequest` is on in every environment and `ProblemExceptionHandler` turns the
+  `BadHttpRequestException` into its 4xx (`?shortcuts=yes`, `?parentId=abc`, a malformed body). Before, Production
+  answered a bare 400 with no body and Development a 500. The value sent is not logged (it can be personal data).
 
 **Categories are reached through their cluster** (ST-022, DEC-011)
 - The All-categories screens (web `/{locale}/categories`, Android) start from the clusters. A root category with no
@@ -140,6 +156,17 @@ files; check that it found the `migrations` folder (`Database:MigrationsPath`).
 ## 5. Open items by story
 
 Remove a story's section once its items are done.
+
+### ST-022 home shortcuts and All categories (branch `st-022-home-shortcuts`)
+
+- `TaxonomyApiTests.Home_shortcuts_are_the_ranked_clusters_that_have_categories` expects today's four seeded
+  clusters; ST-023 must update it when the catalog is seeded.
+- API-90.10 (admin edits shortcuts): `ux_clusters_home_shortcut_rank` is not deferrable, so a reorder clears the
+  ranks and sets them again in one transaction (a swap fails with 23505 otherwise), checks `clusters.version`
+  (`If-Match`), writes the audit entry in the same transaction (ARC-05) and drops the local snapshot (DEC-010 §4).
+- ux-localization to review the new EN/KN copy (web `categories.*`, `home.allCategories`; Android
+  `allCategories`, `searchCategories`, `categoriesMatching`, `noCategoryMatch`, `resultsComingSoon`); the Kannada
+  joins the native-speaker review before launch (NFR-11).
 
 ### ST-020 taxonomy APIs (PR #21 merged 2026-12-04, IN_TEST)
 

@@ -1,6 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:itsnearby/features/customer/category_screens.dart';
+import 'package:itsnearby/features/customer/category_list_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/test_app.dart';
@@ -174,6 +174,19 @@ void main() {
     await tester.enterText(find.byType(TextFormField), 'a' * 70);
 
     expect(tester.widget<EditableText>(find.byType(EditableText)).controller.text, 'a' * 60);
+  });
+
+  testWidgets('a Kannada search is cut by code units, so the API never refuses it (DEC-010)', (
+    tester,
+  ) async {
+    await _openAllCategories(tester, locale: const Locale('kn'));
+
+    // 25 conjuncts of 3 code units each: 75 units, over the API's 60, in only 50 characters.
+    await tester.enterText(find.byType(TextFormField), 'ಕ್ಷ' * 25);
+
+    final text = tester.widget<EditableText>(find.byType(EditableText)).controller.text;
+    expect(text, 'ಕ್ಷ' * 20);
+    expect(text.length, 60);
   });
 
   testWidgets('says when nothing matches and when a list is empty', (tester) async {

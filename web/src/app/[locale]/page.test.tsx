@@ -27,7 +27,7 @@ function shortcutNames() {
 }
 
 describe("customer home (SCR-WC, D009)", () => {
-  it("shows the search box first, then the shortcuts in their order and All categories last", async () => {
+  it("shows the search box, then the shortcuts in order and All categories last", async () => {
     getClusters.mockResolvedValue({ status: "found", value: [homeServices, applianceRepair] });
 
     await renderHome("en");
@@ -46,7 +46,7 @@ describe("customer home (SCR-WC, D009)", () => {
       "href",
       "/en/categories",
     );
-    expect(screen.queryByText("Categories will appear once the API is running.")).toBeNull();
+    expect(screen.queryByText("We couldn't load categories. Try again shortly.")).toBeNull();
     // ST-013: guests can sign in from the header and come back here.
     expect(await screen.findByRole("link", { name: "Sign in" })).toHaveAttribute(
       "href",
@@ -78,15 +78,15 @@ describe("customer home (SCR-WC, D009)", () => {
     await renderHome("kn");
 
     expect(shortcutNames()).toEqual(["ಎಲ್ಲಾ ವರ್ಗಗಳು"]);
-    expect(screen.queryByText("API ಚಾಲನೆಯಲ್ಲಿದ್ದಾಗ ವರ್ಗಗಳು ಕಾಣಿಸುತ್ತವೆ.")).toBeNull();
+    expect(screen.queryByText(/ವರ್ಗಗಳನ್ನು ತೆರೆಯಲಾಗಲಿಲ್ಲ/)).toBeNull();
   });
 
-  it("says categories are coming when the API is unavailable", async () => {
+  it("says categories couldn't load when the API is unavailable", async () => {
     getClusters.mockResolvedValue({ status: "unavailable" });
 
     await renderHome("en");
 
-    expect(screen.getByText("Categories will appear once the API is running.")).toBeVisible();
+    expect(screen.getByText("We couldn't load categories. Try again shortly.")).toBeVisible();
     expect(shortcutNames()).toEqual(["All categories"]);
   });
 

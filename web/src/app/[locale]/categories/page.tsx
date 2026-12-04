@@ -9,6 +9,7 @@ import {
   getClusters,
   MAX_CATEGORY_QUERY_LENGTH,
   type Category,
+  type CategoryDetail,
   type Cluster,
   type Lookup,
 } from "@/lib/api";
@@ -34,16 +35,16 @@ type View = {
   empty: string;
 };
 
-// Navigation, not a landing page: its query variants would be duplicate content. The indexable category
-// pages are /bengaluru/{category} (SCR-WC-03); links stay followable.
+// Navigation, not a landing page: its query variants would be duplicate content. The indexable
+// category pages are /bengaluru/{category} (SCR-WC-03); links stay followable.
 export const metadata: Metadata = { robots: { index: false, follow: true } };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// SCR-MC-12 All categories on the web (DEC-011): the clusters, a cluster's categories, a category's
-// sub-categories, and a search within categories. A category with sub-categories opens their list; any
-// other opens Results filtered to it (API-20.1; the Results page is ST-035). Names come from the API in
-// the page language (UX-I18N-03).
+// SCR-MC-12 All categories on the web (DEC-011): the clusters, a cluster's categories, a
+// category's sub-categories, and a search within categories. A category with sub-categories opens
+// their list; any other opens Results filtered to it (API-20.1; the Results page is ST-035). Names
+// come from the API in the page language (UX-I18N-03).
 export default async function Categories({ params, searchParams }: CategoriesPageProps) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
@@ -52,7 +53,8 @@ export default async function Categories({ params, searchParams }: CategoriesPag
   const clusterCode = first(request.cluster);
   const parentId = first(request.parentId);
   const view = await viewOf(locale, query, clusterCode, parentId);
-  const path = `/categories${queryString({ cluster: clusterCode, parentId, q: query || undefined })}`;
+  const current = { cluster: clusterCode, parentId, q: query || undefined };
+  const path = `/categories${queryString(current)}`;
 
   return (
     <main>
@@ -95,84 +97,115 @@ export default async function Categories({ params, searchParams }: CategoriesPag
   );
 }
 
+/** What every view needs: the locale, the clusters (null while unavailable), the way back. */
+type Context = { locale: Locale; clusters: Cluster[] | null; all: Crumb };
+
 async function viewOf(
   locale: Locale,
   query: string,
   clusterCode: string | undefined,
   parentId: string | undefined,
 ): Promise<View> {
-  const clusters = await getClusters(locale, { shortcuts: false });
+  // A search ignores parentId. Checked before any request, so only a category id reaches the API.
+  const subCategoriesOf = query === "" ? parentId : undefined;
+  if (subCategoriesOf !== undefined && !UUID.test(subCategoriesOf)) notFound();
+  const [clusters, parent] = await Promise.all([
+    getClusters(locale, { shortcuts: false }),
+    subCategoriesOf === undefined ? undefined : getCategory(subCategoriesOf, locale),
+  ]);
   const known = clusters.status === "found" ? clusters.value : null;
   const cluster = known?.find((candidate) => candidate.code === clusterCode);
   // An unknown cluster is a dead link, but that is only known once the clusters have loaded.
   if (clusterCode !== undefined && known !== null && cluster === undefined) notFound();
 
-  const all: Crumb = { href: `/${locale}/categories`, name: t(locale, "categories.title") };
-  const clusterCrumb = (shown: Cluster): Crumb => ({
-    href: `/${locale}/categories?cluster=${encodeURIComponent(shown.code)}`,
-    name: shown.name,
-  });
+  const context: Context = {
+    locale,
+    clusters: known,
+    all: { href: `/${locale}/categories`, name: t(locale, "categories.title") },
+  };
+  if (query !== "") return searchView(context, query, cluster);
+  if (parent !== undefined) return subCategoryView(context, parent);
+  if (cluster) return clusterView(context, cluster);
+  return allClustersView(context);
+}
+
+/** Categories matching `query` at any depth, within `cluster` when there is one. */
+async function searchView(
+  { locale, all }: Context,
+  query: string,
+  cluster: Cluster | undefined,
+): Promise<View> {
+  const found = await getCategories(locale, { q: query, cluster: cluster?.code });
+  return {
+    heading: format(t(locale, "categories.matching"), { q: query }),
+    trail: cluster ? [all, clusterCrumb(locale, cluster)] : [all],
+    scope: cluster,
+    tiles: categoryTiles(locale, found),
+    empty: format(t(locale, "categories.noMatch"), { q: query }),
+  };
+}
+
+/** A category's sub-categories under a breadcrumb of its cluster and ancestors. */
+async function subCategoryView(
+  { locale, clusters, all }: Context,
+  parent: Lookup<CategoryDetail>,
+): Promise<View> {
   const empty = t(locale, "categories.empty");
-
-  if (query !== "") {
-    const found = await getCategories(locale, { q: query, cluster: cluster?.code });
-    return {
-      heading: format(t(locale, "categories.matching"), { q: query }),
-      trail: cluster ? [all, clusterCrumb(cluster)] : [all],
-      scope: cluster,
-      tiles: categoryTiles(locale, found),
-      empty: format(t(locale, "categories.noMatch"), { q: query }),
-    };
+  if (parent.status === "notFound") notFound();
+  if (parent.status === "unavailable") {
+    return { heading: all.name, trail: [], scope: undefined, tiles: null, empty };
   }
+  const category = parent.value;
+  const cluster = clusters?.find((candidate) => candidate.code === category.cluster);
+  const children = await getCategories(locale, { parentId: category.id });
+  return {
+    heading: category.name,
+    trail: [
+      all,
+      ...(cluster ? [clusterCrumb(locale, cluster)] : []),
+      ...category.ancestors.map((ancestor) => ({
+        href: `/${locale}/categories?parentId=${ancestor.id}`,
+        name: ancestor.name,
+      })),
+    ],
+    scope: cluster,
+    tiles: categoryTiles(locale, children),
+    empty,
+  };
+}
 
-  if (parentId !== undefined) {
-    // Checked here so nothing but a category id reaches the API path.
-    if (!UUID.test(parentId)) notFound();
-    const parent = await getCategory(parentId, locale);
-    if (parent.status === "notFound") notFound();
-    if (parent.status === "unavailable") {
-      return { heading: all.name, trail: [], scope: undefined, tiles: null, empty };
-    }
-    const parentCluster = known?.find((candidate) => candidate.code === parent.value.cluster);
-    const children = await getCategories(locale, { parentId });
-    return {
-      heading: parent.value.name,
-      trail: [
-        all,
-        ...(parentCluster ? [clusterCrumb(parentCluster)] : []),
-        ...parent.value.ancestors.map((ancestor) => ({
-          href: `/${locale}/categories?parentId=${ancestor.id}`,
-          name: ancestor.name,
-        })),
-      ],
-      scope: parentCluster,
-      tiles: categoryTiles(locale, children),
-      empty,
-    };
-  }
+/** A cluster's root categories. */
+async function clusterView({ locale, all }: Context, cluster: Cluster): Promise<View> {
+  const roots = await getCategories(locale, { cluster: cluster.code });
+  return {
+    heading: cluster.name,
+    trail: [all],
+    scope: cluster,
+    tiles: categoryTiles(locale, roots),
+    empty: t(locale, "categories.empty"),
+  };
+}
 
-  if (cluster) {
-    const roots = await getCategories(locale, { cluster: cluster.code });
-    return {
-      heading: cluster.name,
-      trail: [all],
-      scope: cluster,
-      tiles: categoryTiles(locale, roots),
-      empty,
-    };
-  }
-
+/** The clusters that have categories. */
+function allClustersView({ locale, clusters, all }: Context): View {
   return {
     heading: all.name,
     trail: [],
     scope: undefined,
     tiles:
-      known?.map((shown) => ({
-        key: shown.code,
-        href: clusterCrumb(shown).href,
-        label: shown.name,
+      clusters?.map((cluster) => ({
+        key: cluster.code,
+        href: clusterCrumb(locale, cluster).href,
+        label: cluster.name,
       })) ?? null,
-    empty,
+    empty: t(locale, "categories.empty"),
+  };
+}
+
+function clusterCrumb(locale: Locale, cluster: Cluster): Crumb {
+  return {
+    href: `/${locale}/categories?cluster=${encodeURIComponent(cluster.code)}`,
+    name: cluster.name,
   };
 }
 

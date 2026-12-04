@@ -4,7 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/api_client.dart';
 import '../../core/app_mode.dart';
 import '../../l10n/generated/app_localizations.dart';
-import 'category_screens.dart';
+import 'all_categories_screen.dart';
+import 'category_list_screen.dart';
 
 /// SCR-MC-03 unified home (D009): search first, then the cluster shortcuts with "All categories"
 /// last (DEC-011).
@@ -16,14 +17,7 @@ class CustomerHomeScreen extends ConsumerWidget {
     final strings = AppLocalizations.of(context);
     // Admin-chosen, in their order, only clusters that have categories (08 G-4).
     final request = (languageCode: Localizations.localeOf(context).languageCode, shortcuts: true);
-    final shortcuts = ref.watch(clustersProvider(request));
     final hasProviderAccess = ref.watch(hasProviderAccessProvider);
-    final allCategories = (
-      label: strings.allCategories,
-      onPressed: () =>
-          Navigator.of(context)
-              .push(MaterialPageRoute<void>(builder: (_) => const AllCategoriesScreen())),
-    );
 
     return Scaffold(
       appBar: AppBar(
@@ -51,36 +45,58 @@ class CustomerHomeScreen extends ConsumerWidget {
             const SizedBox(height: 24),
             Text(strings.browseCategories, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
-            shortcuts.when(
-              data: (clusters) => _ShortcutGrid(
-                tiles: [
-                  for (final cluster in clusters)
-                    (label: cluster.name, onPressed: () => openCluster(context, cluster)),
-                  allCategories,
-                ],
-              ),
-              loading: () => const Center(child: CircularProgressIndicator()),
-              // "All categories" stays reachable while the shortcuts can't load.
-              error: (_, _) => Column(
-                children: [
-                  // A button, not only pull-to-refresh: one tap must be enough to retry (WCAG 2.1 AA 2.5.1).
-                  Row(
-                    children: [
-                      Expanded(child: Text(strings.categoriesUnavailable)),
-                      TextButton(
-                        onPressed: () => ref.invalidate(clustersProvider(request)),
-                        child: Text(strings.tryAgain),
-                      ),
-                    ],
-                  ),
-                  _ShortcutGrid(tiles: [allCategories]),
-                ],
-              ),
-            ),
+            _Shortcuts(request: request),
           ],
         ),
       ),
     );
+  }
+}
+
+/// The cluster shortcuts with "All categories" last. "All categories" stays reachable while the
+/// shortcuts can't load.
+class _Shortcuts extends ConsumerWidget {
+  const _Shortcuts({required this.request});
+
+  final ClusterQuery request;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = AppLocalizations.of(context);
+    final allCategories = (
+      label: strings.allCategories,
+      onPressed: () =>
+          Navigator.of(context)
+              .push(MaterialPageRoute<void>(builder: (_) => const AllCategoriesScreen())),
+    );
+
+    return ref
+        .watch(clustersProvider(request))
+        .when(
+          data: (clusters) => _ShortcutGrid(
+            tiles: [
+              for (final cluster in clusters)
+                (label: cluster.name, onPressed: () => openCluster(context, cluster)),
+              allCategories,
+            ],
+          ),
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (_, _) => Column(
+            children: [
+              // A button, not only pull-to-refresh: one tap is enough to retry (WCAG 2.1 AA 2.5.1).
+              Row(
+                children: [
+                  Expanded(child: Text(strings.categoriesUnavailable)),
+                  TextButton(
+                    onPressed: () => ref.invalidate(clustersProvider(request)),
+                    child: Text(strings.tryAgain),
+                  ),
+                ],
+              ),
+              _ShortcutGrid(tiles: [allCategories]),
+            ],
+          ),
+        );
   }
 }
 

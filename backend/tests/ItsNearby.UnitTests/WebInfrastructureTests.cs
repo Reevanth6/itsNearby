@@ -98,6 +98,29 @@ public sealed class WebInfrastructureTests
         Assert.Equal("db down", body.GetProperty("detail").GetString());
     }
 
+    [Theory]
+    [InlineData("Development", "Failed to bind parameter \"bool shortcuts\" from \"yes\".", 400)]
+    [InlineData("Production", "A value in the request is not valid.", 400)]
+    [InlineData("Production", "A value in the request is not valid.", 413)]
+    public async Task A_bad_request_is_a_validation_problem_with_its_own_status(string environment,
+        string detail, int status)
+    {
+        // 03 §4.2: a value that doesn't bind is the caller's mistake, never a 500.
+        var context = NewHttpContext();
+        var handler = new ProblemExceptionHandler(new TestHostEnvironment(environment),
+            NullLogger<ProblemExceptionHandler>.Instance);
+
+        var isHandled = await handler.TryHandleAsync(context,
+            new BadHttpRequestException("Failed to bind parameter \"bool shortcuts\" from \"yes\".", status),
+            CancellationToken.None);
+
+        Assert.True(isHandled);
+        Assert.Equal(status, context.Response.StatusCode);
+        var body = await ReadJsonBodyAsync(context);
+        Assert.Equal("validation_failed", body.GetProperty("code").GetString());
+        Assert.Equal(detail, body.GetProperty("detail").GetString());
+    }
+
     [Fact]
     public async Task Unhandled_exception_details_are_hidden_outside_development()
     {

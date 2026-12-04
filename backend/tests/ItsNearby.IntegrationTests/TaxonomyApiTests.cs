@@ -115,6 +115,21 @@ public sealed class TaxonomyApiTests(PostgresFixture database)
     }
 
     [Theory]
+    [InlineData("/v1/category-clusters?shortcuts=yes")]
+    [InlineData("/v1/categories?parentId=not-a-category-id")]
+    public async Task Values_that_do_not_bind_are_validation_problems(string path)
+    {
+        // 03 §4.2: a problem+json 400 in every environment, not a bare 400 (Production) or a 500 (Development).
+        await using var factory = CreateFactory();
+
+        var response = await factory.CreateClient().GetAsync(path);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("validation_failed", await CodeOfAsync(response));
+        Assert.True(response.Headers.CacheControl?.NoStore); // the exception handler marks errors no-store
+    }
+
+    [Theory]
     [InlineData("parentId=0193b000-0000-7000-8000-000000000001&cluster=HOME_SERVICES")]
     [InlineData("parentId=0193b000-0000-7000-8000-000000000001&q=tap")]
     [InlineData("q=0123456789012345678901234567890123456789012345678901234567890")] // 61 characters

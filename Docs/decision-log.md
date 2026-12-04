@@ -58,7 +58,8 @@ Decision:
    its parent's).
 3. **APIs** (03 additions for ST-086):
    - API-20.6 keeps its item shape and gains `cluster?` (that cluster's root categories) and `q?` (1–60
-     characters: search within categories over English and Kannada names and every alias, at any depth,
+     UTF-16 code units, as .NET and the browser count; a Kannada letter is often 2–4 of them, so clients limit
+     the box the same way, ST-022: search within categories over English and Kannada names and every alias, at any depth,
      misspellings included; at most 20 results; SCR-MC-12). `parentId` with `cluster` is `400 validation_failed`.
    - New `GET /v1/category-clusters?lang` → `{ items: [{ code, name, isRestricted }] }`: active clusters that have
      at least one visible category, in admin order. The All-categories screen (SCR-MC-12) and, later, the home
@@ -75,7 +76,7 @@ Decision:
    than the TTL for as long as the outage lasts. Admin edits (API-90.10, later) will drop the local snapshot or
    reload it under the lock (marking it expired would keep serving the old one); other replicas catch up within
    the TTL.
-5. **Localities:** API-20.7 keeps its shape, gains the same cache header and rejects `q` over 60 characters. The
+5. **Localities:** API-20.7 keeps its shape, gains the same cache header and rejects `q` over 60 UTF-16 code units. The
    Bengaluru gazetteer itself (LOC-01.5: names, aliases, boundaries) is data for ST-021, whose source (OSM, BBMP
    ward maps or hand-curated) needs an owner decision.
 Rationale / citations: ReqSec/08 §1–§5 (approved 2026-11-27), 01 §4.8, 02 SCR-MC-03/SCR-MC-12, 03 §3.3 and

@@ -4,8 +4,8 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { getClusters } from "@/lib/api";
 import { isLocale, t } from "@/lib/i18n";
 
-// SCR-WC unified home (D009): search box first, then the cluster shortcuts and "All categories" (SCR-MC-03,
-// DEC-011). SSR for SEO (ARC-07.1).
+// SCR-WC unified home (D009): search box first, then the cluster shortcuts and "All categories"
+// (SCR-MC-03, DEC-011). SSR for SEO (ARC-07.1).
 export default async function Home({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
@@ -36,7 +36,9 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
       </form>
 
       <h2>{t(locale, "home.categories")}</h2>
-      {shortcuts.status !== "found" && <p className="muted">{t(locale, "home.noCategories")}</p>}
+      {shortcuts.status !== "found" && (
+        <p className="muted">{t(locale, "categories.unavailable")}</p>
+      )}
       {/* "All categories" is always last, so every category stays reachable (SCR-MC-03). */}
       <LinkGrid
         tiles={[
