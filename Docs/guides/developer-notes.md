@@ -192,7 +192,8 @@ Remove a story's section once its items are done.
   joins the native-speaker review before launch (NFR-11).
 - Product owner to confirm the DEC-010 amendment (the `q` limit is 1–60 UTF-16 code units, not characters).
 - An `ApiTests/PipelineTests` case for a real 413 (a small `MaxRequestBodySize`, a typed-body endpoint and an
-  optional-body one): until then the coverage map marks it PARTIAL with a manual check.
+  optional-body one), and one for the body binder's 415 (a JSON `POST` without a usable `Content-Type`): until
+  then the coverage map marks them PARTIAL with a manual check.
 - iOS, before the first build: `category_search_field.dart` uses the formatter on every platform, and it cuts
   mid-composition. Make it composition-aware on iOS (skip the cut while `newValue.composing` is a non-empty range,
   and cut on submit so nothing over 60 code units reaches the API) or choose the formatter per platform;

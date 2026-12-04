@@ -37,14 +37,14 @@ class Utf16LengthLimitingTextInputFormatter extends TextInputFormatter {
 
     final inserted = text.substring(before.length, text.length - after.length);
     final kept = _takeWholeCharacters(inserted, roomInCodeUnits);
-    final start = before.length;
-    final insertedEnd = start + inserted.length;
+    final insertedStart = before.length;
+    final insertedEnd = insertedStart + inserted.length;
     final removedCodeUnits = inserted.length - kept.length;
     // Moves an offset in the new text to the cut text: inside the insertion it is clamped to what
     // was kept, after it it moves back by what was cut.
     int moveOffset(int offset) {
-      if (offset <= start) return offset;
-      if (offset <= insertedEnd) return start + math.min(offset - start, kept.length);
+      if (offset <= insertedStart) return offset;
+      if (offset <= insertedEnd) return math.min(offset, insertedStart + kept.length);
       return offset - removedCodeUnits;
     }
 

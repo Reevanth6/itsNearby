@@ -129,7 +129,11 @@ void main() {
     test('when the old selection runs past the old text (a value set in code)', () {
       const old = TextEditingValue(text: 'abc', selection: TextSelection.collapsed(offset: 10));
 
-      expect(formatter.formatEditUpdate(old, tooLong).text, '${'b' * 5}${'a' * 55}');
+      final cut = formatter.formatEditUpdate(old, tooLong);
+
+      expect(cut.text, '${'b' * 5}${'a' * 55}');
+      expect(cut.selection, const TextSelection.collapsed(offset: 60));
+      expect(cut.composing, const TextRange(start: 0, end: 5));
     });
 
     test('when the text before the old cursor changed (autocorrect)', () {
