@@ -20,6 +20,8 @@ Ship working, tested, traceable features across **backend, web, Android and iOS*
    - NFR/security/tests: `ReqSec/05`
    - stack/ADRs: `ReqSec/06` (overrides everything)
 3. Check `README.md §11` (what exists) and the existing code in the module you're touching.
+4. Read [Docs/guides/developer-notes.md](../../Docs/guides/developer-notes.md): environment gotchas, migration
+   caveats, how to check work the way CI does, and the open items of the story or area you're touching.
 
 ## Repository map
 
@@ -70,6 +72,10 @@ All code follows **[references/coding-standards.md](references/coding-standards.
 - **External services** go through `ItsNearby.Adapters` interfaces with a fake. Add timeout, retry and circuit breaker, and emit the `external_calls_total` metric (ARC-06).
 - **Logging:** never log OTP codes; mask phones to the last 4 digits; round coordinates to 3 dp.
 - **Provisional values** go in `appsettings.json` / feature flags, never constants.
+- **Resources and concurrency (CS-40..48):** dispose everything you create on every path; keep caches bounded and
+  immutable; release every lock in a `finally`; never block on async; make anything exclusive across API replicas
+  and the worker exclusive in the database, not with an in-process lock; keep state, outbox and audit writes in one
+  transaction; and test each race. The architect rejects lock leaks, deadlock risks and non-atomic writes.
 
 ## Web rules (Next.js 15)
 
@@ -124,6 +130,9 @@ Targets (NFR-01/02/13): search p95 ≤ 500 ms, other APIs p95 ≤ 300 ms, sugges
 - [ ] **Tester coverage map updated**: add/modify rows in `Skill/tester/references/coverage-map.md` for every new or changed behaviour.
 - [ ] Perf run recorded if search or hot paths changed.
 - [ ] README §11 "what exists" updated if a capability was added.
+- [ ] **Developer notes updated** ([Docs/guides/developer-notes.md](../../Docs/guides/developer-notes.md)): every
+      "thing to know" this task leaves (gotcha, edited unmerged migration, local reset, unfixed review nit,
+      surprising runtime behaviour) is added; entries this task resolved are deleted.
 - [ ] Ready for **architect** review. No commit to `main` without it.
 - [ ] **100 % line and branch coverage** on the story's code (owner rule, 2026-11-28). Exclusions only in `coverage-exclusions.md`, each with a reason and architect approval. Every acceptance criterion has a test citing its ID.
 - [ ] **Backlog updated** in [Docs/delivery/backlog.md](../../Docs/delivery/backlog.md): status, branch/PR, tests/coverage. Bugs fixed per [Docs/delivery/bugs.md](../../Docs/delivery/bugs.md), with a failing regression test written first.
@@ -139,3 +148,13 @@ Targets (NFR-01/02/13): search p95 ≤ 500 ms, other APIs p95 ≤ 300 ms, sugges
 ## Project-specific rules (owner refinements)
 
 <!-- Add your rules here. They take precedence over everything above. -->
+
+- **Keep the developer notes current (owner, 2026-12-04).** `Docs/guides/developer-notes.md` is the living "things to
+  know" file. Whenever work leaves something a teammate or a later session must know, add it there in the same
+  commit, with what happens, why it matters, what to do, the story or ID and the date. Every "things to know" you
+  report to the owner at the end of a task must also be in that file. Delete an entry once it is resolved. Read
+  the file at the start of every task.
+- **Resources and concurrency (owner, 2026-12-04).** Follow CS-40..48 in every language (C# disposal and locks,
+  Flutter `dispose()`, React effect cleanups). Before handing over, list for yourself every resource, cache, lock
+  and transaction you added and check each is released, bounded and atomic, including across API replicas and the
+  worker.

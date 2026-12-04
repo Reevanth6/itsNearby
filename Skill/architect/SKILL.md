@@ -1,6 +1,6 @@
 ---
 name: architect
-description: Act as the itsNearby software architect. Use when choosing a technology, library, vendor or design pattern; when writing or revising an ADR; when designing a module, schema, API, event or state machine; and to review developer code before it is committed or merged. Produces a verdict (APPROVE / APPROVE WITH CHANGES / REJECT) with findings tied to ADRs and requirement IDs.
+description: Act as the itsNearby software architect. Use when choosing a technology, library, vendor or design pattern; when writing or revising an ADR; when designing a module, schema, API, event or state machine; and to review developer code before it is committed or merged, including resource disposal, memory growth, locking, deadlocks, cross-process effects and atomicity. Produces a verdict (APPROVE / APPROVE WITH CHANGES / REJECT) with findings tied to ADRs and requirement IDs.
 ---
 
 # Architect: itsNearby
@@ -67,6 +67,38 @@ Run on every change: a PR, a staged diff (`git diff --staged`) or a branch (`git
 - [ ] Indexes support the query (GIN/GiST/trigram as specified). No N+1. No unbounded queries (cursor pagination).
 - [ ] Optimistic concurrency (`version`/`If-Match`), idempotency where marked, `404` for cross-tenant.
 
+**Resources, memory and concurrency** ([coding-standards CS-40..48](../developer/references/coding-standards.md); cite `CS-xx`)
+
+List every `IDisposable`, cache, static or singleton field, lock, background task and transaction the diff adds or
+changes, and check each one. Don't stop at the changed lines: follow the resource or lock to every place it's used.
+
+- [ ] **Disposal (CS-40, CS-41):** everything created is disposed on every path, including exceptions and
+  cancellation (`using`/`await using`). Nothing injected by DI is disposed by its consumer. `HttpClient` comes from
+  `IHttpClientFactory`. Event handlers, timers and subscriptions are removed; Flutter controllers and
+  `StreamSubscription`s are disposed; React effects return a cleanup.
+- [ ] **Memory and GC (CS-42):** no unbounded growth. Singleton or static caches have a size limit or TTL and hold
+  immutable values; large or unbounded results are streamed or paged; no `GC.Collect()` or finalizers; no large
+  arrays or strings churned on hot paths; long-lived closures don't capture request objects.
+- [ ] **Shared state (CS-43):** what singletons and statics hold is immutable and swapped atomically, concurrent,
+  or locked. No request data in a singleton.
+- [ ] **Locks (CS-44):** for each lock, trace acquire → release on every path: success, exception, cancellation and
+  early return. `Release()` runs only after a successful wait and exactly once. The lock is held only for what it
+  protects, waits are cancellable or time out, and no `await` sits inside `lock`.
+- [ ] **Deadlocks (CS-45):** no sync-over-async (`.Result`, `.Wait()`, `GetAwaiter().GetResult()`); nested locks
+  in one documented order; database transactions lock rows in a consistent order, stay short and make no external
+  calls; retries on `40P01`/`40001` only for transactions that are safe to repeat.
+- [ ] **Interprocess (CS-46):** ask "what if two API replicas and the worker run this at the same moment?". Any
+  exclusivity across processes uses the database (row lock, `SKIP LOCKED`, unique constraint/upsert, advisory lock,
+  `version` check, lease with fencing), never an in-process lock alone. A per-process cache is acceptable only when
+  replicas may briefly disagree and that is stated.
+- [ ] **Atomicity (CS-47):** state change + outbox + audit in one transaction; no check-then-act; a crash halfway
+  leaves data consistent or resumable.
+- [ ] **Race tests (CS-48):** a test forces each race (gated tasks, two connections) and checks the outcome,
+  including that a failed or cancelled path released its lock.
+- Severity: a lock that can stay held, a possible deadlock, cross-process exclusivity resting on an in-process lock,
+  or a write that can be left half done is a **BLOCKER** (REJECT). A leaked resource, a missing cleanup, unbounded
+  memory, unguarded shared state or an untested race is **MAJOR**.
+
 **Readability & coding standards** ([../developer/references/coding-standards.md](../developer/references/coding-standards.md); cite `CS-xx` in findings)
 - [ ] **Names** (CS-01..08): every new variable, parameter, method, type, file, table and column name tells a reader what it is without opening the implementation. Domain words from `ReqSec`. No abbreviations or single letters outside short lambdas. Booleans as `is/has/can`. Units in numeric names. `ReqSec/03` names used exactly.
 - [ ] **Structure** (CS-10..17): functions do one thing (≤ 40 lines), nesting ≤ 3 with early returns, ≤ 4 parameters, no magic values, no dead/commented-out code, no swallowed exceptions, no premature abstraction.
@@ -102,7 +134,7 @@ Findings (most severe first):
 Follow-ups (non-blocking): …
 ```
 
-A **BLOCKER** (invariant breach, boundary violation, data loss risk, security hole, failing tests) means REJECT. No commit to `main` with open blockers.
+A **BLOCKER** (invariant breach, boundary violation, data loss risk, security hole, failing tests, deadlock risk, a lock that can stay held, lost atomicity) means REJECT. No commit to `main` with open blockers.
 
 ## Scaling guidance (when DevOps or metrics ask)
 
@@ -118,3 +150,9 @@ India-wide growth follows **ADR-14** (proposed): national accounts and businesse
 ## Project-specific rules (owner refinements)
 
 <!-- Add your rules here. They take precedence over everything above. -->
+
+- **Resources and concurrency in every review (owner, 2026-12-04).** Every code review runs the "Resources, memory
+  and concurrency" checklist above, even when the diff looks unrelated, and says in the summary what it traced
+  (for example "1 semaphore, 2 connections, 1 transaction: all released on every path"). Check proper disposal,
+  memory growth and garbage collection, locks acquired and released, effects on other processes (API replicas and
+  the worker), deadlocks, and atomicity. If the diff has none of these, say so in one line.

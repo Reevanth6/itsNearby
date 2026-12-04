@@ -53,6 +53,23 @@ Formatting (indentation, line endings, final newline) is enforced by [`.editorco
 | CS-33 | One blank line between members/functions; no multiple blank lines; group code in paragraphs of related lines. |
 | CS-34 | Run the formatter before committing: `dotnet format`, `pnpm lint --fix` / Prettier, `dart format .`. Formatting-only noise must not be mixed into feature diffs. |
 
+### Resources, memory and concurrency (CS-40..48)
+
+Owner rule (2026-12-04). The API runs as several replicas plus the worker, so "only one at a time" and "all or
+nothing" must hold across processes, not only across threads.
+
+| ID | Rule |
+|---|---|
+| CS-40 | **Dispose what you create, on every path.** `using` / `await using` for connections, transactions, readers, streams, `HttpResponseMessage`, `CancellationTokenSource`, timers and `IServiceScope`, so an exception can't leak them. Never dispose what dependency injection gave you. `HttpClient` only through `IHttpClientFactory` or a typed client, never `new HttpClient()` per call. |
+| CS-41 | **Stop and unsubscribe what you start.** Event handlers, timers, subscriptions and background loops end with their owner. Dart: dispose controllers and cancel `StreamSubscription`s in `dispose()`; prefer `autoDispose` providers. React: every `useEffect` that starts a timer, listener or request returns a cleanup (clear it, remove it, `AbortController.abort()`). |
+| CS-42 | **No unbounded memory; let the garbage collector work.** Caches in singletons or statics have a size limit or a TTL and hold immutable values. Large or unbounded results are streamed or paged (`IAsyncEnumerable`, cursor pagination), not `ToList()`-ed. No `GC.Collect()`; no finalizers (wrap unmanaged handles in `SafeHandle`). On hot paths avoid temporary arrays or strings of 85 KB or more (they land on the large object heap): pool them with `ArrayPool<T>` or stream. Long-lived lambdas and static fields never capture request-scoped objects. |
+| CS-43 | **Shared mutable state is immutable or guarded.** Anything a singleton or static holds is safe for concurrent requests: an immutable snapshot swapped atomically (`Volatile.Read`/`Interlocked.Exchange`), a `Concurrent*` collection, or a lock. Request data never lives in a singleton. |
+| CS-44 | **A lock is released on every path and held only for what it protects.** `lock` only around synchronous code. Async code uses `SemaphoreSlim.WaitAsync` with `Release()` in a `finally` that runs only after the wait succeeded. Hold it for the shortest span; no network or database call under a lock unless that is its purpose (then with a timeout). Every wait takes a `CancellationToken` or a timeout. |
+| CS-45 | **No deadlocks.** Never block on async code (`.Result`, `.Wait()`, `GetAwaiter().GetResult()`). Nested locks are taken in one documented order. Database transactions lock rows in one consistent order (for example the user row first), stay short and make no external calls; retry a deadlock (`40P01`) or serialization failure (`40001`) only when the whole transaction is safe to repeat. |
+| CS-46 | **An in-process lock does not reach other processes.** Work that must be exclusive across API replicas and the worker uses the database: `SELECT … FOR UPDATE [SKIP LOCKED]`, a unique constraint or `ON CONFLICT`, an advisory lock (`pg_advisory_xact_lock`), an optimistic `version` check, or a lease with fencing (the job runner). A comment names the mechanism. A per-process cache is fine only when replicas may briefly disagree and the comment says so. |
+| CS-47 | **Changes are atomic.** A state change, its outbox event and its audit row commit in one transaction (ARC-04, ARC-05). No check-then-act: replace "read, then write if allowed" with a constraint, an upsert, a conditional `UPDATE … WHERE version = @version`, or a row lock. Work that can't be one transaction is idempotent and resumable, so a crash halfway leaves a state the next run can finish. |
+| CS-48 | **Races are tested.** Code with a lock, a shared cache or a race-sensitive write has a test that makes the race happen (unit: two tasks held at a gate; integration: two connections or two hosts) and checks the outcome, including that a failed or cancelled path released its lock. |
+
 ---
 
 ## 2. C# / .NET
@@ -158,8 +175,9 @@ LIMIT @limit;
 
 | Severity | Examples |
 |---|---|
-| **MAJOR** (fix before merge) | Misleading names (CS-01), wrong `ReqSec/03` names (CS-08), magic provisional values (CS-12), swallowed exceptions (CS-17), unformatted file / mixed tabs (CS-30, CS-34), `any` / unexplained `!` |
+| **BLOCKER** (REJECT: these are defects, not style) | A lock not released on some path, a possible deadlock (blocking on async, inconsistent lock order), exclusivity across replicas resting on an in-process lock, a write that can be left half done or lost (CS-44..47) |
+| **MAJOR** (fix before merge) | Misleading names (CS-01), wrong `ReqSec/03` names (CS-08), magic provisional values (CS-12), swallowed exceptions (CS-17), unformatted file / mixed tabs (CS-30, CS-34), `any` / unexplained `!`, a resource not disposed on every path, a missing cleanup, unbounded memory, unguarded shared state (CS-40..43), an untested race (CS-48) |
 | **MINOR** (fix before merge unless the diff is urgent) | Abbreviations (CS-02), boolean naming (CS-04), missing units (CS-06), function too long (CS-10), deep nesting (CS-11), missing requirement ID on a rule (CS-21), bare TODO (CS-23) |
 | **NIT** (author's choice) | Wording of comments, ordering of members, alias choice in a short query |
 
-Standards issues alone never make a verdict **REJECT** unless they hide a defect or make the change unreviewable (for example, a 600-line function or a formatting-only rewrite of an unrelated file).
+Apart from the BLOCKER row, standards issues alone never make a verdict **REJECT** unless they hide a defect or make the change unreviewable (for example, a 600-line function or a formatting-only rewrite of an unrelated file).

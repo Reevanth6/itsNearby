@@ -1,0 +1,128 @@
+# Developer notes: things to know
+
+A living list of what a developer (or a Claude session) needs to know before working here: environment gotchas,
+database caveats, how to check work the way CI does, and the open items each story left behind. Read it before you
+start a task; update it before you finish one.
+
+**How to maintain it** (owner rule, 2026-12-04; also in `Skill/developer/SKILL.md`):
+
+- Add an entry in the same commit as the work that taught you it. Every "things to know" you report to the owner
+  must also be here.
+- Each entry says **what** happens, **why** it matters, and **what to do**, with the story or requirement ID and the
+  date.
+- Delete an entry once it is resolved (git history keeps it). Move a story's open items out once they are fixed or
+  recorded somewhere permanent (a backlog row, a bug, an ADR).
+- Follow-ups that are other roles' work belong in the story's backlog row; list them here only while they affect
+  how a developer works.
+
+---
+
+## 1. Local environment
+
+**Windows line endings make `dotnet format` flag every file** (2026-12-04)
+- `core.autocrlf=true` checks files out with CRLF, while `.editorconfig` requires LF (CS-32). So
+  `dotnet format --verify-no-changes` reports `ENDOFLINE` and `WHITESPACE` errors in files you never touched.
+- Git stores LF, so commits are fine. To check only your own files, convert them to LF, then verify just those:
+  ```bash
+  for f in $(git diff --name-only -- '*.cs'); do sed -i 's/\r$//' "$f"; done
+  ```
+  ```powershell
+  dotnet format backend/ItsNearby.slnx --verify-no-changes --include (git diff --name-only -- '*.cs')
+  ```
+- To stop it for good, on a clean tree (commit or stash first, this discards uncommitted work):
+  `git config core.autocrlf input`, then `git rm -r --cached -q . ; git reset --hard`.
+
+**CI does not check backend formatting** (2026-12-04)
+- CI checks Prettier (web, perf) and `dart format` (mobile), but not `dotnet format`. Run the check above before
+  every backend commit. Follow-up for **devops**: add a backend format check to CI.
+
+**Windows PowerShell 5.1 reads UTF-8 files as ANSI** (2026-12-04)
+- `Get-Content` and `Select-String` without `-Encoding UTF8` show `§` as `Â§` and garble Kannada. The file is fine;
+  the display is wrong. Use `-Encoding UTF8` (and `-Encoding utf8` on `Set-Content`/`Out-File`), or Git Bash.
+
+**One working tree per session** (2026-12-04)
+- On 2026-12-04 two Claude sessions edited the same ST-020 files in the same working tree at the same time. Neither
+  could tell which changes were its own.
+- For parallel work use a separate worktree per session:
+  `git worktree add ../itsNearby-<story> <branch>`. The discovery loop already does this.
+
+**The pre-commit architect review** (2026-12-04)
+- Every commit that touches code runs the architect skill through the Claude CLI (`.githooks/pre-commit`, see
+  `Skill/README.md`). It takes about 2 minutes; in an agent session run the commit in the background.
+- Docs-only commits (`Docs/`, `ReqSec/`, `Skill/`, `*.md`) skip it. The full report is in `.git/architect-review.md`.
+- The review is read-only and does not run tests, so run the coverage gate (§3) yourself before committing.
+
+## 2. Database and migrations
+
+**The migrator remembers file names, not contents** (2026-12-04)
+- `platform.schema_migrations` records each file's name only, with no checksum. A migration edited after your local
+  database ran it is **not** run again, and nothing warns you.
+- Editing a migration is allowed only while it exists on an unmerged branch (ARC-08.4). Once it is on `main` it is
+  frozen: changes go into a new numbered file (expand/contract).
+- If your local database ran an older version of a file, recreate it. This deletes only the local Postgres data:
+  ```bash
+  docker compose -f infra/docker-compose.yml rm -sf postgres
+  docker volume rm itsnearby_pgdata
+  docker compose -f infra/docker-compose.yml up -d
+  ```
+  The API applies every migration again on its next start in Development.
+- Integration tests are not affected: Testcontainers starts a fresh database for every run.
+- Follow-up for **devops**, before ST-084 brings the first shared environment: store a checksum per migration and
+  fail startup on a mismatch, so "never edit an applied file" is enforced by code.
+
+**Migration 0013 changed on 2026-12-04 (ST-020)**
+- Commits `e8106cb` and `670901f` named every column CHECK in `taxonomy.category_profiles` and made its three array
+  columns one-dimensional. A local database that ran 0013 from commit `4bafc76` keeps the old, unnamed checks.
+  Recreate it as above.
+
+**`/health/ready` counts applied migrations** (13 since 0013). A lower number means the API didn't apply the newest
+files; check that it found the `migrations` folder (`Database:MigrationsPath`).
+
+## 3. Testing and coverage
+
+**Run what CI runs**
+- Full gate, the same as CI: `powershell -NoProfile -ExecutionPolicy Bypass -File backend/scripts/coverage.ps1`.
+  It needs Docker running, takes about 3 minutes, builds in Release, and fails below 100 % line or branch coverage.
+  Report: `backend/artifacts/coverage/report/index.html`.
+- Fast loop for one area: `dotnet test backend/tests/ItsNearby.UnitTests --filter "FullyQualifiedName~Taxonomy"`
+  (the same filter works for `ItsNearby.IntegrationTests`).
+- Update the coverage figure in the backlog row **after** the last fix; a figure measured before review fixes is
+  wrong (it happened on ST-020).
+
+**Database constraint tests** (ST-020)
+- A test that tries a bad insert runs inside a transaction that is never committed, so a value the constraint
+  wrongly lets in can't leak into later tests. It asserts `SqlState` (`PostgresErrorCodes.CheckViolation`) and the
+  constraint name, not just "some `PostgresException`".
+
+**Race tests**
+- Hold the work at a gate (`TaskCompletionSource`) so the race really happens, then assert the outcome, including
+  that a failed or cancelled path released its lock (CS-48). `TaxonomyCacheTests` shows the pattern.
+
+## 4. Runtime behaviour that surprises people
+
+**The taxonomy is cached for up to about 10 minutes** (ST-020, DEC-010)
+- The API serves categories and clusters from an in-memory snapshot, reloaded after `Taxonomy:CacheSeconds`
+  (300 s). Responses also carry `Cache-Control: public, max-age=300`, so the browser keeps them too.
+- A category edited straight in the database (seed, psql) can take the TTL plus the max-age to appear. To see it
+  at once, restart the API and hard-refresh the browser.
+- A failed reload keeps serving the last good snapshot and retries every `Taxonomy:ReloadRetrySeconds` (30 s); the
+  only sign is the warning log "Taxonomy reload failed". A fresh API with a broken taxonomy answers 500.
+- Localities are queried on every request, but their responses carry the same cache header.
+
+**Web builds need `NEXT_PUBLIC_API_BASE_URL`** (ST-013)
+- Without it the browser calls `http://localhost:5080`. Every build outside local development must set it (ST-084).
+
+## 5. Open items by story
+
+Remove a story's section once its items are done.
+
+### ST-020 taxonomy APIs (`st-020-taxonomy-apis`, IN_REVIEW, no PR yet)
+
+- Optional nits from the third architect review (2026-12-04), not yet done:
+  - tests that a NULL element is refused in `allowed_location_types` and `allowed_price_types` (today it relies on
+    `<@` treating NULL as matching nothing);
+  - the comment "a reload timeout, say" in `TaxonomyCache.cs` and `TaxonomyCacheTests.cs` names something the
+    module doesn't have; say "a cancellation from inside the load, not from the caller's token".
+- Other roles' follow-ups are in the ST-020 backlog row: devops reload metrics and alert, the search-relevance
+  review of `TextMatch`, a `Taxonomy.Contracts` read interface before the first module needs effective profiles,
+  API-90.10 write validation, ST-084 Cloudflare rules, ST-021 locality search, the ST-023 perf baseline.
