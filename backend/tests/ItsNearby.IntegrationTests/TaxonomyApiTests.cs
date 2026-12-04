@@ -1,0 +1,298 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Dapper;
+
+namespace ItsNearby.IntegrationTests;
+
+/// <summary>
+/// ST-020 (DEC-010, API-20.6, API-20.7, ReqSec/08): clusters, search within categories, category detail with the
+/// inherited behaviour profile, and the in-memory cache (ARC-01.4), against the migrated database.
+/// </summary>
+[Collection(PostgresCollection.Name)]
+public sealed class TaxonomyApiTests(PostgresFixture database)
+{
+    private const string PlumbingId = "0193b000-0000-7000-8000-000000000011";
+    private const string ElectricalId = "0193b000-0000-7000-8000-000000000002";
+    private const string PublicCacheControl = "public, max-age=300";
+
+    // A temporary tree in the restricted FINANCE cluster (no seeded categories), removed after each test.
+    private static readonly Guid TestRootId = Guid.Parse("0193f000-0000-7000-8000-000000000001");
+    private static readonly Guid TestChildId = Guid.Parse("0193f000-0000-7000-8000-000000000002");
+    private static readonly Guid TestHiddenId = Guid.Parse("0193f000-0000-7000-8000-000000000003");
+
+    [Fact]
+    public async Task Clusters_with_categories_are_listed_in_kannada_in_admin_order()
+    {
+        await using var factory = CreateFactory();
+
+        var response = await factory.CreateClient().GetAsync("/v1/category-clusters?lang=kn");
+        var items = await ItemsOfAsync(response);
+
+        Assert.Equal(["HOME_SERVICES", "APPLIANCE_REPAIR", "ELECTRICAL_HARDWARE", "EVERYDAY_RETAIL"],
+            items.Select(item => item.GetProperty("code").GetString()));
+        Assert.Equal("ಗೃಹ ಸೇವೆಗಳು", items[0].GetProperty("name").GetString());
+        Assert.False(items[0].GetProperty("isRestricted").GetBoolean());
+        Assert.Equal(PublicCacheControl, response.Headers.CacheControl?.ToString());
+    }
+
+    [Fact]
+    public async Task A_cluster_lists_its_root_categories()
+    {
+        await using var factory = CreateFactory();
+
+        var items = await ItemsOfAsync(await factory.CreateClient().GetAsync("/v1/categories?cluster=HOME_SERVICES"));
+
+        Assert.Equal(["home-services"], items.Select(item => item.GetProperty("slug").GetString()));
+    }
+
+    [Theory]
+    [InlineData("nalli", "en")] // transliterated alias (08 §1.4, SRCH-02.1 fixture)
+    [InlineData("ನಲ್ಲಿ", "kn")] // Kannada alias
+    [InlineData("ಕೊಳಾಯಿ", "kn")] // Kannada name
+    [InlineData("plumbng", "en")] // misspelling
+    [InlineData("TAP REPAIR", "en")] // English alias, any case
+    public async Task Search_within_categories_finds_names_aliases_and_misspellings(string query, string lang)
+    {
+        await using var factory = CreateFactory();
+
+        var items = await ItemsOfAsync(await factory.CreateClient()
+            .GetAsync($"/v1/categories?q={Uri.EscapeDataString(query)}&lang={lang}"));
+
+        Assert.Equal(PlumbingId, items.First().GetProperty("id").GetString());
+    }
+
+    [Theory]
+    [InlineData("parentId=0193b000-0000-7000-8000-000000000001&cluster=HOME_SERVICES")]
+    [InlineData("parentId=0193b000-0000-7000-8000-000000000001&q=tap")]
+    [InlineData("q=0123456789012345678901234567890123456789012345678901234567890")] // 61 characters
+    public async Task Contradictory_or_oversized_category_queries_are_refused(string queryString)
+    {
+        await using var factory = CreateFactory();
+
+        var response = await factory.CreateClient().GetAsync($"/v1/categories?{queryString}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("validation_failed", await CodeOfAsync(response));
+        Assert.Null(response.Headers.CacheControl); // errors are never cached
+    }
+
+    [Fact]
+    public async Task A_category_detail_carries_its_breadcrumb_and_inherited_profile()
+    {
+        await using var factory = CreateFactory();
+        var client = factory.CreateClient();
+
+        var plumbing = await JsonOfAsync(await client.GetAsync($"/v1/categories/{PlumbingId}?lang=kn"));
+        var electrical = await JsonOfAsync(await client.GetAsync($"/v1/categories/{ElectricalId}"));
+
+        Assert.Equal("ಕೊಳಾಯಿ", plumbing.GetProperty("name").GetString());
+        var breadcrumb = plumbing.GetProperty("ancestors").EnumerateArray().ToList();
+        Assert.Equal("ಗೃಹ ಸೇವೆಗಳು", Assert.Single(breadcrumb).GetProperty("name").GetString());
+        var profile = plumbing.GetProperty("profile");
+        Assert.Equal("SERVICE_AREA_ONLY", profile.GetProperty("typicalLocationType").GetString()); // from its parent
+        Assert.Equal(["punctuality", "price_fairness"], Strings(profile.GetProperty("reviewDimensions")));
+        Assert.Equal(["FIXED", "STARTING_AT", "HOURLY", "QUOTE"], Strings(profile.GetProperty("allowedPriceTypes")));
+        Assert.Equal(JsonValueKind.Null, profile.GetProperty("requiredCredential").ValueKind);
+        Assert.False(profile.GetProperty("isStockTracked").GetBoolean());
+        Assert.True(electrical.GetProperty("profile").GetProperty("isStockTracked").GetBoolean());
+    }
+
+    [Fact]
+    public async Task An_unknown_category_is_404_and_not_cached()
+    {
+        await using var factory = CreateFactory();
+
+        var response = await factory.CreateClient().GetAsync($"/v1/categories/{Guid.NewGuid()}");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("not_found", await CodeOfAsync(response));
+        Assert.Null(response.Headers.CacheControl);
+    }
+
+    [Fact]
+    public async Task Stored_profiles_attributes_and_descriptions_reach_the_detail()
+    {
+        await CreateTestTreeAsync();
+        try
+        {
+            await using var factory = CreateFactory();
+            var client = factory.CreateClient();
+
+            var child = await JsonOfAsync(await client.GetAsync($"/v1/categories/{TestChildId}?lang=kn"));
+            var hidden = await client.GetAsync($"/v1/categories/{TestHiddenId}");
+            var clusters = await ItemsOfAsync(await client.GetAsync("/v1/category-clusters"));
+
+            Assert.Equal("ಪರೀಕ್ಷೆ ವಿವರ", child.GetProperty("description").GetString());
+            Assert.Equal(TestRootId.ToString(), child.GetProperty("parentId").GetString());
+            var profile = child.GetProperty("profile");
+            Assert.True(profile.GetProperty("isRestricted").GetBoolean()); // from the FINANCE cluster
+            Assert.Equal("RERA", profile.GetProperty("requiredCredential").GetString());
+            Assert.Empty(Strings(profile.GetProperty("allowedPriceTypes"))); // no prices shown (08 §5 Q11)
+            Assert.True(profile.GetProperty("isDirectoryOnly").GetBoolean());
+            var attributes = child.GetProperty("attributes").EnumerateArray().ToList();
+            // The root's definitions in key order; the child's licence_no replaces the root's in place.
+            Assert.Equal(["branch_count", "licence_no"],
+                attributes.Select(item => item.GetProperty("key").GetString()));
+            Assert.Equal(["SMALL", "LARGE"], Strings(attributes[0].GetProperty("enumValues")));
+            Assert.Equal("ಪರವಾನಗಿ ಸಂಖ್ಯೆ (ಶಾಖೆ)", attributes[1].GetProperty("label").GetString());
+            Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode); // inactive
+            var finance = clusters.Single(item => item.GetProperty("code").GetString() == "FINANCE");
+            Assert.True(finance.GetProperty("isRestricted").GetBoolean());
+        }
+        finally
+        {
+            await DeleteTestTreeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task The_taxonomy_is_served_from_memory_until_the_cache_expires()
+    {
+        // ARC-01.4: no query per request; a change shows up once the snapshot is older than CacheSeconds.
+        var clock = new TestClock();
+        await using var factory = CreateFactory(new TestHostOverrides(Clock: clock));
+        var client = factory.CreateClient();
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        var detailPath = $"/v1/categories/{PlumbingId}";
+
+        await client.GetAsync(detailPath);
+        await RenamePlumbingAsync(connection, "Plumbing (renamed)");
+        try
+        {
+            var cached = await JsonOfAsync(await client.GetAsync(detailPath));
+            clock.Advance(TimeSpan.FromSeconds(300));
+            var reloaded = await JsonOfAsync(await client.GetAsync(detailPath));
+
+            Assert.Equal("Plumbing", cached.GetProperty("name").GetString());
+            Assert.Equal("Plumbing (renamed)", reloaded.GetProperty("name").GetString());
+        }
+        finally
+        {
+            await RenamePlumbingAsync(connection, "Plumbing");
+        }
+    }
+
+    [Theory]
+    [InlineData("{\"\"}")]
+    [InlineData("{Punctuality}")]
+    [InlineData("{price_fairness,a}")] // a key needs at least two characters
+    [InlineData("{\"ab,cd\"}")] // one key holding a comma, not two keys
+    [InlineData("{punctuality,NULL}")]
+    public async Task Review_dimension_keys_are_checked_by_the_database(string dimensions)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        // Never committed: a value the CHECK wrongly let in can't leave a profile on Plumbing for later tests.
+        await using var transaction = await connection.BeginTransactionAsync();
+
+        var refused = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => connection.ExecuteAsync(
+            "INSERT INTO taxonomy.category_profiles (id, category_id, review_dimensions) " +
+            "VALUES (gen_random_uuid(), @category::uuid, @dimensions::text[])",
+            new { category = PlumbingId, dimensions }, transaction));
+
+        Assert.Equal(Npgsql.PostgresErrorCodes.CheckViolation, refused.SqlState);
+        Assert.Equal("ck_category_profiles_review_dimensions", refused.ConstraintName);
+    }
+
+    [Theory]
+    [InlineData("allowed_location_types", "{{STOREFRONT,HYBRID},{STOREFRONT,HYBRID}}")]
+    [InlineData("allowed_price_types", "{{FIXED,QUOTE},{FIXED,QUOTE}}")]
+    [InlineData("review_dimensions", "{{punctuality,price_fairness},{punctuality,price_fairness}}")]
+    public async Task Two_dimensional_profile_arrays_are_refused(string column, string value)
+    {
+        // The snapshot reads each array as string[]: one 2-D value would fail the whole taxonomy load.
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+
+        var refused = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => connection.ExecuteAsync(
+            $"INSERT INTO taxonomy.category_profiles (id, category_id, {column}) " +
+            "VALUES (gen_random_uuid(), @category::uuid, @value::text[])",
+            new { category = PlumbingId, value }, transaction));
+
+        Assert.Equal(Npgsql.PostgresErrorCodes.CheckViolation, refused.SqlState);
+        Assert.Equal($"ck_category_profiles_{column}", refused.ConstraintName);
+    }
+
+    [Fact]
+    public async Task Locality_search_is_cached_publicly_and_refuses_oversized_queries()
+    {
+        await using var factory = CreateFactory();
+        var client = factory.CreateClient();
+
+        var found = await client.GetAsync("/v1/localities?q=jayanagar");
+        var refused = await client.GetAsync($"/v1/localities?q={new string('a', 61)}");
+
+        Assert.Equal(PublicCacheControl, found.Headers.CacheControl?.ToString());
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Equal("validation_failed", await CodeOfAsync(refused));
+    }
+
+    private DatabaseApiFactory CreateFactory(TestHostOverrides? overrides = null) =>
+        new(database.ConnectionString, overrides: overrides);
+
+    private static Task RenamePlumbingAsync(System.Data.Common.DbConnection connection, string name) =>
+        connection.ExecuteAsync(
+            "UPDATE taxonomy.category_translations SET name = @name WHERE category_id = @id::uuid AND locale = 'en'",
+            new { name, id = PlumbingId });
+
+    private async Task CreateTestTreeAsync()
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await connection.ExecuteAsync("""
+            INSERT INTO taxonomy.categories (id, parent_id, slug, kind, cluster, depth, path, sort_order, is_active)
+            VALUES (@root, NULL, 'zz-test-agents', 'SERVICE', 'FINANCE', 0, '/zz-test-agents/', 9000, true),
+                   (@child, @root, 'zz-test-agent-branch', 'SERVICE', 'FINANCE', 1,
+                    '/zz-test-agents/zz-test-agent-branch/', 1, true),
+                   (@hidden, @root, 'zz-test-hidden', 'SERVICE', 'FINANCE', 1, '/zz-test-agents/zz-test-hidden/', 2,
+                    false);
+            INSERT INTO taxonomy.category_translations (category_id, locale, name, description)
+            VALUES (@root, 'en', 'Test agents', NULL), (@child, 'en', 'Test agent branch', 'Test detail'),
+                   (@child, 'kn', 'ಪರೀಕ್ಷಾ ಶಾಖೆ', 'ಪರೀಕ್ಷೆ ವಿವರ'), (@hidden, 'en', 'Hidden', NULL);
+            INSERT INTO taxonomy.category_profiles (id, category_id, required_credential, allowed_price_types,
+                is_directory_only)
+            VALUES (@profile, @child, 'RERA', '{}', true);
+            INSERT INTO taxonomy.attribute_definitions (id, category_id, key, data_type, enum_values, label_en,
+                label_kn)
+            VALUES (@rootLicence, @root, 'licence_no', 'TEXT', NULL, 'Licence number', 'ಪರವಾನಗಿ ಸಂಖ್ಯೆ'),
+                   (@rootSize, @root, 'branch_count', 'ENUM', '{SMALL,LARGE}', 'Size', NULL),
+                   (@childLicence, @child, 'licence_no', 'TEXT', NULL, 'Branch licence number',
+                    'ಪರವಾನಗಿ ಸಂಖ್ಯೆ (ಶಾಖೆ)');
+            """, new
+        {
+            root = TestRootId,
+            child = TestChildId,
+            hidden = TestHiddenId,
+            profile = Guid.Parse("0193f000-0000-7000-8000-000000000011"),
+            rootLicence = Guid.Parse("0193f000-0000-7000-8000-000000000021"),
+            rootSize = Guid.Parse("0193f000-0000-7000-8000-000000000022"),
+            childLicence = Guid.Parse("0193f000-0000-7000-8000-000000000023")
+        });
+    }
+
+    private async Task DeleteTestTreeAsync()
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await connection.ExecuteAsync("""
+            DELETE FROM taxonomy.attribute_definitions WHERE category_id = ANY (@ids);
+            DELETE FROM taxonomy.category_profiles WHERE category_id = ANY (@ids);
+            DELETE FROM taxonomy.category_translations WHERE category_id = ANY (@ids);
+            DELETE FROM taxonomy.categories WHERE parent_id = ANY (@ids);
+            DELETE FROM taxonomy.categories WHERE id = ANY (@ids);
+            """, new { ids = new[] { TestRootId, TestChildId, TestHiddenId } });
+    }
+
+    private static async Task<List<JsonElement>> ItemsOfAsync(HttpResponseMessage response) =>
+        (await JsonOfAsync(response)).GetProperty("items").EnumerateArray().ToList();
+
+    private static async Task<JsonElement> JsonOfAsync(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await response.Content.ReadFromJsonAsync<JsonElement>();
+    }
+
+    private static async Task<string?> CodeOfAsync(HttpResponseMessage response) =>
+        (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString();
+
+    private static List<string?> Strings(JsonElement array) =>
+        array.EnumerateArray().Select(item => item.GetString()).ToList();
+}

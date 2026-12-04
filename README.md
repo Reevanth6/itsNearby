@@ -253,7 +253,7 @@ Check it works:
 | URL | Expect |
 |---|---|
 | http://localhost:5080/health/live | `{"status":"live"}` |
-| http://localhost:5080/health/ready | `{"status":"ready","migrations":6}` |
+| http://localhost:5080/health/ready | `{"status":"ready","migrations":13}` (one per file in `infra/db/migrations`) |
 | http://localhost:5080/v1/categories?lang=kn | four seeded root categories in Kannada |
 | http://localhost:5080/v1/localities?q=kora | Koramangala with its centroid |
 | http://localhost:5080/openapi/v1.json | OpenAPI document |
@@ -295,12 +295,12 @@ After generating, keep `AndroidManifest.xml` free of background-location permiss
 |---|---|---|
 | Backend structure | Solution, 2 hosts, 4 building blocks, 13 modules × (impl + Contracts), central packages | EF Core DbContexts per module |
 | Request pipeline | Correlation id, problem+json errors, guest rate limit, health, OpenAPI, dev OTP inbox, JWT authentication (ST-010) | Authorization policies, idempotency, localization, Valkey limiter |
-| Database | Bootstrap (extensions, 14 schemas, search config, triggers), `platform` tables, full `taxonomy` DDL, seed localities/categories/aliases/freshness | identity, provider, catalog, search, trust, engagement DDL from 03 §3 |
-| Endpoints | `GET /v1/categories`, `GET /v1/localities`, OTP sign-in, refresh and logout (API-10.1–10.5), flag-gated `/v2` | `/v1/me`, step-up (API-10.6+), API-20.x search, API-21.x profiles, provider/claims, admin |
+| Database | Bootstrap (extensions, 14 schemas, search config, triggers), `platform` tables, full `taxonomy` DDL with category behaviour profiles (0013), seed localities/categories/aliases/freshness | identity, provider, catalog, search, trust, engagement DDL from 03 §3 |
+| Endpoints | `GET /v1/categories` (with `cluster` and search `q`), `GET /v1/categories/{id}` (behaviour profile), `GET /v1/category-clusters`, `GET /v1/localities` (all from an in-memory taxonomy cache), OTP sign-in, refresh and logout (API-10.1–10.5), flag-gated `/v2` | `/v1/me`, step-up (API-10.6+), API-20.x search, API-21.x profiles, provider/claims, admin |
 | Worker | Outbox dispatcher with SKIP LOCKED, inbox dedup, exponential backoff, dead letters | SearchIndexer, live-status expiry, scheduled jobs |
 | Adapters | Interfaces + fakes for OTP, push, geocoder, object storage, malware scan; production guard | Real WhatsApp/SMS OTP, FCM, Photon, S3/Spaces |
-| Tests | Unit tests; architecture tests (module boundaries, search ⟂ entitlements/billing, unique schemas) | Integration (Testcontainers), contract/privacy-leak, BOLA/IDOR, relevance corpus |
-| Web | Next.js 15 with `/en` `/kn` home (SSR categories), search shell, provider and admin shells, EN/KN dictionary | Search results list, profiles, OTP login, provider dashboard |
+| Tests | Unit, API pipeline, architecture (module boundaries, search ⟂ entitlements/billing, unique schemas) and Testcontainers integration tests; 100 % line and branch coverage gate in CI | Contract/privacy-leak, BOLA/IDOR, relevance corpus |
+| Web | Next.js 15 with `/en` `/kn` home (SSR categories), search shell, provider and admin shells, EN/KN dictionary, OTP sign-in (ST-013, DEC-009 cookie session) | Search results list, profiles, provider dashboard |
 | Mobile | Riverpod app with Customer/Provider mode switch, Dio client, categories on home, EN/KN locales | Search, profile, location flow, OTP, provider screens |
 | Infra / CI | Docker Compose, Dockerfile, Terraform DO skeleton, GitHub Actions (backend, migrations, web, mobile) | Image publish, staging deploy, OpenAPI drift check, SAST |
 
@@ -316,6 +316,7 @@ After generating, keep `AndroidManifest.xml` free of background-location permiss
 - **Logs** never contain OTP codes; phones are masked to the last 4 digits; coordinates are rounded to 3 dp.
 - **New external service:** add an interface + fake in `ItsNearby.Adapters`; select it via `Adapters:<Name>:Provider`.
 - **New module endpoint:** implement it in the module's `MapEndpoints`. Never reference another module's implementation project.
+- **Things to know:** read [Docs/guides/developer-notes.md](Docs/guides/developer-notes.md) before a task and keep it current: environment gotchas, migration caveats, how to check work like CI, and each story's open items.
 
 ## 13. Open decisions (provisional build defaults)
 
