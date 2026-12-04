@@ -154,8 +154,12 @@ files; check that it found the `migrations` folder (`Database:MigrationsPath`).
   request is not valid." for a 400, "The request could not be processed." for a 408 or 411). Production shows that
   fixed detail, Development the exception text. Whether a 413 on a typed JSON body reaches the handler is not yet
   tested end to end (coverage map, 03 §4.2).
-- A wrong media type on a JSON endpoint is **404, not 415**: the fallback route wins over routing's own 415
-  (accepted trade-off, Program.cs). The handler's 415 → `unsupported_media_type` arm only guards future endpoints.
+- A wrong media type on a JSON endpoint is usually **404, not 415**: routing's own 415 only sets the status and
+  loses to the fallback route (accepted trade-off, Program.cs); it never reaches the handler. The handler's
+  415 → `unsupported_media_type` arm is reached only when routing matched the endpoint and its body binder then
+  refuses the media type.
+- 03 §4.2 pairs `validation_failed` with 400 only; a 408 or 411 also answers `validation_failed`, with its own
+  status (recorded in ST-086 for the product owner and architect).
 - `validation_failed` does not carry `errors[]` yet (03 §4.2): that comes with the FluentValidation pipeline
   (03 §1.4 step 9).
 - When OpenTelemetry tracing is added, make sure `BadHttpRequestException` messages are not exported (for example
@@ -189,7 +193,10 @@ Remove a story's section once its items are done.
 - Product owner to confirm the DEC-010 amendment (the `q` limit is 1–60 UTF-16 code units, not characters).
 - An `ApiTests/PipelineTests` case for a real 413 (a small `MaxRequestBodySize`, a typed-body endpoint and an
   optional-body one): until then the coverage map marks it PARTIAL with a manual check.
-- iOS (when built): check the category search box with Kannada keyboards (the formatter cuts mid-composition).
+- iOS, before the first build: `category_search_field.dart` uses the formatter on every platform, and it cuts
+  mid-composition. Make it composition-aware on iOS (skip the cut while `newValue.composing` is a non-empty range,
+  and cut on submit so nothing over 60 code units reaches the API) or choose the formatter per platform;
+  ux-localization to test Kannada and transliteration keyboards.
 - `validation_failed` problems with `errors[]` (FluentValidation pipeline, 03 §1.4 step 9), and devops /
   security-privacy to keep `BadHttpRequestException` messages out of traces when OpenTelemetry arrives.
 

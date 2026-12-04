@@ -59,8 +59,9 @@ public sealed class ProblemExceptionHandler(IHostEnvironment env, ILogger<Proble
     }
 
     /// <summary>
-    /// 03 §4.2: an oversized body and an unsupported media type have their own codes. Today a wrong media type on a
-    /// JSON endpoint is answered 404 by the fallback route (Program.cs), so the 415 arm guards future endpoints.
+    /// 03 §4.2: an oversized body and an unsupported media type have their own codes. Routing's own 415 only sets the
+    /// status and loses to the fallback route (404, Program.cs); the 415 arm is reached when routing has matched the
+    /// endpoint and its body binder then refuses the media type.
     /// </summary>
     private static (string Code, string Detail) DescribeBadRequest(int status) => status switch
     {

@@ -40,7 +40,7 @@ void main() {
     expect(pasted.text, 'ಅ${_ki * 29}');
   });
 
-  test('typing into a full box changes nothing and keeps the cursor', () {
+  test('typing into a full box changes nothing and keeps the cursor (DEC-010)', () {
     final full = _value('a' * 60, cursor: 10);
 
     final typed = formatter.formatEditUpdate(full, _value('${'a' * 10}b${'a' * 50}', cursor: 11));
@@ -49,7 +49,7 @@ void main() {
     expect(typed.selection, full.selection);
   });
 
-  test('a letter that does not fit is dropped, not the end of the query (as on the web)', () {
+  test('a letter that does not fit is dropped, not the end of the query, as on the web (D013)', () {
     // 59 units: "ಕಿ" (2 units) typed at the cursor doesn't fit, and the last "a" stays.
     final typed = formatter.formatEditUpdate(
       _value('a' * 59, cursor: 10),
@@ -60,7 +60,7 @@ void main() {
     expect(typed.selection, const TextSelection.collapsed(offset: 10));
   });
 
-  test('pasting over a selection in a full box replaces it, cut to fit', () {
+  test('pasting over a selection in a full box replaces it, cut to fit (DEC-010)', () {
     final full = TextEditingValue(
       text: 'a' * 60,
       selection: const TextSelection(baseOffset: 0, extentOffset: 60),
@@ -72,18 +72,21 @@ void main() {
     expect(pasted.selection, const TextSelection.collapsed(offset: 60));
   });
 
-  test('a paste in the middle keeps the text around it and the cursor after what was kept', () {
-    final before = _value('a' * 50, cursor: 10);
-    final pasted = _value('${'a' * 10}${_ki * 10}${'a' * 40}', cursor: 30);
+  test(
+    'a paste in the middle keeps the text around it and the cursor after what was kept (D013)',
+    () {
+      final before = _value('a' * 50, cursor: 10);
+      final pasted = _value('${'a' * 10}${_ki * 10}${'a' * 40}', cursor: 30);
 
-    final cut = formatter.formatEditUpdate(before, pasted);
+      final cut = formatter.formatEditUpdate(before, pasted);
 
-    // Room for 10 code units: 5 of the 10 "ಕಿ".
-    expect(cut.text, '${'a' * 10}${_ki * 5}${'a' * 40}');
-    expect(cut.selection, const TextSelection.collapsed(offset: 20));
-  });
+      // Room for 10 code units: 5 of the 10 "ಕಿ".
+      expect(cut.text, '${'a' * 10}${_ki * 5}${'a' * 40}');
+      expect(cut.selection, const TextSelection.collapsed(offset: 20));
+    },
+  );
 
-  test('a selection after the insertion moves back by what was cut', () {
+  test('a selection after the insertion moves back by what was cut (D013)', () {
     final pasted = TextEditingValue(
       text: '${'a' * 10}${'b' * 20}${'a' * 40}',
       selection: const TextSelection(baseOffset: 40, extentOffset: 45),
@@ -95,7 +98,7 @@ void main() {
     expect(cut.selection, const TextSelection(baseOffset: 30, extentOffset: 35));
   });
 
-  test("the keyboard's composing range is kept, clamped to the cut text", () {
+  test("the keyboard's composing range is kept, clamped to the cut text (D013)", () {
     final composing = _value('a' * 70, cursor: 65, composing: const TextRange(start: 55, end: 65));
 
     final cut = formatter.formatEditUpdate(_value('a' * 55), composing);
@@ -104,13 +107,13 @@ void main() {
     expect(cut.selection, const TextSelection.collapsed(offset: 60));
   });
 
-  test('a composing range that was cut away entirely is dropped', () {
+  test('a composing range that was cut away entirely is dropped (D013)', () {
     final composing = _value('a' * 70, cursor: 70, composing: const TextRange(start: 62, end: 70));
 
     expect(formatter.formatEditUpdate(_value(''), composing).composing, TextRange.empty);
   });
 
-  group('any other edit keeps the characters from the start that fit', () {
+  group('any other edit keeps the characters from the start that fit (DEC-010)', () {
     final tooLong = _value('${'b' * 5}${'a' * 60}', composing: const TextRange(start: 0, end: 5));
 
     test('when the old value had no selection', () {
@@ -121,6 +124,12 @@ void main() {
       expect(cut.text, '${'b' * 5}${'a' * 55}');
       expect(cut.selection, const TextSelection.collapsed(offset: 60));
       expect(cut.composing, const TextRange(start: 0, end: 5));
+    });
+
+    test('when the old selection runs past the old text (a value set in code)', () {
+      const old = TextEditingValue(text: 'abc', selection: TextSelection.collapsed(offset: 10));
+
+      expect(formatter.formatEditUpdate(old, tooLong).text, '${'b' * 5}${'a' * 55}');
     });
 
     test('when the text before the old cursor changed (autocorrect)', () {
