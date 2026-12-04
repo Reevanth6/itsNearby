@@ -116,7 +116,7 @@ files; check that it found the `migrations` folder (`Database:MigrationsPath`).
 
 Remove a story's section once its items are done.
 
-### ST-020 taxonomy APIs (`st-020-taxonomy-apis`, IN_REVIEW, no PR yet)
+### ST-020 taxonomy APIs (`st-020-taxonomy-apis`, IN_REVIEW, PR #21)
 
 - Optional nits from the third architect review (2026-12-04), not yet done:
   - tests that a NULL element is refused in `allowed_location_types` and `allowed_price_types` (today it relies on
