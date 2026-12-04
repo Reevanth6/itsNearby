@@ -8,5 +8,6 @@
     <ProjectReference Include="..\..\src\BuildingBlocks\ItsNearby.Infrastructure\ItsNearby.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\BuildingBlocks\ItsNearby.Adapters\ItsNearby.Adapters.csproj" />
     <ProjectReference Include="..\..\src\Modules\Identity\ItsNearby.Modules.Identity\ItsNearby.Modules.Identity.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Taxonomy\ItsNearby.Modules.Taxonomy\ItsNearby.Modules.Taxonomy.csproj" />
   </ItemGroup>
 </Project>

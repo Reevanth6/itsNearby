@@ -1,0 +1,69 @@
+namespace ItsNearby.Modules.Taxonomy;
+
+// The taxonomy as loaded from the database (03 §3.3, migrations 0005 and 0013). Everything public reads a
+// TaxonomySnapshot built from these rows.
+
+/// <summary>A category with its English and (optional) Kannada name and description.</summary>
+public sealed record CategoryRow(
+    Guid Id,
+    Guid? ParentId,
+    string Slug,
+    string Kind,
+    string? Cluster,
+    int SortOrder,
+    string? IconKey,
+    bool IsActive,
+    string NameEn,
+    string? NameKn,
+    string? DescriptionEn,
+    string? DescriptionKn);
+
+/// <summary>An alias in any locale, including transliterations and misspellings (08 §1.4).</summary>
+public sealed record AliasRow(Guid CategoryId, string Alias);
+
+/// <summary>A cluster (08 §1.1, migration 0005): the top of the hierarchy.</summary>
+public sealed record ClusterRow(
+    string Code, string NameEn, string? NameKn, int SortOrder, bool IsActive, bool IsRestricted);
+
+// ProfileRow and AttributeRow use init properties, not a positional constructor: Npgsql reports text[] columns as
+// System.Array, which Dapper can't match to a string[] constructor parameter, but it can set a string[] property.
+
+/// <summary>
+/// A behaviour profile row (08 §2, DEC-010). The default row (no category) sets every field; a category's row
+/// sets only what differs, and its null fields inherit.
+/// </summary>
+public sealed record ProfileRow
+{
+    public Guid? CategoryId { get; init; }
+    public string? TypicalLocationType { get; init; }
+    public string[]? AllowedLocationTypes { get; init; }
+    public string[]? AllowedPriceTypes { get; init; }
+    public string? RequiredCredential { get; init; }
+    public bool? IsStockTracked { get; init; }
+    public bool? IsRestricted { get; init; }
+    public bool? IsDirectoryOnly { get; init; }
+    public bool? AreReviewsEnabled { get; init; }
+    public string[]? ReviewDimensions { get; init; }
+    public bool? ArePromotionsAllowed { get; init; }
+}
+
+/// <summary>An attribute a category's offers can carry (03 §3.3 attribute_definitions).</summary>
+public sealed record AttributeRow
+{
+    public Guid CategoryId { get; init; }
+    public required string Key { get; init; }
+    public required string DataType { get; init; }
+    public string? Unit { get; init; }
+    public string[]? EnumValues { get; init; }
+    public bool IsRequired { get; init; }
+    public bool IsIdentity { get; init; }
+    public required string LabelEn { get; init; }
+    public string? LabelKn { get; init; }
+}
+
+public sealed record TaxonomyRows(
+    IReadOnlyList<CategoryRow> Categories,
+    IReadOnlyList<AliasRow> Aliases,
+    IReadOnlyList<ClusterRow> Clusters,
+    IReadOnlyList<ProfileRow> Profiles,
+    IReadOnlyList<AttributeRow> Attributes);

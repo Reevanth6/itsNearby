@@ -2,6 +2,50 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-010 Taxonomy APIs and behaviour profiles (ST-020); the 08 catalog is seeded in its own story   (2026-12-04)
+Status: APPROVED (by owner: the seed split and who drafts Kannada) · PROPOSED (product owner: the API shapes and
+the profile model; architect reviews on the PR)
+Question: ST-020 says "categories (clusters, aliases, behaviour profiles) and localities APIs, cached". 08 makes
+the taxonomy admin-managed data with a behaviour profile per category, but 03 has no profile storage, no clusters
+endpoint and no category search. 08 §3 lists about 364 categories; 9 are seeded. What does ST-020 deliver?
+Decision:
+1. **The full 08 §3 catalog is a separate story (ST-023)**, right after ST-020 and before search (owner). Claude
+   drafts the Kannada names and aliases; a native speaker reviews them before launch (owner; 02 §2.1, NFR-11).
+   ST-023 also moves the seed to the 08 §1.3 hierarchy (cluster → category): today's four root "categories" (Home
+   services, Electrical & hardware, Appliance repair, Everyday retail) are really clusters. Clients must show
+   clusters on the home screen (ST-022) before or with that change, or the home lists every root category.
+2. **Behaviour profiles (08 §2, §5)** live in `taxonomy.category_profiles`: one platform-default row
+   (`category_id` null, every field set, like `freshness_policies`) and optional per-category rows whose null
+   fields inherit. A category's effective value comes from itself, then its ancestors, then (for `is_restricted`
+   only) its cluster, then the default (08 §1.6). Fields: typical and allowed location types, allowed price types
+   (empty = no prices shown, 08 §5 Q4/Q11), required credential (`NONE` = explicitly none), stock tracked,
+   restricted, directory only (Q4/Q11), reviews enabled, review dimensions, promotions allowed. Freshness windows
+   and attribute definitions keep their 03 §3.3 tables; attributes inherit by key (a child's definition replaces
+   its parent's).
+3. **APIs** (03 additions for ST-086):
+   - API-20.6 keeps its item shape and gains `cluster?` (that cluster's root categories) and `q?` (1–60
+     characters: search within categories over English and Kannada names and every alias, at any depth,
+     misspellings included; at most 20 results; SCR-MC-12). `parentId` with `cluster` is `400 validation_failed`.
+   - New `GET /v1/category-clusters?lang` → `{ items: [{ code, name, isRestricted }] }`: active clusters that have
+     at least one visible category, in admin order. The All-categories screen (SCR-MC-12) and, later, the home
+     shortcuts (ST-022) need cluster names.
+   - New `GET /v1/categories/{id}?lang` → the category, its ancestors (breadcrumb), its effective profile and its
+     effective attribute definitions. Unknown or hidden ids are `404 not_found`. Provider forms (Epic 5/6) and
+     filters will use it.
+   - A category is visible only when it, every ancestor and its cluster are active.
+4. **Caching (ARC-01.4: in-process and Postgres, no Redis):** the API holds the whole taxonomy as one in-memory
+   snapshot, reloaded after `Taxonomy:CacheSeconds` (build default 300 s, provisional), one reload at a time.
+   Taxonomy GETs send `Cache-Control: public, max-age=<same>` so browsers and the CDN cache them too. Admin edits
+   (API-90.10, later) will clear the local snapshot; other replicas catch up within the TTL.
+5. **Localities:** API-20.7 keeps its shape, gains the same cache header and rejects `q` over 60 characters. The
+   Bengaluru gazetteer itself (LOC-01.5: names, aliases, boundaries) is data for ST-021, whose source (OSM, BBMP
+   ward maps or hand-curated) needs an owner decision.
+Rationale / citations: ReqSec/08 §1–§5 (approved 2026-11-27), 01 §4.8, 02 SCR-MC-03/SCR-MC-12, 03 §3.3 and
+API-20.6/20.7, ARC-01.4, LOC-01.5, D025, OD-03.
+Affects: Taxonomy module, migration 0013, Host.Api, coverage map; ST-022/ST-023 ordering; 03 (ST-086).
+Revisit when: the admin taxonomy console (API-90.10) is built (instant invalidation), or the catalog outgrows an
+in-memory snapshot.
+
 ## DEC-009 Web sessions: the API sets the refresh token as an HttpOnly cookie   (2026-12-01)
 Status: PROVISIONAL (developer, ST-013; architect and security-privacy review on the PR)
 Question: 01 §1.3 puts the web refresh token in an `HttpOnly; Secure; SameSite=Lax` cookie, and 05 §2 asks for CSRF
