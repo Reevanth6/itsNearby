@@ -194,6 +194,25 @@ public sealed class TaxonomyApiTests(PostgresFixture database)
         Assert.Equal("ck_category_profiles_review_dimensions", refused.ConstraintName);
     }
 
+    [Theory]
+    [InlineData("allowed_location_types", "{{STOREFRONT,HYBRID},{STOREFRONT,HYBRID}}")]
+    [InlineData("allowed_price_types", "{{FIXED,QUOTE},{FIXED,QUOTE}}")]
+    [InlineData("review_dimensions", "{{punctuality,price_fairness},{punctuality,price_fairness}}")]
+    public async Task Two_dimensional_profile_arrays_are_refused(string column, string value)
+    {
+        // The snapshot reads each array as string[]: one 2-D value would fail the whole taxonomy load.
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+
+        var refused = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => connection.ExecuteAsync(
+            $"INSERT INTO taxonomy.category_profiles (id, category_id, {column}) " +
+            "VALUES (gen_random_uuid(), @category::uuid, @value::text[])",
+            new { category = PlumbingId, value }, transaction));
+
+        Assert.Equal(Npgsql.PostgresErrorCodes.CheckViolation, refused.SqlState);
+        Assert.Equal($"ck_category_profiles_{column}", refused.ConstraintName);
+    }
+
     [Fact]
     public async Task Locality_search_is_cached_publicly_and_refuses_oversized_queries()
     {

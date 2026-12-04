@@ -35,8 +35,12 @@ Decision:
    - A category is visible only when it, every ancestor and its cluster are active.
 4. **Caching (ARC-01.4: in-process and Postgres, no Redis):** the API holds the whole taxonomy as one in-memory
    snapshot, reloaded after `Taxonomy:CacheSeconds` (build default 300 s, provisional), one reload at a time.
-   Taxonomy GETs send `Cache-Control: public, max-age=<same>` so browsers and the CDN cache them too. Admin edits
-   (API-90.10, later) will clear the local snapshot; other replicas catch up within the TTL.
+   Taxonomy GETs send `Cache-Control: public, max-age=<same>` so browsers and the CDN cache them too. Only the
+   first load makes requests wait; during a later reload, and after a failed one, the last good snapshot is
+   served, retried every `Taxonomy:ReloadRetrySeconds` (30 s, provisional). In a database outage it can be older
+   than the TTL for as long as the outage lasts. Admin edits (API-90.10, later) will drop the local snapshot or
+   reload it under the lock (marking it expired would keep serving the old one); other replicas catch up within
+   the TTL.
 5. **Localities:** API-20.7 keeps its shape, gains the same cache header and rejects `q` over 60 characters. The
    Bengaluru gazetteer itself (LOC-01.5: names, aliases, boundaries) is data for ST-021, whose source (OSM, BBMP
    ward maps or hand-curated) needs an owner decision.

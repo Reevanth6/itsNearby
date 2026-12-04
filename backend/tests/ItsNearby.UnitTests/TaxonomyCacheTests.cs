@@ -95,28 +95,32 @@ public sealed class TaxonomyCacheTests
     }
 
     [Fact]
-    public async Task A_reload_the_caller_cancelled_is_not_mistaken_for_an_outage()
+    public async Task A_reload_the_caller_cancelled_is_not_an_outage_and_the_next_request_reloads_at_once()
     {
-        var cache = CacheWith(new TaxonomyOptions { CacheSeconds = 300 });
-        await cache.GetAsync(CancellationToken.None);
+        var cache = CacheWith(new TaxonomyOptions { CacheSeconds = 300, ReloadRetrySeconds = 30 });
+        var good = await cache.GetAsync(CancellationToken.None);
         clock.Advance(TimeSpan.FromSeconds(300));
         source.Gate = new TaskCompletionSource();
         using var caller = new CancellationTokenSource();
 
         var reloading = cache.GetAsync(caller.Token);
         await caller.CancelAsync();
-
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reloading);
+        source.Gate = null;
+        var next = await cache.GetAsync(CancellationToken.None);
+
+        Assert.NotSame(good, next); // no ReloadRetrySeconds pause: nothing failed
+        Assert.Equal(3, source.Loads);
     }
 
     [Fact]
-    public async Task A_timeout_inside_the_reload_is_an_outage_and_the_last_good_snapshot_is_served()
+    public async Task A_cancellation_the_caller_did_not_ask_for_is_an_outage_and_the_last_good_snapshot_is_served()
     {
-        // Nobody cancelled the request: a TaskCanceledException from a driver timeout is a database problem.
+        // Nobody cancelled the request: a cancellation from inside the load (a reload timeout, say) is an outage.
         var cache = CacheWith(new TaxonomyOptions { CacheSeconds = 300 });
         var good = await cache.GetAsync(CancellationToken.None);
         clock.Advance(TimeSpan.FromSeconds(300));
-        source.Failure = new TaskCanceledException("command timeout");
+        source.Failure = new TaskCanceledException("reload timeout");
 
         Assert.Same(good, await cache.GetAsync(CancellationToken.None));
     }

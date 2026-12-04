@@ -31,7 +31,7 @@ public sealed class TaxonomyCache(
         }
         try
         {
-            // Another request may have reloaded it while this one waited.
+            // Another request may have reloaded it since this one looked.
             return FreshSnapshot() ?? await ReloadAsync(ct);
         }
         finally
@@ -51,8 +51,8 @@ public sealed class TaxonomyCache(
         }
         catch (Exception exception) when (previous is not null && !ct.IsCancellationRequested)
         {
-            // A database blip must not take browsing down: keep the last good taxonomy and try again shortly. Only a
-            // caller's own cancellation propagates; an internal timeout (TaskCanceledException) is an outage too.
+            // A database blip must not take browsing down: keep the last good taxonomy and try again shortly. Only the
+            // caller's own cancellation propagates; one it didn't ask for (a reload timeout, say) is an outage too.
             logger.LogWarning(exception, "Taxonomy reload failed; serving the previous snapshot");
             current = previous with { ExpiresAt = clock.UtcNow.AddSeconds(options.ReloadRetrySeconds) };
             return previous.Snapshot;

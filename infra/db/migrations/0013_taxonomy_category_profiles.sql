@@ -4,12 +4,19 @@
 CREATE TABLE taxonomy.category_profiles (
   id uuid PRIMARY KEY,
   category_id uuid REFERENCES taxonomy.categories(id),
-  typical_location_type text CHECK (typical_location_type IN ('STOREFRONT','SERVICE_AREA_ONLY','HYBRID')),
-  allowed_location_types text[] CHECK (cardinality(allowed_location_types) > 0
-    AND allowed_location_types <@ ARRAY['STOREFRONT','SERVICE_AREA_ONLY','HYBRID']),
+  typical_location_type text CONSTRAINT ck_category_profiles_typical_location_type
+    CHECK (typical_location_type IN ('STOREFRONT','SERVICE_AREA_ONLY','HYBRID')),
+  -- Every array is one-dimensional: the API reads them as string[], and one 2-D value would fail the whole taxonomy
+  -- load (a 500 on a cold start). array_ndims of an empty array is NULL.
+  allowed_location_types text[] CONSTRAINT ck_category_profiles_allowed_location_types
+    CHECK (cardinality(allowed_location_types) > 0 AND array_ndims(allowed_location_types) = 1
+      AND allowed_location_types <@ ARRAY['STOREFRONT','SERVICE_AREA_ONLY','HYBRID']),
   -- An empty list means no prices are shown (08 §5 Q4 lawyers, Q11 banks).
-  allowed_price_types text[] CHECK (allowed_price_types <@ ARRAY['FIXED','STARTING_AT','HOURLY','QUOTE']),
-  required_credential text CHECK (required_credential ~ '^[A-Z][A-Z0-9_]{2,40}$'),    -- 'NONE' = no credential needed
+  allowed_price_types text[] CONSTRAINT ck_category_profiles_allowed_price_types
+    CHECK (coalesce(array_ndims(allowed_price_types), 1) = 1
+      AND allowed_price_types <@ ARRAY['FIXED','STARTING_AT','HOURLY','QUOTE']),
+  required_credential text CONSTRAINT ck_category_profiles_required_credential
+    CHECK (required_credential ~ '^[A-Z][A-Z0-9_]{2,40}$'),                           -- 'NONE' = no credential needed
   is_stock_tracked boolean,
   is_restricted boolean,
   is_directory_only boolean,                                                          -- 08 §5 Q4 lawyers, Q11 banks
@@ -17,7 +24,8 @@ CREATE TABLE taxonomy.category_profiles (
   -- Keys like price_fairness. '*' stands in for a NULL element so it fails the pattern, '{""}' fails it too, and
   -- counting the pieces catches one element holding a comma ('{"ab,cd"}' would otherwise read as two keys).
   review_dimensions text[] CONSTRAINT ck_category_profiles_review_dimensions CHECK (cardinality(review_dimensions) = 0
-    OR (array_to_string(review_dimensions, ',', '*') ~ '^[a-z][a-z0-9_]{1,40}(,[a-z][a-z0-9_]{1,40})*$'
+    OR (array_ndims(review_dimensions) = 1
+      AND array_to_string(review_dimensions, ',', '*') ~ '^[a-z][a-z0-9_]{1,40}(,[a-z][a-z0-9_]{1,40})*$'
       AND cardinality(string_to_array(array_to_string(review_dimensions, ',', '*'), ','))
         = cardinality(review_dimensions))),
   are_promotions_allowed boolean,
