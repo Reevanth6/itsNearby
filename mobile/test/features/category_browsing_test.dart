@@ -168,7 +168,7 @@ void main() {
     expect(adapter.requests, hasLength(requestsBefore));
   });
 
-  testWidgets('a search is cut to the 60 characters the API accepts', (tester) async {
+  testWidgets('a search is cut to the 60 UTF-16 code units the API accepts', (tester) async {
     await _openAllCategories(tester);
 
     await tester.enterText(find.byType(TextFormField), 'a' * 70);

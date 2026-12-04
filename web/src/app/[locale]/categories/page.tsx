@@ -50,8 +50,12 @@ export default async function Categories({ params, searchParams }: CategoriesPag
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const request = await searchParams;
-  // A hand-typed URL can carry a longer query than the box allows; cut it as the box would.
-  const query = cutToCodeUnits((first(request.q) ?? "").trim(), MAX_CATEGORY_QUERY_LENGTH);
+  // A hand-typed URL can carry a longer query than the box allows; cut it as the box would. The cut
+  // can end on a space, which would show and make its own cache key.
+  const query = cutToCodeUnits(
+    (first(request.q) ?? "").trim(),
+    MAX_CATEGORY_QUERY_LENGTH,
+  ).trimEnd();
   const clusterCode = first(request.cluster);
   const parentId = first(request.parentId);
   const view = await viewOf(locale, query, clusterCode, parentId);

@@ -346,6 +346,15 @@ describe("All categories (SCR-MC-12, DEC-011)", () => {
       );
     });
 
+    it("drops a space the cut ends on", async () => {
+      await renderCategories("en", { q: `${"a".repeat(59)} b` });
+
+      expect(api.getCategories).toHaveBeenCalledWith("en", {
+        q: "a".repeat(59),
+        cluster: undefined,
+      });
+    });
+
     it("cuts a long Kannada query on whole characters", async () => {
       // "ಕಿ" is one character of 2 code units; 1 + 2 × 30 = 61, so the last "ಕಿ" is left out whole.
       await renderCategories("kn", { q: `ಅ${"ಕಿ".repeat(30)}` });

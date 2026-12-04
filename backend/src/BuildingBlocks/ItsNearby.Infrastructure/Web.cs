@@ -47,7 +47,7 @@ public sealed class ProblemExceptionHandler(IHostEnvironment env, ILogger<Proble
         {
             // The caller's mistake, not a fault. The message quotes the value sent, so it is not logged (PII).
             logger.LogInformation("Request refused as invalid ({Status})", badRequest.StatusCode);
-            var (code, detail) = BadRequestProblem(badRequest.StatusCode);
+            var (code, detail) = DescribeBadRequest(badRequest.StatusCode);
             await Problems.Write(ctx,
                 new Error(code, env.IsDevelopment() ? ex.Message : detail, badRequest.StatusCode));
             return true;
@@ -58,13 +58,18 @@ public sealed class ProblemExceptionHandler(IHostEnvironment env, ILogger<Proble
         return true;
     }
 
-    /// <summary>03 §4.2: an oversized body and an unsupported media type have their own codes.</summary>
-    private static (string Code, string Detail) BadRequestProblem(int status) => status switch
+    /// <summary>
+    /// 03 §4.2: an oversized body and an unsupported media type have their own codes. Today a wrong media type on a
+    /// JSON endpoint is answered 404 by the fallback route (Program.cs), so the 415 arm guards future endpoints.
+    /// </summary>
+    private static (string Code, string Detail) DescribeBadRequest(int status) => status switch
     {
+        StatusCodes.Status400BadRequest => (ErrorCodes.ValidationFailed, "A value in the request is not valid."),
         StatusCodes.Status413PayloadTooLarge => (ErrorCodes.PayloadTooLarge, "The request body is too large."),
         StatusCodes.Status415UnsupportedMediaType =>
             (ErrorCodes.UnsupportedMediaType, "The request body's media type is not supported."),
-        _ => (ErrorCodes.ValidationFailed, "A value in the request is not valid.")
+        // 408 (the body took too long), 411 and the like: not a bad value, but still the caller's request.
+        _ => (ErrorCodes.ValidationFailed, "The request could not be processed.")
     };
 }
 

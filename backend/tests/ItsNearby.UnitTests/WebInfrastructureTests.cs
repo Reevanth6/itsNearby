@@ -101,7 +101,7 @@ public sealed class WebInfrastructureTests
     [Theory]
     [InlineData("Development", 400, "validation_failed", "Failed to bind parameter \"bool shortcuts\" from \"yes\".")]
     [InlineData("Production", 400, "validation_failed", "A value in the request is not valid.")]
-    [InlineData("Production", 408, "validation_failed", "A value in the request is not valid.")]
+    [InlineData("Production", 408, "validation_failed", "The request could not be processed.")]
     [InlineData("Production", 413, "payload_too_large", "The request body is too large.")]
     [InlineData("Production", 415, "unsupported_media_type", "The request body's media type is not supported.")]
     public async Task A_bad_request_is_a_problem_with_its_own_status_and_code(string environment, int status,

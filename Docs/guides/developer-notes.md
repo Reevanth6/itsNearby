@@ -135,7 +135,12 @@ files; check that it found the `migrations` folder (`Database:MigrationsPath`).
   Flutter's `LengthLimitingTextInputFormatter` counts characters (grapheme clusters), and a Kannada letter is often
   2–4 code units, so it let through Kannada searches the API refused with 400. Use
   `Utf16LengthLimitingTextInputFormatter` (`mobile/lib/core/`) for any box whose text the API length-checks; it
-  never splits a character and keeps the cursor and the keyboard's composing range.
+  never splits a character, keeps the cursor and the keyboard's composing range, and when typing or pasting cuts
+  only what was inserted (as the web's `maxlength` does), so a letter that doesn't fit is dropped instead of the
+  end of the query.
+- That formatter cuts while a keyboard is still composing. Flutter avoids that on iOS
+  (`MaxLengthEnforcement.truncateAfterCompositionEnds`); check Kannada and transliteration keyboards on iOS before
+  using it there, or make it composition-aware.
 - To cut text on the web, use `cutToCodeUnits` (`web/src/lib/text.ts`), not `.slice`: a slice can split a Kannada
   letter from its vowel sign, or a surrogate pair.
 - Unicode splits Kannada conjuncts at the virama: "ಕ್ಷ" is two characters, "ಕ್" and "ಷ". Write Kannada test data
@@ -145,8 +150,12 @@ files; check that it found the `migrations` folder (`Database:MigrationsPath`).
 - `RouteHandlerOptions.ThrowOnBadRequest` is on in every environment and `ProblemExceptionHandler` turns the
   `BadHttpRequestException` into its 4xx (`?shortcuts=yes`, `?parentId=abc`, a malformed body). Before, Production
   answered a bare 400 with no body and Development a 500. The value sent is not logged (it can be personal data).
-- A too-large body (413) is `payload_too_large` and an unsupported media type (415) `unsupported_media_type`;
-  every other bad request is `validation_failed`. Production shows a fixed detail, Development the exception text.
+- A too-large body (413) is `payload_too_large`; every other bad request is `validation_failed` ("A value in the
+  request is not valid." for a 400, "The request could not be processed." for a 408 or 411). Production shows that
+  fixed detail, Development the exception text. Whether a 413 on a typed JSON body reaches the handler is not yet
+  tested end to end (coverage map, 03 §4.2).
+- A wrong media type on a JSON endpoint is **404, not 415**: the fallback route wins over routing's own 415
+  (accepted trade-off, Program.cs). The handler's 415 → `unsupported_media_type` arm only guards future endpoints.
 - `validation_failed` does not carry `errors[]` yet (03 §4.2): that comes with the FluentValidation pipeline
   (03 §1.4 step 9).
 - When OpenTelemetry tracing is added, make sure `BadHttpRequestException` messages are not exported (for example
@@ -178,6 +187,9 @@ Remove a story's section once its items are done.
   `allCategories`, `searchCategories`, `categoriesMatching`, `noCategoryMatch`, `resultsComingSoon`); the Kannada
   joins the native-speaker review before launch (NFR-11).
 - Product owner to confirm the DEC-010 amendment (the `q` limit is 1–60 UTF-16 code units, not characters).
+- An `ApiTests/PipelineTests` case for a real 413 (a small `MaxRequestBodySize`, a typed-body endpoint and an
+  optional-body one): until then the coverage map marks it PARTIAL with a manual check.
+- iOS (when built): check the category search box with Kannada keyboards (the formatter cuts mid-composition).
 - `validation_failed` problems with `errors[]` (FluentValidation pipeline, 03 §1.4 step 9), and devops /
   security-privacy to keep `BadHttpRequestException` messages out of traces when OpenTelemetry arrives.
 
