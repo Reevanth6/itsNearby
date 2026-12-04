@@ -142,7 +142,7 @@ public static class TaxonomyErrors
         "parentId can't be combined with cluster or q: q searches every level, cluster narrows it.", 400);
 
     public static readonly Error QueryTooLong = new(ErrorCodes.ValidationFailed,
-        $"q must be at most {TaxonomyEndpoints.MaxQueryLength} characters.", 400);
+        $"q must be at most {TaxonomyEndpoints.MaxQueryLength} UTF-16 code units.", 400);
 
     public static readonly Error CategoryNotFound = new(ErrorCodes.NotFound, "Category not found.", 404);
 }

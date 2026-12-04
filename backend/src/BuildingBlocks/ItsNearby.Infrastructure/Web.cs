@@ -35,8 +35,8 @@ public static class HttpContextExtensions
 }
 
 /// <summary>
-/// Unhandled exception → 500 internal_error problem+json; a bad request (a value that doesn't bind, a malformed body)
-/// → its 4xx as validation_failed. No details outside Development (03 §1.4, §4.2).
+/// Unhandled exception → 500 internal_error problem+json; a bad request (a value that doesn't bind, a malformed or
+/// oversized body) → its 4xx with the 03 §4.2 code. No details outside Development (03 §1.4).
 /// </summary>
 public sealed class ProblemExceptionHandler(IHostEnvironment env, ILogger<ProblemExceptionHandler> logger)
     : IExceptionHandler
@@ -47,8 +47,9 @@ public sealed class ProblemExceptionHandler(IHostEnvironment env, ILogger<Proble
         {
             // The caller's mistake, not a fault. The message quotes the value sent, so it is not logged (PII).
             logger.LogInformation("Request refused as invalid ({Status})", badRequest.StatusCode);
-            await Problems.Write(ctx, new Error(ErrorCodes.ValidationFailed,
-                env.IsDevelopment() ? ex.Message : "A value in the request is not valid.", badRequest.StatusCode));
+            var (code, detail) = BadRequestProblem(badRequest.StatusCode);
+            await Problems.Write(ctx,
+                new Error(code, env.IsDevelopment() ? ex.Message : detail, badRequest.StatusCode));
             return true;
         }
         logger.LogError(ex, "Unhandled exception");
@@ -56,6 +57,15 @@ public sealed class ProblemExceptionHandler(IHostEnvironment env, ILogger<Proble
             env.IsDevelopment() ? ex.Message : "An unexpected error occurred.", 500));
         return true;
     }
+
+    /// <summary>03 §4.2: an oversized body and an unsupported media type have their own codes.</summary>
+    private static (string Code, string Detail) BadRequestProblem(int status) => status switch
+    {
+        StatusCodes.Status413PayloadTooLarge => (ErrorCodes.PayloadTooLarge, "The request body is too large."),
+        StatusCodes.Status415UnsupportedMediaType =>
+            (ErrorCodes.UnsupportedMediaType, "The request body's media type is not supported."),
+        _ => (ErrorCodes.ValidationFailed, "A value in the request is not valid.")
+    };
 }
 
 /// <summary>problem+json error contract (03 §4.2).</summary>

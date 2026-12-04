@@ -58,9 +58,11 @@ Decision:
    its parent's).
 3. **APIs** (03 additions for ST-086):
    - API-20.6 keeps its item shape and gains `cluster?` (that cluster's root categories) and `q?` (1–60
-     UTF-16 code units, as .NET and the browser count; a Kannada letter is often 2–4 of them, so clients limit
-     the box the same way, ST-022: search within categories over English and Kannada names and every alias, at any depth,
+     UTF-16 code units: a search within categories over English and Kannada names and every alias, at any depth,
      misspellings included; at most 20 results; SCR-MC-12). `parentId` with `cluster` is `400 validation_failed`.
+     Amended 2026-12-05 (developer, from the ST-022 architect review; owner to confirm): the limit was "1–60
+     characters"; it is **UTF-16 code units**, as .NET and the browser count. A Kannada letter is often 2–4 of
+     them, so the web and Android boxes limit the query the same way (D013).
    - New `GET /v1/category-clusters?lang` → `{ items: [{ code, name, isRestricted }] }`: active clusters that have
      at least one visible category, in admin order. The All-categories screen (SCR-MC-12) and, later, the home
      shortcuts (ST-022) need cluster names.

@@ -333,7 +333,7 @@ describe("All categories (SCR-MC-12, DEC-011)", () => {
       expect(screen.getByText("No categories match “zzz”.")).toBeVisible();
     });
 
-    it("cuts a query to the 60 characters the API accepts", async () => {
+    it("cuts a query to the 60 UTF-16 code units the API accepts", async () => {
       await renderCategories("en", { q: "a".repeat(70) });
 
       expect(api.getCategories).toHaveBeenCalledWith("en", {
@@ -344,6 +344,16 @@ describe("All categories (SCR-MC-12, DEC-011)", () => {
         "maxlength",
         "60",
       );
+    });
+
+    it("cuts a long Kannada query on whole characters", async () => {
+      // "ಕಿ" is one character of 2 code units; 1 + 2 × 30 = 61, so the last "ಕಿ" is left out whole.
+      await renderCategories("kn", { q: `ಅ${"ಕಿ".repeat(30)}` });
+
+      expect(api.getCategories).toHaveBeenCalledWith("kn", {
+        q: `ಅ${"ಕಿ".repeat(29)}`,
+        cluster: undefined,
+      });
     });
   });
 

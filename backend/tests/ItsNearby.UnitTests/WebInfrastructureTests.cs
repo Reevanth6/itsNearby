@@ -99,13 +99,15 @@ public sealed class WebInfrastructureTests
     }
 
     [Theory]
-    [InlineData("Development", "Failed to bind parameter \"bool shortcuts\" from \"yes\".", 400)]
-    [InlineData("Production", "A value in the request is not valid.", 400)]
-    [InlineData("Production", "A value in the request is not valid.", 413)]
-    public async Task A_bad_request_is_a_validation_problem_with_its_own_status(string environment,
-        string detail, int status)
+    [InlineData("Development", 400, "validation_failed", "Failed to bind parameter \"bool shortcuts\" from \"yes\".")]
+    [InlineData("Production", 400, "validation_failed", "A value in the request is not valid.")]
+    [InlineData("Production", 408, "validation_failed", "A value in the request is not valid.")]
+    [InlineData("Production", 413, "payload_too_large", "The request body is too large.")]
+    [InlineData("Production", 415, "unsupported_media_type", "The request body's media type is not supported.")]
+    public async Task A_bad_request_is_a_problem_with_its_own_status_and_code(string environment, int status,
+        string code, string detail)
     {
-        // 03 §4.2: a value that doesn't bind is the caller's mistake, never a 500.
+        // 03 §4.2: the caller's mistake, never a 500; 413 and 415 have their own codes.
         var context = NewHttpContext();
         var handler = new ProblemExceptionHandler(new TestHostEnvironment(environment),
             NullLogger<ProblemExceptionHandler>.Instance);
@@ -117,7 +119,7 @@ public sealed class WebInfrastructureTests
         Assert.True(isHandled);
         Assert.Equal(status, context.Response.StatusCode);
         var body = await ReadJsonBodyAsync(context);
-        Assert.Equal("validation_failed", body.GetProperty("code").GetString());
+        Assert.Equal(code, body.GetProperty("code").GetString());
         Assert.Equal(detail, body.GetProperty("detail").GetString());
     }
 

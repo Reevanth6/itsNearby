@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show StringCharacters;
 
@@ -13,18 +15,31 @@ class Utf16LengthLimitingTextInputFormatter extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
     if (newValue.text.length <= maxLength) return newValue;
-    // Typing into a full box changes nothing, so the cursor stays where it was.
-    if (oldValue.text.length == maxLength) return oldValue;
-    // A paste that doesn't fit keeps the whole characters that do.
+    // Typing into a full box changes nothing, so the cursor stays put. A selection in a full box
+    // is replaced like in any other box, and what replaces it is cut below.
+    if (oldValue.text.length == maxLength && oldValue.selection.isCollapsed) return oldValue;
+    return _cut(newValue);
+  }
+
+  /// The whole characters that fit. The cursor and the keyboard's composing range stay where they
+  /// were, clamped to the shorter text, as in Flutter's own formatter.
+  TextEditingValue _cut(TextEditingValue value) {
     final kept = StringBuffer();
-    for (final character in newValue.text.characters) {
+    for (final character in value.text.characters) {
       if (kept.length + character.length > maxLength) break;
       kept.write(character);
     }
     final text = kept.toString();
+    final composing = value.composing;
     return TextEditingValue(
       text: text,
-      selection: TextSelection.collapsed(offset: text.length),
+      selection: value.selection.copyWith(
+        baseOffset: math.min(value.selection.start, text.length),
+        extentOffset: math.min(value.selection.end, text.length),
+      ),
+      composing: !composing.isCollapsed && composing.start < text.length
+          ? TextRange(start: composing.start, end: math.min(composing.end, text.length))
+          : TextRange.empty,
     );
   }
 }

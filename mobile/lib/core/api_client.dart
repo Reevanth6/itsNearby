@@ -92,7 +92,7 @@ class Cluster {
   final String name;
 }
 
-/// DEC-010: a search within categories is 1–60 characters; the API refuses a longer one.
+/// DEC-010: a search within categories is 1–60 UTF-16 code units; the API refuses a longer one.
 const maxCategoryQueryLength = 60;
 
 /// API-20.6 filters: at most one of [cluster] and [parentId]; [q] may be narrowed by [cluster].

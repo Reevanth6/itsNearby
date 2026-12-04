@@ -15,6 +15,7 @@ import {
 } from "@/lib/api";
 import { format, isLocale, t, type Locale } from "@/lib/i18n";
 import { queryString } from "@/lib/query";
+import { cutToCodeUnits } from "@/lib/text";
 
 type SearchParam = string | string[] | undefined;
 
@@ -49,12 +50,13 @@ export default async function Categories({ params, searchParams }: CategoriesPag
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const request = await searchParams;
-  const query = (first(request.q) ?? "").trim().slice(0, MAX_CATEGORY_QUERY_LENGTH);
+  // A hand-typed URL can carry a longer query than the box allows; cut it as the box would.
+  const query = cutToCodeUnits((first(request.q) ?? "").trim(), MAX_CATEGORY_QUERY_LENGTH);
   const clusterCode = first(request.cluster);
   const parentId = first(request.parentId);
   const view = await viewOf(locale, query, clusterCode, parentId);
-  const current = { cluster: clusterCode, parentId, q: query || undefined };
-  const path = `/categories${queryString(current)}`;
+  const pageQuery = { cluster: clusterCode, parentId, q: query || undefined };
+  const path = `/categories${queryString(pageQuery)}`;
 
   return (
     <main>
@@ -98,7 +100,7 @@ export default async function Categories({ params, searchParams }: CategoriesPag
 }
 
 /** What every view needs: the locale, the clusters (null while unavailable), the way back. */
-type Context = { locale: Locale; clusters: Cluster[] | null; all: Crumb };
+type ViewContext = { locale: Locale; clusters: Cluster[] | null; all: Crumb };
 
 async function viewOf(
   locale: Locale,
@@ -118,7 +120,7 @@ async function viewOf(
   // An unknown cluster is a dead link, but that is only known once the clusters have loaded.
   if (clusterCode !== undefined && known !== null && cluster === undefined) notFound();
 
-  const context: Context = {
+  const context: ViewContext = {
     locale,
     clusters: known,
     all: { href: `/${locale}/categories`, name: t(locale, "categories.title") },
@@ -131,7 +133,7 @@ async function viewOf(
 
 /** Categories matching `query` at any depth, within `cluster` when there is one. */
 async function searchView(
-  { locale, all }: Context,
+  { locale, all }: ViewContext,
   query: string,
   cluster: Cluster | undefined,
 ): Promise<View> {
@@ -147,7 +149,7 @@ async function searchView(
 
 /** A category's sub-categories under a breadcrumb of its cluster and ancestors. */
 async function subCategoryView(
-  { locale, clusters, all }: Context,
+  { locale, clusters, all }: ViewContext,
   parent: Lookup<CategoryDetail>,
 ): Promise<View> {
   const empty = t(locale, "categories.empty");
@@ -175,7 +177,7 @@ async function subCategoryView(
 }
 
 /** A cluster's root categories. */
-async function clusterView({ locale, all }: Context, cluster: Cluster): Promise<View> {
+async function clusterView({ locale, all }: ViewContext, cluster: Cluster): Promise<View> {
   const roots = await getCategories(locale, { cluster: cluster.code });
   return {
     heading: cluster.name,
@@ -187,7 +189,7 @@ async function clusterView({ locale, all }: Context, cluster: Cluster): Promise<
 }
 
 /** The clusters that have categories. */
-function allClustersView({ locale, clusters, all }: Context): View {
+function allClustersView({ locale, clusters, all }: ViewContext): View {
   return {
     heading: all.name,
     trail: [],

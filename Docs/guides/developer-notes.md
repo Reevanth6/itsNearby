@@ -131,10 +131,13 @@ files; check that it found the `migrations` folder (`Database:MigrationsPath`).
   (architect review ST-022).
 
 **Text limits count UTF-16 code units, not characters** (ST-022, DEC-010)
-- The API checks `q.Length` (.NET counts UTF-16 code units), and the web's `maxLength` and `.slice` count the same.
+- The API checks `q.Length` (.NET counts UTF-16 code units), and the browser's `maxlength` counts the same.
   Flutter's `LengthLimitingTextInputFormatter` counts characters (grapheme clusters), and a Kannada letter is often
   2–4 code units, so it let through Kannada searches the API refused with 400. Use
-  `Utf16LengthLimitingTextInputFormatter` (`mobile/lib/core/`) for any box whose text the API length-checks.
+  `Utf16LengthLimitingTextInputFormatter` (`mobile/lib/core/`) for any box whose text the API length-checks; it
+  never splits a character and keeps the cursor and the keyboard's composing range.
+- To cut text on the web, use `cutToCodeUnits` (`web/src/lib/text.ts`), not `.slice`: a slice can split a Kannada
+  letter from its vowel sign, or a surrogate pair.
 - Unicode splits Kannada conjuncts at the virama: "ಕ್ಷ" is two characters, "ಕ್" and "ಷ". Write Kannada test data
   with that in mind (a vowel sign stays with its consonant: "ಕಿ" is one character).
 
@@ -142,6 +145,13 @@ files; check that it found the `migrations` folder (`Database:MigrationsPath`).
 - `RouteHandlerOptions.ThrowOnBadRequest` is on in every environment and `ProblemExceptionHandler` turns the
   `BadHttpRequestException` into its 4xx (`?shortcuts=yes`, `?parentId=abc`, a malformed body). Before, Production
   answered a bare 400 with no body and Development a 500. The value sent is not logged (it can be personal data).
+- A too-large body (413) is `payload_too_large` and an unsupported media type (415) `unsupported_media_type`;
+  every other bad request is `validation_failed`. Production shows a fixed detail, Development the exception text.
+- `validation_failed` does not carry `errors[]` yet (03 §4.2): that comes with the FluentValidation pipeline
+  (03 §1.4 step 9).
+- When OpenTelemetry tracing is added, make sure `BadHttpRequestException` messages are not exported (for example
+  by `RecordException`): they quote the value sent. The exception handler middleware writes no diagnostics for an
+  exception an `IExceptionHandler` handled (.NET 10 default); keep it that way or set `SuppressDiagnosticsCallback`.
 
 **Categories are reached through their cluster** (ST-022, DEC-011)
 - The All-categories screens (web `/{locale}/categories`, Android) start from the clusters. A root category with no
@@ -167,6 +177,9 @@ Remove a story's section once its items are done.
 - ux-localization to review the new EN/KN copy (web `categories.*`, `home.allCategories`; Android
   `allCategories`, `searchCategories`, `categoriesMatching`, `noCategoryMatch`, `resultsComingSoon`); the Kannada
   joins the native-speaker review before launch (NFR-11).
+- Product owner to confirm the DEC-010 amendment (the `q` limit is 1–60 UTF-16 code units, not characters).
+- `validation_failed` problems with `errors[]` (FluentValidation pipeline, 03 §1.4 step 9), and devops /
+  security-privacy to keep `BadHttpRequestException` messages out of traces when OpenTelemetry arrives.
 
 ### ST-020 taxonomy APIs (PR #21 merged 2026-12-04, IN_TEST)
 
