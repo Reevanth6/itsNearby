@@ -15,7 +15,7 @@ public sealed class TaxonomySnapshot
     /// <summary>The stored marker for "no credential needed" (migration 0013); the API shows it as null.</summary>
     public const string NoCredential = "NONE";
 
-    /// <summary>08 §1.3: categories are at most 4 levels below a cluster (depth 0–4).</summary>
+    /// <summary>08 §1.3: categories are at most 4 levels below a root category (depth 0–4).</summary>
     public const int MaxDepth = 4;
 
     private readonly Dictionary<Guid, CategoryEntry> visible;

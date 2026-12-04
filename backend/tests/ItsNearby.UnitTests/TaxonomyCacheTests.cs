@@ -27,7 +27,7 @@ public sealed class TaxonomyCacheTests
     }
 
     [Fact]
-    public async Task Requests_during_a_reload_wait_for_it_instead_of_loading_again()
+    public async Task Requests_during_the_first_load_wait_for_it_instead_of_loading_again()
     {
         var cache = CacheWith(new TaxonomyOptions());
         source.Gate = new TaskCompletionSource();
@@ -76,14 +76,49 @@ public sealed class TaxonomyCacheTests
     }
 
     [Fact]
-    public async Task A_cancelled_reload_is_not_mistaken_for_an_outage()
+    public async Task During_a_reload_other_requests_get_the_last_good_snapshot_without_waiting()
+    {
+        // A hung database stalls only the request that reloads, not browsing (DEC-010).
+        var cache = CacheWith(new TaxonomyOptions { CacheSeconds = 300 });
+        var good = await cache.GetAsync(CancellationToken.None);
+        clock.Advance(TimeSpan.FromSeconds(300));
+        source.Gate = new TaskCompletionSource();
+
+        var reloading = cache.GetAsync(CancellationToken.None);
+        var meanwhile = cache.GetAsync(CancellationToken.None);
+
+        Assert.True(meanwhile.IsCompleted); // answered while the reload is still held at the gate
+        Assert.Same(good, await meanwhile);
+        source.Gate.SetResult();
+        Assert.NotSame(good, await reloading);
+        Assert.Equal(2, source.Loads);
+    }
+
+    [Fact]
+    public async Task A_reload_the_caller_cancelled_is_not_mistaken_for_an_outage()
     {
         var cache = CacheWith(new TaxonomyOptions { CacheSeconds = 300 });
         await cache.GetAsync(CancellationToken.None);
         clock.Advance(TimeSpan.FromSeconds(300));
-        source.Failure = new OperationCanceledException();
+        source.Gate = new TaskCompletionSource();
+        using var caller = new CancellationTokenSource();
 
-        await Assert.ThrowsAsync<OperationCanceledException>(() => cache.GetAsync(CancellationToken.None));
+        var reloading = cache.GetAsync(caller.Token);
+        await caller.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reloading);
+    }
+
+    [Fact]
+    public async Task A_timeout_inside_the_reload_is_an_outage_and_the_last_good_snapshot_is_served()
+    {
+        // Nobody cancelled the request: a TaskCanceledException from a driver timeout is a database problem.
+        var cache = CacheWith(new TaxonomyOptions { CacheSeconds = 300 });
+        var good = await cache.GetAsync(CancellationToken.None);
+        clock.Advance(TimeSpan.FromSeconds(300));
+        source.Failure = new TaskCanceledException("command timeout");
+
+        Assert.Same(good, await cache.GetAsync(CancellationToken.None));
     }
 
     [Theory]
@@ -129,7 +164,7 @@ public sealed class TaxonomyCacheTests
         public async Task<TaxonomySnapshot> LoadAsync(CancellationToken ct)
         {
             Loads++;
-            if (Gate is not null) await Gate.Task;
+            if (Gate is not null) await Gate.Task.WaitAsync(ct);
             if (Failure is not null) throw Failure;
             var defaultProfile = new ProfileRow
             {

@@ -14,9 +14,12 @@ CREATE TABLE taxonomy.category_profiles (
   is_restricted boolean,
   is_directory_only boolean,                                                          -- 08 §5 Q4 lawyers, Q11 banks
   are_reviews_enabled boolean,
-  -- Keys like price_fairness; '*' stands in for a NULL element so it fails the pattern, and '{""}' fails too.
-  review_dimensions text[] CHECK (cardinality(review_dimensions) = 0
-    OR array_to_string(review_dimensions, ',', '*') ~ '^[a-z][a-z0-9_]{1,40}(,[a-z][a-z0-9_]{1,40})*$'),
+  -- Keys like price_fairness. '*' stands in for a NULL element so it fails the pattern, '{""}' fails it too, and
+  -- counting the pieces catches one element holding a comma ('{"ab,cd"}' would otherwise read as two keys).
+  review_dimensions text[] CONSTRAINT ck_category_profiles_review_dimensions CHECK (cardinality(review_dimensions) = 0
+    OR (array_to_string(review_dimensions, ',', '*') ~ '^[a-z][a-z0-9_]{1,40}(,[a-z][a-z0-9_]{1,40})*$'
+      AND cardinality(string_to_array(array_to_string(review_dimensions, ',', '*'), ','))
+        = cardinality(review_dimensions))),
   are_promotions_allowed boolean,
   created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
   version integer NOT NULL DEFAULT 1,

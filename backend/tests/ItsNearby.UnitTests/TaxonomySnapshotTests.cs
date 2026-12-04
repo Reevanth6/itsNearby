@@ -219,15 +219,24 @@ public sealed class TaxonomySnapshotTests
     }
 
     [Fact]
+    public void A_tree_four_levels_deep_loads_and_its_deepest_category_is_found()
+    {
+        // 08 §1.3: depth 0–4, so five levels are allowed: a root and four below it.
+        var taxonomy = Build(categories: Chain(levels: 5));
+
+        var deepest = taxonomy.Find(LevelId(5));
+
+        Assert.NotNull(deepest);
+        Assert.Equal(4, taxonomy.AncestorsOf(deepest).Count);
+    }
+
+    [Fact]
     public void A_tree_deeper_than_four_levels_fails_the_load()
     {
-        // 08 §1.3: depth 0–4. Six levels: a root and five below it.
-        var levels = Enumerable.Range(1, 6).Select(level => Guid.Parse($"00000000-0000-0000-0000-00000000060{level}"))
-            .ToList();
-        var deep = levels.Select((id, index) => Category(id, index == 0 ? null : levels[index - 1], $"level-{index}",
-            null, 1, $"Level {index}", null));
+        // Six levels: a root and five below it.
+        var error = Assert.Throws<InvalidOperationException>(() => Build(categories: Chain(levels: 6)));
 
-        Assert.Throws<InvalidOperationException>(() => Build(categories: [.. deep]));
+        Assert.Contains("levels deep", error.Message);
     }
 
     [Theory]
@@ -298,6 +307,15 @@ public sealed class TaxonomySnapshotTests
     private static CategoryRow Category(Guid id, Guid? parentId, string slug, string? cluster, int sortOrder,
         string nameEn, string? nameKn) =>
         new(id, parentId, slug, "SERVICE", cluster, sortOrder, null, true, nameEn, nameKn, null, null);
+
+    /// <summary>A chain of categories outside any cluster, each the parent of the next; level 1 is the root.</summary>
+    private static List<CategoryRow> Chain(int levels) =>
+    [
+        .. Enumerable.Range(1, levels).Select(level => Category(LevelId(level),
+            level == 1 ? null : LevelId(level - 1), $"level-{level}", null, 1, $"Level {level}", null))
+    ];
+
+    private static Guid LevelId(int level) => Guid.Parse($"00000000-0000-0000-0000-0000000006{level:00}");
 
     private static ProfileRow Profile(Guid categoryId) => new() { CategoryId = categoryId };
 

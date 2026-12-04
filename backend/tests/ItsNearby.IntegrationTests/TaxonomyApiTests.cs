@@ -177,14 +177,21 @@ public sealed class TaxonomyApiTests(PostgresFixture database)
     [InlineData("{\"\"}")]
     [InlineData("{Punctuality}")]
     [InlineData("{price_fairness,a}")] // a key needs at least two characters
+    [InlineData("{\"ab,cd\"}")] // one key holding a comma, not two keys
+    [InlineData("{punctuality,NULL}")]
     public async Task Review_dimension_keys_are_checked_by_the_database(string dimensions)
     {
         await using var connection = await database.DataSource.OpenConnectionAsync();
+        // Never committed: a value the CHECK wrongly let in can't leave a profile on Plumbing for later tests.
+        await using var transaction = await connection.BeginTransactionAsync();
 
-        await Assert.ThrowsAsync<Npgsql.PostgresException>(() => connection.ExecuteAsync(
+        var refused = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => connection.ExecuteAsync(
             "INSERT INTO taxonomy.category_profiles (id, category_id, review_dimensions) " +
             "VALUES (gen_random_uuid(), @category::uuid, @dimensions::text[])",
-            new { category = PlumbingId, dimensions }));
+            new { category = PlumbingId, dimensions }, transaction));
+
+        Assert.Equal(Npgsql.PostgresErrorCodes.CheckViolation, refused.SqlState);
+        Assert.Equal("ck_category_profiles_review_dimensions", refused.ConstraintName);
     }
 
     [Fact]

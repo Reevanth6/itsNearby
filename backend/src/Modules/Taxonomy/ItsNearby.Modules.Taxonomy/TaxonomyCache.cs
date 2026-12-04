@@ -6,8 +6,9 @@ namespace ItsNearby.Modules.Taxonomy;
 /// <summary>
 /// ARC-01.4 (in-process caching, no Redis), DEC-010: the API serves the taxonomy from one in-memory snapshot and
 /// reloads it once it is older than <see cref="TaxonomyOptions.CacheSeconds"/>. One reload at a time: requests that
-/// arrive during a reload wait for it instead of querying the database too. If a reload fails, the last good
-/// snapshot keeps being served and the next try waits <see cref="TaxonomyOptions.ReloadRetrySeconds"/>.
+/// arrive during the first load wait for it; during a later reload they get the last good snapshot straight away, so
+/// a hung database stalls only the request that reloads. If a reload fails, the last good snapshot keeps being served
+/// and the next try waits <see cref="TaxonomyOptions.ReloadRetrySeconds"/>.
 /// </summary>
 public sealed class TaxonomyCache(
     ITaxonomySource source, IClock clock, TaxonomyOptions options, ILogger<TaxonomyCache> logger)
@@ -17,8 +18,17 @@ public sealed class TaxonomyCache(
 
     public async Task<TaxonomySnapshot> GetAsync(CancellationToken ct)
     {
-        if (FreshSnapshot() is { } fresh) return fresh;
-        await reloadLock.WaitAsync(ct);
+        var cached = Volatile.Read(ref current);
+        if (cached is null)
+        {
+            await reloadLock.WaitAsync(ct);
+        }
+        else
+        {
+            if (clock.UtcNow < cached.ExpiresAt) return cached.Snapshot;
+            // Another request is reloading: keep serving the last good snapshot rather than wait for it.
+            if (!await reloadLock.WaitAsync(0, ct)) return cached.Snapshot;
+        }
         try
         {
             // Another request may have reloaded it while this one waited.
@@ -39,9 +49,10 @@ public sealed class TaxonomyCache(
             current = new CachedSnapshot(snapshot, clock.UtcNow.AddSeconds(options.CacheSeconds));
             return snapshot;
         }
-        catch (Exception exception) when (previous is not null && exception is not OperationCanceledException)
+        catch (Exception exception) when (previous is not null && !ct.IsCancellationRequested)
         {
-            // A database blip must not take browsing down: keep the last good taxonomy and try again shortly.
+            // A database blip must not take browsing down: keep the last good taxonomy and try again shortly. Only a
+            // caller's own cancellation propagates; an internal timeout (TaskCanceledException) is an outage too.
             logger.LogWarning(exception, "Taxonomy reload failed; serving the previous snapshot");
             current = previous with { ExpiresAt = clock.UtcNow.AddSeconds(options.ReloadRetrySeconds) };
             return previous.Snapshot;

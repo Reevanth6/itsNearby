@@ -38,9 +38,9 @@ public sealed record SearchableText(string Normalized, IReadOnlySet<string> Trig
 public static class TextMatch
 {
     /// <summary>
-    /// NFKC, lower case, single spaces. Latin accents are folded ("décor" finds "decor", as the database's unaccent
-    /// does) and zero-width (non-)joiners dropped: Kannada keyboards type them inconsistently (ಫ್ಯಾನ್‌ಗಳು).
-    /// Only U+0300–U+036F marks are folded, so Kannada vowel signs are kept.
+    /// NFKC, lower case, single spaces. Combining accents (U+0300–U+036F) are dropped ("décor" finds "decor") and
+    /// zero-width (non-)joiners too: Kannada keyboards type them inconsistently (ಫ್ಯಾನ್‌ಗಳು). Kannada vowel signs are
+    /// outside that range, so they are kept. Letters unaccent also folds (ß, æ, ø, ł) are left to search-relevance.
     /// </summary>
     public static string Normalize(string text)
     {
