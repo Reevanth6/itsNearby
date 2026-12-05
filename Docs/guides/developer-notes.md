@@ -277,6 +277,10 @@ Remove a story's section once its items are done.
   run the same file, and the second fails on `schema_migrations`. Run migrations as one deploy step, or take
   `pg_advisory_xact_lock` in the migrator (CS-46).
 - No category has an icon (`icon_key` is NULL everywhere; there are no icon assets yet).
+- Optional nits from the last perf-harness review (14efb00), not done: rename `kindOrder` in
+  `perf/lib/run-record.mjs` to `compareKindsByCodeUnit` (CS-05); name its test for the behaviour ("lists the kinds
+  in code-unit order, whatever k6's order or the host's collation"); and trap `Intl.Collator` there too, since for
+  `[a-z_]` kinds code-unit and root-collation order agree.
 - Test helpers still overlap: `AuthTestHost.ReadJsonAsync` and `ApiDatabaseTests.ReadJsonAsync` read a body as
   JSON, and `AuthTestHost.ErrorCodeOf` repeats `JsonResponses.CodeOfAsync` (without the `Async` suffix, CS-05).
   Fold them into `JsonResponses` when those tests are next touched.
