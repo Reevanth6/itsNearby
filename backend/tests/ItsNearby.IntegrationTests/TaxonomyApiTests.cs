@@ -37,6 +37,58 @@ public sealed class TaxonomyApiTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task Home_shortcuts_are_the_ranked_clusters_that_have_categories()
+    {
+        // DEC-011: 8 clusters are ranked, but only the 4 with seeded categories may appear (no empty shortcut).
+        await using var factory = CreateFactory();
+
+        var response = await factory.CreateClient().GetAsync("/v1/category-clusters?shortcuts=true&lang=kn");
+        var items = await ItemsOfAsync(response);
+
+        Assert.Equal(["HOME_SERVICES", "APPLIANCE_REPAIR", "ELECTRICAL_HARDWARE", "EVERYDAY_RETAIL"],
+            items.Select(item => item.GetProperty("code").GetString()));
+        Assert.Equal("ಗೃಹ ಸೇವೆಗಳು", items[0].GetProperty("name").GetString());
+        Assert.Equal(PublicCacheControl, response.Headers.CacheControl?.ToString());
+    }
+
+    [Fact]
+    public async Task A_cluster_without_a_rank_is_not_a_home_shortcut()
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await SetShortcutRankAsync(connection, "EVERYDAY_RETAIL", null);
+        try
+        {
+            await using var factory = CreateFactory();
+
+            var items = await ItemsOfAsync(
+                await factory.CreateClient().GetAsync("/v1/category-clusters?shortcuts=true"));
+
+            Assert.DoesNotContain("EVERYDAY_RETAIL", items.Select(item => item.GetProperty("code").GetString()));
+        }
+        finally
+        {
+            await SetShortcutRankAsync(connection, "EVERYDAY_RETAIL", 4);
+        }
+    }
+
+    [Theory]
+    [InlineData(9, "ck_clusters_home_shortcut_rank", "23514")]   // ranks are 1-8 (08 §4 G-4)
+    [InlineData(1, "ux_clusters_home_shortcut_rank", "23505")]   // HOME_SERVICES already holds rank 1
+    public async Task Home_shortcut_ranks_are_checked_by_the_database(int rank, string constraint, string sqlState)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        // Never committed: a rank the database wrongly accepted can't change the home for later tests.
+        await using var transaction = await connection.BeginTransactionAsync();
+
+        var refused = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => connection.ExecuteAsync(
+            "UPDATE taxonomy.clusters SET home_shortcut_rank = @rank WHERE code = 'PETS'",
+            new { rank }, transaction));
+
+        Assert.Equal(sqlState, refused.SqlState);
+        Assert.Equal(constraint, refused.ConstraintName);
+    }
+
+    [Fact]
     public async Task A_cluster_lists_its_root_categories()
     {
         await using var factory = CreateFactory();
@@ -60,6 +112,21 @@ public sealed class TaxonomyApiTests(PostgresFixture database)
             .GetAsync($"/v1/categories?q={Uri.EscapeDataString(query)}&lang={lang}"));
 
         Assert.Equal(PlumbingId, items.First().GetProperty("id").GetString());
+    }
+
+    [Theory]
+    [InlineData("/v1/category-clusters?shortcuts=yes")]
+    [InlineData("/v1/categories?parentId=not-a-category-id")]
+    public async Task Values_that_do_not_bind_are_validation_problems(string path)
+    {
+        // 03 §4.2: a problem+json 400 in every environment, not a bare 400 (Production) or a 500 (Development).
+        await using var factory = CreateFactory();
+
+        var response = await factory.CreateClient().GetAsync(path);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("validation_failed", await CodeOfAsync(response));
+        Assert.True(response.Headers.CacheControl?.NoStore); // the exception handler marks errors no-store
     }
 
     [Theory]
@@ -229,6 +296,10 @@ public sealed class TaxonomyApiTests(PostgresFixture database)
 
     private DatabaseApiFactory CreateFactory(TestHostOverrides? overrides = null) =>
         new(database.ConnectionString, overrides: overrides);
+
+    private static Task SetShortcutRankAsync(System.Data.Common.DbConnection connection, string cluster, int? rank) =>
+        connection.ExecuteAsync("UPDATE taxonomy.clusters SET home_shortcut_rank = @rank WHERE code = @cluster",
+            new { cluster, rank });
 
     private static Task RenamePlumbingAsync(System.Data.Common.DbConnection connection, string name) =>
         connection.ExecuteAsync(

@@ -98,6 +98,31 @@ public sealed class WebInfrastructureTests
         Assert.Equal("db down", body.GetProperty("detail").GetString());
     }
 
+    [Theory]
+    [InlineData("Development", 400, "validation_failed", "Failed to bind parameter \"bool shortcuts\" from \"yes\".")]
+    [InlineData("Production", 400, "validation_failed", "A value in the request is not valid.")]
+    [InlineData("Production", 408, "validation_failed", "The request could not be processed.")]
+    [InlineData("Production", 413, "payload_too_large", "The request body is too large.")]
+    [InlineData("Production", 415, "unsupported_media_type", "The request body's media type is not supported.")]
+    public async Task A_bad_request_is_a_problem_with_its_own_status_and_code(string environment, int status,
+        string code, string detail)
+    {
+        // 03 §4.2: the caller's mistake, never a 500; 413 and 415 have their own codes.
+        var context = NewHttpContext();
+        var handler = new ProblemExceptionHandler(new TestHostEnvironment(environment),
+            NullLogger<ProblemExceptionHandler>.Instance);
+
+        var isHandled = await handler.TryHandleAsync(context,
+            new BadHttpRequestException("Failed to bind parameter \"bool shortcuts\" from \"yes\".", status),
+            CancellationToken.None);
+
+        Assert.True(isHandled);
+        Assert.Equal(status, context.Response.StatusCode);
+        var body = await ReadJsonBodyAsync(context);
+        Assert.Equal(code, body.GetProperty("code").GetString());
+        Assert.Equal(detail, body.GetProperty("detail").GetString());
+    }
+
     [Fact]
     public async Task Unhandled_exception_details_are_hidden_outside_development()
     {

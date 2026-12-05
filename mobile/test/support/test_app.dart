@@ -9,12 +9,14 @@ import 'package:itsnearby/core/app_mode.dart';
 import 'package:itsnearby/main.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Answers every request with a fixed status and JSON body, and records the requests it saw.
+/// Answers every request with a fixed status and JSON body, or the body [respond] picks for the
+/// request, and records the requests it saw.
 class FakeHttpAdapter implements HttpClientAdapter {
-  FakeHttpAdapter({this.statusCode = 200, this.body = const {'items': <Object>[]}});
+  FakeHttpAdapter({this.statusCode = 200, this.body = const {'items': <Object>[]}, this.respond});
 
   int statusCode;
   Object? body;
+  Object? Function(RequestOptions request)? respond;
   final List<RequestOptions> requests = [];
 
   @override
@@ -25,7 +27,7 @@ class FakeHttpAdapter implements HttpClientAdapter {
   ) async {
     requests.add(options);
     return ResponseBody.fromString(
-      jsonEncode(body),
+      jsonEncode(respond?.call(options) ?? body),
       statusCode,
       headers: {
         Headers.contentTypeHeader: [Headers.jsonContentType],

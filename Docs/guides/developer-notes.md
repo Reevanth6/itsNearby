@@ -32,6 +32,14 @@ start a task; update it before you finish one.
 - To stop it for good, on a clean tree (commit or stash first, this discards uncommitted work):
   `git config core.autocrlf input`, then `git rm -r --cached -q . ; git reset --hard`.
 
+**The same happens to `pnpm format:check` in `web/`** (2026-12-04, ST-022)
+- Prettier flags every CRLF file. Check only your own files, ignoring line endings; run Prettier through `node`
+  with stdin closed (in Git Bash, `pnpm exec prettier` with a `[locale]` path hung until it was killed):
+  ```bash
+  node node_modules/prettier/bin/prettier.cjs --check --end-of-line auto "src/app/[locale]/page.tsx" < /dev/null
+  ```
+  `--write` on a file fixes it and writes LF, which Git accepts.
+
 **CI does not check backend formatting** (2026-12-04)
 - CI checks Prettier (web, perf) and `dart format` (mobile), but not `dotnet format`. Run the check above before
   every backend commit. Follow-up for **devops**: add a backend format check to CI.
@@ -75,7 +83,7 @@ start a task; update it before you finish one.
   columns one-dimensional. A local database that ran 0013 from commit `4bafc76` keeps the old, unnamed checks.
   Recreate it as above.
 
-**`/health/ready` counts applied migrations** (13 since 0013). A lower number means the API didn't apply the newest
+**`/health/ready` counts applied migrations** (14 since 0014, ST-022). A lower number means the API didn't apply the newest
 files; check that it found the `migrations` folder (`Database:MigrationsPath`).
 
 ## 3. Testing and coverage
@@ -94,6 +102,16 @@ files; check that it found the `migrations` folder (`Database:MigrationsPath`).
   wrongly lets in can't leak into later tests. It asserts `SqlState` (`PostgresErrorCodes.CheckViolation`) and the
   constraint name, not just "some `PostgresException`".
 
+**Web end-to-end tests need a production build** (ST-022)
+- `pnpm e2e` starts `next start`, so run `pnpm build` first or it tests the previous build. Without the API the
+  pages show their "couldn't load" and empty states, which is what the e2e specs expect.
+
+**Mobile category lists are auto-disposed** (ST-022, CS-42)
+- `categoriesProvider` is `autoDispose` because every search text is its own key. A test that reads it must keep it
+  alive while it loads (`container.listen`), or the provider is dropped before it answers; `readKeptAlive` in
+  `test/core/api_client_test.dart` does this. `clustersProvider` is not disposed (two keys per language).
+- `FakeHttpAdapter(respond: …)` answers per request (path and query), for tests that navigate between screens.
+
 **Race tests**
 - Hold the work at a gate (`TaskCompletionSource`) so the race really happens, then assert the outcome, including
   that a failed or cancelled path released its lock (CS-48). `TaxonomyCacheTests` shows the pattern.
@@ -108,6 +126,52 @@ files; check that it found the `migrations` folder (`Database:MigrationsPath`).
 - A failed reload keeps serving the last good snapshot and retries every `Taxonomy:ReloadRetrySeconds` (30 s); the
   only sign is the warning log "Taxonomy reload failed". A fresh API with a broken taxonomy answers 500.
 - Localities are queried on every request, but their responses carry the same cache header.
+- The web home and category pages add Next's own `revalidate` (300 s) on top, so after a taxonomy edit the web can
+  be stale for up to about 15 minutes in the worst case: snapshot TTL + browser/CDN max-age + Next revalidate
+  (architect review ST-022).
+
+**Text limits count UTF-16 code units, not characters** (ST-022, DEC-010)
+- The API checks `q.Length` (.NET counts UTF-16 code units), and the browser's `maxlength` counts the same.
+  Flutter's `LengthLimitingTextInputFormatter` counts characters (grapheme clusters), and a Kannada letter is often
+  2–4 code units, so it let through Kannada searches the API refused with 400. Use
+  `Utf16LengthLimitingTextInputFormatter` (`mobile/lib/core/`) for any box whose text the API length-checks; it
+  never splits a character, keeps the cursor and the keyboard's composing range, and when typing or pasting cuts
+  only what was inserted (as the web's `maxlength` does), so a letter that doesn't fit is dropped instead of the
+  end of the query.
+- That formatter cuts while a keyboard is still composing. Flutter avoids that on iOS
+  (`MaxLengthEnforcement.truncateAfterCompositionEnds`); check Kannada and transliteration keyboards on iOS before
+  using it there, or make it composition-aware.
+- To cut text on the web, use `cutToCodeUnits` (`web/src/lib/text.ts`), not `.slice`: a slice can split a Kannada
+  letter from its vowel sign, or a surrogate pair.
+- Unicode splits Kannada conjuncts at the virama: "ಕ್ಷ" is two characters, "ಕ್" and "ಷ". Write Kannada test data
+  with that in mind (a vowel sign stays with its consonant: "ಕಿ" is one character).
+
+**A value that doesn't bind is a `validation_failed` problem** (ST-022, 03 §4.2)
+- `RouteHandlerOptions.ThrowOnBadRequest` is on in every environment and `ProblemExceptionHandler` turns the
+  `BadHttpRequestException` into its 4xx (`?shortcuts=yes`, `?parentId=abc`, a malformed body). Before, Production
+  answered a bare 400 with no body and Development a 500. The value sent is not logged (it can be personal data).
+- A too-large body (413) is `payload_too_large`; every other bad request is `validation_failed` ("A value in the
+  request is not valid." for a 400, "The request could not be processed." for a 408 or 411). Production shows that
+  fixed detail, Development the exception text. Whether a 413 on a typed JSON body reaches the handler is not yet
+  tested end to end (coverage map, 03 §4.2).
+- A wrong media type on a JSON endpoint is usually **404, not 415**: routing's own 415 only sets the status and
+  loses to the fallback route (accepted trade-off, Program.cs); it never reaches the handler. The handler's
+  415 → `unsupported_media_type` arm is reached only when routing matched the endpoint and its body binder then
+  refuses the media type.
+- 03 §4.2 pairs `validation_failed` with 400 only; a 408 or 411 also answers `validation_failed`, with its own
+  status (recorded in ST-086 for the product owner and architect).
+- `validation_failed` does not carry `errors[]` yet (03 §4.2): that comes with the FluentValidation pipeline
+  (03 §1.4 step 9).
+- When OpenTelemetry tracing is added, make sure `BadHttpRequestException` messages are not exported (for example
+  by `RecordException`): they quote the value sent. The exception handler middleware writes no diagnostics for an
+  exception an `IExceptionHandler` handled (.NET 10 default); keep it that way or set `SuppressDiagnosticsCallback`.
+
+**Categories are reached through their cluster** (ST-022, DEC-011)
+- The All-categories screens (web `/{locale}/categories`, Android) start from the clusters. A root category with no
+  cluster appears only in a search within categories. Every seeded category has a cluster; ST-023 must keep it so.
+- Choosing a category without sub-categories opens `/{locale}/search?categoryId=…` on the web, which the search
+  shell ignores until ST-035; Android shows "Search results are coming soon." The home shortcuts come from
+  `taxonomy.clusters.home_shortcut_rank` (migration 0014): change them there, not in code.
 
 **Web builds need `NEXT_PUBLIC_API_BASE_URL`** (ST-013)
 - Without it the browser calls `http://localhost:5080`. Every build outside local development must set it (ST-084).
@@ -115,6 +179,27 @@ files; check that it found the `migrations` folder (`Database:MigrationsPath`).
 ## 5. Open items by story
 
 Remove a story's section once its items are done.
+
+### ST-022 home shortcuts and All categories (branch `st-022-home-shortcuts`)
+
+- `TaxonomyApiTests.Home_shortcuts_are_the_ranked_clusters_that_have_categories` expects today's four seeded
+  clusters; ST-023 must update it when the catalog is seeded.
+- API-90.10 (admin edits shortcuts): `ux_clusters_home_shortcut_rank` is not deferrable, so a reorder clears the
+  ranks and sets them again in one transaction (a swap fails with 23505 otherwise), checks `clusters.version`
+  (`If-Match`), writes the audit entry in the same transaction (ARC-05) and drops the local snapshot (DEC-010 §4).
+- ux-localization to review the new EN/KN copy (web `categories.*`, `home.allCategories`; Android
+  `allCategories`, `searchCategories`, `categoriesMatching`, `noCategoryMatch`, `resultsComingSoon`); the Kannada
+  joins the native-speaker review before launch (NFR-11).
+- Product owner to confirm the DEC-010 amendment (the `q` limit is 1–60 UTF-16 code units, not characters).
+- An `ApiTests/PipelineTests` case for a real 413 (a small `MaxRequestBodySize`, a typed-body endpoint and an
+  optional-body one), and one for the body binder's 415 (a JSON `POST` without a usable `Content-Type`): until
+  then the coverage map marks them PARTIAL with a manual check.
+- iOS, before the first build: `category_search_field.dart` uses the formatter on every platform, and it cuts
+  mid-composition. Make it composition-aware on iOS (skip the cut while `newValue.composing` is a non-empty range,
+  and cut on submit so nothing over 60 code units reaches the API) or choose the formatter per platform;
+  ux-localization to test Kannada and transliteration keyboards.
+- `validation_failed` problems with `errors[]` (FluentValidation pipeline, 03 §1.4 step 9), and devops /
+  security-privacy to keep `BadHttpRequestException` messages out of traces when OpenTelemetry arrives.
 
 ### ST-020 taxonomy APIs (PR #21 merged 2026-12-04, IN_TEST)
 

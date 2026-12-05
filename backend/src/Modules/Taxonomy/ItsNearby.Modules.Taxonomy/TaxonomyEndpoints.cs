@@ -15,7 +15,7 @@ namespace ItsNearby.Modules.Taxonomy;
 /// </summary>
 public static class TaxonomyEndpoints
 {
-    /// <summary>DEC-010: a search within categories or localities is 1–60 characters.</summary>
+    /// <summary>DEC-010: a search within categories or localities is 1–60 UTF-16 code units.</summary>
     public const int MaxQueryLength = 60;
     private const int MaxSearchResults = 20;
 
@@ -29,7 +29,7 @@ public static class TaxonomyEndpoints
         group.MapGet("/categories/{id:guid}", GetCategoryAsync).WithName("GetCategory").AllowAnonymous()
             .Produces<CategoryDetail>().ProducesProblem(StatusCodes.Status404NotFound);
         group.MapGet("/category-clusters", ListClustersAsync).WithName("ListCategoryClusters").AllowAnonymous()
-            .Produces<ItemsResponse<ClusterItem>>();
+            .Produces<ItemsResponse<ClusterItem>>().ProducesProblem(StatusCodes.Status400BadRequest);
         group.MapGet("/localities", ListLocalitiesAsync).WithName("ListLocalities").AllowAnonymous()
             .Produces<ItemsResponse<LocalityItem>>().ProducesProblem(StatusCodes.Status400BadRequest);
     }
@@ -71,12 +71,17 @@ public static class TaxonomyEndpoints
             taxonomy.AttributesOf(category).Select(attribute => AttributeOf(attribute, locale)).ToList()));
     }
 
-    /// <summary>DEC-010: clusters for the All-categories screen (SCR-MC-12) and, later, the home grid.</summary>
-    private static async Task<IResult> ListClustersAsync(string? lang, HttpContext context, TaxonomyCache cache)
+    /// <summary>
+    /// DEC-010: clusters for the All-categories screen (SCR-MC-12); with <paramref name="shortcuts"/>, only the
+    /// home's shortcuts in their admin-chosen order (SCR-MC-03, 08 §4 G-4, DEC-011).
+    /// </summary>
+    private static async Task<IResult> ListClustersAsync(string? lang, HttpContext context, TaxonomyCache cache,
+        bool shortcuts = false)
     {
         var taxonomy = await cache.GetAsync(context.RequestAborted);
         var locale = Locale(lang);
-        return Results.Ok(new ItemsResponse<ClusterItem>(taxonomy.ClustersInUse()
+        var clusters = shortcuts ? taxonomy.HomeShortcuts() : taxonomy.ClustersInUse();
+        return Results.Ok(new ItemsResponse<ClusterItem>(clusters
             .Select(cluster => new ClusterItem(cluster.Code, Localized(locale, cluster.NameEn, cluster.NameKn),
                 cluster.IsRestricted)).ToList()));
     }
@@ -137,7 +142,7 @@ public static class TaxonomyErrors
         "parentId can't be combined with cluster or q: q searches every level, cluster narrows it.", 400);
 
     public static readonly Error QueryTooLong = new(ErrorCodes.ValidationFailed,
-        $"q must be at most {TaxonomyEndpoints.MaxQueryLength} characters.", 400);
+        $"q must be at most {TaxonomyEndpoints.MaxQueryLength} UTF-16 code units.", 400);
 
     public static readonly Error CategoryNotFound = new(ErrorCodes.NotFound, "Category not found.", 404);
 }

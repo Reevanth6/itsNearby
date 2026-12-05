@@ -1,29 +1,34 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { Category } from "@/lib/api";
+import type { Cluster, Lookup } from "@/lib/api";
 import { expectNotFound } from "@/test/expect-not-found";
 import Home from "./page";
 
-const getCategories = vi.hoisted(() => vi.fn<(lang: string) => Promise<Category[]>>());
-vi.mock("@/lib/api", () => ({ getCategories }));
+const getClusters = vi.hoisted(() =>
+  vi.fn<(lang: string, options: { shortcuts: boolean }) => Promise<Lookup<Cluster[]>>>(),
+);
+vi.mock("@/lib/api", () => ({ getClusters }));
 
-const homeServices: Category = {
-  id: "0193b000-0000-7000-8000-000000000001",
-  slug: "home-services",
-  name: "Home services",
-  kind: "SERVICE",
-  cluster: "HOME_SERVICES",
-  hasChildren: true,
-  iconUrl: "/icons/home.svg",
+const homeServices: Cluster = { code: "HOME_SERVICES", name: "Home services", isRestricted: false };
+const applianceRepair: Cluster = {
+  code: "APPLIANCE_REPAIR",
+  name: "Appliance repair",
+  isRestricted: false,
 };
 
 async function renderHome(locale: string) {
   render(await Home({ params: Promise.resolve({ locale }) }));
 }
 
+function shortcutNames() {
+  return within(screen.getByRole("list"))
+    .getAllByRole("link")
+    .map((link) => link.textContent);
+}
+
 describe("customer home (SCR-WC, D009)", () => {
-  it("shows the search box first and links categories under the current locale", async () => {
-    getCategories.mockResolvedValue([homeServices]);
+  it("shows the search box, then the shortcuts in order and All categories last", async () => {
+    getClusters.mockResolvedValue({ status: "found", value: [homeServices, applianceRepair] });
 
     await renderHome("en");
 
@@ -31,11 +36,17 @@ describe("customer home (SCR-WC, D009)", () => {
     expect(
       screen.getByRole("textbox", { name: "Search a product, service or shop" }),
     ).toBeVisible();
+    expect(getClusters).toHaveBeenCalledWith("en", { shortcuts: true });
+    expect(shortcutNames()).toEqual(["Home services", "Appliance repair", "All categories"]);
     expect(screen.getByRole("link", { name: "Home services" })).toHaveAttribute(
       "href",
-      "/en/c/home-services",
+      "/en/categories?cluster=HOME_SERVICES",
     );
-    expect(getCategories).toHaveBeenCalledWith("en");
+    expect(screen.getByRole("link", { name: "All categories" })).toHaveAttribute(
+      "href",
+      "/en/categories",
+    );
+    expect(screen.queryByText("We couldn't load categories. Try again shortly.")).toBeNull();
     // ST-013: guests can sign in from the header and come back here.
     expect(await screen.findByRole("link", { name: "Sign in" })).toHaveAttribute(
       "href",
@@ -44,7 +55,7 @@ describe("customer home (SCR-WC, D009)", () => {
   });
 
   it("renders in Kannada with a switch back to English", async () => {
-    getCategories.mockResolvedValue([]);
+    getClusters.mockResolvedValue({ status: "found", value: [] });
 
     await renderHome("kn");
 
@@ -57,19 +68,30 @@ describe("customer home (SCR-WC, D009)", () => {
     expect(languageSwitch).toHaveAttribute("lang", "en");
     expect(languageSwitch).toHaveAttribute("hreflang", "en");
     expect(screen.getByRole("link", { name: "ವ್ಯಾಪಾರಗಳಿಗಾಗಿ" })).toHaveAttribute("href", "/provider");
+    expect(screen.getByRole("link", { name: "itsNearby" })).toHaveAttribute("href", "/kn");
+    expect(getClusters).toHaveBeenCalledWith("kn", { shortcuts: true });
   });
 
-  it("shows the empty state when there are no categories", async () => {
-    getCategories.mockResolvedValue([]);
+  it("still offers All categories when no shortcut is set", async () => {
+    getClusters.mockResolvedValue({ status: "found", value: [] });
+
+    await renderHome("kn");
+
+    expect(shortcutNames()).toEqual(["ಎಲ್ಲಾ ವರ್ಗಗಳು"]);
+    expect(screen.queryByText(/ವರ್ಗಗಳನ್ನು ತೆರೆಯಲಾಗಲಿಲ್ಲ/)).toBeNull();
+  });
+
+  it("says categories couldn't load when the API is unavailable", async () => {
+    getClusters.mockResolvedValue({ status: "unavailable" });
 
     await renderHome("en");
 
-    expect(screen.getByText("Categories will appear once the API is running.")).toBeVisible();
-    expect(screen.queryByRole("list")).not.toBeInTheDocument();
+    expect(screen.getByText("We couldn't load categories. Try again shortly.")).toBeVisible();
+    expect(shortcutNames()).toEqual(["All categories"]);
   });
 
   it("returns 404 for an unsupported locale without calling the API", async () => {
     await expectNotFound(Home({ params: Promise.resolve({ locale: "fr" }) }));
-    expect(getCategories).not.toHaveBeenCalled();
+    expect(getClusters).not.toHaveBeenCalled();
   });
 });

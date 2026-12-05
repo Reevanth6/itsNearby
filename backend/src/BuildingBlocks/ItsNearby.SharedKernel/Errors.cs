@@ -18,6 +18,8 @@ public static class ErrorCodes
     public const string IdempotencyInProgress = "idempotency_in_progress";
     public const string VersionConflict = "version_conflict";
     public const string InvalidStateTransition = "invalid_state_transition";
+    public const string PayloadTooLarge = "payload_too_large";
+    public const string UnsupportedMediaType = "unsupported_media_type";
     public const string RateLimited = "rate_limited";
     public const string DependencyUnavailable = "dependency_unavailable";
     public const string InternalError = "internal_error";

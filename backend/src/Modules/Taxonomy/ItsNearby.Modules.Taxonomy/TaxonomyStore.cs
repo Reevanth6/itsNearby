@@ -24,7 +24,7 @@ public sealed class TaxonomyStore(IDbConnectionFactory database, TaxonomyOptions
         SELECT category_id AS categoryId, alias FROM taxonomy.category_aliases;
 
         SELECT code, name_en AS nameEn, name_kn AS nameKn, sort_order AS sortOrder, is_active AS isActive,
-               is_restricted AS isRestricted
+               is_restricted AS isRestricted, home_shortcut_rank::int AS homeShortcutRank
         FROM taxonomy.clusters;
 
         SELECT category_id AS categoryId, typical_location_type AS typicalLocationType,

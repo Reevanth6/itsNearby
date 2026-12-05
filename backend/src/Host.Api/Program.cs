@@ -27,6 +27,9 @@ builder.Services.AddSingleton<SqlMigrator>();
 builder.Services.AddItsNearbyAdapters(config, builder.Environment);
 
 builder.Services.AddExceptionHandler<ProblemExceptionHandler>();
+// 03 §4.2: a value that doesn't bind (a non-GUID id, `shortcuts=yes`) is a 400 validation_failed problem in every
+// environment. Without this, Production answers a bare 400 with no body and Development a 500.
+builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 // DEC-009, 05 §2: browsers on the allowed web origins may call the API with credentials (the refresh cookie).
 var webClients = WebClientOptions.From(config);
 webClients.EnsureValid(builder.Environment);

@@ -2,6 +2,40 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-011 Story order after ST-020: home shortcuts, then the catalog, then location; OSM gazetteer   (2026-12-04)
+Status: APPROVED (by owner: the order, the split, the seed depth and the locality source) · PROVISIONAL (developer:
+which 8 clusters are the shortcuts, admin-changeable)
+Question: DEC-010 put the 08 catalog seed (ST-023) right after ST-020, but moving the seed to clusters-on-top makes
+the web and Android homes list about 250 root categories. ST-022 (location picker + 8 home shortcuts) needs ST-021's
+location logic, which doesn't exist yet. What order, and what does each story deliver?
+Decision:
+1. **Order: ST-022 → ST-023 → ST-021** (owner). This overrides the "first TODO story" working-order rule for these
+   three stories.
+2. **ST-022 is split** (owner). It now delivers the home's cluster shortcuts and the All-categories screens on web and
+   Android (SCR-MC-03 grid, SCR-MC-12). The location picker (SCR-MC-02) moves to **ST-021**, built together with the
+   location logic it is the screen for.
+3. **Home shortcuts are admin-managed data** (08 G-4): `taxonomy.clusters.home_shortcut_rank` (1–8, unique, NULL = not
+   a shortcut). `GET /v1/category-clusters?shortcuts=true` lists them in rank order, only those with a visible
+   category, so the home never shows an empty shortcut. 02 SCR-MC-03 says "8 priority clusters" but lists 4; 08 G-4
+   (8 admin-chosen) wins. **Build default (provisional):** the six 08 §5 Q15 recruitment clusters (Home services,
+   Appliance repair, Electrical & hardware, Groceries & daily needs, Classes & learning, Clothing & textiles), then
+   Vehicles & automotive and Beauty & wellness, the most frequent everyday needs outside those six. Admins change
+   them later (API-90.10). When API-20.5 (`/v1/discovery/home`) is built, its `categoryShortcuts[]` reuses this data.
+4. **Choosing a category opens Results with `categoryId`** (API-20.1); a category with sub-categories opens their list
+   first. The Results page itself is ST-035.
+5. **ST-023 seed depth** (owner): every category gets kind, EN/KN names, aliases and its behaviour profile; attributes
+   and freshness windows only for the 08 §2 examples (sarees, classes, groceries stock). The rest is admin-managed
+   later. Defaults for ST-023: an item 08 lists in two clusters ("also 3.19") is one category in its first cluster
+   with an alias; the §3.26 blocked items, loan agents (Q11) and animal breeders (Q12) get no category.
+6. **Locality gazetteer source: OpenStreetMap** (owner), for ST-021. The import must respect the ODbL: attribution
+   on the website and app, and the derived locality database shared under the same licence if it is published. A
+   cleaning pass maps OSM places to the names people use; Kannada names come from OSM `name:kn` where present, else
+   drafted, and are reviewed by a native speaker before launch (NFR-11).
+Rationale / citations: 08 §1.3, §2, §4 G-4, §5 Q15; 02 SCR-MC-02, SCR-MC-03, SCR-MC-12, SCR-WC-01; 03 API-20.1,
+API-20.5; LOC-01.5; D025; DEC-010.
+Affects: backlog order (ST-021, ST-022, ST-023), migration 0014, Taxonomy module, web and Android home, coverage map.
+Revisit when: the admin console edits shortcuts (API-90.10), or API-20.5 is built.
+
 ## DEC-010 Taxonomy APIs and behaviour profiles (ST-020); the 08 catalog is seeded in its own story   (2026-12-04)
 Status: APPROVED (by owner: the seed split and who drafts Kannada) · PROPOSED (product owner: the API shapes and
 the profile model; architect reviews on the PR)
@@ -24,8 +58,11 @@ Decision:
    its parent's).
 3. **APIs** (03 additions for ST-086):
    - API-20.6 keeps its item shape and gains `cluster?` (that cluster's root categories) and `q?` (1–60
-     characters: search within categories over English and Kannada names and every alias, at any depth,
+     UTF-16 code units: a search within categories over English and Kannada names and every alias, at any depth,
      misspellings included; at most 20 results; SCR-MC-12). `parentId` with `cluster` is `400 validation_failed`.
+     Amended 2026-12-05 (developer, from the ST-022 architect review; owner to confirm): the limit was "1–60
+     characters"; it is **UTF-16 code units**, as .NET and the browser count. A Kannada letter is often 2–4 of
+     them, so the web and Android boxes limit the query the same way (D013).
    - New `GET /v1/category-clusters?lang` → `{ items: [{ code, name, isRestricted }] }`: active clusters that have
      at least one visible category, in admin order. The All-categories screen (SCR-MC-12) and, later, the home
      shortcuts (ST-022) need cluster names.
@@ -41,7 +78,7 @@ Decision:
    than the TTL for as long as the outage lasts. Admin edits (API-90.10, later) will drop the local snapshot or
    reload it under the lock (marking it expired would keep serving the old one); other replicas catch up within
    the TTL.
-5. **Localities:** API-20.7 keeps its shape, gains the same cache header and rejects `q` over 60 characters. The
+5. **Localities:** API-20.7 keeps its shape, gains the same cache header and rejects `q` over 60 UTF-16 code units. The
    Bengaluru gazetteer itself (LOC-01.5: names, aliases, boundaries) is data for ST-021, whose source (OSM, BBMP
    ward maps or hand-curated) needs an owner decision.
 Rationale / citations: ReqSec/08 §1–§5 (approved 2026-11-27), 01 §4.8, 02 SCR-MC-03/SCR-MC-12, 03 §3.3 and

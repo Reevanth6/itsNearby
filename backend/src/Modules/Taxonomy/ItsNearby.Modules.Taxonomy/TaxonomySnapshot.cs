@@ -66,6 +66,16 @@ public sealed class TaxonomySnapshot
         clustersByCode.Values.Where(cluster => clusterCodesInUse.Contains(cluster.Code))
             .OrderBy(cluster => cluster.SortOrder).ThenBy(cluster => cluster.Code, StringComparer.Ordinal).ToList();
 
+    /// <summary>
+    /// DEC-011: the home's cluster shortcuts in rank order. Only clusters with a visible category, so the home
+    /// never offers an empty shortcut (08 §4 G-4).
+    /// </summary>
+    public IReadOnlyList<ClusterRow> HomeShortcuts() =>
+        clustersByCode.Values
+            .Where(cluster => cluster.HomeShortcutRank.HasValue && clusterCodesInUse.Contains(cluster.Code))
+            .OrderBy(cluster => cluster.HomeShortcutRank).ThenBy(cluster => cluster.Code, StringComparer.Ordinal)
+            .ToList();
+
     public ClusterRow? Cluster(string? code) => code is null ? null : clustersByCode.GetValueOrDefault(code);
 
     /// <summary>
