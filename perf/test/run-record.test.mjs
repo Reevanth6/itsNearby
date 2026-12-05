@@ -56,6 +56,21 @@ describe("latencyByQueryKind", () => {
 
     assert.deepEqual(Object.keys(latencyByQueryKind(summary)), ["en", "kn", "kn_typo", "typo"]);
   });
+
+  it("orders kinds by code unit, not by the host's collation", (t) => {
+    t.mock.method(String.prototype, "localeCompare", () => {
+      throw new Error("host collation used");
+    });
+    const summary = k6Summary();
+    const { "http_req_duration{kind:en}": english, ...otherMetrics } = summary.metrics;
+    summary.metrics = {
+      "http_req_duration{kind:typo}": english,
+      ...otherMetrics,
+      "http_req_duration{kind:en}": english,
+    };
+
+    assert.deepEqual(Object.keys(latencyByQueryKind(summary)), ["en", "kn", "typo"]);
+  });
 });
 
 describe("recordFileName", () => {
