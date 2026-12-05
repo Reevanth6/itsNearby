@@ -128,12 +128,19 @@ A lower number means the API didn't apply the newest files; check that it found 
 - `FakeHttpAdapter(respond: …)` answers per request (path and query), for tests that navigate between screens.
 
 **Perf runs: a cold first scenario, and one record per commit and day** (ST-023, 2026-12-05)
-- `perf/run.sh` measures right after `compose up --build`, with no warm-up. When the API image was just rebuilt,
-  the first scenario runs on a cold API (JIT, connection pool): `localities` measured p95 13 ms on 85c8d18, then
-  9.9 and 9.1 ms on a warm API. If the first scenario is far off its series, rerun it before committing the
-  record. Follow-up: a warm-up per scenario (k6 `setup()` or a few requests in `run.sh`); it starts new series.
+- `perf/run.sh` measures right after `compose up --build`, with no warm-up. `localities` measured p95 13 ms on
+  85c8d18, as the first scenario after the API image was rebuilt, then 9.9 and 9.1 ms on a warm API: most likely
+  a cold API (JIT, connection pool), from one sample (b19d607's first scenario measured 8.6 ms). Until a warm-up
+  exists: **after an image rebuild, discard the first scenario's first run** and rerun it before committing.
+- The warm-up (k6 `setup()` or a few requests per scenario in `run.sh`) must land before ST-021's first perf run
+  (ST-021 backlog row). A warm-up changes nothing the gate compares on, so warm runs would otherwise be judged
+  against cold baselines; ST-021's gazetteer restarts every series anyway. Start each new series from two or
+  three runs per scenario, then confirm the cold-start cause with a cold and a warm run on one build.
 - A record is named `<date>_<sha>.json`, so a second run of one scenario on the same commit and day overwrites the
-  first, while `TRENDS.md` keeps both rows. Follow-up: add the time to the name.
+  first, while `TRENDS.md` keeps both rows. A record also doesn't say which runs its verdict was judged against.
+  Follow-ups in ST-034: the time in the name; the baseline median and shas in each record.
+- Removing a committed record is allowed only by the `perf/README.md` rule (environment at fault, slower than its
+  reruns, before the PR merges, its `TRENDS.md` row kept with the reason).
 
 **Race tests**
 - Hold the work at a gate (`TaskCompletionSource`) so the race really happens, then assert the outcome, including

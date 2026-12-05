@@ -8,6 +8,6 @@ One row per recorded run, newest first. Written by `perf/record.mjs`; see `perf/
 | 2026-12-05 | 63af385 | localities | smoke @ local | postgres | p95 9.9 (median 13, -23.8%) | improved | ST-023 code rerun on a warm API; its record was overwritten by the next run (same sha and day) |
 | 2026-12-05 | 85c8d18 | category-search | smoke @ local | postgres | p95 13.1 (no baseline) | ok | ST-023 launch catalog: 375 categories (379 rows incl. 4 inactive old roots), new series |
 | 2026-12-05 | 85c8d18 | categories | smoke @ local | postgres | p95 7.5 (no baseline) | ok | ST-023 launch catalog: 379 rows, new series. Faster than b19d607's 9.4 ms on a 42× table because ST-020 serves it from the in-memory snapshot instead of SQL per request |
-| 2026-12-05 | 85c8d18 | localities | smoke @ local | postgres | p95 13 (no baseline) | ok | Cold outlier: the first scenario after the API image was rebuilt. Record removed so it is not a baseline; see the reruns above |
+| 2026-12-05 | 85c8d18 | localities | smoke @ local | postgres | p95 13 (no baseline) | ok | Most likely a cold API: the first scenario after the API image was rebuilt. Record removed so it is not a baseline (`perf/README.md` rule); see the reruns above |
 | 2026-11-29 | b19d607 | categories | smoke @ local | postgres | p95 9.4 (no baseline) | ok | ST-003 first local baseline |
 | 2026-11-29 | b19d607 | localities | smoke @ local | postgres | p95 8.6 (no baseline) | ok | ST-003 first local baseline |

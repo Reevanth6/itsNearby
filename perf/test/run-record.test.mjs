@@ -43,6 +43,18 @@ describe("latencyByQueryKind", () => {
   it("ignores submetrics that are not tagged with a query kind", () => {
     assert.deepEqual(Object.keys(latencyByQueryKind(k6Summary())), ["en", "kn"]);
   });
+
+  it("lists the kinds in order, whatever order k6 wrote them in", () => {
+    const summary = k6Summary();
+    const { "http_req_duration{kind:en}": english, ...otherMetrics } = summary.metrics;
+    summary.metrics = {
+      "http_req_duration{kind:typo}": english,
+      ...otherMetrics,
+      "http_req_duration{kind:en}": english,
+    };
+
+    assert.deepEqual(Object.keys(latencyByQueryKind(summary)), ["en", "kn", "typo"]);
+  });
 });
 
 describe("recordFileName", () => {
