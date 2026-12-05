@@ -7,7 +7,7 @@ This harness load-tests the API with [k6](https://k6.io/) and keeps a history of
 Requires Docker Desktop (running) and Node 24+. k6 runs from the pinned `grafana/k6:2.4.0` image, so there's nothing to install.
 
 ```bash
-bash perf/run.sh localities categories                  # smoke profile: 5 VUs × 1 min each
+bash perf/run.sh localities categories category-search  # smoke profile: 5 VUs × 1 min each
 bash perf/run.sh localities --profile baseline          # nightly shape: 50 req/s for 10 min
 bash perf/run.sh localities --note "new trigram index"  # the note goes into TRENDS.md
 ```
@@ -44,7 +44,9 @@ Runs are comparable only if all of these match:
 - profile;
 - environment (`PERF_ENVIRONMENT`: `local` by default, `ci-github` in CI);
 - search engine;
-- dataset size band (order of magnitude of `searchDocuments`).
+- dataset size: every table `run.sh` counts (`searchDocuments`, `offers`, `categories`, `localities`) in the same order-of-magnitude band. A table an older record didn't count is taken as empty.
+
+So a seed that changes a table's order of magnitude starts a new series in every scenario. ST-023 did this: the launch catalog took `categories` from 9 to 379.
 
 The first run in a series has no baseline and is checked against the NFR targets only.
 
@@ -53,7 +55,8 @@ The first run in a series has no baseline and is checked against the NFR targets
 | Scenario | Endpoint | Query mix | Target |
 |---|---|---|---|
 | `localities` | `GET /v1/localities?q=` (API-20.7) | English, Kannada script, typos | p95 ≤ 300 ms |
-| `categories` | `GET /v1/categories?lang=` (API-20.6) | `en`, `kn` | p95 ≤ 300 ms |
+| `categories` | `GET /v1/categories?lang=` (API-20.6): every root category | `en`, `kn` | p95 ≤ 300 ms |
+| `category-search` | `GET /v1/categories?q=` (API-20.6, SCR-MC-12) over the launch catalog (ST-023) | English, Kannada script, transliterated, typos (trigram path) | p95 ≤ 300 ms |
 
 Each request is tagged with its query kind, so the record has a p95 for each kind (`byQueryKind`).
 

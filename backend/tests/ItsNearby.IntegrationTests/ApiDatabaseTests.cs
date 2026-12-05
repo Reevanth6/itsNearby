@@ -2,6 +2,7 @@ extern alias api;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Dapper;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using ApiEntryPoint = api::Program;
@@ -12,7 +13,8 @@ namespace ItsNearby.IntegrationTests;
 public sealed class ApiDatabaseTests(PostgresFixture database)
 {
     private const string PlumbingId = "0193b000-0000-7000-8000-000000000011";
-    private const string HomeServicesId = "0193b000-0000-7000-8000-000000000001";
+    private const string DanceId = "0193b000-0000-7000-8000-000000005001";
+    private const string BharatanatyamId = "0193b000-0000-7000-8000-000000005002";
 
     [Fact]
     public async Task Readiness_reports_ready_with_the_applied_migration_count()
@@ -44,19 +46,30 @@ public sealed class ApiDatabaseTests(PostgresFixture database)
     }
 
     [Fact]
-    public async Task Top_level_categories_are_listed_in_sort_order_with_icons()
+    public async Task Top_level_categories_are_listed_in_catalog_order_with_icons()
     {
-        // API-20.6
-        await using var factory = CreateFactory();
+        // API-20.6. The catalog (ST-023) has no icons yet, so Plumbing gets one for this test.
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await SetIconKeyAsync(connection, PlumbingId, "tap");
+        try
+        {
+            await using var factory = CreateFactory();
 
-        var items = await GetItemsAsync(factory, "/v1/categories");
+            var items = await GetItemsAsync(factory, "/v1/categories");
 
-        Assert.Equal(["home-services", "electrical-hardware", "appliance-repair", "everyday-retail"],
-            items.Select(item => item.GetProperty("slug").GetString()).Take(4));
-        var homeServices = items.First();
-        Assert.Equal("Home services", homeServices.GetProperty("name").GetString());
-        Assert.True(homeServices.GetProperty("hasChildren").GetBoolean());
-        Assert.Equal("/icons/home.svg", homeServices.GetProperty("iconUrl").GetString());
+            // Roots of every cluster, in cluster order: 08 §3.1 home services first, 3.25 finance last.
+            Assert.Equal(["plumbing", "electrician", "carpentry"],
+                items.Select(item => item.GetProperty("slug").GetString()).Take(3));
+            Assert.Equal("gold-loan", items[^1].GetProperty("slug").GetString());
+            var plumbing = items.First();
+            Assert.Equal("Plumbing", plumbing.GetProperty("name").GetString());
+            Assert.False(plumbing.GetProperty("hasChildren").GetBoolean());
+            Assert.Equal("/icons/tap.svg", plumbing.GetProperty("iconUrl").GetString());
+        }
+        finally
+        {
+            await SetIconKeyAsync(connection, PlumbingId, null);
+        }
     }
 
     [Fact]
@@ -65,12 +78,14 @@ public sealed class ApiDatabaseTests(PostgresFixture database)
         // API-20.6 with lang=kn
         await using var factory = CreateFactory();
 
-        var items = await GetItemsAsync(factory, $"/v1/categories?parentId={HomeServicesId}&lang=kn");
+        var items = await GetItemsAsync(factory, $"/v1/categories?parentId={DanceId}&lang=kn");
 
-        var plumbing = items.Single(item => item.GetProperty("id").GetString() == PlumbingId);
-        Assert.Equal("ಕೊಳಾಯಿ", plumbing.GetProperty("name").GetString());
-        Assert.False(plumbing.GetProperty("hasChildren").GetBoolean());
-        Assert.Equal(JsonValueKind.Null, plumbing.GetProperty("iconUrl").ValueKind);
+        Assert.Equal(11, items.Count); // the dance forms of 08 §3.5
+        var bharatanatyam = items.First();
+        Assert.Equal(BharatanatyamId, bharatanatyam.GetProperty("id").GetString());
+        Assert.Equal("ಭರತನಾಟ್ಯ", bharatanatyam.GetProperty("name").GetString());
+        Assert.False(bharatanatyam.GetProperty("hasChildren").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, bharatanatyam.GetProperty("iconUrl").ValueKind);
     }
 
     [Theory]
@@ -111,6 +126,10 @@ public sealed class ApiDatabaseTests(PostgresFixture database)
 
     private DatabaseApiFactory CreateFactory(IDictionary<string, string?>? settings = null) =>
         new(database.ConnectionString, settings);
+
+    private static Task SetIconKeyAsync(System.Data.Common.DbConnection connection, string id, string? iconKey) =>
+        connection.ExecuteAsync("UPDATE taxonomy.categories SET icon_key = @iconKey WHERE id = @id::uuid",
+            new { id, iconKey });
 
     private static async Task<List<JsonElement>> GetItemsAsync(DatabaseApiFactory factory, string path)
     {

@@ -83,8 +83,17 @@ start a task; update it before you finish one.
   columns one-dimensional. A local database that ran 0013 from commit `4bafc76` keeps the old, unnamed checks.
   Recreate it as above.
 
-**`/health/ready` counts applied migrations** (14 since 0014, ST-022; 0014 is on `main` and frozen since PR #23). A lower number means the API didn't apply the newest
-files; check that it found the `migrations` folder (`Database:MigrationsPath`).
+**`/health/ready` counts applied migrations** (15 since 0015, ST-023; 0014 is on `main` and frozen since PR #23).
+A lower number means the API didn't apply the newest files; check that it found the `migrations` folder
+(`Database:MigrationsPath`).
+
+**Migration 0015 seeds the launch catalog** (ST-023, DEC-012; on the `st-023-catalog-seed` branch until merged)
+- It is a new file, so an existing local database needs nothing special: the API applies it on its next start.
+- While the branch is open, 0015 may still change. If you ran an earlier version of it, recreate the local database
+  as above.
+- It stages the catalog in temporary tables (`ON COMMIT DROP`) and a `pg_temp` function, so it relies on the
+  migrator running each file in one transaction (`SqlMigrator`). Running it by hand in psql needs `-1`
+  (single transaction), or the staging tables vanish after their `CREATE`.
 
 ## 3. Testing and coverage
 
@@ -168,10 +177,35 @@ files; check that it found the `migrations` folder (`Database:MigrationsPath`).
 
 **Categories are reached through their cluster** (ST-022, DEC-011)
 - The All-categories screens (web `/{locale}/categories`, Android) start from the clusters. A root category with no
-  cluster appears only in a search within categories. Every seeded category has a cluster; ST-023 must keep it so.
+  cluster appears only in a search within categories. Every catalog category has a cluster (ST-023 tests it); keep
+  it so when adding categories.
+- `GET /v1/categories` with no parameter lists **every** root category of every cluster (263 since ST-023), in
+  catalog order. Clients go through `cluster=` instead.
 - Choosing a category without sub-categories opens `/{locale}/search?categoryId=…` on the web, which the search
   shell ignores until ST-035; Android shows "Search results are coming soon." The home shortcuts come from
   `taxonomy.clusters.home_shortcut_rank` (migration 0014): change them there, not in code.
+
+**The launch catalog's conventions** (ST-023, DEC-012)
+- Ids are `0193b000-0000-7000-8000-<number, 12 digits>`. A number is the 08 §3 section × 1000 + a running number
+  (Bharatanatyam is 5002, so `…000000005002`); the five categories 0004 seeded keep 11, 12, 21, 31 and 41. Alias,
+  profile, attribute and freshness ids use their own prefixes (see 0015). `LaunchCatalogTests.IdOf` builds them.
+- `sort_order` is the catalog position: a root is its cluster's sort order × 1000 + its position, a sub-category its
+  parent's × 100 + its position. Search breaks ties by sort order, so a category added later (admin or migration)
+  needs a value in that scheme, or it jumps ahead of the catalog (a sub-category numbered 1 beats every root).
+- The four old roots (`…0001`–`…0004`) are inactive, not deleted: their ids answer 404.
+- Most categories have no profile row of their own: they inherit from their parent, then (restriction only) their
+  cluster, then the default (DEC-010 §2). Read the effective profile with `GET /v1/categories/{id}`, not the table.
+- Attributes have no display order: the API returns them in key order (`colour, fabric, occasion, origin, weave`).
+  The provider forms (Epic 5/6) may want a `position` column. Enum values are codes with no EN/KN labels yet.
+- Freshness rows exist only on the 16 grocery product categories (stock) and the 13 class groups (price).
+  Sub-categories inherit from their parent (01 §5.4), which the freshness code (CAT-06/07, not built yet) must
+  implement; the global rows of 0004 are the fallback.
+- Some 08 §5 rules are not profile fields and must be enforced where the feature is built: the "Not a government
+  office" label (Q13), rejecting outcome claims (Q10), pre-moderating spa photos (Q8), R0 agencies only for care
+  and domestic help and home tutors (Q6), "Licence verified" for pre-schools (Q7), and keeping lawyers out of the
+  coverage bonus and "Nearby" highlights (Q4).
+- The API matches on `category_aliases.alias`, normalised when the snapshot loads. `normalized_alias` is only
+  `lower(alias)` here, and `weight` and `locale` are unused (the search-relevance review of `TextMatch`, ST-020).
 
 **Web builds need `NEXT_PUBLIC_API_BASE_URL`** (ST-013)
 - Without it the browser calls `http://localhost:5080`. Every build outside local development must set it (ST-084).
@@ -182,8 +216,6 @@ Remove a story's section once its items are done.
 
 ### ST-022 home shortcuts and All categories (PR #23 merged 2026-12-05, IN_TEST)
 
-- `TaxonomyApiTests.Home_shortcuts_are_the_ranked_clusters_that_have_categories` expects today's four seeded
-  clusters; ST-023 must update it when the catalog is seeded.
 - API-90.10 (admin edits shortcuts): `ux_clusters_home_shortcut_rank` is not deferrable, so a reorder clears the
   ranks and sets them again in one transaction (a swap fails with 23505 otherwise), checks `clusters.version`
   (`If-Match`), writes the audit entry in the same transaction (ARC-05) and drops the local snapshot (DEC-010 §4).
@@ -200,6 +232,13 @@ Remove a story's section once its items are done.
   ux-localization to test Kannada and transliteration keyboards.
 - `validation_failed` problems with `errors[]` (FluentValidation pipeline, 03 §1.4 step 9), and devops /
   security-privacy to keep `BadHttpRequestException` messages out of traces when OpenTelemetry arrives.
+
+### ST-023 launch catalog (branch `st-023-catalog-seed`, IN_PROGRESS)
+
+- The Kannada names and aliases are drafts: a native speaker reviews them before launch (NFR-11, DEC-010 §1).
+- Product owner to confirm DEC-012: the category / sub-category split, the merged items, and how each 08 §5 rule
+  became a profile.
+- No category has an icon (`icon_key` is NULL everywhere; there are no icon assets yet).
 
 ### ST-020 taxonomy APIs (PR #21 merged 2026-12-04, IN_TEST)
 

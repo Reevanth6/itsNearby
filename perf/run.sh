@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs k6 scenarios against the local compose stack and records each run in perf/history (ST-003).
 # Usage: perf/run.sh <scenario>... [--profile smoke|baseline] [--note "text"]
-#   scenarios: localities, categories (search, suggestions, branch_profile arrive with ST-032/033/040)
+#   scenarios: localities, categories, category-search (search, suggestions, branch_profile arrive with
+#   ST-032/033/040)
 # Env: PERF_ENVIRONMENT (default "local"; CI sets "ci-github") names the machine profile, since only
 #      runs on the same environment are compared.
 set -euo pipefail

@@ -3,13 +3,14 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   baselineRuns,
-  datasetSizeBand,
   evaluateRun,
   formatPercent,
+  haveSameSizeDatasets,
   isBaselineCandidate,
   isComparable,
   median,
   p95TargetFor,
+  sizeBand,
   trendsRow,
   Verdict,
 } from "../lib/gate.mjs";
@@ -22,13 +23,42 @@ describe("median", () => {
     assert.equal(median([400, 100, 300, 200]), 250));
 });
 
-describe("datasetSizeBand", () => {
-  it("puts an empty dataset in band 0", () =>
-    assert.equal(datasetSizeBand({ searchDocuments: 0 }), 0));
+describe("sizeBand", () => {
+  it("puts an empty table in band 0", () => assert.equal(sizeBand(0), 0));
   it("bands by order of magnitude", () => {
-    assert.equal(datasetSizeBand({ searchDocuments: 20_000 }), 5);
-    assert.equal(datasetSizeBand({ searchDocuments: 99_999 }), 5);
-    assert.equal(datasetSizeBand({ searchDocuments: 20_000_000 }), 8);
+    assert.equal(sizeBand(20_000), 5);
+    assert.equal(sizeBand(99_999), 5);
+    assert.equal(sizeBand(20_000_000), 8);
+  });
+});
+
+describe("haveSameSizeDatasets", () => {
+  it("accepts datasets whose every table is in the same band", () =>
+    assert.equal(
+      haveSameSizeDatasets(
+        { searchDocuments: 0, categories: 379, localities: 7 },
+        { searchDocuments: 0, categories: 412, localities: 9 },
+      ),
+      true,
+    ));
+  it("rejects datasets where any one table is in another band (ST-023: 9 to 379 categories)", () =>
+    assert.equal(
+      haveSameSizeDatasets(
+        { searchDocuments: 0, categories: 379 },
+        { searchDocuments: 0, categories: 9 },
+      ),
+      false,
+    ));
+  it("takes a table missing from either record as empty", () => {
+    assert.equal(
+      haveSameSizeDatasets({ searchDocuments: 0 }, { searchDocuments: 0, offers: 0 }),
+      true,
+    );
+    assert.equal(
+      haveSameSizeDatasets({ searchDocuments: 0, offers: 0 }, { searchDocuments: 0 }),
+      true,
+    );
+    assert.equal(haveSameSizeDatasets({ searchDocuments: 0 }, { categories: 379 }), false);
   });
 });
 
