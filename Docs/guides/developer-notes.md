@@ -144,7 +144,12 @@ A lower number means the API didn't apply the newest files; check that it found 
 - Since ST-021, `perf/run.sh` runs each scenario for 15 s with 2 VUs (`PERF_PROFILE=warmup`, no summary, no
   thresholds, nothing recorded) before measuring it. Before that, the first scenario after `compose up --build`
   measured cold (`localities` p95 13 ms on 85c8d18, then 9–10 ms warm), and the rule was to discard it.
-- A failing warm-up only prints a warning: the measured run finds and reports the same failure.
+- A warm-up that can't run (a bad k6 flag, script or config error, a missing image or network) fails the scenario
+  without measuring it: measuring would be the cold run the warm-up prevents. Its thresholds are off, so HTTP
+  errors alone never fail it; the measured run reports those.
+- From 2c54360 to 2e43bef the warm-up passed `--no-summary`, which `grafana/k6:2.4.0` rejects, so every warm-up
+  failed at once and the runs measured cold. Only 916b94c's runs were affected; its `localities` run was the first
+  after an image rebuild (see TRENDS.md).
 - A record is named `<date>_<sha>.json`, so a second run of one scenario on the same commit and day overwrites the
   first, while `TRENDS.md` keeps both rows. A record also doesn't say which runs its verdict was judged against.
   Follow-ups in ST-034: the time in the name; the baseline median and shas in each record.

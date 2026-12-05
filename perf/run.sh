@@ -80,12 +80,15 @@ chmod a+rwx "$repo_root/perf/out"
 failed_scenarios=()
 for scenario in "${scenarios[@]}"; do
   echo "== $scenario ($profile @ $perf_environment, dataset $dataset)"
-  # Warm-up: the same requests for 15 s, unrecorded (no summary, no thresholds). With thresholds off, k6 fails only
-  # when it can't run at all (a bad flag or script); measuring then would be the cold run the warm-up prevents.
-  if ! MSYS_NO_PATHCONV=1 docker run --rm --network "$compose_network" -v "$host_perf_directory:/perf" \
+  # Warm-up: the same requests under the `warmup` profile (perf/k6/lib/profiles.js), unrecorded (no summary, no
+  # thresholds). With thresholds off, k6 fails only when it can't run at all (a bad flag, script or config, or a
+  # Docker error); measuring then would be the cold run the warm-up prevents.
+  warmup_exit_code=0
+  MSYS_NO_PATHCONV=1 docker run --rm --network "$compose_network" -v "$host_perf_directory:/perf" \
     -e BASE_URL="$api_base_url_in_network" -e PERF_PROFILE=warmup \
-    "$k6_image" run --quiet --summary-mode=disabled --no-thresholds "/perf/k6/$scenario.js"; then
-    echo "Warm-up of $scenario failed; not measuring it." >&2
+    "$k6_image" run --quiet --summary-mode=disabled --no-thresholds "/perf/k6/$scenario.js" || warmup_exit_code=$?
+  if [[ "$warmup_exit_code" -ne 0 ]]; then
+    echo "Warm-up of $scenario failed (exit $warmup_exit_code); not measuring it." >&2
     failed_scenarios+=("$scenario")
     continue
   fi
