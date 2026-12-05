@@ -269,12 +269,19 @@ Remove a story's section once its items are done.
   `web/src/app/[locale]/categories/page.test.tsx`, `web/src/lib/api.test.ts`,
   `mobile/test/features/category_browsing_test.dart`. They mock the API, so they pass; update them when those
   files are next touched.
-- `GET /v1/categories` with no parameter returns all 263 roots unpaged. No client calls it (they use `cluster=`),
-  but a cursor or a limit is needed before one does.
+- `GET /v1/categories` with no parameter returns all 263 roots unpaged (48 KB). No client calls it (they use
+  `cluster=`), but a cursor or a limit is needed before one does.
 - The perf gate now compares runs only when every dataset table is in the same size band, so ST-021's gazetteer
   (a bigger `localities` table) starts new series for every scenario.
-- devops: a metric for the snapshot's load duration (the catalog is ~10× the 0004 seed); see the perf baseline in
-  `perf/history/TRENDS.md` and the backlog ST-023 row.
+- devops: a metric for the snapshot's load duration. Measured on 85c8d18 (local, 2026-12-05): the first category
+  request after an API restart takes 354–415 ms with the pipeline already warm (about 13 ms after that); the SQL
+  is 10–19 ms in psql, the rest is first-call JIT, Npgsql type loading and Dapper's mappers. A TTL reload costs the
+  request that triggers it 58–82 ms (the load batch 10–20 ms); the others get the previous snapshot. So the cost
+  falls on the first request of each new replica: a warm-up call before it takes traffic would hide it.
+- devops: the API logs every SQL command at Information (`Npgsql.Command[2001]`, "Command execution completed"),
+  since `Logging:LogLevel:Default` is Information and nothing quiets Npgsql. That is one log line per query in
+  production and during perf runs. Set `"Npgsql": "Warning"` in `appsettings.json` (and re-baseline perf), or keep
+  it deliberately for slow-query diagnosis. Pre-existing since ST-003, found while measuring ST-023.
 
 ### ST-020 taxonomy APIs (PR #21 merged 2026-12-04, IN_TEST)
 
@@ -285,4 +292,5 @@ Remove a story's section once its items are done.
     module doesn't have; say "a cancellation from inside the load, not from the caller's token".
 - Other roles' follow-ups are in the ST-020 backlog row: devops reload metrics and alert, the search-relevance
   review of `TextMatch`, a `Taxonomy.Contracts` read interface before the first module needs effective profiles,
-  API-90.10 write validation, ST-084 Cloudflare rules, ST-021 locality search, the ST-023 perf baseline.
+  API-90.10 write validation, ST-084 Cloudflare rules, ST-021 locality search. (The ST-023 perf baseline is
+  recorded: see the ST-023 backlog row.)
