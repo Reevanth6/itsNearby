@@ -312,8 +312,9 @@ Remove a story's section once its items are done.
   - `JobRunner.RunAsync` opens a pooled connection and transaction before calling the handler, so the DB-IP
     download holds a connection for up to 240 s (no server-side transaction: Npgsql sends `BEGIN` with the first
     command). Revisit with lease renewal (ARC-04.6).
-  - A lookup that raced a reload check may check again once (same file, no reload). Re-reading the due time inside
-    the gate would stop it, but no test can force that race, so the comment says so instead.
+  - A lookup that raced a reload check may check again once: usually it finds the same file; at worst it loads a
+    newer one a little early. Re-reading the due time inside the gate would stop it, but no test can force that
+    race, so the comment says so instead.
 
 ### ST-022 home shortcuts and All categories (PR #23 merged 2026-12-05, IN_TEST)
 

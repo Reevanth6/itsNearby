@@ -321,8 +321,8 @@ public sealed class IpGeolocationTests : IDisposable
     public async Task Two_refreshes_at_once_leave_one_whole_file()
     {
         // CS-46, CS-48: an expired lease lets a second worker run the same job. Both download (the server answers
-        // only once both have asked). Where the file system can refuse a move atomically the second to finish is
-        // dropped; elsewhere both may rename. Either way the month's file is one whole, checked file.
+        // only once both have asked). On Windows the move refuses atomically, so the second to finish is dropped; on
+        // Linux both may rename. Either way the month's file is one whole, checked file.
         var server = new StubServer(HttpStatusCode.OK, Gzipped(Database(CityDatabaseType, "Bengaluru")),
             requestsBeforeAnswering: 2);
         var first = RefresherFor(server, _directory);
@@ -332,7 +332,6 @@ public sealed class IpGeolocationTests : IDisposable
             Task.Run(() => second.RefreshAsync(CancellationToken.None)));
 
         Assert.Contains(true, downloads);
-        // Windows refuses a move onto an existing file atomically, so there the refresher's "don't overwrite" shows.
         if (OperatingSystem.IsWindows()) Assert.Equal([false, true], downloads.Order());
         Assert.Equal(2, server.RequestedUrls.Count);
         Assert.Equal(["dbip-city-lite-2026-12.mmdb"], FileNames());
