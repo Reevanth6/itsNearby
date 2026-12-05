@@ -24,14 +24,16 @@ function latencyFrom(values) {
 /**
  * p95 per query kind, from submetrics tagged `kind` (a script must set a threshold on each), in kind
  * order: k6 lists metrics in no fixed order, and a stable order keeps reruns' diffs to the numbers.
+ * Kinds compare by code unit, not by the host's collation, so every machine writes the same order.
  */
 export function latencyByQueryKind(summary) {
-  const byQueryKind = [];
+  const byQueryKind = {};
   for (const [metricName, metric] of Object.entries(summary.metrics)) {
     const match = queryKindSubmetricPattern.exec(metricName);
-    if (match) byQueryKind.push([match[1], { p95: roundToTenth(metric.values["p(95)"]) }]);
+    if (match) byQueryKind[match[1]] = { p95: roundToTenth(metric.values["p(95)"]) };
   }
-  return Object.fromEntries(byQueryKind.sort(([first], [second]) => first.localeCompare(second)));
+  const kindOrder = ([firstKind], [secondKind]) => (firstKind < secondKind ? -1 : 1);
+  return Object.fromEntries(Object.entries(byQueryKind).sort(kindOrder));
 }
 
 /**

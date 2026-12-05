@@ -49,11 +49,12 @@ describe("latencyByQueryKind", () => {
     const { "http_req_duration{kind:en}": english, ...otherMetrics } = summary.metrics;
     summary.metrics = {
       "http_req_duration{kind:typo}": english,
+      "http_req_duration{kind:kn_typo}": english,
       ...otherMetrics,
       "http_req_duration{kind:en}": english,
     };
 
-    assert.deepEqual(Object.keys(latencyByQueryKind(summary)), ["en", "kn", "typo"]);
+    assert.deepEqual(Object.keys(latencyByQueryKind(summary)), ["en", "kn", "kn_typo", "typo"]);
   });
 });
 

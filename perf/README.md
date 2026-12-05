@@ -25,10 +25,10 @@ It exits non-zero when any scenario fails.
 2. Run perf. The sha is now clean.
 3. Commit `perf/history` as a follow-up commit on the same PR.
 
-4. A committed record may be removed only when the environment was at fault (a cold API after an image rebuild, a
-   loaded host), only when it is slower than its reruns on the same code, and only before the PR merges. Keep its
-   `TRENDS.md` row and give the reason there. Removing a fast run would loosen the gate, which is what the
-   failed-run and `-dirty` exclusions below prevent.
+**Removing a committed record:** only when the environment was at fault (a cold API after an image rebuild, a
+loaded host), only when the record is slower than its reruns on the same code, and only before the PR merges. Keep
+its `TRENDS.md` row and give the reason there. Removing a fast run would loosen the gate, which is what the
+failed-run and `-dirty` exclusions below prevent.
 
 A run gets a `-dirty` sha when `backend/`, `infra/` or `perf/` has uncommitted changes. That covers scripts, `gate.json` and gate code, but not `perf/history`, `perf/out` or docs. A `-dirty` run is never mistaken for a commit's result, and it never joins a baseline. Failed runs never join a baseline either. Otherwise re-running a regression over a few days would pull the median up until the gate passed.
 
