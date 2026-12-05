@@ -16,6 +16,11 @@ public sealed class LaunchCatalogTests(PostgresFixture database)
     private const int Plumbing = 11, Electrician = 12, Fans = 21, AcRepair = 31, Kirana = 41;
     private const int Dance = 5001, Bharatanatyam = 5002, HomeTutors = 5048, SilkSarees = 6002, SareeDraping = 6005;
 
+    /// <summary>The four roots 0004 seeded, which were clusters (DEC-010 §1, DEC-012 §3).</summary>
+    private static readonly int[] OldRoots = [1, 2, 3, 4];
+
+    public static TheoryData<int> OldRootNumbers => new(OldRoots);
+
     [Fact]
     public async Task Every_active_category_has_english_and_kannada_names_under_its_roots_cluster()
     {
@@ -60,10 +65,7 @@ public sealed class LaunchCatalogTests(PostgresFixture database)
     }
 
     [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(3)]
-    [InlineData(4)]
+    [MemberData(nameof(OldRootNumbers))]
     public async Task The_old_cluster_like_roots_are_hidden(int number)
     {
         await using var factory = CreateFactory();
@@ -78,7 +80,7 @@ public sealed class LaunchCatalogTests(PostgresFixture database)
     {
         // DEC-012 §3: their 0013 build defaults go, so reactivating one would not bring an outdated profile back.
         await using var connection = await database.DataSource.OpenConnectionAsync();
-        Guid[] oldRoots = [.. new[] { 1, 2, 3, 4 }.Select(number => Guid.Parse(IdOf(number)))];
+        Guid[] oldRoots = [.. OldRoots.Select(number => Guid.Parse(IdOf(number)))];
 
         var profileRows = await connection.ExecuteScalarAsync<long>(
             "SELECT count(*) FROM taxonomy.category_profiles WHERE category_id = ANY (@oldRoots)", new { oldRoots });

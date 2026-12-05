@@ -200,9 +200,8 @@ A lower number means the API didn't apply the newest files; check that it found 
   needs a value in that scheme, or it jumps ahead of the catalog (a sub-category numbered 1 beats every root).
   0015 stops on more than 999 roots in a cluster, 99 sub-categories under a parent, or a third level (the encoding
   is built for two; a fourth would overflow `int`). Before API-90.10 lets the admin move or add categories, or a
-  third level is needed, change the
-  snapshot to order by cluster, then by position at each level, and make `sort_order` a position within the
-  parent again (DEC-012 §4).
+  third level is needed, change the snapshot to order by cluster, then by position at each level, and make
+  `sort_order` a position within the parent again (DEC-012 §4).
 - The four old roots (`…0001`–`…0004`) are inactive, not deleted: their ids answer 404. 0015 deletes their 0013
   profile rows.
 - Most categories have no profile row of their own: they inherit from their parent, then (restriction only) their
@@ -263,7 +262,9 @@ Remove a story's section once its items are done.
   run the same file, and the second fails on `schema_migrations`. Run migrations as one deploy step, or take
   `pg_advisory_xact_lock` in the migrator (CS-46).
 - No category has an icon (`icon_key` is NULL everywhere; there are no icon assets yet).
-- Client test fixtures still model the old roots ("Home services" as a root category):
+- Test helpers still overlap: `AuthTestHost.ReadJsonAsync` and `ApiDatabaseTests.ReadJsonAsync` read a body as
+  JSON, and `AuthTestHost.ErrorCodeOf` repeats `JsonResponses.CodeOfAsync` (without the `Async` suffix, CS-04).
+  Fold them into `JsonResponses` when those tests are next touched.- Client test fixtures still model the old roots ("Home services" as a root category):
   `web/src/app/[locale]/categories/page.test.tsx`, `web/src/lib/api.test.ts`,
   `mobile/test/features/category_browsing_test.dart`. They mock the API, so they pass; update them when those
   files are next touched.
