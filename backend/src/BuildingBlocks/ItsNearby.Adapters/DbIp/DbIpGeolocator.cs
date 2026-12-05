@@ -10,10 +10,10 @@ namespace ItsNearby.Adapters.DbIp;
 /// <see cref="DbIpOptions.DatabaseDirectory"/>. The file is memory-mapped, so it costs address space, not heap, and
 /// replicas on one host share its pages. About every <see cref="DbIpOptions.ReloadCheckMinutes"/>, one lookup checks
 /// for a newer file and swaps it in while the others keep answering from the current one, so API instances may answer
-/// from different months' files for up to that long. (A lookup that raced a check may repeat it; it finds the same
-/// file and changes nothing.) Until the worker's first download there is no file, and every
-/// address is unknown (also for lookups that arrive while the first file is opened). Neither the address nor the
-/// answer is logged.
+/// from different months' files for up to that long. (A lookup that raced a check may repeat it; it usually finds the
+/// same file, and at worst loads a newer one a little early.) Until the worker's first download there is no file, and
+/// every address is unknown (also for lookups that arrive while the first file is opened). Neither the address nor
+/// the answer is logged.
 /// </summary>
 public sealed class DbIpGeolocator(DbIpOptions options, IClock clock, ILogger<DbIpGeolocator> logger)
     : IIpGeolocator, IDisposable

@@ -95,9 +95,10 @@ public sealed class DbIpDatabaseRefresher(IHttpClientFactory httpClientFactory, 
     }
 
     /// <summary>
-    /// Asks not to overwrite. Where the file system refuses atomically, a second attempt to finish is dropped;
-    /// elsewhere .NET checks, then renames, and both may succeed. Both files passed the check, so either way the
-    /// month's file is one whole, checked file.
+    /// Asks not to overwrite. Windows refuses atomically, so a second attempt to finish is dropped; on Linux .NET may
+    /// check, then call rename(2), and both may succeed. rename(2) replaces atomically because the partial file is in
+    /// the same directory (never move it elsewhere: across file systems a move is a copy). Both files passed the
+    /// check, so either way the month's file is one whole, checked file.
     /// </summary>
     private bool MoveIntoPlace(string partialFile, string file)
     {

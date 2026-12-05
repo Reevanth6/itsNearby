@@ -332,6 +332,8 @@ public sealed class IpGeolocationTests : IDisposable
             Task.Run(() => second.RefreshAsync(CancellationToken.None)));
 
         Assert.Contains(true, downloads);
+        // Windows refuses a move onto an existing file atomically, so there the refresher's "don't overwrite" shows.
+        if (OperatingSystem.IsWindows()) Assert.Equal([false, true], downloads.Order());
         Assert.Equal(2, server.RequestedUrls.Count);
         Assert.Equal(["dbip-city-lite-2026-12.mmdb"], FileNames());
         using var geolocator = GeolocatorFor(_directory);
