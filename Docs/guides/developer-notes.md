@@ -179,8 +179,15 @@ A lower number means the API didn't apply the newest files; check that it found 
 - **Production refuses the fake** (ARC-06.3), so every deployed environment needs `Provider = DbIp` and a
   `DatabaseDirectory` the API and the worker share (ST-084). Until the first file is downloaded the API answers
   `{ locality: null }`; it does not fail.
-- The API memory-maps the file. On Windows a mapped file can't be deleted, but the job only deletes the third
-  newest file, which the API stopped using at its previous reload; on Linux deletion is always allowed.
+- The API memory-maps the file (about 130 MB of file-backed memory per instance; size containers for it). On
+  Windows a mapped file can't be deleted, but the job only deletes the third newest file, which the API stopped
+  using at its previous reload; on Linux deletion is always allowed.
+- The download has one deadline, `DownloadTimeoutSeconds` (240 s), for headers, body and check. The job runner
+  leases a job for 5 minutes and doesn't renew it yet (ARC-04.6), so the worker refuses to start with a timeout
+  over 240 s. Raise it only together with lease renewal.
+- Each attempt downloads into its own `….mmdb.<guid>.download` file and never overwrites the month's file; the job
+  deletes `.download` files older than a day (left by a crash). An unusable newest file (damaged, empty,
+  unreadable) is logged as a warning and the API keeps the file it has.
 - The web home and category pages add Next's own `revalidate` (300 s) on top, so after a taxonomy edit the web can
   be stale for up to about 15 minutes in the worst case: snapshot TTL + browser/CDN max-age + Next revalidate
   (architect review ST-022).
@@ -281,6 +288,18 @@ Remove a story's section once its items are done.
   the job's retry and the daily schedule cover failures meanwhile.
 - No locality has a polygon (OSM's place areas are few and rough), so reverse geocoding answers with the nearest
   centroid; the polygon-first path is tested with a temporary row. Admin locality management (LOC-01.5) is later.
+- **Product owner, open:** DB-IP Lite is city-level, so nearly every Bengaluru visitor's approximate area is the
+  suburb nearest the city point, Richmond Town. Keep "Approximate area: Richmond Town", or show the LOC-01.3
+  banner when the IP answer is only city-level? (DEC-014 follow-ups.) ST-024 needs the answer.
+- security-privacy: sign off LOC-01.7 (the IP and its point are neither stored nor logged); check that edge and
+  load-balancer access logs don't keep reverse geocoding's `lat`/`lon` query string (LOC-01.4); add ODbL (OSM)
+  and CC BY 4.0 (DB-IP) to 05 §1.
+- search-relevance to review the locality ranking (DEC-014 §5). Locality search reads every row (the ranking
+  can't use the trigram index): fine at 1,632 rows, to revisit with more cities (ADR-14).
+- Before Production: check the adapter once against a real DB-IP Lite file (staging, after the first download);
+  the tests use a generated MMDB. ST-084 lets only the worker reach `download.db-ip.com`.
+- Unfixed review nit (optional, author's choice): `LocationEndpoints.ReverseGeocodeAsync` takes 5 parameters; an
+  `[AsParameters]` record for `lat`, `lon` and `lang` would bring it to 3 (CS-13).
 
 ### ST-022 home shortcuts and All categories (PR #23 merged 2026-12-05, IN_TEST)
 

@@ -31,7 +31,8 @@ public sealed class LocalityDirectory(IDbConnectionFactory database, TaxonomyOpt
                CASE WHEN @lang = 'kn' AND area.name_kn IS NOT NULL THEN area.name_kn ELSE area.name_en END AS area
         FROM (
           -- IS TRUE: a missing Kannada name makes the comparison NULL, which would sort first.
-          SELECT locality.*,
+          SELECT locality.id, locality.name_en, locality.name_kn, locality.aliases, locality.centroid,
+                 locality.area_id, locality.kind, locality.is_priority_neighborhood,
                  (lower(locality.name_en) = lower(@q) OR locality.name_kn = @q
                    OR EXISTS (SELECT 1 FROM unnest(locality.aliases) alias WHERE lower(alias) = lower(@q))) IS TRUE
                    AS is_exact,
@@ -57,24 +58,33 @@ public sealed class LocalityDirectory(IDbConnectionFactory database, TaxonomyOpt
 
     // ADR-13: a locality whose polygon covers the point wins; the gazetteer has centroids only so far (DEC-014),
     // so in practice it is the nearest centroid. Outside the service region there is no locality (LOC-01.6).
+    // Two steps, so each uses its GiST index: the polygon check (gx_localities_boundary), then the
+    // nearest-neighbour search (gx_localities_centroid). Sorting by both at once read every row.
     private const string NearestSql = """
-        WITH origin AS (SELECT ST_SetSRID(ST_MakePoint(@lon, @lat), 4326)::geography AS point)
-        SELECT region.code IS NOT NULL AS isInServiceRegion, nearest.id, nearest.name, nearest.lat, nearest.lon,
-               nearest.area
-        FROM origin
-        LEFT JOIN taxonomy.service_regions region
-          ON region.code = @region AND ST_Covers(region.boundary, origin.point)
-        LEFT JOIN LATERAL (
-          SELECT l.id,
-                 CASE WHEN @lang = 'kn' AND l.name_kn IS NOT NULL THEN l.name_kn ELSE l.name_en END AS name,
-                 ST_Y(l.centroid::geometry) AS lat, ST_X(l.centroid::geometry) AS lon,
-                 CASE WHEN @lang = 'kn' AND area.name_kn IS NOT NULL THEN area.name_kn ELSE area.name_en END AS area
-          FROM taxonomy.localities l
-          LEFT JOIN taxonomy.localities area ON area.id = l.area_id
-          WHERE region.code IS NOT NULL AND (@kinds::text[] IS NULL OR l.kind = ANY (@kinds::text[]))
-          ORDER BY l.boundary IS NOT NULL AND ST_Covers(l.boundary, origin.point) DESC,
-                   l.centroid <-> origin.point
-          LIMIT 1) nearest ON true
+        WITH origin AS (SELECT ST_SetSRID(ST_MakePoint(@lon, @lat), 4326)::geography AS point),
+        region AS (
+          SELECT EXISTS (SELECT 1 FROM taxonomy.service_regions service_region
+                         WHERE service_region.code = @region
+                           AND ST_Covers(service_region.boundary, (SELECT point FROM origin))) AS is_in_region),
+        chosen AS (
+          SELECT COALESCE(
+                   (SELECT l.id FROM taxonomy.localities l
+                    WHERE ST_Covers(l.boundary, (SELECT point FROM origin))
+                      AND (@kinds::text[] IS NULL OR l.kind = ANY (@kinds::text[]))
+                    ORDER BY l.centroid <-> (SELECT point FROM origin) LIMIT 1),
+                   (SELECT l.id FROM taxonomy.localities l
+                    WHERE @kinds::text[] IS NULL OR l.kind = ANY (@kinds::text[])
+                    ORDER BY l.centroid <-> (SELECT point FROM origin) LIMIT 1)) AS id
+          FROM region
+          WHERE region.is_in_region)
+        SELECT region.is_in_region AS isInServiceRegion, l.id,
+               CASE WHEN @lang = 'kn' AND l.name_kn IS NOT NULL THEN l.name_kn ELSE l.name_en END AS name,
+               ST_Y(l.centroid::geometry) AS lat, ST_X(l.centroid::geometry) AS lon,
+               CASE WHEN @lang = 'kn' AND area.name_kn IS NOT NULL THEN area.name_kn ELSE area.name_en END AS area
+        FROM region
+        LEFT JOIN chosen ON true
+        LEFT JOIN taxonomy.localities l ON l.id = chosen.id
+        LEFT JOIN taxonomy.localities area ON area.id = l.area_id
         """;
 
     /// <summary>Up to 20 localities matching <paramref name="query"/>; an empty query lists the first 20.</summary>

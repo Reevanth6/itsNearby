@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.IO.Compression;
 using System.Net;
 using ItsNearby.Adapters;
@@ -6,6 +7,7 @@ using ItsNearby.Adapters.Fakes;
 using ItsNearby.SharedKernel;
 using MaxMind.Db;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ItsNearby.UnitTests;
@@ -139,17 +141,93 @@ public sealed class IpGeolocationTests : IDisposable
         Assert.Equal("Bangalore", unchanged?.City);
     }
 
-    [Fact]
-    public async Task Db_ip_keeps_answering_from_its_file_when_a_newer_one_is_damaged()
+    [Theory]
+    [InlineData(new byte[] { 1, 2, 3 })]   // not a database: InvalidDatabaseException
+    [InlineData(new byte[0])]              // empty: memory-mapping it throws ArgumentException
+    public async Task Db_ip_keeps_answering_from_its_file_when_a_newer_one_is_unusable(byte[] newerFile)
     {
         WriteDatabase("2026-11", "Bengaluru");
         using var geolocator = GeolocatorFor(_directory);
         await LookupAsync(geolocator, BengaluruAddress);
 
-        await File.WriteAllBytesAsync(FileFor("2026-12"), [1, 2, 3]);
+        await File.WriteAllBytesAsync(FileFor("2026-12"), newerFile);
         _clock.Advance(TimeSpan.FromMinutes(60));
 
         Assert.Equal("Bengaluru", (await LookupAsync(geolocator, BengaluruAddress))?.City);
+    }
+
+    [Fact]
+    public async Task A_lookup_never_waits_for_another_lookup_that_is_loading_a_newer_file()
+    {
+        // CS-44: the check's file I/O runs under the reload gate, which lookups only try. The logger holds the
+        // loading lookup inside the gate (it logs "loaded" there), after the swap.
+        WriteDatabase("2026-11", "Bengaluru");
+        using var logger = new HeldAtLoadLogger();
+        using var geolocator = new DbIpGeolocator(new DbIpOptions { DatabaseDirectory = _directory }, _clock, logger);
+        await LookupAsync(geolocator, BengaluruAddress);
+        WriteDatabase("2026-12", "Bangalore");
+        _clock.Advance(TimeSpan.FromMinutes(60));
+        logger.HoldNextLoad();
+
+        var loadingLookup = Task.Run(() => LookupAsync(geolocator, BengaluruAddress));
+        await logger.LoadReached.WaitAsync(TimeSpan.FromSeconds(10));
+        _clock.Advance(TimeSpan.FromMinutes(60));
+        var otherLookup = await LookupAsync(geolocator, BengaluruAddress).WaitAsync(TimeSpan.FromSeconds(10));
+        logger.ReleaseLoad();
+
+        Assert.Equal("Bangalore", otherLookup?.City);
+        Assert.Equal("Bangalore", (await loadingLookup)?.City);
+    }
+
+    [Fact]
+    public async Task Lookups_racing_file_swaps_always_answer_from_a_whole_file()
+    {
+        // CS-48: readers are swapped and the previous one disposed while lookups run on other threads. Every answer
+        // must come from one of the files, and no lookup may see a disposed reader.
+        WriteDatabase("2026-01", "City 1");
+        using var geolocator = GeolocatorFor(_directory);
+        await LookupAsync(geolocator, BengaluruAddress);
+        using var stop = new CancellationTokenSource();
+        var cities = new ConcurrentDictionary<string, byte>();
+        var unknownCount = 0;
+        var lookups = Enumerable.Range(0, 4).Select(_ => Task.Run(async () =>
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                if ((await LookupAsync(geolocator, BengaluruAddress))?.City is { } city) cities.TryAdd(city, 0);
+                else Interlocked.Increment(ref unknownCount);
+            }
+        })).ToList();
+
+        for (var month = 2; month <= 12; month++)
+        {
+            WriteDatabase($"2026-{month:00}", $"City {month}");
+            _clock.Advance(TimeSpan.FromMinutes(60));
+            var expectedCity = $"City {month}";
+            await WaitUntilAsync(() => cities.ContainsKey(expectedCity));
+        }
+        await stop.CancelAsync();
+        await Task.WhenAll(lookups);
+
+        Assert.Equal(0, unknownCount);
+        Assert.Equal(Enumerable.Range(1, 12).Select(month => $"City {month}").Order(StringComparer.Ordinal),
+            cities.Keys.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_disposed_geolocator_opens_no_file_and_may_be_disposed_again()
+    {
+        // CS-40, CS-45: a check that would run after disposal opens nothing, so no reader leaks.
+        WriteDatabase("2026-11", "Bengaluru");
+        var geolocator = GeolocatorFor(_directory);
+        await LookupAsync(geolocator, BengaluruAddress);
+        WriteDatabase("2026-12", "Bangalore");
+
+        geolocator.Dispose();
+        geolocator.Dispose();
+        _clock.Advance(TimeSpan.FromMinutes(60));
+
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => LookupAsync(geolocator, BengaluruAddress));
     }
 
     [Fact]
@@ -199,6 +277,72 @@ public sealed class IpGeolocationTests : IDisposable
 
         Assert.Contains("DBIP-Country-Lite", exception.Message);
         Assert.Empty(Directory.GetFiles(_directory));
+    }
+
+    [Fact]
+    public async Task The_refresher_gives_up_when_the_download_stalls()
+    {
+        // ARC-04.6, ARC-06: the deadline covers the body too, so a stalled download frees the job slot in time.
+        var server = new StubServer(HttpStatusCode.OK, [], isBodyStalled: true);
+        var refresher = RefresherFor(server, _directory, new DbIpOptions
+        {
+            DatabaseDirectory = _directory,
+            DownloadTimeoutSeconds = 1
+        });
+
+        await Assert.ThrowsAsync<TimeoutException>(() => refresher.RefreshAsync(CancellationToken.None));
+        Assert.Empty(FileNames());
+    }
+
+    [Fact]
+    public async Task A_worker_shutting_down_cancels_the_download_without_calling_it_a_timeout()
+    {
+        var refresher = RefresherFor(new StubServer(HttpStatusCode.OK, [], isBodyStalled: true), _directory);
+        using var shutdown = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => refresher.RefreshAsync(shutdown.Token));
+        Assert.Empty(FileNames());
+    }
+
+    [Fact]
+    public async Task Two_refreshes_at_once_leave_one_whole_file()
+    {
+        // CS-46, CS-48: an expired lease lets a second worker run the same job. Both download (the server answers
+        // only once both have asked); the first to finish keeps its file, the other's is dropped.
+        var server = new StubServer(HttpStatusCode.OK, Gzipped(Database(CityDatabaseType, "Bengaluru")),
+            requestsBeforeAnswering: 2);
+        var first = RefresherFor(server, _directory);
+        var second = RefresherFor(server, _directory);
+
+        var downloads = await Task.WhenAll(Task.Run(() => first.RefreshAsync(CancellationToken.None)),
+            Task.Run(() => second.RefreshAsync(CancellationToken.None)));
+
+        Assert.Equal([false, true], downloads.Order());
+        Assert.Equal(2, server.RequestedUrls.Count);
+        Assert.Equal(["dbip-city-lite-2026-12.mmdb"], FileNames());
+        using var geolocator = GeolocatorFor(_directory);
+        Assert.Equal("Bengaluru", (await LookupAsync(geolocator, BengaluruAddress))?.City);
+    }
+
+    [Fact]
+    public async Task The_refresher_deletes_partial_files_a_crashed_attempt_left_behind()
+    {
+        // A day-old partial file belongs to no running attempt: every attempt ends within the download timeout.
+        await File.WriteAllBytesAsync(FileFor("2026-12"), [0]);
+        var abandoned = Path.Combine(_directory, "dbip-city-lite-2026-12.mmdb.0a1b.download");
+        var recent = Path.Combine(_directory, "dbip-city-lite-2026-12.mmdb.2c3d.download");
+        foreach (var (partialFile, age) in new[]
+                 {
+                     (abandoned, TimeSpan.FromHours(25)), (recent, TimeSpan.FromHours(23))
+                 })
+        {
+            await File.WriteAllBytesAsync(partialFile, [0]);
+            File.SetLastWriteTimeUtc(partialFile, (_clock.UtcNow - age).UtcDateTime);
+        }
+
+        await RefresherFor(new StubServer(HttpStatusCode.OK, []), _directory).RefreshAsync(CancellationToken.None);
+
+        Assert.Equal(["dbip-city-lite-2026-12.mmdb", "dbip-city-lite-2026-12.mmdb.2c3d.download"], FileNames());
     }
 
     [Fact]
@@ -261,9 +405,19 @@ public sealed class IpGeolocationTests : IDisposable
     private DbIpGeolocator GeolocatorFor(string directory) =>
         new(new DbIpOptions { DatabaseDirectory = directory }, _clock, NullLogger<DbIpGeolocator>.Instance);
 
-    private DbIpDatabaseRefresher RefresherFor(StubServer server, string directory) =>
-        new(new HttpClient(server), new DbIpOptions { DatabaseDirectory = directory }, _clock,
+    private DbIpDatabaseRefresher RefresherFor(StubServer server, string directory, DbIpOptions? options = null) =>
+        new(new StubHttpClientFactory(server), options ?? new DbIpOptions { DatabaseDirectory = directory }, _clock,
             NullLogger<DbIpDatabaseRefresher>.Instance);
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        while (!condition())
+        {
+            if (DateTime.UtcNow > deadline) throw new TimeoutException("The condition never held.");
+            await Task.Delay(TimeSpan.FromMilliseconds(5));
+        }
+    }
 
     private static Task<IpLocation?> LookupAsync(IIpGeolocator geolocator, string address) =>
         geolocator.LookupAsync(IPAddress.Parse(address), CancellationToken.None);
@@ -311,22 +465,102 @@ public sealed class IpGeolocationTests : IDisposable
     private static IConfiguration Configuration(Dictionary<string, string?> settings) =>
         new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
 
+    /// <summary>Read and advanced from several threads in the race tests, so its ticks change atomically.</summary>
     private sealed class ManualClock : IClock
     {
-        public DateTimeOffset UtcNow { get; private set; } = new(2026, 12, 5, 10, 0, 0, TimeSpan.Zero);
+        private long _utcTicks = new DateTimeOffset(2026, 12, 5, 10, 0, 0, TimeSpan.Zero).UtcTicks;
 
-        public void Advance(TimeSpan duration) => UtcNow += duration;
+        public DateTimeOffset UtcNow => new(Interlocked.Read(ref _utcTicks), TimeSpan.Zero);
+
+        public void Advance(TimeSpan duration) => Interlocked.Add(ref _utcTicks, duration.Ticks);
     }
 
-    /// <summary>Answers every request with one status and body, and records the addresses asked for.</summary>
-    private sealed class StubServer(HttpStatusCode status, byte[] body) : HttpMessageHandler
+    /// <summary>
+    /// Answers every request with one status and body, and records the addresses asked for. It can hold every answer
+    /// until a number of requests have arrived, and send a body that never ends.
+    /// </summary>
+    private sealed class StubServer(HttpStatusCode status, byte[] body, int requestsBeforeAnswering = 1,
+        bool isBodyStalled = false) : HttpMessageHandler
     {
-        public List<string> RequestedUrls { get; } = [];
+        private readonly TaskCompletionSource _allRequestsArrived =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly ConcurrentQueue<string> _requestedUrls = new();
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        public List<string> RequestedUrls => [.. _requestedUrls];
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
-            RequestedUrls.Add(request.RequestUri!.ToString());
-            return Task.FromResult(new HttpResponseMessage(status) { Content = new ByteArrayContent(body) });
+            _requestedUrls.Enqueue(request.RequestUri!.ToString());
+            if (_requestedUrls.Count >= requestsBeforeAnswering) _allRequestsArrived.TrySetResult();
+            await _allRequestsArrived.Task.WaitAsync(TimeSpan.FromSeconds(30), ct);
+            return new HttpResponseMessage(status)
+            {
+                Content = isBodyStalled ? new StreamContent(new StalledStream()) : new ByteArrayContent(body)
+            };
         }
+    }
+
+    /// <summary>A response body whose next bytes never arrive.</summary>
+    private sealed class StalledStream : Stream
+    {
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default)
+        {
+            await Task.Delay(Timeout.Infinite, ct);
+            return 0;
+        }
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken ct) =>
+            ReadAsync(buffer.AsMemory(offset, count), ct).AsTask();
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    /// <summary>Hands out clients on the stub server; the refresher disposes each, the handler stays.</summary>
+    private sealed class StubHttpClientFactory(HttpMessageHandler server) : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => new(server, disposeHandler: false);
+    }
+
+    /// <summary>
+    /// Holds a lookup inside the reload gate: once armed, logging "IP database … loaded" blocks until released.
+    /// </summary>
+    private sealed class HeldAtLoadLogger : ILogger<DbIpGeolocator>, IDisposable
+    {
+        private readonly TaskCompletionSource _loadReached = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly ManualResetEventSlim _release = new(initialState: true);
+
+        public Task LoadReached => _loadReached.Task;
+
+        public void HoldNextLoad() => _release.Reset();
+
+        public void ReleaseLoad() => _release.Set();
+
+        public void Dispose() => _release.Dispose();
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (_release.IsSet || !formatter(state, exception).EndsWith(" loaded", StringComparison.Ordinal)) return;
+            _loadReached.TrySetResult();
+            _release.Wait(TimeSpan.FromSeconds(30));
+        }
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
     }
 }

@@ -14,6 +14,12 @@ public sealed class IpDatabaseRefreshJob(DbIpDatabaseRefresher refresher) : IJob
 
     public static readonly RecurringJob Schedule = new(JobTypeName, TimeSpan.FromDays(1));
 
+    /// <summary>
+    /// Kept between the download's deadline and the end of the job's lease, which the runner doesn't renew yet
+    /// (ARC-04.6): a run past its lease could be leased again by another worker.
+    /// </summary>
+    private static readonly TimeSpan LeaseMargin = TimeSpan.FromMinutes(1);
+
     public string JobType => JobTypeName;
 
     public Task HandleAsync(JobExecution job, CancellationToken ct) => refresher.RefreshAsync(ct);
@@ -22,9 +28,20 @@ public sealed class IpDatabaseRefreshJob(DbIpDatabaseRefresher refresher) : IJob
     {
         if (configuration[$"{DbIpOptions.Section}:Provider"] != DbIpOptions.ProviderName) return;
         var options = DbIpOptions.From(configuration);
+        EnsureTheDownloadFitsTheLease(options);
         services.AddSingleton(options);
-        services.AddHttpClient<DbIpDatabaseRefresher>(client =>
-            client.Timeout = TimeSpan.FromSeconds(options.DownloadTimeoutSeconds));
+        // The refresher's own deadline covers the whole download; this client adds none.
+        services.AddHttpClient(DbIpDatabaseRefresher.HttpClientName,
+            client => client.Timeout = Timeout.InfiniteTimeSpan);
+        services.AddSingleton<DbIpDatabaseRefresher>();
         services.AddSingleton<IJobHandler, IpDatabaseRefreshJob>().AddSingleton(Schedule);
+    }
+
+    private static void EnsureTheDownloadFitsTheLease(DbIpOptions options)
+    {
+        var longestDownload = JobRunner.LeaseDuration - LeaseMargin;
+        if (TimeSpan.FromSeconds(options.DownloadTimeoutSeconds) > longestDownload)
+            throw new InvalidOperationException($"{DbIpOptions.Section}:{nameof(DbIpOptions.DownloadTimeoutSeconds)} " +
+                $"must be at most {longestDownload.TotalSeconds} s, inside the job's lease (ARC-04.6).");
     }
 }

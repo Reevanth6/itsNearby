@@ -15,16 +15,19 @@
 --    short_name, name:en, alt_name:en, ";"-separated) and postal_code or addr:postcode.
 
 ALTER TABLE taxonomy.localities
-  ADD COLUMN kind text NOT NULL DEFAULT 'LOCALITY'
+  ADD COLUMN kind text NOT NULL DEFAULT 'LOCALITY' CONSTRAINT ck_localities_kind
     CHECK (kind IN ('SUBURB', 'TOWN', 'QUARTER', 'NEIGHBOURHOOD', 'LOCALITY', 'VILLAGE', 'HAMLET')),
-  ADD COLUMN area_id uuid REFERENCES taxonomy.localities (id),
-  ADD COLUMN source_ref text UNIQUE;
+  ADD COLUMN area_id uuid CONSTRAINT fk_localities_area REFERENCES taxonomy.localities (id),
+  ADD COLUMN source_ref text;
 COMMENT ON COLUMN taxonomy.localities.kind IS
   'The OSM place class: SUBURB and TOWN are the broadest. Breaks ties in locality search (API-20.7).';
 COMMENT ON COLUMN taxonomy.localities.area_id IS
   'The suburb or town the locality is in or near, so a picker can tell same-named localities apart.';
 COMMENT ON COLUMN taxonomy.localities.source_ref IS
   'Where the row came from (osm:node/123); NULL for a curated row. A later gazetteer refresh matches on it.';
+CREATE UNIQUE INDEX ux_localities_source_ref ON taxonomy.localities (source_ref);
+CREATE INDEX ix_localities_area_id ON taxonomy.localities (area_id);
+-- Reverse geocoding's nearest-centroid search (KNN, `<->`) and the area hint's distance checks.
 CREATE INDEX gx_localities_centroid ON taxonomy.localities USING gist (centroid);
 
 -- OD-02: "Bengaluru boundary polygon plus buffer". The 10 km buffer takes in Electronic City, Hoskote and

@@ -42,16 +42,24 @@ Decision:
 8. Both geocode endpoints send `Cache-Control: no-store`; neither stores or logs the point or the IP address
    (LOC-01.4, LOC-01.7). IPv4 clients seen as `::ffff:a.b.c.d` are looked up as `a.b.c.d`.
 9. **DB-IP adapter**: the API memory-maps the newest `dbip-city-lite-YYYY-MM.mmdb` in
-   `Adapters:IpGeolocator:DatabaseDirectory` and checks for a newer one hourly. The worker's daily job
+   `Adapters:IpGeolocator:DatabaseDirectory` and checks for a newer one hourly (one lookup checks; the others keep
+   answering from the current file, so instances may differ by a month for up to an hour). The worker's daily job
    `adapters.ip-database-refresh` downloads the month's file when missing (404 until DB-IP publishes it: logged,
-   retried next day), checks it is a DB-IP City database, and keeps the newest 2. Both are on only when
+   retried next day), checks it is a DB-IP City database, and keeps the newest 2. The whole download has one
+   deadline, 240 s, which must fit inside the job lease less a minute (the worker refuses to start otherwise,
+   ARC-04.6). Each attempt writes its own partial file and never overwrites the month's file, so two attempts at
+   once leave one whole file; partial files over a day old are deleted. Both are on only when
    `Adapters:IpGeolocator:Provider` is `DbIp`; otherwise the fake (03 §1.7).
 Rationale / citations: LOC-01.3–01.7, AC-LOC-01.7, API-20.7, API-20.8, ADR-13, 03 §1.7 `IIpGeolocator`, OD-02,
 DEC-011, DEC-013.
 Affects: migration 0016, `LocalityDirectory`, `LocationEndpoints`, `ItsNearby.Adapters` (DbIp), `Host.Worker`.
-Follow-ups: 03 §4 to fold in the API additions and the new endpoint (architect); ST-084 gives the API and the worker
-a shared volume for the IP database; `external_calls_total` and a circuit breaker for the monthly download (with
-the OTP adapter's); polygons for localities (OSM areas are few; centroids answer meanwhile); Kannada review.
+Follow-ups: 03 §3.3, §1.7 and §4 to fold in the columns, the adapter, the API additions and the new endpoint
+(architect); ST-084 gives the API and the worker a shared volume for the IP database; `external_calls_total` and a
+circuit breaker for the monthly download (with the OTP adapter's); polygons for localities (OSM areas are few;
+centroids answer meanwhile); Kannada review. **Open for the product owner:** DB-IP Lite is city-level, so nearly
+every Bengaluru IP resolves to the same city point, and the chip would read "Approximate area: Richmond Town" for
+most visitors. Keep that, or show the LOC-01.3 banner ("Showing results around Bengaluru") when the IP answer is
+only city-level? The origin is about the same point either way; only the wording differs.
 Revisit when: product or a native reviewer rejects the cleaning or the region, OD-02 is settled, or admin locality
 management (LOC-01.5 "admin-managed") lands.
 
