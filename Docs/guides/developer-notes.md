@@ -88,15 +88,16 @@ start a task; update it before you finish one.
   columns one-dimensional. A local database that ran 0013 from commit `4bafc76` keeps the old, unnamed checks.
   Recreate it as above.
 
-**`/health/ready` counts applied migrations** (15 since 0015, ST-023; 0014 is on `main` and frozen since PR #23).
+**`/health/ready` counts applied migrations** (15 since 0015, ST-023; 0015 is on `main` and frozen since PR #24).
 A lower number means the API didn't apply the newest files; check that it found the `migrations` folder
 (`Database:MigrationsPath`).
 
-**Migration 0015 seeds the launch catalog** (ST-023, DEC-012; on the `st-023-catalog-seed` branch until merged)
-- It is a new file, so an existing local database needs nothing special: the API applies it on its next start.
-- While the branch is open, 0015 may still change (the review on 2026-12-05 added the Q7 profile and the deletion
-  of the old roots' profiles). If you ran an earlier version of it, recreate the local database as above: the
-  migrator records names only, so an applied 0015 is never run again.
+**Migration 0015 seeds the launch catalog** (ST-023, DEC-012; on `main` and frozen since PR #24, 2026-12-05)
+- A database that never ran it needs nothing special: the API applies it on its next start. Catalog changes now
+  go in a new migration.
+- A local database that ran 0015 from the branch before its review fixes (before commit `add6562`) lacks the Q7
+  profile and still has the old roots' 0013 profiles. Recreate it as above: the migrator records names only, so
+  an applied 0015 is never run again.
 - It stages the catalog in temporary tables (`ON COMMIT DROP`) and a `pg_temp` function, so it relies on the
   migrator running each file in one transaction (`SqlMigrator`). Running it by hand in psql needs `-1`
   (single transaction), or the staging tables vanish after their `CREATE`.
@@ -260,7 +261,7 @@ Remove a story's section once its items are done.
 - `validation_failed` problems with `errors[]` (FluentValidation pipeline, 03 §1.4 step 9), and devops /
   security-privacy to keep `BadHttpRequestException` messages out of traces when OpenTelemetry arrives.
 
-### ST-023 launch catalog (branch `st-023-catalog-seed`, PR #24, IN_PROGRESS)
+### ST-023 launch catalog (PR #24 merged 2026-12-05, IN_TEST)
 
 - The Kannada names and aliases are drafts: a native speaker reviews them before launch (NFR-11, DEC-010 §1).
 - Product owner to confirm DEC-012: the category / sub-category split, the merged items, how each 08 §5 rule
