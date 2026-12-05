@@ -44,7 +44,11 @@ describe("latencyByQueryKind", () => {
     assert.deepEqual(Object.keys(latencyByQueryKind(k6Summary())), ["en", "kn"]);
   });
 
-  it("lists the kinds in order, whatever order k6 wrote them in", () => {
+  it("lists the kinds in code-unit order without localeCompare, whatever k6's order", (t) => {
+    // localeCompare follows the host's collation: two machines could write different orders.
+    t.mock.method(String.prototype, "localeCompare", () => {
+      throw new Error("host collation used");
+    });
     const summary = k6Summary();
     const { "http_req_duration{kind:en}": english, ...otherMetrics } = summary.metrics;
     summary.metrics = {
@@ -55,21 +59,6 @@ describe("latencyByQueryKind", () => {
     };
 
     assert.deepEqual(Object.keys(latencyByQueryKind(summary)), ["en", "kn", "kn_typo", "typo"]);
-  });
-
-  it("orders kinds by code unit, not by the host's collation", (t) => {
-    t.mock.method(String.prototype, "localeCompare", () => {
-      throw new Error("host collation used");
-    });
-    const summary = k6Summary();
-    const { "http_req_duration{kind:en}": english, ...otherMetrics } = summary.metrics;
-    summary.metrics = {
-      "http_req_duration{kind:typo}": english,
-      ...otherMetrics,
-      "http_req_duration{kind:en}": english,
-    };
-
-    assert.deepEqual(Object.keys(latencyByQueryKind(summary)), ["en", "kn", "typo"]);
   });
 });
 

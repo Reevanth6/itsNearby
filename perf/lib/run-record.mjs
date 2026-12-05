@@ -22,19 +22,20 @@ function latencyFrom(values) {
 }
 
 /**
- * p95 per query kind, from submetrics tagged `kind` (a script must set a threshold on each), in kind
- * order: k6 lists metrics in no fixed order, and a stable order keeps reruns' diffs to the numbers.
- * Kinds compare by code unit, not by the host's collation, so every machine writes the same order.
+ * p95 per query kind, from submetrics tagged `kind` (a script must set a threshold on each), in
+ * kind order: k6 lists metrics in no fixed order, and a stable order keeps reruns' diffs to the
+ * numbers. Kinds compare by code unit, not by the host's collation, so every machine writes the
+ * same order.
  */
 export function latencyByQueryKind(summary) {
-  const p95EntriesByKind = [];
+  const kindP95Entries = [];
   for (const [metricName, metric] of Object.entries(summary.metrics)) {
     const match = queryKindSubmetricPattern.exec(metricName);
-    if (match) p95EntriesByKind.push([match[1], { p95: roundToTenth(metric.values["p(95)"]) }]);
+    if (match) kindP95Entries.push([match[1], { p95: roundToTenth(metric.values["p(95)"]) }]);
   }
-  // No 0 case: each kind is its own submetric, so the sort never compares two equal kinds.
-  const kindOrder = ([firstKind], [secondKind]) => (firstKind < secondKind ? -1 : 1);
-  return Object.fromEntries(p95EntriesByKind.sort(kindOrder));
+  const kindOrder = ([firstKind], [secondKind]) =>
+    Number(firstKind > secondKind) - Number(firstKind < secondKind);
+  return Object.fromEntries(kindP95Entries.sort(kindOrder));
 }
 
 /**
