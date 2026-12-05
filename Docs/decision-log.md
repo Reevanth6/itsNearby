@@ -23,10 +23,15 @@ Decision (migration 0015):
    clusters. They are deactivated, not deleted, so their ids never point at something else. Their five children
    keep their ids and become roots of their cluster; groceries becomes "Kirana & general store"
    (`kirana-general-store`) with "groceries" as an alias. Their icon keys are not carried over: the catalog has no
-   icons yet.
+   icons yet. Their 0013 build-default profiles are deleted, so reactivating one would not bring an outdated
+   profile back.
 4. **Order.** `sort_order` is the catalog position: a root's is its cluster's sort order × 1000 + its position, a
    sub-category's is its parent's × 100 + its position. API-20.6 lists every cluster's roots at once and search
-   breaks ties by sort order, so both follow the catalog (cluster, category, sub-category).
+   breaks ties by sort order, so both follow the catalog (cluster, category, sub-category). The migration stops if
+   a cluster has over 999 roots, a parent over 99 sub-categories, or the tree a third level: a third level would
+   overflow `int` from cluster 3 on. This encoding suits a seed only: before the admin console moves or adds
+   categories (API-90.10) or a third level is needed, the snapshot orders by cluster sort order, then by position
+   at each level, and `sort_order` goes back to a position within the parent.
 5. **Profiles (08 §2, §5).**
    - Location type from the 08 §3 legend (SA → `SERVICE_AREA_ONLY`, HY → `HYBRID`, SF → `STOREFRONT`); products
      track stock, services and mixed categories don't.
@@ -39,6 +44,9 @@ Decision (migration 0015):
      loan and money exchange the same, plus `RBI_REGISTRATION`.
    - Q6 home tutors: restricted (individuals from R1); tuition centres are not. The care and domestic-help
      categories take their cluster's restriction.
+   - Q7 pre-schools, day care and crèches: allowed, a licence optional ("Licence verified" when given), so not
+     restricted and no required credential, also in the restricted care cluster. Q6 covers individual carers,
+     not centres.
    - Q8 spa and massage: storefront only, `TRADE_LICENCE`. Q9 home-made food: `FSSAI_REGISTRATION`.
    - Q10 astrology and vastu, Q13 RTO and documentation agents: restricted. Their moderation rule and the "Not a
      government office" label have no profile field; they are enforced where those features are built.
@@ -62,8 +70,10 @@ Decision (migration 0015):
 Rationale / citations: ReqSec/08 §1–§5, 01 §5.4, OD-03, OD-07, D025, DEC-010, DEC-011.
 Affects: migration 0015, Taxonomy module tests, the perf series (the dataset band now covers every counted table),
 08 §2/§3 wording (ST-086).
-Revisit when: the native-speaker review of the Kannada, the admin taxonomy console (API-90.10), or the freshness
-engine (CAT-06/07) is built.
+Revisit when: the native-speaker review of the Kannada, the admin taxonomy console (API-90.10, which also ends the
+§4 `sort_order` encoding), a third category level, or the freshness engine (CAT-06/07) is built. The product owner
+confirms: Q7 (centres not restricted), eyewear in the restricted health cluster with no stock tracking, pharmacy
+with no stock tracking although OTC sales are allowed, and insurance agents taking the 3.16 cluster's restriction.
 
 ## DEC-011 Story order after ST-020: home shortcuts, then the catalog, then location; OSM gazetteer   (2026-12-04)
 Status: APPROVED (by owner: the order, the split, the seed depth and the locality source) · PROVISIONAL (developer:

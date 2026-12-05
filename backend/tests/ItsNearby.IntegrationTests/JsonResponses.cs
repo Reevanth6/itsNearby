@@ -22,6 +22,7 @@ internal static class JsonResponses
     public static async Task<string?> CodeOfAsync(HttpResponseMessage response) =>
         (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString();
 
-    public static List<string?> Strings(JsonElement array) =>
+    /// <summary>The strings of a JSON array, in order.</summary>
+    public static List<string?> StringsOf(JsonElement array) =>
         array.EnumerateArray().Select(item => item.GetString()).ToList();
 }

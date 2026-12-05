@@ -43,6 +43,11 @@ start a task; update it before you finish one.
 **CI does not check backend formatting** (2026-12-04)
 - CI checks Prettier (web, perf) and `dart format` (mobile), but not `dotnet format`. Run the check above before
   every backend commit. Follow-up for **devops**: add a backend format check to CI.
+- Even with every file in LF, `dotnet format` still reports `WHITESPACE` in 15 files from ST-010 to ST-017 (found
+  2026-12-05, ST-023): it wants line breaks inside some anonymous objects and argument lists (for example
+  `RetentionTests.cs`, `SessionService.cs`, `Jobs.cs`, `RefreshCookie.cs`). Fix them in one formatting-only commit
+  (`dotnet format backend/ItsNearby.slnx` on LF files, then review the diff) before CI gains the check; until
+  then, `--include` your own files as above.
 
 **Windows PowerShell 5.1 reads UTF-8 files as ANSI** (2026-12-04)
 - `Get-Content` and `Select-String` without `-Encoding UTF8` show `§` as `Â§` and garble Kannada. The file is fine;
@@ -192,7 +197,12 @@ A lower number means the API didn't apply the newest files; check that it found 
 - `sort_order` is the catalog position: a root is its cluster's sort order × 1000 + its position, a sub-category its
   parent's × 100 + its position. Search breaks ties by sort order, so a category added later (admin or migration)
   needs a value in that scheme, or it jumps ahead of the catalog (a sub-category numbered 1 beats every root).
-- The four old roots (`…0001`–`…0004`) are inactive, not deleted: their ids answer 404.
+  0015 stops on more than 999 roots in a cluster, 99 sub-categories under a parent, or a third level (which would
+  overflow `int`). Before API-90.10 lets the admin move or add categories, or a third level is needed, change the
+  snapshot to order by cluster, then by position at each level, and make `sort_order` a position within the
+  parent again (DEC-012 §4).
+- The four old roots (`…0001`–`…0004`) are inactive, not deleted: their ids answer 404. 0015 deletes their 0013
+  profile rows.
 - Most categories have no profile row of their own: they inherit from their parent, then (restriction only) their
   cluster, then the default (DEC-010 §2). Read the effective profile with `GET /v1/categories/{id}`, not the table.
 - Attributes have no display order: the API returns them in key order (`colour, fabric, occasion, origin, weave`).
@@ -202,7 +212,8 @@ A lower number means the API didn't apply the newest files; check that it found 
   implement; the global rows of 0004 are the fallback.
 - Some 08 §5 rules are not profile fields and must be enforced where the feature is built: the "Not a government
   office" label (Q13), rejecting outcome claims (Q10), pre-moderating spa photos (Q8), R0 agencies only for care
-  and domestic help and home tutors (Q6), "Licence verified" for pre-schools (Q7), and keeping lawyers out of the
+  and domestic help and home tutors (Q6), "Licence verified" for pre-schools and day care (Q7, which are not
+  restricted, even in the restricted care cluster), and keeping lawyers out of the
   coverage bonus and "Nearby" highlights (Q4).
 - The API matches on `category_aliases.alias`, normalised when the snapshot loads. `normalized_alias` is only
   `lower(alias)` here, and `weight` and `locale` are unused (the search-relevance review of `TextMatch`, ST-020).
@@ -236,9 +247,23 @@ Remove a story's section once its items are done.
 ### ST-023 launch catalog (branch `st-023-catalog-seed`, IN_PROGRESS)
 
 - The Kannada names and aliases are drafts: a native speaker reviews them before launch (NFR-11, DEC-010 §1).
-- Product owner to confirm DEC-012: the category / sub-category split, the merged items, and how each 08 §5 rule
-  became a profile.
+- Product owner to confirm DEC-012: the category / sub-category split, the merged items, how each 08 §5 rule
+  became a profile, and in particular Q7 (pre-schools and day care not restricted), eyewear in the restricted
+  health cluster with no stock tracking, pharmacy with no stock tracking although OTC sales are allowed, and
+  insurance agents taking the 3.16 cluster's restriction.
+- search-relevance to review the 1,000-odd curated aliases, above all the ambiguous single words ("nursery" is
+  both plant nurseries and pre-schools; plant nurseries come first by sort order).
 - No category has an icon (`icon_key` is NULL everywhere; there are no icon assets yet).
+- Client test fixtures still model the old roots ("Home services" as a root category):
+  `web/src/app/[locale]/categories/page.test.tsx`, `web/src/lib/api.test.ts`,
+  `mobile/test/features/category_browsing_test.dart`. They mock the API, so they pass; update them when those
+  files are next touched.
+- `GET /v1/categories` with no parameter returns all 263 roots unpaged. No client calls it (they use `cluster=`),
+  but a cursor or a limit is needed before one does.
+- The perf gate now compares runs only when every dataset table is in the same size band, so ST-021's gazetteer
+  (a bigger `localities` table) starts new series for every scenario.
+- devops: a metric for the snapshot's load duration (the catalog is ~10× the 0004 seed); see the perf baseline in
+  `perf/history/TRENDS.md` and the backlog ST-023 row.
 
 ### ST-020 taxonomy APIs (PR #21 merged 2026-12-04, IN_TEST)
 

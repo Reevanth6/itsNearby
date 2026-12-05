@@ -58,7 +58,10 @@ INSERT INTO catalog_profile_template VALUES
  -- Q14 funeral and last rites: no promotions or sponsored placement.
  ('FUNERAL', 'SERVICE_AREA_ONLY', NULL, NULL, NULL, false, NULL, NULL, NULL, NULL, false),
  -- 3.16 is "restricted in part": its unmarked items are not restricted, although the cluster is.
- ('OPEN_OFFICE', 'STOREFRONT', NULL, NULL, NULL, false, false, NULL, NULL, NULL, NULL);
+ ('OPEN_OFFICE', 'STOREFRONT', NULL, NULL, NULL, false, false, NULL, NULL, NULL, NULL),
+ -- Q7 pre-schools, day care and crèches: allowed, a licence optional ("Licence verified" when given). Not
+ -- restricted, in whichever cluster they sit: Q6 (R1 with ID checks) covers individual carers, not centres.
+ ('LICENCE_OPTIONAL', 'STOREFRONT', NULL, NULL, NULL, false, false, NULL, NULL, NULL, NULL);
 
 -- One row per category. `number` is the id suffix and the order within the parent; the five categories seeded by
 -- 0004 keep their numbers (11, 12, 21, 31, 41), which already come first in their clusters. `cluster` is set on
@@ -447,8 +450,9 @@ INSERT INTO catalog_seed VALUES
   'ತೋಟಗಾರಿಕೆ ಕಾರ್ಯಾಗಾರಗಳು', 'en:gardening classes'),
  (5112, 'early-childhood', NULL, 'CLASSES_LEARNING', 'SERVICE', 'CLASS', 'Early childhood', 'ಆರಂಭಿಕ ಬಾಲ್ಯ',
   'en:early learning'),
- (5113, 'pre-school-play-school', 'early-childhood', NULL, 'SERVICE', 'SF_S', 'Pre-school & play school',
-  'ಪೂರ್ವ ಪ್ರಾಥಮಿಕ ಶಾಲೆ ಮತ್ತು ಆಟದ ಶಾಲೆ', 'en:play school; en:preschool; en:kindergarten; en:montessori'),
+ (5113, 'pre-school-play-school', 'early-childhood', NULL, 'SERVICE', 'LICENCE_OPTIONAL', 'Pre-school & play school',
+  'ಪೂರ್ವ ಪ್ರಾಥಮಿಕ ಶಾಲೆ ಮತ್ತು ಆಟದ ಶಾಲೆ',
+  'en:play school; en:preschool; en:kindergarten; en:montessori; en:nursery school; en:nursery'),
  (5114, 'activity-centres', 'early-childhood', NULL, 'SERVICE', NULL, 'Activity centres', 'ಚಟುವಟಿಕೆ ಕೇಂದ್ರಗಳು',
   'en:activity centre; en:hobby classes'),
  (5115, 'summer-camps', 'early-childhood', NULL, 'SERVICE', NULL, 'Summer camps', 'ಬೇಸಿಗೆ ಶಿಬಿರಗಳು',
@@ -800,7 +804,7 @@ INSERT INTO catalog_seed VALUES
 
  -- 3.21 Childcare, eldercare & domestic help (restricted cluster). R0: registered agencies only; individuals
  -- from R1 with ID verification (Q6).
- (21001, 'day-care-creche', NULL, 'CARE_DOMESTIC', 'SERVICE', 'SF_S', 'Day care & crèche',
+ (21001, 'day-care-creche', NULL, 'CARE_DOMESTIC', 'SERVICE', 'LICENCE_OPTIONAL', 'Day care & crèche',
   'ಡೇ ಕೇರ್ ಮತ್ತು ಶಿಶುಪಾಲನಾ ಕೇಂದ್ರ', 'en:daycare; en:creche; en:baby care centre'),
  (21002, 'babysitters-nannies', NULL, 'CARE_DOMESTIC', 'SERVICE', 'SA', 'Babysitters & nannies', 'ಮಕ್ಕಳ ಆರೈಕೆದಾರರು',
   'en:babysitter; en:nanny; en:ayah'),
@@ -870,23 +874,39 @@ CREATE FUNCTION pg_temp.catalog_id(prefix text, number bigint) RETURNS uuid
 -- Depth and path from the parent chain. sort_order is the catalog position: a root is its cluster's sort order
 -- × 1000 + its position, a sub-category its parent's × 100 + its position. API-20.6 lists the roots of every
 -- cluster at once, and search breaks ties by sort order, so both follow the catalog: cluster, category,
--- sub-category.
+-- sub-category. This fits two levels; a third would overflow int from cluster 3 on (DEC-012 §4).
 CREATE TEMPORARY TABLE catalog_tree ON COMMIT DROP AS
-WITH RECURSIVE positioned AS (
-  SELECT s.*, row_number() OVER (PARTITION BY coalesce(s.parent_slug, s.cluster) ORDER BY s.number) AS position
-  FROM catalog_seed s),
+WITH RECURSIVE positioned_seed AS (
+  SELECT seed.*,
+    row_number() OVER (PARTITION BY coalesce(seed.parent_slug, seed.cluster) ORDER BY seed.number) AS position
+  FROM catalog_seed seed),
 tree AS (
-  SELECT p.number, p.slug, p.cluster, 0 AS depth, '/' || p.slug || '/' AS path,
-    cluster.sort_order * 1000 + p.position::int AS sort_order
-  FROM positioned p JOIN taxonomy.clusters cluster ON cluster.code = p.cluster
-  WHERE p.parent_slug IS NULL
+  SELECT positioned.number, positioned.slug, positioned.cluster, 0 AS depth, '/' || positioned.slug || '/' AS path,
+    cluster.sort_order * 1000 + positioned.position::int AS sort_order
+  FROM positioned_seed positioned JOIN taxonomy.clusters cluster ON cluster.code = positioned.cluster
+  WHERE positioned.parent_slug IS NULL
   UNION ALL
-  SELECT p.number, p.slug, tree.cluster, tree.depth + 1, tree.path || p.slug || '/',
-    tree.sort_order * 100 + p.position::int
-  FROM positioned p JOIN tree ON p.parent_slug = tree.slug)
-SELECT tree.*, s.parent_slug, s.kind
+  SELECT positioned.number, positioned.slug, tree.cluster, tree.depth + 1, tree.path || positioned.slug || '/',
+    tree.sort_order * 100 + positioned.position::int
+  FROM positioned_seed positioned JOIN tree ON positioned.parent_slug = tree.slug)
+SELECT tree.*, seed.parent_slug, seed.kind
 FROM tree
-JOIN catalog_seed s ON s.number = tree.number;
+JOIN catalog_seed seed ON seed.number = tree.number;
+
+-- Every row above is in the tree, so a bad parent_slug or an unknown cluster stops the migration. Positions stay
+-- inside their slot: at most 999 roots per cluster and 99 sub-categories per parent, at most two levels.
+DO $$
+BEGIN
+  IF (SELECT count(*) FROM catalog_tree) <> (SELECT count(*) FROM catalog_seed) THEN
+    RAISE EXCEPTION 'catalog seed: % rows are not under a known parent and cluster',
+      (SELECT count(*) FROM catalog_seed) - (SELECT count(*) FROM catalog_tree);
+  END IF;
+  IF EXISTS (SELECT 1 FROM catalog_seed WHERE parent_slug IS NULL GROUP BY cluster HAVING count(*) > 999)
+    OR EXISTS (SELECT 1 FROM catalog_seed WHERE parent_slug IS NOT NULL GROUP BY parent_slug HAVING count(*) > 99)
+    OR EXISTS (SELECT 1 FROM catalog_tree WHERE depth > 1) THEN
+    RAISE EXCEPTION 'catalog seed: too many categories in one slot, or deeper than two levels, for its sort orders';
+  END IF;
+END $$;
 
 INSERT INTO taxonomy.categories (id, parent_id, slug, kind, cluster, depth, path, sort_order)
 SELECT pg_temp.catalog_id('0193b000-0000-7000-8000-', category.number),
@@ -898,53 +918,41 @@ ORDER BY category.depth, category.number
 ON CONFLICT (id) DO UPDATE SET parent_id = EXCLUDED.parent_id, slug = EXCLUDED.slug, kind = EXCLUDED.kind,
   cluster = EXCLUDED.cluster, depth = EXCLUDED.depth, path = EXCLUDED.path, sort_order = EXCLUDED.sort_order;
 
--- Every row above is in the tree, so a bad parent_slug or an unknown cluster stops the migration, and no parent has
--- the 100 sub-categories that would overlap the next parent's sort orders.
-DO $$
-BEGIN
-  IF (SELECT count(*) FROM catalog_tree) <> (SELECT count(*) FROM catalog_seed) THEN
-    RAISE EXCEPTION 'catalog seed: % rows are not under a known parent and cluster',
-      (SELECT count(*) FROM catalog_seed) - (SELECT count(*) FROM catalog_tree);
-  END IF;
-  IF EXISTS (SELECT 1 FROM catalog_seed WHERE parent_slug IS NOT NULL GROUP BY parent_slug HAVING count(*) > 99) THEN
-    RAISE EXCEPTION 'catalog seed: a category has more than 99 sub-categories';
-  END IF;
-END $$;
-
 INSERT INTO taxonomy.category_translations (category_id, locale, name)
-SELECT pg_temp.catalog_id('0193b000-0000-7000-8000-', s.number), name.locale, name.name
-FROM catalog_seed s
-CROSS JOIN LATERAL (VALUES ('en', s.name_en), ('kn', s.name_kn)) AS name(locale, name)
+SELECT pg_temp.catalog_id('0193b000-0000-7000-8000-', seed.number), translation.locale, translation.name
+FROM catalog_seed seed
+CROSS JOIN LATERAL (VALUES ('en', seed.name_en), ('kn', seed.name_kn)) AS translation(locale, name)
 ON CONFLICT (category_id, locale) DO UPDATE SET name = EXCLUDED.name;
 
 -- normalized_alias is lower case; the API folds aliases further when it loads them (DEC-010, TextMatch).
 INSERT INTO taxonomy.category_aliases (id, category_id, locale, alias, normalized_alias, source)
-SELECT pg_temp.catalog_id('0193c000-0000-7000-8001-', s.number * 100 + entry.position),
-  pg_temp.catalog_id('0193b000-0000-7000-8000-', s.number), split_part(entry.text, ':', 1),
+SELECT pg_temp.catalog_id('0193c000-0000-7000-8001-', seed.number * 100 + entry.position),
+  pg_temp.catalog_id('0193b000-0000-7000-8000-', seed.number), split_part(entry.text, ':', 1),
   btrim(substr(entry.text, strpos(entry.text, ':') + 1)),
   lower(btrim(substr(entry.text, strpos(entry.text, ':') + 1))), 'CURATED'
-FROM catalog_seed s
-CROSS JOIN LATERAL regexp_split_to_table(s.aliases, ';\s*') WITH ORDINALITY AS entry(text, position)
+FROM catalog_seed seed
+CROSS JOIN LATERAL regexp_split_to_table(seed.aliases, ';\s*') WITH ORDINALITY AS entry(text, position)
 ON CONFLICT (locale, normalized_alias, category_id) DO NOTHING;
 
 INSERT INTO taxonomy.category_profiles (id, category_id, typical_location_type, allowed_location_types,
   allowed_price_types, required_credential, is_stock_tracked, is_restricted, is_directory_only, are_reviews_enabled,
   review_dimensions, are_promotions_allowed)
-SELECT pg_temp.catalog_id('0193e000-0000-7000-8001-', s.number),
-  pg_temp.catalog_id('0193b000-0000-7000-8000-', s.number), t.typical_location_type, t.allowed_location_types,
-  t.allowed_price_types, t.required_credential, t.is_stock_tracked, t.is_restricted, t.is_directory_only,
-  t.are_reviews_enabled, t.review_dimensions, t.are_promotions_allowed
-FROM catalog_seed s
-JOIN catalog_profile_template t ON t.key = s.profile;
+SELECT pg_temp.catalog_id('0193e000-0000-7000-8001-', seed.number),
+  pg_temp.catalog_id('0193b000-0000-7000-8000-', seed.number), template.typical_location_type,
+  template.allowed_location_types, template.allowed_price_types, template.required_credential,
+  template.is_stock_tracked, template.is_restricted, template.is_directory_only, template.are_reviews_enabled,
+  template.review_dimensions, template.are_promotions_allowed
+FROM catalog_seed seed
+JOIN catalog_profile_template template ON template.key = seed.profile;
 
 -- 08 §2 attributes. Sarees: on each saree product (not the draping service). Classes: on each class group, which
 -- its sub-categories inherit by key. Class batches are offer data (08 §4 G-3), not an attribute.
 -- Enum values are codes; their EN/KN labels come with the provider forms (Epic 5/6).
 INSERT INTO taxonomy.attribute_definitions (id, category_id, key, data_type, enum_values, label_en, label_kn)
-SELECT pg_temp.catalog_id('0193b100-0000-7000-8000-', s.number * 100 + attribute.position),
-  pg_temp.catalog_id('0193b000-0000-7000-8000-', s.number), attribute.key, attribute.data_type,
+SELECT pg_temp.catalog_id('0193b100-0000-7000-8000-', seed.number * 100 + attribute.position),
+  pg_temp.catalog_id('0193b000-0000-7000-8000-', seed.number), attribute.key, attribute.data_type,
   attribute.enum_values, attribute.label_en, attribute.label_kn
-FROM catalog_seed s
+FROM catalog_seed seed
 JOIN (VALUES
   ('SAREE', 1, 'fabric', 'ENUM', '{SILK,COTTON,COTTON_SILK,GEORGETTE,CHIFFON,CREPE,LINEN,SYNTHETIC}'::text[],
    'Fabric', 'ಬಟ್ಟೆಯ ವಿಧ'),
@@ -956,25 +964,29 @@ JOIN (VALUES
   ('CLASS', 2, 'level', 'ENUM', '{BEGINNER,INTERMEDIATE,ADVANCED,ALL_LEVELS}', 'Level', 'ಹಂತ'),
   ('CLASS', 3, 'mode', 'ENUM', '{GROUP,ONE_TO_ONE}', 'Mode', 'ತರಗತಿ ವಿಧಾನ')
 ) AS attribute(owner, position, key, data_type, enum_values, label_en, label_kn)
-  ON (attribute.owner = 'SAREE' AND s.parent_slug = 'sarees' AND s.kind = 'PRODUCT')
-  OR (attribute.owner = 'CLASS' AND s.cluster = 'CLASSES_LEARNING');
+  ON (attribute.owner = 'SAREE' AND seed.parent_slug = 'sarees' AND seed.kind = 'PRODUCT')
+  OR (attribute.owner = 'CLASS' AND seed.cluster = 'CLASSES_LEARNING');
 
 -- 08 §2 freshness examples with the 01 §5.4 reminders: groceries stock 2 days (reminder 12 h before), class fees
 -- 90 days (reminder 1 day before). Stale after twice the window. Rows go on root categories (only roots have
 -- `cluster` set here): stock on every grocery product category, not the delivery agents (a service); fees on every
 -- class group. Sub-categories inherit from their parent (01 §5.4).
 INSERT INTO taxonomy.freshness_policies (id, category_id, field, fresh_for, reminder_after, hide_claim_after)
-SELECT pg_temp.catalog_id('0193d000-0000-7000-8001-', s.number),
-  pg_temp.catalog_id('0193b000-0000-7000-8000-', s.number), window_.field, window_.fresh_for,
-  window_.reminder_after, window_.hide_claim_after
-FROM catalog_seed s
+SELECT pg_temp.catalog_id('0193d000-0000-7000-8001-', seed.number),
+  pg_temp.catalog_id('0193b000-0000-7000-8000-', seed.number), freshness_window.field, freshness_window.fresh_for,
+  freshness_window.reminder_after, freshness_window.hide_claim_after
+FROM catalog_seed seed
 JOIN (VALUES
   ('EVERYDAY_RETAIL', 'STOCK', interval '2 days', interval '36 hours', interval '4 days', true),
   ('CLASSES_LEARNING', 'PRICE', interval '90 days', interval '89 days', interval '180 days', false)
-) AS window_(cluster, field, fresh_for, reminder_after, hide_claim_after, is_for_products_only)
-  ON window_.cluster = s.cluster AND (s.kind = 'PRODUCT' OR NOT window_.is_for_products_only);
+) AS freshness_window(cluster, field, fresh_for, reminder_after, hide_claim_after, is_for_products_only)
+  ON freshness_window.cluster = seed.cluster AND (seed.kind = 'PRODUCT' OR NOT freshness_window.is_for_products_only);
 
--- The old roots were clusters (DEC-010 §1); their children now sit directly under the cluster.
+-- The old roots were clusters (DEC-010 §1); their children now sit directly under the cluster. Their 0013 build
+-- default profiles go too ("ST-023 replaces these"), so reactivating one would not bring back an outdated profile.
+DELETE FROM taxonomy.category_profiles
+WHERE category_id IN ('0193b000-0000-7000-8000-000000000001', '0193b000-0000-7000-8000-000000000002',
+                      '0193b000-0000-7000-8000-000000000003', '0193b000-0000-7000-8000-000000000004');
 UPDATE taxonomy.categories SET is_active = false
 WHERE id IN ('0193b000-0000-7000-8000-000000000001', '0193b000-0000-7000-8000-000000000002',
              '0193b000-0000-7000-8000-000000000003', '0193b000-0000-7000-8000-000000000004');

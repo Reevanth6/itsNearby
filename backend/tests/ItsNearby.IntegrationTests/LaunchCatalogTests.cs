@@ -101,9 +101,9 @@ public sealed class LaunchCatalogTests(PostgresFixture database)
         var profile = await ProfileOfAsync(number);
 
         Assert.True(profile.GetProperty("isDirectoryOnly").GetBoolean());
-        Assert.Empty(Strings(profile.GetProperty("allowedPriceTypes")));
+        Assert.Empty(StringsOf(profile.GetProperty("allowedPriceTypes")));
         Assert.False(profile.GetProperty("areReviewsEnabled").GetBoolean());
-        Assert.Empty(Strings(profile.GetProperty("reviewDimensions")));
+        Assert.Empty(StringsOf(profile.GetProperty("reviewDimensions")));
         Assert.False(profile.GetProperty("arePromotionsAllowed").GetBoolean());
         Assert.True(profile.GetProperty("isRestricted").GetBoolean());
     }
@@ -134,6 +134,8 @@ public sealed class LaunchCatalogTests(PostgresFixture database)
     [InlineData(15002, true)] // astrology: no outcome claims (Q10)
     [InlineData(10012, true)] // RTO agents: "Not a government office" (Q13)
     [InlineData(18002, false)] // vets are allowed (Q12)
+    [InlineData(21001, false)] // day care & crèche: allowed, licence optional, in a restricted cluster (Q7)
+    [InlineData(5113, false)] // pre-schools: the same rule (Q7)
     public async Task A_category_is_restricted_by_its_rule_else_by_its_cluster(int number, bool isRestricted)
     {
         var profile = await ProfileOfAsync(number);
@@ -147,9 +149,9 @@ public sealed class LaunchCatalogTests(PostgresFixture database)
         // 08 §5 Q2, inherited by every speciality under Clinics & doctors.
         var profile = await ProfileOfAsync(9004); // dentist
 
-        Assert.Equal(["STARTING_AT"], Strings(profile.GetProperty("allowedPriceTypes")));
+        Assert.Equal(["STARTING_AT"], StringsOf(profile.GetProperty("allowedPriceTypes")));
         Assert.Equal(["waiting_time", "staff_behaviour", "cleanliness"],
-            Strings(profile.GetProperty("reviewDimensions")));
+            StringsOf(profile.GetProperty("reviewDimensions")));
     }
 
     [Fact]
@@ -158,7 +160,7 @@ public sealed class LaunchCatalogTests(PostgresFixture database)
         var spa = await ProfileOfAsync(8007); // 08 §5 Q8
         var funeral = await ProfileOfAsync(15004); // Q14
 
-        Assert.Equal(["STOREFRONT"], Strings(spa.GetProperty("allowedLocationTypes")));
+        Assert.Equal(["STOREFRONT"], StringsOf(spa.GetProperty("allowedLocationTypes")));
         Assert.False(funeral.GetProperty("arePromotionsAllowed").GetBoolean());
         Assert.False(funeral.GetProperty("isRestricted").GetBoolean());
     }

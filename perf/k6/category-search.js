@@ -1,8 +1,9 @@
 // GET /v1/categories?q= (API-20.6, SCR-MC-12): search within the 08 §3 launch catalog (ST-023).
-// Served from the in-memory taxonomy snapshot: every name and alias of every category is compared,
-// and a query no word matches also takes the trigram (misspelling) path.
+// Served from the in-memory taxonomy snapshot: every query is compared with every name and
+// alias of every category, trigram similarity included.
 // Other-API target: p95 ≤ 300 ms (NFR-02; value in perf/gate.json).
-// Keep it stable: changing the mix starts a new series.
+// Keep it stable: the gate compares runs of one scenario, so a changed mix needs a new
+// scenario name.
 import http from "k6/http";
 import { check } from "k6";
 import { optionsFor } from "./lib/profiles.js";

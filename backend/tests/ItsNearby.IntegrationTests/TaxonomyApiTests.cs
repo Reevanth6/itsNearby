@@ -83,10 +83,10 @@ public sealed class TaxonomyApiTests(PostgresFixture database)
     {
         // DEC-011: no empty shortcut. OTHER has no categories; it takes BEAUTY_WELLNESS's rank for this test.
         await using var connection = await database.DataSource.OpenConnectionAsync();
-        await SetShortcutRankAsync(connection, "BEAUTY_WELLNESS", null);
-        await SetShortcutRankAsync(connection, "OTHER", 8);
         try
         {
+            await SetShortcutRankAsync(connection, "BEAUTY_WELLNESS", null);
+            await SetShortcutRankAsync(connection, "OTHER", 8);
             await using var factory = CreateFactory();
 
             var items = await ItemsOfAsync(
@@ -195,12 +195,13 @@ public sealed class TaxonomyApiTests(PostgresFixture database)
         Assert.Equal("ನೃತ್ಯ", Assert.Single(breadcrumb).GetProperty("name").GetString());
         var profile = bharatanatyam.GetProperty("profile");
         Assert.Equal("HYBRID", profile.GetProperty("typicalLocationType").GetString()); // from Dance, its parent
-        Assert.Equal(["teaching_quality", "punctuality"], Strings(profile.GetProperty("reviewDimensions")));
-        Assert.Equal(["FIXED", "STARTING_AT", "HOURLY", "QUOTE"], Strings(profile.GetProperty("allowedPriceTypes")));
+        Assert.Equal(["teaching_quality", "punctuality"], StringsOf(profile.GetProperty("reviewDimensions")));
+        Assert.Equal(["FIXED", "STARTING_AT", "HOURLY", "QUOTE"], StringsOf(profile.GetProperty("allowedPriceTypes")));
         Assert.Equal(JsonValueKind.Null, profile.GetProperty("requiredCredential").ValueKind);
         Assert.False(profile.GetProperty("isStockTracked").GetBoolean());
         Assert.Empty(plumbing.GetProperty("ancestors").EnumerateArray()); // a root category since ST-023
-        Assert.Equal("SERVICE_AREA_ONLY", plumbing.GetProperty("profile").GetProperty("typicalLocationType").GetString());
+        Assert.Equal("SERVICE_AREA_ONLY",
+            plumbing.GetProperty("profile").GetProperty("typicalLocationType").GetString());
         Assert.True(fans.GetProperty("profile").GetProperty("isStockTracked").GetBoolean());
     }
 
@@ -234,13 +235,13 @@ public sealed class TaxonomyApiTests(PostgresFixture database)
             var profile = child.GetProperty("profile");
             Assert.True(profile.GetProperty("isRestricted").GetBoolean()); // from the FINANCE cluster
             Assert.Equal("RERA", profile.GetProperty("requiredCredential").GetString());
-            Assert.Empty(Strings(profile.GetProperty("allowedPriceTypes"))); // no prices shown (08 §5 Q11)
+            Assert.Empty(StringsOf(profile.GetProperty("allowedPriceTypes"))); // no prices shown (08 §5 Q11)
             Assert.True(profile.GetProperty("isDirectoryOnly").GetBoolean());
             var attributes = child.GetProperty("attributes").EnumerateArray().ToList();
             // The root's definitions in key order; the child's licence_no replaces the root's in place.
             Assert.Equal(["branch_count", "licence_no"],
                 attributes.Select(item => item.GetProperty("key").GetString()));
-            Assert.Equal(["SMALL", "LARGE"], Strings(attributes[0].GetProperty("enumValues")));
+            Assert.Equal(["SMALL", "LARGE"], StringsOf(attributes[0].GetProperty("enumValues")));
             Assert.Equal("ಪರವಾನಗಿ ಸಂಖ್ಯೆ (ಶಾಖೆ)", attributes[1].GetProperty("label").GetString());
             Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode); // inactive
             var finance = clusters.Single(item => item.GetProperty("code").GetString() == "FINANCE");
