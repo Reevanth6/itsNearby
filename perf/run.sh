@@ -80,13 +80,17 @@ chmod a+rwx "$repo_root/perf/out"
 failed_scenarios=()
 for scenario in "${scenarios[@]}"; do
   echo "== $scenario ($profile @ $perf_environment, dataset $dataset)"
-  rm -f "$repo_root/perf/out/$scenario.json"
-  # Warm-up: the same requests for a short while, unrecorded (no summary, no thresholds). A failing warm-up is
-  # not a result: the measured run below finds and reports the same failure.
-  MSYS_NO_PATHCONV=1 docker run --rm --network "$compose_network" -v "$host_perf_directory:/perf" \
+  # Warm-up: the same requests for 15 s, unrecorded (no summary, no thresholds). With thresholds off, k6 fails only
+  # when it can't run at all (a bad flag or script); measuring then would be the cold run the warm-up prevents.
+  if ! MSYS_NO_PATHCONV=1 docker run --rm --network "$compose_network" -v "$host_perf_directory:/perf" \
     -e BASE_URL="$api_base_url_in_network" -e PERF_PROFILE=warmup \
-    "$k6_image" run --quiet --no-summary --no-thresholds "/perf/k6/$scenario.js" ||
-    echo "Warm-up of $scenario exited non-zero; measuring anyway." >&2
+    "$k6_image" run --quiet --summary-mode=disabled --no-thresholds "/perf/k6/$scenario.js"; then
+    echo "Warm-up of $scenario failed; not measuring it." >&2
+    failed_scenarios+=("$scenario")
+    continue
+  fi
+  # Whatever the warm-up wrote must never be recorded as the measured run.
+  rm -f "$repo_root/perf/out/$scenario.json"
   k6_exit_code=0
   MSYS_NO_PATHCONV=1 docker run --rm --network "$compose_network" -v "$host_perf_directory:/perf" \
     -e BASE_URL="$api_base_url_in_network" -e PERF_PROFILE="$profile" \

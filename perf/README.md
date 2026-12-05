@@ -14,7 +14,7 @@ bash perf/run.sh localities --note "new trigram index"  # the note goes into TRE
 
 `run.sh` does the following:
 1. Starts the compose stack with `perf/compose.perf.yml`. That file raises the guest per-IP rate limit, because all load comes from one IP. The limiter stays on, so its cost is still measured.
-2. Runs each scenario in a k6 container on the compose network: first a 15-second warm-up (2 VUs, `warmup` profile) that records nothing, then the measured run. Without the warm-up, the first scenario after an image rebuild paid for JIT and the connection pool (ST-023: 13 ms cold, 9–10 ms warm).
+2. Runs each scenario in a k6 container on the compose network: first a 15-second warm-up (2 VUs, `warmup` profile, `--summary-mode=disabled`) that records nothing, then the measured run. A warm-up that can't run fails the scenario instead of measuring it cold. Without the warm-up, the first scenario after an image rebuild paid for JIT and the connection pool (ST-023: 13 ms cold, 9–10 ms warm).
 3. Writes a run record to `history/<scenario>/<date>_<sha>.json`.
 4. Gates the run and adds a row to `history/TRENDS.md`.
 
