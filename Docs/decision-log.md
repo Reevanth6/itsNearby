@@ -2,6 +2,28 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-013 ST-021 split into backend and clients; DB-IP Lite for the web approximate-area hint   (2026-12-05)
+Status: APPROVED (by owner: the split and the IP database)
+Question: ST-021 holds the OSM gazetteer and the Bengaluru boundary, the IP approximate-area hint (LOC-01.7), and the
+location picker on web and on Android: too much for one reviewable PR. And 03 §2 leaves the offline IP database
+open (OD-04, "vendor/licence TBD").
+Decision:
+1. **Split** (owner). **ST-021** is the backend: the OSM locality gazetteer and the `BLR` service region (OD-02),
+   locality search on it (API-20.7), reverse geocode with the outside-Bengaluru check (API-20.8, LOC-01.6), the
+   approximate-area lookup (LOC-01.7, `IIpGeolocator`), and the perf warm-up the ST-023 review asked for before
+   ST-021's first perf run. New **ST-024** is the clients: the location chip and picker on web and Android
+   (SCR-MC-02, LOC-01.1–01.9, saved places stored locally for guests), using ST-021's APIs. Synced saved locations
+   stay in ST-072.
+2. **IP database: DB-IP "IP to City Lite"** (owner), CC BY 4.0: free, no account or key, a new file each month.
+   Attribution "IP Geolocation by DB-IP" (linking db-ip.com) wherever the hint is shown (ST-024). The file is in
+   MMDB format, read with the `MaxMind.Db` NuGet package (Apache-2.0), a new backend dependency. Lookups stay
+   offline: never an external call per request (LOC-01.7).
+Rationale / citations: LOC-01..01.9, LOC-02, SCR-MC-02, 03 §2 `IIpGeolocator`, OD-02, OD-04, DEC-011.
+Affects: backlog ST-021 and ST-024, `Directory.Packages.props`, `ItsNearby.Adapters`, 05 §1 (third-party data
+licences: ODbL for OSM, CC BY 4.0 for DB-IP).
+Revisit when: DB-IP's licence or accuracy for Bengaluru proves unsuitable, or legal review (launch tracker) objects
+to an attribution requirement.
+
 ## DEC-012 How the 08 §3 launch catalog is seeded: hierarchy, merged items and provisional profiles   (2026-12-05)
 Status: PROVISIONAL (developer, ST-023: build defaults, admin-changeable later through OPS-01 / API-90.10; the
 product owner confirms the mapping of the 08 §5 rules; a native speaker reviews the Kannada before launch, NFR-11)
