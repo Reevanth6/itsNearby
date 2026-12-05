@@ -6,6 +6,7 @@
     <PackageReference Include="Microsoft.Extensions.Hosting" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\BuildingBlocks\ItsNearby.Adapters\ItsNearby.Adapters.csproj" />
     <ProjectReference Include="..\BuildingBlocks\ItsNearby.Infrastructure\ItsNearby.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\Identity\ItsNearby.Modules.Identity\ItsNearby.Modules.Identity.csproj" />
   </ItemGroup>

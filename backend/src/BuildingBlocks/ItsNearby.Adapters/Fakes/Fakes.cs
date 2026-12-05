@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.Net;
+using ItsNearby.SharedKernel;
 using Microsoft.Extensions.Logging;
 
 namespace ItsNearby.Adapters.Fakes;
@@ -48,6 +50,29 @@ public sealed class FakeGeocoder : IGeocoder
             .Where(k => k.Name.Contains(text, StringComparison.OrdinalIgnoreCase))
             .Select(k => new GeocodeResult(null, k.Name, k.Lat, k.Lon, 0.9))
             .ToList());
+}
+
+/// <summary>
+/// 03 §1.7: loopback and private addresses are at the Bengaluru centre (LOC-01.3); every other address is unknown.
+/// </summary>
+public sealed class FakeIpGeolocator : IIpGeolocator
+{
+    public static readonly GeoPoint BengaluruCentre = new(12.9716, 77.5946);
+
+    /// <summary>A city-level answer, as DB-IP Lite gives (DbIpOptions.CityAccuracyKm).</summary>
+    public const double AccuracyKm = 25;
+
+    private static readonly IPNetwork[] LocalNetworks =
+    [
+        IPNetwork.Parse("127.0.0.0/8"), IPNetwork.Parse("10.0.0.0/8"), IPNetwork.Parse("172.16.0.0/12"),
+        IPNetwork.Parse("192.168.0.0/16"), IPNetwork.Parse("::1/128"), IPNetwork.Parse("fc00::/7"),
+        IPNetwork.Parse("fe80::/10")
+    ];
+
+    public Task<IpLocation?> LookupAsync(IPAddress ipAddress, CancellationToken ct) =>
+        Task.FromResult(LocalNetworks.Any(network => network.Contains(ipAddress))
+            ? new IpLocation("IN", "Bengaluru", BengaluruCentre, AccuracyKm, null)
+            : null);
 }
 
 public sealed class FakeObjectStorage : IObjectStorage

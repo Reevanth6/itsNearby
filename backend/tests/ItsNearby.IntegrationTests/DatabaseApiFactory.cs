@@ -11,9 +11,11 @@ using ApiEntryPoint = api::Program;
 
 namespace ItsNearby.IntegrationTests;
 
-/// <summary>Test seams for the API host: a controllable clock, a replacement OTP sender and a client IP.</summary>
+/// <summary>
+/// Test seams for the API host: a controllable clock, replacement OTP sender and IP geolocator, and a client IP.
+/// </summary>
 internal sealed record TestHostOverrides(TestClock? Clock = null, IOtpSender? OtpSender = null,
-    IPAddress? ClientIpAddress = null);
+    IPAddress? ClientIpAddress = null, IIpGeolocator? IpGeolocator = null);
 
 /// <summary>Boots the real API against the test container. Disposed by each test (no leaked parent factory).</summary>
 internal sealed class DatabaseApiFactory(
@@ -38,6 +40,7 @@ internal sealed class DatabaseApiFactory(
         {
             if (overrides?.Clock is { } clock) services.AddSingleton<IClock>(clock);
             if (overrides?.OtpSender is { } otpSender) services.AddSingleton(otpSender);
+            if (overrides?.IpGeolocator is { } ipGeolocator) services.AddSingleton(ipGeolocator);
             if (overrides?.ClientIpAddress is { } clientIpAddress)
                 services.AddSingleton<IStartupFilter>(new ClientIpStartupFilter(clientIpAddress));
         });

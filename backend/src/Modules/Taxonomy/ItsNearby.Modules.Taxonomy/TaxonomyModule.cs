@@ -6,8 +6,9 @@ using Microsoft.Extensions.DependencyInjection;
 namespace ItsNearby.Modules.Taxonomy;
 
 /// <summary>
-/// Taxonomy: clusters, categories with their behaviour profiles, translations, aliases and attributes, and
-/// localities (03 §3.3, ReqSec/08, DEC-010). Guest APIs API-20.6 and API-20.7 plus the DEC-010 additions.
+/// Taxonomy: clusters, categories with their behaviour profiles, translations, aliases and attributes, and the
+/// locality gazetteer with the service region (03 §3.3, ReqSec/08, DEC-010, ST-021). Guest APIs API-20.6, API-20.7
+/// and API-20.8, plus the DEC-010 and DEC-014 additions.
 /// </summary>
 public sealed class TaxonomyModule : IModule
 {
@@ -24,5 +25,9 @@ public sealed class TaxonomyModule : IModule
         services.AddSingleton<LocalityDirectory>();
     }
 
-    public void MapEndpoints(IEndpointRouteBuilder app) => TaxonomyEndpoints.Map(app);
+    public void MapEndpoints(IEndpointRouteBuilder app)
+    {
+        TaxonomyEndpoints.Map(app);
+        LocationEndpoints.Map(app);
+    }
 }

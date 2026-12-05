@@ -11,7 +11,7 @@
           <Exclude>[ItsNearby.*Tests]*</Exclude>
           <!-- Explicit, reviewed exclusions only: see backend/coverage-exclusions.md. -->
           <ExcludeByAttribute>ExcludeFromCodeCoverageAttribute,GeneratedCodeAttribute,CompilerGeneratedAttribute</ExcludeByAttribute>
-          <ExcludeByFile>**/Host.Worker/Program.cs</ExcludeByFile>
+          <ExcludeByFile>**/Host.Worker/Program.cs,**/MaxMind.Db.SourceGenerator.g.cs</ExcludeByFile>
           <SkipAutoProps>true</SkipAutoProps>
           <DeterministicReport>false</DeterministicReport>
         </Configuration>

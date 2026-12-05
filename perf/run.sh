@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Runs k6 scenarios against the local compose stack and records each run in perf/history (ST-003).
 # Usage: perf/run.sh <scenario>... [--profile smoke|baseline] [--note "text"]
-#   scenarios: localities, categories, category-search (search, suggestions, branch_profile arrive with
-#   ST-032/033/040)
+#   scenarios: localities, categories, category-search, reverse-geocode (search, suggestions, branch_profile
+#   arrive with ST-032/033/040)
 # Env: PERF_ENVIRONMENT (default "local"; CI sets "ci-github") names the machine profile, since only
 #      runs on the same environment are compared.
 set -euo pipefail
@@ -81,6 +81,12 @@ failed_scenarios=()
 for scenario in "${scenarios[@]}"; do
   echo "== $scenario ($profile @ $perf_environment, dataset $dataset)"
   rm -f "$repo_root/perf/out/$scenario.json"
+  # Warm-up: the same requests for a short while, unrecorded (no summary, no thresholds). A failing warm-up is
+  # not a result: the measured run below finds and reports the same failure.
+  MSYS_NO_PATHCONV=1 docker run --rm --network "$compose_network" -v "$host_perf_directory:/perf" \
+    -e BASE_URL="$api_base_url_in_network" -e PERF_PROFILE=warmup \
+    "$k6_image" run --quiet --no-summary --no-thresholds "/perf/k6/$scenario.js" ||
+    echo "Warm-up of $scenario exited non-zero; measuring anyway." >&2
   k6_exit_code=0
   MSYS_NO_PATHCONV=1 docker run --rm --network "$compose_network" -v "$host_perf_directory:/perf" \
     -e BASE_URL="$api_base_url_in_network" -e PERF_PROFILE="$profile" \

@@ -1,0 +1,332 @@
+using System.IO.Compression;
+using System.Net;
+using ItsNearby.Adapters;
+using ItsNearby.Adapters.DbIp;
+using ItsNearby.Adapters.Fakes;
+using ItsNearby.SharedKernel;
+using MaxMind.Db;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace ItsNearby.UnitTests;
+
+/// <summary>
+/// LOC-01.7, 03 §1.7, DEC-013: the fake IP geolocator, and DB-IP Lite read from a test database written by
+/// <see cref="MmdbFixture"/> (the API side) and downloaded monthly (the worker side).
+/// </summary>
+public sealed class IpGeolocationTests : IDisposable
+{
+    private const string CityDatabaseType = "DBIP-City-Lite";
+    private const string BengaluruAddress = "203.0.113.7";
+
+    private readonly string _directory = Directory.CreateTempSubdirectory("itsnearby-ip-").FullName;
+    private readonly ManualClock _clock = new();
+
+    public void Dispose() => Directory.Delete(_directory, recursive: true);
+
+    [Theory]
+    [InlineData("127.0.0.1")]
+    [InlineData("10.1.2.3")]
+    [InlineData("172.16.0.5")]
+    [InlineData("172.31.255.1")]
+    [InlineData("192.168.1.1")]
+    [InlineData("::1")]
+    [InlineData("fd12:3456::1")]
+    [InlineData("fe80::1")]
+    public async Task The_fake_places_local_and_private_addresses_at_the_bengaluru_centre(string address)
+    {
+        // 03 §1.7 fake: "maps 127.0.0.1/private ranges to Bengaluru centre".
+        var location = await new FakeIpGeolocator().LookupAsync(IPAddress.Parse(address), CancellationToken.None);
+
+        Assert.NotNull(location);
+        Assert.Equal("IN", location.CountryCode);
+        Assert.Equal("Bengaluru", location.City);
+        Assert.Equal(new GeoPoint(12.9716, 77.5946), location.Point);
+        Assert.Equal(FakeIpGeolocator.AccuracyKm, location.AccuracyKm);
+        Assert.Null(location.Attribution);
+    }
+
+    [Theory]
+    [InlineData("8.8.8.8")]
+    [InlineData("172.32.0.1")]
+    [InlineData("2001:4860::8888")]
+    public async Task The_fake_knows_no_public_address(string address) =>
+        Assert.Null(await new FakeIpGeolocator().LookupAsync(IPAddress.Parse(address), CancellationToken.None));
+
+    [Fact]
+    public async Task Db_ip_knows_no_address_before_the_first_download()
+    {
+        using var missingDirectory = GeolocatorFor(Path.Combine(_directory, "not-created"));
+        using var emptyDirectory = GeolocatorFor(_directory);
+
+        Assert.Null(await LookupAsync(missingDirectory, BengaluruAddress));
+        Assert.Null(await LookupAsync(emptyDirectory, BengaluruAddress));
+    }
+
+    [Fact]
+    public async Task Db_ip_answers_with_the_country_city_point_and_attribution()
+    {
+        WriteDatabase("2026-12", "Bengaluru");
+        using var geolocator = GeolocatorFor(_directory);
+
+        var location = await LookupAsync(geolocator, BengaluruAddress);
+
+        Assert.NotNull(location);
+        Assert.Equal("IN", location.CountryCode);
+        Assert.Equal("Bengaluru", location.City);
+        Assert.Equal(new GeoPoint(12.9719, 77.5937), location.Point);
+        Assert.Equal(25, location.AccuracyKm);
+        Assert.Equal("IP Geolocation by DB-IP", location.Attribution);
+    }
+
+    [Fact]
+    public async Task Db_ip_reads_ipv6_addresses_too()
+    {
+        WriteDatabase("2026-12", "Bengaluru");
+        using var geolocator = GeolocatorFor(_directory);
+
+        var location = await LookupAsync(geolocator, "2001:db8::42");
+
+        Assert.Equal("Mysuru", location?.City);
+        Assert.Equal(new GeoPoint(12.2958, 76.6394), location?.Point);
+    }
+
+    [Fact]
+    public async Task Db_ip_gives_no_point_when_it_knows_only_the_country_or_half_a_point()
+    {
+        WriteDatabase("2026-12", "Bengaluru");
+        using var geolocator = GeolocatorFor(_directory);
+
+        var countryOnly = await LookupAsync(geolocator, "198.51.100.9");
+        var latitudeOnly = await LookupAsync(geolocator, "192.0.2.9");
+
+        Assert.Equal("IN", countryOnly?.CountryCode);
+        Assert.Null(countryOnly?.City);
+        Assert.Null(countryOnly?.Point);
+        Assert.Equal("IN", latitudeOnly?.CountryCode);
+        Assert.Null(latitudeOnly?.Point);
+    }
+
+    [Theory]
+    [InlineData("100.64.0.9")]   // a record without a country
+    [InlineData("8.8.8.8")]      // no record at all
+    public async Task Db_ip_knows_nothing_without_a_country(string address)
+    {
+        WriteDatabase("2026-12", "Bengaluru");
+        using var geolocator = GeolocatorFor(_directory);
+
+        Assert.Null(await LookupAsync(geolocator, address));
+    }
+
+    [Fact]
+    public async Task Db_ip_swaps_in_a_newer_file_at_its_next_check_only()
+    {
+        WriteDatabase("2026-11", "Bengaluru");
+        using var geolocator = GeolocatorFor(_directory);
+        var november = await LookupAsync(geolocator, BengaluruAddress);
+
+        WriteDatabase("2026-12", "Bangalore");
+        _clock.Advance(TimeSpan.FromMinutes(59));
+        var beforeTheCheck = await LookupAsync(geolocator, BengaluruAddress);
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        var afterTheCheck = await LookupAsync(geolocator, BengaluruAddress);
+        _clock.Advance(TimeSpan.FromMinutes(60));
+        var unchanged = await LookupAsync(geolocator, BengaluruAddress);
+
+        Assert.Equal("Bengaluru", november?.City);
+        Assert.Equal("Bengaluru", beforeTheCheck?.City);
+        Assert.Equal("Bangalore", afterTheCheck?.City);
+        Assert.Equal("Bangalore", unchanged?.City);
+    }
+
+    [Fact]
+    public async Task Db_ip_keeps_answering_from_its_file_when_a_newer_one_is_damaged()
+    {
+        WriteDatabase("2026-11", "Bengaluru");
+        using var geolocator = GeolocatorFor(_directory);
+        await LookupAsync(geolocator, BengaluruAddress);
+
+        await File.WriteAllBytesAsync(FileFor("2026-12"), [1, 2, 3]);
+        _clock.Advance(TimeSpan.FromMinutes(60));
+
+        Assert.Equal("Bengaluru", (await LookupAsync(geolocator, BengaluruAddress))?.City);
+    }
+
+    [Fact]
+    public async Task The_refresher_downloads_the_months_file_once_it_is_published()
+    {
+        var server = new StubServer(HttpStatusCode.OK, Gzipped(Database(CityDatabaseType, "Bengaluru")));
+        var refresher = RefresherFor(server, _directory);
+
+        var isFirstDownload = await refresher.RefreshAsync(CancellationToken.None);
+        var isSecondDownload = await refresher.RefreshAsync(CancellationToken.None);
+
+        Assert.True(isFirstDownload);
+        Assert.False(isSecondDownload);
+        Assert.Equal(["https://download.db-ip.com/free/dbip-city-lite-2026-12.mmdb.gz"], server.RequestedUrls);
+        Assert.Equal(["dbip-city-lite-2026-12.mmdb"], FileNames());
+        using var geolocator = GeolocatorFor(_directory);
+        Assert.Equal("Bengaluru", (await LookupAsync(geolocator, BengaluruAddress))?.City);
+    }
+
+    [Fact]
+    public async Task The_refresher_waits_while_the_month_is_not_published()
+    {
+        var directory = Path.Combine(_directory, "ip");
+        var refresher = RefresherFor(new StubServer(HttpStatusCode.NotFound, []), directory);
+
+        Assert.False(await refresher.RefreshAsync(CancellationToken.None));
+        Assert.False(Directory.Exists(directory));
+    }
+
+    [Fact]
+    public async Task The_refresher_fails_on_a_server_error_so_the_job_is_retried()
+    {
+        var refresher = RefresherFor(new StubServer(HttpStatusCode.ServiceUnavailable, []), _directory);
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => refresher.RefreshAsync(CancellationToken.None));
+        Assert.Empty(FileNames());
+    }
+
+    [Fact]
+    public async Task The_refresher_refuses_a_database_that_is_not_a_city_database()
+    {
+        var server = new StubServer(HttpStatusCode.OK, Gzipped(Database("DBIP-Country-Lite", "Bengaluru")));
+        var refresher = RefresherFor(server, _directory);
+
+        var exception = await Assert.ThrowsAsync<InvalidDatabaseException>(
+            () => refresher.RefreshAsync(CancellationToken.None));
+
+        Assert.Contains("DBIP-Country-Lite", exception.Message);
+        Assert.Empty(Directory.GetFiles(_directory));
+    }
+
+    [Fact]
+    public async Task The_refresher_keeps_only_the_newest_files()
+    {
+        foreach (var month in new[] { "2026-09", "2026-10", "2026-11" })
+            await File.WriteAllBytesAsync(FileFor(month), [0]);
+        var server = new StubServer(HttpStatusCode.OK, Gzipped(Database(CityDatabaseType, "Bengaluru")));
+
+        await RefresherFor(server, _directory).RefreshAsync(CancellationToken.None);
+
+        Assert.Equal(["dbip-city-lite-2026-11.mmdb", "dbip-city-lite-2026-12.mmdb"], FileNames());
+    }
+
+    [Fact]
+    public void The_month_of_a_file_is_the_utc_month()
+    {
+        var options = new DbIpOptions { DatabaseDirectory = _directory };
+        var firstOfDecemberInIndia = new DateTimeOffset(2026, 12, 1, 2, 0, 0, TimeSpan.FromHours(5.5));
+
+        Assert.Equal("dbip-city-lite-2026-11.mmdb", options.FileNameFor(firstOfDecemberInIndia));
+        Assert.Equal("https://download.db-ip.com/free/dbip-city-lite-2026-11.mmdb.gz",
+            options.DownloadUrlFor(firstOfDecemberInIndia));
+    }
+
+    [Fact]
+    public void Options_are_read_from_configuration()
+    {
+        var options = DbIpOptions.From(Configuration(new()
+        {
+            ["Adapters:IpGeolocator:DatabaseDirectory"] = _directory,
+            ["Adapters:IpGeolocator:ReloadCheckMinutes"] = "15"
+        }));
+
+        Assert.Equal(_directory, options.DatabaseDirectory);
+        Assert.Equal(15, options.ReloadCheckMinutes);
+        Assert.Equal(2, options.KeptFileCount);
+    }
+
+    [Theory]
+    [InlineData("DatabaseDirectory", " ")]
+    [InlineData("DownloadUrlFormat", "https://download.db-ip.com/free/latest.mmdb.gz")]
+    [InlineData("ReloadCheckMinutes", "0")]
+    [InlineData("DownloadTimeoutSeconds", "0")]
+    [InlineData("KeptFileCount", "0")]
+    [InlineData("CityAccuracyKm", "0")]
+    public void Unusable_options_fail_at_startup(string setting, string value)
+    {
+        var configuration = Configuration(new()
+        {
+            ["Adapters:IpGeolocator:DatabaseDirectory"] = _directory,
+            [$"Adapters:IpGeolocator:{setting}"] = value
+        });
+
+        var exception = Assert.Throws<InvalidOperationException>(() => DbIpOptions.From(configuration));
+
+        Assert.Contains("Adapters:IpGeolocator", exception.Message);
+    }
+
+    private DbIpGeolocator GeolocatorFor(string directory) =>
+        new(new DbIpOptions { DatabaseDirectory = directory }, _clock, NullLogger<DbIpGeolocator>.Instance);
+
+    private DbIpDatabaseRefresher RefresherFor(StubServer server, string directory) =>
+        new(new HttpClient(server), new DbIpOptions { DatabaseDirectory = directory }, _clock,
+            NullLogger<DbIpDatabaseRefresher>.Instance);
+
+    private static Task<IpLocation?> LookupAsync(IIpGeolocator geolocator, string address) =>
+        geolocator.LookupAsync(IPAddress.Parse(address), CancellationToken.None);
+
+    private void WriteDatabase(string month, string bengaluruCityName) =>
+        File.WriteAllBytes(FileFor(month), Database(CityDatabaseType, bengaluruCityName));
+
+    private string FileFor(string month) => Path.Combine(_directory, $"dbip-city-lite-{month}.mmdb");
+
+    private List<string> FileNames() =>
+        [.. Directory.GetFiles(_directory).Select(Path.GetFileName).OfType<string>().Order(StringComparer.Ordinal)];
+
+    /// <summary>Test networks (RFC 5737, RFC 3849) with DB-IP City Lite records, some of them incomplete.</summary>
+    private static byte[] Database(string databaseType, string bengaluruCityName) =>
+        MmdbFixture.Build(databaseType,
+        [
+            ("203.0.113.0/24", CityRecord(bengaluruCityName, 12.9719, 77.5937)),
+            ("2001:db8::/32", CityRecord("Mysuru", 12.2958, 76.6394)),
+            ("198.51.100.0/24", new() { ["country"] = Map(("iso_code", "IN")) }),
+            ("192.0.2.0/24", new()
+            {
+                ["country"] = Map(("iso_code", "IN")), ["location"] = Map(("latitude", 12.9))
+            }),
+            ("100.64.0.0/24", new() { ["city"] = Map(("names", Map(("en", "Nowhere")))) })
+        ]);
+
+    private static Dictionary<string, object> CityRecord(string city, double latitude, double longitude) => new()
+    {
+        ["city"] = Map(("names", Map(("en", city)))),
+        ["country"] = Map(("iso_code", "IN"), ("names", Map(("en", "India")))),
+        ["location"] = Map(("latitude", latitude), ("longitude", longitude))
+    };
+
+    private static Dictionary<string, object> Map(params (string Key, object Value)[] entries) =>
+        entries.ToDictionary(entry => entry.Key, entry => entry.Value);
+
+    private static byte[] Gzipped(byte[] bytes)
+    {
+        using var compressed = new MemoryStream();
+        using (var gzip = new GZipStream(compressed, CompressionLevel.Fastest))
+            gzip.Write(bytes);
+        return compressed.ToArray();
+    }
+
+    private static IConfiguration Configuration(Dictionary<string, string?> settings) =>
+        new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+
+    private sealed class ManualClock : IClock
+    {
+        public DateTimeOffset UtcNow { get; private set; } = new(2026, 12, 5, 10, 0, 0, TimeSpan.Zero);
+
+        public void Advance(TimeSpan duration) => UtcNow += duration;
+    }
+
+    /// <summary>Answers every request with one status and body, and records the addresses asked for.</summary>
+    private sealed class StubServer(HttpStatusCode status, byte[] body) : HttpMessageHandler
+    {
+        public List<string> RequestedUrls { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            RequestedUrls.Add(request.RequestUri!.ToString());
+            return Task.FromResult(new HttpResponseMessage(status) { Content = new ByteArrayContent(body) });
+        }
+    }
+}

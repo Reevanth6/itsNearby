@@ -88,7 +88,7 @@ start a task; update it before you finish one.
   columns one-dimensional. A local database that ran 0013 from commit `4bafc76` keeps the old, unnamed checks.
   Recreate it as above.
 
-**`/health/ready` counts applied migrations** (15 since 0015, ST-023; 0015 is on `main` and frozen since PR #24).
+**`/health/ready` counts applied migrations** (16 since 0016, ST-021; 15 on `main` until it merges).
 A lower number means the API didn't apply the newest files; check that it found the `migrations` folder
 (`Database:MigrationsPath`).
 
@@ -101,6 +101,18 @@ A lower number means the API didn't apply the newest files; check that it found 
 - It stages the catalog in temporary tables (`ON COMMIT DROP`) and a `pg_temp` function, so it relies on the
   migrator running each file in one transaction (`SqlMigrator`). Running it by hand in psql needs `-1`
   (single transaction), or the staging tables vanish after their `CREATE`.
+
+**Migration 0016 builds the Bengaluru gazetteer** (ST-021, DEC-014; on branch `st-021-location`, not merged)
+- It adds `kind`, `area_id` and `source_ref` to `taxonomy.localities`, the `BLR` service region, and 1,625 OSM
+  localities (1,632 with 0004's), staged in temporary tables like 0015, so the same single-transaction rule
+  applies. It takes about 1 s.
+- While the branch is unmerged it may still change. If your local database ran an earlier 0016 from this branch,
+  recreate it as above. Once it merges it is frozen like the others.
+- The file's header says how the OSM extract was made (Overpass, the region's bounding box, the kept tags). To
+  refresh the data later, don't edit 0016: write a new migration that matches rows on `source_ref`, so ids and
+  the curated rows (priorities, aliases, the 0004 ids) stay.
+- The touch trigger on `taxonomy.localities` is created last, so every seeded row is at `version` 1; a later
+  migration that updates localities bumps their versions (correct, but expect it in tests).
 
 ## 3. Testing and coverage
 
@@ -128,15 +140,11 @@ A lower number means the API didn't apply the newest files; check that it found 
   `test/core/api_client_test.dart` does this. `clustersProvider` is not disposed (two keys per language).
 - `FakeHttpAdapter(respond: …)` answers per request (path and query), for tests that navigate between screens.
 
-**Perf runs: a cold first scenario, and one record per commit and day** (ST-023, 2026-12-05)
-- `perf/run.sh` measures right after `compose up --build`, with no warm-up. `localities` measured p95 13 ms on
-  85c8d18, as the first scenario after the API image was rebuilt, then 9.9 and 9.1 ms on a warm API: most likely
-  a cold API (JIT, connection pool), from one sample (b19d607's first scenario measured 8.6 ms). Until a warm-up
-  exists: **after an image rebuild, discard the first scenario's first run** and rerun it before committing.
-- The warm-up (k6 `setup()` or a few requests per scenario in `run.sh`) must land before ST-021's first perf run
-  (ST-021 backlog row). A warm-up changes nothing the gate compares on, so warm runs would otherwise be judged
-  against cold baselines; ST-021's gazetteer restarts every series anyway. Start each new series from two or
-  three runs per scenario, then confirm the cold-start cause with a cold and a warm run on one build.
+**Perf runs: a warm-up per scenario, and one record per commit and day** (ST-023, ST-021, 2026-12-05)
+- Since ST-021, `perf/run.sh` runs each scenario for 15 s with 2 VUs (`PERF_PROFILE=warmup`, no summary, no
+  thresholds, nothing recorded) before measuring it. Before that, the first scenario after `compose up --build`
+  measured cold (`localities` p95 13 ms on 85c8d18, then 9–10 ms warm), and the rule was to discard it.
+- A failing warm-up only prints a warning: the measured run finds and reports the same failure.
 - A record is named `<date>_<sha>.json`, so a second run of one scenario on the same commit and day overwrites the
   first, while `TRENDS.md` keeps both rows. A record also doesn't say which runs its verdict was judged against.
   Follow-ups in ST-034: the time in the name; the baseline median and shas in each record.
@@ -157,6 +165,22 @@ A lower number means the API didn't apply the newest files; check that it found 
 - A failed reload keeps serving the last good snapshot and retries every `Taxonomy:ReloadRetrySeconds` (30 s); the
   only sign is the warning log "Taxonomy reload failed". A fresh API with a broken taxonomy answers 500.
 - Localities are queried on every request, but their responses carry the same cache header.
+
+**Location answers are never cached, and the approximate area depends on who asks** (ST-021, DEC-014)
+- `/v1/geocode/*` sends `Cache-Control: no-store`: the answer depends on the caller's point or IP address. Don't
+  add a CDN or Next cache in front of them.
+- `GET /v1/geocode/approximate-area` looks up the request's IP address (behind proxies, the one `TrustedProxies`
+  resolves). Call it from the browser: from a server-rendered page it would look up the web server.
+- Locally the fake geolocator answers loopback and private addresses with the Bengaluru centre, so the answer is
+  Richmond Town, the suburb nearest it; any public address gets `{ locality: null }`.
+- To try DB-IP locally: set `Adapters:IpGeolocator:Provider` to `DbIp` and `DatabaseDirectory` to a folder, in
+  both the API and the worker; the worker's daily job downloads the month's `dbip-city-lite-YYYY-MM.mmdb` (about
+  60 MB gz) on its first run, and the API picks it up within an hour (or on restart).
+- **Production refuses the fake** (ARC-06.3), so every deployed environment needs `Provider = DbIp` and a
+  `DatabaseDirectory` the API and the worker share (ST-084). Until the first file is downloaded the API answers
+  `{ locality: null }`; it does not fail.
+- The API memory-maps the file. On Windows a mapped file can't be deleted, but the job only deletes the third
+  newest file, which the API stopped using at its previous reload; on Linux deletion is always allowed.
 - The web home and category pages add Next's own `revalidate` (300 s) on top, so after a taxonomy edit the web can
   be stale for up to about 15 minutes in the worst case: snapshot TTL + browser/CDN max-age + Next revalidate
   (architect review ST-022).
@@ -242,6 +266,22 @@ A lower number means the API didn't apply the newest files; check that it found 
 
 Remove a story's section once its items are done.
 
+### ST-021 location backend (branch `st-021-location`, in progress)
+
+- Product owner to confirm DEC-014: the 10 km region, the cleaning rules, the area rule, the ranking, and the
+  additive API fields (`area`, `lang`, `isInServiceRegion`) and the new `GET /v1/geocode/approximate-area`.
+  Architect to fold them into 03 §4.
+- The Kannada locality names are OSM's and unreviewed; some are wrong (Richmond Town's is
+  "ಮಿರ್ಜಾ ಇಸ್ಮೈಲ್ ನಗರ"). Native review before launch, with the catalog's (NFR-11).
+- ST-024 shows the attributions: "© OpenStreetMap contributors" where localities are shown, "IP Geolocation by
+  DB-IP" (linking db-ip.com) with the approximate-area chip.
+- ST-084: the shared IP-database directory, `Provider = DbIp`, and a check that the job's download reaches
+  download.db-ip.com from the worker's network.
+- The DB-IP download has no `external_calls_total` metric or circuit breaker yet (ARC-06), like the OTP adapter;
+  the job's retry and the daily schedule cover failures meanwhile.
+- No locality has a polygon (OSM's place areas are few and rough), so reverse geocoding answers with the nearest
+  centroid; the polygon-first path is tested with a temporary row. Admin locality management (LOC-01.5) is later.
+
 ### ST-022 home shortcuts and All categories (PR #23 merged 2026-12-05, IN_TEST)
 
 - API-90.10 (admin edits shortcuts): `ux_clusters_home_shortcut_rank` is not deferrable, so a reorder clears the
@@ -312,5 +352,5 @@ Remove a story's section once its items are done.
     module doesn't have; say "a cancellation from inside the load, not from the caller's token".
 - Other roles' follow-ups are in the ST-020 backlog row: devops reload metrics and alert, the search-relevance
   review of `TextMatch`, a `Taxonomy.Contracts` read interface before the first module needs effective profiles,
-  API-90.10 write validation, ST-084 Cloudflare rules, ST-021 locality search. (The ST-023 perf baseline is
+  API-90.10 write validation, ST-084 Cloudflare rules. (The ST-023 perf baseline is
   recorded: see the ST-023 backlog row.)

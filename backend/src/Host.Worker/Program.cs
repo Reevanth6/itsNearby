@@ -21,6 +21,8 @@ builder.Services.AddHostedService<OutboxDispatcher>();
 IdentityModule.RegisterJobs(builder.Services, builder.Configuration);
 // ARC-04.8 hourly purge of the platform tables (ST-017).
 PlatformJobs.Register(builder.Services, builder.Configuration);
+// DEC-013: the daily check for the month's IP database, when the API uses DB-IP (LOC-01.7).
+IpDatabaseRefreshJob.Register(builder.Services, builder.Configuration);
 builder.Services.AddHostedService<JobRunner>();
 builder.Services.AddHostedService<RecurringJobScheduler>();
 

@@ -90,9 +90,9 @@ jobs:
       - name: Harness tests with coverage gate
         working-directory: perf
         run: npm run test:coverage
-      - name: k6 smoke (localities, categories, category-search)
+      - name: k6 smoke (localities, categories, category-search, reverse-geocode)
         env: { PERF_ENVIRONMENT: ci-github }
-        run: bash perf/run.sh localities categories category-search
+        run: bash perf/run.sh localities categories category-search reverse-geocode
       - name: Upload perf records
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
