@@ -3,7 +3,8 @@
 // Also imported by k6 (perf/k6/lib/profiles.js): plain ECMAScript only, so no node: imports and
 // no process, fs or other Node-only APIs. Only k6 would break, and unit tests would not notice.
 
-/** @typedef {{ searchDocuments: number }} Dataset */
+/** @typedef {Record<string, number>} Dataset row counts by table (perf/run.sh: searchDocuments,
+ *   offers, categories, localities) */
 /** @typedef {{ scenario: string, profile: string, environment: string, searchEngine: string,
  *   date: string, gitSha: string, dataset: Dataset,
  *   latencyMs: { p50: number, p95: number, p99: number },
@@ -23,20 +24,31 @@ export function median(values) {
   return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
-/** Order-of-magnitude band of the dataset, so 20 000 and 2 crore documents are never compared. */
-export function datasetSizeBand(dataset) {
-  const documentCount = dataset.searchDocuments;
-  return documentCount <= 0 ? 0 : Math.floor(Math.log10(documentCount)) + 1;
+/** Order-of-magnitude band of a row count, so 20 000 and 2 crore documents are never compared. */
+export function sizeBand(rowCount) {
+  return rowCount > 0 ? Math.floor(Math.log10(rowCount)) + 1 : 0;
 }
 
-/** Runs are comparable only with the same profile, environment, engine and dataset band. */
+/**
+ * Two datasets are the same size when every counted table is in the same band. A scenario is as
+ * fast as the tables it reads: seeding the launch catalog took categories from 9 to 379 while
+ * search documents stayed at 0 (ST-023). A table an older record didn't count is taken as empty.
+ */
+export function haveSameSizeDatasets(dataset, previousDataset) {
+  const tables = new Set([...Object.keys(dataset), ...Object.keys(previousDataset)]);
+  return [...tables].every(
+    (table) => sizeBand(dataset[table] ?? 0) === sizeBand(previousDataset[table] ?? 0),
+  );
+}
+
+/** Runs are comparable only with the same profile, environment, engine and dataset size. */
 export function isComparable(run, previousRun) {
   return (
     run.scenario === previousRun.scenario &&
     run.profile === previousRun.profile &&
     run.environment === previousRun.environment &&
     run.searchEngine === previousRun.searchEngine &&
-    datasetSizeBand(run.dataset) === datasetSizeBand(previousRun.dataset)
+    haveSameSizeDatasets(run.dataset, previousRun.dataset)
   );
 }
 

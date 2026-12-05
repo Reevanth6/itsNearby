@@ -1,7 +1,7 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
 using Dapper;
+using static ItsNearby.IntegrationTests.JsonResponses;
 
 namespace ItsNearby.IntegrationTests;
 
@@ -13,10 +13,11 @@ namespace ItsNearby.IntegrationTests;
 public sealed class TaxonomyApiTests(PostgresFixture database)
 {
     private const string PlumbingId = "0193b000-0000-7000-8000-000000000011";
-    private const string ElectricalId = "0193b000-0000-7000-8000-000000000002";
+    private const string FansId = "0193b000-0000-7000-8000-000000000021";
+    private const string BharatanatyamId = "0193b000-0000-7000-8000-000000005002"; // a sub-category with no profile
     private const string PublicCacheControl = "public, max-age=300";
 
-    // A temporary tree in the restricted FINANCE cluster (no seeded categories), removed after each test.
+    // A temporary tree in the restricted FINANCE cluster, removed after each test.
     private static readonly Guid TestRootId = Guid.Parse("0193f000-0000-7000-8000-000000000001");
     private static readonly Guid TestChildId = Guid.Parse("0193f000-0000-7000-8000-000000000002");
     private static readonly Guid TestHiddenId = Guid.Parse("0193f000-0000-7000-8000-000000000003");
@@ -28,24 +29,30 @@ public sealed class TaxonomyApiTests(PostgresFixture database)
 
         var response = await factory.CreateClient().GetAsync("/v1/category-clusters?lang=kn");
         var items = await ItemsOfAsync(response);
+        var codes = items.Select(item => item.GetProperty("code").GetString()).ToList();
 
-        Assert.Equal(["HOME_SERVICES", "APPLIANCE_REPAIR", "ELECTRICAL_HARDWARE", "EVERYDAY_RETAIL"],
-            items.Select(item => item.GetProperty("code").GetString()));
+        // ST-023: all 25 clusters of 08 §3 have categories; OTHER has none, so it is not listed.
+        Assert.Equal(25, codes.Count);
+        Assert.Equal(["HOME_SERVICES", "APPLIANCE_REPAIR", "ELECTRICAL_HARDWARE", "EVERYDAY_RETAIL"], codes.Take(4));
+        Assert.Equal("FINANCE", codes[^1]);
+        Assert.DoesNotContain("OTHER", codes);
         Assert.Equal("ಗೃಹ ಸೇವೆಗಳು", items[0].GetProperty("name").GetString());
         Assert.False(items[0].GetProperty("isRestricted").GetBoolean());
         Assert.Equal(PublicCacheControl, response.Headers.CacheControl?.ToString());
     }
 
     [Fact]
-    public async Task Home_shortcuts_are_the_ranked_clusters_that_have_categories()
+    public async Task Home_shortcuts_are_the_ranked_clusters_in_rank_order()
     {
-        // DEC-011: 8 clusters are ranked, but only the 4 with seeded categories may appear (no empty shortcut).
+        // DEC-011, 08 §4 G-4: the 8 ranked clusters, all of which have categories since ST-023.
         await using var factory = CreateFactory();
 
         var response = await factory.CreateClient().GetAsync("/v1/category-clusters?shortcuts=true&lang=kn");
         var items = await ItemsOfAsync(response);
 
-        Assert.Equal(["HOME_SERVICES", "APPLIANCE_REPAIR", "ELECTRICAL_HARDWARE", "EVERYDAY_RETAIL"],
+        Assert.Equal(
+            ["HOME_SERVICES", "APPLIANCE_REPAIR", "ELECTRICAL_HARDWARE", "EVERYDAY_RETAIL", "CLASSES_LEARNING",
+             "CLOTHING_TEXTILES", "AUTOMOTIVE", "BEAUTY_WELLNESS"],
             items.Select(item => item.GetProperty("code").GetString()));
         Assert.Equal("ಗೃಹ ಸೇವೆಗಳು", items[0].GetProperty("name").GetString());
         Assert.Equal(PublicCacheControl, response.Headers.CacheControl?.ToString());
@@ -68,6 +75,31 @@ public sealed class TaxonomyApiTests(PostgresFixture database)
         finally
         {
             await SetShortcutRankAsync(connection, "EVERYDAY_RETAIL", 4);
+        }
+    }
+
+    [Fact]
+    public async Task A_ranked_cluster_without_categories_is_not_a_home_shortcut()
+    {
+        // DEC-011: no empty shortcut. OTHER has no categories; it takes BEAUTY_WELLNESS's rank for this test.
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        try
+        {
+            await SetShortcutRankAsync(connection, "BEAUTY_WELLNESS", null);
+            await SetShortcutRankAsync(connection, "OTHER", 8);
+            await using var factory = CreateFactory();
+
+            var items = await ItemsOfAsync(
+                await factory.CreateClient().GetAsync("/v1/category-clusters?shortcuts=true"));
+
+            Assert.Equal(7, items.Count);
+            Assert.DoesNotContain("OTHER", items.Select(item => item.GetProperty("code").GetString()));
+        }
+        finally
+        {
+            // OTHER first: ranks are unique (ux_clusters_home_shortcut_rank).
+            await SetShortcutRankAsync(connection, "OTHER", null);
+            await SetShortcutRankAsync(connection, "BEAUTY_WELLNESS", 8);
         }
     }
 
@@ -94,8 +126,12 @@ public sealed class TaxonomyApiTests(PostgresFixture database)
         await using var factory = CreateFactory();
 
         var items = await ItemsOfAsync(await factory.CreateClient().GetAsync("/v1/categories?cluster=HOME_SERVICES"));
+        var slugs = items.Select(item => item.GetProperty("slug").GetString()).ToList();
 
-        Assert.Equal(["home-services"], items.Select(item => item.GetProperty("slug").GetString()));
+        // ST-023: the 08 §3.1 categories in catalog order, the two seeded by 0004 first.
+        Assert.Equal(31, slugs.Count);
+        Assert.Equal(["plumbing", "electrician", "carpentry"], slugs.Take(3));
+        Assert.Equal("handyman", slugs[^1]);
     }
 
     [Theory]
@@ -130,8 +166,8 @@ public sealed class TaxonomyApiTests(PostgresFixture database)
     }
 
     [Theory]
-    [InlineData("parentId=0193b000-0000-7000-8000-000000000001&cluster=HOME_SERVICES")]
-    [InlineData("parentId=0193b000-0000-7000-8000-000000000001&q=tap")]
+    [InlineData($"parentId={PlumbingId}&cluster=HOME_SERVICES")]
+    [InlineData($"parentId={PlumbingId}&q=tap")]
     [InlineData("q=0123456789012345678901234567890123456789012345678901234567890")] // 61 characters
     public async Task Contradictory_or_oversized_category_queries_are_refused(string queryString)
     {
@@ -150,19 +186,23 @@ public sealed class TaxonomyApiTests(PostgresFixture database)
         await using var factory = CreateFactory();
         var client = factory.CreateClient();
 
-        var plumbing = await JsonOfAsync(await client.GetAsync($"/v1/categories/{PlumbingId}?lang=kn"));
-        var electrical = await JsonOfAsync(await client.GetAsync($"/v1/categories/{ElectricalId}"));
+        var bharatanatyam = await JsonOfAsync(await client.GetAsync($"/v1/categories/{BharatanatyamId}?lang=kn"));
+        var plumbing = await JsonOfAsync(await client.GetAsync($"/v1/categories/{PlumbingId}"));
+        var fans = await JsonOfAsync(await client.GetAsync($"/v1/categories/{FansId}"));
 
-        Assert.Equal("ಕೊಳಾಯಿ", plumbing.GetProperty("name").GetString());
-        var breadcrumb = plumbing.GetProperty("ancestors").EnumerateArray().ToList();
-        Assert.Equal("ಗೃಹ ಸೇವೆಗಳು", Assert.Single(breadcrumb).GetProperty("name").GetString());
-        var profile = plumbing.GetProperty("profile");
-        Assert.Equal("SERVICE_AREA_ONLY", profile.GetProperty("typicalLocationType").GetString()); // from its parent
-        Assert.Equal(["punctuality", "price_fairness"], Strings(profile.GetProperty("reviewDimensions")));
-        Assert.Equal(["FIXED", "STARTING_AT", "HOURLY", "QUOTE"], Strings(profile.GetProperty("allowedPriceTypes")));
+        Assert.Equal("ಭರತನಾಟ್ಯ", bharatanatyam.GetProperty("name").GetString());
+        var breadcrumb = bharatanatyam.GetProperty("ancestors").EnumerateArray().ToList();
+        Assert.Equal("ನೃತ್ಯ", Assert.Single(breadcrumb).GetProperty("name").GetString());
+        var profile = bharatanatyam.GetProperty("profile");
+        Assert.Equal("HYBRID", profile.GetProperty("typicalLocationType").GetString()); // from Dance, its parent
+        Assert.Equal(["teaching_quality", "punctuality"], StringsOf(profile.GetProperty("reviewDimensions")));
+        Assert.Equal(["FIXED", "STARTING_AT", "HOURLY", "QUOTE"], StringsOf(profile.GetProperty("allowedPriceTypes")));
         Assert.Equal(JsonValueKind.Null, profile.GetProperty("requiredCredential").ValueKind);
         Assert.False(profile.GetProperty("isStockTracked").GetBoolean());
-        Assert.True(electrical.GetProperty("profile").GetProperty("isStockTracked").GetBoolean());
+        Assert.Empty(plumbing.GetProperty("ancestors").EnumerateArray()); // a root category since ST-023
+        Assert.Equal("SERVICE_AREA_ONLY",
+            plumbing.GetProperty("profile").GetProperty("typicalLocationType").GetString());
+        Assert.True(fans.GetProperty("profile").GetProperty("isStockTracked").GetBoolean());
     }
 
     [Fact]
@@ -195,13 +235,13 @@ public sealed class TaxonomyApiTests(PostgresFixture database)
             var profile = child.GetProperty("profile");
             Assert.True(profile.GetProperty("isRestricted").GetBoolean()); // from the FINANCE cluster
             Assert.Equal("RERA", profile.GetProperty("requiredCredential").GetString());
-            Assert.Empty(Strings(profile.GetProperty("allowedPriceTypes"))); // no prices shown (08 §5 Q11)
+            Assert.Empty(StringsOf(profile.GetProperty("allowedPriceTypes"))); // no prices shown (08 §5 Q11)
             Assert.True(profile.GetProperty("isDirectoryOnly").GetBoolean());
             var attributes = child.GetProperty("attributes").EnumerateArray().ToList();
             // The root's definitions in key order; the child's licence_no replaces the root's in place.
             Assert.Equal(["branch_count", "licence_no"],
                 attributes.Select(item => item.GetProperty("key").GetString()));
-            Assert.Equal(["SMALL", "LARGE"], Strings(attributes[0].GetProperty("enumValues")));
+            Assert.Equal(["SMALL", "LARGE"], StringsOf(attributes[0].GetProperty("enumValues")));
             Assert.Equal("ಪರವಾನಗಿ ಸಂಖ್ಯೆ (ಶಾಖೆ)", attributes[1].GetProperty("label").GetString());
             Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode); // inactive
             var finance = clusters.Single(item => item.GetProperty("code").GetString() == "FINANCE");
@@ -249,13 +289,13 @@ public sealed class TaxonomyApiTests(PostgresFixture database)
     public async Task Review_dimension_keys_are_checked_by_the_database(string dimensions)
     {
         await using var connection = await database.DataSource.OpenConnectionAsync();
-        // Never committed: a value the CHECK wrongly let in can't leave a profile on Plumbing for later tests.
+        // Never committed: a value the CHECK wrongly let in can't leave a profile on Bharatanatyam for later tests.
         await using var transaction = await connection.BeginTransactionAsync();
 
         var refused = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => connection.ExecuteAsync(
             "INSERT INTO taxonomy.category_profiles (id, category_id, review_dimensions) " +
             "VALUES (gen_random_uuid(), @category::uuid, @dimensions::text[])",
-            new { category = PlumbingId, dimensions }, transaction));
+            new { category = BharatanatyamId, dimensions }, transaction));
 
         Assert.Equal(Npgsql.PostgresErrorCodes.CheckViolation, refused.SqlState);
         Assert.Equal("ck_category_profiles_review_dimensions", refused.ConstraintName);
@@ -274,7 +314,7 @@ public sealed class TaxonomyApiTests(PostgresFixture database)
         var refused = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => connection.ExecuteAsync(
             $"INSERT INTO taxonomy.category_profiles (id, category_id, {column}) " +
             "VALUES (gen_random_uuid(), @category::uuid, @value::text[])",
-            new { category = PlumbingId, value }, transaction));
+            new { category = BharatanatyamId, value }, transaction));
 
         Assert.Equal(Npgsql.PostgresErrorCodes.CheckViolation, refused.SqlState);
         Assert.Equal($"ck_category_profiles_{column}", refused.ConstraintName);
@@ -351,19 +391,4 @@ public sealed class TaxonomyApiTests(PostgresFixture database)
             DELETE FROM taxonomy.categories WHERE id = ANY (@ids);
             """, new { ids = new[] { TestRootId, TestChildId, TestHiddenId } });
     }
-
-    private static async Task<List<JsonElement>> ItemsOfAsync(HttpResponseMessage response) =>
-        (await JsonOfAsync(response)).GetProperty("items").EnumerateArray().ToList();
-
-    private static async Task<JsonElement> JsonOfAsync(HttpResponseMessage response)
-    {
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        return await response.Content.ReadFromJsonAsync<JsonElement>();
-    }
-
-    private static async Task<string?> CodeOfAsync(HttpResponseMessage response) =>
-        (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString();
-
-    private static List<string?> Strings(JsonElement array) =>
-        array.EnumerateArray().Select(item => item.GetString()).ToList();
 }

@@ -2,6 +2,79 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-012 How the 08 §3 launch catalog is seeded: hierarchy, merged items and provisional profiles   (2026-12-05)
+Status: PROVISIONAL (developer, ST-023: build defaults, admin-changeable later through OPS-01 / API-90.10; the
+product owner confirms the mapping of the 08 §5 rules; a native speaker reviews the Kannada before launch, NFR-11)
+Question: 08 §3 lists the catalog as prose. To seed it (DEC-011 §5): what is a category and what a sub-category,
+which items merge, what happens to the four seeded roots, and which profile, attributes and freshness windows does
+each 08 §2/§5 rule become?
+Decision (migration 0015):
+1. **Hierarchy (08 §1.3).** Each 08 §3 cluster's items are its root categories (depth 0). The items of a bold group
+   in 3.5, of "Sarees" in 3.6, and the specialities listed under "Clinics & doctors" are sub-categories (depth 1).
+   Examples in parentheses ("Fans (ceiling, table, …)", "High school (State, CBSE, …)") are aliases, not
+   categories. Result: 375 categories, 263 roots in the 25 clusters and 112 sub-categories; OTHER stays empty.
+2. **Merged items (DEC-011 §5).** One category in its first cluster, with the other name as an alias: driving school
+   (3.5; also 3.10), gym (3.8; 3.19 "gyms & fitness centres"), bridal makeup (3.8; 3.14 "makeup artists"),
+   catering (3.7; 3.14 "caterers"), pooja items (3.4; 3.15 "temple & pooja items"), eye clinics & opticians (3.9;
+   3.13 "eyewear"), packers & movers (3.1; 3.20), courier & parcel services (3.16; 3.20), self-drive rentals (3.10;
+   3.20 "bike & car rental"), and the 3.7 bakeries, cake shops and sweet shops (3.4 bakery, sweets & snacks). No
+   category for the 3.26 items, loan agents (Q11) or pet sale and breeders (Q12).
+3. **The four seeded roots** (home services, electrical & hardware, appliance repair, everyday retail) were
+   clusters. They are deactivated, not deleted, so their ids never point at something else. Their five children
+   keep their ids and become roots of their cluster; groceries becomes "Kirana & general store"
+   (`kirana-general-store`) with "groceries" as an alias. Their icon keys are not carried over: the catalog has no
+   icons yet. Their 0013 build-default profiles are deleted, so reactivating one would not bring an outdated
+   profile back.
+4. **Order.** `sort_order` is the catalog position: a root's is its cluster's sort order × 1000 + its position, a
+   sub-category's is its parent's × 100 + its position. API-20.6 lists every cluster's roots at once and search
+   breaks ties by sort order, so both follow the catalog (cluster, category, sub-category). The migration stops if
+   a cluster has over 999 roots, a parent over 99 sub-categories, or the tree a third level: the encoding is built
+   for 08 §1.3's two levels (a fourth would overflow `int`). It suits a seed only: before the admin console moves
+   or adds categories (API-90.10) or a third level is needed, the snapshot orders by cluster sort order, then by
+   position at each level, and `sort_order` goes back to a position within the parent.
+5. **Profiles (08 §2, §5).**
+   - Location type from the 08 §3 legend (SA → `SERVICE_AREA_ONLY`, HY → `HYBRID`, SF → `STOREFRONT`); products
+     track stock, services and mixed categories don't.
+   - Review dimensions: punctuality and price fairness for service-area and hybrid services (08 §2 plumber);
+     teaching quality and punctuality for classes (08 §2).
+   - Q2 doctors, hospitals, AYUSH: `MEDICAL_REGISTRATION`, prices only `STARTING_AT`, reviews on waiting time, staff
+     behaviour and cleanliness; inherited by every speciality.
+   - Q3 pharmacy: no stock tracking. Q5 real-estate agents: `RERA_REGISTRATION`; PGs and hostels restricted.
+   - Q4 lawyers and notaries, Q11 banks and ATMs: directory only, no price types, reviews off, no promotions. Gold
+     loan and money exchange the same, plus `RBI_REGISTRATION`.
+   - Q6 home tutors: restricted (individuals from R1); tuition centres are not. The care and domestic-help
+     categories take their cluster's restriction.
+   - Q7 pre-schools, day care and crèches: allowed, a licence optional ("Licence verified" when given), so not
+     restricted and no required credential, also in the restricted care cluster. Q6 covers individual carers,
+     not centres.
+   - Q8 spa and massage: storefront only, `TRADE_LICENCE`. Q9 home-made food: `FSSAI_REGISTRATION`.
+   - Q10 astrology and vastu, Q13 RTO and documentation agents: restricted. Their moderation rule and the "Not a
+     government office" label have no profile field; they are enforced where those features are built.
+   - Q14 funeral services: no promotions, not restricted.
+   - 3.16 is "restricted in part": its unmarked items (CA, accountants, architects, interior designers,
+     translation, digital marketing, IT support, courier, security, manpower) are not restricted. Insurance agents
+     are marked but have no 08 §5 rule, so they take the cluster's restriction. Vets (3.18) are allowed by Q12 and
+     not restricted.
+   - The credential codes are new (`MEDICAL_REGISTRATION`, `RERA_REGISTRATION`, `RBI_REGISTRATION`,
+     `TRADE_LICENCE`, `FSSAI_REGISTRATION`); API-90.10 takes them from a fixed list (DEC-010 follow-up).
+6. **Attributes (08 §2).** Silk, cotton and designer sarees: fabric (enum), weave (text), origin (enum: Mysore,
+   Kanjeevaram, Ilkal, Molakalmuru, Banarasi, other), colour (text), occasion (enum); the draping service gets
+   none. Every class group: age group, level and mode (group or one-to-one), all enums, which its sub-categories
+   inherit. Batch timings are offer data (08 §4 G-3), not an attribute. Enum values are codes with no EN/KN labels
+   yet; the provider forms (Epic 5/6) label them.
+7. **Freshness (08 §2, 01 §5.4).** Stock on the 16 product categories of 3.4: fresh 2 days, reminder at 36 hours
+   (expiry −12 h), hidden after 4 days. Price on the 13 class groups: fresh 90 days, reminder at 89 days (the
+   default −1 day), hidden after 180 days. Hidden after twice the window (01 §5.4 STALE). Sub-categories have no row
+   of their own: the freshness code (not built yet) must inherit from the parent (01 §5.4), else they fall back to
+   the global rows (OD-07).
+Rationale / citations: ReqSec/08 §1–§5, 01 §5.4, OD-03, OD-07, D025, DEC-010, DEC-011.
+Affects: migration 0015, Taxonomy module tests, the perf series (the dataset band now covers every counted table),
+08 §2/§3 wording (ST-086).
+Revisit when: the native-speaker review of the Kannada, the admin taxonomy console (API-90.10, which also ends the
+§4 `sort_order` encoding), a third category level, or the freshness engine (CAT-06/07) is built. The product owner
+confirms: Q7 (centres not restricted), eyewear in the restricted health cluster with no stock tracking, pharmacy
+with no stock tracking although OTC sales are allowed, and insurance agents taking the 3.16 cluster's restriction.
+
 ## DEC-011 Story order after ST-020: home shortcuts, then the catalog, then location; OSM gazetteer   (2026-12-04)
 Status: APPROVED (by owner: the order, the split, the seed depth and the locality source) · PROVISIONAL (developer:
 which 8 clusters are the shortcuts, admin-changeable)
