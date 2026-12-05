@@ -260,7 +260,7 @@ Remove a story's section once its items are done.
 - `validation_failed` problems with `errors[]` (FluentValidation pipeline, 03 §1.4 step 9), and devops /
   security-privacy to keep `BadHttpRequestException` messages out of traces when OpenTelemetry arrives.
 
-### ST-023 launch catalog (branch `st-023-catalog-seed`, IN_PROGRESS)
+### ST-023 launch catalog (branch `st-023-catalog-seed`, PR #24, IN_PROGRESS)
 
 - The Kannada names and aliases are drafts: a native speaker reviews them before launch (NFR-11, DEC-010 §1).
 - Product owner to confirm DEC-012: the category / sub-category split, the merged items, how each 08 §5 rule
