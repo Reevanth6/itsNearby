@@ -127,6 +127,14 @@ A lower number means the API didn't apply the newest files; check that it found 
   `test/core/api_client_test.dart` does this. `clustersProvider` is not disposed (two keys per language).
 - `FakeHttpAdapter(respond: …)` answers per request (path and query), for tests that navigate between screens.
 
+**Perf runs: a cold first scenario, and one record per commit and day** (ST-023, 2026-12-05)
+- `perf/run.sh` measures right after `compose up --build`, with no warm-up. When the API image was just rebuilt,
+  the first scenario runs on a cold API (JIT, connection pool): `localities` measured p95 13 ms on 85c8d18, then
+  9.9 and 9.1 ms on a warm API. If the first scenario is far off its series, rerun it before committing the
+  record. Follow-up: a warm-up per scenario (k6 `setup()` or a few requests in `run.sh`); it starts new series.
+- A record is named `<date>_<sha>.json`, so a second run of one scenario on the same commit and day overwrites the
+  first, while `TRENDS.md` keeps both rows. Follow-up: add the time to the name.
+
 **Race tests**
 - Hold the work at a gate (`TaskCompletionSource`) so the race really happens, then assert the outcome, including
   that a failed or cancelled path released its lock (CS-48). `TaxonomyCacheTests` shows the pattern.
