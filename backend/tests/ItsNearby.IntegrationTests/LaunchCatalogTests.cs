@@ -17,7 +17,7 @@ public sealed class LaunchCatalogTests(PostgresFixture database)
     private const int Dance = 5001, Bharatanatyam = 5002, HomeTutors = 5048, SilkSarees = 6002, SareeDraping = 6005;
 
     /// <summary>The four roots 0004 seeded, which were clusters (DEC-010 §1, DEC-012 §3).</summary>
-    private static readonly int[] OldRoots = [1, 2, 3, 4];
+    private static readonly IReadOnlyList<int> OldRoots = [1, 2, 3, 4];
 
     public static TheoryData<int> OldRootNumbers => new(OldRoots);
 

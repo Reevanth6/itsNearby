@@ -263,8 +263,9 @@ Remove a story's section once its items are done.
   `pg_advisory_xact_lock` in the migrator (CS-46).
 - No category has an icon (`icon_key` is NULL everywhere; there are no icon assets yet).
 - Test helpers still overlap: `AuthTestHost.ReadJsonAsync` and `ApiDatabaseTests.ReadJsonAsync` read a body as
-  JSON, and `AuthTestHost.ErrorCodeOf` repeats `JsonResponses.CodeOfAsync` (without the `Async` suffix, CS-04).
-  Fold them into `JsonResponses` when those tests are next touched.- Client test fixtures still model the old roots ("Home services" as a root category):
+  JSON, and `AuthTestHost.ErrorCodeOf` repeats `JsonResponses.CodeOfAsync` (without the `Async` suffix, CS-05).
+  Fold them into `JsonResponses` when those tests are next touched.
+- Client test fixtures still model the old roots ("Home services" as a root category):
   `web/src/app/[locale]/categories/page.test.tsx`, `web/src/lib/api.test.ts`,
   `mobile/test/features/category_browsing_test.dart`. They mock the API, so they pass; update them when those
   files are next touched.
