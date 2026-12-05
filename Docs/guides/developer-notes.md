@@ -300,6 +300,20 @@ Remove a story's section once its items are done.
   the tests use a generated MMDB. ST-084 lets only the worker reach `download.db-ip.com`.
 - Unfixed review nit (optional, author's choice): `LocationEndpoints.ReverseGeocodeAsync` takes 5 parameters; an
   `[AsParameters]` record for `lat`, `lon` and `lang` would bring it to 3 (CS-13).
+- Reverse geocoding's plan (`LocalityDirectory.NearestSql`, checked 2026-12-05 after `ANALYZE`, custom and generic
+  plans alike): the polygon step is an index scan on `gx_localities_boundary` (`boundary && point`, then
+  `ST_Covers`), the fallback a KNN index scan on `gx_localities_centroid` (`Order By: centroid <-> point`), then two
+  primary-key lookups; 0.4–0.7 ms warm in psql. The old single query sorted by "covered" first and read all 1,632
+  rows (3.5–9 ms). Recheck the plan when localities get polygons.
+- Architect follow-ups (second review, not done):
+  - `DbIpGeolocator.Dispose` disposes its `ReaderWriterLockSlim`; a lookup still inside it at shutdown would throw.
+    The host stops serving requests before it disposes singletons, so this needs a lookup outliving the server.
+    Leave the lock undisposed, or have lookups answer null once disposed, if it ever shows up.
+  - `JobRunner.RunAsync` opens a pooled connection and transaction before calling the handler, so the DB-IP
+    download holds a connection for up to 240 s (no server-side transaction: Npgsql sends `BEGIN` with the first
+    command). Revisit with lease renewal (ARC-04.6).
+  - A lookup that raced a reload check may check again once (same file, no reload). Re-reading the due time inside
+    the gate would stop it, but no test can force that race, so the comment says so instead.
 
 ### ST-022 home shortcuts and All categories (PR #23 merged 2026-12-05, IN_TEST)
 

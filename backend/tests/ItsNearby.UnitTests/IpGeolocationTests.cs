@@ -162,18 +162,28 @@ public sealed class IpGeolocationTests : IDisposable
         // CS-44: the check's file I/O runs under the reload gate, which lookups only try. The logger holds the
         // loading lookup inside the gate (it logs "loaded" there), after the swap.
         WriteDatabase("2026-11", "Bengaluru");
-        using var logger = new HeldAtLoadLogger();
-        using var geolocator = new DbIpGeolocator(new DbIpOptions { DatabaseDirectory = _directory }, _clock, logger);
+        using var logger = new RecordingLogger();
+        using var geolocator = GeolocatorFor(_directory, logger);
         await LookupAsync(geolocator, BengaluruAddress);
         WriteDatabase("2026-12", "Bangalore");
         _clock.Advance(TimeSpan.FromMinutes(60));
         logger.HoldNextLoad();
 
         var loadingLookup = Task.Run(() => LookupAsync(geolocator, BengaluruAddress));
-        await logger.LoadReached.WaitAsync(TimeSpan.FromSeconds(10));
-        _clock.Advance(TimeSpan.FromMinutes(60));
-        var otherLookup = await LookupAsync(geolocator, BengaluruAddress).WaitAsync(TimeSpan.FromSeconds(10));
-        logger.ReleaseLoad();
+        IpLocation? otherLookup;
+        try
+        {
+            await logger.LoadReached.WaitAsync(TimeSpan.FromSeconds(10));
+            _clock.Advance(TimeSpan.FromMinutes(60));
+            // Its own thread: a lookup that waited for the gate would block here until the logger lets go (60 s),
+            // so the 10-second limit fails the test instead of only slowing it down.
+            otherLookup = await Task.Run(() => LookupAsync(geolocator, BengaluruAddress))
+                .WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        finally
+        {
+            logger.ReleaseLoad();
+        }
 
         Assert.Equal("Bangalore", otherLookup?.City);
         Assert.Equal("Bangalore", (await loadingLookup)?.City);
@@ -217,17 +227,20 @@ public sealed class IpGeolocationTests : IDisposable
     [Fact]
     public async Task A_disposed_geolocator_opens_no_file_and_may_be_disposed_again()
     {
-        // CS-40, CS-45: a check that would run after disposal opens nothing, so no reader leaks.
+        // CS-40, CS-45: no check runs after disposal, so no reader is opened to leak. The newer file is unusable,
+        // so a check that ran anyway would log a warning.
         WriteDatabase("2026-11", "Bengaluru");
-        var geolocator = GeolocatorFor(_directory);
+        using var logger = new RecordingLogger();
+        var geolocator = GeolocatorFor(_directory, logger);
         await LookupAsync(geolocator, BengaluruAddress);
-        WriteDatabase("2026-12", "Bangalore");
+        await File.WriteAllBytesAsync(FileFor("2026-12"), []);
 
         geolocator.Dispose();
         geolocator.Dispose();
         _clock.Advance(TimeSpan.FromMinutes(60));
 
         await Assert.ThrowsAsync<ObjectDisposedException>(() => LookupAsync(geolocator, BengaluruAddress));
+        Assert.Equal(["IP database dbip-city-lite-2026-11.mmdb loaded"], logger.Messages);
     }
 
     [Fact]
@@ -308,7 +321,8 @@ public sealed class IpGeolocationTests : IDisposable
     public async Task Two_refreshes_at_once_leave_one_whole_file()
     {
         // CS-46, CS-48: an expired lease lets a second worker run the same job. Both download (the server answers
-        // only once both have asked); the first to finish keeps its file, the other's is dropped.
+        // only once both have asked). Where the file system can refuse a move atomically the second to finish is
+        // dropped; elsewhere both may rename. Either way the month's file is one whole, checked file.
         var server = new StubServer(HttpStatusCode.OK, Gzipped(Database(CityDatabaseType, "Bengaluru")),
             requestsBeforeAnswering: 2);
         var first = RefresherFor(server, _directory);
@@ -317,7 +331,7 @@ public sealed class IpGeolocationTests : IDisposable
         var downloads = await Task.WhenAll(Task.Run(() => first.RefreshAsync(CancellationToken.None)),
             Task.Run(() => second.RefreshAsync(CancellationToken.None)));
 
-        Assert.Equal([false, true], downloads.Order());
+        Assert.Contains(true, downloads);
         Assert.Equal(2, server.RequestedUrls.Count);
         Assert.Equal(["dbip-city-lite-2026-12.mmdb"], FileNames());
         using var geolocator = GeolocatorFor(_directory);
@@ -402,8 +416,8 @@ public sealed class IpGeolocationTests : IDisposable
         Assert.Contains("Adapters:IpGeolocator", exception.Message);
     }
 
-    private DbIpGeolocator GeolocatorFor(string directory) =>
-        new(new DbIpOptions { DatabaseDirectory = directory }, _clock, NullLogger<DbIpGeolocator>.Instance);
+    private DbIpGeolocator GeolocatorFor(string directory, ILogger<DbIpGeolocator>? logger = null) =>
+        new(new DbIpOptions { DatabaseDirectory = directory }, _clock, logger ?? NullLogger<DbIpGeolocator>.Instance);
 
     private DbIpDatabaseRefresher RefresherFor(StubServer server, string directory, DbIpOptions? options = null) =>
         new(new StubHttpClientFactory(server), options ?? new DbIpOptions { DatabaseDirectory = directory }, _clock,
@@ -536,14 +550,18 @@ public sealed class IpGeolocationTests : IDisposable
     }
 
     /// <summary>
-    /// Holds a lookup inside the reload gate: once armed, logging "IP database … loaded" blocks until released.
+    /// Records every message. Once armed, it also holds the lookup that logs "IP database … loaded" inside the reload
+    /// gate until released (at most 60 s, longer than any test waits).
     /// </summary>
-    private sealed class HeldAtLoadLogger : ILogger<DbIpGeolocator>, IDisposable
+    private sealed class RecordingLogger : ILogger<DbIpGeolocator>, IDisposable
     {
         private readonly TaskCompletionSource _loadReached = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly ManualResetEventSlim _release = new(initialState: true);
+        private readonly ConcurrentQueue<string> _messages = new();
 
         public Task LoadReached => _loadReached.Task;
+
+        public List<string> Messages => [.. _messages];
 
         public void HoldNextLoad() => _release.Reset();
 
@@ -554,9 +572,11 @@ public sealed class IpGeolocationTests : IDisposable
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
             Func<TState, Exception?, string> formatter)
         {
-            if (_release.IsSet || !formatter(state, exception).EndsWith(" loaded", StringComparison.Ordinal)) return;
+            var message = formatter(state, exception);
+            _messages.Enqueue(message);
+            if (_release.IsSet || !message.EndsWith(" loaded", StringComparison.Ordinal)) return;
             _loadReached.TrySetResult();
-            _release.Wait(TimeSpan.FromSeconds(30));
+            _release.Wait(TimeSpan.FromSeconds(60));
         }
 
         public bool IsEnabled(LogLevel logLevel) => true;

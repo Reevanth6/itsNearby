@@ -47,8 +47,8 @@ Decision:
    `adapters.ip-database-refresh` downloads the month's file when missing (404 until DB-IP publishes it: logged,
    retried next day), checks it is a DB-IP City database, and keeps the newest 2. The whole download has one
    deadline, 240 s, which must fit inside the job lease less a minute (the worker refuses to start otherwise,
-   ARC-04.6). Each attempt writes its own partial file and never overwrites the month's file, so two attempts at
-   once leave one whole file; partial files over a day old are deleted. Both are on only when
+   ARC-04.6). Each attempt writes its own partial file and asks not to overwrite, so the month's file is always one
+   whole, checked file, even with two attempts at once; partial files over a day old are deleted. Both are on only when
    `Adapters:IpGeolocator:Provider` is `DbIp`; otherwise the fake (03 §1.7).
 Rationale / citations: LOC-01.3–01.7, AC-LOC-01.7, API-20.7, API-20.8, ADR-13, 03 §1.7 `IIpGeolocator`, OD-02,
 DEC-011, DEC-013.

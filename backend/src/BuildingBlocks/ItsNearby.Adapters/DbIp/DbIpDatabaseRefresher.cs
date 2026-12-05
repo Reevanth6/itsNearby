@@ -11,7 +11,7 @@ namespace ItsNearby.Adapters.DbIp;
 /// Lite file once DB-IP publishes it, checks that it opens as a city database, and only then gives it its final name,
 /// so <see cref="DbIpGeolocator"/> never sees a partial file. Keeps the newest <see cref="DbIpOptions.KeptFileCount"/>
 /// files. Safe to run again, and twice at once: a month already downloaded is not fetched again, each attempt writes
-/// its own partial file, and the first to finish keeps its file.
+/// its own partial file, and the month's file is always one whole, checked file.
 /// </summary>
 public sealed class DbIpDatabaseRefresher(IHttpClientFactory httpClientFactory, DbIpOptions options, IClock clock,
     ILogger<DbIpDatabaseRefresher> logger)
@@ -94,7 +94,11 @@ public sealed class DbIpDatabaseRefresher(IHttpClientFactory httpClientFactory, 
                 $"{reader.Metadata.DatabaseType}.");
     }
 
-    /// <summary>Never overwrites: when another attempt finished first, its file stays and this one goes.</summary>
+    /// <summary>
+    /// Asks not to overwrite. Where the file system refuses atomically, a second attempt to finish is dropped;
+    /// elsewhere .NET checks, then renames, and both may succeed. Both files passed the check, so either way the
+    /// month's file is one whole, checked file.
+    /// </summary>
     private bool MoveIntoPlace(string partialFile, string file)
     {
         try
