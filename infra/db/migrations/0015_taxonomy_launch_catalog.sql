@@ -874,7 +874,7 @@ CREATE FUNCTION pg_temp.catalog_id(prefix text, number bigint) RETURNS uuid
 -- Depth and path from the parent chain. sort_order is the catalog position: a root is its cluster's sort order
 -- × 1000 + its position, a sub-category its parent's × 100 + its position. API-20.6 lists the roots of every
 -- cluster at once, and search breaks ties by sort order, so both follow the catalog: cluster, category,
--- sub-category. This fits two levels; a third would overflow int from cluster 3 on (DEC-012 §4).
+-- sub-category. The encoding is built for the two levels of 08 §1.3 (DEC-012 §4).
 CREATE TEMPORARY TABLE catalog_tree ON COMMIT DROP AS
 WITH RECURSIVE positioned_seed AS (
   SELECT seed.*,

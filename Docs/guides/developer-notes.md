@@ -94,8 +94,9 @@ A lower number means the API didn't apply the newest files; check that it found 
 
 **Migration 0015 seeds the launch catalog** (ST-023, DEC-012; on the `st-023-catalog-seed` branch until merged)
 - It is a new file, so an existing local database needs nothing special: the API applies it on its next start.
-- While the branch is open, 0015 may still change. If you ran an earlier version of it, recreate the local database
-  as above.
+- While the branch is open, 0015 may still change (the review on 2026-12-05 added the Q7 profile and the deletion
+  of the old roots' profiles). If you ran an earlier version of it, recreate the local database as above: the
+  migrator records names only, so an applied 0015 is never run again.
 - It stages the catalog in temporary tables (`ON COMMIT DROP`) and a `pg_temp` function, so it relies on the
   migrator running each file in one transaction (`SqlMigrator`). Running it by hand in psql needs `-1`
   (single transaction), or the staging tables vanish after their `CREATE`.
@@ -197,8 +198,9 @@ A lower number means the API didn't apply the newest files; check that it found 
 - `sort_order` is the catalog position: a root is its cluster's sort order × 1000 + its position, a sub-category its
   parent's × 100 + its position. Search breaks ties by sort order, so a category added later (admin or migration)
   needs a value in that scheme, or it jumps ahead of the catalog (a sub-category numbered 1 beats every root).
-  0015 stops on more than 999 roots in a cluster, 99 sub-categories under a parent, or a third level (which would
-  overflow `int`). Before API-90.10 lets the admin move or add categories, or a third level is needed, change the
+  0015 stops on more than 999 roots in a cluster, 99 sub-categories under a parent, or a third level (the encoding
+  is built for two; a fourth would overflow `int`). Before API-90.10 lets the admin move or add categories, or a
+  third level is needed, change the
   snapshot to order by cluster, then by position at each level, and make `sort_order` a position within the
   parent again (DEC-012 §4).
 - The four old roots (`…0001`–`…0004`) are inactive, not deleted: their ids answer 404. 0015 deletes their 0013
@@ -252,7 +254,14 @@ Remove a story's section once its items are done.
   health cluster with no stock tracking, pharmacy with no stock tracking although OTC sales are allowed, and
   insurance agents taking the 3.16 cluster's restriction.
 - search-relevance to review the 1,000-odd curated aliases, above all the ambiguous single words ("nursery" is
-  both plant nurseries and pre-schools; plant nurseries come first by sort order).
+  both plant nurseries and pre-schools; plant nurseries come first by sort order), and whether pre-schools want a
+  Kannada alias such as ನರ್ಸರಿ ಶಾಲೆ.
+- Product owner, with security-privacy for child safety: is an individual running a home crèche a "centre" (Q7,
+  listed at R0) or an individual carer (Q6, from R1 with ID checks)? Day care is not restricted, so the future
+  listing gate would not hold such a person back at R0, while the 3.21 note says "R0: registered agencies only".
+- devops (ST-084): `SqlMigrator` takes no advisory lock. Two API replicas starting on an unmigrated database both
+  run the same file, and the second fails on `schema_migrations`. Run migrations as one deploy step, or take
+  `pg_advisory_xact_lock` in the migrator (CS-46).
 - No category has an icon (`icon_key` is NULL everywhere; there are no icon assets yet).
 - Client test fixtures still model the old roots ("Home services" as a root category):
   `web/src/app/[locale]/categories/page.test.tsx`, `web/src/lib/api.test.ts`,

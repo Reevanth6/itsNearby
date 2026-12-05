@@ -73,6 +73,19 @@ public sealed class LaunchCatalogTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
+    [Fact]
+    public async Task The_old_cluster_like_roots_keep_no_profile_rows()
+    {
+        // DEC-012 §3: their 0013 build defaults go, so reactivating one would not bring an outdated profile back.
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        Guid[] oldRoots = [.. new[] { 1, 2, 3, 4 }.Select(number => Guid.Parse(IdOf(number)))];
+
+        var profileRows = await connection.ExecuteScalarAsync<long>(
+            "SELECT count(*) FROM taxonomy.category_profiles WHERE category_id = ANY (@oldRoots)", new { oldRoots });
+
+        Assert.Equal(0L, profileRows);
+    }
+
     [Theory]
     [InlineData("barathnatyam", Bharatanatyam)] // 08 §1.4 misspelling
     [InlineData("reshme seere", SilkSarees)] // 08 §1.4 transliteration
@@ -116,6 +129,8 @@ public sealed class LaunchCatalogTests(PostgresFixture database)
     [InlineData(8007, "TRADE_LICENCE")] // spa & massage (Q8)
     [InlineData(7008, "FSSAI_REGISTRATION")] // home-made food (Q9)
     [InlineData(25002, "RBI_REGISTRATION")] // money exchange (Q11)
+    [InlineData(21001, null)] // day care & crèche: a licence is optional (Q7)
+    [InlineData(5113, null)] // pre-schools: the same (Q7)
     [InlineData(Plumbing, null)]
     public async Task Categories_require_the_credential_their_08_section_5_rule_names(int number, string? credential)
     {
@@ -135,7 +150,7 @@ public sealed class LaunchCatalogTests(PostgresFixture database)
     [InlineData(10012, true)] // RTO agents: "Not a government office" (Q13)
     [InlineData(18002, false)] // vets are allowed (Q12)
     [InlineData(21001, false)] // day care & crèche: allowed, licence optional, in a restricted cluster (Q7)
-    [InlineData(5113, false)] // pre-schools: the same rule (Q7)
+    [InlineData(5113, false)] // pre-schools: the same rule, whatever their cluster's restriction becomes (Q7)
     public async Task A_category_is_restricted_by_its_rule_else_by_its_cluster(int number, bool isRestricted)
     {
         var profile = await ProfileOfAsync(number);

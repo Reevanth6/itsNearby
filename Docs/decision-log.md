@@ -28,10 +28,10 @@ Decision (migration 0015):
 4. **Order.** `sort_order` is the catalog position: a root's is its cluster's sort order × 1000 + its position, a
    sub-category's is its parent's × 100 + its position. API-20.6 lists every cluster's roots at once and search
    breaks ties by sort order, so both follow the catalog (cluster, category, sub-category). The migration stops if
-   a cluster has over 999 roots, a parent over 99 sub-categories, or the tree a third level: a third level would
-   overflow `int` from cluster 3 on. This encoding suits a seed only: before the admin console moves or adds
-   categories (API-90.10) or a third level is needed, the snapshot orders by cluster sort order, then by position
-   at each level, and `sort_order` goes back to a position within the parent.
+   a cluster has over 999 roots, a parent over 99 sub-categories, or the tree a third level: the encoding is built
+   for 08 §1.3's two levels (a fourth would overflow `int`). It suits a seed only: before the admin console moves
+   or adds categories (API-90.10) or a third level is needed, the snapshot orders by cluster sort order, then by
+   position at each level, and `sort_order` goes back to a position within the parent.
 5. **Profiles (08 §2, §5).**
    - Location type from the 08 §3 legend (SA → `SERVICE_AREA_ONLY`, HY → `HYBRID`, SF → `STOREFRONT`); products
      track stock, services and mixed categories don't.

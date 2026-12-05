@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Dapper;
 using Npgsql;
+using static ItsNearby.IntegrationTests.JsonResponses;
 
 namespace ItsNearby.IntegrationTests;
 
@@ -23,7 +24,7 @@ public sealed class AccountConsentTests(PostgresFixture database)
         var consents = await AuthTestHost.ReadJsonAsync(await GetConsentsAsync(host, signedIn));
 
         Assert.Equal(0, consents.GetProperty("consents").GetArrayLength());
-        Assert.Equal(["TERMS", "PRIVACY", "AGE_18_PLUS"], Strings(consents.GetProperty("missing")));
+        Assert.Equal(["TERMS", "PRIVACY", "AGE_18_PLUS"], StringsOf(consents.GetProperty("missing")));
         var versions = consents.GetProperty("currentVersions");
         Assert.Equal(10, versions.EnumerateObject().Count());
         Assert.Equal(Version, versions.GetProperty("AGE_18_PLUS").GetString());
@@ -66,7 +67,7 @@ public sealed class AccountConsentTests(PostgresFixture database)
         var consents = await AuthTestHost.ReadJsonAsync(await PutConsentsAsync(host, signedIn,
             Consent("TERMS", true), Consent("PRIVACY", true), Consent("AGE_18_PLUS", false)));
 
-        Assert.Equal(["AGE_18_PLUS"], Strings(consents.GetProperty("missing")));
+        Assert.Equal(["AGE_18_PLUS"], StringsOf(consents.GetProperty("missing")));
     }
 
     [Fact]
@@ -104,7 +105,7 @@ public sealed class AccountConsentTests(PostgresFixture database)
 
         var consents = await AuthTestHost.ReadJsonAsync(await GetConsentsAsync(after, signedInAgain));
 
-        Assert.Equal(["TERMS", "AGE_18_PLUS"], Strings(consents.GetProperty("missing")));
+        Assert.Equal(["TERMS", "AGE_18_PLUS"], StringsOf(consents.GetProperty("missing")));
         Assert.Equal("terms-2027-01", consents.GetProperty("currentVersions").GetProperty("TERMS").GetString());
         var terms = consents.GetProperty("consents").EnumerateArray()
             .Single(consent => consent.GetProperty("type").GetString() == "TERMS");
@@ -185,7 +186,4 @@ public sealed class AccountConsentTests(PostgresFixture database)
             new { consents });
 
     private static Guid UserIdOf(JsonElement signedIn) => signedIn.GetProperty("user").GetProperty("id").GetGuid();
-
-    private static string[] Strings(JsonElement array) =>
-        array.EnumerateArray().Select(item => item.GetString()!).ToArray();
 }
