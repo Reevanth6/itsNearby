@@ -83,7 +83,7 @@ start a task; update it before you finish one.
   columns one-dimensional. A local database that ran 0013 from commit `4bafc76` keeps the old, unnamed checks.
   Recreate it as above.
 
-**`/health/ready` counts applied migrations** (14 since 0014, ST-022). A lower number means the API didn't apply the newest
+**`/health/ready` counts applied migrations** (14 since 0014, ST-022; 0014 is on `main` and frozen since PR #23). A lower number means the API didn't apply the newest
 files; check that it found the `migrations` folder (`Database:MigrationsPath`).
 
 ## 3. Testing and coverage
@@ -180,7 +180,7 @@ files; check that it found the `migrations` folder (`Database:MigrationsPath`).
 
 Remove a story's section once its items are done.
 
-### ST-022 home shortcuts and All categories (branch `st-022-home-shortcuts`)
+### ST-022 home shortcuts and All categories (PR #23 merged 2026-12-05, IN_TEST)
 
 - `TaxonomyApiTests.Home_shortcuts_are_the_ranked_clusters_that_have_categories` expects today's four seeded
   clusters; ST-023 must update it when the catalog is seeded.
