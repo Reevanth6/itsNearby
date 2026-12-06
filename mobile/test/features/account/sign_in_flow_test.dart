@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show FlutterError, FlutterErrorDetails;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -144,7 +143,8 @@ void main() {
     await expectLater(sending, completes);
   });
 
-  test('a storage failure while signing in shows the generic error', () async {
+  test('a storage failure while signing in shows the generic error, and is reported', () async {
+    final reported = collectReportedErrors();
     final flow = newFlow();
     addTearDown(flow.dispose);
     await flow.send(testMobile, 'en');
@@ -154,13 +154,11 @@ void main() {
 
     expect(flow.notice?.message, NoticeMessage.generic);
     expect(flow.isSignedIn, isFalse);
+    expect(reported.single.exception, isA<PlatformException>());
   });
 
   test('a sign-out that fails after leaving is reported, and the session stays shown', () async {
-    final reported = <FlutterErrorDetails>[];
-    final previousHandler = FlutterError.onError;
-    FlutterError.onError = reported.add;
-    addTearDown(() => FlutterError.onError = previousHandler);
+    final reported = collectReportedErrors();
     final flow = newFlow();
     await flow.send(testMobile, 'en');
     api.answers['/v1/me/consents'] = (_) => problem(503, 'dependency_unavailable');

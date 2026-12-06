@@ -93,11 +93,13 @@ void main() {
     );
 
     test('a storage failure also ends in the guest view rather than waiting for good', () async {
+      final reported = collectReportedErrors();
       store.failure = PlatformException(code: 'keystore');
 
       await session().restore();
 
       expect(state(), isA<GuestSession>());
+      expect(reported.single.exception, isA<PlatformException>(), reason: 'it fails every start');
     });
 
     test('a sign-in that finishes while the start-up check fails keeps the new session', () async {
@@ -180,12 +182,7 @@ void main() {
         .having((problem) => problem.code, 'code', 'unknown');
     late List<FlutterErrorDetails> reported;
 
-    setUp(() {
-      reported = [];
-      final previousHandler = FlutterError.onError;
-      FlutterError.onError = reported.add;
-      addTearDown(() => FlutterError.onError = previousHandler);
-    });
+    setUp(() => reported = collectReportedErrors());
 
     test('a web page instead of the refresh answer leaves the guest view at start', () async {
       store.refreshToken = 'refresh-0';
@@ -222,6 +219,7 @@ void main() {
 
       await expectLater(session().resendChallenge('challenge-1', 'en'), throwsA(isUnexpected));
       expect(reported.single.exception, isA<FormatException>());
+      expect('${reported.single.exception}', isNot(contains('soon')), reason: 'from the body');
     });
 
     test('a list instead of the consents object', () async {
@@ -229,6 +227,7 @@ void main() {
       api.answers['/v1/me/consents'] = (_) => <Object>[];
 
       await expectLater(session().recordRequiredConsents(), throwsA(isUnexpected));
+      expect(reported, isEmpty, reason: 'not a JSON object: nothing to name');
     });
   });
 

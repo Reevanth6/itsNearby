@@ -127,6 +127,16 @@ class FakeSessionStore implements SessionStore {
   }
 }
 
+/// Collects what the app reports through `reportError` until the test ends, in a plain `test` (a
+/// `testWidgets` test takes them with `tester.takeException()`).
+List<FlutterErrorDetails> collectReportedErrors() {
+  final reported = <FlutterErrorDetails>[];
+  final previousHandler = FlutterError.onError;
+  FlutterError.onError = reported.add;
+  addTearDown(() => FlutterError.onError = previousHandler);
+  return reported;
+}
+
 Dio fakeDio(FakeHttpAdapter adapter) =>
     Dio(BaseOptions(baseUrl: 'http://api.test'))..httpClientAdapter = adapter;
 

@@ -164,11 +164,12 @@ class SignInFlow extends ChangeNotifier {
     _changed();
     try {
       await work();
-    } on Exception catch (error) {
-      _apply(
-        request,
-        explain(error is ApiProblem ? error : ApiProblem.unknown, request, _wrongCodeCount),
-      );
+    } on ApiProblem catch (problem) {
+      _apply(request, explain(problem, request, _wrongCodeCount));
+    } on Exception catch (error, stack) {
+      // Not the API's answer: a Keystore that refused. Reported, as it would fail every sign-in.
+      reportError(error, stack, 'while signing in');
+      _apply(request, explain(ApiProblem.unknown, request, _wrongCodeCount));
     } finally {
       _isBusy = false;
       _changed();

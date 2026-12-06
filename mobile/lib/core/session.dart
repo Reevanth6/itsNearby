@@ -136,9 +136,11 @@ class SessionNotifier extends Notifier<Session> {
   Future<void> _restoreOnce() async {
     try {
       await refresh();
-    } on Exception {
+    } on Exception catch (error, stack) {
       // API unreachable or failing, or the storage refused: show the guest view. The stored token
-      // stays, so the next start tries again.
+      // stays, so the next start tries again. A refused Keystore is reported, as it would fail every
+      // start; the API's failures have its own telemetry.
+      if (error is! ApiProblem) reportError(error, stack, 'while restoring the session');
       if (state is UnknownSession) state = const GuestSession();
     }
   }
@@ -315,29 +317,33 @@ class SessionNotifier extends Notifier<Session> {
 
   /// [answer]'s JSON object as [read] reads it. Any other body (a web page from a proxy or CDN,
   /// an empty one, a field missing, renamed or of another type) is an [ApiProblem] too, so the
-  /// callers that handle [Exception]s handle it: a [TypeError] would pass them by (CS-17). A field
-  /// the app can't read is also reported, so a changed API shows up; the body is not, as it can
-  /// hold tokens.
+  /// callers that handle [Exception]s handle it: a [TypeError] would pass them by (CS-17).
+  ///
+  /// A field the app can't read is also reported, so a changed API shows up. A body that is not a
+  /// JSON object at all is not: it is nearly always something in the way (a proxy's page, an empty
+  /// body), and there is no field to name.
   static T _read<T>(Response<Object?> answer, T Function(Map<String, dynamic> json) read) {
     final body = answer.data;
     if (body is! Map<String, dynamic>) throw _unexpected(answer);
     try {
       return read(body);
     } on TypeError catch (error, stack) {
-      throw _unexpected(answer, (error, stack));
+      _reportUnreadable(answer, error, stack);
+      throw _unexpected(answer);
     } on FormatException catch (error, stack) {
-      throw _unexpected(answer, (error, stack));
+      // Without its source: the text that didn't parse came from the body, which can hold tokens.
+      _reportUnreadable(answer, FormatException(error.message), stack);
+      throw _unexpected(answer);
     }
   }
 
-  static ApiProblem _unexpected(Response<Object?> answer, [(Object, StackTrace)? cause]) {
-    if (cause case (final error, final stack)) {
+  static void _reportUnreadable(Response<Object?> answer, Object error, StackTrace stack) =>
       reportError(error, stack, 'while reading ${answer.requestOptions.path}');
-    }
-    // A response Dio hands back always has its status, so the `!` can't fail (a `??` here would be
-    // a branch no test can reach).
-    return ApiProblem(answer.statusCode!, ApiProblem.unknown.code);
-  }
+
+  // A response Dio hands back always has its status, so the `!` can't fail (a `??` here would be a
+  // branch no test can reach).
+  static ApiProblem _unexpected(Response<Object?> answer) =>
+      ApiProblem(answer.statusCode!, ApiProblem.unknown.code);
 }
 
 final sessionProvider = NotifierProvider<SessionNotifier, Session>(SessionNotifier.new);

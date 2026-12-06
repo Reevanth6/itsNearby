@@ -334,15 +334,17 @@ A lower number means the API didn't apply the newest files; check that it found 
   missing or of another type, a time that doesn't parse) becomes `ApiProblem(status, 'unknown')`. New calls must
   use it too; a cast of `response.data` would throw a `TypeError`, which `on Exception` handlers don't catch, and
   the app would stay on "checking the session" (architect review, ST-014). A field it can't read is also reported
-  (the request path, never the body: it can hold tokens). `_unexpected` keeps `answer.statusCode!` with a comment
+  with the request path, never the body (it can hold tokens; a `FormatException` is reported without its source).
+  A body that isn't a JSON object is not reported (nearly always a proxy's page or an empty body). `_unexpected` keeps `answer.statusCode!` with a comment
   rather than the review's `?? …`: Dio always sets the status, and a `??` would be a branch no test can reach.
 - The stored token is deleted before the guest view shows. When the Keystore refuses, the session stays shown and
   `signOut()` throws: "Sign out" shows the generic message and stays, and the sign-in screen's sign-out on leaving
   is reported.
 - `reportError(error, stack, context)` (`lib/core/error_reporting.dart`) is for errors the app handles but the team
-  should see. It goes to `FlutterError.onError`, where crash reporting will hook in. In a `testWidgets` test a
-  reported error fails the test unless the test takes it (`tester.takeException()`); in a plain `test` set
-  `FlutterError.onError` to collect it, as `session_test.dart` does.
+  should see: an answer field it can't read, and a Keystore that refuses at start, in sign-in or in sign-out (the
+  API's own failures are not reported; the API has telemetry). It goes to `FlutterError.onError`, where crash
+  reporting will hook in. In a `testWidgets` test a reported error fails the test unless the test takes it
+  (`tester.takeException()`); in a plain `test` use `collectReportedErrors()` (`test/support/test_app.dart`).
 
 ## 5. Open items by story
 
@@ -369,6 +371,12 @@ Remove a story's section once its items are done.
   - A sign-out the Keystore refuses leaves the refresh token on the phone. The API revoked it first when reachable;
     with both the API and the Keystore failing, the session stays live until the user tries again. Accept that
     leftover risk with the web's offline sign-out (ST-013).
+- Crash reporting has no requirement, ADR or backlog item yet, so `reportError` reaches only the device log
+  (logcat) and nobody sees it. Choosing a reporter (for example self-hosted Sentry or Firebase Crashlytics) needs
+  an ADR and a security-privacy review (device data to a third party, DPDP); the owner to approve a backlog item
+  (with ST-086 or the observability work). When it ships: report a route template, not the concrete path (it holds
+  the challenge id), and its `onError` must never throw (`reportError` runs inside `_read`'s catch and the session
+  lock, so a throw there would get past the `on Exception` handlers).
 - Consent gap, before ST-041's first signed-in endpoint: a `SignedInSession` can lack the ID-02.0 consents (the app
   killed between the code and the consents, or the sign-out on leaving refused by the Keystore). It comes back at
   the next start, and `ensureSignedIn` returns true for it. `restore()` or `ensureSignedIn` should check
