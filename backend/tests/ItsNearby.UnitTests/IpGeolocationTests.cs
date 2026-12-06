@@ -219,6 +219,7 @@ public sealed class IpGeolocationTests : IDisposable
         {
             await StopLookupsAsync(stop, lookups);
         }
+        // Rethrows what StopLookupsAsync suppressed: a lookup that failed after the last wait.
         await Task.WhenAll(lookups);
 
         // A lookup that answered nothing would have added NoAnswer.
