@@ -6,17 +6,19 @@ This is the single place to see **what is done and what is pending**. Stories ar
 - **Bugs:** tracked in [bugs.md](bugs.md). A story with an open S1/S2 bug cannot be `DONE`.
 - **Launch:** gated separately by [../launch-readiness.md](../launch-readiness.md).
 
-Last updated: 2026-12-05
+Last updated: 2026-12-06
 
 ## Progress summary
 
-| Release | Target | Stories | Done | In progress | Pending |
-|---|---|---|---|---|---|
-| R0 MVP (web + Android) | 2027-01-01 | 46 | 7 | 1 (in review) | 38 |
-| R1 | Jan 2027 | 7 | 0 | 0 | 7 |
-| R2 | Feb 2027 | 5 | 0 | 0 | 5 |
-| R3 | Mar 2027 | 5 | 0 | 0 | 5 |
-| R4 (V2, flagged) | Q2 2027 | 8 | 0 | 0 | 8 |
+| Release | Target | Stories | Done | In test | In progress | Pending |
+|---|---|---|---|---|---|---|
+| R0 MVP (web + Android) | 2027-01-01 | 51 | 11 | 5 (ST-013, ST-017, ST-020, ST-022, ST-023) | 1 (ST-021, PR #25) | 34 |
+| R1 | Jan 2027 | 7 | 0 | 0 | 0 | 7 |
+| R2 | Feb 2027 | 5 | 0 | 0 | 0 | 5 |
+| R3 | Mar 2027 | 5 | 0 | 0 | 0 | 5 |
+| R4 (V2, flagged) | Q2 2027 | 8 | 0 | 0 | 0 | 8 |
+
+"In test" means merged to `main` and waiting for the tester's verification.
 
 **Status values:** `TODO` → `IN_PROGRESS` → `IN_REVIEW` (architect review + CI) → `IN_TEST` (tester) → `DONE`. `BLOCKED` needs a reason in Notes.
 
