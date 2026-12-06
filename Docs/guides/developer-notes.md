@@ -88,7 +88,7 @@ start a task; update it before you finish one.
   columns one-dimensional. A local database that ran 0013 from commit `4bafc76` keeps the old, unnamed checks.
   Recreate it as above.
 
-**`/health/ready` counts applied migrations** (16 since 0016, ST-021; 15 on `main` until it merges).
+**`/health/ready` counts applied migrations** (16 since 0016, ST-021).
 A lower number means the API didn't apply the newest files; check that it found the `migrations` folder
 (`Database:MigrationsPath`).
 
@@ -102,7 +102,7 @@ A lower number means the API didn't apply the newest files; check that it found 
   migrator running each file in one transaction (`SqlMigrator`). Running it by hand in psql needs `-1`
   (single transaction), or the staging tables vanish after their `CREATE`.
 
-**Migration 0016 builds the Bengaluru gazetteer** (ST-021, DEC-014; on branch `st-021-location`, not merged)
+**Migration 0016 builds the Bengaluru gazetteer** (ST-021, DEC-014)
 - It adds `kind`, `area_id` and `source_ref` to `taxonomy.localities`, the `BLR` service region, and 1,625 OSM
   localities (1,632 with 0004's), staged in temporary tables like 0015, so the same single-transaction rule
   applies. It takes about 1 s.
@@ -298,7 +298,7 @@ A lower number means the API didn't apply the newest files; check that it found 
 
 Remove a story's section once its items are done.
 
-### ST-021 location backend (branch `st-021-location`, in progress)
+### ST-021 location backend (PR #25, merged 2026-12-06; in test)
 
 - Product owner to confirm DEC-014: the 10 km region, the cleaning rules, the area rule, the ranking, and the
   additive API fields (`area`, `lang`, `isInServiceRegion`) and the new `GET /v1/geocode/approximate-area`.
@@ -313,9 +313,9 @@ Remove a story's section once its items are done.
   the job's retry and the daily schedule cover failures meanwhile.
 - No locality has a polygon (OSM's place areas are few and rough), so reverse geocoding answers with the nearest
   centroid; the polygon-first path is tested with a temporary row. Admin locality management (LOC-01.5) is later.
-- **Product owner, open:** DB-IP Lite is city-level, so nearly every Bengaluru visitor's approximate area is the
-  suburb nearest the city point, Richmond Town. Keep "Approximate area: Richmond Town", or show the LOC-01.3
-  banner when the IP answer is only city-level? (DEC-014 follow-ups.) ST-024 needs the answer.
+- Owner decided (2026-12-06, DEC-014): DB-IP Lite is city-level, so nearly every Bengaluru visitor's approximate
+  area is Richmond Town, the suburb nearest the city point. Keep it, and let the visitor change it from the chip
+  (ST-024); no LOC-01.3 banner for a city-level answer.
 - security-privacy: sign off LOC-01.7 (the IP and its point are neither stored nor logged); check that edge and
   load-balancer access logs don't keep reverse geocoding's `lat`/`lon` query string (LOC-01.4); add ODbL (OSM)
   and CC BY 4.0 (DB-IP) to 05 §1.

@@ -56,10 +56,11 @@ Affects: migration 0016, `LocalityDirectory`, `LocationEndpoints`, `ItsNearby.Ad
 Follow-ups: 03 §3.3, §1.7 and §4 to fold in the columns, the adapter, the API additions and the new endpoint
 (architect); ST-084 gives the API and the worker a shared volume for the IP database; `external_calls_total` and a
 circuit breaker for the monthly download (with the OTP adapter's); polygons for localities (OSM areas are few;
-centroids answer meanwhile); Kannada review. **Open for the product owner:** DB-IP Lite is city-level, so nearly
-every Bengaluru IP resolves to the same city point, and the chip would read "Approximate area: Richmond Town" for
-most visitors. Keep that, or show the LOC-01.3 banner ("Showing results around Bengaluru") when the IP answer is
-only city-level? The origin is about the same point either way; only the wording differs.
+centroids answer meanwhile); Kannada review.
+Amended 2026-12-06 (**owner**): DB-IP Lite is city-level, so nearly every Bengaluru IP resolves to the same city
+point and most visitors' chip reads "Approximate area: Richmond Town". Keep it: the city-level IP answer is used
+as it is (not the LOC-01.3 banner instead), and the visitor can always change it from the chip ("· Change",
+AC-LOC-01.7). ST-024 builds it that way.
 Revisit when: product or a native reviewer rejects the cleaning or the region, OD-02 is settled, or admin locality
 management (LOC-01.5 "admin-managed") lands.
 
