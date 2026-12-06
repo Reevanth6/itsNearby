@@ -144,12 +144,14 @@ A lower number means the API didn't apply the newest files; check that it found 
 - Since ST-021, `perf/run.sh` runs each scenario for 15 s with 2 VUs (`PERF_PROFILE=warmup`, no summary, no
   thresholds, nothing recorded) before measuring it. Before that, the first scenario after `compose up --build`
   measured cold (`localities` p95 13 ms on 85c8d18, then 9–10 ms warm), and the rule was to discard it.
-- A warm-up that can't run (a bad k6 flag, script or config error, a missing image or network) fails the scenario
-  without measuring it: measuring would be the cold run the warm-up prevents. Its thresholds are off, so HTTP
-  errors alone never fail it; the measured run reports those.
-- From 2c54360 to 2e43bef the warm-up passed `--no-summary`, which `grafana/k6:2.4.0` rejects, so every warm-up
-  failed at once and the runs measured cold. Only 916b94c's runs were affected; its `localities` run was the first
-  after an image rebuild (see TRENDS.md).
+- A warm-up that can't run (a bad k6 flag, a script or config error, an image that can't be pulled, a missing
+  network) fails the scenario without measuring it: measuring would be the cold run the warm-up prevents. Its
+  thresholds are off, so HTTP errors alone never fail it; the measured run reports those. CI's perf job runs
+  `perf/run.sh` on the same pinned image, so a flag the image rejects fails CI.
+- From 2c54360 until 2e43bef fixed it, the warm-up passed `--no-summary`, which `grafana/k6:2.4.0` rejects, so
+  every warm-up failed and each scenario was measured without one. Only 916b94c's runs were recorded that way. All
+  four were 20–31 % slower than the warm reruns on 3284d1d, which has the same backend code, so their records were
+  removed under the `perf/README.md` rule; their `TRENDS.md` rows stay, with the reason.
 - A record is named `<date>_<sha>.json`, so a second run of one scenario on the same commit and day overwrites the
   first, while `TRENDS.md` keeps both rows. A record also doesn't say which runs its verdict was judged against.
   Follow-ups in ST-034: the time in the name; the baseline median and shas in each record.
@@ -299,8 +301,12 @@ Remove a story's section once its items are done.
 - security-privacy: sign off LOC-01.7 (the IP and its point are neither stored nor logged); check that edge and
   load-balancer access logs don't keep reverse geocoding's `lat`/`lon` query string (LOC-01.4); add ODbL (OSM)
   and CC BY 4.0 (DB-IP) to 05 §1.
-- search-relevance to review the locality ranking (DEC-014 §5). Locality search reads every row (the ranking
-  can't use the trigram index): fine at 1,632 rows, to revisit with more cities (ADR-14).
+- search-relevance to review the locality ranking (DEC-014 §5).
+- Locality search reads every row: `similarity()` and the ILIKEs run on all 1,632 localities (about 20 ms of
+  database time a query; the ranking can't use the trigram index). Perf on 3284d1d (smoke, local): p95 62–65 ms,
+  against 9 ms with 7 rows before ST-021. Within NFR-02 (300 ms), but ST-024's picker searches on each
+  keystroke. Follow-up, before ST-024: search localities in memory like categories (`TaxonomySnapshot.Search`,
+  `TextMatch`), keeping the DEC-014 order; 1,632 rows are a few hundred KB.
 - Before Production: check the adapter once against a real DB-IP Lite file (staging, after the first download);
   the tests use a generated MMDB. ST-084 lets only the worker reach `download.db-ip.com`.
 - Unfixed review nit (optional, author's choice): `LocationEndpoints.ReverseGeocodeAsync` takes 5 parameters; an
@@ -371,7 +377,7 @@ Remove a story's section once its items are done.
 - `GET /v1/categories` with no parameter returns all 263 roots unpaged (48 KB). No client calls it (they use
   `cluster=`), but a cursor or a limit is needed before one does.
 - The perf gate now compares runs only when every dataset table is in the same size band, so ST-021's gazetteer
-  (a bigger `localities` table) starts new series for every scenario.
+  (a bigger `localities` table) starts new series for every scenario; their first records are 3284d1d's.
 - devops: a metric for the snapshot's load duration. Measured on 85c8d18 (local, 2026-12-05): the first category
   request after an API restart takes 354–415 ms with the pipeline already warm (about 13 ms after that); the SQL
   is 10–19 ms in psql, the rest is first-call JIT, Npgsql type loading and Dapper's mappers. A TTL reload costs the
