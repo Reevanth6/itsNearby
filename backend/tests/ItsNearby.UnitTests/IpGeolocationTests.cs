@@ -296,7 +296,7 @@ public sealed class IpGeolocationTests : IDisposable
     public async Task The_refresher_gives_up_when_the_download_stalls()
     {
         // ARC-04.6, ARC-06: the deadline covers the body too, so a stalled download frees the job slot in time.
-        var server = new StubServer(HttpStatusCode.OK, [], isBodyStalled: true);
+        var server = new StubServer(HttpStatusCode.OK, []) { IsBodyStalled = true };
         var refresher = RefresherFor(server, _directory, new DbIpOptions
         {
             DatabaseDirectory = _directory,
@@ -310,7 +310,7 @@ public sealed class IpGeolocationTests : IDisposable
     [Fact]
     public async Task A_worker_shutting_down_cancels_the_download_without_calling_it_a_timeout()
     {
-        var refresher = RefresherFor(new StubServer(HttpStatusCode.OK, [], isBodyStalled: true), _directory);
+        var refresher = RefresherFor(new StubServer(HttpStatusCode.OK, []) { IsBodyStalled = true }, _directory);
         using var shutdown = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => refresher.RefreshAsync(shutdown.Token));
@@ -324,8 +324,10 @@ public sealed class IpGeolocationTests : IDisposable
         // only once both have asked). On Windows the move refuses atomically, so the second to finish is dropped; on
         // Linux both may rename. Either way the month's file is one whole, checked file. The next test drops the
         // second attempt deterministically, on both systems.
-        var server = new StubServer(HttpStatusCode.OK, Gzipped(Database(CityDatabaseType, "Bengaluru")),
-            requestsBeforeAnswering: 2);
+        var server = new StubServer(HttpStatusCode.OK, Gzipped(Database(CityDatabaseType, "Bengaluru")))
+        {
+            RequestsBeforeAnswering = 2
+        };
         var first = RefresherFor(server, _directory);
         var second = RefresherFor(server, _directory);
 
@@ -343,10 +345,12 @@ public sealed class IpGeolocationTests : IDisposable
     [Fact]
     public async Task A_refresh_finishing_after_another_attempt_keeps_that_attempts_file()
     {
-        // CS-46: another attempt put the month's file in place while this one was downloading. This one never
-        // overwrites it (a reader may already have it open) and leaves no partial file.
-        var server = new StubServer(HttpStatusCode.OK, Gzipped(Database(CityDatabaseType, "Bengaluru")),
-            beforeAnswering: () => WriteDatabase("2026-12", "Bengaluru, other attempt"));
+        // CS-46, CS-48: another attempt put the month's file in place while this one was downloading. This one
+        // never overwrites it (it is already whole and checked) and leaves no partial file.
+        var server = new StubServer(HttpStatusCode.OK, Gzipped(Database(CityDatabaseType, "Bengaluru")))
+        {
+            BeforeAnswering = () => WriteDatabase("2026-12", "Bengaluru, other attempt")
+        };
         var refresher = RefresherFor(server, _directory);
 
         var isDownloaded = await refresher.RefreshAsync(CancellationToken.None);
@@ -512,24 +516,32 @@ public sealed class IpGeolocationTests : IDisposable
     /// Answers every request with one status and body, and records the addresses asked for. It can hold every answer
     /// until a number of requests have arrived, run an action just before answering, and send a body that never ends.
     /// </summary>
-    private sealed class StubServer(HttpStatusCode status, byte[] body, int requestsBeforeAnswering = 1,
-        bool isBodyStalled = false, Action? beforeAnswering = null) : HttpMessageHandler
+    private sealed class StubServer(HttpStatusCode status, byte[] body) : HttpMessageHandler
     {
         private readonly TaskCompletionSource _allRequestsArrived =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly ConcurrentQueue<string> _requestedUrls = new();
+
+        /// <summary>Every answer waits until this many requests have arrived.</summary>
+        public int RequestsBeforeAnswering { get; init; } = 1;
+
+        /// <summary>The body never ends (a stalled download).</summary>
+        public bool IsBodyStalled { get; init; }
+
+        /// <summary>Runs just before each answer.</summary>
+        public Action? BeforeAnswering { get; init; }
 
         public List<string> RequestedUrls => [.. _requestedUrls];
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             _requestedUrls.Enqueue(request.RequestUri!.ToString());
-            if (_requestedUrls.Count >= requestsBeforeAnswering) _allRequestsArrived.TrySetResult();
+            if (_requestedUrls.Count >= RequestsBeforeAnswering) _allRequestsArrived.TrySetResult();
             await _allRequestsArrived.Task.WaitAsync(TimeSpan.FromSeconds(30), ct);
-            beforeAnswering?.Invoke();
+            BeforeAnswering?.Invoke();
             return new HttpResponseMessage(status)
             {
-                Content = isBodyStalled ? new StreamContent(new StalledStream()) : new ByteArrayContent(body)
+                Content = IsBodyStalled ? new StreamContent(new StalledStream()) : new ByteArrayContent(body)
             };
         }
     }

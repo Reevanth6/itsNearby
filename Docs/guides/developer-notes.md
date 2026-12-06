@@ -324,6 +324,9 @@ Remove a story's section once its items are done.
   the tests use a generated MMDB. ST-084 lets only the worker reach `download.db-ip.com`.
 - Unfixed review nit (optional, author's choice): `LocationEndpoints.ReverseGeocodeAsync` takes 5 parameters; an
   `[AsParameters]` record for `lat`, `lon` and `lang` would bring it to 3 (CS-13).
+- Unfixed review follow-up: `backend/tests/ItsNearby.UnitTests/IpGeolocationTests.cs` is over 600 lines (CS-10:
+  400). Move the refresher tests, `StubServer`, `StalledStream` and `StubHttpClientFactory` into
+  `DbIpDatabaseRefresherTests.cs` (with a shared MMDB helper) when the file is next touched.
 - Reverse geocoding's plan (`LocalityDirectory.NearestSql`, checked 2026-12-05 after `ANALYZE`, custom and generic
   plans alike): the polygon step is an index scan on `gx_localities_boundary` (`boundary && point`, then
   `ST_Covers`), the fallback a KNN index scan on `gx_localities_centroid` (`Order By: centroid <-> point`), then two
