@@ -383,6 +383,11 @@ Remove a story's section once its items are done.
   reporter's asynchronous failures go (they reach `PlatformDispatcher.onError`, not the caller); and
   security-privacy to check that flutter_secure_storage's `PlatformException` message and
   details never carry stored values.
+- security-privacy may want the route template sooner: `_read`'s report context is the full request path, with the
+  challenge id, and the fallback print sends it to logcat if a reporter ever fails.
+- Review nit not taken (optional, 2026-12-06): two tests in `sign_in_flow_test.dart` write out the same tear-down
+  (dispose the flow, then `pumpEventQueue()` for the sign-out `dispose()` starts); a `closeAfterTest(flow)` helper
+  would say why once.
 - Consent gap, before ST-041's first signed-in endpoint: a `SignedInSession` can lack the ID-02.0 consents (the app
   killed between the code and the consents, or the sign-out on leaving refused by the Keystore). It comes back at
   the next start, and `ensureSignedIn` returns true for it. `restore()` or `ensureSignedIn` should check
