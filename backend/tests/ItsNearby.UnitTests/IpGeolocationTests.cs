@@ -21,6 +21,9 @@ public sealed class IpGeolocationTests : IDisposable
     private const string CityDatabaseType = "DBIP-City-Lite";
     private const string BengaluruAddress = "203.0.113.7";
 
+    /// <summary>Recorded by the race test's lookups when an address is unknown.</summary>
+    private const string NoAnswer = "(no answer)";
+
     private readonly string _directory = Directory.CreateTempSubdirectory("itsnearby-ip-").FullName;
     private readonly ManualClock _clock = new();
 
@@ -199,36 +202,26 @@ public sealed class IpGeolocationTests : IDisposable
         await LookupAsync(geolocator, BengaluruAddress);
         using var stop = new CancellationTokenSource();
         var cities = new ConcurrentDictionary<string, byte>();
-        var unknownCount = 0;
-        var lookups = Enumerable.Range(0, 4).Select(_ => Task.Run(async () =>
+        var lookups = StartLookups(geolocator, cities, stop.Token);
+        try
         {
-            while (!stop.IsCancellationRequested)
+            // Wait until a lookup has answered from file 1. On a slow runner no lookup thread may have run yet when
+            // the clock moves; the first lookup would then load file 2 and none would answer "City 1".
+            await WaitForCityAsync(cities, lookups, "City 1");
+            for (var month = 2; month <= 12; month++)
             {
-                if ((await LookupAsync(geolocator, BengaluruAddress))?.City is { } city) cities.TryAdd(city, 0);
-                else Interlocked.Increment(ref unknownCount);
+                WriteDatabase($"2026-{month:00}", $"City {month}");
+                _clock.Advance(TimeSpan.FromMinutes(60));
+                await WaitForCityAsync(cities, lookups, $"City {month}");
             }
-        })).ToList();
-
-        // A failed lookup ends the wait and its own exception fails the test (else the wait would time out).
-        async Task WaitForAnswerAsync(string city)
-        {
-            await WaitUntilAsync(() => cities.ContainsKey(city) || lookups.Any(lookup => lookup.IsFaulted));
-            await Task.WhenAll(lookups.Where(lookup => lookup.IsFaulted));
         }
-
-        // Wait until a lookup has answered from file 1. On a slow runner no lookup thread may have run yet when the
-        // clock moves; the first lookup would then load file 2 and none would answer "City 1".
-        await WaitForAnswerAsync("City 1");
-        for (var month = 2; month <= 12; month++)
+        finally
         {
-            WriteDatabase($"2026-{month:00}", $"City {month}");
-            _clock.Advance(TimeSpan.FromMinutes(60));
-            await WaitForAnswerAsync($"City {month}");
+            await StopLookupsAsync(stop, lookups);
         }
-        await stop.CancelAsync();
         await Task.WhenAll(lookups);
 
-        Assert.Equal(0, unknownCount);
+        // A lookup that answered nothing would have added NoAnswer.
         Assert.Equal(Enumerable.Range(1, 12).Select(month => $"City {month}").Order(StringComparer.Ordinal),
             cities.Keys.Order(StringComparer.Ordinal));
     }
@@ -463,6 +456,42 @@ public sealed class IpGeolocationTests : IDisposable
             if (DateTime.UtcNow > deadline) throw new TimeoutException("The condition never held.");
             await Task.Delay(TimeSpan.FromMilliseconds(5));
         }
+    }
+
+    /// <summary>Four threads looking an address up until stopped, recording each city (or NoAnswer).</summary>
+    private static List<Task> StartLookups(IIpGeolocator geolocator, ConcurrentDictionary<string, byte> cities,
+        CancellationToken stop) =>
+    [
+        .. Enumerable.Range(0, 4).Select(_ => Task.Run(async () =>
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                cities.TryAdd((await LookupAsync(geolocator, BengaluruAddress))?.City ?? NoAnswer, 0);
+            }
+        }))
+    ];
+
+    /// <summary>
+    /// Waits until a lookup has answered <paramref name="city"/>. The lookups end only when stopped, so one that has
+    /// ended failed, and its own exception fails the test at once; otherwise it would surface only at the end, or as a
+    /// bare timeout once every lookup had failed.
+    /// </summary>
+    private static async Task WaitForCityAsync(IReadOnlyDictionary<string, byte> cities, IReadOnlyList<Task> lookups,
+        string city)
+    {
+        await WaitUntilAsync(() => cities.ContainsKey(city) || lookups.Any(lookup => lookup.IsCompleted));
+        await Task.WhenAll(lookups.Where(lookup => lookup.IsCompleted));
+    }
+
+    /// <summary>
+    /// CS-41: stops the lookups before the geolocator is disposed under them. Bounded, and never throws, so it can't
+    /// replace an exception already failing the test.
+    /// </summary>
+    private static async Task StopLookupsAsync(CancellationTokenSource stop, IReadOnlyList<Task> lookups)
+    {
+        await stop.CancelAsync();
+        await Task.WhenAll(lookups).WaitAsync(TimeSpan.FromSeconds(10))
+            .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
     }
 
     private static Task<IpLocation?> LookupAsync(IIpGeolocator geolocator, string address) =>

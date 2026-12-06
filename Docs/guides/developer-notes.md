@@ -175,8 +175,10 @@ A lower number means the API didn't apply the newest files; check that it found 
   outcome that needs them may never happen. ST-021's file-swap test failed on PR #25's second CI run this way. To
   check a race test, make the threads start one after another (`Task.Delay(300 + index * 300)`) and see it still
   passes.
-- Let a failed racing thread end the test's waits with its own exception (`IpGeolocationTests`'
-  `WaitForAnswerAsync`); a wait that only times out hides the defect the test is there to catch.
+- Let a failed racing thread end the test's waits with its own exception, and stop the racing threads in a
+  `finally` before disposing what they use, bounded and without throwing, so cleanup can't replace that exception
+  (`IpGeolocationTests`' `WaitForCityAsync` and `StopLookupsAsync`). A wait that only times out hides the defect
+  the test is there to catch.
 
 ## 4. Runtime behaviour that surprises people
 
@@ -343,7 +345,10 @@ Remove a story's section once its items are done.
 - Architect follow-ups (second review, not done):
   - `DbIpGeolocator.Dispose` disposes its `ReaderWriterLockSlim`; a lookup still inside it at shutdown would throw.
     The host stops serving requests before it disposes singletons, so this needs a lookup outliving the server.
-    Leave the lock undisposed, or have lookups answer null once disposed, if it ever shows up.
+    Leave the lock undisposed, or have lookups answer null once disposed, if it ever shows up. Raised again in the
+    9edcf59 review: a lookup waiting at the read lock makes `Dispose` throw `SynchronizationLockException`, and one
+    holding it fails at `ExitReadLock`; requests still running past the host's shutdown timeout could hit it.
+    Choose one: a test of disposal during lookups (CS-48), or lookups that skip the lock once disposal started.
   - `JobRunner.RunAsync` opens a pooled connection and transaction before calling the handler, so the DB-IP
     download holds a connection for up to 240 s (no server-side transaction: Npgsql sends `BEGIN` with the first
     command). Revisit with lease renewal (ARC-04.6).
