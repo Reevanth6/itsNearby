@@ -93,7 +93,7 @@ void main() {
       expect((flow.canVerify, flow.resendWaitSeconds), (true, 30));
     });
 
-    test('a spent code can\'t be checked; a new code waits on the send limits instead', () async {
+    test("a spent code can't be checked; a new code waits on the send limits instead", () async {
       final flow = await onCodeStep();
       api.answers['/v1/auth/otp/verify'] = (_) => problem(410, 'otp_expired');
 
@@ -104,7 +104,7 @@ void main() {
       expect((flow.resendWaitSeconds, flow.canResend), (0, true), reason: 'not the 30 s resend');
     });
 
-    test('after a code that worked, a spent challenge doesn\'t stop the consents retry', () async {
+    test("after a code that worked, a spent challenge doesn't stop the consents retry", () async {
       final flow = newFlow();
       await flow.send(testMobile, 'en');
       api.answers['/v1/me/consents'] = (_) => problem(404, 'not_found');

@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart'
-    show ChangeNotifier, ErrorDescription, FlutterError, FlutterErrorDetails;
+import 'package:flutter/foundation.dart' show ChangeNotifier;
 
 import '../../core/api_problem.dart';
+import '../../core/error_reporting.dart';
 import '../../core/session.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'request_countdowns.dart';
@@ -215,13 +215,7 @@ class SignInFlow extends ChangeNotifier {
   }
 
   /// Nobody waits for that sign-out; when the Keystore refuses, the session stays shown with "Sign
-  /// out", and the failure goes to Flutter's error reporting rather than nowhere (CS-17).
-  static void _reportSignOutFailure(Object error, StackTrace stack) => FlutterError.reportError(
-    FlutterErrorDetails(
-      exception: error,
-      stack: stack,
-      library: 'itsnearby sign-in',
-      context: ErrorDescription('while ending a sign-in left before its consents were recorded'),
-    ),
-  );
+  /// out", and the failure is reported rather than lost (CS-17).
+  static void _reportSignOutFailure(Object error, StackTrace stack) =>
+      reportError(error, stack, 'while ending a sign-in left before its consents were recorded');
 }

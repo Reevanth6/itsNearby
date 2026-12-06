@@ -178,6 +178,14 @@ void main() {
     final isUnexpected = isA<ApiProblem>()
         .having((problem) => problem.status, 'status', 200)
         .having((problem) => problem.code, 'code', 'unknown');
+    late List<FlutterErrorDetails> reported;
+
+    setUp(() {
+      reported = [];
+      final previousHandler = FlutterError.onError;
+      FlutterError.onError = reported.add;
+      addTearDown(() => FlutterError.onError = previousHandler);
+    });
 
     test('a web page instead of the refresh answer leaves the guest view at start', () async {
       store.refreshToken = 'refresh-0';
@@ -193,6 +201,7 @@ void main() {
       api.answers['/v1/auth/otp/challenges'] = (_) => page;
 
       await expectLater(session().startChallenge(testMobile, 'en'), throwsA(isUnexpected));
+      expect(reported, isEmpty, reason: "a proxy's page is not a change in the API");
     });
 
     test('a field missing', () async {
@@ -201,6 +210,9 @@ void main() {
       await expectLater(session().verifyCode('challenge-1', '123456'), throwsA(isUnexpected));
       expect(state(), isA<UnknownSession>());
       expect(store.refreshToken, isNull);
+      expect(reported.single.exception, isA<TypeError>(), reason: 'a changed API shows up');
+      expect(reported.single.context.toString(), contains('/v1/auth/otp/verify'));
+      expect(reported.single.context.toString(), isNot(contains('access-1')));
     });
 
     test('a time that does not parse', () async {
@@ -209,6 +221,7 @@ void main() {
       };
 
       await expectLater(session().resendChallenge('challenge-1', 'en'), throwsA(isUnexpected));
+      expect(reported.single.exception, isA<FormatException>());
     });
 
     test('a list instead of the consents object', () async {

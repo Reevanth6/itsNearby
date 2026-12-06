@@ -333,10 +333,16 @@ A lower number means the API didn't apply the newest files; check that it found 
 - Every answer is read through `SessionNotifier._read`: a success body of another shape (a proxy's web page, a field
   missing or of another type, a time that doesn't parse) becomes `ApiProblem(status, 'unknown')`. New calls must
   use it too; a cast of `response.data` would throw a `TypeError`, which `on Exception` handlers don't catch, and
-  the app would stay on "checking the session" (architect review, ST-014).
+  the app would stay on "checking the session" (architect review, ST-014). A field it can't read is also reported
+  (the request path, never the body: it can hold tokens). `_unexpected` keeps `answer.statusCode!` with a comment
+  rather than the review's `?? …`: Dio always sets the status, and a `??` would be a branch no test can reach.
 - The stored token is deleted before the guest view shows. When the Keystore refuses, the session stays shown and
   `signOut()` throws: "Sign out" shows the generic message and stays, and the sign-in screen's sign-out on leaving
-  reports to `FlutterError.onError` (where crash reporting will hook in).
+  is reported.
+- `reportError(error, stack, context)` (`lib/core/error_reporting.dart`) is for errors the app handles but the team
+  should see. It goes to `FlutterError.onError`, where crash reporting will hook in. In a `testWidgets` test a
+  reported error fails the test unless the test takes it (`tester.takeException()`); in a plain `test` set
+  `FlutterError.onError` to collect it, as `session_test.dart` does.
 
 ## 5. Open items by story
 
@@ -360,6 +366,13 @@ Remove a story's section once its items are done.
     grace period applies here too.
   - The same happens when the Keystore refuses to store the rotated token: the old one stays stored and the next
     start replays it. That fails safe (the user signs in again), but list it.
+  - A sign-out the Keystore refuses leaves the refresh token on the phone. The API revoked it first when reachable;
+    with both the API and the Keystore failing, the session stays live until the user tries again. Accept that
+    leftover risk with the web's offline sign-out (ST-013).
+- Consent gap, before ST-041's first signed-in endpoint: a `SignedInSession` can lack the ID-02.0 consents (the app
+  killed between the code and the consents, or the sign-out on leaving refused by the Keystore). It comes back at
+  the next start, and `ensureSignedIn` returns true for it. `restore()` or `ensureSignedIn` should check
+  `GET /v1/me/consents` and reopen the consent step when some are missing (DEC-006).
 - Device clock skew, before the first signed-in endpoint (ST-041): `_isFresh` compares the API's
   `accessExpiresAt` with the phone's clock. A clock more than about 14.5 min fast rotates the refresh token on every
   `accessToken()` call; a slow one sends expired tokens. Base the expiry on the local time the answer arrived (or

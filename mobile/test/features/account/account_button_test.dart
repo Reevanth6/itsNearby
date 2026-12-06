@@ -79,6 +79,7 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Sign out'));
     await tester.pumpAndSettle();
 
+    expect(tester.takeException(), isA<PlatformException>(), reason: 'reported (CS-17)');
     expect(find.widgetWithText(SnackBar, 'Something went wrong. Try again.'), findsOneWidget);
     expect(find.widgetWithText(TextButton, 'Sign out'), findsOneWidget);
   });

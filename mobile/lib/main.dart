@@ -41,7 +41,7 @@ class _ItsNearbyAppState extends ConsumerState<ItsNearbyApp> {
   void initState() {
     super.initState();
     // ID-02: a returning user is signed in again from the stored session (ST-014).
-    // It can't fail: every failure ends in the guest view.
+    // Failures end in the guest view (restore()).
     unawaited(ref.read(sessionProvider.notifier).restore());
   }
 

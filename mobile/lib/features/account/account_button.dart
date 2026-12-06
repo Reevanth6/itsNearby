@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/error_reporting.dart';
 import '../../core/session.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'sign_in_screen.dart';
@@ -28,13 +29,14 @@ class AccountButton extends ConsumerWidget {
   }
 
   /// When the Keystore refuses to delete the session, it stays signed in (so "Sign out" stays and
-  /// can be tried again), and the user is told it didn't work (CS-17).
+  /// can be tried again); the user is told it didn't work, and the failure is reported (CS-17).
   Future<void> _signOut(BuildContext context, WidgetRef ref) async {
     final messenger = ScaffoldMessenger.of(context);
     final failure = AppLocalizations.of(context).genericError;
     try {
       await ref.read(sessionProvider.notifier).signOut();
-    } on Exception {
+    } on Exception catch (error, stack) {
+      reportError(error, stack, 'while signing out');
       messenger.showSnackBar(SnackBar(content: Text(failure)));
     }
   }

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'api_client.dart';
 import 'api_problem.dart';
 import 'clock.dart';
+import 'error_reporting.dart';
 import 'session_store.dart';
 
 /// Who uses the app (SCR-MC-15). Unknown until the stored session has been checked at start, so a
@@ -314,22 +315,29 @@ class SessionNotifier extends Notifier<Session> {
 
   /// [answer]'s JSON object as [read] reads it. Any other body (a web page from a proxy or CDN,
   /// an empty one, a field missing, renamed or of another type) is an [ApiProblem] too, so the
-  /// callers that handle [Exception]s handle it: a [TypeError] would pass them by (CS-17).
+  /// callers that handle [Exception]s handle it: a [TypeError] would pass them by (CS-17). A field
+  /// the app can't read is also reported, so a changed API shows up; the body is not, as it can
+  /// hold tokens.
   static T _read<T>(Response<Object?> answer, T Function(Map<String, dynamic> json) read) {
     final body = answer.data;
     if (body is! Map<String, dynamic>) throw _unexpected(answer);
     try {
       return read(body);
-    } on TypeError {
-      throw _unexpected(answer);
-    } on FormatException {
-      throw _unexpected(answer);
+    } on TypeError catch (error, stack) {
+      throw _unexpected(answer, (error, stack));
+    } on FormatException catch (error, stack) {
+      throw _unexpected(answer, (error, stack));
     }
   }
 
-  // A response Dio hands back always has its status, so the `!` can't fail.
-  static ApiProblem _unexpected(Response<Object?> answer) =>
-      ApiProblem(answer.statusCode!, ApiProblem.unknown.code);
+  static ApiProblem _unexpected(Response<Object?> answer, [(Object, StackTrace)? cause]) {
+    if (cause case (final error, final stack)) {
+      reportError(error, stack, 'while reading ${answer.requestOptions.path}');
+    }
+    // A response Dio hands back always has its status, so the `!` can't fail (a `??` here would be
+    // a branch no test can reach).
+    return ApiProblem(answer.statusCode!, ApiProblem.unknown.code);
+  }
 }
 
 final sessionProvider = NotifierProvider<SessionNotifier, Session>(SessionNotifier.new);
