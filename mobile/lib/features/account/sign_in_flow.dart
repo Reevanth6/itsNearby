@@ -144,7 +144,7 @@ class SignInFlow extends ChangeNotifier {
 
   /// "Change number". A code that worked but whose consents failed left a session open: end it
   /// first, and wait for that.
-  Future<void> changeNumber() => _run(SignInRequest.send, () async {
+  Future<void> changeNumber() => _run(SignInRequest.send, step: 'changing the number', () async {
     if (_isVerified) await _session.signOut();
     _isVerified = false;
     _challenge = null;
@@ -159,7 +159,8 @@ class SignInFlow extends ChangeNotifier {
     countdowns.holdUntil(SignInRequest.resend, challenge.resendAvailableAt);
   }
 
-  Future<void> _run(SignInRequest request, Future<void> Function() work) async {
+  /// Runs [work] as [request] (its waits); [step] names it in a report when it isn't that request.
+  Future<void> _run(SignInRequest request, Future<void> Function() work, {String? step}) async {
     _isBusy = true;
     _changed();
     try {
@@ -167,10 +168,9 @@ class SignInFlow extends ChangeNotifier {
     } on ApiProblem catch (problem) {
       _apply(request, explain(problem, request, _wrongCodeCount));
     } on Exception catch (error, stack) {
-      // Not the API's answer: a Keystore that refused. Reported after the notice is shown, as it
-      // would fail every sign-in.
+      // Not the API's answer: a Keystore that refused. Also reported, as it would fail every sign-in.
       _apply(request, explain(ApiProblem.unknown, request, _wrongCodeCount));
-      reportError(error, stack, 'while signing in (${request.name})');
+      reportError(error, stack, 'while ${step ?? 'signing in (${request.name})'}');
     } finally {
       _isBusy = false;
       _changed();

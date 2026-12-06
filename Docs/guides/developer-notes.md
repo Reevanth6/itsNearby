@@ -338,8 +338,8 @@ A lower number means the API didn't apply the newest files; check that it found 
   A body that isn't a JSON object is not reported (nearly always a proxy's page or an empty body). `_unexpected`
   keeps `answer.statusCode!` with a comment rather than the review's `?? …`: Dio always sets the status, and a `??`
   would be a branch no test can reach.
-- Failures are shown first and reported after (the guest view at start, the notice in sign-in), so a reporter that
-  throws can't leave the app stuck.
+- `reportError` never throws (a reporter that fails prints only its error type), so reporting from inside error
+  handling or the session lock can't undo that handling or leave the app stuck.
 - The stored token is deleted before the guest view shows. When the Keystore refuses, the session stays shown and
   `signOut()` throws: "Sign out" shows the generic message and stays, and the sign-in screen's sign-out on leaving
   is reported.
@@ -379,9 +379,8 @@ Remove a story's section once its items are done.
   (logcat) and nobody sees it. Choosing a reporter (for example self-hosted Sentry or Firebase Crashlytics) needs
   an ADR and a security-privacy review (device data to a third party, DPDP); the owner to approve a backlog item
   (with ST-086 or the observability work). When it ships: report a route template, not the concrete path (it holds
-  the challenge id); wrap the reporter's hook so it can't throw (`reportError` runs inside `_read`'s catch and the
-  session lock, so a throw there would get past the `on Exception` handlers); and security-privacy to check that
-  flutter_secure_storage's `PlatformException` message and details never carry stored values.
+  the challenge id); and security-privacy to check that flutter_secure_storage's `PlatformException` message and
+  details never carry stored values.
 - Consent gap, before ST-041's first signed-in endpoint: a `SignedInSession` can lack the ID-02.0 consents (the app
   killed between the code and the consents, or the sign-out on leaving refused by the Keystore). It comes back at
   the next start, and `ensureSignedIn` returns true for it. `restore()` or `ensureSignedIn` should check

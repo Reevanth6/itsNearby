@@ -160,6 +160,24 @@ void main() {
     expect(reported.single.context.toString(), contains('verify'));
   });
 
+  test('a refused sign-out on Change number keeps the session, and says where it failed', () async {
+    final reported = collectReportedErrors();
+    final flow = newFlow();
+    await flow.send(testMobile, 'en');
+    api.answers['/v1/me/consents'] = (_) => problem(503, 'dependency_unavailable');
+    await flow.verify('123456');
+    store.failure = PlatformException(code: 'keystore');
+
+    await flow.changeNumber();
+
+    expect(flow.notice?.message, NoticeMessage.generic);
+    expect((flow.isVerified, flow.challenge?.challengeId), (true, 'challenge-1'));
+    expect(reported.single.context.toString(), 'while changing the number');
+    store.failure = null;
+    flow.dispose();
+    await pumpEventQueue();
+  });
+
   test('a sign-out that fails after leaving is reported, and the session stays shown', () async {
     final reported = collectReportedErrors();
     final flow = newFlow();
