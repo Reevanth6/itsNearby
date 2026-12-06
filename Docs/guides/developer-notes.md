@@ -157,6 +157,11 @@ A lower number means the API didn't apply the newest files; check that it found 
   Follow-ups in ST-034: the time in the name; the baseline median and shas in each record.
 - Removing a committed record is allowed only by the `perf/README.md` rule (environment at fault, slower than its
   reruns, before the PR merges, its `TRENDS.md` row kept with the reason).
+- The local smoke gate is close to its own noise: the same code moved 5 % between two runs on 3284d1d
+  (`category-search` warned at +5.2 %, `localities` +5.0 %) and 8.8 % on 63af385. Before the gate blocks PRs on
+  noise, tune `regressionWarnPercent`, `regressionFailPercent` or the smoke duration for `smoke @ local` from this
+  history (devops, ST-034; `perf/gate.json` is provisional).
+- Unfixed nit: `perf/lib/gate.mjs` writes "the median of 1 runs". Make it singular when that file is next touched.
 
 **Race tests**
 - Hold the work at a gate (`TaskCompletionSource`) so the race really happens, then assert the outcome, including
@@ -306,7 +311,11 @@ Remove a story's section once its items are done.
   database time a query; the ranking can't use the trigram index). Perf on 3284d1d (smoke, local): p95 62–65 ms,
   against 9 ms with 7 rows before ST-021. Within NFR-02 (300 ms), but ST-024's picker searches on each
   keystroke. Follow-up, before ST-024: search localities in memory like categories (`TaxonomySnapshot.Search`,
-  `TextMatch`), keeping the DEC-014 order; 1,632 rows are a few hundred KB.
+  `TextMatch`), keeping the DEC-014 order; 1,632 rows are a few hundred KB. Architect's notes for it: follow
+  `TaxonomyCache` (an immutable snapshot swapped atomically, with a TTL, bounded; CS-42, CS-43); key it by
+  `region_code` (ADR-14), so more cities don't put a national gazetteer in every API replica; say that replicas may
+  briefly disagree after a gazetteer update (CS-46); its first perf run shows "improved" against 3284d1d, so note
+  why in `TRENDS.md`.
 - Before Production: check the adapter once against a real DB-IP Lite file (staging, after the first download);
   the tests use a generated MMDB. ST-084 lets only the worker reach `download.db-ip.com`.
 - Unfixed review nit (optional, author's choice): `LocationEndpoints.ReverseGeocodeAsync` takes 5 parameters; an
