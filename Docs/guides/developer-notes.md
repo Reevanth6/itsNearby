@@ -124,6 +124,10 @@ A lower number means the API didn't apply the newest files; check that it found 
   (the same filter works for `ItsNearby.IntegrationTests`).
 - Update the coverage figure in the backlog row **after** the last fix; a figure measured before review fixes is
   wrong (it happened on ST-020).
+- CI measures coverage on Linux; locally it is Windows. Code whose path depends on the system (file moves,
+  deletes of open files, path rules) can be covered here and not in CI: ST-021's "put in place by another
+  attempt" branch was reached only by a race that `File.Move` loses on Windows but not on Linux (PR #25's first
+  run, 2,525/2,529 lines). Give such a branch a test that reaches it on both systems, without relying on a race.
 
 **Database constraint tests** (ST-020)
 - A test that tries a bad insert runs inside a transaction that is never committed, so a value the constraint

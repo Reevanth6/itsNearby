@@ -322,7 +322,8 @@ public sealed class IpGeolocationTests : IDisposable
     {
         // CS-46, CS-48: an expired lease lets a second worker run the same job. Both download (the server answers
         // only once both have asked). On Windows the move refuses atomically, so the second to finish is dropped; on
-        // Linux both may rename. Either way the month's file is one whole, checked file.
+        // Linux both may rename. Either way the month's file is one whole, checked file. The next test drops the
+        // second attempt deterministically, on both systems.
         var server = new StubServer(HttpStatusCode.OK, Gzipped(Database(CityDatabaseType, "Bengaluru")),
             requestsBeforeAnswering: 2);
         var first = RefresherFor(server, _directory);
@@ -337,6 +338,23 @@ public sealed class IpGeolocationTests : IDisposable
         Assert.Equal(["dbip-city-lite-2026-12.mmdb"], FileNames());
         using var geolocator = GeolocatorFor(_directory);
         Assert.Equal("Bengaluru", (await LookupAsync(geolocator, BengaluruAddress))?.City);
+    }
+
+    [Fact]
+    public async Task A_refresh_finishing_after_another_attempt_keeps_that_attempts_file()
+    {
+        // CS-46: another attempt put the month's file in place while this one was downloading. This one never
+        // overwrites it (a reader may already have it open) and leaves no partial file.
+        var server = new StubServer(HttpStatusCode.OK, Gzipped(Database(CityDatabaseType, "Bengaluru")),
+            beforeAnswering: () => WriteDatabase("2026-12", "Bengaluru, other attempt"));
+        var refresher = RefresherFor(server, _directory);
+
+        var isDownloaded = await refresher.RefreshAsync(CancellationToken.None);
+
+        Assert.False(isDownloaded);
+        Assert.Equal(["dbip-city-lite-2026-12.mmdb"], FileNames());
+        using var geolocator = GeolocatorFor(_directory);
+        Assert.Equal("Bengaluru, other attempt", (await LookupAsync(geolocator, BengaluruAddress))?.City);
     }
 
     [Fact]
@@ -492,10 +510,10 @@ public sealed class IpGeolocationTests : IDisposable
 
     /// <summary>
     /// Answers every request with one status and body, and records the addresses asked for. It can hold every answer
-    /// until a number of requests have arrived, and send a body that never ends.
+    /// until a number of requests have arrived, run an action just before answering, and send a body that never ends.
     /// </summary>
     private sealed class StubServer(HttpStatusCode status, byte[] body, int requestsBeforeAnswering = 1,
-        bool isBodyStalled = false) : HttpMessageHandler
+        bool isBodyStalled = false, Action? beforeAnswering = null) : HttpMessageHandler
     {
         private readonly TaskCompletionSource _allRequestsArrived =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -508,6 +526,7 @@ public sealed class IpGeolocationTests : IDisposable
             _requestedUrls.Enqueue(request.RequestUri!.ToString());
             if (_requestedUrls.Count >= requestsBeforeAnswering) _allRequestsArrived.TrySetResult();
             await _allRequestsArrived.Task.WaitAsync(TimeSpan.FromSeconds(30), ct);
+            beforeAnswering?.Invoke();
             return new HttpResponseMessage(status)
             {
                 Content = isBodyStalled ? new StreamContent(new StalledStream()) : new ByteArrayContent(body)
