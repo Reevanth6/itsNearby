@@ -21,9 +21,21 @@ class AccountButton extends ConsumerWidget {
         child: Text(strings.signIn),
       ),
       SignedInSession() => TextButton(
-        onPressed: ref.read(sessionProvider.notifier).signOut,
+        onPressed: () => _signOut(context, ref),
         child: Text(strings.signOut),
       ),
     };
+  }
+
+  /// When the Keystore refuses to delete the session, it stays signed in (so "Sign out" stays and
+  /// can be tried again), and the user is told it didn't work (CS-17).
+  Future<void> _signOut(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final failure = AppLocalizations.of(context).genericError;
+    try {
+      await ref.read(sessionProvider.notifier).signOut();
+    } on Exception {
+      messenger.showSnackBar(SnackBar(content: Text(failure)));
+    }
   }
 }

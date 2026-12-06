@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/features/account/sign_in_screen.dart';
@@ -63,6 +64,23 @@ void main() {
 
     expect(api.requestsTo('/v1/auth/logout'), hasLength(1));
     expect(find.widgetWithText(TextButton, 'ಸೈನ್ ಇನ್'), findsOneWidget);
+  });
+
+  testWidgets('a sign-out the Keystore refuses says so and keeps Sign out to try again', (
+    tester,
+  ) async {
+    final api = FakeIdentityApi(DateTime.now);
+    final store = FakeSessionStore(refreshToken: 'refresh-0');
+    final container = testContainer(api.adapter, store: store);
+    addTearDown(container.dispose);
+    await pumpApp(tester, container);
+    store.failure = PlatformException(code: 'keystore');
+
+    await tester.tap(find.widgetWithText(TextButton, 'Sign out'));
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(SnackBar, 'Something went wrong. Try again.'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Sign out'), findsOneWidget);
   });
 
   testWidgets('an action that needs a session waits for sign-in, then goes on (ADR-12)', (

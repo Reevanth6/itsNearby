@@ -149,7 +149,8 @@ A lower number means the API didn't apply the newest files; check that it found 
   makes no API call; pass `store: FakeSessionStore(refreshToken: …)` for a returning user, and `clock:` to control
   time. `FakeIdentityApi` (`test/support/identity_api.dart`) answers the Identity API like the real one; put a path
   in its `answers` to return a `problem(...)`, throw a `DioException`, or hold the answer behind a `Completer`.
-  `FakeResponse` gives one answer its own status and headers (an error status is sent as problem+json).
+  `FakeResponse` gives one answer its own status and headers (an error status is sent as problem+json);
+  `FakeResponse.page(200, '<html>…')` answers with a web page, as a proxy or CDN in the way would.
 - In widget tests pass `clock: () => tester.binding.clock.now()` (and the same to `FakeIdentityApi`), so the resend
   and rate-limit countdowns move with `tester.pump(duration)`.
 - While a sign-in request is in flight the progress bar animates, so `pumpAndSettle` times out: `pump(duration)`.
@@ -329,6 +330,13 @@ A lower number means the API didn't apply the newest files; check that it found 
   differs from the web here, which keeps the session; ID-02.0).
 - `ensureSignedIn(context, ref)` (`features/account/sign_in_screen.dart`) is ADR-12's return-to-action: ST-041's Call
   and Directions await it and go on only when it is true.
+- Every answer is read through `SessionNotifier._read`: a success body of another shape (a proxy's web page, a field
+  missing or of another type, a time that doesn't parse) becomes `ApiProblem(status, 'unknown')`. New calls must
+  use it too; a cast of `response.data` would throw a `TypeError`, which `on Exception` handlers don't catch, and
+  the app would stay on "checking the session" (architect review, ST-014).
+- The stored token is deleted before the guest view shows. When the Keystore refuses, the session stays shown and
+  `signOut()` throws: "Sign out" shows the generic message and stays, and the sign-in screen's sign-out on leaving
+  reports to `FlutterError.onError` (where crash reporting will hook in).
 
 ## 5. Open items by story
 
@@ -350,6 +358,20 @@ Remove a story's section once its items are done.
   - A refresh whose answer is lost after the API rotated the token (Dio's 10 s receive timeout, a dropped
     connection) makes the next refresh a replay, which revokes the family: the web's open question about a reuse
     grace period applies here too.
+  - The same happens when the Keystore refuses to store the rotated token: the old one stays stored and the next
+    start replays it. That fails safe (the user signs in again), but list it.
+- Device clock skew, before the first signed-in endpoint (ST-041): `_isFresh` compares the API's
+  `accessExpiresAt` with the phone's clock. A clock more than about 14.5 min fast rotates the refresh token on every
+  `accessToken()` call; a slow one sends expired tokens. Base the expiry on the local time the answer arrived (or
+  the response `Date`), and on a 401 from a signed-in endpoint refresh once and retry. Until then a session revoked
+  elsewhere (logout on all devices) still looks signed in on the phone until its access token expires.
+- Product owner with ux-localization: Android signs out a half-finished sign-in (code worked, consents not saved)
+  when the user leaves; the web keeps it. Record the decision under ID-02.0/DEC-006 and align the other client.
+- Same as the web, for ST-086 with ux-localization: a 4th resend gets 422 `invalid_state_transition`, which marks a
+  still-valid code as spent, says "Code expired" and turns Verify off; a 503 `dependency_unavailable` with
+  Retry-After (the DEC-005 pause) holds nothing.
+- As signed-in endpoints arrive, move the sign-in and consent calls out of `session.dart`, so it keeps only the
+  session and its tokens (CS-10; 335 lines now).
 - ux-localization: review the Android copy (the web's keys; "{n} attempts left" is one ICU plural message), the
   always-visible "+91", and the draft Kannada (NFR-11, ST-106). The number box ignores an 11th typed digit, where
   the web drops the first; align the web if that is preferred.

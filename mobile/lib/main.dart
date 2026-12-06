@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
@@ -39,7 +41,8 @@ class _ItsNearbyAppState extends ConsumerState<ItsNearbyApp> {
   void initState() {
     super.initState();
     // ID-02: a returning user is signed in again from the stored session (ST-014).
-    ref.read(sessionProvider.notifier).restore();
+    // It can't fail: every failure ends in the guest view.
+    unawaited(ref.read(sessionProvider.notifier).restore());
   }
 
   @override

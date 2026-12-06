@@ -26,11 +26,11 @@ const _serverErrorStatus = 500;
 /// everywhere).
 void ensureReleaseConfiguration({
   required bool isReleaseBuild,
-  String baseUrl = apiBaseUrl,
+  String apiUrl = apiBaseUrl,
   String webUrl = webBaseUrl,
 }) {
   if (!isReleaseBuild) return;
-  for (final (name, url) in [('API_BASE_URL', baseUrl), ('WEB_BASE_URL', webUrl)]) {
+  for (final (name, url) in [('API_BASE_URL', apiUrl), ('WEB_BASE_URL', webUrl)]) {
     if (Uri.tryParse(url)?.scheme != 'https') {
       throw StateError('Release build needs --dart-define=$name=https://... (got "$url")');
     }

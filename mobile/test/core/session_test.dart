@@ -173,6 +173,52 @@ void main() {
     });
   });
 
+  group('an answer of another shape is an API problem, never a crash (CS-17)', () {
+    const page = FakeResponse.page(200, '<html><body>Please wait</body></html>');
+    final isUnexpected = isA<ApiProblem>()
+        .having((problem) => problem.status, 'status', 200)
+        .having((problem) => problem.code, 'code', 'unknown');
+
+    test('a web page instead of the refresh answer leaves the guest view at start', () async {
+      store.refreshToken = 'refresh-0';
+      api.answers['/v1/auth/token/refresh'] = (_) => page;
+
+      await session().restore();
+
+      expect(state(), isA<GuestSession>());
+      expect(store.refreshToken, 'refresh-0', reason: 'not a 401: the next start tries again');
+    });
+
+    test('a web page instead of a challenge', () async {
+      api.answers['/v1/auth/otp/challenges'] = (_) => page;
+
+      await expectLater(session().startChallenge(testMobile, 'en'), throwsA(isUnexpected));
+    });
+
+    test('a field missing', () async {
+      api.answers['/v1/auth/otp/verify'] = (_) => {'accessToken': 'access-1'};
+
+      await expectLater(session().verifyCode('challenge-1', '123456'), throwsA(isUnexpected));
+      expect(state(), isA<UnknownSession>());
+      expect(store.refreshToken, isNull);
+    });
+
+    test('a time that does not parse', () async {
+      api.answers['/v1/auth/otp/challenges/challenge-1/resend'] = (_) => {
+        'resendAvailableAt': 'soon',
+      };
+
+      await expectLater(session().resendChallenge('challenge-1', 'en'), throwsA(isUnexpected));
+    });
+
+    test('a list instead of the consents object', () async {
+      await session().verifyCode('challenge-1', '123456');
+      api.answers['/v1/me/consents'] = (_) => <Object>[];
+
+      await expectLater(session().recordRequiredConsents(), throwsA(isUnexpected));
+    });
+  });
+
   group('consents (API-10.9, ID-02.0)', () {
     test(
       'only the required consents the account is missing are recorded, at their versions',
@@ -301,6 +347,19 @@ void main() {
 
       expect(paths(), ['/v1/auth/token/refresh']);
       expect(state(), isA<GuestSession>());
+    });
+
+    test("a token the Keystore can't delete leaves the session shown, to sign out again", () async {
+      await session().verifyCode('challenge-1', '123456');
+      store.failure = PlatformException(code: 'keystore');
+
+      await expectLater(session().signOut(), throwsA(isA<PlatformException>()));
+      expect(state(), isA<SignedInSession>(), reason: 'a guest view would hide a stored session');
+
+      store.failure = null;
+      await session().signOut();
+      expect(state(), isA<GuestSession>());
+      expect(store.refreshToken, isNull);
     });
 
     test('is not undone by a refresh that finishes after it', () async {

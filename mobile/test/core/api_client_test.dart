@@ -11,15 +11,14 @@ void main() {
     const httpsApi = 'https://api.itsnearby.example';
     const httpsWeb = 'https://itsnearby.example';
 
-    for (final (description, baseUrl) in [
+    for (final (description, apiUrl) in [
       ('the development default', developmentApiBaseUrl),
       ('plain http', 'http://api.itsnearby.example'),
       ('an empty value', ''),
     ]) {
       test('a release build with $description for the API refuses to start', () {
         expect(
-          () =>
-              ensureReleaseConfiguration(isReleaseBuild: true, baseUrl: baseUrl, webUrl: httpsWeb),
+          () => ensureReleaseConfiguration(isReleaseBuild: true, apiUrl: apiUrl, webUrl: httpsWeb),
           throwsA(isA<StateError>().having((e) => e.message, 'message', contains('API_BASE_URL'))),
         );
       });
@@ -34,7 +33,7 @@ void main() {
         () {
           expect(
             () =>
-                ensureReleaseConfiguration(isReleaseBuild: true, baseUrl: httpsApi, webUrl: webUrl),
+                ensureReleaseConfiguration(isReleaseBuild: true, apiUrl: httpsApi, webUrl: webUrl),
             throwsA(
               isA<StateError>().having((e) => e.message, 'message', contains('WEB_BASE_URL')),
             ),
@@ -45,7 +44,7 @@ void main() {
 
     test('a release build with an HTTPS API and web site starts', () {
       expect(
-        () => ensureReleaseConfiguration(isReleaseBuild: true, baseUrl: httpsApi, webUrl: httpsWeb),
+        () => ensureReleaseConfiguration(isReleaseBuild: true, apiUrl: httpsApi, webUrl: httpsWeb),
         returnsNormally,
       );
     });

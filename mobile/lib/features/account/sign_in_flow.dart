@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show ChangeNotifier;
+import 'package:flutter/foundation.dart'
+    show ChangeNotifier, ErrorDescription, FlutterError, FlutterErrorDetails;
 
 import '../../core/api_problem.dart';
 import '../../core/session.dart';
@@ -54,6 +55,21 @@ class SignInFlow extends ChangeNotifier {
   bool get isSignedIn => _isSignedIn;
 
   bool get isBusy => _isBusy;
+
+  /// "Send code" may go: nothing running, and no wait the API asked for (03 §4.3).
+  bool get canSend => !_isBusy && countdowns.secondsLeft(SignInRequest.send) == 0;
+
+  /// "Verify and sign in" may go: nothing running, no wait, and a code that can still be checked.
+  /// After a code that worked, the retry only records the consents, so a spent code doesn't stop it.
+  bool get canVerify =>
+      !_isBusy && countdowns.secondsLeft(SignInRequest.verify) == 0 && (_isVerified || !_isSpent);
+
+  /// Seconds before "Resend code" may go; once the code is spent, before "Get a new code" may,
+  /// which is a new challenge and waits on the send limits.
+  int get resendWaitSeconds =>
+      countdowns.secondsLeft(_isSpent ? SignInRequest.send : SignInRequest.resend);
+
+  bool get canResend => !_isBusy && resendWaitSeconds == 0;
 
   /// The shown notice's text when it is about [field] (WCAG 3.3.1); with a null [field], when it
   /// is about the request itself. Null otherwise, and once a rate-limit wait has run out.
@@ -192,7 +208,20 @@ class SignInFlow extends ChangeNotifier {
     _ticker?.cancel();
     // Leaving after the code worked but before the consents were recorded: without them the
     // account can't use any signed-in feature (ID-02.0), so end that session instead.
-    if (_isVerified && !_isSignedIn) unawaited(_session.signOut());
+    if (_isVerified && !_isSignedIn) {
+      unawaited(_session.signOut().catchError(_reportSignOutFailure));
+    }
     super.dispose();
   }
+
+  /// Nobody waits for that sign-out; when the Keystore refuses, the session stays shown with "Sign
+  /// out", and the failure goes to Flutter's error reporting rather than nowhere (CS-17).
+  static void _reportSignOutFailure(Object error, StackTrace stack) => FlutterError.reportError(
+    FlutterErrorDetails(
+      exception: error,
+      stack: stack,
+      library: 'itsnearby sign-in',
+      context: ErrorDescription('while ending a sign-in left before its consents were recorded'),
+    ),
+  );
 }

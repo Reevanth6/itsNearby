@@ -15,11 +15,15 @@ import 'package:material_ui/material_ui.dart';
 /// One answer with its own status and headers. A null body is an empty one (a 204); an error
 /// status comes as problem+json, like the API's (03 §4.2).
 class FakeResponse {
-  const FakeResponse(this.statusCode, [this.body, this.headers = const {}]);
+  const FakeResponse(this.statusCode, [this.body, this.headers = const {}]) : page = null;
+
+  /// A web page instead of JSON, as a proxy or CDN in the way answers.
+  const FakeResponse.page(this.statusCode, String this.page) : body = null, headers = const {};
 
   final int statusCode;
   final Object? body;
   final Map<String, List<String>> headers;
+  final String? page;
 }
 
 /// Answers every request with a fixed status and JSON body, or with what [respond] picks for the
@@ -52,6 +56,16 @@ class FakeHttpAdapter implements HttpClientAdapter {
   }
 
   static ResponseBody _responseOf(FakeResponse answer) {
+    final page = answer.page;
+    if (page != null) {
+      return ResponseBody.fromString(
+        page,
+        answer.statusCode,
+        headers: {
+          Headers.contentTypeHeader: ['text/html; charset=utf-8'],
+        },
+      );
+    }
     final body = answer.body;
     final contentType = answer.statusCode >= 400
         ? 'application/problem+json'

@@ -80,6 +80,13 @@ class Challenge {
 /// The consents every account needs (ID-02.0, LEG-02, LEG-04); the sign-in screen collects them.
 const requiredConsents = ['TERMS', 'PRIVACY', 'AGE_18_PLUS'];
 
+/// API-10.1's purpose for a sign-in code (03 §4, OtpPurpose).
+const _loginPurpose = 'LOGIN';
+
+/// API-10.3's client types: both get the refresh token in the answer's body (DEC-009).
+const _androidClient = 'ANDROID';
+const _iosClient = 'IOS';
+
 // Refresh a little before expiry, so a request never leaves with a token that dies on the way.
 const _earlyRefresh = Duration(seconds: 30);
 const _unauthorizedStatus = 401;
@@ -140,10 +147,10 @@ class SessionNotifier extends Notifier<Session> {
     final deviceId = await _store.deviceId();
     final answer = await _send(
       '/v1/auth/otp/challenges',
-      data: {'phone': '+91$mobile', 'purpose': 'LOGIN', 'locale': languageCode},
+      data: {'phone': '+91$mobile', 'purpose': _loginPurpose, 'locale': languageCode},
       headers: {'X-Device-Id': deviceId},
     );
-    return Challenge.fromJson(answer! as Map<String, dynamic>);
+    return _read(answer, Challenge.fromJson);
   }
 
   /// API-10.2: the same challenge's code again; the API picks the SMS language from
@@ -153,7 +160,7 @@ class SessionNotifier extends Notifier<Session> {
       '/v1/auth/otp/challenges/${Uri.encodeComponent(challengeId)}/resend',
       headers: {'Accept-Language': languageCode},
     );
-    return DateTime.parse((answer! as Map<String, dynamic>)['resendAvailableAt'] as String);
+    return _read(answer, (json) => DateTime.parse(json['resendAvailableAt'] as String));
   }
 
   /// API-10.3 as an Android or iOS client: the refresh token arrives in the answer and goes to the
@@ -166,20 +173,24 @@ class SessionNotifier extends Notifier<Session> {
         'challengeId': challengeId,
         'code': code,
         'deviceId': deviceId,
-        'clientType': defaultTargetPlatform == TargetPlatform.iOS ? 'IOS' : 'ANDROID',
+        'clientType': defaultTargetPlatform == TargetPlatform.iOS ? _iosClient : _androidClient,
       },
       headers: {'X-Device-Id': deviceId},
     );
-    final signedIn = _SignedIn.fromJson(answer! as Map<String, dynamic>);
+    final signedIn = _read(answer, _SignedIn.fromJson);
     await _exclusively(() => _adoptLocked(signedIn));
   }
 
   /// API-10.9: record the consents the user just ticked, for the policy versions in force, but only
   /// those the account is missing (a returning user on the current versions adds no rows).
   Future<void> recordRequiredConsents() async {
-    final current = (await _withToken('GET', '/v1/me/consents'))! as Map<String, dynamic>;
-    final missing = current['missing'] as List<dynamic>;
-    final versions = current['currentVersions'] as Map<String, dynamic>;
+    final (:missing, :versions) = _read(
+      await _withToken('GET', '/v1/me/consents'),
+      (json) => (
+        missing: json['missing'] as List<dynamic>,
+        versions: json['currentVersions'] as Map<String, dynamic>,
+      ),
+    );
     final toRecord = requiredConsents.where(missing.contains).toList();
     if (toRecord.isEmpty) return;
     await _withToken(
@@ -237,7 +248,7 @@ class SessionNotifier extends Notifier<Session> {
     }
     try {
       final answer = await _send('/v1/auth/token/refresh', data: {'refreshToken': refreshToken});
-      final signedIn = _SignedIn.fromJson(answer! as Map<String, dynamic>);
+      final signedIn = _read(answer, _SignedIn.fromJson);
       await _adoptLocked(signedIn);
       return signedIn.access.token;
     } on ApiProblem catch (problem) {
@@ -257,10 +268,12 @@ class SessionNotifier extends Notifier<Session> {
     state = SignedInSession(signedIn.user);
   }
 
+  /// The token is deleted before the guest view shows: when the Keystore refuses, the session
+  /// stays visible, so the user can sign out again rather than see it come back at the next start.
   Future<void> _forgetLocked() async {
     _access = null;
-    state = const GuestSession();
     await _store.deleteRefreshToken();
+    state = const GuestSession();
   }
 
   /// Runs [work] once every earlier exclusive work has ended, however it ended. [work] must not
@@ -273,7 +286,7 @@ class SessionNotifier extends Notifier<Session> {
     return result;
   }
 
-  Future<Object?> _withToken(String method, String path, {Object? data}) async {
+  Future<Response<Object?>> _withToken(String method, String path, {Object? data}) async {
     final token = await accessToken();
     if (token == null) throw const ApiProblem(_unauthorizedStatus, 'unauthenticated');
     return _send(path, method: method, data: data, headers: _bearer(token));
@@ -281,24 +294,42 @@ class SessionNotifier extends Notifier<Session> {
 
   static Map<String, String> _bearer(String token) => {'Authorization': 'Bearer $token'};
 
-  /// One API call: its decoded body (null for an empty one), or an [ApiProblem].
-  Future<Object?> _send(
+  /// One API call, or an [ApiProblem].
+  Future<Response<Object?>> _send(
     String path, {
     String method = 'POST',
     Object? data,
     Map<String, String>? headers,
   }) async {
     try {
-      final response = await _api.request<Object?>(
+      return await _api.request<Object?>(
         path,
         data: data,
         options: Options(method: method, headers: headers),
       );
-      return response.data;
     } on DioException catch (error) {
       throw ApiProblem.fromDio(error);
     }
   }
+
+  /// [answer]'s JSON object as [read] reads it. Any other body (a web page from a proxy or CDN,
+  /// an empty one, a field missing, renamed or of another type) is an [ApiProblem] too, so the
+  /// callers that handle [Exception]s handle it: a [TypeError] would pass them by (CS-17).
+  static T _read<T>(Response<Object?> answer, T Function(Map<String, dynamic> json) read) {
+    final body = answer.data;
+    if (body is! Map<String, dynamic>) throw _unexpected(answer);
+    try {
+      return read(body);
+    } on TypeError {
+      throw _unexpected(answer);
+    } on FormatException {
+      throw _unexpected(answer);
+    }
+  }
+
+  // A response Dio hands back always has its status, so the `!` can't fail.
+  static ApiProblem _unexpected(Response<Object?> answer) =>
+      ApiProblem(answer.statusCode!, ApiProblem.unknown.code);
 }
 
 final sessionProvider = NotifierProvider<SessionNotifier, Session>(SessionNotifier.new);

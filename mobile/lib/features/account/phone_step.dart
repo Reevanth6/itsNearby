@@ -5,7 +5,6 @@ import '../../core/api_client.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'mobile_number_formatter.dart';
 import 'notice_text.dart';
-import 'request_countdowns.dart';
 import 'sign_in_flow.dart';
 import 'sign_in_notice.dart';
 
@@ -24,7 +23,6 @@ class PhoneStep extends StatelessWidget {
     final languageCode = Localizations.localeOf(context).languageCode;
     final mobileError = flow.noticeFor(InvalidField.mobile, strings);
     final legalError = flow.noticeFor(InvalidField.legal, strings);
-    final canSend = !flow.isBusy && flow.countdowns.secondsLeft(SignInRequest.send) == 0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -66,7 +64,7 @@ class PhoneStep extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         FilledButton(
-          onPressed: canSend ? () => flow.send(mobile.text, languageCode) : null,
+          onPressed: flow.canSend ? () => flow.send(mobile.text, languageCode) : null,
           child: Text(strings.sendCode),
         ),
         if (flow.isUnderAgeNoticeShown) const _UnderAgeNotice(),
