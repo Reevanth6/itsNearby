@@ -5,6 +5,9 @@ import { p95TargetFor } from "../../lib/gate.mjs";
 const profiles = {
   // Every PR touching search or hot paths: 5 VUs for 1 minute.
   smoke: { vus: 5, duration: "1m" },
+  // run.sh runs this before each measured run and records nothing from it: after an image rebuild the first
+  // requests pay for JIT, the connection pool and caches, which made the first scenario of a run slower.
+  warmup: { vus: 2, duration: "15s" },
   // Nightly: ramp to 50 requests/s and hold for 10 minutes.
   baseline: {
     scenarios: {

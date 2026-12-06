@@ -54,5 +54,22 @@ public sealed record CategoryDetail(
 
 public sealed record Coordinates(double Lat, double Lon);
 
-/// <summary>API-20.7 item.</summary>
-public sealed record LocalityItem(Guid Id, string Name, Coordinates Centroid);
+/// <summary>
+/// API-20.7 item. <c>Area</c> (DEC-014, additive) is the suburb or town the locality is in or near, so a picker can
+/// tell same-named localities apart. It is null for a suburb or town, or when the name already says it.
+/// </summary>
+public sealed record LocalityItem(Guid Id, string Name, Coordinates Centroid, string? Area);
+
+/// <summary>
+/// API-20.8 answer; the point is not echoed (03 §4.7). <c>IsInServiceRegion</c> (DEC-014, additive) says whether the
+/// point is inside the Bengaluru service region. Outside it there is no locality, and clients show "itsNearby
+/// currently covers Bengaluru" (LOC-01.6).
+/// </summary>
+public sealed record ReverseGeocodeResponse(Guid? LocalityId, string? LocalityName, bool IsInServiceRegion);
+
+/// <summary>
+/// LOC-01.7 approximate area (DEC-014): the suburb or town nearest the request's IP location, or null when it is
+/// unknown or outside Bengaluru (clients then use the Bengaluru centre, LOC-01.3). Clients show
+/// <c>Attribution</c> with the area whenever it is set: the IP database's licence asks for it.
+/// </summary>
+public sealed record ApproximateAreaResponse(LocalityItem? Locality, string? Attribution);

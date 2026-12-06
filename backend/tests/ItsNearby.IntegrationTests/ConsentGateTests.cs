@@ -150,7 +150,8 @@ public sealed class ConsentGateTests(PostgresFixture database)
         [
             "* {*path:nonfile}", "GET /health/live", "GET /health/ready", "GET /openapi/{documentName}.json",
             "GET /v1/categories", "GET /v1/categories/{id:guid}", // DEC-010
-            "GET /v1/category-clusters", "GET /v1/localities",
+            "GET /v1/category-clusters",
+            "GET /v1/geocode/approximate-area", "GET /v1/geocode/reverse", "GET /v1/localities", // ST-021
             "GET /v2/billing/wallet", // V2 placeholder: guests get 404 feature_disabled while V2 is off (API-01.7)
             "POST /v1/auth/otp/challenges", "POST /v1/auth/otp/challenges/{challengeId:guid}/resend",
             "POST /v1/auth/otp/verify", "POST /v1/auth/token/refresh"

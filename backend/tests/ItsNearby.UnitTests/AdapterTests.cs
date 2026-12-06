@@ -1,5 +1,7 @@
 using ItsNearby.Adapters;
+using ItsNearby.Adapters.DbIp;
 using ItsNearby.Adapters.Fakes;
+using ItsNearby.SharedKernel;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -22,7 +24,39 @@ public sealed class AdapterTests
         Assert.IsType<FakeGeocoder>(provider.GetRequiredService<IGeocoder>());
         Assert.IsType<FakeObjectStorage>(provider.GetRequiredService<IObjectStorage>());
         Assert.IsType<FakeMalwareScanner>(provider.GetRequiredService<IMalwareScanner>());
+        Assert.IsType<FakeIpGeolocator>(provider.GetRequiredService<IIpGeolocator>());
         Assert.NotNull(provider.GetRequiredService<DevOtpInbox>());
+    }
+
+    [Fact]
+    public void Db_ip_is_the_ip_geolocator_when_configured()
+    {
+        // DEC-013: DB-IP Lite is the one real vendor adapter so far.
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Adapters:IpGeolocator:Provider"] = "DbIp",
+            ["Adapters:IpGeolocator:DatabaseDirectory"] = Path.GetTempPath()
+        }).Build();
+        var services = new ServiceCollection().AddLogging().AddSingleton<IClock>(new SystemClock());
+
+        services.AddItsNearbyAdapters(configuration, new TestHostEnvironment(Environments.Staging));
+        using var provider = services.BuildServiceProvider();
+
+        Assert.IsType<DbIpGeolocator>(provider.GetRequiredService<IIpGeolocator>());
+        Assert.Equal(Path.GetTempPath(), provider.GetRequiredService<DbIpOptions>().DatabaseDirectory);
+    }
+
+    [Fact]
+    public void Another_ip_geolocator_vendor_is_rejected()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Adapters:IpGeolocator:Provider"] = "MaxMind" })
+            .Build();
+
+        var exception = Assert.Throws<NotSupportedException>(() =>
+            new ServiceCollection().AddItsNearbyAdapters(configuration, new TestHostEnvironment(Environments.Staging)));
+
+        Assert.Contains("MaxMind", exception.Message);
     }
 
     [Fact]

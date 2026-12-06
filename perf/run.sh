@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Runs k6 scenarios against the local compose stack and records each run in perf/history (ST-003).
 # Usage: perf/run.sh <scenario>... [--profile smoke|baseline] [--note "text"]
-#   scenarios: localities, categories, category-search (search, suggestions, branch_profile arrive with
-#   ST-032/033/040)
+#   scenarios: localities, categories, category-search, reverse-geocode (search, suggestions, branch_profile
+#   arrive with ST-032/033/040)
 # Env: PERF_ENVIRONMENT (default "local"; CI sets "ci-github") names the machine profile, since only
 #      runs on the same environment are compared.
 set -euo pipefail
@@ -80,6 +80,19 @@ chmod a+rwx "$repo_root/perf/out"
 failed_scenarios=()
 for scenario in "${scenarios[@]}"; do
   echo "== $scenario ($profile @ $perf_environment, dataset $dataset)"
+  # Warm-up: the same requests under the `warmup` profile (perf/k6/lib/profiles.js), unrecorded (no summary, no
+  # thresholds). With thresholds off, k6 fails only when it can't run at all (a bad flag, script or config, or a
+  # Docker error); measuring then would be the cold run the warm-up prevents.
+  warmup_exit_code=0
+  MSYS_NO_PATHCONV=1 docker run --rm --network "$compose_network" -v "$host_perf_directory:/perf" \
+    -e BASE_URL="$api_base_url_in_network" -e PERF_PROFILE=warmup \
+    "$k6_image" run --quiet --summary-mode=disabled --no-thresholds "/perf/k6/$scenario.js" || warmup_exit_code=$?
+  if [[ "$warmup_exit_code" -ne 0 ]]; then
+    echo "Warm-up of $scenario failed (exit $warmup_exit_code); not measuring it." >&2
+    failed_scenarios+=("$scenario")
+    continue
+  fi
+  # Whatever the warm-up wrote must never be recorded as the measured run.
   rm -f "$repo_root/perf/out/$scenario.json"
   k6_exit_code=0
   MSYS_NO_PATHCONV=1 docker run --rm --network "$compose_network" -v "$host_perf_directory:/perf" \

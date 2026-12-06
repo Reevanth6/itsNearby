@@ -3,6 +3,9 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="MaxMind.Db" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\ItsNearby.SharedKernel\ItsNearby.SharedKernel.csproj" />
   </ItemGroup>
 </Project>

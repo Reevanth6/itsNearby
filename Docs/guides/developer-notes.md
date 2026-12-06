@@ -88,18 +88,31 @@ start a task; update it before you finish one.
   columns one-dimensional. A local database that ran 0013 from commit `4bafc76` keeps the old, unnamed checks.
   Recreate it as above.
 
-**`/health/ready` counts applied migrations** (15 since 0015, ST-023; 0014 is on `main` and frozen since PR #23).
+**`/health/ready` counts applied migrations** (16 since 0016, ST-021; 15 on `main` until it merges).
 A lower number means the API didn't apply the newest files; check that it found the `migrations` folder
 (`Database:MigrationsPath`).
 
-**Migration 0015 seeds the launch catalog** (ST-023, DEC-012; on the `st-023-catalog-seed` branch until merged)
-- It is a new file, so an existing local database needs nothing special: the API applies it on its next start.
-- While the branch is open, 0015 may still change (the review on 2026-12-05 added the Q7 profile and the deletion
-  of the old roots' profiles). If you ran an earlier version of it, recreate the local database as above: the
-  migrator records names only, so an applied 0015 is never run again.
+**Migration 0015 seeds the launch catalog** (ST-023, DEC-012; on `main` and frozen since PR #24, 2026-12-05)
+- A database that never ran it needs nothing special: the API applies it on its next start. Catalog changes now
+  go in a new migration.
+- A local database that ran 0015 from the branch before its review fixes (before commit `add6562`) lacks the Q7
+  profile and still has the old roots' 0013 profiles. Recreate it as above: the migrator records names only, so
+  an applied 0015 is never run again.
 - It stages the catalog in temporary tables (`ON COMMIT DROP`) and a `pg_temp` function, so it relies on the
   migrator running each file in one transaction (`SqlMigrator`). Running it by hand in psql needs `-1`
   (single transaction), or the staging tables vanish after their `CREATE`.
+
+**Migration 0016 builds the Bengaluru gazetteer** (ST-021, DEC-014; on branch `st-021-location`, not merged)
+- It adds `kind`, `area_id` and `source_ref` to `taxonomy.localities`, the `BLR` service region, and 1,625 OSM
+  localities (1,632 with 0004's), staged in temporary tables like 0015, so the same single-transaction rule
+  applies. It takes about 1 s.
+- While the branch is unmerged it may still change. If your local database ran an earlier 0016 from this branch,
+  recreate it as above. Once it merges it is frozen like the others.
+- The file's header says how the OSM extract was made (Overpass, the region's bounding box, the kept tags). To
+  refresh the data later, don't edit 0016: write a new migration that matches rows on `source_ref`, so ids and
+  the curated rows (priorities, aliases, the 0004 ids) stay.
+- The touch trigger on `taxonomy.localities` is created last, so every seeded row is at `version` 1; a later
+  migration that updates localities bumps their versions (correct, but expect it in tests).
 
 ## 3. Testing and coverage
 
@@ -111,6 +124,10 @@ A lower number means the API didn't apply the newest files; check that it found 
   (the same filter works for `ItsNearby.IntegrationTests`).
 - Update the coverage figure in the backlog row **after** the last fix; a figure measured before review fixes is
   wrong (it happened on ST-020).
+- CI measures coverage on Linux; locally it is Windows. Code whose path depends on the system (file moves,
+  deletes of open files, path rules) can be covered here and not in CI: ST-021's "put in place by another
+  attempt" branch was reached only by a race that `File.Move` loses on Windows but not on Linux (PR #25's first
+  run, 2,525/2,529 lines). Give such a branch a test that reaches it on both systems, without relying on a race.
 
 **Database constraint tests** (ST-020)
 - A test that tries a bad insert runs inside a transaction that is never committed, so a value the constraint
@@ -127,24 +144,41 @@ A lower number means the API didn't apply the newest files; check that it found 
   `test/core/api_client_test.dart` does this. `clustersProvider` is not disposed (two keys per language).
 - `FakeHttpAdapter(respond: …)` answers per request (path and query), for tests that navigate between screens.
 
-**Perf runs: a cold first scenario, and one record per commit and day** (ST-023, 2026-12-05)
-- `perf/run.sh` measures right after `compose up --build`, with no warm-up. `localities` measured p95 13 ms on
-  85c8d18, as the first scenario after the API image was rebuilt, then 9.9 and 9.1 ms on a warm API: most likely
-  a cold API (JIT, connection pool), from one sample (b19d607's first scenario measured 8.6 ms). Until a warm-up
-  exists: **after an image rebuild, discard the first scenario's first run** and rerun it before committing.
-- The warm-up (k6 `setup()` or a few requests per scenario in `run.sh`) must land before ST-021's first perf run
-  (ST-021 backlog row). A warm-up changes nothing the gate compares on, so warm runs would otherwise be judged
-  against cold baselines; ST-021's gazetteer restarts every series anyway. Start each new series from two or
-  three runs per scenario, then confirm the cold-start cause with a cold and a warm run on one build.
+**Perf runs: a warm-up per scenario, and one record per commit and day** (ST-023, ST-021, 2026-12-05)
+- Since ST-021, `perf/run.sh` runs each scenario for 15 s with 2 VUs (`PERF_PROFILE=warmup`, no summary, no
+  thresholds, nothing recorded) before measuring it. Before that, the first scenario after `compose up --build`
+  measured cold (`localities` p95 13 ms on 85c8d18, then 9–10 ms warm), and the rule was to discard it.
+- A warm-up that can't run (a bad k6 flag, a script or config error, an image that can't be pulled, a missing
+  network) fails the scenario without measuring it: measuring would be the cold run the warm-up prevents. Its
+  thresholds are off, so HTTP errors alone never fail it; the measured run reports those. CI's perf job runs
+  `perf/run.sh` on the same pinned image, so a flag the image rejects fails CI.
+- From 2c54360 until 2e43bef fixed it, the warm-up passed `--no-summary`, which `grafana/k6:2.4.0` rejects, so
+  every warm-up failed and each scenario was measured without one. Only 916b94c's runs were recorded that way. All
+  four were 20–31 % slower than the warm reruns on 3284d1d, which has the same backend code, so their records were
+  removed under the `perf/README.md` rule; their `TRENDS.md` rows stay, with the reason.
 - A record is named `<date>_<sha>.json`, so a second run of one scenario on the same commit and day overwrites the
   first, while `TRENDS.md` keeps both rows. A record also doesn't say which runs its verdict was judged against.
   Follow-ups in ST-034: the time in the name; the baseline median and shas in each record.
 - Removing a committed record is allowed only by the `perf/README.md` rule (environment at fault, slower than its
   reruns, before the PR merges, its `TRENDS.md` row kept with the reason).
+- The local smoke gate is close to its own noise: the same code moved 5 % between two runs on 3284d1d
+  (`category-search` warned at +5.2 %, `localities` +5.0 %) and 8.8 % on 63af385. Before the gate blocks PRs on
+  noise, tune `regressionWarnPercent`, `regressionFailPercent` or the smoke duration for `smoke @ local` from this
+  history (devops, ST-034; `perf/gate.json` is provisional).
+- Unfixed nit: `perf/lib/gate.mjs` writes "the median of 1 runs". Make it singular when that file is next touched.
 
 **Race tests**
 - Hold the work at a gate (`TaskCompletionSource`) so the race really happens, then assert the outcome, including
   that a failed or cancelled path released its lock (CS-48). `TaxonomyCacheTests` shows the pattern.
+- Threads started with `Task.Run` may start late on CI's two-core runner. Before the first event of the race, wait
+  until the racing threads are running (for example, until one has answered from the first state); otherwise an
+  outcome that needs them may never happen. ST-021's file-swap test failed on PR #25's second CI run this way. To
+  check a race test, make the threads start one after another (`Task.Delay(300 + index * 300)`) and see it still
+  passes.
+- Let a failed racing thread end the test's waits with its own exception, and stop the racing threads in a
+  `finally` before disposing what they use, bounded and without throwing, so cleanup can't replace that exception
+  (`IpGeolocationTests`' `WaitForCityAsync` and `StopLookupsAsync`). A wait that only times out hides the defect
+  the test is there to catch.
 
 ## 4. Runtime behaviour that surprises people
 
@@ -156,6 +190,29 @@ A lower number means the API didn't apply the newest files; check that it found 
 - A failed reload keeps serving the last good snapshot and retries every `Taxonomy:ReloadRetrySeconds` (30 s); the
   only sign is the warning log "Taxonomy reload failed". A fresh API with a broken taxonomy answers 500.
 - Localities are queried on every request, but their responses carry the same cache header.
+
+**Location answers are never cached, and the approximate area depends on who asks** (ST-021, DEC-014)
+- `/v1/geocode/*` sends `Cache-Control: no-store`: the answer depends on the caller's point or IP address. Don't
+  add a CDN or Next cache in front of them.
+- `GET /v1/geocode/approximate-area` looks up the request's IP address (behind proxies, the one `TrustedProxies`
+  resolves). Call it from the browser: from a server-rendered page it would look up the web server.
+- Locally the fake geolocator answers loopback and private addresses with the Bengaluru centre, so the answer is
+  Richmond Town, the suburb nearest it; any public address gets `{ locality: null }`.
+- To try DB-IP locally: set `Adapters:IpGeolocator:Provider` to `DbIp` and `DatabaseDirectory` to a folder, in
+  both the API and the worker; the worker's daily job downloads the month's `dbip-city-lite-YYYY-MM.mmdb` (about
+  60 MB gz) on its first run, and the API picks it up within an hour (or on restart).
+- **Production refuses the fake** (ARC-06.3), so every deployed environment needs `Provider = DbIp` and a
+  `DatabaseDirectory` the API and the worker share (ST-084). Until the first file is downloaded the API answers
+  `{ locality: null }`; it does not fail.
+- The API memory-maps the file (about 130 MB of file-backed memory per instance; size containers for it). On
+  Windows a mapped file can't be deleted, but the job only deletes the third newest file, which the API stopped
+  using at its previous reload; on Linux deletion is always allowed.
+- The download has one deadline, `DownloadTimeoutSeconds` (240 s), for headers, body and check. The job runner
+  leases a job for 5 minutes and doesn't renew it yet (ARC-04.6), so the worker refuses to start with a timeout
+  over 240 s. Raise it only together with lease renewal.
+- Each attempt downloads into its own `….mmdb.<guid>.download` file and never overwrites the month's file; the job
+  deletes `.download` files older than a day (left by a crash). An unusable newest file (damaged, empty,
+  unreadable) is logged as a warning and the API keeps the file it has.
 - The web home and category pages add Next's own `revalidate` (300 s) on top, so after a taxonomy edit the web can
   be stale for up to about 15 minutes in the worst case: snapshot TTL + browser/CDN max-age + Next revalidate
   (architect review ST-022).
@@ -241,6 +298,64 @@ A lower number means the API didn't apply the newest files; check that it found 
 
 Remove a story's section once its items are done.
 
+### ST-021 location backend (branch `st-021-location`, in progress)
+
+- Product owner to confirm DEC-014: the 10 km region, the cleaning rules, the area rule, the ranking, and the
+  additive API fields (`area`, `lang`, `isInServiceRegion`) and the new `GET /v1/geocode/approximate-area`.
+  Architect to fold them into 03 §4.
+- The Kannada locality names are OSM's and unreviewed; some are wrong (Richmond Town's is
+  "ಮಿರ್ಜಾ ಇಸ್ಮೈಲ್ ನಗರ"). Native review before launch, with the catalog's (NFR-11).
+- ST-024 shows the attributions: "© OpenStreetMap contributors" where localities are shown, "IP Geolocation by
+  DB-IP" (linking db-ip.com) with the approximate-area chip.
+- ST-084: the shared IP-database directory, `Provider = DbIp`, and a check that the job's download reaches
+  download.db-ip.com from the worker's network.
+- The DB-IP download has no `external_calls_total` metric or circuit breaker yet (ARC-06), like the OTP adapter;
+  the job's retry and the daily schedule cover failures meanwhile.
+- No locality has a polygon (OSM's place areas are few and rough), so reverse geocoding answers with the nearest
+  centroid; the polygon-first path is tested with a temporary row. Admin locality management (LOC-01.5) is later.
+- **Product owner, open:** DB-IP Lite is city-level, so nearly every Bengaluru visitor's approximate area is the
+  suburb nearest the city point, Richmond Town. Keep "Approximate area: Richmond Town", or show the LOC-01.3
+  banner when the IP answer is only city-level? (DEC-014 follow-ups.) ST-024 needs the answer.
+- security-privacy: sign off LOC-01.7 (the IP and its point are neither stored nor logged); check that edge and
+  load-balancer access logs don't keep reverse geocoding's `lat`/`lon` query string (LOC-01.4); add ODbL (OSM)
+  and CC BY 4.0 (DB-IP) to 05 §1.
+- search-relevance to review the locality ranking (DEC-014 §5).
+- Locality search reads every row: `similarity()` and the ILIKEs run on all 1,632 localities (about 20 ms of
+  database time a query; the ranking can't use the trigram index). Perf on 3284d1d (smoke, local): p95 62–65 ms,
+  against 9 ms with 7 rows before ST-021. Within NFR-02 (300 ms), but ST-024's picker searches on each
+  keystroke. Follow-up, before ST-024: search localities in memory like categories (`TaxonomySnapshot.Search`,
+  `TextMatch`), keeping the DEC-014 order; 1,632 rows are a few hundred KB. Architect's notes for it: follow
+  `TaxonomyCache` (an immutable snapshot swapped atomically, with a TTL, bounded; CS-42, CS-43); key it by
+  `region_code` (ADR-14), so more cities don't put a national gazetteer in every API replica; say that replicas may
+  briefly disagree after a gazetteer update (CS-46); its first perf run shows "improved" against 3284d1d, so note
+  why in `TRENDS.md`.
+- Before Production: check the adapter once against a real DB-IP Lite file (staging, after the first download);
+  the tests use a generated MMDB. ST-084 lets only the worker reach `download.db-ip.com`.
+- Unfixed review nit (optional, author's choice): `LocationEndpoints.ReverseGeocodeAsync` takes 5 parameters; an
+  `[AsParameters]` record for `lat`, `lon` and `lang` would bring it to 3 (CS-13).
+- Unfixed review follow-up: `backend/tests/ItsNearby.UnitTests/IpGeolocationTests.cs` is over 600 lines (CS-10:
+  400). In the next story that edits these tests, move the refresher tests, `StubServer`, `StalledStream` and
+  `StubHttpClientFactory` into `DbIpDatabaseRefresherTests.cs`, with a shared helper for the MMDB fixtures and the
+  `ManualClock` (already copied in `TaxonomyCacheTests.cs`; CS-15).
+- Reverse geocoding's plan (`LocalityDirectory.NearestSql`, checked 2026-12-05 after `ANALYZE`, custom and generic
+  plans alike): the polygon step is an index scan on `gx_localities_boundary` (`boundary && point`, then
+  `ST_Covers`), the fallback a KNN index scan on `gx_localities_centroid` (`Order By: centroid <-> point`), then two
+  primary-key lookups; 0.4–0.7 ms warm in psql. The old single query sorted by "covered" first and read all 1,632
+  rows (3.5–9 ms). Recheck the plan when localities get polygons.
+- Architect follow-ups (second review, not done):
+  - `DbIpGeolocator.Dispose` disposes its `ReaderWriterLockSlim`; a lookup still inside it at shutdown would throw.
+    The host stops serving requests before it disposes singletons, so this needs a lookup outliving the server.
+    Leave the lock undisposed, or have lookups answer null once disposed, if it ever shows up. Raised again in the
+    9edcf59 review: a lookup waiting at the read lock makes `Dispose` throw `SynchronizationLockException`, and one
+    holding it fails at `ExitReadLock`; requests still running past the host's shutdown timeout could hit it.
+    Choose one: a test of disposal during lookups (CS-48), or lookups that skip the lock once disposal started.
+  - `JobRunner.RunAsync` opens a pooled connection and transaction before calling the handler, so the DB-IP
+    download holds a connection for up to 240 s (no server-side transaction: Npgsql sends `BEGIN` with the first
+    command). Revisit with lease renewal (ARC-04.6).
+  - A lookup that raced a reload check may check again once: usually it finds the same file; at worst it loads a
+    newer one a little early. Re-reading the due time inside the gate would stop it, but no test can force that
+    race, so the comment says so instead.
+
 ### ST-022 home shortcuts and All categories (PR #23 merged 2026-12-05, IN_TEST)
 
 - API-90.10 (admin edits shortcuts): `ux_clusters_home_shortcut_rank` is not deferrable, so a reorder clears the
@@ -260,7 +375,7 @@ Remove a story's section once its items are done.
 - `validation_failed` problems with `errors[]` (FluentValidation pipeline, 03 §1.4 step 9), and devops /
   security-privacy to keep `BadHttpRequestException` messages out of traces when OpenTelemetry arrives.
 
-### ST-023 launch catalog (branch `st-023-catalog-seed`, PR #24, IN_PROGRESS)
+### ST-023 launch catalog (PR #24 merged 2026-12-05, IN_TEST)
 
 - The Kannada names and aliases are drafts: a native speaker reviews them before launch (NFR-11, DEC-010 §1).
 - Product owner to confirm DEC-012: the category / sub-category split, the merged items, how each 08 §5 rule
@@ -291,7 +406,7 @@ Remove a story's section once its items are done.
 - `GET /v1/categories` with no parameter returns all 263 roots unpaged (48 KB). No client calls it (they use
   `cluster=`), but a cursor or a limit is needed before one does.
 - The perf gate now compares runs only when every dataset table is in the same size band, so ST-021's gazetteer
-  (a bigger `localities` table) starts new series for every scenario.
+  (a bigger `localities` table) starts new series for every scenario; their first records are 3284d1d's.
 - devops: a metric for the snapshot's load duration. Measured on 85c8d18 (local, 2026-12-05): the first category
   request after an API restart takes 354–415 ms with the pipeline already warm (about 13 ms after that); the SQL
   is 10–19 ms in psql, the rest is first-call JIT, Npgsql type loading and Dapper's mappers. A TTL reload costs the
@@ -311,5 +426,5 @@ Remove a story's section once its items are done.
     module doesn't have; say "a cancellation from inside the load, not from the caller's token".
 - Other roles' follow-ups are in the ST-020 backlog row: devops reload metrics and alert, the search-relevance
   review of `TextMatch`, a `Taxonomy.Contracts` read interface before the first module needs effective profiles,
-  API-90.10 write validation, ST-084 Cloudflare rules, ST-021 locality search. (The ST-023 perf baseline is
+  API-90.10 write validation, ST-084 Cloudflare rules. (The ST-023 perf baseline is
   recorded: see the ST-023 backlog row.)

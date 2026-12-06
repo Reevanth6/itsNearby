@@ -2,6 +2,89 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-014 Bengaluru gazetteer from OSM, the service region, and how the location APIs answer   (2026-12-05)
+Status: PROVISIONAL (developer, ST-021; for product-owner review)
+Question: LOC-01.5 asks for a Bengaluru locality gazetteer with EN/KN names, aliases and centroids; LOC-01.6 for a
+service boundary (OD-02: "BBMP + metro buffer"); LOC-01.7 for an IP approximate area. 03 fixes the endpoints'
+shapes but not where the data comes from, how it is cleaned, how search ranks, or what the API answers outside
+Bengaluru.
+Decision:
+1. **Service region `BLR`** = OSM's Bengaluru city boundary (relation 7902476) buffered by 10 km, simplified to 102
+   points (≤ 54 m off the buffer): 2,169 km². Electronic City is inside; Nelamangala, the airport and Mysuru are
+   not. Migration 0016 holds it as WKT, so tests and deploys need no OSM access.
+2. **Gazetteer** = OSM `place=suburb|town|quarter|neighbourhood|locality|village|hamlet` nodes and areas inside
+   `BLR` (Overpass, 2026-12-05; ODbL, attribution "© OpenStreetMap contributors" wherever localities are shown,
+   ST-024). Cleaning: generic names ("Sector 2", "3rd Block", "1st Main") dropped; same-name places within 1 km
+   merged (DBSCAN on UTM 43N), keeping the node, then the one with a Kannada name; other names and spellings kept
+   as aliases, postcodes as `pincodes`. Result: **1,632 localities, 1,207 (74 %) with a Kannada name**. A Kannada
+   name whose digits differ from the English name's is dropped (OSM's "Jayanagar 1st Block" is
+   "ಜಯನಗರ ೩ನೇ ಬ್ಲಾಕ್", the 3rd). OSM's Kannada names are unreviewed: some are wrong (Richmond Town's is
+   "ಮಿರ್ಜಾ ಇಸ್ಮೈಲ್ ನಗರ"); native review follows with the catalog's (DEC-012).
+3. The six seeded localities from 0004 keep their ids, priorities and aliases and are matched to their OSM place;
+   Majestic stays curated (OSM has no such place). Ids for new rows are fixed (`…-8001-…`) so re-runs and
+   environments agree.
+4. **New columns** on `taxonomy.localities`: `kind` (the OSM place type), `area_id` (the suburb or town a smaller
+   place sits in, for telling same-named places apart: 5 "Vinayaka Layout"s) and `source_ref` (`osm:node/…`,
+   unique). The area is the nearest suburb or town within 8 km, unless one within 8 km has a name the locality
+   starts or ends with as a whole word ("12th Block Nagarbhavi" → Nagarabhavi). Suburbs and towns have no area.
+5. **API-20.7 additions** (additive): each item also has `area` (name in `lang`, or null); `lang=kn` names in
+   Kannada, falling back to English. Ranking: exact name/alias, then prefix, then trigram similarity (prefix
+   matches tie on similarity), then OD-02 priority, then broader kind (suburb before village), then name. `%` and
+   `_` match only themselves.
+6. **API-20.8**: the locality whose polygon covers the point, else the nearest centroid, only when the point is
+   inside `BLR`. Additive field `isInServiceRegion`; outside, `localityId` and `localityName` are null and the
+   client shows LOC-01.6's notice. `lang` as above. A point off the globe → 400 `validation_failed`.
+7. **New endpoint `GET /v1/geocode/approximate-area`** (guest, LOC-01.7): `{ locality: {id, name, centroid, area}
+   | null, attribution: string | null }`. The suburb or town nearest the IP location, when that is inside `BLR`;
+   else `locality` is null and the client uses LOC-01.3. `attribution` is the IP database's credit, which the chip
+   shows (DEC-013). The web client calls it from the browser, never from SSR (the server would see its own IP).
+   Mobile never calls it.
+8. Both geocode endpoints send `Cache-Control: no-store`; neither stores or logs the point or the IP address
+   (LOC-01.4, LOC-01.7). IPv4 clients seen as `::ffff:a.b.c.d` are looked up as `a.b.c.d`.
+9. **DB-IP adapter**: the API memory-maps the newest `dbip-city-lite-YYYY-MM.mmdb` in
+   `Adapters:IpGeolocator:DatabaseDirectory` and checks for a newer one hourly (one lookup checks; the others keep
+   answering from the current file, so instances may differ by a month for up to an hour). The worker's daily job
+   `adapters.ip-database-refresh` downloads the month's file when missing (404 until DB-IP publishes it: logged,
+   retried next day), checks it is a DB-IP City database, and keeps the newest 2. The whole download has one
+   deadline, 240 s, which must fit inside the job lease less a minute (the worker refuses to start otherwise,
+   ARC-04.6). Each attempt writes its own partial file and asks not to overwrite, so the month's file is always one
+   whole, checked file, even with two attempts at once; partial files over a day old are deleted. Both are on only when
+   `Adapters:IpGeolocator:Provider` is `DbIp`; otherwise the fake (03 §1.7).
+Rationale / citations: LOC-01.3–01.7, AC-LOC-01.7, API-20.7, API-20.8, ADR-13, 03 §1.7 `IIpGeolocator`, OD-02,
+DEC-011, DEC-013.
+Affects: migration 0016, `LocalityDirectory`, `LocationEndpoints`, `ItsNearby.Adapters` (DbIp), `Host.Worker`.
+Follow-ups: 03 §3.3, §1.7 and §4 to fold in the columns, the adapter, the API additions and the new endpoint
+(architect); ST-084 gives the API and the worker a shared volume for the IP database; `external_calls_total` and a
+circuit breaker for the monthly download (with the OTP adapter's); polygons for localities (OSM areas are few;
+centroids answer meanwhile); Kannada review. **Open for the product owner:** DB-IP Lite is city-level, so nearly
+every Bengaluru IP resolves to the same city point, and the chip would read "Approximate area: Richmond Town" for
+most visitors. Keep that, or show the LOC-01.3 banner ("Showing results around Bengaluru") when the IP answer is
+only city-level? The origin is about the same point either way; only the wording differs.
+Revisit when: product or a native reviewer rejects the cleaning or the region, OD-02 is settled, or admin locality
+management (LOC-01.5 "admin-managed") lands.
+
+## DEC-013 ST-021 split into backend and clients; DB-IP Lite for the web approximate-area hint   (2026-12-05)
+Status: APPROVED (by owner: the split and the IP database)
+Question: ST-021 holds the OSM gazetteer and the Bengaluru boundary, the IP approximate-area hint (LOC-01.7), and the
+location picker on web and on Android: too much for one reviewable PR. And 03 §2 leaves the offline IP database
+open (OD-04, "vendor/licence TBD").
+Decision:
+1. **Split** (owner). **ST-021** is the backend: the OSM locality gazetteer and the `BLR` service region (OD-02),
+   locality search on it (API-20.7), reverse geocode with the outside-Bengaluru check (API-20.8, LOC-01.6), the
+   approximate-area lookup (LOC-01.7, `IIpGeolocator`), and the perf warm-up the ST-023 review asked for before
+   ST-021's first perf run. New **ST-024** is the clients: the location chip and picker on web and Android
+   (SCR-MC-02, LOC-01.1–01.9, saved places stored locally for guests), using ST-021's APIs. Synced saved locations
+   stay in ST-072.
+2. **IP database: DB-IP "IP to City Lite"** (owner), CC BY 4.0: free, no account or key, a new file each month.
+   Attribution "IP Geolocation by DB-IP" (linking db-ip.com) wherever the hint is shown (ST-024). The file is in
+   MMDB format, read with the `MaxMind.Db` NuGet package (Apache-2.0), a new backend dependency. Lookups stay
+   offline: never an external call per request (LOC-01.7).
+Rationale / citations: LOC-01..01.9, LOC-02, SCR-MC-02, 03 §2 `IIpGeolocator`, OD-02, OD-04, DEC-011.
+Affects: backlog ST-021 and ST-024, `Directory.Packages.props`, `ItsNearby.Adapters`, 05 §1 (third-party data
+licences: ODbL for OSM, CC BY 4.0 for DB-IP).
+Revisit when: DB-IP's licence or accuracy for Bengaluru proves unsuitable, or legal review (launch tracker) objects
+to an attribution requirement.
+
 ## DEC-012 How the 08 §3 launch catalog is seeded: hierarchy, merged items and provisional profiles   (2026-12-05)
 Status: PROVISIONAL (developer, ST-023: build defaults, admin-changeable later through OPS-01 / API-90.10; the
 product owner confirms the mapping of the 08 §5 rules; a native speaker reviews the Kannada before launch, NFR-11)
