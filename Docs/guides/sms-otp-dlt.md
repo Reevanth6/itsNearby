@@ -1,7 +1,7 @@
 # SMS OTP in India: DLT registration and SMS provider setup (first-time guide)
 
 Written for: the itsNearby owner, doing this for the first time.
-Status: preparation guide (2026-11-28). **Fees, portal screens and timelines change often.** Confirm them on the operator portal before you pay or submit.
+Status: preparation guide (2026-11-28; costs checked 2026-12-06, see §6). **Fees, portal screens and timelines change often.** Confirm them on the operator portal before you pay or submit.
 
 ## 1. What DLT is and why you need it
 
@@ -57,7 +57,7 @@ Well-known providers include **MSG91**, **Gupshup**, **Kaleyra** and **Route Mob
   - BSNL, or Tata (Smartping)
 - Sign up, verify by OTP, then choose **Enterprise / Principal Entity**.
 - Fill in the entity details exactly as on the PAN, choose the business category (e.g. "IT / Internet services") and upload: PAN, GST or registration certificate, Letter of Authorisation, and the authorised person's ID.
-- Pay the registration fee if the portal charges one. It varies by operator: some are free, others report about ₹5,000 + GST. **Check on the portal.**
+- Pay the registration fee: about ₹5,900 (₹5,000 + GST) on Jio and Airtel in 2026 sources; "free" claims come from older pages (§6). **Check on the portal.**
 - After approval you get your **PE ID**. Save it.
 
 ### Step 2: Register the header (Sender ID) (≈ 1–3 working days)
@@ -115,7 +115,56 @@ Well-known providers include **MSG91**, **Gupshup**, **Kaleyra** and **Route Mob
 
 When done, send me the **PE ID, header and Template IDs**, never the API key itself. Put the API key in the secret store yourself. I'll enable the real adapter in staging first.
 
-## 6. Until then
+## 6. What it costs (checked 2026-12-06)
+
+These prices come from 2026 provider and blog pages, not from operator rate cards, and some of those pages are written by competing providers. Confirm on the portal and with the provider before you pay. GST (18 %) is extra unless a row says otherwise.
+
+### Fixed costs
+
+| Item | Cost | Notes |
+|---|---|---|
+| Principal Entity registration | **₹5,900** (₹5,000 + GST) on Jio and Airtel | Most sources say one-time; some say yearly, so ask the portal. Vi figures conflict (₹5,000 or ₹5,900). "Free" claims come from older, undated pages |
+| Header and templates | Free | After the entity is approved |
+| Registered business and domain | Already needed (§2) | Not a DLT fee |
+
+### Per-message costs
+
+| Provider | Rate at low volume | Smallest purchase |
+|---|---|---|
+| MSG91 | ≈ ₹0.25 an SMS at the 5,000 tier, down to ≈ ₹0.16 at ≈ 9.6 lakh | Its first published tier is 5,000 SMS (≈ ₹1,250 + GST); one comparison says there is no minimum, so ask |
+| 2Factor | ≈ ₹0.165–0.18 per **delivered** OTP (undelivered ones are refunded) | Not found |
+| Fast2SMS | ₹0.25 an SMS on a ₹100 recharge, down to ₹0.11 at ₹6 lakh | ₹100 |
+
+### Example: 100 OTP SMS a month
+
+At ≈ ₹0.25 + GST, 100 SMS cost about ₹30 a month, or ₹354 a year.
+
+| Setup | First year | Later years |
+|---|---|---|
+| Own DLT, provider topped up ₹100 at a time | ≈ ₹6,250 (₹5,900 + ₹354) | ≈ ₹354, plus ₹5,900 if the operator charges yearly |
+| Own DLT, provider sells a 5,000-SMS pack | ≈ ₹7,400 (₹5,900 + ≈ ₹1,475; the pack lasts about 4 years) | ₹0 until the pack runs out, plus ₹5,900 if the operator charges yearly |
+| Provider's shared route, no DLT of your own | ≈ ₹354 | ≈ ₹354 |
+
+At this volume the registration fee is about 95 % of the first year's cost, about ₹5 an OTP. It is a fixed cost, so it matters less as volume grows.
+
+### Options while volume is small
+
+- **The provider's shared OTP route.** The provider sends your code under its own DLT registration, with its sender name and a fixed, generic template. No registration fee; ₹100 to start. Limits:
+  - The sender is not itsNearby.
+  - The text can't carry our brand or the Android auto-read hash (Step 3). Fast2SMS also caps the variable at 30 characters.
+  - It needs the real SMS adapter behind `IOtpSender`, which isn't built yet (an ST-010 follow-up).
+  - Fine for a pilot or staging with real phones; not for the public launch.
+- **Firebase phone auth.** About $0.06–0.07 an SMS in India; Google's pricing page says the first 10 SMS a day aren't billed, so 100 a month would likely cost nothing. But it replaces our own OTP sign-in (ST-010, ADR-07) and costs 20–25 times a domestic provider at scale. Not recommended.
+- **WhatsApp OTP (Step 7).** Needs no DLT, but needs Meta business verification. Its price was not checked here.
+- **Avoid "no-DLT" international routes** (for example Fast2SMS Quick SMS, ≈ ₹5–7 an SMS from a random number). They cost 20 times more and work around TRAI's rules.
+
+### Recommendation
+
+1. **Now:** pay nothing. The fake sender covers development and CI (§7).
+2. **Pilot with real phones:** a provider's shared OTP route with a ₹100 top-up, once the real SMS adapter exists.
+3. **Before the public launch:** register your own DLT (≈ ₹5,900). Launch tracker C6 needs the DLT templates, and only your own header and template give the branded sender and Android auto-read.
+
+## 7. Until then
 
 Development and testing use the **fake OTP sender**: codes are shown in the developer log, and only in Development. It can never run in Production; the API refuses to start (ARC-06.3). Nothing in the build waits for DLT. Only the public launch does (launch-readiness D-items).
 
@@ -131,3 +180,20 @@ Development and testing use the **fake OTP sender**: codes are shown in the deve
 - [OTP blocking deadline extension (Digit)](https://www.digit.in/news/telecom/jio-airtel-and-vodafone-idea-will-not-block-otps-from-nov-1-as-trai-extends-deadline.html)
 - [How to whitelist URLs and numbers in the DLT portal (Zoho)](https://help.zoho.com/portal/en/kb/campaigns/user-guide/sms-campaigns/articles/how-to-whitelist-urls-and-phone-numbers-in-the-dlt-portal-24-9-2024)
 - [MSG91 DLT template scrubbing rules](https://msg91.com/help/MSG91/dlt-template-scrubbing-filtering-rules)
+
+Costs (§6), checked 2026-12-06:
+
+- [DLT registration: fees, portals, steps (2026) (compoundlab)](https://compoundlab.in/blog/dlt-registration)
+- [DLT registration charges in India (nexcomm)](https://nexcomm.in/blog/dlt-registration-charges)
+- [DLT registration for SMS in India: the complete 2026 guide (QuickAuth)](https://quickauth.in/blog/dlt-registration-guide-india)
+- [Jio DLT registration (SMSCountry)](https://www.smscountry.com/blog/jio-dlt-registration-guide/)
+- [MSG91 pricing 2026 compared with UDO](https://uniquedigitaloutreach.in/msg91-vs-udo-sms-pricing-full-cost-comparison/)
+- [SMS OTP pricing in India 2026 (Message Central)](https://www.messagecentral.com/en-in/blog/sms-otp-pricing-india)
+- [Best OTP service providers in 2026 (Authgear)](https://www.authgear.com/post/best-otp-service-providers/)
+- [Best OTP SMS providers in India 2026 (messagebot)](https://messagebot.in/blog/best-otp-sms-providers-in-india/)
+- [Fast2SMS OTP SMS API](https://www.fast2sms.com/otp-sms)
+- [Fast2SMS: OTP SMS via API without DLT registration](https://www.fast2sms.com/OTP-SMS-via-API-without-DLT-Registration)
+- [Fast2SMS Quick SMS without DLT](https://www.fast2sms.com/quick-sms-without-dlt)
+- [OTP providers without DLT in India (StartMessaging)](https://startmessaging.com/blog/otp-providers-without-dlt-india)
+- [Google Identity Platform pricing](https://cloud.google.com/identity-platform/pricing)
+- [Firebase Authentication pricing explained (Logto)](https://blog.logto.io/firebase-authentication-pricing)
