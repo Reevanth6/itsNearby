@@ -117,6 +117,7 @@ void main() {
   });
 
   test('a web page instead of an answer shows the generic error, not a crash (CS-17)', () async {
+    final reported = collectReportedErrors();
     api.answers['/v1/auth/otp/challenges'] = (_) => const FakeResponse.page(200, '<html></html>');
     final flow = newFlow();
     addTearDown(flow.dispose);
@@ -126,6 +127,7 @@ void main() {
     expect(flow.notice?.message, NoticeMessage.generic);
     expect(flow.isBusy, isFalse);
     expect(flow.challenge, isNull);
+    expect(reported, isEmpty, reason: 'an API problem, not a broken phone');
   });
 
   test('a flow closed while its request is in flight ends quietly (CS-41)', () async {
@@ -155,6 +157,7 @@ void main() {
     expect(flow.notice?.message, NoticeMessage.generic);
     expect(flow.isSignedIn, isFalse);
     expect(reported.single.exception, isA<PlatformException>());
+    expect(reported.single.context.toString(), contains('verify'));
   });
 
   test('a sign-out that fails after leaving is reported, and the session stays shown', () async {

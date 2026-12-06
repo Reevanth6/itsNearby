@@ -167,9 +167,10 @@ class SignInFlow extends ChangeNotifier {
     } on ApiProblem catch (problem) {
       _apply(request, explain(problem, request, _wrongCodeCount));
     } on Exception catch (error, stack) {
-      // Not the API's answer: a Keystore that refused. Reported, as it would fail every sign-in.
-      reportError(error, stack, 'while signing in');
+      // Not the API's answer: a Keystore that refused. Reported after the notice is shown, as it
+      // would fail every sign-in.
       _apply(request, explain(ApiProblem.unknown, request, _wrongCodeCount));
+      reportError(error, stack, 'while signing in (${request.name})');
     } finally {
       _isBusy = false;
       _changed();

@@ -138,10 +138,10 @@ class SessionNotifier extends Notifier<Session> {
       await refresh();
     } on Exception catch (error, stack) {
       // API unreachable or failing, or the storage refused: show the guest view. The stored token
-      // stays, so the next start tries again. A refused Keystore is reported, as it would fail every
-      // start; the API's failures have its own telemetry.
-      if (error is! ApiProblem) reportError(error, stack, 'while restoring the session');
+      // stays, so the next start tries again. A refused Keystore is reported, after the guest view
+      // shows, as it would fail every start; the API's failures have their own telemetry.
       if (state is UnknownSession) state = const GuestSession();
+      if (error is! ApiProblem) reportError(error, stack, 'while restoring the session');
     }
   }
 

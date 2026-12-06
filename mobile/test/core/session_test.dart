@@ -82,6 +82,7 @@ void main() {
     test(
       'an unreachable API shows the guest view and keeps the token for the next start',
       () async {
+        final reported = collectReportedErrors();
         store.refreshToken = 'refresh-0';
         api.answers['/v1/auth/token/refresh'] = (_) => problem(503, 'dependency_unavailable');
 
@@ -89,6 +90,7 @@ void main() {
 
         expect(state(), isA<GuestSession>());
         expect(store.refreshToken, 'refresh-0');
+        expect(reported, isEmpty, reason: 'the API has its own telemetry');
       },
     );
 
@@ -192,6 +194,7 @@ void main() {
 
       expect(state(), isA<GuestSession>());
       expect(store.refreshToken, 'refresh-0', reason: 'not a 401: the next start tries again');
+      expect(reported, isEmpty);
     });
 
     test('a web page instead of a challenge', () async {
