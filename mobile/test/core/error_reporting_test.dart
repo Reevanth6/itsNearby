@@ -14,7 +14,7 @@ void main() {
     expect(reported.single.context.toString(), 'while signing out');
   });
 
-  test('a reporter that fails never throws, and prints only its error type', () {
+  test('a reporter that fails never throws, and prints only its error type (CS-17)', () {
     final previousHandler = FlutterError.onError;
     FlutterError.onError = (_) => throw StateError('reporter down: refresh-1');
     addTearDown(() => FlutterError.onError = previousHandler);

@@ -159,7 +159,8 @@ class SignInFlow extends ChangeNotifier {
     countdowns.holdUntil(SignInRequest.resend, challenge.resendAvailableAt);
   }
 
-  /// Runs [work] as [request] (its waits); [step] names it in a report when it isn't that request.
+  /// Runs [work]. [request] picks the notice and any wait a failure holds; [step] names the work in a
+  /// report when it is not that request.
   Future<void> _run(SignInRequest request, Future<void> Function() work, {String? step}) async {
     _isBusy = true;
     _changed();

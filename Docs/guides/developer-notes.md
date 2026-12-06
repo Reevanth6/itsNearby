@@ -379,7 +379,9 @@ Remove a story's section once its items are done.
   (logcat) and nobody sees it. Choosing a reporter (for example self-hosted Sentry or Firebase Crashlytics) needs
   an ADR and a security-privacy review (device data to a third party, DPDP); the owner to approve a backlog item
   (with ST-086 or the observability work). When it ships: report a route template, not the concrete path (it holds
-  the challenge id); and security-privacy to check that flutter_secure_storage's `PlatformException` message and
+  the challenge id), also in `reportError`'s fallback print to logcat when the reporter fails; decide where a
+  reporter's asynchronous failures go (they reach `PlatformDispatcher.onError`, not the caller); and
+  security-privacy to check that flutter_secure_storage's `PlatformException` message and
   details never carry stored values.
 - Consent gap, before ST-041's first signed-in endpoint: a `SignedInSession` can lack the ID-02.0 consents (the app
   killed between the code and the consents, or the sign-out on leaving refused by the Keystore). It comes back at

@@ -105,14 +105,16 @@ void main() {
 
     test("after a code that worked, a spent challenge doesn't stop the consents retry", () async {
       final flow = newFlow();
+      addTearDown(() async {
+        flow.dispose();
+        await pumpEventQueue();
+      });
       await flow.send(testMobile, 'en');
       api.answers['/v1/me/consents'] = (_) => problem(404, 'not_found');
 
       await flow.verify('123456');
 
       expect((flow.isVerified, flow.isSpent, flow.canVerify), (true, true, true));
-      flow.dispose();
-      await pumpEventQueue();
     });
   });
 
@@ -163,6 +165,11 @@ void main() {
   test('a refused sign-out on Change number keeps the session, and says where it failed', () async {
     final reported = collectReportedErrors();
     final flow = newFlow();
+    addTearDown(() async {
+      store.failure = null;
+      flow.dispose();
+      await pumpEventQueue();
+    });
     await flow.send(testMobile, 'en');
     api.answers['/v1/me/consents'] = (_) => problem(503, 'dependency_unavailable');
     await flow.verify('123456');
@@ -173,9 +180,6 @@ void main() {
     expect(flow.notice?.message, NoticeMessage.generic);
     expect((flow.isVerified, flow.challenge?.challengeId), (true, 'challenge-1'));
     expect(reported.single.context.toString(), 'while changing the number');
-    store.failure = null;
-    flow.dispose();
-    await pumpEventQueue();
   });
 
   test('a sign-out that fails after leaving is reported, and the session stays shown', () async {
