@@ -208,6 +208,9 @@ public sealed class IpGeolocationTests : IDisposable
                 else Interlocked.Increment(ref unknownCount);
             }
         })).ToList();
+        // The lookups are running before the first swap, so every swap races them. Without this, on a slow runner
+        // the first thread could load file 2 before the others started, and no lookup would answer "City 1".
+        await WaitUntilAsync(() => cities.ContainsKey("City 1"));
 
         for (var month = 2; month <= 12; month++)
         {
