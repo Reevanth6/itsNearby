@@ -172,8 +172,11 @@ A lower number means the API didn't apply the newest files; check that it found 
   that a failed or cancelled path released its lock (CS-48). `TaxonomyCacheTests` shows the pattern.
 - Threads started with `Task.Run` may start late on CI's two-core runner. Before the first event of the race, wait
   until the racing threads are running (for example, until one has answered from the first state); otherwise an
-  outcome that needs them may never happen. ST-021's file-swap test failed on PR #25's second CI run this way. To check a race
-  test, make the threads start one after another (`Task.Delay(300 + index * 300)`) and see it still passes.
+  outcome that needs them may never happen. ST-021's file-swap test failed on PR #25's second CI run this way. To
+  check a race test, make the threads start one after another (`Task.Delay(300 + index * 300)`) and see it still
+  passes.
+- Let a failed racing thread end the test's waits with its own exception (`IpGeolocationTests`'
+  `WaitForAnswerAsync`); a wait that only times out hides the defect the test is there to catch.
 
 ## 4. Runtime behaviour that surprises people
 

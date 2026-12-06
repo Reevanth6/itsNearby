@@ -208,16 +208,22 @@ public sealed class IpGeolocationTests : IDisposable
                 else Interlocked.Increment(ref unknownCount);
             }
         })).ToList();
-        // The lookups are running before the first swap, so every swap races them. Without this, on a slow runner
-        // the first thread could load file 2 before the others started, and no lookup would answer "City 1".
-        await WaitUntilAsync(() => cities.ContainsKey("City 1"));
 
+        // A failed lookup ends the wait and its own exception fails the test (else the wait would time out).
+        async Task WaitForAnswerAsync(string city)
+        {
+            await WaitUntilAsync(() => cities.ContainsKey(city) || lookups.Any(lookup => lookup.IsFaulted));
+            await Task.WhenAll(lookups.Where(lookup => lookup.IsFaulted));
+        }
+
+        // Wait until a lookup has answered from file 1. On a slow runner no lookup thread may have run yet when the
+        // clock moves; the first lookup would then load file 2 and none would answer "City 1".
+        await WaitForAnswerAsync("City 1");
         for (var month = 2; month <= 12; month++)
         {
             WriteDatabase($"2026-{month:00}", $"City {month}");
             _clock.Advance(TimeSpan.FromMinutes(60));
-            var expectedCity = $"City {month}";
-            await WaitUntilAsync(() => cities.ContainsKey(expectedCity));
+            await WaitForAnswerAsync($"City {month}");
         }
         await stop.CancelAsync();
         await Task.WhenAll(lookups);
