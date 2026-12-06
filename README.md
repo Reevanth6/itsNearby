@@ -287,6 +287,9 @@ flutter pub get
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:5080   # Android emulator → host API
 ```
 
+`WEB_BASE_URL` (default `http://10.0.2.2:3000`, the web's `pnpm dev`) is where the sign-in screen opens the Terms and
+Privacy Notice. A release build refuses to start unless both URLs are `https://` (ST-005, ST-014).
+
 After generating, keep `AndroidManifest.xml` free of background-location permissions (D029, ARC-07.6). Add only `ACCESS_FINE_LOCATION`/`ACCESS_COARSE_LOCATION` and `INTERNET`.
 
 ## 11. What the base project contains today
@@ -301,7 +304,7 @@ After generating, keep `AndroidManifest.xml` free of background-location permiss
 | Adapters | Interfaces + fakes for OTP, push, geocoder, object storage, malware scan, IP geolocation; production guard; DB-IP Lite IP geolocator (offline MMDB) | Real WhatsApp/SMS OTP, FCM, Photon, S3/Spaces |
 | Tests | Unit, API pipeline, architecture (module boundaries, search ⟂ entitlements/billing, unique schemas) and Testcontainers integration tests; 100 % line and branch coverage gate in CI | Contract/privacy-leak, BOLA/IDOR, relevance corpus |
 | Web | Next.js 15 with `/en` `/kn` home (SSR cluster shortcuts and All categories), All-categories page `/{locale}/categories` (clusters, sub-categories, search within categories), search shell, provider and admin shells, EN/KN dictionary, OTP sign-in (ST-013, DEC-009 cookie session) | Search results list, profiles, provider dashboard |
-| Mobile | Riverpod app with Customer/Provider mode switch, Dio client, home cluster shortcuts and All-categories screens, EN/KN locales | Search, profile, location flow, OTP, provider screens |
+| Mobile | Riverpod app with Customer/Provider mode switch, Dio client, home cluster shortcuts and All-categories screens, EN/KN locales, OTP sign-in and sign-out with the session kept in the Android Keystore / iOS Keychain and restored at start, provider mode from the signed-in user's role, `ensureSignedIn` for actions that need a session (ST-014, ADR-12) | Search, profile, location flow, Account screen, provider screens |
 | Infra / CI | Docker Compose, Dockerfile, Terraform DO skeleton, GitHub Actions (backend, migrations, web, mobile) | Image publish, staging deploy, OpenAPI drift check, SAST |
 
 ## 12. Conventions for contributors

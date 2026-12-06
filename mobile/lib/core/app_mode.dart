@@ -1,19 +1,17 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'session.dart';
+
 /// One app, two modes (D015, ARC-07.7).
 enum AppMode { customer, provider }
 
-/// Whether the signed-in user holds a provider role. Set from `/v1/me` `hasProviderAccess` once
-/// OTP sign-in lands (ST-014); false until then.
-class ProviderAccessNotifier extends Notifier<bool> {
-  @override
-  bool build() => false;
-
-  void setHasProviderAccess(bool hasProviderAccess) => state = hasProviderAccess;
-}
-
-final hasProviderAccessProvider = NotifierProvider<ProviderAccessNotifier, bool>(
-  ProviderAccessNotifier.new,
+/// Whether the signed-in user holds a provider role: MeDto `hasProviderAccess` (API-10.7), as of
+/// the last sign-in or token refresh. False for guests.
+final hasProviderAccessProvider = Provider<bool>(
+  (ref) => switch (ref.watch(sessionProvider)) {
+    SignedInSession(:final user) => user.hasProviderAccess,
+    _ => false,
+  },
 );
 
 /// Current mode. The app always starts as a customer; provider mode needs a provider role (ARC-07.7).

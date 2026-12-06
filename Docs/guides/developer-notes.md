@@ -144,6 +144,20 @@ A lower number means the API didn't apply the newest files; check that it found 
   `test/core/api_client_test.dart` does this. `clustersProvider` is not disposed (two keys per language).
 - `FakeHttpAdapter(respond: …)` answers per request (path and query), for tests that navigate between screens.
 
+**Mobile sign-in tests** (ST-014)
+- `testContainer` gives every test an in-memory `FakeSessionStore` (no plugin), so the app's start-up session check
+  makes no API call; pass `store: FakeSessionStore(refreshToken: …)` for a returning user, and `clock:` to control
+  time. `FakeIdentityApi` (`test/support/identity_api.dart`) answers the Identity API like the real one; put a path
+  in its `answers` to return a `problem(...)`, throw a `DioException`, or hold the answer behind a `Completer`.
+  `FakeResponse` gives one answer its own status and headers (an error status is sent as problem+json).
+- In widget tests pass `clock: () => tester.binding.clock.now()` (and the same to `FakeIdentityApi`), so the resend
+  and rate-limit countdowns move with `tester.pump(duration)`.
+- While a sign-in request is in flight the progress bar animates, so `pumpAndSettle` times out: `pump(duration)`.
+- `hasProviderAccessProvider` is now read from the session and has no setter. `testContainer(hasProviderAccess:
+  true)` overrides it for screens that only need the flag; `core/app_mode_test.dart` signs in for real.
+- `SecureSessionStore` is tested through the plugin's method channel (`plugins.it_nomads.com/flutter_secure_storage`),
+  and the legal links through `plugins.flutter.io/url_launcher`; no extra test packages are needed.
+
 **Perf runs: a warm-up per scenario, and one record per commit and day** (ST-023, ST-021, 2026-12-05)
 - Since ST-021, `perf/run.sh` runs each scenario for 15 s with 2 VUs (`PERF_PROFILE=warmup`, no summary, no
   thresholds, nothing recorded) before measuring it. Before that, the first scenario after `compose up --build`
@@ -294,9 +308,55 @@ A lower number means the API didn't apply the newest files; check that it found 
 **Web builds need `NEXT_PUBLIC_API_BASE_URL`** (ST-013)
 - Without it the browser calls `http://localhost:5080`. Every build outside local development must set it (ST-084).
 
+**Mobile builds need `API_BASE_URL` and `WEB_BASE_URL`** (ST-005, ST-014)
+- `--dart-define=WEB_BASE_URL=…` is where the sign-in screen opens the Terms and Privacy Notice
+  (`/{lang}/legal/terms|privacy`, 404 until ST-080). The default is `http://10.0.2.2:3000`, the web's `pnpm dev` seen
+  from the emulator. A release build with either URL not `https://` stops at start (`ensureReleaseConfiguration`);
+  CI's release build sets both to staging placeholders, and ST-084 must set the real ones.
+
+**The mobile session** (ST-014, DEC-009)
+- The refresh token lives in the Android Keystore / iOS Keychain (`flutter_secure_storage`), the access token only in
+  `SessionNotifier`'s memory. Anything that calls a signed-in endpoint gets the token from
+  `ref.read(sessionProvider.notifier).accessToken()` every time (it refreshes 30 s before expiry); don't keep it.
+- Refreshes, sign-in and sign-out run one at a time (`_exclusively`): presenting a rotated refresh token twice
+  revokes the whole family (DB-01.2). Code that already holds that lock must use the `…Locked` methods; calling
+  `accessToken()`, `refresh()` or `signOut()` there would wait for itself. A background isolate (push, later) must
+  not refresh on its own: it would race the app's refresh.
+- The session is restored once per app start (`ItsNearbyApp.initState`). With the API unreachable the app shows the
+  guest view and keeps the token; it tries again on the next start, not on resume.
+- The sign-in screen's back button is ignored while a request is in flight, so a sign-in can't be left half done.
+  If the code worked but saving the consents failed, leaving or "Change number" signs that session out (Android
+  differs from the web here, which keeps the session; ID-02.0).
+- `ensureSignedIn(context, ref)` (`features/account/sign_in_screen.dart`) is ADR-12's return-to-action: ST-041's Call
+  and Directions await it and go on only when it is true.
+
 ## 5. Open items by story
 
 Remove a story's section once its items are done.
+
+### ST-014 Android sign-in (branch `st-014-android-sign-in`, in progress)
+
+- Developer: try it on an emulator against the compose API (`flutter run --dart-define=API_BASE_URL=http://10.0.2.2:5080`,
+  code from `/dev/otp-inbox`) before the tester does; the emulator job in CI has no API.
+- security-privacy, with the DEC-009 sign-off:
+  - Sign-out with the API unreachable only forgets the session on the phone; the refresh token stays valid on the
+    server until it expires (same as the web).
+  - iOS keeps Keychain items after an uninstall, so a reinstall restores the previous session. When iOS ships
+    (R1), clear the session on the first start after an install.
+  - Android auto-backup copies the plugin's encrypted preferences but never the Keystore key, so a restored backup
+    can't be read; the plugin resets it (`resetOnError`) and the user signs in again. If that is not wanted, exclude
+    the preferences in backup rules rather than turning backup off.
+  - The per-install `X-Device-Id` (random, in secure storage) belongs in the Privacy Notice with the web's (ST-080).
+  - A refresh whose answer is lost after the API rotated the token (Dio's 10 s receive timeout, a dropped
+    connection) makes the next refresh a replay, which revokes the family: the web's open question about a reuse
+    grace period applies here too.
+- ux-localization: review the Android copy (the web's keys; "{n} attempts left" is one ICU plural message), the
+  always-visible "+91", and the draft Kannada (NFR-11, ST-106). The number box ignores an 11th typed digit, where
+  the web drops the first; align the web if that is preferred.
+- The `otp_requested/verified/failed` analytics events wait for the analytics pipeline (as on the web).
+- Android fills the code through the keyboard's one-time-code autofill only. Reading the SMS (SMS Retriever) needs a
+  new package (owner approval) and the app hash in the DLT template.
+- SCR-MC-15 Account screen is later; until then the home app bar has Sign in / Sign out.
 
 ### ST-021 location backend (PR #25, merged 2026-12-06; in test)
 

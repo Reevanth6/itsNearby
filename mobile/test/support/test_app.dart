@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -6,17 +7,30 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/api_client.dart';
 import 'package:itsnearby/core/app_mode.dart';
+import 'package:itsnearby/core/clock.dart';
+import 'package:itsnearby/core/session_store.dart';
 import 'package:itsnearby/main.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Answers every request with a fixed status and JSON body, or the body [respond] picks for the
-/// request, and records the requests it saw.
+/// One answer with its own status and headers. A null body is an empty one (a 204); an error
+/// status comes as problem+json, like the API's (03 §4.2).
+class FakeResponse {
+  const FakeResponse(this.statusCode, [this.body, this.headers = const {}]);
+
+  final int statusCode;
+  final Object? body;
+  final Map<String, List<String>> headers;
+}
+
+/// Answers every request with a fixed status and JSON body, or with what [respond] picks for the
+/// request (a body, a [FakeResponse], or a future of either to hold the answer back), and records
+/// the requests it saw.
 class FakeHttpAdapter implements HttpClientAdapter {
   FakeHttpAdapter({this.statusCode = 200, this.body = const {'items': <Object>[]}, this.respond});
 
   int statusCode;
   Object? body;
-  Object? Function(RequestOptions request)? respond;
+  FutureOr<Object?> Function(RequestOptions request)? respond;
   final List<RequestOptions> requests = [];
 
   @override
@@ -26,11 +40,28 @@ class FakeHttpAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     requests.add(options);
+    final answer = await respond?.call(options) ?? body;
+    if (answer is FakeResponse) return _responseOf(answer);
     return ResponseBody.fromString(
-      jsonEncode(respond?.call(options) ?? body),
+      jsonEncode(answer),
       statusCode,
       headers: {
         Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+  }
+
+  static ResponseBody _responseOf(FakeResponse answer) {
+    final body = answer.body;
+    final contentType = answer.statusCode >= 400
+        ? 'application/problem+json'
+        : Headers.jsonContentType;
+    return ResponseBody.fromString(
+      body == null ? '' : jsonEncode(body),
+      answer.statusCode,
+      headers: {
+        if (body != null) Headers.contentTypeHeader: [contentType],
+        ...answer.headers,
       },
     );
   }
@@ -39,19 +70,69 @@ class FakeHttpAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+/// An API problem answer (03 §4.2).
+FakeResponse problem(int status, String code, {int? retryAfterSeconds}) => FakeResponse(
+  status,
+  {'code': code, 'title': code, 'status': status},
+  {
+    if (retryAfterSeconds != null) 'retry-after': ['$retryAfterSeconds'],
+  },
+);
+
+/// The secure store in memory. [failure], when set, is thrown by every call but [deviceId].
+class FakeSessionStore implements SessionStore {
+  FakeSessionStore({this.refreshToken});
+
+  String? refreshToken;
+  Exception? failure;
+
+  @override
+  Future<String?> readRefreshToken() async {
+    _failIfAsked();
+    return refreshToken;
+  }
+
+  @override
+  Future<void> writeRefreshToken(String refreshToken) async {
+    _failIfAsked();
+    this.refreshToken = refreshToken;
+  }
+
+  @override
+  Future<void> deleteRefreshToken() async {
+    _failIfAsked();
+    refreshToken = null;
+  }
+
+  @override
+  Future<String> deviceId() async => 'device-1';
+
+  void _failIfAsked() {
+    final failure = this.failure;
+    if (failure != null) throw failure;
+  }
+}
+
 Dio fakeDio(FakeHttpAdapter adapter) =>
     Dio(BaseOptions(baseUrl: 'http://api.test'))..httpClientAdapter = adapter;
 
-/// A container wired to the fake API. It uses the same retry policy the app ships with, so error
-/// paths are tested the way users experience them (architect review ST-005).
-ProviderContainer testContainer(FakeHttpAdapter adapter, {bool hasProviderAccess = false}) {
-  final container = ProviderContainer(
-    overrides: [dioProvider.overrideWithValue(fakeDio(adapter))],
-    retry: appRetryPolicy,
-  );
-  container.read(hasProviderAccessProvider.notifier).setHasProviderAccess(hasProviderAccess);
-  return container;
-}
+/// A container wired to the fake API and an in-memory session store. It uses the same retry
+/// policy the app ships with, so error paths are tested the way users experience them (architect
+/// review ST-005). [hasProviderAccess] stands in for a signed-in provider.
+ProviderContainer testContainer(
+  FakeHttpAdapter adapter, {
+  bool hasProviderAccess = false,
+  SessionStore? store,
+  DateTime Function()? clock,
+}) => ProviderContainer(
+  overrides: [
+    dioProvider.overrideWithValue(fakeDio(adapter)),
+    sessionStoreProvider.overrideWithValue(store ?? FakeSessionStore()),
+    if (clock != null) clockProvider.overrideWithValue(clock),
+    if (hasProviderAccess) hasProviderAccessProvider.overrideWithValue(true),
+  ],
+  retry: appRetryPolicy,
+);
 
 /// Pumps the real app with the given container and language and waits for the first frame to settle.
 Future<void> pumpApp(

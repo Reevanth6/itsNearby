@@ -8,25 +8,44 @@ import '../support/test_app.dart';
 
 void main() {
   group('release configuration (CS-17, NFR-08)', () {
+    const httpsApi = 'https://api.itsnearby.example';
+    const httpsWeb = 'https://itsnearby.example';
+
     for (final (description, baseUrl) in [
       ('the development default', developmentApiBaseUrl),
       ('plain http', 'http://api.itsnearby.example'),
       ('an empty value', ''),
     ]) {
-      test('a release build with $description refuses to start', () {
+      test('a release build with $description for the API refuses to start', () {
         expect(
-          () => ensureReleaseConfiguration(isReleaseBuild: true, baseUrl: baseUrl),
-          throwsStateError,
+          () =>
+              ensureReleaseConfiguration(isReleaseBuild: true, baseUrl: baseUrl, webUrl: httpsWeb),
+          throwsA(isA<StateError>().having((e) => e.message, 'message', contains('API_BASE_URL'))),
         );
       });
     }
 
-    test('a release build with an HTTPS API starts', () {
+    for (final (description, webUrl) in [
+      ('the development default', developmentWebBaseUrl),
+      ('plain http', 'http://itsnearby.example'),
+    ]) {
+      test(
+        'a release build with $description for the web site refuses to start (LEG-04 links)',
+        () {
+          expect(
+            () =>
+                ensureReleaseConfiguration(isReleaseBuild: true, baseUrl: httpsApi, webUrl: webUrl),
+            throwsA(
+              isA<StateError>().having((e) => e.message, 'message', contains('WEB_BASE_URL')),
+            ),
+          );
+        },
+      );
+    }
+
+    test('a release build with an HTTPS API and web site starts', () {
       expect(
-        () => ensureReleaseConfiguration(
-          isReleaseBuild: true,
-          baseUrl: 'https://api.itsnearby.example',
-        ),
+        () => ensureReleaseConfiguration(isReleaseBuild: true, baseUrl: httpsApi, webUrl: httpsWeb),
         returnsNormally,
       );
     });

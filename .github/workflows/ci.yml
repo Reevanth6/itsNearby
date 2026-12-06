@@ -153,9 +153,13 @@ jobs:
       - run: dart run tool/coverage_gate.dart
       - run: flutter build apk --debug
       # Release build too: release-only problems (like a missing INTERNET permission) must fail here.
-      # The URL is a build-only placeholder until staging exists (ST-084, domain OD-01).
-      - run: flutter build apk --release --dart-define=API_BASE_URL=$RELEASE_API_BASE_URL
-        env: { RELEASE_API_BASE_URL: "https://api.staging.itsnearby.example" }
+      # The URLs are build-only placeholders until staging exists (ST-084, domain OD-01).
+      - run: >-
+          flutter build apk --release --dart-define=API_BASE_URL=$RELEASE_API_BASE_URL
+          --dart-define=WEB_BASE_URL=$RELEASE_WEB_BASE_URL
+        env:
+          RELEASE_API_BASE_URL: "https://api.staging.itsnearby.example"
+          RELEASE_WEB_BASE_URL: "https://staging.itsnearby.example"
       - name: Upload mobile reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
