@@ -152,12 +152,11 @@ public sealed class LocalityGazetteerTests(PostgresFixture database)
             """);
         // The kinds are the only quoted literals in the definition, whatever their spelling.
         var kinds = Regex.Matches(definition, "'([^']+)'").Select(match => match.Groups[1].Value).ToList();
-        var rows = kinds.Select(kind => new LocalityRow { Id = Guid.NewGuid(), NameEn = kind, Kind = kind }).ToList();
 
-        var failure = Record.Exception(() => new LocalityIndex(rows, misspellingThreshold: 0.3));
+        var unranked = kinds.Where(kind => !CanBeRanked(kind)).ToList();
 
         Assert.NotEmpty(kinds);
-        Assert.Null(failure?.Message); // the message names the missing kind
+        Assert.Empty(unranked);
     }
 
     [Fact]
@@ -177,4 +176,8 @@ public sealed class LocalityGazetteerTests(PostgresFixture database)
 
         Assert.Equal((1, 2, true), (before, after, wasTouched));
     }
+
+    /// <summary>One index per kind, so a failure lists every kind the index lacks.</summary>
+    private static bool CanBeRanked(string kind) => Record.Exception(() => new LocalityIndex(
+        [new LocalityRow { Id = Guid.NewGuid(), NameEn = kind, Kind = kind }], misspellingThreshold: 0.3)) is null;
 }

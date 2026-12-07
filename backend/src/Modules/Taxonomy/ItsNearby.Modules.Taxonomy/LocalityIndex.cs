@@ -10,7 +10,8 @@ namespace ItsNearby.Modules.Taxonomy;
 /// Each API replica holds its own copy, reloaded with the taxonomy snapshot (CS-46): after a gazetteer change, for
 /// up to <see cref="TaxonomyOptions.CacheSeconds"/>, and for longer while reloads fail (the last good snapshot is
 /// kept), replicas may disagree, and search may disagree with reverse geocoding and the approximate area, which
-/// query the database. The responses' HTTP max-age already allows the first of these.
+/// query the database. The responses' HTTP max-age (also <c>CacheSeconds</c>) already allows the first window, but
+/// not the longer one while reloads fail.
 /// </para>
 /// </summary>
 public sealed class LocalityIndex
