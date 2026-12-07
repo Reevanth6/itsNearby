@@ -11,11 +11,12 @@ namespace ItsNearby.Modules.Search;
 /// </summary>
 /// <remarks>
 /// Concurrency (CS-43, CS-44): a query reads one reference. The lock only guards starting a preparation and
-/// publishing its result, never preparing or awaiting. A result is published only while its preparation is the
-/// latest started, so an older one finishing late never replaces a newer one, and a query still holding a snapshot
-/// older than the current one starts nothing. A failed preparation is logged and not retried until the taxonomy
-/// reloads: preparing is pure computation, so it would fail again. Replicas prepare their own and may disagree for
-/// up to <c>Taxonomy:CacheSeconds</c> after a taxonomy edit, as category search does (CS-46).
+/// publishing its result, never preparing or awaiting. A query whose snapshot isn't ready asks for the snapshot again
+/// and prepares that one, so a query that read a snapshot a reload has since replaced starts nothing older, at
+/// startup too. A result is published only while its preparation is the latest started, so an older one finishing
+/// late never replaces a newer one. A failed preparation is logged and not retried until the taxonomy reloads:
+/// preparing is pure computation, so it would fail again. Replicas prepare their own and may disagree for up to
+/// <c>Taxonomy:CacheSeconds</c> after a taxonomy edit, as category search does (CS-46).
 /// </remarks>
 public sealed class QueryVocabularyCache(
     ISearchVocabularySource vocabularySource, ILogger<QueryVocabularyCache> logger)
@@ -32,11 +33,10 @@ public sealed class QueryVocabularyCache(
     {
         var source = await vocabularySource.GetAsync(ct);
         var ready = Volatile.Read(ref latestReady);
-        if (ready is null) return await PreparationOf(source).WaitAsync(ct);
-        if (ReferenceEquals(ready.Source, source)) return ready;
-        // Asking again tells a newer taxonomy from a snapshot this query held while a newer one was published.
-        if (ReferenceEquals(await vocabularySource.GetAsync(ct), source)) _ = PreparationOf(source);
-        return ready;
+        if (ready is not null && ReferenceEquals(ready.Source, source)) return ready;
+        // The snapshot current now: this query may have read one that a reload has replaced since.
+        var preparation = PreparationOf(await vocabularySource.GetAsync(ct));
+        return ready ?? await preparation.WaitAsync(ct);
     }
 
     private Task<QueryVocabulary> PreparationOf(SearchVocabulary source)
@@ -47,6 +47,11 @@ public sealed class QueryVocabularyCache(
             var preparation = new Preparation(source, PrepareAndPublish);
             latestStarted = preparation;
             preparation.Vocabulary.Start(TaskScheduler.Default);
+            // Queries keeping the previous vocabulary never await a reload's preparation: its failure, logged when
+            // it happens, is observed here so it doesn't surface again as an unobserved task exception (CS-17).
+            preparation.Vocabulary.ContinueWith(static failed => failed.Exception, CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
             return preparation.Vocabulary;
         }
     }

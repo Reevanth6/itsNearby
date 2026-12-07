@@ -513,8 +513,9 @@ Remove a story's section once its items are done.
   all for one preparation. Taxonomy builds a new snapshot every `Taxonomy:CacheSeconds` (300 s) even when nothing
   changed, so each API replica re-prepares every 5 minutes (about 0.1 % of a core, plus the garbage). Each replica
   prepares its own, so replicas can disagree for up to `Taxonomy:CacheSeconds` after an admin change, as category
-  search already does. A failed preparation is logged and not retried until the next reload. Follow-ups (ST-034
-  perf run): measure interpretation and a reload under load, and skip re-preparing when the taxonomy didn't change.
+  search already does. A failed preparation is logged and not retried until the next reload. Follow-ups: prepare
+  at startup behind the readiness probe (ST-032); measure interpretation and a reload under load, and skip
+  re-preparing when the taxonomy didn't change (ST-034).
 - Confidences are not rounded: the thresholds compare the exact score (0.6955 is below 0.7, though it reads as
   0.70). Round only in ST-032's response.
 - A word in another script (Devanagari, Tamil) is `TokenScript.Other`: kept as a keyword, never matched, and the

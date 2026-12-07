@@ -23,11 +23,6 @@ public sealed record TermMatch<T>(T Payload, string TermText, TermMatchStrength 
 /// </summary>
 public sealed class TermIndex<T>
 {
-    /// <summary>
-    /// The terms of a text or trigram not indexed: one shared empty list, so a miss allocates nothing.
-    /// </summary>
-    private static readonly List<IndexedTerm> NoTerms = [];
-
     private readonly Dictionary<string, List<IndexedTerm>> termsByText = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<IndexedTerm>> termsByKey = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<IndexedTerm>> termsByKeyTrigram = new(StringComparer.Ordinal);
@@ -65,10 +60,16 @@ public sealed class TermIndex<T>
     private Dictionary<IndexedTerm, TermMatch<T>> ExactOrSound(string text, string key)
     {
         var matches = new Dictionary<IndexedTerm, TermMatch<T>>(ReferenceEqualityComparer.Instance);
-        foreach (var term in termsByText.GetValueOrDefault(text, NoTerms))
-            matches[term] = new TermMatch<T>(term.Payload, term.Text, TermMatchStrength.Exact, 1);
-        foreach (var term in termsByKey.GetValueOrDefault(key, NoTerms))
-            matches.TryAdd(term, new TermMatch<T>(term.Payload, term.Text, TermMatchStrength.Sound, 1));
+        if (termsByText.TryGetValue(text, out var sameText))
+        {
+            foreach (var term in sameText)
+                matches[term] = new TermMatch<T>(term.Payload, term.Text, TermMatchStrength.Exact, 1);
+        }
+        if (termsByKey.TryGetValue(key, out var sameKey))
+        {
+            foreach (var term in sameKey)
+                matches.TryAdd(term, new TermMatch<T>(term.Payload, term.Text, TermMatchStrength.Sound, 1));
+        }
         return matches;
     }
 
@@ -78,8 +79,8 @@ public sealed class TermIndex<T>
         var sharedByTerm = new Dictionary<IndexedTerm, int>(ReferenceEqualityComparer.Instance);
         foreach (var trigram in keyTrigrams)
         {
-            foreach (var term in termsByKeyTrigram.GetValueOrDefault(trigram, NoTerms))
-                sharedByTerm[term] = sharedByTerm.GetValueOrDefault(term) + 1;
+            if (!termsByKeyTrigram.TryGetValue(trigram, out var sharingTrigram)) continue;
+            foreach (var term in sharingTrigram) sharedByTerm[term] = sharedByTerm.GetValueOrDefault(term) + 1;
         }
         foreach (var (term, shared) in sharedByTerm)
         {

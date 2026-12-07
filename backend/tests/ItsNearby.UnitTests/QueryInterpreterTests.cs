@@ -93,8 +93,9 @@ public sealed class QueryInterpreterTests
         var interpretation = Interpret("nali repair", options);
 
         Assert.Empty(interpretation.Categories);
-        Assert.Equal((Plumbing, 0.6999), (interpretation.CategorySuggestion!.Id,
-            interpretation.CategorySuggestion.Confidence));
+        var suggestion = interpretation.CategorySuggestion;
+        Assert.NotNull(suggestion);
+        Assert.Equal((Plumbing, 0.6999), (suggestion.Id, suggestion.Confidence));
     }
 
     [Fact]

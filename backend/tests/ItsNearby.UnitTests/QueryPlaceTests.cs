@@ -106,8 +106,9 @@ public sealed class QueryPlaceTests
         var interpretation = Interpret("plumber whitefield", options);
 
         Assert.Null(interpretation.Location);
-        Assert.Equal((Whitefield, 0.6999), (interpretation.LocationSuggestion!.LocalityId,
-            interpretation.LocationSuggestion.Confidence));
+        var suggestion = interpretation.LocationSuggestion;
+        Assert.NotNull(suggestion);
+        Assert.Equal((Whitefield, 0.6999), (suggestion.LocalityId, suggestion.Confidence));
     }
 
     [Fact]
@@ -129,7 +130,8 @@ public sealed class QueryPlaceTests
         var interpretation = Interpret("near whitfield");
 
         Assert.Equal(Whitefield, interpretation.LocationSuggestion?.LocalityId);
-        Assert.Equal(0.52, interpretation.LocationSuggestion!.Confidence, 2); // 8/13 similar keys × 0.85
+        Assert.NotNull(interpretation.LocationSuggestion);
+        Assert.Equal(0.52, interpretation.LocationSuggestion.Confidence, 2); // 8/13 similar keys × 0.85
         Assert.Equal("near whitfield", interpretation.Normalized);
     }
 

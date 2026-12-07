@@ -10,7 +10,7 @@ namespace ItsNearby.UnitTests;
 /// The prepared vocabulary (ST-031, CS-43, CS-48): once per taxonomy snapshot, in the background after startup, with
 /// each race forced by holding a preparation or a snapshot read at a gate.
 /// </summary>
-public sealed class QueryVocabularyCacheTests
+public sealed class QueryVocabularyCacheTests : IDisposable
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
@@ -88,6 +88,51 @@ public sealed class QueryVocabularyCacheTests
     }
 
     [Fact]
+    public async Task At_startup_a_query_holding_an_older_snapshot_joins_the_newer_preparation()
+    {
+        var cache = NewCache();
+        preparations.Hold(Source);
+        var firstQuery = cache.GetAsync(CancellationToken.None);
+        await preparations.Started(Source).WaitAsync(Timeout);
+        source.HoldNextRead();
+        var staleQuery = cache.GetAsync(CancellationToken.None); // has read the first snapshot, held
+        await source.ReadHeld.WaitAsync(Timeout);
+        source.Current = nextTaxonomy; // the taxonomy reloads before any vocabulary is ready
+        preparations.Hold(nextTaxonomy);
+        var newerQuery = cache.GetAsync(CancellationToken.None);
+        await preparations.Started(nextTaxonomy).WaitAsync(Timeout);
+
+        source.ReleaseHeldRead();
+        preparations.Release(nextTaxonomy);
+        preparations.Release(Source);
+
+        var newer = await newerQuery.WaitAsync(Timeout);
+        Assert.Same(newer, await staleQuery.WaitAsync(Timeout));
+        Assert.Same(Source, (await firstQuery.WaitAsync(Timeout)).Source);
+        Assert.Same(nextTaxonomy, newer.Source);
+        Assert.Equal((1, 1), (preparations.Count(Source), preparations.Count(nextTaxonomy)));
+        Assert.Same(newer, await cache.GetAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task A_cancelled_startup_query_leaves_the_shared_preparation_to_the_others()
+    {
+        var cache = NewCache();
+        preparations.Hold(Source);
+        using var cancellation = new CancellationTokenSource();
+        var cancelledQuery = cache.GetAsync(cancellation.Token);
+        var otherQuery = cache.GetAsync(CancellationToken.None);
+        await preparations.Started(Source).WaitAsync(Timeout);
+
+        await cancellation.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelledQuery.WaitAsync(Timeout));
+        preparations.Release(Source);
+
+        Assert.Same(Source, (await otherQuery.WaitAsync(Timeout)).Source);
+        Assert.Equal(1, preparations.Count(Source));
+    }
+
+    [Fact]
     public async Task An_older_preparation_finishing_late_never_replaces_a_newer_one()
     {
         var cache = NewCache();
@@ -133,6 +178,8 @@ public sealed class QueryVocabularyCacheTests
         Assert.Equal(1, preparations.Count(nextTaxonomy));
     }
 
+    public void Dispose() => preparations.Dispose();
+
     private QueryVocabularyCache NewCache() => new(source, logger) { Prepare = preparations.Prepare };
 
     /// <summary>Asks until the background preparation of <paramref name="snapshot"/> is published.</summary>
@@ -174,7 +221,7 @@ public sealed class QueryVocabularyCacheTests
     }
 
     /// <summary>Counts each snapshot's preparations; one can be held at a gate or made to fail.</summary>
-    private sealed class Preparations
+    private sealed class Preparations : IDisposable
     {
         private readonly ConcurrentDictionary<SearchVocabulary, int> counts = new(ReferenceEqualityComparer.Instance);
         private readonly ConcurrentDictionary<SearchVocabulary, TaskCompletionSource> started =
@@ -192,6 +239,11 @@ public sealed class QueryVocabularyCacheTests
         public void Release(SearchVocabulary snapshot) => gates[snapshot].Set();
 
         public void Fail(SearchVocabulary snapshot) => failing[snapshot] = true;
+
+        public void Dispose()
+        {
+            foreach (var gate in gates.Values) gate.Dispose();
+        }
 
         public QueryVocabulary Prepare(SearchVocabulary snapshot)
         {
