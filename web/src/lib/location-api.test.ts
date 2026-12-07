@@ -53,6 +53,21 @@ describe("location API from the browser (ST-024)", () => {
     expect(requested().init.signal?.reason).toBe("newer search");
   });
 
+  it.each([
+    ["no items", {}],
+    ["items that aren't a list", { items: koramangala }],
+    ["a locality with no name", { items: [koramangala, { ...koramangala, name: undefined }] }],
+  ])(
+    "fails a locality search answered with %s, so the picker says so (CS-17)",
+    async (_, answer) => {
+      fetchMock.mockResolvedValue(json(200, answer));
+
+      await expect(searchLocalities("kora", "en", new AbortController().signal)).rejects.toThrow(
+        "/v1/localities answered an unexpected shape",
+      );
+    },
+  );
+
   it("gives up on a locality search that stalls, so the picker can say so (SCR-MC-02)", async () => {
     fetchMock.mockResolvedValue(json(200, { items: [] }));
 
@@ -111,6 +126,11 @@ describe("location API from the browser (ST-024)", () => {
   it.each([
     ["no locality", { attribution: null }],
     ["a locality that isn't an object", { locality: "Koramangala", attribution: null }],
+    ["a locality that is a list", { locality: [], attribution: null }],
+    [
+      "a locality with no centroid",
+      { locality: { ...koramangala, centroid: null }, attribution: null },
+    ],
     ["an attribution that isn't text", { locality: koramangala, attribution: 7 }],
     ["JSON null", null],
   ])("fails on an answer with %s, for the chip to report (CS-17)", async (_, answer) => {

@@ -1,6 +1,12 @@
 import { apiBaseUrl } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
-import type { ApproximateArea, Locality, Point } from "@/lib/location";
+import {
+  isApproximateArea,
+  isLocality,
+  type ApproximateArea,
+  type Locality,
+  type Point,
+} from "@/lib/location";
 import { queryString } from "@/lib/query";
 import { firstSignal, timeoutSignal } from "@/lib/timeout";
 
@@ -20,18 +26,22 @@ export const MAX_LOCALITY_QUERY_LENGTH = 60;
 // A stalled answer must not leave the chip or the picker waiting: each request also has this limit.
 const LOCATION_API_TIMEOUT_MS = 10_000;
 
-/** API-20.7: localities matching `query`, likeliest first (DEC-014). */
+/** API-20.7: localities matching `query`, likeliest first (DEC-014). Any other shape throws (CS-17). */
 export async function searchLocalities(
   query: string,
   locale: Locale,
   signal: AbortSignal,
 ): Promise<Locality[]> {
-  const answer = await getJson<{ items: Locality[] }>(
+  const answer = await getJson<{ items?: unknown } | null>(
     "/v1/localities",
     { q: query, lang: locale },
     signal,
   );
-  return answer.items;
+  const items = answer?.items;
+  if (!Array.isArray(items) || !items.every(isLocality)) {
+    throw new Error("/v1/localities answered an unexpected shape");
+  }
+  return items;
 }
 
 /** API-20.8 for a fix already rounded to 3 decimal places (LOC-01.4). */
@@ -51,18 +61,16 @@ export async function getApproximateArea(
   locale: Locale,
   signal: AbortSignal,
 ): Promise<ApproximateArea | null> {
-  const answer = await getJson<{ locality?: unknown; attribution?: unknown } | null>(
+  const answer = await getJson<{ locality?: unknown } | null>(
     "/v1/geocode/approximate-area",
     { lang: locale },
     signal,
   );
   if (answer?.locality === null) return null;
-  const { locality, attribution } = answer ?? {};
-  const isAttribution = typeof attribution === "string" || attribution === null;
-  if (typeof locality !== "object" || locality === null || !isAttribution) {
+  if (!isApproximateArea(answer)) {
     throw new Error("/v1/geocode/approximate-area answered an unexpected shape");
   }
-  return { locality: locality as Locality, attribution };
+  return { locality: answer.locality, attribution: answer.attribution };
 }
 
 /** Ends at the caller's `signal` (a newer search, a chip that has gone) or the time limit. */

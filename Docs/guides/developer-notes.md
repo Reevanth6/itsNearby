@@ -527,9 +527,9 @@ Remove a story's section once its items are done.
   approximate only); location kept in the Keystore. To sign off (DEC-016): the phone now sends its IP for the
   approximate area, as the web does; the call is unauthenticated (no bearer token, so the IP isn't tied to an
   account), nothing is kept on the phone, and the answer is `no-store`. That rests on `dioProvider` having no
-  interceptors: `session.dart` adds `Authorization` and `X-Device-Id` per call. An auth interceptor added later
-  must leave `/v1/geocode/*` alone; no test can catch it today (the tests replace `dioProvider`). ReqSec/05's data inventory row still
-  says the IP-derived area is web only.
+  interceptors: `session.dart` adds `Authorization` and `X-Device-Id` per call. `api_client_test.dart` fails when
+  one is added; an auth interceptor must then leave `/v1/geocode/*` alone, with a test that the lookup carries
+  neither header. ReqSec/05's data inventory row still says the IP-derived area is web only.
 - ST-072 (architect, a1a0039 review): any failed read starts afresh, and the next choice then writes over the
   saved places still in the Keystore. Right when the Keystore key was reset; data loss when the failure was
   passing. Decide by ST-072: accept it, or write no saved places until a read has succeeded.

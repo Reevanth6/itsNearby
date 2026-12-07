@@ -336,6 +336,23 @@ function isPlaceName(value: unknown): value is PlaceName {
   return (place?.label === "HOME" || place?.label === "WORK") && place.customName === null;
 }
 
+/** An API-20.7 locality as the API answers it: a wrong shape is the API's fault (CS-17). */
+export function isLocality(value: unknown): value is Locality {
+  const locality = value as Record<string, unknown> | null;
+  return (
+    typeof locality?.id === "string" &&
+    typeof locality.name === "string" &&
+    isPoint(locality.centroid) &&
+    isOptionalText(locality.area)
+  );
+}
+
+/** LOC-01.7: an approximate area with its credit, as the API answers it. */
+export function isApproximateArea(value: unknown): value is ApproximateArea {
+  const area = value as Record<string, unknown> | null;
+  return isLocality(area?.locality) && isOptionalText(area.attribution);
+}
+
 function isPoint(value: unknown): value is Point {
   const point = value as Record<string, unknown> | undefined;
   return Number.isFinite(point?.lat) && Number.isFinite(point?.lon);

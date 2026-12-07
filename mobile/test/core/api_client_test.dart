@@ -107,6 +107,16 @@ void main() {
     expect(options.receiveTimeout, const Duration(seconds: 10));
   });
 
+  test('the default client adds no headers of its own, so the IP lookup carries no account '
+      '(DEC-016, LOC-01.7)', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    // Only what Dio adds itself. An auth interceptor must skip /v1/geocode/*.
+    final interceptorTypes = container.read(dioProvider).interceptors.map((it) => it.runtimeType);
+    expect(interceptorTypes, Dio().interceptors.map((it) => it.runtimeType));
+  });
+
   CategoryQuery roots(String languageCode) =>
       (languageCode: languageCode, cluster: null, parentId: null, q: null);
 
