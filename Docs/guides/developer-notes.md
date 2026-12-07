@@ -88,7 +88,7 @@ start a task; update it before you finish one.
   columns one-dimensional. A local database that ran 0013 from commit `4bafc76` keeps the old, unnamed checks.
   Recreate it as above.
 
-**`/health/ready` counts applied migrations** (16 since 0016, ST-021; 15 on `main` until it merges).
+**`/health/ready` counts applied migrations** (16 since 0016, ST-021).
 A lower number means the API didn't apply the newest files; check that it found the `migrations` folder
 (`Database:MigrationsPath`).
 
@@ -102,7 +102,7 @@ A lower number means the API didn't apply the newest files; check that it found 
   migrator running each file in one transaction (`SqlMigrator`). Running it by hand in psql needs `-1`
   (single transaction), or the staging tables vanish after their `CREATE`.
 
-**Migration 0016 builds the Bengaluru gazetteer** (ST-021, DEC-014; on branch `st-021-location`, not merged)
+**Migration 0016 builds the Bengaluru gazetteer** (ST-021, DEC-014)
 - It adds `kind`, `area_id` and `source_ref` to `taxonomy.localities`, the `BLR` service region, and 1,625 OSM
   localities (1,632 with 0004's), staged in temporary tables like 0015, so the same single-transaction rule
   applies. It takes about 1 s.
@@ -143,6 +143,21 @@ A lower number means the API didn't apply the newest files; check that it found 
   alive while it loads (`container.listen`), or the provider is dropped before it answers; `readKeptAlive` in
   `test/core/api_client_test.dart` does this. `clustersProvider` is not disposed (two keys per language).
 - `FakeHttpAdapter(respond: …)` answers per request (path and query), for tests that navigate between screens.
+
+**Mobile sign-in tests** (ST-014)
+- `testContainer` gives every test an in-memory `FakeSessionStore` (no plugin), so the app's start-up session check
+  makes no API call; pass `store: FakeSessionStore(refreshToken: …)` for a returning user, and `clock:` to control
+  time. `FakeIdentityApi` (`test/support/identity_api.dart`) answers the Identity API like the real one; put a path
+  in its `answers` to return a `problem(...)`, throw a `DioException`, or hold the answer behind a `Completer`.
+  `FakeResponse` gives one answer its own status and headers (an error status is sent as problem+json);
+  `FakeResponse.page(200, '<html>…')` answers with a web page, as a proxy or CDN in the way would.
+- In widget tests pass `clock: () => tester.binding.clock.now()` (and the same to `FakeIdentityApi`), so the resend
+  and rate-limit countdowns move with `tester.pump(duration)`.
+- While a sign-in request is in flight the progress bar animates, so `pumpAndSettle` times out: `pump(duration)`.
+- `hasProviderAccessProvider` is now read from the session and has no setter. `testContainer(hasProviderAccess:
+  true)` overrides it for screens that only need the flag; `core/app_mode_test.dart` signs in for real.
+- `SecureSessionStore` is tested through the plugin's method channel (`plugins.it_nomads.com/flutter_secure_storage`),
+  and the legal links through `plugins.flutter.io/url_launcher`; no extra test packages are needed.
 
 **Perf runs: a warm-up per scenario, and one record per commit and day** (ST-023, ST-021, 2026-12-05)
 - Since ST-021, `perf/run.sh` runs each scenario for 15 s with 2 VUs (`PERF_PROFILE=warmup`, no summary, no
@@ -294,11 +309,110 @@ A lower number means the API didn't apply the newest files; check that it found 
 **Web builds need `NEXT_PUBLIC_API_BASE_URL`** (ST-013)
 - Without it the browser calls `http://localhost:5080`. Every build outside local development must set it (ST-084).
 
+**Mobile builds need `API_BASE_URL` and `WEB_BASE_URL`** (ST-005, ST-014)
+- `--dart-define=WEB_BASE_URL=…` is where the sign-in screen opens the Terms and Privacy Notice
+  (`/{lang}/legal/terms|privacy`, 404 until ST-080). The default is `http://10.0.2.2:3000`, the web's `pnpm dev` seen
+  from the emulator. A release build with either URL not `https://` stops at start (`ensureReleaseConfiguration`);
+  CI's release build sets both to staging placeholders, and ST-084 must set the real ones.
+
+**The mobile session** (ST-014, DEC-009)
+- The refresh token lives in the Android Keystore / iOS Keychain (`flutter_secure_storage`), the access token only in
+  `SessionNotifier`'s memory. Anything that calls a signed-in endpoint gets the token from
+  `ref.read(sessionProvider.notifier).accessToken()` every time (it refreshes 30 s before expiry); don't keep it.
+- Refreshes, sign-in and sign-out run one at a time (`_exclusively`): presenting a rotated refresh token twice
+  revokes the whole family (DB-01.2). Code that already holds that lock must use the `…Locked` methods; calling
+  `accessToken()`, `refresh()` or `signOut()` there would wait for itself. A background isolate (push, later) must
+  not refresh on its own: it would race the app's refresh.
+- The session is restored once per app start (`ItsNearbyApp.initState`). With the API unreachable the app shows the
+  guest view and keeps the token; it tries again on the next start, not on resume.
+- The sign-in screen's back button is ignored while a request is in flight, so a sign-in can't be left half done.
+  If the code worked but saving the consents failed, leaving or "Change number" signs that session out (Android
+  differs from the web here, which keeps the session; ID-02.0).
+- `ensureSignedIn(context, ref)` (`features/account/sign_in_screen.dart`) is ADR-12's return-to-action: ST-041's Call
+  and Directions await it and go on only when it is true.
+- Every answer is read through `SessionNotifier._read`: a success body of another shape (a proxy's web page, a field
+  missing or of another type, a time that doesn't parse) becomes `ApiProblem(status, 'unknown')`. New calls must
+  use it too; a cast of `response.data` would throw a `TypeError`, which `on Exception` handlers don't catch, and
+  the app would stay on "checking the session" (architect review, ST-014). A field it can't read is also reported
+  with the request path, never the body (it can hold tokens; a `FormatException` is reported without its source).
+  A body that isn't a JSON object is not reported (nearly always a proxy's page or an empty body). `_unexpected`
+  keeps `answer.statusCode!` with a comment rather than the review's `?? …`: Dio always sets the status, and a `??`
+  would be a branch no test can reach.
+- `reportError` never throws (a reporter that fails prints only its error type), so reporting from inside error
+  handling or the session lock can't undo that handling or leave the app stuck.
+- The stored token is deleted before the guest view shows. When the Keystore refuses, the session stays shown and
+  `signOut()` throws: "Sign out" shows the generic message and stays, and the sign-in screen's sign-out on leaving
+  is reported.
+- `reportError(error, stack, context)` (`lib/core/error_reporting.dart`) is for errors the app handles but the team
+  should see: an answer field it can't read, and a Keystore that refuses at start, in sign-in or in sign-out (the
+  API's own failures are not reported; the API has telemetry). It goes to `FlutterError.onError`, where crash
+  reporting will hook in. In a `testWidgets` test a reported error fails the test unless the test takes it
+  (`tester.takeException()`); in a plain `test` use `collectReportedErrors()` (`test/support/test_app.dart`).
+
 ## 5. Open items by story
 
 Remove a story's section once its items are done.
 
-### ST-021 location backend (branch `st-021-location`, in progress)
+### ST-014 Android sign-in (branch `st-014-android-sign-in`, in progress)
+
+- Developer: try it on an emulator against the compose API
+  (`flutter run --dart-define=API_BASE_URL=http://10.0.2.2:5080`, code from `/dev/otp-inbox`) before the tester
+  does; the emulator job in CI has no API.
+- security-privacy, with the DEC-009 sign-off:
+  - Sign-out with the API unreachable only forgets the session on the phone; the refresh token stays valid on the
+    server until it expires (same as the web).
+  - iOS keeps Keychain items after an uninstall, so a reinstall restores the previous session. When iOS ships
+    (R1), clear the session on the first start after an install.
+  - Android auto-backup copies the plugin's encrypted preferences but never the Keystore key, so a restored backup
+    can't be read; the plugin resets it (`resetOnError`) and the user signs in again. If that is not wanted, exclude
+    the preferences in backup rules rather than turning backup off.
+  - The per-install `X-Device-Id` (random, in secure storage) belongs in the Privacy Notice with the web's (ST-080).
+  - A refresh whose answer is lost after the API rotated the token (Dio's 10 s receive timeout, a dropped
+    connection) makes the next refresh a replay, which revokes the family: the web's open question about a reuse
+    grace period applies here too.
+  - The same happens when the Keystore refuses to store the rotated token: the old one stays stored and the next
+    start replays it. That fails safe (the user signs in again), but list it.
+  - A sign-out the Keystore refuses leaves the refresh token on the phone. The API revoked it first when reachable;
+    with both the API and the Keystore failing, the session stays live until the user tries again. Accept that
+    leftover risk with the web's offline sign-out (ST-013).
+- Crash reporting has no requirement, ADR or backlog item yet, so `reportError` reaches only the device log
+  (logcat) and nobody sees it. Choosing a reporter (for example self-hosted Sentry or Firebase Crashlytics) needs
+  an ADR and a security-privacy review (device data to a third party, DPDP); the owner to approve a backlog item
+  (with ST-086 or the observability work). When it ships: report a route template, not the concrete path (it holds
+  the challenge id), also in `reportError`'s fallback print to logcat when the reporter fails; decide where a
+  reporter's asynchronous failures go (they reach `PlatformDispatcher.onError`, not the caller); and
+  security-privacy to check that flutter_secure_storage's `PlatformException` message and
+  details never carry stored values.
+- security-privacy may want the route template sooner: `_read`'s report context is the full request path, with the
+  challenge id, and the fallback print sends it to logcat if a reporter ever fails.
+- Review nit not taken (optional, 2026-12-06): two tests in `sign_in_flow_test.dart` write out the same tear-down
+  (dispose the flow, then `pumpEventQueue()` for the sign-out `dispose()` starts); a `closeAfterTest(flow)` helper
+  would say why once.
+- Consent gap, before ST-041's first signed-in endpoint: a `SignedInSession` can lack the ID-02.0 consents (the app
+  killed between the code and the consents, or the sign-out on leaving refused by the Keystore). It comes back at
+  the next start, and `ensureSignedIn` returns true for it. `restore()` or `ensureSignedIn` should check
+  `GET /v1/me/consents` and reopen the consent step when some are missing (DEC-006).
+- Device clock skew, before the first signed-in endpoint (ST-041): `_isFresh` compares the API's
+  `accessExpiresAt` with the phone's clock. A clock more than about 14.5 min fast rotates the refresh token on every
+  `accessToken()` call; a slow one sends expired tokens. Base the expiry on the local time the answer arrived (or
+  the response `Date`), and on a 401 from a signed-in endpoint refresh once and retry. Until then a session revoked
+  elsewhere (logout on all devices) still looks signed in on the phone until its access token expires.
+- Product owner with ux-localization: Android signs out a half-finished sign-in (code worked, consents not saved)
+  when the user leaves; the web keeps it. Record the decision under ID-02.0/DEC-006 and align the other client.
+- Same as the web, for ST-086 with ux-localization: a 4th resend gets 422 `invalid_state_transition`, which marks a
+  still-valid code as spent, says "Code expired" and turns Verify off; a 503 `dependency_unavailable` with
+  Retry-After (the DEC-005 pause) holds nothing.
+- As signed-in endpoints arrive, move the sign-in and consent calls out of `session.dart`, so it keeps only the
+  session and its tokens (CS-10; 335 lines now).
+- ux-localization: review the Android copy (the web's keys; "{n} attempts left" is one ICU plural message), the
+  always-visible "+91", and the draft Kannada (NFR-11, ST-106). The number box ignores an 11th typed digit, where
+  the web drops the first; align the web if that is preferred.
+- The `otp_requested/verified/failed` analytics events wait for the analytics pipeline (as on the web).
+- Android fills the code through the keyboard's one-time-code autofill only. Reading the SMS (SMS Retriever) needs a
+  new package (owner approval) and the app hash in the DLT template.
+- SCR-MC-15 Account screen is later; until then the home app bar has Sign in / Sign out.
+
+### ST-021 location backend (PR #25, merged 2026-12-06; in test)
 
 - Product owner to confirm DEC-014: the 10 km region, the cleaning rules, the area rule, the ranking, and the
   additive API fields (`area`, `lang`, `isInServiceRegion`) and the new `GET /v1/geocode/approximate-area`.
@@ -313,9 +427,9 @@ Remove a story's section once its items are done.
   the job's retry and the daily schedule cover failures meanwhile.
 - No locality has a polygon (OSM's place areas are few and rough), so reverse geocoding answers with the nearest
   centroid; the polygon-first path is tested with a temporary row. Admin locality management (LOC-01.5) is later.
-- **Product owner, open:** DB-IP Lite is city-level, so nearly every Bengaluru visitor's approximate area is the
-  suburb nearest the city point, Richmond Town. Keep "Approximate area: Richmond Town", or show the LOC-01.3
-  banner when the IP answer is only city-level? (DEC-014 follow-ups.) ST-024 needs the answer.
+- Owner decided (2026-12-06, DEC-014): DB-IP Lite is city-level, so nearly every Bengaluru visitor's approximate
+  area is Richmond Town, the suburb nearest the city point. Keep it, and let the visitor change it from the chip
+  (ST-024); no LOC-01.3 banner for a city-level answer.
 - security-privacy: sign off LOC-01.7 (the IP and its point are neither stored nor logged); check that edge and
   load-balancer access logs don't keep reverse geocoding's `lat`/`lon` query string (LOC-01.4); add ODbL (OSM)
   and CC BY 4.0 (DB-IP) to 05 §1.

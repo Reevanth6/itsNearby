@@ -1,46 +1,67 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/app_mode.dart';
+import 'package:itsnearby/core/session.dart';
+
+import '../support/identity_api.dart';
+import '../support/test_app.dart';
 
 void main() {
+  late FakeIdentityApi api;
   late ProviderContainer container;
 
   setUp(() {
-    container = ProviderContainer();
+    api = FakeIdentityApi(DateTime.now);
+    container = testContainer(api.adapter);
     addTearDown(container.dispose);
   });
+
+  Future<void> signIn({required bool hasProviderAccess}) async {
+    api.hasProviderAccess = hasProviderAccess;
+    await container.read(sessionProvider.notifier).verifyCode('challenge-1', '123456');
+  }
 
   test('app starts in customer mode without provider access (ARC-07.7)', () {
     expect(container.read(appModeProvider), AppMode.customer);
     expect(container.read(hasProviderAccessProvider), isFalse);
   });
 
-  test('provider mode cannot be opened without a provider role', () {
+  test('provider access comes from the signed-in user (API-10.7 hasProviderAccess)', () async {
+    await signIn(hasProviderAccess: true);
+    expect(container.read(hasProviderAccessProvider), isTrue);
+
+    await signIn(hasProviderAccess: false);
+    expect(container.read(hasProviderAccessProvider), isFalse);
+  });
+
+  test('provider mode cannot be opened without a provider role', () async {
+    await signIn(hasProviderAccess: false);
+
     container.read(appModeProvider.notifier).switchToProvider();
 
     expect(container.read(appModeProvider), AppMode.customer);
   });
 
-  test('losing the provider role returns the app to customer mode', () {
-    container.read(hasProviderAccessProvider.notifier).setHasProviderAccess(true);
+  test('signing out returns the app to customer mode', () async {
+    await signIn(hasProviderAccess: true);
     container.read(appModeProvider.notifier).switchToProvider();
 
-    container.read(hasProviderAccessProvider.notifier).setHasProviderAccess(false);
+    await container.read(sessionProvider.notifier).signOut();
 
     expect(container.read(appModeProvider), AppMode.customer);
   });
 
-  test('keeping the provider role keeps provider mode', () {
-    container.read(hasProviderAccessProvider.notifier).setHasProviderAccess(true);
+  test('keeping the provider role keeps provider mode', () async {
+    await signIn(hasProviderAccess: true);
     container.read(appModeProvider.notifier).switchToProvider();
 
-    container.read(hasProviderAccessProvider.notifier).setHasProviderAccess(true);
+    await container.read(sessionProvider.notifier).refresh();
 
     expect(container.read(appModeProvider), AppMode.provider);
   });
 
-  test('a provider can switch to provider mode and back', () {
-    container.read(hasProviderAccessProvider.notifier).setHasProviderAccess(true);
+  test('a provider can switch to provider mode and back', () async {
+    await signIn(hasProviderAccess: true);
 
     container.read(appModeProvider.notifier).switchToProvider();
     expect(container.read(appModeProvider), AppMode.provider);

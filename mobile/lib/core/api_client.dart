@@ -7,6 +7,13 @@ const developmentApiBaseUrl = 'http://10.0.2.2:5080';
 /// API base URL, set at build time with `--dart-define=API_BASE_URL=...`.
 const apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: developmentApiBaseUrl);
 
+/// Local-development web site (`pnpm dev`), reached from the Android emulator through 10.0.2.2.
+const developmentWebBaseUrl = 'http://10.0.2.2:3000';
+
+/// Web site base URL, for the pages the app opens in the browser (the legal texts, LEG-04), set at
+/// build time with `--dart-define=WEB_BASE_URL=...`.
+const webBaseUrl = String.fromEnvironment('WEB_BASE_URL', defaultValue: developmentWebBaseUrl);
+
 const _connectTimeout = Duration(seconds: 5);
 const _receiveTimeout = Duration(seconds: 10);
 
@@ -14,11 +21,19 @@ const _maxAutomaticRetries = 2;
 const _retryBackoffStep = Duration(seconds: 1);
 const _serverErrorStatus = 500;
 
-/// Release builds must call an HTTPS API; otherwise they would silently call a developer machine
-/// or send traffic in clear text (architect review ST-005, CS-17, NFR-08 TLS everywhere).
-void ensureReleaseConfiguration({required bool isReleaseBuild, String baseUrl = apiBaseUrl}) {
-  if (isReleaseBuild && Uri.tryParse(baseUrl)?.scheme != 'https') {
-    throw StateError('Release build needs --dart-define=API_BASE_URL=https://... (got "$baseUrl")');
+/// Release builds must use an HTTPS API and web site; otherwise they would silently call a
+/// developer machine or send traffic in clear text (architect review ST-005, CS-17, NFR-08 TLS
+/// everywhere).
+void ensureReleaseConfiguration({
+  required bool isReleaseBuild,
+  String apiUrl = apiBaseUrl,
+  String webUrl = webBaseUrl,
+}) {
+  if (!isReleaseBuild) return;
+  for (final (name, url) in [('API_BASE_URL', apiUrl), ('WEB_BASE_URL', webUrl)]) {
+    if (Uri.tryParse(url)?.scheme != 'https') {
+      throw StateError('Release build needs --dart-define=$name=https://... (got "$url")');
+    }
   }
 }
 

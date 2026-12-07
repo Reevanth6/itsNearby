@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
@@ -6,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/api_client.dart';
 import 'core/app_mode.dart';
+import 'core/session.dart';
 import 'features/customer/customer_home_screen.dart';
 import 'features/provider/provider_home_screen.dart';
 import 'l10n/generated/app_localizations.dart';
@@ -23,20 +26,33 @@ Widget itsNearbyRoot({required bool isReleaseBuild}) {
   return const ProviderScope(retry: appRetryPolicy, child: ItsNearbyApp());
 }
 
-class ItsNearbyApp extends ConsumerWidget {
+class ItsNearbyApp extends ConsumerStatefulWidget {
   const ItsNearbyApp({super.key, this.locale});
 
   /// Forces a language (tests, later the in-app language setting). Null follows the device.
   final Locale? locale;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ItsNearbyApp> createState() => _ItsNearbyAppState();
+}
+
+class _ItsNearbyAppState extends ConsumerState<ItsNearbyApp> {
+  @override
+  void initState() {
+    super.initState();
+    // ID-02: a returning user is signed in again from the stored session (ST-014).
+    // Failures end in the guest view (restore()).
+    unawaited(ref.read(sessionProvider.notifier).restore());
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final mode = ref.watch(appModeProvider);
     return MaterialApp(
       onGenerateTitle: (context) => AppLocalizations.of(context).appName,
       theme: ThemeData(colorSchemeSeed: brandSeedColor),
       darkTheme: ThemeData(colorSchemeSeed: brandSeedColor, brightness: Brightness.dark),
-      locale: locale,
+      locale: widget.locale,
       supportedLocales: AppLocalizations.supportedLocales,
       // Material and Cupertino delegates come from the standalone packages (Flutter 3.47+ split).
       localizationsDelegates: const [

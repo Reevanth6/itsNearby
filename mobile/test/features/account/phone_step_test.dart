@@ -1,0 +1,138 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:itsnearby/core/session.dart';
+import 'package:itsnearby/features/customer/customer_home_screen.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../support/sign_in_steps.dart';
+
+void main() {
+  group('step 1: phone and consents (SCR-MC-18)', () {
+    testWidgets('shows +91, the Terms and Privacy consent with its links, and 18 or older', (
+      tester,
+    ) async {
+      await openSignIn(tester);
+
+      expect(find.widgetWithText(AppBar, 'Sign in'), findsOneWidget);
+      expect(find.text("We'll send a 6-digit code to your mobile number."), findsOneWidget);
+      expect(find.text('+91'), findsOneWidget);
+      expect(find.text('I accept the Terms of Use and the Privacy Notice'), findsOneWidget);
+      expect(find.widgetWithText(TextButton, 'Terms of Use'), findsOneWidget);
+      expect(find.widgetWithText(TextButton, 'Privacy Notice'), findsOneWidget);
+      expect(find.text('I am 18 or older'), findsOneWidget);
+      final mobileField = tester.widget<TextField>(find.byType(TextField));
+      expect(mobileField.keyboardType, TextInputType.phone);
+      expect(mobileField.autofillHints, [AutofillHints.telephoneNumberNational]);
+    });
+
+    testWidgets('a number that is not a 10-digit Indian mobile is refused before any request', (
+      tester,
+    ) async {
+      final (:api, container: _) = await openSignIn(tester);
+
+      await fillPhoneStep(tester, mobile: '5999900001');
+      await sendCode(tester);
+
+      expect(
+        find.text('Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9.'),
+        findsOneWidget,
+      );
+      expect(api.requestsTo('/v1/auth/otp/challenges'), isEmpty);
+    });
+
+    testWidgets('the Terms and Privacy Notice must be accepted first (LEG-04)', (tester) async {
+      final (:api, container: _) = await openSignIn(tester);
+
+      await fillPhoneStep(tester, acceptsLegal: false);
+      await sendCode(tester);
+
+      expect(
+        find.text('Accept the Terms of Use and the Privacy Notice to continue.'),
+        findsOneWidget,
+      );
+      expect(tester.widget<CheckboxListTile>(find.byType(CheckboxListTile).first).isError, isTrue);
+      expect(api.requestsTo('/v1/auth/otp/challenges'), isEmpty);
+    });
+
+    testWidgets('under 18 stays a guest; Continue browsing goes back (LEG-02)', (tester) async {
+      final (:api, :container) = await openSignIn(tester);
+
+      await fillPhoneStep(tester, isAdult: false);
+      await sendCode(tester);
+
+      expect(
+        find.text(
+          'You need to be 18 or older to create an account. You can still search and browse.',
+        ),
+        findsOneWidget,
+      );
+      expect(api.requestsTo('/v1/auth/otp/challenges'), isEmpty);
+
+      await tester.tap(find.widgetWithText(TextButton, 'Continue browsing'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomerHomeScreen), findsOneWidget);
+      expect(container.read(sessionProvider), isA<GuestSession>());
+    });
+
+    testWidgets('confirming the age afterwards hides the under-18 notice and sends the code', (
+      tester,
+    ) async {
+      await openSignIn(tester);
+      await fillPhoneStep(tester, isAdult: false);
+      await sendCode(tester);
+
+      await tester.tap(find.byType(CheckboxListTile).last);
+      await sendCode(tester);
+
+      expect(find.textContaining('You need to be 18'), findsNothing);
+      expect(find.text('We sent a code to +91XXXXXX0001.'), findsOneWidget);
+    });
+
+    testWidgets('unticking a box takes the consent back', (tester) async {
+      final (:api, container: _) = await openSignIn(tester);
+      await fillPhoneStep(tester);
+
+      await tester.tap(find.byType(CheckboxListTile).first);
+      await sendCode(tester);
+
+      expect(
+        find.text('Accept the Terms of Use and the Privacy Notice to continue.'),
+        findsOneWidget,
+      );
+      expect(api.requestsTo('/v1/auth/otp/challenges'), isEmpty);
+    });
+
+    testWidgets('Terms and Privacy open the current versions in the browser (LEG-04)', (
+      tester,
+    ) async {
+      final launched = <String>[];
+      var canOpen = true;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('plugins.flutter.io/url_launcher'),
+        (call) async {
+          launched.add((call.arguments as Map<Object?, Object?>)['url']! as String);
+          return canOpen;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/url_launcher'),
+          null,
+        ),
+      );
+      await openSignIn(tester, locale: const Locale('kn'));
+
+      await tester.tap(find.widgetWithText(TextButton, 'ಬಳಕೆಯ ನಿಯಮಗಳು'));
+      await tester.pumpAndSettle();
+      canOpen = false;
+      await tester.tap(find.widgetWithText(TextButton, 'ಗೌಪ್ಯತಾ ಸೂಚನೆ'));
+      await tester.pumpAndSettle();
+
+      expect(launched, [
+        'http://10.0.2.2:3000/kn/legal/terms',
+        'http://10.0.2.2:3000/kn/legal/privacy',
+      ]);
+      expect(find.text('ಏನೋ ತಪ್ಪಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.'), findsOneWidget, reason: 'no browser');
+    });
+  });
+}
