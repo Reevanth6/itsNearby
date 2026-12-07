@@ -16,6 +16,9 @@ const _koramangala = {
   'area': null,
 };
 
+/// The fake API answering the approximate-area lookup with [answer].
+FakeHttpAdapter _answering(FutureOr<Object?> answer) => FakeHttpAdapter()..approximateArea = answer;
+
 const _vinayakaLayout = {
   'id': 'loc-2',
   'name': 'Vinayaka Layout',
@@ -110,9 +113,10 @@ void main() {
     }
 
     test('is the nearest suburb or town, in the app language, with the credit', () async {
-      final adapter = FakeHttpAdapter(
-        body: {'locality': _koramangala, 'attribution': 'IP Geolocation by DB-IP'},
-      );
+      final adapter = _answering({
+        'locality': _koramangala,
+        'attribution': 'IP Geolocation by DB-IP',
+      });
 
       final area = await approximateArea(adapter, language: 'kn');
 
@@ -124,14 +128,13 @@ void main() {
     });
 
     test('has no credit when the API gives none (its development fake)', () async {
-      final adapter = FakeHttpAdapter(body: {'locality': _koramangala, 'attribution': null});
+      final adapter = _answering({'locality': _koramangala, 'attribution': null});
 
       expect((await approximateArea(adapter))!.attribution, isNull);
     });
 
     for (final (what, adapter) in [
-      ('an IP outside Bengaluru or unknown', FakeHttpAdapter(body: {'locality': null})),
-      ('an empty answer', FakeHttpAdapter(respond: (_) => const FakeResponse(204))),
+      ('an IP outside Bengaluru or unknown', _answering({'locality': null, 'attribution': null})),
       ('a failed lookup', FakeHttpAdapter(statusCode: 503)),
     ]) {
       test('is nothing for $what, reporting nothing', () async {
@@ -142,22 +145,30 @@ void main() {
       });
     }
 
-    for (final (what, locality) in <(String, Object?)>[
-      ('a locality with no centroid', {'id': 'loc-1', 'name': 'Koramangala', 'centroid': null}),
-      ('a locality that is not an object', 'Koramangala'),
+    for (final (what, answer) in <(String, Object?)>[
+      (
+        'a locality with no centroid',
+        {
+          'locality': {'id': 'loc-1', 'name': 'Koramangala', 'centroid': null},
+          'attribution': null,
+        },
+      ),
+      ('a locality that is not an object', {'locality': 'Koramangala', 'attribution': null}),
+      ('an answer with no locality', {'attribution': null}),
+      ('an attribution that is not text', {'locality': _koramangala, 'attribution': 7}),
+      ('an empty answer', const FakeResponse(204)),
     ]) {
       test('reports $what, and is nothing (CS-17)', () async {
         final reported = collectReportedErrors();
-        final adapter = FakeHttpAdapter(body: {'locality': locality, 'attribution': null});
 
-        expect(await approximateArea(adapter), isNull);
+        expect(await approximateArea(_answering(answer)), isNull);
         expect(reported.single.exception, isFormatException);
       });
     }
 
     test('cancels the lookup once nothing waits for it (CS-41)', () async {
       final answer = Completer<Object?>();
-      final adapter = FakeHttpAdapter(respond: (_) => answer.future);
+      final adapter = _answering(answer.future);
       final container = testContainer(adapter);
       addTearDown(container.dispose);
 

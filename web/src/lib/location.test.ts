@@ -54,6 +54,21 @@ describe("origin precedence (LOC-01.9)", () => {
     expect(location.needsApproximateArea({ ...nothingStored, lastUsed: koramangala })).toBe(false);
   });
 
+  it("asks for the approximate area exactly when the precedence would use it (LOC-01.9)", () => {
+    const states: location.StoredLocation[] = [
+      nothingStored,
+      { ...nothingStored, savedPlaces: [home, gym] },
+      { ...nothingStored, lastUsed: koramangala },
+      { ...nothingStored, lastUsed: koramangala, isChosenThisVisit: true },
+      { ...nothingStored, lastUsed: fix(30) },
+    ];
+
+    for (const stored of states) {
+      const usesIt = location.activeOrigin(stored, richmondTown, NOW).kind === "APPROXIMATE";
+      expect(location.needsApproximateArea(stored), JSON.stringify(stored)).toBe(usesIt);
+    }
+  });
+
   it("has no origin when nothing is known: there is no default (owner, DEC-016)", () => {
     expect(location.activeOrigin(nothingStored, null, NOW)).toEqual({ kind: "NONE" });
   });

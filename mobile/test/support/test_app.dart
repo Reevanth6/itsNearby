@@ -40,6 +40,10 @@ class FakeHttpAdapter implements HttpClientAdapter {
   FutureOr<Object?> Function(RequestOptions request)? respond;
   final List<RequestOptions> requests = [];
 
+  /// The answer to the location chip's approximate-area lookup (LOC-01.7), which every home makes
+  /// while nothing is chosen: an IP whose area isn't known, unless a test says otherwise.
+  FutureOr<Object?> approximateArea = const {'locality': null, 'attribution': null};
+
   @override
   Future<ResponseBody> fetch(
     RequestOptions options,
@@ -47,7 +51,9 @@ class FakeHttpAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     requests.add(options);
-    final answer = await respond?.call(options) ?? body;
+    final answer = options.path == '/v1/geocode/approximate-area'
+        ? await approximateArea
+        : await respond?.call(options) ?? body;
     if (answer is FakeResponse) return _responseOf(answer);
     return ResponseBody.fromString(
       jsonEncode(answer),

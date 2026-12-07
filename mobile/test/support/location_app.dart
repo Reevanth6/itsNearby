@@ -93,10 +93,6 @@ class LocationApp {
   /// API-20.8's answer, as [localities].
   FutureOr<Object?> reverse = {'localityId': 'loc-1', 'isInServiceRegion': true};
 
-  /// The approximate area from the IP (LOC-01.7), as [localities]; [open] takes it, as the chip
-  /// asks at once.
-  FutureOr<Object?> approximate;
-
   /// The home, with [kept] as what an earlier start left; [heldRead] holds the reading back. The
   /// IP's [approximate] area is unknown unless given, so the chip asks for an area (DEC-016).
   static Future<LocationApp> open(
@@ -108,9 +104,15 @@ class LocationApp {
   }) async {
     final store = FakeLocationStore(kept: kept)..heldRead = heldRead;
     late final LocationApp app;
-    final adapter = FakeHttpAdapter(respond: (request) => app._answer(request));
-    app = LocationApp._(tester, adapter, store, useFakeGeolocator(), lookupAppLocalizations(locale))
-      ..approximate = approximate;
+    final adapter = FakeHttpAdapter(respond: (request) => app._answer(request))
+      ..approximateArea = approximate;
+    app = LocationApp._(
+      tester,
+      adapter,
+      store,
+      useFakeGeolocator(),
+      lookupAppLocalizations(locale),
+    );
     final container = testContainer(adapter, locationStore: store, clock: () => locationNow);
     addTearDown(container.dispose);
     await pumpApp(tester, container, locale: locale);
@@ -120,7 +122,6 @@ class LocationApp {
   FutureOr<Object?> _answer(RequestOptions request) => switch (request.path) {
     '/v1/localities' => localities,
     '/v1/geocode/reverse' => reverse,
-    '/v1/geocode/approximate-area' => approximate,
     _ => const {'items': <Object>[]},
   };
 

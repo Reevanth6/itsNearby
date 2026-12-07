@@ -118,6 +118,21 @@ void main() {
       expect(needsApproximateArea(_stored(_koramangala)), isFalse);
     });
 
+    test('asks for the IP area exactly when the precedence would use it (LOC-01.9)', () {
+      for (final stored in [
+        StoredLocation.nothing,
+        _stored(null).copyWithPlaces([_home]),
+        _stored(_koramangala),
+        _stored(_koramangala, isChosenThisSession: true),
+        _stored(_fix(hoursAgo: 30)),
+        _stored(_gym.toChoice(chosenAt: _now)),
+      ]) {
+        final usesIt = activeOrigin(stored, _richmondTown, _now) is ApproximateOrigin;
+
+        expect(needsApproximateArea(stored), usesIt, reason: stored.encode());
+      }
+    });
+
     test('has no origin when nothing is known: there is no default (owner, DEC-016)', () {
       expect(activeOrigin(StoredLocation.nothing, null, _now), isA<NoOrigin>());
     });
