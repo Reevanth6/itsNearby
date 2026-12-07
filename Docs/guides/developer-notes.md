@@ -496,7 +496,12 @@ Remove a story's section once its items are done.
   and TalkBack reading the chip.
 - iOS, when it is built: add `NSLocationWhenInUseUsageDescription` (EN and KN) to `ios/Runner/Info.plist`, which
   lacks it (without it `requestPermission` fails and the user sees "Couldn't get location"), and pass
-  `AppleSettings` instead of `AndroidSettings` in `device_location.dart`.
+  `AppleSettings` instead of `AndroidSettings` in `device_location.dart`. Extend the CI location guard to iOS
+  then: no `location` in `UIBackgroundModes`, no `NSLocationAlways*` strings, and
+  `allowBackgroundLocationUpdates: false` (D029, UX-INV-12).
+- The CI guard (`getPositionStream` / `ForegroundNotificationConfig` under `mobile/lib`) doesn't see plugins: when
+  a dependency that uses location is added, check it can't start its own foreground location service on
+  Android 7–8.1 (D029).
 - ux-localization (Android): "Choose your area" (the picker's title) and "set your area" have the same draft
   Kannada text. security-privacy: the app asks for `ACCESS_FINE_LOCATION` though it keeps only about 100 m
   (Android 12+ lets the user give approximate only); location kept in the Keystore.

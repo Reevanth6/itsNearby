@@ -31,8 +31,8 @@ void main() {
       final settings = geolocator.lastSettings! as AndroidSettings;
       expect(settings.accuracy, LocationAccuracy.medium);
       expect(settings.timeLimit, fixTimeLimit);
-      // D029: Android 7–8.1 start a foreground service with no permission, so the fix must never
-      // ask for a foreground notification.
+      // D029: Android 7–8.1 let an app start a foreground service without a permission, so the
+      // fix must never ask for a foreground notification.
       expect(settings.foregroundNotificationConfig, isNull);
     },
   );
