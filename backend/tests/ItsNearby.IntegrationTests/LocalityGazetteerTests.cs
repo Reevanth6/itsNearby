@@ -156,7 +156,8 @@ public sealed class LocalityGazetteerTests(PostgresFixture database)
         var failures = kinds.Select(LoadFailureOf).OfType<string>().ToList();
 
         Assert.NotEmpty(kinds);
-        Assert.Empty(failures);
+        // A message, not Assert.Empty: xUnit prints a message whole but cuts each listed item to 50 characters.
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
     }
 
     [Fact]
@@ -178,8 +179,8 @@ public sealed class LocalityGazetteerTests(PostgresFixture database)
     }
 
     /// <summary>
-    /// One index per kind, so a failure lists every kind that fails, each with its reason. The kind comes first:
-    /// xUnit shortens long strings in its failure output.
+    /// One index per kind, so a failure lists every kind that fails, each with its reason. The kind is named first
+    /// because not every load error names it.
     /// </summary>
     private static string? LoadFailureOf(string kind) => Record.Exception(() => new LocalityIndex(
             [new LocalityRow { Id = Guid.NewGuid(), NameEn = kind, Kind = kind }], misspellingThreshold: 0.3))
