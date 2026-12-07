@@ -2,8 +2,71 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
-## DEC-015 "Use Bengaluru centre" is for this visit only; a saved place's name is 1–40 characters   (2026-12-07)
+## DEC-017 Data placement as the product grows: one database partitioned by search region, never a database per district or state   (2026-12-07)
+Status: APPROVED (architect; the owner delegated the call on 2026-12-07)
+Question: Owner: store data district-wise so the database doesn't grow big, possibly with several databases by
+region, district or state.
+Options:
+| | A. A database per district (or state) | B. One database; big tables partitioned by search region (ADR-14) |
+|---|---|---|
+| Searches near a border | A 50 km radius (LOC-03) from Whitefield reaches Hoskote, which is in another district (Bengaluru Rural): query two databases and merge the ranking | One region (`BLR`) covers the metro; a search reads one partition |
+| Accounts, businesses | National: copied to every database or looked up across them; a business with branches in two districts spans databases | One row each; branches tagged with `region_code` |
+| Atomicity | A change, its outbox event and its audit row in one transaction (ARC-04, ARC-05, CS-47) breaks when a write touches two districts | Unchanged |
+| Operations and cost | Karnataka alone has 31 districts: each database to migrate, back up, restore-drill, monitor and pay for (ADR-10) | One |
+| Growth | Small databases, but the costs above at every step | List partitions per region keep each search index small (07 SD-7); monthly partitions with retention keep events bounded (ADR-02); replicas, then OpenSearch per city (ADR-05, ADR-14 stage 4) |
+Decision:
+1. **One Postgres primary** (ADR-04), with read replicas at ADR-14's stage-2 triggers. No database per district,
+   state or city, and never a second write primary (ADR-14 §14.4).
+2. **The unit of data placement is the search region** (`region_code`, e.g. `BLR`): an area drawn for search, which
+   may cover several districts (`BLR` takes in Bengaluru Urban and the edge of Bengaluru Rural, e.g. Hoskote).
+   States and districts are for people choosing where they are (the later picker, ST-501). Each district maps to
+   exactly one search region, and choosing a district sets the region.
+3. **What grows, and how it stays small:**
+   - `search.search_documents`: list-partitioned by `region_code` when a second region launches (07 SD-7, ADR-14
+     stage 3). A search reads only its region.
+   - `search_events`, `analytics_events`, `outbox_events`, `notification_deliveries`, `audit_events`: monthly
+     partitions from day one (ADR-02); old months are dropped by retention (raw events 90 days), not deleted row by
+     row.
+   - Users, businesses, branches and offers: national tables (ADR-14 §14.1), small next to search and events.
+   - Localities and boundaries: rows per region (08 §1); adding a region needs no code.
+4. **Separate databases only on a measured trigger:** ADR-14 stage 5 (a second cloud region). Even then they split
+   by groups of search regions, and accounts stay on one primary.
+Rationale / citations: ADR-02 (scale without a rewrite; partition-ready tables), ADR-04, ADR-05, ADR-14 §14.1–14.4,
+07 SD-7, LOC-03, ARC-04, ARC-05, CS-47.
+Consequences: + one schema to migrate and back up; joins and transactions stay local; a search's cost grows with
+its region, not with India. − all writes go to one primary (writes are a small share of traffic; replicas take the
+reads); every branch and search document must carry `region_code` from now on (07 SD-7 defaults it to `BLR`).
+Affects: nothing to change now. ST-030 keeps `region_code`; ST-501 maps districts to regions.
+Revisit when: an ADR-14 stage-2 or stage-4 trigger is reached, or one region's `search_documents` passes about
+2 crore rows (ADR-05).
+
+## DEC-016 No default location; the IP area is one automatic way to set it, on the web and the phone   (2026-12-07)
 Status: APPROVED (by owner)
+Question: The owner reviewed how the search origin is set after ST-024: the Bengaluru-centre default (LOC-01.3), the
+IP approximate area on the web only (LOC-01.7), and the precedence (LOC-01.9).
+Decision:
+1. **No default origin.** "Use Bengaluru centre", the centre default and the banner "Showing results around
+   Bengaluru — set your area" go (this supersedes DEC-015 §1, LOC-01.3's default, SCR-MC-02's "Skip – use Bengaluru
+   centre" and 01's "default city centre banner"). With no origin the chip says "Choose your area", and a search
+   asks for an area (the picker) before it shows results. Discovery is still never blocked by a refused permission:
+   the area search and saved places need none (LOC-01.3).
+2. **The IP approximate area is one way the origin is set, on the web and on the phone** (LOC-01.7 amended: the
+   phone uses it too). It applies only while the user has chosen nothing (no choice this visit, no last used, no
+   default saved place); any choice overrides it (LOC-01.9's order is unchanged). As before, the server looks the
+   IP up per request in an offline database; it is never stored or linked to a user; the chip says "Approximate
+   area: {locality} · Change" with the DB-IP credit. Outside Bengaluru or unknown: no origin (1).
+3. **A state → district region picker** is approved as a later backlog item (ST-501), built when a second region is
+   planned (ADR-14 §14.6); data placement per DEC-017.
+Rationale / citations: owner decision, 2026-12-07. LOC-01.3, LOC-01.7, LOC-01.9, SCR-MC-02, ADR-14.
+Affects: ST-024 (PR #27): web and Android drop the centre; the chip's "Choose your area"; Android's approximate area.
+ST-035 and ST-036: with no origin, results ask for an area first; what crawlers see on the server-rendered search
+and category pages (they have no location) is for the product owner at ST-035. ReqSec/01 LOC-01.3, LOC-01.7 and the
+"No permission" row, ReqSec/02 SCR-MC-02, ReqSec/00 and 01's OD-02 rows, ReqSec/03 `IIpGeolocator` ("web" hint).
+security-privacy: the phone's IP is now resolved the same way as the web's.
+Revisit when: the region picker (ST-501) is built.
+
+## DEC-015 "Use Bengaluru centre" is for this visit only; a saved place's name is 1–40 characters   (2026-12-07)
+Status: APPROVED (by owner). §1 SUPERSEDED by DEC-016 (no centre at all), 2026-12-07
 Question: (1) ST-024 kept a chosen "Use Bengaluru centre" as the last-used origin (LOC-01.8 keeps "the last origin
 the user explicitly chose"), so a web visitor who picked it never saw the approximate area (LOC-01.7) again on that
 browser, and with ST-035 would search from the centre rather than their IP area. Should it be remembered?
