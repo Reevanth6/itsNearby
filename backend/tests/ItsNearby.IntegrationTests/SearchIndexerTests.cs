@@ -279,8 +279,8 @@ public sealed class SearchIndexerTests(PostgresFixture database) : SearchIndexin
             JsonSerializer.Serialize(new TaxonomyChangedPayload(categoryIds, "ALIASES"), WebJson));
 
         var job = Assert.Single(await ReadQueuedSearchJobsAsync());
-        Assert.Equal((CategoryReindexJob.JobTypeName, "search-index", changeEvent.CorrelationId),
-            (job.Type, job.Queue, job.CorrelationId!.Value));
+        Assert.Equal((CategoryReindexJob.JobTypeName, "search-index", (Guid?)changeEvent.CorrelationId),
+            (job.Type, job.Queue, job.CorrelationId));
         var firstBatch = JsonSerializer.Deserialize<CategoryReindexPayload>(job.Payload, Jobs.PayloadJson)
             ?? throw new InvalidOperationException($"The reindex job has no payload: {job.Payload}");
         Assert.Equal(categoryIds, firstBatch.CategoryIds);

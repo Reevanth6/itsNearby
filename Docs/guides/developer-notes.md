@@ -284,6 +284,8 @@ A lower number means the API didn't apply the newest files; check that it found 
   (`INSERT … SELECT unnest(…)`) when consumers multiply.
 - Review nit not taken (ST-030): `JobRunner` takes 6 constructor parameters and `OutboxDispatcher` 5 (CS-13 says 4);
   both are built by DI or by `JobQueues`, and grouping them would only add a holder type.
+- Review nit not taken (ST-030): three identical `new JsonSerializerOptions(JsonSerializerDefaults.Web)` instances
+  (`Jobs.cs`, `Database.cs`, `SearchIndexer.cs`). When a fourth appears, share one instance from Contracts (CS-15).
 
 **The search indexer** (ST-030, 07 SD-1..7, DEC-018)
 - The consumer `search-indexer` runs on the `search-index` queue (4 runners per worker). For an event, every
