@@ -70,9 +70,27 @@ public sealed record AttributeRow
     public string? LabelKn { get; init; }
 }
 
+/// <summary>A gazetteer locality (LOC-01.5; migrations 0003, 0016): what locality search needs.</summary>
+public sealed record LocalityRow
+{
+    public Guid Id { get; init; }
+    public required string NameEn { get; init; }
+    public string? NameKn { get; init; }
+    public string[] Aliases { get; init; } = [];
+    public double Lat { get; init; }
+    public double Lon { get; init; }
+
+    /// <summary>The suburb or town it is in or near, which tells same-named localities apart (DEC-014).</summary>
+    public Guid? AreaId { get; init; }
+
+    public required string Kind { get; init; }
+    public bool IsPriorityNeighborhood { get; init; }
+}
+
 public sealed record TaxonomyRows(
     IReadOnlyList<CategoryRow> Categories,
     IReadOnlyList<AliasRow> Aliases,
     IReadOnlyList<ClusterRow> Clusters,
     IReadOnlyList<ProfileRow> Profiles,
-    IReadOnlyList<AttributeRow> Attributes);
+    IReadOnlyList<AttributeRow> Attributes,
+    IReadOnlyList<LocalityRow> Localities);

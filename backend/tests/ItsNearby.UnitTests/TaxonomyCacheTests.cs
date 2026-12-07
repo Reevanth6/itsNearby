@@ -183,7 +183,7 @@ public sealed class TaxonomyCacheTests
                 ReviewDimensions = [],
                 ArePromotionsAllowed = true
             };
-            return TaxonomySnapshot.Build(new TaxonomyRows([], [], [], [defaultProfile], []),
+            return TaxonomySnapshot.Build(new TaxonomyRows([], [], [], [defaultProfile], [], []),
                 misspellingThreshold: 0.3);
         }
     }

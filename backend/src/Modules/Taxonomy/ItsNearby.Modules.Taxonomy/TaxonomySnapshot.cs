@@ -7,8 +7,9 @@ public sealed record CategoryEntry(CategoryRow Row, IReadOnlyList<SearchableText
 }
 
 /// <summary>
-/// The whole taxonomy in memory (ARC-01.4, DEC-010). Only visible categories are reachable: a category is visible
-/// when it, every ancestor and its cluster are active. Immutable, so requests share it without locks.
+/// The whole taxonomy in memory (ARC-01.4, DEC-010), with the locality gazetteer for locality search (ST-024). Only
+/// visible categories are reachable: a category is visible when it, every ancestor and its cluster are active.
+/// Immutable, so requests share it without locks.
 /// </summary>
 public sealed class TaxonomySnapshot
 {
@@ -46,7 +47,11 @@ public sealed class TaxonomySnapshot
             ?? throw new InvalidOperationException("The taxonomy has no default behaviour profile (migration 0013)."));
         attributesByCategory = rows.Attributes.OrderBy(attribute => attribute.Key, StringComparer.Ordinal)
             .ToLookup(attribute => attribute.CategoryId);
+        Localities = new LocalityIndex(rows.Localities, misspellingThreshold);
     }
+
+    /// <summary>Locality search (API-20.7).</summary>
+    public LocalityIndex Localities { get; }
 
     public static TaxonomySnapshot Build(TaxonomyRows rows, double misspellingThreshold) =>
         new(rows, misspellingThreshold);

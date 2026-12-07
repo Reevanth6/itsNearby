@@ -9,8 +9,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace ItsNearby.Modules.Taxonomy;
 
 /// <summary>
-/// Guest taxonomy endpoints (API-20.6, API-20.7, DEC-010). Categories and clusters come from the in-memory snapshot;
-/// localities are queried each time. Every 200 carries <c>Cache-Control: public</c>, so browsers and the CDN reuse
+/// Guest taxonomy endpoints (API-20.6, API-20.7, DEC-010). Categories, clusters and localities come from the
+/// in-memory snapshot (ST-024 moved locality search there). Every 200 carries <c>Cache-Control: public</c>, so browsers and the CDN reuse
 /// it for the same time (ARC-01.4).
 /// </summary>
 public static class TaxonomyEndpoints
@@ -88,12 +88,13 @@ public static class TaxonomyEndpoints
 
     /// <summary>API-20.7: localities for manual location (LOC-01).</summary>
     private static async Task<IResult> ListLocalitiesAsync(string? q, string? lang, HttpContext context,
-        LocalityDirectory localities)
+        TaxonomyCache cache)
     {
         var query = q?.Trim() ?? "";
         if (query.Length > MaxQueryLength) return Problems.ToResult(context, TaxonomyErrors.QueryTooLong);
+        var taxonomy = await cache.GetAsync(context.RequestAborted);
         return Results.Ok(new ItemsResponse<LocalityItem>(
-            await localities.SearchAsync(query, Locale(lang), context.RequestAborted)));
+            taxonomy.Localities.Search(query, Locale(lang), MaxSearchResults)));
     }
 
     private static CategoryItem ItemOf(CategoryEntry category, TaxonomySnapshot taxonomy, string locale)
