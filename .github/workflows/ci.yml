@@ -151,10 +151,14 @@ jobs:
       # D029 on Android 7-8.1, where a foreground service needs no permission: the app takes one fix
       # and never asks for a position stream or a foreground notification (UX-INV-12, LOC-01.2).
       # grep exits 1 when nothing matches; 2 (no lib, bad pattern) must fail too.
-      - run: |
+      - name: No location stream or foreground notification (D029, UX-INV-12)
+        run: |
           rc=0
           grep -rnE 'getPositionStream|ForegroundNotificationConfig' lib || rc=$?
-          [ "$rc" -eq 1 ]
+          [ "$rc" -eq 1 ] || {
+            echo "::error::D029: location stream or foreground notification in mobile/lib (or grep failed, rc=$rc)"
+            exit 1
+          }
       # Widget and unit tests; tool/coverage_gate.dart fails below 100 % lines and branches.
       - run: flutter test --coverage --branch-coverage
       - run: dart run tool/coverage_gate.dart

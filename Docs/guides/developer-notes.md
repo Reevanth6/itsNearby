@@ -458,6 +458,9 @@ Remove a story's section once its items are done.
 - Product owner: "Use Bengaluru centre" is stored as last used, so a visitor who picks it never sees the
   approximate area again on that browser (LOC-01.3 vs LOC-01.7), and with ST-035 their searches start from the
   centre, not the IP area. Confirm, or keep the centre for this visit only.
+- Product owner: LOC-01.2 means two things, "no background location" (ReqSec/01) and the permission-denied UI
+  (ReqSec/02 §SCR-MC-02); the one-fix rule the CI guard enforces is ReqSec/02 LOC-01.3 and ARC-07.6, so the code
+  cites D029 and UX-INV-12. Renumber one of them so citations are unambiguous (architect, 2026-12-07).
 - security-privacy: guest saved places are in plain `localStorage` (LOC-02 guest storage, ARC-07.2), readable by
   anyone using the browser profile and by any script on the origin; they are rounded to 3 dp. LOC-01.8's clearing
   at sign-out on shared web devices has no story yet (web sign-out exists since ST-013): owner to approve a backlog
