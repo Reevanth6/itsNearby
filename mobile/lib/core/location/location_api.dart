@@ -80,11 +80,12 @@ final approximateAreaProvider = FutureProvider.autoDispose.family<ApproximateAre
   }
 });
 
-ApproximateArea? _approximateAreaOf(Map<String, dynamic>? answer) => switch (answer) {
-  {'locality': final Map<String, dynamic> locality} => ApproximateArea(
-    locality: Locality.fromJson(locality),
-    attribution: answer['attribution'] as String?,
-  ),
+ApproximateArea? _approximateAreaOf(Map<String, dynamic>? answer) => switch (answer?['locality']) {
   // No locality: the IP isn't in Bengaluru, or isn't known.
-  _ => null,
+  null => null,
+  final Map<String, dynamic> locality => ApproximateArea(
+    locality: Locality.fromJson(locality),
+    attribution: answer!['attribution'] as String?,
+  ),
+  final unexpected => throw FormatException('Not a locality', unexpected),
 };

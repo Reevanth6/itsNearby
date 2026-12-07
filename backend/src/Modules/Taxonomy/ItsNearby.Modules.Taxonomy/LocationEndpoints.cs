@@ -42,8 +42,9 @@ public static class LocationEndpoints
     }
 
     /// <summary>
-    /// LOC-01.7: the suburb or town nearest where the request's IP address is, inside Bengaluru; else no locality,
-    /// and the client falls back to the Bengaluru centre (LOC-01.3). Mobile apps don't call this.
+    /// LOC-01.7: the suburb or town nearest where the request's IP address is, inside Bengaluru; else no locality.
+    /// The web and the phone call it while the user has chosen nothing; with no locality there is no origin and the
+    /// client asks for an area (owner, DEC-016).
     /// </summary>
     private static async Task<IResult> GetApproximateAreaAsync(string? lang, HttpContext context,
         IIpGeolocator geolocator, LocalityDirectory localities)

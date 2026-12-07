@@ -53,7 +53,8 @@ public sealed class FakeGeocoder : IGeocoder
 }
 
 /// <summary>
-/// 03 §1.7: loopback and private addresses are at the Bengaluru centre (LOC-01.3); every other address is unknown.
+/// 03 §1.7: loopback and private addresses are placed at Bengaluru's centre point, so a local run shows an
+/// approximate area (Richmond Town); every other address is unknown.
 /// </summary>
 public sealed class FakeIpGeolocator : IIpGeolocator
 {

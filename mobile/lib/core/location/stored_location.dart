@@ -26,9 +26,9 @@ class StoredLocation {
   );
 
   /// What was kept (LOC-01.8): a later app start shows it as last used. Anything that doesn't fit
-  /// this version is dropped. The provisional limits (10 places, 40 characters) are checked when
-  /// saving, not here: a build with other limits (an update, a rollback) must not delete the places
-  /// the other allowed.
+  /// this version is dropped. The limits, 10 places (provisional) and 40 characters (DEC-015), are
+  /// checked when saving, not here: a build with other limits (an update, a rollback) must not
+  /// delete the places the other allowed.
   factory StoredLocation.decode(String? kept) {
     final value = kept == null ? null : _jsonOrNull(kept);
     if (value is! Map<String, dynamic> || value['version'] != _storageVersion) return nothing;
@@ -104,6 +104,10 @@ Origin activeOrigin(StoredLocation stored, ApproximateArea? approximate, DateTim
   final isStale = lastUsed is CurrentChoice && now.difference(lastUsed.chosenAt) > staleFixAge;
   return ChosenOrigin(lastUsed, isLastUsed: !stored.isChosenThisSession, isStale: isStale);
 }
+
+/// LOC-01.7: the approximate area is asked for only while nothing is chosen or remembered, as any
+/// choice overrides it (DEC-016). Kept next to [activeOrigin], whose precedence it follows.
+bool needsApproximateArea(StoredLocation stored) => stored.lastUsed == null;
 
 /// The search origin's point, or null to let the search decide. The approximate area's centroid
 /// comes from the IP, so it is never sent back: the search resolves the IP again (LOC-01.7, ST-036).

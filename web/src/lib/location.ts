@@ -108,6 +108,14 @@ export function activeOrigin(
 }
 
 /**
+ * LOC-01.7: the approximate area is asked for only while nothing is chosen or remembered, as any
+ * choice overrides it (DEC-016). Kept next to `activeOrigin`, whose precedence it follows.
+ */
+export function needsApproximateArea(stored: StoredLocation): boolean {
+  return stored.lastUsed === null;
+}
+
+/**
  * The point the search form sends, or null to let the search decide. The approximate area's
  * centroid comes from the visitor's IP, so it never leaves in a URL (history, access logs): the
  * search resolves the IP again for that request (LOC-01.7, ST-035).
@@ -266,10 +274,10 @@ function refresh(): StoredLocation {
 
 /**
  * Storage a visitor or an older version wrote may hold anything: what doesn't fit this version is
- * dropped, never trusted (a chosen Bengaluru centre, which DEC-016 removed, among it). The
- * provisional limits (10 places, 40 characters) are checked when saving,
- * not here: a build with other limits sharing this storage (another tab, a rollback) must not
- * delete the places the other allowed.
+ * dropped, never trusted (a chosen Bengaluru centre, which DEC-016 removed, among it). The limits,
+ * 10 places (provisional) and 40 characters (DEC-015), are checked when saving, not here: a build
+ * with other limits sharing this storage (another tab, a rollback) must not delete the places the
+ * other allowed.
  */
 function parse(raw: string | null): Pick<StoredLocation, "lastUsed" | "savedPlaces"> {
   const nothing = { lastUsed: null, savedPlaces: [] };

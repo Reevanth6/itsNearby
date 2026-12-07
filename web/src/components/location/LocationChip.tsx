@@ -7,6 +7,7 @@ import { t, type Locale } from "@/lib/i18n";
 import {
   activeOrigin,
   chooseOrigin,
+  needsApproximateArea,
   originPoint,
   savableChoice,
   useStoredLocation,
@@ -47,13 +48,14 @@ export function LocationChip({ locale, formId }: ChipProps) {
 }
 
 function KnownLocationChip({ locale, formId, stored }: ChipProps & { stored: StoredLocation }) {
-  const approximate = useApproximateArea(locale, stored.lastUsed === null);
+  const isApproximateNeeded = needsApproximateArea(stored);
+  const approximate = useApproximateArea(locale, isApproximateNeeded);
   const [isPickerOpen, setPickerOpen] = useState(false);
   const chip = useRef<HTMLButtonElement>(null);
   const pickerId = useId();
   // Until the approximate area answers, the chip doesn't know which source it will name.
   const origin =
-    approximate === "loading" && stored.lastUsed === null
+    approximate === "loading" && isApproximateNeeded
       ? null
       : activeOrigin(stored, approximate === "loading" ? null : approximate, Date.now());
 

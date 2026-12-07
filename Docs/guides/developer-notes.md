@@ -408,9 +408,10 @@ Remove a story's section once its items are done.
   a refused save shows the list it just read, so the place another tab saved explains the refusal (review 3).
   Two tabs saving in the same instant can still lose one write: `localStorage` has no lock and the race window is
   one synchronous read and write (CS-46, accepted for guest data).
-- Reading storage drops only what can't be used (an Other place with an empty name, or a chosen Bengaluru centre
-  kept by a build before DEC-016). The provisional limits (10 places, 40 characters) are checked when saving, not when reading, so a build with other limits sharing the
-  storage (another tab, a rollback, an Android update) never deletes the places the other allowed (review 3).
+- Reading storage drops only what can't be used (an Other place with an empty name, or a chosen Bengaluru
+  centre kept by a build before DEC-016). The limits, 10 places (provisional) and 40 characters (DEC-015), are
+  checked when saving, not when reading, so a build with other limits sharing the storage (another tab, a
+  rollback, an Android update) never deletes the places the other allowed (review 3).
 - A fix whose reverse geocoding failed is kept with `isInServiceRegion: null`: no outside notice, and it can't be
   saved (LOC-02.1 keeps saved places near Bengaluru).
 - Each location request has a 10 s limit as well as the caller's abort; the approximate-area request is aborted
@@ -421,7 +422,13 @@ Remove a story's section once its items are done.
   `approximateAreaProvider` is auto-disposed). While it is on its way the chip says "Bengaluru" and the picker
   still opens. With no area (an IP outside Bengaluru or unknown, a failed lookup) the chip says "Choose your area":
   there is no default origin (DEC-016). On mobile data the operator's gateway is often in another city, so a phone
-  in Bengaluru may well get "Choose your area"; that is expected, not a bug.
+  in Bengaluru may well get "Choose your area"; that is expected, not a bug. When the IP area is needed is
+  `needsApproximateArea`, next to `activeOrigin`: when ST-072 adds the default saved place to the precedence,
+  change both (architect, 2246e52). Android doesn't retry a failed lookup (the provider never fails, so Riverpod's
+  retry doesn't run): a timeout while mobile data connects leaves "Choose your area" until the home rebuilds; add
+  one retry if analytics show it happens often. Follow-ups: an `attributionUrl` in the API's answer, so a change
+  of IP vendor needs no client release (both clients hard-code db-ip.com); ux-localization to confirm "Bengaluru"
+  on the chip while the lookup is on its way, which may now read as a chosen origin.
 - A remembered locality keeps the label in the language it was chosen in (a Kannada page after an English choice
   shows "Koramangala · last used"). Follow-up: look the name up again by `localityId` (needs a
   `GET /v1/localities/{id}` or the chosen locale's name kept with the choice).
@@ -517,8 +524,10 @@ Remove a story's section once its items are done.
 - ux-localization: "Choose your area" is both the chip's text with nothing known and the picker's title, in
   both languages; DB-IP's credit is in English in the Kannada app too (the licence's wording). security-privacy:
   the app asks for `ACCESS_FINE_LOCATION` though it keeps only about 100 m (Android 12+ lets the user give
-  approximate only); location kept in the Keystore; the phone's IP is now resolved like the web's, per request and
-  never stored (DEC-016).
+  approximate only); location kept in the Keystore. To sign off (DEC-016): the phone now sends its IP for the
+  approximate area, as the web does; the call is unauthenticated (no bearer token, so the IP isn't tied to an
+  account), nothing is kept on the phone, and the answer is `no-store`. ReqSec/05's data inventory row still
+  says the IP-derived area is web only.
 - ST-072 (architect, a1a0039 review): any failed read starts afresh, and the next choice then writes over the
   saved places still in the Keystore. Right when the Keystore key was reset; data loss when the failure was
   passing. Decide by ST-072: accept it, or write no saved places until a read has succeeded.

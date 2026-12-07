@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart' show AttributedString, LocaleStringAttribute;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -34,7 +35,7 @@ class LocationChip extends ConsumerWidget {
             .push(MaterialPageRoute<void>(builder: (_) => const LocationPickerScreen()));
     // LOC-01.7: asked only while nothing is chosen or remembered. It never fails (a failed lookup
     // is null), so until it answers the chip can't say which source it will name.
-    final approximate = stored.lastUsed == null
+    final approximate = needsApproximateArea(stored)
         ? ref.watch(approximateAreaProvider(Localizations.localeOf(context).languageCode))
         : const AsyncData<ApproximateArea?>(null);
     if (approximate is! AsyncData<ApproximateArea?>) {
@@ -50,10 +51,9 @@ class LocationChip extends ConsumerWidget {
           // The chip itself asks for an area (DEC-016).
           NoOrigin() => const <Widget>[],
           ApproximateOrigin(area: ApproximateArea(:final attribution?)) => [
-            // The licence's own wording, in English in both languages.
             TextButton(
               onPressed: () => openInBrowser(context, _dbIpPage),
-              child: Text(attribution),
+              child: _EnglishText(attribution),
             ),
           ],
           ApproximateOrigin() => const <Widget>[],
@@ -87,4 +87,27 @@ class _ChipButton extends StatelessWidget {
       style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
     );
   }
+}
+
+/// The licence's own wording, in English in both languages: marked as English, so a Kannada screen
+/// reader reads it with an English voice (NFR-11, WCAG 2.1 AA 3.1.2).
+class _EnglishText extends StatelessWidget {
+  const _EnglishText(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    attributedLabel: AttributedString(
+      text,
+      attributes: [
+        LocaleStringAttribute(
+          range: TextRange(start: 0, end: text.length),
+          locale: const Locale('en'),
+        ),
+      ],
+    ),
+    excludeSemantics: true,
+    child: Text(text),
+  );
 }

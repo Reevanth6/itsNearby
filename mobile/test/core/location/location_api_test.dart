@@ -142,18 +142,18 @@ void main() {
       });
     }
 
-    test('reports an answer it cannot read, and is nothing', () async {
-      final reported = collectReportedErrors();
-      final adapter = FakeHttpAdapter(
-        body: {
-          'locality': {'id': 'loc-1', 'name': 'Koramangala', 'centroid': null},
-          'attribution': null,
-        },
-      );
+    for (final (what, locality) in <(String, Object?)>[
+      ('a locality with no centroid', {'id': 'loc-1', 'name': 'Koramangala', 'centroid': null}),
+      ('a locality that is not an object', 'Koramangala'),
+    ]) {
+      test('reports $what, and is nothing (CS-17)', () async {
+        final reported = collectReportedErrors();
+        final adapter = FakeHttpAdapter(body: {'locality': locality, 'attribution': null});
 
-      expect(await approximateArea(adapter), isNull);
-      expect(reported.single.exception, isFormatException);
-    });
+        expect(await approximateArea(adapter), isNull);
+        expect(reported.single.exception, isFormatException);
+      });
+    }
 
     test('cancels the lookup once nothing waits for it (CS-41)', () async {
       final answer = Completer<Object?>();

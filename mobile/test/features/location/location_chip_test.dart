@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/semantics.dart' show LocaleStringAttribute;
 import 'package:flutter/services.dart' show MethodChannel, PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/location/location.dart';
@@ -42,10 +43,22 @@ void main() {
   testWidgets(
     "names the IP's area with its DB-IP credit while nothing is chosen (LOC-01.7, DEC-016)",
     (tester) async {
+      final semantics = tester.ensureSemantics();
       final app = await LocationApp.open(tester, approximate: richmondTownByIp);
 
       expect(app.chipText, 'Approximate area: Richmond Town · Change');
-      expect(find.text('IP Geolocation by DB-IP'), findsOneWidget);
+      // The licence's English wording is marked English for a Kannada screen reader (NFR-11).
+      final credit = tester.getSemantics(find.text('IP Geolocation by DB-IP')).getSemanticsData();
+      expect(credit.attributedLabel.string, 'IP Geolocation by DB-IP');
+      expect(
+        credit.attributedLabel.attributes.single,
+        isA<LocaleStringAttribute>().having(
+          (english) => english.locale,
+          'locale',
+          const Locale('en'),
+        ),
+      );
+      semantics.dispose();
       expect(app.requestsTo('/v1/geocode/approximate-area').single.queryParameters, {'lang': 'en'});
       expect(app.geolocator.calls, isEmpty, reason: 'LOC-01.1: the IP needs no prompt');
       // Never kept: it is looked up again at the next start (LOC-01.7).

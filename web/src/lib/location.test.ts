@@ -49,6 +49,11 @@ describe("origin precedence (LOC-01.9)", () => {
     });
   });
 
+  it("asks for the approximate area only while nothing is chosen or remembered (DEC-016)", () => {
+    expect(location.needsApproximateArea(nothingStored)).toBe(true);
+    expect(location.needsApproximateArea({ ...nothingStored, lastUsed: koramangala })).toBe(false);
+  });
+
   it("has no origin when nothing is known: there is no default (owner, DEC-016)", () => {
     expect(location.activeOrigin(nothingStored, null, NOW)).toEqual({ kind: "NONE" });
   });

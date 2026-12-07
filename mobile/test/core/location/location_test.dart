@@ -113,6 +113,11 @@ void main() {
       expect(activeOrigin(_stored(_koramangala), _richmondTown, _now), isA<ChosenOrigin>());
     });
 
+    test('asks for the IP area only while nothing is chosen or remembered (DEC-016)', () {
+      expect(needsApproximateArea(StoredLocation.nothing), isTrue);
+      expect(needsApproximateArea(_stored(_koramangala)), isFalse);
+    });
+
     test('has no origin when nothing is known: there is no default (owner, DEC-016)', () {
       expect(activeOrigin(StoredLocation.nothing, null, _now), isA<NoOrigin>());
     });
