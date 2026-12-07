@@ -88,7 +88,7 @@ start a task; update it before you finish one.
   columns one-dimensional. A local database that ran 0013 from commit `4bafc76` keeps the old, unnamed checks.
   Recreate it as above.
 
-**`/health/ready` counts applied migrations** (16 since 0016, ST-021).
+**`/health/ready` counts applied migrations** (17 since 0017, ST-030).
 A lower number means the API didn't apply the newest files; check that it found the `migrations` folder
 (`Database:MigrationsPath`).
 
@@ -113,6 +113,18 @@ A lower number means the API didn't apply the newest files; check that it found 
   the curated rows (priorities, aliases, the 0004 ids) stay.
 - The touch trigger on `taxonomy.localities` is created last, so every seeded row is at `version` 1; a later
   migration that updates localities bumps their versions (correct, but expect it in tests).
+
+**Migration 0017 creates the search read model** (ST-030, DEC-018)
+- `search.search_documents` (03 §3.13 and the 07 §3.8 delta in one `CREATE TABLE`, `fillfactor` 90, not
+  partitioned: DEC-017), `search.search_index_state`, the function `search.normalize_search_text` and Taxonomy's
+  view `taxonomy.v_public_category_terms`. While the branch is unmerged it may still change; recreate a local
+  database that ran an earlier 0017 (as above). Once it merges it is frozen like the others.
+- Beyond 03 (for ST-086 to write into 03 §3.13/§3.15): named CHECKs on the enum columns,
+  `ck_sd_service_area_has_no_point` (LOC-05.1: a SERVICE_AREA_ONLY document never has a point), the normaliser
+  function and the view.
+- `ix_sd_categories` is not partial: a category reindex also finds unsearchable documents. No index on `branch_id`
+  or `business_id` yet: ST-051 (a branch's update rewrites its offers' documents) and the stories that consume
+  `ReviewPublished`, `ProviderVerified` and `BusinessManagementChanged` add them with their queries.
 
 ## 3. Testing and coverage
 
@@ -232,6 +244,9 @@ A lower number means the API didn't apply the newest files; check that it found 
   outcome that needs them may never happen. ST-021's file-swap test failed on PR #25's second CI run this way. To
   check a race test, make the threads start one after another (`Task.Delay(300 + index * 300)`) and see it still
   passes.
+- To prove a database race really happened, wait until one connection blocks on the other's lock:
+  `DatabaseLocks.WaitUntilBlockedByAsync` (polls `pg_blocking_pids`), not a fixed delay. `SearchIndexerTests` and
+  `OutboxDispatcherTests` use it.
 - Let a failed racing thread end the test's waits with its own exception, and stop the racing threads in a
   `finally` before disposing what they use, bounded and without throwing, so cleanup can't replace that exception
   (`IpGeolocationTests`' `WaitForCityAsync` and `StopLookupsAsync`). A wait that only times out hides the defect
@@ -269,6 +284,40 @@ A lower number means the API didn't apply the newest files; check that it found 
   (`INSERT … SELECT unnest(…)`) when consumers multiply.
 - Review nit not taken (ST-030): `JobRunner` takes 6 constructor parameters and `OutboxDispatcher` 5 (CS-13 says 4);
   both are built by DI or by `JobQueues`, and grouping them would only add a holder type.
+
+**The search indexer** (ST-030, 07 SD-1..7, DEC-018)
+- The consumer `search-indexer` runs on the `search-index` queue (4 runners per worker). For an event, every
+  document source that lists the event's type names the documents it changes (of any kind); the writer rewrites
+  them from their sources in the delivery's transaction. No source is registered yet: ST-051 and ST-060 add theirs
+  in `SearchModule.RegisterIndexing`, reading their modules' `v_public_*` views (the architecture test refuses any
+  other cross-module SQL).
+- Lock, then read: the writer locks each document's `search_index_state` row in key order and only then asks the
+  source, so two writers of one document take turns and the later one reads the later state (READ COMMITTED gives
+  each statement a fresh snapshot). A source must read through the `IndexingTransaction`'s connection and must not
+  cache facts, or the order breaks.
+- A source returns only the ids asked for (anything else fails the delivery), and a document it leaves out is
+  deleted. So a source bug that returns nothing deletes documents; once fixed, a rebuild writes them back.
+- `source_version` must grow with every change to the source data: an older version is never written over a newer
+  one, the same version is rewritten (`doc_version` + 1).
+- `TaxonomyChanged` (EVT-14) queues `search.reindex-categories` jobs, `Search:Indexing:BatchSize` (200) documents
+  each. There is no endpoint or tool for the rebuild (`search.rebuild`, ReindexAll) yet; start it per kind with:
+  ```sql
+  INSERT INTO platform.jobs (id, queue, type, payload, run_at)
+  VALUES (gen_random_uuid(), 'search-index', 'search.rebuild',
+          '{"docKind":"OFFER","afterId":"00000000-0000-0000-0000-000000000000"}', now());
+  ```
+  The worker logs "Search rebuild of OFFER documents finished". Run it once a rollout that adds a source has
+  finished (see the rolling-deploy point above).
+- The rebuild pages by id, so it doesn't insert in geohash order as 07 SD-7 suggests (rows near each other on the
+  same pages). If the perf runs show it matters, `CLUSTER` on a geohash index in a maintenance window.
+- Text: `tsv` and `trigram_text` are built from `search.normalize_search_text` (NFKC, zero-width joiners removed,
+  lower case, single spaces), then `itsnearby_simple` (unaccent). Query understanding (ST-031) must prepare query
+  text the same way. A model number such as "HS-1200" becomes the words `hs` and `-1200` in `tsv`; the exact-model
+  path is `identity_key` and `trigram_text` (search-relevance, ST-031/032).
+- A document's B-weight text is the names and aliases of its own categories, active ones only; parent categories
+  are not added (search-relevance decides with ST-031, which may expand a query to sub-categories instead).
+- Every write also updates the document's `search_index_state` row: two row versions per document write. Watch
+  bloat and autovacuum at offer-update volume.
 
 **The taxonomy is cached for up to about 10 minutes** (ST-020, DEC-010)
 - The API serves categories and clusters from an in-memory snapshot, reloaded after `Taxonomy:CacheSeconds`
@@ -425,6 +474,16 @@ A lower number means the API didn't apply the newest files; check that it found 
 ## 5. Open items by story
 
 Remove a story's section once its items are done.
+
+### ST-030 search documents and indexing (branch st-030-search-documents, not merged)
+
+- Not built yet, by decision: `search_text_translit` (ST-031 writes it), `search.query_interpretations` (ST-031/032),
+  `SearchIndexUpdated` (EVT-29: its only consumer is ops metrics, and there is no metrics pipeline yet), indexing
+  metrics and index-lag alerts (05 §7, with observability), a rebuild endpoint (admin, later).
+- `SearchIndexerTests.A_rebuild_rewrites_every_document_of_a_kind_and_deletes_those_its_source_lacks` empties the
+  search tables first: no test may rely on search documents another test wrote.
+- `TaxonomyChangedPayload` is defined in Taxonomy's contracts, but nothing publishes `TaxonomyChanged` until the
+  admin taxonomy console (API-90.10).
 
 ### ST-024 location chip and picker (PR #27, merged 2026-12-07; in test)
 

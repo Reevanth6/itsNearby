@@ -1,5 +1,6 @@
 using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Identity;
+using ItsNearby.Modules.Search;
 using ItsNearby.SharedKernel;
 using ItsNearby.Worker;
 
@@ -15,6 +16,8 @@ builder.Services.AddSingleton<JobScheduler>();
 // ARC-04.5: each module's event consumers (IEventConsumer) are registered here with AddEventConsumer; the dispatcher
 // queues one delivery job per consumer and event.
 builder.Services.AddHostedService<OutboxDispatcher>();
+// ST-030: the search indexer and its category reindex and rebuild jobs, on the search-index queue (DEC-018).
+SearchModule.RegisterIndexing(builder.Services, builder.Configuration);
 
 // ARC-04.6 jobs. Identity carries out deletion and export requests (ST-015, DEC-008) and purges its security records.
 IdentityModule.RegisterJobs(builder.Services, builder.Configuration);

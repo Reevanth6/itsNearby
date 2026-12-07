@@ -9,6 +9,7 @@
     <ProjectReference Include="..\BuildingBlocks\ItsNearby.Adapters\ItsNearby.Adapters.csproj" />
     <ProjectReference Include="..\BuildingBlocks\ItsNearby.Infrastructure\ItsNearby.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\Identity\ItsNearby.Modules.Identity\ItsNearby.Modules.Identity.csproj" />
+    <ProjectReference Include="..\Modules\Search\ItsNearby.Modules.Search\ItsNearby.Modules.Search.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="ItsNearby.IntegrationTests" />

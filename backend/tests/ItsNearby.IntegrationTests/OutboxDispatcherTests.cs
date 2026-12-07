@@ -174,7 +174,7 @@ public sealed class OutboxDispatcherTests(PostgresFixture database)
         using var stopping = new CancellationTokenSource();
 
         var cycle = CreateDispatcher(first, second).DispatchBatchAsync(stopping.Token);
-        var isCycleBlocked = await WaitUntilBlockedByAsync(blocker.ProcessID);
+        var isCycleBlocked = await DatabaseLocks.WaitUntilBlockedByAsync(database.DataSource, blocker.ProcessID);
         await stopping.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cycle);
         await blockingTransaction.RollbackAsync();
@@ -255,7 +255,8 @@ public sealed class OutboxDispatcherTests(PostgresFixture database)
             Assert.True(await firstDeliveryHeld.WaitAsync(TimeSpan.FromSeconds(20)));
             secondDelivery = delivery.HandleAsync(Execution(delivery, eventId, secondConnection, secondTransaction),
                 CancellationToken.None);
-            isSecondWaiting = await WaitUntilBlockedByAsync(firstConnection.ProcessID);
+            isSecondWaiting = await DatabaseLocks.WaitUntilBlockedByAsync(database.DataSource,
+                firstConnection.ProcessID);
         }
         finally
         {
@@ -339,26 +340,6 @@ public sealed class OutboxDispatcherTests(PostgresFixture database)
         new(Guid.CreateVersion7(), delivery.JobType,
             JsonSerializer.Serialize(new EventDeliveryPayload(eventId), Jobs.PayloadJson), Attempt: 1,
             CorrelationId: null, connection, transaction);
-
-    /// <summary>
-    /// True once a backend waits on a lock the given backend holds: the race is then really happening, not just
-    /// slow. False after 20 s.
-    /// </summary>
-    private async Task<bool> WaitUntilBlockedByAsync(int blockerProcessId)
-    {
-        await using var connection = await database.DataSource.OpenConnectionAsync();
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(20);
-        while (DateTime.UtcNow < deadline)
-        {
-            if (await connection.ExecuteScalarAsync<bool>("""
-                    SELECT EXISTS (SELECT 1 FROM pg_stat_activity
-                                   WHERE @blockerProcessId = ANY(pg_blocking_pids(pid)))
-                    """, new { blockerProcessId }))
-                return true;
-            await Task.Delay(TimeSpan.FromMilliseconds(50));
-        }
-        return false;
-    }
 
     private static JobQueues Queues(params string[] queues) => JobQueues.Read(new ConfigurationBuilder()
         .AddInMemoryCollection(queues.Select(queue =>

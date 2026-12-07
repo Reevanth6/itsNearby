@@ -3,5 +3,6 @@
     <ProjectReference Include="..\..\..\BuildingBlocks\ItsNearby.Infrastructure\ItsNearby.Infrastructure.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\ItsNearby.Adapters\ItsNearby.Adapters.csproj" />
     <ProjectReference Include="..\ItsNearby.Modules.Search.Contracts\ItsNearby.Modules.Search.Contracts.csproj" />
+    <ProjectReference Include="..\..\Taxonomy\ItsNearby.Modules.Taxonomy.Contracts\ItsNearby.Modules.Taxonomy.Contracts.csproj" />
   </ItemGroup>
 </Project>
