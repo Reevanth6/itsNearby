@@ -353,7 +353,7 @@ A lower number means the API didn't apply the newest files; check that it found 
 
 Remove a story's section once its items are done.
 
-### ST-014 Android sign-in (branch `st-014-android-sign-in`, in progress)
+### ST-014 Android sign-in (PR #26, merged 2026-12-07; in test)
 
 - Developer: try it on an emulator against the compose API
   (`flutter run --dart-define=API_BASE_URL=http://10.0.2.2:5080`, code from `/dev/otp-inbox`) before the tester
@@ -375,10 +375,9 @@ Remove a story's section once its items are done.
   - A sign-out the Keystore refuses leaves the refresh token on the phone. The API revoked it first when reachable;
     with both the API and the Keystore failing, the session stays live until the user tries again. Accept that
     leftover risk with the web's offline sign-out (ST-013).
-- Crash reporting has no requirement, ADR or backlog item yet, so `reportError` reaches only the device log
+- Crash reporting is ST-088 (owner approved 2026-12-07); until it ships `reportError` reaches only the device log
   (logcat) and nobody sees it. Choosing a reporter (for example self-hosted Sentry or Firebase Crashlytics) needs
-  an ADR and a security-privacy review (device data to a third party, DPDP); the owner to approve a backlog item
-  (with ST-086 or the observability work). When it ships: report a route template, not the concrete path (it holds
+  an ADR and a security-privacy review (device data to a third party, DPDP). When it ships: report a route template, not the concrete path (it holds
   the challenge id), also in `reportError`'s fallback print to logcat when the reporter fails; decide where a
   reporter's asynchronous failures go (they reach `PlatformDispatcher.onError`, not the caller); and
   security-privacy to check that flutter_secure_storage's `PlatformException` message and
