@@ -70,7 +70,8 @@ export function SavedPlaces({ locale, places, savable, onChoose }: SavedPlacesPr
 
 type SavePlaceFormProps = { locale: Locale; savable: Choice };
 
-type Message = { text: string; isError: boolean; isAboutName: boolean };
+/** What the last save said: [problem] is null when it saved. */
+type Message = { text: string; problem: SavePlaceProblem | null };
 
 function SavePlaceForm({ locale, savable }: SavePlaceFormProps) {
   const [label, setLabel] = useState<SavedLocationLabel>("HOME");
@@ -92,14 +93,12 @@ function SavePlaceForm({ locale, savable }: SavePlaceFormProps) {
       localityName: savable.source === "LOCALITY" ? savable.label : null,
     });
     if (problem !== null) {
-      const text = problemText(locale, problem, name);
-      setMessage({ text, isError: true, isAboutName: problem !== "tooMany" });
+      setMessage({ text: problemText(locale, problem, name), problem });
       return;
     }
     setMessage({
       text: format(t(locale, "location.savedPlace"), { name: placeName(locale, naming) }),
-      isError: false,
-      isAboutName: false,
+      problem: null,
     });
     setName("");
   }
@@ -129,7 +128,7 @@ function SavePlaceForm({ locale, savable }: SavePlaceFormProps) {
               id={nameId}
               value={name}
               maxLength={MAX_PLACE_NAME_LENGTH}
-              aria-invalid={message?.isAboutName === true}
+              aria-invalid={message?.problem === "nameRequired" || message?.problem === "nameTaken"}
               aria-describedby={messageId}
               onChange={(event) => setName(event.target.value)}
             />
@@ -137,7 +136,7 @@ function SavePlaceForm({ locale, savable }: SavePlaceFormProps) {
         )}
       </fieldset>
       <button type="submit">{t(locale, "location.save")}</button>
-      <p id={messageId} role="status" className={message?.isError ? "error" : "muted"}>
+      <p id={messageId} role="status" className={message?.problem ? "error" : "muted"}>
         {message?.text}
       </p>
     </form>

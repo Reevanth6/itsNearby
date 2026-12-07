@@ -138,6 +138,8 @@ describe("saved places (LOC-02, guests)", () => {
     ).toBeVisible();
     expect(screen.getByRole("textbox", { name: "Name" })).toHaveAttribute("aria-invalid", "false");
     expect(remembered().savedPlaces).toHaveLength(10);
+    // The tenth place, read with the refusal, is listed with it.
+    expect(savedList().getByRole("button", { name: /^Place 9/ })).toBeVisible();
   });
 
   it("saves a fix with no area", async () => {

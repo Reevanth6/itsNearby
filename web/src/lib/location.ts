@@ -111,12 +111,11 @@ export function activeOrigin(
 /**
  * The point the search form sends, or null to let the search decide. The approximate area's
  * centroid comes from the visitor's IP, so it never leaves in a URL (history, access logs): the
- * search resolves the IP again for that request (LOC-01.7, ST-035). The Bengaluru centre, chosen
- * or not, is the API's own default (LOC-01.3).
+ * search resolves the IP again for that request (LOC-01.7, ST-035). A chosen Bengaluru centre sends
+ * its point, so the search can tell it from nothing chosen (LOC-01.9).
  */
 export function originPoint(origin: Origin): Point | null {
-  if (origin.kind !== "CHOSEN" || origin.choice.source === "CENTRE") return null;
-  return origin.choice.point;
+  return origin.kind === "CHOSEN" ? origin.choice.point : null;
 }
 
 export function roundedPoint(point: Point): Point {
@@ -201,9 +200,14 @@ export function chooseOrigin(choice: Choice): void {
  * may have saved one since this page last rendered); Home or Work replaces the one saved before.
  */
 export function savePlace(place: SavedPlace): SavePlaceProblem | null {
+  const before = stored;
   const current = refresh();
   const problem = savePlaceProblem(current.savedPlaces, place.label, place.customName ?? "");
-  if (problem !== null) return problem;
+  if (problem !== null) {
+    // Show what was just read with the refusal: the place another tab saved explains it.
+    if (current !== before) notifyListeners();
+    return problem;
+  }
   const others = current.savedPlaces.filter(
     (saved) => place.label === "OTHER" || saved.label !== place.label,
   );
@@ -229,14 +233,18 @@ function update(next: StoredLocation): void {
   const kept = read("localStorage", STORAGE_KEY);
   const chosenAt = read("sessionStorage", VISIT_KEY);
   if (kept !== undefined && chosenAt !== undefined) readFrom = { kept, chosenAt };
-  listeners.forEach((listener) => listener());
+  notifyListeners();
 }
 
 function reloadFromOtherTab(event: StorageEvent): void {
   // A null key means another tab cleared the whole storage.
   if (event.key !== null && event.key !== STORAGE_KEY) return;
   const before = stored;
-  if (refresh() !== before) listeners.forEach((listener) => listener());
+  if (refresh() !== before) notifyListeners();
+}
+
+function notifyListeners(): void {
+  listeners.forEach((listener) => listener());
 }
 
 /**
@@ -260,7 +268,9 @@ function refresh(): StoredLocation {
 
 /**
  * Storage a visitor or an older version wrote may hold anything: what doesn't fit this version is
- * dropped, never trusted.
+ * dropped, never trusted. The provisional limits (10 places, 30 characters) are checked when saving,
+ * not here: a build with other limits sharing this storage (another tab, a rollback) must not
+ * delete the places the other allowed.
  */
 function parse(raw: string | null): Pick<StoredLocation, "lastUsed" | "savedPlaces"> {
   const nothing = { lastUsed: null, savedPlaces: [] };
@@ -275,8 +285,7 @@ function parse(raw: string | null): Pick<StoredLocation, "lastUsed" | "savedPlac
     const savedPlaces = Array.isArray(value.savedPlaces) ? value.savedPlaces : [];
     return {
       lastUsed: isChoice(value.lastUsed) ? value.lastUsed : null,
-      // LOC-02.1: never more than the limit, whoever wrote the list.
-      savedPlaces: savedPlaces.filter(isSavedPlace).slice(0, MAX_SAVED_PLACES),
+      savedPlaces: savedPlaces.filter(isSavedPlace),
     };
   } catch {
     // Not JSON, or JSON null: start afresh.
@@ -316,7 +325,7 @@ function isSavedPlace(value: unknown): value is SavedPlace {
 
 function isPlaceName(value: unknown): value is PlaceName {
   const place = value as Record<string, unknown> | null;
-  if (place?.label === "OTHER") return isPlaceNameText(place.customName);
+  if (place?.label === "OTHER") return isNamed(place.customName);
   return (place?.label === "HOME" || place?.label === "WORK") && place.customName === null;
 }
 
@@ -325,11 +334,9 @@ function isPoint(value: unknown): value is Point {
   return Number.isFinite(point?.lat) && Number.isFinite(point?.lon);
 }
 
-/** SCR-MC-02: 1–30 characters once trimmed, as the form allows. */
-function isPlaceNameText(value: unknown): value is string {
-  if (typeof value !== "string") return false;
-  const trimmed = value.trim();
-  return trimmed !== "" && trimmed.length <= MAX_PLACE_NAME_LENGTH;
+/** An Other place needs a name to be shown by (LOC-02.1). */
+function isNamed(value: unknown): value is string {
+  return typeof value === "string" && value.trim() !== "";
 }
 
 function isOptionalText(value: unknown): value is string | null {

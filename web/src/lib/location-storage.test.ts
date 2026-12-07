@@ -5,6 +5,7 @@ import {
   freshLocationModule,
   gym,
   home,
+  kept,
   koramangala,
   nothingStored,
   store,
@@ -118,22 +119,24 @@ describe("storage written by someone else", () => {
   it.each([
     ["no name", ""],
     ["only spaces", "   "],
-    ["a name over 30 characters", "x".repeat(31)],
-  ])("drops an Other place with %s, as the form would refuse it", (_, customName) => {
+  ])("drops an Other place with %s: it couldn't be shown", (_, customName) => {
     store({ version: 1, lastUsed: null, savedPlaces: [home, { ...gym, customName }] });
 
     expect(location.getStoredLocation().savedPlaces).toEqual([home]);
   });
 
-  it("reads at most 10 places, whoever wrote more (LOC-02.1)", () => {
+  it("keeps places beyond today's limits, which a build with other limits may have saved", () => {
     const places = Array.from({ length: 12 }, (_, n) => ({
       ...gym,
       id: `p${n}`,
-      customName: `P${n}`,
+      customName: `Place number ${n} with a name over 30 characters`,
     }));
     store({ version: 1, lastUsed: null, savedPlaces: places });
 
-    expect(location.getStoredLocation().savedPlaces).toEqual(places.slice(0, 10));
+    expect(location.getStoredLocation().savedPlaces).toEqual(places);
+    expect(location.savePlace({ ...gym, id: "p12", customName: "One more" })).toBe("tooMany");
+    location.chooseOrigin(koramangala);
+    expect((kept() as { savedPlaces: unknown[] }).savedPlaces).toEqual(places);
   });
 
   it("reads no saved places when they aren't a list", () => {

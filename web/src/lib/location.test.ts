@@ -99,7 +99,7 @@ describe("the search origin's point", () => {
     };
     expect(
       location.originPoint({ kind: "CHOSEN", choice: centre, isLastUsed: false, isStale: false }),
-    ).toBeNull();
+    ).toEqual(centre.point);
   });
 
   it("is rounded to 3 decimal places before it is kept or sent (LOC-01.8)", () => {

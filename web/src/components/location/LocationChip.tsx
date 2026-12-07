@@ -35,13 +35,15 @@ export function LocationChip({ locale, formId }: ChipProps) {
   const stored = useStoredLocation();
   // The server render and the first client render can't read this device's storage, so they show
   // SCR-WC-01's "Bengaluru" until it is read.
-  if (stored === null)
-    return (
-      <div className="location">
+  return (
+    <div className="location">
+      {stored === null ? (
         <ChipButton locale={locale} text={t(locale, "location.bengaluru")} />
-      </div>
-    );
-  return <KnownLocationChip locale={locale} formId={formId} stored={stored} />;
+      ) : (
+        <KnownLocationChip locale={locale} formId={formId} stored={stored} />
+      )}
+    </div>
+  );
 }
 
 function KnownLocationChip({ locale, formId, stored }: ChipProps & { stored: StoredLocation }) {
@@ -66,7 +68,7 @@ function KnownLocationChip({ locale, formId, stored }: ChipProps & { stored: Sto
   }
 
   return (
-    <div className="location">
+    <>
       <ChipButton
         ref={chip}
         locale={locale}
@@ -89,7 +91,7 @@ function KnownLocationChip({ locale, formId, stored }: ChipProps & { stored: Sto
           onClose={closePicker}
         />
       )}
-    </div>
+    </>
   );
 }
 

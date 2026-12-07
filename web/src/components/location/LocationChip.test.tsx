@@ -50,7 +50,7 @@ describe("before this device's storage is read", () => {
     const html = renderToString(<LocationChip locale="en" formId="site-search" />);
 
     expect(html).toContain("Bengaluru");
-    // Styled as the chip from the first paint, so nothing shifts when storage is read (NFR-11.1).
+    // A 48 px chip from the first paint (NFR-11.1).
     expect(html).toContain('<div class="location">');
     expect(html).not.toContain("<input");
     expect(api.getApproximateArea).not.toHaveBeenCalled();
@@ -290,8 +290,8 @@ describe("the picker (SCR-MC-02)", () => {
     expect(chip()).toHaveAccessibleName("Bengaluru centre, search location");
     expect(chip()).toHaveFocus();
     expect(screen.queryByText(/Showing results around Bengaluru/)).not.toBeInTheDocument();
-    // The API's own default (LOC-01.3), so the two can't drift apart.
-    expect(searchOrigin()).toEqual({});
+    // Sent, so the search can tell a chosen centre from nothing chosen (LOC-01.9).
+    expect(searchOrigin()).toEqual({ lat: "12.972", lon: "77.595" });
   });
 
   it("shows no saved places section when there is nothing to list or save", async () => {
