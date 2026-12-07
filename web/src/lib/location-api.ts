@@ -43,19 +43,26 @@ export function reverseGeocode(point: Point, locale: Locale): Promise<ReverseGeo
   });
 }
 
-/** LOC-01.7: null when the IP location is unknown or outside Bengaluru. */
+/**
+ * LOC-01.7: null when the IP location is unknown or outside Bengaluru. Any other shape throws, for
+ * the chip to report (CS-17), as on Android.
+ */
 export async function getApproximateArea(
   locale: Locale,
   signal: AbortSignal,
 ): Promise<ApproximateArea | null> {
-  const answer = await getJson<{ locality: Locality | null; attribution: string | null }>(
+  const answer = await getJson<{ locality?: unknown; attribution?: unknown } | null>(
     "/v1/geocode/approximate-area",
     { lang: locale },
     signal,
   );
-  return answer.locality === null
-    ? null
-    : { locality: answer.locality, attribution: answer.attribution };
+  if (answer?.locality === null) return null;
+  const { locality, attribution } = answer ?? {};
+  const isAttribution = typeof attribution === "string" || attribution === null;
+  if (typeof locality !== "object" || locality === null || !isAttribution) {
+    throw new Error("/v1/geocode/approximate-area answered an unexpected shape");
+  }
+  return { locality: locality as Locality, attribution };
 }
 
 /** Ends at the caller's `signal` (a newer search, a chip that has gone) or the time limit. */

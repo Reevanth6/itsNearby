@@ -31,7 +31,8 @@ class FakeResponse {
 
 /// Answers every request with a fixed status and JSON body, or with what [respond] picks for the
 /// request (a body, a [FakeResponse], or a future of either to hold the answer back), and records
-/// the requests it saw.
+/// the requests it saw. The location chip's approximate-area lookup is the exception: it always
+/// gets [approximateAreaAnswer], never [respond] or [body], though [statusCode] still applies.
 class FakeHttpAdapter implements HttpClientAdapter {
   FakeHttpAdapter({this.statusCode = 200, this.body = const {'items': <Object>[]}, this.respond});
 
@@ -42,7 +43,7 @@ class FakeHttpAdapter implements HttpClientAdapter {
 
   /// The answer to the location chip's approximate-area lookup (LOC-01.7), which every home makes
   /// while nothing is chosen: an IP whose area isn't known, unless a test says otherwise.
-  FutureOr<Object?> approximateArea = const {'locality': null, 'attribution': null};
+  FutureOr<Object?> approximateAreaAnswer = const {'locality': null, 'attribution': null};
 
   @override
   Future<ResponseBody> fetch(
@@ -52,7 +53,7 @@ class FakeHttpAdapter implements HttpClientAdapter {
   ) async {
     requests.add(options);
     final answer = options.path == '/v1/geocode/approximate-area'
-        ? await approximateArea
+        ? await approximateAreaAnswer
         : await respond?.call(options) ?? body;
     if (answer is FakeResponse) return _responseOf(answer);
     return ResponseBody.fromString(

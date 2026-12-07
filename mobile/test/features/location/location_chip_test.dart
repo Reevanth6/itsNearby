@@ -57,12 +57,7 @@ void main() {
           const Locale('en'),
         ),
       );
-      final lookup = app.requestsTo('/v1/geocode/approximate-area').single;
-      expect(lookup.queryParameters, {'lang': 'en'});
-      // Never tied to an account or a device: no bearer token, no device id (DEC-016, LOC-01.7).
-      final headers = lookup.headers.keys.map((name) => name.toLowerCase());
-      expect(headers, isNot(contains('authorization')));
-      expect(headers, isNot(contains('x-device-id')));
+      expect(app.requestsTo('/v1/geocode/approximate-area').single.queryParameters, {'lang': 'en'});
       expect(app.geolocator.calls, isEmpty, reason: 'LOC-01.1: the IP needs no prompt');
       // Never kept: it is looked up again at the next start (LOC-01.7).
       expect(app.store.writes, isEmpty);

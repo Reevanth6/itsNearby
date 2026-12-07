@@ -105,7 +105,7 @@ class LocationApp {
     final store = FakeLocationStore(kept: kept)..heldRead = heldRead;
     late final LocationApp app;
     final adapter = FakeHttpAdapter(respond: (request) => app._answer(request))
-      ..approximateArea = approximate;
+      ..approximateAreaAnswer = approximate;
     app = LocationApp._(
       tester,
       adapter,

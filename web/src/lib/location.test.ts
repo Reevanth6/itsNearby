@@ -61,6 +61,10 @@ describe("origin precedence (LOC-01.9)", () => {
       { ...nothingStored, lastUsed: koramangala },
       { ...nothingStored, lastUsed: koramangala, isChosenThisVisit: true },
       { ...nothingStored, lastUsed: fix(30) },
+      {
+        ...nothingStored,
+        lastUsed: { ...koramangala, source: "SAVED", place: { label: "OTHER", customName: "Gym" } },
+      },
     ];
 
     for (const stored of states) {

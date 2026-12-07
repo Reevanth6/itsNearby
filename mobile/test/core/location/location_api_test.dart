@@ -17,7 +17,8 @@ const _koramangala = {
 };
 
 /// The fake API answering the approximate-area lookup with [answer].
-FakeHttpAdapter _answering(FutureOr<Object?> answer) => FakeHttpAdapter()..approximateArea = answer;
+FakeHttpAdapter _answering(FutureOr<Object?> answer) =>
+    FakeHttpAdapter()..approximateAreaAnswer = answer;
 
 const _vinayakaLayout = {
   'id': 'loc-2',
@@ -178,7 +179,7 @@ void main() {
       await pumpEventQueue();
 
       expect(adapter.requests.single.cancelToken!.isCancelled, isTrue);
-      answer.complete({'locality': null});
+      answer.complete({'locality': null, 'attribution': null});
     });
   });
 }
