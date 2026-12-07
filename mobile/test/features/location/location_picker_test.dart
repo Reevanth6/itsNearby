@@ -199,7 +199,7 @@ void main() {
         fails ? fix.completeError(TimeoutException('fix')) : fix.complete(positionAt(12.97, 77.59));
         await tester.pumpAndSettle();
 
-        expect(app.chipText, 'Bengaluru centre');
+        expect(app.chipText, 'Choose your area');
         expect(app.requestsTo('/v1/geocode/reverse'), isEmpty);
         expect(app.store.writes, isEmpty);
       });
@@ -218,7 +218,7 @@ void main() {
       region.complete({'localityId': 'loc-1', 'isInServiceRegion': true});
       await tester.pumpAndSettle();
 
-      expect(app.chipText, 'Bengaluru centre');
+      expect(app.chipText, 'Choose your area');
       expect(app.store.writes, isEmpty);
       // Closing the picker cancelled the lookup it started (CS-41).
       expect(app.requestsTo('/v1/geocode/reverse').single.cancelToken!.isCancelled, isTrue);
@@ -373,17 +373,15 @@ void main() {
     });
   });
 
-  testWidgets('"Use Bengaluru centre" chooses the centre, with no banner (LOC-01.3)', (
-    tester,
-  ) async {
+  testWidgets('offers no Bengaluru centre to skip to (owner, DEC-016)', (tester) async {
     final app = await LocationApp.open(tester);
     await app.openPicker();
 
-    await app.tap(find.widgetWithText(TextButton, 'Use Bengaluru centre'));
-
-    expect(app.chipText, 'Bengaluru centre');
-    expect(find.text('Showing results around Bengaluru —'), findsNothing);
-    expect(app.kept.lastUsed, isA<CentreChoice>());
+    expect(find.textContaining('Bengaluru centre'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(app.chipText, 'Choose your area');
+    expect(app.store.writes, isEmpty);
   });
 
   testWidgets('speaks Kannada, asking for areas in Kannada (NFR-11)', (tester) async {

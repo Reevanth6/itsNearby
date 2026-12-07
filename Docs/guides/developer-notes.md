@@ -408,34 +408,40 @@ Remove a story's section once its items are done.
   a refused save shows the list it just read, so the place another tab saved explains the refusal (review 3).
   Two tabs saving in the same instant can still lose one write: `localStorage` has no lock and the race window is
   one synchronous read and write (CS-46, accepted for guest data).
-- Reading storage drops only what can't be used (an Other place with an empty name). The provisional limits (10
-  places, 30 characters) are checked when saving, not when reading, so a build with other limits sharing the
+- Reading storage drops only what can't be used (an Other place with an empty name, or a chosen Bengaluru centre
+  kept by a build before DEC-016). The provisional limits (10 places, 40 characters) are checked when saving, not when reading, so a build with other limits sharing the
   storage (another tab, a rollback, an Android update) never deletes the places the other allowed (review 3).
 - A fix whose reverse geocoding failed is kept with `isInServiceRegion: null`: no outside notice, and it can't be
   saved (LOC-02.1 keeps saved places near Bengaluru).
 - Each location request has a 10 s limit as well as the caller's abort; the approximate-area request is aborted
   when the chip unmounts (React StrictMode sends it twice in development otherwise).
-- The approximate area (LOC-01.7) is asked from the browser on every page view while nothing is chosen, not
-  stored (LOC-01.7 forbids it). Once a visitor chooses, later visits use last used and never ask.
+- The approximate area (LOC-01.7) is asked from the browser on every page view, and by the phone at every app
+  start (owner, DEC-016), while nothing is chosen; it is never stored (LOC-01.7 forbids it). Once a user chooses,
+  later visits use last used and never ask, and a choice cancels a lookup still on its way (Android's
+  `approximateAreaProvider` is auto-disposed). While it is on its way the chip says "Bengaluru" and the picker
+  still opens. With no area (an IP outside Bengaluru or unknown, a failed lookup) the chip says "Choose your area":
+  there is no default origin (DEC-016). On mobile data the operator's gateway is often in another city, so a phone
+  in Bengaluru may well get "Choose your area"; that is expected, not a bug.
 - A remembered locality keeps the label in the language it was chosen in (a Kannada page after an English choice
   shows "Koramangala · last used"). Follow-up: look the name up again by `localityId` (needs a
   `GET /v1/localities/{id}` or the chosen locale's name kept with the choice).
 - The chip's `aria-label` is "{visible text}, search location" so the name starts with what is seen (WCAG 2.5.3);
   a visually hidden span gave "Koramangala , search location" in Chromium.
 - The search form sends `lat`/`lon` (rounded to 3 dp) for ST-035 to use, for every chosen origin: a fix, a
-  locality, a saved place, and the chosen Bengaluru centre (so the search can tell it from nothing chosen,
-  LOC-01.9). The approximate area sends none (LOC-01.7: the IP-derived point is for that request only, so it never
-  goes in a URL, history or access log), and nor does nothing chosen. Nothing reads them yet: search still ignores
-  location until ST-035. Android sends nothing yet: its home search box doesn't submit until ST-035, which should
-  send `originPoint` (same rule, no approximate area; the phone never uses the IP).
-- ST-035: a web search with no `lat`/`lon` resolves the approximate area from the visitor's IP itself (LOC-01.7)
-  and falls back to the API's default centre. Two things to settle first (architect, review 3; security-privacy to
-  sign off): (a) the API sees the visitor's IP only if the browser calls `/v1/search` itself, or the Next.js server
-  forwards it through a trusted hop (`TrustedProxies`); the results page is a server component, so by default the
-  API would see the web server's address and every visitor would get the centre; (b) the API needs to know a
-  request comes from the web before it uses the IP: the phone never uses IP location (LOC-01.7) and sends no point
-  for its default. Also: the search answer should name the origin it used (source and locality), so the page can
-  show it when it differs from the chip (the browser's area lookup failed but the search's succeeded).
+  locality or a saved place. The approximate area sends none (LOC-01.7: the IP-derived point is for that request
+  only, so it never goes in a URL, history or access log), and nor does nothing chosen. Nothing reads them yet:
+  search still ignores location until ST-035. Android sends nothing yet: its home search box doesn't submit until
+  ST-036, which should send `originPoint` (same rule: none for the IP's area, which the API resolves again).
+- ST-035 and ST-036: a search with no `lat`/`lon` resolves the approximate area from the caller's IP itself
+  (LOC-01.7, on the web and the phone since DEC-016); with no area it asks for one (the picker) before showing
+  results, as there is no default origin (DEC-016). To settle first for the web (architect, review 3;
+  security-privacy to sign off): the API sees the visitor's IP only if the browser calls `/v1/search` itself, or
+  the Next.js server forwards it through a trusted hop (`TrustedProxies`); the results page is a server component,
+  so by default the API would see the web server's address and every visitor would be asked for an area. The phone
+  calls the API itself, so its IP is seen. Also: the search answer should name the origin it used (source and
+  locality), so the page can show it when it differs from the chip (the browser's area lookup failed but the
+  search's succeeded). Product owner at ST-035: what crawlers see on the server-rendered search and category
+  pages, as they have no location.
 - Not built yet, by design: "Clear location data" and clearing location on sign-out on a shared device (no settings
   page yet; with the account settings story); the default saved place (LOC-01.9 step 4) and the guest merge offer
   at sign-in (ST-072, ARC-07.2); the `location_set` and `location_permission_result` events (analytics pipeline);
@@ -453,10 +459,11 @@ Remove a story's section once its items are done.
   handle that place by place (ask, or say what wasn't merged), never fail the whole `POST /v1/me/sync` or drop
   places silently. Accepted for now: no sanity cap when reading (a tampered store only slows this browser).
   ux-localization: with more than 10 stored, "Remove one to add another" undercounts; accept or reword.
-- Owner, 2026-12-07 (DEC-015): a place's name is 1–40 characters. The code still allows 30 until PR #27 is
-  updated. SCR-MC-02's "Other max 10" is read as LOC-02.1's 10 per user (used here).
-- Owner, 2026-12-07 (DEC-015): "Use Bengaluru centre" is for this visit only and never the last-used origin. The
-  code still keeps it as last used until PR #27 is updated.
+- Owner, 2026-12-07, built here: a place's name is 1–40 characters (DEC-015); SCR-MC-02's "Other max 10" is read
+  as LOC-02.1's 10 per user. No Bengaluru centre, no default origin and no banner; the IP's area on the phone too
+  (DEC-016). ReqSec still describes the centre default and a web-only IP area: DEC-016 lists the lines to align
+  (LOC-01.3, LOC-01.7, the "No permission" row, SCR-MC-02, the OD-02 rows, `IIpGeolocator`), with ST-086's
+  document alignment.
 - Product owner: SCR-MC-02's sub-bullets LOC-01.2–.4 (ReqSec/02) reuse ReqSec/01's IDs with other meanings:
   .2 permission denied vs no background location, .3 one foreground fix vs denied GPS and the centre default, .4 the
   "Approximate location" label vs no stored raw coordinates. The code already cites them both ways (e.g.
@@ -467,8 +474,8 @@ Remove a story's section once its items are done.
   anyone using the browser profile and by any script on the origin; they are rounded to 3 dp. LOC-01.8's clearing
   at sign-out on shared web devices has no story yet (web sign-out exists since ST-013): owner to approve a backlog
   item.
-- With ST-035, take the default origin from the API, so "Use Bengaluru centre" can't drift from the API's default;
-  the web constants (`BENGALURU_CENTRE`, the 24 h, 10 places, 30 characters, 1 km) are provisional.
+- The clients' constants (the 24 h, 10 places, 40 characters, 1 km) are provisional and copied in web and
+  Android; with ST-035 they could come from the API.
 - devops (with ST-034): a reload-failure counter or a snapshot-age gauge for the taxonomy and locality snapshot.
 - Android storage: `flutter_secure_storage` key `itsnearby.location` (Keystore, like the session), the web's JSON
   and version 1. The choice made since the app started is held in memory only. A read that fails (a Keystore
@@ -507,9 +514,11 @@ Remove a story's section once its items are done.
 - The CI guard (`getPositionStream` / `ForegroundNotificationConfig` under `mobile/lib`) doesn't see plugins: when
   a dependency that uses location is added, check it can't start its own foreground location service on
   Android 7–8.1 (D029).
-- ux-localization (Android): "Choose your area" (the picker's title) and "set your area" have the same draft
-  Kannada text. security-privacy: the app asks for `ACCESS_FINE_LOCATION` though it keeps only about 100 m
-  (Android 12+ lets the user give approximate only); location kept in the Keystore.
+- ux-localization: "Choose your area" is both the chip's text with nothing known and the picker's title, in
+  both languages; DB-IP's credit is in English in the Kannada app too (the licence's wording). security-privacy:
+  the app asks for `ACCESS_FINE_LOCATION` though it keeps only about 100 m (Android 12+ lets the user give
+  approximate only); location kept in the Keystore; the phone's IP is now resolved like the web's, per request and
+  never stored (DEC-016).
 - ST-072 (architect, a1a0039 review): any failed read starts afresh, and the next choice then writes over the
   saved places still in the Keystore. Right when the Keystore key was reset; data loss when the failure was
   passing. Decide by ST-072: accept it, or write no saved places until a read has succeeded.

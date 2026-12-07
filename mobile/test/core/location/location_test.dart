@@ -24,6 +24,11 @@ CurrentChoice _fix({int hoursAgo = 1, bool? isInServiceRegion = true}) => Curren
   isInServiceRegion: isInServiceRegion,
 );
 
+const _richmondTown = ApproximateArea(
+  locality: Locality(id: 'loc-9', name: 'Richmond Town', centroid: GeoPoint(12.963, 77.6)),
+  attribution: 'IP Geolocation by DB-IP',
+);
+
 const _home = SavedPlace(
   id: 'place-home',
   name: PlaceName.home(),
@@ -87,7 +92,7 @@ void main() {
 
   group('origin precedence on the phone (LOC-01.9)', () {
     test('uses a place chosen since the app started, by its own name', () {
-      final origin = activeOrigin(_stored(_koramangala, isChosenThisSession: true), _now);
+      final origin = activeOrigin(_stored(_koramangala, isChosenThisSession: true), null, _now);
 
       expect(origin, isA<ChosenOrigin>().having((o) => o.isLastUsed, 'isLastUsed', false));
       expect((origin as ChosenOrigin).choice, same(_koramangala));
@@ -95,37 +100,42 @@ void main() {
 
     test('uses a place remembered from an earlier start as last used (LOC-01.8)', () {
       expect(
-        activeOrigin(_stored(_koramangala), _now),
+        activeOrigin(_stored(_koramangala), null, _now),
         isA<ChosenOrigin>().having((o) => o.isLastUsed, 'isLastUsed', true),
       );
     });
 
-    test('falls back to the Bengaluru centre; the phone never uses the IP (LOC-01.3, 01.7)', () {
-      expect(activeOrigin(StoredLocation.nothing, _now), isA<DefaultOrigin>());
+    test('uses the IP area only while nothing is chosen or remembered (LOC-01.7, DEC-016)', () {
+      expect(
+        activeOrigin(StoredLocation.nothing, _richmondTown, _now),
+        isA<ApproximateOrigin>().having((o) => o.area, 'area', same(_richmondTown)),
+      );
+      expect(activeOrigin(_stored(_koramangala), _richmondTown, _now), isA<ChosenOrigin>());
+    });
+
+    test('has no origin when nothing is known: there is no default (owner, DEC-016)', () {
+      expect(activeOrigin(StoredLocation.nothing, null, _now), isA<NoOrigin>());
     });
 
     for (final (hoursAgo, isStale) in [(23, false), (25, true)]) {
       test('calls a fix $hoursAgo hours old stale: $isStale (LOC-01.8, 24 h)', () {
-        final origin = activeOrigin(_stored(_fix(hoursAgo: hoursAgo)), _now) as ChosenOrigin;
+        final origin = activeOrigin(_stored(_fix(hoursAgo: hoursAgo)), null, _now) as ChosenOrigin;
 
         expect(origin.isStale, isStale);
       });
     }
 
     test('never calls a chosen locality stale: it does not move', () {
-      final origin = activeOrigin(_stored(_koramangala), _now.add(const Duration(days: 300)));
+      final origin = activeOrigin(_stored(_koramangala), null, _now.add(const Duration(days: 300)));
 
       expect((origin as ChosenOrigin).isStale, isFalse);
     });
 
-    test('sends the chosen point, the centre too, but none when nothing is chosen', () {
-      expect(originPoint(activeOrigin(_stored(_koramangala), _now)), _koramangala.point);
-      expect(originPoint(const DefaultOrigin()), isNull);
-      // So the search can tell a chosen centre from nothing chosen (LOC-01.9).
-      expect(
-        originPoint(activeOrigin(_stored(CentreChoice(chosenAt: _now)), _now)),
-        const GeoPoint(12.972, 77.595),
-      );
+    test('sends the chosen point; none for the IP area or nothing chosen (LOC-01.7, LOC-01.9)', () {
+      expect(originPoint(activeOrigin(_stored(_koramangala), null, _now)), _koramangala.point);
+      // Derived from the IP: never sent back; the search resolves the IP itself (ST-036).
+      expect(originPoint(const ApproximateOrigin(_richmondTown)), isNull);
+      expect(originPoint(const NoOrigin()), isNull);
     });
   });
 
@@ -139,14 +149,14 @@ void main() {
       expect(savableChoice(chosen(inside)), same(inside));
     });
 
-    test('is never a fix outside or not known inside Bengaluru, a saved place or the centre', () {
+    test('is never a fix outside or not known inside Bengaluru, a saved place or the IP area', () {
       final saved = _home.toChoice(chosenAt: _now);
 
       expect(savableChoice(chosen(_fix(isInServiceRegion: false))), isNull);
       expect(savableChoice(chosen(_fix(isInServiceRegion: null))), isNull);
       expect(savableChoice(chosen(saved)), isNull);
-      expect(savableChoice(chosen(CentreChoice(chosenAt: _now))), isNull);
-      expect(savableChoice(const DefaultOrigin()), isNull);
+      expect(savableChoice(const ApproximateOrigin(_richmondTown)), isNull);
+      expect(savableChoice(const NoOrigin()), isNull);
     });
   });
 
@@ -248,7 +258,6 @@ void main() {
           _koramangala,
           _fix(isInServiceRegion: null),
           _gym.toChoice(chosenAt: _now),
-          CentreChoice(chosenAt: _now),
         ];
 
         for (final choice in choices) {
@@ -282,7 +291,7 @@ void main() {
 
     test('keeps the time in UTC', () {
       final local = DateTime(2026, 12, 7, 15, 30);
-      final kept = _stored(CentreChoice(chosenAt: local)).encode();
+      final kept = _stored(_gym.toChoice(chosenAt: local)).encode();
 
       expect(StoredLocation.decode(kept).lastUsed!.chosenAt, local.toUtc());
     });
@@ -309,6 +318,8 @@ void main() {
       ('no choice', null),
       ('a choice that is not an object', 'Koramangala'),
       ('an unknown source', {...valid, 'source': 'MAP_PIN'}),
+      // Kept by a build before DEC-016 removed the centre; never released, but never trusted.
+      ('the Bengaluru centre', {...valid, 'source': 'CENTRE'}),
       (
         'a point that is not a number',
         {
@@ -392,12 +403,19 @@ void main() {
           'lastUsed': null,
           'savedPlaces': [
             for (var n = 0; n < 12; n++)
-              {..._gym.toJson(), 'id': 'place-$n', 'customName': 'Place number $n, a name over 30'},
+              {
+                ..._gym.toJson(),
+                'id': 'place-$n',
+                'customName': 'Place number $n, kept with a name over 40 characters',
+              },
           ],
         });
 
         expect(stored.savedPlaces, hasLength(12));
-        expect(stored.savedPlaces.last.name.customName, 'Place number 11, a name over 30');
+        expect(
+          stored.savedPlaces.last.name.customName,
+          'Place number 11, kept with a name over 40 characters',
+        );
         expect(
           savePlaceProblem(stored.savedPlaces, SavedLocationLabel.other, 'One more'),
           SavePlaceProblem.tooMany,

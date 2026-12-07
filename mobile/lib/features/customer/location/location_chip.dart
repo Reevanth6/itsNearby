@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/browser.dart';
 import '../../../core/clock.dart';
 import '../../../core/location/location.dart';
+import '../../../core/location/location_api.dart';
 import '../../../core/location/location_store.dart';
 import '../../../core/location/stored_location.dart';
 import '../../../core/notice_text.dart';
@@ -10,9 +12,13 @@ import '../../../l10n/generated/app_localizations.dart';
 import 'location_picker_screen.dart';
 import 'origin_text.dart';
 
+// The DB-IP Lite licence (CC BY 4.0) asks for this link wherever the approximate area shows.
+final _dbIpPage = Uri.parse('https://db-ip.com');
+
 /// SCR-MC-02 `LocationChip` under the home's search box: names where searches start from
 /// (LOC-01.9) and opens the picker. Nothing here asks for location or reads GPS (LOC-01.1,
-/// LOC-01.8): a remembered origin is shown as last used.
+/// LOC-01.8): a remembered origin is shown as last used, and with nothing chosen the area the IP
+/// address is in, or "Choose your area" (owner, DEC-016).
 class LocationChip extends ConsumerWidget {
   const LocationChip({super.key});
 
@@ -23,21 +29,34 @@ class LocationChip extends ConsumerWidget {
     // Until the kept location is read the chip can't say which source it will name.
     if (stored == null) return _ChipButton(text: strings.locationBengaluru, onPressed: null);
 
-    final origin = activeOrigin(stored, ref.watch(clockProvider)());
     void openPicker() =>
         Navigator.of(context)
             .push(MaterialPageRoute<void>(builder: (_) => const LocationPickerScreen()));
+    // LOC-01.7: asked only while nothing is chosen or remembered. It never fails (a failed lookup
+    // is null), so until it answers the chip can't say which source it will name.
+    final approximate = stored.lastUsed == null
+        ? ref.watch(approximateAreaProvider(Localizations.localeOf(context).languageCode))
+        : const AsyncData<ApproximateArea?>(null);
+    if (approximate is! AsyncData<ApproximateArea?>) {
+      return _ChipButton(text: strings.locationBengaluru, onPressed: openPicker);
+    }
 
+    final origin = activeOrigin(stored, approximate.value, ref.watch(clockProvider)());
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _ChipButton(text: originText(strings, origin), onPressed: openPicker),
         ...switch (origin) {
-          // LOC-01.3: nothing chosen yet.
-          DefaultOrigin() => [
-            Text(strings.locationDefaultBanner),
-            TextButton(onPressed: openPicker, child: Text(strings.locationSetArea)),
+          // The chip itself asks for an area (DEC-016).
+          NoOrigin() => const <Widget>[],
+          ApproximateOrigin(area: ApproximateArea(:final attribution?)) => [
+            // The licence's own wording, in English in both languages.
+            TextButton(
+              onPressed: () => openInBrowser(context, _dbIpPage),
+              child: Text(attribution),
+            ),
           ],
+          ApproximateOrigin() => const <Widget>[],
           ChosenOrigin(:final choice, :final isStale) => [
             // LOC-01.6: searching outside Bengaluru is still allowed.
             if (choice is CurrentChoice && choice.isInServiceRegion == false)

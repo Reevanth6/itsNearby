@@ -101,7 +101,7 @@ describe("saved places (LOC-02, guests)", () => {
     expect(screen.getByText("Saved “Gym”.")).toBeVisible();
     expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("");
     expect(screen.getByRole("textbox", { name: "Name" })).toHaveAttribute("aria-invalid", "false");
-    expect(screen.getByRole("textbox", { name: "Name" })).toHaveAttribute("maxLength", "30");
+    expect(screen.getByRole("textbox", { name: "Name" })).toHaveAttribute("maxLength", "40");
     expect(savedList().getByRole("button", { name: "Gym · Koramangala" })).toBeVisible();
   });
 

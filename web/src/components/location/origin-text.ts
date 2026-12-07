@@ -4,8 +4,9 @@ import type { Choice, Origin, PlaceName } from "@/lib/location";
 /** LOC-01.9: the chip always says where searches start from. */
 export function originText(locale: Locale, origin: Origin): string {
   switch (origin.kind) {
-    case "DEFAULT":
-      return t(locale, "location.centre");
+    case "NONE":
+      // Owner, DEC-016: no default origin; the chip asks for one.
+      return t(locale, "location.none");
     case "APPROXIMATE":
       return format(t(locale, "location.approximateArea"), {
         locality: origin.area.locality.name,
@@ -26,8 +27,6 @@ export function choiceName(locale: Locale, choice: Choice): string {
       return choice.label;
     case "SAVED":
       return placeName(locale, choice.place);
-    case "CENTRE":
-      return t(locale, "location.centre");
   }
 }
 

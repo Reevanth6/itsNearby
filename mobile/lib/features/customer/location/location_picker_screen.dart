@@ -10,8 +10,8 @@ import 'current_location_button.dart';
 import 'locality_search.dart';
 import 'saved_places_section.dart';
 
-/// SCR-MC-02 location picker, with no map (ADR-13): current location, locality search, saved
-/// places and the Bengaluru centre. Choosing closes it; the chip then names the choice.
+/// SCR-MC-02 location picker, with no map (ADR-13): current location, locality search and saved
+/// places; no Bengaluru centre (owner, DEC-016). Choosing closes it; the chip then names the choice.
 class LocationPickerScreen extends ConsumerStatefulWidget {
   const LocationPickerScreen({super.key});
 
@@ -53,13 +53,9 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
           ),
           SavedPlacesSection(
             places: stored.savedPlaces,
-            savable: savableChoice(activeOrigin(stored, now())),
+            // Only a chosen origin can be saved, so the approximate area doesn't matter here.
+            savable: savableChoice(activeOrigin(stored, null, now())),
             onChoose: _choose,
-          ),
-          const SizedBox(height: 16),
-          TextButton(
-            onPressed: () => _choose(CentreChoice(chosenAt: now())),
-            child: Text(strings.locationUseCentre),
           ),
         ],
       ),

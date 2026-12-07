@@ -36,6 +36,8 @@ void main() {
         [for (final request in api.requests) '${request.method} ${request.path}'],
         [
           'GET /v1/category-clusters',
+          // The location chip: nothing chosen yet, so the IP's area (LOC-01.7, DEC-016).
+          'GET /v1/geocode/approximate-area',
           'POST /v1/auth/otp/challenges',
           'POST /v1/auth/otp/verify',
           'GET /v1/me/consents',

@@ -50,15 +50,14 @@
   "genericError": "ಏನೋ ತಪ್ಪಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   "locationChipHint": "ಹುಡುಕುವ ಸ್ಥಳ",
   "locationBengaluru": "ಬೆಂಗಳೂರು",
-  "locationCentre": "ಬೆಂಗಳೂರು ಕೇಂದ್ರ",
+  "locationNone": "ನಿಮ್ಮ ಪ್ರದೇಶವನ್ನು ಆಯ್ಕೆಮಾಡಿ",
+  "locationApproximateArea": "ಅಂದಾಜು ಪ್ರದೇಶ: {locality} · ಬದಲಿಸಿ",
   "locationCurrent": "ಪ್ರಸ್ತುತ ಸ್ಥಳ",
   "locationApproximateFix": "ಅಂದಾಜು ಸ್ಥಳ",
   "locationLastUsed": "{label} · ಕೊನೆಯದಾಗಿ ಬಳಸಿದ್ದು",
   "locationHome": "ಮನೆ",
   "locationWork": "ಕೆಲಸದ ಸ್ಥಳ",
   "locationOther": "ಇತರೆ",
-  "locationDefaultBanner": "ಬೆಂಗಳೂರಿನ ಸುತ್ತಲಿನ ಫಲಿತಾಂಶಗಳನ್ನು ತೋರಿಸಲಾಗುತ್ತಿದೆ —",
-  "locationSetArea": "ನಿಮ್ಮ ಪ್ರದೇಶವನ್ನು ಆಯ್ಕೆಮಾಡಿ",
   "locationOutside": "itsNearby ಈಗ ಬೆಂಗಳೂರಿನಲ್ಲಿ ಮಾತ್ರ ಲಭ್ಯವಿದೆ.",
   "locationStale": "ಸ್ಥಳ ಬದಲಾಗಿರಬಹುದು – ನವೀಕರಿಸುವಿರಾ?",
   "locationPicker": "ನಿಮ್ಮ ಪ್ರದೇಶವನ್ನು ಆಯ್ಕೆಮಾಡಿ",
@@ -79,6 +78,5 @@
   "locationRemove": "{name} ತೆಗೆದುಹಾಕಿ",
   "locationNameRequired": "ಈ ಸ್ಥಳಕ್ಕೆ ಹೆಸರು ನಮೂದಿಸಿ.",
   "locationNameTaken": "“{name}” ಹೆಸರಿನ ಸ್ಥಳ ಈಗಾಗಲೇ ಇದೆ.",
-  "locationTooMany": "ನೀವು {max} ಸ್ಥಳಗಳವರೆಗೆ ಉಳಿಸಬಹುದು. ಇನ್ನೊಂದನ್ನು ಸೇರಿಸಲು ಒಂದನ್ನು ತೆಗೆದುಹಾಕಿ.",
-  "locationUseCentre": "ಬೆಂಗಳೂರು ಕೇಂದ್ರವನ್ನು ಬಳಸಿ"
+  "locationTooMany": "ನೀವು {max} ಸ್ಥಳಗಳವರೆಗೆ ಉಳಿಸಬಹುದು. ಇನ್ನೊಂದನ್ನು ಸೇರಿಸಲು ಒಂದನ್ನು ತೆಗೆದುಹಾಕಿ."
 }

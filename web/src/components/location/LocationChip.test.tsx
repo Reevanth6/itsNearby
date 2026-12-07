@@ -57,7 +57,7 @@ describe("before this device's storage is read", () => {
   });
 });
 
-describe("a first visit (LOC-01.7, LOC-01.3)", () => {
+describe("a first visit (LOC-01.7, DEC-016)", () => {
   it("says Bengaluru while the approximate area loads, and sends no origin yet", async () => {
     api.getApproximateArea.mockReturnValue(new Promise(() => {}));
 
@@ -79,8 +79,6 @@ describe("a first visit (LOC-01.7, LOC-01.3)", () => {
     // Derived from the IP: never in a URL, browser history or access log; the search resolves it.
     expect(searchOrigin()).toEqual({});
     expect(api.getApproximateArea).toHaveBeenCalledWith("en", expect.any(AbortSignal));
-    // Owner, DEC-014: an approximate area is not the Bengaluru-centre banner.
-    expect(screen.queryByText(/Showing results around Bengaluru/)).not.toBeInTheDocument();
   });
 
   it("shows no credit when the API gives none (the development fake)", async () => {
@@ -92,33 +90,33 @@ describe("a first visit (LOC-01.7, LOC-01.3)", () => {
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
-  it("uses the Bengaluru centre, with its banner, when the IP isn't in Bengaluru", async () => {
+  it("asks for an area when the IP isn't in Bengaluru: there is no default (owner, DEC-016)", async () => {
     api.getApproximateArea.mockResolvedValue(null);
 
     await renderChip();
 
     expect(
-      await screen.findByRole("button", { name: "Bengaluru centre, search location" }),
+      await screen.findByRole("button", { name: "Choose your area, search location" }),
     ).toBeVisible();
-    expect(screen.getByText(/Showing results around Bengaluru —/)).toBeVisible();
+    expect(screen.queryByText(/Bengaluru centre|Showing results around/)).not.toBeInTheDocument();
     expect(searchOrigin()).toEqual({});
   });
 
-  it("uses the Bengaluru centre when the approximate area can't be had", async () => {
+  it("asks for an area when the approximate area can't be had", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     api.getApproximateArea.mockRejectedValue(new Error("network"));
 
     await renderChip();
 
-    await screen.findByRole("button", { name: "Bengaluru centre, search location" });
+    await screen.findByRole("button", { name: "Choose your area, search location" });
     expect(warn).toHaveBeenCalledWith("Approximate area request failed", expect.any(Error));
   });
 
-  it("lets the visitor set their area from the banner", async () => {
+  it("opens the picker from “Choose your area”", async () => {
     api.getApproximateArea.mockResolvedValue(null);
     await renderChip();
 
-    fireEvent.click(await screen.findByRole("button", { name: "set your area" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Choose your area/ }));
 
     expect(screen.getByRole("region", { name: "Choose your area" })).toBeVisible();
   });
@@ -197,24 +195,12 @@ describe("a place remembered from an earlier visit (LOC-01.8)", () => {
       { ...hsrLayout, source: "SAVED", place: { label: "OTHER", customName: "Gym" } },
       "Gym",
     ],
-    [
-      "the centre",
-      {
-        source: "CENTRE",
-        point: { lat: 12.972, lon: 77.595 },
-        localityId: null,
-        chosenAt: hsrLayout.chosenAt,
-      },
-      "Bengaluru centre",
-    ],
   ])("names %s by its source (LOC-01.9)", async (_, choice, name) => {
     remember(choice);
 
     await renderChip();
 
     expect(chip()).toHaveAccessibleName(`${name} · last used, search location`);
-    // A chosen centre is the visitor's choice, so no "set your area" banner.
-    expect(screen.queryByText(/Showing results around Bengaluru/)).not.toBeInTheDocument();
   });
 
   it("says itsNearby covers Bengaluru for a fix outside it, and still searches from it (LOC-01.6)", async () => {
@@ -280,18 +266,16 @@ describe("the picker (SCR-MC-02)", () => {
     expect(screen.getByRole("region", { name: "Choose your area" })).toBeVisible();
   });
 
-  it("uses the Bengaluru centre when the visitor skips, without the banner (LOC-01.3)", async () => {
+  it("offers no Bengaluru centre to skip to (owner, DEC-016)", async () => {
     api.getApproximateArea.mockResolvedValue(null);
     await renderChip();
-    fireEvent.click(await screen.findByRole("button", { name: "set your area" }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Use Bengaluru centre" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Choose your area/ }));
 
-    expect(chip()).toHaveAccessibleName("Bengaluru centre, search location");
+    expect(screen.queryByRole("button", { name: /Bengaluru centre/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(chip()).toHaveAccessibleName("Choose your area, search location");
     expect(chip()).toHaveFocus();
-    expect(screen.queryByText(/Showing results around Bengaluru/)).not.toBeInTheDocument();
-    // Sent, so the search can tell a chosen centre from nothing chosen (LOC-01.9).
-    expect(searchOrigin()).toEqual({ lat: "12.972", lon: "77.595" });
   });
 
   it("shows no saved places section when there is nothing to list or save", async () => {

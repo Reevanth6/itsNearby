@@ -30,19 +30,12 @@ describe("storage written by someone else", () => {
     place: { label: "OTHER", customName: "Gym" },
     chosenAt: "2026-12-07T09:00:00.000Z",
   };
-  const validCentre: Choice = {
-    source: "CENTRE",
-    point: { lat: 12.972, lon: 77.595 },
-    localityId: null,
-    chosenAt: "2026-12-07T09:00:00.000Z",
-  };
 
   it.each([
     ["a locality", koramangala],
     ["a fix", validCurrent],
     ["a fix whose region is unknown", fix(1, null)],
     ["a saved place", validSaved],
-    ["the centre", validCentre],
   ])("reads %s it understands", (_, choice) => {
     store({ version: 1, lastUsed: choice, savedPlaces: [] });
 
@@ -64,6 +57,8 @@ describe("storage written by someone else", () => {
     ["no choice", null],
     ["a choice that isn't an object", "Koramangala"],
     ["an unknown source", { ...koramangala, source: "MAP_PIN" }],
+    // Kept by a build before DEC-016 removed the centre; never released, but never trusted.
+    ["the Bengaluru centre", { ...koramangala, source: "CENTRE" }],
     ["a point that isn't a number", { ...koramangala, point: { lat: "12.9", lon: 77.6 } }],
     ["no point", { ...koramangala, point: undefined }],
     ["a locality id that isn't text", { ...koramangala, localityId: 7 }],
@@ -129,7 +124,7 @@ describe("storage written by someone else", () => {
     const places = Array.from({ length: 12 }, (_, n) => ({
       ...gym,
       id: `p${n}`,
-      customName: `Place number ${n} with a name over 30 characters`,
+      customName: `Place number ${n}, kept with a name over 40 characters`,
     }));
     store({ version: 1, lastUsed: null, savedPlaces: places });
 

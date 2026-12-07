@@ -51,7 +51,7 @@ describe("customer home (SCR-WC, D009)", () => {
     expect(screen.queryByText("We couldn't load categories. Try again shortly.")).toBeNull();
     // ST-024: the location chip names where searches start from (LOC-01.9).
     expect(
-      await screen.findByRole("button", { name: "Bengaluru centre, search location" }),
+      await screen.findByRole("button", { name: "Choose your area, search location" }),
     ).toBeVisible();
     // ST-013: guests can sign in from the header and come back here.
     expect(await screen.findByRole("link", { name: "Sign in" })).toHaveAttribute(

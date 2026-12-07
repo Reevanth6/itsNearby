@@ -131,14 +131,16 @@ test("a refused location points to the locality search (LOC-01.2 screen)", async
   await expect(page.getByRole("searchbox", { name: "Search for an area" })).toBeFocused();
 });
 
-test("the Bengaluru centre and its banner when the area is unknown (LOC-01.3)", async ({
+test("asks for an area when it is unknown: there is no default (owner, DEC-016)", async ({
   page,
 }) => {
   await scriptApi(page, { approximate: { locality: null, attribution: null } });
   await page.goto("/kn");
 
-  await expect(chip(page)).toHaveAccessibleName("ಬೆಂಗಳೂರು ಕೇಂದ್ರ, ಹುಡುಕುವ ಸ್ಥಳ");
-  await expect(page.getByText(/ಬೆಂಗಳೂರಿನ ಸುತ್ತಲಿನ ಫಲಿತಾಂಶಗಳನ್ನು/)).toBeVisible();
+  await expect(chip(page)).toHaveAccessibleName("ನಿಮ್ಮ ಪ್ರದೇಶವನ್ನು ಆಯ್ಕೆಮಾಡಿ, ಹುಡುಕುವ ಸ್ಥಳ");
+  await chip(page).click();
+  await expect(page.getByRole("searchbox", { name: "ಪ್ರದೇಶವನ್ನು ಹುಡುಕಿ" })).toBeVisible();
+  await expect(page.getByText(/ಬೆಂಗಳೂರು ಕೇಂದ್ರ/)).toHaveCount(0);
 });
 
 test("the open picker fits a phone's width", async ({ page }) => {

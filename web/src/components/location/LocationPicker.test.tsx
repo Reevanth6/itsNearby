@@ -65,13 +65,14 @@ describe("locality search (LOC-01, API-20.7)", () => {
     expect(api.searchLocalities).toHaveBeenCalledWith("ko", "en", expect.any(AbortSignal));
   });
 
-  it("uses the chosen locality's centroid, rounded, and remembers it (AC-LOC-01)", async () => {
+  it("uses the chosen locality's centroid over the approximate area, rounded, and remembers it (AC-LOC-01, DEC-016)", async () => {
     await openPicker();
     typeArea("kora");
 
     fireEvent.click(await screen.findByRole("button", { name: "Koramangala" }));
 
     expect(chip()).toHaveAccessibleName("Koramangala, search location");
+    expect(screen.queryByRole("link", { name: "IP Geolocation by DB-IP" })).not.toBeInTheDocument();
     expect(chip()).toHaveFocus();
     expect(searchOrigin()).toEqual({ lat: "12.935", lon: "77.624" });
     expect(remembered().lastUsed).toMatchObject({

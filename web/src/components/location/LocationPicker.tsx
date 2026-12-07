@@ -5,7 +5,7 @@ import { CurrentLocation } from "@/components/location/CurrentLocation";
 import { LocalitySearch } from "@/components/location/LocalitySearch";
 import { SavedPlaces } from "@/components/location/SavedPlaces";
 import { t, type Locale } from "@/lib/i18n";
-import { BENGALURU_CENTRE, roundedPoint, type Choice, type SavedPlace } from "@/lib/location";
+import type { Choice, SavedPlace } from "@/lib/location";
 
 type PickerProps = {
   id: string;
@@ -18,8 +18,8 @@ type PickerProps = {
 };
 
 /**
- * SCR-MC-02 on the web: current location, locality search, saved places and the Bengaluru centre.
- * No map (ADR-13). Escape closes it.
+ * SCR-MC-02 on the web: current location, locality search and saved places. No map (ADR-13), and no
+ * Bengaluru centre (owner, DEC-016). Escape closes it.
  */
 export function LocationPicker({
   id,
@@ -51,20 +51,6 @@ export function LocationPicker({
       <LocalitySearch ref={search} locale={locale} onChoose={onChoose} />
       <SavedPlaces locale={locale} places={savedPlaces} savable={savable} onChoose={onChoose} />
       <p className="picker-actions">
-        <button
-          type="button"
-          className="link"
-          onClick={() =>
-            onChoose({
-              source: "CENTRE",
-              point: roundedPoint(BENGALURU_CENTRE),
-              localityId: null,
-              chosenAt: new Date().toISOString(),
-            })
-          }
-        >
-          {t(locale, "location.useCentre")}
-        </button>
         <button type="button" onClick={onClose}>
           {t(locale, "location.close")}
         </button>

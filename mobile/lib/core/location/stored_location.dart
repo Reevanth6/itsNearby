@@ -26,7 +26,7 @@ class StoredLocation {
   );
 
   /// What was kept (LOC-01.8): a later app start shows it as last used. Anything that doesn't fit
-  /// this version is dropped. The provisional limits (10 places, 30 characters) are checked when
+  /// this version is dropped. The provisional limits (10 places, 40 characters) are checked when
   /// saving, not here: a build with other limits (an update, a rollback) must not delete the places
   /// the other allowed.
   factory StoredLocation.decode(String? kept) {
@@ -80,26 +80,36 @@ class ChosenOrigin extends Origin {
   final bool isStale;
 }
 
-/// Nothing chosen yet: the Bengaluru centre, with its banner (LOC-01.3).
-class DefaultOrigin extends Origin {
-  const DefaultOrigin();
+/// The area the phone's IP address is in (LOC-01.7), while nothing is chosen (owner, DEC-016).
+class ApproximateOrigin extends Origin {
+  const ApproximateOrigin(this.area);
+
+  final ApproximateArea area;
 }
 
-/// LOC-01.9 on the phone: chosen since the app started, then last used, then the Bengaluru centre.
-/// A location in the query text comes first once search parses it (ST-035); the default saved
-/// place joins with synced places (ST-072). The phone never uses the IP address (LOC-01.7).
-Origin activeOrigin(StoredLocation stored, DateTime now) {
+/// Nothing known: there is no default (owner, DEC-016), so the chip asks for an area and a search
+/// asks for one first (ST-036).
+class NoOrigin extends Origin {
+  const NoOrigin();
+}
+
+/// LOC-01.9 on the phone: chosen since the app started, then last used, then the [approximate] area
+/// from the IP; any choice overrides it (DEC-016). A location in the query text comes first once
+/// search parses it (ST-036); the default saved place joins with synced places (ST-072).
+Origin activeOrigin(StoredLocation stored, ApproximateArea? approximate, DateTime now) {
   final lastUsed = stored.lastUsed;
-  if (lastUsed == null) return const DefaultOrigin();
+  if (lastUsed == null) {
+    return approximate == null ? const NoOrigin() : ApproximateOrigin(approximate);
+  }
   final isStale = lastUsed is CurrentChoice && now.difference(lastUsed.chosenAt) > staleFixAge;
   return ChosenOrigin(lastUsed, isLastUsed: !stored.isChosenThisSession, isStale: isStale);
 }
 
-/// The search origin's point. Nothing chosen sends none, for the API's default (LOC-01.3); a chosen
-/// Bengaluru centre sends its point, so the search can tell the two apart (LOC-01.9).
+/// The search origin's point, or null to let the search decide. The approximate area's centroid
+/// comes from the IP, so it is never sent back: the search resolves the IP again (LOC-01.7, ST-036).
 GeoPoint? originPoint(Origin origin) => switch (origin) {
   ChosenOrigin(:final choice) => choice.point,
-  DefaultOrigin() => null,
+  ApproximateOrigin() || NoOrigin() => null,
 };
 
 /// The origin the picker offers to save (LOC-02): a fix inside Bengaluru (LOC-02.1) or a

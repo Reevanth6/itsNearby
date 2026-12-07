@@ -11,17 +11,14 @@ export type Locality = { id: string; name: string; centroid: Point; area: string
 /** LOC-01.7: the suburb or town nearest the visitor's IP location, never kept. */
 export type ApproximateArea = { locality: Locality; attribution: string | null };
 
-/** LOC-01.3 (provisional): the origin when nothing else is known. */
-export const BENGALURU_CENTRE: Point = { lat: 12.9716, lon: 77.5946 };
-
 /** SCR-MC-02 (LOC-01.4): a fix less accurate than this is shown as "Approximate location". */
 export const APPROXIMATE_FIX_METRES = 1_000;
 
 /** LOC-02.1 (provisional): saved places per visitor, Home and Work included. */
 export const MAX_SAVED_PLACES = 10;
 
-/** SCR-MC-02 (provisional): an Other place's name is 1–30 characters. */
-export const MAX_PLACE_NAME_LENGTH = 30;
+/** LOC-02.1 (owner, DEC-015): an Other place's name is 1–40 characters. */
+export const MAX_PLACE_NAME_LENGTH = 40;
 
 /** LOC-01.8 (provisional): a remembered fix older than this may no longer be where the visitor is. */
 const STALE_FIX_MS = 24 * 60 * 60 * 1_000;
@@ -64,8 +61,7 @@ export type Choice =
       isInServiceRegion: boolean | null;
     })
   | (ChoiceBase & { source: "LOCALITY"; label: string })
-  | (ChoiceBase & { source: "SAVED"; place: PlaceName })
-  | (ChoiceBase & { source: "CENTRE" });
+  | (ChoiceBase & { source: "SAVED"; place: PlaceName });
 
 /** LOC-02 for guests: kept on this device only; synced places are ST-072. */
 export type SavedPlace = PlaceName & {
@@ -83,16 +79,19 @@ export type StoredLocation = {
   savedPlaces: readonly SavedPlace[];
 };
 
-/** The origin a search uses now, by LOC-01.9 precedence. */
+/**
+ * The origin a search uses now, by LOC-01.9 precedence. NONE: nothing is known, and there is no
+ * default (owner, DEC-016), so a search asks for an area first (ST-035).
+ */
 export type Origin =
   | { kind: "CHOSEN"; choice: Choice; isLastUsed: boolean; isStale: boolean }
   | { kind: "APPROXIMATE"; area: ApproximateArea }
-  | { kind: "DEFAULT" };
+  | { kind: "NONE" };
 
 /**
- * LOC-01.9 on the web: chosen in this visit, then last used, then the approximate area, then the
- * Bengaluru centre. A location in the query text comes first once search parses it (ST-035); the
- * default saved place joins with synced places (ST-072).
+ * LOC-01.9 on the web: chosen in this visit, then last used, then the approximate area; any choice
+ * overrides the approximate area (DEC-016). A location in the query text comes first once search
+ * parses it (ST-035); the default saved place joins with synced places (ST-072).
  */
 export function activeOrigin(
   stored: StoredLocation,
@@ -105,14 +104,13 @@ export function activeOrigin(
       lastUsed.source === "CURRENT" && now - Date.parse(lastUsed.chosenAt) > STALE_FIX_MS;
     return { kind: "CHOSEN", choice: lastUsed, isLastUsed: !stored.isChosenThisVisit, isStale };
   }
-  return approximate === null ? { kind: "DEFAULT" } : { kind: "APPROXIMATE", area: approximate };
+  return approximate === null ? { kind: "NONE" } : { kind: "APPROXIMATE", area: approximate };
 }
 
 /**
  * The point the search form sends, or null to let the search decide. The approximate area's
  * centroid comes from the visitor's IP, so it never leaves in a URL (history, access logs): the
- * search resolves the IP again for that request (LOC-01.7, ST-035). A chosen Bengaluru centre sends
- * its point, so the search can tell it from nothing chosen (LOC-01.9).
+ * search resolves the IP again for that request (LOC-01.7, ST-035).
  */
 export function originPoint(origin: Origin): Point | null {
   return origin.kind === "CHOSEN" ? origin.choice.point : null;
@@ -268,7 +266,8 @@ function refresh(): StoredLocation {
 
 /**
  * Storage a visitor or an older version wrote may hold anything: what doesn't fit this version is
- * dropped, never trusted. The provisional limits (10 places, 30 characters) are checked when saving,
+ * dropped, never trusted (a chosen Bengaluru centre, which DEC-016 removed, among it). The
+ * provisional limits (10 places, 40 characters) are checked when saving,
  * not here: a build with other limits sharing this storage (another tab, a rollback) must not
  * delete the places the other allowed.
  */
@@ -308,7 +307,7 @@ function isChoice(value: unknown): value is Choice {
     case "SAVED":
       return isPlaceName(choice.place);
     default:
-      return choice.source === "CENTRE";
+      return false;
   }
 }
 

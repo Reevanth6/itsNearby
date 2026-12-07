@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart' show PlatformException;
+import 'package:flutter/services.dart' show MethodChannel, PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/location/location.dart';
 import 'package:itsnearby/features/customer/location/location_picker_screen.dart';
@@ -11,19 +11,21 @@ import '../../support/location_app.dart';
 
 // SCR-MC-02 `LocationChip` on the home (ST-024): it always names where searches start from
 // (LOC-01.9), and nothing asks for location until the user taps "Use current location" (LOC-01.1).
+// There is no default origin: with nothing chosen it shows the IP's area, or asks (DEC-016).
 
 void main() {
   testWidgets(
-    'a first start shows the Bengaluru centre with its banner, asking nothing (LOC-01.3)',
+    'a first start with no area known asks for one, prompting nothing (DEC-016, LOC-01.1)',
     (tester) async {
       final app = await LocationApp.open(tester);
 
-      expect(app.chipText, 'Bengaluru centre');
-      expect(find.text('Showing results around Bengaluru —'), findsOneWidget);
+      expect(app.chipText, 'Choose your area');
+      expect(find.textContaining('Bengaluru centre'), findsNothing);
+      expect(find.textContaining('Showing results around'), findsNothing);
       expect(app.geolocator.calls, isEmpty, reason: 'LOC-01.1: no prompt at start');
       expect(app.requestsTo('/v1/geocode/reverse'), isEmpty);
 
-      await app.tap(find.widgetWithText(TextButton, 'set your area'));
+      await app.tap(app.chip);
       expect(find.byType(LocationPickerScreen), findsOneWidget);
     },
   );
@@ -33,9 +35,85 @@ void main() {
   ) async {
     final app = await LocationApp.open(tester);
 
-    expect(find.bySemanticsLabel('Bengaluru centre, search location'), findsOneWidget);
+    expect(find.bySemanticsLabel('Choose your area, search location'), findsOneWidget);
     expect(tester.getSize(app.chip).height, greaterThanOrEqualTo(48));
   });
+
+  testWidgets(
+    "names the IP's area with its DB-IP credit while nothing is chosen (LOC-01.7, DEC-016)",
+    (tester) async {
+      final app = await LocationApp.open(tester, approximate: richmondTownByIp);
+
+      expect(app.chipText, 'Approximate area: Richmond Town · Change');
+      expect(find.text('IP Geolocation by DB-IP'), findsOneWidget);
+      expect(app.requestsTo('/v1/geocode/approximate-area').single.queryParameters, {'lang': 'en'});
+      expect(app.geolocator.calls, isEmpty, reason: 'LOC-01.1: the IP needs no prompt');
+      // Never kept: it is looked up again at the next start (LOC-01.7).
+      expect(app.store.writes, isEmpty);
+    },
+  );
+
+  testWidgets('the DB-IP credit opens its page', (tester) async {
+    final launched = <String>[];
+    const channel = MethodChannel('plugins.flutter.io/url_launcher');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      launched.add((call.arguments as Map<Object?, Object?>)['url']! as String);
+      return true;
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null),
+    );
+    final app = await LocationApp.open(tester, approximate: richmondTownByIp);
+
+    await app.tap(find.text('IP Geolocation by DB-IP'));
+
+    expect(launched, ['https://db-ip.com']);
+  });
+
+  testWidgets('shows no credit when the API gives none (its development fake)', (tester) async {
+    final app = await LocationApp.open(
+      tester,
+      approximate: const {'locality': richmondTownJson, 'attribution': null},
+    );
+
+    expect(app.chipText, 'Approximate area: Richmond Town · Change');
+    expect(find.textContaining('DB-IP'), findsNothing);
+  });
+
+  testWidgets("says Bengaluru while the IP's area is on its way, and still opens the picker", (
+    tester,
+  ) async {
+    final answer = Completer<Object?>();
+    final app = await LocationApp.open(tester, approximate: answer.future);
+
+    expect(app.chipText, 'Bengaluru');
+    await app.tap(app.chip);
+    expect(find.byType(LocationPickerScreen), findsOneWidget);
+
+    answer.complete(richmondTownByIp);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets(
+    "a choice replaces the IP's area, and a lookup still on its way is cancelled (DEC-016)",
+    (tester) async {
+      final answer = Completer<Object?>();
+      final app = await LocationApp.open(tester, approximate: answer.future);
+      await app.openPicker();
+
+      await app.searchArea('kora');
+      await app.tap(find.widgetWithText(ListTile, 'Koramangala'));
+
+      expect(app.chipText, 'Koramangala');
+      expect(
+        app.requestsTo('/v1/geocode/approximate-area').single.cancelToken!.isCancelled,
+        isTrue,
+      );
+      answer.complete(richmondTownByIp);
+      await tester.pumpAndSettle();
+      expect(app.chipText, 'Koramangala');
+    },
+  );
 
   testWidgets('says Bengaluru and opens nothing until the kept location is read', (tester) async {
     final read = Completer<void>();
@@ -47,7 +125,6 @@ void main() {
 
     expect(app.chipText, 'Bengaluru');
     expect(tester.widget<TextButton>(app.chip).onPressed, isNull);
-    expect(find.text('Showing results around Bengaluru —'), findsNothing);
 
     read.complete();
     await tester.pumpAndSettle();
@@ -60,9 +137,10 @@ void main() {
     final app = await LocationApp.open(tester, kept: keptLocation(lastUsed: koramangala));
 
     expect(app.chipText, 'Koramangala · last used');
-    expect(find.text('Showing results around Bengaluru —'), findsNothing);
     expect(find.text('Location may have changed – update?'), findsNothing);
     expect(app.geolocator.calls, isEmpty);
+    // LOC-01.7: the IP is asked only while nothing is chosen or remembered.
+    expect(app.requestsTo('/v1/geocode/approximate-area'), isEmpty);
   });
 
   for (final (what, lastUsed, text) in [
@@ -82,13 +160,11 @@ void main() {
       savedPlace('gym', const PlaceName.other('Gym')).toChoice(chosenAt: locationNow),
       'Gym · last used',
     ),
-    ('the chosen centre', CentreChoice(chosenAt: locationNow), 'Bengaluru centre · last used'),
   ]) {
     testWidgets('names $what by its source (LOC-01.9)', (tester) async {
       final app = await LocationApp.open(tester, kept: keptLocation(lastUsed: lastUsed));
 
       expect(app.chipText, text);
-      expect(find.text('Showing results around Bengaluru —'), findsNothing);
     });
   }
 
@@ -139,7 +215,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isA<PlatformException>());
-    expect(app.chipText, 'Bengaluru centre');
+    expect(app.chipText, 'Choose your area');
   });
 
   testWidgets('speaks Kannada (NFR-11)', (tester) async {
@@ -154,5 +230,16 @@ void main() {
       find.bySemanticsLabel('${app.chipText}, ${app.strings.locationChipHint}'),
       findsOneWidget,
     );
+  });
+
+  testWidgets("asks for the IP's area in Kannada on a Kannada phone", (tester) async {
+    final app = await LocationApp.open(
+      tester,
+      locale: const Locale('kn'),
+      approximate: richmondTownByIp,
+    );
+
+    expect(app.chipText, app.strings.locationApproximateArea('Richmond Town'));
+    expect(app.requestsTo('/v1/geocode/approximate-area').single.queryParameters, {'lang': 'kn'});
   });
 }

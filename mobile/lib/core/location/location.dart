@@ -5,9 +5,6 @@ import 'dart:math';
 // and leaves it only as a search origin. Saved places: saved_places.dart; what is kept and the
 // origin precedence: stored_location.dart.
 
-/// LOC-01.3 (provisional): the origin when nothing else is known.
-const bengaluruCentre = GeoPoint(12.9716, 77.5946);
-
 /// SCR-MC-02 (LOC-01.4): a fix less accurate than this is shown as "Approximate location".
 const approximateFixMetres = 1000.0;
 
@@ -145,7 +142,7 @@ sealed class Choice {
         ),
         null => null,
       },
-      {'source': 'CENTRE'} => CentreChoice(chosenAt: chosenAt),
+      // Anything else, a Bengaluru centre kept before DEC-016 removed it among them.
       _ => null,
     };
   }
@@ -234,11 +231,14 @@ class SavedChoice extends Choice {
   Map<String, Object?> toJson() => {'source': 'SAVED', ...super.toJson(), 'place': place.toJson()};
 }
 
-/// "Use Bengaluru centre" (LOC-01.3), chosen rather than fallen back to: no banner.
-class CentreChoice extends Choice {
-  CentreChoice({required super.chosenAt})
-    : super(point: GeoPoint.rounded(bengaluruCentre.lat, bengaluruCentre.lon), localityId: null);
+/// LOC-01.7 (owner, DEC-016): the suburb or town nearest the phone's IP location, used while the
+/// user has chosen nothing. Never kept.
+class ApproximateArea {
+  const ApproximateArea({required this.locality, required this.attribution});
 
-  @override
-  Map<String, Object?> toJson() => {'source': 'CENTRE', ...super.toJson()};
+  final Locality locality;
+
+  /// The IP database's credit, which its licence asks for wherever the area shows; null when the
+  /// API gives none (its development fake).
+  final String? attribution;
 }

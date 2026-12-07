@@ -130,7 +130,7 @@ function ChipButton({
 
 /**
  * LOC-01.7: asked once per page, only while nothing is chosen or remembered. The answer is never
- * kept; on failure the Bengaluru centre stands in (LOC-01.3).
+ * kept; on failure nothing is known and the chip asks for an area (DEC-016).
  */
 function useApproximateArea(locale: Locale, isNeeded: boolean): ApproximateArea | null | "loading" {
   const [area, setArea] = useState<ApproximateArea | null | "loading">("loading");
@@ -154,9 +154,9 @@ function useApproximateArea(locale: Locale, isNeeded: boolean): ApproximateArea 
 }
 
 /**
- * A chosen origin, the Bengaluru centre included, goes with the search as `lat` and `lon`
- * (LOC-01.9). The approximate area and nothing chosen send none: the search resolves them itself
- * (LOC-01.7, LOC-01.3).
+ * A chosen origin goes with the search as `lat` and `lon` (LOC-01.9). The approximate area and
+ * nothing chosen send none: the search resolves the IP itself, or asks for an area (LOC-01.7,
+ * DEC-016, ST-035).
  */
 function OriginFields({ formId, origin }: { formId: string; origin: Origin }) {
   const point = originPoint(origin);
@@ -173,16 +173,9 @@ type NoticeProps = { locale: Locale; origin: Origin; onSetArea: () => void };
 
 function OriginNotice({ locale, origin, onSetArea }: NoticeProps) {
   switch (origin.kind) {
-    case "DEFAULT":
-      // LOC-01.3; owner, DEC-014: not shown with an approximate area.
-      return (
-        <p className="muted">
-          {t(locale, "location.defaultBanner")}{" "}
-          <button type="button" className="link" onClick={onSetArea}>
-            {t(locale, "location.setArea")}
-          </button>
-        </p>
-      );
+    case "NONE":
+      // The chip itself asks for an area (DEC-016).
+      return null;
     case "APPROXIMATE":
       return origin.area.attribution === null ? null : (
         <p className="muted attribution">

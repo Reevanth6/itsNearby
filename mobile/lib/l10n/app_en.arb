@@ -118,8 +118,13 @@
   "@locationChipHint": { "description": "Read after the location chip's text by screen readers: what the chip sets (SCR-MC-02)." },
   "locationBengaluru": "Bengaluru",
   "@locationBengaluru": { "description": "The location chip while the kept location is read." },
-  "locationCentre": "Bengaluru centre",
-  "@locationCentre": { "description": "Chip text for the Bengaluru centre origin (LOC-01.3, LOC-01.9)." },
+  "locationNone": "Choose your area",
+  "@locationNone": { "description": "Chip text when nothing is chosen and the IP area is unknown: there is no default (DEC-016)." },
+  "locationApproximateArea": "Approximate area: {locality} · Change",
+  "@locationApproximateArea": {
+    "description": "Chip text for the area the phone's IP address is in, used until the user chooses (LOC-01.7, DEC-016).",
+    "placeholders": { "locality": { "type": "String" } }
+  },
   "locationCurrent": "Current location",
   "@locationCurrent": { "description": "Chip text for a fix from \"Use current location\" (LOC-01.9)." },
   "locationApproximateFix": "Approximate location",
@@ -135,10 +140,6 @@
   "@locationWork": { "description": "Saved place kind (LOC-02.1)." },
   "locationOther": "Other",
   "@locationOther": { "description": "Saved place kind; the user names it (LOC-02.1)." },
-  "locationDefaultBanner": "Showing results around Bengaluru —",
-  "@locationDefaultBanner": { "description": "Banner while nothing is chosen (LOC-01.3); \"set your area\" follows as a button." },
-  "locationSetArea": "set your area",
-  "@locationSetArea": { "description": "Button after the default banner; opens the location picker." },
   "locationOutside": "itsNearby currently covers Bengaluru.",
   "@locationOutside": { "description": "Notice for a fix outside Bengaluru; searching is still allowed (LOC-01.6)." },
   "locationStale": "Location may have changed – update?",
@@ -174,7 +175,7 @@
     "placeholders": { "label": { "type": "String" } }
   },
   "locationPlaceName": "Name",
-  "@locationPlaceName": { "description": "Name field for an Other place (1–30 characters)." },
+  "@locationPlaceName": { "description": "Name field for an Other place (1–40 characters, DEC-015)." },
   "locationSave": "Save place",
   "@locationSave": { "description": "Saves the current origin as a place (LOC-02)." },
   "locationSavedPlace": "Saved “{name}”.",
@@ -198,7 +199,5 @@
   "@locationTooMany": {
     "description": "The saved place limit (LOC-02.1, provisional 10).",
     "placeholders": { "max": { "type": "int" } }
-  },
-  "locationUseCentre": "Use Bengaluru centre",
-  "@locationUseCentre": { "description": "Chooses the Bengaluru centre as the origin (SCR-MC-02 \"Skip\")." }
+  }
 }

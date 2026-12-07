@@ -49,8 +49,8 @@ describe("origin precedence (LOC-01.9)", () => {
     });
   });
 
-  it("falls back to the Bengaluru centre (LOC-01.3)", () => {
-    expect(location.activeOrigin(nothingStored, null, NOW)).toEqual({ kind: "DEFAULT" });
+  it("has no origin when nothing is known: there is no default (owner, DEC-016)", () => {
+    expect(location.activeOrigin(nothingStored, null, NOW)).toEqual({ kind: "NONE" });
   });
 
   it.each([
@@ -80,7 +80,7 @@ describe("origin precedence (LOC-01.9)", () => {
 });
 
 describe("the search origin's point", () => {
-  it("is the chosen point, the centre included; none for the approximate area or nothing chosen (LOC-01.7, LOC-01.9)", () => {
+  it("is the chosen point; none for the approximate area or nothing chosen (LOC-01.7, LOC-01.9)", () => {
     expect(
       location.originPoint({
         kind: "CHOSEN",
@@ -90,16 +90,7 @@ describe("the search origin's point", () => {
       }),
     ).toEqual(koramangala.point);
     expect(location.originPoint({ kind: "APPROXIMATE", area: richmondTown })).toBeNull();
-    expect(location.originPoint({ kind: "DEFAULT" })).toBeNull();
-    const centre: Choice = {
-      source: "CENTRE",
-      point: { lat: 12.972, lon: 77.595 },
-      localityId: null,
-      chosenAt: "2026-12-07T09:00:00.000Z",
-    };
-    expect(
-      location.originPoint({ kind: "CHOSEN", choice: centre, isLastUsed: false, isStale: false }),
-    ).toEqual(centre.point);
+    expect(location.originPoint({ kind: "NONE" })).toBeNull();
   });
 
   it("is rounded to 3 decimal places before it is kept or sent (LOC-01.8)", () => {
@@ -120,26 +111,18 @@ describe("what can be saved as a place (LOC-02)", () => {
     expect(location.savableChoice(chosen(inside))).toBe(inside);
   });
 
-  it("is never a fix outside or not known inside Bengaluru, a saved place, the centre or a place the visitor didn't choose", () => {
+  it("is never a fix outside or not known inside Bengaluru, a saved place or a place the visitor didn't choose", () => {
     const saved: Choice = {
       ...koramangala,
       source: "SAVED",
       place: { label: "HOME", customName: null },
     };
-    const centre: Choice = {
-      source: "CENTRE",
-      point: koramangala.point,
-      localityId: null,
-      chosenAt: "x",
-    };
-
     expect(location.savableChoice(chosen(fix(1, false)))).toBeNull();
     // Reverse geocoding failed: not known to be near Bengaluru (LOC-02.1).
     expect(location.savableChoice(chosen(fix(1, null)))).toBeNull();
     expect(location.savableChoice(chosen(saved))).toBeNull();
-    expect(location.savableChoice(chosen(centre))).toBeNull();
     expect(location.savableChoice({ kind: "APPROXIMATE", area: richmondTown })).toBeNull();
-    expect(location.savableChoice({ kind: "DEFAULT" })).toBeNull();
+    expect(location.savableChoice({ kind: "NONE" })).toBeNull();
     expect(location.savableChoice(null)).toBeNull();
   });
 });

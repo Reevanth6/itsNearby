@@ -4,7 +4,9 @@ import '../../../l10n/generated/app_localizations.dart';
 
 /// LOC-01.9: the chip always says where searches start from.
 String originText(AppLocalizations strings, Origin origin) => switch (origin) {
-  DefaultOrigin() => strings.locationCentre,
+  ApproximateOrigin(:final area) => strings.locationApproximateArea(area.locality.name),
+  // Owner, DEC-016: no default origin; the chip asks for one.
+  NoOrigin() => strings.locationNone,
   ChosenOrigin(:final choice, isLastUsed: true) => strings.locationLastUsed(
     choiceName(strings, choice),
   ),
@@ -17,7 +19,6 @@ String choiceName(AppLocalizations strings, Choice choice) => switch (choice) {
   CurrentChoice() => strings.locationCurrent,
   LocalityChoice(:final label) => label,
   SavedChoice(:final place) => placeName(strings, place),
-  CentreChoice() => strings.locationCentre,
 };
 
 String placeName(AppLocalizations strings, PlaceName place) => switch (place.label) {

@@ -74,7 +74,6 @@ void main() {
   for (final (what, lastUsed) in [
     ('a fix outside Bengaluru', fixHoursAgo(1, isInServiceRegion: false)),
     ('a fix whose region is unknown', fixHoursAgo(1, isInServiceRegion: null)),
-    ('the centre', CentreChoice(chosenAt: locationNow)),
     ('a saved place', savedPlace('home', const PlaceName.home()).toChoice(chosenAt: locationNow)),
   ]) {
     testWidgets('offers no saving for $what (LOC-02.1)', (tester) async {
@@ -134,14 +133,14 @@ void main() {
     expect(app.kept.savedPlaces.last.localityName, 'Koramangala');
   });
 
-  testWidgets('a name is at most 30 UTF-16 code units, as it is checked when read back', (
+  testWidgets('a name is at most 40 UTF-16 code units (DEC-015), as it is checked when read back', (
     tester,
   ) async {
     final app = await _openPicker(tester);
 
-    await _save(app, 'Other', 'ಕ' * 40);
+    await _save(app, 'Other', 'ಕ' * 50);
 
-    expect(app.kept.savedPlaces.single.name.customName, 'ಕ' * 30);
+    expect(app.kept.savedPlaces.single.name.customName, 'ಕ' * 40);
   });
 
   testWidgets('choosing a saved place uses it and leaves the others as they are (AC-LOC-02)', (
@@ -180,7 +179,7 @@ void main() {
   testWidgets('lists places saved before, even with nothing to save now', (tester) async {
     await _openPicker(
       tester,
-      lastUsed: CentreChoice(chosenAt: locationNow),
+      lastUsed: fixHoursAgo(1, isInServiceRegion: false),
       places: [savedPlace('home', const PlaceName.home())],
     );
 

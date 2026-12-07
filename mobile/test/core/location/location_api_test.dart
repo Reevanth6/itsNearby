@@ -6,7 +6,8 @@ import 'package:itsnearby/core/location/location_api.dart';
 
 import '../../support/test_app.dart';
 
-// The location APIs the picker uses: API-20.7 locality search and API-20.8 reverse geocoding.
+// The location APIs the chip and picker use: API-20.7 locality search, API-20.8 reverse
+// geocoding and the approximate area from the IP (LOC-01.7, DEC-016).
 
 const _koramangala = {
   'id': 'loc-1',
@@ -98,5 +99,75 @@ void main() {
       reverseGeocode(fakeDio(unexpected), const GeoPoint(12.9, 77.6), 'en'),
       throwsA(isA<TypeError>()),
     );
+  });
+
+  group('the approximate area from the IP (LOC-01.7, owner DEC-016)', () {
+    Future<ApproximateArea?> approximateArea(FakeHttpAdapter adapter, {String language = 'en'}) {
+      final container = testContainer(adapter);
+      addTearDown(container.dispose);
+      // Listened to, as the chip does: an unwatched lookup is dropped at once.
+      return container.listen(approximateAreaProvider(language).future, (_, _) {}).read();
+    }
+
+    test('is the nearest suburb or town, in the app language, with the credit', () async {
+      final adapter = FakeHttpAdapter(
+        body: {'locality': _koramangala, 'attribution': 'IP Geolocation by DB-IP'},
+      );
+
+      final area = await approximateArea(adapter, language: 'kn');
+
+      expect(adapter.requests.single.path, '/v1/geocode/approximate-area');
+      expect(adapter.requests.single.queryParameters, {'lang': 'kn'});
+      expect(area!.locality.name, 'Koramangala');
+      expect(area.locality.centroid, const GeoPoint(12.935, 77.624));
+      expect(area.attribution, 'IP Geolocation by DB-IP');
+    });
+
+    test('has no credit when the API gives none (its development fake)', () async {
+      final adapter = FakeHttpAdapter(body: {'locality': _koramangala, 'attribution': null});
+
+      expect((await approximateArea(adapter))!.attribution, isNull);
+    });
+
+    for (final (what, adapter) in [
+      ('an IP outside Bengaluru or unknown', FakeHttpAdapter(body: {'locality': null})),
+      ('an empty answer', FakeHttpAdapter(respond: (_) => const FakeResponse(204))),
+      ('a failed lookup', FakeHttpAdapter(statusCode: 503)),
+    ]) {
+      test('is nothing for $what, reporting nothing', () async {
+        final reported = collectReportedErrors();
+
+        expect(await approximateArea(adapter), isNull);
+        expect(reported, isEmpty);
+      });
+    }
+
+    test('reports an answer it cannot read, and is nothing', () async {
+      final reported = collectReportedErrors();
+      final adapter = FakeHttpAdapter(
+        body: {
+          'locality': {'id': 'loc-1', 'name': 'Koramangala', 'centroid': null},
+          'attribution': null,
+        },
+      );
+
+      expect(await approximateArea(adapter), isNull);
+      expect(reported.single.exception, isFormatException);
+    });
+
+    test('cancels the lookup once nothing waits for it (CS-41)', () async {
+      final answer = Completer<Object?>();
+      final adapter = FakeHttpAdapter(respond: (_) => answer.future);
+      final container = testContainer(adapter);
+      addTearDown(container.dispose);
+
+      final subscription = container.listen(approximateAreaProvider('en'), (_, _) {});
+      await pumpEventQueue();
+      subscription.close();
+      await pumpEventQueue();
+
+      expect(adapter.requests.single.cancelToken!.isCancelled, isTrue);
+      answer.complete({'locality': null});
+    });
   });
 }

@@ -25,7 +25,7 @@ describe("search page shell (SCR-WC, ADR-13 list only)", () => {
     await renderSearch("en", "plumber");
 
     expect(
-      await screen.findByRole("button", { name: "Bengaluru centre, search location" }),
+      await screen.findByRole("button", { name: "Choose your area, search location" }),
     ).toBeVisible();
   });
 
