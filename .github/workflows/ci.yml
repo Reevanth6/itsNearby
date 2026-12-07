@@ -160,6 +160,8 @@ jobs:
         env:
           RELEASE_API_BASE_URL: "https://api.staging.itsnearby.example"
           RELEASE_WEB_BASE_URL: "https://staging.itsnearby.example"
+      # Foreground location only (D029, LOC-01.2): no plugin may add a permission unnoticed.
+      - run: bash tool/check_release_permissions.sh
       - name: Upload mobile reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

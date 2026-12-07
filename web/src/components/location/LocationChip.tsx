@@ -154,8 +154,9 @@ function useApproximateArea(locale: Locale, isNeeded: boolean): ApproximateArea 
 }
 
 /**
- * A chosen origin goes with the search as `lat` and `lon`. The approximate area and the Bengaluru
- * centre send none: the search resolves them itself (LOC-01.7, LOC-01.3).
+ * A chosen origin, the Bengaluru centre included, goes with the search as `lat` and `lon`
+ * (LOC-01.9). The approximate area and nothing chosen send none: the search resolves them itself
+ * (LOC-01.7, LOC-01.3).
  */
 function OriginFields({ formId, origin }: { formId: string; origin: Origin }) {
   const point = originPoint(origin);

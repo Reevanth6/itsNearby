@@ -70,7 +70,7 @@ export function SavedPlaces({ locale, places, savable, onChoose }: SavedPlacesPr
 
 type SavePlaceFormProps = { locale: Locale; savable: Choice };
 
-/** What the last save said: [problem] is null when it saved. */
+/** What the last save said: `problem` is null when it saved. */
 type Message = { text: string; problem: SavePlaceProblem | null };
 
 function SavePlaceForm({ locale, savable }: SavePlaceFormProps) {

@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api_client.dart';
+import '../../core/browser.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'mobile_number_formatter.dart';
-import 'notice_text.dart';
+import '../../core/notice_text.dart';
 import 'sign_in_flow.dart';
 import 'sign_in_notice.dart';
 
@@ -89,14 +89,9 @@ class _LegalLinks extends StatelessWidget {
     );
   }
 
-  Future<void> _open(BuildContext context, String slug) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final failure = AppLocalizations.of(context).genericError;
+  Future<void> _open(BuildContext context, String slug) {
     final languageCode = Localizations.localeOf(context).languageCode;
-    final legalPage = Uri.parse('$webBaseUrl/$languageCode/legal/$slug');
-    if (!await launchUrl(legalPage, mode: LaunchMode.externalApplication)) {
-      messenger.showSnackBar(SnackBar(content: Text(failure)));
-    }
+    return openInBrowser(context, Uri.parse('$webBaseUrl/$languageCode/legal/$slug'));
   }
 }
 

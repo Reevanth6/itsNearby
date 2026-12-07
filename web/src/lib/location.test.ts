@@ -80,7 +80,7 @@ describe("origin precedence (LOC-01.9)", () => {
 });
 
 describe("the search origin's point", () => {
-  it("is the chosen point; none for the approximate area or the centre (LOC-01.7, LOC-01.3)", () => {
+  it("is the chosen point, the centre included; none for the approximate area or nothing chosen (LOC-01.7, LOC-01.9)", () => {
     expect(
       location.originPoint({
         kind: "CHOSEN",

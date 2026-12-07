@@ -5,7 +5,7 @@ import '../../core/clock.dart';
 import '../../core/session.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'code_step.dart';
-import 'notice_text.dart';
+import '../../core/notice_text.dart';
 import 'phone_step.dart';
 import 'sign_in_flow.dart';
 

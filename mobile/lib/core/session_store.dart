@@ -4,6 +4,8 @@ import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import 'random_id.dart';
+
 /// What keeps a session across app restarts (ID-02, DEC-009). Mobile clients get the refresh token
 /// in the API's answer and keep it here; the access token stays in memory only.
 abstract interface class SessionStore {
@@ -24,8 +26,6 @@ class SecureSessionStore implements SessionStore {
 
   static const refreshTokenKey = 'itsnearby.refreshToken';
   static const deviceIdKey = 'itsnearby.deviceId';
-  static const _deviceIdBytes = 16;
-  static const _valuesPerByte = 256;
 
   final FlutterSecureStorage _storage;
   final Random _random;
@@ -58,20 +58,15 @@ class SecureSessionStore implements SessionStore {
     try {
       final stored = await _storage.read(key: deviceIdKey);
       if (stored != null) return stored;
-      final created = _newDeviceId();
+      final created = randomId(_random);
       await _storage.write(key: deviceIdKey, value: created);
       return created;
     } on PlatformException {
       // Storage refused: a new id for this run only, as the web does without localStorage. The
       // per-device limits then count this run apart; the per-phone and per-IP limits still hold.
-      return _newDeviceId();
+      return randomId(_random);
     }
   }
-
-  String _newDeviceId() => [
-    for (var index = 0; index < _deviceIdBytes; index++)
-      _random.nextInt(_valuesPerByte).toRadixString(16).padLeft(2, '0'),
-  ].join();
 }
 
 final sessionStoreProvider = Provider<SessionStore>((ref) => SecureSessionStore());

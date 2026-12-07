@@ -392,7 +392,7 @@ A lower number means the API didn't apply the newest files; check that it found 
 
 Remove a story's section once its items are done.
 
-### ST-024 location chip and picker (branch st-024-location-picker; web built, Android next)
+### ST-024 location chip and picker (branch st-024-location-picker; web and Android built, PR next)
 
 - Web storage: `localStorage` `itsnearby.location` (`{version: 1, lastUsed, savedPlaces}`; anything else is dropped
   and rewritten at the next choice) and `sessionStorage` `itsnearby.location.chosenAt` (this visit's choice, per
@@ -446,6 +446,11 @@ Remove a story's section once its items are done.
   Also to review: saving Home or Work replaces the one already saved without asking; LOC-04.1's "nearest supported
   area" isn't shown with the outside notice (no API for it yet). Fixed in review 2: the name field is marked
   invalid only for a name problem, not for "too many places".
+- ST-072 (architect, review 3): storage keeps every place it can show, so a guest list can go beyond the server's
+  LOC-02.1 / API-30.2 limits after a rollback (more than 10 places, names over 40). The merge at sign-in must
+  handle that place by place (ask, or say what wasn't merged), never fail the whole `POST /v1/me/sync` or drop
+  places silently. Accepted for now: no sanity cap when reading (a tampered store only slows this browser).
+  ux-localization: with more than 10 stored, "Remove one to add another" undercounts; accept or reword.
 - Product owner, before ST-072: SCR-MC-02 says a place name is 1–30 characters (used here), LOC-02.1, API-30.2 and
   the `custom_name` CHECK say 1–40; SCR-MC-02 says "Other max 10", LOC-02.1 says 10 per user (used here).
 - Product owner: "Use Bengaluru centre" is stored as last used, so a visitor who picks it never sees the
@@ -458,6 +463,27 @@ Remove a story's section once its items are done.
 - With ST-035, take the default origin from the API, so "Use Bengaluru centre" can't drift from the API's default;
   the web constants (`BENGALURU_CENTRE`, the 24 h, 10 places, 30 characters, 1 km) are provisional.
 - devops (with ST-034): a reload-failure counter or a snapshot-age gauge for the taxonomy and locality snapshot.
+- Android storage: `flutter_secure_storage` key `itsnearby.location` (Keystore, like the session), the web's JSON
+  and version 1. The choice made since the app started is held in memory only. A read the Keystore refuses is
+  reported and starts afresh; writes run one after another (CS-45), and one still queued when the app closes runs.
+- Android asks for location only on the tap: `ACCESS_COARSE_LOCATION` and `ACCESS_FINE_LOCATION` (D029), one
+  `getCurrentPosition` at balanced accuracy with a 10 s limit, no stream. Android 12+ "Approximate" gives about
+  2 km and is shown as "Approximate location". After a refusal or with location off it offers "Open settings"
+  (the app's settings, or the phone's location settings). A fix, failure or region arriving after the picker
+  closed is dropped, and no region is asked for a late fix.
+- `geolocator_android` declares `GeolocatorLocationService` (`foregroundServiceType="location"`) in its own
+  manifest. It adds no permission and is never started (no location stream); it is kept because removing it with
+  `tools:node="remove"` can make the plugin's unbind throw. CI's `tool/check_release_permissions.sh` compares the
+  release APK's permissions with `tool/release-permissions.txt` (androidx's `DYNAMIC_RECEIVER_NOT_EXPORTED`
+  permission left out); adding a line needs a reason and an architect review. It has not run locally (no Android
+  build-tools here): its first run is in CI.
+- The Android name field limits UTF-16 code units (`Utf16LengthLimitingTextInputFormatter`), not characters, so
+  a Kannada name stops where the web's `maxLength` does; it shows no counter.
+- Not yet checked on a phone or emulator (SDK licences pending): the permission prompt, "Open settings", Android
+  12 approximate location and TalkBack reading the chip.
+- Widget-test gotchas met here: `pumpEventQueue()` never returns inside `testWidgets` (a real timer under fake
+  time; use `tester.pump()`); `find.widgetWithText(SegmentedButton, 'Home')` finds the whole button and taps its
+  centre segment (tap the label inside it); reading an auto-disposed provider with no listener cancels it at once.
 - Perf: rerun `localities` and `category-search` on a quiet host before the PR merges (section 3).
 
 ### ST-014 Android sign-in (PR #26, merged 2026-12-07; in test)

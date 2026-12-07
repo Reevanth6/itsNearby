@@ -7,6 +7,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../account/account_button.dart';
 import 'all_categories_screen.dart';
 import 'category_list_screen.dart';
+import 'location/location_chip.dart';
 
 /// SCR-MC-03 unified home (D009): search first, then the cluster shortcuts with "All categories"
 /// last (DEC-011).
@@ -44,7 +45,9 @@ class CustomerHomeScreen extends ConsumerWidget {
                 border: const OutlineInputBorder(),
               ),
             ),
-            const SizedBox(height: 24),
+            // SCR-MC-03: the location chip with the search bar (ST-024).
+            const LocationChip(),
+            const SizedBox(height: 16),
             Text(strings.browseCategories, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             _Shortcuts(request: request),

@@ -125,7 +125,7 @@ describe("storage written by someone else", () => {
     expect(location.getStoredLocation().savedPlaces).toEqual([home]);
   });
 
-  it("keeps places beyond today's limits, which a build with other limits may have saved", () => {
+  it("keeps places beyond today's LOC-02.1 limits, which a build with other limits may have saved", () => {
     const places = Array.from({ length: 12 }, (_, n) => ({
       ...gym,
       id: `p${n}`,
