@@ -220,6 +220,8 @@ void main() {
 
       expect(app.chipText, 'Bengaluru centre');
       expect(app.store.writes, isEmpty);
+      // Closing the picker cancelled the lookup it started (CS-41).
+      expect(app.requestsTo('/v1/geocode/reverse').single.cancelToken!.isCancelled, isTrue);
     });
   });
 

@@ -29,7 +29,7 @@ class CurrentLocationButton extends ConsumerStatefulWidget {
 }
 
 class _CurrentLocationButtonState extends ConsumerState<CurrentLocationButton> {
-  // Cancelled when the picker closes: a region nobody waits for isn't asked for (CS-42).
+  // Cancelled when the picker closes: a region nobody waits for isn't asked for (CS-41).
   final _cancelToken = CancelToken();
   var _isLocating = false;
   FixFailure? _failure;

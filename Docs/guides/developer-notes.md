@@ -185,9 +185,10 @@ A lower number means the API didn't apply the newest files; check that it found 
   data never clears by itself, so devops should alert on consecutive taxonomy reload failures (architect
   follow-up, ST-034). Ship a new kind's code no later than any data that uses it: an old replica restarting
   mid-rollout would fail its first load and take the category and locality endpoints down.
-- Perf (da03ad6): `localities` p95 18.4 ms, 65.3 ms before. That run was in a slow session (next bullet group) and
-  the next run's median still includes the 65.3 ms, so rerun `localities` and `category-search` on a quiet host
-  before the ST-024 PR merges (architect, da03ad6 review).
+- Perf: `localities` p95 11.3 ms on a quiet host (a1a0039, 2026-12-07), 65.3 ms with ST-021's SQL;
+  `category-search` 7.1, `categories` 4.9, `reverse-geocode` 12.6 ms (warn at +7.7 % on a one-run baseline, SQL
+  unchanged: noise). Unfixed nit: `perf/record.mjs` / `perf/lib/gate.mjs` print a median unrounded
+  ("41.849999999999994"); round it to 2 dp when the file is next touched.
 
 **Perf runs: a warm-up per scenario, and one record per commit and day** (ST-023, ST-021, 2026-12-05)
 - Since ST-021, `perf/run.sh` runs each scenario for 15 s with 2 VUs (`PERF_PROFILE=warmup`, no summary, no
@@ -476,8 +477,10 @@ Remove a story's section once its items are done.
   closed is dropped: closing the picker cancels the region lookup, and none is asked for a late fix. The flow is
   `currentLocationChoice` in `core/location/current_location.dart`, not in the widget (coding standards §4).
 - `geolocator_android` declares `GeolocatorLocationService` (`foregroundServiceType="location"`) in its own
-  manifest and binds it at every engine start, but never makes it a foreground service: that needs
-  `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_LOCATION`, which the permission check refuses. It is kept because
+  manifest and binds it at every engine start, but never makes it a foreground service. On Android 9 and later
+  that needs `FOREGROUND_SERVICE` (and `FOREGROUND_SERVICE_LOCATION` from 14), which the permission check refuses;
+  Android 7–8.1 need no permission, so there it rests on the app only calling `getCurrentPosition`, never a
+  position stream or a foreground notification (a test checks the settings carry none). It is kept because
   removing it with `tools:node="remove"` can make the plugin's unbind throw. devops, at Play submission: check the
   declared location-type service doesn't trigger the Play Console foreground-service declaration.
 - CI's `tool/check_release_permissions.sh` compares the release APK's permissions (`uses-permission` and
@@ -496,13 +499,15 @@ Remove a story's section once its items are done.
 - ux-localization (Android): "Choose your area" (the picker's title) and "set your area" have the same draft
   Kannada text. security-privacy: the app asks for `ACCESS_FINE_LOCATION` though it keeps only about 100 m
   (Android 12+ lets the user give approximate only); location kept in the Keystore.
+- ST-072 (architect, a1a0039 review): any failed read starts afresh, and the next choice then writes over the
+  saved places still in the Keystore. Right when the Keystore key was reset; data loss when the failure was
+  passing. Decide by ST-072: accept it, or write no saved places until a read has succeeded.
 - Branch history: commits 446b22b to 80b3f44 on `st-024-location-picker` don't compile the mobile app
   (`notice_text.dart` moved before its imports did; ea2b29a fixes it). Squash-merge the PR, or skip them when
   bisecting.
 - Widget-test gotchas met here: `pumpEventQueue()` never returns inside `testWidgets` (a real timer under fake
   time; use `tester.pump()`); `find.widgetWithText(SegmentedButton, 'Home')` finds the whole button and taps its
   centre segment (tap the label inside it); reading an auto-disposed provider with no listener cancels it at once.
-- Perf: rerun `localities` and `category-search` on a quiet host before the PR merges (section 3).
 
 ### ST-014 Android sign-in (PR #26, merged 2026-12-07; in test)
 
