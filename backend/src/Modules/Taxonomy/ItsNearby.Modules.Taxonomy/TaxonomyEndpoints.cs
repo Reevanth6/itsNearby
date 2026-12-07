@@ -10,8 +10,8 @@ namespace ItsNearby.Modules.Taxonomy;
 
 /// <summary>
 /// Guest taxonomy endpoints (API-20.6, API-20.7, DEC-010). Categories, clusters and localities come from the
-/// in-memory snapshot (ST-024 moved locality search there). Every 200 carries <c>Cache-Control: public</c>, so browsers and the CDN reuse
-/// it for the same time (ARC-01.4).
+/// in-memory snapshot (ST-024 moved locality search there). Every 200 carries <c>Cache-Control: public</c>, so
+/// browsers and the CDN reuse it for the same time (ARC-01.4).
 /// </summary>
 public static class TaxonomyEndpoints
 {

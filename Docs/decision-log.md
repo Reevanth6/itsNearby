@@ -30,7 +30,9 @@ Decision:
 5. **API-20.7 additions** (additive): each item also has `area` (name in `lang`, or null); `lang=kn` names in
    Kannada, falling back to English. Ranking: exact name/alias, then prefix, then trigram similarity (prefix
    matches tie on similarity), then OD-02 priority, then broader kind (suburb before village), then name. `%` and
-   `_` match only themselves.
+   `_` match only themselves. Since ST-024 the search runs in memory: names compare after the category search's
+   normalisation (NFKC, lower case, accents and zero-width joiners dropped), and the last ties go to the lower-case
+   English name, ordinal, then the id in Postgres uuid order.
 6. **API-20.8**: the locality whose polygon covers the point, else the nearest centroid, only when the point is
    inside `BLR`. Additive field `isInServiceRegion`; outside, `localityId` and `localityName` are null and the
    client shows LOC-01.6's notice. `lang` as above. A point off the globe → 400 `validation_failed`.

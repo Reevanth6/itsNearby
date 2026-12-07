@@ -1,8 +1,8 @@
 namespace ItsNearby.Modules.Taxonomy;
 
 /// <summary>
-/// Taxonomy caching and search within categories (DEC-010). Both values are provisional build defaults, so they
-/// live in config ("Taxonomy") and are checked at startup.
+/// Taxonomy caching and search within categories and localities (DEC-010, ST-024). The values are provisional
+/// build defaults, so they live in config ("Taxonomy") and are checked at startup.
 /// </summary>
 public sealed class TaxonomyOptions
 {

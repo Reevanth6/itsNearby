@@ -4,8 +4,14 @@ namespace ItsNearby.Modules.Taxonomy;
 /// Locality search (API-20.7) over the gazetteer in memory (ARC-01.4, ST-024): about 1,600 localities, searched on
 /// each keystroke of the location picker. The order is DEC-014's: an exact name or alias; then names that start
 /// with the query; among the rest the closest spelling; then the five priority neighbourhoods (OD-02) and broader
-/// kinds first ("kora" is Koramangala before the village Koralur); then spelling, name and id. Immutable, so
-/// requests share it without locks.
+/// kinds first ("kora" is Koramangala before the village Koralur); then spelling, the English name (lower case,
+/// ordinal) and id. Immutable, so requests share it without locks.
+/// <para>
+/// Each API replica holds its own copy, reloaded with the taxonomy snapshot (CS-46): after a gazetteer change, for
+/// up to <see cref="TaxonomyOptions.CacheSeconds"/>, replicas may disagree, and search may disagree with reverse
+/// geocoding and the approximate area, which query the database. The responses' HTTP max-age already allows the
+/// same staleness.
+/// </para>
 /// </summary>
 public sealed class LocalityIndex
 {
@@ -16,14 +22,14 @@ public sealed class LocalityIndex
         ["SUBURB", "TOWN", "QUARTER", "NEIGHBOURHOOD", "LOCALITY", "VILLAGE", "HAMLET"];
 
     private readonly IReadOnlyList<Entry> entries;
-    private readonly Dictionary<Guid, LocalityRow> rowsById;
     private readonly double misspellingThreshold;
 
+    /// <summary>Fails the load, not each search, when a row is inconsistent (CS-17).</summary>
     public LocalityIndex(IReadOnlyList<LocalityRow> rows, double misspellingThreshold)
     {
         this.misspellingThreshold = misspellingThreshold;
-        rowsById = rows.ToDictionary(row => row.Id);
-        entries = rows.Select(EntryOf).ToList();
+        var rowsById = rows.ToDictionary(row => row.Id);
+        entries = rows.Select(row => EntryOf(row, rowsById)).ToList();
     }
 
     /// <summary>
@@ -42,10 +48,13 @@ public sealed class LocalityIndex
             .ThenByDescending(candidate => candidate.Entry.Row.IsPriorityNeighborhood)
             .ThenBy(candidate => candidate.Entry.KindRank)
             .ThenByDescending(candidate => candidate.Match.Spelling)
-            .ThenBy(candidate => candidate.Entry.Row.NameEn, StringComparer.Ordinal)
-            .ThenBy(candidate => candidate.Entry.IdText, StringComparer.Ordinal)
+            // The database's collation used to break these ties; lower-case ordinal is the same for these names
+            // ("Baiyyappanahalli" before "BTM Layout") and the same on every replica.
+            .ThenBy(candidate => candidate.Entry.EnglishName.Normalized, StringComparer.Ordinal)
+            // Guid.CompareTo compares unsigned, in display order: Postgres's uuid order.
+            .ThenBy(candidate => candidate.Entry.Row.Id)
             .Take(limit)
-            .Select(candidate => ItemOf(candidate.Entry.Row, lang))
+            .Select(candidate => ItemOf(candidate.Entry, lang))
             .ToList();
     }
 
@@ -59,28 +68,40 @@ public sealed class LocalityIndex
         return new LocalityMatch(isFound, isExact, isPrefix, spelling);
     }
 
-    private LocalityItem ItemOf(LocalityRow row, string lang) =>
-        new(row.Id, NameOf(row.NameEn, row.NameKn, lang), new Coordinates(row.Lat, row.Lon),
-            // fk_localities_area: an area is always a loaded locality.
-            row.AreaId is { } areaId ? NameOf(rowsById[areaId].NameEn, rowsById[areaId].NameKn, lang) : null);
+    private static LocalityItem ItemOf(Entry entry, string lang) =>
+        new(entry.Row.Id, NameOf(entry.Row.NameEn, entry.Row.NameKn, lang),
+            new Coordinates(entry.Row.Lat, entry.Row.Lon),
+            entry.Area is { } area ? NameOf(area.NameEn, area.NameKn, lang) : null);
 
     private static string NameOf(string nameEn, string? nameKn, string lang) =>
         lang == "kn" && nameKn is not null ? nameKn : nameEn;
 
-    private static Entry EntryOf(LocalityRow row) => new(
+    private static Entry EntryOf(LocalityRow row, IReadOnlyDictionary<Guid, LocalityRow> rowsById) => new(
         row,
         SearchableText.Of(row.NameEn),
         new[] { row.NameEn, row.NameKn }.OfType<string>().Concat(row.Aliases).Select(TextMatch.Normalize).ToList(),
-        Array.IndexOf(KindsBroadestFirst, row.Kind),
-        // Postgres orders uuids byte by byte, which is the order of their lower-case text.
-        row.Id.ToString("D"));
+        KindRankOf(row),
+        row.AreaId is { } areaId ? AreaOf(row, areaId, rowsById) : null);
+
+    /// <summary>A kind <c>ck_localities_kind</c> gained but this list didn't would otherwise rank first.</summary>
+    private static int KindRankOf(LocalityRow row)
+    {
+        var rank = Array.IndexOf(KindsBroadestFirst, row.Kind);
+        return rank >= 0
+            ? rank
+            : throw new InvalidOperationException($"Locality {row.Id} has the unknown kind {row.Kind}.");
+    }
+
+    private static LocalityRow AreaOf(LocalityRow row, Guid areaId, IReadOnlyDictionary<Guid, LocalityRow> rowsById) =>
+        rowsById.GetValueOrDefault(areaId)
+        ?? throw new InvalidOperationException($"Locality {row.Id} is in the unknown area {areaId}.");
 
     /// <summary>
     /// A locality prepared once: its English name for spelling (as pg_trgm's <c>similarity(name_en, q)</c> did),
-    /// and every name and alias normalised for exact, prefix and contains matches.
+    /// every name and alias normalised for exact, prefix and contains matches, and its area (DEC-014).
     /// </summary>
     private sealed record Entry(
-        LocalityRow Row, SearchableText EnglishName, IReadOnlyList<string> Names, int KindRank, string IdText);
+        LocalityRow Row, SearchableText EnglishName, IReadOnlyList<string> Names, int KindRank, LocalityRow? Area);
 
     private readonly record struct LocalityMatch(bool IsFound, bool IsExact, bool IsPrefix, double Spelling);
 }

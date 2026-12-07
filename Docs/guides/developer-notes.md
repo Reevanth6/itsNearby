@@ -159,6 +159,18 @@ A lower number means the API didn't apply the newest files; check that it found 
 - `SecureSessionStore` is tested through the plugin's method channel (`plugins.it_nomads.com/flutter_secure_storage`),
   and the legal links through `plugins.flutter.io/url_launcher`; no extra test packages are needed.
 
+**Locality search is in memory** (ST-024, 2026-12-07)
+- The gazetteer loads with the taxonomy snapshot (`TaxonomyStore`, one more SELECT) and `LocalityIndex` searches it,
+  so a gazetteer change shows in search only after `Taxonomy:CacheSeconds` (300 s), per replica; reverse geocoding
+  and the approximate area still query the database, so they may briefly disagree with search (CS-46).
+- Names compare after `TextMatch.Normalize`, like category search: broader than ILIKE (Kannada typed without the
+  zero-width non-joiner now finds "ವೈಟ್‌ಫೀಲ್ಡ್"). Spelling is still measured on the English name only, so Kannada
+  typos are not found (search-relevance, with the DEC-014 §5 review).
+- The last ties go to the lower-case English name, ordinal, then the id; no query uses `ix_localities_name_trgm`
+  any more (keep it until admin locality search, LOC-01.5, is designed).
+- A failed first taxonomy load now takes the category and the locality endpoints down together; a failed reload
+  keeps serving the last good snapshot for both.
+
 **Perf runs: a warm-up per scenario, and one record per commit and day** (ST-023, ST-021, 2026-12-05)
 - Since ST-021, `perf/run.sh` runs each scenario for 15 s with 2 VUs (`PERF_PROFILE=warmup`, no summary, no
   thresholds, nothing recorded) before measuring it. Before that, the first scenario after `compose up --build`
@@ -377,11 +389,11 @@ Remove a story's section once its items are done.
     leftover risk with the web's offline sign-out (ST-013).
 - Crash reporting is ST-088 (owner approved 2026-12-07); until it ships `reportError` reaches only the device log
   (logcat) and nobody sees it. Choosing a reporter (for example self-hosted Sentry or Firebase Crashlytics) needs
-  an ADR and a security-privacy review (device data to a third party, DPDP). When it ships: report a route template, not the concrete path (it holds
-  the challenge id), also in `reportError`'s fallback print to logcat when the reporter fails; decide where a
-  reporter's asynchronous failures go (they reach `PlatformDispatcher.onError`, not the caller); and
-  security-privacy to check that flutter_secure_storage's `PlatformException` message and
-  details never carry stored values.
+  an ADR and a security-privacy review (device data to a third party, DPDP). When it ships: report a route
+  template, not the concrete path (it holds the challenge id), also in `reportError`'s fallback print to logcat
+  when the reporter fails; decide where a reporter's asynchronous failures go (they reach
+  `PlatformDispatcher.onError`, not the caller); and security-privacy to check that flutter_secure_storage's
+  `PlatformException` message and details never carry stored values.
 - security-privacy may want the route template sooner: `_read`'s report context is the full request path, with the
   challenge id, and the fallback print sends it to logcat if a reporter ever fails.
 - Review nit not taken (optional, 2026-12-06): two tests in `sign_in_flow_test.dart` write out the same tear-down
@@ -433,15 +445,8 @@ Remove a story's section once its items are done.
   load-balancer access logs don't keep reverse geocoding's `lat`/`lon` query string (LOC-01.4); add ODbL (OSM)
   and CC BY 4.0 (DB-IP) to 05 §1.
 - search-relevance to review the locality ranking (DEC-014 §5).
-- Locality search reads every row: `similarity()` and the ILIKEs run on all 1,632 localities (about 20 ms of
-  database time a query; the ranking can't use the trigram index). Perf on 3284d1d (smoke, local): p95 62–65 ms,
-  against 9 ms with 7 rows before ST-021. Within NFR-02 (300 ms), but ST-024's picker searches on each
-  keystroke. Follow-up, before ST-024: search localities in memory like categories (`TaxonomySnapshot.Search`,
-  `TextMatch`), keeping the DEC-014 order; 1,632 rows are a few hundred KB. Architect's notes for it: follow
-  `TaxonomyCache` (an immutable snapshot swapped atomically, with a TTL, bounded; CS-42, CS-43); key it by
-  `region_code` (ADR-14), so more cities don't put a national gazetteer in every API replica; say that replicas may
-  briefly disagree after a gazetteer update (CS-46); its first perf run shows "improved" against 3284d1d, so note
-  why in `TRENDS.md`.
+- Before a second city: key the in-memory locality index by `region_code` (ADR-14), so replicas don't hold a
+  national gazetteer and a short query's sort buffer stays below the large-object heap (about 3,500 matches).
 - Before Production: check the adapter once against a real DB-IP Lite file (staging, after the first download);
   the tests use a generated MMDB. ST-084 lets only the worker reach `download.db-ip.com`.
 - Unfixed review nit (optional, author's choice): `LocationEndpoints.ReverseGeocodeAsync` takes 5 parameters; an

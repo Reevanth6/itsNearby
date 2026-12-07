@@ -16,7 +16,8 @@ public sealed class LocalityIndexTests
         "Halasuru", "ಹಲಸೂರು", "SUBURB", aliases: ["Ulsoor"]);
     private static readonly LocalityRow HalTownship = Locality("00000000-0000-0000-0000-000000000004",
         "HAL Township", null, "NEIGHBOURHOOD");
-    private static readonly LocalityRow VinayakaLayoutWest = Locality("00000000-0000-0000-0000-000000000006",
+    // The ids differ in the first byte: a signed comparison would put 8… first; Postgres puts it last.
+    private static readonly LocalityRow VinayakaLayoutWest = Locality("80000000-0000-0000-0000-000000000006",
         "Vinayaka Layout", null, "NEIGHBOURHOOD", areaId: Halasuru.Id);
     private static readonly LocalityRow VinayakaLayoutEast = Locality("00000000-0000-0000-0000-000000000005",
         "Vinayaka Layout", null, "NEIGHBOURHOOD", areaId: Koralur.Id);
@@ -57,7 +58,35 @@ public sealed class LocalityIndexTests
             Locality("00000000-0000-0000-0000-000000000013", "Layout Colony", null, "HAMLET")], 0.3);
 
         Assert.Equal(["Layout Colony", "Vinayaka Layout"], index.Search("layout", "en", 20).Select(item => item.Name));
+    }
+
+    [Fact]
+    public void A_name_that_only_contains_the_query_is_found()
+    {
         Assert.Equal(["Old Airport Road"], Index.Search("airport", "en", 20).Select(item => item.Name));
+    }
+
+    [Fact]
+    public void Ties_are_broken_by_the_english_name_whatever_its_case()
+    {
+        var index = new LocalityIndex([
+            Locality("00000000-0000-0000-0000-000000000014", "BTM Layout", null, "SUBURB"),
+            Locality("00000000-0000-0000-0000-000000000015", "Baiyyappanahalli", null, "SUBURB")
+        ], misspellingThreshold: 0.3);
+
+        Assert.Equal(["Baiyyappanahalli", "BTM Layout"], index.Search("", "en", 20).Select(item => item.Name));
+    }
+
+    [Fact]
+    public void An_unknown_kind_or_area_fails_the_load_not_each_search()
+    {
+        var unknownKind = Assert.Throws<InvalidOperationException>(() => new LocalityIndex(
+            [Locality("00000000-0000-0000-0000-000000000016", "Somewhere", null, "CITY")], 0.3));
+        var unknownArea = Assert.Throws<InvalidOperationException>(() => new LocalityIndex(
+            [Locality("00000000-0000-0000-0000-000000000017", "Somewhere", null, "HAMLET", areaId: Guid.Empty)], 0.3));
+
+        Assert.Contains("unknown kind CITY", unknownKind.Message);
+        Assert.Contains("unknown area", unknownArea.Message);
     }
 
     [Fact]
