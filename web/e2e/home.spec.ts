@@ -1,6 +1,11 @@
 import { expect, test } from "@playwright/test";
 
 // R0 smoke journey for the web shell. The API is not running here, so the home shows its empty state.
+// Its address is refused outright, so a locally running API can't change what the pages show (the
+// location chip would search from its approximate area).
+test.beforeEach(async ({ page }) => {
+  await page.route("http://localhost:5080/**", (route) => route.abort());
+});
 
 test("bare root redirects to English by default", async ({ page }) => {
   await page.goto("/");
@@ -31,7 +36,7 @@ test("searching from the home keeps the query on the search page", async ({ page
   await page.goto("/en");
 
   await page.getByRole("textbox", { name: "Search a product, service or shop" }).fill("plumber");
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
 
   await expect(page).toHaveURL(/\/en\/search\?q=plumber$/);
   await expect(page.getByRole("textbox")).toHaveValue("plumber");

@@ -156,7 +156,8 @@ public sealed class LocalityGazetteerTests(PostgresFixture database)
         var failures = kinds.Select(LoadFailureOf).OfType<string>().ToList();
 
         Assert.NotEmpty(kinds);
-        // A message, not Assert.Empty: xUnit prints a message whole but cuts each listed item to 50 characters.
+        // A message, not Assert.Empty: xUnit prints a message whole, but cuts a listed collection short and each
+        // item to 50 characters.
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
     }
 

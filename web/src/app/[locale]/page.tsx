@@ -1,8 +1,11 @@
 import { notFound } from "next/navigation";
 import { LinkGrid } from "@/components/LinkGrid";
+import { LocationChip } from "@/components/location/LocationChip";
 import { SiteHeader } from "@/components/SiteHeader";
 import { getClusters } from "@/lib/api";
 import { isLocale, t } from "@/lib/i18n";
+
+const SEARCH_FORM_ID = "site-search";
 
 // SCR-WC unified home (D009): search box first, then the cluster shortcuts and "All categories"
 // (SCR-MC-03, DEC-011). SSR for SEO (ARC-07.1).
@@ -26,7 +29,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
 
       <h1>{t(locale, "home.tagline")}</h1>
 
-      <form className="search" action={`/${locale}/search`} role="search">
+      <form id={SEARCH_FORM_ID} className="search" action={`/${locale}/search`} role="search">
         <input
           name="q"
           placeholder={t(locale, "search.placeholder")}
@@ -34,6 +37,8 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
         />
         <button type="submit">{t(locale, "search.button")}</button>
       </form>
+      {/* Outside the form, so the picker's own fields never submit the search (SCR-MC-02). */}
+      <LocationChip locale={locale} formId={SEARCH_FORM_ID} />
 
       <h2>{t(locale, "home.categories")}</h2>
       {shortcuts.status !== "found" && (

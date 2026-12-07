@@ -1,5 +1,8 @@
 import { notFound } from "next/navigation";
+import { LocationChip } from "@/components/location/LocationChip";
 import { isLocale, t } from "@/lib/i18n";
+
+const SEARCH_FORM_ID = "site-search";
 
 type SearchPageProps = {
   params: Promise<{ locale: string }>;
@@ -16,7 +19,7 @@ export default async function Search({ params, searchParams }: SearchPageProps) 
 
   return (
     <main>
-      <form className="search" role="search">
+      <form id={SEARCH_FORM_ID} className="search" role="search">
         <input
           name="q"
           defaultValue={q}
@@ -25,6 +28,7 @@ export default async function Search({ params, searchParams }: SearchPageProps) 
         />
         <button type="submit">{t(locale, "search.button")}</button>
       </form>
+      <LocationChip locale={locale} formId={SEARCH_FORM_ID} />
       <p className="muted">{t(locale, "search.comingSoon")}</p>
     </main>
   );

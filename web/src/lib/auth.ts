@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from "react";
 import { apiBaseUrl } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
+import { randomId } from "@/lib/random-id";
+import { timeoutSignal } from "@/lib/timeout";
 
 // Web sign-in (ST-013, ID-02, DEC-009). The API keeps the refresh token in an HttpOnly cookie that
 // page script never sees; the access token lives only in this module's memory. Every call sends
@@ -321,23 +323,6 @@ async function oneTabAtATime<T>(work: () => Promise<T>): Promise<T> {
   // (https, or localhost in development); without them, only this tab is serialised.
   const locks = navigator.locks as LockManager | undefined;
   return locks ? await locks.request(REFRESH_LOCK, work) : work();
-}
-
-// Next.js supports browsers older than these two APIs, so each has a fallback.
-// AbortSignal.timeout needs Safari 16 / Chrome 103: without it every call would fail as "network".
-function timeoutSignal(ms: number): AbortSignal {
-  if (typeof AbortSignal.timeout === "function") return AbortSignal.timeout(ms);
-  const controller = new AbortController();
-  setTimeout(() => controller.abort(), ms);
-  return controller.signal;
-}
-
-// crypto.randomUUID needs Safari 15.4 and a secure context (not plain http): without it sending and
-// checking a code would fail with the generic error.
-function randomId(): string {
-  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 function accessOf(body: unknown): Access {

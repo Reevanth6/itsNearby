@@ -1,0 +1,336 @@
+import { useSyncExternalStore } from "react";
+
+// Where searches start from (LOC-01, ST-024). What the visitor chooses stays on this device
+// (LOC-01.8, LOC-02 for guests, ARC-07.2) and leaves it only as a search origin.
+
+export type Point = { lat: number; lon: number };
+
+/** API-20.7 item (DEC-014): `area` tells same-named localities apart. */
+export type Locality = { id: string; name: string; centroid: Point; area: string | null };
+
+/** LOC-01.7: the suburb or town nearest the visitor's IP location, never kept. */
+export type ApproximateArea = { locality: Locality; attribution: string | null };
+
+/** LOC-01.3 (provisional): the origin when nothing else is known. */
+export const BENGALURU_CENTRE: Point = { lat: 12.9716, lon: 77.5946 };
+
+/** SCR-MC-02 (LOC-01.4): a fix less accurate than this is shown as "Approximate location". */
+export const APPROXIMATE_FIX_METRES = 1_000;
+
+/** LOC-02.1 (provisional): saved places per visitor, Home and Work included. */
+export const MAX_SAVED_PLACES = 10;
+
+/** SCR-MC-02 (provisional): an Other place's name is 1–30 characters. */
+export const MAX_PLACE_NAME_LENGTH = 30;
+
+/** LOC-01.8 (provisional): a remembered fix older than this may no longer be where the visitor is. */
+const STALE_FIX_MS = 24 * 60 * 60 * 1_000;
+
+// 3 decimal places is about 100 m: enough for a search origin, too coarse to pinpoint a home.
+const KEPT_DECIMAL_PLACES = 3;
+
+const STORAGE_KEY = "itsnearby.location";
+const STORAGE_VERSION = 1;
+// Per tab: tells a choice made in this visit from one remembered from an earlier visit (LOC-01.9).
+const VISIT_KEY = "itsnearby.location.chosenAt";
+
+/** LOC-02.1 `label` (API-30.1, `engagement.saved_locations.label`). */
+export type SavedLocationLabel = "HOME" | "WORK" | "OTHER";
+
+/**
+ * LOC-02.1: Home and Work are named by their label; an Other place needs a `customName`. The API
+ * names (API-30.1) are kept, so ST-072 can send these places to `POST /v1/me/sync` as they are.
+ */
+export type PlaceName =
+  { label: "HOME" | "WORK"; customName: null } | { label: "OTHER"; customName: string };
+
+type ChoiceBase = {
+  /** Rounded to 3 decimal places before it is kept or sent. */
+  point: Point;
+  localityId: string | null;
+  chosenAt: string;
+};
+
+/** LOC-01.8: the last origin the visitor chose, as kept on this device; the chip names its source. */
+export type Choice =
+  | (ChoiceBase & {
+      source: "CURRENT";
+      /** The fix was less accurate than 1 km. */
+      isApproximate: boolean;
+      /**
+       * False outside Bengaluru (LOC-01.6), where searching is still allowed; null when reverse
+       * geocoding failed, so it is neither called outside nor saved (LOC-02.1).
+       */
+      isInServiceRegion: boolean | null;
+    })
+  | (ChoiceBase & { source: "LOCALITY"; label: string })
+  | (ChoiceBase & { source: "SAVED"; place: PlaceName })
+  | (ChoiceBase & { source: "CENTRE" });
+
+/** LOC-02 for guests: kept on this device only; synced places are ST-072. */
+export type SavedPlace = PlaceName & {
+  id: string;
+  point: Point;
+  localityId: string | null;
+  /** The locality it was saved from, shown under its name (API-30.1 `localityName`). */
+  localityName: string | null;
+};
+
+export type StoredLocation = {
+  lastUsed: Choice | null;
+  /** True when `lastUsed` was chosen in this visit rather than remembered from an earlier one. */
+  isChosenThisVisit: boolean;
+  savedPlaces: readonly SavedPlace[];
+};
+
+/** The origin a search uses now, by LOC-01.9 precedence. */
+export type Origin =
+  | { kind: "CHOSEN"; choice: Choice; isLastUsed: boolean; isStale: boolean }
+  | { kind: "APPROXIMATE"; area: ApproximateArea }
+  | { kind: "DEFAULT" };
+
+/**
+ * LOC-01.9 on the web: chosen in this visit, then last used, then the approximate area, then the
+ * Bengaluru centre. A location in the query text comes first once search parses it (ST-035); the
+ * default saved place joins with synced places (ST-072).
+ */
+export function activeOrigin(
+  stored: StoredLocation,
+  approximate: ApproximateArea | null,
+  now: number,
+): Origin {
+  const { lastUsed } = stored;
+  if (lastUsed !== null) {
+    const isStale =
+      lastUsed.source === "CURRENT" && now - Date.parse(lastUsed.chosenAt) > STALE_FIX_MS;
+    return { kind: "CHOSEN", choice: lastUsed, isLastUsed: !stored.isChosenThisVisit, isStale };
+  }
+  return approximate === null ? { kind: "DEFAULT" } : { kind: "APPROXIMATE", area: approximate };
+}
+
+/** The search origin's point; the Bengaluru centre is the API's default, so it sends none. */
+export function originPoint(origin: Origin): Point | null {
+  if (origin.kind === "CHOSEN") return origin.choice.point;
+  return origin.kind === "APPROXIMATE" ? roundedPoint(origin.area.locality.centroid) : null;
+}
+
+export function roundedPoint(point: Point): Point {
+  const scale = 10 ** KEPT_DECIMAL_PLACES;
+  return { lat: Math.round(point.lat * scale) / scale, lon: Math.round(point.lon * scale) / scale };
+}
+
+/**
+ * The origin the picker offers to save (LOC-02): a fix inside Bengaluru (LOC-02.1) or a locality,
+ * chosen by the visitor; a saved place is saved already.
+ */
+export function savableChoice(origin: Origin | null): Choice | null {
+  if (origin?.kind !== "CHOSEN") return null;
+  const { choice } = origin;
+  if (choice.source === "LOCALITY") return choice;
+  return choice.source === "CURRENT" && choice.isInServiceRegion === true ? choice : null;
+}
+
+export type SavePlaceProblem = "nameRequired" | "nameTaken" | "tooMany";
+
+/**
+ * LOC-02.1 for a new place: an Other place needs a name no other place has, and Home or Work
+ * replaces the one already saved, so only a new place counts against the limit.
+ */
+export function savePlaceProblem(
+  places: readonly SavedPlace[],
+  label: SavedLocationLabel,
+  customName: string,
+): SavePlaceProblem | null {
+  const trimmed = customName.trim();
+  if (label === "OTHER" && trimmed === "") return "nameRequired";
+  const folded = trimmed.toLocaleLowerCase();
+  const isTaken = places.some((place) => place.customName?.toLocaleLowerCase() === folded);
+  if (label === "OTHER" && isTaken) return "nameTaken";
+  const isReplacing = label !== "OTHER" && places.some((place) => place.label === label);
+  return !isReplacing && places.length >= MAX_SAVED_PLACES ? "tooMany" : null;
+}
+
+// --- the store, for React (useSyncExternalStore) ----------------------------------------------
+
+const NOTHING: StoredLocation = { lastUsed: null, isChosenThisVisit: false, savedPlaces: [] };
+
+const listeners = new Set<() => void>();
+let stored: StoredLocation | null = null;
+// The storage `stored` was read from: reading the same again keeps the same snapshot object.
+let readFrom: { kept: string | null; chosenAt: string | null } | null = null;
+
+export function getStoredLocation(): StoredLocation {
+  return stored ?? refresh();
+}
+
+export function subscribeToLocation(listener: () => void): () => void {
+  if (listeners.size === 0) {
+    // Another tab's choice arrives as a storage event (LOC-01.8 is per device, not per tab). While
+    // nothing listened, another tab may have written: read again, and React re-checks after this.
+    window.addEventListener("storage", reloadFromOtherTab);
+    refresh();
+  }
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0) window.removeEventListener("storage", reloadFromOtherTab);
+  };
+}
+
+/** What this device remembers; the server render always sees null (nothing known yet). */
+export function useStoredLocation(): StoredLocation | null {
+  return useSyncExternalStore(subscribeToLocation, getStoredLocation, () => null);
+}
+
+// Each change starts from what storage holds now, not from this page's copy, so it can't write an
+// older list of saved places over another tab's (CS-47).
+
+export function chooseOrigin(choice: Choice): void {
+  const { savedPlaces } = refresh();
+  write("sessionStorage", VISIT_KEY, choice.chosenAt);
+  update({ lastUsed: choice, isChosenThisVisit: true, savedPlaces });
+}
+
+/** Saves a place checked with `savePlaceProblem`; Home or Work replaces the one saved before. */
+export function savePlace(place: SavedPlace): void {
+  const current = refresh();
+  const others = current.savedPlaces.filter(
+    (saved) => place.label === "OTHER" || saved.label !== place.label,
+  );
+  update({ ...current, savedPlaces: [...others, place] });
+}
+
+export function removePlace(id: string): void {
+  const current = refresh();
+  update({ ...current, savedPlaces: current.savedPlaces.filter((place) => place.id !== id) });
+}
+
+function update(next: StoredLocation): void {
+  stored = next;
+  const persisted = {
+    version: STORAGE_VERSION,
+    lastUsed: next.lastUsed,
+    savedPlaces: next.savedPlaces,
+  };
+  write("localStorage", STORAGE_KEY, JSON.stringify(persisted));
+  // `stored` now stands for what storage holds. After a failed write storage is as it was, so
+  // `stored` stays this page's own until storage changes.
+  const kept = read("localStorage", STORAGE_KEY);
+  const chosenAt = read("sessionStorage", VISIT_KEY);
+  if (kept !== undefined && chosenAt !== undefined) readFrom = { kept, chosenAt };
+  listeners.forEach((listener) => listener());
+}
+
+function reloadFromOtherTab(event: StorageEvent): void {
+  // A null key means another tab cleared the whole storage.
+  if (event.key !== null && event.key !== STORAGE_KEY) return;
+  const before = stored;
+  if (refresh() !== before) listeners.forEach((listener) => listener());
+}
+
+/**
+ * What storage holds now. Blocked storage keeps what this page chose, for this visit only; storage
+ * unchanged since the last read keeps the same snapshot (useSyncExternalStore).
+ */
+function refresh(): StoredLocation {
+  const kept = read("localStorage", STORAGE_KEY);
+  const chosenAt = read("sessionStorage", VISIT_KEY);
+  if (kept === undefined || chosenAt === undefined) return (stored ??= NOTHING);
+  if (stored !== null && readFrom?.kept === kept && readFrom.chosenAt === chosenAt) return stored;
+  const { lastUsed, savedPlaces } = parse(kept);
+  readFrom = { kept, chosenAt };
+  stored = {
+    lastUsed,
+    isChosenThisVisit: lastUsed !== null && lastUsed.chosenAt === chosenAt,
+    savedPlaces,
+  };
+  return stored;
+}
+
+/**
+ * Storage a visitor or an older version wrote may hold anything: what doesn't fit this version is
+ * dropped, never trusted.
+ */
+function parse(raw: string | null): Pick<StoredLocation, "lastUsed" | "savedPlaces"> {
+  const nothing = { lastUsed: null, savedPlaces: [] };
+  if (raw === null) return nothing;
+  try {
+    const value = JSON.parse(raw) as {
+      version?: unknown;
+      lastUsed?: unknown;
+      savedPlaces?: unknown;
+    };
+    if (value.version !== STORAGE_VERSION) return nothing;
+    const savedPlaces = Array.isArray(value.savedPlaces) ? value.savedPlaces : [];
+    return {
+      lastUsed: isChoice(value.lastUsed) ? value.lastUsed : null,
+      savedPlaces: savedPlaces.filter(isSavedPlace),
+    };
+  } catch {
+    // Not JSON, or JSON null: start afresh.
+    return nothing;
+  }
+}
+
+function isChoice(value: unknown): value is Choice {
+  const choice = value as Record<string, unknown> | null;
+  if (!isPoint(choice?.point) || !isOptionalText(choice?.localityId)) return false;
+  if (typeof choice?.chosenAt !== "string") return false;
+  switch (choice.source) {
+    case "CURRENT":
+      return (
+        typeof choice.isApproximate === "boolean" &&
+        (typeof choice.isInServiceRegion === "boolean" || choice.isInServiceRegion === null)
+      );
+    case "LOCALITY":
+      return typeof choice.label === "string";
+    case "SAVED":
+      return isPlaceName(choice.place);
+    default:
+      return choice.source === "CENTRE";
+  }
+}
+
+function isSavedPlace(value: unknown): value is SavedPlace {
+  const place = value as Record<string, unknown> | null;
+  return (
+    typeof place?.id === "string" &&
+    isPoint(place.point) &&
+    isOptionalText(place.localityId) &&
+    isOptionalText(place.localityName) &&
+    isPlaceName(place)
+  );
+}
+
+function isPlaceName(value: unknown): value is PlaceName {
+  const place = value as Record<string, unknown> | null;
+  if (place?.label === "OTHER") return typeof place.customName === "string";
+  return (place?.label === "HOME" || place?.label === "WORK") && place.customName === null;
+}
+
+function isPoint(value: unknown): value is Point {
+  const point = value as Record<string, unknown> | undefined;
+  return Number.isFinite(point?.lat) && Number.isFinite(point?.lon);
+}
+
+function isOptionalText(value: unknown): value is string | null {
+  return value === null || typeof value === "string";
+}
+
+// Storage can be blocked (privacy settings) or full: the page then remembers for this visit only.
+/** The stored value, null when there is none, undefined when storage can't be read. */
+function read(area: "localStorage" | "sessionStorage", key: string): string | null | undefined {
+  try {
+    return window[area].getItem(key);
+  } catch {
+    return undefined;
+  }
+}
+
+function write(area: "localStorage" | "sessionStorage", key: string, value: string): void {
+  try {
+    window[area].setItem(key, value);
+  } catch (error) {
+    console.warn("Location could not be kept on this device", error);
+  }
+}

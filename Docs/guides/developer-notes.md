@@ -137,6 +137,14 @@ A lower number means the API didn't apply the newest files; check that it found 
 **Web end-to-end tests need a production build** (ST-022)
 - `pnpm e2e` starts `next start`, so run `pnpm build` first or it tests the previous build. Without the API the
   pages show their "couldn't load" and empty states, which is what the e2e specs expect.
+- Stop the compose `api` (and `worker`) before `pnpm build` and `pnpm e2e`, for example after a perf run
+  (`docker compose -f infra/docker-compose.yml -f perf/compose.perf.yml --profile app stop api worker`). With the API
+  up, the server pages show real categories, and the build's fetch cache (`web/.next/cache/fetch-cache`) keeps them,
+  so the categories specs fail even after the API stops; delete that folder and build again (ST-024, 2026-12-07).
+- The browser's own calls (the location chip, ST-024) are scripted with `page.route` in each spec, CORS header
+  included; `home.spec.ts` aborts anything else to `localhost:5080`, so a running API can't change it.
+- The location chip's accessible name contains "search location", so `getByRole("button", { name: "Search" })`
+  matches two buttons: use `exact: true` for the search form's button.
 
 **Mobile category lists are auto-disposed** (ST-022, CS-42)
 - `categoriesProvider` is `autoDispose` because every search text is its own key. A test that reads it must keep it
@@ -383,6 +391,48 @@ A lower number means the API didn't apply the newest files; check that it found 
 ## 5. Open items by story
 
 Remove a story's section once its items are done.
+
+### ST-024 location chip and picker (branch st-024-location-picker; web built, Android next)
+
+- Web storage: `localStorage` `itsnearby.location` (`{version: 1, lastUsed, savedPlaces}`; anything else is dropped
+  and rewritten at the next choice) and `sessionStorage` `itsnearby.location.chosenAt` (this visit's choice, per
+  tab). A version 2 must read version 1 or the visitor loses their saved places. Blocked storage logs a warning
+  and the choice lasts only while the page is open. Saved places use the API-30.1 names (`label`, `customName`,
+  `localityName`) so ST-072 can send them to `POST /v1/me/sync` as they are.
+- Every change re-reads storage first, and the first chip on a page reads it again: a tab that was on a page
+  without the chip must not write its old list of saved places over another tab's (architect, ST-024 review 1).
+- A fix whose reverse geocoding failed is kept with `isInServiceRegion: null`: no outside notice, and it can't be
+  saved (LOC-02.1 keeps saved places near Bengaluru).
+- Each location request has a 10 s limit as well as the caller's abort; the approximate-area request is aborted
+  when the chip unmounts (React StrictMode sends it twice in development otherwise).
+- The approximate area (LOC-01.7) is asked from the browser on every page view while nothing is chosen, not
+  stored (LOC-01.7 forbids it). Once a visitor chooses, later visits use last used and never ask.
+- A remembered locality keeps the label in the language it was chosen in (a Kannada page after an English choice
+  shows "Koramangala · last used"). Follow-up: look the name up again by `localityId` (needs a
+  `GET /v1/localities/{id}` or the chosen locale's name kept with the choice).
+- The chip's `aria-label` is "{visible text}, search location" so the name starts with what is seen (WCAG 2.5.3);
+  a visually hidden span gave "Koramangala , search location" in Chromium.
+- The search form sends `lat`/`lon` (rounded to 3 dp) for ST-035 to use; the Bengaluru centre sends none (it is
+  the API's default). Nothing reads them yet: search still ignores location until ST-035.
+- Not built yet, by design: "Clear location data" and clearing location on sign-out on a shared device (no settings
+  page yet; with the account settings story); the default saved place (LOC-01.9 step 4) and the guest merge offer
+  at sign-in (ST-072, ARC-07.2); the `location_set` and `location_permission_result` events (analytics pipeline);
+  the web has no "Open settings" link after a refusal (browsers have no such link; the message says to choose an
+  area instead).
+- ux-localization: review the new `location.*` copy and the draft Kannada (NFR-11, ST-106), the outside-Bengaluru
+  notice, whether "Approximate area: … · Change" reads well to a screen reader, and whether focus should move into
+  the picker when it opens. Review nit not taken (owner of the rule): an Other place may be called "Home" or "ಮನೆ",
+  which then reads like the Home entry; compare with the Home/Work names in the page's language, or accept it.
+- Product owner, before ST-072: SCR-MC-02 says a place name is 1–30 characters (used here), LOC-02.1, API-30.2 and
+  the `custom_name` CHECK say 1–40; SCR-MC-02 says "Other max 10", LOC-02.1 says 10 per user (used here).
+- security-privacy: the approximate area's centroid (rounded, a public locality centre) goes in the search URL, so
+  it reaches browser history and URL access logs; LOC-01.7 says the derived point is used for that request only.
+  Accept it, or send no point for the approximate area. LOC-01.8's clearing at sign-out on shared web devices has
+  no story yet (web sign-out exists since ST-013): owner to approve a backlog item.
+- With ST-035, take the default origin from the API, so "Use Bengaluru centre" can't drift from the API's default;
+  the web constants (`BENGALURU_CENTRE`, the 24 h, 10 places, 30 characters, 1 km) are provisional.
+- devops (with ST-034): a reload-failure counter or a snapshot-age gauge for the taxonomy and locality snapshot.
+- Perf: rerun `localities` and `category-search` on a quiet host before the PR merges (section 3).
 
 ### ST-014 Android sign-in (PR #26, merged 2026-12-07; in test)
 
