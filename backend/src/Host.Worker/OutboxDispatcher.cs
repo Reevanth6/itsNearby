@@ -7,10 +7,10 @@ namespace ItsNearby.Worker;
 /// <summary>
 /// Polls platform.outbox_events and fans each event out to its consumers (ARC-04.3, ARC-04.5):
 /// - Lease with FOR UPDATE SKIP LOCKED so worker replicas can share the work.
-/// - For each consumer of the event's type, queue a delivery job on the consumer's queue (<see cref="EventDeliveries"/>)
-///   in the same transaction that marks the event published. The job runner then delivers it, deduplicated through
-///   platform.inbox_consumptions (ARC-04.4), and retries a failing consumer alone, with backoff, then dead-letters it.
-///   One slow or failing consumer never holds up another or the outbox.
+/// - For each consumer of the event's type, queue a delivery job on the consumer's queue
+///   (<see cref="EventDeliveries"/>) in the same transaction that marks the event published. The job runner then
+///   delivers it, deduplicated through platform.inbox_consumptions (ARC-04.4), and retries a failing consumer
+///   alone, with backoff, then dead-letters it. One slow or failing consumer never holds up another or the outbox.
 /// An event nobody consumes is marked published. A failed cycle rolls back whole; its events stay pending.
 /// </summary>
 public sealed class OutboxDispatcher : BackgroundService
@@ -83,8 +83,10 @@ public sealed class OutboxDispatcher : BackgroundService
         foreach (var pendingEvent in pendingEvents)
         {
             foreach (var consumer in _consumersByEventType[pendingEvent.Type])
-                await _jobScheduler.EnqueueAsync(connection, transaction,
-                    EventDeliveries.NewJobFor(consumer, pendingEvent.Id, pendingEvent.CorrelationId), cancellationToken);
+            {
+                var delivery = EventDeliveries.NewJobFor(consumer, pendingEvent.Id, pendingEvent.CorrelationId);
+                await _jobScheduler.EnqueueAsync(connection, transaction, delivery, cancellationToken);
+            }
         }
         await connection.ExecuteAsync(new CommandDefinition(
             "UPDATE platform.outbox_events SET published_at = now() WHERE id = ANY(@ids)",

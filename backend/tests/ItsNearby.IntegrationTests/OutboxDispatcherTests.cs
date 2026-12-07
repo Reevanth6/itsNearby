@@ -35,7 +35,10 @@ public sealed class OutboxDispatcherTests(PostgresFixture database)
 
         var jobs = await ReadDeliveryJobsAsync(eventId);
         Assert.Equal(
-            [(EventDeliveries.JobTypeFor(indexer), OtherQueue), (EventDeliveries.JobTypeFor(notifier), Jobs.DefaultQueue)],
+            [
+                (EventDeliveries.JobTypeFor(indexer), OtherQueue),
+                (EventDeliveries.JobTypeFor(notifier), Jobs.DefaultQueue)
+            ],
             jobs.Select(job => (job.Type, job.Queue)).Order());
         Assert.NotNull(await ReadPublishedAtAsync(eventId));
     }
@@ -64,7 +67,8 @@ public sealed class OutboxDispatcherTests(PostgresFixture database)
         await DrainAsync(consumer);
 
         var delivered = Assert.Single(consumer.Received);
-        Assert.Equal((eventId, eventType, 1, "Test"), (delivered.Id, delivered.Type, delivered.Version, delivered.AggregateType));
+        Assert.Equal((eventId, eventType, 1, "Test"),
+            (delivered.Id, delivered.Type, delivered.Version, delivered.AggregateType));
         Assert.Contains(delivered.AggregateId.ToString(), delivered.PayloadJson);
         Assert.True(await IsConsumedAsync(consumer, eventId));
         Assert.True(await HasMarkerAsync(consumer, eventId));
@@ -149,7 +153,8 @@ public sealed class OutboxDispatcherTests(PostgresFixture database)
         var refusal = Assert.Throws<InvalidOperationException>(() => new OutboxDispatcher(database.DataSource,
             [consumer], Queues(Jobs.DefaultQueue), Scheduler(), NullLogger<OutboxDispatcher>.Instance));
 
-        Assert.Equal($"Event consumer '{consumer.ConsumerName}' uses queue 'search-index', which Jobs:Queues doesn't run.",
+        Assert.Equal(
+            $"Event consumer '{consumer.ConsumerName}' uses queue 'search-index', which Jobs:Queues doesn't run.",
             refusal.Message);
     }
 
@@ -169,7 +174,7 @@ public sealed class OutboxDispatcherTests(PostgresFixture database)
         using var stopping = new CancellationTokenSource();
 
         var cycle = CreateDispatcher(first, second).DispatchBatchAsync(stopping.Token);
-        var isCycleBlocked = await WaitUntilSomeoneWaitsOnAsync(blocker.ProcessID);
+        var isCycleBlocked = await WaitUntilBlockedByAsync(blocker.ProcessID);
         await stopping.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cycle);
         await blockingTransaction.RollbackAsync();
@@ -178,7 +183,7 @@ public sealed class OutboxDispatcherTests(PostgresFixture database)
 
         Assert.Empty(await ReadDeliveryJobsAsync(eventId));
         Assert.Null(await ReadPublishedAtAsync(eventId));
-        await ExecuteAsync("UPDATE platform.outbox_events SET published_at = now() WHERE id = @eventId", new { eventId });
+        await MarkPublishedAsync(eventId);
     }
 
     [Fact]
@@ -250,7 +255,7 @@ public sealed class OutboxDispatcherTests(PostgresFixture database)
             Assert.True(await firstDeliveryHeld.WaitAsync(TimeSpan.FromSeconds(20)));
             secondDelivery = delivery.HandleAsync(Execution(delivery, eventId, secondConnection, secondTransaction),
                 CancellationToken.None);
-            isSecondWaiting = await WaitUntilSomeoneWaitsOnAsync(firstConnection.ProcessID);
+            isSecondWaiting = await WaitUntilBlockedByAsync(firstConnection.ProcessID);
         }
         finally
         {
@@ -263,7 +268,7 @@ public sealed class OutboxDispatcherTests(PostgresFixture database)
 
         Assert.True(isSecondWaiting);
         Assert.Equal(1, consumer.CallCount);
-        await ExecuteAsync("UPDATE platform.outbox_events SET published_at = now() WHERE id = @eventId", new { eventId });
+        await MarkPublishedAsync(eventId);
     }
 
     [Fact]
@@ -276,8 +281,6 @@ public sealed class OutboxDispatcherTests(PostgresFixture database)
 
         Assert.Equal($"Two event consumers are named 'indexer-{eventType}'.", refusal.Message);
     }
-
-
 
     [Fact]
     public async Task Safe_cycle_swallows_cancellation_during_shutdown()
@@ -313,7 +316,8 @@ public sealed class OutboxDispatcherTests(PostgresFixture database)
         await using var unreachableDataSource = NpgsqlDataSource.Create(
             "Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=1");
         var logger = new ErrorCountingLogger(errorsToWaitFor: 2);
-        var dispatcher = new OutboxDispatcher(unreachableDataSource, [], Queues(Jobs.DefaultQueue), Scheduler(), logger);
+        var dispatcher = new OutboxDispatcher(unreachableDataSource, [], Queues(Jobs.DefaultQueue), Scheduler(),
+            logger);
 
         await dispatcher.StartAsync(CancellationToken.None);
         await logger.WaitAsync(TimeSpan.FromSeconds(30));
@@ -340,15 +344,16 @@ public sealed class OutboxDispatcherTests(PostgresFixture database)
     /// True once a backend waits on a lock the given backend holds: the race is then really happening, not just
     /// slow. False after 20 s.
     /// </summary>
-    private async Task<bool> WaitUntilSomeoneWaitsOnAsync(int blockerProcessId)
+    private async Task<bool> WaitUntilBlockedByAsync(int blockerProcessId)
     {
         await using var connection = await database.DataSource.OpenConnectionAsync();
         var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(20);
         while (DateTime.UtcNow < deadline)
         {
-            if (await connection.ExecuteScalarAsync<bool>(
-                    "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE @blockerProcessId = ANY(pg_blocking_pids(pid)))",
-                    new { blockerProcessId }))
+            if (await connection.ExecuteScalarAsync<bool>("""
+                    SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+                                   WHERE @blockerProcessId = ANY(pg_blocking_pids(pid)))
+                    """, new { blockerProcessId }))
                 return true;
             await Task.Delay(TimeSpan.FromMilliseconds(50));
         }
@@ -356,7 +361,8 @@ public sealed class OutboxDispatcherTests(PostgresFixture database)
     }
 
     private static JobQueues Queues(params string[] queues) => JobQueues.Read(new ConfigurationBuilder()
-        .AddInMemoryCollection(queues.Select(queue => KeyValuePair.Create($"{JobQueues.Section}:{queue}", (string?)"1")))
+        .AddInMemoryCollection(queues.Select(queue =>
+            KeyValuePair.Create($"{JobQueues.Section}:{queue}", (string?)"1")))
         .Build());
 
     /// <summary>Runs the consumers' due delivery jobs, on every queue, until none is left.</summary>
@@ -388,10 +394,17 @@ public sealed class OutboxDispatcherTests(PostgresFixture database)
         await new OutboxWriter(new UuidV7Generator()).WriteAsync(connection, transaction, eventType, "Test",
             aggregateId, new { aggregateId }, Guid.CreateVersion7());
         var eventId = await connection.ExecuteScalarAsync<Guid>(
-            "SELECT id FROM platform.outbox_events WHERE aggregate_id = @aggregateId", new { aggregateId }, transaction);
+            "SELECT id FROM platform.outbox_events WHERE aggregate_id = @aggregateId", new { aggregateId },
+            transaction);
         await transaction.CommitAsync();
         return eventId;
     }
+
+    /// <summary>
+    /// Ends a test that leaves its event pending, so it can't take room in a later test's 100-event dispatch batch.
+    /// </summary>
+    private Task MarkPublishedAsync(Guid eventId) =>
+        ExecuteAsync("UPDATE platform.outbox_events SET published_at = now() WHERE id = @eventId", new { eventId });
 
     private async Task ExecuteAsync(string sql, object parameters)
     {
@@ -435,7 +448,10 @@ public sealed class OutboxDispatcherTests(PostgresFixture database)
     {
         await using var connection = await database.DataSource.OpenConnectionAsync();
         return await connection.ExecuteScalarAsync<bool>(
-            "SELECT EXISTS (SELECT 1 FROM platform.inbox_consumptions WHERE consumer = @consumerName AND event_id = @eventId)",
+            """
+            SELECT EXISTS (SELECT 1 FROM platform.inbox_consumptions
+                           WHERE consumer = @consumerName AND event_id = @eventId)
+            """,
             new { consumerName, eventId });
     }
 
@@ -444,7 +460,9 @@ public sealed class OutboxDispatcherTests(PostgresFixture database)
 
     private sealed record DeliveryJob(string Type, string Queue, string Status, string? LastError);
 
-    /// <summary>A test consumer; it can write a marker row in the delivery's transaction and fail a set number of times.</summary>
+    /// <summary>
+    /// A test consumer; it can write a marker row in the delivery's transaction and fail a set number of times.
+    /// </summary>
     private sealed class RecordingConsumer(
         string eventType,
         string role,

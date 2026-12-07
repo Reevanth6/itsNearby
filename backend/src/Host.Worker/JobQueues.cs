@@ -55,7 +55,8 @@ public sealed class JobQueues
         {
             if (!ConcurrencyByQueue.ContainsKey(consumer.Queue))
                 throw new InvalidOperationException(
-                    $"Event consumer '{consumer.ConsumerName}' uses queue '{consumer.Queue}', which {Section} doesn't run.");
+                    $"Event consumer '{consumer.ConsumerName}' uses queue '{consumer.Queue}', " +
+                    $"which {Section} doesn't run.");
         }
     }
 }
