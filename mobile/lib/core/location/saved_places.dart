@@ -5,8 +5,9 @@ import 'location.dart';
 /// LOC-02.1 (provisional): saved places per user, Home and Work included.
 const maxSavedPlaces = 10;
 
-/// LOC-02.1 (owner, DEC-015): an Other place's name is 1–40 characters, counted in UTF-16 code units
-/// like the web, after trimming. Checked when saving, never when reading (stored_location.dart).
+/// LOC-02.1 (owner, DEC-015): an Other place's name is 1–40 characters, counted in UTF-16 code
+/// units like the web, after trimming. Checked when saving, never when reading
+/// (stored_location.dart).
 const maxPlaceNameLength = 40;
 
 /// LOC-02 for guests: kept on this phone only; synced places are ST-072.

@@ -11,7 +11,8 @@ import 'locality_search.dart';
 import 'saved_places_section.dart';
 
 /// SCR-MC-02 location picker, with no map (ADR-13): current location, locality search and saved
-/// places; no Bengaluru centre (owner, DEC-016). Choosing closes it; the chip then names the choice.
+/// places; no Bengaluru centre (owner, DEC-016). Choosing closes it; the chip then names the
+/// choice.
 class LocationPickerScreen extends ConsumerStatefulWidget {
   const LocationPickerScreen({super.key});
 

@@ -47,8 +47,9 @@ Future<ReverseGeocoded> reverseGeocode(
   return _reverseGeocodedOf(response.data);
 }
 
-/// An empty answer or any other JSON object throws; the caller treats it as a failed lookup (CS-17),
-/// as the web does. A body that isn't an object fails earlier, in Dio, as a `DioException`.
+/// An empty answer or any other JSON object throws; the caller treats it as a failed lookup
+/// (CS-17), as the web does. A non-empty body that isn't an object fails earlier, in Dio, as a
+/// `DioException`.
 ReverseGeocoded _reverseGeocodedOf(Map<String, dynamic>? answer) => switch (answer) {
   {
     'localityId': final String? localityId,
@@ -61,8 +62,8 @@ ReverseGeocoded _reverseGeocodedOf(Map<String, dynamic>? answer) => switch (answ
 
 /// GET /v1/geocode/approximate-area (LOC-01.7, owner DEC-016): the area the phone's IP address is
 /// in, asked only while the user has chosen nothing, and never kept. Null when the IP is outside
-/// Bengaluru or unknown, or the lookup failed: the chip then asks for an area. Auto-disposed: once a
-/// choice replaces it nothing watches it, and its request is cancelled (CS-41).
+/// Bengaluru or unknown, or the lookup failed: the chip then asks for an area. Auto-disposed: once
+/// a choice replaces it nothing watches it, and its request is cancelled (CS-41).
 final approximateAreaProvider = FutureProvider.autoDispose.family<ApproximateArea?, String>((
   ref,
   languageCode,

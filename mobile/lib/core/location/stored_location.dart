@@ -110,7 +110,8 @@ Origin activeOrigin(StoredLocation stored, ApproximateArea? approximate, DateTim
 bool needsApproximateArea(StoredLocation stored) => stored.lastUsed == null;
 
 /// The search origin's point, or null to let the search decide. The approximate area's centroid
-/// comes from the IP, so it is never sent back: the search resolves the IP again (LOC-01.7, ST-036).
+/// comes from the IP, so it is never sent back: the search resolves the IP again (LOC-01.7,
+/// ST-036).
 GeoPoint? originPoint(Origin origin) => switch (origin) {
   ChosenOrigin(:final choice) => choice.point,
   ApproximateOrigin() || NoOrigin() => null,
