@@ -64,6 +64,20 @@ public sealed class QueryTextTests
             tokens);
     }
 
+    [Theory]
+    [InlineData("repair", TokenScript.Latin)]
+    [InlineData("REPAIR", TokenScript.Latin)]
+    [InlineData("straße", TokenScript.Latin)] // Latin letters without an accent to drop
+    [InlineData("søren", TokenScript.Latin)]
+    [InlineData("नल", TokenScript.Other)] // Devanagari is not Latin
+    [InlineData("நல்", TokenScript.Other)] // nor is Tamil
+    [InlineData("नल1", TokenScript.Other)]
+    [InlineData("2×3", TokenScript.Number)] // × sits among the Latin letters but is not one
+    public void ScriptOf_tells_latin_letters_from_other_scripts(string word, TokenScript script)
+    {
+        Assert.Equal(script, QueryText.ScriptOf(word));
+    }
+
     [Fact]
     public void Tokenize_of_nothing_is_no_words()
     {

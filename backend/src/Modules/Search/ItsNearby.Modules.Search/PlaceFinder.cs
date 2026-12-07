@@ -114,7 +114,7 @@ internal static class PlaceFinder
         var confidence = bestScore * placeFactor * (isAmbiguous ? options.AmbiguousPlaceFactor : 1);
         var locality = best[0].Payload.Locality;
         var location = new InterpretedLocation(locality.Id, locality.NameEn, locality.NameKn, locality.Lat,
-            locality.Lon, name, Math.Round(confidence, 2));
+            locality.Lon, name, confidence);
         return new PlaceInQuery(location, best[0].Payload.Locale, NameWords: 0, Words: []);
     }
 }

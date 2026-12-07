@@ -505,9 +505,20 @@ Remove a story's section once its items are done.
   with their other forms, the place (applied or offered), the categories (applied or one offered), a brand, the
   intent and the detected locale, each with a confidence (SRCH-03.3). Nothing calls it yet: ST-032's
   `GET /v1/search` will. Taxonomy serves the words through `ISearchVocabularySource` (`Taxonomy.Contracts`) from its
-  in-memory snapshot; the interpreter prepares them once per snapshot (terms normalised, indexed by text, sound key
-  and key trigrams) and swaps the reference, so queries never lock. Each API replica prepares its own, so replicas
-  can disagree for up to `Taxonomy:CacheSeconds` after an admin change, as category search already does.
+  in-memory snapshot. `QueryVocabularyCache` prepares them (terms normalised, indexed by text, sound key and key
+  trigrams) once per snapshot.
+- Preparing is slow: on the seed (375 categories, 1,632 localities, 4,728 terms) it takes about 300 ms and allocates
+  24 MB (Release, Windows), and one query takes about 4.6 ms. So after startup a new snapshot is prepared in the
+  background and queries keep the previous vocabulary until it is ready; only the first queries after startup wait,
+  all for one preparation. Taxonomy builds a new snapshot every `Taxonomy:CacheSeconds` (300 s) even when nothing
+  changed, so each API replica re-prepares every 5 minutes (about 0.1 % of a core, plus the garbage). Each replica
+  prepares its own, so replicas can disagree for up to `Taxonomy:CacheSeconds` after an admin change, as category
+  search already does. A failed preparation is logged and not retried until the next reload. Follow-ups (ST-034
+  perf run): measure interpretation and a reload under load, and skip re-preparing when the taxonomy didn't change.
+- Confidences are not rounded: the thresholds compare the exact score (0.6955 is below 0.7, though it reads as
+  0.70). Round only in ST-032's response.
+- A word in another script (Devanagari, Tamil) is `TokenScript.Other`: kept as a keyword, never matched, and the
+  detected locale is null unless the query also has Latin or Kannada letters.
 - Not built, by decision: step 1's input validation and `QUERY_TOO_LONG` (ST-032; 01 says 120 characters, 03 and
   07 say 200: ST-086 note), step 7's spelling suggestions when results are few (ST-033), the 5 % sample in
   `search.query_interpretations` (ST-032, which knows what the search returned), brands and models from the
@@ -525,9 +536,14 @@ Remove a story's section once its items are done.
   punctuation (keeping `- . /` inside words with a digit: "hs-1200", "1.5"; "self-drive" is "self drive"), accents,
   symbols and emoji, and joins a number to its unit ("1200 mm" is "1200mm"). Build ST-032's tsquery from
   `QueryInterpretation.Keywords`, not the raw text, and check "hs-1200", "1.5ton" and Kannada words match the
-  indexed `tsv` (to_tsvector's parser splits on its own rules).
+  indexed `tsv` (to_tsvector's parser splits on its own rules). The keyword "1200mm" misses a document indexed as
+  "1200 mm": normalise document text with the same rules, or emit both forms (architect review, ST-032).
+- When a place is only offered, its marker stays a keyword ("near whitfield"): ST-032 must not make "near" or "in"
+  required words of the tsquery.
 - The indexer now writes `search_text_translit`: the Kannada title in Latin letters (`KannadaTransliterator`),
-  also in the A-weight text and `trigram_text`, so "phyaan" typed in Latin finds "ಫ್ಯಾನ್".
+  also in the A-weight text and `trigram_text`, so "phyaan" typed in Latin finds "ಫ್ಯಾನ್". Other spellings
+  ("fyaan") don't: queries meet vocabulary through `SoundKey`, but documents don't store it. Decide with
+  search-relevance before ST-032 whether `search_text_translit` should also hold the sound-key form.
 - Weak spots for search-relevance (ST-034), seen on the seed: a generic word close to a longer category name is
   offered ("bike repair" → "Did you mean AC repair?", because "repair" and "ac repair" share 70 % of their
   trigrams); a query word inside a longer name matches by similarity only ("mixer grinder repair" for "Mixer,

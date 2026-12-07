@@ -62,7 +62,7 @@ public sealed class SearchIndexerTests(PostgresFixture database) : SearchIndexin
             (document.DocKind, document.RegionCode, document.LocationType, document.Latitude!.Value,
                 document.Longitude!.Value, document.HasCoverage));
         Assert.Equal((BengaluruCentreGeohash7[..6], BengaluruCentreGeohash7), (document.Geohash6, document.Geohash7));
-        // DB-00.13: the Kannada title in Latin letters too, so "fyaan" typed in Latin finds "ಫ್ಯಾನ್".
+        // DB-00.13: the Kannada title in Latin letters too, so "phyaan" typed in Latin finds "ಫ್ಯಾನ್".
         Assert.Equal("crompton highspeed fan ಫ್ಯಾನ್ phyaan crompton hs-1200", document.TrigramText);
         Assert.Equal(["phyaan"], await QueryAsync<string>(
             "SELECT search_text_translit FROM search.search_documents WHERE id = @id", new { id = facts.Id }));

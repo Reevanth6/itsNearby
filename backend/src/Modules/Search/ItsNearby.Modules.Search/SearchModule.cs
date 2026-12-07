@@ -19,7 +19,7 @@ public sealed class SearchModule : IModule
         var queryOptions = new SearchQueryOptions();
         configuration.GetSection(SearchQueryOptions.Section).Bind(queryOptions);
         queryOptions.EnsureValid();
-        services.AddSingleton(queryOptions).AddSingleton<QueryInterpreter>();
+        services.AddSingleton(queryOptions).AddSingleton<QueryVocabularyCache>().AddSingleton<QueryInterpreter>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder app) { }

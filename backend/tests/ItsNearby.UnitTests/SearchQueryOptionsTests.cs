@@ -69,7 +69,8 @@ public sealed class SearchQueryOptionsTests
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Search:Query:MinConfidence"] = "0.8" })
             .Build();
-        var services = new ServiceCollection().AddSingleton<ISearchVocabularySource, EmptyVocabularySource>();
+        var services = new ServiceCollection().AddLogging()
+            .AddSingleton<ISearchVocabularySource, EmptyVocabularySource>();
 
         new SearchModule().RegisterServices(services, configuration);
         using var provider = services.BuildServiceProvider();

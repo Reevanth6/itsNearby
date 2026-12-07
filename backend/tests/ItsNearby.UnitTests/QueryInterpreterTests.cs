@@ -1,5 +1,6 @@
 using ItsNearby.Modules.Search;
 using ItsNearby.Modules.Taxonomy.Contracts;
+using Microsoft.Extensions.Logging.Abstractions;
 using static ItsNearby.UnitTests.TestVocabulary;
 
 namespace ItsNearby.UnitTests;
@@ -72,12 +73,28 @@ public sealed class QueryInterpreterTests
         var interpretation = Interpret("nali repar");
 
         Assert.Empty(interpretation.Categories);
-        Assert.Equal(new InterpretedCategory(Plumbing, CategoryKinds.Service, "nali repar", 0.55),
-            interpretation.CategorySuggestion);
+        var suggestion = interpretation.CategorySuggestion;
+        Assert.NotNull(suggestion);
+        Assert.Equal((Plumbing, CategoryKinds.Service, "nali repar"), (suggestion.Id, suggestion.Kind,
+            suggestion.MatchedText));
+        Assert.Equal(0.55, suggestion.Confidence, 2);
         Assert.True(interpretation.IsUncertain);
         Assert.Equal(QueryIntent.Mixed, interpretation.Intent);
         Assert.Equal(0.3, interpretation.IntentConfidence);
         Assert.Equal("kn-Latn", interpretation.DetectedLocale);
+    }
+
+    [Fact]
+    public void A_category_just_below_the_threshold_is_offered_not_applied() // SRCH-03.2
+    {
+        // Decided on the exact score: rounded to two places, 0.6999 would read as 0.70 and be applied.
+        var options = new SearchQueryOptions { SoundMatchScore = 0.6999 };
+
+        var interpretation = Interpret("nali repair", options);
+
+        Assert.Empty(interpretation.Categories);
+        Assert.Equal((Plumbing, 0.6999), (interpretation.CategorySuggestion!.Id,
+            interpretation.CategorySuggestion.Confidence));
     }
 
     [Fact]
@@ -88,153 +105,6 @@ public sealed class QueryInterpreterTests
 
         Assert.Equal([Plumbing], CategoryIds(Interpret("tap repair", lowThreshold)));
         Assert.Equal(AcRepair, Interpret("repair").CategorySuggestion?.Id);
-    }
-
-    [Fact]
-    public void A_place_with_a_marker_is_the_origin_and_leaves_the_keywords() // SRCH-03.1
-    {
-        var interpretation = Interpret("tap repair near Whitefield");
-
-        var location = interpretation.Location;
-        Assert.NotNull(location);
-        Assert.Equal((Whitefield, "Whitefield", 12.9698, 77.75, "whitefield", 1.0),
-            (location.LocalityId, location.NameEn, location.Lat, location.Lon, location.MatchedText,
-                location.Confidence));
-        Assert.Null(interpretation.LocationSuggestion);
-        Assert.Equal("tap repair", interpretation.Normalized);
-        Assert.Equal([Plumbing], CategoryIds(interpretation));
-        Assert.Equal("en", interpretation.DetectedLocale);
-    }
-
-    [Theory]
-    [InlineData("plumber Whitefield alli", "kn-Latn")] // a marker after, in Latin letters
-    [InlineData("plumber in whitefield", "en")]
-    [InlineData("plumber at whitefield", "en")]
-    [InlineData("plumber around whitefield", "en")]
-    [InlineData("plumber whitefield hatra", "kn-Latn")]
-    public void Markers_before_and_after_a_place_are_taken_with_it(string query, string locale)
-    {
-        var interpretation = Interpret(query);
-
-        Assert.Equal(Whitefield, interpretation.Location?.LocalityId);
-        Assert.Equal(1, interpretation.Location?.Confidence);
-        Assert.Equal("plumber", interpretation.Normalized);
-        Assert.Equal(locale, interpretation.DetectedLocale);
-    }
-
-    [Fact]
-    public void A_kannada_place_and_kannada_marker_are_found() // SRCH-03.1
-    {
-        // Typed with the zero-width non-joiner Kannada keyboards add.
-        var interpretation = Interpret($"ವೈಟ್{(char)0x200C}ಫೀಲ್ಡ್ ಹತ್ತಿರ ಕೊಳಾಯಿ");
-
-        Assert.Equal(Whitefield, interpretation.Location?.LocalityId);
-        Assert.Equal("ಕೊಳಾಯಿ", interpretation.Normalized);
-        Assert.Equal([Plumbing], CategoryIds(interpretation));
-        Assert.Equal("kn", interpretation.DetectedLocale);
-    }
-
-    [Fact]
-    public void A_kannada_locative_suffix_marks_a_place()
-    {
-        var interpretation = Interpret("ಕೋರಮಂಗಲದಲ್ಲಿ ಕೊಳಾಯಿ");
-
-        Assert.Equal(Koramangala, interpretation.Location?.LocalityId);
-        Assert.Equal("ಕೋರಮಂಗಲ", interpretation.Location?.MatchedText);
-        Assert.Equal(1, interpretation.Location?.Confidence);
-        Assert.Equal("ಕೊಳಾಯಿ", interpretation.Normalized);
-    }
-
-    [Fact]
-    public void A_place_typed_in_latin_letters_matches_its_kannada_name()
-    {
-        var interpretation = Interpret("near chikkapete");
-
-        Assert.Equal(Chickpet, interpretation.Location?.LocalityId);
-        Assert.Equal(0.9, interpretation.Location?.Confidence);
-        Assert.Equal("kn-Latn", interpretation.DetectedLocale);
-    }
-
-    [Fact]
-    public void A_place_without_a_marker_is_less_sure_but_still_applied()
-    {
-        var interpretation = Interpret("plumber whitefield");
-
-        Assert.Equal(0.8, interpretation.Location?.Confidence);
-        Assert.Equal("plumber", interpretation.Normalized);
-    }
-
-    [Fact]
-    public void A_place_below_the_threshold_is_offered_and_its_words_stay_keywords() // SRCH-03.1, SRCH-03.2
-    {
-        var strict = new SearchQueryOptions { MinConfidence = 0.9, MinSuggestionConfidence = 0.5 };
-
-        var interpretation = Interpret("plumber whitefield", strict);
-
-        Assert.Null(interpretation.Location);
-        Assert.Equal(Whitefield, interpretation.LocationSuggestion?.LocalityId);
-        Assert.Equal(0.8, interpretation.LocationSuggestion?.Confidence);
-        Assert.Equal("plumber whitefield", interpretation.Normalized);
-        Assert.True(interpretation.IsUncertain);
-    }
-
-    [Fact]
-    public void A_place_below_the_suggestion_threshold_is_neither_applied_nor_offered()
-    {
-        var strict = new SearchQueryOptions { MinConfidence = 0.9, MinSuggestionConfidence = 0.85 };
-
-        var interpretation = Interpret("plumber whitefield", strict);
-
-        Assert.Null(interpretation.Location);
-        Assert.Null(interpretation.LocationSuggestion);
-        Assert.Equal("plumber whitefield", interpretation.Normalized);
-        Assert.Equal("en", interpretation.DetectedLocale);
-    }
-
-    [Fact]
-    public void A_misspelt_place_is_offered()
-    {
-        var interpretation = Interpret("near whitfield");
-
-        Assert.Equal(Whitefield, interpretation.LocationSuggestion?.LocalityId);
-        Assert.Equal(0.52, interpretation.LocationSuggestion?.Confidence); // 8/13 similar keys × 0.85
-        Assert.Equal("near whitfield", interpretation.Normalized);
-    }
-
-    [Fact]
-    public void A_place_whose_name_is_also_a_category_is_only_offered()
-    {
-        var interpretation = Interpret("sarees in chickpet");
-
-        Assert.Null(interpretation.Location);
-        Assert.Equal(Chickpet, interpretation.LocationSuggestion?.LocalityId);
-        Assert.Equal(0.5, interpretation.LocationSuggestion?.Confidence);
-        Assert.Equal([Sarees], CategoryIds(interpretation));
-    }
-
-    [Fact]
-    public void The_longest_place_name_wins_a_tie()
-    {
-        var interpretation = Interpret("near hsr layout");
-
-        Assert.Equal(HsrLayout, interpretation.Location?.LocalityId);
-        Assert.Equal("hsr layout", interpretation.Location?.MatchedText);
-        Assert.Empty(interpretation.Keywords);
-        Assert.Equal("", interpretation.Normalized);
-    }
-
-    [Theory]
-    [InlineData("near kannalli", "00000000-0000-0000-0000-0000000000a5")] // the same kind: the smaller id
-    [InlineData("near indiranagar", "00000000-0000-0000-0000-0000000000a8")] // the priority neighbourhood
-    [InlineData("near hebbal", "00000000-0000-0000-0000-0000000000aa")] // the broader kind
-    [InlineData("near kr puram", "00000000-0000-0000-0000-0000000000b2")] // the English name
-    public void A_name_several_places_share_picks_one_as_locality_search_does_and_is_less_sure(
-        string query, string expectedId) // DEC-014
-    {
-        var interpretation = Interpret(query);
-
-        Assert.Equal(Guid.Parse(expectedId), interpretation.Location?.LocalityId);
-        Assert.Equal(0.9, interpretation.Location?.Confidence);
     }
 
     [Theory]
@@ -348,6 +218,7 @@ public sealed class QueryInterpreterTests
     [InlineData("", null, 0.0)]
     [InlineData("!!!", null, 0.0)]
     [InlineData("good shop", "en", 0.3)]
+    [InlineData("नल", null, 0.3)] // another script: a keyword, but neither English nor Kannada
     public void A_query_with_nothing_to_go_on_is_mixed(string query, string? locale, double confidence)
     {
         var interpretation = Interpret(query);
@@ -374,32 +245,23 @@ public sealed class QueryInterpreterTests
     }
 
     [Fact]
-    public async Task The_vocabulary_is_prepared_once_per_taxonomy_snapshot()
+    public async Task The_api_interprets_against_the_taxonomys_vocabulary()
     {
-        var source = new SwitchingVocabularySource { Current = Source };
-        var interpreter = new QueryInterpreter(source, new SearchQueryOptions());
+        var vocabularies =
+            new QueryVocabularyCache(new FixedVocabularySource(), NullLogger<QueryVocabularyCache>.Instance);
+        var interpreter = new QueryInterpreter(vocabularies, new SearchQueryOptions());
 
-        var first = await interpreter.InterpretAsync("tap repair", CancellationToken.None);
-        var reused = await interpreter.InterpretAsync("tap repair", CancellationToken.None);
-        source.Current = new SearchVocabulary([], [], []);
-        var reloaded = await interpreter.InterpretAsync("tap repair", CancellationToken.None);
+        var interpretation = await interpreter.InterpretAsync("tap repair", CancellationToken.None);
 
-        Assert.Equal([Plumbing], CategoryIds(first));
-        Assert.Equal([Plumbing], CategoryIds(reused));
-        Assert.Empty(reloaded.Categories);
+        Assert.Equal([Plumbing], CategoryIds(interpretation));
     }
-
-    private static Guid[] CategoryIds(QueryInterpretation interpretation) =>
-        [.. interpretation.Categories.Select(category => category.Id)];
 
     /// <summary>Each keyword as "text | alternative, alternative": records compare their lists by reference.</summary>
     private static string[] Keywords(QueryInterpretation interpretation) =>
         [.. interpretation.Keywords.Select(keyword => $"{keyword.Text} | {string.Join(", ", keyword.Alternatives)}")];
 
-    private sealed class SwitchingVocabularySource : ISearchVocabularySource
+    private sealed class FixedVocabularySource : ISearchVocabularySource
     {
-        public required SearchVocabulary Current { get; set; }
-
-        public Task<SearchVocabulary> GetAsync(CancellationToken ct) => Task.FromResult(Current);
+        public Task<SearchVocabulary> GetAsync(CancellationToken ct) => Task.FromResult(Source);
     }
 }

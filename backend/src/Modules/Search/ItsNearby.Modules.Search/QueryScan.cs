@@ -37,7 +37,14 @@ internal sealed class QueryScan(
 
     public bool IsTaken(int index) => isTaken[index];
 
-    public bool IsFree(TokenSpan span) => Enumerable.Range(span.Start, span.Length).All(index => !isTaken[index]);
+    public bool IsFree(TokenSpan span)
+    {
+        for (var index = span.Start; index < span.End; index++)
+        {
+            if (isTaken[index]) return false;
+        }
+        return true;
+    }
 
     public void Take(TokenSpan span)
     {

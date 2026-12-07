@@ -40,7 +40,8 @@ public sealed record InterpretedLocation(
 /// <summary>
 /// The understanding of one query (01 §3.2 steps 1–6 and 8, 07 SR-1, SRCH-02/03), for retrieval and the response's
 /// <c>query</c> block (ST-032). <see cref="Normalized"/> is the keywords' text: the query without the place and the
-/// filler phrases ("tap repair near Whitefield" is "tap repair").
+/// filler phrases ("tap repair near Whitefield" is "tap repair"). Confidences are not rounded: the thresholds compare
+/// the exact score (0.6955 is below 0.7), and only the response rounds them (ST-032).
 /// </summary>
 public sealed record QueryInterpretation
 {
@@ -48,7 +49,9 @@ public sealed record QueryInterpretation
 
     public required string Normalized { get; init; }
 
-    /// <summary>en, kn, kn-Latn (Kannada in Latin letters) or mixed; null when the query has no letters.</summary>
+    /// <summary>
+    /// en, kn, kn-Latn (Kannada in Latin letters) or mixed; null when the query has no Kannada or Latin letters.
+    /// </summary>
     public string? DetectedLocale { get; init; }
 
     public required IReadOnlyList<QueryKeyword> Keywords { get; init; }

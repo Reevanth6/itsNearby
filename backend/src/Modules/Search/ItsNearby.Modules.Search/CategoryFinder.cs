@@ -44,7 +44,7 @@ internal static class CategoryFinder
         TermMatch<CategoryTerm> match, string matchedText, TokenSpan words, double confidence)
     {
         var category = match.Payload.Category;
-        var interpreted = new InterpretedCategory(category.Id, category.Kind, matchedText, Math.Round(confidence, 2));
+        var interpreted = new InterpretedCategory(category.Id, category.Kind, matchedText, confidence);
         return new CategoryCandidate(interpreted, words, match.Strength, match.Payload.Locale);
     }
 

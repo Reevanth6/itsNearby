@@ -3,24 +3,16 @@ using ItsNearby.Modules.Taxonomy.Contracts;
 namespace ItsNearby.Modules.Search;
 
 /// <summary>
-/// Query understanding (ST-031; 01 §3.2 steps 2–6 and 8; SRCH-02, SRCH-03), in process and in memory (ARC-01.4): the
-/// taxonomy's vocabulary is prepared once per taxonomy snapshot and every query is interpreted against it, so no
+/// Query understanding (ST-031; 01 §3.2 steps 2–6 and 8; SRCH-02, SRCH-03), in process and in memory (ARC-01.4): every
+/// query is interpreted against the taxonomy's vocabulary prepared by <see cref="QueryVocabularyCache"/>, so no
 /// interpretation cache is needed (07 SR-1). Steps 1 (input validation) and 9 onwards are retrieval's (ST-032);
 /// step 7 (spelling suggestions when results are few) is ST-033's.
 /// </summary>
-/// <remarks>
-/// One per API process. The prepared vocabulary is immutable and replaced by one reference swap when the taxonomy
-/// reloads, so queries never lock and only one vocabulary is held. Queries that see a reload at the same moment may
-/// each prepare it, and one still holding the old snapshot may put the old one back: wasted work around a reload,
-/// never a wrong answer, as each query uses the vocabulary of the snapshot it was given.
-/// </remarks>
-public sealed class QueryInterpreter(ISearchVocabularySource vocabularySource, SearchQueryOptions options)
+public sealed class QueryInterpreter(QueryVocabularyCache vocabularies, SearchQueryOptions options)
 {
-    private QueryVocabulary? preparedVocabulary;
-
     public async Task<QueryInterpretation> InterpretAsync(string raw, CancellationToken ct)
     {
-        var vocabulary = await PreparedVocabularyAsync(ct);
+        var vocabulary = await vocabularies.GetAsync(ct);
         return Interpret(raw, vocabulary, options);
     }
 
@@ -48,16 +40,6 @@ public sealed class QueryInterpreter(ISearchVocabularySource vocabularySource, S
             Intent = intent,
             IntentConfidence = intentConfidence
         };
-    }
-
-    private async Task<QueryVocabulary> PreparedVocabularyAsync(CancellationToken ct)
-    {
-        var source = await vocabularySource.GetAsync(ct);
-        var prepared = Volatile.Read(ref preparedVocabulary);
-        if (prepared is not null && ReferenceEquals(prepared.Source, source)) return prepared;
-        prepared = new QueryVocabulary(source);
-        Volatile.Write(ref preparedVocabulary, prepared);
-        return prepared;
     }
 
     /// <summary>
@@ -111,7 +93,7 @@ public sealed class QueryInterpreter(ISearchVocabularySource vocabularySource, S
 
     /// <summary>
     /// Both scripts: mixed. Kannada letters only: kn. Latin letters only: kn-Latn when a word matched Kannada or a
-    /// Kannada-in-Latin term ("nalli repair", "Whitefield alli"), else en. No letters: null.
+    /// Kannada-in-Latin term ("nalli repair", "Whitefield alli"), else en. Neither (digits, another script): null.
     /// </summary>
     private static string? LocaleOf(QueryScan scan)
     {

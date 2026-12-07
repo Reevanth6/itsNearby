@@ -40,6 +40,9 @@ internal static class TestVocabulary
     public static QueryInterpretation Interpret(string raw, SearchQueryOptions? options = null) =>
         QueryInterpreter.Interpret(raw, Prepared, options ?? new SearchQueryOptions());
 
+    public static Guid[] CategoryIds(QueryInterpretation interpretation) =>
+        [.. interpretation.Categories.Select(category => category.Id)];
+
     private static List<VocabularyCategory> Categories() =>
     [
         new(Plumbing, CategoryKinds.Service, "Plumbing", "ಕೊಳಾಯಿ",

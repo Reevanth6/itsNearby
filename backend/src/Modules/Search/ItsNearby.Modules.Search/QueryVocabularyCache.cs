@@ -1,0 +1,86 @@
+using ItsNearby.Modules.Taxonomy.Contracts;
+using Microsoft.Extensions.Logging;
+
+namespace ItsNearby.Modules.Search;
+
+/// <summary>
+/// Taxonomy's search vocabulary prepared for query understanding (<see cref="QueryVocabulary"/>), one per API
+/// process. Preparing it is too slow for a request (ST-031 measured about 300 ms and 24 MB for the launch catalog
+/// and gazetteer, 4,700 terms), so a new taxonomy snapshot is prepared once, in the background, and queries keep
+/// the previous vocabulary until it is ready. Only the first queries after startup wait, all for one preparation.
+/// </summary>
+/// <remarks>
+/// Concurrency (CS-43, CS-44): a query reads one reference. The lock only guards starting a preparation and
+/// publishing its result, never preparing or awaiting. A result is published only while its preparation is the
+/// latest started, so an older one finishing late never replaces a newer one, and a query still holding a snapshot
+/// older than the current one starts nothing. A failed preparation is logged and not retried until the taxonomy
+/// reloads: preparing is pure computation, so it would fail again. Replicas prepare their own and may disagree for
+/// up to <c>Taxonomy:CacheSeconds</c> after a taxonomy edit, as category search does (CS-46).
+/// </remarks>
+public sealed class QueryVocabularyCache(
+    ISearchVocabularySource vocabularySource, ILogger<QueryVocabularyCache> logger)
+{
+    private readonly Lock preparationLock = new();
+    private QueryVocabulary? latestReady;
+    private Preparation? latestStarted;
+
+    /// <summary>How a vocabulary is prepared. Tests replace it to count preparations or hold one.</summary>
+    internal Func<SearchVocabulary, QueryVocabulary> Prepare { private get; init; } =
+        source => new QueryVocabulary(source);
+
+    public async Task<QueryVocabulary> GetAsync(CancellationToken ct)
+    {
+        var source = await vocabularySource.GetAsync(ct);
+        var ready = Volatile.Read(ref latestReady);
+        if (ready is null) return await PreparationOf(source).WaitAsync(ct);
+        if (ReferenceEquals(ready.Source, source)) return ready;
+        // Asking again tells a newer taxonomy from a snapshot this query held while a newer one was published.
+        if (ReferenceEquals(await vocabularySource.GetAsync(ct), source)) _ = PreparationOf(source);
+        return ready;
+    }
+
+    private Task<QueryVocabulary> PreparationOf(SearchVocabulary source)
+    {
+        lock (preparationLock)
+        {
+            if (latestStarted is { } latest && ReferenceEquals(latest.Source, source)) return latest.Vocabulary;
+            var preparation = new Preparation(source, PrepareAndPublish);
+            latestStarted = preparation;
+            preparation.Vocabulary.Start(TaskScheduler.Default);
+            return preparation.Vocabulary;
+        }
+    }
+
+    private QueryVocabulary PrepareAndPublish(Preparation preparation)
+    {
+        QueryVocabulary vocabulary;
+        try
+        {
+            vocabulary = Prepare(preparation.Source);
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Preparing the query vocabulary failed; queries keep the previous one");
+            throw;
+        }
+        lock (preparationLock)
+        {
+            if (ReferenceEquals(latestStarted, preparation)) Volatile.Write(ref latestReady, vocabulary);
+        }
+        return vocabulary;
+    }
+
+    /// <summary>One snapshot's preparation. It publishes before it completes, so awaiting it sees the result.</summary>
+    private sealed class Preparation
+    {
+        public Preparation(SearchVocabulary source, Func<Preparation, QueryVocabulary> prepareAndPublish)
+        {
+            Source = source;
+            Vocabulary = new Task<QueryVocabulary>(() => prepareAndPublish(this));
+        }
+
+        public SearchVocabulary Source { get; }
+
+        public Task<QueryVocabulary> Vocabulary { get; }
+    }
+}

@@ -19,7 +19,10 @@ public enum TokenScript
     Alphanumeric,
 
     /// <summary>Kannada and Latin letters in one word.</summary>
-    Mixed
+    Mixed,
+
+    /// <summary>Letters of another script (Devanagari, Tamil): kept as keywords, not understood in V1.</summary>
+    Other
 }
 
 /// <summary>One word of a normalised query.</summary>
@@ -54,8 +57,7 @@ public static class QueryText
     /// NFKC; Latin accents dropped (as unaccent does); lower case; control characters, zero-width joiners and other
     /// invisible format characters, emoji and symbols removed; Kannada digits as ASCII digits; punctuation removed
     /// except <c>- . /</c> inside a word with a digit (model numbers); apostrophes dropped inside a word ("men's"
-    /// is "mens");
-    /// single spaces; a number joined to the unit after it.
+    /// is "mens"); single spaces; a number joined to the unit after it.
     /// </summary>
     public static string Normalize(string raw)
     {
@@ -73,7 +75,7 @@ public static class QueryText
     public static TokenScript ScriptOf(string word)
     {
         var hasKannada = word.Any(IsKannada);
-        var hasLatin = word.Any(character => char.IsLetter(character) && !IsKannada(character));
+        var hasLatin = word.Any(IsLatinLetter);
         var hasDigit = word.Any(char.IsAsciiDigit);
         return (hasKannada, hasLatin, hasDigit) switch
         {
@@ -81,12 +83,19 @@ public static class QueryText
             (true, false, _) => TokenScript.Kannada,
             (false, true, true) => TokenScript.Alphanumeric,
             (false, true, false) => TokenScript.Latin,
-            _ => TokenScript.Number
+            _ => word.Any(char.IsLetter) ? TokenScript.Other : TokenScript.Number
         };
     }
 
     /// <summary>The Kannada block, U+0C80–U+0CFF: letters, vowel signs, virama and digits.</summary>
     public static bool IsKannada(char character) => character is >= 'ಀ' and <= '೿';
+
+    /// <summary>
+    /// A Latin letter: A to Z, or a letter of Latin-1 Supplement and Latin Extended-A/B (U+00C0–U+024F, such as "ß"
+    /// or "ø", which keep their form when accents are dropped).
+    /// </summary>
+    private static bool IsLatinLetter(char character) =>
+        char.IsAsciiLetter(character) || (character is >= 'À' and <= 'ɏ' && char.IsLetter(character));
 
     private static string FoldCharacters(string raw)
     {
