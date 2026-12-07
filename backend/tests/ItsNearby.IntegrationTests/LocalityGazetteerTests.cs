@@ -1,4 +1,6 @@
+using System.Text.RegularExpressions;
 using Dapper;
+using ItsNearby.Modules.Taxonomy;
 
 namespace ItsNearby.IntegrationTests;
 
@@ -136,6 +138,25 @@ public sealed class LocalityGazetteerTests(PostgresFixture database)
             """)).ToList();
 
         Assert.Equal([("Jayanagar 1st Block", null), ("Jayanagar 4th Block", "ಜಯನಗರ ೪ನೇ ಬಡಾವಣೆ")], names);
+    }
+
+    [Fact]
+    public async Task Every_kind_the_schema_allows_is_one_locality_search_can_rank()
+    {
+        // ck_localities_kind and LocalityIndex's kind order change together: a kind the index lacks fails every
+        // taxonomy reload (CS-17, ST-024), so drift fails here, not in production.
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        var definition = await connection.QuerySingleAsync<string>("""
+            SELECT pg_get_constraintdef(oid) FROM pg_constraint
+            WHERE conname = 'ck_localities_kind' AND conrelid = 'taxonomy.localities'::regclass
+            """);
+        var kinds = Regex.Matches(definition, "'([A-Z_]+)'").Select(match => match.Groups[1].Value).ToList();
+        var rows = kinds.Select(kind => new LocalityRow { Id = Guid.NewGuid(), NameEn = kind, Kind = kind }).ToList();
+
+        var failure = Record.Exception(() => new LocalityIndex(rows, misspellingThreshold: 0.3));
+
+        Assert.NotEmpty(kinds);
+        Assert.Null(failure);
     }
 
     [Fact]

@@ -78,15 +78,24 @@ public sealed class LocalityIndexTests
     }
 
     [Fact]
-    public void An_unknown_kind_or_area_fails_the_load_not_each_search()
+    public void An_unknown_kind_fails_the_load()
     {
-        var unknownKind = Assert.Throws<InvalidOperationException>(() => new LocalityIndex(
-            [Locality("00000000-0000-0000-0000-000000000016", "Somewhere", null, "CITY")], 0.3));
-        var unknownArea = Assert.Throws<InvalidOperationException>(() => new LocalityIndex(
-            [Locality("00000000-0000-0000-0000-000000000017", "Somewhere", null, "HAMLET", areaId: Guid.Empty)], 0.3));
+        LocalityRow[] rows = [Locality("00000000-0000-0000-0000-000000000016", "Somewhere", null, "CITY")];
 
-        Assert.Contains("unknown kind CITY", unknownKind.Message);
-        Assert.Contains("unknown area", unknownArea.Message);
+        var failure = Assert.Throws<InvalidOperationException>(() => new LocalityIndex(rows, 0.3));
+
+        Assert.Contains("unknown kind CITY", failure.Message);
+    }
+
+    [Fact]
+    public void An_unknown_area_fails_the_load()
+    {
+        LocalityRow[] rows =
+            [Locality("00000000-0000-0000-0000-000000000017", "Somewhere", null, "HAMLET", areaId: Guid.Empty)];
+
+        var failure = Assert.Throws<InvalidOperationException>(() => new LocalityIndex(rows, 0.3));
+
+        Assert.Contains("unknown area", failure.Message);
     }
 
     [Fact]

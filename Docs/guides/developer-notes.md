@@ -170,6 +170,15 @@ A lower number means the API didn't apply the newest files; check that it found 
   any more (keep it until admin locality search, LOC-01.5, is designed).
 - A failed first taxonomy load now takes the category and the locality endpoints down together; a failed reload
   keeps serving the last good snapshot for both.
+- The index checks the gazetteer once, at load: an unknown `kind` or a missing area fails the load (CS-17), as a bad
+  default profile does. A migration that adds a kind to `ck_localities_kind` must add it to
+  `LocalityIndex.KindsBroadestFirst` too; a `LocalityGazetteerTests` test
+  (`Every_kind_the_schema_allows_is_one_locality_search_can_rank`) fails until it does. A reload that fails on
+  data never clears by itself, so devops should alert on consecutive taxonomy reload failures (architect
+  follow-up, ST-034).
+- Perf (da03ad6): `localities` p95 18.4 ms, 65.3 ms before. That run was in a slow session (next bullet group) and
+  the next run's median still includes the 65.3 ms, so rerun `localities` and `category-search` on a quiet host
+  before the ST-024 PR merges (architect, da03ad6 review).
 
 **Perf runs: a warm-up per scenario, and one record per commit and day** (ST-023, ST-021, 2026-12-05)
 - Since ST-021, `perf/run.sh` runs each scenario for 15 s with 2 VUs (`PERF_PROFILE=warmup`, no summary, no
@@ -192,6 +201,15 @@ A lower number means the API didn't apply the newest files; check that it found 
   (`category-search` warned at +5.2 %, `localities` +5.0 %) and 8.8 % on 63af385. Before the gate blocks PRs on
   noise, tune `regressionWarnPercent`, `regressionFailPercent` or the smoke duration for `smoke @ local` from this
   history (devops, ST-034; `perf/gate.json` is provisional).
+- The host itself varies more than that from day to day: on 2026-12-07 the same code (3284d1d) measured 17–56 %
+  slower than on 2026-12-06 (`reverse-geocode` 18.3 against 11.7 ms). When a scenario a change doesn't touch
+  fails, measure the base commit the same day from a throwaway worktree (`git worktree add --detach <scratch>
+  <sha>`, run `<scratch>/perf/run.sh`, then `git worktree remove --force <scratch>`): its records stay in the
+  worktree and go with it. Give both numbers in the `TRENDS.md` note. Don't build, test or lint while perf runs:
+  they take the same CPU.
+- Follow-ups in ST-034 (architect, da03ad6 review): a record type for such an A/B check that never joins a baseline;
+  letting an owner-approved "improved" start a new series, so an old slow run doesn't loosen the next gate; a
+  host-health check before measuring, or `smoke @ local` thresholds tuned to this variance.
 - Unfixed nit: `perf/lib/gate.mjs` writes "the median of 1 runs". Make it singular when that file is next touched.
 
 **Race tests**
@@ -444,9 +462,11 @@ Remove a story's section once its items are done.
 - security-privacy: sign off LOC-01.7 (the IP and its point are neither stored nor logged); check that edge and
   load-balancer access logs don't keep reverse geocoding's `lat`/`lon` query string (LOC-01.4); add ODbL (OSM)
   and CC BY 4.0 (DB-IP) to 05 §1.
-- search-relevance to review the locality ranking (DEC-014 §5).
+- search-relevance to review the locality ranking (DEC-014 §5), including ST-024's last tie-break (the lower-case
+  English name, ordinal) and its broader matching (the shared normalisation; Kannada zero-width joiners ignored).
 - Before a second city: key the in-memory locality index by `region_code` (ADR-14), so replicas don't hold a
   national gazetteer and a short query's sort buffer stays below the large-object heap (about 3,500 matches).
+  Architect to list it among ADR-14's stage-2 triggers, so it isn't only here.
 - Before Production: check the adapter once against a real DB-IP Lite file (staging, after the first download);
   the tests use a generated MMDB. ST-084 lets only the worker reach `download.db-ip.com`.
 - Unfixed review nit (optional, author's choice): `LocationEndpoints.ReverseGeocodeAsync` takes 5 parameters; an

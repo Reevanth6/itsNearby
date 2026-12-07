@@ -8,9 +8,9 @@ namespace ItsNearby.Modules.Taxonomy;
 /// ordinal) and id. Immutable, so requests share it without locks.
 /// <para>
 /// Each API replica holds its own copy, reloaded with the taxonomy snapshot (CS-46): after a gazetteer change, for
-/// up to <see cref="TaxonomyOptions.CacheSeconds"/>, replicas may disagree, and search may disagree with reverse
-/// geocoding and the approximate area, which query the database. The responses' HTTP max-age already allows the
-/// same staleness.
+/// up to <see cref="TaxonomyOptions.CacheSeconds"/>, and for longer while reloads fail (the last good snapshot is
+/// kept), replicas may disagree, and search may disagree with reverse geocoding and the approximate area, which
+/// query the database. The responses' HTTP max-age already allows the same staleness.
 /// </para>
 /// </summary>
 public sealed class LocalityIndex
@@ -48,8 +48,8 @@ public sealed class LocalityIndex
             .ThenByDescending(candidate => candidate.Entry.Row.IsPriorityNeighborhood)
             .ThenBy(candidate => candidate.Entry.KindRank)
             .ThenByDescending(candidate => candidate.Match.Spelling)
-            // The database's collation used to break these ties; lower-case ordinal is the same for these names
-            // ("Baiyyappanahalli" before "BTM Layout") and the same on every replica.
+            // DEC-014 §5: the lower-case English name, ordinal, which doesn't depend on any locale, so every replica
+            // agrees.
             .ThenBy(candidate => candidate.Entry.EnglishName.Normalized, StringComparer.Ordinal)
             // Guid.CompareTo compares unsigned, in display order: Postgres's uuid order.
             .ThenBy(candidate => candidate.Entry.Row.Id)
@@ -83,7 +83,10 @@ public sealed class LocalityIndex
         KindRankOf(row),
         row.AreaId is { } areaId ? AreaOf(row, areaId, rowsById) : null);
 
-    /// <summary>A kind <c>ck_localities_kind</c> gained but this list didn't would otherwise rank first.</summary>
+    /// <summary>
+    /// Throws for a kind this list lacks (one <c>ck_localities_kind</c> may gain later): <c>IndexOf</c>'s −1 would
+    /// rank it as the broadest kind.
+    /// </summary>
     private static int KindRankOf(LocalityRow row)
     {
         var rank = Array.IndexOf(KindsBroadestFirst, row.Kind);
