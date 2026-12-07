@@ -120,6 +120,32 @@ public sealed class QueryVocabularyCacheTests : IDisposable
     }
 
     [Fact]
+    public async Task At_startup_an_older_vocabulary_serves_until_the_newer_one_is_ready()
+    {
+        var cache = NewCache();
+        preparations.Hold(Source);
+        var firstQuery = cache.GetAsync(CancellationToken.None);
+        await preparations.Started(Source).WaitAsync(Timeout);
+        source.Current = nextTaxonomy;
+        preparations.Hold(nextTaxonomy);
+        var newerQuery = cache.GetAsync(CancellationToken.None);
+        await preparations.Started(nextTaxonomy).WaitAsync(Timeout);
+
+        preparations.Release(Source);
+        var older = await firstQuery.WaitAsync(Timeout);
+        var whileNewerIsPrepared = await cache.GetAsync(CancellationToken.None);
+        var wasNewerQueryWaiting = !newerQuery.IsCompleted;
+        preparations.Release(nextTaxonomy);
+        var newer = await newerQuery.WaitAsync(Timeout);
+
+        Assert.Same(older, whileNewerIsPrepared);
+        Assert.True(wasNewerQueryWaiting);
+        Assert.Same(nextTaxonomy, newer.Source);
+        Assert.Same(newer, await cache.GetAsync(CancellationToken.None));
+        Assert.Equal((1, 1), (preparations.Count(Source), preparations.Count(nextTaxonomy)));
+    }
+
+    [Fact]
     public async Task At_startup_an_older_vocabulary_is_kept_when_the_newer_preparation_fails()
     {
         var cache = NewCache();
@@ -135,6 +161,7 @@ public sealed class QueryVocabularyCacheTests : IDisposable
 
         // Nothing was ready to replace, so the older vocabulary serves until the taxonomy reloads.
         Assert.Same(older, await cache.GetAsync(CancellationToken.None));
+        Assert.Equal(1, preparations.Count(nextTaxonomy)); // the failed snapshot is not prepared again
     }
 
     [Fact]
@@ -236,7 +263,7 @@ public sealed class QueryVocabularyCacheTests : IDisposable
             var snapshot = Current;
             var hold = Interlocked.Exchange(ref nextReadHold, null);
             if (hold is null) return snapshot;
-            await hold.WaitForReleaseAsync(ct);
+            await hold.ReachAndWaitForReleaseAsync(ct);
             return snapshot;
         }
     }
@@ -251,7 +278,7 @@ public sealed class QueryVocabularyCacheTests : IDisposable
 
         public void Release() => released.SetResult();
 
-        public Task WaitForReleaseAsync(CancellationToken ct)
+        public Task ReachAndWaitForReleaseAsync(CancellationToken ct)
         {
             reached.SetResult();
             return released.Task.WaitAsync(ct);

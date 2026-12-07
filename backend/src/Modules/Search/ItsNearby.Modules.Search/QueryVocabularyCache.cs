@@ -13,10 +13,11 @@ namespace ItsNearby.Modules.Search;
 /// Concurrency (CS-43, CS-44): a query reads one reference. The lock only guards starting a preparation and
 /// publishing its result, never preparing or awaiting. A query whose snapshot isn't ready asks for the snapshot again
 /// and prepares that one, so a query that read a snapshot a reload has since replaced starts nothing older, at
-/// startup too. A result is published while its preparation is the latest started, or while nothing is ready yet
-/// (a newer preparation that then fails can't leave startup queries failing), so an older one finishing late never
-/// replaces a newer one. A failed preparation is logged and not retried until the taxonomy reloads:
-/// preparing is pure computation, so it would fail again. Replicas prepare their own and may disagree for up to
+/// startup too. A result is published if its preparation is the latest started, or if nothing is ready yet, so at
+/// startup an older vocabulary serves until the newer one is ready, even if the newer one fails. A published
+/// vocabulary is never removed, so an older one finishing late never replaces a newer one that is ready. A failed
+/// preparation is logged and not retried until the taxonomy reloads: preparing is pure computation, so it would fail
+/// again. Replicas prepare their own and may disagree for up to
 /// <c>Taxonomy:CacheSeconds</c> after a taxonomy edit, as category search does (CS-46).
 /// </remarks>
 public sealed class QueryVocabularyCache(
