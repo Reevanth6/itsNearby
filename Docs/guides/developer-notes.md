@@ -393,7 +393,7 @@ A lower number means the API didn't apply the newest files; check that it found 
 
 Remove a story's section once its items are done.
 
-### ST-024 location chip and picker (branch st-024-location-picker; web and Android built, PR next)
+### ST-024 location chip and picker (branch st-024-location-picker, PR #27; web and Android built, awaiting merge)
 
 - Web storage: `localStorage` `itsnearby.location` (`{version: 1, lastUsed, savedPlaces}`; anything else is dropped
   and rewritten at the next choice) and `sessionStorage` `itsnearby.location.chosenAt` (this visit's choice, per
