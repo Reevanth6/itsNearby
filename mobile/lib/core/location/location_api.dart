@@ -47,8 +47,8 @@ Future<ReverseGeocoded> reverseGeocode(
   return _reverseGeocodedOf(response.data);
 }
 
-/// An empty answer or any other shape throws; the caller treats it as a failed lookup (CS-17), as
-/// the web does.
+/// An empty answer or any other JSON object throws; the caller treats it as a failed lookup (CS-17),
+/// as the web does. A body that isn't an object fails earlier, in Dio, as a `DioException`.
 ReverseGeocoded _reverseGeocodedOf(Map<String, dynamic>? answer) => switch (answer) {
   {
     'localityId': final String? localityId,

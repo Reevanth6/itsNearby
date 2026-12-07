@@ -414,6 +414,11 @@ Remove a story's section once its items are done.
   rollback, an Android update) never deletes the places the other allowed (review 3).
 - A fix whose reverse geocoding failed is kept with `isInServiceRegion: null`: no outside notice, and it can't be
   saved (LOC-02.1 keeps saved places near Bengaluru).
+- Both clients check the shape of every location answer (localities, reverse geocode, approximate area) and
+  treat an odd one as a failure (CS-17). On Android a body that isn't a JSON object fails inside Dio's typed
+  `get<Map<String, dynamic>>` as a `DioException`, which isn't reported (the API has its own telemetry); only an
+  object of the wrong shape is. To report those too, use `get<Object?>` and match `Map<String, dynamic>` in all
+  three calls together (architect, 9bc17db review, optional).
 - Each location request has a 10 s limit as well as the caller's abort; the approximate-area request is aborted
   when the chip unmounts (React StrictMode sends it twice in development otherwise).
 - The approximate area (LOC-01.7) is asked from the browser on every page view, and by the phone at every app
@@ -568,7 +573,10 @@ Remove a story's section once its items are done.
   template, not the concrete path (it holds the challenge id), also in `reportError`'s fallback print to logcat
   when the reporter fails; decide where a reporter's asynchronous failures go (they reach
   `PlatformDispatcher.onError`, not the caller); and security-privacy to check that flutter_secure_storage's
-  `PlatformException` message and details never carry stored values.
+  `PlatformException` message and details never carry stored values. Also decide whether location answers go into
+  a report with their source: `location_api.dart`'s `FormatException`s carry the whole odd answer (the locality of
+  the user's fix, or of their IP), while `session.dart` reports without the source; apply one rule to both
+  (architect, 9bc17db review, 2026-12-07).
 - security-privacy may want the route template sooner: `_read`'s report context is the full request path, with the
   challenge id, and the fallback print sends it to logcat if a reporter ever fails.
 - Review nit not taken (optional, 2026-12-06): two tests in `sign_in_flow_test.dart` write out the same tear-down
