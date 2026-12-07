@@ -150,13 +150,14 @@ public sealed class LocalityGazetteerTests(PostgresFixture database)
             SELECT pg_get_constraintdef(oid) FROM pg_constraint
             WHERE conname = 'ck_localities_kind' AND conrelid = 'taxonomy.localities'::regclass
             """);
-        var kinds = Regex.Matches(definition, "'([A-Z_]+)'").Select(match => match.Groups[1].Value).ToList();
+        // The kinds are the only quoted literals in the definition, whatever their spelling.
+        var kinds = Regex.Matches(definition, "'([^']+)'").Select(match => match.Groups[1].Value).ToList();
         var rows = kinds.Select(kind => new LocalityRow { Id = Guid.NewGuid(), NameEn = kind, Kind = kind }).ToList();
 
         var failure = Record.Exception(() => new LocalityIndex(rows, misspellingThreshold: 0.3));
 
         Assert.NotEmpty(kinds);
-        Assert.Null(failure);
+        Assert.Null(failure?.Message); // the message names the missing kind
     }
 
     [Fact]

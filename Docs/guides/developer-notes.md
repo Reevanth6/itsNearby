@@ -175,7 +175,8 @@ A lower number means the API didn't apply the newest files; check that it found 
   `LocalityIndex.KindsBroadestFirst` too; a `LocalityGazetteerTests` test
   (`Every_kind_the_schema_allows_is_one_locality_search_can_rank`) fails until it does. A reload that fails on
   data never clears by itself, so devops should alert on consecutive taxonomy reload failures (architect
-  follow-up, ST-034).
+  follow-up, ST-034). Ship a new kind's code no later than any data that uses it: an old replica restarting
+  mid-rollout would fail its first load and take the category and locality endpoints down.
 - Perf (da03ad6): `localities` p95 18.4 ms, 65.3 ms before. That run was in a slow session (next bullet group) and
   the next run's median still includes the 65.3 ms, so rerun `localities` and `category-search` on a quiet host
   before the ST-024 PR merges (architect, da03ad6 review).
