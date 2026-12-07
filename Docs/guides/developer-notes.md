@@ -299,7 +299,12 @@ A lower number means the API didn't apply the newest files; check that it found 
   that its delivery fails and is retried until it is dead. The delivery holds every document's lock until it
   commits, so a large fan-out would block other writers and could outlive the 5-minute job lease. A source whose
   events can change more (a business with many offers, ST-051/ST-060) returns none for that event and queues
-  batched jobs instead, as `CategoryReindexJob` does.
+  batched jobs instead, as `CategoryReindexJob` does. No such job exists for a branch or business yet: ST-051
+  designs one (paging by `id`, one transaction per batch) before its source lands.
+- An event over the cap, or a `TaxonomyChanged` naming no categories, fails the same way on every attempt: its
+  delivery job retries with backoff until DEAD and its documents stay stale until a rebuild. Today a dead
+  `event.search-indexer` job in `platform.jobs` is the only sign. Later: a non-retryable failure kind in the job
+  runner, and an alert on dead jobs in the `search-index` queue with the indexing metrics (05 §7).
 - A source returns only the ids asked for (anything else fails the delivery), and a document it leaves out is
   deleted. So a source bug that returns nothing deletes documents; once fixed, a rebuild writes them back.
 - `source_version` must grow with every change to the source data: an older version is never written over a newer

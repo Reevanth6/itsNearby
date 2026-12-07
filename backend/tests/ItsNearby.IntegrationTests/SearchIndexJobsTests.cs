@@ -76,6 +76,32 @@ public sealed class SearchIndexJobsTests(PostgresFixture database) : SearchIndex
     }
 
     [Fact]
+    public async Task A_rebuild_cuts_a_batch_at_the_batch_size_when_neither_page_is_full()
+    {
+        // 07 SD-7, batches of three: the source has a and c, the index the orphans b and d. Neither page is full but
+        // together they hold four ids, so the first job writes a, b and c and the second deletes d.
+        await ResetSearchTablesAsync();
+        var ids = Enumerable.Range(0, 4).Select(_ => Guid.NewGuid()).Order(UuidOrder.Instance).ToArray();
+        foreach (var id in new[] { ids[1], ids[3] })
+        {
+            Offers.Put(Offer(id));
+            await DeliverAsync(Indexer(), OfferChanged, id);
+            Offers.Remove(id);
+        }
+        foreach (var id in new[] { ids[0], ids[2] }) Offers.Put(Offer(id));
+        var correlationId = Guid.CreateVersion7();
+        await EnqueueAsync(new NewJob(SearchRebuildJob.JobTypeName,
+            new SearchRebuildPayload(DocKinds.Offer, Guid.Empty), CorrelationId: correlationId,
+            Queue: SearchIndexer.QueueName));
+
+        var jobsRun = await RunSearchJobsAsync(batchSize: 3);
+
+        Assert.Equal(2, jobsRun);
+        Assert.Equal([Guid.Empty, ids[2]], await ReadRebuildBatchStartsAsync(correlationId));
+        Assert.Equal([ids[0], ids[2]], await ReadDocumentIdsAsync(DocKinds.Offer));
+    }
+
+    [Fact]
     public async Task A_rebuild_of_a_kind_no_source_loads_fails()
     {
         await using var connection = await DataSource.OpenConnectionAsync();
@@ -109,7 +135,8 @@ public sealed class SearchIndexJobsTests(PostgresFixture database) : SearchIndex
     private async Task<IReadOnlyList<Guid>> ReadRebuildBatchStartsAsync(Guid correlationId) =>
         (await QueryAsync<string>("SELECT payload::text FROM platform.jobs WHERE correlation_id = @correlationId",
             new { correlationId }))
-        .Select(payload => JsonSerializer.Deserialize<SearchRebuildPayload>(payload, WebJson)!.AfterId)
+        .Select(payload => (JsonSerializer.Deserialize<SearchRebuildPayload>(payload, Jobs.PayloadJson)
+            ?? throw new InvalidOperationException($"A rebuild job has no payload: {payload}")).AfterId)
         .Order(UuidOrder.Instance).ToList();
 
     private async Task<Guid> CreateTestCategoryAsync(string englishName)

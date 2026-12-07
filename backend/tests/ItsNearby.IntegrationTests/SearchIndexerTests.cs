@@ -35,7 +35,7 @@ public sealed class SearchIndexerTests(PostgresFixture database) : SearchIndexin
         var facts = Offer() with
         {
             CategoryIds = [categoryId],
-            Title = "Crompton  HighSpeed‌ Fan",
+            Title = "Crompton  HighSpeed\u200C Fan",
             TitleKn = "ಫ್ಯಾನ್",
             Brand = "Crompton",
             Model = "HS-1200",
