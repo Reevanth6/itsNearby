@@ -96,9 +96,10 @@ public sealed class OutboxDispatcher : BackgroundService
     /// <summary>A consumer's name keys its inbox rows and job type: two with one name would share them.</summary>
     private static void EnsureUniqueNames(IEnumerable<IEventConsumer> consumers)
     {
-        var duplicate = consumers.GroupBy(consumer => consumer.ConsumerName).FirstOrDefault(group => group.Count() > 1);
-        if (duplicate is not null)
-            throw new InvalidOperationException($"Two event consumers are named '{duplicate.Key}'.");
+        var duplicateName = consumers.GroupBy(consumer => consumer.ConsumerName)
+            .Where(group => group.Count() > 1).Select(group => group.Key).FirstOrDefault();
+        if (duplicateName is not null)
+            throw new InvalidOperationException($"Two event consumers are named '{duplicateName}'.");
     }
 
     private static async Task WaitForNextPollAsync(CancellationToken stoppingToken)

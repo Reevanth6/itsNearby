@@ -18,6 +18,9 @@ public sealed record EventDelivery(IntegrationEvent Event, NpgsqlConnection Conn
 /// - Deliveries of different events, even for one aggregate, can run at once (several runners and worker replicas)
 ///   and in any order. A consumer that needs order enforces it in its own write, for example a conditional upsert on
 ///   a source version (07 SD-7). The consumer is a singleton, so it must be thread-safe.
+/// - Keep the transaction short and write rows other deliveries also write in one order (by id), so concurrent
+///   deliveries can't deadlock (CS-45). A deadlock only fails the attempt: the whole delivery is retried, inbox row
+///   included.
 /// - Call no external service inside the transaction: queue a job for it. A failed attempt is retried.
 /// </summary>
 public interface IEventConsumer

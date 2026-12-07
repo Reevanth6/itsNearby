@@ -221,7 +221,32 @@ public sealed class JobRunnerTests(PostgresFixture database)
     }
 
     [Fact]
-    public async Task Two_runners_on_one_queue_never_run_the_same_job()
+    public async Task A_job_locked_by_another_runner_mid_lease_is_skipped_not_waited_for()
+    {
+        // ARC-04.6, CS-46/48: the lease takes the row with FOR UPDATE SKIP LOCKED, so two runners never lease one
+        // job. Another connection holds the first job's row lock, as a runner part-way through leasing it would.
+        var handler = new TestHandler();
+        var lockedJobId = await EnqueueAsync(handler.JobType, runAt: _clock.UtcNow.AddSeconds(-2));
+        var freeJobId = await EnqueueAsync(handler.JobType, runAt: _clock.UtcNow.AddSeconds(-1));
+        await using var otherRunner = await database.DataSource.OpenConnectionAsync();
+        await using var otherLease = await otherRunner.BeginTransactionAsync();
+        await otherRunner.ExecuteAsync("SELECT id FROM platform.jobs WHERE id = @lockedJobId FOR UPDATE",
+            new { lockedJobId }, otherLease);
+
+        var runner = CreateRunner(handler);
+        // Bounded: without SKIP LOCKED the lease would wait on the lock instead.
+        var hasRun = await runner.RunNextAsync(Handlers(handler), CancellationToken.None)
+            .WaitAsync(TimeSpan.FromSeconds(20));
+        var hasRunAgain = await runner.RunNextAsync(Handlers(handler), CancellationToken.None);
+        await otherLease.RollbackAsync();
+
+        Assert.Equal((true, false), (hasRun, hasRunAgain));
+        Assert.Equal(("QUEUED", 0), Summary(await ReadJobAsync(lockedJobId)));
+        Assert.Equal(("SUCCEEDED", 1), Summary(await ReadJobAsync(freeJobId)));
+    }
+
+    [Fact]
+    public async Task A_job_leased_by_one_runner_is_not_leased_by_another()
     {
         // ARC-04.7 concurrency, CS-48: the first runner holds its job at a gate while the second leases.
         using var firstJobHeld = new SemaphoreSlim(0);
@@ -237,12 +262,19 @@ public sealed class JobRunnerTests(PostgresFixture database)
         var secondJobId = await EnqueueAsync(handler.JobType, runAt: _clock.UtcNow.AddSeconds(-1));
 
         var firstRun = CreateRunner(handler).RunNextAsync(Handlers(handler), CancellationToken.None);
-        await firstJobHeld.WaitAsync(TimeSpan.FromSeconds(20));
-        var secondRunner = CreateRunner(handler);
-        var hasSecondRun = await secondRunner.RunNextAsync(Handlers(handler), CancellationToken.None);
-        var hasThirdRun = await secondRunner.RunNextAsync(Handlers(handler), CancellationToken.None);
-        release.SetResult();
-        await firstRun;
+        bool hasSecondRun, hasThirdRun;
+        try
+        {
+            Assert.True(await firstJobHeld.WaitAsync(TimeSpan.FromSeconds(20)));
+            var secondRunner = CreateRunner(handler);
+            hasSecondRun = await secondRunner.RunNextAsync(Handlers(handler), CancellationToken.None);
+            hasThirdRun = await secondRunner.RunNextAsync(Handlers(handler), CancellationToken.None);
+        }
+        finally
+        {
+            release.TrySetResult();
+            await firstRun;
+        }
 
         Assert.Equal((true, false, 2), (hasSecondRun, hasThirdRun, calls));
         Assert.Equal(("SUCCEEDED", 1), Summary(await ReadJobAsync(firstJobId)));

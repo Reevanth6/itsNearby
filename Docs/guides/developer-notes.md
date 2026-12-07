@@ -118,6 +118,9 @@ A lower number means the API didn't apply the newest files; check that it found 
 
 **Run what CI runs**
 - Full gate, the same as CI: `powershell -NoProfile -ExecutionPolicy Bypass -File backend/scripts/coverage.ps1`.
+  It builds and tests the **Release** configuration: `-NoBuild` after a plain `dotnet build` (Debug) silently
+  tests the last Release build, old code and all (the test counts don't change). Use `-NoBuild` only right after a
+  Release build (ST-030).
   It needs Docker running, takes about 3 minutes, builds in Release, and fails below 100 % line or branch coverage.
   Report: `backend/artifacts/coverage/report/index.html`.
 - Fast loop for one area: `dotnet test backend/tests/ItsNearby.UnitTests --filter "FullyQualifiedName~Taxonomy"`

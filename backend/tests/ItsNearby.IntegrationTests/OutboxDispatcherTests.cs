@@ -166,11 +166,15 @@ public sealed class OutboxDispatcherTests(PostgresFixture database)
         await using var blockingTransaction = await blocker.BeginTransactionAsync();
         await Scheduler().EnqueueAsync(blocker, blockingTransaction,
             EventDeliveries.NewJobFor(second, eventId, Guid.CreateVersion7()), CancellationToken.None);
-        using var stopping = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+        using var stopping = new CancellationTokenSource();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            CreateDispatcher(first, second).DispatchBatchAsync(stopping.Token));
+        var cycle = CreateDispatcher(first, second).DispatchBatchAsync(stopping.Token);
+        var isCycleBlocked = await WaitUntilSomeoneWaitsOnAsync(blocker.ProcessID);
+        await stopping.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cycle);
         await blockingTransaction.RollbackAsync();
+
+        Assert.True(isCycleBlocked);
 
         Assert.Empty(await ReadDeliveryJobsAsync(eventId));
         Assert.Null(await ReadPublishedAtAsync(eventId));
@@ -239,19 +243,27 @@ public sealed class OutboxDispatcherTests(PostgresFixture database)
 
         var firstDelivery = delivery.HandleAsync(Execution(delivery, eventId, firstConnection, firstTransaction),
             CancellationToken.None);
-        await firstDeliveryHeld.WaitAsync(TimeSpan.FromSeconds(20));
-        var secondDelivery = delivery.HandleAsync(Execution(delivery, eventId, secondConnection, secondTransaction),
-            CancellationToken.None);
-        await Task.Delay(TimeSpan.FromMilliseconds(300));
-        var isSecondWaiting = !secondDelivery.IsCompleted;
-        release.SetResult();
-        await firstDelivery;
-        await firstTransaction.CommitAsync();
+        bool isSecondWaiting;
+        Task secondDelivery;
+        try
+        {
+            Assert.True(await firstDeliveryHeld.WaitAsync(TimeSpan.FromSeconds(20)));
+            secondDelivery = delivery.HandleAsync(Execution(delivery, eventId, secondConnection, secondTransaction),
+                CancellationToken.None);
+            isSecondWaiting = await WaitUntilSomeoneWaitsOnAsync(firstConnection.ProcessID);
+        }
+        finally
+        {
+            release.TrySetResult();
+            await firstDelivery;
+            await firstTransaction.CommitAsync();
+        }
         await secondDelivery;
         await secondTransaction.CommitAsync();
 
         Assert.True(isSecondWaiting);
         Assert.Equal(1, consumer.CallCount);
+        await ExecuteAsync("UPDATE platform.outbox_events SET published_at = now() WHERE id = @eventId", new { eventId });
     }
 
     [Fact]
@@ -265,11 +277,7 @@ public sealed class OutboxDispatcherTests(PostgresFixture database)
         Assert.Equal($"Two event consumers are named 'indexer-{eventType}'.", refusal.Message);
     }
 
-    private static JobExecution Execution(EventDeliveryJob delivery, Guid eventId, NpgsqlConnection connection,
-        NpgsqlTransaction transaction) =>
-        new(Guid.CreateVersion7(), delivery.JobType, JsonSerializer.Serialize(new EventDeliveryPayload(eventId),
-            new JsonSerializerOptions(JsonSerializerDefaults.Web)), Attempt: 1, CorrelationId: null, connection,
-            transaction);
+
 
     [Fact]
     public async Task Safe_cycle_swallows_cancellation_during_shutdown()
@@ -321,6 +329,31 @@ public sealed class OutboxDispatcherTests(PostgresFixture database)
             NullLogger<OutboxDispatcher>.Instance);
 
     private JobScheduler Scheduler() => new(new UuidV7Generator(), _clock);
+
+    private static JobExecution Execution(EventDeliveryJob delivery, Guid eventId, NpgsqlConnection connection,
+        NpgsqlTransaction transaction) =>
+        new(Guid.CreateVersion7(), delivery.JobType,
+            JsonSerializer.Serialize(new EventDeliveryPayload(eventId), Jobs.PayloadJson), Attempt: 1,
+            CorrelationId: null, connection, transaction);
+
+    /// <summary>
+    /// True once a backend waits on a lock the given backend holds: the race is then really happening, not just
+    /// slow. False after 20 s.
+    /// </summary>
+    private async Task<bool> WaitUntilSomeoneWaitsOnAsync(int blockerProcessId)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(20);
+        while (DateTime.UtcNow < deadline)
+        {
+            if (await connection.ExecuteScalarAsync<bool>(
+                    "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE @blockerProcessId = ANY(pg_blocking_pids(pid)))",
+                    new { blockerProcessId }))
+                return true;
+            await Task.Delay(TimeSpan.FromMilliseconds(50));
+        }
+        return false;
+    }
 
     private static JobQueues Queues(params string[] queues) => JobQueues.Read(new ConfigurationBuilder()
         .AddInMemoryCollection(queues.Select(queue => KeyValuePair.Create($"{JobQueues.Section}:{queue}", (string?)"1")))
