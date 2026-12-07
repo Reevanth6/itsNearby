@@ -118,7 +118,7 @@ Last updated: 2026-12-07
 |---|---|---|---|---|---|---|
 | ST-070 | Reviews: one per branch, moderation states, photos ≤ 3 | REV-01..03 | TODO | | | |
 | ST-071 | Reports ("Report wrong info" in one tap), moderation queue | REP-*, OPS-01 | TODO | | | |
-| ST-072 | Saved businesses and saved locations (synced when signed in) | ENG-01/02 | TODO | | | |
+| ST-072 | Saved businesses and saved locations (synced when signed in) | ENG-01/02 | TODO | | | Open from ST-024 (architect): a guest list can hold places beyond the server's LOC-02.1 / API-30.2 limits, so the merge at sign-in handles them place by place (ask, or say what wasn't merged), never failing the whole sync or dropping places silently. On Android, a failed read of the kept location starts afresh and the next choice writes over the saved places still in the Keystore: accept it, or write no saved places until a read has succeeded. See the developer notes' ST-024 section. |
 
 ### Epic 8: Legal, admin and operations
 

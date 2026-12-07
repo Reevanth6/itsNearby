@@ -480,7 +480,8 @@ Remove a story's section once its items are done.
   manifest and binds it at every engine start, but never makes it a foreground service. On Android 9 and later
   that needs `FOREGROUND_SERVICE` (and `FOREGROUND_SERVICE_LOCATION` from 14), which the permission check refuses;
   Android 7–8.1 need no permission, so there it rests on the app only calling `getCurrentPosition`, never a
-  position stream or a foreground notification (a test checks the settings carry none). It is kept because
+  position stream or a foreground notification (a test checks the settings carry none, and a CI step fails on
+  `getPositionStream` or `ForegroundNotificationConfig` under `mobile/lib`). It is kept because
   removing it with `tools:node="remove"` can make the plugin's unbind throw. devops, at Play submission: check the
   declared location-type service doesn't trigger the Play Console foreground-service declaration.
 - CI's `tool/check_release_permissions.sh` compares the release APK's permissions (`uses-permission` and

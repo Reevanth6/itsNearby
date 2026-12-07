@@ -148,6 +148,9 @@ jobs:
       - run: flutter pub get
       - run: dart format --set-exit-if-changed --output=none lib test tool integration_test
       - run: flutter analyze
+      # D029 on Android 7-8.1, where a foreground service needs no permission: the app takes one fix
+      # and never asks for a position stream or a foreground notification (LOC-01.2).
+      - run: "! grep -rnE 'getPositionStream|ForegroundNotificationConfig' lib"
       # Widget and unit tests; tool/coverage_gate.dart fails below 100 % lines and branches.
       - run: flutter test --coverage --branch-coverage
       - run: dart run tool/coverage_gate.dart
