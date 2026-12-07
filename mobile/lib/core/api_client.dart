@@ -58,13 +58,15 @@ bool _isTransient(Object error) {
 }
 
 final dioProvider = Provider<Dio>((ref) {
-  return Dio(
+  final dio = Dio(
     BaseOptions(
       baseUrl: apiBaseUrl,
       connectTimeout: _connectTimeout,
       receiveTimeout: _receiveTimeout,
     ),
   );
+  ref.onDispose(dio.close);
+  return dio;
 });
 
 /// A category as listed by API-20.6, named in the requested language.
@@ -133,7 +135,7 @@ final categoriesProvider = FutureProvider.autoDispose.family<List<Category>, Cat
           'q': ?query.q,
         },
       );
-  return _itemsOf(response, Category.fromJson);
+  return itemsOf(response, Category.fromJson);
 });
 
 /// GET /v1/category-clusters (DEC-010): the clusters that have categories, or with [shortcuts]
@@ -147,11 +149,11 @@ final clustersProvider = FutureProvider.family<List<Cluster>, ClusterQuery>((ref
         '/v1/category-clusters',
         queryParameters: {'lang': query.languageCode, if (query.shortcuts) 'shortcuts': 'true'},
       );
-  return _itemsOf(response, Cluster.fromJson);
+  return itemsOf(response, Cluster.fromJson);
 });
 
 /// The `items` of a list answer; none when the body has no list.
-List<T> _itemsOf<T>(
+List<T> itemsOf<T>(
   Response<Map<String, dynamic>> response,
   T Function(Map<String, dynamic> json) parse,
 ) {

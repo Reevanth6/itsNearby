@@ -9,7 +9,10 @@ public interface ITaxonomySource
     Task<TaxonomySnapshot> LoadAsync(CancellationToken ct);
 }
 
-/// <summary>Loads the whole taxonomy in one round trip (03 §3.3; a few hundred categories, DEC-010).</summary>
+/// <summary>
+/// Loads the whole taxonomy in one round trip (03 §3.3; a few hundred categories, DEC-010), with the locality
+/// gazetteer (about 1,600 localities, ST-024).
+/// </summary>
 public sealed class TaxonomyStore(IDbConnectionFactory database, TaxonomyOptions options) : ITaxonomySource
 {
     // Categories without an English name are left out: every category has one (03 §3.3 translations, 08 §1.4).
@@ -38,6 +41,11 @@ public sealed class TaxonomyStore(IDbConnectionFactory database, TaxonomyOptions
         SELECT category_id AS categoryId, key, data_type AS dataType, unit, enum_values AS enumValues,
                is_required AS isRequired, is_identity AS isIdentity, label_en AS labelEn, label_kn AS labelKn
         FROM taxonomy.attribute_definitions;
+
+        SELECT id, name_en AS nameEn, name_kn AS nameKn, aliases, ST_Y(centroid::geometry) AS lat,
+               ST_X(centroid::geometry) AS lon, area_id AS areaId, kind,
+               is_priority_neighborhood AS isPriorityNeighborhood
+        FROM taxonomy.localities;
         """;
 
     public async Task<TaxonomySnapshot> LoadAsync(CancellationToken ct)
@@ -50,7 +58,8 @@ public sealed class TaxonomyStore(IDbConnectionFactory database, TaxonomyOptions
             (await results.ReadAsync<AliasRow>()).ToList(),
             (await results.ReadAsync<ClusterRow>()).ToList(),
             (await results.ReadAsync<ProfileRow>()).ToList(),
-            (await results.ReadAsync<AttributeRow>()).ToList());
+            (await results.ReadAsync<AttributeRow>()).ToList(),
+            (await results.ReadAsync<LocalityRow>()).ToList());
         return TaxonomySnapshot.Build(rows, options.MisspellingThreshold);
     }
 }

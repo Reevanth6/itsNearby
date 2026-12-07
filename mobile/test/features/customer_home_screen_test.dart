@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/app_mode.dart';
@@ -30,6 +31,12 @@ List<String> _tiles(WidgetTester tester) => [
     (button.child! as Text).data!,
 ];
 
+/// The home's shortcut requests; the location chip asks the API too (LOC-01.7).
+List<RequestOptions> _shortcutRequests(FakeHttpAdapter adapter) => [
+  for (final request in adapter.requests)
+    if (request.path == '/v1/category-clusters') request,
+];
+
 void main() {
   testWidgets('home shows the search box first, then the shortcuts and All categories last '
       '(SCR-MC-03, DEC-011)', (tester) async {
@@ -46,8 +53,7 @@ void main() {
     expect(find.widgetWithText(TextField, 'Search a product, service or shop'), findsOneWidget);
     expect(find.text('Browse categories'), findsOneWidget);
     expect(_tiles(tester), ['Home services', 'Appliance repair', 'All categories']);
-    expect(adapter.requests.single.path, '/v1/category-clusters');
-    expect(adapter.requests.single.queryParameters, {'lang': 'en', 'shortcuts': 'true'});
+    expect(_shortcutRequests(adapter).single.queryParameters, {'lang': 'en', 'shortcuts': 'true'});
     // NFR-11.1: every tile is at least 48 dp tall.
     for (final tile in tester.widgetList<FilledButton>(find.byType(FilledButton))) {
       expect(tester.getSize(find.byWidget(tile)).height, greaterThanOrEqualTo(48));
@@ -92,7 +98,7 @@ void main() {
 
     expect(find.text('ಉತ್ಪನ್ನ, ಸೇವೆ ಅಥವಾ ಅಂಗಡಿಯನ್ನು ಹುಡುಕಿ'), findsOneWidget);
     expect(find.text('ವರ್ಗಗಳನ್ನು ನೋಡಿ'), findsOneWidget);
-    expect(adapter.requests.single.queryParameters, {'lang': 'kn', 'shortcuts': 'true'});
+    expect(_shortcutRequests(adapter).single.queryParameters, {'lang': 'kn', 'shortcuts': 'true'});
   });
 
   testWidgets('with no shortcuts set, All categories is still offered', (tester) async {
@@ -116,7 +122,7 @@ void main() {
     expect(find.text('Categories could not be loaded.'), findsOneWidget);
     expect(find.widgetWithText(TextButton, 'Try again'), findsOneWidget);
     expect(_tiles(tester), ['All categories']);
-    expect(adapter.requests, hasLength(3));
+    expect(_shortcutRequests(adapter), hasLength(3));
   });
 
   testWidgets('"Try again" recovers with one tap (WCAG 2.1 AA 2.5.1)', (tester) async {

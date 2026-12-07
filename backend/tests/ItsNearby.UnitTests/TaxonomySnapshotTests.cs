@@ -313,7 +313,7 @@ public sealed class TaxonomySnapshotTests
         IReadOnlyList<AliasRow>? aliases = null, IReadOnlyList<ClusterRow>? clusters = null,
         IReadOnlyList<ProfileRow>? profiles = null, IReadOnlyList<AttributeRow>? attributes = null) =>
         TaxonomySnapshot.Build(new TaxonomyRows(categories ?? Categories(), aliases ?? [], clusters ?? Clusters(),
-            profiles ?? [DefaultProfile], attributes ?? []), misspellingThreshold: 0.3);
+            profiles ?? [DefaultProfile], attributes ?? [], []), misspellingThreshold: 0.3);
 
     private static List<CategoryRow> Categories() =>
     [

@@ -1,6 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Release builds need this too; the template only declares it in debug/profile (architect review ST-005). -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- LOC-01.1, D029: one foreground fix, asked for only when the user taps "Use current location".
+         Fine lets the user choose precise or approximate (Android 12+). Never ACCESS_BACKGROUND_LOCATION
+         (LOC-01.2); CI checks the release APK's permissions against tool/release-permissions.txt. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <application
         android:label="itsNearby"
         android:name="${applicationName}"

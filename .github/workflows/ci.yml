@@ -148,6 +148,17 @@ jobs:
       - run: flutter pub get
       - run: dart format --set-exit-if-changed --output=none lib test tool integration_test
       - run: flutter analyze
+      # D029 on Android 7-8.1, where a foreground service needs no permission: the app takes one fix
+      # and never asks for a position stream or a foreground notification (UX-INV-12, ARC-07.6).
+      # grep exits 1 when nothing matches; 2 (no lib, bad pattern) must fail too.
+      - name: No location stream or foreground notification (D029, UX-INV-12)
+        run: |
+          rc=0
+          grep -rnE 'getPositionStream|ForegroundNotificationConfig' lib || rc=$?
+          [ "$rc" -eq 1 ] || {
+            echo "::error::D029: location stream or foreground notification in mobile/lib (or grep failed, rc=$rc)"
+            exit 1
+          }
       # Widget and unit tests; tool/coverage_gate.dart fails below 100 % lines and branches.
       - run: flutter test --coverage --branch-coverage
       - run: dart run tool/coverage_gate.dart
@@ -160,6 +171,8 @@ jobs:
         env:
           RELEASE_API_BASE_URL: "https://api.staging.itsnearby.example"
           RELEASE_WEB_BASE_URL: "https://staging.itsnearby.example"
+      # Foreground location only (D029, LOC-01.2): no plugin may add a permission unnoticed.
+      - run: bash tool/check_release_permissions.sh
       - name: Upload mobile reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

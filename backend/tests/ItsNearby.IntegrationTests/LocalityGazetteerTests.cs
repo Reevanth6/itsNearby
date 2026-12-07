@@ -1,4 +1,6 @@
+using System.Text.RegularExpressions;
 using Dapper;
+using ItsNearby.Modules.Taxonomy;
 
 namespace ItsNearby.IntegrationTests;
 
@@ -139,6 +141,27 @@ public sealed class LocalityGazetteerTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task Every_kind_the_schema_allows_is_one_locality_search_can_rank()
+    {
+        // ck_localities_kind and LocalityIndex's kind order change together: a kind the index lacks fails every
+        // taxonomy reload (CS-17, ST-024), so drift fails here, not in production.
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        var definition = await connection.QuerySingleAsync<string>("""
+            SELECT pg_get_constraintdef(oid) FROM pg_constraint
+            WHERE conname = 'ck_localities_kind' AND conrelid = 'taxonomy.localities'::regclass
+            """);
+        // The kinds are the only quoted literals in the definition, whatever their spelling.
+        var kinds = Regex.Matches(definition, "'([^']+)'").Select(match => match.Groups[1].Value).ToList();
+
+        var failures = kinds.Select(LoadFailureOf).OfType<string>().ToList();
+
+        Assert.NotEmpty(kinds);
+        // A message, not Assert.Empty: xUnit prints a message whole, but cuts a listed collection short and each
+        // item to 50 characters.
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
+    [Fact]
     public async Task An_edit_moves_the_version_and_updated_at()
     {
         // DB-00.14: the touch trigger, for admin edits (LOC-01.5). Rolled back.
@@ -155,4 +178,12 @@ public sealed class LocalityGazetteerTests(PostgresFixture database)
 
         Assert.Equal((1, 2, true), (before, after, wasTouched));
     }
+
+    /// <summary>
+    /// One index per kind, so a failure lists every kind that fails, each with its reason. The kind is named first
+    /// because not every load error names it.
+    /// </summary>
+    private static string? LoadFailureOf(string kind) => Record.Exception(() => new LocalityIndex(
+            [new LocalityRow { Id = Guid.NewGuid(), NameEn = kind, Kind = kind }], misspellingThreshold: 0.3))
+        is { } failure ? $"{kind}: {failure.Message}" : null;
 }

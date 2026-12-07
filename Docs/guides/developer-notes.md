@@ -137,6 +137,14 @@ A lower number means the API didn't apply the newest files; check that it found 
 **Web end-to-end tests need a production build** (ST-022)
 - `pnpm e2e` starts `next start`, so run `pnpm build` first or it tests the previous build. Without the API the
   pages show their "couldn't load" and empty states, which is what the e2e specs expect.
+- Stop the compose `api` (and `worker`) before `pnpm build` and `pnpm e2e`, for example after a perf run
+  (`docker compose -f infra/docker-compose.yml -f perf/compose.perf.yml --profile app stop api worker`). With the API
+  up, the server pages show real categories, and the build's fetch cache (`web/.next/cache/fetch-cache`) keeps them,
+  so the categories specs fail even after the API stops; delete that folder and build again (ST-024, 2026-12-07).
+- The browser's own calls (the location chip, ST-024) are scripted with `page.route` in each spec, CORS header
+  included; `home.spec.ts` aborts anything else to `localhost:5080`, so a running API can't change it.
+- The location chip's accessible name contains "search location", so `getByRole("button", { name: "Search" })`
+  matches two buttons: use `exact: true` for the search form's button.
 
 **Mobile category lists are auto-disposed** (ST-022, CS-42)
 - `categoriesProvider` is `autoDispose` because every search text is its own key. A test that reads it must keep it
@@ -159,6 +167,29 @@ A lower number means the API didn't apply the newest files; check that it found 
 - `SecureSessionStore` is tested through the plugin's method channel (`plugins.it_nomads.com/flutter_secure_storage`),
   and the legal links through `plugins.flutter.io/url_launcher`; no extra test packages are needed.
 
+**Locality search is in memory** (ST-024, 2026-12-07)
+- The gazetteer loads with the taxonomy snapshot (`TaxonomyStore`, one more SELECT) and `LocalityIndex` searches it,
+  so a gazetteer change shows in search only after `Taxonomy:CacheSeconds` (300 s), per replica; reverse geocoding
+  and the approximate area still query the database, so they may briefly disagree with search (CS-46).
+- Names compare after `TextMatch.Normalize`, like category search: broader than ILIKE (Kannada typed without the
+  zero-width non-joiner now finds "ವೈಟ್‌ಫೀಲ್ಡ್"). Spelling is still measured on the English name only, so Kannada
+  typos are not found (search-relevance, with the DEC-014 §5 review).
+- The last ties go to the lower-case English name, ordinal, then the id; no query uses `ix_localities_name_trgm`
+  any more (keep it until admin locality search, LOC-01.5, is designed).
+- A failed first taxonomy load now takes the category and the locality endpoints down together; a failed reload
+  keeps serving the last good snapshot for both.
+- The index checks the gazetteer once, at load: an unknown `kind` or a missing area fails the load (CS-17), as a bad
+  default profile does. A migration that adds a kind to `ck_localities_kind` must add it to
+  `LocalityIndex.KindsBroadestFirst` too; a `LocalityGazetteerTests` test
+  (`Every_kind_the_schema_allows_is_one_locality_search_can_rank`) fails until it does. A reload that fails on
+  data never clears by itself, so devops should alert on consecutive taxonomy reload failures (architect
+  follow-up, ST-034). Ship a new kind's code no later than any data that uses it: an old replica restarting
+  mid-rollout would fail its first load and take the category and locality endpoints down.
+- Perf: `localities` p95 11.3 ms on a quiet host (a1a0039, 2026-12-07), 65.3 ms with ST-021's SQL;
+  `category-search` 7.1, `categories` 4.9, `reverse-geocode` 12.6 ms (warn at +7.7 % on a one-run baseline, SQL
+  unchanged: noise). Unfixed nit: `perf/record.mjs` / `perf/lib/gate.mjs` print a median unrounded
+  ("41.849999999999994"); round it to 2 dp when the file is next touched.
+
 **Perf runs: a warm-up per scenario, and one record per commit and day** (ST-023, ST-021, 2026-12-05)
 - Since ST-021, `perf/run.sh` runs each scenario for 15 s with 2 VUs (`PERF_PROFILE=warmup`, no summary, no
   thresholds, nothing recorded) before measuring it. Before that, the first scenario after `compose up --build`
@@ -180,6 +211,15 @@ A lower number means the API didn't apply the newest files; check that it found 
   (`category-search` warned at +5.2 %, `localities` +5.0 %) and 8.8 % on 63af385. Before the gate blocks PRs on
   noise, tune `regressionWarnPercent`, `regressionFailPercent` or the smoke duration for `smoke @ local` from this
   history (devops, ST-034; `perf/gate.json` is provisional).
+- The host itself varies more than that from day to day: on 2026-12-07 the same code (3284d1d) measured 17–56 %
+  slower than on 2026-12-06 (`reverse-geocode` 18.3 against 11.7 ms). When a scenario a change doesn't touch
+  fails, measure the base commit the same day from a throwaway worktree (`git worktree add --detach <scratch>
+  <sha>`, run `<scratch>/perf/run.sh`, then `git worktree remove --force <scratch>`): its records stay in the
+  worktree and go with it. Give both numbers in the `TRENDS.md` note. Don't build, test or lint while perf runs:
+  they take the same CPU.
+- Follow-ups in ST-034 (architect, da03ad6 review): a record type for such an A/B check that never joins a baseline;
+  letting an owner-approved "improved" start a new series, so an old slow run doesn't loosen the next gate; a
+  host-health check before measuring, or `smoke @ local` thresholds tuned to this variance.
 - Unfixed nit: `perf/lib/gate.mjs` writes "the median of 1 runs". Make it singular when that file is next touched.
 
 **Race tests**
@@ -353,7 +393,159 @@ A lower number means the API didn't apply the newest files; check that it found 
 
 Remove a story's section once its items are done.
 
-### ST-014 Android sign-in (branch `st-014-android-sign-in`, in progress)
+### ST-024 location chip and picker (branch st-024-location-picker, PR #27; web and Android built, awaiting merge)
+
+- Web storage: `localStorage` `itsnearby.location` (`{version: 1, lastUsed, savedPlaces}`; anything else is dropped
+  and rewritten at the next choice) and `sessionStorage` `itsnearby.location.chosenAt` (this visit's choice, per
+  tab). A version 2 must read version 1 or the visitor loses their saved places; and before any version 2, make
+  this build leave a newer version alone (today it reads it as empty and the next choice writes version 1 over it,
+  wiping the places; architect, review 3). Blocked storage logs a warning
+  and the choice lasts only while the page is open. Saved places use the API-30.1 names (`label`, `customName`,
+  `localityName`) so ST-072 can send them to `POST /v1/me/sync` as they are.
+- Every change re-reads storage first, and the first chip on a page reads it again: a tab that was on a page
+  without the chip must not write its old list of saved places over another tab's (architect, ST-024 review 1).
+  Saving a place checks the name and the limit against storage too, not against the list on screen (review 2);
+  a refused save shows the list it just read, so the place another tab saved explains the refusal (review 3).
+  Two tabs saving in the same instant can still lose one write: `localStorage` has no lock and the race window is
+  one synchronous read and write (CS-46, accepted for guest data).
+- Reading storage drops only what can't be used (an Other place with an empty name, or a chosen Bengaluru
+  centre kept by a build before DEC-016). The limits, 10 places (provisional) and 40 characters (DEC-015), are
+  checked when saving, not when reading, so a build with other limits sharing the storage (another tab, a
+  rollback, an Android update) never deletes the places the other allowed (review 3).
+- A fix whose reverse geocoding failed is kept with `isInServiceRegion: null`: no outside notice, and it can't be
+  saved (LOC-02.1 keeps saved places near Bengaluru).
+- Both clients check the shape of every location answer (localities, reverse geocode, approximate area) and
+  treat an odd one as a failure (CS-17). On Android a body that isn't a JSON object fails inside Dio's typed
+  `get<Map<String, dynamic>>` as a `DioException`, which isn't reported (the API has its own telemetry); only an
+  object of the wrong shape is. To report those too, use `get<Object?>` and match `Map<String, dynamic>` in all
+  three calls together (architect, 9bc17db review, optional).
+- Each location request has a 10 s limit as well as the caller's abort; the approximate-area request is aborted
+  when the chip unmounts (React StrictMode sends it twice in development otherwise).
+- The approximate area (LOC-01.7) is asked from the browser on every page view, and by the phone at every app
+  start (owner, DEC-016), while nothing is chosen; it is never stored (LOC-01.7 forbids it). Once a user chooses,
+  later visits use last used and never ask, and a choice cancels a lookup still on its way (Android's
+  `approximateAreaProvider` is auto-disposed). While it is on its way the chip says "Bengaluru" and the picker
+  still opens. With no area (an IP outside Bengaluru or unknown, a failed lookup) the chip says "Choose your area":
+  there is no default origin (DEC-016). On mobile data the operator's gateway is often in another city, so a phone
+  in Bengaluru may well get "Choose your area"; that is expected, not a bug. When the IP area is needed is
+  `needsApproximateArea`, next to `activeOrigin`: when ST-072 adds the default saved place to the precedence,
+  change both (architect, 2246e52). Android doesn't retry a failed lookup (the provider never fails, so Riverpod's
+  retry doesn't run): a timeout while mobile data connects leaves "Choose your area" until the home rebuilds; add
+  one retry if analytics show it happens often. Follow-ups: an `attributionUrl` in the API's answer, so a change
+  of IP vendor needs no client release (both clients hard-code db-ip.com); ux-localization to confirm "Bengaluru"
+  on the chip while the lookup is on its way, which may now read as a chosen origin.
+- A remembered locality keeps the label in the language it was chosen in (a Kannada page after an English choice
+  shows "Koramangala · last used"). Follow-up: look the name up again by `localityId` (needs a
+  `GET /v1/localities/{id}` or the chosen locale's name kept with the choice).
+- The chip's `aria-label` is "{visible text}, search location" so the name starts with what is seen (WCAG 2.5.3);
+  a visually hidden span gave "Koramangala , search location" in Chromium.
+- The search form sends `lat`/`lon` (rounded to 3 dp) for ST-035 to use, for every chosen origin: a fix, a
+  locality or a saved place. The approximate area sends none (LOC-01.7: the IP-derived point is for that request
+  only, so it never goes in a URL, history or access log), and nor does nothing chosen. Nothing reads them yet:
+  search still ignores location until ST-035. Android sends nothing yet: its home search box doesn't submit until
+  ST-036, which should send `originPoint` (same rule: none for the IP's area, which the API resolves again).
+- ST-035 and ST-036: a search with no `lat`/`lon` resolves the approximate area from the caller's IP itself
+  (LOC-01.7, on the web and the phone since DEC-016); with no area it asks for one (the picker) before showing
+  results, as there is no default origin (DEC-016). To settle first for the web (architect, review 3;
+  security-privacy to sign off): the API sees the visitor's IP only if the browser calls `/v1/search` itself, or
+  the Next.js server forwards it through a trusted hop (`TrustedProxies`); the results page is a server component,
+  so by default the API would see the web server's address and every visitor would be asked for an area. The phone
+  calls the API itself, so its IP is seen. Also: the search answer should name the origin it used (source and
+  locality), so the page can show it when it differs from the chip (the browser's area lookup failed but the
+  search's succeeded). Product owner at ST-035: what crawlers see on the server-rendered search and category
+  pages, as they have no location.
+- Not built yet, by design: "Clear location data" and clearing location on sign-out on a shared device (no settings
+  page yet; with the account settings story); the default saved place (LOC-01.9 step 4) and the guest merge offer
+  at sign-in (ST-072, ARC-07.2); the `location_set` and `location_permission_result` events (analytics pipeline);
+  the web has no "Open settings" link after a refusal (browsers have no such link; the message says to choose an
+  area instead).
+- ux-localization: review the new `location.*` copy and the draft Kannada (NFR-11, ST-106), the outside-Bengaluru
+  notice, whether "Approximate area: … · Change" reads well to a screen reader, and whether focus should move into
+  the picker when it opens. Review nit not taken (owner of the rule): an Other place may be called "Home" or "ಮನೆ",
+  which then reads like the Home entry; compare with the Home/Work names in the page's language, or accept it.
+  Also to review: saving Home or Work replaces the one already saved without asking; LOC-04.1's "nearest supported
+  area" isn't shown with the outside notice (no API for it yet). Fixed in review 2: the name field is marked
+  invalid only for a name problem, not for "too many places".
+- ST-072 (architect, review 3): storage keeps every place it can show, so a guest list can go beyond the server's
+  LOC-02.1 / API-30.2 limits after a rollback (more than 10 places, names over 40). The merge at sign-in must
+  handle that place by place (ask, or say what wasn't merged), never fail the whole `POST /v1/me/sync` or drop
+  places silently. Accepted for now: no sanity cap when reading (a tampered store only slows this browser).
+  ux-localization: with more than 10 stored, "Remove one to add another" undercounts; accept or reword.
+- Owner, 2026-12-07, built here: a place's name is 1–40 characters (DEC-015); SCR-MC-02's "Other max 10" is read
+  as LOC-02.1's 10 per user. No Bengaluru centre, no default origin and no banner; the IP's area on the phone too
+  (DEC-016). ReqSec still describes the centre default and a web-only IP area: DEC-016 lists the lines to align
+  (LOC-01.3, LOC-01.7, the "No permission" row, SCR-MC-02, the OD-02 rows, `IIpGeolocator`), with ST-086's
+  document alignment.
+- Product owner: SCR-MC-02's sub-bullets LOC-01.2–.4 (ReqSec/02) reuse ReqSec/01's IDs with other meanings:
+  .2 permission denied vs no background location, .3 one foreground fix vs denied GPS and the centre default, .4 the
+  "Approximate location" label vs no stored raw coordinates. The code already cites them both ways (e.g.
+  `mobile/lib/core/location/location.dart` uses LOC-01.4 for the label and for 3 dp rounding), and the note above
+  uses ReqSec/01's .3. Renumber SCR-MC-02's bullets (e.g. `SCR-MC-02.n`), then sweep the code's LOC-01.2–.4
+  citations. Until then the one-fix rule is cited as D029, UX-INV-12 and ARC-07.6 (architect, 2026-12-07).
+- security-privacy: guest saved places are in plain `localStorage` (LOC-02 guest storage, ARC-07.2), readable by
+  anyone using the browser profile and by any script on the origin; they are rounded to 3 dp. LOC-01.8's clearing
+  at sign-out on shared web devices has no story yet (web sign-out exists since ST-013): owner to approve a backlog
+  item.
+- The clients' constants (the 24 h, 10 places, 40 characters, 1 km) are provisional and copied in web and
+  Android; with ST-035 they could come from the API.
+- devops (with ST-034): a reload-failure counter or a snapshot-age gauge for the taxonomy and locality snapshot.
+- Android storage: `flutter_secure_storage` key `itsnearby.location` (Keystore, like the session), the web's JSON
+  and version 1. The choice made since the app started is held in memory only. A read that fails (a Keystore
+  refusal, a missing plugin, anything) is reported and starts afresh, so the chip and picker still work; writes run
+  one after another (CS-45), a failed one is reported without stopping the next, and one still queued when the app
+  closes runs (architect, ea2b29a review).
+- Android asks for location only on the tap: `ACCESS_COARSE_LOCATION` and `ACCESS_FINE_LOCATION` (D029), one
+  `getCurrentPosition` at balanced accuracy with a 10 s limit, no stream. Android 12+ "Approximate" gives about
+  2 km and is shown as "Approximate location". After a refusal or with location off it offers "Open settings"
+  (the app's settings, or the phone's location settings). A fix, failure or region arriving after the picker
+  closed is dropped: closing the picker cancels the region lookup, and none is asked for a late fix. The flow is
+  `currentLocationChoice` in `core/location/current_location.dart`, not in the widget (coding standards §4).
+- `geolocator_android` declares `GeolocatorLocationService` (`foregroundServiceType="location"`) in its own
+  manifest and binds it at every engine start, but never makes it a foreground service. On Android 9 and later
+  that needs `FOREGROUND_SERVICE` (and `FOREGROUND_SERVICE_LOCATION` from 14), which the permission check refuses;
+  Android 7–8.1 need no permission, so there it rests on the app only calling `getCurrentPosition`, never a
+  position stream or a foreground notification (a test checks the settings carry none, and a CI step fails on
+  `getPositionStream` or `ForegroundNotificationConfig` under `mobile/lib`). It is kept because
+  removing it with `tools:node="remove"` can make the plugin's unbind throw. devops, at Play submission: check the
+  declared location-type service doesn't trigger the Play Console foreground-service declaration.
+- CI's `tool/check_release_permissions.sh` compares the release APK's permissions (`uses-permission` and
+  `uses-permission-sdk-23`) with `tool/release-permissions.txt`, leaving out androidx's
+  `DYNAMIC_RECEIVER_NOT_EXPORTED` permission, and fails when it reads none. Adding a line needs a reason and an
+  architect review. Locally it was run only against sample `aapt2` output (no Android build-tools here): its first
+  real run is in CI.
+- The Android name field limits UTF-16 code units (`Utf16LengthLimitingTextInputFormatter`), not characters, so
+  a Kannada name stops where the web's `maxLength` does; it shows no counter.
+- Not yet checked on a phone or emulator (SDK licences pending): no prompt at app start, the permission prompt on
+  the tap, "Open settings" after a refusal, a refusal for good and location off, Android 12 approximate location
+  and TalkBack reading the chip.
+- iOS, when it is built: add `NSLocationWhenInUseUsageDescription` (EN and KN) to `ios/Runner/Info.plist`, which
+  lacks it (without it `requestPermission` fails and the user sees "Couldn't get location"), and pass
+  `AppleSettings` instead of `AndroidSettings` in `device_location.dart`. Extend the CI location guard to iOS
+  then: no `location` in `UIBackgroundModes`, no `NSLocationAlways*` strings, and
+  `allowBackgroundLocationUpdates: false` (D029, UX-INV-12).
+- The CI guard (`getPositionStream` / `ForegroundNotificationConfig` under `mobile/lib`) doesn't see plugins: when
+  a dependency that uses location is added, check it can't start its own foreground location service on
+  Android 7–8.1 (D029).
+- ux-localization: "Choose your area" is both the chip's text with nothing known and the picker's title, in
+  both languages; DB-IP's credit is in English in the Kannada app too (the licence's wording). security-privacy:
+  the app asks for `ACCESS_FINE_LOCATION` though it keeps only about 100 m (Android 12+ lets the user give
+  approximate only); location kept in the Keystore. To sign off (DEC-016): the phone now sends its IP for the
+  approximate area, as the web does; the call is unauthenticated (no bearer token, so the IP isn't tied to an
+  account), nothing is kept on the phone, and the answer is `no-store`. That rests on `dioProvider` having no
+  interceptors: `session.dart` adds `Authorization` and `X-Device-Id` per call. `api_client_test.dart` fails when
+  one is added; an auth interceptor must then leave `/v1/geocode/*` alone, with a test that the lookup carries
+  neither header. ReqSec/05's data inventory row still says the IP-derived area is web only.
+- ST-072 (architect, a1a0039 review): any failed read starts afresh, and the next choice then writes over the
+  saved places still in the Keystore. Right when the Keystore key was reset; data loss when the failure was
+  passing. Decide by ST-072: accept it, or write no saved places until a read has succeeded.
+- Branch history: commits 446b22b to 80b3f44 on `st-024-location-picker` don't compile the mobile app
+  (`notice_text.dart` moved before its imports did; ea2b29a fixes it). Squash-merge the PR, or skip them when
+  bisecting.
+- Widget-test gotchas met here: `pumpEventQueue()` never returns inside `testWidgets` (a real timer under fake
+  time; use `tester.pump()`); `find.widgetWithText(SegmentedButton, 'Home')` finds the whole button and taps its
+  centre segment (tap the label inside it); reading an auto-disposed provider with no listener cancels it at once.
+
+### ST-014 Android sign-in (PR #26, merged 2026-12-07; in test)
 
 - Developer: try it on an emulator against the compose API
   (`flutter run --dart-define=API_BASE_URL=http://10.0.2.2:5080`, code from `/dev/otp-inbox`) before the tester
@@ -375,14 +567,16 @@ Remove a story's section once its items are done.
   - A sign-out the Keystore refuses leaves the refresh token on the phone. The API revoked it first when reachable;
     with both the API and the Keystore failing, the session stays live until the user tries again. Accept that
     leftover risk with the web's offline sign-out (ST-013).
-- Crash reporting has no requirement, ADR or backlog item yet, so `reportError` reaches only the device log
+- Crash reporting is ST-088 (owner approved 2026-12-07); until it ships `reportError` reaches only the device log
   (logcat) and nobody sees it. Choosing a reporter (for example self-hosted Sentry or Firebase Crashlytics) needs
-  an ADR and a security-privacy review (device data to a third party, DPDP); the owner to approve a backlog item
-  (with ST-086 or the observability work). When it ships: report a route template, not the concrete path (it holds
-  the challenge id), also in `reportError`'s fallback print to logcat when the reporter fails; decide where a
-  reporter's asynchronous failures go (they reach `PlatformDispatcher.onError`, not the caller); and
-  security-privacy to check that flutter_secure_storage's `PlatformException` message and
-  details never carry stored values.
+  an ADR and a security-privacy review (device data to a third party, DPDP). When it ships: report a route
+  template, not the concrete path (it holds the challenge id), also in `reportError`'s fallback print to logcat
+  when the reporter fails; decide where a reporter's asynchronous failures go (they reach
+  `PlatformDispatcher.onError`, not the caller); and security-privacy to check that flutter_secure_storage's
+  `PlatformException` message and details never carry stored values. Also decide whether location answers go into
+  a report with their source: `location_api.dart`'s `FormatException`s carry the whole odd answer (the locality of
+  the user's fix, or of their IP), while `session.dart` reports without the source; apply one rule to both
+  (architect, 9bc17db review, 2026-12-07).
 - security-privacy may want the route template sooner: `_read`'s report context is the full request path, with the
   challenge id, and the fallback print sends it to logcat if a reporter ever fails.
 - Review nit not taken (optional, 2026-12-06): two tests in `sign_in_flow_test.dart` write out the same tear-down
@@ -433,16 +627,11 @@ Remove a story's section once its items are done.
 - security-privacy: sign off LOC-01.7 (the IP and its point are neither stored nor logged); check that edge and
   load-balancer access logs don't keep reverse geocoding's `lat`/`lon` query string (LOC-01.4); add ODbL (OSM)
   and CC BY 4.0 (DB-IP) to 05 §1.
-- search-relevance to review the locality ranking (DEC-014 §5).
-- Locality search reads every row: `similarity()` and the ILIKEs run on all 1,632 localities (about 20 ms of
-  database time a query; the ranking can't use the trigram index). Perf on 3284d1d (smoke, local): p95 62–65 ms,
-  against 9 ms with 7 rows before ST-021. Within NFR-02 (300 ms), but ST-024's picker searches on each
-  keystroke. Follow-up, before ST-024: search localities in memory like categories (`TaxonomySnapshot.Search`,
-  `TextMatch`), keeping the DEC-014 order; 1,632 rows are a few hundred KB. Architect's notes for it: follow
-  `TaxonomyCache` (an immutable snapshot swapped atomically, with a TTL, bounded; CS-42, CS-43); key it by
-  `region_code` (ADR-14), so more cities don't put a national gazetteer in every API replica; say that replicas may
-  briefly disagree after a gazetteer update (CS-46); its first perf run shows "improved" against 3284d1d, so note
-  why in `TRENDS.md`.
+- search-relevance to review the locality ranking (DEC-014 §5), including ST-024's last tie-break (the lower-case
+  English name, ordinal) and its broader matching (the shared normalisation; Kannada zero-width joiners ignored).
+- Before a second city: key the in-memory locality index by `region_code` (ADR-14), so replicas don't hold a
+  national gazetteer and a short query's sort buffer stays below the large-object heap (about 3,500 matches).
+  Architect to list it among ADR-14's stage-2 triggers, so it isn't only here.
 - Before Production: check the adapter once against a real DB-IP Lite file (staging, after the first download);
   the tests use a generated MMDB. ST-084 lets only the worker reach `download.db-ip.com`.
 - Unfixed review nit (optional, author's choice): `LocationEndpoints.ReverseGeocodeAsync` takes 5 parameters; an

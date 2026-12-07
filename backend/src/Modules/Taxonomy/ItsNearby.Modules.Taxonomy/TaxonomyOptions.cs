@@ -1,8 +1,8 @@
 namespace ItsNearby.Modules.Taxonomy;
 
 /// <summary>
-/// Taxonomy caching and search within categories (DEC-010). Both values are provisional build defaults, so they
-/// live in config ("Taxonomy") and are checked at startup.
+/// Taxonomy caching and search within categories and localities (DEC-010, ST-024). The values are provisional
+/// build defaults, so they live in config ("Taxonomy") and are checked at startup.
 /// </summary>
 public sealed class TaxonomyOptions
 {
@@ -20,9 +20,9 @@ public sealed class TaxonomyOptions
     public int ReloadRetrySeconds { get; set; } = 30;
 
     /// <summary>
-    /// Trigram similarity (0–1] from which a misspelt search still matches ("barathnatyam", 08 §1.4). 0.3 is
-    /// pg_trgm's default. Category search computes it in memory (TextMatch); locality search uses pg_trgm itself,
-    /// whose word splitting differs slightly for Kannada.
+    /// Trigram similarity (0–1] from which a misspelt search still matches ("barathnatyam", 08 §1.4;
+    /// "koramangla"). 0.3 is pg_trgm's default. Category and locality search both compute it in memory
+    /// (TextMatch).
     /// </summary>
     public double MisspellingThreshold { get; set; } = 0.3;
 

@@ -1,0 +1,30 @@
+{
+  "scenario": "reverse-geocode",
+  "profile": "smoke",
+  "date": "2026-12-07T05:44:32.191Z",
+  "gitSha": "66905a3",
+  "environment": "local",
+  "searchEngine": "postgres",
+  "dataset": {
+    "searchDocuments": 0,
+    "offers": 0,
+    "categories": 379,
+    "localities": 1632
+  },
+  "latencyMs": {
+    "p50": 7.9,
+    "p95": 17.9,
+    "p99": 25.8
+  },
+  "rps": 515.2,
+  "errorRate": 0,
+  "byQueryKind": {
+    "inside": {
+      "p95": 18.1
+    },
+    "outside": {
+      "p95": 17.2
+    }
+  },
+  "verdict": "fail"
+}

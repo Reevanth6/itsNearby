@@ -1,0 +1,10 @@
+# Every permission the release APK may ask for, checked by tool/check_release_permissions.sh in CI.
+# Location is foreground only (D029, LOC-01.2): never ACCESS_BACKGROUND_LOCATION, FOREGROUND_SERVICE
+# or FOREGROUND_SERVICE_LOCATION. geolocator declares its location-type service and binds it at
+# start; without those two it can't run as a foreground service on Android 9 and later. Android
+# 7–8.1 need no permission for that, so there it rests on the app never asking for a position
+# stream or a foreground notification (only getCurrentPosition, device_location.dart). Adding a line
+# here needs a reason in the commit and an architect review.
+android.permission.ACCESS_COARSE_LOCATION
+android.permission.ACCESS_FINE_LOCATION
+android.permission.INTERNET

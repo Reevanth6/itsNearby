@@ -8,6 +8,8 @@ const getClusters = vi.hoisted(() =>
   vi.fn<(lang: string, options: { shortcuts: boolean }) => Promise<Lookup<Cluster[]>>>(),
 );
 vi.mock("@/lib/api", () => ({ getClusters }));
+// ST-024: the location chip asks for the approximate area from the browser.
+vi.mock("@/lib/location-api", () => ({ getApproximateArea: () => Promise.resolve(null) }));
 
 const homeServices: Cluster = { code: "HOME_SERVICES", name: "Home services", isRestricted: false };
 const applianceRepair: Cluster = {
@@ -47,6 +49,10 @@ describe("customer home (SCR-WC, D009)", () => {
       "/en/categories",
     );
     expect(screen.queryByText("We couldn't load categories. Try again shortly.")).toBeNull();
+    // ST-024: the location chip names where searches start from (LOC-01.9).
+    expect(
+      await screen.findByRole("button", { name: "Choose your area, search location" }),
+    ).toBeVisible();
     // ST-013: guests can sign in from the header and come back here.
     expect(await screen.findByRole("link", { name: "Sign in" })).toHaveAttribute(
       "href",

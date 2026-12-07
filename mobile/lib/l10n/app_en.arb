@@ -113,5 +113,91 @@
   "networkError": "We couldn't reach itsNearby. Check your connection and try again.",
   "@networkError": { "description": "err.NETWORK." },
   "genericError": "Something went wrong. Try again.",
-  "@genericError": { "description": "err.GENERIC." }
+  "@genericError": { "description": "err.GENERIC." },
+  "locationChipHint": "search location",
+  "@locationChipHint": { "description": "Read after the location chip's text by screen readers: what the chip sets (SCR-MC-02)." },
+  "locationBengaluru": "Bengaluru",
+  "@locationBengaluru": { "description": "The location chip while the kept location is read." },
+  "locationNone": "Choose your area",
+  "@locationNone": { "description": "Chip text when nothing is chosen and the IP area is unknown: there is no default (DEC-016)." },
+  "locationApproximateArea": "Approximate area: {locality} · Change",
+  "@locationApproximateArea": {
+    "description": "Chip text for the area the phone's IP address is in, used until the user chooses (LOC-01.7, DEC-016).",
+    "placeholders": { "locality": { "type": "String" } }
+  },
+  "locationCurrent": "Current location",
+  "@locationCurrent": { "description": "Chip text for a fix from \"Use current location\" (LOC-01.9)." },
+  "locationApproximateFix": "Approximate location",
+  "@locationApproximateFix": { "description": "Chip text for a fix less accurate than 1 km (LOC-01.4)." },
+  "locationLastUsed": "{label} · last used",
+  "@locationLastUsed": {
+    "description": "Chip text for the origin remembered from an earlier app start (LOC-01.8).",
+    "placeholders": { "label": { "type": "String" } }
+  },
+  "locationHome": "Home",
+  "@locationHome": { "description": "Saved place kind (LOC-02.1)." },
+  "locationWork": "Work",
+  "@locationWork": { "description": "Saved place kind (LOC-02.1)." },
+  "locationOther": "Other",
+  "@locationOther": { "description": "Saved place kind; the user names it (LOC-02.1)." },
+  "locationOutside": "itsNearby currently covers Bengaluru.",
+  "@locationOutside": { "description": "Notice for a fix outside Bengaluru; searching is still allowed (LOC-01.6)." },
+  "locationStale": "Location may have changed – update?",
+  "@locationStale": { "description": "Button under a remembered fix older than 24 h; opens the picker (LOC-01.8)." },
+  "locationPicker": "Choose your area",
+  "@locationPicker": { "description": "Title of the location picker (SCR-MC-02)." },
+  "locationUseCurrent": "Use current location",
+  "@locationUseCurrent": { "description": "Asks Android for one fix; the permission prompt comes only now (LOC-01.1)." },
+  "locationLocating": "Getting your location…",
+  "@locationLocating": { "description": "Shown while the fix is on its way (up to 10 s)." },
+  "locationDenied": "Location is off. Choose an area instead.",
+  "@locationDenied": { "description": "Location refused or turned off; the area search gets the focus (LOC-01.2 screen)." },
+  "locationFailed": "Couldn't get location. Choose an area instead.",
+  "@locationFailed": { "description": "No fix in 10 s or another failure (SCR-MC-02)." },
+  "locationOpenSettings": "Open settings",
+  "@locationOpenSettings": { "description": "Opens Android's settings after location was refused or is off (SCR-MC-02)." },
+  "locationSearch": "Search for an area",
+  "@locationSearch": { "description": "Locality search field in the picker (LOC-01.5)." },
+  "locationNoMatch": "No areas match “{query}”.",
+  "@locationNoMatch": {
+    "description": "The locality search found nothing.",
+    "placeholders": { "query": { "type": "String" } }
+  },
+  "locationSearchFailed": "We couldn't load areas. You can add the area to your search instead, like “plumber in Jayanagar”.",
+  "@locationSearchFailed": { "description": "The locality search failed; the area can go in the search text (SCR-MC-02 free-text fallback)." },
+  "locationOsm": "© OpenStreetMap contributors",
+  "@locationOsm": { "description": "Credit under locality names (ODbL)." },
+  "locationSaved": "Saved places",
+  "@locationSaved": { "description": "Heading of the saved places in the picker (LOC-02)." },
+  "locationSaveAs": "Save {label} as",
+  "@locationSaveAs": {
+    "description": "Above the choice of Home, Work or Other for the current origin (LOC-02).",
+    "placeholders": { "label": { "type": "String" } }
+  },
+  "locationPlaceName": "Name",
+  "@locationPlaceName": { "description": "Name field for an Other place (1–40 characters, DEC-015)." },
+  "locationSave": "Save place",
+  "@locationSave": { "description": "Saves the current origin as a place (LOC-02)." },
+  "locationSavedPlace": "Saved “{name}”.",
+  "@locationSavedPlace": {
+    "description": "Confirms a saved place.",
+    "placeholders": { "name": { "type": "String" } }
+  },
+  "locationRemove": "Remove {name}",
+  "@locationRemove": {
+    "description": "Removes a saved place; screen readers say which.",
+    "placeholders": { "name": { "type": "String" } }
+  },
+  "locationNameRequired": "Enter a name for this place.",
+  "@locationNameRequired": { "description": "An Other place needs a name (LOC-02.1)." },
+  "locationNameTaken": "You already have a place called “{name}”.",
+  "@locationNameTaken": {
+    "description": "Names are unique, ignoring case (SCR-MC-02).",
+    "placeholders": { "name": { "type": "String" } }
+  },
+  "locationTooMany": "You can save up to {max} places. Remove one to add another.",
+  "@locationTooMany": {
+    "description": "The saved place limit (LOC-02.1, provisional 10).",
+    "placeholders": { "max": { "type": "int" } }
+  }
 }

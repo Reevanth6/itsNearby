@@ -1,0 +1,33 @@
+{
+  "scenario": "localities",
+  "profile": "smoke",
+  "date": "2026-12-07T05:35:03.957Z",
+  "gitSha": "66905a3",
+  "environment": "local",
+  "searchEngine": "postgres",
+  "dataset": {
+    "searchDocuments": 0,
+    "offers": 0,
+    "categories": 379,
+    "localities": 1632
+  },
+  "latencyMs": {
+    "p50": 5.3,
+    "p95": 18.4,
+    "p99": 30.2
+  },
+  "rps": 636,
+  "errorRate": 0,
+  "byQueryKind": {
+    "en": {
+      "p95": 18.5
+    },
+    "kn": {
+      "p95": 17.7
+    },
+    "typo": {
+      "p95": 18.7
+    }
+  },
+  "verdict": "improved"
+}

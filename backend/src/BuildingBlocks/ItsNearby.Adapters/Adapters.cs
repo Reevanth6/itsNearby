@@ -42,7 +42,8 @@ public sealed record IpLocation(string CountryCode, string? City, GeoPoint? Poin
     string? Attribution);
 
 /// <summary>
-/// LOC-01.7 web approximate-area hint. Answers from an offline database, never with an external call per request.
+/// LOC-01.7 approximate-area hint, for the web and the phone (DEC-016). Answers from an offline database, never with
+/// an external call per request.
 /// The address and the answer are used for the request only: callers never store or log them.
 /// </summary>
 public interface IIpGeolocator

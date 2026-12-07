@@ -8,9 +8,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/api_client.dart';
 import 'package:itsnearby/core/app_mode.dart';
 import 'package:itsnearby/core/clock.dart';
+import 'package:itsnearby/core/location/location_store.dart';
 import 'package:itsnearby/core/session_store.dart';
 import 'package:itsnearby/main.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'location.dart';
 
 /// One answer with its own status and headers. A null body is an empty one (a 204); an error
 /// status comes as problem+json, like the API's (03 §4.2).
@@ -28,7 +31,8 @@ class FakeResponse {
 
 /// Answers every request with a fixed status and JSON body, or with what [respond] picks for the
 /// request (a body, a [FakeResponse], or a future of either to hold the answer back), and records
-/// the requests it saw.
+/// the requests it saw. The location chip's approximate-area lookup is the exception: it always
+/// gets [approximateAreaAnswer], never [respond] or [body], though [statusCode] still applies.
 class FakeHttpAdapter implements HttpClientAdapter {
   FakeHttpAdapter({this.statusCode = 200, this.body = const {'items': <Object>[]}, this.respond});
 
@@ -37,6 +41,10 @@ class FakeHttpAdapter implements HttpClientAdapter {
   FutureOr<Object?> Function(RequestOptions request)? respond;
   final List<RequestOptions> requests = [];
 
+  /// The answer to the location chip's approximate-area lookup (LOC-01.7), which every home makes
+  /// while nothing is chosen: an IP whose area isn't known, unless a test says otherwise.
+  FutureOr<Object?> approximateAreaAnswer = const {'locality': null, 'attribution': null};
+
   @override
   Future<ResponseBody> fetch(
     RequestOptions options,
@@ -44,7 +52,9 @@ class FakeHttpAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     requests.add(options);
-    final answer = await respond?.call(options) ?? body;
+    final answer = options.path == '/v1/geocode/approximate-area'
+        ? await approximateAreaAnswer
+        : await respond?.call(options) ?? body;
     if (answer is FakeResponse) return _responseOf(answer);
     return ResponseBody.fromString(
       jsonEncode(answer),
@@ -140,18 +150,20 @@ List<FlutterErrorDetails> collectReportedErrors() {
 Dio fakeDio(FakeHttpAdapter adapter) =>
     Dio(BaseOptions(baseUrl: 'http://api.test'))..httpClientAdapter = adapter;
 
-/// A container wired to the fake API and an in-memory session store. It uses the same retry
-/// policy the app ships with, so error paths are tested the way users experience them (architect
-/// review ST-005). [hasProviderAccess] stands in for a signed-in provider.
+/// A container wired to the fake API and in-memory session and location stores. It uses the same
+/// retry policy the app ships with, so error paths are tested the way users experience them
+/// (architect review ST-005). [hasProviderAccess] stands in for a signed-in provider.
 ProviderContainer testContainer(
   FakeHttpAdapter adapter, {
   bool hasProviderAccess = false,
   SessionStore? store,
+  LocationStore? locationStore,
   DateTime Function()? clock,
 }) => ProviderContainer(
   overrides: [
     dioProvider.overrideWithValue(fakeDio(adapter)),
     sessionStoreProvider.overrideWithValue(store ?? FakeSessionStore()),
+    locationStoreProvider.overrideWithValue(locationStore ?? FakeLocationStore()),
     if (clock != null) clockProvider.overrideWithValue(clock),
     if (hasProviderAccess) hasProviderAccessProvider.overrideWithValue(true),
   ],
