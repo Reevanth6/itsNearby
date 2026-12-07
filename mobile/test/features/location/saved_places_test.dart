@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/location/location.dart';
+import 'package:itsnearby/core/location/saved_places.dart';
 import 'package:itsnearby/features/customer/location/location_picker_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -74,10 +75,7 @@ void main() {
     ('a fix outside Bengaluru', fixHoursAgo(1, isInServiceRegion: false)),
     ('a fix whose region is unknown', fixHoursAgo(1, isInServiceRegion: null)),
     ('the centre', CentreChoice(chosenAt: locationNow)),
-    (
-      'a saved place',
-      SavedChoice.from(savedPlace('home', const PlaceName.home()), chosenAt: locationNow),
-    ),
+    ('a saved place', savedPlace('home', const PlaceName.home()).toChoice(chosenAt: locationNow)),
   ]) {
     testWidgets('offers no saving for $what (LOC-02.1)', (tester) async {
       await _openPicker(tester, lastUsed: lastUsed);

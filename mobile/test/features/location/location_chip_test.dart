@@ -74,12 +74,12 @@ void main() {
     ),
     (
       'Home',
-      SavedChoice.from(savedPlace('home', const PlaceName.home()), chosenAt: locationNow),
+      savedPlace('home', const PlaceName.home()).toChoice(chosenAt: locationNow),
       'Home · last used',
     ),
     (
       'an Other place',
-      SavedChoice.from(savedPlace('gym', const PlaceName.other('Gym')), chosenAt: locationNow),
+      savedPlace('gym', const PlaceName.other('Gym')).toChoice(chosenAt: locationNow),
       'Gym · last used',
     ),
     ('the chosen centre', CentreChoice(chosenAt: locationNow), 'Bengaluru centre · last used'),

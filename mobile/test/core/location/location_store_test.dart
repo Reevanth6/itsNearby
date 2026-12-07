@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/location/location.dart';
 import 'package:itsnearby/core/location/location_store.dart';
+import 'package:itsnearby/core/location/saved_places.dart';
+import 'package:itsnearby/core/location/stored_location.dart';
 
 import '../../support/location.dart';
 import '../../support/test_app.dart';
@@ -92,6 +94,19 @@ void main() {
     expect(reported.single.exception, isA<PlatformException>());
     expect('${reported.single.context}', 'while reading the kept location');
   });
+
+  test(
+    'any other failure to read is reported too, so the chip and picker still work (LOC-01.3)',
+    () async {
+      final reported = collectReportedErrors();
+      final container = await _loaded(
+        FakeLocationStore()..readFailure = MissingPluginException('no secure storage'),
+      );
+
+      expect(container.read(locationProvider).requireValue.lastUsed, isNull);
+      expect(reported.single.exception, isA<MissingPluginException>());
+    },
+  );
 
   test('a choice is used at once, marked as made this session, and kept', () async {
     final store = FakeLocationStore(
@@ -225,4 +240,26 @@ void main() {
     expect('${reported.single.context}', 'while keeping the location');
     expect(store.writes, hasLength(1));
   });
+
+  test(
+    'a write that fails any other way is reported, and later writes still run (CS-48)',
+    () async {
+      final reported = collectReportedErrors();
+      final store = FakeLocationStore()..writeFailure = MissingPluginException('no secure storage');
+      final container = await _loaded(store);
+      final notifier = container.read(locationProvider.notifier);
+
+      notifier.choose(_koramangala);
+      await pumpEventQueue();
+      store.writeFailure = null;
+      notifier.choose(_indiranagar);
+      await pumpEventQueue();
+
+      expect(reported.single.exception, isA<MissingPluginException>());
+      expect(
+        (StoredLocation.decode(store.writes.single).lastUsed! as LocalityChoice).label,
+        'Indiranagar',
+      );
+    },
+  );
 }

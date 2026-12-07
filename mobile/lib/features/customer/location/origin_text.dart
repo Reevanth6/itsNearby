@@ -1,4 +1,5 @@
 import '../../../core/location/location.dart';
+import '../../../core/location/stored_location.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
 /// LOC-01.9: the chip always says where searches start from.

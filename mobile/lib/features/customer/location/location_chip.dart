@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/clock.dart';
 import '../../../core/location/location.dart';
+import '../../../core/location/stored_location.dart';
 import '../../../core/location/location_store.dart';
 import '../../../core/notice_text.dart';
 import '../../../l10n/generated/app_localizations.dart';

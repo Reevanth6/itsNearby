@@ -1,8 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../l10n/generated/app_localizations.dart';
 import '../../core/notice_text.dart';
+import '../../l10n/generated/app_localizations.dart';
 import 'sign_in_flow.dart';
 import 'sign_in_notice.dart';
 

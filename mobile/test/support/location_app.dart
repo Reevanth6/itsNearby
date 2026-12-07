@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/location/location.dart';
+import 'package:itsnearby/core/location/saved_places.dart';
+import 'package:itsnearby/core/location/stored_location.dart';
 import 'package:itsnearby/features/customer/location/locality_search.dart';
 import 'package:itsnearby/l10n/generated/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';

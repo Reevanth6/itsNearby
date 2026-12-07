@@ -7,9 +7,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/api_client.dart';
 import '../../../core/clock.dart';
 import '../../../core/error_reporting.dart';
+import '../../../core/location/current_location.dart';
 import '../../../core/location/device_location.dart';
 import '../../../core/location/location.dart';
-import '../../../core/location/location_api.dart';
 import '../../../core/notice_text.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
@@ -29,19 +29,30 @@ class CurrentLocationButton extends ConsumerStatefulWidget {
 }
 
 class _CurrentLocationButtonState extends ConsumerState<CurrentLocationButton> {
+  // Cancelled when the picker closes: a region nobody waits for isn't asked for (CS-42).
+  final _cancelToken = CancelToken();
   var _isLocating = false;
   FixFailure? _failure;
+
+  @override
+  void dispose() {
+    _cancelToken.cancel();
+    super.dispose();
+  }
 
   Future<void> _locate() async {
     setState(() {
       _isLocating = true;
       _failure = null;
     });
-    final dio = ref.read(dioProvider);
-    final languageCode = Localizations.localeOf(context).languageCode;
-    final Fix fix;
+    final CurrentChoice choice;
     try {
-      fix = await currentFix();
+      choice = await currentLocationChoice(
+        ref.read(dioProvider),
+        languageCode: Localizations.localeOf(context).languageCode,
+        clock: ref.read(clockProvider),
+        cancelToken: _cancelToken,
+      );
     } on Object catch (error, stack) {
       if (error is! FixError) reportError(error, stack, 'while getting the current location');
       // A fix that fails after the picker closed is dropped: the user has moved on.
@@ -53,19 +64,8 @@ class _CurrentLocationButtonState extends ConsumerState<CurrentLocationButton> {
       widget.onUnavailable();
       return;
     }
-    // Nor is a region asked for a fix nobody waits for.
     if (!mounted) return;
-    final region = await _regionOf(dio, fix.point, languageCode);
-    if (!mounted) return;
-    widget.onChoose(
-      CurrentChoice(
-        point: fix.point,
-        localityId: region.localityId,
-        chosenAt: ref.read(clockProvider)(),
-        isApproximate: fix.isApproximate,
-        isInServiceRegion: region.isInServiceRegion,
-      ),
-    );
+    widget.onChoose(choice);
   }
 
   @override
@@ -99,20 +99,5 @@ class _CurrentLocationButtonState extends ConsumerState<CurrentLocationButton> {
         ],
       ],
     );
-  }
-
-  /// LOC-01.6: whether the fix is inside Bengaluru. If that can't be told, the fix is still used,
-  /// with the region unknown: no notice, and it can't be saved (LOC-02.1).
-  static Future<ReverseGeocoded> _regionOf(Dio dio, GeoPoint point, String languageCode) async {
-    const unknown = (localityId: null, isInServiceRegion: null);
-    try {
-      return await reverseGeocode(dio, point, languageCode);
-    } on DioException {
-      // Offline, or the API failed: the API has its own telemetry.
-      return unknown;
-    } on Object catch (error, stack) {
-      reportError(error, stack, 'while reading the reverse geocoding answer');
-      return unknown;
-    }
   }
 }

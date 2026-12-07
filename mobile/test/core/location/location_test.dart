@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/location/location.dart';
+import 'package:itsnearby/core/location/saved_places.dart';
+import 'package:itsnearby/core/location/stored_location.dart';
 
 // Where searches start from (LOC-01, ST-024): the rules, and what is kept on the phone.
 
@@ -138,13 +140,43 @@ void main() {
     });
 
     test('is never a fix outside or not known inside Bengaluru, a saved place or the centre', () {
-      final saved = SavedChoice.from(_home, chosenAt: _now);
+      final saved = _home.toChoice(chosenAt: _now);
 
       expect(savableChoice(chosen(_fix(isInServiceRegion: false))), isNull);
       expect(savableChoice(chosen(_fix(isInServiceRegion: null))), isNull);
       expect(savableChoice(chosen(saved)), isNull);
       expect(savableChoice(chosen(CentreChoice(chosenAt: _now))), isNull);
       expect(savableChoice(const DefaultOrigin()), isNull);
+    });
+  });
+
+  group('a place saved from the chosen origin (LOC-02.1)', () {
+    test('is named Home or Work by its label, or by the trimmed name typed', () {
+      expect(PlaceName.of(SavedLocationLabel.home, 'ignored').toJson(), {
+        'label': 'HOME',
+        'customName': null,
+      });
+      expect(PlaceName.of(SavedLocationLabel.work, '').label, SavedLocationLabel.work);
+      expect(PlaceName.of(SavedLocationLabel.other, '  Gym ').customName, 'Gym');
+    });
+
+    test("keeps a locality's name as its area, and none for a fix", () {
+      final fromLocality = SavedPlace.from(_koramangala, id: 'p1', name: const PlaceName.home());
+      expect(fromLocality.point, _koramangala.point);
+      expect(fromLocality.localityId, _koramangala.localityId);
+      expect(fromLocality.localityName, 'Koramangala');
+
+      final fromFix = SavedPlace.from(_fix(), id: 'p2', name: const PlaceName.work());
+      expect(fromFix.localityName, isNull);
+      expect(fromFix.id, 'p2');
+    });
+
+    test('is chosen with its own name and point (AC-LOC-02)', () {
+      final choice = _gym.toChoice(chosenAt: _now);
+
+      expect(choice.place.customName, 'Gym');
+      expect(choice.point, _gym.point);
+      expect(choice.chosenAt, _now);
     });
   });
 
@@ -215,7 +247,7 @@ void main() {
         final choices = <Choice>[
           _koramangala,
           _fix(isInServiceRegion: null),
-          SavedChoice.from(_gym, chosenAt: _now),
+          _gym.toChoice(chosenAt: _now),
           CentreChoice(chosenAt: _now),
         ];
 
@@ -294,21 +326,21 @@ void main() {
       (
         'a saved place of no label',
         {
-          ...SavedChoice.from(_gym, chosenAt: _now).toJson(),
+          ..._gym.toChoice(chosenAt: _now).toJson(),
           'place': {'label': 'SCHOOL', 'customName': 'x'},
         },
       ),
       (
         'a saved Other place without a name',
         {
-          ...SavedChoice.from(_gym, chosenAt: _now).toJson(),
+          ..._gym.toChoice(chosenAt: _now).toJson(),
           'place': {'label': 'OTHER', 'customName': null},
         },
       ),
       (
         'a saved Home place with a name',
         {
-          ...SavedChoice.from(_home, chosenAt: _now).toJson(),
+          ..._home.toChoice(chosenAt: _now).toJson(),
           'place': {'label': 'HOME', 'customName': 'Mine'},
         },
       ),

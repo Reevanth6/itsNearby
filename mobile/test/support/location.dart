@@ -86,8 +86,8 @@ class FakeLocationStore implements LocationStore {
 
   String? kept;
   final writes = <String>[];
-  PlatformException? readFailure;
-  PlatformException? writeFailure;
+  Object? readFailure;
+  Object? writeFailure;
   Completer<void>? heldRead;
   Completer<void>? heldWrite;
 

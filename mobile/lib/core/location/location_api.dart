@@ -32,10 +32,16 @@ final localitiesProvider = FutureProvider.autoDispose.family<List<Locality>, Loc
 /// both null when the lookup failed and the region is unknown.
 typedef ReverseGeocoded = ({String? localityId, bool? isInServiceRegion});
 
-Future<ReverseGeocoded> reverseGeocode(Dio dio, GeoPoint point, String languageCode) async {
+Future<ReverseGeocoded> reverseGeocode(
+  Dio dio,
+  GeoPoint point,
+  String languageCode, {
+  CancelToken? cancelToken,
+}) async {
   final response = await dio.get<Map<String, dynamic>>(
     '/v1/geocode/reverse',
     queryParameters: {'lat': point.lat, 'lon': point.lon, 'lang': languageCode},
+    cancelToken: cancelToken,
   );
   // An empty or unexpected answer throws; the caller treats it as a failed lookup.
   final answer = response.data!;

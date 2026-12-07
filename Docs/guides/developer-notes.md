@@ -424,8 +424,9 @@ Remove a story's section once its items are done.
 - The search form sends `lat`/`lon` (rounded to 3 dp) for ST-035 to use, for every chosen origin: a fix, a
   locality, a saved place, and the chosen Bengaluru centre (so the search can tell it from nothing chosen,
   LOC-01.9). The approximate area sends none (LOC-01.7: the IP-derived point is for that request only, so it never
-  goes in a URL, history or access log), and nor does nothing chosen. Android does the same, with no approximate
-  area. Nothing reads them yet: search still ignores location until ST-035.
+  goes in a URL, history or access log), and nor does nothing chosen. Nothing reads them yet: search still ignores
+  location until ST-035. Android sends nothing yet: its home search box doesn't submit until ST-035, which should
+  send `originPoint` (same rule, no approximate area; the phone never uses the IP).
 - ST-035: a web search with no `lat`/`lon` resolves the approximate area from the visitor's IP itself (LOC-01.7)
   and falls back to the API's default centre. Two things to settle first (architect, review 3; security-privacy to
   sign off): (a) the API sees the visitor's IP only if the browser calls `/v1/search` itself, or the Next.js server
@@ -464,23 +465,40 @@ Remove a story's section once its items are done.
   the web constants (`BENGALURU_CENTRE`, the 24 h, 10 places, 30 characters, 1 km) are provisional.
 - devops (with ST-034): a reload-failure counter or a snapshot-age gauge for the taxonomy and locality snapshot.
 - Android storage: `flutter_secure_storage` key `itsnearby.location` (Keystore, like the session), the web's JSON
-  and version 1. The choice made since the app started is held in memory only. A read the Keystore refuses is
-  reported and starts afresh; writes run one after another (CS-45), and one still queued when the app closes runs.
+  and version 1. The choice made since the app started is held in memory only. A read that fails (a Keystore
+  refusal, a missing plugin, anything) is reported and starts afresh, so the chip and picker still work; writes run
+  one after another (CS-45), a failed one is reported without stopping the next, and one still queued when the app
+  closes runs (architect, ea2b29a review).
 - Android asks for location only on the tap: `ACCESS_COARSE_LOCATION` and `ACCESS_FINE_LOCATION` (D029), one
   `getCurrentPosition` at balanced accuracy with a 10 s limit, no stream. Android 12+ "Approximate" gives about
   2 km and is shown as "Approximate location". After a refusal or with location off it offers "Open settings"
   (the app's settings, or the phone's location settings). A fix, failure or region arriving after the picker
-  closed is dropped, and no region is asked for a late fix.
+  closed is dropped: closing the picker cancels the region lookup, and none is asked for a late fix. The flow is
+  `currentLocationChoice` in `core/location/current_location.dart`, not in the widget (coding standards §4).
 - `geolocator_android` declares `GeolocatorLocationService` (`foregroundServiceType="location"`) in its own
-  manifest. It adds no permission and is never started (no location stream); it is kept because removing it with
-  `tools:node="remove"` can make the plugin's unbind throw. CI's `tool/check_release_permissions.sh` compares the
-  release APK's permissions with `tool/release-permissions.txt` (androidx's `DYNAMIC_RECEIVER_NOT_EXPORTED`
-  permission left out); adding a line needs a reason and an architect review. It has not run locally (no Android
-  build-tools here): its first run is in CI.
+  manifest and binds it at every engine start, but never makes it a foreground service: that needs
+  `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_LOCATION`, which the permission check refuses. It is kept because
+  removing it with `tools:node="remove"` can make the plugin's unbind throw. devops, at Play submission: check the
+  declared location-type service doesn't trigger the Play Console foreground-service declaration.
+- CI's `tool/check_release_permissions.sh` compares the release APK's permissions (`uses-permission` and
+  `uses-permission-sdk-23`) with `tool/release-permissions.txt`, leaving out androidx's
+  `DYNAMIC_RECEIVER_NOT_EXPORTED` permission, and fails when it reads none. Adding a line needs a reason and an
+  architect review. Locally it was run only against sample `aapt2` output (no Android build-tools here): its first
+  real run is in CI.
 - The Android name field limits UTF-16 code units (`Utf16LengthLimitingTextInputFormatter`), not characters, so
   a Kannada name stops where the web's `maxLength` does; it shows no counter.
-- Not yet checked on a phone or emulator (SDK licences pending): the permission prompt, "Open settings", Android
-  12 approximate location and TalkBack reading the chip.
+- Not yet checked on a phone or emulator (SDK licences pending): no prompt at app start, the permission prompt on
+  the tap, "Open settings" after a refusal, a refusal for good and location off, Android 12 approximate location
+  and TalkBack reading the chip.
+- iOS, when it is built: add `NSLocationWhenInUseUsageDescription` (EN and KN) to `ios/Runner/Info.plist`, which
+  lacks it (without it `requestPermission` fails and the user sees "Couldn't get location"), and pass
+  `AppleSettings` instead of `AndroidSettings` in `device_location.dart`.
+- ux-localization (Android): "Choose your area" (the picker's title) and "set your area" have the same draft
+  Kannada text. security-privacy: the app asks for `ACCESS_FINE_LOCATION` though it keeps only about 100 m
+  (Android 12+ lets the user give approximate only); location kept in the Keystore.
+- Branch history: commits 446b22b to 80b3f44 on `st-024-location-picker` don't compile the mobile app
+  (`notice_text.dart` moved before its imports did; ea2b29a fixes it). Squash-merge the PR, or skip them when
+  bisecting.
 - Widget-test gotchas met here: `pumpEventQueue()` never returns inside `testWidgets` (a real timer under fake
   time; use `tester.pump()`); `find.widgetWithText(SegmentedButton, 'Home')` finds the whole button and taps its
   centre segment (tap the label inside it); reading an auto-disposed provider with no listener cancels it at once.

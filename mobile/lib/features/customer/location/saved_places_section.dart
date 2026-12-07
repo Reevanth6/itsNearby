@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/clock.dart';
 import '../../../core/location/location.dart';
 import '../../../core/location/location_store.dart';
+import '../../../core/location/saved_places.dart';
 import '../../../core/notice_text.dart';
 import '../../../core/random_id.dart';
 import '../../../core/utf16_length_limiting_formatter.dart';
@@ -46,7 +47,7 @@ class SavedPlacesSection extends ConsumerWidget {
           ListTile(
             title: Text(placeName(strings, place.name)),
             subtitle: place.localityName == null ? null : Text(place.localityName!),
-            onTap: () => onChoose(SavedChoice.from(place, chosenAt: ref.read(clockProvider)())),
+            onTap: () => onChoose(place.toChoice(chosenAt: ref.read(clockProvider)())),
             trailing: IconButton(
               icon: const Icon(Icons.delete_outline),
               tooltip: strings.locationRemove(placeName(strings, place.name)),
@@ -81,23 +82,10 @@ class _SavePlaceFormState extends ConsumerState<_SavePlaceForm> {
 
   void _save() {
     final strings = AppLocalizations.of(context);
-    final name = switch (_label) {
-      SavedLocationLabel.home => const PlaceName.home(),
-      SavedLocationLabel.work => const PlaceName.work(),
-      SavedLocationLabel.other => PlaceName.other(_name.text.trim()),
-    };
-    final savable = widget.savable;
+    final name = PlaceName.of(_label, _name.text);
     final problem = ref
         .read(locationProvider.notifier)
-        .savePlace(
-          SavedPlace(
-            id: randomId(Random.secure()),
-            name: name,
-            point: savable.point,
-            localityId: savable.localityId,
-            localityName: savable is LocalityChoice ? savable.label : null,
-          ),
-        );
+        .savePlace(SavedPlace.from(widget.savable, id: randomId(Random.secure()), name: name));
     if (problem != null) {
       setState(() => _message = (text: _problemText(strings, problem), isError: true));
       return;

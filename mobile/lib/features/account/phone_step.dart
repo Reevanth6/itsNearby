@@ -2,9 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/api_client.dart';
 import '../../core/browser.dart';
+import '../../core/notice_text.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'mobile_number_formatter.dart';
-import '../../core/notice_text.dart';
 import 'sign_in_flow.dart';
 import 'sign_in_notice.dart';
 

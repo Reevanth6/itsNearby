@@ -1,9 +1,10 @@
-import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../error_reporting.dart';
 import 'location.dart';
+import 'saved_places.dart';
+import 'stored_location.dart';
 
 /// Where the chosen location and the saved places are kept on this phone (LOC-01.8: mobile secure
 /// storage, schema-versioned; LOC-02 for guests).
@@ -44,8 +45,9 @@ class LocationNotifier extends AsyncNotifier<StoredLocation> {
   Future<StoredLocation> build() async {
     try {
       return StoredLocation.decode(await ref.read(locationStoreProvider).read());
-    } on PlatformException catch (error, stack) {
-      // An unreadable store (the Keystore key was reset) starts afresh; the next choice replaces it.
+    } on Object catch (error, stack) {
+      // An unreadable store (the Keystore key was reset, a missing plugin) starts afresh, so the
+      // chip and picker still work (LOC-01.3); the next choice replaces it.
       reportError(error, stack, 'while reading the kept location');
       return StoredLocation.nothing;
     }
@@ -95,8 +97,9 @@ class LocationNotifier extends AsyncNotifier<StoredLocation> {
   static Future<void> _write(LocationStore store, String kept) async {
     try {
       await store.write(kept);
-    } on PlatformException catch (error, stack) {
-      // The choice still holds until the app closes; the next start shows what was kept before.
+    } on Object catch (error, stack) {
+      // Any failure, so the queue goes on to the next write. The choice still holds until the app
+      // closes; the next start shows what was kept before.
       reportError(error, stack, 'while keeping the location');
     }
   }
