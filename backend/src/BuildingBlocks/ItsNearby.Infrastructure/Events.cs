@@ -11,9 +11,14 @@ public sealed record EventDelivery(IntegrationEvent Event, NpgsqlConnection Conn
 /// <summary>
 /// A module's consumer of outbox events (ARC-04.4, ARC-04.5). The outbox dispatcher gives each consumer its own job
 /// per event, on the consumer's queue (ARC-04.7), so a failing or slow consumer is retried alone and never holds up
-/// another. The consumer writes through <see cref="EventDelivery.Connection"/> and
-/// <see cref="EventDelivery.Transaction"/>: they commit with its inbox row and the job's success, so its database
-/// work happens exactly once. Work outside the database must be idempotent: a failed attempt is retried.
+/// another. Rules for an implementation:
+/// - Write only through <see cref="EventDelivery.Connection"/> and <see cref="EventDelivery.Transaction"/>, and never
+///   commit, roll back or dispose them: they commit with the inbox row and the job's success, so the database work
+///   happens exactly once.
+/// - Deliveries of different events, even for one aggregate, can run at once (several runners and worker replicas)
+///   and in any order. A consumer that needs order enforces it in its own write, for example a conditional upsert on
+///   a source version (07 SD-7). The consumer is a singleton, so it must be thread-safe.
+/// - Call no external service inside the transaction: queue a job for it. A failed attempt is retried.
 /// </summary>
 public interface IEventConsumer
 {
@@ -38,8 +43,9 @@ public static class EventDeliveries
     public static string JobTypeFor(IEventConsumer consumer) => $"event.{consumer.ConsumerName}";
 
     /// <summary>
-    /// The delivery of one event to one consumer. The dedup key keeps a second dispatch of the same event (after a
-    /// rolled-back batch) from queueing a second job while the first is active; the inbox covers the rest.
+    /// The delivery of one event to one consumer. The dedup key keeps an event dispatched again (an operator clearing
+    /// its published_at, a replay) from queueing a second job while the first is queued or running; the inbox
+    /// covers a later one.
     /// </summary>
     public static NewJob NewJobFor(IEventConsumer consumer, Guid eventId, Guid correlationId) =>
         new(JobTypeFor(consumer), new EventDeliveryPayload(eventId), DedupKey: $"{JobTypeFor(consumer)}:{eventId}",

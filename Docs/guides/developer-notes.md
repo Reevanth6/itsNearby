@@ -252,6 +252,21 @@ A lower number means the API didn't apply the newest files; check that it found 
 - Rolling deploys: a dispatcher in an older worker doesn't know a newly added consumer, so events it dispatches
   during the rollout never reach that consumer. A new consumer that must see every event (the search indexer) needs
   a catch-up after the rollout (its rebuild job).
+- `inbox_consumptions.status` is always `DONE`: a failed delivery rolls its inbox row back (DEC-018 §4).
+- Each runner holds up to one pooled connection and polls once a second when idle. Before raising queue concurrency
+  (ARC-04.7's values add up to about 34 per worker replica), size the Npgsql pool and the managed Postgres plan
+  (devops). LISTEN/NOTIFY (ARC-04.3) or one poller per queue would cut the idle polling.
+- A delivery job carries only the event id: any outbox purge (ADR-02's monthly partitions included) must keep the
+  events that queued or dead-lettered deliveries still point to, or a replay fails with "no longer stored". The
+  replay tool (ARC-04.9) should fill `dead_letters.consumer` from the job type; it is null today.
+- Renaming a consumer or moving it to another queue strands its queued deliveries under the old job type or queue:
+  move them in a migration, or keep the old ones running for a release. Moving a queue to its own worker deployment
+  will trip the start-up check that the dispatcher's worker runs every consumer's queue; revisit it then.
+- Every consumer of every event adds a job row and an attempt row: at offer-update volume watch `platform.jobs`
+  bloat, autovacuum and the hourly retention delete. The dispatcher inserts one job per round trip; batch it
+  (`INSERT … SELECT unnest(…)`) when consumers multiply.
+- Review nit not taken (ST-030): `JobRunner` takes 6 constructor parameters and `OutboxDispatcher` 5 (CS-13 says 4);
+  both are built by DI or by `JobQueues`, and grouping them would only add a holder type.
 
 **The taxonomy is cached for up to about 10 minutes** (ST-020, DEC-010)
 - The API serves categories and clusters from an in-memory snapshot, reloaded after `Taxonomy:CacheSeconds`

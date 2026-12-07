@@ -75,20 +75,6 @@ public sealed class JobRunnerTests(PostgresFixture database)
     }
 
     [Fact]
-    public async Task A_runner_leaves_jobs_in_queues_it_does_not_serve()
-    {
-        // ARC-04.7: today the runner serves only the default queue; a job in another queue waits for its own runner.
-        var handler = new TestHandler();
-        var jobId = await EnqueueAsync(handler.JobType);
-        await ExecuteAsync("UPDATE platform.jobs SET queue = 'media' WHERE id = @jobId", new { jobId });
-
-        await DrainAsync(handler);
-
-        Assert.Equal(("QUEUED", 0), Summary(await ReadJobAsync(jobId)));
-        Assert.Equal(0, handler.CallCount);
-    }
-
-    [Fact]
     public async Task A_job_reclaimed_after_its_last_attempt_is_dead_and_not_run_again()
     {
         // A job that crashed its worker (or outran the lease) on its last attempt must not be reclaimed forever.
@@ -232,6 +218,35 @@ public sealed class JobRunnerTests(PostgresFixture database)
         while (await otherRunner.RunNextAsync(Handlers(handler), CancellationToken.None)) { }
 
         Assert.Equal(("QUEUED", "SUCCEEDED"), (statusLeftByDefaultRunner, (await ReadJobAsync(jobId)).Status));
+    }
+
+    [Fact]
+    public async Task Two_runners_on_one_queue_never_run_the_same_job()
+    {
+        // ARC-04.7 concurrency, CS-48: the first runner holds its job at a gate while the second leases.
+        using var firstJobHeld = new SemaphoreSlim(0);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        var handler = new TestHandler(onHandle: async () =>
+        {
+            if (Interlocked.Increment(ref calls) != 1) return;
+            firstJobHeld.Release();
+            await release.Task;
+        });
+        var firstJobId = await EnqueueAsync(handler.JobType, runAt: _clock.UtcNow.AddSeconds(-2));
+        var secondJobId = await EnqueueAsync(handler.JobType, runAt: _clock.UtcNow.AddSeconds(-1));
+
+        var firstRun = CreateRunner(handler).RunNextAsync(Handlers(handler), CancellationToken.None);
+        await firstJobHeld.WaitAsync(TimeSpan.FromSeconds(20));
+        var secondRunner = CreateRunner(handler);
+        var hasSecondRun = await secondRunner.RunNextAsync(Handlers(handler), CancellationToken.None);
+        var hasThirdRun = await secondRunner.RunNextAsync(Handlers(handler), CancellationToken.None);
+        release.SetResult();
+        await firstRun;
+
+        Assert.Equal((true, false, 2), (hasSecondRun, hasThirdRun, calls));
+        Assert.Equal(("SUCCEEDED", 1), Summary(await ReadJobAsync(firstJobId)));
+        Assert.Equal(("SUCCEEDED", 1), Summary(await ReadJobAsync(secondJobId)));
     }
 
     private JobRunner CreateRunner(params IJobHandler[] handlers) => CreateRunner(Jobs.DefaultQueue, handlers);

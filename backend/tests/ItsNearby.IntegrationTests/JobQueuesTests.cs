@@ -17,8 +17,9 @@ public sealed class JobQueuesTests
     public void Each_queue_gets_one_runner_per_unit_of_its_concurrency()
     {
         var queues = Read(("default", "1"), ("search-index", "4"));
+        using var dataSource = NpgsqlDataSource.Create("Host=localhost");
         var services = new ServiceCollection()
-            .AddSingleton(NpgsqlDataSource.Create("Host=localhost"))
+            .AddSingleton(dataSource)
             .AddSingleton<IClock, SystemClock>()
             .AddSingleton<IIdGenerator, UuidV7Generator>()
             .AddSingleton<ILogger<JobRunner>>(NullLogger<JobRunner>.Instance);

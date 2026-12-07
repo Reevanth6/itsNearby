@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Dapper;
 using ItsNearby.Contracts;
 using ItsNearby.Infrastructure;
@@ -129,7 +130,8 @@ public sealed class OutboxDispatcherTests(PostgresFixture database)
     [Fact]
     public async Task A_second_dispatch_of_an_event_queues_no_second_job_while_the_first_is_active()
     {
-        // The dedup key: a batch that queued its jobs and then rolled back is dispatched again.
+        // The dedup key: an event dispatched again (an operator clearing published_at, a replay) while its first
+        // delivery is still queued or running.
         var consumer = new RecordingConsumer(UniqueEventType(), "indexer");
         var eventId = Guid.CreateVersion7();
 
@@ -152,19 +154,122 @@ public sealed class OutboxDispatcherTests(PostgresFixture database)
     }
 
     [Fact]
-    public async Task A_cancelled_cycle_leaves_the_events_pending()
+    public async Task A_cycle_cancelled_after_queueing_some_jobs_rolls_them_back_and_leaves_the_event_pending()
     {
+        // CS-47: the second consumer's insert waits on another transaction's uncommitted job with its dedup key;
+        // shutdown cancels it after the first consumer's job was queued.
         var eventType = UniqueEventType();
+        var first = new RecordingConsumer(eventType, "first");
+        var second = new RecordingConsumer(eventType, "second");
         var eventId = await WriteEventAsync(eventType);
-        using var stopping = new CancellationTokenSource();
-        await stopping.CancelAsync();
+        await using var blocker = await database.DataSource.OpenConnectionAsync();
+        await using var blockingTransaction = await blocker.BeginTransactionAsync();
+        await Scheduler().EnqueueAsync(blocker, blockingTransaction,
+            EventDeliveries.NewJobFor(second, eventId, Guid.CreateVersion7()), CancellationToken.None);
+        using var stopping = new CancellationTokenSource(TimeSpan.FromSeconds(1));
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            CreateDispatcher(new RecordingConsumer(eventType, "indexer")).DispatchBatchAsync(stopping.Token));
+            CreateDispatcher(first, second).DispatchBatchAsync(stopping.Token));
+        await blockingTransaction.RollbackAsync();
 
+        Assert.Empty(await ReadDeliveryJobsAsync(eventId));
         Assert.Null(await ReadPublishedAtAsync(eventId));
         await ExecuteAsync("UPDATE platform.outbox_events SET published_at = now() WHERE id = @eventId", new { eventId });
     }
+
+    [Fact]
+    public async Task An_event_locked_by_another_cycle_is_left_to_it()
+    {
+        // ARC-04.3 across worker replicas: SKIP LOCKED.
+        var eventType = UniqueEventType();
+        var consumer = new RecordingConsumer(eventType, "indexer");
+        var eventId = await WriteEventAsync(eventType);
+        await using var otherWorker = await database.DataSource.OpenConnectionAsync();
+        await using var otherCycle = await otherWorker.BeginTransactionAsync();
+        await otherWorker.ExecuteAsync("SELECT id FROM platform.outbox_events WHERE id = @eventId FOR UPDATE",
+            new { eventId }, otherCycle);
+
+        await CreateDispatcher(consumer).DispatchBatchAsync(CancellationToken.None);
+        var jobsWhileLocked = await ReadDeliveryJobsAsync(eventId);
+        await otherCycle.RollbackAsync();
+        await CreateDispatcher(consumer).DispatchBatchAsync(CancellationToken.None);
+
+        Assert.Empty(jobsWhileLocked);
+        Assert.Single(await ReadDeliveryJobsAsync(eventId));
+        Assert.NotNull(await ReadPublishedAtAsync(eventId));
+    }
+
+    [Fact]
+    public async Task Two_cycles_at_once_queue_each_delivery_once()
+    {
+        // ARC-04.3, CS-48: two worker replicas dispatching the same pending events.
+        var eventType = UniqueEventType();
+        var consumer = new RecordingConsumer(eventType, "indexer");
+        var eventIds = new List<Guid>();
+        for (var index = 0; index < 20; index++) eventIds.Add(await WriteEventAsync(eventType));
+
+        await Task.WhenAll(CreateDispatcher(consumer).DispatchBatchAsync(CancellationToken.None),
+            CreateDispatcher(consumer).DispatchBatchAsync(CancellationToken.None));
+
+        foreach (var eventId in eventIds)
+        {
+            Assert.Single(await ReadDeliveryJobsAsync(eventId));
+            Assert.NotNull(await ReadPublishedAtAsync(eventId));
+        }
+    }
+
+    [Fact]
+    public async Task Two_deliveries_of_one_event_to_one_consumer_at_once_run_it_once()
+    {
+        // ARC-04.4, CS-48: the second delivery waits on the first's inbox row, then skips.
+        var eventType = UniqueEventType();
+        using var firstDeliveryHeld = new SemaphoreSlim(0);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var consumer = new RecordingConsumer(eventType, "indexer", onHandle: async () =>
+        {
+            firstDeliveryHeld.Release();
+            await release.Task;
+        });
+        var eventId = await WriteEventAsync(eventType);
+        var delivery = new EventDeliveryJob(consumer);
+        await using var firstConnection = await database.DataSource.OpenConnectionAsync();
+        await using var firstTransaction = await firstConnection.BeginTransactionAsync();
+        await using var secondConnection = await database.DataSource.OpenConnectionAsync();
+        await using var secondTransaction = await secondConnection.BeginTransactionAsync();
+
+        var firstDelivery = delivery.HandleAsync(Execution(delivery, eventId, firstConnection, firstTransaction),
+            CancellationToken.None);
+        await firstDeliveryHeld.WaitAsync(TimeSpan.FromSeconds(20));
+        var secondDelivery = delivery.HandleAsync(Execution(delivery, eventId, secondConnection, secondTransaction),
+            CancellationToken.None);
+        await Task.Delay(TimeSpan.FromMilliseconds(300));
+        var isSecondWaiting = !secondDelivery.IsCompleted;
+        release.SetResult();
+        await firstDelivery;
+        await firstTransaction.CommitAsync();
+        await secondDelivery;
+        await secondTransaction.CommitAsync();
+
+        Assert.True(isSecondWaiting);
+        Assert.Equal(1, consumer.CallCount);
+    }
+
+    [Fact]
+    public void The_dispatcher_refuses_to_start_with_two_consumers_of_one_name()
+    {
+        var eventType = UniqueEventType();
+
+        var refusal = Assert.Throws<InvalidOperationException>(() => CreateDispatcher(
+            new RecordingConsumer(eventType, "indexer"), new RecordingConsumer(eventType, "indexer")));
+
+        Assert.Equal($"Two event consumers are named 'indexer-{eventType}'.", refusal.Message);
+    }
+
+    private static JobExecution Execution(EventDeliveryJob delivery, Guid eventId, NpgsqlConnection connection,
+        NpgsqlTransaction transaction) =>
+        new(Guid.CreateVersion7(), delivery.JobType, JsonSerializer.Serialize(new EventDeliveryPayload(eventId),
+            new JsonSerializerOptions(JsonSerializerDefaults.Web)), Attempt: 1, CorrelationId: null, connection,
+            transaction);
 
     [Fact]
     public async Task Safe_cycle_swallows_cancellation_during_shutdown()
@@ -312,7 +417,8 @@ public sealed class OutboxDispatcherTests(PostgresFixture database)
         string role,
         string queue = Jobs.DefaultQueue,
         bool writeMarker = false,
-        int failuresBeforeSuccess = 0) : IEventConsumer
+        int failuresBeforeSuccess = 0,
+        Func<Task>? onHandle = null) : IEventConsumer
     {
         private int _remainingFailures = failuresBeforeSuccess;
 
@@ -326,6 +432,7 @@ public sealed class OutboxDispatcherTests(PostgresFixture database)
         public async Task HandleAsync(EventDelivery delivery, CancellationToken ct)
         {
             CallCount++;
+            if (onHandle is not null) await onHandle();
             if (writeMarker)
                 await delivery.Connection.ExecuteAsync(
                     "INSERT INTO platform.inbox_consumptions (consumer, event_id) VALUES (@MarkerName, @eventId)",

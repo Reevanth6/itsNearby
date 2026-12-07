@@ -17,8 +17,13 @@ Decision: **A.**
 2. ST-051 (branches) and ST-060 (offers) each publish their events (`BranchUpdated`, `OfferingChanged`) and add the
    document source the indexer reads for them.
 3. Search (ST-031, ST-032) and the perf dataset (ST-034) work against seeded documents until then.
+4. Implementation note (architect, ST-030 review): a failing consumer's state lives in its delivery job
+   (`platform.jobs`, `job_attempts`, `dead_letters` with source `JOB`), not in `inbox_consumptions.status = 'FAILED'`
+   and the outbox row's `attempts`/`available_at` as ARC-04.5 words it. The inbox row rolls back with a failed
+   attempt: a FAILED row would make the retry's `ON CONFLICT DO NOTHING` skip the consumer (the ST-001 bug). Don't
+   change it back; ReqSec/03 ARC-04.5 to be reworded (ST-086).
 Rationale / citations: owner decision, 2026-12-07. 07 SD-1..7, ARC-04, ADR-05, DEC-017.
-Affects: backlog notes on ST-030, ST-051 and ST-060.
+Affects: backlog notes on ST-030, ST-051, ST-060 and ST-086.
 
 ## DEC-017 Data placement as the product grows: one database partitioned by search region, never a database per district or state   (2026-12-07)
 Status: APPROVED (architect; the owner delegated the call on 2026-12-07)

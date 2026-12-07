@@ -20,19 +20,20 @@ public sealed class OutboxDispatcher : BackgroundService
 
     private readonly NpgsqlDataSource _dataSource;
     private readonly ILookup<string, IEventConsumer> _consumersByEventType;
-    private readonly JobScheduler _jobs;
+    private readonly JobScheduler _jobScheduler;
     private readonly ILogger<OutboxDispatcher> _logger;
 
     public OutboxDispatcher(NpgsqlDataSource dataSource, IEnumerable<IEventConsumer> consumers, JobQueues queues,
-        JobScheduler jobs, ILogger<OutboxDispatcher> logger)
+        JobScheduler jobScheduler, ILogger<OutboxDispatcher> logger)
     {
         var consumerList = consumers.ToList();
         queues.EnsureRunsQueuesOf(consumerList);
+        EnsureUniqueNames(consumerList);
         _dataSource = dataSource;
         _consumersByEventType = consumerList
             .SelectMany(consumer => consumer.EventTypes, (consumer, eventType) => (consumer, eventType))
             .ToLookup(pair => pair.eventType, pair => pair.consumer);
-        _jobs = jobs;
+        _jobScheduler = jobScheduler;
         _logger = logger;
     }
 
@@ -82,7 +83,7 @@ public sealed class OutboxDispatcher : BackgroundService
         foreach (var pendingEvent in pendingEvents)
         {
             foreach (var consumer in _consumersByEventType[pendingEvent.Type])
-                await _jobs.EnqueueAsync(connection, transaction,
+                await _jobScheduler.EnqueueAsync(connection, transaction,
                     EventDeliveries.NewJobFor(consumer, pendingEvent.Id, pendingEvent.CorrelationId), cancellationToken);
         }
         await connection.ExecuteAsync(new CommandDefinition(
@@ -90,6 +91,14 @@ public sealed class OutboxDispatcher : BackgroundService
             new { ids = pendingEvents.Select(pendingEvent => pendingEvent.Id).ToArray() }, transaction,
             cancellationToken: cancellationToken));
         await transaction.CommitAsync(cancellationToken);
+    }
+
+    /// <summary>A consumer's name keys its inbox rows and job type: two with one name would share them.</summary>
+    private static void EnsureUniqueNames(IEnumerable<IEventConsumer> consumers)
+    {
+        var duplicate = consumers.GroupBy(consumer => consumer.ConsumerName).FirstOrDefault(group => group.Count() > 1);
+        if (duplicate is not null)
+            throw new InvalidOperationException($"Two event consumers are named '{duplicate.Key}'.");
     }
 
     private static async Task WaitForNextPollAsync(CancellationToken stoppingToken)

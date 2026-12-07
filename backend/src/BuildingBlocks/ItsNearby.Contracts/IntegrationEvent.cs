@@ -12,4 +12,3 @@ public sealed record IntegrationEvent(
     Guid? CausationId,
     Guid? ActorUserId,
     string PayloadJson);
-
