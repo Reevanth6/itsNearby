@@ -91,7 +91,11 @@ class LocationApp {
   };
 
   /// API-20.8's answer, as [localities].
-  FutureOr<Object?> reverse = {'localityId': 'loc-1', 'isInServiceRegion': true};
+  FutureOr<Object?> reverse = {
+    'localityId': 'loc-1',
+    'localityName': 'Koramangala',
+    'isInServiceRegion': true,
+  };
 
   /// The home, with [kept] as what an earlier start left; [heldRead] holds the reading back. The
   /// IP's [approximate] area is unknown unless given, so the chip asks for an area (DEC-016).

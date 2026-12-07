@@ -55,8 +55,9 @@ export async function reverseGeocode(point: Point, locale: Locale): Promise<Reve
     lon: String(point.lon),
     lang: locale,
   });
-  if (!isReverseGeocode(answer))
+  if (!isReverseGeocode(answer)) {
     throw new Error("/v1/geocode/reverse answered an unexpected shape");
+  }
   const { localityId, localityName, isInServiceRegion } = answer;
   return { localityId, localityName, isInServiceRegion };
 }

@@ -363,6 +363,7 @@ function isNamed(value: unknown): value is string {
   return typeof value === "string" && value.trim() !== "";
 }
 
+/** Null or any text, as the API answers an optional text field. */
 export function isOptionalText(value: unknown): value is string | null {
   return value === null || typeof value === "string";
 }

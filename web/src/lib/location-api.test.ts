@@ -87,6 +87,13 @@ describe("location API from the browser (ST-024)", () => {
     expect(requested().init.credentials).toBeUndefined();
   });
 
+  it("answers a fix outside Bengaluru with no locality, keeping only the known fields (LOC-01.6)", async () => {
+    const outside = { localityId: null, localityName: null, isInServiceRegion: false };
+    fetchMock.mockResolvedValue(json(200, { ...outside, distanceKm: 12 }));
+
+    expect(await reverseGeocode({ lat: 12.3, lon: 76.6 }, "en")).toStrictEqual(outside);
+  });
+
   it.each([
     ["no region", { localityId: null, localityName: null }],
     [

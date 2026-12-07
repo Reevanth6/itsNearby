@@ -25,7 +25,9 @@ void main() {
 
   test('is the rounded fix with its locality and region, chosen now', () async {
     useFakeGeolocator();
-    final adapter = FakeHttpAdapter(body: {'localityId': 'loc-1', 'isInServiceRegion': true});
+    final adapter = FakeHttpAdapter(
+      body: {'localityId': 'loc-1', 'localityName': 'Koramangala', 'isInServiceRegion': true},
+    );
 
     final choice = await _choose(adapter);
 

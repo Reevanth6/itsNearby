@@ -84,26 +84,33 @@ void main() {
   });
 
   test('a fix outside Bengaluru has no locality (LOC-01.6)', () async {
-    final adapter = FakeHttpAdapter(body: {'localityId': null, 'isInServiceRegion': false});
+    final adapter = FakeHttpAdapter(
+      body: {'localityId': null, 'localityName': null, 'isInServiceRegion': false},
+    );
 
     final answer = await reverseGeocode(fakeDio(adapter), const GeoPoint(12.3, 76.6), 'en');
 
     expect(answer, (localityId: null, isInServiceRegion: false));
   });
 
-  test('an empty or unexpected answer throws, for the caller to treat as unknown', () async {
-    final empty = FakeHttpAdapter(respond: (_) => const FakeResponse(204));
-    final unexpected = FakeHttpAdapter(body: {'localityId': null});
+  for (final (shape, answer) in [
+    ('an empty answer', null),
+    ('no region', {'localityId': null, 'localityName': null}),
+    ('no locality name', {'localityId': null, 'isInServiceRegion': false}),
+    (
+      "a locality id that isn't text",
+      {'localityId': 7, 'localityName': null, 'isInServiceRegion': true},
+    ),
+  ]) {
+    test('$shape throws, for the caller to treat as unknown (CS-17)', () async {
+      final adapter = FakeHttpAdapter(respond: (_) => answer ?? const FakeResponse(204));
 
-    await expectLater(
-      reverseGeocode(fakeDio(empty), const GeoPoint(12.9, 77.6), 'en'),
-      throwsA(isA<TypeError>()),
-    );
-    await expectLater(
-      reverseGeocode(fakeDio(unexpected), const GeoPoint(12.9, 77.6), 'en'),
-      throwsA(isA<TypeError>()),
-    );
-  });
+      await expectLater(
+        reverseGeocode(fakeDio(adapter), const GeoPoint(12.9, 77.6), 'en'),
+        throwsA(isA<FormatException>()),
+      );
+    });
+  }
 
   group('the approximate area from the IP (LOC-01.7, owner DEC-016)', () {
     Future<ApproximateArea?> approximateArea(FakeHttpAdapter adapter, {String language = 'en'}) {

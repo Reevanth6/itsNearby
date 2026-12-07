@@ -58,7 +58,7 @@ void main() {
 
     testWidgets('uses a fix outside Bengaluru, saying so (LOC-01.6)', (tester) async {
       final app = await LocationApp.open(tester);
-      app.reverse = {'localityId': null, 'isInServiceRegion': false};
+      app.reverse = {'localityId': null, 'localityName': null, 'isInServiceRegion': false};
       await app.openPicker();
 
       await app.useCurrentLocation();
@@ -86,7 +86,7 @@ void main() {
 
       await app.useCurrentLocation();
 
-      expect(tester.takeException(), isA<TypeError>());
+      expect(tester.takeException(), isA<FormatException>());
       expect(app.chipText, 'Current location');
       expect((app.kept.lastUsed! as CurrentChoice).isInServiceRegion, isNull);
     });
@@ -215,7 +215,11 @@ void main() {
 
       await tester.pageBack();
       await tester.pumpAndSettle();
-      region.complete({'localityId': 'loc-1', 'isInServiceRegion': true});
+      region.complete({
+        'localityId': 'loc-1',
+        'localityName': 'Koramangala',
+        'isInServiceRegion': true,
+      });
       await tester.pumpAndSettle();
 
       expect(app.chipText, 'Choose your area');

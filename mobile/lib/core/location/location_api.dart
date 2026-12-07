@@ -44,13 +44,20 @@ Future<ReverseGeocoded> reverseGeocode(
     queryParameters: {'lat': point.lat, 'lon': point.lon, 'lang': languageCode},
     cancelToken: cancelToken,
   );
-  // An empty or unexpected answer throws; the caller treats it as a failed lookup.
-  final answer = response.data!;
-  return (
-    localityId: answer['localityId'] as String?,
-    isInServiceRegion: answer['isInServiceRegion'] as bool,
-  );
+  return _reverseGeocodedOf(response.data);
 }
+
+/// An empty answer or any other shape throws; the caller treats it as a failed lookup (CS-17), as
+/// the web does.
+ReverseGeocoded _reverseGeocodedOf(Map<String, dynamic>? answer) => switch (answer) {
+  {
+    'localityId': final String? localityId,
+    'localityName': String? _,
+    'isInServiceRegion': final bool isInServiceRegion,
+  } =>
+    (localityId: localityId, isInServiceRegion: isInServiceRegion),
+  _ => throw FormatException('Not a reverse geocode answer', answer),
+};
 
 /// GET /v1/geocode/approximate-area (LOC-01.7, owner DEC-016): the area the phone's IP address is
 /// in, asked only while the user has chosen nothing, and never kept. Null when the IP is outside
