@@ -237,6 +237,22 @@ A lower number means the API didn't apply the newest files; check that it found 
 
 ## 4. Runtime behaviour that surprises people
 
+**An outbox event reaches its consumers through jobs, one per consumer** (ST-030, ARC-04.5)
+- The dispatcher doesn't call consumers. For each consumer of an event's type it queues a job
+  (`event.<consumer name>`, payload `{eventId}`) on the consumer's queue, and marks the event published in the same
+  transaction. The job runner delivers it: inbox row, then the consumer, in the job's transaction.
+- So retries, backoff and dead letters for a failing consumer are in `platform.jobs`, `job_attempts` and
+  `dead_letters` (source `JOB`), not on the outbox row: `outbox_events.attempts` and `last_error` stay 0 and null.
+  A dead delivery is replayed by requeueing its job (ARC-04.9); the inbox makes that safe.
+- A consumer's queue must be in `Jobs:Queues` (worker `appsettings.json`), or the worker refuses to start. Each queue
+  runs as many jobs at once as its number: `default` is 1 today (ARC-04.7 suggests 8; raise it when jobs need it).
+- Write a consumer with `IEventConsumer` and register it in the worker with `services.AddEventConsumer<T>()`. Its
+  database writes go through `EventDelivery.Connection` and `Transaction`, never a connection of its own, or they
+  stop being atomic with the inbox row (ARC-04.4).
+- Rolling deploys: a dispatcher in an older worker doesn't know a newly added consumer, so events it dispatches
+  during the rollout never reach that consumer. A new consumer that must see every event (the search indexer) needs
+  a catch-up after the rollout (its rebuild job).
+
 **The taxonomy is cached for up to about 10 minutes** (ST-020, DEC-010)
 - The API serves categories and clusters from an in-memory snapshot, reloaded after `Taxonomy:CacheSeconds`
   (300 s). Responses also carry `Cache-Control: public, max-age=300`, so the browser keeps them too.

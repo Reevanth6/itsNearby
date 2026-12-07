@@ -6,7 +6,8 @@ using Npgsql;
 namespace ItsNearby.Worker;
 
 /// <summary>
-/// Runs background jobs from platform.jobs (ARC-04.6), one at a time:
+/// Runs background jobs from one queue of platform.jobs (ARC-04.6, ARC-04.7), one at a time; the worker starts as
+/// many runners for a queue as its concurrency (<see cref="JobQueues"/>):
 /// - Lease: a short transaction moves one due job (QUEUED and due, or RUNNING with an expired lease) to RUNNING
 ///   with locked_by/locked_until, using FOR UPDATE SKIP LOCKED so worker replicas share the queue. Only types this
 ///   worker has handlers for are leased, so during a rolling deploy an older worker leaves new types alone.
@@ -15,11 +16,10 @@ namespace ItsNearby.Worker;
 /// - Failure: back off min(2^attempts × 5 s, 30 min) plus jitter (ARC-04.5); after max_attempts the job is DEAD and
 ///   is copied to platform.dead_letters. A job reclaimed after its last attempt's lease expired (a crash, or a run
 ///   longer than the lease) is DEAD too, so it can't be reclaimed forever.
-/// Lease renewal (every 30 s, ARC-04.6) and per-queue concurrency (ARC-04.7) arrive with the first long-running job
-/// type; today's jobs take milliseconds.
+/// Lease renewal (every 30 s, ARC-04.6) arrives with the first long-running job type; today's jobs take milliseconds.
 /// </summary>
-public sealed class JobRunner(NpgsqlDataSource dataSource, IEnumerable<IJobHandler> handlers, IClock clock,
-    IIdGenerator ids, ILogger<JobRunner> logger) : BackgroundService
+public sealed class JobRunner(string queue, NpgsqlDataSource dataSource, IEnumerable<IJobHandler> handlers,
+    IClock clock, IIdGenerator ids, ILogger<JobRunner> logger) : BackgroundService
 {
     internal static readonly TimeSpan LeaseDuration = TimeSpan.FromMinutes(5);
     private const double BackoffBaseSeconds = 5;
@@ -114,7 +114,7 @@ public sealed class JobRunner(NpgsqlDataSource dataSource, IEnumerable<IJobHandl
                       j.max_attempts::int AS maxAttempts, j.correlation_id AS correlationId
             """, new
         {
-            workerId = WorkerId, queue = Jobs.DefaultQueue, types, now, lockedUntil = now + LeaseDuration
+            workerId = WorkerId, queue, types, now, lockedUntil = now + LeaseDuration
         }, cancellationToken: ct));
     }
 

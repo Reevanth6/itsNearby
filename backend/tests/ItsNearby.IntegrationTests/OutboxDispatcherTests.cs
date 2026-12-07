@@ -3,179 +3,167 @@ using ItsNearby.Contracts;
 using ItsNearby.Infrastructure;
 using ItsNearby.SharedKernel;
 using ItsNearby.Worker;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 
 namespace ItsNearby.IntegrationTests;
 
+/// <summary>
+/// ARC-04.3..04.5 (ST-030): the dispatcher queues one delivery job per consumer and event, and the job runner
+/// delivers it through the inbox. Each test uses its own event type and consumers, and a runner leases only the job
+/// types it has handlers for, so tests never see each other's work.
+/// </summary>
 [Collection(PostgresCollection.Name)]
 public sealed class OutboxDispatcherTests(PostgresFixture database)
 {
+    private const string OtherQueue = "test-other";
+    private readonly TestClock _clock = new();
+
     [Fact]
-    public async Task Published_event_reaches_its_handler_once_and_is_marked_published()
+    public async Task An_event_gets_one_delivery_job_per_consumer_on_its_queue_and_is_marked_published()
     {
-        // ARC-04.3, ARC-04.4
+        // ARC-04.5: per-consumer fan-out to platform.jobs; ARC-04.7: each consumer's own queue.
         var eventType = UniqueEventType();
-        var handler = new RecordingHandler(eventType);
+        var indexer = new RecordingConsumer(eventType, "indexer", queue: OtherQueue);
+        var notifier = new RecordingConsumer(eventType, "notifier");
         var eventId = await WriteEventAsync(eventType);
-        var dispatcher = CreateDispatcher(handler);
 
-        await RunOneCycleAsync(dispatcher, handler);
+        await CreateDispatcher(indexer, notifier).DispatchBatchAsync(CancellationToken.None);
 
-        Assert.Equal([eventId], handler.ReceivedEventIds);
+        var jobs = await ReadDeliveryJobsAsync(eventId);
+        Assert.Equal(
+            [(EventDeliveries.JobTypeFor(indexer), OtherQueue), (EventDeliveries.JobTypeFor(notifier), Jobs.DefaultQueue)],
+            jobs.Select(job => (job.Type, job.Queue)).Order());
         Assert.NotNull(await ReadPublishedAtAsync(eventId));
     }
 
     [Fact]
-    public async Task Handler_is_not_called_again_for_an_event_it_already_consumed()
-    {
-        // ARC-04.4: inbox_consumptions dedupe makes redelivery safe.
-        var eventType = UniqueEventType();
-        var handler = new RecordingHandler(eventType);
-        var eventId = await WriteEventAsync(eventType);
-        await using (var connection = await database.DataSource.OpenConnectionAsync())
-        {
-            await connection.ExecuteAsync(
-                "INSERT INTO platform.inbox_consumptions (consumer, event_id) VALUES (@consumer, @eventId)",
-                new { consumer = handler.ConsumerName, eventId });
-        }
-
-        await RunOneCycleAsync(CreateDispatcher(handler), handler);
-
-        Assert.Empty(handler.ReceivedEventIds);
-        Assert.NotNull(await ReadPublishedAtAsync(eventId));
-    }
-
-    [Fact]
-    public async Task Event_without_handlers_is_still_marked_published()
+    public async Task An_event_nobody_consumes_is_marked_published_without_a_job()
     {
         var eventId = await WriteEventAsync(UniqueEventType());
 
-        await RunOneCycleAsync(CreateDispatcher(), handlers: []);
+        await CreateDispatcher().DispatchBatchAsync(CancellationToken.None);
 
+        Assert.Empty(await ReadDeliveryJobsAsync(eventId));
         Assert.NotNull(await ReadPublishedAtAsync(eventId));
     }
 
     [Fact]
-    public async Task Handler_that_failed_is_called_again_on_the_next_due_cycle()
+    public async Task A_consumer_receives_the_whole_envelope_once_and_its_writes_commit_with_its_inbox_row()
     {
-        // ARC-04.4/04.5 regression (architect review, ST-001): a failed delivery must not be recorded as consumed,
-        // otherwise the retry skips the handler and the event is silently dropped.
+        // ARC-04.2, ARC-04.4: the consumer's writes, its inbox row and the job's success commit together.
         var eventType = UniqueEventType();
-        var handler = new RecordingHandler(eventType, failuresBeforeSuccess: 1);
+        var consumer = new RecordingConsumer(eventType, "indexer", writeMarker: true);
         var eventId = await WriteEventAsync(eventType);
-        var dispatcher = CreateDispatcher(handler);
+        await CreateDispatcher(consumer).DispatchBatchAsync(CancellationToken.None);
 
-        await RunOneCycleAsync(dispatcher, handler);
-        Assert.Null(await ReadPublishedAtAsync(eventId));
-        await MakeDueNowAsync(eventId);
-        await RunOneCycleAsync(dispatcher, handler);
+        await DrainAsync(consumer);
+        await DrainAsync(consumer);
 
-        Assert.Equal(2, handler.CallCount);
-        Assert.Equal([eventId], handler.ReceivedEventIds);
-        Assert.NotNull(await ReadPublishedAtAsync(eventId));
+        var delivered = Assert.Single(consumer.Received);
+        Assert.Equal((eventId, eventType, 1, "Test"), (delivered.Id, delivered.Type, delivered.Version, delivered.AggregateType));
+        Assert.Contains(delivered.AggregateId.ToString(), delivered.PayloadJson);
+        Assert.True(await IsConsumedAsync(consumer, eventId));
+        Assert.True(await HasMarkerAsync(consumer, eventId));
     }
 
     [Fact]
-    public async Task Handler_that_succeeded_is_not_called_again_when_another_handler_fails()
+    public async Task A_failing_consumer_is_retried_alone_and_its_writes_and_inbox_row_roll_back()
     {
-        // Successful consumers keep their inbox row; only the failed consumer is retried (ARC-04.4).
+        // ARC-04.5: a failing consumer doesn't block, or repeat, another consumer of the same event.
         var eventType = UniqueEventType();
-        var succeedingHandler = new RecordingHandler(eventType, consumerSuffix: "ok");
-        var failingHandler = new RecordingHandler(eventType, consumerSuffix: "flaky", failuresBeforeSuccess: 1);
+        var steady = new RecordingConsumer(eventType, "steady");
+        var flaky = new RecordingConsumer(eventType, "flaky", writeMarker: true, failuresBeforeSuccess: 1);
         var eventId = await WriteEventAsync(eventType);
-        var dispatcher = CreateDispatcher(succeedingHandler, failingHandler);
+        await CreateDispatcher(steady, flaky).DispatchBatchAsync(CancellationToken.None);
 
-        await RunOneCycleAsync(dispatcher, succeedingHandler, failingHandler);
-        await MakeDueNowAsync(eventId);
-        await RunOneCycleAsync(dispatcher, succeedingHandler, failingHandler);
+        await DrainAsync(steady, flaky);
 
-        Assert.Equal(1, succeedingHandler.CallCount);
-        Assert.Equal(2, failingHandler.CallCount);
-        Assert.NotNull(await ReadPublishedAtAsync(eventId));
+        Assert.Equal((1, 1), (steady.CallCount, flaky.CallCount));
+        Assert.False(await IsConsumedAsync(flaky, eventId));
+        Assert.False(await HasMarkerAsync(flaky, eventId));
+        var retry = Assert.Single(await ReadDeliveryJobsAsync(eventId), job => job.Status == "QUEUED");
+        Assert.Equal(EventDeliveries.JobTypeFor(flaky), retry.Type);
+
+        _clock.Advance(TimeSpan.FromHours(1));
+        await DrainAsync(steady, flaky);
+
+        Assert.Equal((1, 2), (steady.CallCount, flaky.CallCount));
+        Assert.True(await HasMarkerAsync(flaky, eventId));
     }
 
     [Fact]
-    public async Task Failed_event_is_retried_later_with_backoff()
+    public async Task A_delivery_already_in_the_inbox_is_not_given_to_the_consumer_again()
     {
-        // ARC-04.5: min(2^attempts × 5 s, 30 min) plus jitter.
+        // ARC-04.4, ARC-04.9: a replayed or repeated delivery is safe.
         var eventType = UniqueEventType();
-        var handler = new RecordingHandler(eventType, failWith: "handler exploded");
+        var consumer = new RecordingConsumer(eventType, "indexer");
         var eventId = await WriteEventAsync(eventType);
+        await ExecuteAsync("INSERT INTO platform.inbox_consumptions (consumer, event_id) VALUES (@consumer, @eventId)",
+            new { consumer = consumer.ConsumerName, eventId });
+        await CreateDispatcher(consumer).DispatchBatchAsync(CancellationToken.None);
 
-        await RunOneCycleAsync(CreateDispatcher(handler), handler);
+        await DrainAsync(consumer);
 
-        await using var connection = await database.DataSource.OpenConnectionAsync();
-        var row = await connection.QuerySingleAsync<(short Attempts, string LastError, bool IsDelayed, bool IsPublished)>(
-            "SELECT attempts, last_error, available_at > now() + interval '9 seconds', published_at IS NOT NULL " +
-            "FROM platform.outbox_events WHERE id = @eventId", new { eventId });
-        Assert.Equal(1, row.Attempts);
-        Assert.Equal("handler exploded", row.LastError);
-        Assert.True(row.IsDelayed);
-        Assert.False(row.IsPublished);
-
-        await MakeDueNowAsync(eventId);
-        await RunOneCycleAsync(CreateDispatcher(handler), handler);
-
-        Assert.Equal(2, handler.CallCount);
-        var attemptsAfterRetry = await connection.ExecuteScalarAsync<short>(
-            "SELECT attempts FROM platform.outbox_events WHERE id = @eventId", new { eventId });
-        Assert.Equal(2, attemptsAfterRetry);
+        Assert.Equal(0, consumer.CallCount);
+        Assert.Equal("SUCCEEDED", Assert.Single(await ReadDeliveryJobsAsync(eventId)).Status);
     }
 
     [Fact]
-    public async Task Event_goes_to_dead_letters_after_the_tenth_failed_attempt()
+    public async Task A_delivery_for_an_event_no_longer_stored_fails_and_is_retried()
     {
-        // ARC-04.5
-        var eventType = UniqueEventType();
-        var handler = new RecordingHandler(eventType, failWith: "still broken");
-        var eventId = await WriteEventAsync(eventType, previousAttempts: 9);
+        var consumer = new RecordingConsumer(UniqueEventType(), "indexer");
+        var missingEventId = Guid.CreateVersion7();
+        await EnqueueAsync(EventDeliveries.NewJobFor(consumer, missingEventId, Guid.CreateVersion7()));
 
-        await RunOneCycleAsync(CreateDispatcher(handler), handler);
+        await DrainAsync(consumer);
 
-        await using var connection = await database.DataSource.OpenConnectionAsync();
-        var deadLetterError = await connection.ExecuteScalarAsync<string>(
-            "SELECT error FROM platform.dead_letters WHERE source = 'OUTBOX' AND source_id = @eventId", new { eventId });
-        Assert.Equal("still broken", deadLetterError);
-        Assert.NotNull(await ReadPublishedAtAsync(eventId));
+        var job = Assert.Single(await ReadDeliveryJobsAsync(missingEventId));
+        Assert.Equal(("QUEUED", $"Outbox event {missingEventId} is no longer stored."), (job.Status, job.LastError));
+        Assert.False(await IsConsumedAsync(consumer, missingEventId));
+        Assert.Equal(0, consumer.CallCount);
     }
 
     [Fact]
-    public async Task Handler_timeout_is_recorded_as_a_failed_attempt_not_a_shutdown()
+    public async Task A_second_dispatch_of_an_event_queues_no_second_job_while_the_first_is_active()
     {
-        // Architect review (ST-001): an HttpClient timeout surfaces as TaskCanceledException. Without a shutdown
-        // it must go through backoff, not roll back the whole batch and become a poison event.
+        // The dedup key: a batch that queued its jobs and then rolled back is dispatched again.
+        var consumer = new RecordingConsumer(UniqueEventType(), "indexer");
+        var eventId = Guid.CreateVersion7();
+
+        await EnqueueAsync(EventDeliveries.NewJobFor(consumer, eventId, Guid.CreateVersion7()));
+        await EnqueueAsync(EventDeliveries.NewJobFor(consumer, eventId, Guid.CreateVersion7()));
+
+        Assert.Single(await ReadDeliveryJobsAsync(eventId));
+    }
+
+    [Fact]
+    public void The_dispatcher_refuses_to_start_when_no_runner_serves_a_consumer_queue()
+    {
+        var consumer = new RecordingConsumer(UniqueEventType(), "indexer", queue: "search-index");
+
+        var refusal = Assert.Throws<InvalidOperationException>(() => new OutboxDispatcher(database.DataSource,
+            [consumer], Queues(Jobs.DefaultQueue), Scheduler(), NullLogger<OutboxDispatcher>.Instance));
+
+        Assert.Equal($"Event consumer '{consumer.ConsumerName}' uses queue 'search-index', which Jobs:Queues doesn't run.",
+            refusal.Message);
+    }
+
+    [Fact]
+    public async Task A_cancelled_cycle_leaves_the_events_pending()
+    {
         var eventType = UniqueEventType();
-        var handler = new RecordingHandler(eventType, throwCancellation: true);
         var eventId = await WriteEventAsync(eventType);
-
-        await RunOneCycleAsync(CreateDispatcher(handler), handler);
-
-        await using var connection = await database.DataSource.OpenConnectionAsync();
-        var attempts = await connection.ExecuteScalarAsync<short>(
-            "SELECT attempts FROM platform.outbox_events WHERE id = @eventId", new { eventId });
-        Assert.Equal(1, attempts);
-        Assert.Null(await ReadPublishedAtAsync(eventId));
-    }
-
-    [Fact]
-    public async Task Shutdown_during_a_handler_rolls_back_and_leaves_the_event_pending()
-    {
-        var eventType = UniqueEventType();
         using var stopping = new CancellationTokenSource();
-        var handler = new RecordingHandler(eventType, throwCancellation: true, onHandle: () => stopping.Cancel());
-        var eventId = await WriteEventAsync(eventType);
+        await stopping.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            CreateDispatcher(handler).DispatchBatchAsync(new IIntegrationEventHandler[] { handler }.ToLookup(h => h.EventType), stopping.Token));
+            CreateDispatcher(new RecordingConsumer(eventType, "indexer")).DispatchBatchAsync(stopping.Token));
 
-        await using var connection = await database.DataSource.OpenConnectionAsync();
-        var attempts = await connection.ExecuteScalarAsync<short>(
-            "SELECT attempts FROM platform.outbox_events WHERE id = @eventId", new { eventId });
-        Assert.Equal(0, attempts);
         Assert.Null(await ReadPublishedAtAsync(eventId));
-        await MarkPublishedAsync(eventId);   // keep later tests' cycles clean
+        await ExecuteAsync("UPDATE platform.outbox_events SET published_at = now() WHERE id = @eventId", new { eventId });
     }
 
     [Fact]
@@ -184,8 +172,7 @@ public sealed class OutboxDispatcherTests(PostgresFixture database)
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();
 
-        var exception = await Record.ExceptionAsync(() =>
-            CreateDispatcher().DispatchSafelyAsync(Array.Empty<IIntegrationEventHandler>().ToLookup(h => h.EventType), cancelled.Token));
+        var exception = await Record.ExceptionAsync(() => CreateDispatcher().DispatchSafelyAsync(cancelled.Token));
 
         Assert.Null(exception);
     }
@@ -194,19 +181,100 @@ public sealed class OutboxDispatcherTests(PostgresFixture database)
     public async Task Background_service_dispatches_until_stopped()
     {
         var eventType = UniqueEventType();
-        var handler = new RecordingHandler(eventType);
         var eventId = await WriteEventAsync(eventType);
-        var dispatcher = CreateDispatcher(handler);
+        var dispatcher = CreateDispatcher(new RecordingConsumer(eventType, "indexer"));
 
         await dispatcher.StartAsync(CancellationToken.None);
-        await handler.WaitForFirstEventAsync(TimeSpan.FromSeconds(20));
-        // Wait for the cycle to commit, not just for the handler call, so a full cycle completes before stopping.
         var publishedAt = await WaitUntilPublishedAsync(eventId, TimeSpan.FromSeconds(20));
         await dispatcher.StopAsync(CancellationToken.None);
 
-        Assert.Contains(eventId, handler.ReceivedEventIds);
         Assert.NotNull(publishedAt);
+        Assert.Single(await ReadDeliveryJobsAsync(eventId));
         Assert.True(dispatcher.ExecuteTask!.IsCompletedSuccessfully);
+    }
+
+    [Fact]
+    public async Task Background_service_keeps_running_after_failing_cycles()
+    {
+        // A database outage must not crash the worker; the next cycle retries.
+        await using var unreachableDataSource = NpgsqlDataSource.Create(
+            "Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=1");
+        var logger = new ErrorCountingLogger(errorsToWaitFor: 2);
+        var dispatcher = new OutboxDispatcher(unreachableDataSource, [], Queues(Jobs.DefaultQueue), Scheduler(), logger);
+
+        await dispatcher.StartAsync(CancellationToken.None);
+        await logger.WaitAsync(TimeSpan.FromSeconds(30));
+        var isRunningAfterFailures = dispatcher.ExecuteTask is { IsCompleted: false };
+        await dispatcher.StopAsync(CancellationToken.None);
+
+        Assert.True(isRunningAfterFailures);
+        Assert.True(dispatcher.ExecuteTask!.IsCompletedSuccessfully);
+    }
+
+    private OutboxDispatcher CreateDispatcher(params IEventConsumer[] consumers) =>
+        new(database.DataSource, consumers, Queues(Jobs.DefaultQueue, OtherQueue), Scheduler(),
+            NullLogger<OutboxDispatcher>.Instance);
+
+    private JobScheduler Scheduler() => new(new UuidV7Generator(), _clock);
+
+    private static JobQueues Queues(params string[] queues) => JobQueues.Read(new ConfigurationBuilder()
+        .AddInMemoryCollection(queues.Select(queue => KeyValuePair.Create($"{JobQueues.Section}:{queue}", (string?)"1")))
+        .Build());
+
+    /// <summary>Runs the consumers' due delivery jobs, on every queue, until none is left.</summary>
+    private async Task DrainAsync(params RecordingConsumer[] consumers)
+    {
+        var handlers = consumers.Select(consumer => (IJobHandler)new EventDeliveryJob(consumer))
+            .ToDictionary(handler => handler.JobType);
+        foreach (var queue in consumers.Select(consumer => consumer.Queue).Distinct())
+        {
+            var runner = new JobRunner(queue, database.DataSource, handlers.Values, _clock, new UuidV7Generator(),
+                NullLogger<JobRunner>.Instance);
+            while (await runner.RunNextAsync(handlers, CancellationToken.None)) { }
+        }
+    }
+
+    private async Task EnqueueAsync(NewJob job)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        await Scheduler().EnqueueAsync(connection, transaction, job, CancellationToken.None);
+        await transaction.CommitAsync();
+    }
+
+    private async Task<Guid> WriteEventAsync(string eventType)
+    {
+        var aggregateId = Guid.CreateVersion7();
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        await new OutboxWriter(new UuidV7Generator()).WriteAsync(connection, transaction, eventType, "Test",
+            aggregateId, new { aggregateId }, Guid.CreateVersion7());
+        var eventId = await connection.ExecuteScalarAsync<Guid>(
+            "SELECT id FROM platform.outbox_events WHERE aggregate_id = @aggregateId", new { aggregateId }, transaction);
+        await transaction.CommitAsync();
+        return eventId;
+    }
+
+    private async Task ExecuteAsync(string sql, object parameters)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await connection.ExecuteAsync(sql, parameters);
+    }
+
+    private async Task<List<DeliveryJob>> ReadDeliveryJobsAsync(Guid eventId)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        return (await connection.QueryAsync<DeliveryJob>("""
+            SELECT type, queue, status, last_error AS lastError FROM platform.jobs
+            WHERE payload->>'eventId' = @eventId ORDER BY type
+            """, new { eventId = eventId.ToString() })).ToList();
+    }
+
+    private async Task<DateTime?> ReadPublishedAtAsync(Guid eventId)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        return await connection.ExecuteScalarAsync<DateTime?>(
+            "SELECT published_at FROM platform.outbox_events WHERE id = @eventId", new { eventId });
     }
 
     private async Task<DateTime?> WaitUntilPublishedAsync(Guid eventId, TimeSpan timeout)
@@ -218,107 +286,57 @@ public sealed class OutboxDispatcherTests(PostgresFixture database)
         return publishedAt;
     }
 
-    [Fact]
-    public async Task Background_service_keeps_running_after_failing_cycles()
-    {
-        // A database outage must not crash the worker; the next cycle retries.
-        await using var unreachableDataSource = NpgsqlDataSource.Create(
-            "Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=1");
-        var logger = new ErrorCountingLogger(errorsToWaitFor: 2);
-        var dispatcher = new OutboxDispatcher(unreachableDataSource, [], logger);
+    private Task<bool> IsConsumedAsync(RecordingConsumer consumer, Guid eventId) =>
+        HasInboxRowAsync(consumer.ConsumerName, eventId);
 
-        await dispatcher.StartAsync(CancellationToken.None);
-        await logger.WaitAsync(TimeSpan.FromSeconds(30));
-        var isRunningAfterFailures = dispatcher.ExecuteTask is { IsCompleted: false };
-        await dispatcher.StopAsync(CancellationToken.None);
+    /// <summary>The consumer's own write, in the delivery's transaction: an inbox row under a marker name.</summary>
+    private Task<bool> HasMarkerAsync(RecordingConsumer consumer, Guid eventId) =>
+        HasInboxRowAsync(consumer.MarkerName, eventId);
 
-        Assert.True(isRunningAfterFailures);
-        Assert.True(dispatcher.ExecuteTask!.IsCompletedSuccessfully);
-    }
-
-    private OutboxDispatcher CreateDispatcher(params IIntegrationEventHandler[] handlers) =>
-        new(database.DataSource, handlers, NullLogger<OutboxDispatcher>.Instance);
-
-    private static Task RunOneCycleAsync(OutboxDispatcher dispatcher, params IIntegrationEventHandler[] handlers) =>
-        dispatcher.DispatchBatchAsync(handlers.ToLookup(handler => handler.EventType), CancellationToken.None);
-
-    private async Task<Guid> WriteEventAsync(string eventType, short previousAttempts = 0)
-    {
-        var aggregateId = Guid.CreateVersion7();
-        await using var connection = await database.DataSource.OpenConnectionAsync();
-        await using var transaction = await connection.BeginTransactionAsync();
-        await new OutboxWriter(new UuidV7Generator()).WriteAsync(connection, transaction, eventType, "Test",
-            aggregateId, new { aggregateId }, Guid.CreateVersion7());
-        var eventId = await connection.ExecuteScalarAsync<Guid>(
-            "UPDATE platform.outbox_events SET attempts = @previousAttempts WHERE aggregate_id = @aggregateId RETURNING id",
-            new { previousAttempts, aggregateId }, transaction);
-        await transaction.CommitAsync();
-        return eventId;
-    }
-
-    private async Task MarkPublishedAsync(Guid eventId)
+    private async Task<bool> HasInboxRowAsync(string consumerName, Guid eventId)
     {
         await using var connection = await database.DataSource.OpenConnectionAsync();
-        await connection.ExecuteAsync("UPDATE platform.outbox_events SET published_at = now() WHERE id = @eventId", new { eventId });
+        return await connection.ExecuteScalarAsync<bool>(
+            "SELECT EXISTS (SELECT 1 FROM platform.inbox_consumptions WHERE consumer = @consumerName AND event_id = @eventId)",
+            new { consumerName, eventId });
     }
 
-    // Skips the backoff wait so the next cycle picks the event up immediately.
-    private async Task MakeDueNowAsync(Guid eventId)
-    {
-        await using var connection = await database.DataSource.OpenConnectionAsync();
-        await connection.ExecuteAsync("UPDATE platform.outbox_events SET available_at = now() WHERE id = @eventId", new { eventId });
-    }
-
-    private async Task<DateTime?> ReadPublishedAtAsync(Guid eventId)
-    {
-        await using var connection = await database.DataSource.OpenConnectionAsync();
-        return await connection.ExecuteScalarAsync<DateTime?>(
-            "SELECT published_at FROM platform.outbox_events WHERE id = @eventId", new { eventId });
-    }
-
-    // Unique per test so parallel tests never see each other's events.
+    // Unique per test so no test sees another's events.
     private static string UniqueEventType() => $"Test.{Guid.CreateVersion7():N}";
 
-    /// <summary>
-    /// Test handler. It can fail forever (<paramref name="failWith"/>), fail a set number of times before
-    /// succeeding, or throw a cancellation, like an HttpClient timeout.
-    /// </summary>
-    private sealed class RecordingHandler(
+    private sealed record DeliveryJob(string Type, string Queue, string Status, string? LastError);
+
+    /// <summary>A test consumer; it can write a marker row in the delivery's transaction and fail a set number of times.</summary>
+    private sealed class RecordingConsumer(
         string eventType,
-        string? failWith = null,
-        int failuresBeforeSuccess = 0,
-        bool throwCancellation = false,
-        Action? onHandle = null,
-        string consumerSuffix = "") : IIntegrationEventHandler
+        string role,
+        string queue = Jobs.DefaultQueue,
+        bool writeMarker = false,
+        int failuresBeforeSuccess = 0) : IEventConsumer
     {
-        private readonly TaskCompletionSource _firstEventReceived = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int _remainingFailures = failuresBeforeSuccess;
 
-        public List<Guid> ReceivedEventIds { get; } = [];
+        public List<IntegrationEvent> Received { get; } = [];
         public int CallCount { get; private set; }
-        public string ConsumerName => $"recorder-{eventType}{consumerSuffix}";
-        public string EventType => eventType;
+        public string ConsumerName { get; } = $"{role}-{eventType}";
+        public string MarkerName => $"marker-{ConsumerName}";
+        public IReadOnlySet<string> EventTypes { get; } = new HashSet<string> { eventType };
+        public string Queue => queue;
 
-        public Task HandleAsync(IntegrationEvent evt, CancellationToken ct)
+        public async Task HandleAsync(EventDelivery delivery, CancellationToken ct)
         {
             CallCount++;
-            onHandle?.Invoke();
-            if (throwCancellation)
-                throw new TaskCanceledException("simulated timeout or shutdown");
-            if (failWith is not null)
-                throw new InvalidOperationException(failWith);
+            if (writeMarker)
+                await delivery.Connection.ExecuteAsync(
+                    "INSERT INTO platform.inbox_consumptions (consumer, event_id) VALUES (@MarkerName, @eventId)",
+                    new { MarkerName, eventId = delivery.Event.Id }, delivery.Transaction);
             if (_remainingFailures > 0)
             {
                 _remainingFailures--;
                 throw new InvalidOperationException("transient failure");
             }
-
-            ReceivedEventIds.Add(evt.Id);
-            _firstEventReceived.TrySetResult();
-            return Task.CompletedTask;
+            Received.Add(delivery.Event);
         }
-
-        public Task WaitForFirstEventAsync(TimeSpan timeout) => _firstEventReceived.Task.WaitAsync(timeout);
     }
 
     /// <summary>Signals once the dispatcher has logged the given number of errors (failed cycles).</summary>

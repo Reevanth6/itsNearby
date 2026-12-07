@@ -195,7 +195,7 @@ public sealed class JobRunnerTests(PostgresFixture database)
         await using var unreachable = NpgsqlDataSource.Create(
             "Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=1");
         var logger = new ErrorCountingLogger(errorsToWaitFor: 2);
-        var runner = new JobRunner(unreachable, [], _clock, new UuidV7Generator(), logger);
+        var runner = new JobRunner(Jobs.DefaultQueue, unreachable, [], _clock, new UuidV7Generator(), logger);
 
         await runner.StartAsync(CancellationToken.None);
         await logger.WaitAsync(TimeSpan.FromSeconds(30));
@@ -219,8 +219,25 @@ public sealed class JobRunnerTests(PostgresFixture database)
             "SELECT count(*) FROM platform.jobs WHERE type = @type", new { type }));
     }
 
-    private JobRunner CreateRunner(params IJobHandler[] handlers) =>
-        new(database.DataSource, handlers, _clock, new UuidV7Generator(), NullLogger<JobRunner>.Instance);
+    [Fact]
+    public async Task A_runner_leases_only_jobs_on_its_own_queue()
+    {
+        // ARC-04.7: each queue has its own runners.
+        var handler = new TestHandler();
+        var jobId = await EnqueueAsync(handler.JobType, queue: "test-other");
+
+        await DrainAsync(handler);
+        var statusLeftByDefaultRunner = (await ReadJobAsync(jobId)).Status;
+        var otherRunner = CreateRunner("test-other", handler);
+        while (await otherRunner.RunNextAsync(Handlers(handler), CancellationToken.None)) { }
+
+        Assert.Equal(("QUEUED", "SUCCEEDED"), (statusLeftByDefaultRunner, (await ReadJobAsync(jobId)).Status));
+    }
+
+    private JobRunner CreateRunner(params IJobHandler[] handlers) => CreateRunner(Jobs.DefaultQueue, handlers);
+
+    private JobRunner CreateRunner(string queue, params IJobHandler[] handlers) =>
+        new(queue, database.DataSource, handlers, _clock, new UuidV7Generator(), NullLogger<JobRunner>.Instance);
 
     private static Dictionary<string, IJobHandler> Handlers(params IJobHandler[] handlers) =>
         handlers.ToDictionary(handler => handler.JobType);
@@ -232,12 +249,13 @@ public sealed class JobRunnerTests(PostgresFixture database)
         while (await runner.RunNextAsync(Handlers(handlers), CancellationToken.None)) { }
     }
 
-    private async Task<Guid> EnqueueAsync(string type, DateTimeOffset? runAt = null, string? dedupKey = null)
+    private async Task<Guid> EnqueueAsync(string type, DateTimeOffset? runAt = null, string? dedupKey = null,
+        string queue = Jobs.DefaultQueue)
     {
         await using var connection = await database.DataSource.OpenConnectionAsync();
         await using var transaction = await connection.BeginTransactionAsync();
         await new JobScheduler(new UuidV7Generator(), _clock).EnqueueAsync(connection, transaction,
-            new NewJob(type, new { note = "test" }, runAt, dedupKey), CancellationToken.None);
+            new NewJob(type, new { note = "test" }, runAt, dedupKey, Queue: queue), CancellationToken.None);
         await transaction.CommitAsync();
         return await connection.ExecuteScalarAsync<Guid>(
             "SELECT id FROM platform.jobs WHERE type = @type ORDER BY created_at DESC LIMIT 1", new { type });

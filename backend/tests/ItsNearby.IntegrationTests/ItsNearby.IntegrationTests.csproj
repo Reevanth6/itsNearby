@@ -8,4 +8,9 @@
     <ProjectReference Include="..\..\src\Host.Api\ItsNearby.Api.csproj" Aliases="api" />
     <ProjectReference Include="..\..\src\Host.Worker\ItsNearby.Worker.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- JobQueuesTests checks the worker's shipped settings pass its own start-up checks. -->
+    <None Include="..\..\src\Host.Worker\appsettings.json" Link="worker-appsettings.json"
+          CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
