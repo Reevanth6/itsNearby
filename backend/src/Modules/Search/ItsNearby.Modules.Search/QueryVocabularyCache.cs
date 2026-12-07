@@ -17,8 +17,8 @@ namespace ItsNearby.Modules.Search;
 /// startup an older vocabulary serves until the newer one is ready, even if the newer one fails. A published
 /// vocabulary is never removed, so an older one finishing late never replaces a newer one that is ready. A failed
 /// preparation is logged and not retried until the taxonomy reloads: preparing is pure computation, so it would fail
-/// again. Replicas prepare their own and may disagree for up to
-/// <c>Taxonomy:CacheSeconds</c> after a taxonomy edit, as category search does (CS-46).
+/// again. Replicas prepare their own and may disagree for up to <c>Taxonomy:CacheSeconds</c> after a taxonomy edit,
+/// as category search does (CS-46).
 /// </remarks>
 public sealed class QueryVocabularyCache(
     ISearchVocabularySource vocabularySource, ILogger<QueryVocabularyCache> logger)
