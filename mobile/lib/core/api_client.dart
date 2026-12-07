@@ -58,13 +58,15 @@ bool _isTransient(Object error) {
 }
 
 final dioProvider = Provider<Dio>((ref) {
-  return Dio(
+  final dio = Dio(
     BaseOptions(
       baseUrl: apiBaseUrl,
       connectTimeout: _connectTimeout,
       receiveTimeout: _receiveTimeout,
     ),
   );
+  ref.onDispose(dio.close);
+  return dio;
 });
 
 /// A category as listed by API-20.6, named in the requested language.

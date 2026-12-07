@@ -3,6 +3,7 @@ import type { Locale } from "@/lib/i18n";
 import {
   isApproximateArea,
   isLocality,
+  isOptionalText,
   type ApproximateArea,
   type Locality,
   type Point,
@@ -44,13 +45,29 @@ export async function searchLocalities(
   return items;
 }
 
-/** API-20.8 for a fix already rounded to 3 decimal places (LOC-01.4). */
-export function reverseGeocode(point: Point, locale: Locale): Promise<ReverseGeocode> {
-  return getJson<ReverseGeocode>("/v1/geocode/reverse", {
+/**
+ * API-20.8 for a fix already rounded to 3 decimal places (LOC-01.4). Any other shape throws, so the
+ * region is unknown rather than a choice storage would later drop (CS-17).
+ */
+export async function reverseGeocode(point: Point, locale: Locale): Promise<ReverseGeocode> {
+  const answer = await getJson<unknown>("/v1/geocode/reverse", {
     lat: String(point.lat),
     lon: String(point.lon),
     lang: locale,
   });
+  if (!isReverseGeocode(answer))
+    throw new Error("/v1/geocode/reverse answered an unexpected shape");
+  const { localityId, localityName, isInServiceRegion } = answer;
+  return { localityId, localityName, isInServiceRegion };
+}
+
+function isReverseGeocode(value: unknown): value is ReverseGeocode {
+  const answer = value as Record<string, unknown> | null;
+  return (
+    isOptionalText(answer?.localityId) &&
+    isOptionalText(answer.localityName) &&
+    typeof answer.isInServiceRegion === "boolean"
+  );
 }
 
 /**

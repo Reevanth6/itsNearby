@@ -55,8 +55,10 @@ describe("location API from the browser (ST-024)", () => {
 
   it.each([
     ["no items", {}],
+    ["JSON null", null],
     ["items that aren't a list", { items: koramangala }],
     ["a locality with no name", { items: [koramangala, { ...koramangala, name: undefined }] }],
+    ["an area that isn't text", { items: [{ ...koramangala, area: 7 }] }],
   ])(
     "fails a locality search answered with %s, so the picker says so (CS-17)",
     async (_, answer) => {
@@ -84,6 +86,25 @@ describe("location API from the browser (ST-024)", () => {
 
     expect(requested().init.credentials).toBeUndefined();
   });
+
+  it.each([
+    ["no region", { localityId: null, localityName: null }],
+    [
+      "a locality id that isn't text",
+      { localityId: 7, localityName: null, isInServiceRegion: true },
+    ],
+    ["no locality name", { localityId: null, isInServiceRegion: false }],
+    ["JSON null", null],
+  ])(
+    "fails a reverse geocode answered with %s, so the region is unknown (CS-17)",
+    async (_, answer) => {
+      fetchMock.mockResolvedValue(json(200, answer));
+
+      await expect(reverseGeocode({ lat: 12.935, lon: 77.625 }, "en")).rejects.toThrow(
+        "/v1/geocode/reverse answered an unexpected shape",
+      );
+    },
+  );
 
   it("asks which locality a rounded fix is in, timing out a stalled answer (API-20.8)", async () => {
     vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "https://api.example.test");

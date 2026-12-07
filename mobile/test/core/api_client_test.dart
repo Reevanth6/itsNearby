@@ -112,9 +112,14 @@ void main() {
     final container = ProviderContainer();
     addTearDown(container.dispose);
 
-    // Only what Dio adds itself. An auth interceptor must skip /v1/geocode/*.
-    final interceptorTypes = container.read(dioProvider).interceptors.map((it) => it.runtimeType);
-    expect(interceptorTypes, Dio().interceptors.map((it) => it.runtimeType));
+    final client = container.read(dioProvider);
+    final plainClient = Dio();
+    addTearDown(plainClient.close);
+
+    // Only what Dio adds itself. An auth interceptor or default header must skip /v1/geocode/*.
+    expect(client.options.headers, plainClient.options.headers);
+    final interceptorTypes = client.interceptors.map((it) => it.runtimeType);
+    expect(interceptorTypes, plainClient.interceptors.map((it) => it.runtimeType));
   });
 
   CategoryQuery roots(String languageCode) =>

@@ -363,7 +363,7 @@ function isNamed(value: unknown): value is string {
   return typeof value === "string" && value.trim() !== "";
 }
 
-function isOptionalText(value: unknown): value is string | null {
+export function isOptionalText(value: unknown): value is string | null {
   return value === null || typeof value === "string";
 }
 
