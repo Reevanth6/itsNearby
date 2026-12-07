@@ -28,7 +28,7 @@ Ship working, tested, traceable features across **backend, web, Android and iOS*
 | Area | Path | Notes |
 |---|---|---|
 | API host | `backend/src/Host.Api` | Pipeline order per `ReqSec/03 §1.4`; modules wired in `ModuleCatalog.cs` |
-| Worker | `backend/src/Host.Worker` | Outbox dispatcher; register `IIntegrationEventHandler`s here |
+| Worker | `backend/src/Host.Worker` | Outbox dispatcher and job runners; register event consumers here with `AddEventConsumer<T>()` (`IEventConsumer`, one delivery job per consumer, ARC-04.5) |
 | Building blocks | `backend/src/BuildingBlocks/*` | SharedKernel, Contracts, Infrastructure, Adapters (+ `Fakes/`) |
 | Modules | `backend/src/Modules/<Name>/ItsNearby.Modules.<Name>[.Contracts]` | One schema per module |
 | Migrations | `infra/db/migrations/NNNN_name.sql` | Forward-only, additive |

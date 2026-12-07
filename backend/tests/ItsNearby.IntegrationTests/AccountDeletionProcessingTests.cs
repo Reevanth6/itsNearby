@@ -251,8 +251,8 @@ public sealed class AccountDeletionProcessingTests(PostgresFixture database)
     private async Task RunJobsAsync(AuthTestHost host)
     {
         await using var handlers = new IdentityJobs(host);
-        var runner = new JobRunner(database.DataSource, handlers.ByType.Values, host.Clock, new UuidV7Generator(),
-            NullLogger<JobRunner>.Instance);
+        var runner = new JobRunner(Jobs.DefaultQueue, database.DataSource, handlers.ByType.Values, host.Clock,
+            new UuidV7Generator(), NullLogger<JobRunner>.Instance);
         while (await runner.RunNextAsync(handlers.ByType, CancellationToken.None)) { }
     }
 

@@ -2,6 +2,29 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-018 ST-030 builds the search table and its indexing pipeline; branch and offer documents come with their stories   (2026-12-07)
+Status: APPROVED (by owner)
+Question: ST-030 (the `search_documents` projection kept current from outbox events) is next in the backlog, but
+nothing writes businesses, branches or offers yet: ST-050/051 and ST-060 come later. What does ST-030 build?
+Options: A. the table and the pipeline now, branch and offer documents with ST-051 and ST-060 (recommended);
+B. move ST-050, ST-051 and ST-060 before the search epic; C. minimal branch and offer tables inside ST-030.
+Decision: **A.**
+1. ST-030 builds `search.search_documents` and `search.search_index_state` (03 §3.13 with the 07 §3.8 delta;
+   `region_code` kept, not partitioned until a second region, DEC-017), the per-consumer job fan-out ARC-04.5 asks
+   for, the `search-index` queue (ARC-04.7), and the search indexer: ordered, idempotent upserts (07 SD-7), the
+   reindex of documents whose categories changed (`TaxonomyChanged`), and a rebuild job. It is tested with a
+   test-only document source.
+2. ST-051 (branches) and ST-060 (offers) each publish their events (`BranchUpdated`, `OfferingChanged`) and add the
+   document source the indexer reads for them.
+3. Search (ST-031, ST-032) and the perf dataset (ST-034) work against seeded documents until then.
+4. Implementation note (architect, ST-030 review): a failing consumer's state lives in its delivery job
+   (`platform.jobs`, `job_attempts`, `dead_letters` with source `JOB`), not in `inbox_consumptions.status = 'FAILED'`
+   and the outbox row's `attempts`/`available_at` as ARC-04.5 words it. The inbox row rolls back with a failed
+   attempt: a FAILED row would make the retry's `ON CONFLICT DO NOTHING` skip the consumer (the ST-001 bug). Don't
+   change it back; ReqSec/03 ARC-04.5 to be reworded (ST-086).
+Rationale / citations: owner decision, 2026-12-07. 07 SD-1..7, ARC-04, ADR-05, DEC-017.
+Affects: backlog notes on ST-030, ST-051, ST-060 and ST-086.
+
 ## DEC-017 Data placement as the product grows: one database partitioned by search region, never a database per district or state   (2026-12-07)
 Status: APPROVED (architect; the owner delegated the call on 2026-12-07)
 Question: Owner: store data district-wise so the database doesn't grow big, possibly with several databases by

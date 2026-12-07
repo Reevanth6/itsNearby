@@ -75,20 +75,6 @@ public sealed class JobRunnerTests(PostgresFixture database)
     }
 
     [Fact]
-    public async Task A_runner_leaves_jobs_in_queues_it_does_not_serve()
-    {
-        // ARC-04.7: today the runner serves only the default queue; a job in another queue waits for its own runner.
-        var handler = new TestHandler();
-        var jobId = await EnqueueAsync(handler.JobType);
-        await ExecuteAsync("UPDATE platform.jobs SET queue = 'media' WHERE id = @jobId", new { jobId });
-
-        await DrainAsync(handler);
-
-        Assert.Equal(("QUEUED", 0), Summary(await ReadJobAsync(jobId)));
-        Assert.Equal(0, handler.CallCount);
-    }
-
-    [Fact]
     public async Task A_job_reclaimed_after_its_last_attempt_is_dead_and_not_run_again()
     {
         // A job that crashed its worker (or outran the lease) on its last attempt must not be reclaimed forever.
@@ -195,7 +181,7 @@ public sealed class JobRunnerTests(PostgresFixture database)
         await using var unreachable = NpgsqlDataSource.Create(
             "Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=1");
         var logger = new ErrorCountingLogger(errorsToWaitFor: 2);
-        var runner = new JobRunner(unreachable, [], _clock, new UuidV7Generator(), logger);
+        var runner = new JobRunner(Jobs.DefaultQueue, unreachable, [], _clock, new UuidV7Generator(), logger);
 
         await runner.StartAsync(CancellationToken.None);
         await logger.WaitAsync(TimeSpan.FromSeconds(30));
@@ -219,8 +205,86 @@ public sealed class JobRunnerTests(PostgresFixture database)
             "SELECT count(*) FROM platform.jobs WHERE type = @type", new { type }));
     }
 
-    private JobRunner CreateRunner(params IJobHandler[] handlers) =>
-        new(database.DataSource, handlers, _clock, new UuidV7Generator(), NullLogger<JobRunner>.Instance);
+    [Fact]
+    public async Task A_runner_leases_only_jobs_on_its_own_queue()
+    {
+        // ARC-04.7: each queue has its own runners.
+        var handler = new TestHandler();
+        var jobId = await EnqueueAsync(handler.JobType, queue: "test-other");
+
+        await DrainAsync(handler);
+        var statusLeftByDefaultRunner = (await ReadJobAsync(jobId)).Status;
+        var otherRunner = CreateRunner("test-other", handler);
+        while (await otherRunner.RunNextAsync(Handlers(handler), CancellationToken.None)) { }
+
+        Assert.Equal(("QUEUED", "SUCCEEDED"), (statusLeftByDefaultRunner, (await ReadJobAsync(jobId)).Status));
+    }
+
+    [Fact]
+    public async Task A_job_locked_by_another_runner_mid_lease_is_skipped_not_waited_for()
+    {
+        // ARC-04.6, CS-46/48: the lease takes the row with FOR UPDATE SKIP LOCKED, so two runners never lease one
+        // job. Another connection holds the first job's row lock, as a runner part-way through leasing it would.
+        var handler = new TestHandler();
+        var lockedJobId = await EnqueueAsync(handler.JobType, runAt: _clock.UtcNow.AddSeconds(-2));
+        var freeJobId = await EnqueueAsync(handler.JobType, runAt: _clock.UtcNow.AddSeconds(-1));
+        await using var otherRunner = await database.DataSource.OpenConnectionAsync();
+        await using var otherLease = await otherRunner.BeginTransactionAsync();
+        await otherRunner.ExecuteAsync("SELECT id FROM platform.jobs WHERE id = @lockedJobId FOR UPDATE",
+            new { lockedJobId }, otherLease);
+
+        var runner = CreateRunner(handler);
+        // Bounded: without SKIP LOCKED the lease would wait on the lock instead.
+        var hasRun = await runner.RunNextAsync(Handlers(handler), CancellationToken.None)
+            .WaitAsync(TimeSpan.FromSeconds(20));
+        var hasRunAgain = await runner.RunNextAsync(Handlers(handler), CancellationToken.None);
+        await otherLease.RollbackAsync();
+
+        Assert.Equal((true, false), (hasRun, hasRunAgain));
+        Assert.Equal(("QUEUED", 0), Summary(await ReadJobAsync(lockedJobId)));
+        Assert.Equal(("SUCCEEDED", 1), Summary(await ReadJobAsync(freeJobId)));
+    }
+
+    [Fact]
+    public async Task A_job_leased_by_one_runner_is_not_leased_by_another()
+    {
+        // ARC-04.7 concurrency, CS-48: the first runner holds its job at a gate while the second leases.
+        using var firstJobHeld = new SemaphoreSlim(0);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        var handler = new TestHandler(onHandle: async () =>
+        {
+            if (Interlocked.Increment(ref calls) != 1) return;
+            firstJobHeld.Release();
+            await release.Task;
+        });
+        var firstJobId = await EnqueueAsync(handler.JobType, runAt: _clock.UtcNow.AddSeconds(-2));
+        var secondJobId = await EnqueueAsync(handler.JobType, runAt: _clock.UtcNow.AddSeconds(-1));
+
+        var firstRun = CreateRunner(handler).RunNextAsync(Handlers(handler), CancellationToken.None);
+        bool hasSecondRun, hasThirdRun;
+        try
+        {
+            Assert.True(await firstJobHeld.WaitAsync(TimeSpan.FromSeconds(20)));
+            var secondRunner = CreateRunner(handler);
+            hasSecondRun = await secondRunner.RunNextAsync(Handlers(handler), CancellationToken.None);
+            hasThirdRun = await secondRunner.RunNextAsync(Handlers(handler), CancellationToken.None);
+        }
+        finally
+        {
+            release.TrySetResult();
+            await firstRun;
+        }
+
+        Assert.Equal((true, false, 2), (hasSecondRun, hasThirdRun, calls));
+        Assert.Equal(("SUCCEEDED", 1), Summary(await ReadJobAsync(firstJobId)));
+        Assert.Equal(("SUCCEEDED", 1), Summary(await ReadJobAsync(secondJobId)));
+    }
+
+    private JobRunner CreateRunner(params IJobHandler[] handlers) => CreateRunner(Jobs.DefaultQueue, handlers);
+
+    private JobRunner CreateRunner(string queue, params IJobHandler[] handlers) =>
+        new(queue, database.DataSource, handlers, _clock, new UuidV7Generator(), NullLogger<JobRunner>.Instance);
 
     private static Dictionary<string, IJobHandler> Handlers(params IJobHandler[] handlers) =>
         handlers.ToDictionary(handler => handler.JobType);
@@ -232,12 +296,13 @@ public sealed class JobRunnerTests(PostgresFixture database)
         while (await runner.RunNextAsync(Handlers(handlers), CancellationToken.None)) { }
     }
 
-    private async Task<Guid> EnqueueAsync(string type, DateTimeOffset? runAt = null, string? dedupKey = null)
+    private async Task<Guid> EnqueueAsync(string type, DateTimeOffset? runAt = null, string? dedupKey = null,
+        string queue = Jobs.DefaultQueue)
     {
         await using var connection = await database.DataSource.OpenConnectionAsync();
         await using var transaction = await connection.BeginTransactionAsync();
         await new JobScheduler(new UuidV7Generator(), _clock).EnqueueAsync(connection, transaction,
-            new NewJob(type, new { note = "test" }, runAt, dedupKey), CancellationToken.None);
+            new NewJob(type, new { note = "test" }, runAt, dedupKey, Queue: queue), CancellationToken.None);
         await transaction.CommitAsync();
         return await connection.ExecuteScalarAsync<Guid>(
             "SELECT id FROM platform.jobs WHERE type = @type ORDER BY created_at DESC LIMIT 1", new { type });

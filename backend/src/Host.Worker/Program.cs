@@ -1,5 +1,6 @@
 using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Identity;
+using ItsNearby.Modules.Search;
 using ItsNearby.SharedKernel;
 using ItsNearby.Worker;
 
@@ -12,10 +13,11 @@ builder.Services.AddSingleton<IIdGenerator, UuidV7Generator>();
 builder.Services.AddSingleton<IClock, SystemClock>();
 builder.Services.AddSingleton<JobScheduler>();
 
-// TODO(R0, ST-030): register module event handlers (IIntegrationEventHandler) here, starting with the search indexer.
-// Before the first handler, add per-consumer job fan-out (ARC-04.5) so one slow consumer cannot hold the batch.
-
+// ARC-04.5: each module's event consumers (IEventConsumer) are registered here with AddEventConsumer; the dispatcher
+// queues one delivery job per consumer and event.
 builder.Services.AddHostedService<OutboxDispatcher>();
+// ST-030: the search indexer and its category reindex and rebuild jobs, on the search-index queue (DEC-018).
+SearchModule.RegisterIndexing(builder.Services, builder.Configuration);
 
 // ARC-04.6 jobs. Identity carries out deletion and export requests (ST-015, DEC-008) and purges its security records.
 IdentityModule.RegisterJobs(builder.Services, builder.Configuration);
@@ -23,7 +25,8 @@ IdentityModule.RegisterJobs(builder.Services, builder.Configuration);
 PlatformJobs.Register(builder.Services, builder.Configuration);
 // DEC-013: the daily check for the month's IP database, when the API uses DB-IP (LOC-01.7).
 IpDatabaseRefreshJob.Register(builder.Services, builder.Configuration);
-builder.Services.AddHostedService<JobRunner>();
+// ARC-04.7: one job runner per unit of each queue's concurrency (Jobs:Queues).
+JobQueues.Read(builder.Configuration).AddRunners(builder.Services);
 builder.Services.AddHostedService<RecurringJobScheduler>();
 
 builder.Build().Run();

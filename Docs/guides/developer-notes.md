@@ -88,7 +88,7 @@ start a task; update it before you finish one.
   columns one-dimensional. A local database that ran 0013 from commit `4bafc76` keeps the old, unnamed checks.
   Recreate it as above.
 
-**`/health/ready` counts applied migrations** (16 since 0016, ST-021).
+**`/health/ready` counts applied migrations** (17 since 0017, ST-030).
 A lower number means the API didn't apply the newest files; check that it found the `migrations` folder
 (`Database:MigrationsPath`).
 
@@ -114,11 +114,25 @@ A lower number means the API didn't apply the newest files; check that it found 
 - The touch trigger on `taxonomy.localities` is created last, so every seeded row is at `version` 1; a later
   migration that updates localities bumps their versions (correct, but expect it in tests).
 
+**Migration 0017 creates the search read model** (ST-030, DEC-018)
+- `search.search_documents` (03 §3.13 and the 07 §3.8 delta in one `CREATE TABLE`, `fillfactor` 90, not
+  partitioned: DEC-017), `search.search_index_state`, the function `search.normalize_search_text` and Taxonomy's
+  view `taxonomy.v_public_category_terms`. While the branch is unmerged it may still change; recreate a local
+  database that ran an earlier 0017 (as above). Once it merges it is frozen like the others.
+- Beyond 03 (for ST-086 to write into 03 §3.13/§3.15): named CHECKs on the enum columns,
+  `ck_sd_service_area_has_no_point` (LOC-05.1: a SERVICE_AREA_ONLY document never has a point), the normaliser
+  function and the view.
+- `ix_sd_categories` is not partial: a category reindex also finds unsearchable documents. No index on `branch_id`
+  or `business_id` yet: ST-051 (a branch's update rewrites its offers' documents) and the stories that consume
+  `ReviewPublished`, `ProviderVerified` and `BusinessManagementChanged` add them with their queries.
+
 ## 3. Testing and coverage
 
 **Run what CI runs**
 - Full gate, the same as CI: `powershell -NoProfile -ExecutionPolicy Bypass -File backend/scripts/coverage.ps1`.
-  It needs Docker running, takes about 3 minutes, builds in Release, and fails below 100 % line or branch coverage.
+  It needs Docker running, takes about 3 minutes, builds and tests **Release**, and fails below 100 % line or branch
+  coverage. `-NoBuild` after a plain `dotnet build` (Debug) silently tests the last Release build, old code and all
+  (the test counts don't change); to reuse a Debug build pass `-Configuration Debug -NoBuild` (ST-030).
   Report: `backend/artifacts/coverage/report/index.html`.
 - Fast loop for one area: `dotnet test backend/tests/ItsNearby.UnitTests --filter "FullyQualifiedName~Taxonomy"`
   (the same filter works for `ItsNearby.IntegrationTests`).
@@ -230,12 +244,101 @@ A lower number means the API didn't apply the newest files; check that it found 
   outcome that needs them may never happen. ST-021's file-swap test failed on PR #25's second CI run this way. To
   check a race test, make the threads start one after another (`Task.Delay(300 + index * 300)`) and see it still
   passes.
+- To prove a database race really happened, wait until one connection blocks on the other's lock:
+  `DatabaseLocks.WaitUntilBlockedByAsync` (polls `pg_blocking_pids`), not a fixed delay. `SearchIndexRaceTests` and
+  `OutboxDispatcherTests` use it.
 - Let a failed racing thread end the test's waits with its own exception, and stop the racing threads in a
   `finally` before disposing what they use, bounded and without throwing, so cleanup can't replace that exception
   (`IpGeolocationTests`' `WaitForCityAsync` and `StopLookupsAsync`). A wait that only times out hides the defect
   the test is there to catch.
 
 ## 4. Runtime behaviour that surprises people
+
+**An outbox event reaches its consumers through jobs, one per consumer** (ST-030, ARC-04.5)
+- The dispatcher doesn't call consumers. For each consumer of an event's type it queues a job
+  (`event.<consumer name>`, payload `{eventId}`) on the consumer's queue, and marks the event published in the same
+  transaction. The job runner delivers it: inbox row, then the consumer, in the job's transaction.
+- So retries, backoff and dead letters for a failing consumer are in `platform.jobs`, `job_attempts` and
+  `dead_letters` (source `JOB`), not on the outbox row: `outbox_events.attempts` and `last_error` stay 0 and null.
+  A dead delivery is replayed by requeueing its job (ARC-04.9); the inbox makes that safe.
+- A consumer's queue must be in `Jobs:Queues` (worker `appsettings.json`), or the worker refuses to start. Each queue
+  runs as many jobs at once as its number: `default` is 1 today (ARC-04.7 suggests 8; raise it when jobs need it).
+- Write a consumer with `IEventConsumer` and register it in the worker with `services.AddEventConsumer<T>()`. Its
+  database writes go through `EventDelivery.Connection` and `Transaction`, never a connection of its own, or they
+  stop being atomic with the inbox row (ARC-04.4).
+- Rolling deploys: a dispatcher in an older worker doesn't know a newly added consumer, so events it dispatches
+  during the rollout never reach that consumer. A new consumer that must see every event (the search indexer) needs
+  a catch-up after the rollout (its rebuild job).
+- `inbox_consumptions.status` is always `DONE`: a failed delivery rolls its inbox row back (DEC-018 §4).
+- Each runner holds up to one pooled connection and polls once a second when idle. Before raising queue concurrency
+  (ARC-04.7's values add up to about 34 per worker replica), size the Npgsql pool and the managed Postgres plan
+  (devops). LISTEN/NOTIFY (ARC-04.3) or one poller per queue would cut the idle polling.
+- A delivery job carries only the event id: any outbox purge (ADR-02's monthly partitions included) must keep the
+  events that queued or dead-lettered deliveries still point to, or a replay fails with "no longer stored". The
+  replay tool (ARC-04.9) should fill `dead_letters.consumer` from the job type; it is null today.
+- Renaming a consumer or moving it to another queue strands its queued deliveries under the old job type or queue:
+  move them in a migration, or keep the old ones running for a release. Moving a queue to its own worker deployment
+  will trip the start-up check that the dispatcher's worker runs every consumer's queue; revisit it then.
+- Every consumer of every event adds a job row and an attempt row: at offer-update volume watch `platform.jobs`
+  bloat, autovacuum and the hourly retention delete. The dispatcher inserts one job per round trip; batch it
+  (`INSERT … SELECT unnest(…)`) when consumers multiply.
+- Review nit not taken (ST-030): `JobRunner` takes 6 constructor parameters and `OutboxDispatcher` 5 (CS-13 says 4);
+  both are built by DI or by `JobQueues`, and grouping them would only add a holder type.
+- Review nit not taken (ST-030): three identical `new JsonSerializerOptions(JsonSerializerDefaults.Web)` instances
+  (`Jobs.cs`, `Database.cs`, `SearchIndexer.cs`). When a fourth appears, share one instance from Contracts (CS-15).
+
+**The search indexer** (ST-030, 07 SD-1..7, DEC-018)
+- The consumer `search-indexer` runs on the `search-index` queue (4 runners per worker). For an event, every
+  document source that lists the event's type names the documents it changes (of any kind); the writer rewrites
+  them from their sources in the delivery's transaction. No source is registered yet: ST-051 and ST-060 add theirs
+  in `SearchModule.RegisterIndexing`, reading their modules' `v_public_*` views (the architecture test refuses any
+  other cross-module SQL).
+- Lock, then read: the writer locks each document's `search_index_state` row in key order and only then asks the
+  source, so two writers of one document take turns and the later one reads the later state (READ COMMITTED gives
+  each statement a fresh snapshot). A source must read through the `IndexingTransaction`'s connection and must not
+  cache facts, or the order breaks.
+- One event may change at most `Search:Indexing:MaxDocumentsPerEvent` (200) documents, across all sources; above
+  that its delivery fails and is retried until it is dead. The delivery holds every document's lock until it
+  commits, so a large fan-out would block other writers and could outlive the 5-minute job lease. A source whose
+  events can change more (a business with many offers, ST-051/ST-060) returns none for that event and queues
+  batched jobs instead, as `CategoryReindexJob` does. No such job exists for a branch or business yet: ST-051
+  designs one (paging by `id`, one transaction per batch) before its source lands.
+- An event over the cap, or a `TaxonomyChanged` naming no categories, fails the same way on every attempt: its
+  delivery job retries with backoff until DEAD and its documents stay stale until a rebuild. Today a dead
+  `event.search-indexer` job in `platform.jobs` is the only sign. Later: a non-retryable failure kind in the job
+  runner, and an alert on dead jobs in the `search-index` queue with the indexing metrics (05 §7).
+- A source returns only the ids asked for (anything else fails the delivery), and a document it leaves out is
+  deleted. So a source bug that returns nothing deletes documents; once fixed, a rebuild writes them back.
+- `source_version` must grow with every change to the source data: an older version is never written over a newer
+  one, the same version is rewritten (`doc_version` + 1).
+- `TaxonomyChanged` (EVT-14) queues `search.reindex-categories` jobs, `Search:Indexing:BatchSize` (200) documents
+  each. There is no endpoint or tool for the rebuild (`search.rebuild`, ReindexAll) yet; start it per kind with:
+  ```sql
+  INSERT INTO platform.jobs (id, queue, type, payload, run_at)
+  VALUES (gen_random_uuid(), 'search-index', 'search.rebuild',
+          '{"docKind":"OFFER","afterId":"00000000-0000-0000-0000-000000000000"}', now());
+  ```
+  The worker logs "Search rebuild of OFFER documents finished". Run it once a rollout that adds a source has
+  finished (see the rolling-deploy point above).
+- The rebuild pages by id, so it doesn't insert in geohash order as 07 SD-7 suggests (rows near each other on the
+  same pages). If the perf runs show it matters, `CLUSTER` on a geohash index in a maintenance window.
+- Text: `tsv` and `trigram_text` are built from `search.normalize_search_text` (NFKC, zero-width joiners removed,
+  lower case, single spaces), then `itsnearby_simple` (unaccent). Query understanding (ST-031) must prepare query
+  text the same way. A model number such as "HS-1200" becomes the words `hs` and `-1200` in `tsv`; the exact-model
+  path is `identity_key` and `trigram_text` (search-relevance, ST-031/032).
+- A document's B-weight text is the names and aliases of its own categories, active ones only; parent categories
+  are not added (search-relevance decides with ST-031, which may expand a query to sub-categories instead).
+- Every write also updates the document's `search_index_state` row: two row versions per document write. Watch
+  bloat and autovacuum at offer-update volume.
+- Privacy (LOC-05.1): for a service-area provider, `geohash7` is the coverage centre and `coverage` the polygon.
+  For a radius area both sit near the private base. Never return either in a public response; the service-area
+  source (ST-051) must generalise the radius area before it reaches the index (security-privacy reviews it).
+- Accepted race: a document written while a category reindex runs may have read the old category terms after the
+  reindex passed it, and keeps its old B-weight text until its next change or a rebuild.
+- `search_index_state` rows of documents that are deleted for good are never removed; ST-060 (offers) decides their
+  retention with the offer purge.
+- When DEC-017's region partitioning comes, the primary key becomes `(region_code, id)`, and the upsert's
+  `ON CONFLICT (id)` and the version guard must change with it.
 
 **The taxonomy is cached for up to about 10 minutes** (ST-020, DEC-010)
 - The API serves categories and clusters from an in-memory snapshot, reloaded after `Taxonomy:CacheSeconds`
@@ -393,7 +496,20 @@ A lower number means the API didn't apply the newest files; check that it found 
 
 Remove a story's section once its items are done.
 
-### ST-024 location chip and picker (branch st-024-location-picker, PR #27; web and Android built, awaiting merge)
+### ST-030 search documents and indexing (branch st-030-search-documents, not merged)
+
+- Not built yet, by decision: `search_text_translit` (ST-031 writes it), `search.query_interpretations` (ST-031/032),
+  `SearchIndexUpdated` (EVT-29: its only consumer is ops metrics, and there is no metrics pipeline yet), indexing
+  metrics and index-lag alerts (05 §7, with observability), a rebuild endpoint (admin, later).
+- `SearchIndexJobsTests.A_rebuild_rewrites_every_document_of_a_kind_and_deletes_those_its_source_lacks` empties
+  the search tables first: no test may rely on search documents another test wrote. The search tests share
+  `SearchIndexingTestBase` and the in-memory `TestDocumentSource`.
+- The category reindex query (`category_ids && @categoryIds AND id > @afterId ORDER BY id`) uses `ix_sd_categories`
+  or the primary key, whichever the planner picks; check its plan on the perf dataset (ST-034).
+- `TaxonomyChangedPayload` is defined in Taxonomy's contracts, but nothing publishes `TaxonomyChanged` until the
+  admin taxonomy console (API-90.10).
+
+### ST-024 location chip and picker (PR #27, merged 2026-12-07; in test)
 
 - Web storage: `localStorage` `itsnearby.location` (`{version: 1, lastUsed, savedPlaces}`; anything else is dropped
   and rewritten at the next choice) and `sessionStorage` `itsnearby.location.chosenAt` (this visit's choice, per

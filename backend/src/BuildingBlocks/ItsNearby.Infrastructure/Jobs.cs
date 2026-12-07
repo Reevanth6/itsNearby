@@ -28,17 +28,15 @@ public interface IJobHandler
 
 /// <summary>
 /// A job to enqueue. RunAt defaults to now. A DedupKey keeps at most one active (queued or running) job per key
-/// (ux_jobs_dedup_active). Every job goes to the default queue, the only one a runner serves today; a queue
-/// parameter arrives with the second queue (ARC-04.7), so no job can be stranded in a queue nobody leases.
+/// (ux_jobs_dedup_active). The queue (ARC-04.7) must be one the worker runs (Jobs:Queues), or nothing leases the job:
+/// event deliveries are checked at worker start, other jobs use the default queue.
 /// </summary>
 public sealed record NewJob(string Type, object Payload, DateTimeOffset? RunAt = null, string? DedupKey = null,
-    Guid? CorrelationId = null);
+    Guid? CorrelationId = null, string Queue = Jobs.DefaultQueue);
 
 public static class Jobs
 {
-    /// <summary>
-    /// ARC-04.7 queue for small jobs. Per-queue concurrency arrives with the first queue that needs it.
-    /// </summary>
+    /// <summary>ARC-04.7 queue for small jobs.</summary>
     public const string DefaultQueue = "default";
 
     internal static readonly JsonSerializerOptions PayloadJson = new(JsonSerializerDefaults.Web);
@@ -58,7 +56,7 @@ public sealed class JobScheduler(IIdGenerator ids, IClock clock)
             ON CONFLICT (dedup_key) WHERE dedup_key IS NOT NULL AND status IN ('QUEUED','RUNNING') DO NOTHING
             """, new
         {
-            id = ids.NewId(), queue = Jobs.DefaultQueue, job.Type,
+            id = ids.NewId(), queue = job.Queue, job.Type,
             payload = JsonSerializer.Serialize(job.Payload, Jobs.PayloadJson),
             runAt = job.RunAt ?? clock.UtcNow, job.DedupKey, job.CorrelationId
         }, transaction, cancellationToken: ct));
