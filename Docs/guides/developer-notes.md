@@ -453,11 +453,10 @@ Remove a story's section once its items are done.
   handle that place by place (ask, or say what wasn't merged), never fail the whole `POST /v1/me/sync` or drop
   places silently. Accepted for now: no sanity cap when reading (a tampered store only slows this browser).
   ux-localization: with more than 10 stored, "Remove one to add another" undercounts; accept or reword.
-- Product owner, before ST-072: SCR-MC-02 says a place name is 1–30 characters (used here), LOC-02.1, API-30.2 and
-  the `custom_name` CHECK say 1–40; SCR-MC-02 says "Other max 10", LOC-02.1 says 10 per user (used here).
-- Product owner: "Use Bengaluru centre" is stored as last used, so a visitor who picks it never sees the
-  approximate area again on that browser (LOC-01.3 vs LOC-01.7), and with ST-035 their searches start from the
-  centre, not the IP area. Confirm, or keep the centre for this visit only.
+- Owner, 2026-12-07 (DEC-015): a place's name is 1–40 characters. The code still allows 30 until PR #27 is
+  updated. SCR-MC-02's "Other max 10" is read as LOC-02.1's 10 per user (used here).
+- Owner, 2026-12-07 (DEC-015): "Use Bengaluru centre" is for this visit only and never the last-used origin. The
+  code still keeps it as last used until PR #27 is updated.
 - Product owner: SCR-MC-02's sub-bullets LOC-01.2–.4 (ReqSec/02) reuse ReqSec/01's IDs with other meanings:
   .2 permission denied vs no background location, .3 one foreground fix vs denied GPS and the centre default, .4 the
   "Approximate location" label vs no stored raw coordinates. The code already cites them both ways (e.g.

@@ -2,6 +2,25 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-015 "Use Bengaluru centre" is for this visit only; a saved place's name is 1–40 characters   (2026-12-07)
+Status: APPROVED (by owner)
+Question: (1) ST-024 kept a chosen "Use Bengaluru centre" as the last-used origin (LOC-01.8 keeps "the last origin
+the user explicitly chose"), so a web visitor who picked it never saw the approximate area (LOC-01.7) again on that
+browser, and with ST-035 would search from the centre rather than their IP area. Should it be remembered?
+(2) SCR-MC-02 says a saved place's name is 1–30 characters; LOC-02.1, API-30.2 and the `custom_name` CHECK say 1–40.
+Decision:
+1. **The chosen centre is not remembered.** It is the origin for this visit only (web: the tab's session; Android:
+   until the app is closed) and never becomes the last-used origin. Developer default, owner to confirm: a last-used
+   origin kept from before stays as it was, so the next visit starts from it. With nothing kept, the next visit
+   starts from the approximate area (web) or the centre with its banner (LOC-01.3).
+2. **A saved place's name is 1–40 characters** (LOC-02.1, API-30.2, the DDL). SCR-MC-02's "1–30" is superseded. The
+   number of places stays LOC-02.1's 10 per user.
+Rationale / citations: owner decision, 2026-12-07. LOC-01.3, LOC-01.7, LOC-01.8, LOC-01.9, LOC-02.1, API-30.2,
+SCR-MC-02.
+Affects: ST-024 (PR #27): web `location.ts` and the picker; Android `location_store.dart` and `saved_places.dart`;
+the tests and the coverage map. ReqSec/02 SCR-MC-02's validation line.
+Revisit when: the region model changes (a city or district selector, ADR-14 §14.6).
+
 ## DEC-014 Bengaluru gazetteer from OSM, the service region, and how the location APIs answer   (2026-12-05)
 Status: PROVISIONAL (developer, ST-021; for product-owner review)
 Question: LOC-01.5 asks for a Bengaluru locality gazetteer with EN/KN names, aliases and centroids; LOC-01.6 for a
