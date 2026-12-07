@@ -11,7 +11,7 @@ public interface ITaxonomySource
 
 /// <summary>
 /// Loads the whole taxonomy in one round trip (03 §3.3; a few hundred categories, DEC-010), with the locality
-/// gazetteer (about 1,600 localities, ST-024).
+/// gazetteer (about 1,600 localities, ST-024) and the active search synonyms (ST-031).
 /// </summary>
 public sealed class TaxonomyStore(IDbConnectionFactory database, TaxonomyOptions options) : ITaxonomySource
 {
@@ -24,7 +24,7 @@ public sealed class TaxonomyStore(IDbConnectionFactory database, TaxonomyOptions
         JOIN taxonomy.category_translations en ON en.category_id = c.id AND en.locale = 'en'
         LEFT JOIN taxonomy.category_translations kn ON kn.category_id = c.id AND kn.locale = 'kn';
 
-        SELECT category_id AS categoryId, alias FROM taxonomy.category_aliases;
+        SELECT category_id AS categoryId, alias, locale FROM taxonomy.category_aliases;
 
         SELECT code, name_en AS nameEn, name_kn AS nameKn, sort_order AS sortOrder, is_active AS isActive,
                is_restricted AS isRestricted, home_shortcut_rank::int AS homeShortcutRank
@@ -46,6 +46,9 @@ public sealed class TaxonomyStore(IDbConnectionFactory database, TaxonomyOptions
                ST_X(centroid::geometry) AS lon, area_id AS areaId, kind,
                is_priority_neighborhood AS isPriorityNeighborhood
         FROM taxonomy.localities;
+
+        SELECT locale, term_normalized AS termNormalized, expands_to AS expandsTo, kind
+        FROM taxonomy.search_synonyms WHERE is_active;
         """;
 
     public async Task<TaxonomySnapshot> LoadAsync(CancellationToken ct)
@@ -59,7 +62,8 @@ public sealed class TaxonomyStore(IDbConnectionFactory database, TaxonomyOptions
             (await results.ReadAsync<ClusterRow>()).ToList(),
             (await results.ReadAsync<ProfileRow>()).ToList(),
             (await results.ReadAsync<AttributeRow>()).ToList(),
-            (await results.ReadAsync<LocalityRow>()).ToList());
+            (await results.ReadAsync<LocalityRow>()).ToList(),
+            (await results.ReadAsync<SynonymRow>()).ToList());
         return TaxonomySnapshot.Build(rows, options.MisspellingThreshold);
     }
 }

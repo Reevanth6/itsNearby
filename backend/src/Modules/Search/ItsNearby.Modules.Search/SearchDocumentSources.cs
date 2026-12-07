@@ -87,6 +87,13 @@ public sealed record SearchDocumentFacts
 
     public required string Title { get; init; }
     public string? TitleKn { get; init; }
+
+    /// <summary>
+    /// DB-00.13, 07 SD-5: the Kannada title in Latin letters ("ನಲ್ಲಿ ರಿಪೇರಿ" is "nalli ripeeri"), so a query typed in
+    /// Latin letters finds a title written in Kannada. Derived by the indexer, not loaded.
+    /// </summary>
+    public string? TitleTransliterated => TitleKn is null ? null : KannadaTransliterator.ToLatin(TitleKn);
+
     public string? Brand { get; init; }
     public string? Model { get; init; }
     public string? IdentityKey { get; init; }

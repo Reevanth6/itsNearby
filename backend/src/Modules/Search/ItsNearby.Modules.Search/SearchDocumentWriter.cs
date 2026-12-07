@@ -121,16 +121,17 @@ public sealed class SearchDocumentWriter
     /// <summary>
     /// One statement per batch. 07 SD-2..6: the point and the coverage polygon as geography; the geohash cells from
     /// the storefront point, else from the coverage centroid, never from a private base (SD-4); the text columns
-    /// from normalised text (SD-5), with the categories' names and aliases from Taxonomy's public view (ARC-02.3);
+    /// from normalised text (SD-5), with the categories' names and aliases from Taxonomy's public view (ARC-02.3)
+    /// and the Kannada title in Latin letters as title text too (DB-00.13);
     /// freshness as raw timestamps (SD-6). is_searchable as 03 §3.13 defines it.
     /// </summary>
     private const string UpsertSql = """
         INSERT INTO search.search_documents AS document (
           id, doc_kind, branch_id, business_id, catalog_item_id, category_ids, region_code, location_type,
           public_point, coverage, coverage_area_km2, geohash6, geohash7, title, title_kn, brand, model, identity_key,
-          tsv, trigram_text, price_type, price_amount, price_confirmed_at, stock_status, stock_confirmed_at,
-          service_confirmed_at, valid_until, is_verified_provider, rating_avg, review_count, management_status,
-          operational_status, quality_score, is_searchable, source_version)
+          tsv, trigram_text, search_text_translit, price_type, price_amount, price_confirmed_at, stock_status,
+          stock_confirmed_at, service_confirmed_at, valid_until, is_verified_provider, rating_avg, review_count,
+          management_status, operational_status, quality_score, is_searchable, source_version)
         SELECT facts.id, @docKind, facts.branch_id, facts.business_id, facts.catalog_item_id, facts.category_ids,
           facts.region_code, facts.location_type, place.public_point, place.coverage,
           ST_Area(place.coverage) / 1e6, left(cell.geohash7, 6), cell.geohash7, facts.title, facts.title_kn,
@@ -138,19 +139,19 @@ public sealed class SearchDocumentWriter
           setweight(to_tsvector('public.itsnearby_simple', searchable.title_text), 'A')
             || setweight(to_tsvector('public.itsnearby_simple', searchable.category_text), 'B')
             || setweight(to_tsvector('public.itsnearby_simple', searchable.detail_text), 'C'),
-          searchable.title_text, facts.price_type, facts.price_amount, facts.price_confirmed_at, facts.stock_status,
-          facts.stock_confirmed_at, facts.service_confirmed_at, facts.valid_until, facts.is_verified_provider,
-          facts.rating_avg, facts.review_count, facts.management_status, facts.operational_status,
-          facts.quality_score,
+          searchable.title_text, searchable.translit_text, facts.price_type, facts.price_amount,
+          facts.price_confirmed_at, facts.stock_status, facts.stock_confirmed_at, facts.service_confirmed_at,
+          facts.valid_until, facts.is_verified_provider, facts.rating_avg, facts.review_count,
+          facts.management_status, facts.operational_status, facts.quality_score,
           facts.is_published AND facts.operational_status <> 'SUSPENDED'
             AND (facts.valid_until IS NULL OR facts.valid_until > now()),
           facts.source_version
         FROM jsonb_to_recordset(@facts::jsonb) AS facts(
           id uuid, branch_id uuid, business_id uuid, catalog_item_id uuid, category_ids uuid[], region_code text,
-          location_type text, public_point jsonb, coverage_geo_json text, title text, title_kn text, brand text,
-          model text, identity_key text, description text, attributes_text text, price_type text,
-          price_amount numeric(12, 2), price_confirmed_at timestamptz, stock_status text,
-          stock_confirmed_at timestamptz, service_confirmed_at timestamptz, valid_until timestamptz,
+          location_type text, public_point jsonb, coverage_geo_json text, title text, title_kn text,
+          title_transliterated text, brand text, model text, identity_key text, description text,
+          attributes_text text, price_type text, price_amount numeric(12, 2), price_confirmed_at timestamptz,
+          stock_status text, stock_confirmed_at timestamptz, service_confirmed_at timestamptz, valid_until timestamptz,
           is_verified_provider boolean, rating_avg numeric(3, 2), review_count int, management_status text,
           operational_status text, quality_score real, is_published boolean, source_version bigint)
         CROSS JOIN LATERAL (SELECT
@@ -160,8 +161,9 @@ public sealed class SearchDocumentWriter
         CROSS JOIN LATERAL (SELECT ST_GeoHash(
             coalesce(place.public_point::geometry, ST_Centroid(place.coverage::geometry)), 7) AS geohash7) AS cell
         CROSS JOIN LATERAL (SELECT
-            search.normalize_search_text(concat_ws(' ', facts.title, facts.title_kn, facts.brand, facts.model))
-              AS title_text,
+            search.normalize_search_text(concat_ws(' ', facts.title, facts.title_kn, facts.title_transliterated,
+              facts.brand, facts.model)) AS title_text,
+            search.normalize_search_text(facts.title_transliterated) AS translit_text,
             coalesce(search.normalize_search_text((
               SELECT string_agg(term.term, ' ' ORDER BY term.category_id, term.term)
               FROM taxonomy.v_public_category_terms term
@@ -177,7 +179,8 @@ public sealed class SearchDocumentWriter
           coverage_area_km2 = EXCLUDED.coverage_area_km2, geohash6 = EXCLUDED.geohash6,
           geohash7 = EXCLUDED.geohash7, title = EXCLUDED.title, title_kn = EXCLUDED.title_kn,
           brand = EXCLUDED.brand, model = EXCLUDED.model, identity_key = EXCLUDED.identity_key, tsv = EXCLUDED.tsv,
-          trigram_text = EXCLUDED.trigram_text, price_type = EXCLUDED.price_type,
+          trigram_text = EXCLUDED.trigram_text, search_text_translit = EXCLUDED.search_text_translit,
+          price_type = EXCLUDED.price_type,
           price_amount = EXCLUDED.price_amount, price_confirmed_at = EXCLUDED.price_confirmed_at,
           stock_status = EXCLUDED.stock_status, stock_confirmed_at = EXCLUDED.stock_confirmed_at,
           service_confirmed_at = EXCLUDED.service_confirmed_at, valid_until = EXCLUDED.valid_until,

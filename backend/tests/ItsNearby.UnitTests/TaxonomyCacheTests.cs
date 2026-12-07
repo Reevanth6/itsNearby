@@ -125,6 +125,18 @@ public sealed class TaxonomyCacheTests
         Assert.Same(good, await cache.GetAsync(CancellationToken.None));
     }
 
+    [Fact]
+    public async Task Search_gets_the_cached_snapshots_vocabulary() // ST-031, ARC-01.4
+    {
+        var cache = CacheWith(new TaxonomyOptions());
+        var vocabularySource = new TaxonomySearchVocabulary(cache);
+
+        var vocabulary = await vocabularySource.GetAsync(CancellationToken.None);
+
+        Assert.Same((await cache.GetAsync(CancellationToken.None)).SearchVocabulary, vocabulary);
+        Assert.Same(vocabulary, await vocabularySource.GetAsync(CancellationToken.None));
+    }
+
     [Theory]
     [InlineData(0, 30, 0.3)]
     [InlineData(300, 0, 0.3)]
@@ -183,7 +195,7 @@ public sealed class TaxonomyCacheTests
                 ReviewDimensions = [],
                 ArePromotionsAllowed = true
             };
-            return TaxonomySnapshot.Build(new TaxonomyRows([], [], [], [defaultProfile], [], []),
+            return TaxonomySnapshot.Build(new TaxonomyRows([], [], [], [defaultProfile], [], [], []),
                 misspellingThreshold: 0.3);
         }
     }

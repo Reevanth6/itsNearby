@@ -1,3 +1,5 @@
+using ItsNearby.Modules.Taxonomy.Contracts;
+
 namespace ItsNearby.Modules.Taxonomy;
 
 /// <summary>A visible category and the names and aliases it can be found by.</summary>
@@ -32,11 +34,12 @@ public sealed class TaxonomySnapshot
     {
         this.misspellingThreshold = misspellingThreshold;
         clustersByCode = rows.Clusters.ToDictionary(cluster => cluster.Code);
-        var aliasesByCategory = rows.Aliases.ToLookup(alias => alias.CategoryId, alias => alias.Alias);
+        var aliasesByCategory = rows.Aliases.ToLookup(alias => alias.CategoryId);
         var allCategories = rows.Categories.ToDictionary(category => category.Id);
         visible = rows.Categories
             .Where(category => IsVisible(category, allCategories))
-            .Select(category => new CategoryEntry(category, SearchTextsOf(category, aliasesByCategory[category.Id])))
+            .Select(category => new CategoryEntry(category,
+                SearchTextsOf(category, aliasesByCategory[category.Id].Select(alias => alias.Alias))))
             .ToDictionary(entry => entry.Id);
         childrenByParent = visible.Values.OrderBy(entry => entry.Row.SortOrder)
             .ThenBy(entry => entry.Row.Slug, StringComparer.Ordinal).ToLookup(entry => entry.Row.ParentId);
@@ -48,10 +51,14 @@ public sealed class TaxonomySnapshot
         attributesByCategory = rows.Attributes.OrderBy(attribute => attribute.Key, StringComparer.Ordinal)
             .ToLookup(attribute => attribute.CategoryId);
         Localities = new LocalityIndex(rows.Localities, misspellingThreshold);
+        SearchVocabulary = SearchVocabularyBuilder.Build(visible.Values, aliasesByCategory, rows);
     }
 
     /// <summary>Locality search (API-20.7).</summary>
     public LocalityIndex Localities { get; }
+
+    /// <summary>The words Search's query understanding needs (ST-031), built once per snapshot.</summary>
+    public SearchVocabulary SearchVocabulary { get; }
 
     public static TaxonomySnapshot Build(TaxonomyRows rows, double misspellingThreshold) =>
         new(rows, misspellingThreshold);

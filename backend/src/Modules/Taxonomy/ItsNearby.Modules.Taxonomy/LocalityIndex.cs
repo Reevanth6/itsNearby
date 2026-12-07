@@ -88,7 +88,7 @@ public sealed class LocalityIndex
     /// Throws for a kind this list lacks (one <c>ck_localities_kind</c> may gain later): <c>IndexOf</c>'s −1 would
     /// rank it as the broadest kind.
     /// </summary>
-    private static int KindRankOf(LocalityRow row)
+    internal static int KindRankOf(LocalityRow row)
     {
         var rank = Array.IndexOf(KindsBroadestFirst, row.Kind);
         return rank >= 0

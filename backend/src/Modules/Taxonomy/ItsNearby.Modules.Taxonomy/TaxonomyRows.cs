@@ -18,8 +18,10 @@ public sealed record CategoryRow(
     string? DescriptionEn,
     string? DescriptionKn);
 
-/// <summary>An alias in any locale, including transliterations and misspellings (08 §1.4).</summary>
-public sealed record AliasRow(Guid CategoryId, string Alias);
+/// <summary>
+/// An alias in its locale (en, kn, kn-Latn or mixed), including transliterations and misspellings (08 §1.4).
+/// </summary>
+public sealed record AliasRow(Guid CategoryId, string Alias, string Locale);
 
 /// <summary>
 /// A cluster (08 §1.1, migration 0005): the top of the hierarchy. <paramref name="HomeShortcutRank"/> (1–8) places
@@ -87,10 +89,20 @@ public sealed record LocalityRow
     public bool IsPriorityNeighborhood { get; init; }
 }
 
+/// <summary>An active search synonym (03 §3.3, 01 §3.2 steps 5a, 5b and 6; ST-031).</summary>
+public sealed record SynonymRow
+{
+    public required string Locale { get; init; }
+    public required string TermNormalized { get; init; }
+    public string[] ExpandsTo { get; init; } = [];
+    public required string Kind { get; init; }
+}
+
 public sealed record TaxonomyRows(
     IReadOnlyList<CategoryRow> Categories,
     IReadOnlyList<AliasRow> Aliases,
     IReadOnlyList<ClusterRow> Clusters,
     IReadOnlyList<ProfileRow> Profiles,
     IReadOnlyList<AttributeRow> Attributes,
-    IReadOnlyList<LocalityRow> Localities);
+    IReadOnlyList<LocalityRow> Localities,
+    IReadOnlyList<SynonymRow> Synonyms);
