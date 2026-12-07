@@ -60,14 +60,14 @@ public sealed class TermIndex<T>
     private Dictionary<IndexedTerm, TermMatch<T>> ExactOrSound(string text, string key)
     {
         var matches = new Dictionary<IndexedTerm, TermMatch<T>>(ReferenceEqualityComparer.Instance);
-        if (termsByText.TryGetValue(text, out var sameText))
+        if (termsByText.TryGetValue(text, out var termsWithText))
         {
-            foreach (var term in sameText)
+            foreach (var term in termsWithText)
                 matches[term] = new TermMatch<T>(term.Payload, term.Text, TermMatchStrength.Exact, 1);
         }
-        if (termsByKey.TryGetValue(key, out var sameKey))
+        if (termsByKey.TryGetValue(key, out var termsWithKey))
         {
-            foreach (var term in sameKey)
+            foreach (var term in termsWithKey)
                 matches.TryAdd(term, new TermMatch<T>(term.Payload, term.Text, TermMatchStrength.Sound, 1));
         }
         return matches;
@@ -79,8 +79,8 @@ public sealed class TermIndex<T>
         var sharedByTerm = new Dictionary<IndexedTerm, int>(ReferenceEqualityComparer.Instance);
         foreach (var trigram in keyTrigrams)
         {
-            if (!termsByKeyTrigram.TryGetValue(trigram, out var sharingTrigram)) continue;
-            foreach (var term in sharingTrigram) sharedByTerm[term] = sharedByTerm.GetValueOrDefault(term) + 1;
+            if (!termsByKeyTrigram.TryGetValue(trigram, out var termsSharingTrigram)) continue;
+            foreach (var term in termsSharingTrigram) sharedByTerm[term] = sharedByTerm.GetValueOrDefault(term) + 1;
         }
         foreach (var (term, shared) in sharedByTerm)
         {

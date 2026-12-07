@@ -129,9 +129,10 @@ public sealed class QueryPlaceTests
     {
         var interpretation = Interpret("near whitfield");
 
-        Assert.Equal(Whitefield, interpretation.LocationSuggestion?.LocalityId);
-        Assert.NotNull(interpretation.LocationSuggestion);
-        Assert.Equal(0.52, interpretation.LocationSuggestion.Confidence, 2); // 8/13 similar keys × 0.85
+        var suggestion = interpretation.LocationSuggestion;
+        Assert.NotNull(suggestion);
+        Assert.Equal(Whitefield, suggestion.LocalityId);
+        Assert.Equal(0.52, suggestion.Confidence, 2); // 8/13 similar keys × 0.85
         Assert.Equal("near whitfield", interpretation.Normalized);
     }
 

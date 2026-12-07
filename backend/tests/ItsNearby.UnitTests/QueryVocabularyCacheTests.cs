@@ -73,13 +73,13 @@ public sealed class QueryVocabularyCacheTests : IDisposable
     {
         var cache = NewCache();
         var previous = await cache.GetAsync(CancellationToken.None);
-        source.HoldNextRead();
+        var staleRead = source.HoldNextRead();
         var staleQuery = cache.GetAsync(CancellationToken.None); // has read the old snapshot, held before it returns
-        await source.ReadHeld.WaitAsync(Timeout);
+        await staleRead.Reached.WaitAsync(Timeout);
         source.Current = nextTaxonomy;
         var reloaded = await PreparedFromAsync(cache, nextTaxonomy);
 
-        source.ReleaseHeldRead();
+        staleRead.Release();
 
         Assert.Same(reloaded, await staleQuery.WaitAsync(Timeout));
         Assert.Same(reloaded, await cache.GetAsync(CancellationToken.None));
@@ -94,24 +94,47 @@ public sealed class QueryVocabularyCacheTests : IDisposable
         preparations.Hold(Source);
         var firstQuery = cache.GetAsync(CancellationToken.None);
         await preparations.Started(Source).WaitAsync(Timeout);
-        source.HoldNextRead();
+        var staleFirstRead = source.HoldNextRead();
         var staleQuery = cache.GetAsync(CancellationToken.None); // has read the first snapshot, held
-        await source.ReadHeld.WaitAsync(Timeout);
+        await staleFirstRead.Reached.WaitAsync(Timeout);
         source.Current = nextTaxonomy; // the taxonomy reloads before any vocabulary is ready
         preparations.Hold(nextTaxonomy);
         var newerQuery = cache.GetAsync(CancellationToken.None);
         await preparations.Started(nextTaxonomy).WaitAsync(Timeout);
 
-        source.ReleaseHeldRead();
+        // Nothing is ready when the stale query looks, so it asks for the snapshot again: held until the newer
+        // vocabulary is out, so the race is the same on every run.
+        var staleSecondRead = source.HoldNextRead();
+        staleFirstRead.Release();
+        await staleSecondRead.Reached.WaitAsync(Timeout);
         preparations.Release(nextTaxonomy);
+        var newer = await newerQuery.WaitAsync(Timeout);
+        staleSecondRead.Release();
         preparations.Release(Source);
 
-        var newer = await newerQuery.WaitAsync(Timeout);
         Assert.Same(newer, await staleQuery.WaitAsync(Timeout));
         Assert.Same(Source, (await firstQuery.WaitAsync(Timeout)).Source);
         Assert.Same(nextTaxonomy, newer.Source);
         Assert.Equal((1, 1), (preparations.Count(Source), preparations.Count(nextTaxonomy)));
         Assert.Same(newer, await cache.GetAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task At_startup_an_older_vocabulary_is_kept_when_the_newer_preparation_fails()
+    {
+        var cache = NewCache();
+        preparations.Hold(Source);
+        var firstQuery = cache.GetAsync(CancellationToken.None);
+        await preparations.Started(Source).WaitAsync(Timeout);
+        source.Current = nextTaxonomy;
+        preparations.Fail(nextTaxonomy);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => cache.GetAsync(CancellationToken.None));
+
+        preparations.Release(Source);
+        var older = await firstQuery.WaitAsync(Timeout);
+
+        // Nothing was ready to replace, so the older vocabulary serves until the taxonomy reloads.
+        Assert.Same(older, await cache.GetAsync(CancellationToken.None));
     }
 
     [Fact]
@@ -194,29 +217,44 @@ public sealed class QueryVocabularyCacheTests : IDisposable
         }
     }
 
-    /// <summary>The taxonomy's current snapshot; one read can be held after it has read the snapshot.</summary>
+    /// <summary>The taxonomy's current snapshot; the next read can be held after it has read the snapshot.</summary>
     private sealed class GatedVocabularySource : ISearchVocabularySource
     {
-        private readonly TaskCompletionSource readHeld = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private readonly TaskCompletionSource heldReadReleased =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private int isNextReadHeld;
+        private HeldRead? nextReadHold;
 
         public required SearchVocabulary Current { get; set; }
 
-        public Task ReadHeld => readHeld.Task;
-
-        public void HoldNextRead() => Volatile.Write(ref isNextReadHeld, 1);
-
-        public void ReleaseHeldRead() => heldReadReleased.SetResult();
+        public HeldRead HoldNextRead()
+        {
+            var hold = new HeldRead();
+            Volatile.Write(ref nextReadHold, hold);
+            return hold;
+        }
 
         public async Task<SearchVocabulary> GetAsync(CancellationToken ct)
         {
             var snapshot = Current;
-            if (Interlocked.Exchange(ref isNextReadHeld, 0) == 0) return snapshot;
-            readHeld.SetResult();
-            await heldReadReleased.Task.WaitAsync(ct);
+            var hold = Interlocked.Exchange(ref nextReadHold, null);
+            if (hold is null) return snapshot;
+            await hold.WaitForReleaseAsync(ct);
             return snapshot;
+        }
+    }
+
+    /// <summary>One held read: reached once it has read the snapshot, then waiting for the test's release.</summary>
+    private sealed class HeldRead
+    {
+        private readonly TaskCompletionSource reached = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task Reached => reached.Task;
+
+        public void Release() => released.SetResult();
+
+        public Task WaitForReleaseAsync(CancellationToken ct)
+        {
+            reached.SetResult();
+            return released.Task.WaitAsync(ct);
         }
     }
 
@@ -242,7 +280,12 @@ public sealed class QueryVocabularyCacheTests : IDisposable
 
         public void Dispose()
         {
-            foreach (var gate in gates.Values) gate.Dispose();
+            // Released first: a preparation still waiting on a gate (a test that failed early) must not be left on it.
+            foreach (var gate in gates.Values)
+            {
+                gate.Set();
+                gate.Dispose();
+            }
         }
 
         public QueryVocabulary Prepare(SearchVocabulary snapshot)
