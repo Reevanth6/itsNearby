@@ -458,9 +458,12 @@ Remove a story's section once its items are done.
 - Product owner: "Use Bengaluru centre" is stored as last used, so a visitor who picks it never sees the
   approximate area again on that browser (LOC-01.3 vs LOC-01.7), and with ST-035 their searches start from the
   centre, not the IP area. Confirm, or keep the centre for this visit only.
-- Product owner: LOC-01.2 means two things, "no background location" (ReqSec/01) and the permission-denied UI
-  (ReqSec/02 §SCR-MC-02); the one-fix rule the CI guard enforces is ReqSec/02 LOC-01.3 and ARC-07.6, so the code
-  cites D029 and UX-INV-12. Renumber one of them so citations are unambiguous (architect, 2026-12-07).
+- Product owner: SCR-MC-02's sub-bullets LOC-01.2–.4 (ReqSec/02) reuse ReqSec/01's IDs with other meanings:
+  .2 permission denied vs no background location, .3 one foreground fix vs denied GPS and the centre default, .4 the
+  "Approximate location" label vs no stored raw coordinates. The code already cites them both ways (e.g.
+  `mobile/lib/core/location/location.dart` uses LOC-01.4 for the label and for 3 dp rounding), and the note above
+  uses ReqSec/01's .3. Renumber SCR-MC-02's bullets (e.g. `SCR-MC-02.n`), then sweep the code's LOC-01.2–.4
+  citations. Until then the one-fix rule is cited as D029, UX-INV-12 and ARC-07.6 (architect, 2026-12-07).
 - security-privacy: guest saved places are in plain `localStorage` (LOC-02 guest storage, ARC-07.2), readable by
   anyone using the browser profile and by any script on the origin; they are rounded to 3 dp. LOC-01.8's clearing
   at sign-out on shared web devices has no story yet (web sign-out exists since ST-013): owner to approve a backlog
