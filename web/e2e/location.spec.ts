@@ -59,7 +59,7 @@ async function search(page: Page, text: string) {
   await page.getByRole("button", { name: "Search", exact: true }).click();
 }
 
-test("a first visit searches from the approximate area, with its credit (AC-LOC-01.7)", async ({
+test("a first visit shows the approximate area with its credit, keeping it out of the URL (AC-LOC-01.7)", async ({
   page,
 }) => {
   await scriptApi(page);
@@ -74,8 +74,8 @@ test("a first visit searches from the approximate area, with its credit (AC-LOC-
   );
   await search(page, "plumber");
 
-  // The centroid rounded to 3 decimal places, like every origin sent (LOC-01.4).
-  await expect(page).toHaveURL(/\/en\/search\?q=plumber&lat=12\.963&lon=77\.605$/);
+  // Derived from the IP, so never in the URL: the search resolves it for that request (LOC-01.7).
+  await expect(page).toHaveURL(/\/en\/search\?q=plumber$/);
 });
 
 test("a chosen locality is used, then remembered as last used (AC-LOC-01, AC-LOC-01.8)", async ({

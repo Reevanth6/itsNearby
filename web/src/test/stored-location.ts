@@ -4,6 +4,9 @@ import type { Choice, SavedPlace, StoredLocation } from "@/lib/location";
 // Shared by the location store tests (src/lib/location*.test.ts): fixtures, and the store module
 // loaded afresh over empty storage, as a new page would load it.
 
+/** A place the user named; spreading it keeps the name's type. */
+type OtherPlace = Extract<SavedPlace, { label: "OTHER" }>;
+
 export const STORAGE_KEY = "itsnearby.location";
 export const VISIT_KEY = "itsnearby.location.chosenAt";
 export const NOW = Date.parse("2026-12-07T10:00:00Z");
@@ -35,7 +38,7 @@ export const home: SavedPlace = {
   localityName: "HSR Layout",
 };
 
-export const gym: SavedPlace = {
+export const gym: OtherPlace = {
   ...home,
   id: "place-gym",
   label: "OTHER",

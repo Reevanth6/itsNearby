@@ -35,7 +35,12 @@ export function LocationChip({ locale, formId }: ChipProps) {
   const stored = useStoredLocation();
   // The server render and the first client render can't read this device's storage, so they show
   // SCR-WC-01's "Bengaluru" until it is read.
-  if (stored === null) return <ChipButton locale={locale} text={t(locale, "location.bengaluru")} />;
+  if (stored === null)
+    return (
+      <div className="location">
+        <ChipButton locale={locale} text={t(locale, "location.bengaluru")} />
+      </div>
+    );
   return <KnownLocationChip locale={locale} formId={formId} stored={stored} />;
 }
 
@@ -146,7 +151,10 @@ function useApproximateArea(locale: Locale, isNeeded: boolean): ApproximateArea 
   return area;
 }
 
-/** The origin goes with the search as `lat` and `lon`; the Bengaluru centre is the API's default. */
+/**
+ * A chosen origin goes with the search as `lat` and `lon`. The approximate area and the Bengaluru
+ * centre send none: the search resolves them itself (LOC-01.7, LOC-01.3).
+ */
 function OriginFields({ formId, origin }: { formId: string; origin: Origin }) {
   const point = originPoint(origin);
   if (point === null) return null;

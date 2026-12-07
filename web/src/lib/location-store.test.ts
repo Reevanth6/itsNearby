@@ -161,6 +161,14 @@ describe("another tab's changes are never lost (CS-47, AC-LOC-02)", () => {
     expect(kept()).toEqual({ version: 1, lastUsed: koramangala, savedPlaces: [gym] });
   });
 
+  it("refuses a place against what storage holds, writing nothing (LOC-02.1)", () => {
+    expect(location.getStoredLocation().savedPlaces).toEqual([]);
+    store({ version: 1, lastUsed: null, savedPlaces: [gym] });
+
+    expect(location.savePlace({ ...gym, id: "place-gym-2", customName: "GYM" })).toBe("nameTaken");
+    expect(kept()).toEqual({ version: 1, lastUsed: null, savedPlaces: [gym] });
+  });
+
   it("starts each change from what storage holds, not from this page's copy", () => {
     expect(location.getStoredLocation().savedPlaces).toEqual([]);
     store({ version: 1, lastUsed: null, savedPlaces: [gym] });

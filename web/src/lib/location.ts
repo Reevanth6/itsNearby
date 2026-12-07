@@ -108,10 +108,15 @@ export function activeOrigin(
   return approximate === null ? { kind: "DEFAULT" } : { kind: "APPROXIMATE", area: approximate };
 }
 
-/** The search origin's point; the Bengaluru centre is the API's default, so it sends none. */
+/**
+ * The point the search form sends, or null to let the search decide. The approximate area's
+ * centroid comes from the visitor's IP, so it never leaves in a URL (history, access logs): the
+ * search resolves the IP again for that request (LOC-01.7, ST-035). The Bengaluru centre, chosen
+ * or not, is the API's own default (LOC-01.3).
+ */
 export function originPoint(origin: Origin): Point | null {
-  if (origin.kind === "CHOSEN") return origin.choice.point;
-  return origin.kind === "APPROXIMATE" ? roundedPoint(origin.area.locality.centroid) : null;
+  if (origin.kind !== "CHOSEN" || origin.choice.source === "CENTRE") return null;
+  return origin.choice.point;
 }
 
 export function roundedPoint(point: Point): Point {
@@ -191,13 +196,19 @@ export function chooseOrigin(choice: Choice): void {
   update({ lastUsed: choice, isChosenThisVisit: true, savedPlaces });
 }
 
-/** Saves a place checked with `savePlaceProblem`; Home or Work replaces the one saved before. */
-export function savePlace(place: SavedPlace): void {
+/**
+ * Saves a place unless `savePlaceProblem` refuses it against what storage holds now (another tab
+ * may have saved one since this page last rendered); Home or Work replaces the one saved before.
+ */
+export function savePlace(place: SavedPlace): SavePlaceProblem | null {
   const current = refresh();
+  const problem = savePlaceProblem(current.savedPlaces, place.label, place.customName ?? "");
+  if (problem !== null) return problem;
   const others = current.savedPlaces.filter(
     (saved) => place.label === "OTHER" || saved.label !== place.label,
   );
   update({ ...current, savedPlaces: [...others, place] });
+  return null;
 }
 
 export function removePlace(id: string): void {
@@ -264,7 +275,8 @@ function parse(raw: string | null): Pick<StoredLocation, "lastUsed" | "savedPlac
     const savedPlaces = Array.isArray(value.savedPlaces) ? value.savedPlaces : [];
     return {
       lastUsed: isChoice(value.lastUsed) ? value.lastUsed : null,
-      savedPlaces: savedPlaces.filter(isSavedPlace),
+      // LOC-02.1: never more than the limit, whoever wrote the list.
+      savedPlaces: savedPlaces.filter(isSavedPlace).slice(0, MAX_SAVED_PLACES),
     };
   } catch {
     // Not JSON, or JSON null: start afresh.
@@ -304,13 +316,20 @@ function isSavedPlace(value: unknown): value is SavedPlace {
 
 function isPlaceName(value: unknown): value is PlaceName {
   const place = value as Record<string, unknown> | null;
-  if (place?.label === "OTHER") return typeof place.customName === "string";
+  if (place?.label === "OTHER") return isPlaceNameText(place.customName);
   return (place?.label === "HOME" || place?.label === "WORK") && place.customName === null;
 }
 
 function isPoint(value: unknown): value is Point {
   const point = value as Record<string, unknown> | undefined;
   return Number.isFinite(point?.lat) && Number.isFinite(point?.lon);
+}
+
+/** SCR-MC-02: 1–30 characters once trimmed, as the form allows. */
+function isPlaceNameText(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const trimmed = value.trim();
+  return trimmed !== "" && trimmed.length <= MAX_PLACE_NAME_LENGTH;
 }
 
 function isOptionalText(value: unknown): value is string | null {

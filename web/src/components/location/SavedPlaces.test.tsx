@@ -58,6 +58,15 @@ describe("saved places (LOC-02, guests)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save place" }));
   }
 
+  function others(count: number): SavedPlace[] {
+    return Array.from({ length: count }, (_, n) => ({
+      ...home,
+      id: `place-${n}`,
+      label: "OTHER" as const,
+      customName: `Place ${n}`,
+    }));
+  }
+
   function savedList() {
     return within(screen.getByRole("region", { name: "Saved places" }));
   }
@@ -106,13 +115,7 @@ describe("saved places (LOC-02, guests)", () => {
   });
 
   it("keeps at most 10 places", async () => {
-    const others = Array.from({ length: 10 }, (_, n) => ({
-      ...home,
-      id: `place-${n}`,
-      label: "OTHER" as const,
-      customName: `Place ${n}`,
-    }));
-    remember(null, others);
+    remember(null, others(10));
     await openWithKoramangalaChosen();
 
     save("Work");
@@ -120,6 +123,21 @@ describe("saved places (LOC-02, guests)", () => {
     expect(
       screen.getByText("You can save up to 10 places. Remove one to add another."),
     ).toBeVisible();
+  });
+
+  it("checks the limit against what storage holds now, not the list shown (CS-47)", async () => {
+    remember(null, others(9));
+    await openWithKoramangalaChosen();
+    // Another tab saves a tenth place; this tab hasn't heard yet.
+    remember(remembered().lastUsed, others(10));
+
+    save("Other", "Gym");
+
+    expect(
+      screen.getByText("You can save up to 10 places. Remove one to add another."),
+    ).toBeVisible();
+    expect(screen.getByRole("textbox", { name: "Name" })).toHaveAttribute("aria-invalid", "false");
+    expect(remembered().savedPlaces).toHaveLength(10);
   });
 
   it("saves a fix with no area", async () => {

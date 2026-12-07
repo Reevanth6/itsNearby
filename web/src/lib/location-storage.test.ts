@@ -115,6 +115,27 @@ describe("storage written by someone else", () => {
     ]);
   });
 
+  it.each([
+    ["no name", ""],
+    ["only spaces", "   "],
+    ["a name over 30 characters", "x".repeat(31)],
+  ])("drops an Other place with %s, as the form would refuse it", (_, customName) => {
+    store({ version: 1, lastUsed: null, savedPlaces: [home, { ...gym, customName }] });
+
+    expect(location.getStoredLocation().savedPlaces).toEqual([home]);
+  });
+
+  it("reads at most 10 places, whoever wrote more (LOC-02.1)", () => {
+    const places = Array.from({ length: 12 }, (_, n) => ({
+      ...gym,
+      id: `p${n}`,
+      customName: `P${n}`,
+    }));
+    store({ version: 1, lastUsed: null, savedPlaces: places });
+
+    expect(location.getStoredLocation().savedPlaces).toEqual(places.slice(0, 10));
+  });
+
   it("reads no saved places when they aren't a list", () => {
     store({ version: 1, lastUsed: koramangala, savedPlaces: { home } });
 

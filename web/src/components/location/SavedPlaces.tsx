@@ -8,7 +8,6 @@ import {
   MAX_SAVED_PLACES,
   removePlace,
   savePlace,
-  savePlaceProblem,
   type Choice,
   type PlaceName,
   type SavedLocationLabel,
@@ -64,39 +63,43 @@ export function SavedPlaces({ locale, places, savable, onChoose }: SavedPlacesPr
           })}
         </ul>
       )}
-      {savable !== null && <SavePlaceForm locale={locale} places={places} savable={savable} />}
+      {savable !== null && <SavePlaceForm locale={locale} savable={savable} />}
     </section>
   );
 }
 
-type SavePlaceFormProps = { locale: Locale; places: readonly SavedPlace[]; savable: Choice };
+type SavePlaceFormProps = { locale: Locale; savable: Choice };
 
-function SavePlaceForm({ locale, places, savable }: SavePlaceFormProps) {
+type Message = { text: string; isError: boolean; isAboutName: boolean };
+
+function SavePlaceForm({ locale, savable }: SavePlaceFormProps) {
   const [label, setLabel] = useState<SavedLocationLabel>("HOME");
   const [name, setName] = useState("");
-  const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null);
+  const [message, setMessage] = useState<Message | null>(null);
   const nameId = useId();
   const messageId = useId();
 
   function save(event: FormEvent) {
     event.preventDefault();
-    const problem = savePlaceProblem(places, label, name);
-    if (problem !== null) {
-      setMessage({ text: problemText(locale, problem, name), isError: true });
-      return;
-    }
     const naming: PlaceName =
       label === "OTHER" ? { label, customName: name.trim() } : { label, customName: null };
-    savePlace({
+    // Checked against what storage holds now, not this page's list (another tab may have saved).
+    const problem = savePlace({
       ...naming,
       id: randomId(),
       point: savable.point,
       localityId: savable.localityId,
       localityName: savable.source === "LOCALITY" ? savable.label : null,
     });
+    if (problem !== null) {
+      const text = problemText(locale, problem, name);
+      setMessage({ text, isError: true, isAboutName: problem !== "tooMany" });
+      return;
+    }
     setMessage({
       text: format(t(locale, "location.savedPlace"), { name: placeName(locale, naming) }),
       isError: false,
+      isAboutName: false,
     });
     setName("");
   }
@@ -126,7 +129,7 @@ function SavePlaceForm({ locale, places, savable }: SavePlaceFormProps) {
               id={nameId}
               value={name}
               maxLength={MAX_PLACE_NAME_LENGTH}
-              aria-invalid={message?.isError === true}
+              aria-invalid={message?.isAboutName === true}
               aria-describedby={messageId}
               onChange={(event) => setName(event.target.value)}
             />

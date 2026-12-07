@@ -80,7 +80,7 @@ describe("origin precedence (LOC-01.9)", () => {
 });
 
 describe("the search origin's point", () => {
-  it("is the chosen point, the approximate locality's rounded centroid, or none for the centre", () => {
+  it("is the chosen point; none for the approximate area or the centre (LOC-01.7, LOC-01.3)", () => {
     expect(
       location.originPoint({
         kind: "CHOSEN",
@@ -89,11 +89,17 @@ describe("the search origin's point", () => {
         isStale: false,
       }),
     ).toEqual(koramangala.point);
-    expect(location.originPoint({ kind: "APPROXIMATE", area: richmondTown })).toEqual({
-      lat: 12.963,
-      lon: 77.605,
-    });
+    expect(location.originPoint({ kind: "APPROXIMATE", area: richmondTown })).toBeNull();
     expect(location.originPoint({ kind: "DEFAULT" })).toBeNull();
+    const centre: Choice = {
+      source: "CENTRE",
+      point: { lat: 12.972, lon: 77.595 },
+      localityId: null,
+      chosenAt: "2026-12-07T09:00:00.000Z",
+    };
+    expect(
+      location.originPoint({ kind: "CHOSEN", choice: centre, isLastUsed: false, isStale: false }),
+    ).toBeNull();
   });
 
   it("is rounded to 3 decimal places before it is kept or sent (LOC-01.8)", () => {
@@ -156,7 +162,7 @@ describe("saving a place (LOC-02.1)", () => {
     const others = Array.from({ length: 9 }, (_, n) => ({
       ...gym,
       id: `o${n}`,
-      name: `Place ${n}`,
+      customName: `Place ${n}`,
     }));
     const full = [home, ...others];
 

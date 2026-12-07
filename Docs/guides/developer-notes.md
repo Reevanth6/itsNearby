@@ -401,6 +401,11 @@ Remove a story's section once its items are done.
   `localityName`) so ST-072 can send them to `POST /v1/me/sync` as they are.
 - Every change re-reads storage first, and the first chip on a page reads it again: a tab that was on a page
   without the chip must not write its old list of saved places over another tab's (architect, ST-024 review 1).
+  Saving a place checks the name and the limit against storage too, not against the list on screen (review 2).
+  Two tabs saving in the same instant can still lose one write: `localStorage` has no lock and the race window is
+  one synchronous read and write (CS-46, accepted for guest data).
+- Reading storage drops a saved place whose Other name isn't 1–30 characters after trimming, and keeps at most 10,
+  so a hand-edited or older value can't break the limit checks.
 - A fix whose reverse geocoding failed is kept with `isInServiceRegion: null`: no outside notice, and it can't be
   saved (LOC-02.1 keeps saved places near Bengaluru).
 - Each location request has a 10 s limit as well as the caller's abort; the approximate-area request is aborted
@@ -412,8 +417,12 @@ Remove a story's section once its items are done.
   `GET /v1/localities/{id}` or the chosen locale's name kept with the choice).
 - The chip's `aria-label` is "{visible text}, search location" so the name starts with what is seen (WCAG 2.5.3);
   a visually hidden span gave "Koramangala , search location" in Chromium.
-- The search form sends `lat`/`lon` (rounded to 3 dp) for ST-035 to use; the Bengaluru centre sends none (it is
-  the API's default). Nothing reads them yet: search still ignores location until ST-035.
+- The search form sends `lat`/`lon` (rounded to 3 dp) for ST-035 to use, only for a fix, a locality or a saved
+  place. The approximate area sends none (LOC-01.7: the IP-derived point is for that request only, so it never goes
+  in a URL, history or access log), and nor does the Bengaluru centre (the API's default). Nothing reads them yet:
+  search still ignores location until ST-035.
+- ST-035: a search with no `lat`/`lon` resolves the approximate area from the request's IP itself (LOC-01.7) and
+  falls back to the API's default centre; it must not expect the web to send the IP-derived point.
 - Not built yet, by design: "Clear location data" and clearing location on sign-out on a shared device (no settings
   page yet; with the account settings story); the default saved place (LOC-01.9 step 4) and the guest merge offer
   at sign-in (ST-072, ARC-07.2); the `location_set` and `location_permission_result` events (analytics pipeline);
@@ -423,12 +432,17 @@ Remove a story's section once its items are done.
   notice, whether "Approximate area: … · Change" reads well to a screen reader, and whether focus should move into
   the picker when it opens. Review nit not taken (owner of the rule): an Other place may be called "Home" or "ಮನೆ",
   which then reads like the Home entry; compare with the Home/Work names in the page's language, or accept it.
+  Also to review: saving Home or Work replaces the one already saved without asking; LOC-04.1's "nearest supported
+  area" isn't shown with the outside notice (no API for it yet). Fixed in review 2: the name field is marked
+  invalid only for a name problem, not for "too many places".
 - Product owner, before ST-072: SCR-MC-02 says a place name is 1–30 characters (used here), LOC-02.1, API-30.2 and
   the `custom_name` CHECK say 1–40; SCR-MC-02 says "Other max 10", LOC-02.1 says 10 per user (used here).
-- security-privacy: the approximate area's centroid (rounded, a public locality centre) goes in the search URL, so
-  it reaches browser history and URL access logs; LOC-01.7 says the derived point is used for that request only.
-  Accept it, or send no point for the approximate area. LOC-01.8's clearing at sign-out on shared web devices has
-  no story yet (web sign-out exists since ST-013): owner to approve a backlog item.
+- Product owner: "Use Bengaluru centre" is stored as last used, so a visitor who picks it never sees the
+  approximate area again on that browser (LOC-01.3 vs LOC-01.7). Confirm, or keep the centre for this visit only.
+- security-privacy: guest saved places are in plain `localStorage` (LOC-02 guest storage, ARC-07.2), readable by
+  anyone using the browser profile and by any script on the origin; they are rounded to 3 dp. LOC-01.8's clearing
+  at sign-out on shared web devices has no story yet (web sign-out exists since ST-013): owner to approve a backlog
+  item.
 - With ST-035, take the default origin from the API, so "Use Bengaluru centre" can't drift from the API's default;
   the web constants (`BENGALURU_CENTRE`, the 24 h, 10 places, 30 characters, 1 km) are provisional.
 - devops (with ST-034): a reload-failure counter or a snapshot-age gauge for the taxonomy and locality snapshot.

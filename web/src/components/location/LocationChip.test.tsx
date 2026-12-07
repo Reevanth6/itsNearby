@@ -50,6 +50,8 @@ describe("before this device's storage is read", () => {
     const html = renderToString(<LocationChip locale="en" formId="site-search" />);
 
     expect(html).toContain("Bengaluru");
+    // Styled as the chip from the first paint, so nothing shifts when storage is read (NFR-11.1).
+    expect(html).toContain('<div class="location">');
     expect(html).not.toContain("<input");
     expect(api.getApproximateArea).not.toHaveBeenCalled();
   });
@@ -65,7 +67,7 @@ describe("a first visit (LOC-01.7, LOC-01.3)", () => {
     expect(searchOrigin()).toEqual({});
   });
 
-  it("names the approximate area with its DB-IP credit and searches from it (AC-LOC-01.7)", async () => {
+  it("names the approximate area with its DB-IP credit, and keeps its point out of the URL (AC-LOC-01.7)", async () => {
     await renderChip();
 
     expect(await screen.findByRole("button", { name: /Richmond Town/ })).toHaveAccessibleName(
@@ -74,8 +76,8 @@ describe("a first visit (LOC-01.7, LOC-01.3)", () => {
     const credit = screen.getByRole("link", { name: "IP Geolocation by DB-IP" });
     expect(credit).toHaveAttribute("href", "https://db-ip.com");
     expect(credit).toHaveAttribute("lang", "en");
-    // Rounded to 3 decimal places, like every origin sent (LOC-01.4).
-    expect(searchOrigin()).toEqual({ lat: "12.963", lon: "77.605" });
+    // Derived from the IP: never in a URL, browser history or access log; the search resolves it.
+    expect(searchOrigin()).toEqual({});
     expect(api.getApproximateArea).toHaveBeenCalledWith("en", expect.any(AbortSignal));
     // Owner, DEC-014: an approximate area is not the Bengaluru-centre banner.
     expect(screen.queryByText(/Showing results around Bengaluru/)).not.toBeInTheDocument();
@@ -288,7 +290,8 @@ describe("the picker (SCR-MC-02)", () => {
     expect(chip()).toHaveAccessibleName("Bengaluru centre, search location");
     expect(chip()).toHaveFocus();
     expect(screen.queryByText(/Showing results around Bengaluru/)).not.toBeInTheDocument();
-    expect(searchOrigin()).toEqual({ lat: "12.972", lon: "77.595" });
+    // The API's own default (LOC-01.3), so the two can't drift apart.
+    expect(searchOrigin()).toEqual({});
   });
 
   it("shows no saved places section when there is nothing to list or save", async () => {
