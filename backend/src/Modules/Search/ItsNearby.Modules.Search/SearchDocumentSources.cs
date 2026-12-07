@@ -32,7 +32,11 @@ public interface ISearchDocumentSource
     IReadOnlySet<string> EventTypes { get; }
 
     /// <summary>
-    /// The documents, of any kind, that an event changes: a branch's update also changes its offers' documents.
+    /// The documents, of any kind, that an event changes: a branch's update also changes its offers' documents. The
+    /// delivery rewrites them all in one transaction, so at most
+    /// <see cref="SearchIndexingOptions.MaxDocumentsPerEvent"/> across all sources (CS-42, CS-45); above that the
+    /// delivery fails. A source whose events can change more (a business with many offers) returns none for that
+    /// event and queues batched jobs instead, as <see cref="CategoryReindexJob"/> does.
     /// </summary>
     Task<IReadOnlyCollection<SearchDocumentKey>> DocumentsChangedByAsync(IntegrationEvent changeEvent,
         IndexingTransaction transaction, CancellationToken ct);

@@ -30,7 +30,7 @@ public sealed class SearchDocumentWriter
     public IReadOnlyCollection<ISearchDocumentSource> Sources => _sourcesByKind.Values;
 
     /// <exception cref="InvalidOperationException">No source loads this kind of document.</exception>
-    public ISearchDocumentSource SourceFor(string docKind) =>
+    public ISearchDocumentSource GetSourceFor(string docKind) =>
         _sourcesByKind.GetValueOrDefault(docKind)
         ?? throw new InvalidOperationException($"No search document source loads '{docKind}' documents.");
 

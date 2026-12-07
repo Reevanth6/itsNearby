@@ -245,7 +245,7 @@ A lower number means the API didn't apply the newest files; check that it found 
   check a race test, make the threads start one after another (`Task.Delay(300 + index * 300)`) and see it still
   passes.
 - To prove a database race really happened, wait until one connection blocks on the other's lock:
-  `DatabaseLocks.WaitUntilBlockedByAsync` (polls `pg_blocking_pids`), not a fixed delay. `SearchIndexerTests` and
+  `DatabaseLocks.WaitUntilBlockedByAsync` (polls `pg_blocking_pids`), not a fixed delay. `SearchIndexRaceTests` and
   `OutboxDispatcherTests` use it.
 - Let a failed racing thread end the test's waits with its own exception, and stop the racing threads in a
   `finally` before disposing what they use, bounded and without throwing, so cleanup can't replace that exception
@@ -295,6 +295,11 @@ A lower number means the API didn't apply the newest files; check that it found 
   source, so two writers of one document take turns and the later one reads the later state (READ COMMITTED gives
   each statement a fresh snapshot). A source must read through the `IndexingTransaction`'s connection and must not
   cache facts, or the order breaks.
+- One event may change at most `Search:Indexing:MaxDocumentsPerEvent` (200) documents, across all sources; above
+  that its delivery fails and is retried until it is dead. The delivery holds every document's lock until it
+  commits, so a large fan-out would block other writers and could outlive the 5-minute job lease. A source whose
+  events can change more (a business with many offers, ST-051/ST-060) returns none for that event and queues
+  batched jobs instead, as `CategoryReindexJob` does.
 - A source returns only the ids asked for (anything else fails the delivery), and a document it leaves out is
   deleted. So a source bug that returns nothing deletes documents; once fixed, a rebuild writes them back.
 - `source_version` must grow with every change to the source data: an older version is never written over a newer
@@ -318,6 +323,15 @@ A lower number means the API didn't apply the newest files; check that it found 
   are not added (search-relevance decides with ST-031, which may expand a query to sub-categories instead).
 - Every write also updates the document's `search_index_state` row: two row versions per document write. Watch
   bloat and autovacuum at offer-update volume.
+- Privacy (LOC-05.1): for a service-area provider, `geohash7` is the coverage centre and `coverage` the polygon.
+  For a radius area both sit near the private base. Never return either in a public response; the service-area
+  source (ST-051) must generalise the radius area before it reaches the index (security-privacy reviews it).
+- Accepted race: a document written while a category reindex runs may have read the old category terms after the
+  reindex passed it, and keeps its old B-weight text until its next change or a rebuild.
+- `search_index_state` rows of documents that are deleted for good are never removed; ST-060 (offers) decides their
+  retention with the offer purge.
+- When DEC-017's region partitioning comes, the primary key becomes `(region_code, id)`, and the upsert's
+  `ON CONFLICT (id)` and the version guard must change with it.
 
 **The taxonomy is cached for up to about 10 minutes** (ST-020, DEC-010)
 - The API serves categories and clusters from an in-memory snapshot, reloaded after `Taxonomy:CacheSeconds`
@@ -480,8 +494,11 @@ Remove a story's section once its items are done.
 - Not built yet, by decision: `search_text_translit` (ST-031 writes it), `search.query_interpretations` (ST-031/032),
   `SearchIndexUpdated` (EVT-29: its only consumer is ops metrics, and there is no metrics pipeline yet), indexing
   metrics and index-lag alerts (05 §7, with observability), a rebuild endpoint (admin, later).
-- `SearchIndexerTests.A_rebuild_rewrites_every_document_of_a_kind_and_deletes_those_its_source_lacks` empties the
-  search tables first: no test may rely on search documents another test wrote.
+- `SearchIndexJobsTests.A_rebuild_rewrites_every_document_of_a_kind_and_deletes_those_its_source_lacks` empties
+  the search tables first: no test may rely on search documents another test wrote. The search tests share
+  `SearchIndexingTestBase` and the in-memory `TestDocumentSource`.
+- The category reindex query (`category_ids && @categoryIds AND id > @afterId ORDER BY id`) uses `ix_sd_categories`
+  or the primary key, whichever the planner picks; check its plan on the perf dataset (ST-034).
 - `TaxonomyChangedPayload` is defined in Taxonomy's contracts, but nothing publishes `TaxonomyChanged` until the
   admin taxonomy console (API-90.10).
 

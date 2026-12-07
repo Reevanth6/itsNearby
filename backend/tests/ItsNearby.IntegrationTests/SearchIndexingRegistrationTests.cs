@@ -15,22 +15,26 @@ public sealed class SearchIndexingRegistrationTests
     {
         var services = WorkerServices();
 
-        SearchModule.RegisterIndexing(services, Settings(("Search:Indexing:BatchSize", "50")));
+        SearchModule.RegisterIndexing(services,
+            Settings(("Search:Indexing:BatchSize", "50"), ("Search:Indexing:MaxDocumentsPerEvent", "20")));
         using var provider = services.BuildServiceProvider();
 
         Assert.IsType<SearchIndexer>(Assert.Single(provider.GetServices<IEventConsumer>()));
         Assert.Equal(["event.search-indexer", "search.rebuild", "search.reindex-categories"],
             provider.GetServices<IJobHandler>().Select(handler => handler.JobType).Order(StringComparer.Ordinal));
-        Assert.Equal(50, provider.GetRequiredService<SearchIndexingOptions>().BatchSize);
+        var options = provider.GetRequiredService<SearchIndexingOptions>();
+        Assert.Equal((50, 20), (options.BatchSize, options.MaxDocumentsPerEvent));
     }
 
-    [Fact]
-    public void A_batch_size_under_one_is_refused_at_start()
+    [Theory]
+    [InlineData("BatchSize")]
+    [InlineData("MaxDocumentsPerEvent")]
+    public void A_size_under_one_is_refused_at_start(string setting)
     {
         var refusal = Assert.Throws<InvalidOperationException>(() =>
-            SearchModule.RegisterIndexing(new ServiceCollection(), Settings(("Search:Indexing:BatchSize", "0"))));
+            SearchModule.RegisterIndexing(new ServiceCollection(), Settings(($"Search:Indexing:{setting}", "0"))));
 
-        Assert.Equal("Search:Indexing:BatchSize must be at least 1.", refusal.Message);
+        Assert.Equal($"Search:Indexing:{setting} must be at least 1.", refusal.Message);
     }
 
     [Fact]
@@ -48,7 +52,8 @@ public sealed class SearchIndexingRegistrationTests
         queues.EnsureRunsQueuesOf(provider.GetServices<IEventConsumer>());
 
         Assert.Equal(4, queues.ConcurrencyByQueue[SearchIndexer.QueueName]);
-        Assert.Equal(200, provider.GetRequiredService<SearchIndexingOptions>().BatchSize);
+        var options = provider.GetRequiredService<SearchIndexingOptions>();
+        Assert.Equal((200, 200), (options.BatchSize, options.MaxDocumentsPerEvent));
     }
 
     private static IServiceCollection WorkerServices() => new ServiceCollection()

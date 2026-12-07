@@ -15,11 +15,19 @@ public sealed class SearchIndexingOptions
     /// </summary>
     public int BatchSize { get; set; } = 200;
 
+    /// <summary>
+    /// The most documents one event may change (<see cref="ISearchDocumentSource.DocumentsChangedByAsync"/>): its
+    /// delivery rewrites them in one transaction, under the same limits as a batch job. Above it the delivery fails.
+    /// </summary>
+    public int MaxDocumentsPerEvent { get; set; } = 200;
+
     /// <summary>Fails at worker start, not on the first job.</summary>
     public void EnsureValid()
     {
         if (BatchSize < 1)
             throw new InvalidOperationException($"{Section}:BatchSize must be at least 1.");
+        if (MaxDocumentsPerEvent < 1)
+            throw new InvalidOperationException($"{Section}:MaxDocumentsPerEvent must be at least 1.");
     }
 }
 
@@ -86,7 +94,7 @@ public sealed class SearchRebuildJob(SearchDocumentWriter writer, JobScheduler j
     {
         var batch = job.PayloadAs<SearchRebuildPayload>();
         var transaction = new IndexingTransaction(job.Connection, job.Transaction);
-        var sourceIds = await writer.SourceFor(batch.DocKind)
+        var sourceIds = await writer.GetSourceFor(batch.DocKind)
             .ListIdsAsync(batch.AfterId, options.BatchSize, transaction, ct);
         var indexedIds = (await job.Connection.QueryAsync<Guid>(new CommandDefinition("""
             SELECT id FROM search.search_documents WHERE doc_kind = @DocKind AND id > @AfterId
@@ -94,14 +102,9 @@ public sealed class SearchRebuildJob(SearchDocumentWriter writer, JobScheduler j
             """, new { batch.DocKind, batch.AfterId, batchSize = options.BatchSize }, job.Transaction,
             cancellationToken: ct))).ToList();
 
-        // Both lists are read up to a full page; past the end of a full page the other list may have ids this batch
-        // hasn't seen, so the batch stops at the first full page's end. Ids the source lacks are deleted.
-        Guid?[] fullPageEnds = [EndOfFullPage(sourceIds), EndOfFullPage(indexedIds)];
-        var batchEnd = fullPageEnds.OfType<Guid>().Order(UuidOrder.Instance).Select(id => (Guid?)id).FirstOrDefault();
-        var documents = sourceIds.Union(indexedIds)
-            .Where(id => batchEnd is null || UuidOrder.Instance.Compare(id, batchEnd.Value) <= 0)
-            .Select(id => new SearchDocumentKey(batch.DocKind, id)).ToList();
-        await writer.ReindexAsync(documents, eventId: null, transaction, ct);
+        var (batchIds, batchEnd) = CutBatch(sourceIds, indexedIds);
+        await writer.ReindexAsync(batchIds.Select(id => new SearchDocumentKey(batch.DocKind, id)), eventId: null,
+            transaction, ct);
 
         if (batchEnd is null)
         {
@@ -113,7 +116,27 @@ public sealed class SearchRebuildJob(SearchDocumentWriter writer, JobScheduler j
             Queue: SearchIndexer.QueueName), ct);
     }
 
-    private Guid? EndOfFullPage(IReadOnlyList<Guid> ids) => ids.Count == options.BatchSize ? ids[^1] : null;
+    /// <summary>
+    /// This job's ids, and where the next batch starts (null when this is the last batch). Both lists are read up to
+    /// a full page; past the end of a full page the other list may hold ids this batch hasn't seen, so the batch stops
+    /// at the first full page's end. It also stops at <see cref="SearchIndexingOptions.BatchSize"/> ids, which the two
+    /// lists together can pass. Ids the source lacks are in the batch: the writer deletes them.
+    /// </summary>
+    private (IReadOnlyList<Guid> Ids, Guid? End) CutBatch(IReadOnlyList<Guid> sourceIds, IReadOnlyList<Guid> indexedIds)
+    {
+        Guid?[] fullPageEnds = [FindFullPageEnd(sourceIds), FindFullPageEnd(indexedIds)];
+        var batchEnd = fullPageEnds.OfType<Guid>().Order(UuidOrder.Instance).Select(id => (Guid?)id).FirstOrDefault();
+        var batchIds = sourceIds.Union(indexedIds)
+            .Where(id => batchEnd is null || UuidOrder.Instance.Compare(id, batchEnd.Value) <= 0)
+            .Order(UuidOrder.Instance).ToList();
+        if (batchIds.Count <= options.BatchSize)
+            return (batchIds, batchEnd);
+
+        var firstIds = batchIds[..options.BatchSize];
+        return (firstIds, firstIds[^1]);
+    }
+
+    private Guid? FindFullPageEnd(IReadOnlyList<Guid> ids) => ids.Count == options.BatchSize ? ids[^1] : null;
 }
 
 /// <summary>
