@@ -106,8 +106,8 @@ A lower number means the API didn't apply the newest files; check that it found 
 - It adds `kind`, `area_id` and `source_ref` to `taxonomy.localities`, the `BLR` service region, and 1,625 OSM
   localities (1,632 with 0004's), staged in temporary tables like 0015, so the same single-transaction rule
   applies. It takes about 1 s.
-- While the branch is unmerged it may still change. If your local database ran an earlier 0016 from this branch,
-  recreate it as above. Once it merges it is frozen like the others.
+- Merged (ST-021), so frozen like the others. A local database that ran a pre-merge 0016 must be recreated as
+  above.
 - The file's header says how the OSM extract was made (Overpass, the region's bounding box, the kept tags). To
   refresh the data later, don't edit 0016: write a new migration that matches rows on `source_ref`, so ids and
   the curated rows (priorities, aliases, the 0004 ids) stay.
@@ -117,8 +117,8 @@ A lower number means the API didn't apply the newest files; check that it found 
 **Migration 0017 creates the search read model** (ST-030, DEC-018)
 - `search.search_documents` (03 §3.13 and the 07 §3.8 delta in one `CREATE TABLE`, `fillfactor` 90, not
   partitioned: DEC-017), `search.search_index_state`, the function `search.normalize_search_text` and Taxonomy's
-  view `taxonomy.v_public_category_terms`. While the branch is unmerged it may still change; recreate a local
-  database that ran an earlier 0017 (as above). Once it merges it is frozen like the others.
+  view `taxonomy.v_public_category_terms`. Merged (PR #28, 2026-12-08), so frozen; a local database that ran a
+  pre-merge 0017 must be recreated (as above).
 - Beyond 03 (for ST-086 to write into 03 §3.13/§3.15): named CHECKs on the enum columns,
   `ck_sd_service_area_has_no_point` (LOC-05.1: a SERVICE_AREA_ONLY document never has a point), the normaliser
   function and the view.
@@ -496,7 +496,7 @@ A lower number means the API didn't apply the newest files; check that it found 
 
 Remove a story's section once its items are done.
 
-### ST-030 search documents and indexing (branch st-030-search-documents, not merged)
+### ST-030 search documents and indexing (PR #28, merged 2026-12-08; in test)
 
 - Not built yet, by decision: `search_text_translit` (ST-031 writes it), `search.query_interpretations` (ST-031/032),
   `SearchIndexUpdated` (EVT-29: its only consumer is ops metrics, and there is no metrics pipeline yet), indexing
