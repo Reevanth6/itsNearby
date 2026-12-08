@@ -11,8 +11,8 @@ public sealed record LocalityTerm(VocabularyLocality Locality, string Locale);
 /// <summary>
 /// Taxonomy's search vocabulary prepared for query understanding (ST-031): every term normalised as queries are
 /// (<see cref="QueryText.Normalize"/>) and indexed for matching; and for retrieval (ST-032), categories and localities
-/// by id and each category with the categories below it. Built once per taxonomy snapshot and immutable, so queries
-/// share it without locks.
+/// by id and each category with the categories below it; and for typeahead (ST-033), every name by its word starts.
+/// Built once per taxonomy snapshot and immutable, so queries share it without locks.
 /// </summary>
 public sealed class QueryVocabulary
 {
@@ -34,6 +34,7 @@ public sealed class QueryVocabulary
         LocalitiesById = source.Localities.ToDictionary(locality => locality.Id);
         categoryTrees = CategoryTreesOf(source.Categories);
         StockWindows = StockWindowsOf(source);
+        Suggestions = SuggestionIndex.Of(source);
     }
 
     /// <summary>The vocabulary this was built from: a new one means the taxonomy reloaded.</summary>
@@ -60,6 +61,9 @@ public sealed class QueryVocabulary
     /// category uses the default. Built once per snapshot.
     /// </summary>
     public IReadOnlyDictionary<Guid, TimeSpan> StockWindows { get; }
+
+    /// <summary>The names typeahead completes to (SRCH-01.2, ST-033).</summary>
+    public SuggestionIndex Suggestions { get; }
 
     private readonly Dictionary<Guid, Guid[]> categoryTrees;
 

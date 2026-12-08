@@ -12,9 +12,9 @@ using Microsoft.IdentityModel.JsonWebTokens;
 namespace ItsNearby.IntegrationTests;
 
 /// <summary>
-/// ST-016 consent gate (DEC-006; ID-02.0, LEG-02, LEG-04; security review S-1). No gated endpoint exists yet (the
-/// first is ST-050 or ST-072), so the gate is tested as the real policy against the database, its 403 answer
-/// directly, and every endpoint's effective policy: only account management may skip the gate.
+/// ST-016 consent gate (DEC-006; ID-02.0, LEG-02, LEG-04; security review S-1), tested as the real policy against the
+/// database, its 403 answer directly, and every endpoint's effective policy: only account management may skip the
+/// gate. The first gated endpoints are ST-033's search history (SearchHistoryApiTests sees their 403).
 /// </summary>
 [Collection(PostgresCollection.Name)]
 public sealed class ConsentGateTests(PostgresFixture database)
@@ -153,6 +153,7 @@ public sealed class ConsentGateTests(PostgresFixture database)
             "GET /v1/category-clusters",
             "GET /v1/geocode/approximate-area", "GET /v1/geocode/reverse", "GET /v1/localities", // ST-021
             "GET /v1/search", // ST-032: guests search too (ID-01.1); signed-in users only page deeper (SRCH-X4)
+            "GET /v1/search/suggestions", // ST-033: guests too (ID-01.1); signed-in users also see their recents
             "GET /v2/billing/wallet", // V2 placeholder: guests get 404 feature_disabled while V2 is off (API-01.7)
             "POST /v1/auth/otp/challenges", "POST /v1/auth/otp/challenges/{challengeId:guid}/resend",
             "POST /v1/auth/otp/verify", "POST /v1/auth/token/refresh"

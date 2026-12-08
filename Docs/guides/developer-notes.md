@@ -509,6 +509,30 @@ A lower number means the API didn't apply the newest files; check that it found 
 
 Remove a story's section once its items are done.
 
+### ST-033 suggestions, search history, zero-result report (in progress, 2026-12-08)
+
+- `GET /v1/search/suggestions` (DEC-020: SRCH-01.2 over API-20.2) answers from one `SuggestionIndex` per taxonomy
+  snapshot (built with the query vocabulary) plus the user's recent searches. A guest answer is
+  `Cache-Control: public, max-age=300` with `Vary: Authorization`; a signed-in answer and every error are
+  `no-store`. **Devops (ST-084):** Cloudflare ignores `Vary` other than `Accept-Encoding`, so any CDN cache rule for
+  this path must bypass requests that carry `Authorization`, or a signed-in user gets the guest answer without their
+  recents. A taxonomy change shows within `Taxonomy:CacheSeconds` + 300 s (07 SR-6 says the cache is cleared on
+  `TaxonomyChanged`; noted on ST-086).
+- Search and suggestions are open to guests, so the consent gate (DEC-006) never runs for them. Anything they offer
+  only to signed-in users (recording history, recent-search suggestions) asks `SignedInUsers.ConsentedIdOfAsync`,
+  which runs the default policy: one consent query per signed-in search and keystroke. A signed-in caller without
+  the consents is served as a guest, but never with a cached guest answer.
+- Recording a search (`SearchHistoryStore.RememberAsync`) takes the user's advisory lock for its transaction, so
+  two replicas recording for one user take turns (the trim never deletes an entry just searched again, and two
+  trims can't deadlock). It is best effort and bounded by `Search:HistoryRecordTimeoutMs` (100 ms); a slower write
+  is logged and the search answers. Tests that check the history set it to 10 s.
+- Known gaps for the security-privacy review: an access token stays valid up to 15 minutes after an account
+  deletion, and a search in that window is recorded after EVT-04's purge ran, until the 90-day purge removes it; the
+  data export (ID-05.3) doesn't include the search history yet (TODO, ST-072). The history keeps the query as typed
+  (spaces collapsed), which may hold whatever the user typed; only they can read it, and they can clear it.
+- The 90-day purges (`SearchHistoryCleanup`, as `SearchRetentionCleanup`) are one unlimited `DELETE` in the job's
+  transaction; split them into batches when volume grows.
+
 ### ST-032 search API (PR #30, merged 2026-12-08; in test)
 
 - `GET /v1/search` (API-20.1, guests allowed, `Cache-Control: no-store`) runs: `SearchRequestReader` (01 §3.2

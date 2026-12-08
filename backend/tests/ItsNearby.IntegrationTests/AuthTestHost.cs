@@ -78,6 +78,21 @@ internal sealed class AuthTestHost : IAsyncDisposable
         return await ReadJsonAsync(response);
     }
 
+    /// <summary>
+    /// Signs in and grants the three consents the gate needs (DEC-006), for tests of gated endpoints; the version is
+    /// appsettings.json Identity:Privacy.
+    /// </summary>
+    public async Task<JsonElement> SignInWithConsentsAsync(string phone)
+    {
+        var signedIn = await SignInAsync(phone);
+        var consents = new[] { "TERMS", "PRIVACY", "AGE_18_PLUS" }
+            .Select(type => new { type, granted = true, policyVersion = "draft-2026-11" });
+        var response = await SendSignedInAsync(HttpMethod.Put, "/v1/me/consents", AccessTokenOf(signedIn),
+            new { consents });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return signedIn;
+    }
+
     public Task<HttpResponseMessage> RefreshAsync(string? refreshToken) =>
         SendAsync(HttpMethod.Post, "/v1/auth/token/refresh", new { refreshToken });
 

@@ -25,8 +25,13 @@ public sealed class SearchOptionsTests
             options.Expansion.MinRelevance, options.Expansion.ProbeFallbackKm));
         Assert.Equal((20, 50, 200, 1000), (options.Paging.DefaultLimit, options.Paging.MaxLimit,
             options.Paging.GuestMaxResults, options.Paging.SignedInMaxResults));
-        Assert.Equal((1000, 200, 0.05), (options.RankCandidateLimit, options.ProbeTimeoutMs,
-            options.InterpretationSampleRate));
+        Assert.Equal((1000, 200, 0.05, 100), (options.RankCandidateLimit, options.ProbeTimeoutMs,
+            options.InterpretationSampleRate, options.HistoryRecordTimeoutMs));
+        // SRCH-01.2, 07 §6, DEC-020: 8 suggestions, 3 of them recent searches, from 2 characters or 1 Kannada
+        // grapheme cluster, guest answers cached 5 minutes.
+        Assert.Equal((8, 3, 2, 1, 300), (options.Suggestions.MaxItems, options.Suggestions.MaxRecent,
+            options.Suggestions.MinCharacters, options.Suggestions.MinKannadaGraphemes,
+            options.Suggestions.CacheSeconds));
     }
 
     [Fact]
@@ -64,6 +69,7 @@ public sealed class SearchOptionsTests
         { options => options.ProbeTimeoutMs = 0, "Search:ProbeTimeoutMs must be greater than 0." },
         { options => options.MaxQueryLength = 0, "Search:MaxQueryLength must be greater than 0." },
         { options => options.WarmupRetrySeconds = 0, "Search:WarmupRetrySeconds must be greater than 0." },
+        { options => options.HistoryRecordTimeoutMs = 0, "Search:HistoryRecordTimeoutMs must be greater than 0." },
         { options => options.InterpretationSampleRate = 1.1, "Search:InterpretationSampleRate must be from 0 to 1." },
         { options => options.InterpretationSampleRate = -0.1, "Search:InterpretationSampleRate must be from 0 to 1." },
         { options => options.Weights.Match = 1.2, "Search:Weights:Match must be from 0 to 1." },
@@ -141,7 +147,22 @@ public sealed class SearchOptionsTests
         {
             options => options.Paging.StateLifetimeMinutes = 0,
             "Search:Paging:StateLifetimeMinutes must be greater than 0."
-        }
+        },
+        { options => options.Suggestions.MaxItems = 0, "Search:Suggestions:MaxItems must be from 1 to 10 (API-20.2)." },
+        {
+            options => options.Suggestions.MaxItems = 11, "Search:Suggestions:MaxItems must be from 1 to 10 (API-20.2)."
+        },
+        { options => options.Suggestions.MaxRecent = -1, "Search:Suggestions:MaxRecent must be from 0 to MaxItems." },
+        { options => options.Suggestions.MaxRecent = 9, "Search:Suggestions:MaxRecent must be from 0 to MaxItems." },
+        {
+            options => options.Suggestions.MinCharacters = 0,
+            "Search:Suggestions MinCharacters and MinKannadaGraphemes must be greater than 0."
+        },
+        {
+            options => options.Suggestions.MinKannadaGraphemes = 0,
+            "Search:Suggestions MinCharacters and MinKannadaGraphemes must be greater than 0."
+        },
+        { options => options.Suggestions.CacheSeconds = -1, "Search:Suggestions:CacheSeconds must not be negative." }
     };
 
     [Theory]

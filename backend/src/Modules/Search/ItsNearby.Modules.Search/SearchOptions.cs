@@ -29,6 +29,12 @@ public sealed class SearchOptions
     /// </summary>
     public int WarmupRetrySeconds { get; set; } = 5;
 
+    /// <summary>
+    /// ENG-02 (ST-033): how long a signed-in search waits to be kept in the user's history before it answers without
+    /// it; recording is best effort and must not slow the search (NFR-01).
+    /// </summary>
+    public int HistoryRecordTimeoutMs { get; set; } = 100;
+
     /// <summary>03 §3.13: the share of searches whose interpretation is kept for tuning (≤ 5 %).</summary>
     public double InterpretationSampleRate { get; set; } = 0.05;
 
@@ -50,6 +56,8 @@ public sealed class SearchOptions
 
     public SearchPaging Paging { get; set; } = new();
 
+    public SearchSuggestionOptions Suggestions { get; set; } = new();
+
     /// <summary>Fails at API start, not on the first search.</summary>
     public void EnsureValid()
     {
@@ -58,6 +66,7 @@ public sealed class SearchOptions
         Require(ProbeTimeoutMs > 0, nameof(ProbeTimeoutMs), "must be greater than 0");
         Require(MaxQueryLength > 0, nameof(MaxQueryLength), "must be greater than 0");
         Require(WarmupRetrySeconds > 0, nameof(WarmupRetrySeconds), "must be greater than 0");
+        Require(HistoryRecordTimeoutMs > 0, nameof(HistoryRecordTimeoutMs), "must be greater than 0");
         Require(InterpretationSampleRate is >= 0 and <= 1, nameof(InterpretationSampleRate), "must be from 0 to 1");
         Weights.EnsureValid();
         Expansion.EnsureValid();
@@ -65,6 +74,7 @@ public sealed class SearchOptions
         Match.EnsureValid();
         Signals.EnsureValid();
         Paging.EnsureValid(RankCandidateLimit);
+        Suggestions.EnsureValid();
     }
 
     internal static void Require(bool isValid, string setting, string rule)
@@ -260,6 +270,36 @@ public sealed class SearchPaging
             "SignedInMaxResults must be at most RankCandidateLimit (07 §4.2)");
         SearchOptions.Require(StateLifetimeMinutes > 0, $"{group}:{nameof(StateLifetimeMinutes)}",
             "must be greater than 0");
+    }
+}
+
+/// <summary>
+/// Typeahead (SRCH-01.2, API-20.2, DEC-020): at most <see cref="MaxItems"/> suggestions (API-20.2 allows 10), of which
+/// at most <see cref="MaxRecent"/> are the user's own recent searches; nothing until the text has
+/// <see cref="MinCharacters"/> characters, or <see cref="MinKannadaGraphemes"/> Kannada grapheme clusters; guest
+/// answers cached for <see cref="CacheSeconds"/> by browsers and the CDN (07 §6: prefix + lang, 5 min).
+/// </summary>
+public sealed class SearchSuggestionOptions
+{
+    /// <summary>API-20.2: at most 10 items.</summary>
+    public const int MaxItemsAllowed = 10;
+
+    public int MaxItems { get; set; } = 8;
+    public int MaxRecent { get; set; } = 3;
+    public int MinCharacters { get; set; } = 2;
+    public int MinKannadaGraphemes { get; set; } = 1;
+    public int CacheSeconds { get; set; } = 300;
+
+    internal void EnsureValid()
+    {
+        const string group = nameof(SearchOptions.Suggestions);
+        SearchOptions.Require(MaxItems is > 0 and <= MaxItemsAllowed, $"{group}:{nameof(MaxItems)}",
+            "must be from 1 to 10 (API-20.2)");
+        SearchOptions.Require(MaxRecent >= 0 && MaxRecent <= MaxItems, $"{group}:{nameof(MaxRecent)}",
+            "must be from 0 to MaxItems");
+        SearchOptions.Require(MinCharacters > 0 && MinKannadaGraphemes > 0, group,
+            "MinCharacters and MinKannadaGraphemes must be greater than 0");
+        SearchOptions.Require(CacheSeconds >= 0, $"{group}:{nameof(CacheSeconds)}", "must not be negative");
     }
 }
 

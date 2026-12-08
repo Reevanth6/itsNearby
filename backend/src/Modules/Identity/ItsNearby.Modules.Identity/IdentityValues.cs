@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Identity.Contracts;
 using Npgsql;
 
@@ -69,7 +70,7 @@ public static class ClientTypes
 
 public static class IdentityClaims
 {
-    public const string UserId = "sub";
+    public const string UserId = SignedInUsers.UserIdClaim;
     public const string SessionId = "sid";
 }
 

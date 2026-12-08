@@ -45,7 +45,8 @@ public sealed class DeletionRequestProcessor(IClock clock, DataExportOptions exp
         else
             await ExportAsync(job, request, now, ct);
         // TODO(R0, ST-070/ST-072): stay PROCESSING until every EVT-04 consumer confirms its purge (ID-05.1). Today
-        // only Identity holds personal data, so its own work completes the request.
+        // Identity's own work completes the request; Engagement deletes the search history on the same event
+        // (ST-033), within the outbox's delivery time.
         // TODO(R0, ST-082): ACCOUNT_ANONYMISED / DATA_EXPORT_CREATED audit event in this transaction (ARC-05.1,
         // pseudonymous actor).
         await connection.ExecuteAsync(new CommandDefinition(
@@ -91,6 +92,8 @@ public sealed class DeletionRequestProcessor(IClock clock, DataExportOptions exp
     /// ID-05.3: the user's own data as one JSON file, downloadable in the app for ExportDownloadDays (DEC-008), then
     /// deleted by <see cref="DataExportCleanup"/>. Covers Identity's data; other modules add their part when they
     /// hold personal data (saved locations ST-072, reviews ST-070).
+    /// TODO(R0, ST-072): add Engagement's search history (ST-033) with the saved locations, through
+    /// Engagement.Contracts (ID-05.3).
     /// </summary>
     private async Task ExportAsync(JobExecution job, OpenRequest request, DateTimeOffset now, CancellationToken ct)
     {
