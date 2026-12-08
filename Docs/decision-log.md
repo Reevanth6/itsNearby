@@ -2,6 +2,39 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-020 ST-033 scope: vocabulary suggestions, web and Android, search history, zero-result report   (2026-12-08)
+Status: APPROVED (by owner)
+Question: ST-033 (suggestions as you type, recent searches, "Did you mean", the zero-result log with an admin report;
+owner idea 5) is next. (1) The specs disagree on suggestions: SRCH-01.2 and 07 say up to 8 items from 2 characters
+(1 Kannada grapheme cluster), from the vocabulary and localities, with kinds CATEGORY, ITEM, BRAND, PROVIDER,
+LOCALITY, RECENT; API-20.2 says up to 10 items from 1 character, with `lat`/`lon` and kinds CATEGORY, BRAND, MODEL,
+PROVIDER, LOCALITY, RECENT. (2) Which clients: ST-035 and ST-036 build the results pages, and no story builds the
+search input screen (SCR-MC-04). (3) How much of signed-in recent-search sync (ENG-02, API-30.7). (4) How admins see
+the zero-result log.
+Options: (1) A. the vocabulary and recents (recommended); B. also business and product names near `lat`/`lon`.
+(2) A. the API plus web and Android (recommended); B. the backend only. (3) A. the history API now, the
+guest-to-account merge with ST-072 (recommended); B. the device only for now. (4) A. an admin API and a page in the
+web admin shell (recommended); B. the API only, the page with ST-081.
+Decision:
+1. **(1) A.** `GET /v1/search/suggestions` follows SRCH-01.2 and 07: up to 8 items, from 2 characters or 1 Kannada
+   grapheme cluster, from categories, brands, localities and the user's recent searches, cached for 5 minutes by
+   prefix and language and invalidated by `TaxonomyChanged`, p95 ≤ 150 ms. Business and product names come later,
+   once real listings exist. The conflict with API-20.2 is noted on ST-086.
+2. **(2) A.** ST-033 builds the APIs and the search input on web and Android: the suggestion list grouped as on
+   SCR-MC-04, the "Did you mean" row, and recent searches on the home and the input.
+3. **(3) A.** Signed-in searches are recorded in `engagement.search_history` (the last 50 per user, purged after 90
+   days, no coordinates), with `GET/DELETE /v1/me/search-history` (API-30.7) and a setting to stop recording.
+   Guests keep recent searches on the device. The merge on first sign-in (ENG-02.1) comes with ST-072.
+4. **(4) A.** Searches that find nothing are counted anonymously (the normalised query, the locality and the day; no
+   user id), and admins see the top zero-result queries by locality and date range through an admin-only API and a
+   simple page in the web admin shell.
+Rationale / citations: owner decision, 2026-12-08. SRCH-01.2, SRCH-02, API-20.2, API-30.7, ENG-01, ENG-02, ENG-02.1,
+SCR-MC-03, SCR-MC-04, 07 §2 and the suggestions cache, 03 §3 `engagement.search_history`, owner idea 5 (backlog
+created 2026-11-28).
+Affects: ST-033's scope; backlog notes on ST-072 (the merge), ST-081 (the admin console takes over the page) and
+ST-086 (the suggestion spec conflict).
+Revisit when: real listings exist (business and product suggestions), or ST-072 and ST-081 are built.
+
 ## DEC-019 ST-032 searches the documents as they are; branch details and the page-one cache come later   (2026-12-08)
 Status: APPROVED (by owner)
 Question: ST-032 builds `GET /v1/search` (API-20.1). (1) `search.search_documents` holds what filtering and ranking
