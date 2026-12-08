@@ -67,13 +67,13 @@ function signIn(baseUrl, phone) {
     deviceId: "perf-k6",
     clientType: "ANDROID",
   });
-  const verified = expectStatus(
+  const verifyAnswer = expectStatus(
     http.post(`${baseUrl}/v1/auth/otp/verify`, verifyBody, json),
     200,
     "OTP verify",
   ).json();
-  expectToOutlastTheRun(verified.accessExpiresAt);
-  const token = verified.accessToken;
+  expectToOutlastTheRun(verifyAnswer.accessExpiresAt);
+  const token = verifyAnswer.accessToken;
   const signedIn = { headers: { ...json.headers, ...bearer(token) } };
   const versions = expectStatus(
     http.get(`${baseUrl}/v1/me/consents`, signedIn),
@@ -94,9 +94,12 @@ function signIn(baseUrl, phone) {
 }
 
 function expectToOutlastTheRun(accessExpiresAt) {
-  const minutesLeft = (Date.parse(accessExpiresAt) - Date.now()) / MILLISECONDS_PER_MINUTE;
-  // NaN, for an answer without the expiry, fails too.
-  if (!(minutesLeft >= MIN_TOKEN_MINUTES_LEFT))
+  // The API writes up to 7 decimal places of a second; milliseconds are all Date.parse is sure to read.
+  const expiresAt = Date.parse(String(accessExpiresAt).replace(/(\.\d{3})\d+/, "$1"));
+  if (Number.isNaN(expiresAt))
+    throw new Error(`OTP verify answered an unreadable accessExpiresAt: ${accessExpiresAt}`);
+  const minutesLeft = (expiresAt - Date.now()) / MILLISECONDS_PER_MINUTE;
+  if (minutesLeft < MIN_TOKEN_MINUTES_LEFT)
     throw new Error(
       `An access token lasts ${Math.round(minutesLeft)} minutes; the run needs ${MIN_TOKEN_MINUTES_LEFT}. ` +
         "Is Identity__Sessions__AccessTokenMinutes set in perf/compose.perf.yml?",
