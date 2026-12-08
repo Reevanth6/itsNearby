@@ -8,5 +8,8 @@
   <ItemGroup>
     <!-- QueryVocabularyCache's race tests replace how a vocabulary is prepared, to count and hold preparations. -->
     <InternalsVisibleTo Include="ItsNearby.UnitTests" />
+    <!-- The interpretation sample is written to Postgres with every component set, which no seeded query reaches
+         (a brand needs catalog brands, ST-060). -->
+    <InternalsVisibleTo Include="ItsNearby.IntegrationTests" />
   </ItemGroup>
 </Project>

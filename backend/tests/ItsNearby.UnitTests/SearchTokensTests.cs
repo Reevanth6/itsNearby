@@ -1,0 +1,160 @@
+using System.Buffers.Text;
+using System.Text;
+using ItsNearby.Modules.Search;
+using ItsNearby.Modules.Search.Contracts;
+using static ItsNearby.UnitTests.SearchTestKit;
+
+namespace ItsNearby.UnitTests;
+
+/// <summary>
+/// Signed cursors and search states (ST-032; 07 SR-5, API-01.4, SRCH-06.1): readable only as issued, for 30 minutes,
+/// and only for the search that issued them.
+/// </summary>
+public sealed class SearchTokensTests
+{
+    private static readonly SearchQuery Query = new()
+    {
+        Q = "ceiling fan",
+        Lat = Origin.Lat,
+        Lon = Origin.Lon,
+        Filters = new SearchFilters { MinPrice = 500 }
+    };
+
+    private static readonly ResultPosition After = new(0, 0, 0.82, 1.4, Guid.CreateVersion7(), Guid.CreateVersion7());
+
+    private readonly SettableClock clock = new();
+
+    [Fact]
+    public void A_cursor_reads_back_as_written()
+    {
+        var tokens = Tokens(clock);
+        var requestHash = SearchTokens.RequestHashOf(Query);
+
+        var cursor = tokens.ReadCursor(tokens.WriteCursor(requestHash, 10, Now, After, 20));
+
+        Assert.NotNull(cursor);
+        Assert.Equal((requestHash, 10, Now, After, 20), (cursor.RequestHash, cursor.RadiusKm, cursor.RankedAt,
+            cursor.After, cursor.ReturnedCount));
+        Assert.Equal(Now.AddMinutes(30), cursor.ExpiresAt);
+    }
+
+    [Fact]
+    public void A_search_state_reads_back_as_the_request_without_who_asked()
+    {
+        // SRCH-06.1: the state replays the search; whether the caller is signed in is decided by the replaying call.
+        var tokens = Tokens(clock);
+
+        var state = tokens.ReadState(tokens.WriteState(Query with { IsSignedIn = true, Cursor = "page-2" }));
+
+        Assert.Equal(Json(Query with { Cursor = "page-2" }), Json(state));
+    }
+
+    [Fact]
+    public void A_token_expires_after_its_lifetime()
+    {
+        var tokens = Tokens(clock);
+        var cursor = tokens.WriteCursor("hash", 5, Now, After, 20);
+        var state = tokens.WriteState(Query);
+
+        clock.UtcNow = Now.AddMinutes(29);
+        Assert.NotNull(tokens.ReadCursor(cursor));
+        Assert.NotNull(tokens.ReadState(state));
+
+        clock.UtcNow = Now.AddMinutes(30);
+        Assert.Null(tokens.ReadCursor(cursor));
+        Assert.Null(tokens.ReadState(state));
+    }
+
+    [Fact]
+    public void A_changed_token_is_refused()
+    {
+        // 07 SR-5: a client can't move its cursor past the guest cap or change the radius by editing it.
+        var tokens = Tokens(clock);
+        var token = tokens.WriteCursor("hash", 5, Now, After, 20);
+        var parts = token.Split('.');
+        var body = Encoding.UTF8.GetString(Base64Url.DecodeFromChars(parts[0]));
+        var edited = Base64Url.EncodeToString(Encoding.UTF8.GetBytes(body.Replace("\"returnedCount\":20",
+            "\"returnedCount\":0", StringComparison.Ordinal)));
+
+        Assert.Null(tokens.ReadCursor($"{edited}.{parts[1]}"));
+        Assert.Null(tokens.ReadCursor($"{parts[0]}.{parts[0]}"));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("no-separator")]
+    [InlineData("a.b.c")]
+    [InlineData("not*base64.also*not")]
+    public void Something_that_is_not_a_token_is_refused(string token)
+    {
+        var tokens = Tokens(clock);
+
+        Assert.Null(tokens.ReadCursor(token));
+        Assert.Null(tokens.ReadState(token));
+    }
+
+    [Fact]
+    public void A_cursor_is_not_a_search_state_nor_the_reverse()
+    {
+        var tokens = Tokens(clock);
+
+        Assert.Null(tokens.ReadState(tokens.WriteCursor("hash", 5, Now, After, 20)));
+        Assert.Null(tokens.ReadCursor(tokens.WriteState(Query)));
+    }
+
+    [Fact]
+    public void A_token_signed_with_another_key_is_refused()
+    {
+        var other = Tokens(clock, Options(change => change.StateSigningKey = new string('k', 40)));
+
+        Assert.Null(Tokens(clock).ReadCursor(other.WriteCursor("hash", 5, Now, After, 20)));
+    }
+
+    [Fact]
+    public void The_request_hash_ignores_the_page_the_language_and_the_caller()
+    {
+        // Page size and language may change between pages, and signing in mid-way keeps the cursor usable.
+        var hash = SearchTokens.RequestHashOf(Query);
+
+        Assert.Equal(hash, SearchTokens.RequestHashOf(Query with
+        {
+            Cursor = "next",
+            Limit = 50,
+            Lang = "kn",
+            IsSignedIn = true
+        }));
+    }
+
+    [Fact]
+    public void The_request_hash_changes_with_anything_that_changes_the_results()
+    {
+        var hash = SearchTokens.RequestHashOf(Query);
+
+        SearchQuery[] otherSearches =
+        [
+            Query with { Q = "table fan" }, Query with { Lat = 12.97 }, Query with { RadiusKm = 5 },
+            Query with { AutoExpand = false }, Query with { Sort = SearchSort.PriceLow },
+            Query with { Filters = Query.Filters with { MinPrice = 600 } },
+            Query with { Filters = Query.Filters with { ResultKinds = [ResultKind.ExactOffer] } }
+        ];
+        Assert.All(otherSearches, other => Assert.NotEqual(hash, SearchTokens.RequestHashOf(other)));
+    }
+
+    [Fact]
+    public void Positions_order_by_tier_sort_value_score_distance_branch_then_document()
+    {
+        // 07 SR-5 keyset and D002 tiers: a deterministic total order, so pages never repeat or skip a result.
+        var branch = Guid.Parse("00000000-0000-0000-0000-000000000002");
+        var position = new ResultPosition(1, 2, 0.5, 3, branch, Guid.Parse("00000000-0000-0000-0000-000000000002"));
+
+        Assert.True(position.CompareTo(position with { Tier = 0 }) > 0);
+        Assert.True(position.CompareTo(position with { SortValue = 3 }) < 0);
+        Assert.True(position.CompareTo(position with { Score = 0.6 }) > 0);
+        Assert.True(position.CompareTo(position with { DistanceKm = 2 }) > 0);
+        Assert.True(position.CompareTo(position with { BranchId = Guid.Parse("00000000-0000-0000-0000-000000000003") })
+            < 0);
+        Assert.True(position.CompareTo(position with { Id = Guid.Parse("00000000-0000-0000-0000-000000000001") }) > 0);
+        Assert.Equal(0, position.CompareTo(position with { }));
+        Assert.Throws<ArgumentNullException>(() => position.CompareTo(null));
+    }
+}

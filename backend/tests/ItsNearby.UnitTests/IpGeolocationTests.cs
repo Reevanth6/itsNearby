@@ -459,7 +459,11 @@ public sealed class IpGeolocationTests : IDisposable
         }
     }
 
-    /// <summary>Four threads looking an address up until stopped, recording each city (or NoAnswer).</summary>
+    /// <summary>
+    /// Four lookups running until stopped, recording each city (or NoAnswer). A lookup completes synchronously, so
+    /// each loop yields its thread after every lookup: otherwise the four pin pool threads for the whole test and
+    /// starve the tests running beside it (ST-032: a warm-up test's 1 s retry passed its 10 s timeout in CI).
+    /// </summary>
     private static List<Task> StartLookups(IIpGeolocator geolocator, ConcurrentDictionary<string, byte> cities,
         CancellationToken stop) =>
     [
@@ -468,6 +472,7 @@ public sealed class IpGeolocationTests : IDisposable
             while (!stop.IsCancellationRequested)
             {
                 cities.TryAdd((await LookupAsync(geolocator, BengaluruAddress))?.City ?? NoAnswer, 0);
+                await Task.Yield();
             }
         }))
     ];

@@ -139,6 +139,16 @@ A lower number means the API didn't apply the newest files; check that it found 
   comment rewrap). Rerun on a settled tree. The full gate now takes about 9 minutes (453 integration tests).
 - Fast loop for one area: `dotnet test backend/tests/ItsNearby.UnitTests --filter "FullyQualifiedName~Taxonomy"`
   (the same filter works for `ItsNearby.IntegrationTests`).
+- Proving a test fails without a line? Toggle the line in place (an edit, or `sed -i`). MSBuild compares
+  timestamps, so restoring the file with `mv` from a copy made earlier leaves the previous build in place and the
+  next run tests the old code (ST-032). If in doubt, `touch` the file.
+- A loop that races something on pool threads (`Task.Run` + `while`) must `await Task.Yield()` each round when its
+  call completes synchronously. Otherwise each loop holds a pool thread for the whole test, so timers and the
+  continuations of the tests xUnit runs beside it wait for one (the yield frees the thread, not the CPU): in ST-032's
+  first CI run, `IpGeolocationTests`' four lookup loops pushed a warm-up test's 1 s retry past its 10 s timeout.
+  Locally, with coverage on, it went from 1 s to 4 s, and the racing test itself from about 0.2 s to 2–6 s, because
+  its own waiter couldn't run. If timing tests turn flaky again (a private repo's runners may have 2 vCPU), give the
+  racing test its own `DisableParallelization` collection rather than raising timeouts (devops).
 - Update the coverage figure in the backlog row **after** the last fix; a figure measured before review fixes is
   wrong (it happened on ST-020).
 - CI measures coverage on Linux; locally it is Windows. Code whose path depends on the system (file moves,
@@ -499,34 +509,136 @@ A lower number means the API didn't apply the newest files; check that it found 
 
 Remove a story's section once its items are done.
 
-### ST-031 query understanding (branch st-031-query-understanding; in review)
+### ST-032 search API (branch st-032-search-api; in progress)
 
-- `QueryInterpreter` (Search module, API only) turns a raw query into a `QueryInterpretation`: normalised keywords
-  with their other forms, the place (applied or offered), the categories (applied or one offered), a brand, the
-  intent and the detected locale, each with a confidence (SRCH-03.3). Nothing calls it yet: ST-032's
-  `GET /v1/search` will. Taxonomy serves the words through `ISearchVocabularySource` (`Taxonomy.Contracts`) from its
-  in-memory snapshot. `QueryVocabularyCache` prepares them (terms normalised, indexed by text, sound key and key
-  trigrams) once per snapshot.
-- Preparing is slow: on the seed (375 categories, 1,632 localities, 4,728 terms) it takes about 300 ms and allocates
-  24 MB (Release, Windows), and one query takes about 4.6 ms. So after startup a new snapshot is prepared in the
-  background and queries keep the previous vocabulary until it is ready; only the first queries after startup wait,
-  all for one preparation. Taxonomy builds a new snapshot every `Taxonomy:CacheSeconds` (300 s) even when nothing
-  changed, so each API replica re-prepares every 5 minutes (about 0.1 % of a core, plus the garbage). Each replica
-  prepares its own, so replicas can disagree for up to `Taxonomy:CacheSeconds` after an admin change, as category
-  search already does. A failed preparation is logged and not retried until the next reload. Follow-ups: prepare
-  at startup behind the readiness probe (ST-032); measure interpretation and a reload under load, and skip
-  re-preparing when the taxonomy didn't change (ST-034).
-- Confidences are not rounded: the thresholds compare the exact score (0.6955 is below 0.7, though it reads as
-  0.70). Round only in ST-032's response.
+- `GET /v1/search` (API-20.1, guests allowed, `Cache-Control: no-store`) runs: `SearchRequestReader` (01 §3.2
+  step 1: parameters, control characters stripped, `q` at most `MaxQueryLength` 200) → `QueryInterpreter` (ST-031)
+  → `SearchPlanner` (each keyword with its forms, the named categories with every category below them, the filters)
+  → one probe statement over the ladder (07 SR-2) → at most `RankCandidateLimit` (1,000) candidates at the radius
+  used → `SearchRanker` (tiers, then 0.40 match + 0.20 geo + 0.15 freshness + 0.15 trust + 0.10 quality) →
+  `SearchResults` (cards, the `query` block with rounded confidences, the location, the notices). Every setting is
+  under `Search` in the API appsettings (provisional, A-09).
+- DEC-019: a card carries only what `search_documents` holds. No branch name, hours or live status yet (hydration
+  with ST-040 and ST-051), so `openNow` and `liveStatus` answer 400 `validation_failed`; `savedLocationId` answers
+  400 until saved places are on the server (ST-072). No Valkey page-one cache (ST-034 decides it from measurements);
+  the unused `Search:Cache` settings are gone.
+- `Search:StateSigningKey` (at least 32 bytes) signs cursors and `searchStateId`s (HMAC-SHA256 over purpose and body,
+  30 minutes). `appsettings.Development.json` has a local value; outside Development the API refuses to start without
+  a key or with that one (`SearchSecretsGuard`, as for the OTP pepper). **Devops:** add the key to the staging and
+  production secret stores before ST-032 is deployed (ST-084). Changing the key ends every open search: clients get
+  400 `invalid_cursor` and search again, and so do searches that reach replicas holding different keys during a
+  rolling deploy. Follow-up (ST-084): accept the previous key for 30 minutes after a rotation.
+- `/health/ready` answers 503 `{"status":"starting","preparing":["search vocabulary"]}` until the query vocabulary
+  is prepared at startup (`QueryVocabularyWarmup`, retried every `WarmupRetrySeconds`), so a deploy waits for it and
+  a failed preparation shows as not ready instead of as 500s. The warm-up logs each failure's cause as a warning:
+  at startup it is the only log of a failed taxonomy load, and a stuck replica logs it every 5 s (ST-084 may
+  quieten it). `perf/run.sh` and the local-stack smoke already wait for `"ready"`. A taxonomy that can't load
+  (for example a missing platform-default `freshness_policies` row, which now fails the snapshot) keeps every new
+  replica out of rotation. Follow-ups: alert when readiness stays
+  `starting` for more than a few minutes (ST-084); the admin taxonomy tools must not delete the platform-default
+  freshness rows (ST-081).
+- A probe slower than `ProbeTimeoutMs` (200) stops and the search runs at `ProbeFallbackKm` (10 km, SR-7), with a
+  warning in the log. The probe has two forms (`SearchStore`). A query with something to match, or a category browse,
+  finds the relevant matches within the largest ring once (from the text, trigram or category index) and counts every
+  ring from that set: with a `LIMIT`ed scan per ring the planner started from the location index and tested the match on
+  every document in the ring (1.3 s for "plumber" on 40,000 documents, 240 ms for the largest category tree, so searches
+  fell back while p95 still passed). Only a query of only a place (`SearchPlan.IsPlaceBrowse`), where everything
+  matches, reads each ring from the location index until `MinCount` documents and counts the exact offers among them:
+  matching everything first took 0.7 s for "whitefield", and one read per ring instead of one per count halved a filter
+  matching nothing (about 90 ms). The match form's work grows with the matches within 50 km (a broad word, a big
+  category tree at production density): when search p95 passes 400 ms, that is the ADR-05 trigger for the OpenSearch
+  shadow. The perf gate fails a `search` run above 1 % fallbacks (`probeFallbackRateFail`; a `search` run without the
+  count is refused), and `perf/run.sh` counts them from the API log's "Search probe passed" (keep that text). EXPLAIN
+  any new probe or candidate SQL on the perf data, for a keyword query, a category browse and a query of only a place,
+  with and without a selective filter (a filter can keep the per-ring probe from reaching its `LIMIT`, so it walks the
+  whole ring). Follow-ups: count fallbacks as an OTel metric so production alerts on them (ST-084); the match form
+  computes `ST_Covers` twice per matched document (reach and radius, about 3 ms on the edge query), worth folding if it
+  shows on the perf dataset (ST-034); a query of only a place ranks every document within the radius (the candidate
+  query took about 200 ms for "jayanagar"; check on the perf dataset, ST-034).
+- Typo matching (07 SD-5) needs every typed keyword to resemble the title (one trigram condition per keyword,
+  written out by `SearchStore.WithSimilarTitle`; the match scores the least word similarity × `SimilarScale`), as a
+  text match needs every keyword. Resembling the whole query let "ac repair" match every "... repair" title (word
+  similarity 0.7: 2,777 of 40,000 documents scored, a 270 ms probe, and laptop repair shops counted as relevant).
+  A keyword matched only through another form (a synonym, the other script) and a misspelt keyword in one query
+  match neither way; spelling suggestions (ST-033) and the corpus (ST-034) decide whether that needs more.
+  The integration tests set 10,000 ms (`SearchApiTestBase.Api`) so a slow CI container never
+  takes the fallback; any new factory that searches must do the same.
+- Depth caps (SRCH-X4): a guest still gets a cursor at 200 results, and using it answers 401 `sign_in_required`
+  (the client asks to sign in); signed-in users stop at 1,000 with `nextCursor` null. The cursor holds the last
+  position (tier, sort value, score, distance, branch, id) and a hash of the request without `cursor`, `limit`,
+  `lang` or sign-in. Each page ranks the documents again, so a document whose freshness or rating changes between
+  two pages can move across the cursor: shown twice or skipped. Card freshness is also judged at the first page's
+  `rankedAt` while the SQL filters use the current time. Acceptable for now; ST-034's page-one cache work should
+  look at both.
+- `inStockOnly` keeps exactly the offers whose card says `availabilityConfirmed`: MANAGED, IN_STOCK or LOW_STOCK,
+  and confirmed within the shortest stock window of their categories (the default window when the offer has no
+  category). An UNMANAGED offer never passes (01 §4, 01 §3.8).
+- The 1,000-candidate cut orders the way the relevance sort ranks: offers first (they can reach EXACT_OFFER), then
+  the match score, then distance with a service area covering the origin counting as 0 km. The DISTANCE and
+  PRICE_LOW sorts use the same cut, so in a dense area with more than 1,000 matches the nearest or cheapest can be
+  cut before ranking (ST-034 makes the cut follow the sort). A HYBRID branch whose coverage includes the origin takes
+  the larger of its storefront geo and its coverage geo. Both depart from the 07 text (§3.3, §4.5, SR-2 step 3);
+  they are architect calls from the ST-032 review that search-relevance confirms on the corpus (ST-034) before
+  ST-086 rewords 07.
+- The probe for a keyword query or a category browse is the option 07 SR-2 rejects ("one 50 km query with ring
+  bucketing"): it matches everything within 50 km once and counts the rings from that set, so SR-2's "each ring
+  count stops after 10 rows" holds only for a query of only a place. Measured on 40,000 documents, the per-ring
+  `LIMIT` form took 1.3 s ("plumber") and 240 ms (the largest category tree), the one-pass form 10–70 ms. An
+  architect call for R0 (review of a93b39f), with search-relevance and devops informed through this note and the
+  backlog; ST-086 rewords SR-2 and its "Rejected" line. Revisit when search p95 passes 400 ms, or when the ST-034
+  EXPLAIN on 5 lakh offers shows the probe over 200 ms for a broad word or the largest category tree: either means
+  starting the OpenSearch shadow (ADR-05).
+- When the query only offers a place ("plumber near whitfield", SRCH-03.2), its words stay keywords but the marker
+  ("near", "in", "alli", "hatra") is dropped, so it never becomes a required word.
+- Sampling: `InterpretationSampleRate` (0.05) of first pages with a `q` write a row to `search.query_interpretations`
+  (no user, session or origin), awaited before the response, best effort (a failure is logged, the search answers).
+  So 5 % of first pages pay one more insert. The worker's hourly `search.retention-cleanup` deletes rows older than
+  `Search:Retention:QueryInterpretationDays` (30) in one statement (about 54,000 rows an hour at 300 QPS); batch it
+  when volume grows, as the platform purge does.
+- **Security-privacy sign-off (ST-085):** `raw_query` is kept 30 days and free text can hold a name or a phone
+  number; `searchStateId` carries the unrounded `lat`/`lon` (the client's own data, but clients must keep it out of
+  shareable links and analytics); "signed in" is any authenticated identity, so confirm a revoked session fails
+  token validation; signed-in deep paging has only the per-IP limiter, no per-user limit yet (SRCH-X4, 05 T-06).
+- ADR-05: `ISearchService` is bound straight to the Postgres implementation. Wire the `search.engine` flag
+  (postgres, shadow, opensearch) before an OpenSearch provider arrives.
+- Migration 0019 adds the `search.tsquery_any` / `search.tsquery_all` aggregates (each keyword's forms OR-ed, the
+  keywords AND-ed) and `search.query_interpretations`.
+- Migration 0020 (ADR-16) turns JIT off as the database default: PostGIS's function costs pushed search statements
+  over `jit_above_cost`, and a 43 ms query took 1.7 s, nearly all of it compiling (place-only searches took about
+  2 s). It applies to sessions opened after the migration: the API's migrator closes its pooled connections after
+  migrating, but a worker started before the API migrated keeps JIT on until it restarts. Compare perf numbers
+  only with runs after 0020. **Devops (ST-084):** deploys apply migrations before starting the new API and worker
+  replicas; the production migration role must be allowed to `ALTER DATABASE`, and if it isn't, set `jit = off`
+  in the managed database's configuration first (0020 then changes nothing; it skips only a `configuration file`
+  value, not one from the role or client); a restore without `--create` loses the setting, so check `SHOW jit`.
+  EXPLAIN with JIT off too (`SET jit = off` in a psql session opened before the migration).
+- `SearchQuery` and `SearchFilters` are records with list properties, which compare by reference: tests compare
+  them as JSON (`SearchTestKit.Json`).
+- Doc conflicts, noted on ST-086: a manual `radiusKm` may be 1, 2, 5, 10, 20 or 50 (01 §3.3, which the build
+  follows) where 03 API-20.1 lists 5|10|20|50; `q` up to 200 characters with `validation_failed` (03, 07, built)
+  versus 120 with `QUERY_TOO_LONG` (01 §3.2); the response adds to 03 §4.7 `intent`, `intentConfidence`,
+  `interpretedBrand`, a `didYouMean` object (`kind`, `id`, `name`, `confidence`), `notices` and
+  `location.radiusMode`; the card is one flat type with `categories`.
+- `SharedKernel.SearchRadius.LadderKm` repeats `Search:Expansion:RadiiKm` and only its own test reads it. Remove it
+  together with the CS-12 example in `Skill/developer/references/coding-standards.md` that cites it.
+- Perf: the `search` scenario runs over 40,000 synthetic documents (`perf/data/search-documents.sql`) that
+  `run.sh` loads for every run and deletes on exit. Their count started a new baseline series in every scenario.
+  The file repeats `SearchDocumentWriter`'s document shape and can drift from it; retire it once ST-051 and ST-060
+  write real documents (or ST-034's perf dataset replaces it).
+
+### ST-031 query understanding (PR #29, merged 2026-12-08; in test)
+
+- Preparing the vocabulary is slow: on the seed (375 categories, 1,632 localities, 4,728 terms) about 300 ms and
+  24 MB (Release, Windows), and one query takes about 4.6 ms. ST-032 prepares it at startup; after that a new
+  snapshot is prepared in the background and queries keep the previous vocabulary until it is ready. Taxonomy builds
+  a new snapshot every `Taxonomy:CacheSeconds` (300 s) even when nothing changed, so each API replica re-prepares
+  every 5 minutes (about 0.1 % of a core, plus the garbage), and replicas can disagree for up to that long after an
+  admin change. A failed reload is logged and not retried until the next one. Follow-up (ST-034): measure
+  interpretation and a reload under load, and skip re-preparing when the taxonomy didn't change.
 - A word in another script (Devanagari, Tamil) is `TokenScript.Other`: kept as a keyword, never matched, and the
   detected locale is null unless the query also has Latin or Kannada letters.
-- Not built, by decision: step 1's input validation and `QUERY_TOO_LONG` (ST-032; 01 says 120 characters, 03 and
-  07 say 200: ST-086 note), step 7's spelling suggestions when results are few (ST-033), the 5 % sample in
-  `search.query_interpretations` (ST-032, which knows what the search returned), brands and models from the
-  catalog and the item component of SRCH-03.3 (ST-060; only BRAND synonyms today), building the tsquery (ST-032).
-- No Valkey interpretation cache, although the API appsettings has `Search:Cache:InterpretationTtlSeconds` (07
-  SR-1): interpretation runs in memory with no I/O, so a cache round trip would cost more than it saves. The
-  setting is unused; ST-032 uses or removes it (it may still cache page one, 07 SR-1).
+- Not built, by decision: step 7's spelling suggestions when results are few (ST-033); brands and models from the
+  catalog and the item component of SRCH-03.3 (ST-060; only BRAND synonyms today).
 - Settings in `Search:Query` (API appsettings, provisional, A-09): `MinConfidence` 0.7 (01 SRCH-03.2, 03; 02
   §SRCH-03.2 says 0.6: ST-086 note), `MinSuggestionConfidence` 0.4, `MinSimilarity` 0.5, and the scores: exact 1,
   same sound key 0.9, similar keys similarity × 0.85; a place × 0.8 with no marker ("near", "in", "at", "around",
@@ -535,16 +647,13 @@ Remove a story's section once its items are done.
   search-relevance tunes these against the corpus (ST-034).
 - The query normaliser (`QueryText.Normalize`) does more than `search.normalize_search_text` (0017): it drops
   punctuation (keeping `- . /` inside words with a digit: "hs-1200", "1.5"; "self-drive" is "self drive"), accents,
-  symbols and emoji, and joins a number to its unit ("1200 mm" is "1200mm"). Build ST-032's tsquery from
-  `QueryInterpretation.Keywords`, not the raw text, and check "hs-1200", "1.5ton" and Kannada words match the
-  indexed `tsv` (to_tsvector's parser splits on its own rules). The keyword "1200mm" misses a document indexed as
-  "1200 mm": normalise document text with the same rules, or emit both forms (architect review, ST-032).
-- When a place is only offered, its marker stays a keyword ("near whitfield"): ST-032 must not make "near" or "in"
-  required words of the tsquery.
-- The indexer now writes `search_text_translit`: the Kannada title in Latin letters (`KannadaTransliterator`),
-  also in the A-weight text and `trigram_text`, so "phyaan" typed in Latin finds "ಫ್ಯಾನ್". Other spellings
-  ("fyaan") don't: queries meet vocabulary through `SoundKey`, but documents don't store it. Decide with
-  search-relevance before ST-032 whether `search_text_translit` should also hold the sound-key form.
+  symbols and emoji, and joins a number to its unit ("1200 mm" is "1200mm"; ST-032 also searches the split form).
+  to_tsvector's parser splits words its own way: check "hs-1200", "1.5ton" and Kannada keywords against indexed
+  titles in the relevance corpus (ST-034).
+- The indexer writes `search_text_translit`: the Kannada title in Latin letters (`KannadaTransliterator`), also in
+  the A-weight text and `trigram_text`, so "phyaan" typed in Latin finds "ಫ್ಯಾನ್". Other spellings ("fyaan") don't:
+  queries meet vocabulary through `SoundKey`, but documents don't store it. search-relevance decides with the corpus
+  whether `search_text_translit` should also hold the sound-key form (ST-034).
 - Weak spots for search-relevance (ST-034), seen on the seed: a generic word close to a longer category name is
   offered ("bike repair" → "Did you mean AC repair?", because "repair" and "ac repair" share 70 % of their
   trigrams); a query word inside a longer name matches by similarity only ("mixer grinder repair" for "Mixer,
@@ -558,8 +667,9 @@ Remove a story's section once its items are done.
 
 ### ST-030 search documents and indexing (PR #28, merged 2026-12-08; in test)
 
-- Not built yet, by decision: `search.query_interpretations` (ST-032), `SearchIndexUpdated` (EVT-29: its only consumer is ops metrics, and there is no metrics pipeline yet), indexing
-  metrics and index-lag alerts (05 §7, with observability), a rebuild endpoint (admin, later).
+- Not built yet, by decision: `SearchIndexUpdated` (EVT-29: its only consumer is ops metrics, and there is no
+  metrics pipeline yet), indexing metrics and index-lag alerts (05 §7, with observability), a rebuild endpoint
+  (admin, later).
 - `SearchIndexJobsTests.A_rebuild_rewrites_every_document_of_a_kind_and_deletes_those_its_source_lacks` empties
   the search tables first: no test may rely on search documents another test wrote. The search tests share
   `SearchIndexingTestBase` and the in-memory `TestDocumentSource`.

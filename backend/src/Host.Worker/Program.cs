@@ -18,6 +18,8 @@ builder.Services.AddSingleton<JobScheduler>();
 builder.Services.AddHostedService<OutboxDispatcher>();
 // ST-030: the search indexer and its category reindex and rebuild jobs, on the search-index queue (DEC-018).
 SearchModule.RegisterIndexing(builder.Services, builder.Configuration);
+// ARC-04.8 hourly purge of the query interpretation samples (ST-032, 30 days).
+SearchModule.RegisterRetention(builder.Services, builder.Configuration);
 
 // ARC-04.6 jobs. Identity carries out deletion and export requests (ST-015, DEC-008) and purges its security records.
 IdentityModule.RegisterJobs(builder.Services, builder.Configuration);

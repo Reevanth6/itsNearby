@@ -8,7 +8,9 @@
 /** @typedef {{ scenario: string, profile: string, environment: string, searchEngine: string,
  *   date: string, gitSha: string, dataset: Dataset,
  *   latencyMs: { p50: number, p95: number, p99: number },
- *   rps: number, errorRate: number }} RunRecord */
+ *   rps: number, errorRate: number, probeFallbackRate?: number }} RunRecord
+ *   probeFallbackRate: search only (perf/run.sh), the share of requests that fell back to 10 km
+ *   after a slow probe (07 SR-7). */
 
 export const Verdict = Object.freeze({
   fail: "fail",
@@ -109,6 +111,23 @@ export function evaluateRun(run, history, gate) {
   if (run.errorRate > gate.errorRateFail)
     failures.push(`${errorRateText} is over ${gate.errorRateFail * 100}%`);
   else if (run.errorRate > gate.errorRateWarn) warnings.push(`${errorRateText} is high`);
+  // ST-032: a search that fell back after a slow probe is fast and wrong: p95 hides the slow probe.
+  // A run or a gate file without the numbers must not switch the check off.
+  if (run.probeFallbackRate !== undefined && typeof gate.probeFallbackRateFail !== "number")
+    throw new Error("The gate has no probeFallbackRateFail for a run with probe fallbacks");
+  if (!Array.isArray(gate.probeFallbackScenarios))
+    throw new Error(
+      "The gate's probeFallbackScenarios must list the scenarios that count fallbacks",
+    );
+  if (run.probeFallbackRate === undefined && gate.probeFallbackScenarios.includes(run.scenario))
+    throw new Error(`A ${run.scenario} run must carry its probe fallbacks (--probe-fallbacks)`);
+  if (run.probeFallbackRate > gate.probeFallbackRateFail) {
+    const fallbackPercent = (run.probeFallbackRate * 100).toFixed(2);
+    failures.push(
+      `${fallbackPercent}% of requests fell back after a slow probe ` +
+        `(over ${gate.probeFallbackRateFail * 100}%)`,
+    );
+  }
 
   const isImprovement = changePercent !== null && changePercent < -gate.improvementPercent;
   const verdict = chooseVerdict(failures, warnings, isImprovement);

@@ -1,4 +1,5 @@
 using System.Text;
+using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Identity;
 using ItsNearby.Modules.Identity.Contracts;
 using Microsoft.IdentityModel.JsonWebTokens;

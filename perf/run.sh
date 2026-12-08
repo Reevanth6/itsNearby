@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Runs k6 scenarios against the local compose stack and records each run in perf/history (ST-003).
 # Usage: perf/run.sh <scenario>... [--profile smoke|baseline] [--note "text"]
-#   scenarios: localities, categories, category-search, reverse-geocode (search, suggestions, branch_profile
-#   arrive with ST-032/033/040)
+#   scenarios: localities, categories, category-search, reverse-geocode, search (suggestions and
+#   branch_profile arrive with ST-033/040)
 # Env: PERF_ENVIRONMENT (default "local"; CI sets "ci-github") names the machine profile, since only
 #      runs on the same environment are compared.
 set -euo pipefail
@@ -47,6 +47,32 @@ wait_for_ready_api() {
   done
 }
 
+psql_in_stack() {
+  "${compose[@]}" exec -T postgres psql -U itsnearby -d itsnearby -v ON_ERROR_STOP=1 -q "$@"
+}
+
+# ST-032: no module writes branch or offer documents yet, so the search scenario would measure an empty read
+# model. Every run loads the synthetic documents (perf/data/search-documents.sql) before counting the dataset, so
+# all scenarios of a run see the same data, and removes them on exit to leave the local database as it was.
+synthetic_document_ids="id BETWEEN '00000000-0000-7000-9000-000000000000' AND '00000000-0000-7000-9000-ffffffffffff'"
+remove_synthetic_documents() {
+  psql_in_stack -c "DELETE FROM search.search_documents WHERE $synthetic_document_ids" >/dev/null || true
+}
+
+# ST-032: a probe slower than Search:ProbeTimeoutMs makes the search fall back to 10 km (07 SR-7). That keeps p95
+# within the target while measuring the wrong search, so record.mjs gets the fallbacks of the measured run and the
+# gate fails it above gate.json's probeFallbackRateFail. They are counted as the difference of two counts of the
+# whole API log (SearchService's "Search probe passed" warning), so no clock is involved. An unreadable log stops
+# the run: a count of 0 would pass the gate.
+count_probe_fallbacks() {
+  local api_log
+  if ! api_log="$("${compose[@]}" logs --no-color api)"; then
+    echo "Could not read the API log to count probe fallbacks" >&2
+    return 1
+  fi
+  grep -c "Search probe passed" <<<"$api_log" || [[ $? -eq 1 ]]
+}
+
 count_rows() {
   local table="$1" table_exists
   table_exists="$("${compose[@]}" exec -T postgres psql -U itsnearby -d itsnearby -tAc "SELECT to_regclass('$table') IS NOT NULL")"
@@ -72,6 +98,9 @@ fi
 echo "Starting the stack with perf settings (perf/compose.perf.yml)..."
 "${compose[@]}" up -d --build --quiet-pull
 wait_for_ready_api
+echo "Loading the synthetic search documents (perf/data/search-documents.sql)..."
+trap remove_synthetic_documents EXIT
+psql_in_stack < "$repo_root/perf/data/search-documents.sql"
 dataset="$(dataset_json)"
 mkdir -p "$repo_root/perf/out"
 # The k6 image runs as a non-root user (uid 12345); on Linux it can't write to a runner-owned 755 directory.
@@ -94,17 +123,31 @@ for scenario in "${scenarios[@]}"; do
   fi
   # Whatever the warm-up wrote must never be recorded as the measured run.
   rm -f "$repo_root/perf/out/$scenario.json"
+  record_arguments=()
+  if [[ "$scenario" == search ]]; then fallbacks_before="$(count_probe_fallbacks)"; fi
   k6_exit_code=0
   MSYS_NO_PATHCONV=1 docker run --rm --network "$compose_network" -v "$host_perf_directory:/perf" \
     -e BASE_URL="$api_base_url_in_network" -e PERF_PROFILE="$profile" \
     "$k6_image" run --quiet "/perf/k6/$scenario.js" || k6_exit_code=$?
+  if [[ "$scenario" == search ]]; then
+    fallbacks_after="$(count_probe_fallbacks)"
+    if ((fallbacks_after < fallbacks_before)); then
+      echo "The API container was recreated (or its log cut) during the search run, so its probe fallbacks" \
+        "can't be counted; not recording it." >&2
+      failed_scenarios+=("$scenario")
+      continue
+    fi
+    record_arguments=(--probe-fallbacks "$((fallbacks_after - fallbacks_before))")
+  fi
 
   gate_exit_code=0
   node "$repo_root/perf/record.mjs" --summary "$repo_root/perf/out/$scenario.json" --scenario "$scenario" \
     --profile "$profile" --environment "$perf_environment" --git-sha "$git_sha" --dataset "$dataset" \
-    --note "$note" --history-dir "$repo_root/perf/history" --gate "$repo_root/perf/gate.json" || gate_exit_code=$?
+    --note "$note" --history-dir "$repo_root/perf/history" --gate "$repo_root/perf/gate.json" \
+    "${record_arguments[@]}" || gate_exit_code=$?
 
-  # k6 exits 99 when a threshold is crossed; the gate also fails on NFR breach or > 10 % regression.
+  # k6 exits 99 when a threshold is crossed; the gate also fails on NFR breach, > 10 % regression or, for
+  # search, probe fallbacks.
   if [[ "$k6_exit_code" -ne 0 || "$gate_exit_code" -ne 0 ]]; then failed_scenarios+=("$scenario"); fi
 done
 

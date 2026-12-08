@@ -1,0 +1,123 @@
+using ItsNearby.Modules.Search.Contracts;
+using ItsNearby.Modules.Taxonomy.Contracts;
+
+namespace ItsNearby.Modules.Search;
+
+/// <summary>
+/// The response's parts from ranked results and the interpretation (03 §4.7): result cards, with only the fields each
+/// kind may carry (SRCH-05.1, LOC-05.1), and the query summary with each component's confidence (SRCH-03.3).
+/// </summary>
+internal static class SearchCards
+{
+    public const string FirstParty = "FIRST_PARTY";
+    private const string Currency = "INR";
+    private const int DistanceDecimals = 2;
+    private const int ConfidenceDecimals = 2;
+
+    /// <summary>The web's copy (<c>trust.notConfirmed</c>), so both clients say the same.</summary>
+    private static readonly IReadOnlyDictionary<string, string> AvailabilityDisclaimer = new Dictionary<string, string>
+    {
+        ["en"] = "Product availability not confirmed",
+        ["kn"] = "ಉತ್ಪನ್ನದ ಲಭ್ಯತೆ ದೃಢೀಕರಿಸಲಾಗಿಲ್ಲ"
+    };
+
+    public static ResultCard CardOf(RankedResult result, CardContext context)
+    {
+        var candidate = result.Candidate;
+        var isOffer = result.Kind == ResultKind.ExactOffer;
+        // LOC-05.1: a service-area-only provider never has a distance, whatever the document holds.
+        var distanceKm = candidate.LocationType == SearchDocumentValues.ServiceAreaOnly ? null : candidate.DistanceKm;
+        var card = new ResultCard
+        {
+            ResultKind = KindName(result.Kind),
+            Source = FirstParty,
+            BranchId = candidate.BranchId,
+            BusinessId = candidate.BusinessId,
+            Name = isOffer ? null : NameIn(context.Lang, candidate.Title, candidate.TitleKn),
+            LocationType = candidate.LocationType,
+            DistanceKm = distanceKm is { } kilometres ? Math.Round(kilometres, DistanceDecimals) : null,
+            CoversYourArea = distanceKm is null && candidate.CoversOrigin ? true : null,
+            Categories = CategoriesOf(candidate, context),
+            IsVerifiedProvider = candidate.IsVerifiedProvider,
+            ManagementStatus = candidate.ManagementStatus,
+            Rating = candidate.ReviewCount > 0 && candidate.RatingAvg is { } average
+                ? new CardRating(new CardPlatformRating((double)average, candidate.ReviewCount))
+                : null
+        };
+        return result.Kind switch
+        {
+            ResultKind.ExactOffer => WithOffer(card, candidate, context),
+            ResultKind.PotentialSeller => card with
+            {
+                AvailabilityConfirmed = false,
+                Disclaimer = AvailabilityDisclaimer[context.Lang]
+            },
+            _ => card
+        };
+    }
+
+    public static string KindName(ResultKind kind) => kind switch
+    {
+        ResultKind.ExactOffer => "EXACT_OFFER",
+        ResultKind.Provider => "PROVIDER",
+        _ => "POTENTIAL_SELLER"
+    };
+
+    public static string IntentName(QueryIntent intent) => intent switch
+    {
+        QueryIntent.Product => "PRODUCT",
+        QueryIntent.Service => "SERVICE",
+        QueryIntent.CategoryBrowse => "CATEGORY_BROWSE",
+        QueryIntent.ProviderName => "PROVIDER_NAME",
+        _ => "MIXED"
+    };
+
+    public static double Rounded(double confidence) => Math.Round(confidence, ConfidenceDecimals);
+
+    public static string NameIn(string lang, string nameEn, string? nameKn) =>
+        lang == QueryVocabulary.Kannada && nameKn is not null ? nameKn : nameEn;
+
+    public static string NameOf(VocabularyCategory category, string lang) =>
+        NameIn(lang, category.NameEn, category.NameKn);
+
+    /// <summary>An offer's title, brand, model, price and stock, with their freshness (01 §5.4, 03 §4.7).</summary>
+    private static ResultCard WithOffer(ResultCard card, SearchCandidate candidate, CardContext context)
+    {
+        var windows = SearchRanker.FreshnessWindowsOf(candidate, context.Vocabulary);
+        var isManaged = candidate.ManagementStatus == SearchDocumentValues.Managed;
+        var stockFreshness = FreshnessLabels.StateOf(candidate.StockConfirmedAt, windows.StockFreshFor,
+            context.RankedAt, isManaged);
+        return card with
+        {
+            OfferId = candidate.Id,
+            CatalogItemId = candidate.CatalogItemId,
+            Title = NameIn(context.Lang, candidate.Title, candidate.TitleKn),
+            Brand = candidate.Brand,
+            Model = candidate.Model,
+            Price = candidate.PriceType is { } priceType
+                ? new CardPrice(
+                    priceType, priceType == SearchDocumentValues.QuotePrice ? null : candidate.PriceAmount, Currency,
+                    AsUtc(candidate.PriceConfirmedAt),
+                    FreshnessLabels.Of(FreshnessLabels.StateOf(candidate.PriceConfirmedAt, windows.PriceFreshFor,
+                        context.RankedAt, isManaged)))
+                : null,
+            Stock = candidate.StockStatus is { } stockStatus
+                ? new CardStock(stockStatus, AsUtc(candidate.StockConfirmedAt), FreshnessLabels.Of(stockFreshness))
+                : null,
+            AvailabilityConfirmed = SearchRanker.IsAvailabilityConfirmed(candidate, stockFreshness)
+        };
+    }
+
+    private static IReadOnlyList<CardCategory> CategoriesOf(SearchCandidate candidate, CardContext context) =>
+        candidate.CategoryIds
+            .Select(id => context.Vocabulary.CategoriesById.GetValueOrDefault(id))
+            .OfType<VocabularyCategory>()
+            .Select(category => new CardCategory(category.Id, NameOf(category, context.Lang)))
+            .ToList();
+
+    private static DateTimeOffset? AsUtc(DateTime? utc) =>
+        utc is { } value ? new DateTimeOffset(value, TimeSpan.Zero) : null;
+}
+
+/// <summary>What every card of a page shares: the language, the vocabulary for names and windows, the moment.</summary>
+internal sealed record CardContext(string Lang, QueryVocabulary Vocabulary, DateTimeOffset RankedAt);

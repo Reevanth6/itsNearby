@@ -40,10 +40,16 @@ export function latencyByQueryKind(summary) {
 
 /**
  * @param summary k6 summary data (`handleSummary(data)` argument, saved as JSON)
- * @param metadata { scenario, profile, environment, searchEngine, gitSha, date, dataset }
+ * @param metadata { scenario, profile, environment, searchEngine, gitSha, date, dataset,
+ *   probeFallbacks? } probeFallbacks: search only, the requests that fell back after a slow probe
  */
 export function toRunRecord(summary, metadata) {
   const durationValues = requireMetric(summary, durationMetric);
+  const requests = requireMetric(summary, "http_reqs");
+  const probeFallbacks =
+    metadata.probeFallbacks === undefined
+      ? {}
+      : { probeFallbackRate: metadata.probeFallbacks / requests.count };
   return {
     scenario: metadata.scenario,
     profile: metadata.profile,
@@ -53,8 +59,9 @@ export function toRunRecord(summary, metadata) {
     searchEngine: metadata.searchEngine,
     dataset: metadata.dataset,
     latencyMs: latencyFrom(durationValues),
-    rps: roundToTenth(requireMetric(summary, "http_reqs").rate),
+    rps: roundToTenth(requests.rate),
     errorRate: requireMetric(summary, "http_req_failed").rate,
+    ...probeFallbacks,
     byQueryKind: latencyByQueryKind(summary),
   };
 }

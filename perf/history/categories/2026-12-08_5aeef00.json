@@ -1,0 +1,30 @@
+{
+  "scenario": "categories",
+  "profile": "smoke",
+  "date": "2026-12-08T09:42:13.024Z",
+  "gitSha": "5aeef00",
+  "environment": "local",
+  "searchEngine": "postgres",
+  "dataset": {
+    "searchDocuments": 40000,
+    "offers": 0,
+    "categories": 379,
+    "localities": 1632
+  },
+  "latencyMs": {
+    "p50": 2.9,
+    "p95": 7.7,
+    "p99": 12.7
+  },
+  "rps": 1269.5,
+  "errorRate": 0,
+  "byQueryKind": {
+    "en": {
+      "p95": 7.5
+    },
+    "kn": {
+      "p95": 7.8
+    }
+  },
+  "verdict": "improved"
+}

@@ -11,7 +11,8 @@ public interface ITaxonomySource
 
 /// <summary>
 /// Loads the whole taxonomy in one round trip (03 §3.3; a few hundred categories, DEC-010), with the locality
-/// gazetteer (about 1,600 localities, ST-024) and the active search synonyms (ST-031).
+/// gazetteer (about 1,600 localities, ST-024), the active search synonyms (ST-031) and the freshness windows
+/// (ST-032).
 /// </summary>
 public sealed class TaxonomyStore(IDbConnectionFactory database, TaxonomyOptions options) : ITaxonomySource
 {
@@ -49,6 +50,8 @@ public sealed class TaxonomyStore(IDbConnectionFactory database, TaxonomyOptions
 
         SELECT locale, term_normalized AS termNormalized, expands_to AS expandsTo, kind
         FROM taxonomy.search_synonyms WHERE is_active;
+
+        SELECT category_id AS categoryId, field, fresh_for AS freshFor FROM taxonomy.freshness_policies;
         """;
 
     public async Task<TaxonomySnapshot> LoadAsync(CancellationToken ct)
@@ -63,7 +66,8 @@ public sealed class TaxonomyStore(IDbConnectionFactory database, TaxonomyOptions
             (await results.ReadAsync<ProfileRow>()).ToList(),
             (await results.ReadAsync<AttributeRow>()).ToList(),
             (await results.ReadAsync<LocalityRow>()).ToList(),
-            (await results.ReadAsync<SynonymRow>()).ToList());
+            (await results.ReadAsync<SynonymRow>()).ToList(),
+            (await results.ReadAsync<FreshnessRow>()).ToList());
         return TaxonomySnapshot.Build(rows, options.MisspellingThreshold);
     }
 }

@@ -2,6 +2,29 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-019 ST-032 searches the documents as they are; branch details and the page-one cache come later   (2026-12-08)
+Status: APPROVED (by owner)
+Question: ST-032 builds `GET /v1/search` (API-20.1). (1) `search.search_documents` holds what filtering and ranking
+need (07 SD-1), but a card's display data (the branch name on an offer card, the locality name, hours and open now,
+live status, phone, photo) comes from branches (ST-051) and the public profile (ST-040), which don't exist yet.
+(2) 07 SQ-6 caches the first page of results in Valkey; the backend has no Valkey client yet, and with no real
+documents or load there is nothing to measure the gain on.
+Options: (1) A. search now on the documents, details later (recommended); B. build ST-050, ST-051, ST-060 and ST-040
+first. (2) A. build the page-one cache with the perf story, ST-034 (recommended); B. build it in ST-032.
+Decision:
+1. **(1) A.** ST-032 builds the whole search: probe-then-rank, the radius ladder, ranking with tiers, the filters
+   the documents support, the signed cursor and `searchStateId`, and the guest depth cap. A card carries what its
+   document holds. ST-040 and ST-051 add the branch details through hydration (07 SR-2 step 4). Until then the
+   `openNow` and `liveStatus` filters answer `400 validation_failed` rather than being ignored.
+2. **(2) A.** ST-032 serves without a cache (07 SR-7 already requires search to work with Valkey down). ST-034 adds
+   the Valkey page-one cache with the 5-lakh dataset and measures its effect on p95. 07 SR-1's interpretation cache
+   isn't needed, since interpretation runs in memory (ST-031), so `Search:Cache` leaves the API settings.
+Rationale / citations: owner decision, 2026-12-08. DEC-018 §3, 07 SD-1, SR-1, SR-2, SR-6, SR-7, SQ-6, ADR-02 (scale
+on measured load).
+Affects: ST-032's scope; backlog notes on ST-034 (page-one cache), ST-040 and ST-051 (hydration, the `openNow` and
+`liveStatus` filters).
+Revisit when: ST-040 and ST-051 are built (hydration), or ST-034's perf runs (the cache).
+
 ## DEC-018 ST-030 builds the search table and its indexing pipeline; branch and offer documents come with their stories   (2026-12-07)
 Status: APPROVED (by owner)
 Question: ST-030 (the `search_documents` projection kept current from outbox events) is next in the backlog, but

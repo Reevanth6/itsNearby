@@ -1,4 +1,5 @@
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Search.Contracts;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,16 +14,30 @@ public sealed class SearchModule : IModule
 {
     public string Schema => "search";
 
-    /// <summary>The API's search services: query understanding (ST-031) so far.</summary>
+    /// <summary>
+    /// The API's search: query understanding (ST-031) and <c>GET /v1/search</c> (ST-032). The vocabulary is prepared
+    /// at startup and the API is not ready until it is (<see cref="QueryVocabularyWarmup"/>).
+    /// </summary>
     public void RegisterServices(IServiceCollection services, IConfiguration configuration)
     {
         var queryOptions = new SearchQueryOptions();
         configuration.GetSection(SearchQueryOptions.Section).Bind(queryOptions);
         queryOptions.EnsureValid();
-        services.AddSingleton(queryOptions).AddSingleton<QueryVocabularyCache>().AddSingleton<QueryInterpreter>();
+        var searchOptions = new SearchOptions();
+        configuration.GetSection(SearchOptions.Section).Bind(searchOptions);
+        searchOptions.EnsureValid();
+        services.AddSingleton(queryOptions).AddSingleton(searchOptions).AddSingleton<QueryVocabularyCache>()
+            .AddSingleton<QueryInterpreter>().AddSingleton<SearchTokens>().AddSingleton<SearchRanker>()
+            .AddSingleton<SearchResults>().AddSingleton<QueryInterpretationLog>().AddSingleton<SearchCollaborators>()
+            .AddSingleton<ISearchDocumentStore, PostgresSearchDocumentStore>()
+            .AddSingleton<ISearchService, SearchService>().AddSingleton<SearchRequestReader>()
+            .AddSingleton<QueryVocabularyWarmup>()
+            .AddSingleton<IReadinessCheck>(provider => provider.GetRequiredService<QueryVocabularyWarmup>())
+            .AddHostedService(provider => provider.GetRequiredService<QueryVocabularyWarmup>())
+            .AddHostedService<SearchSecretsGuard>();
     }
 
-    public void MapEndpoints(IEndpointRouteBuilder app) { }
+    public void MapEndpoints(IEndpointRouteBuilder app) => SearchEndpoints.Map(app);
 
     /// <summary>
     /// The worker's search indexing (ST-030, DEC-018): the indexer, which consumes outbox events on the search-index
@@ -37,5 +52,15 @@ public sealed class SearchModule : IModule
         services.AddSingleton(options).AddSingleton<SearchDocumentWriter>()
             .AddSingleton<IJobHandler, CategoryReindexJob>().AddSingleton<IJobHandler, SearchRebuildJob>()
             .AddEventConsumer<SearchIndexer>();
+    }
+
+    /// <summary>ARC-04.8: the worker's hourly purge of interpretation samples past their retention (ST-032).</summary>
+    public static void RegisterRetention(IServiceCollection services, IConfiguration configuration)
+    {
+        var retention = new SearchRetentionOptions();
+        configuration.GetSection(SearchRetentionOptions.Section).Bind(retention);
+        retention.EnsureValid();
+        services.AddSingleton(retention)
+            .AddSingleton<IJobHandler, SearchRetentionCleanup>().AddSingleton(SearchRetentionCleanup.Schedule);
     }
 }

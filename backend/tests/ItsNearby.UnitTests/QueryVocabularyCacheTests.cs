@@ -14,7 +14,7 @@ public sealed class QueryVocabularyCacheTests : IDisposable
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
-    private readonly SearchVocabulary nextTaxonomy = new(Source.Categories.Take(1).ToList(), [], []);
+    private readonly SearchVocabulary nextTaxonomy = new(Source.Categories.Take(1).ToList(), [], [], DefaultFreshness);
     private readonly GatedVocabularySource source = new() { Current = Source };
     private readonly Preparations preparations = new();
     private readonly RecordingLogger logger = new();

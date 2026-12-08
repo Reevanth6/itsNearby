@@ -4,6 +4,16 @@ One row per recorded run, newest first. Written by `perf/record.mjs`; see `perf/
 
 | Date | Git sha | Scenario | Profile @ environment | Engine | p95 ms (baseline median, change) | Verdict | Note |
 |---|---|---|---|---|---|---|---|
+| 2026-12-08 | 5aeef00 | search | smoke @ local | postgres | p95 286.4 (no baseline) | ok | ST-032 search API (JIT off, ADR-16) |
+| 2026-12-08 | 5aeef00 | reverse-geocode | smoke @ local | postgres | p95 14.2 (median 17.8, -20.2%) | improved | ST-032 search API (JIT off, ADR-16) |
+| 2026-12-08 | 5aeef00 | category-search | smoke @ local | postgres | p95 10.9 (median 11.6, -6.0%) | ok | ST-032 search API (JIT off, ADR-16) |
+| 2026-12-08 | 5aeef00 | categories | smoke @ local | postgres | p95 7.7 (median 8.7, -11.5%) | improved | ST-032 search API (JIT off, ADR-16) |
+| 2026-12-08 | 5aeef00 | localities | smoke @ local | postgres | p95 18.1 (median 17.2, +5.2%) | warn | ST-032 search API (JIT off, ADR-16) |
+| 2026-12-08 | f8814ac | search | smoke @ local | postgres | p95 328.8 (no baseline) | ok | Every probe passed the 200 ms timeout and the search fell back to 10 km (SR-7): this measured the fallback, not the search, so its record was removed (perf/README.md rule). The per-ring probe scanned from the location index (1.3 s on 40,000 documents); the next commit probes in one pass and `run.sh` now fails the scenario above 1 % fallbacks |
+| 2026-12-08 | f8814ac | reverse-geocode | smoke @ local | postgres | p95 17.8 (no baseline) | ok |  |
+| 2026-12-08 | f8814ac | category-search | smoke @ local | postgres | p95 11.6 (no baseline) | ok |  |
+| 2026-12-08 | f8814ac | categories | smoke @ local | postgres | p95 8.7 (no baseline) | ok |  |
+| 2026-12-08 | f8814ac | localities | smoke @ local | postgres | p95 17.2 (no baseline) | ok |  |
 | 2026-12-07 | a1a0039 | reverse-geocode | smoke @ local | postgres | p95 12.6 (median 11.7, +7.7%) | warn | ST-024 quiet-host rerun before the PR (architect, da03ad6 review); backend code unchanged since b0adbea. Reverse geocoding's SQL is unchanged since 3284d1d: +7.7 % on a one-run baseline is this host's run-to-run noise (5–9 % on the same code, developer notes §3) |
 | 2026-12-07 | a1a0039 | category-search | smoke @ local | postgres | p95 7.1 (median 10.55, -32.7%) | improved | ST-024 quiet-host rerun before the PR (architect, da03ad6 review); backend code unchanged since b0adbea. "Improved" against 66905a3's slow-session runs, not a code change: category search is unchanged since ST-021 |
 | 2026-12-07 | a1a0039 | categories | smoke @ local | postgres | p95 4.9 (median 5.1, -3.9%) | ok | ST-024 quiet-host rerun before the PR (architect, da03ad6 review); backend code unchanged since b0adbea |
