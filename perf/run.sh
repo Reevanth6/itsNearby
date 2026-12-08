@@ -59,18 +59,18 @@ remove_synthetic_documents() {
   psql_in_stack -c "DELETE FROM search.search_documents WHERE $synthetic_document_ids" >/dev/null || true
 }
 
-# ST-032: a probe slower than Search:ProbeTimeoutMs makes the search fall back to 10 km (07 SR-7). The fallback
-# keeps p95 within the target while measuring the wrong search, so the search scenario fails when more than
-# 1 % of its measured requests fell back (counted from the API log since the measured run started).
-max_probe_fallback_percent=1
-probe_fallbacks_within_limit() {
-  local since="$1" summary="$2" fallbacks requests
-  fallbacks="$("${compose[@]}" logs --no-color --since "$since" api | grep -c "Search probe passed" || true)"
-  local read_request_count='const summary = JSON.parse(require("fs").readFileSync(process.argv[1]));
-    console.log(summary.metrics.http_reqs.values.count);'
-  requests="$(node -e "$read_request_count" "$summary")"
-  echo "search: $fallbacks of $requests requests fell back after a slow probe (limit $max_probe_fallback_percent %)"
-  ((fallbacks * 100 <= requests * max_probe_fallback_percent))
+# ST-032: a probe slower than Search:ProbeTimeoutMs makes the search fall back to 10 km (07 SR-7). That keeps p95
+# within the target while measuring the wrong search, so record.mjs gets the fallbacks of the measured run and the
+# gate fails it above gate.json's probeFallbackRateFail. They are counted as the difference of two counts of the
+# whole API log (SearchService's "Search probe passed" warning), so no clock is involved. An unreadable log stops
+# the run: a count of 0 would pass the gate.
+count_probe_fallbacks() {
+  local api_log
+  if ! api_log="$("${compose[@]}" logs --no-color api)"; then
+    echo "Could not read the API log to count probe fallbacks" >&2
+    return 1
+  fi
+  grep -c "Search probe passed" <<<"$api_log" || [[ $? -eq 1 ]]
 }
 
 count_rows() {
@@ -123,26 +123,25 @@ for scenario in "${scenarios[@]}"; do
   fi
   # Whatever the warm-up wrote must never be recorded as the measured run.
   rm -f "$repo_root/perf/out/$scenario.json"
-  measured_since="$(date -u +%Y-%m-%dT%H:%M:%S.%NZ)"
+  record_arguments=()
+  if [[ "$scenario" == search ]]; then fallbacks_before="$(count_probe_fallbacks)"; fi
   k6_exit_code=0
   MSYS_NO_PATHCONV=1 docker run --rm --network "$compose_network" -v "$host_perf_directory:/perf" \
     -e BASE_URL="$api_base_url_in_network" -e PERF_PROFILE="$profile" \
     "$k6_image" run --quiet "/perf/k6/$scenario.js" || k6_exit_code=$?
+  if [[ "$scenario" == search ]]; then
+    record_arguments=(--probe-fallbacks "$(($(count_probe_fallbacks) - fallbacks_before))")
+  fi
 
   gate_exit_code=0
   node "$repo_root/perf/record.mjs" --summary "$repo_root/perf/out/$scenario.json" --scenario "$scenario" \
     --profile "$profile" --environment "$perf_environment" --git-sha "$git_sha" --dataset "$dataset" \
-    --note "$note" --history-dir "$repo_root/perf/history" --gate "$repo_root/perf/gate.json" || gate_exit_code=$?
+    --note "$note" --history-dir "$repo_root/perf/history" --gate "$repo_root/perf/gate.json" \
+    "${record_arguments[@]}" || gate_exit_code=$?
 
-  fallback_exit_code=0
-  if [[ "$scenario" == search && "$k6_exit_code" -eq 0 ]]; then
-    probe_fallbacks_within_limit "$measured_since" "$repo_root/perf/out/$scenario.json" || fallback_exit_code=$?
-  fi
-
-  # k6 exits 99 when a threshold is crossed; the gate also fails on NFR breach or > 10 % regression.
-  if [[ "$k6_exit_code" -ne 0 || "$gate_exit_code" -ne 0 || "$fallback_exit_code" -ne 0 ]]; then
-    failed_scenarios+=("$scenario")
-  fi
+  # k6 exits 99 when a threshold is crossed; the gate also fails on NFR breach, > 10 % regression or, for
+  # search, probe fallbacks.
+  if [[ "$k6_exit_code" -ne 0 || "$gate_exit_code" -ne 0 ]]; then failed_scenarios+=("$scenario"); fi
 done
 
 if [[ ${#failed_scenarios[@]} -gt 0 ]]; then

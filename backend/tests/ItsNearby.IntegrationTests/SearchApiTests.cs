@@ -72,12 +72,10 @@ public sealed class SearchApiTests(PostgresFixture database) : SearchApiTestBase
     public async Task A_place_in_the_query_overrides_the_device_location()
     {
         // SRCH-03.1: "plumber in Whitefield" from Koramangala searches around Whitefield and says so.
-        var whitefield = (await QueryAsync<(double Lat, double Lon)>(
-            "SELECT ST_Y(centroid::geometry), ST_X(centroid::geometry) FROM taxonomy.localities WHERE id = @id::uuid",
-            new { id = WhitefieldId })).Single();
+        var whitefield = await WhitefieldCentreAsync();
         var nearWhitefield = BranchAt(0, "Whitefield Plumbing Works", Plumbing) with
         {
-            PublicPoint = East(0.5, new GeoPoint(whitefield.Lat, whitefield.Lon))
+            PublicPoint = East(0.5, whitefield)
         };
         var nearDevice = BranchAt(0.5, "Koramangala Plumbers", Plumbing);
         await SeedAsync([], [nearWhitefield, nearDevice]);
@@ -92,6 +90,26 @@ public sealed class SearchApiTests(PostgresFixture database) : SearchApiTestBase
         var place = response.GetProperty("query").GetProperty("interpretedLocation");
         Assert.Equal((Guid.Parse(WhitefieldId), "Whitefield"), (place.GetProperty("localityId").GetGuid(),
             place.GetProperty("name").GetString()));
+    }
+
+    [Fact]
+    public async Task A_query_of_only_a_place_finds_everything_around_it_ring_by_ring()
+    {
+        // SRCH-03.1, LOC-03.1: "whitefield" alone has nothing to match, so every document around Whitefield matches
+        // (07 SR-2, the probe that counts each ring from the location index). 5 and 10 km hold 1 offer, 20 km holds
+        // 4 (3 needed); the one at 30 km is left out.
+        var whitefield = await WhitefieldCentreAsync();
+        var offers = new[] { 3, 12, 13, 14, 30 }
+            .Select(kilometres => OfferAt(0) with { PublicPoint = East(kilometres, whitefield) }).ToList();
+        await SeedAsync(offers);
+        await using var api = Api();
+
+        var response = await SearchAsync(api.CreateClient(), Near("whitefield"));
+
+        var location = response.GetProperty("location");
+        Assert.Equal(("QUERY_TEXT", 20, 5), (location.GetProperty("originSource").GetString(),
+            location.GetProperty("radiusKm").GetInt32(), location.GetProperty("radiusExpandedFromKm").GetInt32()));
+        Assert.Equal(offers.Take(4).Select(offer => offer.Id), IdsOf(response));
     }
 
     [Fact]
@@ -131,6 +149,37 @@ public sealed class SearchApiTests(PostgresFixture database) : SearchApiTestBase
         Assert.False(manual.GetProperty("location").GetProperty("autoExpanded").GetBoolean());
         Assert.Equal((5, 1), (noExpansion.GetProperty("location").GetProperty("radiusKm").GetInt32(),
             ResultsOf(noExpansion).Count));
+    }
+
+    [Theory]
+    [InlineData("q=plumber")]
+    [InlineData("categoryId=" + Plumbing)]
+    public async Task Providers_whose_area_covers_you_count_in_the_first_ring_whatever_their_distance(string search)
+    {
+        // 07 SR-2/SD-3, LOC-05: for the radius ladder a service area covering the origin is 0 km away, and so is a
+        // hybrid shop's whose storefront is 30 km away. With 2 needed the first ring is enough, with either probe:
+        // a query (match once, count every ring) or a category browse (count each ring from the location index).
+        var serviceAreaPro = BranchAt(0, "Koramangala Plumbing", Plumbing) with
+        {
+            LocationType = "SERVICE_AREA_ONLY",
+            PublicPoint = null,
+            CoverageGeoJson = SquareAround(Origin, 4)
+        };
+        var hybridShop = BranchAt(30, "Hosur Road Plumbing Works", Plumbing) with
+        {
+            LocationType = "HYBRID",
+            CoverageGeoJson = SquareAround(Origin, 8)
+        };
+        await SeedAsync([], [serviceAreaPro, hybridShop]);
+        await using var api = Api(("Search:Expansion:MinCount", "2"));
+
+        var response = await SearchAsync(api.CreateClient(), string.Create(CultureInfo.InvariantCulture,
+            $"/v1/search?{search}&lat={Origin.Lat}&lon={Origin.Lon}"));
+
+        var location = response.GetProperty("location");
+        Assert.Equal((5, false), (location.GetProperty("radiusKm").GetInt32(),
+            location.GetProperty("autoExpanded").GetBoolean()));
+        Assert.Equal(new[] { serviceAreaPro.BranchId, hybridShop.BranchId }.Order(), IdsOf(response).Order());
     }
 
     [Fact]
@@ -279,6 +328,23 @@ public sealed class SearchApiTests(PostgresFixture database) : SearchApiTestBase
         Assert.Equal([offer.Id], IdsOf(response));
     }
 
+    [Theory]
+    [InlineData("ac repair", "Daikin AC repair service")]
+    [InlineData("orient aeroquite", "Orient Aeroquiet table fan")]
+    public async Task A_similar_title_resembles_every_keyword(string search, string title)
+    {
+        // 07 SD-5: a typo match, like a text match, needs every keyword. "ac repair" resembles any "... repair"
+        // title as a whole (word similarity 0.7), so a laptop repair shop would count as relevant and stop the ladder.
+        var wanted = OfferAt(1, title: title);
+        var laptopRepair = OfferAt(2, title: "Dell laptop repair service");
+        await SeedAsync([wanted, laptopRepair]);
+        await using var api = Api();
+
+        var response = await SearchAsync(api.CreateClient(), Near(search));
+
+        Assert.Equal([wanted.Id], IdsOf(response));
+    }
+
     [Fact]
     public async Task Search_answers_are_never_cached_and_outside_bengaluru_still_answer()
     {
@@ -332,5 +398,14 @@ public sealed class SearchApiTests(PostgresFixture database) : SearchApiTestBase
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("q must be at most 200 characters.",
             (await ProblemOfAsync(response)).GetProperty("detail").GetString());
+    }
+
+    /// <summary>Whitefield's centre in the migrated gazetteer.</summary>
+    private async Task<GeoPoint> WhitefieldCentreAsync()
+    {
+        var centre = (await QueryAsync<(double Lat, double Lon)>(
+            "SELECT ST_Y(centroid::geometry), ST_X(centroid::geometry) FROM taxonomy.localities WHERE id = @id::uuid",
+            new { id = WhitefieldId })).Single();
+        return new GeoPoint(centre.Lat, centre.Lon);
     }
 }

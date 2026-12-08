@@ -165,6 +165,7 @@ public sealed class SearchServiceTests
 
         Assert.Equal([10], store.SearchedRadii);
         Assert.Equal(10, outcome.Result!.Location.RadiusKm);
+        // perf/run.sh counts "Search probe passed" in the API log: keep the text in step with it.
         Assert.Contains(logger.Messages, message => message.StartsWith("Search probe passed 20 ms; searching at 10 km",
             StringComparison.Ordinal));
     }

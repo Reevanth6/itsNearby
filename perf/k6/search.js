@@ -1,6 +1,7 @@
 // GET /v1/search (API-20.1, ST-032): query understanding, probe-then-rank over the radius ladder
 // (07 SR-2) and ranking, over the synthetic documents perf/data/search-documents.sql loads
-// (40 000 across Bengaluru).
+// (40 000 across Bengaluru). Keyword queries and category browses take one probe, a query of only
+// a place the other, so the mix has both.
 // Search target: p95 ≤ 500 ms (NFR-01; value in perf/gate.json).
 // Keep it stable: the gate compares runs of one scenario, so a changed mix needs a new scenario
 // name.
@@ -38,6 +39,12 @@ const queries = [
   { kind: "location", q: "sarees near koramangala" },
   { kind: "sparse", q: "ac repair", origin: edgeOrigin },
   { kind: "sparse", q: "electrician", origin: edgeOrigin },
+  // A query of only a place matches everything in reach, so it takes the other probe
+  // (SearchStore.BrowseProbeSql); a category browse matches through the category index.
+  { kind: "place", q: "whitefield" },
+  { kind: "place", q: "jayanagar" },
+  { kind: "browse", categoryId: "0193b000-0000-7000-8000-000000000021" }, // fans (a leaf)
+  { kind: "browse", categoryId: "0193b000-0000-7000-8000-000000005082" }, // sports coaching group
 ];
 const queryKinds = [...new Set(queries.map((query) => query.kind))];
 
@@ -51,7 +58,8 @@ export default function () {
   const query = pick(queries);
   const origin = query.origin || pick(cityOrigins);
   const location = `lat=${origin.lat}&lon=${origin.lon}`;
-  const url = `${baseUrl}/v1/search?q=${encodeURIComponent(query.q)}&${location}`;
+  const what = query.q ? `q=${encodeURIComponent(query.q)}` : `categoryId=${query.categoryId}`;
+  const url = `${baseUrl}/v1/search?${what}&${location}`;
   const response = http.get(url, { tags: { kind: query.kind, name: "GET /v1/search" } });
   check(response, { "status is 200": (result) => result.status === 200 });
 }

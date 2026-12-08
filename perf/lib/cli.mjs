@@ -8,7 +8,7 @@ import { toRunRecord } from "./run-record.mjs";
 
 export const usage = `Usage: node perf/record.mjs --summary <k6 summary.json> --scenario <name>
   --profile <name> --environment <name> --git-sha <sha> --dataset '<json>'
-  [--search-engine postgres] [--note <text>] [--date <ISO>]
+  [--search-engine postgres] [--note <text>] [--date <ISO>] [--probe-fallbacks <count>]
   [--history-dir perf/history] [--gate perf/gate.json]`;
 
 const requiredOptions = ["summary", "scenario", "profile", "environment", "git-sha", "dataset"];
@@ -28,11 +28,15 @@ export function parseRecordArguments(argv) {
       date: { type: "string" },
       "history-dir": { type: "string", default: path.join("perf", "history") },
       gate: { type: "string", default: path.join("perf", "gate.json") },
+      "probe-fallbacks": { type: "string" },
     },
   });
   const missingOptions = requiredOptions.filter((option) => values[option] === undefined);
   if (missingOptions.length > 0)
     throw new Error(`Missing --${missingOptions.join(", --")}\n${usage}`);
+  const probeFallbacks = values["probe-fallbacks"];
+  if (probeFallbacks !== undefined && !/^\d+$/.test(probeFallbacks))
+    throw new Error(`--probe-fallbacks must be a whole number, not "${probeFallbacks}"\n${usage}`);
   return values;
 }
 
@@ -64,6 +68,8 @@ export async function main(argv, log = console.log) {
     gitSha: options["git-sha"],
     date: options.date ?? new Date().toISOString(),
     dataset: JSON.parse(options.dataset),
+    probeFallbacks:
+      options["probe-fallbacks"] === undefined ? undefined : Number(options["probe-fallbacks"]),
   });
 
   const history = await readHistory(options["history-dir"], run.scenario);

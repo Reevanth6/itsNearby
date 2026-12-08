@@ -25,6 +25,12 @@ describe("toRunRecord", () => {
     });
   });
 
+  it("records the share of requests that fell back after a slow probe when given (search)", () => {
+    const record = toRunRecord(k6Summary(), { ...metadata, probeFallbacks: 689 });
+    assert.equal(record.probeFallbackRate, 689 / 68899);
+    assert.equal("probeFallbacks" in record, false);
+  });
+
   it("explains a summary with no requests", () => {
     assert.throws(
       () => toRunRecord({}, metadata),

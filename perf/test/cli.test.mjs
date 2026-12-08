@@ -130,6 +130,27 @@ describe("main", () => {
     assert.match(nextRunRow, /\(no baseline\)/);
   });
 
+  it("fails and stores a search run whose requests fell back after a slow probe", async () => {
+    // ST-032: perf/run.sh passes the fallbacks it counted in the API log during the measured run.
+    const logLines = [];
+
+    const exitCode = await main(recordArguments({ "probe-fallbacks": "6890" }), (line) =>
+      logLines.push(line),
+    );
+
+    assert.equal(exitCode, 1);
+    assert.match(logLines[1], /10\.00% of requests fell back after a slow probe/);
+    const record = await readRecord("2026-12-10_abc1234.json");
+    assert.deepEqual([record.verdict, record.probeFallbackRate], ["fail", 6890 / 68899]);
+  });
+
+  it("refuses a fallback count that is not a whole number", () => {
+    assert.throws(
+      () => parseRecordArguments(toArguments({ ...requiredOptions(), "probe-fallbacks": "some" })),
+      /--probe-fallbacks must be a whole number, not "some"/,
+    );
+  });
+
   it("explains a missing k6 summary instead of a bare ENOENT", async () => {
     await rm(summaryPath);
     await assert.rejects(

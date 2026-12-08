@@ -193,6 +193,21 @@ describe("evaluateRun", () => {
     assert.match(evaluation.reasons[0], /error rate 100\.00% is over 1%/);
   });
 
+  it("fails a search where over 1 % of requests fell back after a slow probe (07 SR-7)", () => {
+    // ST-032: every probe timed out and p95 still passed, measured on the 10 km fallback.
+    const run = runRecord({ scenario: "search", probeFallbackRate: 0.5 });
+    const evaluation = evaluateRun(run, [], gate);
+    assert.equal(evaluation.verdict, Verdict.fail);
+    assert.deepEqual(evaluation.reasons, [
+      "50.00% of requests fell back after a slow probe (over 1%)",
+    ]);
+  });
+
+  it("allows a search up to 1 % of fallbacks", () => {
+    const run = runRecord({ scenario: "search", probeFallbackRate: 0.01 });
+    assert.equal(evaluateRun(run, [], gate).verdict, Verdict.ok);
+  });
+
   it("marks an improvement of more than 10 %", () => {
     const evaluation = evaluateRun(
       runRecord({ latencyMs: { p50: 4, p95: 80, p99: 150 } }),

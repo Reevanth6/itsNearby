@@ -528,11 +528,27 @@ Remove a story's section once its items are done.
   `starting` for more than a few minutes (ST-084); the admin taxonomy tools must not delete the platform-default
   freshness rows (ST-081).
 - A probe slower than `ProbeTimeoutMs` (200) stops and the search runs at `ProbeFallbackKm` (10 km, SR-7), with a
-  warning in the log. The probe finds the relevant matches within the largest ring once (a materialised CTE, so the
-  text indexes drive) and counts every ring from that set: counting each ring with its own scan let the planner
-  start from the location index and test the text on every document in the ring (1.3 s on 40,000 documents, so
-  every search fell back while p95 still passed). `perf/run.sh` now fails the `search` scenario when more than 1 %
-  of its requests fall back. Keep any new probe or candidate SQL text-driven, and EXPLAIN it on the perf data.
+  warning in the log. The probe has two forms (`SearchStore`). A query with something to match, or a category
+  browse, finds the relevant matches within the largest ring once (from the text, trigram or category index) and
+  counts every ring from that set: with a `LIMIT`ed scan per ring the planner started from the location index and
+  tested the match on every document in the ring (1.3 s for "plumber" on 40,000 documents, 240 ms for the largest
+  category tree, so searches fell back while p95 still passed). Only a query of only a place
+  (`SearchPlan.IsPlaceBrowse`), where everything matches, counts each ring from the location index with a `LIMIT`:
+  matching everything first took about 2 s for "whitefield". The match form's work grows with the matches within
+  50 km (a broad word, a big category tree at production density): when search p95 passes 400 ms, that is the
+  ADR-05 trigger for the OpenSearch shadow. The perf gate fails a `search` run above 1 % fallbacks
+  (`probeFallbackRateFail`), and `perf/run.sh` counts them from the API log's "Search probe passed" (keep that
+  text). EXPLAIN any new probe or candidate SQL on the perf data, for a keyword query, a category browse and a
+  query of only a place. Follow-ups: count fallbacks as an OTel metric so production alerts on them (ST-084); the
+  match form computes `ST_Covers` twice per matched document (reach and radius, about 3 ms on the edge query),
+  worth folding if it shows on the perf dataset (ST-034); a query of only a place ranks every document within the
+  radius (the candidate query took about 200 ms for "jayanagar"; check on the perf dataset, ST-034).
+- Typo matching (07 SD-5) needs every typed keyword to resemble the title (one trigram condition per keyword,
+  written out by `SearchStore.WithSimilarTitle`; the match scores the least word similarity × `SimilarScale`), as a
+  text match needs every keyword. Resembling the whole query let "ac repair" match every "... repair" title (word
+  similarity 0.7: 2,777 of 40,000 documents scored, a 270 ms probe, and laptop repair shops counted as relevant).
+  A keyword matched only through another form (a synonym, the other script) and a misspelt keyword in one query
+  match neither way; spelling suggestions (ST-033) and the corpus (ST-034) decide whether that needs more.
   The integration tests set 10,000 ms (`SearchApiTestBase.Api`) so a slow CI container never
   takes the fallback; any new factory that searches must do the same.
 - Depth caps (SRCH-X4): a guest still gets a cursor at 200 results, and using it answers 401 `sign_in_required`

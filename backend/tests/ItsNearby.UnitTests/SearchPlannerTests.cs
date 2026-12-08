@@ -65,7 +65,7 @@ public sealed class SearchPlannerTests
             Now);
 
         Assert.Equal(["plumber", "whitfield"], plan.Keywords.Select(forms => forms[0]));
-        Assert.Equal("plumber whitfield", plan.KeywordText);
+        Assert.Equal(["plumber", "whitfield"], plan.TypedKeywords);
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public sealed class SearchPlannerTests
 
         Assert.Equal((Origin.Lat, Origin.Lon, Now), (plan.OriginLat, plan.OriginLon, plan.Now));
         Assert.Contains(plan.Keywords, forms => forms.SequenceEqual(["1200mm", "1200 mm"]));
-        Assert.Equal(string.Join(' ', interpretation.Keywords.Select(keyword => keyword.Text)), plan.KeywordText);
+        Assert.Equal(interpretation.Keywords.Select(keyword => keyword.Text), plan.TypedKeywords);
         Assert.Same(query.Filters, plan.Filters);
         Assert.Empty(plan.FilterCategoryIds);
         Assert.False(plan.IsBrowse);
@@ -134,7 +134,7 @@ public sealed class SearchPlannerTests
         Assert.Equal([Fans, CeilingFans], plan.FilterCategoryIds);
         Assert.Empty(plan.Keywords);
         Assert.Empty(plan.Categories);
-        Assert.Equal("", plan.KeywordText);
+        Assert.Empty(plan.TypedKeywords);
         Assert.True(plan.IsBrowse);
     }
 

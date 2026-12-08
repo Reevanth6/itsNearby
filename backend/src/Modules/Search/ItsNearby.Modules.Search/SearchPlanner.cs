@@ -20,7 +20,7 @@ internal static partial class SearchPlanner
             OriginLat = origin.Lat,
             OriginLon = origin.Lon,
             Keywords = keywords.Select(FormsOf).ToList(),
-            KeywordText = string.Join(' ', keywords.Select(keyword => keyword.Text)),
+            TypedKeywords = keywords.Select(keyword => keyword.Text).ToList(),
             Categories = CategoriesOf(interpretation, vocabulary),
             FilterCategoryIds = query.Filters.CategoryId is { } categoryId ? vocabulary.CategoryTreeOf(categoryId) : [],
             Filters = query.Filters,

@@ -184,7 +184,7 @@ public sealed class CoverageTier
 /// <summary>
 /// The match feature (07 §4.5 f_match: "exact identifier/brand/model > name/attribute > category match"), from 0 to 1.
 /// A document's match is the best of: every keyword in its title, brand or model (<see cref="Title"/>); every keyword
-/// anywhere in its text (<see cref="Text"/>); its title similar to the query (trigram word similarity ×
+/// anywhere in its text (<see cref="Text"/>); its title resembling every keyword (the least trigram word similarity ×
 /// <see cref="SimilarScale"/>); one of the query's categories (category confidence × <see cref="CategoryScale"/>).
 /// A search with nothing to match (a category browse) gives every document <see cref="Browse"/>.
 /// </summary>

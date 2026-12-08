@@ -106,6 +106,7 @@ internal sealed class SearchService(
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
+            // perf/run.sh counts this message's "Search probe passed" to fail a search perf run that fell back.
             collaborators.Logger.LogWarning("Search probe passed {ProbeTimeoutMs} ms; searching at {RadiusKm} km",
                 collaborators.Options.ProbeTimeoutMs, expansion.ProbeFallbackKm);
             return expansion.ProbeFallbackKm;
