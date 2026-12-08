@@ -154,27 +154,31 @@ public sealed class SearchApiTests(PostgresFixture database) : SearchApiTestBase
     [Theory]
     [InlineData("q=plumber")]
     [InlineData("categoryId=" + Plumbing)]
+    [InlineData("q=whitefield")]
     public async Task Providers_whose_area_covers_you_count_in_the_first_ring_whatever_their_distance(string search)
     {
         // 07 SR-2/SD-3, LOC-05: for the radius ladder a service area covering the origin is 0 km away, and so is a
-        // hybrid shop's whose storefront is 30 km away. With 2 needed the first ring is enough, with either probe:
-        // a query (match once, count every ring) or a category browse (count each ring from the location index).
-        var serviceAreaPro = BranchAt(0, "Koramangala Plumbing", Plumbing) with
+        // hybrid shop's whose storefront is 30 km away. With 2 needed the first ring is enough, with either probe: a
+        // query or a category browse (match once, count every ring), or a query of only a place (count each ring from
+        // the location index). The searcher stands at Whitefield's centre, so the place names where they are.
+        var whitefield = await WhitefieldCentreAsync();
+        var serviceAreaPro = BranchAt(0, "Neighbourhood Plumbing", Plumbing) with
         {
             LocationType = "SERVICE_AREA_ONLY",
             PublicPoint = null,
-            CoverageGeoJson = SquareAround(Origin, 4)
+            CoverageGeoJson = SquareAround(whitefield, 4)
         };
-        var hybridShop = BranchAt(30, "Hosur Road Plumbing Works", Plumbing) with
+        var hybridShop = BranchAt(0, "Hosur Road Plumbing Works", Plumbing) with
         {
             LocationType = "HYBRID",
-            CoverageGeoJson = SquareAround(Origin, 8)
+            PublicPoint = East(30, whitefield),
+            CoverageGeoJson = SquareAround(whitefield, 8)
         };
         await SeedAsync([], [serviceAreaPro, hybridShop]);
         await using var api = Api(("Search:Expansion:MinCount", "2"));
 
         var response = await SearchAsync(api.CreateClient(), string.Create(CultureInfo.InvariantCulture,
-            $"/v1/search?{search}&lat={Origin.Lat}&lon={Origin.Lon}"));
+            $"/v1/search?{search}&lat={whitefield.Lat}&lon={whitefield.Lon}"));
 
         var location = response.GetProperty("location");
         Assert.Equal((5, false), (location.GetProperty("radiusKm").GetInt32(),

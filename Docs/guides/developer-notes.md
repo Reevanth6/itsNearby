@@ -539,10 +539,11 @@ Remove a story's section once its items are done.
   ADR-05 trigger for the OpenSearch shadow. The perf gate fails a `search` run above 1 % fallbacks
   (`probeFallbackRateFail`), and `perf/run.sh` counts them from the API log's "Search probe passed" (keep that
   text). EXPLAIN any new probe or candidate SQL on the perf data, for a keyword query, a category browse and a
-  query of only a place. Follow-ups: count fallbacks as an OTel metric so production alerts on them (ST-084); the
-  match form computes `ST_Covers` twice per matched document (reach and radius, about 3 ms on the edge query),
-  worth folding if it shows on the perf dataset (ST-034); a query of only a place ranks every document within the
-  radius (the candidate query took about 200 ms for "jayanagar"; check on the perf dataset, ST-034).
+  query of only a place, with and without a selective filter (a filter can keep the per-ring probe from reaching
+  its `LIMIT`, so it walks the whole ring). Follow-ups: count fallbacks as an OTel metric so production alerts on
+  them (ST-084); the match form computes `ST_Covers` twice per matched document (reach and radius, about 3 ms on the
+  edge query), worth folding if it shows on the perf dataset (ST-034); a query of only a place ranks every document
+  within the radius (the candidate query took about 200 ms for "jayanagar"; check on the perf dataset, ST-034).
 - Typo matching (07 SD-5) needs every typed keyword to resemble the title (one trigram condition per keyword,
   written out by `SearchStore.WithSimilarTitle`; the match scores the least word similarity × `SimilarScale`), as a
   text match needs every keyword. Resembling the whole query let "ac repair" match every "... repair" title (word
@@ -568,6 +569,14 @@ Remove a story's section once its items are done.
   the larger of its storefront geo and its coverage geo. Both depart from the 07 text (§3.3, §4.5, SR-2 step 3);
   they are architect calls from the ST-032 review that search-relevance confirms on the corpus (ST-034) before
   ST-086 rewords 07.
+- The probe for a keyword query or a category browse is the option 07 SR-2 rejects ("one 50 km query with ring
+  bucketing"): it matches everything within 50 km once and counts the rings from that set, so SR-2's "each ring
+  count stops after 10 rows" holds only for a query of only a place. Measured on 40,000 documents, the per-ring
+  `LIMIT` form took 1.3 s ("plumber") and 240 ms (the largest category tree), the one-pass form 10–70 ms. An
+  architect call for R0 (review of a93b39f), with search-relevance and devops informed through this note and the
+  backlog; ST-086 rewords SR-2 and its "Rejected" line. Revisit when search p95 passes 400 ms, or when the ST-034
+  EXPLAIN on 5 lakh offers shows the probe over 200 ms for a broad word or the largest category tree: either means
+  starting the OpenSearch shadow (ADR-05).
 - When the query only offers a place ("plumber near whitfield", SRCH-03.2), its words stay keywords but the marker
   ("near", "in", "alli", "hatra") is dropped, so it never becomes a required word.
 - Sampling: `InterpretationSampleRate` (0.05) of first pages with a `q` write a row to `search.query_interpretations`

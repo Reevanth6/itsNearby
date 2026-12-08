@@ -96,6 +96,7 @@ public sealed class SearchPlannerTests
         Assert.Same(query.Filters, plan.Filters);
         Assert.Empty(plan.FilterCategoryIds);
         Assert.False(plan.IsBrowse);
+        Assert.False(plan.IsPlaceBrowse);
         Assert.Equal(TimeSpan.FromHours(72), plan.DefaultStockWindow);
     }
 
@@ -136,6 +137,25 @@ public sealed class SearchPlannerTests
         Assert.Empty(plan.Categories);
         Assert.Empty(plan.TypedKeywords);
         Assert.True(plan.IsBrowse);
+        // The category index finds its documents: the match probe, not the per-ring one (07 SR-2).
+        Assert.False(plan.IsPlaceBrowse);
+    }
+
+    [Fact]
+    public void A_query_of_only_a_place_matches_everything_and_takes_the_per_ring_probe()
+    {
+        // SRCH-03.1: the place moves the origin and leaves nothing to match, so only the filters narrow the
+        // documents and each ring is counted from the location index (07 SR-2).
+        var interpretation = TestVocabulary.Interpret("in whitefield");
+
+        var plan = SearchPlanner.PlanOf(interpretation, new SearchQuery { Q = interpretation.Raw }, Origin,
+            TestVocabulary.Prepared, Now);
+
+        Assert.Empty(plan.Keywords);
+        Assert.Empty(plan.Categories);
+        Assert.Empty(plan.FilterCategoryIds);
+        Assert.True(plan.IsBrowse);
+        Assert.True(plan.IsPlaceBrowse);
     }
 
     [Fact]

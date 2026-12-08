@@ -112,6 +112,9 @@ export function evaluateRun(run, history, gate) {
     failures.push(`${errorRateText} is over ${gate.errorRateFail * 100}%`);
   else if (run.errorRate > gate.errorRateWarn) warnings.push(`${errorRateText} is high`);
   // ST-032: a search that fell back after a slow probe is fast and wrong: p95 hides the slow probe.
+  // A gate file without the limit must not switch the check off.
+  if (run.probeFallbackRate !== undefined && typeof gate.probeFallbackRateFail !== "number")
+    throw new Error("The gate has no probeFallbackRateFail for a run with probe fallbacks");
   if (run.probeFallbackRate > gate.probeFallbackRateFail) {
     const fallbackPercent = (run.probeFallbackRate * 100).toFixed(2);
     failures.push(

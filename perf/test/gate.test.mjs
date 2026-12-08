@@ -208,6 +208,16 @@ describe("evaluateRun", () => {
     assert.equal(evaluateRun(run, [], gate).verdict, Verdict.ok);
   });
 
+  it("refuses to judge fallbacks with no limit in the gate, rather than pass them", () => {
+    const run = runRecord({ scenario: "search", probeFallbackRate: 0.5 });
+    const { probeFallbackRateFail, ...gateWithoutLimit } = gate;
+    assert.equal(probeFallbackRateFail, 0.01);
+    assert.throws(
+      () => evaluateRun(run, [], gateWithoutLimit),
+      /The gate has no probeFallbackRateFail for a run with probe fallbacks/,
+    );
+  });
+
   it("marks an improvement of more than 10 %", () => {
     const evaluation = evaluateRun(
       runRecord({ latencyMs: { p50: 4, p95: 80, p99: 150 } }),

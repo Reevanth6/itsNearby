@@ -130,7 +130,8 @@ for scenario in "${scenarios[@]}"; do
     -e BASE_URL="$api_base_url_in_network" -e PERF_PROFILE="$profile" \
     "$k6_image" run --quiet "/perf/k6/$scenario.js" || k6_exit_code=$?
   if [[ "$scenario" == search ]]; then
-    record_arguments=(--probe-fallbacks "$(($(count_probe_fallbacks) - fallbacks_before))")
+    fallbacks_after="$(count_probe_fallbacks)"
+    record_arguments=(--probe-fallbacks "$((fallbacks_after - fallbacks_before))")
   fi
 
   gate_exit_code=0
