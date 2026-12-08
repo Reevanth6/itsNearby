@@ -60,35 +60,33 @@ remove_synthetic_documents() {
 }
 
 # Answers made fast by doing less keep p95 within the target while measuring less work, so record.mjs gets their
-# count in the measured run and the gate fails it above its gate.json limit. Each is counted as the difference of
-# two counts of the whole API log, so no clock is involved. An unreadable log stops the run: a count of 0 would pass
-# the gate.
+# count in the measured run and the gate fails it above its gate.json limit. They are counted in the API log after a
+# unique marker line written into it just before the measured run, so no clock is involved. A log that no longer
+# holds the marker (the log driver rotated it away, or the container was recreated) or can't be read fails the
+# scenario: a short count would pass the gate.
 # - ST-032: a probe slower than Search:ProbeTimeoutMs makes the search fall back to 10 km (07 SR-7; SearchService's
 #   "Search probe passed" warning; probeFallbackRateFail).
 # - ST-033: best-effort work that failed or was cut off by its timeout: recents left out of suggestions
 #   (SearchSuggestions), a search not kept in the history (SearchHistoryRecorder) or not counted as a zero-result
 #   search (ZeroResultLog); skippedWorkRateFail.
-# The log is read once per point and streamed (it can be large: Npgsql logs every command), and both counts come
-# from that one pass.
+# The log is streamed through one awk pass, which takes both counts.
 probe_fallback_lines="Search probe passed"
 skipped_work_lines="suggestions answer without|Could not keep a search|Could not count a search"
 
-# Prints "<probe fallbacks> <skipped work>" counted in the whole API log.
-read_api_log_counts() {
-  "${compose[@]}" logs --no-color api |
-    awk -v fallback_pattern="$probe_fallback_lines" -v skipped_pattern="$skipped_work_lines" '
-      $0 ~ fallback_pattern { fallbacks++ }
-      $0 ~ skipped_pattern { skipped++ }
-      END { print fallbacks + 0, skipped + 0 }' ||
-    {
-      echo "Could not read the API log to count probe fallbacks and skipped work" >&2
-      return 1
-    }
+# Writes the line $1 into the API container's log (its main process's standard output).
+mark_api_log() {
+  "${compose[@]}" exec -T api sh -c 'printf "%s\n" "$1" > /proc/1/fd/1' mark "$1"
 }
 
-# A recreated container starts a new log, which a later count could outgrow; its id tells.
-api_container_id() {
-  "${compose[@]}" ps -q api
+# Prints "<probe fallbacks> <skipped work>" counted in the API log after the marker line $1; fails when the log
+# can't be read or no longer holds the marker.
+count_api_log_lines_after() {
+  "${compose[@]}" logs --no-color api |
+    awk -v marker="$1" -v fallback_pattern="$probe_fallback_lines" -v skipped_pattern="$skipped_work_lines" '
+      index($0, marker) { is_after_marker = 1; next }
+      is_after_marker && $0 ~ fallback_pattern { fallbacks++ }
+      is_after_marker && $0 ~ skipped_pattern { skipped++ }
+      END { if (!is_after_marker) exit 3; print fallbacks + 0, skipped + 0 }'
 }
 
 # The scenarios whose runs carry each count (gate.json probeFallbackScenarios, skippedWorkScenarios).
@@ -154,31 +152,23 @@ for scenario in "${scenarios[@]}"; do
   rm -f "$repo_root/perf/out/$scenario.json"
   record_arguments=()
   if reads_api_log "$scenario"; then
-    # The id first: a container recreated between the two reads then fails the check below rather than pass it.
-    container_before="$(api_container_id)"
-    counts_before="$(read_api_log_counts)"
+    run_marker="perf-run-mark $scenario $(date +%s%N)-$RANDOM"
+    mark_api_log "$run_marker"
   fi
   k6_exit_code=0
   MSYS_NO_PATHCONV=1 docker run --rm --network "$compose_network" -v "$host_perf_directory:/perf" \
     -e BASE_URL="$api_base_url_in_network" -e PERF_PROFILE="$profile" \
     "$k6_image" run --quiet "/perf/k6/$scenario.js" || k6_exit_code=$?
   if reads_api_log "$scenario"; then
-    counts_after="$(read_api_log_counts)"
-    read -r fallbacks_before skipped_before <<<"$counts_before"
-    read -r fallbacks_after skipped_after <<<"$counts_after"
-    if [[ "$(api_container_id)" != "$container_before" ]] ||
-      ((fallbacks_after < fallbacks_before || skipped_after < skipped_before)); then
-      echo "The API container was recreated (or its log cut) during the $scenario run, so its probe fallbacks" \
-        "and skipped work can't be counted; not recording it." >&2
+    if ! log_counts="$(count_api_log_lines_after "$run_marker")"; then
+      echo "The API log can't be read or no longer holds the start of the $scenario run (rotated, or the" \
+        "container was recreated), so its probe fallbacks and skipped work can't be counted; not recording it." >&2
       failed_scenarios+=("$scenario")
       continue
     fi
-    if counts_probe_fallbacks "$scenario"; then
-      record_arguments+=(--probe-fallbacks "$((fallbacks_after - fallbacks_before))")
-    fi
-    if counts_skipped_work "$scenario"; then
-      record_arguments+=(--skipped-work "$((skipped_after - skipped_before))")
-    fi
+    read -r probe_fallbacks skipped_work <<<"$log_counts"
+    if counts_probe_fallbacks "$scenario"; then record_arguments+=(--probe-fallbacks "$probe_fallbacks"); fi
+    if counts_skipped_work "$scenario"; then record_arguments+=(--skipped-work "$skipped_work"); fi
   fi
 
   gate_exit_code=0

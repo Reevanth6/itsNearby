@@ -4,6 +4,9 @@ One row per recorded run, newest first. Written by `perf/record.mjs`; see `perf/
 
 | Date | Git sha | Scenario | Profile @ environment | Engine | p95 ms (baseline median, change) | Verdict | Note |
 |---|---|---|---|---|---|---|---|
+| 2026-12-08 | 9f23024 | suggestions | smoke @ local | postgres | p95 3.5 (no baseline) | ok | ST-033 review follow-ups: skipped-work gate, 30-min perf tokens |
+| 2026-12-08 | 9f23024 | search-signed-in | smoke @ local | postgres | p95 264.2 (no baseline) | ok | ST-033 review follow-ups: skipped-work gate, 30-min perf tokens |
+| 2026-12-08 | 9f23024 | search | smoke @ local | postgres | p95 244.9 (median 286.4, -14.5%) | improved | ST-033 review follow-ups: skipped-work gate, 30-min perf tokens |
 | 2026-12-08 | 5aeef00 | search | smoke @ local | postgres | p95 286.4 (no baseline) | ok | ST-032 search API (JIT off, ADR-16) |
 | 2026-12-08 | 5aeef00 | reverse-geocode | smoke @ local | postgres | p95 14.2 (median 17.8, -20.2%) | improved | ST-032 search API (JIT off, ADR-16) |
 | 2026-12-08 | 5aeef00 | category-search | smoke @ local | postgres | p95 10.9 (median 11.6, -6.0%) | ok | ST-032 search API (JIT off, ADR-16) |

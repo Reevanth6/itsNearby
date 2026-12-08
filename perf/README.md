@@ -43,7 +43,7 @@ A run gets a `-dirty` sha when `backend/`, `infra/` or `perf/` has uncommitted c
 | p95 over the NFR target (search 500 ms, suggestions 150 ms, other APIs 300 ms) | **fail** |
 | p95 more than 10 % worse than the median of the last 5 comparable runs | **fail** |
 | Error rate over 1 % (failed requests are fast, so their latency would mislead) | **fail** |
-| `search` and `search-signed-in` only: more than 1 % (`probeFallbackRateFail`) of the measured requests fell back to 10 km after a probe slower than `Search:ProbeTimeoutMs` (07 SR-7). `run.sh` counts them in the API log (before and after the measured run) and passes `--probe-fallbacks`; the record keeps `probeFallbackRate`. The fallback keeps p95 under the target while measuring the wrong search. `probeFallbackScenarios` (a list, required) names the scenarios whose runs must carry the count: the gate refuses a `search` or `search-signed-in` run without it | **fail** |
+| `search` and `search-signed-in` only: more than 1 % (`probeFallbackRateFail`) of the measured requests fell back to 10 km after a probe slower than `Search:ProbeTimeoutMs` (07 SR-7). `run.sh` counts them in the API log after a marker line it writes there just before the measured run (no clock involved; a log rotated past the marker, or a recreated container, fails the scenario rather than pass it with a short count) and passes `--probe-fallbacks`; the record keeps `probeFallbackRate`. The fallback keeps p95 under the target while measuring the wrong search. `probeFallbackScenarios` (a list, required) names the scenarios whose runs must carry the count: the gate refuses a `search` or `search-signed-in` run without it | **fail** |
 | `search`, `search-signed-in` and `suggestions-signed-in` only: more than 1 % (`skippedWorkRateFail`) of the measured requests skipped best-effort work that failed or was cut off by its timeout: recents left out of suggestions, a search not kept in the history or not counted as a zero-result search (ST-033). `run.sh` counts the API log lines "…suggestions answer without…", "Could not keep a search" and "Could not count a search" (failures and timeouts alike: the work is skipped either way) the same way and passes `--skipped-work`; the record keeps `skippedWorkRate`. Skipping the work keeps p95 under the target while measuring less. `skippedWorkScenarios` (a list, required) names the scenarios whose runs must carry the count. Change a log line's wording and `run.sh` together | **fail** |
 | p95 5–10 % worse, or error rate over 0.5 % | warn |
 | p95 more than 10 % better | improved (note the cause in TRENDS.md) |
@@ -87,10 +87,11 @@ perf/
 ├─ run.sh               run scenarios against the compose stack, record and gate each run
 ├─ record.mjs           entry point: k6 summary → history record → gate → TRENDS.md row
 ├─ gate.json            gate thresholds (provisional)
-├─ compose.perf.yml     perf-only compose override (rate limit)
+├─ compose.perf.yml     perf-only compose override (rate and OTP limits, 30-minute tokens)
 ├─ data/                synthetic search documents run.sh loads for every run (ST-032)
 ├─ k6/                  scenarios and shared profiles/summary writer
-├─ lib/                 record, gate and history logic (100 % covered)
+├─ lib/                 record, gate and history logic (100 % covered); gate.mjs and api-timestamp.mjs
+│                       are also imported by k6, so they take no node: imports
 ├─ test/                node:test specs (`npm run test:coverage` in perf/)
 └─ history/             committed run records and TRENDS.md
 ```

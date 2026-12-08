@@ -637,7 +637,7 @@ Remove a story's section once its items are done.
   quietly measure guest requests. `signIn` in `k6/lib/session.js` therefore refuses a token with under 25 minutes
   left, which also catches an override that doesn't bind (a longer profile must raise both). API timestamps carry 0
   to 7 decimal places of a second (trailing zeros dropped), and JavaScript's `Date.parse` is only guaranteed to read
-  exactly 3, so `session.js` pads or cuts the fraction to 3 first. `web/src/lib/auth.ts` parses `accessExpiresAt`
+  exactly 3, so `perf/lib/api-timestamp.mjs` (unit tested) pads or cuts the fraction to 3 first. `web/src/lib/auth.ts` parses `accessExpiresAt`
   as it comes: browsers read longer fractions, but that is outside the spec.
   `suggestions-signed-in` clears each user's history first and checks the seeded recents were kept, so it measures
   suggestions with recents, not without.
@@ -647,7 +647,12 @@ Remove a story's section once its items are done.
   `search-signed-in` and `suggestions-signed-in`, and the gate fails a run above `gate.json` `skippedWorkRateFail`
   (1 % of requests), as it does for probe fallbacks. The lines are Warnings, so a quieter log level for Search must
   keep Warning, or the count drops to 0. A log line's wording is therefore part of the gate: change both together.
-  `run.sh` streams the log once per point through `awk`, and refuses a run whose API container changed id.
+  `run.sh` writes a unique marker line into the API log (`/proc/1/fd/1` of the container) just before the measured
+  run and counts only after it, in one `awk` pass; a log that no longer holds the marker (rotated, or the container
+  was recreated) fails the scenario. The first smoke run on 9f23024 met exactly that: Npgsql's command logging
+  (BUG-005, open) filled the `local` log driver's 100 MB and the old before/after counts went down, so the gate
+  refused to record `suggestions-signed-in`. `compose.perf.yml` now sets `Logging__LogLevel__Npgsql` to Warning;
+  drop that line once BUG-005 sets it in appsettings, and expect perf p95 to improve from that commit on.
 - **Npgsql cancellation is soft:** the 50 ms and 100 ms bounds cancel a running query by opening a new server
   connection for the cancel request, then waiting up to the connection string's `Cancellation Timeout` (2 s by
   default; not set anywhere in the repo). A stalled database can still hold a keystroke for about 2 s, and every

@@ -10,7 +10,7 @@
 // as a guest, so the run would quietly measure cheaper guest requests. signIn therefore refuses a token with less than
 // MIN_TOKEN_MINUTES_LEFT to go, which also catches an override that doesn't bind.
 import http from "k6/http";
-import { readableTimestamp } from "../../lib/api-timestamp.mjs";
+import { toReadableTimestamp } from "../../lib/api-timestamp.mjs";
 
 const json = { headers: { "Content-Type": "application/json" } };
 
@@ -95,7 +95,7 @@ function signIn(baseUrl, phone) {
 }
 
 function expectToOutlastTheRun(accessExpiresAt) {
-  const expiresAt = Date.parse(readableTimestamp(accessExpiresAt));
+  const expiresAt = Date.parse(toReadableTimestamp(accessExpiresAt));
   if (Number.isNaN(expiresAt))
     throw new Error(`OTP verify answered an unreadable accessExpiresAt: ${accessExpiresAt}`);
   const minutesLeft = (expiresAt - Date.now()) / MILLISECONDS_PER_MINUTE;
