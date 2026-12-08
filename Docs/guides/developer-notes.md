@@ -143,10 +143,12 @@ A lower number means the API didn't apply the newest files; check that it found 
   timestamps, so restoring the file with `mv` from a copy made earlier leaves the previous build in place and the
   next run tests the old code (ST-032). If in doubt, `touch` the file.
 - A loop that races something on pool threads (`Task.Run` + `while`) must `await Task.Yield()` each round when its
-  call completes synchronously. Otherwise each loop pins a thread and a core for the whole test, starving the tests
-  xUnit runs beside it: in ST-032's first CI run, `IpGeolocationTests`' four lookup loops pushed a warm-up test's
-  1 s retry past its 10 s timeout. Locally, with coverage on, it went from 1 s to 4 s, and the racing test itself
-  from about 0.2 s to 2–6 s, because its own waiter couldn't run.
+  call completes synchronously. Otherwise each loop holds a pool thread for the whole test, so timers and the
+  continuations of the tests xUnit runs beside it wait for one (the yield frees the thread, not the CPU): in ST-032's
+  first CI run, `IpGeolocationTests`' four lookup loops pushed a warm-up test's 1 s retry past its 10 s timeout.
+  Locally, with coverage on, it went from 1 s to 4 s, and the racing test itself from about 0.2 s to 2–6 s, because
+  its own waiter couldn't run. If timing tests turn flaky again (a private repo's runners may have 2 vCPU), give the
+  racing test its own `DisableParallelization` collection rather than raising timeouts (devops).
 - Update the coverage figure in the backlog row **after** the last fix; a figure measured before review fixes is
   wrong (it happened on ST-020).
 - CI measures coverage on Linux; locally it is Windows. Code whose path depends on the system (file moves,
