@@ -4,6 +4,7 @@
     <ProjectReference Include="..\..\..\BuildingBlocks\ItsNearby.Adapters\ItsNearby.Adapters.csproj" />
     <ProjectReference Include="..\ItsNearby.Modules.Search.Contracts\ItsNearby.Modules.Search.Contracts.csproj" />
     <ProjectReference Include="..\..\Engagement\ItsNearby.Modules.Engagement.Contracts\ItsNearby.Modules.Engagement.Contracts.csproj" />
+    <ProjectReference Include="..\..\Identity\ItsNearby.Modules.Identity.Contracts\ItsNearby.Modules.Identity.Contracts.csproj" />
     <ProjectReference Include="..\..\Taxonomy\ItsNearby.Modules.Taxonomy.Contracts\ItsNearby.Modules.Taxonomy.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>

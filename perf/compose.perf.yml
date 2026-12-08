@@ -1,8 +1,10 @@
 # Perf override for infra/docker-compose.yml: all load comes from one k6 container (one IP), so the
 # guest per-IP limit (03 §4.3, 60/min) would turn the run into 429s. The limiter stays on, so its
-# overhead is still measured. Never used outside perf runs.
+# overhead is still measured. The signed-in scenarios sign a new user in for each warm-up and run
+# (perf/k6/lib/session.js), more OTP sends per IP than an hour allows. Never used outside perf runs.
 services:
   api:
     environment:
       RateLimiting__Guest__BurstRequests: "1000000"
       RateLimiting__Guest__RequestsPerMinute: "60000000"
+      Identity__Otp__SendsPerIpPerHour: "1000000"

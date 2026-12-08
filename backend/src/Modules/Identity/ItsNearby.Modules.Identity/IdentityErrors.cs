@@ -45,6 +45,9 @@ public static class IdentityErrors
     public static readonly Error ExportNotReady =
         new(ErrorCodes.Conflict, "Your export is still being prepared. Try again in a few minutes.", 409);
     public static readonly Error AccountUnavailable = new(ErrorCodes.Forbidden, "This account can't sign in.", 403);
+    /// <summary>DEC-020: an admin endpoint for a caller without the staff role it needs (03 §4.15).</summary>
+    public static readonly Error StaffRoleRequired =
+        new(ErrorCodes.Forbidden, "You don't have access to this part of the admin console.", 403);
 
     public static Error Validation(string message) => new(ErrorCodes.ValidationFailed, message, 400);
 }

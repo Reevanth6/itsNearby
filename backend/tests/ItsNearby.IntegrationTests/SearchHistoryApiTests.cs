@@ -170,7 +170,7 @@ public sealed class SearchHistoryApiTests(PostgresFixture database)
     private AuthTestHost Host() => new(database, settings: new Dictionary<string, string?>
     {
         ["Search:ProbeTimeoutMs"] = "10000",
-        ["Search:HistoryRecordTimeoutMs"] = "10000"
+        ["Search:RecordTimeoutMs"] = "10000"
     });
 
     private static async Task<string> SignedInTokenAsync(AuthTestHost host) =>

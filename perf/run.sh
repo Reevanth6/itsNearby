@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Runs k6 scenarios against the local compose stack and records each run in perf/history (ST-003).
 # Usage: perf/run.sh <scenario>... [--profile smoke|baseline] [--note "text"]
-#   scenarios: localities, categories, category-search, reverse-geocode, search (suggestions and
-#   branch_profile arrive with ST-033/040)
+#   scenarios: localities, categories, category-search, reverse-geocode, search, search-signed-in,
+#   suggestions, suggestions-signed-in (branch_profile arrives with ST-040)
 # Env: PERF_ENVIRONMENT (default "local"; CI sets "ci-github") names the machine profile, since only
 #      runs on the same environment are compared.
 set -euo pipefail
@@ -73,6 +73,11 @@ count_probe_fallbacks() {
   grep -c "Search probe passed" <<<"$api_log" || [[ $? -eq 1 ]]
 }
 
+# The search scenarios, guest and signed in, carry their probe fallbacks (gate.json probeFallbackScenarios).
+counts_probe_fallbacks() {
+  [[ "$1" == search || "$1" == search-signed-in ]]
+}
+
 count_rows() {
   local table="$1" table_exists
   table_exists="$("${compose[@]}" exec -T postgres psql -U itsnearby -d itsnearby -tAc "SELECT to_regclass('$table') IS NOT NULL")"
@@ -124,15 +129,15 @@ for scenario in "${scenarios[@]}"; do
   # Whatever the warm-up wrote must never be recorded as the measured run.
   rm -f "$repo_root/perf/out/$scenario.json"
   record_arguments=()
-  if [[ "$scenario" == search ]]; then fallbacks_before="$(count_probe_fallbacks)"; fi
+  if counts_probe_fallbacks "$scenario"; then fallbacks_before="$(count_probe_fallbacks)"; fi
   k6_exit_code=0
   MSYS_NO_PATHCONV=1 docker run --rm --network "$compose_network" -v "$host_perf_directory:/perf" \
     -e BASE_URL="$api_base_url_in_network" -e PERF_PROFILE="$profile" \
     "$k6_image" run --quiet "/perf/k6/$scenario.js" || k6_exit_code=$?
-  if [[ "$scenario" == search ]]; then
+  if counts_probe_fallbacks "$scenario"; then
     fallbacks_after="$(count_probe_fallbacks)"
     if ((fallbacks_after < fallbacks_before)); then
-      echo "The API container was recreated (or its log cut) during the search run, so its probe fallbacks" \
+      echo "The API container was recreated (or its log cut) during the $scenario run, so its probe fallbacks" \
         "can't be counted; not recording it." >&2
       failed_scenarios+=("$scenario")
       continue

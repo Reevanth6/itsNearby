@@ -3,6 +3,7 @@ using System.Text;
 using Dapper;
 using ItsNearby.Infrastructure;
 using ItsNearby.SharedKernel;
+using Npgsql;
 
 namespace ItsNearby.Modules.Identity;
 
@@ -53,7 +54,7 @@ public sealed class MeService(IDbConnectionFactory database)
             $"SELECT {UserColumns} FROM identity.users u JOIN identity.sessions s ON {LiveCaller}",
             new { userId = caller.UserId, sessionId = caller.SessionId, active = UserStatus.Active },
             cancellationToken: ct));
-        return ToOutcome(user);
+        return await ToOutcomeAsync(connection, user, ct);
     }
 
     /// <summary>Changes only the fields sent (API-10.8).</summary>
@@ -74,11 +75,16 @@ public sealed class MeService(IDbConnectionFactory database)
             userId = caller.UserId, sessionId = caller.SessionId, validation.Value.DisplayName,
             validation.Value.PreferredLocale, active = UserStatus.Active
         }, cancellationToken: ct));
-        return ToOutcome(user);
+        return await ToOutcomeAsync(connection, user, ct);
     }
 
-    private static Outcome<MeDto> ToOutcome(UserRow? user) =>
-        user is null ? Outcome<MeDto>.Fail(IdentityErrors.SessionInvalid) : Outcome<MeDto>.Ok(UserAccounts.ToMe(user));
+    private static async Task<Outcome<MeDto>> ToOutcomeAsync(NpgsqlConnection connection, UserRow? user,
+        CancellationToken ct)
+    {
+        if (user is null) return Outcome<MeDto>.Fail(IdentityErrors.SessionInvalid);
+        var roles = await UserAccounts.RolesAsync(connection, transaction: null, user.Id, ct);
+        return Outcome<MeDto>.Ok(UserAccounts.ToMe(user, roles));
+    }
 
     /// <summary>Trims the name (<see cref="IsValidDisplayName"/>); the locale is en or kn (D013).</summary>
     private static Outcome<UpdateMeRequest> Validate(UpdateMeRequest request)

@@ -42,13 +42,53 @@ public sealed class SignedInUsersTests
         var userId = Guid.CreateVersion7();
         Claim[] withConsents = [new("sub", userId.ToString()), new("consented", "true")];
 
-        var consented = await SignedInUsers.ConsentedIdOfAsync(Request(services, withConsents));
-        var notConsented = await SignedInUsers.ConsentedIdOfAsync(Request(services, [new("sub", userId.ToString())]));
-        var guest = await SignedInUsers.ConsentedIdOfAsync(Request(services, []));
+        var consented = await SignedInUsers.ConsentedIdOfAsync(Request(services, withConsents), CancellationToken.None);
+        var notConsented = await SignedInUsers.ConsentedIdOfAsync(Request(services, [new("sub", userId.ToString())]),
+            CancellationToken.None);
+        var guest = await SignedInUsers.ConsentedIdOfAsync(Request(services, []), CancellationToken.None);
 
         Assert.Equal(userId, consented);
         Assert.Null(notConsented);
         Assert.Null(guest);
+    }
+
+    [Fact]
+    public async Task The_check_passes_its_bound_to_the_policys_handlers()
+    {
+        // A check outside the middleware has no request to read RequestAborted from (ST-033, bounded recording).
+        var handler = new CancellationReader();
+        await using var services = new ServiceCollection().AddLogging().AddAuthorization(authorization =>
+                authorization.DefaultPolicy = new AuthorizationPolicyBuilder().AddRequirements(handler).Build())
+            .BuildServiceProvider();
+        using var bound = new CancellationTokenSource();
+
+        await SignedInUsers.ConsentedIdOfAsync(Request(services, [new("sub", Guid.CreateVersion7().ToString())]),
+            bound.Token);
+
+        Assert.Equal(bound.Token, handler.Seen);
+    }
+
+    [Fact]
+    public void A_handler_reads_the_requests_abort_token_or_none_from_other_resources()
+    {
+        using var aborted = new CancellationTokenSource();
+        var request = new DefaultHttpContext { RequestAborted = aborted.Token };
+
+        Assert.Equal(aborted.Token, CancellableAuthorization.Of(request));
+        Assert.Equal(CancellationToken.None, CancellableAuthorization.Of(new object()));
+        Assert.Equal(CancellationToken.None, CancellableAuthorization.Of(null));
+    }
+
+    private sealed class CancellationReader : IAuthorizationRequirement, IAuthorizationHandler
+    {
+        public CancellationToken Seen { get; private set; }
+
+        public Task HandleAsync(AuthorizationHandlerContext context)
+        {
+            Seen = CancellableAuthorization.Of(context.Resource);
+            context.Succeed(this);
+            return Task.CompletedTask;
+        }
     }
 
     private static DefaultHttpContext Request(IServiceProvider services, Claim[] claims) => new()

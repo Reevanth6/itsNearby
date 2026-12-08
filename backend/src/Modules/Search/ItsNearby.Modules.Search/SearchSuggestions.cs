@@ -1,6 +1,8 @@
 using System.Globalization;
+using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Engagement.Contracts;
 using ItsNearby.Modules.Taxonomy.Contracts;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 
 namespace ItsNearby.Modules.Search;
@@ -53,6 +55,9 @@ internal sealed class SearchSuggester(
 {
     /// <summary>How long browsers and the CDN may keep a guest's answer.</summary>
     public int CacheSeconds => options.Suggestions.CacheSeconds;
+
+    /// <summary>Whose recent searches the answer may include (<see cref="RecentSearchSuggestions.UserOfAsync"/>).</summary>
+    public Task<Guid?> RecentSearchesUserOfAsync(HttpContext context) => recents.UserOfAsync(context);
 
     public async Task<SuggestionsResponse> SuggestAsync(SuggestionRequest request, CancellationToken ct)
     {
@@ -161,6 +166,23 @@ internal sealed class SearchSuggester(
 /// </summary>
 internal sealed class RecentSearchSuggestions(ISearchHistory history, ILogger<RecentSearchSuggestions> logger)
 {
+    /// <summary>
+    /// The caller, when they meet the default policy (a live session and the required consents, DEC-006): the
+    /// endpoint is open to guests, so the gate has not run. Null for a guest, or when the check fails (logged).
+    /// </summary>
+    public async Task<Guid?> UserOfAsync(HttpContext context)
+    {
+        try
+        {
+            return await SignedInUsers.ConsentedIdOfAsync(context, context.RequestAborted);
+        }
+        catch (Exception exception) when (!context.RequestAborted.IsCancellationRequested)
+        {
+            logger.LogWarning(exception, "Checking the caller's consents failed; suggestions answer without recents");
+            return null;
+        }
+    }
+
     public async Task<IReadOnlyList<Suggestion>> FindAsync(Guid userId, string normalizedText, int maxCount,
         CancellationToken ct)
     {

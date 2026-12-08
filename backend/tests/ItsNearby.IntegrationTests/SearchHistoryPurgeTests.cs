@@ -3,6 +3,7 @@ using Dapper;
 using ItsNearby.Contracts;
 using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Engagement;
+using ItsNearby.Modules.Engagement.Contracts;
 using ItsNearby.Modules.Identity.Contracts;
 using ItsNearby.SharedKernel;
 using ItsNearby.Worker;
@@ -13,15 +14,16 @@ namespace ItsNearby.IntegrationTests;
 
 /// <summary>
 /// ST-033 in the worker: a user's search history goes when they ask for their account to be deleted (EVT-04,
-/// ID-05.1, DB-01.4), and the history's jobs and settings.
+/// ID-05.1, DB-01.4) and recording stays off for them, and the history's jobs and settings.
 /// </summary>
 [Collection(PostgresCollection.Name)]
 public sealed class SearchHistoryPurgeTests(PostgresFixture database)
 {
     private static readonly JsonSerializerOptions OutboxJson = new(JsonSerializerDefaults.Web);
+    private static readonly IReadOnlyDictionary<string, string> NoFilters = new Dictionary<string, string>();
 
     [Fact]
-    public async Task Asking_for_account_deletion_deletes_the_users_history_and_setting_and_no_one_elses()
+    public async Task Asking_for_account_deletion_deletes_the_users_history_and_turns_recording_off_for_no_one_else()
     {
         var leaving = Guid.CreateVersion7();
         var staying = Guid.CreateVersion7();
@@ -31,8 +33,44 @@ public sealed class SearchHistoryPurgeTests(PostgresFixture database)
         await DeliverAsync(deletionRequested);
         await DeliverAsync(deletionRequested); // a redelivery is harmless
 
-        Assert.Equal((0, 0), await RowsOfAsync(leaving));
-        Assert.Equal((1, 1), await RowsOfAsync(staying));
+        Assert.Equal((0, false), await StateOfAsync(leaving));
+        Assert.Equal((1, true), await StateOfAsync(staying));
+    }
+
+    [Fact]
+    public async Task A_search_finishing_after_the_purge_is_not_kept()
+    {
+        // ID-05.1: the access token outlives the request by up to 15 minutes, and a search answered just before the
+        // gate saw the deletion can still be recording; the setting the purge leaves off keeps nothing new.
+        var leaving = Guid.CreateVersion7();
+
+        await DeliverAsync(DeletionRequested(leaving));
+        await Store().RememberAsync(new SearchToRemember(leaving, "fan", "en", null, NoFilters),
+            CancellationToken.None);
+
+        Assert.Equal((0, false), await StateOfAsync(leaving));
+    }
+
+    [Fact]
+    public async Task A_search_being_kept_when_the_purge_arrives_is_deleted_with_the_rest()
+    {
+        // CS-46..48: the purge waits for the user's lock, so a recording in flight commits first and is then purged.
+        var leaving = Guid.CreateVersion7();
+        await SeedHistoryAsync(leaving);
+        await using var recording = await database.DataSource.OpenConnectionAsync();
+        await using var transaction = await recording.BeginTransactionAsync();
+        await recording.ExecuteAsync(SearchHistoryStore.LockUserHistory, new { userId = leaving }, transaction);
+        await recording.ExecuteAsync("""
+            INSERT INTO engagement.search_history (id, user_id, query_text) VALUES (@id, @leaving, 'plumber')
+            """, new { id = Guid.CreateVersion7(), leaving }, transaction);
+
+        var purging = DeliverAsync(DeletionRequested(leaving));
+        var wasHeld = await DatabaseLocks.WaitUntilBlockedByAsync(database.DataSource, recording.ProcessID);
+        await transaction.CommitAsync();
+        await purging;
+
+        Assert.True(wasHeld);
+        Assert.Equal((0, false), await StateOfAsync(leaving));
     }
 
     [Fact]
@@ -109,18 +147,22 @@ public sealed class SearchHistoryPurgeTests(PostgresFixture database)
         await using var connection = await database.DataSource.OpenConnectionAsync();
         await connection.ExecuteAsync("""
             INSERT INTO engagement.search_history (id, user_id, query_text) VALUES (@id, @userId, 'fan');
-            INSERT INTO engagement.search_history_settings (user_id, is_recording_enabled) VALUES (@userId, false);
+            INSERT INTO engagement.search_history_settings (user_id, is_recording_enabled) VALUES (@userId, true);
             """, new { id = Guid.CreateVersion7(), userId });
     }
 
-    private async Task<(int History, int Settings)> RowsOfAsync(Guid userId)
+    /// <summary>The user's entries and their recording setting (null: never set, so on).</summary>
+    private async Task<(int History, bool? IsRecordingEnabled)> StateOfAsync(Guid userId)
     {
         await using var connection = await database.DataSource.OpenConnectionAsync();
-        return await connection.QuerySingleAsync<(int, int)>("""
+        return await connection.QuerySingleAsync<(int, bool?)>("""
             SELECT (SELECT count(*)::int FROM engagement.search_history WHERE user_id = @userId),
-                   (SELECT count(*)::int FROM engagement.search_history_settings WHERE user_id = @userId)
+                   (SELECT is_recording_enabled FROM engagement.search_history_settings WHERE user_id = @userId)
             """, new { userId });
     }
+
+    private SearchHistoryStore Store() => new(new NpgsqlConnectionFactory(database.DataSource),
+        new UuidV7Generator(), new TestClock(), new SearchHistoryOptions());
 
     private static IServiceCollection WorkerServices() => new ServiceCollection()
         .AddLogging()

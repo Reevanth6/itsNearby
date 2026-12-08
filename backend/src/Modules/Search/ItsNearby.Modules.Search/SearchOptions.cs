@@ -30,10 +30,11 @@ public sealed class SearchOptions
     public int WarmupRetrySeconds { get; set; } = 5;
 
     /// <summary>
-    /// ENG-02 (ST-033): how long a signed-in search waits to be kept in the user's history before it answers without
-    /// it; recording is best effort and must not slow the search (NFR-01).
+    /// ST-033: how long an answered search waits for what it records (the user's history, ENG-02, with its consent
+    /// check; a zero-result count, DEC-020) before it answers without it. Best effort, never slowing the search
+    /// (NFR-01).
     /// </summary>
-    public int HistoryRecordTimeoutMs { get; set; } = 100;
+    public int RecordTimeoutMs { get; set; } = 100;
 
     /// <summary>03 §3.13: the share of searches whose interpretation is kept for tuning (≤ 5 %).</summary>
     public double InterpretationSampleRate { get; set; } = 0.05;
@@ -58,6 +59,8 @@ public sealed class SearchOptions
 
     public SearchSuggestionOptions Suggestions { get; set; } = new();
 
+    public SearchZeroResultOptions ZeroResults { get; set; } = new();
+
     /// <summary>Fails at API start, not on the first search.</summary>
     public void EnsureValid()
     {
@@ -66,7 +69,7 @@ public sealed class SearchOptions
         Require(ProbeTimeoutMs > 0, nameof(ProbeTimeoutMs), "must be greater than 0");
         Require(MaxQueryLength > 0, nameof(MaxQueryLength), "must be greater than 0");
         Require(WarmupRetrySeconds > 0, nameof(WarmupRetrySeconds), "must be greater than 0");
-        Require(HistoryRecordTimeoutMs > 0, nameof(HistoryRecordTimeoutMs), "must be greater than 0");
+        Require(RecordTimeoutMs > 0, nameof(RecordTimeoutMs), "must be greater than 0");
         Require(InterpretationSampleRate is >= 0 and <= 1, nameof(InterpretationSampleRate), "must be from 0 to 1");
         Weights.EnsureValid();
         Expansion.EnsureValid();
@@ -75,6 +78,7 @@ public sealed class SearchOptions
         Signals.EnsureValid();
         Paging.EnsureValid(RankCandidateLimit);
         Suggestions.EnsureValid();
+        ZeroResults.EnsureValid();
     }
 
     internal static void Require(bool isValid, string setting, string rule)
@@ -300,6 +304,32 @@ public sealed class SearchSuggestionOptions
         SearchOptions.Require(MinCharacters > 0 && MinKannadaGraphemes > 0, group,
             "MinCharacters and MinKannadaGraphemes must be greater than 0");
         SearchOptions.Require(CacheSeconds >= 0, $"{group}:{nameof(CacheSeconds)}", "must not be negative");
+    }
+}
+
+/// <summary>
+/// The zero-result log and its admin report (DEC-020 part 4; build defaults, provisional): a search from a device
+/// origin is counted in the nearest locality within <see cref="MaxLocalityDistanceKm"/>; the report covers the last
+/// <see cref="ReportDefaultDays"/> days unless asked, at most <see cref="ReportMaxDays"/> (the log keeps 90), and
+/// lists <see cref="ReportDefaultLimit"/> queries unless asked, at most <see cref="ReportMaxLimit"/>.
+/// </summary>
+public sealed class SearchZeroResultOptions
+{
+    public double MaxLocalityDistanceKm { get; set; } = 5;
+    public int ReportDefaultDays { get; set; } = 7;
+    public int ReportMaxDays { get; set; } = 90;
+    public int ReportDefaultLimit { get; set; } = 50;
+    public int ReportMaxLimit { get; set; } = 200;
+
+    internal void EnsureValid()
+    {
+        const string group = nameof(SearchOptions.ZeroResults);
+        SearchOptions.Require(MaxLocalityDistanceKm > 0, $"{group}:{nameof(MaxLocalityDistanceKm)}",
+            "must be greater than 0");
+        SearchOptions.Require(ReportDefaultDays > 0 && ReportDefaultDays <= ReportMaxDays,
+            $"{group}:{nameof(ReportDefaultDays)}", "must be from 1 to ReportMaxDays");
+        SearchOptions.Require(ReportDefaultLimit > 0 && ReportDefaultLimit <= ReportMaxLimit,
+            $"{group}:{nameof(ReportDefaultLimit)}", "must be from 1 to ReportMaxLimit");
     }
 }
 

@@ -19,9 +19,9 @@ public sealed record SearchResponse(
     SearchMeta Meta,
     IReadOnlyList<string> Notices);
 
-/// <summary>What <c>GET /v1/search</c> works with: one parameter, so the handler stays short (CS-14).</summary>
+/// <summary>What <c>GET /v1/search</c> works with, bound from DI as one parameter so the handler keeps few (CS-13).</summary>
 internal sealed record SearchEndpointServices(
-    ISearchService Search, SearchRequestReader Reader, SearchHistoryRecorder History);
+    ISearchService Search, SearchRequestReader Reader, SearchHistoryRecorder History, ZeroResultLog ZeroResults);
 
 /// <summary>
 /// API-20.1 <c>GET /v1/search</c> (ST-032) and API-20.2 <c>GET /v1/search/suggestions</c> (ST-033), open to guests
@@ -55,7 +55,7 @@ public static class SearchEndpoints
         if (reader.QueryError(text) is { } error)
             return Problems.ToResult(context, SearchRequestReader.Invalid(error));
 
-        var userId = await SignedInUsers.ConsentedIdOfAsync(context);
+        var userId = await suggester.RecentSearchesUserOfAsync(context);
         var suggestions = await suggester.SuggestAsync(
             new SuggestionRequest(text, SearchRequestReader.LangOf(parameters.Lang), userId), context.RequestAborted);
         if (SignedInUsers.IdOf(context.User) is null)
@@ -67,11 +67,11 @@ public static class SearchEndpoints
     }
 
     /// <summary>
-    /// A signed-in user's answered first page goes to their history (<see cref="SearchHistoryRecorder"/>) once they
-    /// have given the required consents (DEC-006, LEG-02): the endpoint is open to guests, so the gate is checked here.
+    /// An answered first page goes to a signed-in user's history (<see cref="SearchHistoryRecorder"/>) and, when it
+    /// found nothing, to the anonymous zero-result counts (<see cref="ZeroResultLog"/>); both are best effort.
     /// </summary>
     private static async Task<IResult> SearchAsync([AsParameters] SearchParameters parameters, HttpContext context,
-        SearchEndpointServices services)
+        [AsParameters] SearchEndpointServices services)
     {
         context.Response.Headers.CacheControl = "no-store";
         var isSignedIn = context.User.Identities.Any(identity => identity.IsAuthenticated);
@@ -80,9 +80,9 @@ public static class SearchEndpoints
 
         var outcome = await services.Search.SearchAsync(request.Value, context.RequestAborted);
         if (!outcome.IsAnswered) return Problems.ToResult(context, SearchRequestReader.ToError(outcome.Error));
-        if (await SignedInUsers.ConsentedIdOfAsync(context) is { } userId)
-            await services.History.RecordAsync(userId, parameters, request.Value, context.RequestAborted);
         var result = outcome.Result;
+        await services.History.RecordAsync(context, parameters, request.Value);
+        await services.ZeroResults.RecordAsync(parameters, request.Value, result, context.RequestAborted);
         return Results.Ok(new SearchResponse(result.Query, result.Location, result.Results, result.NextCursor,
             services.Reader.StateOf(request.Value), result.Meta, result.Notices));
     }

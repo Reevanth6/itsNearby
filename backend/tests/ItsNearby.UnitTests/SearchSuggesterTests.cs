@@ -13,12 +13,15 @@ namespace ItsNearby.UnitTests;
 /// Typeahead (SRCH-01.2, SRCH-02.1, API-20.2, DEC-020; ST-033): the minimum length, names in the answer's language,
 /// the user's recent searches first, completed places, the cap, and "Did you mean".
 /// </summary>
-public sealed class SearchSuggesterTests
+public sealed class SearchSuggesterTests : IDisposable
 {
     private static readonly Guid User = Guid.Parse("00000000-0000-0000-0000-00000000c001");
 
     private readonly FakeHistory history = new();
     private readonly MessageLogger<RecentSearchSuggestions> logger = new();
+    private readonly ConsentedCallers callers = new();
+
+    public void Dispose() => callers.Dispose();
 
     [Theory]
     [InlineData("")]
@@ -211,15 +214,47 @@ public sealed class SearchSuggesterTests
         Assert.Equal("en", Suggestion.Of("AC repair", SuggestionKinds.Recent, null).Locale);
     }
 
-    private Task<SuggestionsResponse> SuggestAsync(string text, string lang = "en", Guid? userId = null,
-        Action<SearchOptions>? configure = null, CancellationToken ct = default)
+    [Fact]
+    public async Task Only_a_caller_who_meets_the_default_policy_gets_their_recent_searches()
     {
-        var options = SearchTestKit.Options(configure);
-        var suggester = new SearchSuggester(
-            new QueryVocabularyCache(new FixedVocabularySource(), NullLogger<QueryVocabularyCache>.Instance),
-            new RecentSearchSuggestions(history, logger), options, new SearchQueryOptions());
-        return suggester.SuggestAsync(new SuggestionRequest(text, lang, userId), ct);
+        // DEC-006: the endpoint is open to guests, so a signed-in caller without the consents is answered as one.
+        Assert.Equal(User, await Suggester().RecentSearchesUserOfAsync(
+            callers.Request(ConsentedCallers.Consented(User))));
+        Assert.Null(await Suggester().RecentSearchesUserOfAsync(
+            callers.Request(ConsentedCallers.WithoutConsents(User))));
+        Assert.Null(await Suggester().RecentSearchesUserOfAsync(callers.Request(ConsentedCallers.Guest)));
+        Assert.Empty(logger.Messages);
     }
+
+    [Fact]
+    public async Task A_consent_check_that_fails_is_logged_and_the_answer_has_no_recent_searches()
+    {
+        // SCR-MC-04 hides suggestions that fail, so the vocabulary's suggestions answer alone.
+        callers.Check.Failure = new NpgsqlException("connection refused");
+
+        Assert.Null(await Suggester().RecentSearchesUserOfAsync(callers.Request(ConsentedCallers.Consented(User))));
+        Assert.Equal(["Checking the caller's consents failed; suggestions answer without recents"], logger.Messages);
+    }
+
+    [Fact]
+    public async Task A_cancelled_request_stops_the_consent_check()
+    {
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+        callers.Check.IsHanging = true;
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Suggester().RecentSearchesUserOfAsync(
+            callers.Request(ConsentedCallers.Consented(User), cancelled.Token)));
+        Assert.Empty(logger.Messages);
+    }
+
+    private Task<SuggestionsResponse> SuggestAsync(string text, string lang = "en", Guid? userId = null,
+        Action<SearchOptions>? configure = null, CancellationToken ct = default) =>
+        Suggester(configure).SuggestAsync(new SuggestionRequest(text, lang, userId), ct);
+
+    private SearchSuggester Suggester(Action<SearchOptions>? configure = null) => new(
+        new QueryVocabularyCache(new FixedVocabularySource(), NullLogger<QueryVocabularyCache>.Instance),
+        new RecentSearchSuggestions(history, logger), SearchTestKit.Options(configure), new SearchQueryOptions());
 
     private static RecentSearch Recent(string text) =>
         new(Guid.CreateVersion7(), text, "en", null, new Dictionary<string, string>(), SearchTestKit.Now);

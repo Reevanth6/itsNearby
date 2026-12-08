@@ -140,8 +140,7 @@ public sealed class SearchHistoryStoreTests(PostgresFixture database)
             """, new { id = Guid.CreateVersion7(), user, searchedAt = clock.UtcNow.AddMinutes(-1) }, transaction);
 
         var remembering = RememberAsync(store, "fan");
-        await Task.Delay(TimeSpan.FromMilliseconds(300));
-        var wasHeld = !remembering.IsCompleted;
+        var wasHeld = await DatabaseLocks.WaitUntilBlockedByAsync(database.DataSource, otherReplica.ProcessID);
         await transaction.CommitAsync();
         await remembering;
 
@@ -168,8 +167,7 @@ public sealed class SearchHistoryStoreTests(PostgresFixture database)
             """, new { searchedAt = clock.UtcNow, user }, transaction);
 
         var remembering = RememberAsync(store, "four");
-        await Task.Delay(TimeSpan.FromMilliseconds(300));
-        var wasHeld = !remembering.IsCompleted;
+        var wasHeld = await DatabaseLocks.WaitUntilBlockedByAsync(database.DataSource, otherReplica.ProcessID);
         await transaction.CommitAsync();
         await remembering;
 
@@ -180,6 +178,30 @@ public sealed class SearchHistoryStoreTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task Clearing_waits_for_a_recording_in_flight_and_deletes_its_entry_too()
+    {
+        // CS-45..48: without the user's lock the clear and a recording's trim could lock the same rows in opposite
+        // orders and deadlock; with it they take turns and the clear sees the recording's entry.
+        var store = Store(maxEntries: 3);
+        foreach (var query in new[] { "one", "two", "three" }) await RememberAsync(store, query);
+        await using var recording = await database.DataSource.OpenConnectionAsync();
+        await using var transaction = await recording.BeginTransactionAsync();
+        await recording.ExecuteAsync(SearchHistoryStore.LockUserHistory, new { userId = user }, transaction);
+        await recording.ExecuteAsync("""
+            INSERT INTO engagement.search_history (id, user_id, query_text, searched_at)
+            VALUES (@id, @user, 'four', @searchedAt)
+            """, new { id = Guid.CreateVersion7(), user, searchedAt = clock.UtcNow }, transaction);
+
+        var clearing = store.ClearAsync(user, CancellationToken.None);
+        var wasHeld = await DatabaseLocks.WaitUntilBlockedByAsync(database.DataSource, recording.ProcessID);
+        await transaction.CommitAsync();
+        await clearing;
+
+        Assert.True(wasHeld);
+        Assert.Equal(0, await CountAsync(user));
+    }
+
+    [Fact]
     public async Task A_recording_cancelled_while_waiting_for_the_users_lock_leaves_it_free()
     {
         // CS-44, CS-48: a cancelled wait ends its transaction, so the next recording isn't held by it.
@@ -187,14 +209,18 @@ public sealed class SearchHistoryStoreTests(PostgresFixture database)
         await using var otherReplica = await database.DataSource.OpenConnectionAsync();
         var transaction = await otherReplica.BeginTransactionAsync();
         await otherReplica.ExecuteAsync(SearchHistoryStore.LockUserHistory, new { userId = user }, transaction);
-        using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+        using var cancellation = new CancellationTokenSource();
 
-        var cancelled = await Record.ExceptionAsync(() => store.RememberAsync(
-            new SearchToRemember(user, "fan", "en", null, NoFilters), cancellation.Token));
+        var remembering = store.RememberAsync(new SearchToRemember(user, "fan", "en", null, NoFilters),
+            cancellation.Token);
+        var wasHeld = await DatabaseLocks.WaitUntilBlockedByAsync(database.DataSource, otherReplica.ProcessID);
+        await cancellation.CancelAsync();
+        var cancelled = await Record.ExceptionAsync(() => remembering);
         await transaction.RollbackAsync();
         await transaction.DisposeAsync();
         await RememberAsync(store, "plumber").WaitAsync(TimeSpan.FromSeconds(10));
 
+        Assert.True(wasHeld);
         Assert.IsAssignableFrom<OperationCanceledException>(cancelled);
         Assert.Equal(["plumber"],
             (await store.RecentAsync(user, CancellationToken.None)).Select(entry => entry.QueryText));

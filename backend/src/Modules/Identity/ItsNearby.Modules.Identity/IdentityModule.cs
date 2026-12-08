@@ -86,23 +86,28 @@ public sealed class IdentityModule : IModule
     /// JWT access tokens (ADR-08). Every endpoint needs a signed-in user unless it opts out with
     /// AllowAnonymous (03 §1.4 steps 5–6), so a new endpoint is never public by accident. A token without both
     /// the user and session claims is refused here, once, so endpoints can rely on them (Callers.Of).
-    /// The same policy also needs the required consents (DEC-006 consent gate). It is both the fallback policy (no
-    /// authorization metadata) and the default policy (a bare RequireAuthorization()), so neither skips the gate.
-    /// Account-management endpoints opt out one by one with AllowBeforeConsents. Other modules can't add the gate to
-    /// their own named policies yet: the requirement lives in the Identity module, not Identity.Contracts (ARC-02.1);
-    /// the mechanism is due before ST-050 (backlog ST-016). Until then ConsentGateTests fails for any endpoint that
-    /// skips the gate.
+    /// The same policy also needs a live session and the required consents (DEC-006 consent gate). It is both the
+    /// fallback policy (no authorization metadata) and the default policy (a bare RequireAuthorization()), so neither
+    /// skips the gate. Account-management endpoints opt out one by one with AllowBeforeConsents and check the session
+    /// themselves. Other modules use the policies Identity defines here by name: the default, or
+    /// <see cref="StaffAccess.ModeratorOrPlatformAdmin"/> for admin endpoints (DEC-020), which adds the staff role to
+    /// the gate. ConsentGateTests fails for any endpoint that skips the gate.
     /// </summary>
     private static void AddBearerAuthentication(IServiceCollection services, AccessTokens accessTokens)
     {
         services.AddAuthorization(authorization =>
         {
             var signedInWithConsents = new AuthorizationPolicyBuilder().RequireAuthenticatedUser()
-                .AddRequirements(new RequiredConsentsRequirement()).Build();
+                .AddRequirements(new LiveSessionRequirement(), new RequiredConsentsRequirement()).Build();
             authorization.DefaultPolicy = signedInWithConsents;
             authorization.FallbackPolicy = signedInWithConsents;
             authorization.AddPolicy(ConsentGate.AccountManagementPolicy, policy => policy.RequireAuthenticatedUser());
+            authorization.AddPolicy(StaffAccess.ModeratorOrPlatformAdmin, policy => policy
+                .Combine(signedInWithConsents)
+                .AddRequirements(new StaffRoleRequirement([StaffAccess.Moderator, StaffAccess.PlatformAdmin])));
         });
+        services.AddSingleton<IAuthorizationHandler, LiveSessionHandler>()
+            .AddSingleton<IAuthorizationHandler, StaffRoleHandler>();
         services.AddSingleton<IAuthorizationHandler, RequiredConsentsHandler>();
         services.Replace(ServiceDescriptor
             .Singleton<IAuthorizationMiddlewareResultHandler, ConsentAwareAuthorizationResultHandler>());

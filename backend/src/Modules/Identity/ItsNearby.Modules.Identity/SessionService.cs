@@ -153,8 +153,9 @@ public sealed class SessionService(IDbConnectionFactory database, IIdGenerator i
             now
         }, scope.Transaction, cancellationToken: ct));
 
-        return new SignedIn(accessToken, accessExpiresAt, refreshToken, refreshExpiresAt, UserAccounts.ToMe(seed.User),
-            seed.IsNewUser);
+        var roles = await UserAccounts.RolesAsync(scope.Connection, scope.Transaction, seed.User.Id, ct);
+        return new SignedIn(accessToken, accessExpiresAt, refreshToken, refreshExpiresAt,
+            UserAccounts.ToMe(seed.User, roles), seed.IsNewUser);
     }
 
     private static Task<RefreshableSession?> FindByRefreshTokenAsync(DbScope scope, string refreshToken,

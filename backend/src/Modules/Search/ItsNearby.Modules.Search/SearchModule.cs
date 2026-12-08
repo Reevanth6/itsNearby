@@ -33,14 +33,18 @@ public sealed class SearchModule : IModule
             .AddSingleton<ISearchDocumentStore, PostgresSearchDocumentStore>()
             .AddSingleton<ISearchService, SearchService>().AddSingleton<SearchRequestReader>()
             .AddSingleton<RecentSearchSuggestions>().AddSingleton<SearchSuggester>()
-            .AddSingleton<SearchHistoryRecorder>().AddSingleton<SearchEndpointServices>()
+            .AddSingleton<SearchHistoryRecorder>().AddSingleton<ZeroResultLog>().AddSingleton<ZeroResultReport>()
             .AddSingleton<QueryVocabularyWarmup>()
             .AddSingleton<IReadinessCheck>(provider => provider.GetRequiredService<QueryVocabularyWarmup>())
             .AddHostedService(provider => provider.GetRequiredService<QueryVocabularyWarmup>())
             .AddHostedService<SearchSecretsGuard>();
     }
 
-    public void MapEndpoints(IEndpointRouteBuilder app) => SearchEndpoints.Map(app);
+    public void MapEndpoints(IEndpointRouteBuilder app)
+    {
+        SearchEndpoints.Map(app);
+        SearchAdminEndpoints.Map(app);
+    }
 
     /// <summary>
     /// The worker's search indexing (ST-030, DEC-018): the indexer, which consumes outbox events on the search-index
@@ -57,7 +61,10 @@ public sealed class SearchModule : IModule
             .AddEventConsumer<SearchIndexer>();
     }
 
-    /// <summary>ARC-04.8: the worker's hourly purge of interpretation samples past their retention (ST-032).</summary>
+    /// <summary>
+    /// ARC-04.8: the worker's hourly purge of interpretation samples (ST-032) and zero-result counts (ST-033) past
+    /// their retention.
+    /// </summary>
     public static void RegisterRetention(IServiceCollection services, IConfiguration configuration)
     {
         var retention = new SearchRetentionOptions();

@@ -39,9 +39,13 @@ public sealed record SearchHistorySettings(bool IsRecordingEnabled);
 /// Concurrency (CS-45, CS-46): a recording's transaction first takes the user's advisory lock
 /// (<see cref="LockUserHistory"/>), so recordings for one user take turns across API replicas. Each trim then sees the
 /// other's committed entry, so it never deletes an entry that was just searched again, and two trims never wait on
-/// each other's rows (no deadlock). The unique (user, query) index keeps a query once even without the lock. The
-/// hourly purge (<see cref="SearchHistoryCleanup"/>) takes no user lock: it can meet a trim deleting the same expired
-/// rows, and if they deadlock Postgres aborts one; the job is retried and recording is best effort.
+/// each other's rows (no deadlock). The unique (user, query) index keeps a query once even without the lock.
+/// <see cref="ClearAsync"/> and the account-deletion purge (<see cref="SearchHistoryPurge"/>) delete many of the
+/// user's rows, in an order a trim doesn't share, so they take the lock too: a recording in flight commits first and
+/// is deleted with the rest. <see cref="RemoveAsync"/> locks one row, so it can only wait for a recording, never
+/// deadlock with one, and the settings row is read by recordings without a lock. The hourly purge
+/// (<see cref="SearchHistoryCleanup"/>) takes no user lock: it can meet a trim deleting the same expired rows, and if
+/// they deadlock Postgres aborts one; the job is retried and recording is best effort.
 /// </remarks>
 internal sealed class SearchHistoryStore(
     IDbConnectionFactory database, IIdGenerator ids, IClock clock, SearchHistoryOptions options) : ISearchHistory
@@ -102,12 +106,17 @@ internal sealed class SearchHistoryStore(
         await transaction.CommitAsync(ct);
     }
 
-    /// <summary>API-30.7 DELETE all: the user's whole history.</summary>
+    /// <summary>API-30.7 DELETE all: the user's whole history, after the user's lock.</summary>
     public async Task ClearAsync(Guid userId, CancellationToken ct)
     {
         await using var connection = await database.OpenAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
         await connection.ExecuteAsync(new CommandDefinition(
-            "DELETE FROM engagement.search_history WHERE user_id = @userId", new { userId }, cancellationToken: ct));
+            LockUserHistory, new { userId }, transaction, cancellationToken: ct));
+        await connection.ExecuteAsync(new CommandDefinition(
+            "DELETE FROM engagement.search_history WHERE user_id = @userId", new { userId }, transaction,
+            cancellationToken: ct));
+        await transaction.CommitAsync(ct);
     }
 
     /// <summary>API-30.7 DELETE one: false when the user has no such entry (another user's id included).</summary>

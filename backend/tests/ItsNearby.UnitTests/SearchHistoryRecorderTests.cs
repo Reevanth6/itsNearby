@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using ItsNearby.Modules.Engagement.Contracts;
 using ItsNearby.Modules.Search;
 using ItsNearby.Modules.Search.Contracts;
@@ -7,15 +8,19 @@ namespace ItsNearby.UnitTests;
 
 /// <summary>
 /// ENG-02, DEC-020 (ST-033): which of a signed-in user's searches go to their history, with what, and that a failure
-/// to keep one never fails the search.
+/// to keep one never fails the search. The search endpoint is open to guests, so the recorder checks the default
+/// policy itself (DEC-006, <see cref="ConsentedCallers"/>).
 /// </summary>
-public sealed class SearchHistoryRecorderTests
+public sealed class SearchHistoryRecorderTests : IDisposable
 {
     private static readonly Guid User = Guid.Parse("00000000-0000-0000-0000-00000000c002");
     private static readonly Guid Jayanagar = Guid.Parse("00000000-0000-0000-0000-00000000c003");
 
     private readonly FakeHistory history = new();
     private readonly MessageLogger<SearchHistoryRecorder> logger = new();
+    private readonly ConsentedCallers callers = new();
+
+    public void Dispose() => callers.Dispose();
 
     [Fact]
     public async Task A_first_page_with_typed_text_is_kept_with_its_locality_and_filters_but_no_coordinates()
@@ -113,6 +118,42 @@ public sealed class SearchHistoryRecorderTests
     }
 
     [Fact]
+    public async Task A_guest_or_a_signed_in_user_without_the_required_consents_has_nothing_kept()
+    {
+        // DEC-006, LEG-02.
+        await RecordAsync(new SearchParameters { Q = "fan" }, new SearchQuery { Q = "fan" },
+            caller: ConsentedCallers.Guest);
+        await RecordAsync(new SearchParameters { Q = "fan" }, new SearchQuery { Q = "fan" },
+            caller: ConsentedCallers.WithoutConsents(User));
+
+        Assert.Empty(history.Remembered);
+        Assert.Empty(logger.Messages);
+    }
+
+    [Fact]
+    public async Task A_consent_check_that_fails_is_logged_and_nothing_is_kept()
+    {
+        callers.Check.Failure = new NpgsqlException("connection refused");
+
+        await RecordAsync(new SearchParameters { Q = "fan" }, new SearchQuery { Q = "fan" });
+
+        Assert.Empty(history.Remembered);
+        Assert.Equal(["Could not keep a search in the user's history"], logger.Messages);
+    }
+
+    [Fact]
+    public async Task A_consent_check_slower_than_the_timeout_is_abandoned_and_logged()
+    {
+        // NFR-01: the check counts towards the same bound as the write.
+        callers.Check.IsHanging = true;
+
+        await RecordAsync(new SearchParameters { Q = "fan" }, new SearchQuery { Q = "fan" });
+
+        Assert.Empty(history.Remembered);
+        Assert.Equal(["Could not keep a search in the user's history"], logger.Messages);
+    }
+
+    [Fact]
     public async Task A_cancelled_request_stops()
     {
         using var cancelled = new CancellationTokenSource();
@@ -124,9 +165,13 @@ public sealed class SearchHistoryRecorderTests
         Assert.Empty(logger.Messages);
     }
 
-    private Task RecordAsync(SearchParameters parameters, SearchQuery query, CancellationToken ct = default) =>
-        new SearchHistoryRecorder(history, new SearchOptions { HistoryRecordTimeoutMs = 50 }, logger)
-            .RecordAsync(User, parameters, query, ct);
+    private Task RecordAsync(SearchParameters parameters, SearchQuery query, CancellationToken ct = default,
+        Claim[]? caller = null)
+    {
+        var request = callers.Request(caller ?? ConsentedCallers.Consented(User), ct);
+        return new SearchHistoryRecorder(history, new SearchOptions { RecordTimeoutMs = 50 }, logger)
+            .RecordAsync(request, parameters, query);
+    }
 
     private sealed class FakeHistory : ISearchHistory
     {

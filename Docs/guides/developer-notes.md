@@ -516,21 +516,60 @@ Remove a story's section once its items are done.
   `Cache-Control: public, max-age=300` with `Vary: Authorization`; a signed-in answer and every error are
   `no-store`. **Devops (ST-084):** Cloudflare ignores `Vary` other than `Accept-Encoding`, so any CDN cache rule for
   this path must bypass requests that carry `Authorization`, or a signed-in user gets the guest answer without their
-  recents. A taxonomy change shows within `Taxonomy:CacheSeconds` + 300 s (07 SR-6 says the cache is cleared on
-  `TaxonomyChanged`; noted on ST-086).
-- Search and suggestions are open to guests, so the consent gate (DEC-006) never runs for them. Anything they offer
-  only to signed-in users (recording history, recent-search suggestions) asks `SignedInUsers.ConsentedIdOfAsync`,
-  which runs the default policy: one consent query per signed-in search and keystroke. A signed-in caller without
-  the consents is served as a guest, but never with a cached guest answer.
+  recents. A taxonomy change shows within `Taxonomy:CacheSeconds` + 300 s; 07 SR-6 says the cache is cleared on
+  `TaxonomyChanged`, and the owner accepted the delay (DEC-020 item 6; SR-6 wording on ST-086).
+- **The default policy now also needs a live session** (`LiveSessionRequirement`, ST-033): every gated request
+  reads the session (one more query, besides the consent query), so a logged-out or deleted account's access token
+  gets 401 `unauthenticated` at once instead of passing the gate for up to 15 minutes. The result handler answers a
+  dead session first, then missing consents (403 `consent_required`), then a missing staff role (403 `forbidden`).
+  Account-management endpoints (`AllowBeforeConsents`) still check the session themselves.
+- Search and suggestions are open to guests, so the gate never runs for them. Anything they offer only to signed-in
+  users (recording history, recent-search suggestions) asks `SignedInUsers.ConsentedIdOfAsync`, which runs the
+  default policy (session and consent queries) with a token the caller can bound (`CancellableAuthorization`). A
+  signed-in caller without the consents is served as a guest, but never with a cached guest answer. Recording checks
+  only on a first page with typed text; suggestions check per keystroke and, if the check fails, log it and answer
+  without recents. Known quirk: the search depth cap (`SearchQuery.IsSignedIn`, SRCH-X4) counts any authenticated
+  caller, so a signed-in user without consents still pages to 1,000 results.
 - Recording a search (`SearchHistoryStore.RememberAsync`) takes the user's advisory lock for its transaction, so
   two replicas recording for one user take turns (the trim never deletes an entry just searched again, and two
-  trims can't deadlock). It is best effort and bounded by `Search:HistoryRecordTimeoutMs` (100 ms); a slower write
-  is logged and the search answers. Tests that check the history set it to 10 s.
-- Known gaps for the security-privacy review: an access token stays valid up to 15 minutes after an account
-  deletion, and a search in that window is recorded after EVT-04's purge ran, until the 90-day purge removes it; the
-  data export (ID-05.3) doesn't include the search history yet (TODO, ST-072). The history keeps the query as typed
-  (spaces collapsed), which may hold whatever the user typed; only they can read it, and they can clear it.
-- The 90-day purges (`SearchHistoryCleanup`, as `SearchRetentionCleanup`) are one unlimited `DELETE` in the job's
+  trims can't deadlock). Clearing the history and the account-deletion purge take the same lock. Recording and the
+  zero-result count are best effort, each bounded by `Search:RecordTimeoutMs` (100 ms; was
+  `HistoryRecordTimeoutMs`), consent check included; a slower one is logged and the search answers. Tests that
+  check them set it to 10 s.
+- EVT-04 (`SearchHistoryPurge`) deletes the user's history and sets `is_recording_enabled = false` for good, so a
+  search still recording under a token that outlives the request isn't kept. If an account deletion can ever be
+  withdrawn, the user must turn recording back on (or the withdrawal must). Known gaps for the security-privacy
+  review: the data export (ID-05.3) doesn't include the search history yet (TODO, ST-072). The history keeps the
+  query as typed (spaces collapsed), which may hold whatever the user typed; only they can read it, and they can
+  clear it.
+- Zero-result counts (`search.zero_result_searches`, migration 0023; DEC-020 part 4): a typed first page that found
+  nothing adds one to (Indian day, normalised query, locality). Runs of 7 or more digits become `#`; the locality
+  is the query's place, else the chosen `localityId`, else the nearest gazetteer centroid within
+  `Search:ZeroResults:MaxLocalityDistanceKm` (5 km), else none (one row, `NULLS NOT DISTINCT`). No user, session,
+  device or coordinates. `GET /v1/admin/search/zero-results?from&to&localityId&limit&lang` (moderator or platform
+  admin; not in 03 §4.15 yet, ST-086) sums them: 7 days and 50 rows unless asked, at most 90 days and 200 rows. The
+  worker deletes rows older than `Search:Retention:ZeroResultDays` (90) Indian days.
+- **Staff roles (DEC-020 part 5)**: `identity.role_assignments` (migration 0022, the 03 §3.1 DDL). Admin endpoints
+  use the `StaffAccess.ModeratorOrPlatformAdmin` policy (gate + an ACTIVE MODERATOR or PLATFORM_ADMIN row, read on
+  every request, so a revoke works at once); `GET /v1/me` and sign-in list the user's ACTIVE roles, and
+  `hasProviderAccess` is true for OWNER, BRANCH_MANAGER or CATALOG_EDITOR. Until invitations (ST-102) and the staff
+  screens (ST-081), ops grant and revoke by SQL on the primary, recording who and why in the ops ticket (nothing
+  writes `admin.audit_events` for these yet, ARC-05; ids are v4 here, not v7):
+
+  ```sql
+  INSERT INTO identity.role_assignments (id, user_id, role, granted_reason)
+  SELECT gen_random_uuid(), id, 'MODERATOR', 'OPS-123' FROM identity.users WHERE phone_e164 = '+91XXXXXXXXXX';
+  UPDATE identity.role_assignments SET status = 'REVOKED', revoked_at = now(), revoke_reason = 'OPS-124'
+  WHERE user_id = '<user id>' AND role = 'MODERATOR' AND status = 'ACTIVE';
+  ```
+
+  Staff sign in with OTP only; 01 §1.3 wants OTP plus TOTP for staff (noted on ST-052).
+- Dapper gotchas met here: it has no mapping for `DateOnly` parameters (add them with
+  `DynamicParameters.Add(name, value, DbType.Date)`; Npgsql reads `date` back as `DateOnly`), and it can't build a
+  positional record from a `text[]` column (the field type is `Array`): read into a class with init properties.
+- Integration tests that sign in several users from one `AuthTestHost` need `RateLimiting:Guest:BurstRequests`
+  raised (the sign-in calls are guest requests); `StaffAccessTests` and `ZeroResultSearchTests` set 500.
+- The 90-day purges (`SearchHistoryCleanup`, `SearchRetentionCleanup`) are one unlimited `DELETE` in the job's
   transaction; split them into batches when volume grows.
 
 ### ST-032 search API (PR #30, merged 2026-12-08; in test)

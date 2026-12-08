@@ -18,7 +18,7 @@ web admin shell (recommended); B. the API only, the page with ST-081.
 Decision:
 1. **(1) A.** `GET /v1/search/suggestions` follows SRCH-01.2 and 07: up to 8 items, from 2 characters or 1 Kannada
    grapheme cluster, from categories, brands, localities and the user's recent searches, cached for 5 minutes by
-   prefix and language and invalidated by `TaxonomyChanged`, p95 ≤ 150 ms. Business and product names come later,
+   prefix and language and invalidated by `TaxonomyChanged` (see 6), p95 ≤ 150 ms. Business and product names come later,
    once real listings exist. The conflict with API-20.2 is noted on ST-086.
 2. **(2) A.** ST-033 builds the APIs and the search input on web and Android: the suggestion list grouped as on
    SCR-MC-04, the "Did you mean" row, and recent searches on the home and the input.
@@ -33,6 +33,11 @@ Decision:
    moving the admin API and page to ST-052: the `identity.role_assignments` table as 03 §3 defines it, a
    MODERATOR or PLATFORM_ADMIN check on admin endpoints, the roles in `GET /v1/me`, and a security-privacy review.
    Staff are granted by an ops SQL step until invitations arrive (ST-102); ST-052 reuses the check.
+6. **Follow-up the same day: cache delay.** The build keeps one suggestion index per taxonomy snapshot and lets
+   browsers and the CDN keep a guest's answer 5 minutes (07 §6) instead of clearing a cache on `TaxonomyChanged`
+   (07 SR-6), so a taxonomy change reaches suggestions within `Taxonomy:CacheSeconds` + 300 s (about 10 minutes);
+   signed-in answers are never cached. The owner accepted this (A, recommended) over versioned suggestion URLs that
+   a change busts (B) or no HTTP cache (C). The 07 SR-6 wording is noted on ST-086.
 Rationale / citations: owner decision, 2026-12-08. SRCH-01.2, SRCH-02, API-20.2, API-30.7, ENG-01, ENG-02, ENG-02.1,
 SCR-MC-03, SCR-MC-04, 07 §2 and the suggestions cache, 03 §3 `engagement.search_history`, owner idea 5 (backlog
 created 2026-11-28).

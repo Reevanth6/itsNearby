@@ -1,0 +1,291 @@
+using System.Data;
+using System.Net;
+using System.Text.Json;
+using Dapper;
+using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Search;
+
+namespace ItsNearby.IntegrationTests;
+
+/// <summary>
+/// DEC-020 part 4 (ST-033): searches that found nothing are counted anonymously in
+/// <c>search.zero_result_searches</c> by Indian day, masked query and locality, and moderators and platform admins
+/// read the counts through <c>GET /v1/admin/search/zero-results</c>; the worker purges them after 90 days. Other
+/// tests in the collection search too, so each test uses query words of its own and, for the report, days of its own.
+/// </summary>
+[Collection(PostgresCollection.Name)]
+public sealed class ZeroResultSearchTests(PostgresFixture database)
+{
+    private const string AdminReport = "/v1/admin/search/zero-results";
+    private const string NearKoramangala = "lat=12.9352&lon=77.6245";
+    private static readonly Guid Koramangala = Guid.Parse("0193a000-0000-7000-8000-000000000002");
+    private static readonly Guid Whitefield = Guid.Parse("0193a000-0000-7000-8000-000000000001");
+
+    [Fact]
+    public async Task A_search_that_found_nothing_is_counted_by_day_masked_query_and_locality_and_nothing_personal()
+    {
+        await using var host = Host();
+        var word = UniqueWord();
+        var signedIn = AuthTestHost.AccessTokenOf(await host.SignInWithConsentsAsync(AuthTestHost.NewPhone()));
+
+        await SearchAsync(host, null, $"/v1/search?q={word}+98450+12345&{NearKoramangala}");
+        await SearchAsync(host, signedIn, $"/v1/search?q={word}+9845012345&{NearKoramangala}");
+        await SearchAsync(host, null, $"/v1/search?q={word}&localityId={Whitefield}");
+        await SearchAsync(host, null, $"/v1/search?q={word}+in+whitefield&{NearKoramangala}");
+
+        var today = ZeroResultLog.IndianDayOf(host.Clock.UtcNow);
+        Assert.Equal(
+        [
+            new CountedSearch(today, $"{word} #", Koramangala, 2),
+            new CountedSearch(today, word, Whitefield, 2)
+        ], await CountsOfAsync(word));
+        var columns = await QueryAsync<string>("""
+            SELECT column_name FROM information_schema.columns
+            WHERE table_schema = 'search' AND table_name = 'zero_result_searches'
+            """);
+        string[] personalWords = ["user", "session", "device", "lat", "lon", "origin", "raw"];
+        Assert.DoesNotContain(columns,
+            column => personalWords.Any(word => column.Contains(word, StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task Searches_counting_the_same_row_at_once_are_all_counted()
+    {
+        // CS-46, CS-48: replicas meet on the row's unique key; the upsert keeps every count.
+        await using var host = Host();
+        var word = UniqueWord();
+
+        await Task.WhenAll(Enumerable.Range(0, 8)
+            .Select(_ => SearchAsync(host, null, $"/v1/search?q={word}&{NearKoramangala}")));
+
+        Assert.Equal(8, Assert.Single(await CountsOfAsync(word)).SearchCount);
+    }
+
+    [Fact]
+    public async Task A_search_far_from_every_locality_is_counted_once_per_query_and_day_under_none()
+    {
+        // NULLS NOT DISTINCT: "no locality" is one row, not one per search.
+        await using var host = Host(("Search:ZeroResults:MaxLocalityDistanceKm", "0.001"));
+        var word = UniqueWord();
+
+        await SearchAsync(host, null, $"/v1/search?q={word}&{NearKoramangala}");
+        await SearchAsync(host, null, $"/v1/search?q={word}&{NearKoramangala}");
+
+        var counted = Assert.Single(await CountsOfAsync(word));
+        Assert.Equal((null, 2), (counted.LocalityId, counted.SearchCount));
+    }
+
+    [Fact]
+    public async Task The_report_lists_the_most_searched_queries_per_locality_over_the_days_asked_with_their_names()
+    {
+        await using var host = Host();
+        var token = await ModeratorTokenAsync(host);
+        var day = ZeroResultLog.IndianDayOf(host.Clock.UtcNow).AddDays(-40);
+        var (often, sometimes, nowhere, gone, before) =
+            (UniqueWord(), UniqueWord(), UniqueWord(), UniqueWord(), UniqueWord());
+        var removedLocality = Guid.CreateVersion7();
+        await InsertAsync(
+            new CountedSearch(day, often, Koramangala, 5), new CountedSearch(day.AddDays(1), often, Koramangala, 4),
+            new CountedSearch(day, sometimes, Whitefield, 7), new CountedSearch(day, nowhere, null, 2),
+            new CountedSearch(day.AddDays(1), gone, removedLocality, 1),
+            new CountedSearch(day.AddDays(-1), before, Koramangala, 100));
+        var range = $"from={day:yyyy-MM-dd}&to={day.AddDays(1):yyyy-MM-dd}";
+
+        var english = await ReportAsync(host, token, $"{AdminReport}?{range}");
+        var kannada = await ReportAsync(host, token, $"{AdminReport}?{range}&lang=kn&localityId={Koramangala}");
+        var top = await ReportAsync(host, token, $"{AdminReport}?{range}&limit=1");
+
+        Assert.Equal((day, day.AddDays(1)), (DateOnly.Parse(english.GetProperty("from").GetString()!),
+            DateOnly.Parse(english.GetProperty("to").GetString()!)));
+        Assert.Equal(
+        [
+            (often, Koramangala, "Koramangala", 9L), (sometimes, Whitefield, "Whitefield", 7L),
+            (nowhere, null, null, 2L), (gone, removedLocality, null, 1L)
+        ], ItemsOf(english));
+        Assert.Equal([(often, Koramangala, "ಕೋರಮಂಗಲ", 9L)], ItemsOf(kannada));
+        Assert.Equal([(often, Koramangala, "Koramangala", 9L)], ItemsOf(top));
+        var item = english.GetProperty("items")[0];
+        Assert.True(item.TryGetProperty("lastSearchedAt", out _));
+    }
+
+    [Fact]
+    public async Task A_kannada_report_names_a_locality_without_a_kannada_name_in_english()
+    {
+        // The gazetteer drops OSM's Kannada name for "Jayanagar 1st Block" (its block number differs).
+        await using var host = Host();
+        var token = await ModeratorTokenAsync(host);
+        var day = ZeroResultLog.IndianDayOf(host.Clock.UtcNow).AddDays(-50);
+        var word = UniqueWord();
+        var firstBlock = (await QueryAsync<Guid>("""
+            SELECT id FROM taxonomy.localities WHERE name_en = 'Jayanagar 1st Block' AND name_kn IS NULL
+            """)).Single();
+        await InsertAsync(new CountedSearch(day, word, firstBlock, 3));
+
+        var kannada = await ReportAsync(host, token,
+            $"{AdminReport}?from={day:yyyy-MM-dd}&to={day:yyyy-MM-dd}&lang=kn&localityId={firstBlock}");
+
+        Assert.Equal([(word, firstBlock, "Jayanagar 1st Block", 3L)], ItemsOf(kannada));
+    }
+
+    [Fact]
+    public async Task The_report_covers_the_last_seven_indian_days_unless_asked()
+    {
+        await using var host = Host();
+        var token = await ModeratorTokenAsync(host);
+        var today = ZeroResultLog.IndianDayOf(host.Clock.UtcNow);
+        var (inside, outside) = (UniqueWord(), UniqueWord());
+        // Counts no other test reaches, so both would top the list if they were in range.
+        await InsertAsync(new CountedSearch(today.AddDays(-6), inside, null, 1_000_000),
+            new CountedSearch(today.AddDays(-7), outside, null, 1_000_001));
+
+        var report = await ReportAsync(host, token, AdminReport);
+
+        Assert.Equal((today.AddDays(-6), today), (DateOnly.Parse(report.GetProperty("from").GetString()!),
+            DateOnly.Parse(report.GetProperty("to").GetString()!)));
+        Assert.Equal(inside, report.GetProperty("items")[0].GetProperty("normalizedQuery").GetString());
+        Assert.DoesNotContain(ItemsOf(report), listed => listed.Query == outside);
+    }
+
+    [Theory]
+    [InlineData("from=2026-12-08&to=2026-12-07")]
+    [InlineData("from=2026-09-08&to=2026-12-07")]
+    [InlineData("limit=0")]
+    [InlineData("limit=201")]
+    public async Task A_report_range_over_90_days_backwards_or_a_limit_outside_1_to_200_is_refused(string query)
+    {
+        await using var host = Host();
+        var token = await ModeratorTokenAsync(host);
+
+        var refused = await host.SendSignedInAsync(HttpMethod.Get, $"{AdminReport}?{query}", token);
+
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Equal("validation_failed", await AuthTestHost.ErrorCodeOf(refused));
+    }
+
+    [Fact]
+    public async Task The_report_is_never_stored_by_a_browser_or_proxy()
+    {
+        await using var host = Host();
+
+        var response = await host.SendSignedInAsync(HttpMethod.Get, AdminReport, await ModeratorTokenAsync(host));
+
+        Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
+    }
+
+    [Fact]
+    public async Task The_worker_purges_counts_older_than_90_indian_days()
+    {
+        var clock = new TestClock();
+        var today = ZeroResultLog.IndianDayOf(clock.UtcNow);
+        var (kept, purged) = (UniqueWord(), UniqueWord());
+        await InsertAsync(new CountedSearch(today.AddDays(-89), kept, null, 1),
+            new CountedSearch(today.AddDays(-90), purged, null, 1));
+
+        var cleanup = new SearchRetentionCleanup(clock, new SearchRetentionOptions());
+        await using (var connection = await database.DataSource.OpenConnectionAsync())
+        await using (var transaction = await connection.BeginTransactionAsync())
+        {
+            await cleanup.HandleAsync(new JobExecution(Guid.CreateVersion7(), cleanup.JobType, "{}", 1, null,
+                connection, transaction), CancellationToken.None);
+            await transaction.CommitAsync();
+        }
+
+        Assert.Single(await CountsOfAsync(kept));
+        Assert.Empty(await CountsOfAsync(purged));
+    }
+
+    /// <summary>
+    /// The probe and the count get 10 s, so a slow CI machine never falls back or skips the count; guests may search
+    /// in bursts.
+    /// </summary>
+    private AuthTestHost Host(params (string Key, string Value)[] settings)
+    {
+        var values = new Dictionary<string, string?>
+        {
+            ["Search:ProbeTimeoutMs"] = "10000",
+            ["Search:RecordTimeoutMs"] = "10000",
+            ["RateLimiting:Guest:BurstRequests"] = "500"
+        };
+        foreach (var (key, value) in settings) values[key] = value;
+        return new AuthTestHost(database, settings: values);
+    }
+
+    private async Task<string> ModeratorTokenAsync(AuthTestHost host)
+    {
+        var signedIn = await host.SignInWithConsentsAsync(AuthTestHost.NewPhone());
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await connection.ExecuteAsync("""
+            INSERT INTO identity.role_assignments (id, user_id, role) VALUES (@id, @userId, 'MODERATOR')
+            """, new { id = Guid.CreateVersion7(), userId = signedIn.GetProperty("user").GetProperty("id").GetGuid() });
+        return AuthTestHost.AccessTokenOf(signedIn);
+    }
+
+    private static async Task SearchAsync(AuthTestHost host, string? token, string url)
+    {
+        var response = await host.SendSignedInAsync(HttpMethod.Get, url, token);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(0, (await AuthTestHost.ReadJsonAsync(response)).GetProperty("results").GetArrayLength());
+    }
+
+    private static async Task<JsonElement> ReportAsync(AuthTestHost host, string token, string url)
+    {
+        var response = await host.SendSignedInAsync(HttpMethod.Get, url, token);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await AuthTestHost.ReadJsonAsync(response);
+    }
+
+    private static List<(string? Query, Guid? LocalityId, string? LocalityName, long SearchCount)> ItemsOf(
+        JsonElement report) =>
+        report.GetProperty("items").EnumerateArray().Select(item => (
+            item.GetProperty("normalizedQuery").GetString(),
+            item.GetProperty("localityId").ValueKind == JsonValueKind.Null
+                ? (Guid?)null
+                : item.GetProperty("localityId").GetGuid(),
+            item.GetProperty("localityName").GetString(),
+            item.GetProperty("searchCount").GetInt64())).ToList();
+
+    private async Task<List<CountedSearch>> CountsOfAsync(string word)
+    {
+        var rows = await QueryAsync<(DateOnly Day, string NormalizedQuery, Guid? LocalityId, int SearchCount)>("""
+            SELECT day, normalized_query, locality_id, search_count
+            FROM search.zero_result_searches WHERE normalized_query LIKE @word || '%'
+            ORDER BY normalized_query DESC, search_count DESC
+            """, new { word });
+        return rows.Select(row => new CountedSearch(row.Day, row.NormalizedQuery, row.LocalityId, row.SearchCount))
+            .ToList();
+    }
+
+    private async Task InsertAsync(params CountedSearch[] counts)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        foreach (var counted in counts)
+        {
+            var parameters = new DynamicParameters(new
+            {
+                id = Guid.CreateVersion7(),
+                counted.NormalizedQuery,
+                counted.LocalityId,
+                counted.SearchCount
+            });
+            parameters.Add("day", counted.Day, DbType.Date);
+            await connection.ExecuteAsync("""
+                INSERT INTO search.zero_result_searches
+                  (id, day, normalized_query, locality_id, search_count, last_searched_at)
+                VALUES (@id, @day, @NormalizedQuery, @LocalityId, @SearchCount, now())
+                """, parameters);
+        }
+    }
+
+    private async Task<List<T>> QueryAsync<T>(string sql, object? parameters = null)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        return (await connection.QueryAsync<T>(sql, parameters)).ToList();
+    }
+
+    /// <summary>A word of 12 letters no seed or other test uses, so no document matches it.</summary>
+    private static string UniqueWord() =>
+        "zq" + string.Concat(Guid.NewGuid().ToString("N")[..10].Select(digit => (char)('a' + Convert.ToInt32(
+            digit.ToString(), 16))));
+
+    private sealed record CountedSearch(DateOnly Day, string NormalizedQuery, Guid? LocalityId, int SearchCount);
+}

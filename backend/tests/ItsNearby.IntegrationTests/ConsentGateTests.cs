@@ -2,6 +2,7 @@ using System.Net;
 using System.Security.Claims;
 using System.Text.Json;
 using ItsNearby.Modules.Identity;
+using ItsNearby.Modules.Identity.Contracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
 using Microsoft.AspNetCore.Http;
@@ -93,19 +94,72 @@ public sealed class ConsentGateTests(PostgresFixture database)
     public async Task Missing_consents_are_answered_403_consent_required()
     {
         await using var host = new AuthTestHost(database);
-        var handler = host.Services.GetRequiredService<IAuthorizationMiddlewareResultHandler>();
-        var context = new DefaultHttpContext { RequestServices = host.Services };
-        context.Response.Body = new MemoryStream();
-        var policy = await PolicyProvider(host).GetDefaultPolicyAsync();
-        var forbidden = PolicyAuthorizationResult.Forbid(
-            AuthorizationFailure.Failed([new RequiredConsentsRequirement()]));
 
-        await handler.HandleAsync(_ => Task.CompletedTask, context, policy, forbidden);
+        var (status, code) = await AnswerToAsync(host, new RequiredConsentsRequirement());
 
-        Assert.Equal(StatusCodes.Status403Forbidden, context.Response.StatusCode);
-        context.Response.Body.Position = 0;
-        var problem = await JsonSerializer.DeserializeAsync<JsonElement>(context.Response.Body);
-        Assert.Equal("consent_required", problem.GetProperty("code").GetString());
+        Assert.Equal((StatusCodes.Status403Forbidden, "consent_required"), (status, code));
+    }
+
+    [Fact]
+    public async Task A_dead_session_comes_first_and_is_answered_401_unauthenticated()
+    {
+        // ID-05.1: sign in again; the consent screen would not help a logged-out or deleted account.
+        await using var host = new AuthTestHost(database);
+
+        var (status, code) = await AnswerToAsync(host, new RequiredConsentsRequirement(),
+            new StaffRoleRequirement([StaffAccess.Moderator]), new LiveSessionRequirement());
+
+        Assert.Equal((StatusCodes.Status401Unauthorized, "unauthenticated"), (status, code));
+    }
+
+    [Fact]
+    public async Task Consents_come_before_a_missing_staff_role_which_is_answered_403_forbidden()
+    {
+        await using var host = new AuthTestHost(database);
+
+        var withoutConsents = await AnswerToAsync(host, new StaffRoleRequirement([StaffAccess.Moderator]),
+            new RequiredConsentsRequirement());
+        var notStaff = await AnswerToAsync(host, new StaffRoleRequirement([StaffAccess.Moderator]));
+
+        Assert.Equal((StatusCodes.Status403Forbidden, "consent_required"), withoutConsents);
+        Assert.Equal((StatusCodes.Status403Forbidden, "forbidden"), notStaff);
+    }
+
+    [Fact]
+    public async Task A_logged_out_session_fails_the_live_session_requirement()
+    {
+        // ID-05.1: the access token outlives logout by up to 15 minutes; the gate re-reads the session.
+        await using var host = new AuthTestHost(database);
+        var signedIn = await host.SignInWithConsentsAsync(AuthTestHost.NewPhone());
+        var user = PrincipalOf(signedIn);
+        var before = await AuthorizeAsync(host, user);
+
+        await host.LogoutAsync(AuthTestHost.AccessTokenOf(signedIn), null);
+        var after = await AuthorizeAsync(host, user);
+
+        Assert.True(before.Succeeded);
+        Assert.Contains(after.Failure!.FailedRequirements, requirement => requirement is LiveSessionRequirement);
+    }
+
+    [Fact]
+    public async Task Every_admin_endpoint_needs_a_staff_role_on_top_of_the_gate()
+    {
+        // 03 §4.15: admin endpoints are for staff (DEC-020 part 5: moderators and platform admins until ST-081).
+        await using var host = new AuthTestHost(database);
+        var admin = host.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Where(endpoint => endpoint.RoutePattern.RawText!.StartsWith("/v1/admin/", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.NotEmpty(admin);
+        foreach (var endpoint in admin)
+        {
+            var requirements = (await EffectivePolicyAsync(host, endpoint)).Requirements;
+            Assert.False(IsPublic(endpoint), Describe(endpoint));
+            Assert.Contains(requirements, requirement => requirement is LiveSessionRequirement);
+            Assert.Contains(requirements, requirement => requirement is RequiredConsentsRequirement);
+            Assert.Equal([StaffAccess.Moderator, StaffAccess.PlatformAdmin],
+                Assert.Single(requirements.OfType<StaffRoleRequirement>()).Roles);
+        }
     }
 
     [Fact]
@@ -118,9 +172,12 @@ public sealed class ConsentGateTests(PostgresFixture database)
         var defaultPolicy = await provider.GetDefaultPolicyAsync();
         var fallbackPolicy = await provider.GetFallbackPolicyAsync();
 
-        Assert.Contains(defaultPolicy.Requirements, requirement => requirement is RequiredConsentsRequirement);
         Assert.NotNull(fallbackPolicy);
-        Assert.Contains(fallbackPolicy.Requirements, requirement => requirement is RequiredConsentsRequirement);
+        foreach (var policy in new[] { defaultPolicy, fallbackPolicy })
+        {
+            Assert.Contains(policy.Requirements, requirement => requirement is LiveSessionRequirement);
+            Assert.Contains(policy.Requirements, requirement => requirement is RequiredConsentsRequirement);
+        }
     }
 
     [Fact]
@@ -158,6 +215,23 @@ public sealed class ConsentGateTests(PostgresFixture database)
             "POST /v1/auth/otp/challenges", "POST /v1/auth/otp/challenges/{challengeId:guid}/resend",
             "POST /v1/auth/otp/verify", "POST /v1/auth/token/refresh"
         ], guests);
+    }
+
+    /// <summary>The status and problem code the gate answers when the policy fails these requirements.</summary>
+    private static async Task<(int Status, string? Code)> AnswerToAsync(AuthTestHost host,
+        params IAuthorizationRequirement[] failed)
+    {
+        var handler = host.Services.GetRequiredService<IAuthorizationMiddlewareResultHandler>();
+        var context = new DefaultHttpContext { RequestServices = host.Services };
+        context.Response.Body = new MemoryStream();
+        var policy = await PolicyProvider(host).GetDefaultPolicyAsync();
+
+        await handler.HandleAsync(_ => Task.CompletedTask, context, policy,
+            PolicyAuthorizationResult.Forbid(AuthorizationFailure.Failed(failed)));
+
+        context.Response.Body.Position = 0;
+        var problem = await JsonSerializer.DeserializeAsync<JsonElement>(context.Response.Body);
+        return (context.Response.StatusCode, problem.GetProperty("code").GetString());
     }
 
     private static bool IsPublic(RouteEndpoint endpoint) =>
