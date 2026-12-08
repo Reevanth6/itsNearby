@@ -32,13 +32,20 @@ public sealed record SearchOutcome
     [MemberNotNullWhen(false, nameof(Error))]
     public bool IsAnswered => Error is null;
 
-    // Checked at run time too: an OpenSearch provider (ADR-05) builds these as well.
+    /// <summary>
+    /// An answered page. Checked at run time, not only by nullable analysis, because every search provider
+    /// (Postgres now, OpenSearch under ADR-05) builds outcomes through it.
+    /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="result"/> is null.</exception>
     public static SearchOutcome Of(SearchResult result)
     {
         ArgumentNullException.ThrowIfNull(result);
         return new(result, null);
     }
 
+    /// <summary>A refused search, with the 03 §4.2 error that says why; checked at run time like <see cref="Of"/>.
+    /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="error"/> is null.</exception>
     public static SearchOutcome Refused(SearchError error)
     {
         ArgumentNullException.ThrowIfNull(error);

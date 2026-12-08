@@ -23,6 +23,14 @@ public sealed class SearchServiceTests
     private readonly RecordingLogger logger = new();
 
     [Fact]
+    public void An_outcome_is_always_a_page_or_an_error_whichever_provider_builds_it()
+    {
+        // ADR-05: the contract holds at run time, so a provider passing a null can't make IsAnswered lie.
+        Assert.Throws<ArgumentNullException>(() => SearchOutcome.Of(null!));
+        Assert.Throws<ArgumentNullException>(() => SearchOutcome.Refused(null!));
+    }
+
+    [Fact]
     public async Task A_search_needs_a_query_or_a_category()
     {
         var outcome = await SearchAsync(new SearchQuery { Lat = Origin.Lat, Lon = Origin.Lon });

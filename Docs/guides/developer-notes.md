@@ -520,10 +520,11 @@ Remove a story's section once its items are done.
   rolling deploy. Follow-up (ST-084): accept the previous key for 30 minutes after a rotation.
 - `/health/ready` answers 503 `{"status":"starting","preparing":["search vocabulary"]}` until the query vocabulary
   is prepared at startup (`QueryVocabularyWarmup`, retried every `WarmupRetrySeconds`), so a deploy waits for it and
-  a failed preparation shows as not ready instead of as 500s (the warm-up logs each failure's cause
-  as a warning: at startup it is the only log of it). `perf/run.sh` and the local-stack smoke already wait
-  for `"ready"`. A taxonomy that can't load (for example a missing platform-default `freshness_policies` row, which
-  now fails the snapshot) keeps every new replica out of rotation. Follow-ups: alert when readiness stays
+  a failed preparation shows as not ready instead of as 500s. The warm-up logs each failure's cause as a warning:
+  at startup it is the only log of a failed taxonomy load, and a stuck replica logs it every 5 s (ST-084 may
+  quieten it). `perf/run.sh` and the local-stack smoke already wait for `"ready"`. A taxonomy that can't load
+  (for example a missing platform-default `freshness_policies` row, which now fails the snapshot) keeps every new
+  replica out of rotation. Follow-ups: alert when readiness stays
   `starting` for more than a few minutes (ST-084); the admin taxonomy tools must not delete the platform-default
   freshness rows (ST-081).
 - A probe slower than `ProbeTimeoutMs` (200) stops and the search runs at `ProbeFallbackKm` (10 km, SR-7), with a

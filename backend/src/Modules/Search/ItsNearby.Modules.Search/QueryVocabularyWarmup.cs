@@ -38,8 +38,8 @@ internal sealed class QueryVocabularyWarmup(
         }
         catch (Exception exception) when (!ct.IsCancellationRequested)
         {
-            // The taxonomy logs a failed load only when it has a previous snapshot, so at startup this is the one
-            // place the cause of a replica staying not ready is logged.
+            // The taxonomy logs a failed load only when it has a previous snapshot, so at startup this is the only
+            // log of a load failure (a failed preparation is also logged by QueryVocabularyCache).
             logger.LogWarning(exception, "Search vocabulary not prepared; retrying in {RetrySeconds} s",
                 options.WarmupRetrySeconds);
             return false;
