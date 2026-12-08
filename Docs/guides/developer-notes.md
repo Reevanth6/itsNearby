@@ -234,6 +234,9 @@ A lower number means the API didn't apply the newest files; check that it found 
   Follow-ups in ST-034: the time in the name; the baseline median and shas in each record.
 - Removing a committed record is allowed only by the `perf/README.md` rule (environment at fault, slower than its
   reruns, before the PR merges, its `TRENDS.md` row kept with the reason).
+- A rerun on a later commit that changed only `perf/history` or docs measures the same code under a new sha. It is a
+  clean run and joins the baseline like any other, so the series holds two runs of that code (ST-033: d9cfd12
+  reran `suggestions-signed-in` from ca28793).
 - The local smoke gate is close to its own noise: the same code moved 5 % between two runs on 3284d1d
   (`category-search` warned at +5.2 %, `localities` +5.0 %) and 8.8 % on 63af385. Before the gate blocks PRs on
   noise, tune `regressionWarnPercent`, `regressionFailPercent` or the smoke duration for `smoke @ local` from this
@@ -560,9 +563,8 @@ Remove a story's section once its items are done.
   verified) is not counted either (search-relevance, 2026-12-08): "whitefield" under 6,000 rupees says more about
   the filter than about missing supply. `autoExpand=false` narrows too, as it keeps the search at its first ring
   like a manual radius; a sort doesn't. A unit test fails when a new `SearchFilters` property (open now, live status
-  with ST-040) is missing from `IsNarrowed`. The alternative, a
-  `has_filters` column, is offered to the owner with the PR; the locality
-  is the query's place, else the chosen `localityId`, else the nearest gazetteer centroid within
+  with ST-040) is missing from `IsNarrowed`. The alternative, a `has_filters` column, is offered to the owner with
+  the PR. The locality is the query's place, else the chosen `localityId`, else the nearest gazetteer centroid within
   `Search:ZeroResults:MaxLocalityDistanceKm` (5 km), else none (one row, `NULLS NOT DISTINCT`). No user, session,
   device or coordinates. `GET /v1/admin/search/zero-results?from&to&localityId&limit&lang` (moderator or platform
   admin; not in 03 §4.15 yet, ST-086) sums them: 7 days and 50 rows unless asked, at most 90 days and 200 rows. The
@@ -653,8 +655,10 @@ Remove a story's section once its items are done.
   was recreated) fails the scenario. The first smoke run on 9f23024 met exactly that: Npgsql's command logging
   (BUG-005, open) filled the `local` log driver's 100 MB and the old before/after counts went down, so the gate
   refused to record `suggestions-signed-in`. `compose.perf.yml` now sets `Logging__LogLevel__Npgsql` to Warning;
-  drop that line once BUG-005 sets it in appsettings (bugs.md says so too). Expect the first runs after this change
-  to show `improved`, and give Npgsql command logging as the cause in TRENDS.md.
+  drop that line once BUG-005 sets it in appsettings (bugs.md says so too). On smoke runs the change showed no gain
+  beyond the host's noise: on ca28793 the same binary as 9f23024 first failed the gate (search p95 299 ms, +12.6 %;
+  every query kind slower, guest suggestions too) and passed on the rerun minutes later (240 ms, -9.5 %). A run
+  that does show `improved` after it should name Npgsql command logging as the cause in TRENDS.md.
 - **Npgsql cancellation is soft:** the 50 ms and 100 ms bounds cancel a running query by opening a new server
   connection for the cancel request, then waiting up to the connection string's `Cancellation Timeout` (2 s by
   default; not set anywhere in the repo). A stalled database can still hold a keystroke for about 2 s, and every
