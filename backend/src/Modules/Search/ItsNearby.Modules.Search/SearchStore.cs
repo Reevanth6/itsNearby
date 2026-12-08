@@ -56,8 +56,8 @@ internal sealed record SearchPlan
 /// <summary>
 /// One ring of the probe (07 SR-2): its radius and its counts, capped at <c>MinCount</c> and <c>MinExact</c>. A ring
 /// is enough when either count reaches its minimum. <see cref="ExactCount"/> is right while
-/// <see cref="FirstPartyCount"/> is under <c>MinCount</c>; above it, a query of only a place may count fewer exact
-/// offers than there are (<c>BrowseProbeSql</c>), which can't change the ring chosen.
+/// <see cref="FirstPartyCount"/> is under <c>MinCount</c>; once it reaches <c>MinCount</c>, a query of only a place
+/// may count fewer exact offers than there are (<c>BrowseProbeSql</c>), which can't change the ring chosen.
 /// </summary>
 internal sealed record RingCount(int RadiusKm, int FirstPartyCount, int ExactCount);
 

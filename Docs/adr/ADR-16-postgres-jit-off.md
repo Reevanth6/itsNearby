@@ -34,12 +34,19 @@ Scope: the app database in every environment (local, CI, staging, production), t
 ## Decision
 
 **A.** Migration `0020_database_no_jit.sql` sets `jit = off` as the database default, and new sessions start with
-it. A session keeps the defaults it started with, so `SqlMigrator` closes its data source's pooled connections
-after applying migrations (`NpgsqlDataSource.Clear()`): the API, which migrates on start, never keeps a session with
-JIT on. Connections another process opened before the API migrated (the worker) keep JIT on until Npgsql closes
-them as idle or the process restarts. Where JIT is already off (set in the server's configuration), the migration
-changes nothing and still records itself. `MigrationTests` checks the migrated data source's sessions have JIT
-off.
+it. A session keeps the defaults it started with, so:
+
+- Where the API migrates on start (`Database:MigrateOnStartup`, local and dev), `SqlMigrator` closes its data
+  source's pooled connections after applying migrations (`NpgsqlDataSource.Clear()`), so the API keeps no session
+  with JIT on. Connections another process opened before the API migrated (the worker) keep JIT on until Npgsql
+  closes them as idle or the process restarts.
+- Elsewhere migrations are a deploy step (ST-084). It must apply them before it starts the new API and worker
+  replicas, so none of their sessions predates a migration.
+
+Where the server configuration already turns JIT off (`pg_settings.source = 'configuration file'`), the migration
+changes nothing and still records itself. Only the configuration counts: the migration session's own value can also
+come from its role, its client options or `SET`, which would leave the app's sessions with JIT on. `MigrationTests`
+checks that the data source that migrated hands out sessions with JIT off.
 
 ## Consequences
 
@@ -49,8 +56,9 @@ off.
   (`SET jit = on`) if one ever benefits, measured.
 - Devops (ST-084): the production migration role must be allowed to `ALTER DATABASE` (owner or `doadmin`). If it
   is not, set `jit = off` in the managed database's configuration before deploying 0020, which then changes
-  nothing. A restore with `pg_dump` without `--create` drops database settings: the restore runbook checks
-  `SHOW jit`.
+  nothing (check that `SELECT source FROM pg_settings WHERE name = 'jit'` says `configuration file`). A restore
+  with `pg_dump` without `--create` drops database settings: the restore runbook checks `SHOW jit`.
+- Devops (ST-084): deploys apply migrations as one step, before starting the new API and worker replicas.
 - Migration/rollback: `ALTER DATABASE <name> RESET jit` in a new migration.
 
 ## Revisit when

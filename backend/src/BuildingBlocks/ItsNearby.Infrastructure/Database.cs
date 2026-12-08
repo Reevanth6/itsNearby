@@ -26,12 +26,28 @@ public sealed class SqlMigrator(NpgsqlDataSource dataSource, ILogger<SqlMigrator
 {
     public async Task MigrateAsync(string migrationsDirectory, CancellationToken ct = default)
     {
-        await using var conn = await dataSource.OpenConnectionAsync(ct);
-        await conn.ExecuteAsync(
+        var appliedNowCount = await ApplyPendingMigrationsAsync(migrationsDirectory, ct);
+        if (appliedNowCount == 0) return;
+
+        // BUG-002: the first connection cached the type catalogue before these migrations created
+        // types (citext, enums, PostGIS types). Reload it, or reads of those columns fail until restart.
+        await dataSource.ReloadTypesAsync(ct);
+        // ADR-16: sessions opened before a migration keep the database defaults they started with (a pooled
+        // connection's reset restores them), so close them all; new ones start with the migrated defaults.
+        dataSource.Clear();
+    }
+
+    /// <summary>Applies the files not yet recorded, each in its own transaction; returns how many it applied.</summary>
+    private async Task<int> ApplyPendingMigrationsAsync(string migrationsDirectory, CancellationToken ct)
+    {
+        // Returned to the pool before MigrateAsync reloads types and clears the pool, which then closes it too.
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await connection.ExecuteAsync(
             "CREATE SCHEMA IF NOT EXISTS platform; " +
             "CREATE TABLE IF NOT EXISTS platform.schema_migrations (" +
             "name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now());");
-        var applied = (await conn.QueryAsync<string>("SELECT name FROM platform.schema_migrations")).ToHashSet();
+        var applied =
+            (await connection.QueryAsync<string>("SELECT name FROM platform.schema_migrations")).ToHashSet();
         var appliedNowCount = 0;
 
         foreach (var file in Directory.GetFiles(migrationsDirectory, "*.sql").Order(StringComparer.Ordinal))
@@ -39,22 +55,15 @@ public sealed class SqlMigrator(NpgsqlDataSource dataSource, ILogger<SqlMigrator
             var name = Path.GetFileName(file);
             if (applied.Contains(name)) continue;
             logger.LogInformation("Applying migration {Migration}", name);
-            await using var tx = await conn.BeginTransactionAsync(ct);
-            await conn.ExecuteAsync(await File.ReadAllTextAsync(file, ct), transaction: tx);
-            await conn.ExecuteAsync("INSERT INTO platform.schema_migrations(name) VALUES (@name)", new { name }, tx);
-            await tx.CommitAsync(ct);
+            await using var transaction = await connection.BeginTransactionAsync(ct);
+            await connection.ExecuteAsync(await File.ReadAllTextAsync(file, ct), transaction: transaction);
+            await connection.ExecuteAsync(
+                "INSERT INTO platform.schema_migrations(name) VALUES (@name)", new { name }, transaction);
+            await transaction.CommitAsync(ct);
             appliedNowCount++;
         }
 
-        // BUG-002: the first connection cached the type catalogue before these migrations created
-        // types (citext, enums, PostGIS types). Reload it, or reads of those columns fail until restart.
-        // ADR-16: sessions opened before a migration keep the database defaults they started with (a pooled
-        // connection's reset restores them), so close them all; new ones start with the migrated defaults.
-        if (appliedNowCount > 0)
-        {
-            await dataSource.ReloadTypesAsync(ct);
-            dataSource.Clear();
-        }
+        return appliedNowCount;
     }
 }
 

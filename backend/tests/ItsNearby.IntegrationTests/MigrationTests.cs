@@ -43,38 +43,53 @@ public sealed class MigrationTests(PostgresFixture database)
         // BUG-002 (ARC-08.4, API-20.6): the API migrates on start with the data source it then serves from.
         // Its first connection cached the type catalogue before 0001 created citext, so reading
         // taxonomy.categories.slug failed ("DataTypeName '-.-'") until the API restarted.
-        var freshDatabaseName = $"fresh_{Guid.CreateVersion7():N}";
-        await ExecuteOnServerAsync($"CREATE DATABASE {freshDatabaseName}");
-        try
+        await InFreshDatabaseAsync(async connectionString =>
         {
-            object? slug;
-            await using (var freshDataSource = NpgsqlDataSource.Create(ConnectionStringFor(freshDatabaseName)))
-            {
-                await new SqlMigrator(freshDataSource, NullLogger<SqlMigrator>.Instance)
-                    .MigrateAsync(PostgresFixture.MigrationsDirectory);
+            await using var freshDataSource = NpgsqlDataSource.Create(connectionString);
+            await MigrateAsync(freshDataSource);
 
-                await using var connection = await freshDataSource.OpenConnectionAsync();
-                slug = await connection.ExecuteScalarAsync<object>(
-                    "SELECT slug FROM taxonomy.categories ORDER BY slug LIMIT 1");
-            }
+            await using var connection = await freshDataSource.OpenConnectionAsync();
+            var slug = await connection.ExecuteScalarAsync<object>(
+                "SELECT slug FROM taxonomy.categories ORDER BY slug LIMIT 1");
 
             Assert.IsType<string>(slug);
-        }
-        finally
-        {
-            await ExecuteOnServerAsync($"DROP DATABASE IF EXISTS {freshDatabaseName} WITH (FORCE)");
-        }
+        });
     }
 
     [Fact]
     public async Task Sessions_of_the_data_source_that_migrated_run_without_jit_compilation()
     {
         // ST-032, ADR-16: a 43 ms search query took 1.7 s, nearly all of it compiling. The setting is a database
-        // default, so the migrator closes the sessions it opened before it: the app's own pool, which migrated on
-        // start, must not keep one with JIT on.
-        await using var connection = await database.DataSource.OpenConnectionAsync();
+        // default, and a session keeps the defaults it started with. With one connection in the pool, the next
+        // session handed out is the one that applied 0020 unless the migrator closed it.
+        await InFreshDatabaseAsync(async connectionString =>
+        {
+            var onePooledSession = new NpgsqlConnectionStringBuilder(connectionString) { MaxPoolSize = 1 };
+            await using var freshDataSource = NpgsqlDataSource.Create(onePooledSession.ConnectionString);
+            await MigrateAsync(freshDataSource);
 
-        Assert.Equal("off", await connection.ExecuteScalarAsync<string>("SELECT current_setting('jit')"));
+            await using var connection = await freshDataSource.OpenConnectionAsync();
+
+            Assert.Equal("off", await connection.ExecuteScalarAsync<string>("SELECT current_setting('jit')"));
+        });
+    }
+
+    private static Task MigrateAsync(NpgsqlDataSource dataSource) =>
+        new SqlMigrator(dataSource, NullLogger<SqlMigrator>.Instance).MigrateAsync(PostgresFixture.MigrationsDirectory);
+
+    /// <summary>Runs <paramref name="test"/> against a new, empty database, dropped afterwards.</summary>
+    private async Task InFreshDatabaseAsync(Func<string, Task> test)
+    {
+        var freshDatabaseName = $"fresh_{Guid.CreateVersion7():N}";
+        await ExecuteOnServerAsync($"CREATE DATABASE {freshDatabaseName}");
+        try
+        {
+            await test(ConnectionStringFor(freshDatabaseName));
+        }
+        finally
+        {
+            await ExecuteOnServerAsync($"DROP DATABASE IF EXISTS {freshDatabaseName} WITH (FORCE)");
+        }
     }
 
     private async Task ExecuteOnServerAsync(string sql)

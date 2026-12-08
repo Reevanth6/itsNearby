@@ -42,7 +42,7 @@ A run gets a `-dirty` sha when `backend/`, `infra/` or `perf/` has uncommitted c
 | p95 over the NFR target (search 500 ms, suggestions 150 ms, other APIs 300 ms) | **fail** |
 | p95 more than 10 % worse than the median of the last 5 comparable runs | **fail** |
 | Error rate over 1 % (failed requests are fast, so their latency would mislead) | **fail** |
-| `search` only: more than 1 % (`probeFallbackRateFail`) of the measured requests fell back to 10 km after a probe slower than `Search:ProbeTimeoutMs` (07 SR-7). `run.sh` counts them in the API log (before and after the measured run) and passes `--probe-fallbacks`; the record keeps `probeFallbackRate`. The fallback keeps p95 under the target while measuring the wrong search | **fail** |
+| `search` only: more than 1 % (`probeFallbackRateFail`) of the measured requests fell back to 10 km after a probe slower than `Search:ProbeTimeoutMs` (07 SR-7). `run.sh` counts them in the API log (before and after the measured run) and passes `--probe-fallbacks`; the record keeps `probeFallbackRate`. The fallback keeps p95 under the target while measuring the wrong search. `probeFallbackScenarios` (a list, required) names the scenarios whose runs must carry the count: the gate refuses a `search` run without it | **fail** |
 | p95 5–10 % worse, or error rate over 0.5 % | warn |
 | p95 more than 10 % better | improved (note the cause in TRENDS.md) |
 
