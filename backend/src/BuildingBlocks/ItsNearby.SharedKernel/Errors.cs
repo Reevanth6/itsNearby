@@ -6,6 +6,8 @@ public static class ErrorCodes
     public const string ValidationFailed = "validation_failed";
     public const string InvalidCursor = "invalid_cursor";
     public const string Unauthenticated = "unauthenticated";
+    /// <summary>A guest action that needs sign-in: contacts (ADR-12), search beyond 200 results (SRCH-X4).</summary>
+    public const string SignInRequired = "sign_in_required";
     public const string Forbidden = "forbidden";
     public const string StepUpRequired = "step_up_required";
     /// <summary>DEC-006: signed in, but TERMS, PRIVACY or AGE_18_PLUS is missing for the current version.</summary>

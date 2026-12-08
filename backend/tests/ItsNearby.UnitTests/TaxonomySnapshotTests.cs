@@ -16,6 +16,13 @@ public sealed class TaxonomySnapshotTests
     private static readonly Guid Dance = Guid.Parse("00000000-0000-0000-0000-000000000031");
     private static readonly Guid Unclustered = Guid.Parse("00000000-0000-0000-0000-000000000041");
 
+    // Migration 0004's platform defaults (OD-07).
+    private static readonly FreshnessRow[] DefaultFreshness =
+    [
+        new(null, "PRICE", TimeSpan.FromDays(30)), new(null, "STOCK", TimeSpan.FromHours(72)),
+        new(null, "SERVICE_DETAILS", TimeSpan.FromDays(90))
+    ];
+
     private static readonly ProfileRow DefaultProfile = new()
     {
         TypicalLocationType = "STOREFRONT",
@@ -319,7 +326,7 @@ public sealed class TaxonomySnapshotTests
         var snapshot = TaxonomySnapshot.Build(new TaxonomyRows(
             [.. Categories().Select(row => row.Id == Electrician ? row with { IsActive = false } : row)],
             [new AliasRow(TapRepair, "nalli repair", "kn-Latn")], Clusters(), [DefaultProfile], [], localities,
-            synonyms), misspellingThreshold: 0.3);
+            synonyms, DefaultFreshness), misspellingThreshold: 0.3);
 
         var vocabulary = snapshot.SearchVocabulary;
 
@@ -329,6 +336,10 @@ public sealed class TaxonomySnapshotTests
         Assert.Equal(("SERVICE", "Tap repair (plumbing)", (string?)null),
             (tapRepair.Kind, tapRepair.NameEn, tapRepair.NameKn));
         Assert.Equal([new("kn-Latn", "nalli repair")], tapRepair.Aliases);
+        Assert.Equal(Plumbing, tapRepair.ParentId); // ST-032: categories below a chosen one
+        Assert.Null(vocabulary.Categories[0].ParentId);
+        Assert.Equal(new(TimeSpan.FromDays(30), TimeSpan.FromHours(72), TimeSpan.FromDays(90)), tapRepair.Freshness);
+        Assert.Equal(tapRepair.Freshness, vocabulary.DefaultFreshness);
         Assert.Equal(["Whitefield", "Kannalli"], vocabulary.Localities.Select(locality => locality.NameEn));
         var whitefield = vocabulary.Localities[0];
         Assert.Equal(("ವೈಟ್ಫೀಲ್ಡ್", 12.97, 77.75, true, 0, "vaitfild"),
@@ -341,6 +352,35 @@ public sealed class TaxonomySnapshotTests
     }
 
     [Fact]
+    public void A_category_takes_each_freshness_window_from_the_nearest_category_that_sets_it() // 01 §5.4, ST-032
+    {
+        // Home services sets the price window and Plumbing the stock window; Tap repair sets none of its own.
+        var taxonomy = Build(freshness:
+        [
+            .. DefaultFreshness, new(HomeServices, "PRICE", TimeSpan.FromDays(60)),
+            new(HomeServices, "STOCK", TimeSpan.FromDays(9)), new(Plumbing, "STOCK", TimeSpan.FromDays(2))
+        ]);
+
+        var tapRepair = taxonomy.FreshnessOf(taxonomy.Find(TapRepair)!);
+        var doctors = taxonomy.FreshnessOf(taxonomy.Find(Doctors)!);
+
+        Assert.Equal(new(TimeSpan.FromDays(60), TimeSpan.FromDays(2), TimeSpan.FromDays(90)), tapRepair);
+        Assert.Equal(new(TimeSpan.FromDays(30), TimeSpan.FromHours(72), TimeSpan.FromDays(90)), doctors);
+    }
+
+    [Theory]
+    [InlineData("PRICE")]
+    [InlineData("STOCK")]
+    [InlineData("SERVICE_DETAILS")]
+    public void A_taxonomy_without_a_default_freshness_window_is_refused(string field) // ST-032
+    {
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            Build(freshness: [.. DefaultFreshness.Where(policy => policy.Field != field)]));
+
+        Assert.Contains($"default {field} freshness window", error.Message);
+    }
+
+    [Fact]
     public void A_taxonomy_without_a_default_profile_is_refused()
     {
         var error = Assert.Throws<InvalidOperationException>(() => Build(profiles: []));
@@ -350,9 +390,11 @@ public sealed class TaxonomySnapshotTests
 
     private static TaxonomySnapshot Build(IReadOnlyList<CategoryRow>? categories = null,
         IReadOnlyList<AliasRow>? aliases = null, IReadOnlyList<ClusterRow>? clusters = null,
-        IReadOnlyList<ProfileRow>? profiles = null, IReadOnlyList<AttributeRow>? attributes = null) =>
+        IReadOnlyList<ProfileRow>? profiles = null, IReadOnlyList<AttributeRow>? attributes = null,
+        IReadOnlyList<FreshnessRow>? freshness = null) =>
         TaxonomySnapshot.Build(new TaxonomyRows(categories ?? Categories(), aliases ?? [], clusters ?? Clusters(),
-            profiles ?? [DefaultProfile], attributes ?? [], [], []), misspellingThreshold: 0.3);
+            profiles ?? [DefaultProfile], attributes ?? [], [], [], freshness ?? DefaultFreshness),
+            misspellingThreshold: 0.3);
 
     private static List<CategoryRow> Categories() =>
     [

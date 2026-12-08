@@ -28,6 +28,8 @@ public sealed class TaxonomySnapshot
     private readonly Dictionary<Guid, ProfileRow> profilesByCategory;
     private readonly ProfileDefaults defaultProfile;
     private readonly ILookup<Guid, AttributeRow> attributesByCategory;
+    private readonly Dictionary<(Guid CategoryId, string Field), TimeSpan> freshnessWindows;
+    private readonly CategoryFreshness defaultFreshness;
     private readonly double misspellingThreshold;
 
     private TaxonomySnapshot(TaxonomyRows rows, double misspellingThreshold)
@@ -50,8 +52,12 @@ public sealed class TaxonomySnapshot
             ?? throw new InvalidOperationException("The taxonomy has no default behaviour profile (migration 0013)."));
         attributesByCategory = rows.Attributes.OrderBy(attribute => attribute.Key, StringComparer.Ordinal)
             .ToLookup(attribute => attribute.CategoryId);
+        freshnessWindows = rows.FreshnessPolicies.Where(policy => policy.CategoryId.HasValue)
+            .ToDictionary(policy => (policy.CategoryId.GetValueOrDefault(), policy.Field), policy => policy.FreshFor);
+        defaultFreshness = DefaultFreshness(rows.FreshnessPolicies.Where(policy => policy.CategoryId is null));
         Localities = new LocalityIndex(rows.Localities, misspellingThreshold);
-        SearchVocabulary = SearchVocabularyBuilder.Build(visible.Values, aliasesByCategory, rows);
+        SearchVocabulary = SearchVocabularyBuilder.Build(visible.Values, aliasesByCategory, rows, FreshnessOf,
+            defaultFreshness);
     }
 
     /// <summary>Locality search (API-20.7).</summary>
@@ -148,6 +154,24 @@ public sealed class TaxonomySnapshot
     }
 
     /// <summary>
+    /// 01 §5.4 ("admin-configurable per category, inherit from parent"): each field's freshness window comes from the
+    /// category, else its nearest ancestor that sets it, else the platform default.
+    /// </summary>
+    public CategoryFreshness FreshnessOf(CategoryEntry category)
+    {
+        var nearestFirst = AncestorsOf(category).Append(category).Reverse().Select(entry => entry.Id).ToList();
+        TimeSpan Pick(string field, TimeSpan fallback) =>
+            nearestFirst.Select(id =>
+                    freshnessWindows.TryGetValue((id, field), out var window) ? window : (TimeSpan?)null)
+                .FirstOrDefault(window => window.HasValue) ?? fallback;
+
+        return new CategoryFreshness(
+            Pick(FreshnessFields.Price, defaultFreshness.PriceFreshFor),
+            Pick(FreshnessFields.Stock, defaultFreshness.StockFreshFor),
+            Pick(FreshnessFields.ServiceDetails, defaultFreshness.ServiceDetailsFreshFor));
+    }
+
+    /// <summary>
     /// The attributes a category's offers can carry: its own and its ancestors'. A definition with the same key
     /// lower in the tree replaces the one above it (08 §1.6).
     /// </summary>
@@ -199,6 +223,22 @@ public sealed class TaxonomySnapshot
 
     private static InvalidOperationException Incomplete(string field) =>
         new($"The default behaviour profile has no {field} (migration 0013).");
+
+    /// <summary>
+    /// The platform default must set every field's window (migration 0004). Checked once at load, so a missing default
+    /// fails the load instead of every search.
+    /// </summary>
+    private static CategoryFreshness DefaultFreshness(IEnumerable<FreshnessRow> defaults)
+    {
+        var windows = defaults.ToDictionary(policy => policy.Field, policy => policy.FreshFor);
+        TimeSpan Window(string field) => windows.TryGetValue(field, out var window)
+            ? window
+            : throw new InvalidOperationException(
+                $"The taxonomy has no default {field} freshness window (migration 0004).");
+
+        return new CategoryFreshness(Window(FreshnessFields.Price), Window(FreshnessFields.Stock),
+            Window(FreshnessFields.ServiceDetails));
+    }
 
     /// <summary>The platform default with every field set: what a category falls back to.</summary>
     private sealed record ProfileDefaults(

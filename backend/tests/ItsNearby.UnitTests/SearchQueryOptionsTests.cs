@@ -67,7 +67,11 @@ public sealed class SearchQueryOptionsTests
     public void The_api_binds_the_settings_and_serves_one_interpreter()
     {
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["Search:Query:MinConfidence"] = "0.8" })
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Search:Query:MinConfidence"] = "0.8",
+                ["Search:StateSigningKey"] = SearchTestKit.TestStateKey
+            })
             .Build();
         var services = new ServiceCollection().AddLogging()
             .AddSingleton<ISearchVocabularySource, EmptyVocabularySource>();
@@ -93,6 +97,6 @@ public sealed class SearchQueryOptionsTests
     private sealed class EmptyVocabularySource : ISearchVocabularySource
     {
         public Task<SearchVocabulary> GetAsync(CancellationToken ct) =>
-            Task.FromResult(new SearchVocabulary([], [], []));
+            Task.FromResult(new SearchVocabulary([], [], [], TestVocabulary.DefaultFreshness));
     }
 }

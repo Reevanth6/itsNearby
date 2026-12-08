@@ -98,6 +98,12 @@ public sealed record SynonymRow
     public required string Kind { get; init; }
 }
 
+/// <summary>
+/// A freshness window (03 §3.3): for one field of a category's offers, or of every category when
+/// <paramref name="CategoryId"/> is null (the platform default, migration 0004).
+/// </summary>
+public sealed record FreshnessRow(Guid? CategoryId, string Field, TimeSpan FreshFor);
+
 public sealed record TaxonomyRows(
     IReadOnlyList<CategoryRow> Categories,
     IReadOnlyList<AliasRow> Aliases,
@@ -105,4 +111,5 @@ public sealed record TaxonomyRows(
     IReadOnlyList<ProfileRow> Profiles,
     IReadOnlyList<AttributeRow> Attributes,
     IReadOnlyList<LocalityRow> Localities,
-    IReadOnlyList<SynonymRow> Synonyms);
+    IReadOnlyList<SynonymRow> Synonyms,
+    IReadOnlyList<FreshnessRow> FreshnessPolicies);

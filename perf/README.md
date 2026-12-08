@@ -7,16 +7,17 @@ This harness load-tests the API with [k6](https://k6.io/) and keeps a history of
 Requires Docker Desktop (running) and Node 24+. k6 runs from the pinned `grafana/k6:2.4.0` image, so there's nothing to install.
 
 ```bash
-bash perf/run.sh localities categories category-search reverse-geocode  # smoke profile: 5 VUs × 1 min each
+bash perf/run.sh localities categories category-search reverse-geocode search  # smoke: 5 VUs × 1 min each
 bash perf/run.sh localities --profile baseline          # nightly shape: 50 req/s for 10 min
 bash perf/run.sh localities --note "new trigram index"  # the note goes into TRENDS.md
 ```
 
 `run.sh` does the following:
 1. Starts the compose stack with `perf/compose.perf.yml`. That file raises the guest per-IP rate limit, because all load comes from one IP. The limiter stays on, so its cost is still measured.
-2. Runs each scenario in a k6 container on the compose network: first a 15-second warm-up (2 VUs, `warmup` profile, `--summary-mode=disabled`) that records nothing, then the measured run. A warm-up that can't run fails the scenario instead of measuring it cold. Without the warm-up, the first scenario after an image rebuild paid for JIT and the connection pool (ST-023: 13 ms cold, 9–10 ms warm).
-3. Writes a run record to `history/<scenario>/<date>_<sha>.json`.
-4. Gates the run and adds a row to `history/TRENDS.md`.
+2. Loads the synthetic search documents from `data/search-documents.sql` (ST-032) and removes them again when it exits, so the local database is left as it was. No module writes branch or offer documents yet (ST-051, ST-060), so without them `search` would measure an empty read model. They are loaded for every run, whatever the scenarios, so all records of a run count the same dataset.
+3. Runs each scenario in a k6 container on the compose network: first a 15-second warm-up (2 VUs, `warmup` profile, `--summary-mode=disabled`) that records nothing, then the measured run. A warm-up that can't run fails the scenario instead of measuring it cold. Without the warm-up, the first scenario after an image rebuild paid for JIT and the connection pool (ST-023: 13 ms cold, 9–10 ms warm).
+4. Writes a run record to `history/<scenario>/<date>_<sha>.json`.
+5. Gates the run and adds a row to `history/TRENDS.md`.
 
 It exits non-zero when any scenario fails.
 
@@ -51,7 +52,7 @@ Runs are comparable only if all of these match:
 - search engine;
 - dataset size: every table `run.sh` counts (`searchDocuments`, `offers`, `categories`, `localities`) in the same order-of-magnitude band. A table an older record didn't count is taken as empty.
 
-So a seed that changes a table's order of magnitude starts a new series in every scenario. ST-023 did this: the launch catalog took `categories` from 9 to 379.
+So a seed that changes a table's order of magnitude starts a new series in every scenario. ST-023 did this: the launch catalog took `categories` from 9 to 379. ST-032 did it again: the synthetic documents took `searchDocuments` from 0 to 40 000.
 
 The first run in a series has no baseline and is checked against the NFR targets only.
 
@@ -63,11 +64,11 @@ The first run in a series has no baseline and is checked against the NFR targets
 | `categories` | `GET /v1/categories?lang=` (API-20.6): every root category | `en`, `kn` | p95 ≤ 300 ms |
 | `category-search` | `GET /v1/categories?q=` (API-20.6, SCR-MC-12) over the launch catalog (ST-023) | English, Kannada script, transliterated, typos (trigram path) | p95 ≤ 300 ms |
 | `reverse-geocode` | `GET /v1/geocode/reverse?lat&lon` (API-20.8, LOC-01.6) over the gazetteer (ST-021) | Points inside Bengaluru (EN and KN names) and outside it | p95 ≤ 300 ms |
+| `search` | `GET /v1/search?q&lat&lon` (API-20.1, ST-032) over the 40 000 synthetic documents | English, Kannada script, transliterated, typos, location in the query, and a sparse edge origin that expands the radius | p95 ≤ 500 ms |
 
 Each request is tagged with its query kind, so the record has a p95 for each kind (`byQueryKind`).
 
 **Still to come:**
-- `search.js` with the full query mix (ST-032);
 - `suggestions.js` (ST-033);
 - `branch_profile.js` (ST-040);
 - the 5-lakh-offer perf dataset with the `peak` and `soak` profiles (ST-034).
@@ -80,6 +81,7 @@ perf/
 ├─ record.mjs           entry point: k6 summary → history record → gate → TRENDS.md row
 ├─ gate.json            gate thresholds (provisional)
 ├─ compose.perf.yml     perf-only compose override (rate limit)
+├─ data/                synthetic search documents run.sh loads for every run (ST-032)
 ├─ k6/                  scenarios and shared profiles/summary writer
 ├─ lib/                 record, gate and history logic (100 % covered)
 ├─ test/                node:test specs (`npm run test:coverage` in perf/)

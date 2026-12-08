@@ -103,13 +103,15 @@ app.MapOpenApi("/openapi/{documentName}.json").AllowAnonymous();
 // load and healthy instances are taken out of rotation.
 app.MapGet("/health/live", () => Results.Ok(new { status = "live" }))
     .ExcludeFromDescription().AllowAnonymous().DisableRateLimiting();
-app.MapGet("/health/ready", async (NpgsqlDataSource dataSource, ILogger<Program> logger, CancellationToken ct) =>
+app.MapGet("/health/ready", async (NpgsqlDataSource dataSource, IEnumerable<IReadinessCheck> readinessChecks,
+    ILogger<Program> logger, CancellationToken ct) =>
 {
+    int appliedMigrationCount;
     try
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
-        var appliedMigrationCount = await connection.ExecuteScalarAsync<int>("SELECT count(*) FROM platform.schema_migrations");
-        return Results.Ok(new { status = "ready", migrations = appliedMigrationCount });
+        appliedMigrationCount =
+            await connection.ExecuteScalarAsync<int>("SELECT count(*) FROM platform.schema_migrations");
     }
     catch (NpgsqlException exception)
     {
@@ -117,6 +119,12 @@ app.MapGet("/health/ready", async (NpgsqlDataSource dataSource, ILogger<Program>
         logger.LogWarning(exception, "Readiness check failed");
         return Results.Json(new { status = "unavailable" }, statusCode: 503);
     }
+
+    // Nor while a module is still preparing what its requests need (ST-032: the search vocabulary).
+    var preparing = readinessChecks.Where(check => !check.IsReady).Select(check => check.Name).ToList();
+    return preparing.Count == 0
+        ? Results.Ok(new { status = "ready", migrations = appliedMigrationCount })
+        : Results.Json(new { status = "starting", preparing }, statusCode: 503);
 }).ExcludeFromDescription().AllowAnonymous().DisableRateLimiting();
 
 // Development-only OTP inbox (03 §1.7). Never mapped outside Development.

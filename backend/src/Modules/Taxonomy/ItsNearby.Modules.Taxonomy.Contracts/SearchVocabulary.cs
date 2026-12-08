@@ -1,24 +1,45 @@
 namespace ItsNearby.Modules.Taxonomy.Contracts;
 
 /// <summary>
-/// The taxonomy's words for query understanding (01 §3.2 steps 4–6, ST-031): what Search needs to find categories,
-/// localities and synonyms in a query. Taxonomy serves it from its in-memory snapshot (ARC-01.4), so a vocabulary
-/// is replaced, never changed: the same instance comes back until the taxonomy reloads.
+/// The taxonomy as Search needs it: the words to find categories, localities and synonyms in a query (01 §3.2 steps
+/// 4–6, ST-031), and the category tree and freshness windows for retrieval and ranking (ST-032). Taxonomy serves it
+/// from its in-memory snapshot (ARC-01.4), so a vocabulary is replaced, never changed: the same instance comes back
+/// until the taxonomy reloads.
 /// </summary>
 public interface ISearchVocabularySource
 {
     Task<SearchVocabulary> GetAsync(CancellationToken ct);
 }
 
-/// <summary>Visible categories, every gazetteer locality and the active synonyms (03 §3.3).</summary>
+/// <summary>
+/// Visible categories, every gazetteer locality, the active synonyms (03 §3.3) and the platform's default freshness
+/// windows, for a document whose categories aren't visible.
+/// </summary>
 public sealed record SearchVocabulary(
     IReadOnlyList<VocabularyCategory> Categories,
     IReadOnlyList<VocabularyLocality> Localities,
-    IReadOnlyList<VocabularySynonym> Synonyms);
+    IReadOnlyList<VocabularySynonym> Synonyms,
+    CategoryFreshness DefaultFreshness);
 
-/// <summary>A visible category, its kind (PRODUCT, SERVICE or MIXED), its names and its aliases.</summary>
+/// <summary>
+/// A visible category, its kind (PRODUCT, SERVICE or MIXED), its names and aliases, its parent (null for a root;
+/// a visible category's parent is visible too) and how long its offers' facts stay fresh.
+/// </summary>
 public sealed record VocabularyCategory(
-    Guid Id, string Kind, string NameEn, string? NameKn, IReadOnlyList<VocabularyAlias> Aliases);
+    Guid Id,
+    string Kind,
+    string NameEn,
+    string? NameKn,
+    IReadOnlyList<VocabularyAlias> Aliases,
+    Guid? ParentId,
+    CategoryFreshness Freshness);
+
+/// <summary>
+/// How long a category's offer facts stay fresh (01 §5.4, CAT-06, 07 SD-6): each field's window comes from the
+/// category, else its nearest ancestor that sets it, else the platform default (03 §3.3
+/// <c>taxonomy.freshness_policies</c>). A fact is AGING up to twice its window and STALE after that.
+/// </summary>
+public sealed record CategoryFreshness(TimeSpan PriceFreshFor, TimeSpan StockFreshFor, TimeSpan ServiceDetailsFreshFor);
 
 /// <summary>An alias with its locale: en, kn, kn-Latn (Kannada in Latin letters) or mixed (03 §3.3).</summary>
 public sealed record VocabularyAlias(string Locale, string Text);
@@ -49,6 +70,14 @@ public static class CategoryKinds
     public const string Product = "PRODUCT";
     public const string Service = "SERVICE";
     public const string Mixed = "MIXED";
+}
+
+/// <summary>The <c>freshness_policies.field</c> values (03 §3.3).</summary>
+public static class FreshnessFields
+{
+    public const string Price = "PRICE";
+    public const string Stock = "STOCK";
+    public const string ServiceDetails = "SERVICE_DETAILS";
 }
 
 /// <summary>The <c>search_synonyms.kind</c> values (03 §3.3, migration 0006).</summary>

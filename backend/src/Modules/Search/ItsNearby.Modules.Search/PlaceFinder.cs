@@ -22,6 +22,9 @@ internal static class PlaceFinder
         "alli", "hatra", "hattira", "hatira", "hathira", "ಹತ್ತಿರ", "ಹತ್ರ", "ಅಲ್ಲಿ", "ಬಳಿ"
     };
 
+    /// <summary>A word that marks a place ("near", "in", "alli", "ಹತ್ತಿರ"); ST-032 drops an offered place's.</summary>
+    public static bool IsMarker(string word) => MarkersBefore.Contains(word) || MarkersAfter.Contains(word);
+
     /// <summary>Kannada's "in" written onto the name ("ಕೋರಮಂಗಲದಲ್ಲಿ" is in Koramangala).</summary>
     private static readonly string[] KannadaLocativeSuffixes = ["ನಲ್ಲಿ", "ದಲ್ಲಿ", "ಯಲ್ಲಿ", "ವಲ್ಲಿ"];
 

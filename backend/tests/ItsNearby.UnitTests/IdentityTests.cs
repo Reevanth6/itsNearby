@@ -1,4 +1,5 @@
 using System.Text;
+using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Identity;
 using ItsNearby.Modules.Identity.Contracts;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -324,7 +325,9 @@ public sealed class IdentityTests
     {
         var options = new PrivacyOptions
         {
-            TermsVersion = termsVersion, PrivacyVersion = privacyVersion, RequestDueDays = dueDays
+            TermsVersion = termsVersion,
+            PrivacyVersion = privacyVersion,
+            RequestDueDays = dueDays
         };
 
         var error = Assert.Throws<InvalidOperationException>(options.EnsureValid);

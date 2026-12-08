@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Runs k6 scenarios against the local compose stack and records each run in perf/history (ST-003).
 # Usage: perf/run.sh <scenario>... [--profile smoke|baseline] [--note "text"]
-#   scenarios: localities, categories, category-search, reverse-geocode (search, suggestions, branch_profile
-#   arrive with ST-032/033/040)
+#   scenarios: localities, categories, category-search, reverse-geocode, search (suggestions and
+#   branch_profile arrive with ST-033/040)
 # Env: PERF_ENVIRONMENT (default "local"; CI sets "ci-github") names the machine profile, since only
 #      runs on the same environment are compared.
 set -euo pipefail
@@ -47,6 +47,18 @@ wait_for_ready_api() {
   done
 }
 
+psql_in_stack() {
+  "${compose[@]}" exec -T postgres psql -U itsnearby -d itsnearby -v ON_ERROR_STOP=1 -q "$@"
+}
+
+# ST-032: no module writes branch or offer documents yet, so the search scenario would measure an empty read
+# model. Every run loads the synthetic documents (perf/data/search-documents.sql) before counting the dataset, so
+# all scenarios of a run see the same data, and removes them on exit to leave the local database as it was.
+synthetic_document_ids="id BETWEEN '00000000-0000-7000-9000-000000000000' AND '00000000-0000-7000-9000-ffffffffffff'"
+remove_synthetic_documents() {
+  psql_in_stack -c "DELETE FROM search.search_documents WHERE $synthetic_document_ids" >/dev/null || true
+}
+
 count_rows() {
   local table="$1" table_exists
   table_exists="$("${compose[@]}" exec -T postgres psql -U itsnearby -d itsnearby -tAc "SELECT to_regclass('$table') IS NOT NULL")"
@@ -72,6 +84,9 @@ fi
 echo "Starting the stack with perf settings (perf/compose.perf.yml)..."
 "${compose[@]}" up -d --build --quiet-pull
 wait_for_ready_api
+echo "Loading the synthetic search documents (perf/data/search-documents.sql)..."
+trap remove_synthetic_documents EXIT
+psql_in_stack < "$repo_root/perf/data/search-documents.sql"
 dataset="$(dataset_json)"
 mkdir -p "$repo_root/perf/out"
 # The k6 image runs as a non-root user (uid 12345); on Linux it can't write to a runner-owned 755 directory.

@@ -1,0 +1,232 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Search;
+using Microsoft.Extensions.DependencyInjection;
+using static ItsNearby.IntegrationTests.JsonResponses;
+
+namespace ItsNearby.IntegrationTests;
+
+/// <summary>
+/// ST-032 filters and sorts (01 §3.5, API-20.1) in the search SQL, and the sampled interpretation log with its
+/// retention (03 §3.13) and the API's readiness (ARC-09.3).
+/// </summary>
+[Collection(PostgresCollection.Name)]
+public sealed class SearchFilterTests(PostgresFixture database) : SearchApiTestBase(database)
+{
+    private static readonly DateTimeOffset Now = DateTimeOffset.UtcNow;
+
+    private readonly SearchDocumentFacts cheapInStock = OfferAt(3) with
+    {
+        PriceType = "FIXED",
+        PriceAmount = 500,
+        PriceConfirmedAt = Now.AddDays(-1),
+        StockStatus = "IN_STOCK",
+        StockConfirmedAt = Now.AddHours(-5),
+        IsVerifiedProvider = true,
+        RatingAvg = 4.5m,
+        ReviewCount = 8
+    };
+
+    private readonly SearchDocumentFacts dearOutOfStock = OfferAt(1) with
+    {
+        PriceType = "FIXED",
+        PriceAmount = 2000,
+        StockStatus = "OUT_OF_STOCK",
+        StockConfirmedAt = Now.AddHours(-1),
+        RatingAvg = 3.9m,
+        ReviewCount = 2
+    };
+
+    private readonly SearchDocumentFacts quoted = OfferAt(2) with { PriceType = "QUOTE" };
+
+    /// <summary>In stock, but confirmed 4 days ago: past the 72 h window of fans.</summary>
+    private readonly SearchDocumentFacts staleInStock = OfferAt(4) with
+    {
+        PriceType = "STARTING_AT",
+        PriceAmount = 800,
+        StockStatus = "IN_STOCK",
+        StockConfirmedAt = Now.AddDays(-4)
+    };
+
+    [Theory]
+    [InlineData("&priceType=QUOTE", "quoted")]
+    [InlineData("&priceType=FIXED,STARTING_AT&minPrice=600", "dearOutOfStock,staleInStock")]
+    [InlineData("&minPrice=600&maxPrice=1000", "staleInStock")]
+    [InlineData("&maxPrice=1000", "cheapInStock,staleInStock")]
+    [InlineData("&inStockOnly=true", "cheapInStock")]
+    [InlineData("&verifiedOnly=true", "cheapInStock")]
+    [InlineData("&minRating=4", "cheapInStock")]
+    [InlineData("&resultKinds=PROVIDER", "")]
+    public async Task Filters_keep_only_what_matches_them(string filters, string expectedNames)
+    {
+        await SeedFourOffersAsync();
+        await using var api = Api();
+
+        var response = await SearchAsync(api.CreateClient(), Near("ceiling fan", filters));
+
+        Assert.Equal(IdsNamed(expectedNames).Order(), IdsOf(response).Order());
+    }
+
+    [Theory]
+    [InlineData("DISTANCE", "dearOutOfStock,quoted,cheapInStock,staleInStock")]
+    [InlineData("PRICE_LOW", "cheapInStock,staleInStock,dearOutOfStock,quoted")]
+    public async Task Sorts_order_the_offers(string sort, string expectedNames)
+    {
+        await SeedFourOffersAsync();
+        await using var api = Api();
+
+        var response = await SearchAsync(api.CreateClient(), Near("ceiling fan", $"&sort={sort}"));
+
+        Assert.Equal(IdsNamed(expectedNames), IdsOf(response));
+    }
+
+    [Fact]
+    public async Task The_in_stock_filter_uses_the_strictest_window_of_the_document_categories()
+    {
+        // 01 §5.4: groceries' stock is fresh for 2 days, not the default 72 hours.
+        var rice = OfferAt(1, "India Gate basmati rice", Kirana) with
+        {
+            StockStatus = "IN_STOCK",
+            StockConfirmedAt = Now.AddHours(-60)
+        };
+        await SeedAsync([rice]);
+        await using var api = Api();
+        var client = api.CreateClient();
+
+        var unfiltered = await SearchAsync(client, Near("basmati rice"));
+        var inStock = await SearchAsync(client, Near("basmati rice", "&inStockOnly=true"));
+
+        Assert.Equal([rice.Id], IdsOf(unfiltered));
+        Assert.Equal("AGING", ResultsOf(unfiltered)[0].GetProperty("stock").GetProperty("freshness").GetString());
+        Assert.Empty(ResultsOf(inStock));
+    }
+
+    [Fact]
+    public async Task A_sampled_search_keeps_what_it_understood_without_who_asked_and_goes_after_30_days()
+    {
+        // 03 §3.13: no user, session or origin; 30 days, purged by the worker's hourly job (ARC-04.8).
+        await SeedAsync([OfferAt(1), OfferAt(2)]);
+        await ExecuteAsync("DELETE FROM search.query_interpretations");
+        await using var api = Api(("Search:InterpretationSampleRate", "1"));
+
+        await SearchAsync(api.CreateClient(), Near("ceiling fan near me"));
+
+        var sample = (await QueryAsync<(Guid Id, string RawQuery, string Interpreted, string ResultCounts)>(
+            "SELECT id, raw_query, interpreted::text, result_counts::text FROM search.query_interpretations"))
+            .Single();
+        Assert.Equal("ceiling fan near me", sample.RawQuery);
+        using var interpreted = JsonDocument.Parse(sample.Interpreted);
+        Assert.Equal("PRODUCT", interpreted.RootElement.GetProperty("intent").GetString());
+        Assert.Equal(Guid.Parse(Fans),
+            interpreted.RootElement.GetProperty("categories")[0].GetProperty("id").GetGuid());
+        using var counts = JsonDocument.Parse(sample.ResultCounts);
+        Assert.Equal((2, 2), (counts.RootElement.GetProperty("total").GetInt32(),
+            counts.RootElement.GetProperty("exactOffer").GetInt32()));
+        var columns = await QueryAsync<string>("""
+            SELECT column_name FROM information_schema.columns
+            WHERE table_schema = 'search' AND table_name = 'query_interpretations'
+            """);
+        string[] personalWords = ["user", "session", "device", "lat", "lon", "origin"];
+        Assert.DoesNotContain(columns,
+            column => personalWords.Any(word => column.Contains(word, StringComparison.Ordinal)));
+
+        await ExecuteAsync("UPDATE search.query_interpretations SET created_at = now() - interval '31 days'");
+        var recent = Guid.CreateVersion7();
+        await ExecuteAsync("""
+            INSERT INTO search.query_interpretations (id, raw_query, normalized, interpreted)
+            VALUES (@recent, 'fan', 'fan', '{}')
+            """, new { recent });
+        await RunRetentionCleanupAsync();
+
+        Assert.Equal([recent], await QueryAsync<Guid>("SELECT id FROM search.query_interpretations"));
+    }
+
+    [Fact]
+    public async Task A_sample_keeps_every_component_understood_with_its_exact_confidence()
+    {
+        // SRCH-03.3: applied and offered places and categories and the brand, unrounded, for tuning (ST-034).
+        await ExecuteAsync("DELETE FROM search.query_interpretations");
+        await using var api = Api(("Search:InterpretationSampleRate", "1"));
+        var log = api.Services.GetRequiredService<QueryInterpretationLog>();
+        var whitefield = new InterpretedLocation(Guid.Parse(WhitefieldId), "Whitefield", null, 12.97, 77.75,
+            "whitefield", 0.9234);
+        var interpretation = new QueryInterpretation
+        {
+            Raw = "crompton fan in whitefield",
+            Normalized = "crompton fan",
+            DetectedLocale = "en",
+            Keywords = [new QueryKeyword("crompton", []), new QueryKeyword("fan", [])],
+            Categories = [new InterpretedCategory(Guid.Parse(Fans), "PRODUCT", "fan", 0.9555)],
+            CategorySuggestion = new InterpretedCategory(Guid.Parse(Kirana), "PRODUCT", "fan", 0.4123),
+            Location = whitefield,
+            LocationSuggestion = whitefield with { LocalityId = Guid.Parse(KoramangalaId), Confidence = 0.6123 },
+            Brand = new InterpretedBrand("Crompton", "crompton", 0.8512),
+            Intent = QueryIntent.Product,
+            IntentConfidence = 0.8
+        };
+
+        await log.MaybeRecordAsync(interpretation, [], radiusKm: 5, CancellationToken.None);
+
+        var stored = (await QueryAsync<string>("SELECT interpreted::text FROM search.query_interpretations")).Single();
+        using var interpreted = JsonDocument.Parse(stored);
+        var root = interpreted.RootElement;
+        Assert.Equal(0.4123, root.GetProperty("categorySuggestion").GetProperty("confidence").GetDouble());
+        Assert.Equal(Guid.Parse(WhitefieldId), root.GetProperty("location").GetProperty("localityId").GetGuid());
+        Assert.Equal(0.9234, root.GetProperty("location").GetProperty("confidence").GetDouble());
+        Assert.Equal(Guid.Parse(KoramangalaId),
+            root.GetProperty("locationSuggestion").GetProperty("localityId").GetGuid());
+        Assert.Equal(("Crompton", 0.8512), (root.GetProperty("brand").GetProperty("name").GetString(),
+            root.GetProperty("brand").GetProperty("confidence").GetDouble()));
+    }
+
+    [Fact]
+    public async Task The_api_reports_ready_once_the_search_vocabulary_is_prepared()
+    {
+        // ARC-09.3: the load balancer routes searches here only once they don't wait for the vocabulary.
+        await using var api = Api();
+        var client = api.CreateClient();
+
+        var response = await ReadyResponseAsync(client);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("ready", (await JsonOfAsync(response)).GetProperty("status").GetString());
+    }
+
+    /// <summary>Polls readiness the way a load balancer does, until ready or 30 seconds have passed.</summary>
+    internal static async Task<HttpResponseMessage> ReadyResponseAsync(HttpClient client)
+    {
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(30);
+        while (true)
+        {
+            var response = await client.GetAsync("/health/ready");
+            if (response.StatusCode == HttpStatusCode.OK || DateTimeOffset.UtcNow > deadline) return response;
+            using var starting = response;
+            Assert.Equal("starting", (await starting.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("status")
+                .GetString());
+            await Task.Delay(100);
+        }
+    }
+
+    private async Task RunRetentionCleanupAsync()
+    {
+        var cleanup = new SearchRetentionCleanup(new TestClock(), new SearchRetentionOptions());
+        await using var connection = await Database.DataSource.OpenConnectionAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        await cleanup.HandleAsync(new JobExecution(Guid.CreateVersion7(), cleanup.JobType, "{}", 1, null, connection,
+            transaction), CancellationToken.None);
+        await transaction.CommitAsync();
+    }
+
+    private Task SeedFourOffersAsync() => SeedAsync([cheapInStock, dearOutOfStock, quoted, staleInStock]);
+
+    private List<Guid> IdsNamed(string names) => names.Split(',', StringSplitOptions.RemoveEmptyEntries)
+        .Select(name => name switch
+        {
+            "cheapInStock" => cheapInStock.Id,
+            "dearOutOfStock" => dearOutOfStock.Id,
+            "quoted" => quoted.Id,
+            _ => staleInStock.Id
+        }).ToList();
+}

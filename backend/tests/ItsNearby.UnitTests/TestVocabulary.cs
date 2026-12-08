@@ -33,7 +33,11 @@ internal static class TestVocabulary
     public static readonly Guid Krishnarajapuram = Guid.Parse("00000000-0000-0000-0000-0000000000b1");
     public static readonly Guid KrPuramColony = Guid.Parse("00000000-0000-0000-0000-0000000000b2");
 
-    public static SearchVocabulary Source { get; } = new(Categories(), Localities(), Synonyms());
+    /// <summary>Migration 0004's defaults (OD-07): price 30 days, stock 72 hours, service details 90 days.</summary>
+    public static readonly CategoryFreshness DefaultFreshness =
+        new(TimeSpan.FromDays(30), TimeSpan.FromHours(72), TimeSpan.FromDays(90));
+
+    public static SearchVocabulary Source { get; } = new(Categories(), Localities(), Synonyms(), DefaultFreshness);
 
     public static QueryVocabulary Prepared { get; } = new(Source);
 
@@ -49,12 +53,14 @@ internal static class TestVocabulary
         [
             new("kn", "ನಲ್ಲಿ ರಿಪೇರಿ"), new("kn-Latn", "nalli repair"), new("en", "tap repair"),
             new("en", "plumber")
-        ]),
-        new(Fans, CategoryKinds.Product, "Fans", $"ಫ್ಯಾನ್{ZeroWidthNonJoiner}ಗಳು", [new("en", "ceiling fan")]),
-        new(AcRepair, CategoryKinds.Service, "AC repair", "ಎಸಿ ದುರಸ್ತಿ", []),
-        new(Toothbrushes, CategoryKinds.Product, "Toothbrushes", null, []),
-        new(Sarees, CategoryKinds.Product, "Sarees", "ಸೀರೆಗಳು", [new("en", "chickpet sarees"), new("en", "chickpet")]),
-        new(Pharmacy, CategoryKinds.Mixed, "Pharmacy", "ಔಷಧಾಲಯ", [new("en", "medical shop")])
+        ], null, DefaultFreshness),
+        new(Fans, CategoryKinds.Product, "Fans", $"ಫ್ಯಾನ್{ZeroWidthNonJoiner}ಗಳು", [new("en", "ceiling fan")], null,
+            DefaultFreshness),
+        new(AcRepair, CategoryKinds.Service, "AC repair", "ಎಸಿ ದುರಸ್ತಿ", [], null, DefaultFreshness),
+        new(Toothbrushes, CategoryKinds.Product, "Toothbrushes", null, [], null, DefaultFreshness),
+        new(Sarees, CategoryKinds.Product, "Sarees", "ಸೀರೆಗಳು", [new("en", "chickpet sarees"), new("en", "chickpet")],
+            null, DefaultFreshness),
+        new(Pharmacy, CategoryKinds.Mixed, "Pharmacy", "ಔಷಧಾಲಯ", [new("en", "medical shop")], null, DefaultFreshness)
     ];
 
     private static List<VocabularyLocality> Localities() =>

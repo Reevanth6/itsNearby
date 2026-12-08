@@ -10,8 +10,9 @@ public sealed record LocalityTerm(VocabularyLocality Locality, string Locale);
 
 /// <summary>
 /// Taxonomy's search vocabulary prepared for query understanding (ST-031): every term normalised as queries are
-/// (<see cref="QueryText.Normalize"/>) and indexed for matching. Built once per taxonomy snapshot and immutable, so
-/// queries share it without locks.
+/// (<see cref="QueryText.Normalize"/>) and indexed for matching; and for retrieval (ST-032), categories and localities
+/// by id and each category with the categories below it. Built once per taxonomy snapshot and immutable, so queries
+/// share it without locks.
 /// </summary>
 public sealed class QueryVocabulary
 {
@@ -29,6 +30,9 @@ public sealed class QueryVocabulary
         Localities = new TermIndex<LocalityTerm>(source.Localities.SelectMany(TermsOf));
         Fillers = SynonymIndex(source.Synonyms.Where(synonym => synonym.Kind == SynonymKinds.Filler));
         Expansions = SynonymIndex(source.Synonyms.Where(synonym => synonym.Kind != SynonymKinds.Filler));
+        CategoriesById = source.Categories.ToDictionary(category => category.Id);
+        LocalitiesById = source.Localities.ToDictionary(locality => locality.Id);
+        categoryTrees = CategoryTreesOf(source.Categories);
     }
 
     /// <summary>The vocabulary this was built from: a new one means the taxonomy reloaded.</summary>
@@ -43,6 +47,30 @@ public sealed class QueryVocabulary
 
     /// <summary>Joined/split forms, synonyms, transliterations, spellings, brands and units (steps 5b and 6).</summary>
     public TermIndex<VocabularySynonym> Expansions { get; }
+
+    /// <summary>The visible categories by id.</summary>
+    public IReadOnlyDictionary<Guid, VocabularyCategory> CategoriesById { get; }
+
+    /// <summary>The gazetteer localities by id.</summary>
+    public IReadOnlyDictionary<Guid, VocabularyLocality> LocalitiesById { get; }
+
+    private readonly Dictionary<Guid, Guid[]> categoryTrees;
+
+    /// <summary>
+    /// A category and every visible category below it, the category first: searching for "Plumbing" finds what is filed
+    /// under "Tap repair" too. An unknown id is a tree of its own.
+    /// </summary>
+    public IReadOnlyList<Guid> CategoryTreeOf(Guid categoryId) =>
+        categoryTrees.TryGetValue(categoryId, out var tree) ? tree : [categoryId];
+
+    /// <summary>Each category's tree, built once from the parents (a visible category's parent is visible).</summary>
+    private static Dictionary<Guid, Guid[]> CategoryTreesOf(IReadOnlyList<VocabularyCategory> categories)
+    {
+        var childrenByParent = categories.Where(category => category.ParentId.HasValue)
+            .ToLookup(category => category.ParentId.GetValueOrDefault(), category => category.Id);
+        IEnumerable<Guid> TreeOf(Guid id) => childrenByParent[id].SelectMany(TreeOf).Prepend(id);
+        return categories.ToDictionary(category => category.Id, category => TreeOf(category.Id).ToArray());
+    }
 
     private static IEnumerable<(string, CategoryTerm)> TermsOf(VocabularyCategory category)
     {

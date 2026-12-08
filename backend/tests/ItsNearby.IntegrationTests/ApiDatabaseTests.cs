@@ -19,10 +19,10 @@ public sealed class ApiDatabaseTests(PostgresFixture database)
     [Fact]
     public async Task Readiness_reports_ready_with_the_applied_migration_count()
     {
-        // ARC-09.3
+        // ARC-09.3. Ready once the search vocabulary is prepared too (ST-032), a moment after startup.
         await using var factory = CreateFactory();
 
-        var response = await factory.CreateClient().GetAsync("/health/ready");
+        var response = await SearchFilterTests.ReadyResponseAsync(factory.CreateClient());
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await ReadJsonAsync(response);

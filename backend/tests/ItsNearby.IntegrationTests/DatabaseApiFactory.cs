@@ -25,6 +25,7 @@ internal sealed class DatabaseApiFactory(
     // Test-only secrets (ARC-08.2: real values come from the secret store, never from the repo).
     public const string TestOtpPepper = "integration-test-otp-pepper-not-a-secret-0123456789";
     public const string TestSigningKey = "integration-test-jwt-signing-key-not-a-secret-0123456789";
+    public const string TestSearchStateKey = "integration-test-search-state-key-not-a-secret-01234567";
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -33,6 +34,7 @@ internal sealed class DatabaseApiFactory(
         builder.UseSetting("Database:MigrateOnStartup", "false");
         builder.UseSetting("Security:OtpPepper", TestOtpPepper);
         builder.UseSetting("Identity:Sessions:SigningKey", TestSigningKey);
+        builder.UseSetting("Search:StateSigningKey", TestSearchStateKey);
         foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
             builder.UseSetting(key, value);
 

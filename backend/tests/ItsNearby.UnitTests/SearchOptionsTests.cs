@@ -1,0 +1,197 @@
+using ItsNearby.Modules.Search;
+using static ItsNearby.UnitTests.SearchTestKit;
+
+namespace ItsNearby.UnitTests;
+
+/// <summary>
+/// The search's settings (ST-032; "Search" in appsettings): provisional build defaults (07 §4, 01 §3.4–§3.7) that
+/// stop the API at startup when they are unusable.
+/// </summary>
+public sealed class SearchOptionsTests
+{
+    private const string TierRule =
+        "Search:CoverageSpecificity:Tiers must have positive areas and bonuses from 0 to 1 minus BaseServiceAreaGeo.";
+
+    [Fact]
+    public void The_build_defaults_follow_07_and_are_valid()
+    {
+        var options = Options();
+
+        options.EnsureValid();
+
+        Assert.Equal([5, 10, 20, 50], options.Expansion.Ladder);
+        Assert.Equal([1, 2, 5, 10, 20, 50], options.Expansion.ManualRadii);
+        Assert.Equal((10, 3, 0.5, 10), (options.Expansion.MinCount, options.Expansion.MinExact,
+            options.Expansion.MinRelevance, options.Expansion.ProbeFallbackKm));
+        Assert.Equal((20, 50, 200, 1000), (options.Paging.DefaultLimit, options.Paging.MaxLimit,
+            options.Paging.GuestMaxResults, options.Paging.SignedInMaxResults));
+        Assert.Equal((1000, 200, 0.05), (options.RankCandidateLimit, options.ProbeTimeoutMs,
+            options.InterpretationSampleRate));
+    }
+
+    [Fact]
+    public void Configured_ladders_replace_the_defaults()
+    {
+        var options = Options(change => change.Expansion = new SearchExpansion
+        {
+            RadiiKm = [3, 8],
+            ManualRadiiKm = [8]
+        });
+
+        options.EnsureValid();
+
+        Assert.Equal([3, 8], options.Expansion.Ladder);
+        Assert.Equal([8], options.Expansion.ManualRadii);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("too-short")]
+    [InlineData("change-me-to-at-least-32-random-bytes")]
+    public void A_weak_state_signing_key_stops_startup(string key)
+    {
+        // ARC-08.2: cursors and search states are signed (07 SR-5); a guessable key would let clients forge them.
+        var options = Options(change => change.StateSigningKey = key);
+
+        var error = Assert.Throws<InvalidOperationException>(options.EnsureValid);
+
+        Assert.StartsWith("Search:StateSigningKey", error.Message);
+    }
+
+    public static TheoryData<Action<SearchOptions>, string> UnusableSettings => new()
+    {
+        { options => options.RankCandidateLimit = 0, "Search:RankCandidateLimit must be greater than 0." },
+        { options => options.ProbeTimeoutMs = 0, "Search:ProbeTimeoutMs must be greater than 0." },
+        { options => options.MaxQueryLength = 0, "Search:MaxQueryLength must be greater than 0." },
+        { options => options.WarmupRetrySeconds = 0, "Search:WarmupRetrySeconds must be greater than 0." },
+        { options => options.InterpretationSampleRate = 1.1, "Search:InterpretationSampleRate must be from 0 to 1." },
+        { options => options.InterpretationSampleRate = -0.1, "Search:InterpretationSampleRate must be from 0 to 1." },
+        { options => options.Weights.Match = 1.2, "Search:Weights:Match must be from 0 to 1." },
+        { options => options.Weights.Quality = -0.1, "Search:Weights:Quality must be from 0 to 1." },
+        { options => options.Weights.Geo = 0.3, "Search:Weights must add up to 1." },
+        {
+            options => options.Expansion.RadiiKm = [10, 5],
+            "Search:Expansion:RadiiKm must be positive and in ascending order."
+        },
+        {
+            options => options.Expansion.RadiiKm = [0, 5],
+            "Search:Expansion:RadiiKm must be positive and in ascending order."
+        },
+        {
+            options => options.Expansion.ManualRadiiKm = [5, 5],
+            "Search:Expansion:ManualRadiiKm must be positive and in ascending order."
+        },
+        {
+            options => options.Expansion.MinCount = 0,
+            "Search:Expansion MinCount and MinExact must be greater than 0."
+        },
+        {
+            options => options.Expansion.MinExact = 0,
+            "Search:Expansion MinCount and MinExact must be greater than 0."
+        },
+        { options => options.Expansion.MinRelevance = 2, "Search:Expansion:MinRelevance must be from 0 to 1." },
+        {
+            options => options.Expansion.ProbeFallbackKm = 0,
+            "Search:Expansion:ProbeFallbackKm must be greater than 0."
+        },
+        {
+            options => options.CoverageSpecificity.BaseServiceAreaGeo = 1.5,
+            "Search:CoverageSpecificity:BaseServiceAreaGeo must be from 0 to 1."
+        },
+        {
+            options => options.CoverageSpecificity.Tiers = [new CoverageTier { MaxAreaKm2 = 0, Bonus = 0.1 }],
+            TierRule
+        },
+        {
+            options => options.CoverageSpecificity.Tiers = [new CoverageTier { MaxAreaKm2 = 10, Bonus = 0.3 }],
+            TierRule
+        },
+        {
+            options => options.CoverageSpecificity.Tiers = [new CoverageTier { MaxAreaKm2 = 10, Bonus = -0.1 }],
+            TierRule
+        },
+        {
+            options => options.CoverageSpecificity.Tiers =
+            [
+                new CoverageTier { MaxAreaKm2 = 200, Bonus = 0.05 }, new CoverageTier { MaxAreaKm2 = 50, Bonus = 0.1 }
+            ],
+            "Search:CoverageSpecificity:Tiers must be in ascending order of MaxAreaKm2."
+        },
+        { options => options.Match.Title = 1.1, "Search:Match:Title must be from 0 to 1." },
+        { options => options.Match.Browse = -1, "Search:Match:Browse must be from 0 to 1." },
+        { options => options.Signals.VerifiedTrust = 2, "Search:Signals:VerifiedTrust must be from 0 to 1." },
+        { options => options.Signals.RatingShare = -0.5, "Search:Signals:RatingShare must be from 0 to 1." },
+        { options => options.Signals.RatingPriorMean = 6, "Search:Signals:RatingPriorMean must be from 0 to 5." },
+        { options => options.Signals.RatingPriorMean = -1, "Search:Signals:RatingPriorMean must be from 0 to 5." },
+        { options => options.Signals.RatingPriorCount = -1, "Search:Signals:RatingPriorCount must not be negative." },
+        { options => options.Paging.DefaultLimit = 0, "Search:Paging DefaultLimit must be from 1 to MaxLimit." },
+        { options => options.Paging.DefaultLimit = 60, "Search:Paging DefaultLimit must be from 1 to MaxLimit." },
+        {
+            options => options.Paging.GuestMaxResults = 0,
+            "Search:Paging GuestMaxResults must be from 1 to SignedInMaxResults."
+        },
+        {
+            options => options.Paging.GuestMaxResults = 1001,
+            "Search:Paging GuestMaxResults must be from 1 to SignedInMaxResults."
+        },
+        {
+            options => options.RankCandidateLimit = 500,
+            "Search:Paging SignedInMaxResults must be at most RankCandidateLimit (07 §4.2)."
+        },
+        {
+            options => options.Paging.StateLifetimeMinutes = 0,
+            "Search:Paging:StateLifetimeMinutes must be greater than 0."
+        }
+    };
+
+    [Theory]
+    [MemberData(nameof(UnusableSettings))]
+    public void An_unusable_setting_stops_startup_naming_it(Action<SearchOptions> change, string expectedMessage)
+    {
+        var options = Options(change);
+
+        var error = Assert.Throws<InvalidOperationException>(options.EnsureValid);
+
+        Assert.Equal(expectedMessage, error.Message);
+    }
+
+    [Theory]
+    [InlineData(30.0, 0.9)]   // ≤ 50 km²: +0.10
+    [InlineData(50.0, 0.9)]
+    [InlineData(120.0, 0.85)] // ≤ 200 km²: +0.05
+    [InlineData(800.0, 0.8)]  // city-wide: no bonus
+    [InlineData(null, 0.8)]   // area unknown: no bonus
+    public void A_covering_service_area_scores_more_geo_the_smaller_its_coverage(double? areaKm2, double expectedGeo)
+    {
+        // 07 SQ-9: a local pro covering the origin ranks above a city-wide one, on coverage size alone (D010).
+        var coverage = new CoverageSpecificity();
+
+        Assert.Equal(expectedGeo, coverage.GeoOf(areaKm2), 6);
+    }
+
+    [Fact]
+    public void Configured_coverage_tiers_replace_the_defaults()
+    {
+        var coverage = new CoverageSpecificity
+        {
+            BaseServiceAreaGeo = 0.7,
+            Tiers = [new CoverageTier { MaxAreaKm2 = 20, Bonus = 0.2 }]
+        };
+
+        Assert.Equal(0.9, coverage.GeoOf(20), 6);
+        Assert.Equal(0.7, coverage.GeoOf(30), 6);
+    }
+
+    [Fact]
+    public void Search_retention_defaults_to_30_days_and_must_be_positive()
+    {
+        // 03 §3.13: query interpretation samples are kept 30 days.
+        new SearchRetentionOptions().EnsureValid();
+        Assert.Equal(30, new SearchRetentionOptions().QueryInterpretationDays);
+
+        var error = Assert.Throws<InvalidOperationException>(
+            new SearchRetentionOptions { QueryInterpretationDays = 0 }.EnsureValid);
+
+        Assert.Equal("Search:Retention:QueryInterpretationDays must be greater than 0.", error.Message);
+    }
+}
