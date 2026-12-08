@@ -65,18 +65,24 @@ remove_synthetic_documents() {
 # the gate.
 # - ST-032: a probe slower than Search:ProbeTimeoutMs makes the search fall back to 10 km (07 SR-7; SearchService's
 #   "Search probe passed" warning; probeFallbackRateFail).
-# - ST-033: best-effort work cut off by its timeout: recents left out of suggestions (SearchSuggestions), a search not
-#   kept in the history (SearchHistoryRecorder) or not counted as a zero-result search (ZeroResultLog);
-#   skippedWorkRateFail.
+# - ST-033: best-effort work that failed or was cut off by its timeout: recents left out of suggestions
+#   (SearchSuggestions), a search not kept in the history (SearchHistoryRecorder) or not counted as a zero-result
+#   search (ZeroResultLog); skippedWorkRateFail.
+# The log is read once per point (it can be large: Npgsql logs every command), and both counts come from that read.
 probe_fallback_lines="Search probe passed"
 skipped_work_lines="suggestions answer without|Could not keep a search|Could not count a search"
-count_api_log_lines() {
-  local pattern="$1" api_log
+
+# Prints "<probe fallbacks> <skipped work>" counted in the whole API log.
+read_api_log_counts() {
+  local api_log fallbacks skipped
   if ! api_log="$("${compose[@]}" logs --no-color api)"; then
-    echo "Could not read the API log to count '$pattern'" >&2
+    echo "Could not read the API log to count probe fallbacks and skipped work" >&2
     return 1
   fi
-  grep -cE "$pattern" <<<"$api_log" || [[ $? -eq 1 ]]
+  # grep -c prints 0 and exits 1 when nothing matches; only 2 and above are errors.
+  fallbacks="$(grep -cE "$probe_fallback_lines" <<<"$api_log")" || [[ $? -eq 1 ]] || return 1
+  skipped="$(grep -cE "$skipped_work_lines" <<<"$api_log")" || [[ $? -eq 1 ]] || return 1
+  echo "$fallbacks $skipped"
 }
 
 # The scenarios whose runs carry each count (gate.json probeFallbackScenarios, skippedWorkScenarios).
@@ -85,6 +91,9 @@ counts_probe_fallbacks() {
 }
 counts_skipped_work() {
   [[ "$1" == search || "$1" == search-signed-in || "$1" == suggestions-signed-in ]]
+}
+reads_api_log() {
+  counts_probe_fallbacks "$1" || counts_skipped_work "$1"
 }
 
 count_rows() {
@@ -138,31 +147,27 @@ for scenario in "${scenarios[@]}"; do
   # Whatever the warm-up wrote must never be recorded as the measured run.
   rm -f "$repo_root/perf/out/$scenario.json"
   record_arguments=()
-  if counts_probe_fallbacks "$scenario"; then fallbacks_before="$(count_api_log_lines "$probe_fallback_lines")"; fi
-  if counts_skipped_work "$scenario"; then skipped_before="$(count_api_log_lines "$skipped_work_lines")"; fi
+  if reads_api_log "$scenario"; then counts_before="$(read_api_log_counts)"; fi
   k6_exit_code=0
   MSYS_NO_PATHCONV=1 docker run --rm --network "$compose_network" -v "$host_perf_directory:/perf" \
     -e BASE_URL="$api_base_url_in_network" -e PERF_PROFILE="$profile" \
     "$k6_image" run --quiet "/perf/k6/$scenario.js" || k6_exit_code=$?
-  if counts_probe_fallbacks "$scenario"; then
-    fallbacks_after="$(count_api_log_lines "$probe_fallback_lines")"
-    if ((fallbacks_after < fallbacks_before)); then
+  if reads_api_log "$scenario"; then
+    counts_after="$(read_api_log_counts)"
+    read -r fallbacks_before skipped_before <<<"$counts_before"
+    read -r fallbacks_after skipped_after <<<"$counts_after"
+    if ((fallbacks_after < fallbacks_before || skipped_after < skipped_before)); then
       echo "The API container was recreated (or its log cut) during the $scenario run, so its probe fallbacks" \
-        "can't be counted; not recording it." >&2
+        "and skipped work can't be counted; not recording it." >&2
       failed_scenarios+=("$scenario")
       continue
     fi
-    record_arguments+=(--probe-fallbacks "$((fallbacks_after - fallbacks_before))")
-  fi
-  if counts_skipped_work "$scenario"; then
-    skipped_after="$(count_api_log_lines "$skipped_work_lines")"
-    if ((skipped_after < skipped_before)); then
-      echo "The API container was recreated (or its log cut) during the $scenario run, so its skipped work" \
-        "can't be counted; not recording it." >&2
-      failed_scenarios+=("$scenario")
-      continue
+    if counts_probe_fallbacks "$scenario"; then
+      record_arguments+=(--probe-fallbacks "$((fallbacks_after - fallbacks_before))")
     fi
-    record_arguments+=(--skipped-work "$((skipped_after - skipped_before))")
+    if counts_skipped_work "$scenario"; then
+      record_arguments+=(--skipped-work "$((skipped_after - skipped_before))")
+    fi
   fi
 
   gate_exit_code=0

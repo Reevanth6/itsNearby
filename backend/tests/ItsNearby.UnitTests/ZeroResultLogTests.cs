@@ -143,13 +143,15 @@ public sealed class ZeroResultLogTests
     }
 
     [Fact]
-    public async Task A_search_narrowed_by_filters_or_a_manual_radius_is_not_counted()
+    public async Task A_search_narrowed_by_filters_or_a_radius_is_not_counted()
     {
         // Its query may well find something without them, so counting it would report a gap that isn't one.
         var fan = new SearchQuery { Q = "fan" };
         SearchQuery[] narrowed =
         [
             fan with { RadiusKm = 5 },
+            // The ladder turned off keeps the search at its first ring, like a manual radius.
+            fan with { AutoExpand = false },
             fan with { Filters = new SearchFilters { CategoryId = Fans } },
             fan with { Filters = new SearchFilters { ResultKinds = [ResultKind.ExactOffer] } },
             fan with { Filters = new SearchFilters { PriceTypes = ["FIXED"] } },
@@ -164,7 +166,32 @@ public sealed class ZeroResultLogTests
             await Log().RecordAsync(new SearchParameters { Q = "fan" }, query, Nothing(SearchTestKit.Origin), default);
 
         Assert.Equal(0, database.Opened);
-        Assert.False(ZeroResultLog.IsNarrowed(fan with { AutoExpand = false, Sort = SearchSort.Distance }));
+        Assert.False(ZeroResultLog.IsNarrowed(fan with { Sort = SearchSort.Distance }));
+    }
+
+    /// <summary>A value of each filter type that narrows a search.</summary>
+    private static readonly Dictionary<Type, object> NarrowingValues = new()
+    {
+        [typeof(Guid?)] = Fans,
+        [typeof(IReadOnlyList<ResultKind>)] = new[] { ResultKind.ExactOffer },
+        [typeof(IReadOnlyList<string>)] = new[] { "FIXED" },
+        [typeof(decimal?)] = 100m,
+        [typeof(double?)] = 4.0,
+        [typeof(bool)] = true
+    };
+
+    [Fact]
+    public void Every_filter_narrows_a_search()
+    {
+        // A filter added later (open now and live status come with ST-040) must be listed in IsNarrowed, or a search
+        // it empties would be counted as missing supply. A filter of a new type fails here until it has a value.
+        foreach (var filter in typeof(SearchFilters).GetProperties())
+        {
+            var filters = new SearchFilters();
+            filter.SetValue(filters, NarrowingValues[filter.PropertyType]);
+
+            Assert.True(ZeroResultLog.IsNarrowed(new SearchQuery { Q = "fan", Filters = filters }), filter.Name);
+        }
     }
 
     [Fact]

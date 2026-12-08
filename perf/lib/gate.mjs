@@ -11,7 +11,7 @@
  *   rps: number, errorRate: number, probeFallbackRate?: number, skippedWorkRate?: number }} RunRecord
  *   probeFallbackRate: search only (perf/run.sh), the share of requests that fell back to 10 km
  *   after a slow probe (07 SR-7). skippedWorkRate: the share of requests whose best-effort work
- *   was cut off by its timeout (ST-033). */
+ *   failed or was cut off by its timeout (ST-033). */
 
 /**
  * Shares of requests counted in the API log by perf/run.sh, each failing the gate above its limit:
@@ -30,7 +30,7 @@ const loggedShares = [
   },
   {
     // ST-033: recents left out of suggestions, a search not kept in the history or not counted
-    // as a zero-result search, each cut off by its timeout.
+    // as a zero-result search, each failed or cut off by its timeout.
     rate: "skippedWorkRate",
     limit: "skippedWorkRateFail",
     scenarios: "skippedWorkScenarios",

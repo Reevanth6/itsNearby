@@ -5,7 +5,8 @@ import { singleSpaced, type RecentSearch } from "@/lib/recent-searches";
 import { firstSignal, timeoutSignal } from "@/lib/timeout";
 
 // API-20.2 suggestions as the user types (SRCH-01.2, SRCH-02.1, DEC-020): categories, brands,
-// localities and, when signed in, the user's recent searches; "Did you mean" when nothing completes.
+// localities and, when signed in, the user's recent searches; "Did you mean" when nothing
+// completes.
 
 export const suggestionKinds = ["RECENT", "CATEGORY", "BRAND", "LOCALITY"] as const;
 export type SuggestionKind = (typeof suggestionKinds)[number];
@@ -46,7 +47,10 @@ export function isLongEnough(text: string): boolean {
   return [...graphemes.segment(trimmed)].length >= MIN_CHARACTERS;
 }
 
-/** kn when the text has Kannada script, so it shows in a Kannada font (as the API marks suggestions). */
+/**
+ * kn when the text has Kannada script, so it shows in a Kannada font (as the API marks
+ * suggestions).
+ */
 export function localeOfText(text: string): Locale {
   return KANNADA.test(text) ? "kn" : "en";
 }
@@ -91,7 +95,7 @@ export function withRecentSearches(
   return { suggestions, didYouMean: answer.didYouMean };
 }
 
-/** Close to the API's normalisation (NFKC, lower case, single spaces) for matching on the device. */
+/** Close to the API's normalisation (NFKC, lower case, single spaces), to match on the device. */
 function comparable(text: string): string {
   return singleSpaced(text.normalize("NFKC")).toLocaleLowerCase();
 }
@@ -99,8 +103,8 @@ function comparable(text: string): string {
 /**
  * GET /v1/search/suggestions. A signed-in user's request carries their token, so the answer has
  * their recent searches. Any failure answers no suggestions: SCR-MC-04 hides them silently and
- * search still works. An answer of another shape is also warned about (CS-17). A request the caller aborted
- * (a newer keystroke) rejects with its AbortError.
+ * search still works. An answer of another shape is also warned about (CS-17). A request the
+ * caller aborted (a newer keystroke) rejects with its AbortError.
  */
 export async function fetchSuggestions(
   text: string,

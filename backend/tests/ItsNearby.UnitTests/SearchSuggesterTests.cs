@@ -130,7 +130,7 @@ public sealed class SearchSuggesterTests : IDisposable
 
         Assert.Equal(Plumbing, Assert.Single(response.Suggestions).Id);
         // Expected under load: no stack trace on the hot path.
-        Assert.Equal([new LoggedEntry(LogLevel.Information,
+        Assert.Equal([new LoggedEntry(LogLevel.Warning,
             "Reading recent searches timed out; suggestions answer without them", HasException: false)],
             logger.Entries);
     }
@@ -263,7 +263,7 @@ public sealed class SearchSuggesterTests : IDisposable
 
         Assert.Null(await Suggester(options => options.Suggestions.RecentsTimeoutMs = 1)
             .RecentSearchesUserOfAsync(callers.Request(ConsentedCallers.Consented(User))));
-        Assert.Equal([new LoggedEntry(LogLevel.Information,
+        Assert.Equal([new LoggedEntry(LogLevel.Warning,
             "Checking the caller's consents timed out; suggestions answer without recents", HasException: false)],
             logger.Entries);
     }

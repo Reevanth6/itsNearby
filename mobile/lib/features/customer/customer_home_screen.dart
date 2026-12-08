@@ -42,8 +42,8 @@ class CustomerHomeScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            // Opens the search screen, where suggestions show as the user types (SCR-MC-04). Nothing
-            // is typed here, so a screen reader hears a button (WCAG 4.1.2).
+            // Opens the search screen, where suggestions show as the user types (SCR-MC-04).
+            // Nothing is typed here, so a screen reader hears a button (WCAG 4.1.2).
             Semantics(
               button: true,
               label: strings.searchHint,

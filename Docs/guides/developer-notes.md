@@ -531,8 +531,9 @@ Remove a story's section once its items are done.
   signed-in caller without the consents is served as a guest, but never with a cached guest answer. Recording checks
   only on a first page with typed text; suggestions check per keystroke and, if the check fails, log it and answer
   without recents. Suggestions skip the check for text too short to suggest anything, and bound the check, then the
-  recents read, by `Search:Suggestions:RecentsTimeoutMs` (50 ms each; NFR-13). A timeout is logged at Information
-  without the exception (it is expected when the database is slow), any other failure at Warning with it. The
+  recents read, by `Search:Suggestions:RecentsTimeoutMs` (50 ms each; NFR-13). A timeout is logged at Warning
+  without the exception (expected when the database is slow, so no stack trace), any other failure at Warning with
+  it. The
   architect asked for a metric counting these timeouts (ARC-06): the backend has no metrics yet, so it comes with
   ST-082's OTel wiring; until then the perf gate counts the log lines (below). Known quirk: the search depth cap
   (`SearchQuery.IsSignedIn`, SRCH-X4) counts any authenticated caller, so a signed-in user without consents still
@@ -556,7 +557,9 @@ Remove a story's section once its items are done.
   whose text holds an email address is not counted at all (security review). A search narrowed by a filter or a
   manual radius (`ZeroResultLog.IsNarrowed`: radius, category, result kinds, price types, price, rating, in stock,
   verified) is not counted either (search-relevance, 2026-12-08): "whitefield" under 6,000 rupees says more about
-  the filter than about missing supply. Sort and the automatic radius ladder don't narrow. The alternative, a
+  the filter than about missing supply. `autoExpand=false` narrows too, as it keeps the search at its first ring
+  like a manual radius; a sort doesn't. A unit test fails when a new `SearchFilters` property (open now, live status
+  with ST-040) is missing from `IsNarrowed`. The alternative, a
   `has_filters` column, is offered to the owner with the PR; the locality
   is the query's place, else the chosen `localityId`, else the nearest gazetteer centroid within
   `Search:ZeroResults:MaxLocalityDistanceKm` (5 km), else none (one row, `NULLS NOT DISTINCT`). No user, session,
@@ -627,12 +630,14 @@ Remove a story's section once its items are done.
 - **Perf:** the signed-in scenarios sign in one user per virtual user (the profile's most: 5 smoke, 100 baseline)
   with test-range phones `+9199999xxxxx`; one shared user would queue every history write on one lock. Signing in
   100 users sends 100 codes, so `compose.perf.yml` raises the per-phone OTP limits and the k6 `setupTimeout` is
-  5 minutes (`signInSetupTimeout`). `suggestions-signed-in` clears each user's history first and checks the seeded
+  3 minutes (`signInSetupTimeout`). Tokens are not refreshed during a run: setup (3 min at most) plus the longest
+  profile (baseline, 12 min) must stay within the 15-minute access token; a longer profile fails with 401s. `suggestions-signed-in` clears each user's history first and checks the seeded
   recents were kept, so it measures suggestions with recents, not without.
 - **Perf skipped-work gate:** answers made fast by skipping best-effort work would pass p95 while measuring less.
   `run.sh` counts the API log lines "…suggestions answer without…", "Could not keep a search" and "Could not count a
-  search" during `search`, `search-signed-in` and `suggestions-signed-in`, and the gate fails a run above
-  `gate.json` `skippedWorkRateFail` (1 % of requests), as it does for probe fallbacks. A log line's wording is
+  search" (failures and timeouts alike: the work is skipped either way; each call site says so) during `search`, `search-signed-in` and `suggestions-signed-in`, and the gate fails a run above
+  `gate.json` `skippedWorkRateFail` (1 % of requests), as it does for probe fallbacks. The lines are Warnings, so
+  a quieter log level for Search must keep Warning, or the count drops to 0. A log line's wording is
   therefore part of the gate: change both together.
 - **Npgsql cancellation is soft:** the 50 ms and 100 ms bounds cancel a running query by opening a new server
   connection for the cancel request, then waiting up to the connection string's `Cancellation Timeout` (2 s by

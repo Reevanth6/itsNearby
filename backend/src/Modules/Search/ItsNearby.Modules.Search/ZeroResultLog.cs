@@ -14,7 +14,9 @@ namespace ItsNearby.Modules.Search;
 /// DEC-020 part 4 (owner idea 5): an answered first page of a typed search that found nothing adds one to
 /// <c>search.zero_result_searches</c> for its day (IST), normalised query and locality, so admins can see what people
 /// look for and don't find. Anonymous by design: no user, session, device, coordinates or raw text, and runs of 7 or
-/// more digits (phone numbers) are masked. Counting is best effort and bounded by
+/// more digits (phone numbers) are masked. A search holding an email address is not counted, nor is one narrowed by
+/// a filter or radius (<see cref="IsNarrowed"/>), whose empty answer says little about supply. Counting is best
+/// effort and bounded by
 /// <see cref="SearchOptions.RecordTimeoutMs"/>: the search has been answered, so a failure is logged and the answer
 /// stands. Two replicas counting the same row meet on its unique key and both counts are kept.
 /// </summary>
@@ -49,18 +51,22 @@ internal sealed partial class ZeroResultLog(
         }
         catch (Exception exception) when (!ct.IsCancellationRequested)
         {
+            // perf/run.sh counts "Could not count a search" to fail a perf run that skipped counting.
             logger.LogWarning(exception, "Could not count a search that found nothing");
         }
     }
 
     /// <summary>
-    /// Whether filters or a manual radius narrowed the search: its query may well find something without them, so
-    /// counting it would report a gap that isn't one (ST-033 search-relevance review).
+    /// Whether a filter, a manual radius or turning the radius ladder off (which keeps the search at its first ring,
+    /// like a manual radius) narrowed the search: its query may well find something without them, so counting it
+    /// would report a gap that isn't one (ST-033 search-relevance review). A sort narrows nothing. Every
+    /// <see cref="SearchFilters"/> property must be listed here; a unit test fails when one isn't.
     /// </summary>
     internal static bool IsNarrowed(SearchQuery query)
     {
         var filters = query.Filters;
-        return query.RadiusKm is not null || filters.CategoryId is not null || filters.ResultKinds.Count > 0
+        return query.RadiusKm is not null || !query.AutoExpand || filters.CategoryId is not null
+            || filters.ResultKinds.Count > 0
             || filters.PriceTypes.Count > 0 || filters.MinPrice is not null || filters.MaxPrice is not null
             || filters.MinRating is not null || filters.InStockOnly || filters.VerifiedOnly;
     }

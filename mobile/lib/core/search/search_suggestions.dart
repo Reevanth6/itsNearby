@@ -8,7 +8,8 @@ import '../session.dart';
 import 'recent_searches.dart';
 
 // API-20.2 suggestions as the user types (SRCH-01.2, SRCH-02.1, DEC-020): categories, brands,
-// localities and, when signed in, the user's recent searches; "Did you mean" when nothing completes.
+// localities and, when signed in, the user's recent searches; "Did you mean" when nothing
+// completes.
 
 /// API-20.1 refuses a longer search text (`Search:MaxQueryLength`, counted in UTF-16 code units).
 const maxSearchQueryLength = 200;
@@ -165,11 +166,16 @@ final suggestionsProvider = FutureProvider.autoDispose.family<Suggestions, Sugge
   final cancelToken = CancelToken();
   ref.onDispose(cancelToken.cancel);
   final dio = ref.watch(dioProvider);
-  // Signing in or out asks again; a token refresh doesn't.
-  final isSignedIn = ref.watch(sessionProvider.select((session) => session is SignedInSession));
+  // The answer holds the user's recents, so another user (signing in or out) asks again; a token
+  // refresh, the same user, doesn't.
+  final signedInUserId = ref.watch(
+    sessionProvider.select((session) => session is SignedInSession ? session.user.id : null),
+  );
   final Object? body;
   try {
-    final token = isSignedIn ? await ref.read(sessionProvider.notifier).accessToken() : null;
+    final token = signedInUserId == null
+        ? null
+        : await ref.read(sessionProvider.notifier).accessToken();
     final response = await dio.get<Object?>(
       '/v1/search/suggestions',
       queryParameters: {'q': query.text.trim(), 'lang': query.languageCode},

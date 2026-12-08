@@ -34,6 +34,7 @@ internal sealed class SearchHistoryRecorder(
         }
         catch (Exception exception) when (!ct.IsCancellationRequested)
         {
+            // perf/run.sh counts "Could not keep a search" to fail a perf run that skipped recording.
             logger.LogWarning(exception, "Could not keep a search in the user's history");
         }
     }

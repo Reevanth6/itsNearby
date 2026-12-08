@@ -94,21 +94,24 @@ void main() {
   testWidgets('a screen reader hears the home\'s search box as a button that opens the screen', (
     tester,
   ) async {
+    // Disposed on every path, before the end-of-test check (a tear-down would run after it).
     final semantics = tester.ensureSemantics();
-    final container = testContainer(_api(), recentSearchStore: FakeRecentSearchStore.holding([]));
-    addTearDown(container.dispose);
-    await pumpApp(tester, container);
+    try {
+      final container = testContainer(_api(), recentSearchStore: FakeRecentSearchStore.holding([]));
+      addTearDown(container.dispose);
+      await pumpApp(tester, container);
 
-    final searchBox = find.semantics.byLabel(_hint);
-    expect(
-      tester.getSemantics(find.bySemanticsLabel(_hint)),
-      isSemantics(label: _hint, isButton: true, hasTapAction: true, isTextField: false),
-    );
-    tester.semantics.tap(searchBox);
-    await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(_hint)),
+        isSemantics(label: _hint, isButton: true, hasTapAction: true, isTextField: false),
+      );
+      tester.semantics.tap(find.semantics.byLabel(_hint));
+      await tester.pumpAndSettle();
 
-    expect(find.byType(SearchScreen), findsOneWidget);
-    semantics.dispose();
+      expect(find.byType(SearchScreen), findsOneWidget);
+    } finally {
+      semantics.dispose();
+    }
   });
 
   testWidgets('while the box is empty, a guest\'s newest 5 recent searches show (ENG-02)', (

@@ -237,6 +237,30 @@ void main() {
       expect(api.requestsTo(_path).single.headers['Authorization'], 'Bearer access-for-refresh-2');
     });
 
+    test("another user signed in asks again, as the answer holds the user's recents", () async {
+      var now = DateTime.utc(2026, 12, 8, 10);
+      final api = FakeIdentityApi(() => now);
+      final signedIn = testContainer(
+        api.adapter,
+        store: FakeSessionStore(refreshToken: 'refresh-0'),
+        clock: () => now,
+      );
+      addTearDown(signedIn.dispose);
+      await signedIn.read(sessionProvider.notifier).restore();
+      await _suggestionsFor(signedIn, (text: 'pl', languageCode: 'en'));
+
+      // The session moves to another account without passing through a guest's.
+      api.userId = 'user-2';
+      now = now.add(api.accessLifetime);
+      await signedIn.read(sessionProvider.notifier).accessToken();
+      await pumpEventQueue();
+
+      expect(
+        [for (final ask in api.requestsTo(_path)) ask.headers['Authorization']],
+        ['Bearer access-for-refresh-1', 'Bearer access-for-refresh-2'],
+      );
+    });
+
     test('a failure answers none, silently and once: search still works (SCR-MC-04)', () async {
       adapter.respond = (_) => problem(503, 'unavailable');
       final reported = collectReportedErrors();

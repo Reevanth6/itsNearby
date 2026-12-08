@@ -19,7 +19,7 @@ export type RecentSearch = { text: string; searchedAt: string };
 /** An item of API-30.7's answer, as far as the recents read it. */
 type HistoryItem = { queryText: string; searchedAt: string };
 
-/** A guest's recent searches, newest first; none when storage is blocked or holds something else. */
+/** A guest's recent searches, newest first; none when storage is blocked or holds anything else. */
 export function guestRecentSearches(): RecentSearch[] {
   let kept: string | null;
   try {
