@@ -98,7 +98,7 @@ Last updated: 2026-12-07
 |---|---|---|---|---|---|---|
 | ST-050 | Create business draft, claim, evidence upload (scan adapter), claim state machine | PROV-01..03, SM-02 | TODO | | | |
 | ST-051 | Branch creation: shop location by GPS + address (no map), service areas from localities, privacy | PROV-04, ADR-13.1, LOC-05 | TODO | | | DEC-018: publish `BranchUpdated` (EVT-09) and add the branch document source the search indexer reads (ST-030), so branches and their offers are searchable. From the ST-030 review: a branch event may change at most `Search:Indexing:MaxDocumentsPerEvent` (200) documents, so a branch with more offers queues batched reindex jobs (a new job type paging by `id`: `CategoryReindexJob` selects by category); a radius service area is generalised before it is indexed, and `geohash7`/`coverage` are never returned publicly (LOC-05.1, security-privacy review). DEC-019 (ST-032): with ST-040, fill the search cards' branch details. |
-| ST-052 | Admin verification queue: evidence view audited, decisions, SLA | OPS-01, 01 §4.3 | TODO | | | |
+| ST-052 | Admin verification queue: evidence view audited, decisions, SLA | OPS-01, 01 §4.3 | TODO | | | From ST-033 (DEC-020): staff roles (`identity.role_assignments`, the MODERATOR or PLATFORM_ADMIN check) exist; reuse them. |
 | ST-053 | Provider dashboard (web): business, branches, hours, live status | SCR-WP-* | TODO | | | |
 | ST-054 | Android provider mode: same essentials | SCR-MP-* | TODO | | | |
 
@@ -138,7 +138,7 @@ Last updated: 2026-12-07
 
 | Release | Stories |
 |---|---|
-| R1 | ST-101 iOS release · ST-102 staff roles and invitations · ST-103 report moderation workflow · ST-104 provider review replies · ST-105 appeals groundwork · ST-106 Kannada copy review by a native speaker · ST-107 accessibility audit |
+| R1 | ST-101 iOS release · ST-102 staff roles and invitations (ST-033 built the roles table and check, granted by ops SQL until then) · ST-103 report moderation workflow · ST-104 provider review replies · ST-105 appeals groundwork · ST-106 Kannada copy review by a native speaker · ST-107 accessibility audit |
 | R2 | ST-201 CSV/XLSX import · ST-202 catalog templates · ST-203 image pipeline · ST-204 optional AI suggestions · ST-205 provider analytics |
 | R3 | ST-301 availability alerts · ST-302 push (FCM) · ST-303 SMS/WhatsApp orchestration · ST-304 appeals · ST-305 entitlements and daily-nudge push |
 | When a second region is planned (ADR-14 stage 3) | ST-501 region picker: states and districts from official boundaries, each district mapped to one search region (DEC-017); the IP picks the district when it can, else the picker asks for the state, then the district; area search shows only that district's localities; the region's localities, aliases and language seeded as data (owner approved, DEC-016) |

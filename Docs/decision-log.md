@@ -28,11 +28,17 @@ Decision:
 4. **(4) A.** Searches that find nothing are counted anonymously (the normalised query, the locality and the day; no
    user id), and admins see the top zero-result queries by locality and date range through an admin-only API and a
    simple page in the web admin shell.
+5. **Follow-up the same day: staff roles.** No staff roles existed (`identity.role_assignments` had no migration and
+   no endpoint checked a staff role), so the owner chose (A, recommended) minimal staff roles in ST-033 over (B)
+   moving the admin API and page to ST-052: the `identity.role_assignments` table as 03 §3 defines it, a
+   MODERATOR or PLATFORM_ADMIN check on admin endpoints, the roles in `GET /v1/me`, and a security-privacy review.
+   Staff are granted by an ops SQL step until invitations arrive (ST-102); ST-052 reuses the check.
 Rationale / citations: owner decision, 2026-12-08. SRCH-01.2, SRCH-02, API-20.2, API-30.7, ENG-01, ENG-02, ENG-02.1,
 SCR-MC-03, SCR-MC-04, 07 §2 and the suggestions cache, 03 §3 `engagement.search_history`, owner idea 5 (backlog
 created 2026-11-28).
-Affects: ST-033's scope; backlog notes on ST-072 (the merge), ST-081 (the admin console takes over the page) and
-ST-086 (the suggestion spec conflict).
+Affects: ST-033's scope; backlog notes on ST-052 (reuses the staff-role check), ST-072 (the merge), ST-081 (the
+admin console takes over the page), ST-086 (the suggestion spec conflict) and ST-102 (invitations replace the SQL
+grant).
 Revisit when: real listings exist (business and product suggestions), or ST-072 and ST-081 are built.
 
 ## DEC-019 ST-032 searches the documents as they are; branch details and the page-one cache come later   (2026-12-08)
