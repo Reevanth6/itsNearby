@@ -615,7 +615,10 @@ Remove a story's section once its items are done.
   keys in the order shown. It calls `restoreSession()` itself (the results page has no header). A guest's searches
   stay in `localStorage` `itsnearby.recentSearches` (version 1, newest 20) and their matching ones are merged into
   the suggestions; a signed-in user's come from the API. Merging a guest's into the account on sign-in is ST-072.
-  `/admin/zero-results` is the report page, English-only like the rest of the console (ST-053).
+  `/admin/zero-results` is the report page, English-only like the rest of the console (ST-053). The input's role
+  is `combobox`, so e2e specs find it with `getByRole("combobox", { name: "Search a product, service or shop" })`;
+  the first push of PR #31 still looked for a `textbox` and failed CI's e2e step. Run `pnpm e2e` the way the "Web
+  end-to-end tests" notes above say before pushing a change to shared web components.
 - **Android (SCR-MC-03/04):** the home's search box is read-only and opens `SearchScreen` (suggestions 250 ms after
   typing pauses, the same groups and "Did you mean"; leaving or typing past cancels the ask). A guest's searches stay
   in secure storage `itsnearby.recentSearches` (the web's JSON, version 1, newest 20); the home lists the newest 5
