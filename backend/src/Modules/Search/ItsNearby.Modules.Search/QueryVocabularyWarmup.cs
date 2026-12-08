@@ -36,10 +36,11 @@ internal sealed class QueryVocabularyWarmup(
             await vocabularies.GetAsync(ct);
             return true;
         }
-        catch (Exception) when (!ct.IsCancellationRequested)
+        catch (Exception exception) when (!ct.IsCancellationRequested)
         {
-            // QueryVocabularyCache has logged the cause; this says the API stays not ready and will try again.
-            logger.LogWarning("Search vocabulary not prepared; retrying in {RetrySeconds} s",
+            // The taxonomy logs a failed load only when it has a previous snapshot, so at startup this is the one
+            // place the cause of a replica staying not ready is logged.
+            logger.LogWarning(exception, "Search vocabulary not prepared; retrying in {RetrySeconds} s",
                 options.WarmupRetrySeconds);
             return false;
         }

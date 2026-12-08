@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Search;
 using ItsNearby.Modules.Search.Contracts;
@@ -6,6 +7,7 @@ using ItsNearby.SharedKernel;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using static ItsNearby.UnitTests.SearchTestKit;
 
@@ -22,7 +24,7 @@ public sealed class SearchHostingTests
     [Fact]
     public async Task The_api_is_ready_once_the_vocabulary_is_prepared()
     {
-        var warmup = Warmup(new FlakyVocabularySource(failures: 0));
+        using var warmup = Warmup(new FlakyVocabularySource(failures: 0));
 
         await warmup.StartAsync(CancellationToken.None);
         await warmup.ExecuteTask!.WaitAsync(Timeout);
@@ -36,7 +38,8 @@ public sealed class SearchHostingTests
     {
         // The taxonomy can't load (the database is down): not ready, and retried rather than failing searches.
         var source = new FlakyVocabularySource(failures: 1);
-        var warmup = Warmup(source);
+        var logger = new RecordingLogger();
+        using var warmup = Warmup(source, logger);
 
         await warmup.StartAsync(CancellationToken.None);
         await source.FirstFailure.WaitAsync(Timeout);
@@ -44,16 +47,20 @@ public sealed class SearchHostingTests
         await warmup.ExecuteTask!.WaitAsync(Timeout);
 
         Assert.True(warmup.IsReady);
+        // Nothing else logs a failed first load, so the warning carries the cause.
+        var warning = Assert.Single(logger.Entries);
+        Assert.Equal(LogLevel.Warning, warning.Level);
+        Assert.IsType<InvalidOperationException>(warning.Exception);
     }
 
     [Fact]
     public async Task A_cancelled_read_that_is_not_a_shutdown_is_tried_again_until_the_api_is_ready()
     {
-        // A read cancelled inside the taxonomy (a command timing out) must not end the warm-up: only stopping the
-        // host does, or the replica would stay not ready for good (ARC-09.3).
+        // A cancellation the warm-up didn't ask for (a timeout token inside the taxonomy read) must not end it: only
+        // stopping the host does, or the replica would stay not ready for good (ARC-09.3).
         var source = new FlakyVocabularySource(failures: 1,
             () => new OperationCanceledException("The taxonomy read was cancelled."));
-        var warmup = Warmup(source);
+        using var warmup = Warmup(source);
 
         await warmup.StartAsync(CancellationToken.None);
         await source.FirstFailure.WaitAsync(Timeout);
@@ -67,7 +74,7 @@ public sealed class SearchHostingTests
     public async Task Stopping_while_the_vocabulary_cannot_load_ends_the_warm_up_not_ready()
     {
         var source = new FlakyVocabularySource(failures: int.MaxValue);
-        var warmup = Warmup(source);
+        using var warmup = Warmup(source);
         await warmup.StartAsync(CancellationToken.None);
         await source.FirstFailure.WaitAsync(Timeout);
 
@@ -142,16 +149,32 @@ public sealed class SearchHostingTests
             Configuration(("Search:Retention:QueryInterpretationDays", "0"))));
     }
 
-    private static QueryVocabularyWarmup Warmup(ISearchVocabularySource source) =>
+    private static QueryVocabularyWarmup Warmup(ISearchVocabularySource source,
+        ILogger<QueryVocabularyWarmup>? logger = null) =>
         new(new QueryVocabularyCache(source, NullLogger<QueryVocabularyCache>.Instance),
-            Options(change => change.WarmupRetrySeconds = 1), NullLogger<QueryVocabularyWarmup>.Instance);
+            Options(change => change.WarmupRetrySeconds = 1), logger ?? NullLogger<QueryVocabularyWarmup>.Instance);
 
     private static IConfiguration Configuration(params (string Key, string Value)[] settings) =>
         new ConfigurationBuilder().AddInMemoryCollection(
             settings.Select(setting => new KeyValuePair<string, string?>(setting.Key, setting.Value))).Build();
 
+    private sealed class RecordingLogger : ILogger<QueryVocabularyWarmup>
+    {
+        private readonly ConcurrentQueue<(LogLevel Level, Exception? Exception)> entries = new();
+
+        public List<(LogLevel Level, Exception? Exception)> Entries => [.. entries];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter) => entries.Enqueue((logLevel, exception));
+    }
+
     /// <summary>Fails the first reads, as a taxonomy that can't load does, then serves the test vocabulary.</summary>
-    private sealed class FlakyVocabularySource(int failures, Func<Exception>? failure = null) : ISearchVocabularySource
+    private sealed class FlakyVocabularySource(int failures, Func<Exception>? createFailure = null)
+        : ISearchVocabularySource
     {
         private readonly TaskCompletionSource firstFailure = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int reads;
@@ -162,7 +185,7 @@ public sealed class SearchHostingTests
         {
             if (Interlocked.Increment(ref reads) > failures) return Task.FromResult(TestVocabulary.Source);
             firstFailure.TrySetResult();
-            throw failure?.Invoke() ?? new InvalidOperationException("The taxonomy could not be loaded.");
+            throw createFailure?.Invoke() ?? new InvalidOperationException("The taxonomy could not be loaded.");
         }
     }
 }

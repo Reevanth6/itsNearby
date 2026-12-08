@@ -32,9 +32,18 @@ public sealed record SearchOutcome
     [MemberNotNullWhen(false, nameof(Error))]
     public bool IsAnswered => Error is null;
 
-    public static SearchOutcome Of(SearchResult result) => new(result, null);
+    // Checked at run time too: an OpenSearch provider (ADR-05) builds these as well.
+    public static SearchOutcome Of(SearchResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return new(result, null);
+    }
 
-    public static SearchOutcome Refused(SearchError error) => new(null, error);
+    public static SearchOutcome Refused(SearchError error)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+        return new(null, error);
+    }
 }
 
 /// <summary>A refused search: a 03 §4.2 code, its message and HTTP status.</summary>
