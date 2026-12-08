@@ -5,12 +5,22 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace ItsNearby.Modules.Search;
 
-/// <summary>Search: query parsing, EN/KN/translit matching, geo radius ladder, relevance ranking via ISearchService (SRCH-01..08, ADR-05).</summary>
+/// <summary>
+/// Search: query parsing, EN/KN/translit matching, geo radius ladder, relevance ranking via ISearchService
+/// (SRCH-01..08, ADR-05).
+/// </summary>
 public sealed class SearchModule : IModule
 {
     public string Schema => "search";
 
-    public void RegisterServices(IServiceCollection services, IConfiguration configuration) { }
+    /// <summary>The API's search services: query understanding (ST-031) so far.</summary>
+    public void RegisterServices(IServiceCollection services, IConfiguration configuration)
+    {
+        var queryOptions = new SearchQueryOptions();
+        configuration.GetSection(SearchQueryOptions.Section).Bind(queryOptions);
+        queryOptions.EnsureValid();
+        services.AddSingleton(queryOptions).AddSingleton<QueryVocabularyCache>().AddSingleton<QueryInterpreter>();
+    }
 
     public void MapEndpoints(IEndpointRouteBuilder app) { }
 

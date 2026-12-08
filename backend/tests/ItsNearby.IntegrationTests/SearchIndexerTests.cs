@@ -62,7 +62,10 @@ public sealed class SearchIndexerTests(PostgresFixture database) : SearchIndexin
             (document.DocKind, document.RegionCode, document.LocationType, document.Latitude!.Value,
                 document.Longitude!.Value, document.HasCoverage));
         Assert.Equal((BengaluruCentreGeohash7[..6], BengaluruCentreGeohash7), (document.Geohash6, document.Geohash7));
-        Assert.Equal("crompton highspeed fan ಫ್ಯಾನ್ crompton hs-1200", document.TrigramText);
+        // DB-00.13: the Kannada title in Latin letters too, so "phyaan" typed in Latin finds "ಫ್ಯಾನ್".
+        Assert.Equal("crompton highspeed fan ಫ್ಯಾನ್ phyaan crompton hs-1200", document.TrigramText);
+        Assert.Equal(["phyaan"], await QueryAsync<string>(
+            "SELECT search_text_translit FROM search.search_documents WHERE id = @id", new { id = facts.Id }));
         Assert.Equal(("FIXED", (decimal?)2499.50m, "IN_STOCK", (decimal?)4.25m, 12, true), (document.PriceType,
             document.PriceAmount, document.StockStatus, document.RatingAvg, document.ReviewCount,
             document.IsVerifiedProvider));
@@ -72,6 +75,7 @@ public sealed class SearchIndexerTests(PostgresFixture database) : SearchIndexin
         var weightsByWord = await ReadTextWeightsAsync(facts.Id);
         Assert.Equal("A", weightsByWord["crompton"]);
         Assert.Equal("A", weightsByWord["ಫ್ಯಾನ್"]);
+        Assert.Equal("A", weightsByWord["phyaan"]);
         Assert.Contains("B", weightsByWord[categoryTerm]);
         Assert.Equal("C", weightsByWord["sweep"]);
         Assert.Equal((7L, (Guid?)changeEvent.Id), await ReadIndexStateAsync(DocKinds.Offer, facts.Id));

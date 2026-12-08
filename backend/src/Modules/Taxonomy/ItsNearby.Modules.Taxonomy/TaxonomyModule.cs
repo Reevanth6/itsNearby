@@ -1,4 +1,5 @@
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Taxonomy.Contracts;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,6 +23,7 @@ public sealed class TaxonomyModule : IModule
 
         services.AddSingleton(options);
         services.AddSingleton<ITaxonomySource, TaxonomyStore>().AddSingleton<TaxonomyCache>();
+        services.AddSingleton<ISearchVocabularySource, TaxonomySearchVocabulary>();
         services.AddSingleton<LocalityDirectory>();
     }
 

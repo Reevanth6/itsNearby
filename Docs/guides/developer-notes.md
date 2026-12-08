@@ -106,8 +106,8 @@ A lower number means the API didn't apply the newest files; check that it found 
 - It adds `kind`, `area_id` and `source_ref` to `taxonomy.localities`, the `BLR` service region, and 1,625 OSM
   localities (1,632 with 0004's), staged in temporary tables like 0015, so the same single-transaction rule
   applies. It takes about 1 s.
-- While the branch is unmerged it may still change. If your local database ran an earlier 0016 from this branch,
-  recreate it as above. Once it merges it is frozen like the others.
+- Merged (ST-021), so frozen like the others. A local database that ran a pre-merge 0016 must be recreated as
+  above.
 - The file's header says how the OSM extract was made (Overpass, the region's bounding box, the kept tags). To
   refresh the data later, don't edit 0016: write a new migration that matches rows on `source_ref`, so ids and
   the curated rows (priorities, aliases, the 0004 ids) stay.
@@ -117,8 +117,8 @@ A lower number means the API didn't apply the newest files; check that it found 
 **Migration 0017 creates the search read model** (ST-030, DEC-018)
 - `search.search_documents` (03 §3.13 and the 07 §3.8 delta in one `CREATE TABLE`, `fillfactor` 90, not
   partitioned: DEC-017), `search.search_index_state`, the function `search.normalize_search_text` and Taxonomy's
-  view `taxonomy.v_public_category_terms`. While the branch is unmerged it may still change; recreate a local
-  database that ran an earlier 0017 (as above). Once it merges it is frozen like the others.
+  view `taxonomy.v_public_category_terms`. Merged (PR #28, 2026-12-08), so frozen; a local database that ran a
+  pre-merge 0017 must be recreated (as above).
 - Beyond 03 (for ST-086 to write into 03 §3.13/§3.15): named CHECKs on the enum columns,
   `ck_sd_service_area_has_no_point` (LOC-05.1: a SERVICE_AREA_ONLY document never has a point), the normaliser
   function and the view.
@@ -130,10 +130,13 @@ A lower number means the API didn't apply the newest files; check that it found 
 
 **Run what CI runs**
 - Full gate, the same as CI: `powershell -NoProfile -ExecutionPolicy Bypass -File backend/scripts/coverage.ps1`.
-  It needs Docker running, takes about 3 minutes, builds and tests **Release**, and fails below 100 % line or branch
+  It needs Docker running, builds and tests **Release**, and fails below 100 % line or branch
   coverage. `-NoBuild` after a plain `dotnet build` (Debug) silently tests the last Release build, old code and all
   (the test counts don't change); to reuse a Debug build pass `-Configuration Debug -NoBuild` (ST-030).
   Report: `backend/artifacts/coverage/report/index.html`.
+- Don't edit `.cs` files while the gate runs: each test project builds in turn, so projects run different line
+  layouts of the same file and the merged report shows covered lines as missed (ST-031 lost a 9-minute run to a
+  comment rewrap). Rerun on a settled tree. The full gate now takes about 9 minutes (453 integration tests).
 - Fast loop for one area: `dotnet test backend/tests/ItsNearby.UnitTests --filter "FullyQualifiedName~Taxonomy"`
   (the same filter works for `ItsNearby.IntegrationTests`).
 - Update the coverage figure in the backlog row **after** the last fix; a figure measured before review fixes is
@@ -496,10 +499,66 @@ A lower number means the API didn't apply the newest files; check that it found 
 
 Remove a story's section once its items are done.
 
-### ST-030 search documents and indexing (branch st-030-search-documents, not merged)
+### ST-031 query understanding (branch st-031-query-understanding; in review)
 
-- Not built yet, by decision: `search_text_translit` (ST-031 writes it), `search.query_interpretations` (ST-031/032),
-  `SearchIndexUpdated` (EVT-29: its only consumer is ops metrics, and there is no metrics pipeline yet), indexing
+- `QueryInterpreter` (Search module, API only) turns a raw query into a `QueryInterpretation`: normalised keywords
+  with their other forms, the place (applied or offered), the categories (applied or one offered), a brand, the
+  intent and the detected locale, each with a confidence (SRCH-03.3). Nothing calls it yet: ST-032's
+  `GET /v1/search` will. Taxonomy serves the words through `ISearchVocabularySource` (`Taxonomy.Contracts`) from its
+  in-memory snapshot. `QueryVocabularyCache` prepares them (terms normalised, indexed by text, sound key and key
+  trigrams) once per snapshot.
+- Preparing is slow: on the seed (375 categories, 1,632 localities, 4,728 terms) it takes about 300 ms and allocates
+  24 MB (Release, Windows), and one query takes about 4.6 ms. So after startup a new snapshot is prepared in the
+  background and queries keep the previous vocabulary until it is ready; only the first queries after startup wait,
+  all for one preparation. Taxonomy builds a new snapshot every `Taxonomy:CacheSeconds` (300 s) even when nothing
+  changed, so each API replica re-prepares every 5 minutes (about 0.1 % of a core, plus the garbage). Each replica
+  prepares its own, so replicas can disagree for up to `Taxonomy:CacheSeconds` after an admin change, as category
+  search already does. A failed preparation is logged and not retried until the next reload. Follow-ups: prepare
+  at startup behind the readiness probe (ST-032); measure interpretation and a reload under load, and skip
+  re-preparing when the taxonomy didn't change (ST-034).
+- Confidences are not rounded: the thresholds compare the exact score (0.6955 is below 0.7, though it reads as
+  0.70). Round only in ST-032's response.
+- A word in another script (Devanagari, Tamil) is `TokenScript.Other`: kept as a keyword, never matched, and the
+  detected locale is null unless the query also has Latin or Kannada letters.
+- Not built, by decision: step 1's input validation and `QUERY_TOO_LONG` (ST-032; 01 says 120 characters, 03 and
+  07 say 200: ST-086 note), step 7's spelling suggestions when results are few (ST-033), the 5 % sample in
+  `search.query_interpretations` (ST-032, which knows what the search returned), brands and models from the
+  catalog and the item component of SRCH-03.3 (ST-060; only BRAND synonyms today), building the tsquery (ST-032).
+- No Valkey interpretation cache, although the API appsettings has `Search:Cache:InterpretationTtlSeconds` (07
+  SR-1): interpretation runs in memory with no I/O, so a cache round trip would cost more than it saves. The
+  setting is unused; ST-032 uses or removes it (it may still cache page one, 07 SR-1).
+- Settings in `Search:Query` (API appsettings, provisional, A-09): `MinConfidence` 0.7 (01 SRCH-03.2, 03; 02
+  §SRCH-03.2 says 0.6: ST-086 note), `MinSuggestionConfidence` 0.4, `MinSimilarity` 0.5, and the scores: exact 1,
+  same sound key 0.9, similar keys similarity × 0.85; a place × 0.8 with no marker ("near", "in", "at", "around",
+  "alli", "hatra", "ಹತ್ತಿರ", a Kannada locative suffix), × 0.5 when its words also name a category, × 0.9 when
+  several localities share the name. So a misspelt place with no marker is at most offered, never applied.
+  search-relevance tunes these against the corpus (ST-034).
+- The query normaliser (`QueryText.Normalize`) does more than `search.normalize_search_text` (0017): it drops
+  punctuation (keeping `- . /` inside words with a digit: "hs-1200", "1.5"; "self-drive" is "self drive"), accents,
+  symbols and emoji, and joins a number to its unit ("1200 mm" is "1200mm"). Build ST-032's tsquery from
+  `QueryInterpretation.Keywords`, not the raw text, and check "hs-1200", "1.5ton" and Kannada words match the
+  indexed `tsv` (to_tsvector's parser splits on its own rules). The keyword "1200mm" misses a document indexed as
+  "1200 mm": normalise document text with the same rules, or emit both forms (architect review, ST-032).
+- When a place is only offered, its marker stays a keyword ("near whitfield"): ST-032 must not make "near" or "in"
+  required words of the tsquery.
+- The indexer now writes `search_text_translit`: the Kannada title in Latin letters (`KannadaTransliterator`),
+  also in the A-weight text and `trigram_text`, so "phyaan" typed in Latin finds "ಫ್ಯಾನ್". Other spellings
+  ("fyaan") don't: queries meet vocabulary through `SoundKey`, but documents don't store it. Decide with
+  search-relevance before ST-032 whether `search_text_translit` should also hold the sound-key form.
+- Weak spots for search-relevance (ST-034), seen on the seed: a generic word close to a longer category name is
+  offered ("bike repair" → "Did you mean AC repair?", because "repair" and "ac repair" share 70 % of their
+  trigrams); a query word inside a longer name matches by similarity only ("mixer grinder repair" for "Mixer,
+  grinder & wet grinder repair" scores 0.71); English plurals by rule only; a Kannada word with no alias ("ಫ್ಯಾನ್"
+  for Fans) finds nothing. Fix vocabulary gaps with aliases (data, CURATED), not code.
+- Migration 0018 adds what 01 §3.2's examples name and the seed lacked: the `pakka` filler (step 5a) and the
+  `ನಲ್ಲಿ` / `nalli` aliases for Plumbing (step 6).
+- The place finder runs before anything else takes words, so markers around a name are always free.
+- `QueryInterpreterSeedTests` (integration) checks that about 20 common queries name no place in the 1,600-locality
+  gazetteer: add a query there when a new gazetteer import or alias could turn an ordinary word into a place.
+
+### ST-030 search documents and indexing (PR #28, merged 2026-12-08; in test)
+
+- Not built yet, by decision: `search.query_interpretations` (ST-032), `SearchIndexUpdated` (EVT-29: its only consumer is ops metrics, and there is no metrics pipeline yet), indexing
   metrics and index-lag alerts (05 §7, with observability), a rebuild endpoint (admin, later).
 - `SearchIndexJobsTests.A_rebuild_rewrites_every_document_of_a_kind_and_deletes_those_its_source_lacks` empties
   the search tables first: no test may rely on search documents another test wrote. The search tests share

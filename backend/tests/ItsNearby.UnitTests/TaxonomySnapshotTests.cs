@@ -108,7 +108,7 @@ public sealed class TaxonomySnapshotTests
     public void Search_ranks_exact_then_word_prefix_then_contains_then_misspellings()
     {
         var taxonomy = Build(aliases:
-            [new AliasRow(TapRepair, "nalli repair"), new AliasRow(Plumbing, "pipe fitting")]);
+            [new AliasRow(TapRepair, "nalli repair", "kn-Latn"), new AliasRow(Plumbing, "pipe fitting", "en")]);
 
         Assert.Equal([TapRepair], Ids(taxonomy.Search("nalli", null, 20))); // alias, transliterated (08 §1.4)
         Assert.Equal([Plumbing], Ids(taxonomy.Search("ಕೊಳಾಯಿ", null, 20))); // Kannada name
@@ -129,7 +129,8 @@ public sealed class TaxonomySnapshotTests
     [Fact]
     public void Equal_matches_keep_admin_order()
     {
-        var taxonomy = Build(aliases: [new AliasRow(Electrician, "home fix"), new AliasRow(Plumbing, "home fix")]);
+        var taxonomy = Build(aliases:
+            [new AliasRow(Electrician, "home fix", "en"), new AliasRow(Plumbing, "home fix", "en")]);
 
         Assert.Equal([Plumbing, Electrician], Ids(taxonomy.Search("home fix", "HOME_SERVICES", 20)));
     }
@@ -302,6 +303,44 @@ public sealed class TaxonomySnapshotTests
     }
 
     [Fact]
+    public void The_search_vocabulary_has_the_visible_categories_every_locality_and_the_synonyms() // ST-031
+    {
+        LocalityRow[] localities =
+        [
+            new()
+            {
+                Id = Guid.Parse("00000000-0000-0000-0000-0000000007a1"), NameEn = "Whitefield", NameKn = "ವೈಟ್ಫೀಲ್ಡ್",
+                Aliases = ["vaitfild"], Lat = 12.97, Lon = 77.75, Kind = "SUBURB", IsPriorityNeighborhood = true
+            },
+            new() { Id = Guid.Parse("00000000-0000-0000-0000-0000000007a2"), NameEn = "Kannalli", Kind = "VILLAGE" }
+        ];
+        SynonymRow[] synonyms =
+            [new() { Locale = "en", TermNormalized = "tooth brush", ExpandsTo = ["toothbrush"], Kind = "COMPOUND" }];
+        var snapshot = TaxonomySnapshot.Build(new TaxonomyRows(
+            [.. Categories().Select(row => row.Id == Electrician ? row with { IsActive = false } : row)],
+            [new AliasRow(TapRepair, "nalli repair", "kn-Latn")], Clusters(), [DefaultProfile], [], localities,
+            synonyms), misspellingThreshold: 0.3);
+
+        var vocabulary = snapshot.SearchVocabulary;
+
+        var categoryIds = vocabulary.Categories.Select(category => category.Id).ToList();
+        Assert.Equal([HomeServices, Plumbing, Doctors, Dance, Unclustered, TapRepair], categoryIds); // id order
+        var tapRepair = vocabulary.Categories[^1];
+        Assert.Equal(("SERVICE", "Tap repair (plumbing)", (string?)null),
+            (tapRepair.Kind, tapRepair.NameEn, tapRepair.NameKn));
+        Assert.Equal([new("kn-Latn", "nalli repair")], tapRepair.Aliases);
+        Assert.Equal(["Whitefield", "Kannalli"], vocabulary.Localities.Select(locality => locality.NameEn));
+        var whitefield = vocabulary.Localities[0];
+        Assert.Equal(("ವೈಟ್ಫೀಲ್ಡ್", 12.97, 77.75, true, 0, "vaitfild"),
+            (whitefield.NameKn, whitefield.Lat, whitefield.Lon, whitefield.IsPriorityNeighborhood,
+                whitefield.BreadthRank, Assert.Single(whitefield.Aliases)));
+        Assert.Equal(5, vocabulary.Localities[1].BreadthRank); // a village, narrower than a suburb (DEC-014)
+        var synonym = Assert.Single(vocabulary.Synonyms);
+        Assert.Equal(("en", "tooth brush", "toothbrush", "COMPOUND"),
+            (synonym.Locale, synonym.Term, Assert.Single(synonym.ExpandsTo), synonym.Kind));
+    }
+
+    [Fact]
     public void A_taxonomy_without_a_default_profile_is_refused()
     {
         var error = Assert.Throws<InvalidOperationException>(() => Build(profiles: []));
@@ -313,7 +352,7 @@ public sealed class TaxonomySnapshotTests
         IReadOnlyList<AliasRow>? aliases = null, IReadOnlyList<ClusterRow>? clusters = null,
         IReadOnlyList<ProfileRow>? profiles = null, IReadOnlyList<AttributeRow>? attributes = null) =>
         TaxonomySnapshot.Build(new TaxonomyRows(categories ?? Categories(), aliases ?? [], clusters ?? Clusters(),
-            profiles ?? [DefaultProfile], attributes ?? [], []), misspellingThreshold: 0.3);
+            profiles ?? [DefaultProfile], attributes ?? [], [], []), misspellingThreshold: 0.3);
 
     private static List<CategoryRow> Categories() =>
     [
