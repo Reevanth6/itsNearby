@@ -59,6 +59,20 @@ remove_synthetic_documents() {
   psql_in_stack -c "DELETE FROM search.search_documents WHERE $synthetic_document_ids" >/dev/null || true
 }
 
+# ST-032: a probe slower than Search:ProbeTimeoutMs makes the search fall back to 10 km (07 SR-7). The fallback
+# keeps p95 within the target while measuring the wrong search, so the search scenario fails when more than
+# 1 % of its measured requests fell back (counted from the API log since the measured run started).
+max_probe_fallback_percent=1
+probe_fallbacks_within_limit() {
+  local since="$1" summary="$2" fallbacks requests
+  fallbacks="$("${compose[@]}" logs --no-color --since "$since" api | grep -c "Search probe passed" || true)"
+  local read_request_count='const summary = JSON.parse(require("fs").readFileSync(process.argv[1]));
+    console.log(summary.metrics.http_reqs.values.count);'
+  requests="$(node -e "$read_request_count" "$summary")"
+  echo "search: $fallbacks of $requests requests fell back after a slow probe (limit $max_probe_fallback_percent %)"
+  ((fallbacks * 100 <= requests * max_probe_fallback_percent))
+}
+
 count_rows() {
   local table="$1" table_exists
   table_exists="$("${compose[@]}" exec -T postgres psql -U itsnearby -d itsnearby -tAc "SELECT to_regclass('$table') IS NOT NULL")"
@@ -109,6 +123,7 @@ for scenario in "${scenarios[@]}"; do
   fi
   # Whatever the warm-up wrote must never be recorded as the measured run.
   rm -f "$repo_root/perf/out/$scenario.json"
+  measured_since="$(date -u +%Y-%m-%dT%H:%M:%S.%NZ)"
   k6_exit_code=0
   MSYS_NO_PATHCONV=1 docker run --rm --network "$compose_network" -v "$host_perf_directory:/perf" \
     -e BASE_URL="$api_base_url_in_network" -e PERF_PROFILE="$profile" \
@@ -119,8 +134,15 @@ for scenario in "${scenarios[@]}"; do
     --profile "$profile" --environment "$perf_environment" --git-sha "$git_sha" --dataset "$dataset" \
     --note "$note" --history-dir "$repo_root/perf/history" --gate "$repo_root/perf/gate.json" || gate_exit_code=$?
 
+  fallback_exit_code=0
+  if [[ "$scenario" == search && "$k6_exit_code" -eq 0 ]]; then
+    probe_fallbacks_within_limit "$measured_since" "$repo_root/perf/out/$scenario.json" || fallback_exit_code=$?
+  fi
+
   # k6 exits 99 when a threshold is crossed; the gate also fails on NFR breach or > 10 % regression.
-  if [[ "$k6_exit_code" -ne 0 || "$gate_exit_code" -ne 0 ]]; then failed_scenarios+=("$scenario"); fi
+  if [[ "$k6_exit_code" -ne 0 || "$gate_exit_code" -ne 0 || "$fallback_exit_code" -ne 0 ]]; then
+    failed_scenarios+=("$scenario")
+  fi
 done
 
 if [[ ${#failed_scenarios[@]} -gt 0 ]]; then

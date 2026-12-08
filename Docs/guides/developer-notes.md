@@ -528,7 +528,12 @@ Remove a story's section once its items are done.
   `starting` for more than a few minutes (ST-084); the admin taxonomy tools must not delete the platform-default
   freshness rows (ST-081).
 - A probe slower than `ProbeTimeoutMs` (200) stops and the search runs at `ProbeFallbackKm` (10 km, SR-7), with a
-  warning in the log. The integration tests set 10,000 ms (`SearchApiTestBase.Api`) so a slow CI container never
+  warning in the log. The probe finds the relevant matches within the largest ring once (a materialised CTE, so the
+  text indexes drive) and counts every ring from that set: counting each ring with its own scan let the planner
+  start from the location index and test the text on every document in the ring (1.3 s on 40,000 documents, so
+  every search fell back while p95 still passed). `perf/run.sh` now fails the `search` scenario when more than 1 %
+  of its requests fall back. Keep any new probe or candidate SQL text-driven, and EXPLAIN it on the perf data.
+  The integration tests set 10,000 ms (`SearchApiTestBase.Api`) so a slow CI container never
   takes the fallback; any new factory that searches must do the same.
 - Depth caps (SRCH-X4): a guest still gets a cursor at 200 results, and using it answers 401 `sign_in_required`
   (the client asks to sign in); signed-in users stop at 1,000 with `nextCursor` null. The cursor holds the last

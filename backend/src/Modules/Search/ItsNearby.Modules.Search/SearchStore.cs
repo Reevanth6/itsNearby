@@ -183,22 +183,27 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
             coalesce(ts_filter(d.tsv, '{a}') @@ query.keywords, false) AS matches_title) AS relevance
         """;
 
+    /// <summary>
+    /// 07 SR-2 steps 1–2 in one pass: the relevant matches (relevance at least <c>MinRelevance</c>) within the largest
+    /// ring are found once, each with its reach (0 m when its service area covers the origin, else its storefront
+    /// distance), and every ring is counted from that set, capped at <c>MinCount</c> and <c>MinExact</c>. Counting
+    /// each ring with its own scan let the planner start from the location index and test the text match on every
+    /// document in the ring: over a second on 40,000 documents, so every search fell back (SR-7).
+    /// </summary>
     private const string ProbeSql = $"""
+        WITH matched AS MATERIALIZED (
+          SELECT d.doc_kind,
+            CASE WHEN ST_Covers(d.coverage, {Origin}) THEN 0
+                 ELSE ST_Distance(d.public_point, {Origin}, false) END AS reach_meters
+          FROM search.search_documents d {Relevance}
+          WHERE {Matches} AND {WithinRadius} AND relevance.score >= @minRelevance)
         SELECT ring.km AS radiusKm,
-          (SELECT count(*) FROM (
-             SELECT FROM search.search_documents d {Relevance}
-             WHERE {Matches} AND {RingRadius} AND relevance.score >= @minRelevance
-             LIMIT @minCount) AS found)::int AS firstPartyCount,
-          (SELECT count(*) FROM (
-             SELECT FROM search.search_documents d {Relevance}
-             WHERE {Matches} AND d.doc_kind = '{DocKinds.Offer}' AND {RingRadius} AND relevance.score >= @minRelevance
-             LIMIT @minExact) AS found)::int AS exactCount
+          (SELECT least(count(*), @minCount) FROM matched
+           WHERE matched.reach_meters <= ring.km * 1000.0)::int AS firstPartyCount,
+          (SELECT least(count(*), @minExact) FROM matched
+           WHERE matched.reach_meters <= ring.km * 1000.0 AND matched.doc_kind = '{DocKinds.Offer}')::int AS exactCount
         FROM unnest(@radiiKm::int[]) AS ring(km)
         ORDER BY ring.km
-        """;
-
-    private const string RingRadius = $"""
-        (ST_DWithin(d.public_point, {Origin}, ring.km * 1000.0, false) OR ST_Covers(d.coverage, {Origin}))
         """;
 
     private const string CandidatesSql = $"""
@@ -234,6 +239,7 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
         parameters.AddDynamicParams(new
         {
             radiiKm = radiiKm.ToArray(),
+            radiusMeters = radiiKm.Max() * 1000.0,
             minRelevance = options.Expansion.MinRelevance,
             minCount = options.Expansion.MinCount,
             minExact = options.Expansion.MinExact
