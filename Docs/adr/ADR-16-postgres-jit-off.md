@@ -1,7 +1,7 @@
 # ADR-16 Postgres JIT off for the app database
 
-Status: **APPROVED** (2026-12-08, architect call in the ST-032 search perf work; the owner's acknowledgement is
-requested on the ST-032 PR)
+Status: **APPROVED** (2026-12-08, architect call in the ST-032 search perf work; acknowledged by the owner when
+approving the merge of PR #30, 2026-12-08)
 Scope: the app database in every environment (local, CI, staging, production), through migration
 `0020_database_no_jit.sql`.
 

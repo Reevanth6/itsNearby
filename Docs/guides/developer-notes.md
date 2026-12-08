@@ -509,7 +509,7 @@ A lower number means the API didn't apply the newest files; check that it found 
 
 Remove a story's section once its items are done.
 
-### ST-032 search API (branch st-032-search-api; in progress)
+### ST-032 search API (PR #30, merged 2026-12-08; in test)
 
 - `GET /v1/search` (API-20.1, guests allowed, `Cache-Control: no-store`) runs: `SearchRequestReader` (01 §3.2
   step 1: parameters, control characters stripped, `q` at most `MaxQueryLength` 200) → `QueryInterpreter` (ST-031)
