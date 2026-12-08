@@ -18,9 +18,9 @@ public sealed class ZeroResultLogTests
     private const string CountFailed = "Could not count a search that found nothing";
 
     /// <summary>
-    /// Counting waits for the vocabulary inside the bound, and each test prepares a fresh one in the background: at
-    /// 50 ms a slow CI runner timed out the preparation before the database was asked. Only the test about the bound
-    /// uses a short one, after preparing the vocabulary first, as a search has by the time it counts.
+    /// Counting waits for the vocabulary inside the bound, and each test prepares a fresh vocabulary in the background:
+    /// at 50 ms a slow CI runner timed out the preparation before the database was asked. Only the test about the bound
+    /// uses a short bound, after preparing the vocabulary first, as a search has by the time it counts.
     /// </summary>
     private const int UnhurriedRecordTimeoutMs = 10_000;
 
