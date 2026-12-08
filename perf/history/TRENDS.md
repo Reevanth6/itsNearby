@@ -4,6 +4,11 @@ One row per recorded run, newest first. Written by `perf/record.mjs`; see `perf/
 
 | Date | Git sha | Scenario | Profile @ environment | Engine | p95 ms (baseline median, change) | Verdict | Note |
 |---|---|---|---|---|---|---|---|
+| 2026-12-08 | 5aeef00 | search | smoke @ local | postgres | p95 286.4 (no baseline) | ok | ST-032 search API (JIT off, ADR-16) |
+| 2026-12-08 | 5aeef00 | reverse-geocode | smoke @ local | postgres | p95 14.2 (median 17.8, -20.2%) | improved | ST-032 search API (JIT off, ADR-16) |
+| 2026-12-08 | 5aeef00 | category-search | smoke @ local | postgres | p95 10.9 (median 11.6, -6.0%) | ok | ST-032 search API (JIT off, ADR-16) |
+| 2026-12-08 | 5aeef00 | categories | smoke @ local | postgres | p95 7.7 (median 8.7, -11.5%) | improved | ST-032 search API (JIT off, ADR-16) |
+| 2026-12-08 | 5aeef00 | localities | smoke @ local | postgres | p95 18.1 (median 17.2, +5.2%) | warn | ST-032 search API (JIT off, ADR-16) |
 | 2026-12-08 | f8814ac | search | smoke @ local | postgres | p95 328.8 (no baseline) | ok | Every probe passed the 200 ms timeout and the search fell back to 10 km (SR-7): this measured the fallback, not the search, so its record was removed (perf/README.md rule). The per-ring probe scanned from the location index (1.3 s on 40,000 documents); the next commit probes in one pass and `run.sh` now fails the scenario above 1 % fallbacks |
 | 2026-12-08 | f8814ac | reverse-geocode | smoke @ local | postgres | p95 17.8 (no baseline) | ok |  |
 | 2026-12-08 | f8814ac | category-search | smoke @ local | postgres | p95 11.6 (no baseline) | ok |  |

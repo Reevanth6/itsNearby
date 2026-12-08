@@ -121,8 +121,8 @@ Each journey row expands into test cases for every step and every exception (fro
 
 | NFR | Evidence source | Last result | Date |
 |---|---|---|---|
-| NFR-01 search p95 ≤ 500 ms | `perf/history/search/` | — | — |
-| NFR-02 API p95 ≤ 300 ms | `perf/history/` (TRENDS.md) | localities p95 65.3 ms, categories 5.1 ms, category-search 10.2 ms, reverse-geocode 11.7 ms (smoke @ local, 379 categories / 1,632 localities, no search documents; not representative until the ST-034 dataset) | 2026-12-06 |
+| NFR-01 search p95 ≤ 500 ms | `perf/history/search/` | search p95 286.4 ms (smoke @ local, 40,000 synthetic documents; queries of only a place p95 357 ms; 12 of 2,359 requests fell back after a slow probe, 0.51 %, gate 1 %; not representative until the ST-034 dataset) | 2026-12-08 |
+| NFR-02 API p95 ≤ 300 ms | `perf/history/` (TRENDS.md) | localities p95 18.1 ms, categories 7.7 ms, category-search 10.9 ms, reverse-geocode 14.2 ms (smoke @ local, 379 categories / 1,632 localities, 40,000 synthetic search documents; not representative until the ST-034 dataset) | 2026-12-08 |
 | NFR-04 cold start ≤ 3 s | mobile perf run | — | — |
 | NFR-05 relevance ≥ 90 % | relevance corpus run | — | — |
 | NFR-11 WCAG 2.1 AA + Kannada | accessibility audit | — | — |
