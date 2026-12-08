@@ -17,6 +17,14 @@ public sealed class ZeroResultLogTests
 {
     private const string CountFailed = "Could not count a search that found nothing";
 
+    /// <summary>
+    /// Counting waits for the vocabulary inside the bound, and each test prepares a fresh one, so only the test about
+    /// the bound uses a short one: at 50 ms a slow CI runner timed out the preparation before the database was asked.
+    /// </summary>
+    private const int UnhurriedRecordTimeoutMs = 10_000;
+
+    private const int ShortRecordTimeoutMs = 50;
+
     /// <summary>Mysuru: more than 5 km from every locality in the test vocabulary.</summary>
     private static readonly SearchPoint FarFromEveryLocality = new(12.2958, 76.6394);
 
@@ -33,6 +41,7 @@ public sealed class ZeroResultLogTests
 
     private readonly FakeDatabase database = new();
     private readonly MessageLogger<ZeroResultLog> logger = new();
+    private int recordTimeoutMs = UnhurriedRecordTimeoutMs;
 
     [Theory]
     [InlineData("2026-12-07T18:29:59Z", "2026-12-07")]
@@ -210,6 +219,7 @@ public sealed class ZeroResultLogTests
     {
         // NFR-01: counting must not slow the search.
         database.IsHanging = true;
+        recordTimeoutMs = ShortRecordTimeoutMs;
 
         await RecordAsync(new SearchParameters { Q = "fan" }, "fan", Nothing(SearchTestKit.Origin));
 
@@ -230,7 +240,7 @@ public sealed class ZeroResultLogTests
 
     private ZeroResultLog Log(double maxLocalityDistanceKm = 5)
     {
-        var options = new SearchOptions { RecordTimeoutMs = 50 };
+        var options = new SearchOptions { RecordTimeoutMs = recordTimeoutMs };
         options.ZeroResults.MaxLocalityDistanceKm = maxLocalityDistanceKm;
         return new ZeroResultLog(database, new UuidV7Generator(), new SettableClock(),
             new QueryVocabularyCache(new FixedVocabularySource(), NullLogger<QueryVocabularyCache>.Instance),

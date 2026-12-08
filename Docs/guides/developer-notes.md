@@ -549,7 +549,9 @@ Remove a story's section once its items are done.
   deadlocks with) any of them; skipped rows go with that delete or the next hour. Recording and the zero-result
   count are best effort, each bounded by `Search:RecordTimeoutMs` (100 ms; was `HistoryRecordTimeoutMs`), consent
   check included, and they run together, so a search waits for one bound, not two; a slower one is logged and the
-  search answers. Tests that check them set it to 10 s.
+  search answers. Tests that check them set it to 10 s. So do the unit tests, except the one about the bound:
+  the zero-result count waits for the vocabulary inside the bound, and a fresh `QueryVocabularyCache` prepares in the
+  background, so at 50 ms a slow CI runner timed out before the database was asked (PR #31, flaky until 10 s).
 - EVT-04 (`SearchHistoryPurge`) deletes the user's history and sets `is_recording_enabled = false` for good, so a
   search still recording under a token that outlives the request isn't kept. If an account deletion can ever be
   withdrawn, the user must turn recording back on (or the withdrawal must). Known gaps for the security-privacy
