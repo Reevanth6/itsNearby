@@ -23,7 +23,10 @@ public sealed class SearchOptions
     /// <summary>03 API-20.1: q is 0–200 characters after trimming (01 §3.2 step 1 says 120; ST-086).</summary>
     public int MaxQueryLength { get; set; } = 200;
 
-    /// <summary>How long the API waits before preparing the query vocabulary again after a failed start.</summary>
+    /// <summary>
+    /// How long the warm-up waits between tries at startup: a taxonomy that failed to load is read again; a failed
+    /// preparation is only redone when the taxonomy reloads (<c>Taxonomy:CacheSeconds</c>).
+    /// </summary>
     public int WarmupRetrySeconds { get; set; } = 5;
 
     /// <summary>03 §3.13: the share of searches whose interpretation is kept for tuning (≤ 5 %).</summary>

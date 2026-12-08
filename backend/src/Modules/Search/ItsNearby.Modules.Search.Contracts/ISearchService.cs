@@ -17,8 +17,10 @@ public interface ISearchService
     Task<SearchOutcome> SearchAsync(SearchQuery query, CancellationToken ct);
 }
 
-/// <summary>A page of results or the error that refused the search; built only by <see cref="Of"/> or
-/// <see cref="Refused"/>, so exactly one of the two is set.</summary>
+/// <summary>
+/// A page of results or the error that refused the search; built only by <see cref="Of"/> or
+/// <see cref="Refused"/>, so exactly one of the two is set.
+/// </summary>
 public sealed record SearchOutcome
 {
     private SearchOutcome(SearchResult? result, SearchError? error) { Result = result; Error = error; }
