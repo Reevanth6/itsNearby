@@ -9,7 +9,10 @@ import { toRunRecord } from "./run-record.mjs";
 export const usage = `Usage: node perf/record.mjs --summary <k6 summary.json> --scenario <name>
   --profile <name> --environment <name> --git-sha <sha> --dataset '<json>'
   [--search-engine postgres] [--note <text>] [--date <ISO>] [--probe-fallbacks <count>]
-  [--history-dir perf/history] [--gate perf/gate.json]`;
+  [--skipped-work <count>] [--history-dir perf/history] [--gate perf/gate.json]`;
+
+/** Counts perf/run.sh takes from the API log, each a whole number of requests. */
+const countOptions = ["probe-fallbacks", "skipped-work"];
 
 const requiredOptions = ["summary", "scenario", "profile", "environment", "git-sha", "dataset"];
 
@@ -29,15 +32,22 @@ export function parseRecordArguments(argv) {
       "history-dir": { type: "string", default: path.join("perf", "history") },
       gate: { type: "string", default: path.join("perf", "gate.json") },
       "probe-fallbacks": { type: "string" },
+      "skipped-work": { type: "string" },
     },
   });
   const missingOptions = requiredOptions.filter((option) => values[option] === undefined);
   if (missingOptions.length > 0)
     throw new Error(`Missing --${missingOptions.join(", --")}\n${usage}`);
-  const probeFallbacks = values["probe-fallbacks"];
-  if (probeFallbacks !== undefined && !/^\d+$/.test(probeFallbacks))
-    throw new Error(`--probe-fallbacks must be a whole number, not "${probeFallbacks}"\n${usage}`);
+  for (const option of countOptions) {
+    const count = values[option];
+    if (count !== undefined && !/^\d+$/.test(count))
+      throw new Error(`--${option} must be a whole number, not "${count}"\n${usage}`);
+  }
   return values;
+}
+
+function countOf(option) {
+  return option === undefined ? undefined : Number(option);
 }
 
 async function readJson(filePath) {
@@ -68,8 +78,8 @@ export async function main(argv, log = console.log) {
     gitSha: options["git-sha"],
     date: options.date ?? new Date().toISOString(),
     dataset: JSON.parse(options.dataset),
-    probeFallbacks:
-      options["probe-fallbacks"] === undefined ? undefined : Number(options["probe-fallbacks"]),
+    probeFallbacks: countOf(options["probe-fallbacks"]),
+    skippedWork: countOf(options["skipped-work"]),
   });
 
   const history = await readHistory(options["history-dir"], run.scenario);

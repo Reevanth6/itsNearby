@@ -219,6 +219,24 @@ void main() {
       },
     );
 
+    test('a token refresh doesn\'t ask again (CS-42)', () async {
+      final now = DateTime.utc(2026, 12, 8, 10);
+      // A token that is stale at once: every request refreshes it first, setting the session again.
+      final api = FakeIdentityApi(() => now)..accessLifetime = Duration.zero;
+      final signedIn = testContainer(
+        api.adapter,
+        store: FakeSessionStore(refreshToken: 'refresh-0'),
+        clock: () => now,
+      );
+      addTearDown(signedIn.dispose);
+      await signedIn.read(sessionProvider.notifier).restore();
+
+      await _suggestionsFor(signedIn, (text: 'pl', languageCode: 'en'));
+      await pumpEventQueue();
+
+      expect(api.requestsTo(_path).single.headers['Authorization'], 'Bearer access-for-refresh-2');
+    });
+
     test('a failure answers none, silently and once: search still works (SCR-MC-04)', () async {
       adapter.respond = (_) => problem(503, 'unavailable');
       final reported = collectReportedErrors();

@@ -59,23 +59,32 @@ remove_synthetic_documents() {
   psql_in_stack -c "DELETE FROM search.search_documents WHERE $synthetic_document_ids" >/dev/null || true
 }
 
-# ST-032: a probe slower than Search:ProbeTimeoutMs makes the search fall back to 10 km (07 SR-7). That keeps p95
-# within the target while measuring the wrong search, so record.mjs gets the fallbacks of the measured run and the
-# gate fails it above gate.json's probeFallbackRateFail. They are counted as the difference of two counts of the
-# whole API log (SearchService's "Search probe passed" warning), so no clock is involved. An unreadable log stops
-# the run: a count of 0 would pass the gate.
-count_probe_fallbacks() {
-  local api_log
+# Answers made fast by doing less keep p95 within the target while measuring less work, so record.mjs gets their
+# count in the measured run and the gate fails it above its gate.json limit. Each is counted as the difference of
+# two counts of the whole API log, so no clock is involved. An unreadable log stops the run: a count of 0 would pass
+# the gate.
+# - ST-032: a probe slower than Search:ProbeTimeoutMs makes the search fall back to 10 km (07 SR-7; SearchService's
+#   "Search probe passed" warning; probeFallbackRateFail).
+# - ST-033: best-effort work cut off by its timeout: recents left out of suggestions (SearchSuggestions), a search not
+#   kept in the history (SearchHistoryRecorder) or not counted as a zero-result search (ZeroResultLog);
+#   skippedWorkRateFail.
+probe_fallback_lines="Search probe passed"
+skipped_work_lines="suggestions answer without|Could not keep a search|Could not count a search"
+count_api_log_lines() {
+  local pattern="$1" api_log
   if ! api_log="$("${compose[@]}" logs --no-color api)"; then
-    echo "Could not read the API log to count probe fallbacks" >&2
+    echo "Could not read the API log to count '$pattern'" >&2
     return 1
   fi
-  grep -c "Search probe passed" <<<"$api_log" || [[ $? -eq 1 ]]
+  grep -cE "$pattern" <<<"$api_log" || [[ $? -eq 1 ]]
 }
 
-# The search scenarios, guest and signed in, carry their probe fallbacks (gate.json probeFallbackScenarios).
+# The scenarios whose runs carry each count (gate.json probeFallbackScenarios, skippedWorkScenarios).
 counts_probe_fallbacks() {
   [[ "$1" == search || "$1" == search-signed-in ]]
+}
+counts_skipped_work() {
+  [[ "$1" == search || "$1" == search-signed-in || "$1" == suggestions-signed-in ]]
 }
 
 count_rows() {
@@ -129,20 +138,31 @@ for scenario in "${scenarios[@]}"; do
   # Whatever the warm-up wrote must never be recorded as the measured run.
   rm -f "$repo_root/perf/out/$scenario.json"
   record_arguments=()
-  if counts_probe_fallbacks "$scenario"; then fallbacks_before="$(count_probe_fallbacks)"; fi
+  if counts_probe_fallbacks "$scenario"; then fallbacks_before="$(count_api_log_lines "$probe_fallback_lines")"; fi
+  if counts_skipped_work "$scenario"; then skipped_before="$(count_api_log_lines "$skipped_work_lines")"; fi
   k6_exit_code=0
   MSYS_NO_PATHCONV=1 docker run --rm --network "$compose_network" -v "$host_perf_directory:/perf" \
     -e BASE_URL="$api_base_url_in_network" -e PERF_PROFILE="$profile" \
     "$k6_image" run --quiet "/perf/k6/$scenario.js" || k6_exit_code=$?
   if counts_probe_fallbacks "$scenario"; then
-    fallbacks_after="$(count_probe_fallbacks)"
+    fallbacks_after="$(count_api_log_lines "$probe_fallback_lines")"
     if ((fallbacks_after < fallbacks_before)); then
       echo "The API container was recreated (or its log cut) during the $scenario run, so its probe fallbacks" \
         "can't be counted; not recording it." >&2
       failed_scenarios+=("$scenario")
       continue
     fi
-    record_arguments=(--probe-fallbacks "$((fallbacks_after - fallbacks_before))")
+    record_arguments+=(--probe-fallbacks "$((fallbacks_after - fallbacks_before))")
+  fi
+  if counts_skipped_work "$scenario"; then
+    skipped_after="$(count_api_log_lines "$skipped_work_lines")"
+    if ((skipped_after < skipped_before)); then
+      echo "The API container was recreated (or its log cut) during the $scenario run, so its skipped work" \
+        "can't be counted; not recording it." >&2
+      failed_scenarios+=("$scenario")
+      continue
+    fi
+    record_arguments+=(--skipped-work "$((skipped_after - skipped_before))")
   fi
 
   gate_exit_code=0
@@ -151,8 +171,8 @@ for scenario in "${scenarios[@]}"; do
     --note "$note" --history-dir "$repo_root/perf/history" --gate "$repo_root/perf/gate.json" \
     "${record_arguments[@]}" || gate_exit_code=$?
 
-  # k6 exits 99 when a threshold is crossed; the gate also fails on NFR breach, > 10 % regression or, for
-  # search, probe fallbacks.
+  # k6 exits 99 when a threshold is crossed; the gate also fails on NFR breach, > 10 % regression, probe
+  # fallbacks or skipped work.
   if [[ "$k6_exit_code" -ne 0 || "$gate_exit_code" -ne 0 ]]; then failed_scenarios+=("$scenario"); fi
 done
 

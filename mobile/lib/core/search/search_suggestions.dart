@@ -165,7 +165,8 @@ final suggestionsProvider = FutureProvider.autoDispose.family<Suggestions, Sugge
   final cancelToken = CancelToken();
   ref.onDispose(cancelToken.cancel);
   final dio = ref.watch(dioProvider);
-  final isSignedIn = ref.watch(sessionProvider) is SignedInSession;
+  // Signing in or out asks again; a token refresh doesn't.
+  final isSignedIn = ref.watch(sessionProvider.select((session) => session is SignedInSession));
   final Object? body;
   try {
     final token = isSignedIn ? await ref.read(sessionProvider.notifier).accessToken() : null;

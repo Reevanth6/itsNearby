@@ -324,6 +324,29 @@ void main() {
       expect(container.read(recentSearchListProvider), hasLength(2));
     });
 
+    test('are not read again when the token is refreshed (CS-42)', () async {
+      // A token that is stale at once: every request refreshes it first, setting the session again.
+      api.accessLifetime = Duration.zero;
+      final refreshing = testContainer(
+        api.adapter,
+        store: FakeSessionStore(refreshToken: 'refresh-0'),
+        recentSearchStore: store,
+        clock: () => _now,
+      );
+      addTearDown(refreshing.dispose);
+      await refreshing.read(sessionProvider.notifier).restore();
+
+      final recents = await refreshing.read(recentSearchesProvider.future);
+      await pumpEventQueue();
+
+      expect(_texts(recents), ['plumber near me', 'ನಲ್ಲಿ ರಿಪೇರಿ']);
+      expect(
+        api.requestsTo(_historyPath).single.headers['Authorization'],
+        'Bearer access-for-refresh-3',
+      );
+      expect(refreshing.read(recentSearchesProvider).value, same(recents));
+    });
+
     test('become a guest\'s again on signing out', () async {
       await container.read(recentSearchesProvider.future);
 

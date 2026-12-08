@@ -14,6 +14,7 @@ import {
   fetchSuggestions,
   isLongEnough,
   matchingRecentSearches,
+  MAX_SEARCH_QUERY_LENGTH,
   NO_SUGGESTIONS,
   recentSuggestion,
   SUGGESTION_DELAY_MS,
@@ -149,6 +150,7 @@ export function SearchBox({
           <input
             name="q"
             value={text}
+            maxLength={MAX_SEARCH_QUERY_LENGTH}
             placeholder={t(locale, "search.placeholder")}
             aria-label={t(locale, "search.placeholder")}
             role="combobox"

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -40,16 +42,21 @@ class CustomerHomeScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            // Opens the search screen, where suggestions show as the user types (SCR-MC-04).
-            TextField(
-              readOnly: true,
-              onTap: () =>
-                  Navigator.of(context)
-                      .push(MaterialPageRoute<void>(builder: (_) => const SearchScreen())),
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.search),
-                hintText: strings.searchHint,
-                border: const OutlineInputBorder(),
+            // Opens the search screen, where suggestions show as the user types (SCR-MC-04). Nothing
+            // is typed here, so a screen reader hears a button (WCAG 4.1.2).
+            Semantics(
+              button: true,
+              label: strings.searchHint,
+              onTap: () => _openSearch(context),
+              excludeSemantics: true,
+              child: TextField(
+                readOnly: true,
+                onTap: () => _openSearch(context),
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search),
+                  hintText: strings.searchHint,
+                  border: const OutlineInputBorder(),
+                ),
               ),
             ),
             // SCR-MC-03: the location chip with the search bar (ST-024).
@@ -64,6 +71,10 @@ class CustomerHomeScreen extends ConsumerWidget {
       ),
     );
   }
+
+  static void _openSearch(BuildContext context) => unawaited(
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SearchScreen())),
+  );
 }
 
 /// The cluster shortcuts with "All categories" last. "All categories" stays reachable while the

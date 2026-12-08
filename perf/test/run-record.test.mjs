@@ -31,6 +31,13 @@ describe("toRunRecord", () => {
     assert.equal("probeFallbacks" in record, false);
   });
 
+  it("records the share of requests that skipped best-effort work when given (ST-033)", () => {
+    const record = toRunRecord(k6Summary(), { ...metadata, skippedWork: 689 });
+    assert.equal(record.skippedWorkRate, 689 / 68899);
+    assert.equal("skippedWork" in record, false);
+    assert.equal("skippedWorkRate" in toRunRecord(k6Summary(), metadata), false);
+  });
+
   it("explains a summary with no requests", () => {
     assert.throws(
       () => toRunRecord({}, metadata),

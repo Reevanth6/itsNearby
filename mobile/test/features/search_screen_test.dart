@@ -91,6 +91,26 @@ void main() {
     expect(find.byTooltip('Clear search text'), findsNothing);
   });
 
+  testWidgets('a screen reader hears the home\'s search box as a button that opens the screen', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final container = testContainer(_api(), recentSearchStore: FakeRecentSearchStore.holding([]));
+    addTearDown(container.dispose);
+    await pumpApp(tester, container);
+
+    final searchBox = find.semantics.byLabel(_hint);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel(_hint)),
+      isSemantics(label: _hint, isButton: true, hasTapAction: true, isTextField: false),
+    );
+    tester.semantics.tap(searchBox);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SearchScreen), findsOneWidget);
+    semantics.dispose();
+  });
+
   testWidgets('while the box is empty, a guest\'s newest 5 recent searches show (ENG-02)', (
     tester,
   ) async {

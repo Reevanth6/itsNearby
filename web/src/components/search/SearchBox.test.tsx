@@ -129,6 +129,8 @@ describe("the search input (SCR-MC-04)", () => {
     expect(input()).toHaveAttribute("aria-expanded", "false");
     expect(input()).toHaveAttribute("aria-autocomplete", "list");
     expect(input()).toHaveAttribute("autocomplete", "off");
+    // API-20.1 refuses a longer text.
+    expect(input()).toHaveAttribute("maxlength", "200");
     expect(document.getElementById(input().getAttribute("aria-controls")!)).not.toBeNull();
     expect(form.nextElementSibling).toHaveTextContent("location chip");
     expect(auth.restoreSession).toHaveBeenCalled();

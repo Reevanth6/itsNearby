@@ -73,14 +73,13 @@ public sealed class SearchHistoryStoreTests(PostgresFixture database)
             CancellationToken.None);
         clock.Advance(TimeSpan.FromDays(90) + TimeSpan.FromMinutes(1));
         await using var clearing = await database.DataSource.OpenConnectionAsync();
-        var transaction = await clearing.BeginTransactionAsync();
+        await using var transaction = await clearing.BeginTransactionAsync();
         await clearing.ExecuteAsync("SELECT id FROM engagement.search_history WHERE user_id = @user FOR UPDATE",
             new { user }, transaction);
 
         await RunCleanupAsync().WaitAsync(TimeSpan.FromSeconds(10));
         var whileHeld = (await CountAsync(user), await CountAsync(otherUser));
         await transaction.RollbackAsync();
-        await transaction.DisposeAsync();
         await RunCleanupAsync();
 
         Assert.Equal((1, 0), whileHeld);

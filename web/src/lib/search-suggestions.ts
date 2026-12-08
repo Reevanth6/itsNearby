@@ -17,6 +17,12 @@ export type Suggestions = { suggestions: Suggestion[]; didYouMean: Suggestion | 
 
 export const NO_SUGGESTIONS: Suggestions = { suggestions: [], didYouMean: null };
 
+/**
+ * API-20.1/20.2 refuse a text longer than this (in UTF-16 code units, as the input's maxLength
+ * counts), so the input stops there rather than send a search the API refuses.
+ */
+export const MAX_SEARCH_QUERY_LENGTH = 200;
+
 /** How long typing must pause before the input asks (UX `SearchBar` rule, as LocalitySearch). */
 export const SUGGESTION_DELAY_MS = 250;
 
@@ -92,8 +98,8 @@ function comparable(text: string): string {
 
 /**
  * GET /v1/search/suggestions. A signed-in user's request carries their token, so the answer has
- * their recent searches. Any failure, or an answer of another shape (CS-17), answers no
- * suggestions: SCR-MC-04 hides them silently and search still works. A request the caller aborted
+ * their recent searches. Any failure answers no suggestions: SCR-MC-04 hides them silently and
+ * search still works. An answer of another shape is also warned about (CS-17). A request the caller aborted
  * (a newer keystroke) rejects with its AbortError.
  */
 export async function fetchSuggestions(
@@ -114,7 +120,10 @@ export async function fetchSuggestions(
     });
     if (!response.ok) return NO_SUGGESTIONS;
     const answer: unknown = await response.json();
-    return isSuggestions(answer) ? answer : NO_SUGGESTIONS;
+    if (isSuggestions(answer)) return answer;
+    // So a changed API shows up. Not the answer itself: it can hold the user's recent searches.
+    console.warn("Search suggestions answer could not be read");
+    return NO_SUGGESTIONS;
   } catch (error) {
     if (signal.aborted) throw error;
     return NO_SUGGESTIONS;

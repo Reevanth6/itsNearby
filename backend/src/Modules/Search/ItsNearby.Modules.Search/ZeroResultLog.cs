@@ -34,7 +34,10 @@ internal sealed partial class ZeroResultLog(
         CancellationToken ct)
     {
         if (query.Q.Length == 0 || parameters.Cursor is not null || parameters.SearchStateId is not null) return;
-        if (result.Results.Count > 0) return;
+        if (result.Results.Count > 0 || IsNarrowed(query)) return;
+        // An email address names someone, and normalising has already taken its "@" apart, so a search holding one
+        // is not counted at all (05 §4 data minimisation; ST-033 security review).
+        if (EmailAddress().IsMatch(query.Q)) return;
         var normalizedQuery = CutToStoredLength(Masked(result.Query.Normalized));
         if (normalizedQuery.Length == 0) return;
         using var writeTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -48,6 +51,18 @@ internal sealed partial class ZeroResultLog(
         {
             logger.LogWarning(exception, "Could not count a search that found nothing");
         }
+    }
+
+    /// <summary>
+    /// Whether filters or a manual radius narrowed the search: its query may well find something without them, so
+    /// counting it would report a gap that isn't one (ST-033 search-relevance review).
+    /// </summary>
+    internal static bool IsNarrowed(SearchQuery query)
+    {
+        var filters = query.Filters;
+        return query.RadiusKm is not null || filters.CategoryId is not null || filters.ResultKinds.Count > 0
+            || filters.PriceTypes.Count > 0 || filters.MinPrice is not null || filters.MaxPrice is not null
+            || filters.MinRating is not null || filters.InStockOnly || filters.VerifiedOnly;
     }
 
     /// <summary>
@@ -124,4 +139,8 @@ internal sealed partial class ZeroResultLog(
     /// <summary>7 or more digits, single spaces or <c>- . /</c> allowed between them ("98450 12345").</summary>
     [GeneratedRegex(@"\d(?:[ \-./]?\d){6,}", RegexOptions.CultureInvariant)]
     private static partial Regex LongNumber();
+
+    /// <summary>An email address: text, "@", then a domain with a dot.</summary>
+    [GeneratedRegex(@"[^\s@]+@[^\s@]+\.[^\s@]+", RegexOptions.CultureInvariant)]
+    private static partial Regex EmailAddress();
 }

@@ -251,10 +251,7 @@ public sealed class AccountDeletionProcessingTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.Unauthorized, (await DownloadAsync(host, signedIn, exportId)).StatusCode);
     }
 
-    /// <summary>
-    /// Runs every due job the way the worker does: Identity's handlers from IdentityModule.RegisterJobs, run by
-    /// the JobRunner until none is due.
-    /// </summary>
+    /// <summary>Grants the user an ACTIVE MODERATOR role, as the ops SQL step does until ST-102.</summary>
     private async Task GrantModeratorAsync(Guid userId)
     {
         await using var connection = await database.DataSource.OpenConnectionAsync();
@@ -263,6 +260,10 @@ public sealed class AccountDeletionProcessingTests(PostgresFixture database)
             new { id = Guid.CreateVersion7(), userId });
     }
 
+    /// <summary>
+    /// Runs every due job the way the worker does: Identity's handlers from IdentityModule.RegisterJobs, run by
+    /// the JobRunner until none is due.
+    /// </summary>
     private async Task RunJobsAsync(AuthTestHost host)
     {
         await using var handlers = new IdentityJobs(host);

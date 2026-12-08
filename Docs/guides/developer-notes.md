@@ -531,8 +531,12 @@ Remove a story's section once its items are done.
   signed-in caller without the consents is served as a guest, but never with a cached guest answer. Recording checks
   only on a first page with typed text; suggestions check per keystroke and, if the check fails, log it and answer
   without recents. Suggestions skip the check for text too short to suggest anything, and bound the check, then the
-  recents read, by `Search:Suggestions:RecentsTimeoutMs` (50 ms each; NFR-13). Known quirk: the search depth cap (`SearchQuery.IsSignedIn`, SRCH-X4) counts any authenticated
-  caller, so a signed-in user without consents still pages to 1,000 results.
+  recents read, by `Search:Suggestions:RecentsTimeoutMs` (50 ms each; NFR-13). A timeout is logged at Information
+  without the exception (it is expected when the database is slow), any other failure at Warning with it. The
+  architect asked for a metric counting these timeouts (ARC-06): the backend has no metrics yet, so it comes with
+  ST-082's OTel wiring; until then the perf gate counts the log lines (below). Known quirk: the search depth cap
+  (`SearchQuery.IsSignedIn`, SRCH-X4) counts any authenticated caller, so a signed-in user without consents still
+  pages to 1,000 results.
 - Recording a search (`SearchHistoryStore.RememberAsync`) takes the user's advisory lock for its transaction, so
   two replicas recording for one user take turns (the trim never deletes an entry just searched again, and two
   trims can't deadlock). Clearing the history and the account-deletion purge take the same lock. The hourly purge
@@ -548,7 +552,12 @@ Remove a story's section once its items are done.
   query as typed (spaces collapsed), which may hold whatever the user typed; only they can read it, and they can
   clear it.
 - Zero-result counts (`search.zero_result_searches`, migration 0023; DEC-020 part 4): a typed first page that found
-  nothing adds one to (Indian day, normalised query, locality). Runs of 7 or more digits become `#`; the locality
+  nothing adds one to (Indian day, normalised query, locality). Runs of 7 or more digits become `#`, and a search
+  whose text holds an email address is not counted at all (security review). A search narrowed by a filter or a
+  manual radius (`ZeroResultLog.IsNarrowed`: radius, category, result kinds, price types, price, rating, in stock,
+  verified) is not counted either (search-relevance, 2026-12-08): "whitefield" under 6,000 rupees says more about
+  the filter than about missing supply. Sort and the automatic radius ladder don't narrow. The alternative, a
+  `has_filters` column, is offered to the owner with the PR; the locality
   is the query's place, else the chosen `localityId`, else the nearest gazetteer centroid within
   `Search:ZeroResults:MaxLocalityDistanceKm` (5 km), else none (one row, `NULLS NOT DISTINCT`). No user, session,
   device or coordinates. `GET /v1/admin/search/zero-results?from&to&localityId&limit&lang` (moderator or platform
@@ -558,14 +567,20 @@ Remove a story's section once its items are done.
 - **0023 was edited after commit e69f1ce** (still unmerged): the extra `ix_zero_result_day` index is gone, because the
   unique key's btree already starts with `day`. A local database that ran the first version keeps the extra index;
   it is harmless, or recreate the database (section 2).
-- Open questions from the architect review, for the owner and the reviews before the PR merges: (1) a search with
-  filters that found nothing is counted against its query alone (`whitefield&minPrice=6000` counts "whitefield"):
-  skip filtered searches, or keep a `has_filters` flag? (product owner / search-relevance); (2) only digit runs are
-  masked, so an email or address typed into the box reaches the report (security-privacy); (3) the nearest-locality
-  pick scans every centroid (1,632 today) per zero-result search: fine for Bengaluru, index it before ADR-14's
-  multi-city stages; (4) after the EVT-04 purge the user's `search_history_settings` row is kept (recording off), so
-  it belongs on the DB-01.4 list of retained records, and a settings `PUT` between the deletion request and its
-  processing could turn recording back on.
+- Open question from the architect review: the nearest-locality pick scans every centroid (1,632 today) per
+  zero-result search: fine for Bengaluru, index it before ADR-14's multi-city stages.
+- **Security-privacy review (2026-12-08, APPROVE WITH CHANGES):** emails are no longer counted (fixed). Accepted as
+  LOW: a name or street typed into a search that found nothing is kept (no link to anyone, staff only, 90 days; no
+  k-anonymity floor, as single searches are the signal: add one if the report ever goes beyond moderators); after
+  the EVT-04 purge the user's `search_history_settings` row stays (user id and `false` only), so it belongs on the
+  DB-01.4 list of retained records (ST-086); a settings `PUT` in the seconds between the deletion request and its
+  processing could re-enable recording, but the live-session gate shuts the token once processing deletes the
+  sessions, and any row it kept is purged at 90 days and points at the anonymised user. Still open, before launch:
+  the export without the history (ST-072), staff grants without an audit row and OTP-only staff sign-in (ST-052),
+  and the CDN rule for suggestions (ST-084, above). Architect follow-ups for the same reviewers: the revocations
+  made by an account deletion belong in ST-082's ACCOUNT_ANONYMISED audit event (ARC-05); the revoked, pseudonymous
+  `role_assignments` rows go on the DB-01.4 retained-records list (ST-086); before ST-050 adds OWNER roles, decide
+  what deleting a business's only owner does (block the deletion, or transfer ownership; ID-05.2).
 - **Staff roles (DEC-020 part 5)**: `identity.role_assignments` (migration 0022, the 03 §3.1 DDL). Admin endpoints
   use the `StaffAccess.ModeratorOrPlatformAdmin` policy (gate + an ACTIVE MODERATOR or PLATFORM_ADMIN row, read on
   every request, so a revoke works at once); `GET /v1/me` and sign-in list the user's ACTIVE roles, and
@@ -601,11 +616,31 @@ Remove a story's section once its items are done.
   under the location chip. `SessionNotifier.readSignedIn` / `sendSignedIn` are the public signed-in calls (history
   GET and DELETE). Dart has no Unicode normalisation built in, so matching a guest's phone searches compares lower
   case and single spaces only (the web adds NFKC). `testContainer` now overrides the recent-search store too; a test
-  that builds its own container must do the same, or the real Keystore plugin is called.
+  that builds its own container must do the same, or the real Keystore plugin is called. `SessionNotifier` sets a
+  new `SignedInSession` on every token refresh (the class has no `==`), so anything that reads the server for the
+  signed-in user must watch `sessionProvider.select(...)` on who is signed in, not the session itself: watching it
+  re-reads on every refresh, and a request that refreshes its own token then loops (the recents and suggestions
+  tests with a zero-lifetime token catch it). The home's read-only box is a button to screen readers
+  (`Semantics(button: true, excludeSemantics: true)`): nothing is typed there.
 - **Neither client calls `GET /v1/search` yet** (Results are ST-035): choosing a suggestion or a recent search says
   "coming soon", and a signed-in user's searches reach the server history only from API clients until then.
 - **Perf:** the signed-in scenarios sign in one user per virtual user (the profile's most: 5 smoke, 100 baseline)
-  with test-range phones `+9199999xxxxx`; one shared user would queue every history write on one lock.
+  with test-range phones `+9199999xxxxx`; one shared user would queue every history write on one lock. Signing in
+  100 users sends 100 codes, so `compose.perf.yml` raises the per-phone OTP limits and the k6 `setupTimeout` is
+  5 minutes (`signInSetupTimeout`). `suggestions-signed-in` clears each user's history first and checks the seeded
+  recents were kept, so it measures suggestions with recents, not without.
+- **Perf skipped-work gate:** answers made fast by skipping best-effort work would pass p95 while measuring less.
+  `run.sh` counts the API log lines "…suggestions answer without…", "Could not keep a search" and "Could not count a
+  search" during `search`, `search-signed-in` and `suggestions-signed-in`, and the gate fails a run above
+  `gate.json` `skippedWorkRateFail` (1 % of requests), as it does for probe fallbacks. A log line's wording is
+  therefore part of the gate: change both together.
+- **Npgsql cancellation is soft:** the 50 ms and 100 ms bounds cancel a running query by opening a new server
+  connection for the cancel request, then waiting up to the connection string's `Cancellation Timeout` (2 s by
+  default; not set anywhere in the repo). A stalled database can still hold a keystroke for about 2 s, and every
+  timeout adds a short-lived server connection on every replica. Decide `Cancellation Timeout` from the signed-in
+  runs' skipped-work rates (devops, ST-034/ST-084). **Pool sizing:** recording and the zero-result count run
+  together, so a signed-in first page that finds nothing holds 2 pooled connections at once instead of 1;
+  size `Maximum Pool Size` with that in mind.
 
 ### ST-032 search API (PR #30, merged 2026-12-08; in test)
 

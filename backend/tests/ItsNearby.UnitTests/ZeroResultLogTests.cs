@@ -143,6 +143,31 @@ public sealed class ZeroResultLogTests
     }
 
     [Fact]
+    public async Task A_search_narrowed_by_filters_or_a_manual_radius_is_not_counted()
+    {
+        // Its query may well find something without them, so counting it would report a gap that isn't one.
+        var fan = new SearchQuery { Q = "fan" };
+        SearchQuery[] narrowed =
+        [
+            fan with { RadiusKm = 5 },
+            fan with { Filters = new SearchFilters { CategoryId = Fans } },
+            fan with { Filters = new SearchFilters { ResultKinds = [ResultKind.ExactOffer] } },
+            fan with { Filters = new SearchFilters { PriceTypes = ["FIXED"] } },
+            fan with { Filters = new SearchFilters { MinPrice = 100 } },
+            fan with { Filters = new SearchFilters { MaxPrice = 500 } },
+            fan with { Filters = new SearchFilters { MinRating = 4 } },
+            fan with { Filters = new SearchFilters { InStockOnly = true } },
+            fan with { Filters = new SearchFilters { VerifiedOnly = true } }
+        ];
+
+        foreach (var query in narrowed)
+            await Log().RecordAsync(new SearchParameters { Q = "fan" }, query, Nothing(SearchTestKit.Origin), default);
+
+        Assert.Equal(0, database.Opened);
+        Assert.False(ZeroResultLog.IsNarrowed(fan with { AutoExpand = false, Sort = SearchSort.Distance }));
+    }
+
+    [Fact]
     public async Task A_failure_to_count_is_logged_and_the_search_stands()
     {
         database.Failure = new NpgsqlException("connection refused");

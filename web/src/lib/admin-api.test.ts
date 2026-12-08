@@ -46,6 +46,41 @@ describe("GET /v1/admin/search/zero-results", () => {
     );
   });
 
+  it("reads a search that named no locality", async () => {
+    const withoutLocality = {
+      ...report,
+      items: [{ ...report.items[0], localityId: null, localityName: null }],
+    };
+    auth.getWithSession.mockResolvedValueOnce(Response.json(withoutLocality));
+
+    expect(await readZeroResultReport({ from: "", to: "" })).toEqual({
+      status: "found",
+      report: withoutLocality,
+    });
+  });
+
+  const search = report.items[0];
+  it.each([
+    ["a text", "report"],
+    ["null", null],
+    ["no first day", { ...report, from: undefined }],
+    ["no last day", { ...report, to: 7 }],
+    ["items that aren't a list", { ...report, items: {} }],
+    ["a null item", { ...report, items: [null] }],
+    ["an item without its query", { ...report, items: [{ ...search, normalizedQuery: null }] }],
+    ["a locality id that isn't one", { ...report, items: [{ ...search, localityId: 7 }] }],
+    ["a locality name that isn't one", { ...report, items: [{ ...search, localityName: 7 }] }],
+    ["a count that isn't one", { ...report, items: [{ ...search, searchCount: "9" }] }],
+    ["no last search", { ...report, items: [{ ...search, lastSearchedAt: undefined }] }],
+  ])("is unavailable for an answer with %s, which is warned about (CS-17)", async (_case, body) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    auth.getWithSession.mockResolvedValueOnce(Response.json(body));
+
+    expect(await readZeroResultReport({ from: "", to: "" })).toEqual({ status: "unavailable" });
+    expect(warn).toHaveBeenCalledWith("Zero-result report answer could not be read");
+    warn.mockRestore();
+  });
+
   it.each([
     ["signed-out", new ApiError(401, "unauthenticated", null)],
     ["forbidden", new ApiError(403, "forbidden", null)],

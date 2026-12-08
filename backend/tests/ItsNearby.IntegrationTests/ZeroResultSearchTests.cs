@@ -32,6 +32,8 @@ public sealed class ZeroResultSearchTests(PostgresFixture database)
         await SearchAsync(host, signedIn, $"/v1/search?q={word}+9845012345&{NearKoramangala}");
         await SearchAsync(host, null, $"/v1/search?q={word}&localityId={Whitefield}");
         await SearchAsync(host, null, $"/v1/search?q={word}+in+whitefield&{NearKoramangala}");
+        // An email address names someone: not counted at all (ST-033 security review).
+        await SearchAsync(host, null, $"/v1/search?q={word}+rahul.k%40example.com&{NearKoramangala}");
 
         var today = ZeroResultLog.IndianDayOf(host.Clock.UtcNow);
         Assert.Equal(

@@ -144,11 +144,21 @@ describe("main", () => {
     assert.deepEqual([record.verdict, record.probeFallbackRate], ["fail", 6890 / 68899]);
   });
 
-  it("refuses a fallback count that is not a whole number", () => {
-    assert.throws(
-      () => parseRecordArguments(toArguments({ ...requiredOptions(), "probe-fallbacks": "some" })),
-      /--probe-fallbacks must be a whole number, not "some"/,
-    );
+  it("stores the share of requests that skipped best-effort work (ST-033)", async () => {
+    const exitCode = await main(recordArguments({ "skipped-work": "68" }), () => {});
+
+    assert.equal(exitCode, 0);
+    const record = await readRecord("2026-12-10_abc1234.json");
+    assert.equal(record.skippedWorkRate, 68 / 68899);
+  });
+
+  it("refuses a count from the API log that is not a whole number", () => {
+    for (const option of ["probe-fallbacks", "skipped-work"]) {
+      assert.throws(
+        () => parseRecordArguments(toArguments({ ...requiredOptions(), [option]: "some" })),
+        new RegExp(`--${option} must be a whole number, not "some"`),
+      );
+    }
   });
 
   it("explains a missing k6 summary instead of a bare ENOENT", async () => {

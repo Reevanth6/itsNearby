@@ -12,8 +12,12 @@ export const RECENT_SEARCHES_SHOWN = 5;
 
 const STORAGE_KEY = "itsnearby.recentSearches";
 const STORAGE_VERSION = 1;
+const HISTORY_PATH = "/v1/me/search-history";
 
 export type RecentSearch = { text: string; searchedAt: string };
+
+/** An item of API-30.7's answer, as far as the recents read it. */
+type HistoryItem = { queryText: string; searchedAt: string };
 
 /** A guest's recent searches, newest first; none when storage is blocked or holds something else. */
 export function guestRecentSearches(): RecentSearch[] {
@@ -60,20 +64,24 @@ export function clearGuestRecentSearches(): void {
 
 /**
  * The recent searches to show: the account's when signed in (API-30.7), else this device's. Empty
- * when the server can't be reached: recents are a convenience, never an error (SCR-MC-04).
+ * when the server can't be reached or its answer can't be read: recents are a convenience, never an
+ * error (SCR-MC-04).
  */
 export async function recentSearches(): Promise<RecentSearch[]> {
   if (getSession().status !== "signed-in") return guestRecentSearches();
+  let body: unknown;
   try {
-    const response = await getWithSession("/v1/me/search-history");
-    const body = (await response.json()) as { items?: { queryText: string; searchedAt: string }[] };
-    return (body.items ?? []).map((item) => ({
-      text: item.queryText,
-      searchedAt: item.searchedAt,
-    }));
+    body = await (await getWithSession(HISTORY_PATH)).json();
   } catch {
+    // Unreachable or failing: the account's show again next time.
     return [];
   }
+  if (!isHistory(body)) {
+    // So a changed API shows up. Not the answer itself: it is the user's searches.
+    console.warn("Search history answer could not be read");
+    return [];
+  }
+  return body.items.map((item) => ({ text: item.queryText, searchedAt: item.searchedAt }));
 }
 
 /** Clears the account's history when signed in (API-30.7 DELETE), else this device's. */
@@ -82,7 +90,7 @@ export async function clearRecentSearches(): Promise<void> {
     clearGuestRecentSearches();
     return;
   }
-  await sendWithSession("/v1/me/search-history", "DELETE");
+  await sendWithSession(HISTORY_PATH, "DELETE");
 }
 
 export function singleSpaced(text: string): string {
@@ -96,6 +104,26 @@ function isRecentSearch(value: unknown): value is RecentSearch {
     item !== null &&
     typeof item.text === "string" &&
     item.text.trim() !== "" &&
+    typeof item.searchedAt === "string"
+  );
+}
+
+function isHistory(value: unknown): value is { items: HistoryItem[] } {
+  const body = value as { items?: unknown } | null;
+  return (
+    typeof body === "object" &&
+    body !== null &&
+    Array.isArray(body.items) &&
+    body.items.every(isHistoryItem)
+  );
+}
+
+function isHistoryItem(value: unknown): value is HistoryItem {
+  const item = value as Partial<HistoryItem> | null;
+  return (
+    typeof item === "object" &&
+    item !== null &&
+    typeof item.queryText === "string" &&
     typeof item.searchedAt === "string"
   );
 }

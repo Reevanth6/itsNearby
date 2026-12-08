@@ -188,6 +188,16 @@ describe("GET /v1/search/suggestions (API-20.2)", () => {
     ["a refusal", () => json(400, { code: "validation_failed" })],
     ["a server error", () => json(503, {})],
     ["not JSON", () => new Response("<html>", { status: 200 })],
+  ])("answers no suggestions, silently, for %s", async (_case, response) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    fetchMock.mockResolvedValueOnce(response());
+
+    expect(await fetchSuggestions("plu", "en", new AbortController().signal)).toBe(NO_SUGGESTIONS);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it.each([
     ["null", () => json(200, null)],
     ["no list", () => json(200, { didYouMean: null })],
     ["no didYouMean", () => json(200, { suggestions: [] })],
@@ -211,11 +221,20 @@ describe("GET /v1/search/suggestions (API-20.2)", () => {
       "an unknown locale",
       () => json(200, { suggestions: [{ ...plumbing, locale: "hi" }], didYouMean: null }),
     ],
-  ])("answers no suggestions for %s", async (_case, response) => {
-    fetchMock.mockResolvedValueOnce(response());
+  ])(
+    "answers no suggestions for %s, and warns that it can't read it (CS-17)",
+    async (_case, response) => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      fetchMock.mockResolvedValueOnce(response());
 
-    expect(await fetchSuggestions("plu", "en", new AbortController().signal)).toBe(NO_SUGGESTIONS);
-  });
+      expect(await fetchSuggestions("plu", "en", new AbortController().signal)).toBe(
+        NO_SUGGESTIONS,
+      );
+      // Without the answer, which can hold the user's recent searches.
+      expect(warn).toHaveBeenCalledWith("Search suggestions answer could not be read");
+      warn.mockRestore();
+    },
+  );
 
   it("answers no suggestions when the API can't be reached", async () => {
     fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));

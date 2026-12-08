@@ -115,8 +115,8 @@ public sealed class SearchSuggesterTests : IDisposable
         var response = await SuggestAsync("plum", userId: User);
 
         Assert.Equal(Plumbing, Assert.Single(response.Suggestions).Id);
-        Assert.Equal(["Reading recent searches failed or timed out; suggestions answer without them"],
-            logger.Messages);
+        Assert.Equal([new LoggedEntry(LogLevel.Warning,
+            "Reading recent searches failed; suggestions answer without them", HasException: true)], logger.Entries);
     }
 
     [Fact]
@@ -129,8 +129,10 @@ public sealed class SearchSuggesterTests : IDisposable
             configure: options => options.Suggestions.RecentsTimeoutMs = 1);
 
         Assert.Equal(Plumbing, Assert.Single(response.Suggestions).Id);
-        Assert.Equal(["Reading recent searches failed or timed out; suggestions answer without them"],
-            logger.Messages);
+        // Expected under load: no stack trace on the hot path.
+        Assert.Equal([new LoggedEntry(LogLevel.Information,
+            "Reading recent searches timed out; suggestions answer without them", HasException: false)],
+            logger.Entries);
     }
 
     [Fact]
@@ -248,8 +250,9 @@ public sealed class SearchSuggesterTests : IDisposable
         callers.Check.Failure = new NpgsqlException("connection refused");
 
         Assert.Null(await Suggester().RecentSearchesUserOfAsync(callers.Request(ConsentedCallers.Consented(User))));
-        Assert.Equal(["Checking the caller's consents failed or timed out; suggestions answer without recents"],
-            logger.Messages);
+        Assert.Equal([new LoggedEntry(LogLevel.Warning,
+            "Checking the caller's consents failed; suggestions answer without recents", HasException: true)],
+            logger.Entries);
     }
 
     [Fact]
@@ -260,8 +263,9 @@ public sealed class SearchSuggesterTests : IDisposable
 
         Assert.Null(await Suggester(options => options.Suggestions.RecentsTimeoutMs = 1)
             .RecentSearchesUserOfAsync(callers.Request(ConsentedCallers.Consented(User))));
-        Assert.Equal(["Checking the caller's consents failed or timed out; suggestions answer without recents"],
-            logger.Messages);
+        Assert.Equal([new LoggedEntry(LogLevel.Information,
+            "Checking the caller's consents timed out; suggestions answer without recents", HasException: false)],
+            logger.Entries);
     }
 
     [Theory]

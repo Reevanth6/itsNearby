@@ -185,10 +185,16 @@ internal sealed class RecentSearchSuggestions(
         {
             return await SignedInUsers.ConsentedIdOfAsync(context, checkTimeout.Token);
         }
+        catch (OperationCanceledException) when (!context.RequestAborted.IsCancellationRequested)
+        {
+            // Expected while the database is slow: no stack trace on the hottest signed-in path (perf/run.sh counts
+            // these lines).
+            logger.LogInformation("Checking the caller's consents timed out; suggestions answer without recents");
+            return null;
+        }
         catch (Exception exception) when (!context.RequestAborted.IsCancellationRequested)
         {
-            logger.LogWarning(exception,
-                "Checking the caller's consents failed or timed out; suggestions answer without recents");
+            logger.LogWarning(exception, "Checking the caller's consents failed; suggestions answer without recents");
             return null;
         }
     }
@@ -203,10 +209,14 @@ internal sealed class RecentSearchSuggestions(
         {
             recentSearches = await history.RecentAsync(userId, readTimeout.Token);
         }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            logger.LogInformation("Reading recent searches timed out; suggestions answer without them");
+            return [];
+        }
         catch (Exception exception) when (!ct.IsCancellationRequested)
         {
-            logger.LogWarning(exception,
-                "Reading recent searches failed or timed out; suggestions answer without them");
+            logger.LogWarning(exception, "Reading recent searches failed; suggestions answer without them");
             return [];
         }
         var wordStart = " " + normalizedText;

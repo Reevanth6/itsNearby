@@ -8,9 +8,37 @@
 /** @typedef {{ scenario: string, profile: string, environment: string, searchEngine: string,
  *   date: string, gitSha: string, dataset: Dataset,
  *   latencyMs: { p50: number, p95: number, p99: number },
- *   rps: number, errorRate: number, probeFallbackRate?: number }} RunRecord
+ *   rps: number, errorRate: number, probeFallbackRate?: number, skippedWorkRate?: number }} RunRecord
  *   probeFallbackRate: search only (perf/run.sh), the share of requests that fell back to 10 km
- *   after a slow probe (07 SR-7). */
+ *   after a slow probe (07 SR-7). skippedWorkRate: the share of requests whose best-effort work
+ *   was cut off by its timeout (ST-033). */
+
+/**
+ * Shares of requests counted in the API log by perf/run.sh, each failing the gate above its limit:
+ * they make an answer fast by doing less, so p95 alone would pass them. A run or a gate file
+ * without the numbers must not switch a check off.
+ */
+const loggedShares = [
+  {
+    // ST-032: a search that fell back after a slow probe is fast and wrong.
+    rate: "probeFallbackRate",
+    limit: "probeFallbackRateFail",
+    scenarios: "probeFallbackScenarios",
+    counted: "probe fallbacks",
+    option: "--probe-fallbacks",
+    happened: "fell back after a slow probe",
+  },
+  {
+    // ST-033: recents left out of suggestions, a search not kept in the history or not counted
+    // as a zero-result search, each cut off by its timeout.
+    rate: "skippedWorkRate",
+    limit: "skippedWorkRateFail",
+    scenarios: "skippedWorkScenarios",
+    counted: "skipped work",
+    option: "--skipped-work",
+    happened: "skipped best-effort work",
+  },
+];
 
 export const Verdict = Object.freeze({
   fail: "fail",
@@ -18,6 +46,22 @@ export const Verdict = Object.freeze({
   ok: "ok",
   improved: "improved",
 });
+
+/** The failure for one of {@link loggedShares}, or null when the run is within its limit. */
+function loggedShareFailure(run, gate, share) {
+  const rate = run[share.rate];
+  const limit = gate[share.limit];
+  if (rate !== undefined && typeof limit !== "number")
+    throw new Error(`The gate has no ${share.limit} for a run with ${share.counted}`);
+  if (!Array.isArray(gate[share.scenarios]))
+    throw new Error(
+      `The gate's ${share.scenarios} must list the scenarios that count ${share.counted}`,
+    );
+  if (rate === undefined && gate[share.scenarios].includes(run.scenario))
+    throw new Error(`A ${run.scenario} run must carry its ${share.counted} (${share.option})`);
+  if (!(rate > limit)) return null;
+  return `${(rate * 100).toFixed(2)}% of requests ${share.happened} (over ${limit * 100}%)`;
+}
 
 /** Median of a non-empty list of numbers. */
 export function median(values) {
@@ -111,22 +155,9 @@ export function evaluateRun(run, history, gate) {
   if (run.errorRate > gate.errorRateFail)
     failures.push(`${errorRateText} is over ${gate.errorRateFail * 100}%`);
   else if (run.errorRate > gate.errorRateWarn) warnings.push(`${errorRateText} is high`);
-  // ST-032: a search that fell back after a slow probe is fast and wrong: p95 hides the slow probe.
-  // A run or a gate file without the numbers must not switch the check off.
-  if (run.probeFallbackRate !== undefined && typeof gate.probeFallbackRateFail !== "number")
-    throw new Error("The gate has no probeFallbackRateFail for a run with probe fallbacks");
-  if (!Array.isArray(gate.probeFallbackScenarios))
-    throw new Error(
-      "The gate's probeFallbackScenarios must list the scenarios that count fallbacks",
-    );
-  if (run.probeFallbackRate === undefined && gate.probeFallbackScenarios.includes(run.scenario))
-    throw new Error(`A ${run.scenario} run must carry its probe fallbacks (--probe-fallbacks)`);
-  if (run.probeFallbackRate > gate.probeFallbackRateFail) {
-    const fallbackPercent = (run.probeFallbackRate * 100).toFixed(2);
-    failures.push(
-      `${fallbackPercent}% of requests fell back after a slow probe ` +
-        `(over ${gate.probeFallbackRateFail * 100}%)`,
-    );
+  for (const share of loggedShares) {
+    const failure = loggedShareFailure(run, gate, share);
+    if (failure !== null) failures.push(failure);
   }
 
   const isImprovement = changePercent !== null && changePercent < -gate.improvementPercent;

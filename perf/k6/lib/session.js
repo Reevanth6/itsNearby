@@ -2,9 +2,10 @@
 // read from the Development inbox (the perf stack runs the API in Development with the fake OTP sender), then the
 // three consents the gate needs (DEC-006) at the versions the API asks for. Phones are in the test range
 // +9199999xxxxx (as AuthTestHost.NewPhone), so a stack with a real SMS sender never texts a real number, and each
-// user gets their own, which keeps the per-phone OTP limits out of the way (perf/compose.perf.yml raises the
-// per-IP one). These requests count in the run's metrics: next to the thousands a profile sends, they don't move
-// p95. An access token lasts 15 minutes, longer than the smoke (1 min) and baseline (12 min) profiles.
+// user gets their own. Later runs reuse phones from earlier ones (the perf database is kept), so
+// perf/compose.perf.yml raises the per-phone OTP limits as well as the per-IP one. These requests count in the run's
+// metrics: next to the thousands a profile sends, they don't move p95. An access token lasts 15 minutes, longer than
+// the smoke (1 min) and baseline (12 min) profiles.
 import http from "k6/http";
 
 const json = { headers: { "Content-Type": "application/json" } };
@@ -14,6 +15,12 @@ function expectStatus(response, status, step) {
     throw new Error(`${step} answered ${response.status}: ${response.body}`);
   return response;
 }
+
+/**
+ * setup()'s time limit for the signed-in scenarios: signing in one user at a time takes about 0.5 s each, so the
+ * baseline's 100 users pass k6's default 60 s.
+ */
+export const signInSetupTimeout = "5m";
 
 /** Authorization header for a signed-in request. */
 export function bearer(token) {

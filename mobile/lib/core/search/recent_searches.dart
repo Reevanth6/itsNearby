@@ -108,11 +108,19 @@ class RecentSearchesNotifier extends AsyncNotifier<List<RecentSearch>> {
   Future<void> _writes = Future.value();
 
   @override
-  Future<List<RecentSearch>> build() => switch (ref.watch(sessionProvider)) {
+  Future<List<RecentSearch>> build() => switch (ref.watch(sessionProvider.select(_whoseSearches))) {
     // Shown once the stored session has been checked at start.
-    UnknownSession() => Future.value(const []),
-    GuestSession() => _readGuestSearches(),
-    SignedInSession() => _readAccountSearches(),
+    (isKnown: false, userId: _) => Future.value(const []),
+    (isKnown: true, userId: null) => _readGuestSearches(),
+    (isKnown: true, userId: String()) => _readAccountSearches(),
+  };
+
+  /// Whose recent searches show: nobody's yet, this phone's, or an account's. A token refresh keeps
+  /// the same account, so it reads nothing again (CS-42).
+  static ({bool isKnown, String? userId}) _whoseSearches(Session session) => switch (session) {
+    UnknownSession() => (isKnown: false, userId: null),
+    GuestSession() => (isKnown: true, userId: null),
+    SignedInSession(:final user) => (isKnown: true, userId: user.id),
   };
 
   /// Keeps a guest's search on this phone: newest first, once per text whatever its case, spaces

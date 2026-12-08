@@ -157,14 +157,36 @@ describe("the recent searches to show (SCR-MC-03/04)", () => {
     expect(auth.getWithSession).toHaveBeenCalledWith("/v1/me/search-history");
   });
 
-  it("are none for an answer without items, or when the API can't be reached", async () => {
+  it("are none when the API can't be reached or answers a page", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     auth.session = signedIn;
     auth.getWithSession
-      .mockResolvedValueOnce(Response.json({}))
-      .mockRejectedValueOnce(new ApiError(0, "network", null));
+      .mockRejectedValueOnce(new ApiError(0, "network", null))
+      .mockResolvedValueOnce(new Response("<html>"));
 
     expect(await recentSearches()).toEqual([]);
     expect(await recentSearches()).toEqual([]);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it.each([
+    ["a text", "plumber"],
+    ["null", null],
+    ["no items", {}],
+    ["items that aren't a list", { items: "plumber" }],
+    ["a null item", { items: [null] }],
+    ["a text that isn't one", { items: [{ queryText: 7, searchedAt: "2026-12-08T09:00:00Z" }] }],
+    ["no time", { items: [{ queryText: "plumber" }] }],
+  ])("are none for an answer with %s, which is warned about (CS-17)", async (_case, body) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    auth.session = signedIn;
+    auth.getWithSession.mockResolvedValueOnce(Response.json(body));
+
+    expect(await recentSearches()).toEqual([]);
+    // Without the answer: it is the user's searches.
+    expect(warn).toHaveBeenCalledWith("Search history answer could not be read");
+    warn.mockRestore();
   });
 });
 
