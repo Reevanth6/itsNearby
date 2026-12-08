@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
 using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Search;
@@ -248,7 +247,6 @@ public sealed class SearchFilterTests(PostgresFixture database) : SearchApiTestB
         Assert.Equal("ready", (await JsonOfAsync(response)).GetProperty("status").GetString());
     }
 
-    /// <summary>Polls readiness the way a load balancer does, until ready or 30 seconds have passed.</summary>
     private async Task RunRetentionCleanupAsync()
     {
         var cleanup = new SearchRetentionCleanup(new TestClock(), new SearchRetentionOptions());

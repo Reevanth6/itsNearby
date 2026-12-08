@@ -217,8 +217,9 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
         CROSS JOIN LATERAL (SELECT CASE WHEN ST_DWithin(d.public_point, {Origin}, @radiusMeters, false)
             THEN ST_Distance(d.public_point, {Origin}, false) / 1000 END AS distance_km) AS storefront
         WHERE {Matches} AND {WithinRadius}
-        -- The cut orders as ranking does (07 SR-2 step 3): offers first, the tier they can reach; then the match;
-        -- then distance, a service area covering the origin counting as 0 km.
+        -- For the relevance sort the cut orders as ranking does (07 SR-2 step 3): offers first, the tier they can
+        -- reach; then the match; then distance, a service area covering the origin counting as 0 km. The DISTANCE
+        -- and PRICE_LOW sorts use the same cut (ST-034 makes it follow the sort's key).
         ORDER BY d.doc_kind = '{DocKinds.Offer}' DESC, relevance.score DESC, coalesce(storefront.distance_km, 0), d.id
         LIMIT @candidateLimit
         """;
@@ -281,8 +282,11 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
             verifiedOnly = filters.VerifiedOnly,
             inStockOnly = filters.InStockOnly,
             defaultStockSeconds = plan.DefaultStockWindow.TotalSeconds,
-            stockCategoryIds = plan.StockWindows.Keys.ToArray(),
-            stockWindowSeconds = plan.StockWindows.Values.Select(window => window.TotalSeconds).ToArray(),
+            // The windows are only read by the in-stock filter; other searches don't send them.
+            stockCategoryIds = filters.InStockOnly ? plan.StockWindows.Keys.ToArray() : Array.Empty<Guid>(),
+            stockWindowSeconds = filters.InStockOnly
+                ? plan.StockWindows.Values.Select(window => window.TotalSeconds).ToArray()
+                : Array.Empty<double>(),
             titleScore = match.Title,
             textScore = match.Text,
             similarScale = match.SimilarScale,

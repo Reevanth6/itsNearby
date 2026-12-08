@@ -47,6 +47,23 @@ public sealed class SearchHostingTests
     }
 
     [Fact]
+    public async Task A_cancelled_read_that_is_not_a_shutdown_is_tried_again_until_the_api_is_ready()
+    {
+        // A read cancelled inside the taxonomy (a command timing out) must not end the warm-up: only stopping the
+        // host does, or the replica would stay not ready for good (ARC-09.3).
+        var source = new FlakyVocabularySource(failures: 1,
+            () => new OperationCanceledException("The taxonomy read was cancelled."));
+        var warmup = Warmup(source);
+
+        await warmup.StartAsync(CancellationToken.None);
+        await source.FirstFailure.WaitAsync(Timeout);
+        Assert.False(warmup.IsReady);
+        await warmup.ExecuteTask!.WaitAsync(Timeout);
+
+        Assert.True(warmup.IsReady);
+    }
+
+    [Fact]
     public async Task Stopping_while_the_vocabulary_cannot_load_ends_the_warm_up_not_ready()
     {
         var source = new FlakyVocabularySource(failures: int.MaxValue);
@@ -134,7 +151,7 @@ public sealed class SearchHostingTests
             settings.Select(setting => new KeyValuePair<string, string?>(setting.Key, setting.Value))).Build();
 
     /// <summary>Fails the first reads, as a taxonomy that can't load does, then serves the test vocabulary.</summary>
-    private sealed class FlakyVocabularySource(int failures) : ISearchVocabularySource
+    private sealed class FlakyVocabularySource(int failures, Func<Exception>? failure = null) : ISearchVocabularySource
     {
         private readonly TaskCompletionSource firstFailure = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int reads;
@@ -145,7 +162,7 @@ public sealed class SearchHostingTests
         {
             if (Interlocked.Increment(ref reads) > failures) return Task.FromResult(TestVocabulary.Source);
             firstFailure.TrySetResult();
-            throw new InvalidOperationException("The taxonomy could not be loaded.");
+            throw failure?.Invoke() ?? new InvalidOperationException("The taxonomy could not be loaded.");
         }
     }
 }

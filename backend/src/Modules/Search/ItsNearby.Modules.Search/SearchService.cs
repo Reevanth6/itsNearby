@@ -15,12 +15,12 @@ internal sealed record SearchScope(SearchPoint Origin, OriginSource OriginSource
 /// </summary>
 internal sealed class SearchService(
     QueryVocabularyCache vocabularies, SearchQueryOptions queryOptions, ISearchDocumentStore store,
-    SearchCollaborators services) : ISearchService
+    SearchCollaborators collaborators) : ISearchService
 {
     public async Task<SearchOutcome> SearchAsync(SearchQuery query, CancellationToken ct)
     {
         var vocabulary = await vocabularies.GetAsync(ct);
-        var cursor = query.Cursor is { } token ? services.Tokens.ReadCursor(token) : null;
+        var cursor = query.Cursor is { } token ? collaborators.Tokens.ReadCursor(token) : null;
         if (RefusalOf(query, cursor, vocabulary) is { } refusal) return SearchOutcome.Refused(refusal);
 
         var interpretation = query.Q.Length > 0 ? QueryInterpreter.Interpret(query.Q, vocabulary, queryOptions) : null;
@@ -28,21 +28,21 @@ internal sealed class SearchService(
             return SearchOutcome.Refused(SearchErrors.OriginRequired);
 
         var (origin, originSource) = originAndSource;
-        var rankedAt = cursor?.RankedAt ?? services.Clock.UtcNow;
-        var plan = SearchPlanner.PlanOf(interpretation, query, origin, vocabulary, services.Clock.UtcNow);
+        var rankedAt = cursor?.RankedAt ?? collaborators.Clock.UtcNow;
+        var plan = SearchPlanner.PlanOf(interpretation, query, origin, vocabulary, collaborators.Clock.UtcNow);
         var radiusKm = cursor?.RadiusKm ?? await RadiusOfAsync(query, plan, ct);
         var scope = new SearchScope(origin, originSource, radiusKm, query.RadiusKm.HasValue);
         var candidates = await store.FindCandidatesAsync(plan, scope.RadiusKm, ct);
-        var ranked = services.Ranker.Rank(candidates, new RankingContext(scope.RadiusKm, rankedAt,
+        var ranked = collaborators.Ranker.Rank(candidates, new RankingContext(scope.RadiusKm, rankedAt,
             SearchPlanner.IsProductSearch(interpretation, query, vocabulary), query.Filters.ResultKinds, query.Sort,
             vocabulary));
 
         var page = PageOf(ranked, query, cursor);
-        var result = services.Results.ResultOf(new SearchAnswer(query, interpretation, scope, page.Results,
-            page.NextCursor is null ? null : services.Tokens.WriteCursor(SearchTokens.RequestHashOf(query),
+        var result = collaborators.Results.ResultOf(new SearchAnswer(query, interpretation, scope, page.Results,
+            page.NextCursor is null ? null : collaborators.Tokens.WriteCursor(SearchTokens.RequestHashOf(query),
                 scope.RadiusKm, rankedAt, page.NextCursor, page.ReturnedCount)), vocabulary, rankedAt);
         if (cursor is null && interpretation is not null)
-            await services.InterpretationLog.MaybeRecordAsync(interpretation, ranked, scope.RadiusKm, ct);
+            await collaborators.InterpretationLog.MaybeRecordAsync(interpretation, ranked, scope.RadiusKm, ct);
         return SearchOutcome.Of(result);
     }
 
@@ -57,7 +57,8 @@ internal sealed class SearchService(
         if (query.Cursor is not null
             && (cursor is null || cursor.RequestHash != SearchTokens.RequestHashOf(query)))
             return SearchErrors.InvalidCursor;
-        if (cursor is not null && !query.IsSignedIn && cursor.ReturnedCount >= services.Options.Paging.GuestMaxResults)
+        if (cursor is not null && !query.IsSignedIn
+            && cursor.ReturnedCount >= collaborators.Options.Paging.GuestMaxResults)
             return SearchErrors.SignInRequired;
         if (query.LocalityId is { } localityId && !vocabulary.LocalitiesById.ContainsKey(localityId))
             return SearchErrors.UnknownLocality;
@@ -90,12 +91,12 @@ internal sealed class SearchService(
     /// </summary>
     private async Task<int> RadiusOfAsync(SearchQuery query, SearchPlan plan, CancellationToken ct)
     {
-        var expansion = services.Options.Expansion;
+        var expansion = collaborators.Options.Expansion;
         if (query.RadiusKm is { } manualRadiusKm) return manualRadiusKm;
         if (!query.AutoExpand) return expansion.Ladder[0];
 
         using var probeTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        probeTimeout.CancelAfter(services.Options.ProbeTimeoutMs);
+        probeTimeout.CancelAfter(collaborators.Options.ProbeTimeoutMs);
         try
         {
             var rings = await store.ProbeAsync(plan, expansion.Ladder, probeTimeout.Token);
@@ -105,8 +106,8 @@ internal sealed class SearchService(
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            services.Logger.LogWarning("Search probe passed {ProbeTimeoutMs} ms; searching at {RadiusKm} km",
-                services.Options.ProbeTimeoutMs, expansion.ProbeFallbackKm);
+            collaborators.Logger.LogWarning("Search probe passed {ProbeTimeoutMs} ms; searching at {RadiusKm} km",
+                collaborators.Options.ProbeTimeoutMs, expansion.ProbeFallbackKm);
             return expansion.ProbeFallbackKm;
         }
     }
@@ -119,7 +120,7 @@ internal sealed class SearchService(
     /// </summary>
     private ResultPage PageOf(IReadOnlyList<RankedResult> ranked, SearchQuery query, SearchCursor? cursor)
     {
-        var paging = services.Options.Paging;
+        var paging = collaborators.Options.Paging;
         var returnedBefore = cursor?.ReturnedCount ?? 0;
         var cap = query.IsSignedIn ? paging.SignedInMaxResults : paging.GuestMaxResults;
         var remaining = ranked.Where(result => cursor is null || result.Position.CompareTo(cursor.After) > 0).ToList();

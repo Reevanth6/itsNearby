@@ -42,7 +42,6 @@ public sealed class SearchParameters
 /// </summary>
 internal sealed class SearchRequestReader(SearchOptions options, SearchTokens tokens)
 {
-
     /// <summary>01 §3.5: price filters are whole rupees from 0 to 1 crore.</summary>
     private const decimal MaxPriceInr = 10_000_000;
 

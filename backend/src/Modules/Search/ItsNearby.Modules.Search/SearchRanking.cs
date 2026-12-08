@@ -125,11 +125,13 @@ internal sealed class SearchRanker(SearchOptions options)
     /// </summary>
     private double GeoOf(SearchCandidate candidate, int radiusKm)
     {
-        var coverageGeo = options.CoverageSpecificity.GeoOf(candidate.CoverageAreaKm2);
-        if (candidate.DistanceKm is not { } distanceKm) return coverageGeo;
+        if (candidate.DistanceKm is not { } distanceKm) return CoverageGeoOf(candidate);
         var storefrontGeo = Math.Clamp(1 - (distanceKm / radiusKm), 0, 1);
-        return candidate.CoversOrigin ? Math.Max(storefrontGeo, coverageGeo) : storefrontGeo;
+        return candidate.CoversOrigin ? Math.Max(storefrontGeo, CoverageGeoOf(candidate)) : storefrontGeo;
     }
+
+    private double CoverageGeoOf(SearchCandidate candidate) =>
+        options.CoverageSpecificity.GeoOf(candidate.CoverageAreaKm2);
 
     /// <summary>
     /// f_fresh: the average over the facts the document confirms (price, stock, service details) of FRESH 1, AGING

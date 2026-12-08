@@ -331,9 +331,9 @@ public sealed class SearchServiceTests
         {
             NextSample = () => sampleEverything ? 0 : 1
         };
-        var services = new SearchCollaborators(options, Tokens(clock, options), new SearchRanker(options),
+        var collaborators = new SearchCollaborators(options, Tokens(clock, options), new SearchRanker(options),
             new SearchResults(options, new TestFlags()), interpretationLog, clock, logger.For<SearchService>());
-        return new SearchService(Vocabularies, new SearchQueryOptions(), store, services);
+        return new SearchService(Vocabularies, new SearchQueryOptions(), store, collaborators);
     }
 
     private static readonly QueryVocabularyCache Vocabularies =

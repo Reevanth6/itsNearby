@@ -17,9 +17,16 @@ public interface ISearchService
     Task<SearchOutcome> SearchAsync(SearchQuery query, CancellationToken ct);
 }
 
-/// <summary>A page of results or the error that refused the search.</summary>
-public sealed record SearchOutcome(SearchResult? Result, SearchError? Error)
+/// <summary>A page of results or the error that refused the search; built only by <see cref="Of"/> or
+/// <see cref="Refused"/>, so exactly one of the two is set.</summary>
+public sealed record SearchOutcome
 {
+    private SearchOutcome(SearchResult? result, SearchError? error) { Result = result; Error = error; }
+
+    public SearchResult? Result { get; }
+
+    public SearchError? Error { get; }
+
     /// <summary>A page was answered: <see cref="Result"/> is set; otherwise <see cref="Error"/> says why not.</summary>
     [MemberNotNullWhen(true, nameof(Result))]
     [MemberNotNullWhen(false, nameof(Error))]

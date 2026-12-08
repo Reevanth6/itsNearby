@@ -538,10 +538,13 @@ Remove a story's section once its items are done.
 - `inStockOnly` keeps exactly the offers whose card says `availabilityConfirmed`: MANAGED, IN_STOCK or LOW_STOCK,
   and confirmed within the shortest stock window of their categories (the default window when the offer has no
   category). An UNMANAGED offer never passes (01 §4, 01 §3.8).
-- The 1,000-candidate cut orders the way ranking does: offers first (they can reach EXACT_OFFER), then the match
-  score, then distance with a service area covering the origin counting as 0 km. A HYBRID branch whose coverage
-  includes the origin takes the larger of its storefront geo and its coverage geo. Both are architect calls from
-  the ST-032 review; search-relevance confirms them against the corpus (ST-034).
+- The 1,000-candidate cut orders the way the relevance sort ranks: offers first (they can reach EXACT_OFFER), then
+  the match score, then distance with a service area covering the origin counting as 0 km. The DISTANCE and
+  PRICE_LOW sorts use the same cut, so in a dense area with more than 1,000 matches the nearest or cheapest can be
+  cut before ranking (ST-034 makes the cut follow the sort). A HYBRID branch whose coverage includes the origin takes
+  the larger of its storefront geo and its coverage geo. Both depart from the 07 text (§3.3, §4.5, SR-2 step 3);
+  they are architect calls from the ST-032 review that search-relevance confirms on the corpus (ST-034) before
+  ST-086 rewords 07.
 - When the query only offers a place ("plumber near whitfield", SRCH-03.2), its words stay keywords but the marker
   ("near", "in", "alli", "hatra") is dropped, so it never becomes a required word.
 - Sampling: `InterpretationSampleRate` (0.05) of first pages with a `q` write a row to `search.query_interpretations`
