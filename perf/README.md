@@ -87,7 +87,8 @@ perf/
 ├─ run.sh               run scenarios against the compose stack, record and gate each run
 ├─ record.mjs           entry point: k6 summary → history record → gate → TRENDS.md row
 ├─ gate.json            gate thresholds (provisional)
-├─ compose.perf.yml     perf-only compose override (rate and OTP limits, 30-minute tokens)
+├─ compose.perf.yml     perf-only compose override (rate and OTP limits, 30-minute tokens, Npgsql at
+│                       Warning until BUG-005)
 ├─ data/                synthetic search documents run.sh loads for every run (ST-032)
 ├─ k6/                  scenarios and shared profiles/summary writer
 ├─ lib/                 record, gate and history logic (100 % covered); gate.mjs and api-timestamp.mjs

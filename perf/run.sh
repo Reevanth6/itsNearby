@@ -73,7 +73,8 @@ remove_synthetic_documents() {
 probe_fallback_lines="Search probe passed"
 skipped_work_lines="suggestions answer without|Could not keep a search|Could not count a search"
 
-# Writes the line $1 into the API container's log (its main process's standard output).
+# Writes the line $1 into the API container's log (its main process's standard output). Needs sh in the API image:
+# aspnet:10.0 has it; a chiseled image would not.
 mark_api_log() {
   "${compose[@]}" exec -T api sh -c 'printf "%s\n" "$1" > /proc/1/fd/1' mark "$1"
 }
@@ -153,7 +154,11 @@ for scenario in "${scenarios[@]}"; do
   record_arguments=()
   if reads_api_log "$scenario"; then
     run_marker="perf-run-mark $scenario $(date +%s%N)-$RANDOM"
-    mark_api_log "$run_marker"
+    if ! mark_api_log "$run_marker"; then
+      echo "Could not mark the API log before the $scenario run; not measuring it." >&2
+      failed_scenarios+=("$scenario")
+      continue
+    fi
   fi
   k6_exit_code=0
   MSYS_NO_PATHCONV=1 docker run --rm --network "$compose_network" -v "$host_perf_directory:/perf" \

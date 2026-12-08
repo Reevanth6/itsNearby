@@ -6,8 +6,8 @@
 # refreshed during a run, so they last 30 minutes here: setup (at most 5) plus the longest profile
 # (baseline, 12) with room to spare. Npgsql logs every SQL command at Information (BUG-005, open):
 # about 15 lines per signed-in keystroke, which makes the log driver rotate away the lines run.sh
-# counts, and measures logging BUG-005 would turn off in production too, so it logs at Warning here.
-# Never used outside perf runs.
+# counts, and measures logging BUG-005 would turn off in production too, so it logs at Warning here:
+# drop that line when BUG-005 is fixed. Never used outside perf runs.
 services:
   api:
     environment:
