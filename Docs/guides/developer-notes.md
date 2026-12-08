@@ -635,7 +635,10 @@ Remove a story's section once its items are done.
   30 minutes (`Identity__Sessions__AccessTokenMinutes`): setup (5 min at most) plus the longest profile (baseline,
   12 min). An expired token would not fail anything: search and suggestions answer it as a guest, so the run would
   quietly measure guest requests. `signIn` in `k6/lib/session.js` therefore refuses a token with under 25 minutes
-  left, which also catches an override that doesn't bind (a longer profile must raise both).
+  left, which also catches an override that doesn't bind (a longer profile must raise both). API timestamps carry 0
+  to 7 decimal places of a second (trailing zeros dropped), and JavaScript's `Date.parse` is only guaranteed to read
+  exactly 3, so `session.js` pads or cuts the fraction to 3 first. `web/src/lib/auth.ts` parses `accessExpiresAt`
+  as it comes: browsers read longer fractions, but that is outside the spec.
   `suggestions-signed-in` clears each user's history first and checks the seeded recents were kept, so it measures
   suggestions with recents, not without.
 - **Perf skipped-work gate:** answers made fast by skipping best-effort work would pass p95 while measuring less.

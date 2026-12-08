@@ -94,8 +94,14 @@ function signIn(baseUrl, phone) {
 }
 
 function expectToOutlastTheRun(accessExpiresAt) {
-  // The API writes up to 7 decimal places of a second; milliseconds are all Date.parse is sure to read.
-  const expiresAt = Date.parse(String(accessExpiresAt).replace(/(\.\d{3})\d+/, "$1"));
+  // The API writes 0 to 7 decimal places of a second (trailing zeros dropped); Date.parse is only sure to read
+  // exactly 3.
+  const expiresAt = Date.parse(
+    String(accessExpiresAt).replace(
+      /\.(\d+)/,
+      (_, digits) => `.${digits.slice(0, 3).padEnd(3, "0")}`,
+    ),
+  );
   if (Number.isNaN(expiresAt))
     throw new Error(`OTP verify answered an unreadable accessExpiresAt: ${accessExpiresAt}`);
   const minutesLeft = (expiresAt - Date.now()) / MILLISECONDS_PER_MINUTE;
