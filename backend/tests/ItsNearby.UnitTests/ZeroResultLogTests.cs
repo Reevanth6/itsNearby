@@ -18,8 +18,9 @@ public sealed class ZeroResultLogTests
     private const string CountFailed = "Could not count a search that found nothing";
 
     /// <summary>
-    /// Counting waits for the vocabulary inside the bound, and each test prepares a fresh one, so only the test about
-    /// the bound uses a short one: at 50 ms a slow CI runner timed out the preparation before the database was asked.
+    /// Counting waits for the vocabulary inside the bound, and each test prepares a fresh one in the background: at
+    /// 50 ms a slow CI runner timed out the preparation before the database was asked. Only the test about the bound
+    /// uses a short one, after preparing the vocabulary first, as a search has by the time it counts.
     /// </summary>
     private const int UnhurriedRecordTimeoutMs = 10_000;
 
@@ -41,7 +42,8 @@ public sealed class ZeroResultLogTests
 
     private readonly FakeDatabase database = new();
     private readonly MessageLogger<ZeroResultLog> logger = new();
-    private int recordTimeoutMs = UnhurriedRecordTimeoutMs;
+    private readonly QueryVocabularyCache vocabularies =
+        new(new FixedVocabularySource(), NullLogger<QueryVocabularyCache>.Instance);
 
     [Theory]
     [InlineData("2026-12-07T18:29:59Z", "2026-12-07")]
@@ -219,10 +221,13 @@ public sealed class ZeroResultLogTests
     {
         // NFR-01: counting must not slow the search.
         database.IsHanging = true;
-        recordTimeoutMs = ShortRecordTimeoutMs;
+        await vocabularies.GetAsync(CancellationToken.None);
 
-        await RecordAsync(new SearchParameters { Q = "fan" }, "fan", Nothing(SearchTestKit.Origin));
+        await Log(recordTimeoutMs: ShortRecordTimeoutMs).RecordAsync(
+            new SearchParameters { Q = "fan" }, new SearchQuery { Q = "fan" }, Nothing(SearchTestKit.Origin),
+            CancellationToken.None);
 
+        Assert.Equal(1, database.Opened);
         Assert.Equal([CountFailed], logger.Messages);
     }
 
@@ -238,13 +243,11 @@ public sealed class ZeroResultLogTests
         Assert.Empty(logger.Messages);
     }
 
-    private ZeroResultLog Log(double maxLocalityDistanceKm = 5)
+    private ZeroResultLog Log(double maxLocalityDistanceKm = 5, int recordTimeoutMs = UnhurriedRecordTimeoutMs)
     {
         var options = new SearchOptions { RecordTimeoutMs = recordTimeoutMs };
         options.ZeroResults.MaxLocalityDistanceKm = maxLocalityDistanceKm;
-        return new ZeroResultLog(database, new UuidV7Generator(), new SettableClock(),
-            new QueryVocabularyCache(new FixedVocabularySource(), NullLogger<QueryVocabularyCache>.Instance),
-            options, logger);
+        return new ZeroResultLog(database, new UuidV7Generator(), new SettableClock(), vocabularies, options, logger);
     }
 
     private Task RecordAsync(SearchParameters parameters, string q, SearchResult result,
