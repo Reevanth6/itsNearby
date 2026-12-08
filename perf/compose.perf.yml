@@ -13,4 +13,4 @@ services:
       Identity__Otp__SendsPerIpPerHour: "1000000"
       Identity__Otp__SendsPerPhonePerHour: "1000000"
       Identity__Otp__SendsPerPhonePerDay: "1000000"
-      Identity__AccessTokenMinutes: "30"
+      Identity__Sessions__AccessTokenMinutes: "30"

@@ -6,7 +6,9 @@
 // perf/compose.perf.yml raises the per-phone OTP limits as well as the per-IP one. These requests count in the run's
 // metrics: next to the thousands a profile sends, they don't move p95. Tokens are not refreshed: perf/compose.perf.yml
 // makes an access token last 30 minutes, which covers setup (at most signInSetupTimeout, 5 min) and the longest
-// profile (baseline, 12 min). A profile or a setup limit that breaks that bound fails the run with 401s.
+// profile (baseline, 12 min). A token that expired mid-run would not fail anything: search and suggestions answer it
+// as a guest, so the run would quietly measure cheaper guest requests. signIn therefore refuses a token with less than
+// MIN_TOKEN_MINUTES_LEFT to go, which also catches an override that doesn't bind.
 import http from "k6/http";
 
 const json = { headers: { "Content-Type": "application/json" } };
@@ -29,6 +31,10 @@ export const signInSetupTimeout = "5m";
 export function bearer(token) {
   return { Authorization: `Bearer ${token}` };
 }
+
+/** Setup (at most 5 minutes) plus the longest profile (baseline, 12 minutes), with room to spare. */
+const MIN_TOKEN_MINUTES_LEFT = 25;
+const MILLISECONDS_PER_MINUTE = 60_000;
 
 const TEST_PHONE_PREFIX = "+9199999";
 const TEST_PHONE_COUNT = 100000; // the 5 digits after the prefix
@@ -61,11 +67,13 @@ function signIn(baseUrl, phone) {
     deviceId: "perf-k6",
     clientType: "ANDROID",
   });
-  const token = expectStatus(
+  const verified = expectStatus(
     http.post(`${baseUrl}/v1/auth/otp/verify`, verifyBody, json),
     200,
     "OTP verify",
-  ).json().accessToken;
+  ).json();
+  expectToOutlastTheRun(verified.accessExpiresAt);
+  const token = verified.accessToken;
   const signedIn = { headers: { ...json.headers, ...bearer(token) } };
   const versions = expectStatus(
     http.get(`${baseUrl}/v1/me/consents`, signedIn),
@@ -83,4 +91,14 @@ function signIn(baseUrl, phone) {
     "Consent",
   );
   return token;
+}
+
+function expectToOutlastTheRun(accessExpiresAt) {
+  const minutesLeft = (Date.parse(accessExpiresAt) - Date.now()) / MILLISECONDS_PER_MINUTE;
+  // NaN, for an answer without the expiry, fails too.
+  if (!(minutesLeft >= MIN_TOKEN_MINUTES_LEFT))
+    throw new Error(
+      `An access token lasts ${Math.round(minutesLeft)} minutes; the run needs ${MIN_TOKEN_MINUTES_LEFT}. ` +
+        "Is Identity__Sessions__AccessTokenMinutes set in perf/compose.perf.yml?",
+    );
 }

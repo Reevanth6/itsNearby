@@ -632,7 +632,10 @@ Remove a story's section once its items are done.
   with test-range phones `+9199999xxxxx`; one shared user would queue every history write on one lock. Signing in
   100 users sends 100 codes, so `compose.perf.yml` raises the per-phone OTP limits and the k6 `setupTimeout` is
   5 minutes (`signInSetupTimeout`). Tokens are not refreshed during a run, so `compose.perf.yml` makes them last
-  30 minutes: setup (5 min at most) plus the longest profile (baseline, 12 min); a longer profile fails with 401s.
+  30 minutes (`Identity__Sessions__AccessTokenMinutes`): setup (5 min at most) plus the longest profile (baseline,
+  12 min). An expired token would not fail anything: search and suggestions answer it as a guest, so the run would
+  quietly measure guest requests. `signIn` in `k6/lib/session.js` therefore refuses a token with under 25 minutes
+  left, which also catches an override that doesn't bind (a longer profile must raise both).
   `suggestions-signed-in` clears each user's history first and checks the seeded recents were kept, so it measures
   suggestions with recents, not without.
 - **Perf skipped-work gate:** answers made fast by skipping best-effort work would pass p95 while measuring less.

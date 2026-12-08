@@ -75,8 +75,11 @@ skipped_work_lines="suggestions answer without|Could not keep a search|Could not
 
 # Prints "<probe fallbacks> <skipped work>" counted in the whole API log.
 read_api_log_counts() {
-  "${compose[@]}" logs --no-color api | awk -v fallback="$probe_fallback_lines" -v skipped="$skipped_work_lines" \
-    '$0 ~ fallback { fallbacks++ } $0 ~ skipped { skippedWork++ } END { print fallbacks + 0, skippedWork + 0 }' ||
+  "${compose[@]}" logs --no-color api |
+    awk -v fallback_pattern="$probe_fallback_lines" -v skipped_pattern="$skipped_work_lines" '
+      $0 ~ fallback_pattern { fallbacks++ }
+      $0 ~ skipped_pattern { skipped++ }
+      END { print fallbacks + 0, skipped + 0 }' ||
     {
       echo "Could not read the API log to count probe fallbacks and skipped work" >&2
       return 1
@@ -151,8 +154,9 @@ for scenario in "${scenarios[@]}"; do
   rm -f "$repo_root/perf/out/$scenario.json"
   record_arguments=()
   if reads_api_log "$scenario"; then
-    counts_before="$(read_api_log_counts)"
+    # The id first: a container recreated between the two reads then fails the check below rather than pass it.
     container_before="$(api_container_id)"
+    counts_before="$(read_api_log_counts)"
   fi
   k6_exit_code=0
   MSYS_NO_PATHCONV=1 docker run --rm --network "$compose_network" -v "$host_perf_directory:/perf" \
