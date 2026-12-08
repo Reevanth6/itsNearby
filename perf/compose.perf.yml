@@ -2,8 +2,9 @@
 # guest per-IP limit (03 §4.3, 60/min) would turn the run into 429s. The limiter stays on, so its
 # overhead is still measured. The signed-in scenarios sign a user in per virtual user for each
 # warm-up and run (perf/k6/lib/session.js): more OTP sends per IP than an hour allows, and later
-# runs reuse phones from earlier ones, so the per-phone limits are raised too. Never used outside
-# perf runs.
+# runs reuse phones from earlier ones, so the per-phone limits are raised too. Its tokens are not
+# refreshed during a run, so they last 30 minutes here: setup (at most 5) plus the longest profile
+# (baseline, 12) with room to spare. Never used outside perf runs.
 services:
   api:
     environment:
@@ -12,3 +13,4 @@ services:
       Identity__Otp__SendsPerIpPerHour: "1000000"
       Identity__Otp__SendsPerPhonePerHour: "1000000"
       Identity__Otp__SendsPerPhonePerDay: "1000000"
+      Identity__AccessTokenMinutes: "30"

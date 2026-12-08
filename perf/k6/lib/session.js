@@ -4,9 +4,9 @@
 // +9199999xxxxx (as AuthTestHost.NewPhone), so a stack with a real SMS sender never texts a real number, and each
 // user gets their own. Later runs reuse phones from earlier ones (the perf database is kept), so
 // perf/compose.perf.yml raises the per-phone OTP limits as well as the per-IP one. These requests count in the run's
-// metrics: next to the thousands a profile sends, they don't move p95. Tokens are not refreshed: an access token
-// lasts 15 minutes, which covers setup (at most signInSetupTimeout, 3 min) and the longest profile (baseline, 12 min).
-// A profile or a setup limit that breaks that bound fails the run with 401s.
+// metrics: next to the thousands a profile sends, they don't move p95. Tokens are not refreshed: perf/compose.perf.yml
+// makes an access token last 30 minutes, which covers setup (at most signInSetupTimeout, 5 min) and the longest
+// profile (baseline, 12 min). A profile or a setup limit that breaks that bound fails the run with 401s.
 import http from "k6/http";
 
 const json = { headers: { "Content-Type": "application/json" } };
@@ -19,11 +19,11 @@ function expectStatus(response, status, step) {
 
 /**
  * setup()'s time limit for the signed-in scenarios. Users are prepared one at a time: a sign-in and the consents are
- * a handful of requests, and suggestions-signed-in adds a history clear, five searches and a history read per user,
- * so the baseline's 100 users can pass k6's default 60 s. At most 3 minutes, so the tokens outlast the run (above):
- * a slower setup fails here, plainly, rather than as 401s at the end of the run.
+ * 5 requests, and suggestions-signed-in adds a history clear, five searches and a history read per user, so the
+ * baseline's 100 users send about 1,200 requests in a row, past k6's default 60 s. The tokens outlast setup and the
+ * run (above).
  */
-export const signInSetupTimeout = "3m";
+export const signInSetupTimeout = "5m";
 
 /** Authorization header for a signed-in request. */
 export function bearer(token) {

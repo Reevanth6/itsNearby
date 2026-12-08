@@ -16,9 +16,8 @@ namespace ItsNearby.Modules.Search;
 /// look for and don't find. Anonymous by design: no user, session, device, coordinates or raw text, and runs of 7 or
 /// more digits (phone numbers) are masked. A search holding an email address is not counted, nor is one narrowed by
 /// a filter or radius (<see cref="IsNarrowed"/>), whose empty answer says little about supply. Counting is best
-/// effort and bounded by
-/// <see cref="SearchOptions.RecordTimeoutMs"/>: the search has been answered, so a failure is logged and the answer
-/// stands. Two replicas counting the same row meet on its unique key and both counts are kept.
+/// effort and bounded by <see cref="SearchOptions.RecordTimeoutMs"/>: the search has been answered, so a failure is
+/// logged and the answer stands. Two replicas counting the same row meet on its unique key and both counts are kept.
 /// </summary>
 internal sealed partial class ZeroResultLog(
     IDbConnectionFactory database, IIdGenerator ids, IClock clock, QueryVocabularyCache vocabularies,

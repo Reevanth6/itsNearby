@@ -20,6 +20,17 @@ public sealed class ZeroResultLogTests
     /// <summary>Mysuru: more than 5 km from every locality in the test vocabulary.</summary>
     private static readonly SearchPoint FarFromEveryLocality = new(12.2958, 76.6394);
 
+    /// <summary>A value of each filter type that narrows a search.</summary>
+    private static readonly IReadOnlyDictionary<Type, object> NarrowingValues = new Dictionary<Type, object>
+    {
+        [typeof(Guid?)] = Fans,
+        [typeof(IReadOnlyList<ResultKind>)] = new[] { ResultKind.ExactOffer },
+        [typeof(IReadOnlyList<string>)] = new[] { "FIXED" },
+        [typeof(decimal?)] = 100m,
+        [typeof(double?)] = 4.0,
+        [typeof(bool)] = true
+    };
+
     private readonly FakeDatabase database = new();
     private readonly MessageLogger<ZeroResultLog> logger = new();
 
@@ -168,17 +179,6 @@ public sealed class ZeroResultLogTests
         Assert.Equal(0, database.Opened);
         Assert.False(ZeroResultLog.IsNarrowed(fan with { Sort = SearchSort.Distance }));
     }
-
-    /// <summary>A value of each filter type that narrows a search.</summary>
-    private static readonly Dictionary<Type, object> NarrowingValues = new()
-    {
-        [typeof(Guid?)] = Fans,
-        [typeof(IReadOnlyList<ResultKind>)] = new[] { ResultKind.ExactOffer },
-        [typeof(IReadOnlyList<string>)] = new[] { "FIXED" },
-        [typeof(decimal?)] = 100m,
-        [typeof(double?)] = 4.0,
-        [typeof(bool)] = true
-    };
 
     [Fact]
     public void Every_filter_narrows_a_search()
