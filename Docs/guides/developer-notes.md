@@ -138,10 +138,10 @@ A lower number means the API didn't apply the newest files; check that it found 
   layouts of the same file and the merged report shows covered lines as missed (ST-031 lost a 9-minute run to a
   comment rewrap). Rerun on a settled tree. The full gate now takes about 9 minutes (453 integration tests).
 - Fast loop for one area: `dotnet test backend/tests/ItsNearby.UnitTests --filter "FullyQualifiedName~Taxonomy"`
+  (the same filter works for `ItsNearby.IntegrationTests`).
 - Proving a test fails without a line? Toggle the line in place (an edit, or `sed -i`). MSBuild compares
   timestamps, so restoring the file with `mv` from a copy made earlier leaves the previous build in place and the
   next run tests the old code (ST-032). If in doubt, `touch` the file.
-  (the same filter works for `ItsNearby.IntegrationTests`).
 - Update the coverage figure in the backlog row **after** the last fix; a figure measured before review fixes is
   wrong (it happened on ST-020).
 - CI measures coverage on Linux; locally it is Windows. Code whose path depends on the system (file moves,
