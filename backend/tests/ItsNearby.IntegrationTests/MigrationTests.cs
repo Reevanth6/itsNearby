@@ -64,8 +64,8 @@ public sealed class MigrationTests(PostgresFixture database)
         // session handed out is the one that applied 0020 unless the migrator closed it.
         await InFreshDatabaseAsync(async connectionString =>
         {
-            var onePooledSession = new NpgsqlConnectionStringBuilder(connectionString) { MaxPoolSize = 1 };
-            await using var freshDataSource = NpgsqlDataSource.Create(onePooledSession.ConnectionString);
+            var poolOfOneConnection = new NpgsqlConnectionStringBuilder(connectionString) { MaxPoolSize = 1 };
+            await using var freshDataSource = NpgsqlDataSource.Create(poolOfOneConnection.ConnectionString);
             await MigrateAsync(freshDataSource);
 
             await using var connection = await freshDataSource.OpenConnectionAsync();

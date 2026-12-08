@@ -138,6 +138,9 @@ A lower number means the API didn't apply the newest files; check that it found 
   layouts of the same file and the merged report shows covered lines as missed (ST-031 lost a 9-minute run to a
   comment rewrap). Rerun on a settled tree. The full gate now takes about 9 minutes (453 integration tests).
 - Fast loop for one area: `dotnet test backend/tests/ItsNearby.UnitTests --filter "FullyQualifiedName~Taxonomy"`
+- Proving a test fails without a line? Toggle the line in place (an edit, or `sed -i`). MSBuild compares
+  timestamps, so restoring the file with `mv` from a copy made earlier leaves the previous build in place and the
+  next run tests the old code (ST-032). If in doubt, `touch` the file.
   (the same filter works for `ItsNearby.IntegrationTests`).
 - Update the coverage figure in the backlog row **after** the last fix; a figure measured before review fixes is
   wrong (it happened on ST-020).
@@ -602,8 +605,6 @@ Remove a story's section once its items are done.
   in the managed database's configuration first (0020 then changes nothing; it skips only a `configuration file`
   value, not one from the role or client); a restore without `--create` loses the setting, so check `SHOW jit`.
   EXPLAIN with JIT off too (`SET jit = off` in a psql session opened before the migration).
-- Changing a migrator test? MSBuild compares timestamps: restoring a file with `mv` from a copy made earlier can
-  leave the previous build in place, so the test runs old code. Edit in place, or `touch` the file.
 - `SearchQuery` and `SearchFilters` are records with list properties, which compare by reference: tests compare
   them as JSON (`SearchTestKit.Json`).
 - Doc conflicts, noted on ST-086: a manual `radiusKm` may be 1, 2, 5, 10, 20 or 50 (01 §3.3, which the build
