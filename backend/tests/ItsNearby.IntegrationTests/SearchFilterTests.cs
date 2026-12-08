@@ -104,6 +104,60 @@ public sealed class SearchFilterTests(PostgresFixture database) : SearchApiTestB
     }
 
     [Fact]
+    public async Task The_in_stock_filter_keeps_exactly_the_offers_whose_availability_is_confirmed()
+    {
+        // 01 §4, §3.8 (architect review): an unmanaged listing's stock claims are suppressed, so it is never in stock;
+        // an offer with no category is judged by the default window, as its card is.
+        var unmanaged = OfferAt(1) with
+        {
+            StockStatus = "IN_STOCK",
+            StockConfirmedAt = Now.AddHours(-1),
+            ManagementStatus = "UNMANAGED"
+        };
+        var uncategorised = OfferAt(2) with
+        {
+            CategoryIds = [],
+            StockStatus = "IN_STOCK",
+            StockConfirmedAt = Now.AddHours(-1)
+        };
+        await SeedAsync([unmanaged, uncategorised]);
+        await using var api = Api();
+        var client = api.CreateClient();
+
+        var unfiltered = ResultsOf(await SearchAsync(client, Near("ceiling fan")));
+        var inStock = await SearchAsync(client, Near("ceiling fan", "&inStockOnly=true"));
+
+        var availability = unfiltered.ToDictionary(card => card.GetProperty("offerId").GetGuid(),
+            card => card.GetProperty("availabilityConfirmed").GetBoolean());
+        Assert.Equal(new Dictionary<Guid, bool> { [unmanaged.Id] = false, [uncategorised.Id] = true }, availability);
+        Assert.Equal([uncategorised.Id], IdsOf(inStock));
+    }
+
+    [Fact]
+    public async Task Only_the_best_candidates_are_ranked_and_a_covering_service_area_counts_as_0_km()
+    {
+        // 07 SR-2 step 3 (architect review): the candidate cut orders as ranking does, offers first, so a pro whose
+        // area covers you is not cut behind storefronts that match equally well.
+        var offer = OfferAt(4, "Havells ceiling fan");
+        var nearShop = BranchAt(1, "Havells ceiling fan", Fans);
+        var coveringPro = BranchAt(0, "Havells ceiling fan", Fans) with
+        {
+            LocationType = "SERVICE_AREA_ONLY",
+            PublicPoint = null,
+            CoverageGeoJson = SquareAround(Origin, sideKm: 6)
+        };
+        await SeedAsync([offer], [nearShop, coveringPro]);
+        await using var api = Api(("Search:RankCandidateLimit", "2"), ("Search:Paging:SignedInMaxResults", "2"),
+            ("Search:Paging:GuestMaxResults", "2"), ("Search:Paging:DefaultLimit", "2"),
+            ("Search:Paging:MaxLimit", "2"));
+
+        var results = ResultsOf(await SearchAsync(api.CreateClient(), Near("havells ceiling fan")));
+
+        Assert.Equal(["EXACT_OFFER", "PROVIDER"], results.Select(card => card.GetProperty("resultKind").GetString()));
+        Assert.Equal(coveringPro.Id, results[1].GetProperty("branchId").GetGuid());
+    }
+
+    [Fact]
     public async Task A_sampled_search_keeps_what_it_understood_without_who_asked_and_goes_after_30_days()
     {
         // 03 §3.13: no user, session or origin; 30 days, purged by the worker's hourly job (ARC-04.8).
@@ -188,27 +242,13 @@ public sealed class SearchFilterTests(PostgresFixture database) : SearchApiTestB
         await using var api = Api();
         var client = api.CreateClient();
 
-        var response = await ReadyResponseAsync(client);
+        var response = await ReadinessProbe.ReadyResponseAsync(client);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("ready", (await JsonOfAsync(response)).GetProperty("status").GetString());
     }
 
     /// <summary>Polls readiness the way a load balancer does, until ready or 30 seconds have passed.</summary>
-    internal static async Task<HttpResponseMessage> ReadyResponseAsync(HttpClient client)
-    {
-        var deadline = DateTimeOffset.UtcNow.AddSeconds(30);
-        while (true)
-        {
-            var response = await client.GetAsync("/health/ready");
-            if (response.StatusCode == HttpStatusCode.OK || DateTimeOffset.UtcNow > deadline) return response;
-            using var starting = response;
-            Assert.Equal("starting", (await starting.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("status")
-                .GetString());
-            await Task.Delay(100);
-        }
-    }
-
     private async Task RunRetentionCleanupAsync()
     {
         var cleanup = new SearchRetentionCleanup(new TestClock(), new SearchRetentionOptions());

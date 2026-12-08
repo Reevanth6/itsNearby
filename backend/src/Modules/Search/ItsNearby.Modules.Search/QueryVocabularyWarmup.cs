@@ -36,7 +36,7 @@ internal sealed class QueryVocabularyWarmup(
             await vocabularies.GetAsync(ct);
             return true;
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception) when (!ct.IsCancellationRequested)
         {
             // QueryVocabularyCache has logged the cause; this says the API stays not ready and will try again.
             logger.LogWarning("Search vocabulary not prepared; retrying in {RetrySeconds} s",

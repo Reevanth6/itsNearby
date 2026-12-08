@@ -3,7 +3,6 @@ using ItsNearby.Modules.Search.Contracts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.Hosting;
 
 namespace ItsNearby.Modules.Search;
 
@@ -40,24 +39,12 @@ public static class SearchEndpoints
         context.Response.Headers.CacheControl = "no-store";
         var isSignedIn = context.User.Identities.Any(identity => identity.IsAuthenticated);
         var request = reader.Read(parameters, isSignedIn);
-        if (request.Value is not { } query) return Problems.ToResult(context, request.Error!);
+        if (!request.IsSuccess) return Problems.ToResult(context, request.Error);
 
-        var outcome = await search.SearchAsync(query, context.RequestAborted);
-        if (outcome.Result is not { } result)
-            return Problems.ToResult(context, SearchRequestReader.ToError(outcome.Error!));
+        var outcome = await search.SearchAsync(request.Value, context.RequestAborted);
+        if (!outcome.IsAnswered) return Problems.ToResult(context, SearchRequestReader.ToError(outcome.Error));
+        var result = outcome.Result;
         return Results.Ok(new SearchResponse(result.Query, result.Location, result.Results, result.NextCursor,
-            reader.StateOf(query), result.Meta, result.Notices));
+            reader.StateOf(request.Value), result.Meta, result.Notices));
     }
-}
-
-/// <summary>Stops startup when the local development signing key reaches any other environment (ARC-08.2).</summary>
-internal sealed class SearchSecretsGuard(IHostEnvironment environment, SearchOptions options) : IHostedService
-{
-    public Task StartAsync(CancellationToken cancellationToken)
-    {
-        SecretRules.EnsureNotLocalDevelopment(environment, options.StateSigningKey);
-        return Task.CompletedTask;
-    }
-
-    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }

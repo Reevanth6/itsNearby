@@ -11,8 +11,6 @@ internal static class SearchCards
 {
     public const string FirstParty = "FIRST_PARTY";
     private const string Currency = "INR";
-    private const string QuotePriceType = "QUOTE";
-    private const string ServiceAreaOnly = "SERVICE_AREA_ONLY";
     private const int DistanceDecimals = 2;
     private const int ConfidenceDecimals = 2;
 
@@ -28,7 +26,7 @@ internal static class SearchCards
         var candidate = result.Candidate;
         var isOffer = result.Kind == ResultKind.ExactOffer;
         // LOC-05.1: a service-area-only provider never has a distance, whatever the document holds.
-        var distanceKm = candidate.LocationType == ServiceAreaOnly ? null : candidate.DistanceKm;
+        var distanceKm = candidate.LocationType == SearchDocumentValues.ServiceAreaOnly ? null : candidate.DistanceKm;
         var card = new ResultCard
         {
             ResultKind = KindName(result.Kind),
@@ -86,7 +84,7 @@ internal static class SearchCards
     private static ResultCard WithOffer(ResultCard card, SearchCandidate candidate, CardContext context)
     {
         var windows = SearchRanker.FreshnessWindowsOf(candidate, context.Vocabulary);
-        var isManaged = candidate.ManagementStatus == SearchRanker.ManagedStatus;
+        var isManaged = candidate.ManagementStatus == SearchDocumentValues.Managed;
         var stockFreshness = FreshnessLabels.StateOf(candidate.StockConfirmedAt, windows.StockFreshFor,
             context.RankedAt, isManaged);
         return card with
@@ -97,7 +95,8 @@ internal static class SearchCards
             Brand = candidate.Brand,
             Model = candidate.Model,
             Price = candidate.PriceType is { } priceType
-                ? new CardPrice(priceType, priceType == QuotePriceType ? null : candidate.PriceAmount, Currency,
+                ? new CardPrice(
+                    priceType, priceType == SearchDocumentValues.QuotePrice ? null : candidate.PriceAmount, Currency,
                     AsUtc(candidate.PriceConfirmedAt),
                     FreshnessLabels.Of(FreshnessLabels.StateOf(candidate.PriceConfirmedAt, windows.PriceFreshFor,
                         context.RankedAt, isManaged)))

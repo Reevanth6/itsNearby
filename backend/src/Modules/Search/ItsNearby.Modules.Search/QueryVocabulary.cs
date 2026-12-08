@@ -33,6 +33,7 @@ public sealed class QueryVocabulary
         CategoriesById = source.Categories.ToDictionary(category => category.Id);
         LocalitiesById = source.Localities.ToDictionary(locality => locality.Id);
         categoryTrees = CategoryTreesOf(source.Categories);
+        StockWindows = StockWindowsOf(source);
     }
 
     /// <summary>The vocabulary this was built from: a new one means the taxonomy reloaded.</summary>
@@ -54,6 +55,12 @@ public sealed class QueryVocabulary
     /// <summary>The gazetteer localities by id.</summary>
     public IReadOnlyDictionary<Guid, VocabularyLocality> LocalitiesById { get; }
 
+    /// <summary>
+    /// Stock windows of the categories whose window isn't the platform default (inStockOnly, 01 §3.5); every other
+    /// category uses the default. Built once per snapshot.
+    /// </summary>
+    public IReadOnlyDictionary<Guid, TimeSpan> StockWindows { get; }
+
     private readonly Dictionary<Guid, Guid[]> categoryTrees;
 
     /// <summary>
@@ -62,6 +69,13 @@ public sealed class QueryVocabulary
     /// </summary>
     public IReadOnlyList<Guid> CategoryTreeOf(Guid categoryId) =>
         categoryTrees.TryGetValue(categoryId, out var tree) ? tree : [categoryId];
+
+    private static Dictionary<Guid, TimeSpan> StockWindowsOf(SearchVocabulary source)
+    {
+        var defaultWindow = source.DefaultFreshness.StockFreshFor;
+        return source.Categories.Where(category => category.Freshness.StockFreshFor != defaultWindow)
+            .ToDictionary(category => category.Id, category => category.Freshness.StockFreshFor);
+    }
 
     /// <summary>Each category's tree, built once from the parents (a visible category's parent is visible).</summary>
     private static Dictionary<Guid, Guid[]> CategoryTreesOf(IReadOnlyList<VocabularyCategory> categories)

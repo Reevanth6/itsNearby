@@ -516,11 +516,15 @@ Remove a story's section once its items are done.
   30 minutes). `appsettings.Development.json` has a local value; outside Development the API refuses to start without
   a key or with that one (`SearchSecretsGuard`, as for the OTP pepper). **Devops:** add the key to the staging and
   production secret stores before ST-032 is deployed (ST-084). Changing the key ends every open search: clients get
-  400 `invalid_cursor` and search again.
+  400 `invalid_cursor` and search again, and so do searches that reach replicas holding different keys during a
+  rolling deploy. Follow-up (ST-084): accept the previous key for 30 minutes after a rotation.
 - `/health/ready` answers 503 `{"status":"starting","preparing":["search vocabulary"]}` until the query vocabulary
   is prepared at startup (`QueryVocabularyWarmup`, retried every `WarmupRetrySeconds`), so a deploy waits for it and
   a failed preparation shows as not ready instead of as 500s. `perf/run.sh` and the local-stack smoke already wait
-  for `"ready"`.
+  for `"ready"`. A taxonomy that can't load (for example a missing platform-default `freshness_policies` row, which
+  now fails the snapshot) keeps every new replica out of rotation. Follow-ups: alert when readiness stays
+  `starting` for more than a few minutes (ST-084); the admin taxonomy tools must not delete the platform-default
+  freshness rows (ST-081).
 - A probe slower than `ProbeTimeoutMs` (200) stops and the search runs at `ProbeFallbackKm` (10 km, SR-7), with a
   warning in the log. The integration tests set 10,000 ms (`SearchApiTestBase.Api`) so a slow CI container never
   takes the fallback; any new factory that searches must do the same.
@@ -528,14 +532,29 @@ Remove a story's section once its items are done.
   (the client asks to sign in); signed-in users stop at 1,000 with `nextCursor` null. The cursor holds the last
   position (tier, sort value, score, distance, branch, id) and a hash of the request without `cursor`, `limit`,
   `lang` or sign-in. Each page ranks the documents again, so a document whose freshness or rating changes between
-  two pages can move across the cursor: shown twice or skipped. Acceptable for now; ST-034's page-one cache work
-  should look at it.
+  two pages can move across the cursor: shown twice or skipped. Card freshness is also judged at the first page's
+  `rankedAt` while the SQL filters use the current time. Acceptable for now; ST-034's page-one cache work should
+  look at both.
+- `inStockOnly` keeps exactly the offers whose card says `availabilityConfirmed`: MANAGED, IN_STOCK or LOW_STOCK,
+  and confirmed within the shortest stock window of their categories (the default window when the offer has no
+  category). An UNMANAGED offer never passes (01 §4, 01 §3.8).
+- The 1,000-candidate cut orders the way ranking does: offers first (they can reach EXACT_OFFER), then the match
+  score, then distance with a service area covering the origin counting as 0 km. A HYBRID branch whose coverage
+  includes the origin takes the larger of its storefront geo and its coverage geo. Both are architect calls from
+  the ST-032 review; search-relevance confirms them against the corpus (ST-034).
 - When the query only offers a place ("plumber near whitfield", SRCH-03.2), its words stay keywords but the marker
   ("near", "in", "alli", "hatra") is dropped, so it never becomes a required word.
 - Sampling: `InterpretationSampleRate` (0.05) of first pages with a `q` write a row to `search.query_interpretations`
   (no user, session or origin), awaited before the response, best effort (a failure is logged, the search answers).
   So 5 % of first pages pay one more insert. The worker's hourly `search.retention-cleanup` deletes rows older than
-  `Search:Retention:QueryInterpretationDays` (30).
+  `Search:Retention:QueryInterpretationDays` (30) in one statement (about 54,000 rows an hour at 300 QPS); batch it
+  when volume grows, as the platform purge does.
+- **Security-privacy sign-off (ST-085):** `raw_query` is kept 30 days and free text can hold a name or a phone
+  number; `searchStateId` carries the unrounded `lat`/`lon` (the client's own data, but clients must keep it out of
+  shareable links and analytics); "signed in" is any authenticated identity, so confirm a revoked session fails
+  token validation; signed-in deep paging has only the per-IP limiter, no per-user limit yet (SRCH-X4, 05 T-06).
+- ADR-05: `ISearchService` is bound straight to the Postgres implementation. Wire the `search.engine` flag
+  (postgres, shadow, opensearch) before an OpenSearch provider arrives.
 - Migration 0019 adds the `search.tsquery_any` / `search.tsquery_all` aggregates (each keyword's forms OR-ed, the
   keywords AND-ed) and `search.query_interpretations`.
 - `SearchQuery` and `SearchFilters` are records with list properties, which compare by reference: tests compare
@@ -549,6 +568,8 @@ Remove a story's section once its items are done.
   together with the CS-12 example in `Skill/developer/references/coding-standards.md` that cites it.
 - Perf: the `search` scenario runs over 40,000 synthetic documents (`perf/data/search-documents.sql`) that
   `run.sh` loads for every run and deletes on exit. Their count started a new baseline series in every scenario.
+  The file repeats `SearchDocumentWriter`'s document shape and can drift from it; retire it once ST-051 and ST-060
+  write real documents (or ST-034's perf dataset replaces it).
 
 ### ST-031 query understanding (PR #29, merged 2026-12-08; in test)
 

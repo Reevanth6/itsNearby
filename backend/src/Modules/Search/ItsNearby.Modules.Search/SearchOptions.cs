@@ -1,4 +1,5 @@
 using ItsNearby.Infrastructure;
+using Microsoft.Extensions.Hosting;
 
 namespace ItsNearby.Modules.Search;
 
@@ -257,4 +258,16 @@ public sealed class SearchPaging
         SearchOptions.Require(StateLifetimeMinutes > 0, $"{group}:{nameof(StateLifetimeMinutes)}",
             "must be greater than 0");
     }
+}
+
+/// <summary>Stops startup when the local development signing key reaches any other environment (ARC-08.2).</summary>
+internal sealed class SearchSecretsGuard(IHostEnvironment environment, SearchOptions options) : IHostedService
+{
+    public Task StartAsync(CancellationToken cancellationToken)
+    {
+        SecretRules.EnsureNotLocalDevelopment(environment, options.StateSigningKey);
+        return Task.CompletedTask;
+    }
+
+    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }

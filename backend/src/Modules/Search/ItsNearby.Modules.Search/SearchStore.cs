@@ -137,20 +137,23 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
         AND (@isBrowse OR d.tsv @@ {Keywords} OR (@keywordText <> '' AND @keywordText <% d.trigram_text)
              OR d.category_ids && @categoryIds::uuid[])
         AND (cardinality(@filterCategoryIds::uuid[]) = 0 OR d.category_ids && @filterCategoryIds::uuid[])
-        AND (@includesOffers OR d.doc_kind <> 'OFFER') AND (@includesBranches OR d.doc_kind <> 'BRANCH')
+        AND (@includesOffers OR d.doc_kind <> '{DocKinds.Offer}')
+        AND (@includesBranches OR d.doc_kind <> '{DocKinds.Branch}')
         AND (cardinality(@priceTypes::text[]) = 0 OR d.price_type = ANY(@priceTypes::text[]))
         AND ((@minPrice::numeric IS NULL AND @maxPrice::numeric IS NULL)
-             OR (d.price_type IN ('FIXED', 'STARTING_AT')
+             OR (d.price_type IN ('{SearchDocumentValues.FixedPrice}', '{SearchDocumentValues.StartingAtPrice}')
                  AND d.price_amount >= coalesce(@minPrice::numeric, 0)
                  AND d.price_amount <= coalesce(@maxPrice::numeric, d.price_amount)))
         AND (@minRating::numeric IS NULL OR d.rating_avg >= @minRating::numeric)
         AND (NOT @verifiedOnly OR d.is_verified_provider)
-        AND (NOT @inStockOnly OR (d.doc_kind = 'OFFER' AND d.stock_status IN ('IN_STOCK', 'LOW_STOCK')
-             AND d.stock_confirmed_at >= @now - make_interval(secs => (
+        AND (NOT @inStockOnly OR (d.doc_kind = '{DocKinds.Offer}'
+             AND d.management_status = '{SearchDocumentValues.Managed}'
+             AND d.stock_status IN ('{SearchDocumentValues.InStock}', '{SearchDocumentValues.LowStock}')
+             AND d.stock_confirmed_at >= @now - make_interval(secs => coalesce((
                SELECT min(coalesce(stock_window.seconds, @defaultStockSeconds))
                FROM unnest(d.category_ids) AS document_category(id)
                LEFT JOIN unnest(@stockCategoryIds::uuid[], @stockWindowSeconds::float8[])
-                 AS stock_window(id, seconds) ON stock_window.id = document_category.id))))
+                 AS stock_window(id, seconds) ON stock_window.id = document_category.id), @defaultStockSeconds))))
         """;
 
     /// <summary>
@@ -188,7 +191,7 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
              LIMIT @minCount) AS found)::int AS firstPartyCount,
           (SELECT count(*) FROM (
              SELECT FROM search.search_documents d {Relevance}
-             WHERE {Matches} AND d.doc_kind = 'OFFER' AND {RingRadius} AND relevance.score >= @minRelevance
+             WHERE {Matches} AND d.doc_kind = '{DocKinds.Offer}' AND {RingRadius} AND relevance.score >= @minRelevance
              LIMIT @minExact) AS found)::int AS exactCount
         FROM unnest(@radiiKm::int[]) AS ring(km)
         ORDER BY ring.km
@@ -201,8 +204,7 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
     private const string CandidatesSql = $"""
         SELECT d.id, d.doc_kind AS docKind, d.branch_id AS branchId, d.business_id AS businessId,
           d.catalog_item_id AS catalogItemId, d.category_ids AS categoryIds, d.location_type AS locationType,
-          CASE WHEN ST_DWithin(d.public_point, {Origin}, @radiusMeters, false)
-               THEN ST_Distance(d.public_point, {Origin}, false) / 1000 END AS distanceKm,
+          storefront.distance_km AS distanceKm,
           coalesce(ST_Covers(d.coverage, {Origin}), false) AS coversOrigin,
           d.coverage_area_km2::float8 AS coverageAreaKm2, d.title, d.title_kn AS titleKn, d.brand, d.model,
           d.price_type AS priceType, d.price_amount AS priceAmount, d.price_confirmed_at AS priceConfirmedAt,
@@ -212,8 +214,12 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
           d.quality_score::float8 AS qualityScore, relevance.score AS matchScore,
           relevance.matches_title AS matchesTitle
         FROM search.search_documents d {Relevance}
+        CROSS JOIN LATERAL (SELECT CASE WHEN ST_DWithin(d.public_point, {Origin}, @radiusMeters, false)
+            THEN ST_Distance(d.public_point, {Origin}, false) / 1000 END AS distance_km) AS storefront
         WHERE {Matches} AND {WithinRadius}
-        ORDER BY relevance.score DESC, distanceKm ASC NULLS LAST, d.id
+        -- The cut orders as ranking does (07 SR-2 step 3): offers first, the tier they can reach; then the match;
+        -- then distance, a service area covering the origin counting as 0 km.
+        ORDER BY d.doc_kind = '{DocKinds.Offer}' DESC, relevance.score DESC, coalesce(storefront.distance_km, 0), d.id
         LIMIT @candidateLimit
         """;
 

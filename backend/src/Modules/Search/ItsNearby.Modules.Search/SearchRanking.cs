@@ -65,14 +65,9 @@ internal sealed record RankingContext(
 /// </summary>
 internal sealed class SearchRanker(SearchOptions options)
 {
-    public const string ManagedStatus = "MANAGED";
-    private const string OfferDocument = "OFFER";
-    private static readonly string[] AvailableStockStatuses = ["IN_STOCK", "LOW_STOCK"];
-    private static readonly string[] ComparablePriceTypes = ["FIXED", "STARTING_AT"];
-
     public IReadOnlyList<RankedResult> Rank(IReadOnlyList<SearchCandidate> candidates, RankingContext context)
     {
-        var branchesWithOffers = candidates.Where(candidate => candidate.DocKind == OfferDocument)
+        var branchesWithOffers = candidates.Where(candidate => candidate.DocKind == DocKinds.Offer)
             .Select(candidate => candidate.BranchId).ToHashSet();
         return candidates
             .Select(candidate => (Candidate: candidate, Kind: KindOf(candidate, context.IsProductSearch)))
@@ -90,7 +85,7 @@ internal sealed class SearchRanker(SearchOptions options)
     /// categories matched (it may sell it, unconfirmed); otherwise a PROVIDER (a service, or its name was searched).
     /// </summary>
     public static ResultKind KindOf(SearchCandidate candidate, bool isProductSearch) =>
-        candidate.DocKind == OfferDocument ? ResultKind.ExactOffer
+        candidate.DocKind == DocKinds.Offer ? ResultKind.ExactOffer
         : isProductSearch && !candidate.MatchesTitle ? ResultKind.PotentialSeller
         : ResultKind.Provider;
 
@@ -109,7 +104,8 @@ internal sealed class SearchRanker(SearchOptions options)
 
     /// <summary>True only when the stock is fresh and IN_STOCK or LOW_STOCK (03 §4.7 availabilityConfirmed).</summary>
     public static bool IsAvailabilityConfirmed(SearchCandidate candidate, FreshnessState stockFreshness) =>
-        stockFreshness == FreshnessState.Fresh && AvailableStockStatuses.Contains(candidate.StockStatus);
+        stockFreshness == FreshnessState.Fresh
+        && SearchDocumentValues.AvailableStockStatuses.Contains(candidate.StockStatus);
 
     private RankedResult RankedResultOf(SearchCandidate candidate, ResultKind kind, RankingContext context)
     {
@@ -124,11 +120,16 @@ internal sealed class SearchRanker(SearchOptions options)
 
     /// <summary>
     /// 07 §4.5 f_geo: a storefront within the radius 1 − distance/radius; a service area covering the origin 0.8 plus
-    /// its coverage-specificity bonus (SQ-9).
+    /// its coverage-specificity bonus (SQ-9). A HYBRID shop whose area also covers the origin takes the better of the
+    /// two, so a shop near the edge of the radius that serves your area isn't scored as far away.
     /// </summary>
-    private double GeoOf(SearchCandidate candidate, int radiusKm) => candidate.DistanceKm is { } distanceKm
-        ? Math.Clamp(1 - (distanceKm / radiusKm), 0, 1)
-        : options.CoverageSpecificity.GeoOf(candidate.CoverageAreaKm2);
+    private double GeoOf(SearchCandidate candidate, int radiusKm)
+    {
+        var coverageGeo = options.CoverageSpecificity.GeoOf(candidate.CoverageAreaKm2);
+        if (candidate.DistanceKm is not { } distanceKm) return coverageGeo;
+        var storefrontGeo = Math.Clamp(1 - (distanceKm / radiusKm), 0, 1);
+        return candidate.CoversOrigin ? Math.Max(storefrontGeo, coverageGeo) : storefrontGeo;
+    }
 
     /// <summary>
     /// f_fresh: the average over the facts the document confirms (price, stock, service details) of FRESH 1, AGING
@@ -138,7 +139,7 @@ internal sealed class SearchRanker(SearchOptions options)
     private double FreshnessOf(SearchCandidate candidate, RankingContext context)
     {
         var signals = options.Signals;
-        var isManaged = candidate.ManagementStatus == ManagedStatus;
+        var isManaged = candidate.ManagementStatus == SearchDocumentValues.Managed;
         if (!isManaged) return 0;
         var windows = FreshnessWindowsOf(candidate, context.Vocabulary);
         var states = new List<FreshnessState>();
@@ -163,7 +164,7 @@ internal sealed class SearchRanker(SearchOptions options)
     /// <summary>f_trust: verified, else managed, else an unmanaged listing (reports come with Trust).</summary>
     private double TrustOf(SearchCandidate candidate) =>
         candidate.IsVerifiedProvider ? options.Signals.VerifiedTrust
-        : candidate.ManagementStatus == ManagedStatus ? options.Signals.ManagedTrust
+        : candidate.ManagementStatus == SearchDocumentValues.Managed ? options.Signals.ManagedTrust
         : options.Signals.UnmanagedTrust;
 
     /// <summary>f_quality: the Bayesian platform rating out of 5, and the document's quality score.</summary>
@@ -187,7 +188,8 @@ internal sealed class SearchRanker(SearchOptions options)
     private static double SortValueOf(SearchCandidate candidate, SearchSort sort) => sort switch
     {
         SearchSort.Distance => candidate.DistanceKm ?? 0,
-        SearchSort.PriceLow => ComparablePriceTypes.Contains(candidate.PriceType) && candidate.PriceAmount is { } price
+        SearchSort.PriceLow => SearchDocumentValues.ComparablePriceTypes.Contains(candidate.PriceType)
+            && candidate.PriceAmount is { } price
             ? (double)price
             : double.MaxValue,
         _ => 0

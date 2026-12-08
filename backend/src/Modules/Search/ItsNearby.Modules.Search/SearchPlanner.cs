@@ -24,7 +24,7 @@ internal static partial class SearchPlanner
             Categories = CategoriesOf(interpretation, vocabulary),
             FilterCategoryIds = query.Filters.CategoryId is { } categoryId ? vocabulary.CategoryTreeOf(categoryId) : [],
             Filters = query.Filters,
-            StockWindows = StockWindowsOf(vocabulary),
+            StockWindows = vocabulary.StockWindows,
             DefaultStockWindow = vocabulary.Source.DefaultFreshness.StockFreshFor,
             Now = now
         };
@@ -78,16 +78,8 @@ internal static partial class SearchPlanner
             .SelectMany(category => vocabulary.CategoryTreeOf(category.Id)
                 .Select(id => new PlannedCategory(id, category.Confidence)))
             .GroupBy(category => category.Id)
-            .Select(same => same.MaxBy(category => category.Confidence)!)
+            .Select(same => same.OrderByDescending(category => category.Confidence).First())
             .ToList();
-
-    /// <summary>The stock windows that differ from the default; every other category uses the default.</summary>
-    private static Dictionary<Guid, TimeSpan> StockWindowsOf(QueryVocabulary vocabulary)
-    {
-        var defaultWindow = vocabulary.Source.DefaultFreshness.StockFreshFor;
-        return vocabulary.Source.Categories.Where(category => category.Freshness.StockFreshFor != defaultWindow)
-            .ToDictionary(category => category.Id, category => category.Freshness.StockFreshFor);
-    }
 
     [GeneratedRegex(@"^(?<number>\d+(?:\.\d+)?)(?<unit>\p{L}+)$")]
     private static partial Regex NumberWithUnit();

@@ -15,7 +15,7 @@ internal sealed record SearchScope(SearchPoint Origin, OriginSource OriginSource
 /// </summary>
 internal sealed class SearchService(
     QueryVocabularyCache vocabularies, SearchQueryOptions queryOptions, ISearchDocumentStore store,
-    SearchServices services) : ISearchService
+    SearchCollaborators services) : ISearchService
 {
     public async Task<SearchOutcome> SearchAsync(SearchQuery query, CancellationToken ct)
     {
@@ -135,7 +135,7 @@ internal sealed class SearchService(
 }
 
 /// <summary>What the search service uses besides the vocabulary and the documents.</summary>
-internal sealed record SearchServices(
+internal sealed record SearchCollaborators(
     SearchOptions Options, SearchTokens Tokens, SearchRanker Ranker, SearchResults Results,
     QueryInterpretationLog InterpretationLog, IClock Clock, ILogger<SearchService> Logger);
 

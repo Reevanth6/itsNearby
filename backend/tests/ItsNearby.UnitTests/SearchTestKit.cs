@@ -32,7 +32,7 @@ internal static class SearchTestKit
         LocationType = "STOREFRONT",
         DistanceKm = distanceKm,
         Title = "Havells ceiling fan",
-        ManagementStatus = SearchRanker.ManagedStatus,
+        ManagementStatus = SearchDocumentValues.Managed,
         MatchScore = matchScore,
         MatchesTitle = true
     };
@@ -51,7 +51,7 @@ internal static class SearchTestKit
             LocationType = "STOREFRONT",
             DistanceKm = distanceKm,
             Title = "Ravi Electricals",
-            ManagementStatus = SearchRanker.ManagedStatus,
+            ManagementStatus = SearchDocumentValues.Managed,
             MatchScore = matchScore,
             MatchesTitle = matchesTitle
         };

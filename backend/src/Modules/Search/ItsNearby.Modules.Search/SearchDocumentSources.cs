@@ -11,6 +11,29 @@ public static class DocKinds
     public const string Branch = "BRANCH";
 }
 
+/// <summary>
+/// The <c>search_documents</c> values the search compares against (03 §3.13 CHECK constraints), in C# and in its SQL.
+/// </summary>
+public static class SearchDocumentValues
+{
+    public const string ServiceAreaOnly = "SERVICE_AREA_ONLY";
+    public const string Managed = "MANAGED";
+    public const string FixedPrice = "FIXED";
+    public const string StartingAtPrice = "STARTING_AT";
+    public const string HourlyPrice = "HOURLY";
+    public const string QuotePrice = "QUOTE";
+    public const string InStock = "IN_STOCK";
+    public const string LowStock = "LOW_STOCK";
+
+    public static readonly IReadOnlyList<string> PriceTypes = [FixedPrice, StartingAtPrice, HourlyPrice, QuotePrice];
+
+    /// <summary>Price types with an amount to compare: the price filter and the PRICE_LOW sort (01 §3.5).</summary>
+    public static readonly IReadOnlyList<string> ComparablePriceTypes = [FixedPrice, StartingAtPrice];
+
+    /// <summary>Stock that counts as available when fresh (03 §4.7 <c>availabilityConfirmed</c>).</summary>
+    public static readonly IReadOnlyList<string> AvailableStockStatuses = [InStock, LowStock];
+}
+
 /// <summary>One search document: its kind and id (the offer's or the branch's id).</summary>
 public readonly record struct SearchDocumentKey(string DocKind, Guid Id);
 

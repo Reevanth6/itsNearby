@@ -110,6 +110,19 @@ public sealed class SearchRankingTests
     }
 
     [Fact]
+    public void A_hybrid_shop_serving_your_area_takes_the_better_of_its_distance_and_its_coverage()
+    {
+        // 07 §4.5 (architect review): 4.5 km into a 5 km radius is 0.1 as a storefront, but its area covers you.
+        var edgeShop = Branch(distanceKm: 4.5) with { LocationType = "HYBRID", CoverageAreaKm2 = 30 };
+        var nearShop = Branch(distanceKm: 0.25) with { LocationType = "HYBRID", CoverageAreaKm2 = 30 };
+        var context = Context(radiusKm: 5);
+
+        Assert.Equal(0.1, Single(edgeShop, context).Features.Geo, 9);
+        Assert.Equal(0.9, Single(edgeShop with { CoversOrigin = true }, context).Features.Geo, 9);
+        Assert.Equal(0.95, Single(nearShop with { CoversOrigin = true }, context).Features.Geo, 9);
+    }
+
+    [Fact]
     public void The_match_feature_is_kept_between_0_and_1()
     {
         Assert.Equal(1, Single(Offer(matchScore: 1.3), Context()).Features.Match);

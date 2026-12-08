@@ -42,7 +42,6 @@ public sealed class SearchParameters
 /// </summary>
 internal sealed class SearchRequestReader(SearchOptions options, SearchTokens tokens)
 {
-    public static readonly string[] PriceTypes = ["FIXED", "STARTING_AT", "HOURLY", "QUOTE"];
 
     /// <summary>01 §3.5: price filters are whole rupees from 0 to 1 crore.</summary>
     private const decimal MaxPriceInr = 10_000_000;
@@ -128,7 +127,7 @@ internal sealed class SearchRequestReader(SearchOptions options, SearchTokens to
             return "The openNow and liveStatus filters are not available yet.";
         if (ValuesOf(parameters.ResultKinds).Any(kind => !ResultKindsByName.ContainsKey(kind)))
             return "resultKinds must be EXACT_OFFER, PROVIDER or POTENTIAL_SELLER.";
-        if (ValuesOf(parameters.PriceType).Any(type => !PriceTypes.Contains(type)))
+        if (ValuesOf(parameters.PriceType).Any(type => !SearchDocumentValues.PriceTypes.Contains(type)))
             return "priceType must be FIXED, STARTING_AT, HOURLY or QUOTE.";
         if (!IsPrice(parameters.MinPrice) || !IsPrice(parameters.MaxPrice))
             return $"minPrice and maxPrice must be whole rupees from 0 to {MaxPriceInr}.";

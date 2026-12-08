@@ -12,7 +12,7 @@ namespace ItsNearby.ArchitectureTests;
 public sealed class SearchContractTests
 {
     private static readonly string[] ForbiddenRankingInputs =
-        ["Plan", "Entitlement", "Payment", "Sponsor", "Credit", "Billing", "Subscription"];
+        ["Plan", "Tier", "Entitlement", "Payment", "Sponsor", "Credit", "Billing", "Subscription"];
 
     private static readonly JsonSerializerOptions ApiJson = new(JsonSerializerDefaults.Web);
 

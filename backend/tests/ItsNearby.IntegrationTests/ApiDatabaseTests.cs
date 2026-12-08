@@ -22,7 +22,7 @@ public sealed class ApiDatabaseTests(PostgresFixture database)
         // ARC-09.3. Ready once the search vocabulary is prepared too (ST-032), a moment after startup.
         await using var factory = CreateFactory();
 
-        var response = await SearchFilterTests.ReadyResponseAsync(factory.CreateClient());
+        var response = await ReadinessProbe.ReadyResponseAsync(factory.CreateClient());
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await ReadJsonAsync(response);

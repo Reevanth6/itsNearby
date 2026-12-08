@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
 
 namespace ItsNearby.Modules.Search.Contracts;
@@ -19,6 +20,11 @@ public interface ISearchService
 /// <summary>A page of results or the error that refused the search.</summary>
 public sealed record SearchOutcome(SearchResult? Result, SearchError? Error)
 {
+    /// <summary>A page was answered: <see cref="Result"/> is set; otherwise <see cref="Error"/> says why not.</summary>
+    [MemberNotNullWhen(true, nameof(Result))]
+    [MemberNotNullWhen(false, nameof(Error))]
+    public bool IsAnswered => Error is null;
+
     public static SearchOutcome Of(SearchResult result) => new(result, null);
 
     public static SearchOutcome Refused(SearchError error) => new(null, error);
