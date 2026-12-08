@@ -659,6 +659,9 @@ Remove a story's section once its items are done.
   beyond the host's noise: on ca28793 the same binary as 9f23024 first failed the gate (search p95 299 ms, +12.6 %;
   every query kind slower, guest suggestions too) and passed on the rerun minutes later (240 ms, -9.5 %). A run
   that does show `improved` after it should name Npgsql command logging as the cause in TRENDS.md.
+  Open NITs from the architect review of a02face (ST-034): the `mark_api_log` comment could map exit codes to their
+  cause (127: no `sh`; 2: can't open the output), and the counting step still prints one message for both "the
+  marker is gone" (awk exits 3) and "`docker compose logs` failed": capture its exit code as the marker step does.
 - **Npgsql cancellation is soft:** the 50 ms and 100 ms bounds cancel a running query by opening a new server
   connection for the cancel request, then waiting up to the connection string's `Cancellation Timeout` (2 s by
   default; not set anywhere in the repo). A stalled database can still hold a keystroke for about 2 s, and every
