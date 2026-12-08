@@ -7,8 +7,9 @@ namespace ItsNearby.Modules.Search;
 /// <summary>
 /// Prepares the query vocabulary when the API starts (ST-031 review): preparing takes about 300 ms on the seed, so
 /// without this the first searches after a deploy would wait for it. The API reports not ready (ARC-09.3) until the
-/// vocabulary is prepared, and a failed preparation (the taxonomy can't load) is retried every
-/// <see cref="SearchOptions.WarmupRetrySeconds"/> rather than surfacing as failed searches. Once ready it stays ready:
+/// vocabulary is prepared, rather than surfacing failures as failed searches: a taxonomy that can't load is read
+/// again every <see cref="SearchOptions.WarmupRetrySeconds"/>; a snapshot whose preparation failed is prepared again
+/// only when the taxonomy next reloads (<c>Taxonomy:CacheSeconds</c>). Once ready it stays ready:
 /// later reloads are prepared in the background while queries keep the previous vocabulary (QueryVocabularyCache).
 /// </summary>
 internal sealed class QueryVocabularyWarmup(

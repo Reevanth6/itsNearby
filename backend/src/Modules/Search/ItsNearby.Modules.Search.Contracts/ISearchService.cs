@@ -23,8 +23,10 @@ public sealed record SearchOutcome
 {
     private SearchOutcome(SearchResult? result, SearchError? error) { Result = result; Error = error; }
 
+    /// <summary>The answered page; null when the search was refused.</summary>
     public SearchResult? Result { get; }
 
+    /// <summary>Why the search was refused; null when a page was answered.</summary>
     public SearchError? Error { get; }
 
     /// <summary>A page was answered: <see cref="Result"/> is set; otherwise <see cref="Error"/> says why not.</summary>
@@ -43,7 +45,8 @@ public sealed record SearchOutcome
         return new(result, null);
     }
 
-    /// <summary>A refused search, with the 03 §4.2 error that says why; checked at run time like <see cref="Of"/>.
+    /// <summary>
+    /// A refused search, with the 03 §4.2 error that says why; checked at run time like <see cref="Of"/>.
     /// </summary>
     /// <exception cref="ArgumentNullException"><paramref name="error"/> is null.</exception>
     public static SearchOutcome Refused(SearchError error)
