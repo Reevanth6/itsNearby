@@ -225,6 +225,16 @@ describe("evaluateRun", () => {
     );
   });
 
+  it("refuses a gate whose fallback scenarios aren't a list, rather than pass every run", () => {
+    for (const probeFallbackScenarios of [undefined, "search"]) {
+      assert.throws(
+        () =>
+          evaluateRun(runRecord({ scenario: "search" }), [], { ...gate, probeFallbackScenarios }),
+        /The gate's probeFallbackScenarios must list the scenarios that count fallbacks/,
+      );
+    }
+  });
+
   it("marks an improvement of more than 10 %", () => {
     const evaluation = evaluateRun(
       runRecord({ latencyMs: { p50: 4, p95: 80, p99: 150 } }),

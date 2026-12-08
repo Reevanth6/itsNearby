@@ -132,8 +132,9 @@ for scenario in "${scenarios[@]}"; do
   if [[ "$scenario" == search ]]; then
     fallbacks_after="$(count_probe_fallbacks)"
     if ((fallbacks_after < fallbacks_before)); then
-      echo "The API restarted during the search run, so its probe fallbacks can't be counted" >&2
-      exit 1
+      echo "The API container was recreated (or its log cut) during the search run, so its probe fallbacks"         "can't be counted; not recording it." >&2
+      failed_scenarios+=("$scenario")
+      continue
     fi
     record_arguments=(--probe-fallbacks "$((fallbacks_after - fallbacks_before))")
   fi

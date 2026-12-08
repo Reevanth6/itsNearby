@@ -48,8 +48,13 @@ public sealed class SqlMigrator(NpgsqlDataSource dataSource, ILogger<SqlMigrator
 
         // BUG-002: the first connection cached the type catalogue before these migrations created
         // types (citext, enums, PostGIS types). Reload it, or reads of those columns fail until restart.
+        // ADR-16: sessions opened before a migration keep the database defaults they started with (a pooled
+        // connection's reset restores them), so close them all; new ones start with the migrated defaults.
         if (appliedNowCount > 0)
+        {
             await dataSource.ReloadTypesAsync(ct);
+            dataSource.Clear();
+        }
     }
 }
 

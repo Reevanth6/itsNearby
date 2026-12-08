@@ -594,11 +594,13 @@ Remove a story's section once its items are done.
 - Migration 0019 adds the `search.tsquery_any` / `search.tsquery_all` aggregates (each keyword's forms OR-ed, the
   keywords AND-ed) and `search.query_interpretations`.
 - Migration 0020 (ADR-16) turns JIT off as the database default: PostGIS's function costs pushed search statements
-  over `jit_above_cost`, and compiling took 1.7 s of a 43 ms query (place-only searches took about 2 s). It applies
-  to sessions opened after the migration, so restart the API after migrating an existing local database, and
-  compare perf numbers only with runs after 0020. **Devops (ST-084):** the production migration role must be
-  allowed to `ALTER DATABASE`; if it isn't, 0020 fails the deploy and the setting goes in the managed database's
-  configuration. EXPLAIN with JIT off too (`SET jit = off` in psql before a migrated database reconnects).
+  over `jit_above_cost`, and a 43 ms query took 1.7 s, nearly all of it compiling (place-only searches took about
+  2 s). It applies to sessions opened after the migration: the API's migrator closes its pooled connections after
+  migrating, but a worker started before the API migrated keeps JIT on until it restarts. Compare perf numbers
+  only with runs after 0020. **Devops (ST-084):** the production migration role must be allowed to `ALTER
+  DATABASE`; if it isn't, set `jit = off` in the managed database's configuration first (0020 then changes
+  nothing), and a restore without `--create` loses the setting, so check `SHOW jit`. EXPLAIN with JIT off too
+  (`SET jit = off` in a psql session opened before the migration).
 - `SearchQuery` and `SearchFilters` are records with list properties, which compare by reference: tests compare
   them as JSON (`SearchTestKit.Json`).
 - Doc conflicts, noted on ST-086: a manual `radiusKm` may be 1, 2, 5, 10, 20 or 50 (01 §3.3, which the build

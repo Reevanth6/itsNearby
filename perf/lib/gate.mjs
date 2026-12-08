@@ -115,7 +115,11 @@ export function evaluateRun(run, history, gate) {
   // A run or a gate file without the numbers must not switch the check off.
   if (run.probeFallbackRate !== undefined && typeof gate.probeFallbackRateFail !== "number")
     throw new Error("The gate has no probeFallbackRateFail for a run with probe fallbacks");
-  if (run.probeFallbackRate === undefined && gate.probeFallbackScenarios?.includes(run.scenario))
+  if (!Array.isArray(gate.probeFallbackScenarios))
+    throw new Error(
+      "The gate's probeFallbackScenarios must list the scenarios that count fallbacks",
+    );
+  if (run.probeFallbackRate === undefined && gate.probeFallbackScenarios.includes(run.scenario))
     throw new Error(`A ${run.scenario} run must carry its probe fallbacks (--probe-fallbacks)`);
   if (run.probeFallbackRate > gate.probeFallbackRateFail) {
     const fallbackPercent = (run.probeFallbackRate * 100).toFixed(2);

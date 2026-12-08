@@ -1,6 +1,7 @@
 # ADR-16 Postgres JIT off for the app database
 
-Status: **APPROVED** (2026-12-08, architect call in the ST-032 search perf work; the owner sees it in the ST-032 PR)
+Status: **APPROVED** (2026-12-08, architect call in the ST-032 search perf work; the owner's acknowledgement is
+requested on the ST-032 PR)
 Scope: the app database in every environment (local, CI, staging, production), through migration
 `0020_database_no_jit.sql`.
 
@@ -12,7 +13,7 @@ Scope: the app database in every environment (local, CI, staging, production), t
   thousand rows passes both.
 - Evidence, ST-032, 40,000 synthetic documents in the compose stack:
   - A place-only search with a filter that matches nothing: the candidate query ran in 43 ms with JIT off and
-    1.7 s with JIT on. The difference is compiling.
+    took 1.7 s with JIT on, nearly all of it compiling.
   - The same search took about 2 s end to end with JIT on and 0.25 s with it off.
   - With JIT on, the 200 ms probe fell back on requests that need no fallback.
 - The app runs short OLTP statements: single-row writes, keyset pages, bounded searches. Compiling never pays back
@@ -32,8 +33,13 @@ Scope: the app database in every environment (local, CI, staging, production), t
 
 ## Decision
 
-**A.** Migration `0020_database_no_jit.sql` sets `jit = off` as the database default. New sessions start with it,
-and pooled connections pick it up as they are replaced. `MigrationTests` checks a new session has JIT off.
+**A.** Migration `0020_database_no_jit.sql` sets `jit = off` as the database default, and new sessions start with
+it. A session keeps the defaults it started with, so `SqlMigrator` closes its data source's pooled connections
+after applying migrations (`NpgsqlDataSource.Clear()`): the API, which migrates on start, never keeps a session with
+JIT on. Connections another process opened before the API migrated (the worker) keep JIT on until Npgsql closes
+them as idle or the process restarts. Where JIT is already off (set in the server's configuration), the migration
+changes nothing and still records itself. `MigrationTests` checks the migrated data source's sessions have JIT
+off.
 
 ## Consequences
 
@@ -42,7 +48,9 @@ and pooled connections pick it up as they are replaced. `MigrationTests` checks 
 - Minus: a future analytical query over millions of rows would not get JIT. Turn it on for that session
   (`SET jit = on`) if one ever benefits, measured.
 - Devops (ST-084): the production migration role must be allowed to `ALTER DATABASE` (owner or `doadmin`). If it
-  is not, migration 0020 fails the deploy and the setting goes in the managed database's configuration instead.
+  is not, set `jit = off` in the managed database's configuration before deploying 0020, which then changes
+  nothing. A restore with `pg_dump` without `--create` drops database settings: the restore runbook checks
+  `SHOW jit`.
 - Migration/rollback: `ALTER DATABASE <name> RESET jit` in a new migration.
 
 ## Revisit when

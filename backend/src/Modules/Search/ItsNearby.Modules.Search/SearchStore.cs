@@ -53,7 +53,12 @@ internal sealed record SearchPlan
         || Filters.ResultKinds.Any(kind => kind is ResultKind.Provider or ResultKind.PotentialSeller);
 }
 
-/// <summary>One ring of the probe (07 SR-2): its radius and its capped counts.</summary>
+/// <summary>
+/// One ring of the probe (07 SR-2): its radius and its counts, capped at <c>MinCount</c> and <c>MinExact</c>. A ring
+/// is enough when either count reaches its minimum. <see cref="ExactCount"/> is right while
+/// <see cref="FirstPartyCount"/> is under <c>MinCount</c>; above it, a query of only a place may count fewer exact
+/// offers than there are (<c>BrowseProbeSql</c>), which can't change the ring chosen.
+/// </summary>
 internal sealed record RingCount(int RadiusKm, int FirstPartyCount, int ExactCount);
 
 /// <summary>
@@ -103,7 +108,10 @@ internal sealed record SearchCandidate
 /// <summary>Search documents for the probe and for ranking (07 SR-2); a fake in unit tests.</summary>
 internal interface ISearchDocumentStore
 {
-    /// <summary>For each radius, the first-party matches and exact offers of the minimum relevance, capped.</summary>
+    /// <summary>
+    /// For each radius, the first-party matches and exact offers of the minimum relevance, capped; the exact count
+    /// only right while the first-party count is under <c>MinCount</c> (<see cref="RingCount"/>).
+    /// </summary>
     Task<IReadOnlyList<RingCount>> ProbeAsync(SearchPlan plan, IReadOnlyList<int> radiiKm, CancellationToken ct);
 
     /// <summary>The best <see cref="SearchOptions.RankCandidateLimit"/> matches within the radius, by match.</summary>
@@ -233,14 +241,14 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
     /// its edge: about 90 ms with one read per ring, 180 ms with one per count.
     /// </summary>
     private const string BrowseProbeSql = $"""
-        SELECT ring.km AS radiusKm, found.firstPartyCount, found.exactCount
+        SELECT ring.km AS radiusKm, ring_counts.firstPartyCount, ring_counts.exactCount
         FROM unnest(@radiiKm::int[]) AS ring(km)
         CROSS JOIN LATERAL (
           SELECT count(*)::int AS firstPartyCount,
-            least(count(*) FILTER (WHERE found.doc_kind = '{DocKinds.Offer}'), @minExact)::int AS exactCount
+            least(count(*) FILTER (WHERE ring_documents.doc_kind = '{DocKinds.Offer}'), @minExact)::int AS exactCount
           FROM (SELECT d.doc_kind FROM search.search_documents d {Relevance}
                 WHERE {Matches} AND {RingRadius} AND relevance.score >= @minRelevance
-                LIMIT @minCount) AS found) AS found
+                LIMIT @minCount) AS ring_documents) AS ring_counts
         ORDER BY ring.km
         """;
 
