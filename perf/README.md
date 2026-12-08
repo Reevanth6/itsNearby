@@ -65,7 +65,7 @@ The first run in a series has no baseline and is checked against the NFR targets
 | `categories` | `GET /v1/categories?lang=` (API-20.6): every root category | `en`, `kn` | p95 ≤ 300 ms |
 | `category-search` | `GET /v1/categories?q=` (API-20.6, SCR-MC-12) over the launch catalog (ST-023) | English, Kannada script, transliterated, typos (trigram path) | p95 ≤ 300 ms |
 | `reverse-geocode` | `GET /v1/geocode/reverse?lat&lon` (API-20.8, LOC-01.6) over the gazetteer (ST-021) | Points inside Bengaluru (EN and KN names) and outside it | p95 ≤ 300 ms |
-| `search` | `GET /v1/search?q&lat&lon` and `?categoryId&lat&lon` (API-20.1, ST-032) over the 40 000 synthetic documents | English, Kannada script, transliterated, typos, location in the query, a sparse edge origin that expands the radius, category browses (a leaf, the largest tree) and queries of only a place (one with `inStockOnly`), which take the other probe | p95 ≤ 500 ms; probe fallbacks ≤ 1 % |
+| `search` | `GET /v1/search?q&lat&lon` and `?categoryId&lat&lon` (API-20.1, ST-032) over the 40 000 synthetic documents | English, Kannada script, transliterated, typos, location in the query, a sparse edge origin that expands the radius, category browses (a leaf, the largest tree) and queries of only a place (one with a filter nothing matches, the per-ring probe's worst case), which take the other probe | p95 ≤ 500 ms; probe fallbacks ≤ 1 % |
 
 Each request is tagged with its query kind, so the record has a p95 for each kind (`byQueryKind`).
 

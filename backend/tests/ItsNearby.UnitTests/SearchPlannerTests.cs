@@ -141,12 +141,14 @@ public sealed class SearchPlannerTests
         Assert.False(plan.IsPlaceBrowse);
     }
 
-    [Fact]
-    public void A_query_of_only_a_place_matches_everything_and_takes_the_per_ring_probe()
+    [Theory]
+    [InlineData("in whitefield")]
+    [InlineData("whitefield")]
+    public void A_query_of_only_a_place_matches_everything_and_takes_the_per_ring_probe(string raw)
     {
         // SRCH-03.1: the place moves the origin and leaves nothing to match, so only the filters narrow the
         // documents and each ring is counted from the location index (07 SR-2).
-        var interpretation = TestVocabulary.Interpret("in whitefield");
+        var interpretation = TestVocabulary.Interpret(raw);
 
         var plan = SearchPlanner.PlanOf(interpretation, new SearchQuery { Q = interpretation.Raw }, Origin,
             TestVocabulary.Prepared, Now);

@@ -8,6 +8,7 @@ export const gate = {
   errorRateWarn: 0.005,
   errorRateFail: 0.01,
   probeFallbackRateFail: 0.01,
+  probeFallbackScenarios: ["search"],
   comparableRunCount: 5,
 };
 

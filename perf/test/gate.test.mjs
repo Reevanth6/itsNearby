@@ -208,6 +208,13 @@ describe("evaluateRun", () => {
     assert.equal(evaluateRun(run, [], gate).verdict, Verdict.ok);
   });
 
+  it("refuses a search run that doesn't carry its fallbacks, rather than pass it", () => {
+    assert.throws(
+      () => evaluateRun(runRecord({ scenario: "search" }), [], gate),
+      /A search run must carry its probe fallbacks \(--probe-fallbacks\)/,
+    );
+  });
+
   it("refuses to judge fallbacks with no limit in the gate, rather than pass them", () => {
     const run = runRecord({ scenario: "search", probeFallbackRate: 0.5 });
     const { probeFallbackRateFail, ...gateWithoutLimit } = gate;

@@ -131,6 +131,10 @@ for scenario in "${scenarios[@]}"; do
     "$k6_image" run --quiet "/perf/k6/$scenario.js" || k6_exit_code=$?
   if [[ "$scenario" == search ]]; then
     fallbacks_after="$(count_probe_fallbacks)"
+    if ((fallbacks_after < fallbacks_before)); then
+      echo "The API restarted during the search run, so its probe fallbacks can't be counted" >&2
+      exit 1
+    fi
     record_arguments=(--probe-fallbacks "$((fallbacks_after - fallbacks_before))")
   fi
 

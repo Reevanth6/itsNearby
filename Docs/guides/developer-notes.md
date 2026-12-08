@@ -528,22 +528,23 @@ Remove a story's section once its items are done.
   `starting` for more than a few minutes (ST-084); the admin taxonomy tools must not delete the platform-default
   freshness rows (ST-081).
 - A probe slower than `ProbeTimeoutMs` (200) stops and the search runs at `ProbeFallbackKm` (10 km, SR-7), with a
-  warning in the log. The probe has two forms (`SearchStore`). A query with something to match, or a category
-  browse, finds the relevant matches within the largest ring once (from the text, trigram or category index) and
-  counts every ring from that set: with a `LIMIT`ed scan per ring the planner started from the location index and
-  tested the match on every document in the ring (1.3 s for "plumber" on 40,000 documents, 240 ms for the largest
-  category tree, so searches fell back while p95 still passed). Only a query of only a place
-  (`SearchPlan.IsPlaceBrowse`), where everything matches, counts each ring from the location index with a `LIMIT`:
-  matching everything first took about 2 s for "whitefield". The match form's work grows with the matches within
-  50 km (a broad word, a big category tree at production density): when search p95 passes 400 ms, that is the
-  ADR-05 trigger for the OpenSearch shadow. The perf gate fails a `search` run above 1 % fallbacks
-  (`probeFallbackRateFail`), and `perf/run.sh` counts them from the API log's "Search probe passed" (keep that
-  text). EXPLAIN any new probe or candidate SQL on the perf data, for a keyword query, a category browse and a
-  query of only a place, with and without a selective filter (a filter can keep the per-ring probe from reaching
-  its `LIMIT`, so it walks the whole ring). Follow-ups: count fallbacks as an OTel metric so production alerts on
-  them (ST-084); the match form computes `ST_Covers` twice per matched document (reach and radius, about 3 ms on the
-  edge query), worth folding if it shows on the perf dataset (ST-034); a query of only a place ranks every document
-  within the radius (the candidate query took about 200 ms for "jayanagar"; check on the perf dataset, ST-034).
+  warning in the log. The probe has two forms (`SearchStore`). A query with something to match, or a category browse,
+  finds the relevant matches within the largest ring once (from the text, trigram or category index) and counts every
+  ring from that set: with a `LIMIT`ed scan per ring the planner started from the location index and tested the match on
+  every document in the ring (1.3 s for "plumber" on 40,000 documents, 240 ms for the largest category tree, so searches
+  fell back while p95 still passed). Only a query of only a place (`SearchPlan.IsPlaceBrowse`), where everything
+  matches, reads each ring from the location index until `MinCount` documents and counts the exact offers among them:
+  matching everything first took 0.7 s for "whitefield", and one read per ring instead of one per count halved a filter
+  matching nothing (about 90 ms). The match form's work grows with the matches within 50 km (a broad word, a big
+  category tree at production density): when search p95 passes 400 ms, that is the ADR-05 trigger for the OpenSearch
+  shadow. The perf gate fails a `search` run above 1 % fallbacks (`probeFallbackRateFail`; a `search` run without the
+  count is refused), and `perf/run.sh` counts them from the API log's "Search probe passed" (keep that text). EXPLAIN
+  any new probe or candidate SQL on the perf data, for a keyword query, a category browse and a query of only a place,
+  with and without a selective filter (a filter can keep the per-ring probe from reaching its `LIMIT`, so it walks the
+  whole ring). Follow-ups: count fallbacks as an OTel metric so production alerts on them (ST-084); the match form
+  computes `ST_Covers` twice per matched document (reach and radius, about 3 ms on the edge query), worth folding if it
+  shows on the perf dataset (ST-034); a query of only a place ranks every document within the radius (the candidate
+  query took about 200 ms for "jayanagar"; check on the perf dataset, ST-034).
 - Typo matching (07 SD-5) needs every typed keyword to resemble the title (one trigram condition per keyword,
   written out by `SearchStore.WithSimilarTitle`; the match scores the least word similarity × `SimilarScale`), as a
   text match needs every keyword. Resembling the whole query let "ac repair" match every "... repair" title (word
@@ -592,6 +593,12 @@ Remove a story's section once its items are done.
   (postgres, shadow, opensearch) before an OpenSearch provider arrives.
 - Migration 0019 adds the `search.tsquery_any` / `search.tsquery_all` aggregates (each keyword's forms OR-ed, the
   keywords AND-ed) and `search.query_interpretations`.
+- Migration 0020 (ADR-16) turns JIT off as the database default: PostGIS's function costs pushed search statements
+  over `jit_above_cost`, and compiling took 1.7 s of a 43 ms query (place-only searches took about 2 s). It applies
+  to sessions opened after the migration, so restart the API after migrating an existing local database, and
+  compare perf numbers only with runs after 0020. **Devops (ST-084):** the production migration role must be
+  allowed to `ALTER DATABASE`; if it isn't, 0020 fails the deploy and the setting goes in the managed database's
+  configuration. EXPLAIN with JIT off too (`SET jit = off` in psql before a migrated database reconnects).
 - `SearchQuery` and `SearchFilters` are records with list properties, which compare by reference: tests compare
   them as JSON (`SearchTestKit.Json`).
 - Doc conflicts, noted on ST-086: a manual `radiusKm` may be 1, 2, 5, 10, 20 or 50 (01 §3.3, which the build

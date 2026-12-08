@@ -43,8 +43,9 @@ const queries = [
   // (SearchStore.BrowseProbeSql); a category browse matches through the category index.
   { kind: "place", q: "whitefield" },
   { kind: "place", q: "jayanagar" },
-  // A filter can keep the per-ring probe from reaching its LIMIT, so it walks the ring.
-  { kind: "place", q: "whitefield", filters: "&inStockOnly=true" },
+  // Its worst case: a filter nothing matches (synthetic prices are 50-5,000), so the per-ring probe
+  // reads every ring to its edge.
+  { kind: "place", q: "whitefield", extraParameters: "&minPrice=6000" },
   { kind: "browse", categoryId: "0193b000-0000-7000-8000-000000000021" }, // fans (a leaf)
   { kind: "browse", categoryId: "0193b000-0000-7000-8000-000000005082" }, // sports coaching group
 ];
@@ -61,7 +62,7 @@ export default function () {
   const origin = query.origin || pick(cityOrigins);
   const location = `lat=${origin.lat}&lon=${origin.lon}`;
   const what = query.q ? `q=${encodeURIComponent(query.q)}` : `categoryId=${query.categoryId}`;
-  const url = `${baseUrl}/v1/search?${what}&${location}${query.filters || ""}`;
+  const url = `${baseUrl}/v1/search?${what}&${location}${query.extraParameters || ""}`;
   const response = http.get(url, { tags: { kind: query.kind, name: "GET /v1/search" } });
   check(response, { "status is 200": (result) => result.status === 200 });
 }

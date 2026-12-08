@@ -204,8 +204,9 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
     /// each ring with its own <c>LIMIT</c>ed scan (as <see cref="BrowseProbeSql"/> does) made the planner expect enough
     /// rows quickly from the location index and test the match on every document in the ring: on 40,000 documents
     /// over a second for "plumber" and 240 ms for the largest category tree (about 30 ms here), so searches fell back
-    /// (SR-7). Don't add a <c>LIMIT</c> to <c>matched</c>. Its work grows with the relevant matches within the largest
-    /// ring: when that makes search p95 pass 400 ms, start the OpenSearch shadow (ADR-05).
+    /// (SR-7; measured with JIT off, ADR-16). Don't add a <c>LIMIT</c> to <c>matched</c>. Its work grows with the
+    /// relevant matches within the largest ring: when that makes search p95 pass 400 ms, start the OpenSearch shadow
+    /// (ADR-05).
     /// </summary>
     private const string MatchProbeSql = $"""
         WITH matched AS MATERIALIZED (
@@ -225,21 +226,21 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
 
     /// <summary>
     /// 07 SR-2 steps 1–2 for a query of only a place (<see cref="SearchPlan.IsPlaceBrowse"/>): every document in the
-    /// ring matches unless a filter narrows it, so each ring is counted from the location index and stops at
-    /// <c>MinCount</c> or <c>MinExact</c>. Matching everything within the largest ring first took about 2 s on
-    /// 40,000 documents.
+    /// ring matches unless a filter narrows it, so each ring is read from the location index until <c>MinCount</c>
+    /// documents, and its exact offers are counted among them. A ring with fewer than <c>MinCount</c> has all its
+    /// matches read, so its exact count is right; one with <c>MinCount</c> is enough either way. Matching everything
+    /// within the largest ring first took 0.7 s on 40,000 documents. A filter matching nothing reads every ring to
+    /// its edge: about 90 ms with one read per ring, 180 ms with one per count.
     /// </summary>
     private const string BrowseProbeSql = $"""
-        SELECT ring.km AS radiusKm,
-          (SELECT count(*) FROM (
-             SELECT FROM search.search_documents d {Relevance}
-             WHERE {Matches} AND {RingRadius} AND relevance.score >= @minRelevance
-             LIMIT @minCount) AS found)::int AS firstPartyCount,
-          (SELECT count(*) FROM (
-             SELECT FROM search.search_documents d {Relevance}
-             WHERE {Matches} AND d.doc_kind = '{DocKinds.Offer}' AND {RingRadius} AND relevance.score >= @minRelevance
-             LIMIT @minExact) AS found)::int AS exactCount
+        SELECT ring.km AS radiusKm, found.firstPartyCount, found.exactCount
         FROM unnest(@radiiKm::int[]) AS ring(km)
+        CROSS JOIN LATERAL (
+          SELECT count(*)::int AS firstPartyCount,
+            least(count(*) FILTER (WHERE found.doc_kind = '{DocKinds.Offer}'), @minExact)::int AS exactCount
+          FROM (SELECT d.doc_kind FROM search.search_documents d {Relevance}
+                WHERE {Matches} AND {RingRadius} AND relevance.score >= @minRelevance
+                LIMIT @minCount) AS found) AS found
         ORDER BY ring.km
         """;
 

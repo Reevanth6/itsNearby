@@ -66,6 +66,18 @@ public sealed class MigrationTests(PostgresFixture database)
         }
     }
 
+    [Fact]
+    public async Task New_sessions_run_without_jit_compilation()
+    {
+        // ST-032, ADR-16: compiling took 1.7 s of a 43 ms search query. A database default, so a session opened
+        // after the migration (here a new data source, not one pooled before it) starts with JIT off.
+        await using var freshSessions = NpgsqlDataSource.Create(
+            new NpgsqlConnectionStringBuilder(database.ConnectionString) { Pooling = false }.ConnectionString);
+        await using var connection = await freshSessions.OpenConnectionAsync();
+
+        Assert.Equal("off", await connection.ExecuteScalarAsync<string>("SELECT current_setting('jit')"));
+    }
+
     private async Task ExecuteOnServerAsync(string sql)
     {
         await using var connection = await database.DataSource.OpenConnectionAsync();
