@@ -18,7 +18,7 @@ void main() {
       final container = testContainer(api.adapter, clock: now);
       addTearDown(container.dispose);
       await pumpApp(tester, container);
-      await tester.enterText(find.byType(TextField), 'plumber near me');
+      final home = tester.element(find.byType(CustomerHomeScreen));
       await tester.tap(find.widgetWithText(TextButton, 'Sign in'));
       await tester.pumpAndSettle();
 
@@ -28,8 +28,8 @@ void main() {
       expect(codeField.autofillHints, [AutofillHints.oneTimeCode]);
       await verify(tester, '123456');
 
-      expect(find.byType(CustomerHomeScreen), findsOneWidget);
-      expect(find.text('plumber near me'), findsOneWidget);
+      // The same home, not a new one: nothing on it was rebuilt from scratch or loaded again.
+      expect(tester.element(find.byType(CustomerHomeScreen)), same(home));
       expect(find.widgetWithText(TextButton, 'Sign out'), findsOneWidget);
       expect(container.read(sessionProvider), isA<SignedInSession>());
       expect(
@@ -42,6 +42,8 @@ void main() {
           'POST /v1/auth/otp/verify',
           'GET /v1/me/consents',
           'PUT /v1/me/consents',
+          // Back on the home: the account's recent searches replace the guest's (API-30.7, ENG-02).
+          'GET /v1/me/search-history',
         ],
       );
     });

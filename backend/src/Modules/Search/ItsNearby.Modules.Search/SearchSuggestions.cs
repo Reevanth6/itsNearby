@@ -56,8 +56,13 @@ internal sealed class SearchSuggester(
     /// <summary>How long browsers and the CDN may keep a guest's answer.</summary>
     public int CacheSeconds => options.Suggestions.CacheSeconds;
 
-    /// <summary>Whose recent searches the answer may include (<see cref="RecentSearchSuggestions.UserOfAsync"/>).</summary>
+    /// <summary>
+    /// Whose recent searches the answer may include (<see cref="RecentSearchSuggestions.UserOfAsync"/>).
+    /// </summary>
     public Task<Guid?> RecentSearchesUserOfAsync(HttpContext context) => recents.UserOfAsync(context);
+
+    /// <summary>Whether the text gets any suggestion (SRCH-01.2), so shorter text costs no caller check.</summary>
+    public bool IsLongEnoughToSuggest(string text) => IsLongEnough(QueryText.Normalize(text));
 
     public async Task<SuggestionsResponse> SuggestAsync(SuggestionRequest request, CancellationToken ct)
     {
@@ -161,10 +166,12 @@ internal sealed class SearchSuggester(
 
 /// <summary>
 /// The signed-in user's recent searches (ENG-02, DEC-020) whose text, or a later word of it, starts with what is
-/// typed, newest first. Reading them is best effort: SCR-MC-04 hides suggestions that fail, so a failure is logged
-/// and the vocabulary's suggestions answer alone.
+/// typed, newest first. Reading them is best effort: SCR-MC-04 hides suggestions that fail, so a failure, or a check
+/// or read slower than <see cref="SearchSuggestionOptions.RecentsTimeoutMs"/> (NFR-13 p95 ≤ 150 ms), is logged and
+/// the vocabulary's suggestions answer alone.
 /// </summary>
-internal sealed class RecentSearchSuggestions(ISearchHistory history, ILogger<RecentSearchSuggestions> logger)
+internal sealed class RecentSearchSuggestions(
+    ISearchHistory history, SearchOptions options, ILogger<RecentSearchSuggestions> logger)
 {
     /// <summary>
     /// The caller, when they meet the default policy (a live session and the required consents, DEC-006): the
@@ -172,13 +179,16 @@ internal sealed class RecentSearchSuggestions(ISearchHistory history, ILogger<Re
     /// </summary>
     public async Task<Guid?> UserOfAsync(HttpContext context)
     {
+        using var checkTimeout = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
+        checkTimeout.CancelAfter(options.Suggestions.RecentsTimeoutMs);
         try
         {
-            return await SignedInUsers.ConsentedIdOfAsync(context, context.RequestAborted);
+            return await SignedInUsers.ConsentedIdOfAsync(context, checkTimeout.Token);
         }
         catch (Exception exception) when (!context.RequestAborted.IsCancellationRequested)
         {
-            logger.LogWarning(exception, "Checking the caller's consents failed; suggestions answer without recents");
+            logger.LogWarning(exception,
+                "Checking the caller's consents failed or timed out; suggestions answer without recents");
             return null;
         }
     }
@@ -187,13 +197,16 @@ internal sealed class RecentSearchSuggestions(ISearchHistory history, ILogger<Re
         CancellationToken ct)
     {
         IReadOnlyList<RecentSearch> recentSearches;
+        using var readTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        readTimeout.CancelAfter(options.Suggestions.RecentsTimeoutMs);
         try
         {
-            recentSearches = await history.RecentAsync(userId, ct);
+            recentSearches = await history.RecentAsync(userId, readTimeout.Token);
         }
         catch (Exception exception) when (!ct.IsCancellationRequested)
         {
-            logger.LogWarning(exception, "Reading recent searches failed; suggestions answer without them");
+            logger.LogWarning(exception,
+                "Reading recent searches failed or timed out; suggestions answer without them");
             return [];
         }
         var wordStart = " " + normalizedText;

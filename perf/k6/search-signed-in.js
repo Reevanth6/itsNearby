@@ -2,22 +2,24 @@
 // the gate's checks (a live session and the consents, DEC-006), the deeper page cap, and, on a first page, the
 // history write and the zero-result count (best effort, bounded by Search:RecordTimeoutMs).
 // Search target: p95 ≤ 500 ms (NFR-01; value in perf/gate.json).
-import { optionsFor } from "./lib/profiles.js";
+import { maxVusOf, optionsFor } from "./lib/profiles.js";
 import { queryKinds, searchOnce } from "./lib/search-mix.js";
-import { signIn } from "./lib/session.js";
+import { signInUsers, tokenOfThisUser } from "./lib/session.js";
 import { summaryWriter } from "./lib/summary.js";
 
 const baseUrl = __ENV.BASE_URL || "http://api:8080";
 const gate = JSON.parse(open("../gate.json"));
+const profile = __ENV.PERF_PROFILE || "smoke";
 
-export const options = optionsFor(__ENV.PERF_PROFILE || "smoke", gate, "search-signed-in", queryKinds);
+export const options = optionsFor(profile, gate, "search-signed-in", queryKinds);
 
+// One user per virtual user: a shared one would queue every history write on one user's lock.
 export function setup() {
-  return { token: signIn(baseUrl) };
+  return { tokens: signInUsers(baseUrl, maxVusOf(profile)) };
 }
 
 export default function (data) {
-  searchOnce(baseUrl, data.token);
+  searchOnce(baseUrl, tokenOfThisUser(data.tokens));
 }
 
 export const handleSummary = summaryWriter("search-signed-in");

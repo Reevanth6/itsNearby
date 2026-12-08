@@ -115,7 +115,22 @@ public sealed class SearchSuggesterTests : IDisposable
         var response = await SuggestAsync("plum", userId: User);
 
         Assert.Equal(Plumbing, Assert.Single(response.Suggestions).Id);
-        Assert.Equal(["Reading recent searches failed; suggestions answer without them"], logger.Messages);
+        Assert.Equal(["Reading recent searches failed or timed out; suggestions answer without them"],
+            logger.Messages);
+    }
+
+    [Fact]
+    public async Task Recent_searches_slower_than_the_timeout_are_left_out()
+    {
+        // NFR-13: suggestions p95 ≤ 150 ms; a slow history read must not hold the keystroke's answer.
+        history.IsHanging = true;
+
+        var response = await SuggestAsync("plum", userId: User,
+            configure: options => options.Suggestions.RecentsTimeoutMs = 1);
+
+        Assert.Equal(Plumbing, Assert.Single(response.Suggestions).Id);
+        Assert.Equal(["Reading recent searches failed or timed out; suggestions answer without them"],
+            logger.Messages);
     }
 
     [Fact]
@@ -233,7 +248,31 @@ public sealed class SearchSuggesterTests : IDisposable
         callers.Check.Failure = new NpgsqlException("connection refused");
 
         Assert.Null(await Suggester().RecentSearchesUserOfAsync(callers.Request(ConsentedCallers.Consented(User))));
-        Assert.Equal(["Checking the caller's consents failed; suggestions answer without recents"], logger.Messages);
+        Assert.Equal(["Checking the caller's consents failed or timed out; suggestions answer without recents"],
+            logger.Messages);
+    }
+
+    [Fact]
+    public async Task A_consent_check_slower_than_the_timeout_answers_as_for_a_guest()
+    {
+        // NFR-13: the check is two database reads; a slow one must not hold the keystroke's answer.
+        callers.Check.IsHanging = true;
+
+        Assert.Null(await Suggester(options => options.Suggestions.RecentsTimeoutMs = 1)
+            .RecentSearchesUserOfAsync(callers.Request(ConsentedCallers.Consented(User))));
+        Assert.Equal(["Checking the caller's consents failed or timed out; suggestions answer without recents"],
+            logger.Messages);
+    }
+
+    [Theory]
+    [InlineData("p", false)]
+    [InlineData(" p ", false)]
+    [InlineData("pl", true)]
+    [InlineData("ನ", true)]
+    public void Only_text_long_enough_to_suggest_is_worth_checking_the_caller_for(string text, bool expected)
+    {
+        // SRCH-01.2: a shorter keystroke is answered with nothing, so it skips the caller's policy check.
+        Assert.Equal(expected, Suggester().IsLongEnoughToSuggest(text));
     }
 
     [Fact]
@@ -252,9 +291,13 @@ public sealed class SearchSuggesterTests : IDisposable
         Action<SearchOptions>? configure = null, CancellationToken ct = default) =>
         Suggester(configure).SuggestAsync(new SuggestionRequest(text, lang, userId), ct);
 
-    private SearchSuggester Suggester(Action<SearchOptions>? configure = null) => new(
-        new QueryVocabularyCache(new FixedVocabularySource(), NullLogger<QueryVocabularyCache>.Instance),
-        new RecentSearchSuggestions(history, logger), SearchTestKit.Options(configure), new SearchQueryOptions());
+    private SearchSuggester Suggester(Action<SearchOptions>? configure = null)
+    {
+        var options = SearchTestKit.Options(configure);
+        return new SearchSuggester(
+            new QueryVocabularyCache(new FixedVocabularySource(), NullLogger<QueryVocabularyCache>.Instance),
+            new RecentSearchSuggestions(history, options, logger), options, new SearchQueryOptions());
+    }
 
     private static RecentSearch Recent(string text) =>
         new(Guid.CreateVersion7(), text, "en", null, new Dictionary<string, string>(), SearchTestKit.Now);
@@ -270,17 +313,21 @@ public sealed class SearchSuggesterTests : IDisposable
 
         public Exception? Failure { get; set; }
 
+        /// <summary>Answers only when cancelled, like a stalled database read.</summary>
+        public bool IsHanging { get; set; }
+
         public int ReadCount { get; private set; }
 
         public Guid? ReadFor { get; private set; }
 
-        public Task<IReadOnlyList<RecentSearch>> RecentAsync(Guid userId, CancellationToken ct)
+        public async Task<IReadOnlyList<RecentSearch>> RecentAsync(Guid userId, CancellationToken ct)
         {
             ReadCount++;
             ReadFor = userId;
-            return Failure is null
+            if (IsHanging) await Task.Delay(Timeout.Infinite, ct);
+            return await (Failure is null
                 ? Task.FromResult<IReadOnlyList<RecentSearch>>(Recent)
-                : Task.FromException<IReadOnlyList<RecentSearch>>(Failure);
+                : Task.FromException<IReadOnlyList<RecentSearch>>(Failure));
         }
 
         public Task RememberAsync(SearchToRemember search, CancellationToken ct) =>

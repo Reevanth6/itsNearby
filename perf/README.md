@@ -7,7 +7,8 @@ This harness load-tests the API with [k6](https://k6.io/) and keeps a history of
 Requires Docker Desktop (running) and Node 24+. k6 runs from the pinned `grafana/k6:2.4.0` image, so there's nothing to install.
 
 ```bash
-bash perf/run.sh localities categories category-search reverse-geocode search search-signed-in   suggestions suggestions-signed-in                       # smoke: 5 VUs × 1 min each
+bash perf/run.sh localities categories category-search reverse-geocode search search-signed-in suggestions \
+  suggestions-signed-in                                 # smoke: 5 VUs × 1 min each
 bash perf/run.sh localities --profile baseline          # nightly shape: 50 req/s for 10 min
 bash perf/run.sh localities --note "new trigram index"  # the note goes into TRENDS.md
 ```
@@ -68,11 +69,11 @@ The first run in a series has no baseline and is checked against the NFR targets
 | `search` | `GET /v1/search?q&lat&lon` and `?categoryId&lat&lon` (API-20.1, ST-032) over the 40 000 synthetic documents, as a guest | English, Kannada script, transliterated, typos, location in the query, a sparse edge origin that expands the radius, category browses (a leaf, the largest tree) and queries of only a place (one with a filter nothing matches, the per-ring probe's worst case), which take the other probe (`k6/lib/search-mix.js`) | p95 ≤ 500 ms; probe fallbacks ≤ 1 % |
 | `search-signed-in` | The same, signed in with the consents (ST-033): adds the gate's session and consent checks, the history write and the zero-result count | As `search` | p95 ≤ 500 ms; probe fallbacks ≤ 1 % |
 | `suggestions` | `GET /v1/search/suggestions?q&lang` (API-20.2, ST-033), as a guest (k6 keeps no HTTP cache, so every request reaches the API) | Prefixes of 2 to 11 characters in English, Kannada script and Kannada in Latin letters, place names, misspellings ("Did you mean") (`k6/lib/suggestion-mix.js`) | p95 ≤ 150 ms |
-| `suggestions-signed-in` | The same, signed in: adds the gate's checks and the user's recent searches (setup makes five) | As `suggestions` | p95 ≤ 150 ms |
+| `suggestions-signed-in` | The same, signed in: adds the gate's checks and the user's recent searches (setup makes five per user) | As `suggestions` | p95 ≤ 150 ms |
 
 Each request is tagged with its query kind, so the record has a p95 for each kind (`byQueryKind`).
 
-The signed-in scenarios sign a new user in during k6's `setup()` through the Development OTP inbox and give the consents (`k6/lib/session.js`); those few requests count in the run's metrics. `compose.perf.yml` raises the per-IP OTP send limit for them.
+The signed-in scenarios sign in one user per virtual user (the profile's most) during k6's `setup()` through the Development OTP inbox and give the consents (`k6/lib/session.js`), so recordings don't all queue on one user's history lock. Phones are in the test range `+9199999xxxxx`, so a stack with a real SMS sender never texts a real number. `suggestions-signed-in` then makes five searches per user and checks the history kept them. These setup requests count in the run's metrics. `compose.perf.yml` raises the per-IP OTP send limit for them.
 
 **Still to come:**
 - `branch_profile.js` (ST-040);

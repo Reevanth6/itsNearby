@@ -62,6 +62,32 @@ public sealed class SearchHistoryStoreTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task The_hourly_purge_skips_rows_another_transaction_holds_instead_of_waiting_for_them()
+    {
+        // CS-45: a clear or the account-deletion purge holding a user's rows never waits on, or deadlocks with, the
+        // hourly purge; the rows it skipped go with that delete, or with the next hour's purge.
+        var store = Store();
+        var otherUser = Guid.CreateVersion7();
+        await RememberAsync(store, "old");
+        await store.RememberAsync(new SearchToRemember(otherUser, "old", "en", null, NoFilters),
+            CancellationToken.None);
+        clock.Advance(TimeSpan.FromDays(90) + TimeSpan.FromMinutes(1));
+        await using var clearing = await database.DataSource.OpenConnectionAsync();
+        var transaction = await clearing.BeginTransactionAsync();
+        await clearing.ExecuteAsync("SELECT id FROM engagement.search_history WHERE user_id = @user FOR UPDATE",
+            new { user }, transaction);
+
+        await RunCleanupAsync().WaitAsync(TimeSpan.FromSeconds(10));
+        var whileHeld = (await CountAsync(user), await CountAsync(otherUser));
+        await transaction.RollbackAsync();
+        await transaction.DisposeAsync();
+        await RunCleanupAsync();
+
+        Assert.Equal((1, 0), whileHeld);
+        Assert.Equal(0, await CountAsync(user));
+    }
+
+    [Fact]
     public async Task Turning_recording_off_keeps_what_is_there_and_nothing_new()
     {
         // ENG-02: the user can disable history recording; clearing is separate.

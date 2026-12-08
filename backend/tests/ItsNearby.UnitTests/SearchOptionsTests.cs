@@ -28,10 +28,10 @@ public sealed class SearchOptionsTests
         Assert.Equal((1000, 200, 0.05, 100), (options.RankCandidateLimit, options.ProbeTimeoutMs,
             options.InterpretationSampleRate, options.RecordTimeoutMs));
         // SRCH-01.2, 07 §6, DEC-020: 8 suggestions, 3 of them recent searches, from 2 characters or 1 Kannada
-        // grapheme cluster, guest answers cached 5 minutes.
-        Assert.Equal((8, 3, 2, 1, 300), (options.Suggestions.MaxItems, options.Suggestions.MaxRecent,
+        // grapheme cluster, guest answers cached 5 minutes; recents wait at most 50 ms (NFR-13).
+        Assert.Equal((8, 3, 2, 1, 300, 50), (options.Suggestions.MaxItems, options.Suggestions.MaxRecent,
             options.Suggestions.MinCharacters, options.Suggestions.MinKannadaGraphemes,
-            options.Suggestions.CacheSeconds));
+            options.Suggestions.CacheSeconds, options.Suggestions.RecentsTimeoutMs));
         // DEC-020 part 4: a device origin counts in a locality within 5 km; the report shows 7 days and 50 queries
         // unless asked, at most 90 days (the log's retention) and 200 queries.
         Assert.Equal((5.0, 7, 90, 50, 200), (options.ZeroResults.MaxLocalityDistanceKm,
@@ -168,6 +168,10 @@ public sealed class SearchOptionsTests
             "Search:Suggestions MinCharacters and MinKannadaGraphemes must be greater than 0."
         },
         { options => options.Suggestions.CacheSeconds = -1, "Search:Suggestions:CacheSeconds must not be negative." },
+        {
+            options => options.Suggestions.RecentsTimeoutMs = 0,
+            "Search:Suggestions:RecentsTimeoutMs must be greater than 0."
+        },
         {
             options => options.ZeroResults.MaxLocalityDistanceKm = 0,
             "Search:ZeroResults:MaxLocalityDistanceKm must be greater than 0."

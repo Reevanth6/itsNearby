@@ -8,7 +8,12 @@ import { suggestionKinds, suggestOnce } from "./lib/suggestion-mix.js";
 const baseUrl = __ENV.BASE_URL || "http://api:8080";
 const gate = JSON.parse(open("../gate.json"));
 
-export const options = optionsFor(__ENV.PERF_PROFILE || "smoke", gate, "suggestions", suggestionKinds);
+export const options = optionsFor(
+  __ENV.PERF_PROFILE || "smoke",
+  gate,
+  "suggestions",
+  suggestionKinds,
+);
 
 export default function () {
   suggestOnce(baseUrl, null);

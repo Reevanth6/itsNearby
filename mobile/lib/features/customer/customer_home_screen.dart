@@ -8,9 +8,11 @@ import '../account/account_button.dart';
 import 'all_categories_screen.dart';
 import 'category_list_screen.dart';
 import 'location/location_chip.dart';
+import 'search/recent_searches_section.dart';
+import 'search/search_screen.dart';
 
-/// SCR-MC-03 unified home (D009): search first, then the cluster shortcuts with "All categories"
-/// last (DEC-011).
+/// SCR-MC-03 unified home (D009): search first, with the recent searches under the location chip
+/// (ENG-02), then the cluster shortcuts with "All categories" last (DEC-011).
 class CustomerHomeScreen extends ConsumerWidget {
   const CustomerHomeScreen({super.key});
 
@@ -38,7 +40,12 @@ class CustomerHomeScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            // Opens the search screen, where suggestions show as the user types (SCR-MC-04).
             TextField(
+              readOnly: true,
+              onTap: () =>
+                  Navigator.of(context)
+                      .push(MaterialPageRoute<void>(builder: (_) => const SearchScreen())),
               decoration: InputDecoration(
                 prefixIcon: const Icon(Icons.search),
                 hintText: strings.searchHint,
@@ -47,6 +54,7 @@ class CustomerHomeScreen extends ConsumerWidget {
             ),
             // SCR-MC-03: the location chip with the search bar (ST-024).
             const LocationChip(),
+            const RecentSearchesSection(),
             const SizedBox(height: 16),
             Text(strings.browseCategories, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),

@@ -57,7 +57,8 @@ public sealed class DeletionRequestProcessor(IClock clock, DataExportOptions exp
 
     /// <summary>
     /// DB-01.4 and AC-ID-05.a. Deleted: sessions and their step-up grants, export files, stored idempotent answers.
-    /// Anonymised: the user row (phone replaced by an `anon:` marker, name and sign-in times removed). The user's
+    /// Anonymised: the user row (phone replaced by an `anon:` marker, name and sign-in times removed). Revoked: the
+    /// user's active role assignments, so no staff or business list shows a deleted account (CS-47). The user's
     /// other open requests are cancelled first, so no export is written after this. Kept as documented retention
     /// records: consents (what was agreed, keyed by the now pseudonymous id), the requests themselves, and the
     /// sign-in codes sent to the phone, which are security records for 24 h (05 §4) that the abuse limits count
@@ -74,6 +75,9 @@ public sealed class DeletionRequestProcessor(IClock clock, DataExportOptions exp
             UPDATE identity.deletion_requests SET status = @cancelled, blocked_reason = @accountDeleted
               WHERE user_id = @UserId AND id <> @Id AND status = ANY(@open);
             DELETE FROM identity.data_exports WHERE user_id = @UserId;
+            UPDATE identity.role_assignments
+              SET status = @revoked, revoked_at = @now, revoke_reason = @accountDeleted
+              WHERE user_id = @UserId AND status = @active;
             UPDATE identity.users
               SET phone_e164 = 'anon:' || encode(sha256(convert_to(id::text, 'UTF8')), 'hex'),
                   display_name = NULL, phone_verified_at = NULL, last_login_at = NULL,
@@ -83,7 +87,8 @@ public sealed class DeletionRequestProcessor(IClock clock, DataExportOptions exp
         {
             request.UserId, request.Id, now, cancelled = DeletionStatuses.Cancelled,
             accountDeleted = DeletionStatuses.AccountDeletedReason, open = DeletionStatuses.Open,
-            anonymised = UserStatus.Anonymised
+            anonymised = UserStatus.Anonymised, revoked = RoleAssignmentStatus.Revoked,
+            active = RoleAssignmentStatus.Active
         }, job.Transaction, cancellationToken: ct));
         await Idempotency.DeleteForUserAsync(job.Connection, job.Transaction, request.UserId, ct);
     }

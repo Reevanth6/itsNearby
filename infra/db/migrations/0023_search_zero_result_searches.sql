@@ -10,6 +10,6 @@ CREATE TABLE search.zero_result_searches (
   locality_id      uuid,                           -- the locality searched in or nearest the origin; null when none
   search_count     integer NOT NULL CHECK (search_count > 0),
   last_searched_at timestamptz NOT NULL,
+  -- Its btree starts with day, so it also serves the report's day range and the purge's "day <".
   CONSTRAINT ux_zero_result_day_query_locality UNIQUE NULLS NOT DISTINCT (day, normalized_query, locality_id)
 );
-CREATE INDEX ix_zero_result_day ON search.zero_result_searches(day);

@@ -5,7 +5,9 @@ using ItsNearby.SharedKernel;
 
 namespace ItsNearby.Modules.Search;
 
-/// <summary>The query string of <c>GET /v1/admin/search/zero-results</c>: Indian calendar days, both included.</summary>
+/// <summary>
+/// The query string of <c>GET /v1/admin/search/zero-results</c>: Indian calendar days, both included.
+/// </summary>
 public sealed class ZeroResultReportParameters
 {
     public DateOnly? From { get; set; }
@@ -43,8 +45,11 @@ internal sealed class ZeroResultReport(
         var queryParameters = new DynamicParameters(new { parameters.LocalityId, limit });
         queryParameters.Add("from", from, DbType.Date);
         queryParameters.Add("to", to, DbType.Date);
-        await using var connection = await database.OpenAsync(ct);
-        var rows = await connection.QueryAsync<ReportRow>(new CommandDefinition("""
+        IEnumerable<ReportRow> rows;
+        // Closed before the vocabulary is awaited (CS-40): the rows are already read (Dapper buffers them).
+        await using (var connection = await database.OpenAsync(ct))
+        {
+            rows = await connection.QueryAsync<ReportRow>(new CommandDefinition("""
             SELECT normalized_query AS NormalizedQuery, locality_id AS LocalityId,
                    sum(search_count) AS SearchCount, max(last_searched_at) AS LastSearchedAtUtc
             FROM search.zero_result_searches
@@ -53,6 +58,7 @@ internal sealed class ZeroResultReport(
             ORDER BY SearchCount DESC, NormalizedQuery, LocalityId
             LIMIT @limit
             """, queryParameters, cancellationToken: ct));
+        }
         var vocabulary = await vocabularies.GetAsync(ct);
         var isKannada = SearchRequestReader.LangOf(parameters.Lang) == "kn";
         var items = rows.Select(row => new ZeroResultQuery(row.NormalizedQuery, row.LocalityId,

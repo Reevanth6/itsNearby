@@ -19,7 +19,9 @@ public sealed record SearchResponse(
     SearchMeta Meta,
     IReadOnlyList<string> Notices);
 
-/// <summary>What <c>GET /v1/search</c> works with, bound from DI as one parameter so the handler keeps few (CS-13).</summary>
+/// <summary>
+/// What <c>GET /v1/search</c> works with, bound from DI as one parameter so the handler keeps few (CS-13).
+/// </summary>
 internal sealed record SearchEndpointServices(
     ISearchService Search, SearchRequestReader Reader, SearchHistoryRecorder History, ZeroResultLog ZeroResults);
 
@@ -55,7 +57,8 @@ public static class SearchEndpoints
         if (reader.QueryError(text) is { } error)
             return Problems.ToResult(context, SearchRequestReader.Invalid(error));
 
-        var userId = await suggester.RecentSearchesUserOfAsync(context);
+        // Text too short to suggest anything never pays for the caller's policy check.
+        var userId = suggester.IsLongEnoughToSuggest(text) ? await suggester.RecentSearchesUserOfAsync(context) : null;
         var suggestions = await suggester.SuggestAsync(
             new SuggestionRequest(text, SearchRequestReader.LangOf(parameters.Lang), userId), context.RequestAborted);
         if (SignedInUsers.IdOf(context.User) is null)
@@ -81,8 +84,10 @@ public static class SearchEndpoints
         var outcome = await services.Search.SearchAsync(request.Value, context.RequestAborted);
         if (!outcome.IsAnswered) return Problems.ToResult(context, SearchRequestReader.ToError(outcome.Error));
         var result = outcome.Result;
-        await services.History.RecordAsync(context, parameters, request.Value);
-        await services.ZeroResults.RecordAsync(parameters, request.Value, result, context.RequestAborted);
+        // Each is bounded by Search:RecordTimeoutMs; together, the answer waits for one bound, not two.
+        await Task.WhenAll(
+            services.History.RecordAsync(context, parameters, request.Value),
+            services.ZeroResults.RecordAsync(parameters, request.Value, result, context.RequestAborted));
         return Results.Ok(new SearchResponse(result.Query, result.Location, result.Results, result.NextCursor,
             services.Reader.StateOf(request.Value), result.Meta, result.Notices));
     }

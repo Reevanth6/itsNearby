@@ -208,6 +208,16 @@ class SessionNotifier extends Notifier<Session> {
     );
   }
 
+  /// GET [path] as the signed-in user (API-30.7 and the like), its answer read by [read] as this
+  /// notifier's own calls are. An [ApiProblem] when signed out, when the call fails, or when the
+  /// answer can't be read.
+  Future<T> readSignedIn<T>(String path, T Function(Map<String, dynamic> json) read) async =>
+      _read(await _withToken('GET', path), read);
+
+  /// [method] on [path] as the signed-in user, for a call whose answer has nothing to read (a 204);
+  /// an [ApiProblem] when signed out or when the call fails.
+  Future<void> sendSignedIn(String method, String path) => _withToken(method, path);
+
   /// A usable access token, refreshed first if missing or about to expire; null when signed out.
   Future<String?> accessToken() {
     final access = _access;

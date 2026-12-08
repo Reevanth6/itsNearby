@@ -40,6 +40,9 @@ export function suggestOnce(baseUrl, token) {
   const prefix = prefixes[Math.floor(Math.random() * prefixes.length)];
   const url = `${baseUrl}/v1/search/suggestions?q=${encodeURIComponent(prefix.q)}&lang=${prefix.lang || "en"}`;
   const headers = token ? bearer(token) : {};
-  const response = http.get(url, { headers, tags: { kind: prefix.kind, name: "GET /v1/search/suggestions" } });
+  const response = http.get(url, {
+    headers,
+    tags: { kind: prefix.kind, name: "GET /v1/search/suggestions" },
+  });
   check(response, { "status is 200": (result) => result.status === 200 });
 }

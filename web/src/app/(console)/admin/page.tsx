@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 // Admin and moderator console (OPS-01, ARC-07.3). The API enforces roles; route gating here is only for UX.
 export default function AdminHome() {
   return (
@@ -8,6 +10,9 @@ export default function AdminHome() {
         <li>Taxonomy management</li>
         <li>Reports and moderation</li>
         <li>Audit log</li>
+        <li>
+          <Link href="/admin/zero-results">Searches that found nothing</Link>
+        </li>
       </ul>
     </main>
   );

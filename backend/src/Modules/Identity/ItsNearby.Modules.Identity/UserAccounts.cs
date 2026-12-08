@@ -42,7 +42,7 @@ public sealed class UserAccounts(IIdGenerator ids, IClock clock, OutboxWriter ou
     /// </summary>
     public static MeDto ToMe(UserRow user, IReadOnlyList<RoleDto> roles) =>
         new(user.Id, PhoneNumbers.Mask(user.Phone), user.DisplayName, user.PreferredLocale, roles,
-            HasProviderAccess: roles.Any(role => BusinessRoles.Contains(role.Role)));
+            HasProviderAccess: roles.Any(role => BusinessRoles.All.Contains(role.Role)));
 
     /// <summary>The user's ACTIVE role assignments, in a stable order.</summary>
     public static async Task<IReadOnlyList<RoleDto>> RolesAsync(NpgsqlConnection connection,
@@ -57,13 +57,9 @@ public sealed class UserAccounts(IIdGenerator ids, IClock clock, OutboxWriter ou
         return rows.Select(row => new RoleDto(row.Role, row.BusinessId, row.BranchId, row.Permissions)).ToList();
     }
 
-    /// <summary>The business roles of 01 §1.4; the platform staff roles give no provider access.</summary>
-    private static readonly HashSet<string> BusinessRoles = new(StringComparer.Ordinal)
-    {
-        "OWNER", "BRANCH_MANAGER", "CATALOG_EDITOR"
-    };
-
-    /// <summary>A class, not a positional record: Dapper matches constructors by field type, and text[] is Array.</summary>
+    /// <summary>
+    /// A class, not a positional record: Dapper matches constructors by field type, and text[] is Array.
+    /// </summary>
     private sealed class RoleRow
     {
         public required string Role { get; init; }

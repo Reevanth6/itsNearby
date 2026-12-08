@@ -1,4 +1,5 @@
 using System.Data;
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Dapper;
 using ItsNearby.Infrastructure;
@@ -24,6 +25,9 @@ internal sealed partial class ZeroResultLog(
     /// <summary>India Standard Time has no daylight saving, so a fixed offset gives the calendar day.</summary>
     internal static readonly TimeSpan IndiaStandardTime = TimeSpan.FromMinutes(330);
 
+    /// <summary>The longest query the table keeps (0023's CHECK).</summary>
+    internal const int MaxStoredQueryLength = 200;
+
     private const string MaskedNumber = "#";
 
     public async Task RecordAsync(SearchParameters parameters, SearchQuery query, SearchResult result,
@@ -31,7 +35,7 @@ internal sealed partial class ZeroResultLog(
     {
         if (query.Q.Length == 0 || parameters.Cursor is not null || parameters.SearchStateId is not null) return;
         if (result.Results.Count > 0) return;
-        var normalizedQuery = Masked(result.Query.Normalized);
+        var normalizedQuery = CutToStoredLength(Masked(result.Query.Normalized));
         if (normalizedQuery.Length == 0) return;
         using var writeTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         writeTimeout.CancelAfter(options.RecordTimeoutMs);
@@ -46,13 +50,28 @@ internal sealed partial class ZeroResultLog(
         }
     }
 
-    /// <summary>The day the search was made on in India, for the report's date range (ANA: business-local days).</summary>
+    /// <summary>
+    /// The day the search was made on in India, for the report's date range (ANA: business-local days).
+    /// </summary>
     internal static DateOnly IndianDayOf(DateTimeOffset instant) =>
         DateOnly.FromDateTime(instant.ToOffset(IndiaStandardTime).DateTime);
 
     /// <summary>Phone numbers and other long numbers become "#", so the log can't hold someone's number.</summary>
     internal static string Masked(string normalizedQuery) =>
         LongNumber().Replace(normalizedQuery, MaskedNumber).Trim();
+
+    /// <summary>
+    /// At most <see cref="MaxStoredQueryLength"/> UTF-16 units, cut between whole characters. Normalising can lengthen
+    /// a query past the API's limit (a ligature unfolds to two letters), and half a Kannada letter isn't text.
+    /// </summary>
+    internal static string CutToStoredLength(string text)
+    {
+        if (text.Length <= MaxStoredQueryLength) return text;
+        // Where each whole character starts: the cut falls at the last start within the limit, as every character
+        // before it ends there or earlier. The first starts at 0, so there always is one.
+        var characterStarts = StringInfo.ParseCombiningCharacters(text);
+        return text[..characterStarts.Last(start => start <= MaxStoredQueryLength)].TrimEnd();
+    }
 
     /// <summary>
     /// The place searched: the one named in the query, else the locality the client chose, else the locality whose

@@ -522,20 +522,25 @@ Remove a story's section once its items are done.
   reads the session (one more query, besides the consent query), so a logged-out or deleted account's access token
   gets 401 `unauthenticated` at once instead of passing the gate for up to 15 minutes. The result handler answers a
   dead session first, then missing consents (403 `consent_required`), then a missing staff role (403 `forbidden`).
-  Account-management endpoints (`AllowBeforeConsents`) still check the session themselves.
+  Account-management endpoints (`AllowBeforeConsents`) still check the session themselves. The session and consent
+  checks are two handlers with a pooled connection each, so two round trips per gated request; they stay separate
+  (each requirement is reused on its own) unless the perf runs show the second one matters (architect, ST-033).
 - Search and suggestions are open to guests, so the gate never runs for them. Anything they offer only to signed-in
   users (recording history, recent-search suggestions) asks `SignedInUsers.ConsentedIdOfAsync`, which runs the
   default policy (session and consent queries) with a token the caller can bound (`CancellableAuthorization`). A
   signed-in caller without the consents is served as a guest, but never with a cached guest answer. Recording checks
   only on a first page with typed text; suggestions check per keystroke and, if the check fails, log it and answer
-  without recents. Known quirk: the search depth cap (`SearchQuery.IsSignedIn`, SRCH-X4) counts any authenticated
+  without recents. Suggestions skip the check for text too short to suggest anything, and bound the check, then the
+  recents read, by `Search:Suggestions:RecentsTimeoutMs` (50 ms each; NFR-13). Known quirk: the search depth cap (`SearchQuery.IsSignedIn`, SRCH-X4) counts any authenticated
   caller, so a signed-in user without consents still pages to 1,000 results.
 - Recording a search (`SearchHistoryStore.RememberAsync`) takes the user's advisory lock for its transaction, so
   two replicas recording for one user take turns (the trim never deletes an entry just searched again, and two
-  trims can't deadlock). Clearing the history and the account-deletion purge take the same lock. Recording and the
-  zero-result count are best effort, each bounded by `Search:RecordTimeoutMs` (100 ms; was
-  `HistoryRecordTimeoutMs`), consent check included; a slower one is logged and the search answers. Tests that
-  check them set it to 10 s.
+  trims can't deadlock). Clearing the history and the account-deletion purge take the same lock. The hourly purge
+  (`SearchHistoryCleanup`) takes no lock and deletes with `FOR UPDATE SKIP LOCKED`, so it never waits on (or
+  deadlocks with) any of them; skipped rows go with that delete or the next hour. Recording and the zero-result
+  count are best effort, each bounded by `Search:RecordTimeoutMs` (100 ms; was `HistoryRecordTimeoutMs`), consent
+  check included, and they run together, so a search waits for one bound, not two; a slower one is logged and the
+  search answers. Tests that check them set it to 10 s.
 - EVT-04 (`SearchHistoryPurge`) deletes the user's history and sets `is_recording_enabled = false` for good, so a
   search still recording under a token that outlives the request isn't kept. If an account deletion can ever be
   withdrawn, the user must turn recording back on (or the withdrawal must). Known gaps for the security-privacy
@@ -548,7 +553,19 @@ Remove a story's section once its items are done.
   `Search:ZeroResults:MaxLocalityDistanceKm` (5 km), else none (one row, `NULLS NOT DISTINCT`). No user, session,
   device or coordinates. `GET /v1/admin/search/zero-results?from&to&localityId&limit&lang` (moderator or platform
   admin; not in 03 §4.15 yet, ST-086) sums them: 7 days and 50 rows unless asked, at most 90 days and 200 rows. The
-  worker deletes rows older than `Search:Retention:ZeroResultDays` (90) Indian days.
+  worker deletes rows older than `Search:Retention:ZeroResultDays` (90) Indian days. A query longer than the
+  column's 200 characters (normalising can lengthen one) is cut between whole characters.
+- **0023 was edited after commit e69f1ce** (still unmerged): the extra `ix_zero_result_day` index is gone, because the
+  unique key's btree already starts with `day`. A local database that ran the first version keeps the extra index;
+  it is harmless, or recreate the database (section 2).
+- Open questions from the architect review, for the owner and the reviews before the PR merges: (1) a search with
+  filters that found nothing is counted against its query alone (`whitefield&minPrice=6000` counts "whitefield"):
+  skip filtered searches, or keep a `has_filters` flag? (product owner / search-relevance); (2) only digit runs are
+  masked, so an email or address typed into the box reaches the report (security-privacy); (3) the nearest-locality
+  pick scans every centroid (1,632 today) per zero-result search: fine for Bengaluru, index it before ADR-14's
+  multi-city stages; (4) after the EVT-04 purge the user's `search_history_settings` row is kept (recording off), so
+  it belongs on the DB-01.4 list of retained records, and a settings `PUT` between the deletion request and its
+  processing could turn recording back on.
 - **Staff roles (DEC-020 part 5)**: `identity.role_assignments` (migration 0022, the 03 §3.1 DDL). Admin endpoints
   use the `StaffAccess.ModeratorOrPlatformAdmin` policy (gate + an ACTIVE MODERATOR or PLATFORM_ADMIN row, read on
   every request, so a revoke works at once); `GET /v1/me` and sign-in list the user's ACTIVE roles, and
@@ -563,7 +580,8 @@ Remove a story's section once its items are done.
   WHERE user_id = '<user id>' AND role = 'MODERATOR' AND status = 'ACTIVE';
   ```
 
-  Staff sign in with OTP only; 01 §1.3 wants OTP plus TOTP for staff (noted on ST-052).
+  Staff sign in with OTP only; 01 §1.3 wants OTP plus TOTP for staff (noted on ST-052). Deleting an account
+  revokes its ACTIVE assignments (`revoke_reason` `ACCOUNT_DELETED`) in the anonymisation transaction.
 - Dapper gotchas met here: it has no mapping for `DateOnly` parameters (add them with
   `DynamicParameters.Add(name, value, DbType.Date)`; Npgsql reads `date` back as `DateOnly`), and it can't build a
   positional record from a `text[]` column (the field type is `Array`): read into a class with init properties.
@@ -571,6 +589,23 @@ Remove a story's section once its items are done.
   raised (the sign-in calls are guest requests); `StaffAccessTests` and `ZeroResultSearchTests` set 500.
 - The 90-day purges (`SearchHistoryCleanup`, `SearchRetentionCleanup`) are one unlimited `DELETE` in the job's
   transaction; split them into batches when volume grows.
+- **Web (SCR-MC-03/04):** `SearchBox` (home and results page) is an ARIA combobox: suggestions 250 ms after typing
+  pauses, grouped Recent searches / Categories / Products (the API's `BRAND`) / Places, "Did you mean" first, arrow
+  keys in the order shown. It calls `restoreSession()` itself (the results page has no header). A guest's searches
+  stay in `localStorage` `itsnearby.recentSearches` (version 1, newest 20) and their matching ones are merged into
+  the suggestions; a signed-in user's come from the API. Merging a guest's into the account on sign-in is ST-072.
+  `/admin/zero-results` is the report page, English-only like the rest of the console (ST-053).
+- **Android (SCR-MC-03/04):** the home's search box is read-only and opens `SearchScreen` (suggestions 250 ms after
+  typing pauses, the same groups and "Did you mean"; leaving or typing past cancels the ask). A guest's searches stay
+  in secure storage `itsnearby.recentSearches` (the web's JSON, version 1, newest 20); the home lists the newest 5
+  under the location chip. `SessionNotifier.readSignedIn` / `sendSignedIn` are the public signed-in calls (history
+  GET and DELETE). Dart has no Unicode normalisation built in, so matching a guest's phone searches compares lower
+  case and single spaces only (the web adds NFKC). `testContainer` now overrides the recent-search store too; a test
+  that builds its own container must do the same, or the real Keystore plugin is called.
+- **Neither client calls `GET /v1/search` yet** (Results are ST-035): choosing a suggestion or a recent search says
+  "coming soon", and a signed-in user's searches reach the server history only from API clients until then.
+- **Perf:** the signed-in scenarios sign in one user per virtual user (the profile's most: 5 smoke, 100 baseline)
+  with test-range phones `+9199999xxxxx`; one shared user would queue every history write on one lock.
 
 ### ST-032 search API (PR #30, merged 2026-12-08; in test)
 

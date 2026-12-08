@@ -44,8 +44,8 @@ public sealed record SearchHistorySettings(bool IsRecordingEnabled);
 /// user's rows, in an order a trim doesn't share, so they take the lock too: a recording in flight commits first and
 /// is deleted with the rest. <see cref="RemoveAsync"/> locks one row, so it can only wait for a recording, never
 /// deadlock with one, and the settings row is read by recordings without a lock. The hourly purge
-/// (<see cref="SearchHistoryCleanup"/>) takes no user lock: it can meet a trim deleting the same expired rows, and if
-/// they deadlock Postgres aborts one; the job is retried and recording is best effort.
+/// (<see cref="SearchHistoryCleanup"/>) takes no user lock and skips rows another transaction holds, so it never
+/// waits on a recording, a clear or the account-deletion purge, and none of them can deadlock with it.
 /// </remarks>
 internal sealed class SearchHistoryStore(
     IDbConnectionFactory database, IIdGenerator ids, IClock clock, SearchHistoryOptions options) : ISearchHistory
@@ -166,7 +166,11 @@ internal sealed class SearchHistoryStore(
     }
 }
 
-/// <summary>ARC-04.8 hourly purge of search history older than its retention (03 §3.7, ST-033).</summary>
+/// <summary>
+/// ARC-04.8 hourly purge of search history older than its retention (03 §3.7, ST-033). Rows a recording, a clear or
+/// the account-deletion purge holds are skipped (<c>SKIP LOCKED</c>, CS-45): those deletes remove them, or the next
+/// hour does, and expired rows are already hidden from every read.
+/// </summary>
 public sealed class SearchHistoryCleanup(IClock clock, SearchHistoryOptions options) : IJobHandler
 {
     public const string JobTypeName = "engagement.search-history-cleanup";
@@ -176,8 +180,10 @@ public sealed class SearchHistoryCleanup(IClock clock, SearchHistoryOptions opti
     public string JobType => JobTypeName;
 
     public Task HandleAsync(JobExecution job, CancellationToken ct) =>
-        job.Connection.ExecuteAsync(new CommandDefinition(
-            "DELETE FROM engagement.search_history WHERE searched_at < @keptSince",
-            new { keptSince = clock.UtcNow.AddDays(-options.RetentionDays) }, job.Transaction,
+        job.Connection.ExecuteAsync(new CommandDefinition("""
+            DELETE FROM engagement.search_history
+            WHERE id IN (SELECT id FROM engagement.search_history WHERE searched_at < @keptSince
+                         FOR UPDATE SKIP LOCKED)
+            """, new { keptSince = clock.UtcNow.AddDays(-options.RetentionDays) }, job.Transaction,
             cancellationToken: ct));
 }

@@ -294,6 +294,12 @@ public sealed class SearchSuggestionOptions
     public int MinKannadaGraphemes { get; set; } = 1;
     public int CacheSeconds { get; set; } = 300;
 
+    /// <summary>
+    /// How long a signed-in keystroke waits for the caller's policy check, and then for their recent searches, before
+    /// it answers without them (NFR-13: suggestions p95 ≤ 150 ms).
+    /// </summary>
+    public int RecentsTimeoutMs { get; set; } = 50;
+
     internal void EnsureValid()
     {
         const string group = nameof(SearchOptions.Suggestions);
@@ -304,6 +310,7 @@ public sealed class SearchSuggestionOptions
         SearchOptions.Require(MinCharacters > 0 && MinKannadaGraphemes > 0, group,
             "MinCharacters and MinKannadaGraphemes must be greater than 0");
         SearchOptions.Require(CacheSeconds >= 0, $"{group}:{nameof(CacheSeconds)}", "must not be negative");
+        SearchOptions.Require(RecentsTimeoutMs > 0, $"{group}:{nameof(RecentsTimeoutMs)}", "must be greater than 0");
     }
 }
 

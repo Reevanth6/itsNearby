@@ -193,6 +193,20 @@ async function withToken(path: string, options: CallOptions = {}): Promise<Respo
   });
 }
 
+/** A signed-in GET; an ApiError as for every call, 401 `unauthenticated` when signed out. */
+export function getWithSession(path: string): Promise<Response> {
+  return withToken(path, { method: "GET" });
+}
+
+/** A signed-in change: a DELETE, or a PUT or POST with a JSON body. */
+export function sendWithSession(
+  path: string,
+  method: "DELETE" | "PUT" | "POST",
+  body?: unknown,
+): Promise<Response> {
+  return withToken(path, { method, body });
+}
+
 /** API-10.1: send a sign-in code to +91 and the 10 digits. */
 export async function startChallenge(mobile: string, locale: Locale): Promise<Challenge> {
   const response = await call("/v1/auth/otp/challenges", {

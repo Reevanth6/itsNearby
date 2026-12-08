@@ -36,7 +36,7 @@ describe("customer home (SCR-WC, D009)", () => {
 
     expect(screen.getByRole("search")).toHaveAttribute("action", "/en/search");
     expect(
-      screen.getByRole("textbox", { name: "Search a product, service or shop" }),
+      screen.getByRole("combobox", { name: "Search a product, service or shop" }),
     ).toBeVisible();
     expect(getClusters).toHaveBeenCalledWith("en", { shortcuts: true });
     expect(shortcutNames()).toEqual(["Home services", "Appliance repair", "All categories"]);

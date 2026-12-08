@@ -45,6 +45,19 @@ public sealed class ZeroResultLogTests
     }
 
     [Fact]
+    public void A_query_longer_than_the_column_is_cut_between_whole_characters()
+    {
+        // 0023 keeps at most 200; normalising can lengthen a query ("ﬀ" unfolds to "ff").
+        // "ಕೊ" is one character of 2 UTF-16 units, so the 200th unit falls inside the 100th "ಕೊ".
+        var kannada = "a" + string.Concat(Enumerable.Repeat("ಕೊ", 110));
+
+        var cut = ZeroResultLog.CutToStoredLength(kannada);
+
+        Assert.Equal("short", ZeroResultLog.CutToStoredLength("short"));
+        Assert.Equal("a" + string.Concat(Enumerable.Repeat("ಕೊ", 99)), cut);
+    }
+
+    [Fact]
     public void A_place_named_in_the_query_is_the_locality_counted()
     {
         // SRCH-03.1: the query's place replaces the one the client chose.

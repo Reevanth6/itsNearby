@@ -1,15 +1,17 @@
-// A signed-in caller for the signed-in scenarios (ST-033), made once in setup(): an OTP sign-in read from the
-// Development inbox (the perf stack runs the API in Development with the fake OTP sender), then the three consents
-// the gate needs (DEC-006) at the versions the API asks for. A new phone each time keeps the per-phone OTP limits out
-// of the way (perf/compose.perf.yml raises the per-IP one). These few requests count in the run's metrics: next to
-// the thousands a profile sends, they don't move p95. The access token lasts 15 minutes, longer than the smoke
-// (1 min) and baseline (12 min) profiles.
+// Signed-in callers for the signed-in scenarios (ST-033), made in setup(): one per virtual user, each an OTP sign-in
+// read from the Development inbox (the perf stack runs the API in Development with the fake OTP sender), then the
+// three consents the gate needs (DEC-006) at the versions the API asks for. Phones are in the test range
+// +9199999xxxxx (as AuthTestHost.NewPhone), so a stack with a real SMS sender never texts a real number, and each
+// user gets their own, which keeps the per-phone OTP limits out of the way (perf/compose.perf.yml raises the
+// per-IP one). These requests count in the run's metrics: next to the thousands a profile sends, they don't move
+// p95. An access token lasts 15 minutes, longer than the smoke (1 min) and baseline (12 min) profiles.
 import http from "k6/http";
 
 const json = { headers: { "Content-Type": "application/json" } };
 
 function expectStatus(response, status, step) {
-  if (response.status !== status) throw new Error(`${step} answered ${response.status}: ${response.body}`);
+  if (response.status !== status)
+    throw new Error(`${step} answered ${response.status}: ${response.body}`);
   return response;
 }
 
@@ -18,9 +20,24 @@ export function bearer(token) {
   return { Authorization: `Bearer ${token}` };
 }
 
-/** Signs a new user in with the required consents; returns the access token. */
-export function signIn(baseUrl) {
-  const phone = `+919${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
+const TEST_PHONE_PREFIX = "+9199999";
+const TEST_PHONE_COUNT = 100000; // the 5 digits after the prefix
+
+/** Signs in `count` users with the required consents, each with their own test phone; returns their tokens. */
+export function signInUsers(baseUrl, count) {
+  const first = Math.floor(Math.random() * TEST_PHONE_COUNT);
+  return Array.from({ length: count }, (_, index) => {
+    const number = String((first + index) % TEST_PHONE_COUNT).padStart(5, "0");
+    return signIn(baseUrl, `${TEST_PHONE_PREFIX}${number}`);
+  });
+}
+
+/** The token of this virtual user's own signed-in user. */
+export function tokenOfThisUser(tokens) {
+  return tokens[(__VU - 1) % tokens.length];
+}
+
+function signIn(baseUrl, phone) {
   const challengeBody = JSON.stringify({ phone, purpose: "LOGIN", locale: "en" });
   const challenge = expectStatus(
     http.post(`${baseUrl}/v1/auth/otp/challenges`, challengeBody, json),
@@ -34,16 +51,26 @@ export function signIn(baseUrl) {
     deviceId: "perf-k6",
     clientType: "ANDROID",
   });
-  const token = expectStatus(http.post(`${baseUrl}/v1/auth/otp/verify`, verifyBody, json), 200, "OTP verify")
-    .json().accessToken;
+  const token = expectStatus(
+    http.post(`${baseUrl}/v1/auth/otp/verify`, verifyBody, json),
+    200,
+    "OTP verify",
+  ).json().accessToken;
   const signedIn = { headers: { ...json.headers, ...bearer(token) } };
-  const versions = expectStatus(http.get(`${baseUrl}/v1/me/consents`, signedIn), 200, "Consents").json()
-    .currentVersions;
+  const versions = expectStatus(
+    http.get(`${baseUrl}/v1/me/consents`, signedIn),
+    200,
+    "Consents",
+  ).json().currentVersions;
   const consents = ["TERMS", "PRIVACY", "AGE_18_PLUS"].map((type) => ({
     type,
     granted: true,
     policyVersion: versions[type],
   }));
-  expectStatus(http.put(`${baseUrl}/v1/me/consents`, JSON.stringify({ consents }), signedIn), 200, "Consent");
+  expectStatus(
+    http.put(`${baseUrl}/v1/me/consents`, JSON.stringify({ consents }), signedIn),
+    200,
+    "Consent",
+  );
   return token;
 }
