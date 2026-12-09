@@ -521,7 +521,7 @@ Remove a story's section once its items are done.
   as for perf runs. It shares `perf/run.sh`'s lock, and each script refuses to load next to the other's documents
   (the relevance seed `00000000-0000-7000-9100-*`, the perf run's `...-9000-*`), checked inside its load under a
   shared advisory lock, so two loads from different shells can't both pass (`perf/load-lock-check.sh` races both
-  against Postgres in CI, under the run lock; locally it needs the stack up, about 45 s): a killed run of the other
+  against Postgres in CI, under the run lock; locally it needs the stack up, about 30 s): a killed run of the other
   script leaves them, so delete them by hand once no run is going. A refused `seed.sql` exits `run.sh` with 3.
   Queries that find nothing land in `search.zero_result_searches`, as the perf mix's do.
 - **A run with a probe fallback isn't recorded:** a probe slower than `Search:ProbeTimeoutMs` (200 ms) makes the

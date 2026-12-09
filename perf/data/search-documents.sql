@@ -18,6 +18,9 @@
 -- Ids: documents use 00000000-0000-7000-9000-<n>; the branches their offers belong to use ...-9001-<n>.
 --
 -- shape-version: 2
+
+-- READ COMMITTED whatever the database or role default: under REPEATABLE READ the document check below would see a
+-- snapshot taken before the lock.
 BEGIN ISOLATION LEVEL READ COMMITTED;
 
 -- The relevance seed (perf/relevance/seed.sql) would sit among the measured documents, and is never removed here: a

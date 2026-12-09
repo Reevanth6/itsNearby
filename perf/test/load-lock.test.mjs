@@ -36,7 +36,7 @@ describe("the search-document load lock", () => {
   });
 
   for (const loadFile of loadFiles) {
-    it(`is taken inside ${loadFile}'s transaction before any document statement`, async () => {
+    it(`comes first in ${loadFile}'s READ COMMITTED transaction, held to the writes`, async () => {
       const statements = await statementsOf(loadFile);
       const beginAt = statements.indexOf(transactionStart);
       const lockAt = statements.search(lockPattern);

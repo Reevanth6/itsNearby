@@ -11,6 +11,8 @@
 -- Defaults for what a document leaves out: managed, active, unverified, unrated, quality 0.5, confirmed 2 days
 -- ago, a service area 3 km around its point, an offer in stock at a fixed price when it has an amount (else on
 -- quote), no end date. Coverage is a circle, where a real provider's is built from locality boundaries (07 SQ-8).
+-- READ COMMITTED whatever the database or role default: under REPEATABLE READ the document check below would see a
+-- snapshot taken before the lock.
 BEGIN ISOLATION LEVEL READ COMMITTED;
 
 -- The relevance run measures only the seed: other documents (a perf run's synthetic ones, say) would change every
