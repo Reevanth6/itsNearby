@@ -35,8 +35,6 @@ clean_up() {
   if [[ -n "$output_directory" ]]; then rm -rf "$output_directory"; fi
   release_run_lock
 }
-trap clean_up EXIT
-take_run_lock
 
 fail() {
   echo "load lock check: $*" >&2
@@ -89,8 +87,11 @@ wait_until() {
 # refuse that load. Locks are per database; a bigint advisory key shows as its high (classid) and low (objid) bits.
 this_database="(SELECT oid FROM pg_database WHERE datname = current_database())"
 documents_table="'search.search_documents'::regclass"
-# Per run: two checks whose run locks live in different places (Git Bash and WSL) mustn't see each other's gate.
-gate_application_name="load-lock-check gate $$"
+# Per run: two checks whose run locks live in different places (Git Bash and WSL, which number processes
+# separately) mustn't see each other's gate.
+gate_application_name="load-lock-check gate $$-$RANDOM$RANDOM"
+# Shorter than wait_seconds, so a gate kept waiting ends first, and wait_until shows its lock timeout error.
+gate_lock_timeout_seconds=$((wait_seconds - 5))
 is_gate_closed_query="SELECT EXISTS (SELECT 1 FROM pg_locks lock JOIN pg_stat_activity activity USING (pid)
   WHERE lock.locktype = 'relation' AND lock.granted AND lock.mode = 'ShareLock' AND lock.database = $this_database
     AND lock.relation = $documents_table AND activity.application_name = '$gate_application_name')"
@@ -111,8 +112,8 @@ close_gate() {
   coproc gate_session { psql_in_stack >"$output_directory/gate" 2>&1; }
   gate_session_input="${gate_session[1]}"
   gate_session_process="$gate_session_PID"
-  send_to_gate_session "SET application_name = '$gate_application_name';" "SET lock_timeout = '${wait_seconds}s';" \
-    'BEGIN;' 'LOCK TABLE search.search_documents IN SHARE MODE;'
+  send_to_gate_session "SET application_name = '$gate_application_name';" \
+    "SET lock_timeout = '${gate_lock_timeout_seconds}s';" 'BEGIN;' 'LOCK TABLE search.search_documents IN SHARE MODE;'
   wait_until "the gate session to close the gate" "$is_gate_closed_query" "$gate_session_process" \
     "$output_directory/gate"
 }
@@ -149,6 +150,10 @@ race_at_gate() {
   wait "$holding_load_process" || fail "$holding_load failed: $(cat "$output_directory/holding")"
   holding_load_process=""
 }
+
+# After every function clean_up calls is defined: a refusal here runs it.
+trap clean_up EXIT
+take_run_lock
 
 # Anything already in the table would belong to a run from another shell (whose run lock lives elsewhere), a killed
 # run, or a module, and would change the counts below: never ours to remove.
