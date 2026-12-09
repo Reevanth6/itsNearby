@@ -1,6 +1,7 @@
-// perf/relevance/run.sh before the stack starts (ST-034, CS-46/CS-48): its options and the run lock
-// it shares with perf/run.sh. A stand-in docker on PATH stops each run at its first compose call,
-// so no test touches the real stack. PERF_RUN_LOCK points the lock at a temporary directory.
+// perf/relevance/run.sh (ST-034, CS-46/CS-48): its options, the run lock it shares with
+// perf/run.sh, and what it removes when seed.sql refuses to load. Stand-ins for docker (and curl) on
+// PATH keep every test off the real stack: one stops each run at its first compose call, the others
+// (stack-shims.mjs) take it to the load. PERF_RUN_LOCK points the lock at a temporary directory.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -9,6 +10,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import { writeStackShims } from "./stack-shims.mjs";
 
 // Git Bash on Windows takes D:/... paths; backslashes would reach dirname inside run.sh.
 function toShellPath(filePath) {
@@ -112,6 +114,39 @@ describe("perf/relevance/run.sh", () => {
     const [lockProcessId, dockerParentProcessId] = dockerCalls[0].split(" ");
     assert.match(lockProcessId, /^\d+$/);
     assert.equal(lockProcessId, dockerParentProcessId);
+    assert.equal(existsSync(runLock), false);
+  });
+});
+
+describe("perf/relevance/run.sh when seed.sql refuses to load", () => {
+  it("exits with psql's code and removes only the seed's own ids, before loading and on exit", async () => {
+    const stackShimDirectory = path.join(workDirectory, "stack-bin");
+    const dockerCallsFile = path.join(workDirectory, "docker-calls");
+    await writeStackShims(stackShimDirectory);
+
+    const result = spawnSync("bash", [runScript], {
+      env: {
+        ...runEnvironment(),
+        PATH: `${stackShimDirectory}${path.delimiter}${process.env.PATH}`,
+        DOCKER_CALLS_FILE: toShellPath(dockerCallsFile),
+        DOCKER_STDIN_PSQL_EXIT: "3",
+      },
+      encoding: "utf8",
+      timeout: runTimeoutMs,
+    });
+
+    assert.equal(result.status, 3, result.stderr);
+    const deletes = (await readFile(dockerCallsFile, "utf8"))
+      .split("\n")
+      .filter((call) => call.includes("DELETE"));
+    assert.equal(deletes.length, 2, deletes.join("\n"));
+    for (const call of deletes) {
+      assert.match(
+        call,
+        /BETWEEN '00000000-0000-7000-9100-000000000000' AND '00000000-0000-7000-9100-/,
+      );
+      assert.doesNotMatch(call, /7000-9000-/);
+    }
     assert.equal(existsSync(runLock), false);
   });
 });

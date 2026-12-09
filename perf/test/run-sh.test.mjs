@@ -1,5 +1,6 @@
 // perf/run.sh's run lock (ST-034, CS-46/CS-48): both paths end before the stack starts, so these
-// need bash and git but no Docker. PERF_RUN_LOCK points the lock at a temporary directory, never at
+// need bash and git but no Docker; and its refusal to run next to the relevance seed, past the stack
+// start with stand-ins for docker and curl (stack-shims.mjs). PERF_RUN_LOCK points the lock at a temporary directory, never at
 // a real run's lock. Each run names a --control ref that doesn't exist, so even a broken lock check
 // stops at `git rev-parse` before touching the stack.
 import assert from "node:assert/strict";
@@ -10,6 +11,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import { writeStackShims } from "./stack-shims.mjs";
 
 // Git Bash on Windows takes D:/... paths; backslashes would reach dirname inside run.sh.
 function toShellPath(filePath) {
@@ -119,6 +121,32 @@ describe("perf/run.sh lock", () => {
       .split(" ");
     assert.match(lockProcessId, /^\d+$/);
     assert.equal(lockProcessId, shimParentProcessId);
+    assert.equal(existsSync(runLock), false);
+  });
+});
+
+describe("perf/run.sh next to the relevance seed", () => {
+  it("refuses to run, deleting and loading nothing, while the seed is in the database", async () => {
+    const stackShimDirectory = path.join(workDirectory, "stack-bin");
+    const dockerCallsFile = path.join(workDirectory, "docker-calls");
+    await writeStackShims(stackShimDirectory);
+
+    const result = spawnSync("bash", [runScript, "localities"], {
+      env: {
+        ...runEnvironment(),
+        PATH: `${stackShimDirectory}${path.delimiter}${process.env.PATH}`,
+        DOCKER_CALLS_FILE: toShellPath(dockerCallsFile),
+        DOCKER_RELEVANCE_SEED_COUNT: "168",
+      },
+      encoding: "utf8",
+      timeout: runTimeoutMs,
+    });
+
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stderr, /holds 168 relevance seed documents \(perf\/relevance\/run\.sh\)/);
+    const dockerCalls = await readFile(dockerCallsFile, "utf8");
+    assert.match(dockerCalls, / up -d --build /);
+    assert.doesNotMatch(dockerCalls, /DELETE|document_count/);
     assert.equal(existsSync(runLock), false);
   });
 });

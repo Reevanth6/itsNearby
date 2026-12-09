@@ -20,6 +20,25 @@
 -- shape-version: 2
 BEGIN;
 
+-- The relevance seed (perf/relevance/seed.sql) would sit among the measured documents, and is never removed here: a
+-- relevance run from another shell may be using it (perf/lib/stack.sh). The check runs under the lock seed.sql also
+-- takes, held until COMMIT: of two loads at once, the second is refused here or, once the first committed, sees its
+-- documents (CS-46). run.sh checks first too, for a clearer message.
+DO $$
+BEGIN
+  IF NOT pg_try_advisory_xact_lock(hashtextextended('perf:search-documents-load', 0)) THEN
+    RAISE EXCEPTION 'perf/relevance/seed.sql is loading the relevance seed (a relevance run from another shell); '
+      'run again once it is done';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM search.search_documents
+    WHERE id BETWEEN '00000000-0000-7000-9100-000000000000' AND '00000000-0000-7000-9100-ffffffffffff'
+  ) THEN
+    RAISE EXCEPTION 'search.search_documents holds the relevance seed (perf/relevance/run.sh); when no relevance '
+      'run is going, delete ids 00000000-0000-7000-9100-* and run again';
+  END IF;
+END $$;
+
 DELETE FROM search.search_documents
 WHERE id BETWEEN '00000000-0000-7000-9000-000000000000' AND '00000000-0000-7000-9000-ffffffffffff';
 

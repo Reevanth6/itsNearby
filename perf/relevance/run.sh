@@ -4,7 +4,8 @@
 # Usage: perf/relevance/run.sh [--note "text"] [--require-reference]
 #   --require-reference fails the run when the history holds no reference run of the corpus (the nightly job).
 # Exits 1 when the run fails the gate (gate.json) or can't be recorded (a search fell back after a slow probe, or the
-# API log can't be read), 2 on a usage error or when another perf run holds the lock.
+# API log can't be read), 2 on a usage error or when another perf run holds the lock, 3 when seed.sql refuses to load
+# (other search documents, another load under way, an unknown category slug) or fails (psql's ON_ERROR_STOP code).
 # Env: PERF_RUN_LOCK overrides the run lock directory (perf/lib/run-lock.sh).
 set -euo pipefail
 

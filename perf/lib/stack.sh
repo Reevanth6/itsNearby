@@ -32,21 +32,21 @@ psql_in_stack() {
 synthetic_document_id_prefix="00000000-0000-7000-9000"
 relevance_seed_id_prefix="00000000-0000-7000-9100"
 
-# The condition selecting the search documents whose ids start with the prefix $1.
-documents_with_id_prefix() {
+# The SQL condition selecting the search documents whose ids start with the prefix $1.
+id_prefix_condition() {
   echo "id BETWEEN '$1-000000000000' AND '$1-ffffffffffff'"
 }
 
 # Deletes the search documents whose ids start with the prefix $1, then VACUUMs: repeated loads otherwise grow the
 # indexes run after run (ST-033 drift). Never fails, as it also runs on exit.
 remove_search_documents() {
-  psql_in_stack -c "DELETE FROM search.search_documents WHERE $(documents_with_id_prefix "$1")" >/dev/null || true
+  psql_in_stack -c "DELETE FROM search.search_documents WHERE $(id_prefix_condition "$1")" >/dev/null || true
   psql_in_stack -c "VACUUM search.search_documents" >/dev/null || true
 }
 
 # Prints how many search documents have ids starting with the prefix $1.
 count_search_documents() {
-  psql_in_stack -tA -c "SELECT count(*) FROM search.search_documents WHERE $(documents_with_id_prefix "$1")"
+  psql_in_stack -tA -c "SELECT count(*) FROM search.search_documents WHERE $(id_prefix_condition "$1")"
 }
 
 # Writes the line $1 into the API container's log (its main process's standard output), as a marker the log readers

@@ -14,11 +14,17 @@
 BEGIN;
 
 -- The relevance run measures only the seed: other documents (a perf run's synthetic ones, say) would change every
--- ranking. They are never removed here: a perf run from another shell may be using them (perf/lib/stack.sh).
+-- ranking. They are never removed here: a perf run from another shell may be using them (perf/lib/stack.sh). The
+-- check runs under the lock perf/data/search-documents.sql also takes, held until COMMIT: of two loads at once, the
+-- second is refused here or, once the first committed, sees its documents (CS-46).
 DO $$
 DECLARE
   other_count bigint;
 BEGIN
+  IF NOT pg_try_advisory_xact_lock(hashtextextended('perf:search-documents-load', 0)) THEN
+    RAISE EXCEPTION 'perf/data/search-documents.sql is loading search documents (a perf run from another shell); '
+      'run again once it is done';
+  END IF;
   SELECT count(*) INTO other_count FROM search.search_documents
   WHERE id NOT BETWEEN '00000000-0000-7000-9100-000000000000' AND '00000000-0000-7000-9100-ffffffffffff';
   IF other_count > 0 THEN
