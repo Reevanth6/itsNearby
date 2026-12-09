@@ -28,6 +28,7 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # compose, wait_for_ready_api and psql_in_stack, shared with perf/relevance/run.sh.
 source "$repo_root/perf/lib/stack.sh"
+source "$repo_root/perf/lib/cpu-time.sh"
 k6_image="grafana/k6:2.4.0"
 compose_network="itsnearby_default"
 api_base_url_in_network="http://api:8080"
@@ -59,6 +60,11 @@ control_ref=""
 accepted_regression=""
 scenarios=()
 while [[ $# -gt 0 ]]; do
+  # An empty value, such as an unset variable or a failed $(git merge-base ...), would measure something else.
+  if [[ "$1" =~ ^--(profile|rates|control|accept-regression)$ && -z "${2:-}" ]]; then
+    echo "$1 needs a value." >&2
+    exit 2
+  fi
   case "$1" in
     --profile) profile="$2"; shift 2 ;;
     --rates) rates="$2"; shift 2 ;;
@@ -325,46 +331,29 @@ append_api_log_counts() {
   } >>"$3"
 }
 
-# Prints the CPU time the Postgres and API containers have used so far, "<postgres> <api>" in microseconds; fails when
-# either can't be read.
-stack_cpu_usec() {
-  local postgres_usec api_usec
-  postgres_usec="$(container_cpu_usec postgres)" || return 1
-  api_usec="$(container_cpu_usec api)" || return 1
-  echo "$postgres_usec $api_usec"
-}
-
-# Appends to the meta file $2 the CPU time each container has used since $1 (an earlier stack_cpu_usec, empty when it
-# failed), as record.mjs takes it; fails when either reading is missing, or a container restarted in between and
-# counts from 0 again.
-append_cpu_time() {
-  local usec_now postgres_before api_before postgres_now api_now
-  if [[ -z "$1" ]]; then return 1; fi
-  usec_now="$(stack_cpu_usec)" || return 1
-  read -r postgres_before api_before <<<"$1"
-  read -r postgres_now api_now <<<"$usec_now"
-  if [[ "$postgres_now" -lt "$postgres_before" || "$api_now" -lt "$api_before" ]]; then return 1; fi
-  printf 'cpu_usec={"postgres":%s,"api":%s}\n' \
-    "$((postgres_now - postgres_before))" "$((api_now - api_before))" >>"$2"
+# Warms the API and database up for scenario $2 of the phase directory $1: the same requests under the `warmup`
+# profile (perf/k6/lib/profiles.js), unrecorded (no summary, no thresholds). With thresholds off, k6 fails only when it
+# can't run at all (a bad flag, script or config, or a Docker error); measuring then would be the cold run the warm-up
+# prevents, so it lists the scenario in unmeasured and fails.
+warm_up_scenario() {
+  local phase_directory="$1" scenario="$2" warmup_exit_code=0
+  run_k6 "$scenario" warmup --summary-mode=disabled --no-thresholds || warmup_exit_code=$?
+  if [[ "$warmup_exit_code" -ne 0 ]]; then
+    leave_unmeasured "$phase_directory" "$scenario" \
+      "Warm-up of $scenario failed (exit $warmup_exit_code); not measuring it."
+    return 1
+  fi
+  # Whatever the warm-up wrote must never be recorded as the measured run.
+  rm -f "$repo_root/perf/out/$scenario.json"
 }
 
 # Measures scenario $2 of phase $1 into the phase directory $3: <scenario>.json (the k6 summary) and <scenario>.meta
 # (its end time, k6 exit code, API log counts and CPU time), or lists it in unmeasured.
 measure_scenario() {
   local phase="$1" scenario="$2" phase_directory="$3"
-  local warmup_exit_code=0 run_marker="" mark_exit_code=0 cpu_usec_before="" k6_exit_code=0
+  local run_marker="" mark_exit_code=0 cpu_usec_before="" k6_exit_code=0
   echo "== $phase: $scenario ($profile @ $perf_environment, dataset $dataset)"
-  # Warm-up: the same requests under the `warmup` profile (perf/k6/lib/profiles.js), unrecorded (no summary, no
-  # thresholds). With thresholds off, k6 fails only when it can't run at all (a bad flag, script or config, or a
-  # Docker error); measuring then would be the cold run the warm-up prevents.
-  run_k6 "$scenario" warmup --summary-mode=disabled --no-thresholds || warmup_exit_code=$?
-  if [[ "$warmup_exit_code" -ne 0 ]]; then
-    leave_unmeasured "$phase_directory" "$scenario" \
-      "Warm-up of $scenario failed (exit $warmup_exit_code); not measuring it."
-    return
-  fi
-  # Whatever the warm-up wrote must never be recorded as the measured run.
-  rm -f "$repo_root/perf/out/$scenario.json"
+  warm_up_scenario "$phase_directory" "$scenario" || return 0
   if reads_api_log "$scenario"; then
     run_marker="perf-run-mark $phase $scenario $(date +%s%N)-$RANDOM"
     mark_api_log "$run_marker" || mark_exit_code=$?

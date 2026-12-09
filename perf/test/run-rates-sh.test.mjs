@@ -227,6 +227,17 @@ describe("perf/run.sh --rates", { concurrency: true }, () => {
     assert.equal(existsSync(run.dockerCallsFile), false);
   });
 
+  it("refuses an option without its value, such as an unset variable, before touching the stack", async (context) => {
+    const run = await createCheckout(context);
+    for (const option of ["--rates", "--profile", "--control", "--accept-regression"])
+      for (const optionArguments of [[option, ""], [option]]) {
+        const result = await runPerfScript(run, ["search", ...optionArguments]);
+        assert.equal(result.status, 2, optionArguments.join("="));
+        assert.match(result.stderr, new RegExp(`^${option} needs a value\\.`));
+      }
+    assert.equal(existsSync(run.dockerCallsFile), false);
+  });
+
   it("refuses to go with a profile, a control or an accepted regression", async (context) => {
     const run = await createCheckout(context);
     for (const option of [

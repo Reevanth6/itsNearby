@@ -385,6 +385,25 @@ describe("evaluateRun", () => {
     assert.match(evaluation.reasons[0], /p95 301 ms is over the 300 ms target/);
   });
 
+  it("fails when a query kind's p95 is over the target, as its k6 threshold fails the run (ST-034)", () => {
+    const byQueryKind = { en: { p95: 300 }, kn: { p95: 340.2 }, place: { p95: 410 } };
+    for (const role of [undefined, RunRole.step]) {
+      const evaluation = evaluateRun(runRecord({ role, byQueryKind }), [], gate);
+      assert.equal(evaluation.verdict, Verdict.fail);
+      assert.deepEqual(evaluation.reasons, [
+        "p95 is over the 300 ms target for some query kinds: kn 340.2 ms, place 410 ms",
+      ]);
+    }
+  });
+
+  it("leaves the query kinds out when the run's own p95 is over the target", () => {
+    const run = runRecord({
+      latencyMs: { p50: 100, p95: 301, p99: 400 },
+      byQueryKind: { place: { p95: 410 } },
+    });
+    assert.deepEqual(evaluateRun(run, [], gate).reasons, ["p95 301 ms is over the 300 ms target"]);
+  });
+
   it("fails when p95 regresses more than 10 % against the rolling median", () => {
     const evaluation = evaluateRun(
       runRecord({ latencyMs: { p50: 4, p95: 111, p99: 150 } }),

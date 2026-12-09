@@ -71,9 +71,9 @@ function finishedIterationCountOf(summary) {
 }
 
 /**
- * The share of an arrival-rate profile's iterations (`baseline`) that k6 dropped because every
- * virtual user was busy: the run then sent less than its rate, so its latency measured a lighter
- * load than the profile names (ST-034: the first 5-lakh search baseline sent 13.8 of 50 req/s).
+ * The share of an arrival-rate profile's iterations (`baseline`, `steady-<rate>`) that k6 dropped
+ * because every virtual user was busy: the run then sent less than its rate, so its latency measured
+ * a lighter load than the profile names (ST-034: the first 5-lakh search baseline sent 13.8 of 50 req/s).
  * k6 reports the metric only once it drops one; a profile of fixed users (smoke) never does.
  */
 function droppedIterationRateOf(summary) {

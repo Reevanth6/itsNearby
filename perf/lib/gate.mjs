@@ -10,7 +10,8 @@
  *   latencyMs: { p50: number, p95: number, p99: number },
  *   rps: number, errorRate: number, droppedIterationRate?: number, probeFallbackRate?: number,
  *   skippedWorkRate?: number, cpuMsPerRequest?: Record<string, number>, role?: string,
- *   session?: string, acceptedRegression?: string }} RunRecord
+ *   session?: string, acceptedRegression?: string,
+ *   byQueryKind: Record<string, { p95: number }> }} RunRecord
  *   droppedIterationRate: the share of the profile's iterations k6 dropped for want of virtual
  *   users (ST-034; records from before it was kept carry none).
  *   probeFallbackRate: search only (perf/run.sh), the share of requests that fell back to 10 km
@@ -242,13 +243,9 @@ export function evaluateRun(run, history, gate) {
     baselineMedianP95Ms === null
       ? null
       : ((run.latencyMs.p95 - baselineMedianP95Ms) / baselineMedianP95Ms) * 100;
-  const targetFailures =
-    run.latencyMs.p95 > p95TargetMs
-      ? [`p95 ${run.latencyMs.p95} ms is over the ${p95TargetMs} ms target`]
-      : [];
   const change = judgeChange(run, { baselineRunCount: baseline.length, changePercent }, gate);
   const measurement = judgeMeasuredFullWork(run, gate);
-  const failures = [...targetFailures, ...change.failures, ...measurement.failures];
+  const failures = [...judgeTarget(run, p95TargetMs), ...change.failures, ...measurement.failures];
   const warnings = [...change.warnings, ...measurement.warnings];
 
   const verdict =
@@ -261,6 +258,23 @@ export function evaluateRun(run, history, gate) {
     reasons: [...failures, ...warnings],
     baseline: baselineSummary(baseline, baselineMedianP95Ms, changePercent),
   };
+}
+
+/**
+ * The failure of the run's p95 over the NFR target or, with that within it, of the query kinds whose
+ * own p95 is over it: the rest of the mix can hide one slow kind. k6 fails such a run too (the
+ * thresholds of profiles.js), but only the gate's reasons stay in the record, and a step of --rates
+ * is judged by its record alone (ST-034).
+ * @returns {string[]}
+ */
+function judgeTarget(run, p95TargetMs) {
+  if (run.latencyMs.p95 > p95TargetMs)
+    return [`p95 ${run.latencyMs.p95} ms is over the ${p95TargetMs} ms target`];
+  const slowKinds = Object.entries(run.byQueryKind)
+    .filter(([, latency]) => latency.p95 > p95TargetMs)
+    .map(([kind, latency]) => `${kind} ${latency.p95} ms`);
+  if (slowKinds.length === 0) return [];
+  return [`p95 is over the ${p95TargetMs} ms target for some query kinds: ${slowKinds.join(", ")}`];
 }
 
 /**

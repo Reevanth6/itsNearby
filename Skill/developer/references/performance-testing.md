@@ -73,7 +73,7 @@ Only compare runs with the same `profile`, `environment`, dataset size band and 
 
 ## Gate (`perf/lib/gate.mjs`, thresholds in `perf/gate.json`), provisional
 
-- **Fail** if p95 > the NFR target (search 500 ms, API 300 ms, suggestions 150 ms).
+- **Fail** if p95 > the NFR target (search 500 ms, API 300 ms, suggestions 150 ms), for the run or for one query kind.
 - **Fail** if p95 regresses > 10 % against the median of the last 5 comparable runs.
 - **Fail** if the error rate is > 1 %. Failed requests are fast, so their latency would mislead.
 - The baseline never includes failed runs or `-dirty` runs (uncommitted code). The first run of a series has no baseline and is checked against the NFR targets and the error rate only.
