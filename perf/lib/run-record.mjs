@@ -43,7 +43,7 @@ export function latencyByQueryKind(summary) {
  * setup() stopped the run: the summary is then of the setup's requests (the sign-ins of a signed-in
  * scenario), which must never be recorded as the scenario's (ST-034).
  */
-function finishedIterationsOf(summary) {
+function finishedIterationCountOf(summary) {
   const finishedCount = summary.metrics.iterations?.values.count ?? 0;
   if (finishedCount === 0)
     throw new Error("k6 finished no iteration, so the run measured nothing; did its setup fail?");
@@ -58,7 +58,7 @@ function finishedIterationsOf(summary) {
  */
 function droppedIterationRateOf(summary) {
   const droppedCount = summary.metrics.dropped_iterations?.values.count ?? 0;
-  return droppedCount / (droppedCount + finishedIterationsOf(summary));
+  return droppedCount / (droppedCount + finishedIterationCountOf(summary));
 }
 
 /**

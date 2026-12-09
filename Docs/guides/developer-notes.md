@@ -596,16 +596,16 @@ Remove a story's section once its items are done.
   lakh. The harness merged first (PR #32); the gate stays as it is, so the weekly baseline fails until search passes.
   **Tuned (DEC-024, second ST-034 PR):** location cells and nearest-first place reads; one request at a time
   "whitefield" takes a 15 ms probe and 61 ms of candidates (was 2.2 s), and the slowest statement without a filter
-  89 ms; relevance unchanged. **The 5-lakh baseline still fails** (458dae1: p95 9.3 s at 22.3 of 50 req/s): a search
-  costs about 90 ms of Postgres CPU, more as the cores fill, so a 4-core laptop runs out at about 30 req/s and then
-  collapses into probe fallbacks (DEC-024, "Under load"). A plan's duration leaves planning out (17 ms a search):
-  for the cost of a search, run Postgres with `pg_stat_statements` and `track_planning`, and compare the container's
-  `cpu.stat` at steady rates below the limit. A place query with a filter almost nothing passes took up to 9 s, until
-  its reads ended at the radius, the filters and kinds got indexes (migration 0026) and the probe looked through a
-  capped number of documents: now its probe takes 2-45 ms (DEC-024 item 6 has each filter). Still open: a short
-  config-driven timeout on search statements (07 SR-7 spirit) and the API pool against `max_connections` (DEC-025,
-  PROPOSED; devops). Since then a record keeps the share of iterations k6 dropped, and the gate fails a run over 1 %:
-  that run sent less than its rate.
+  88-192 ms in the baselines' three plan passes; relevance unchanged. **The 5-lakh baseline still fails** (458dae1: p95
+  9.3 s at 22.3 of 50 req/s): a search costs about 90 ms of Postgres CPU, more as the cores fill, so a 4-core laptop
+  runs out at about 30 req/s and then collapses into probe fallbacks (DEC-024, "Under load"). A plan's duration leaves
+  planning out (17 ms a search): for the cost of a search, run Postgres with `pg_stat_statements` and `track_planning`,
+  and compare the container's `cpu.stat` at steady rates below the limit. A place query with a filter almost nothing
+  passes took up to 9 s, until its reads ended at the radius, the filters and kinds got indexes (migration 0026) and the
+  probe looked through a capped number of documents: now its probe takes 2-45 ms, 92 ms in the slowest plan pass
+  (DEC-024 item 6 has each filter). Still open: a short config-driven timeout on search statements (07 SR-7 spirit) and
+  the API pool against `max_connections` (DEC-025, PROPOSED; devops). Since then a record keeps the share of iterations
+  k6 dropped, and the gate fails a run over 1 %: that run sent less than its rate.
 - **The nightly corpus and the weekly perf baseline** (`.github/workflows/nightly.yml`, `weekly-perf.yml`, Sunday 03:37
   in Bengaluru) run only once they are on `main`: GitHub schedules workflows from the default branch; start one by hand
   with "Run workflow" (`workflow_dispatch`). Each job writes its run's TRENDS rows to the job summary. **Devops:** run
@@ -889,14 +889,15 @@ Remove a story's section once its items are done.
   (`SearchPlan.IsPlaceBrowse`), where everything matches, looks through a capped number of the nearest documents with
   a storefront (KNN on the point index) until `MinCount` pass the filters, and reads as many service areas covering
   the origin from its cells; only when that isn't enough does it read everything the filters pass in the largest ring,
-  unordered. The candidates follow the same split. On 5 lakh documents a statement without a filter takes up to 89 ms
-  with no load; DEC-024 has the filters (item 6) and the cost under load. The 200 ms cover every ring of the probe and
-  the wait for a connection, so a small API pool turns queueing into fallbacks. The wider-ring pass still grows with
-  the matches across the city: when search p95 passes 400 ms, that is the ADR-05 trigger for the OpenSearch shadow. The
-  perf gate fails a `search` run above 1 % fallbacks (`probeFallbackRateFail`; a `search` run without the count is
-  refused), and `perf/run.sh` counts them from the API log's "Search probe passed" (keep that text). EXPLAIN any new
-  probe or candidate SQL on the perf data, for a keyword query, a category browse and a query of only a place, with and
-  without a selective filter. Follow-up: count fallbacks as an OTel metric so production alerts on them (ST-084).
+  unordered. The candidates follow the same split. On 5 lakh documents the slowest statement without a filter
+  takes 88-192 ms with no load (three plan passes); DEC-024 has the filters (item 6) and the cost under load. The 200 ms
+  cover every ring of the probe and the wait for a connection, so a small API pool turns queueing into fallbacks. The
+  wider-ring pass still grows with the matches across the city: when search p95 passes 400 ms, that is the ADR-05
+  trigger for the OpenSearch shadow. The perf gate fails a `search` run above 1 % fallbacks (`probeFallbackRateFail`; a
+  `search` run without the count is refused), and `perf/run.sh` counts them from the API log's "Search probe passed"
+  (keep that text). EXPLAIN any new probe or candidate SQL on the perf data, for a keyword query, a category browse and
+  a query of only a place, with and without a selective filter. Follow-up: count fallbacks as an OTel metric so
+  production alerts on them (ST-084).
 - **Location cells (migration 0025, DEC-024).** `search_documents.location_cells` is a generated column: writers never
   set it, and an update that moves a point or coverage regenerates it. Cells are geohash5 (about 4.8 km square): 'p' +
   the storefront's cell, 'co' or 'cb' (offer or branch) + each cell the service area touches. Only migration 0025's

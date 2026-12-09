@@ -143,13 +143,24 @@ Decision: **A** (migrations 0025 and 0026, `SearchSql`, `PlaceSearchSql`):
 
 Measured on 5 lakh documents, one request at a time, execution only (planning adds 4-9 ms a statement): "plumber"
 17 ms probe and 18 ms candidates (was 190-330 ms), "whitefield" 15 ms probe and 61 ms candidates (was 2.2 s), the
-largest category tree 17 and 50 ms. The baseline's plan pass, over the whole mix, was slower: without item 6's filters
-up to 89 ms for a keyword probe (over 07 §2's 60 ms), 77 ms for keyword and 69 ms for place candidates. The
-relevance corpus is unchanged (89.4 %, nDCG@10 0.702, the same failing queries). Migration 0025 takes 128 s on 5 lakh
-documents (83 s rewriting the table for the generated column, 42 s building its GIN indexes), all under an exclusive
-lock; 0026 takes 11 s. Freshness updates stay HOT for storefronts and for service areas of up to 10 km radius (every
-one of 4,500 sampled); from about 70 cells Postgres stores the cells compressed, and a rewrite of such a row is not
-HOT (136 of 500 areas of 20 km radius stayed HOT, none of 30 km), as a large coverage polygon wasn't while
+largest category tree 17 and 50 ms. The baselines' plan passes, each query of the mix once, were slower and varied from
+one to the next. The slowest statement of each kind in the three (two on 458dae1, one on 62d4963), against 07 §2's 60 ms
+to probe and 150 ms to rank:
+
+| Statement | Slowest in each pass | 07 §2 |
+|---|---|---|
+| keyword probe | 89, 139, 88 ms | over |
+| keyword candidates | 77, 150, 82 ms | at the limit in one pass |
+| category browse, probe and candidates | 46, 82, 56 ms | a probe over in one pass |
+| only a place, candidates without a filter | 69, 192, 87 ms | over in one pass |
+| only a place, `resultKinds=PROVIDER` candidates | 188, 516, 253 ms | over |
+| only a place, probe (slowest with `minRating=5&verifiedOnly=true`) | 34, 92, 45 ms | over in one pass |
+
+The relevance corpus is unchanged (89.4 %, nDCG@10 0.702, the same failing queries). Migration 0025 takes 128 s on 5
+lakh documents (83 s rewriting the table for the generated column, 42 s building its GIN indexes), all under an
+exclusive lock; 0026 takes 11 s. Freshness updates stay HOT for storefronts and for service areas of up to 10 km radius
+(every one of 4,500 sampled); from about 70 cells Postgres stores the cells compressed, and a rewrite of such a row is
+not HOT (136 of 500 areas of 20 km radius stayed HOT, none of 30 km), as a large coverage polygon wasn't while
 `gx_sd_coverage` indexed it.
 
 **Under load (2026-12-09, 458dae1): tuned search still misses NFR-01 on 5 lakh documents.** The baseline gave p95 9.3 s
