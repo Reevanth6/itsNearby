@@ -1,5 +1,5 @@
-# Weekly perf baseline (ST-034, DEC-022; weekly, not nightly, by DEC-023: run every night beside the corpus, the
-# nightly came to about 2,700 runner minutes a month, over a private repository's 2,000 free). GitHub runs scheduled
+# Weekly perf baseline (ST-034, DEC-022; weekly, not nightly, by DEC-023: the two nightly jobs, this and the corpus,
+# came to about 2,700 runner minutes a month, over a private repository's 2,000 free). GitHub runs scheduled
 # workflows from the default branch only. The job writes its run's TRENDS.md rows to the job summary and uploads its
 # records as artifacts; nothing is committed.
 # - perf-baseline: the search and suggestion scenarios on the baseline profile over 5 lakh documents, gated on the
@@ -11,7 +11,7 @@ name: weekly-perf
 
 on:
   schedule:
-    - cron: "7 22 * * 6" # Sunday 03:37 in Bengaluru, off the hour; the two workflows share nothing
+    - cron: "7 22 * * 6" # Sunday 03:37 in Bengaluru, off the hour; the two workflows share no runner or state
   workflow_dispatch:
 
 permissions:
