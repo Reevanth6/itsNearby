@@ -126,21 +126,31 @@ A lower number means the API didn't apply the newest files; check that it found 
 - Beyond 03 (for ST-086 to write into 03 §3.13/§3.15): named CHECKs on the enum columns,
   `ck_sd_service_area_has_no_point` (LOC-05.1: a SERVICE_AREA_ONLY document never has a point), the normaliser
   function and the view.
+- `ix_sd_categories_cells` (`ix_sd_categories` until migration 0025, DEC-024) is not partial: a category reindex
+  also finds unsearchable documents, reading the index's first column. No index on `branch_id`
+  or `business_id` yet: ST-051 (a branch's update rewrites its offers' documents) and the stories that consume
+  `ReviewPublished`, `ProviderVerified` and `BusinessManagementChanged` add them with their queries.
+
 **Migrations 0025 and 0026 tune search for 5 lakh documents** (ST-034, DEC-024; unmerged, 2026-12-09)
 - 0025 adds the generated column `location_cells`, swaps the text, trigram and category GIN indexes for two-column
-  ones with it and drops `gx_sd_coverage`; 0026 adds `search.reach_box` and four partial filter indexes. On 5 lakh
+  ones with it and drops `gx_sd_coverage`; 0026 adds `search.reach_box` and three partial filter indexes. On 5 lakh
   documents 0025 takes 128 s (83 s rewriting the table, 42 s building indexes), all under an exclusive lock that
-  stops search and the indexer; 0026 takes 5.5 s (`CREATE INDEX` blocks writes, not reads).
+  stops search and the indexer; 0026 takes under 6 s (`CREATE INDEX` blocks writes, not reads).
 - That is acceptable only before launch. After launch (ST-084 on), replacing an index takes two releases: create the
   new one `CONCURRENTLY` in one, drop the old one in the next, so the previous release's SQL keeps its indexes during
   a rolling deploy (ARC-08.4). `CREATE INDEX CONCURRENTLY` can't run inside a transaction and `SqlMigrator` runs
   each file in one, so the migrator first needs a kind of file it runs outside a transaction (devops, before
   ST-084). A column like `location_cells` then goes in as a plain column backfilled in batches, not a stored
   generated column that rewrites the table in one statement.
-- `ix_sd_categories_cells` (`ix_sd_categories` until migration 0025, DEC-024) is not partial: a category reindex
-  also finds unsearchable documents, reading the index's first column. No index on `branch_id`
-  or `business_id` yet: ST-051 (a branch's update rewrites its offers' documents) and the stories that consume
-  `ReviewPublished`, `ProviderVerified` and `BusinessManagementChanged` add them with their queries.
+- `search.reach_box` calls `_ST_Expand`, a private PostGIS function (there is no public one for geography; PostGIS's
+  own `ST_DWithin` uses it). Before any PostGIS upgrade, check that it still exists and run
+  `SearchLocationCellTests.Every_point_within_a_radius_is_in_its_reach_box` on the new version: the function's body
+  depends on it, so the upgrade itself can fail.
+- An index whose predicate names a column makes every change of that column a non-HOT update, whatever the index's
+  own columns are. Don't put `stock_status`, `stock_confirmed_at` or the other freshness columns in an index of
+  `search_documents`, key or predicate (07 SD-7). 0026 first had such an in-stock index: 20,000 stock changes took
+  3.5 s and 53 MB of WAL with it, 0.3 s and 2 MB without. A local database that ran 0026 before 2026-12-09's change
+  still has it: `DROP INDEX IF EXISTS search.ix_sd_in_stock`.
 
 ## 3. Testing and coverage
 
@@ -583,9 +593,10 @@ Remove a story's section once its items are done.
   lakh. The harness merged first, so the weekly baseline fails until the tuning lands (the gate stays as it is).
   **Tuned (DEC-024, second ST-034 PR):** location cells and nearest-first place reads; one request at a time every
   search statement takes 2-61 ms ("whitefield" 15 ms probe and 61 ms candidates, was 2.2 s), relevance unchanged.
-  A place query with a filter almost nothing passes took 5 s until its reads ended at the radius and the filters got
-  indexes (migration 0026): now 62-352 ms. Still open: a short config-driven timeout on search statements (07 SR-7 spirit) and the API pool against
-  `max_connections` (devops, with the production-like config). Since then a record keeps the share of iterations k6
+  A place query with a filter almost nothing passes took up to 9 s, until its reads ended at the radius, the filters
+  got indexes (migration 0026) and the probe looked through a capped number of storefronts: now its probe takes
+  10-79 ms (DEC-024 item 6 has each filter). Still open: a short config-driven timeout on search statements (07 SR-7
+  spirit) and the API pool against `max_connections` (devops, with the production-like config). Since then a record keeps the share of iterations k6
   dropped, and the gate fails a run over 1 %: that run sent less than its rate.
 - **The nightly corpus and the weekly perf baseline** (`.github/workflows/nightly.yml`, `weekly-perf.yml`, Sunday 03:37
   in Bengaluru) run only once they are on `main`: GitHub schedules workflows from the default branch; start one by hand
@@ -895,13 +906,23 @@ Remove a story's section once its items are done.
   radius after their `LIMIT`. Adding a second sort key (such as `id`) or an `ST_DWithin` beside them makes Postgres
   16 read the whole radius and sort: the candidates went from 61 ms to 2.2 s on 5 lakh documents. So storefronts at
   exactly the last one's distance (offers of one branch share its point) are cut in the index's order. A filter
-  that passes few documents would make a read walk every storefront in the box (before 0026: 4-5 s city-wide for
-  `minRating=5` or `priceType=HOURLY`). Rating, verified, price type and in stock each have a partial index (0026;
-  a price range has `ix_sd_price`) for the planner to read instead, and a filter only an offer passes leaves branches
-  unread (`SearchPlan.IncludesBranches`). A new search filter that can pass few documents needs its own index:
-  EXPLAIN a place query with it on the perf data. Slowest now: `inStockOnly`, 283 ms of candidates on 5 lakh
-  documents, because the planner can't see through the per-category freshness window (it reads every in-stock offer
-  and sorts; a nearest-first walk costs about the same).
+  that passes few documents would make such a read walk every storefront in the box (4-9 s city-wide), and an index
+  for the filter doesn't prevent it under a small `LIMIT`: the planner expects the few rows soon and prices the walk
+  just under the index. So the probe (`PlaceProbeSql`) looks through at most `Search:Expansion:NearestLookLimit`
+  storefronts and then reads everything the filters pass, unordered. The candidates' larger `LIMIT` makes the planner
+  take the filter's index (rating, verified and price type in 0026, the price range in 0025). A filter only an offer
+  passes leaves branches unread (`SearchPlan.IncludesBranches`). A new search filter that can pass few documents
+  needs its own index, unless freshness updates change its column (section 2, 0026): EXPLAIN a place query with it
+  on the perf data. Slowest now: `inStockOnly`, 372-482 ms of candidates on 5 lakh documents (it has no index and
+  reads the whole ring), and 1.5 s a read when no stock in the city is fresh. Measure it under load before ST-035 and
+  ST-036 offer the filter.
+- **A cancelled probe looks fast.** `auto_explain` doesn't log a statement cancelled at `Search:ProbeTimeoutMs`, and
+  the search then answers quickly from the 10 km fallback. Before calling a search fast, look for "Search probe
+  passed" in the API log, or measure with a long limit (`Search__ProbeTimeoutMs=60000` on the api container). The
+  first search after the API starts often falls back: leave it out.
+- **A contradiction isn't free.** Postgres doesn't notice that `doc_kind <> 'OFFER' AND doc_kind = 'OFFER'` can't
+  hold (`constraint_exclusion` is `partition`), so it reads and tests every row. A read for one kind starts with its
+  switch (`@includesOffers AND …`), which folds to false, and `PassesFilters` starts with "some kind is searched for".
 - The search statements, like the reindex query below, are planned with their values only because Npgsql doesn't
   prepare them: `@isBrowse OR …`, `@cellRadiusMeters IS NULL OR …`, the kind switches and the filters fold away, and
   the place reads' boxes become constants the point index can use. If auto-prepare is ever turned on, set

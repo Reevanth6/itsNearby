@@ -142,6 +142,12 @@ public sealed class SearchExpansion
     /// </summary>
     public int CellBoundMaxKm { get; set; } = 10;
 
+    /// <summary>
+    /// DEC-024: how many of the nearest storefronts the probe of a query of only a place looks through for
+    /// <see cref="MinCount"/> that its filters pass, before it reads everything they pass.
+    /// </summary>
+    public int NearestLookLimit { get; set; } = 2000;
+
     public IReadOnlyList<int> Ladder => RadiiKm.Length > 0 ? RadiiKm : DefaultRadiiKm;
 
     public IReadOnlyList<int> ManualRadii => ManualRadiiKm.Length > 0 ? ManualRadiiKm : DefaultManualRadiiKm;
@@ -157,6 +163,8 @@ public sealed class SearchExpansion
         SearchOptions.RequireFractions(group, (nameof(MinRelevance), MinRelevance));
         SearchOptions.Require(ProbeFallbackKm > 0, $"{group}:{nameof(ProbeFallbackKm)}", "must be greater than 0");
         SearchOptions.Require(CellBoundMaxKm > 0, $"{group}:{nameof(CellBoundMaxKm)}", "must be greater than 0");
+        SearchOptions.Require(NearestLookLimit >= MinCount, $"{group}:{nameof(NearestLookLimit)}",
+            "must be at least MinCount");
     }
 
     /// <summary>07 SR-2: a ring is enough when either count reaches its minimum.</summary>

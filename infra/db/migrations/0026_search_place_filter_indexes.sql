@@ -11,12 +11,9 @@ CREATE FUNCTION search.reach_box(origin geography, radius_meters float8) RETURNS
 
 -- An index per filter of 01 §3.5 that can pass few documents, so the planner can read those and sort them by
 -- distance instead of walking the radius. A price range already has ix_sd_price (migration 0025). Each indexes a
--- column that freshness updates leave alone, so they stay HOT (07 SD-7).
+-- column that stock and freshness updates leave alone, so they stay HOT (07 SD-7). The in-stock filter has none for
+-- that reason: on 20,000 offers, with stock_status in a partial index's predicate, no stock change was HOT and
+-- together they took 3.5 s and 53 MB of WAL, where without it all were HOT, in 0.3 s and 2 MB.
 CREATE INDEX ix_sd_rating ON search.search_documents (rating_avg) WHERE is_searchable AND rating_avg IS NOT NULL;
 CREATE INDEX ix_sd_verified ON search.search_documents (doc_kind) WHERE is_searchable AND is_verified_provider;
 CREATE INDEX ix_sd_price_type ON search.search_documents (price_type) WHERE is_searchable AND price_type IS NOT NULL;
--- The in-stock filter's freshness window varies by category, so it can't be an index condition: the index holds the
--- offers it can pass.
-CREATE INDEX ix_sd_in_stock ON search.search_documents (id)
-  WHERE is_searchable AND doc_kind = 'OFFER' AND management_status = 'MANAGED'
-    AND stock_status IN ('IN_STOCK', 'LOW_STOCK');

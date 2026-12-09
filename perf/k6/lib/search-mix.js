@@ -2,8 +2,8 @@
 // perf/data/search-documents.sql loads across Bengaluru (40 000 for smoke, 5 lakh for baseline). Keyword queries
 // and category browses take one probe, a query of only a place the other, so the mix has both. Shared by search.js
 // (guests) and search-signed-in.js. Keep it stable: the gate compares runs of one scenario, so a changed mix needs
-// new scenario names, or rides with a new dataset version as the zero kind and the rated, verified
-// place query did (ST-034, version 2).
+// new scenario names or a new dataset version (the shape-version line of that SQL), as the zero kind
+// (ST-034, version 2) and the place queries with filters below had (version 3).
 import http from "k6/http";
 import exec from "k6/execution";
 import { check } from "k6";
@@ -43,10 +43,11 @@ const queries = [
   // Its worst case: a filter nothing matches (synthetic prices are 50-5,000), so a nearest-first read
   // finds nothing to stop at (ix_sd_price serves it, DEC-024).
   { kind: "place", q: "whitefield", extraParameters: "&minPrice=6000" },
-  // And filters almost nothing passes, as at launch when few providers are rated or verified: before
-  // the filter indexes (migration 0026) a nearest-first read walked the whole city for them (5 s on
-  // 5 lakh documents, DEC-024).
+  // Filters almost nothing passes, as at launch when few providers are rated or verified, and a kind
+  // filter (the read for the kind left out found nothing): uncapped nearest-first probes walked the
+  // whole city for these (up to 5 s on 5 lakh documents, DEC-024).
   { kind: "place", q: "whitefield", extraParameters: "&minRating=5&verifiedOnly=true" },
+  { kind: "place", q: "whitefield", extraParameters: "&resultKinds=PROVIDER" },
   { kind: "browse", categoryId: "0193b000-0000-7000-8000-000000000021" }, // fans (a leaf)
   { kind: "browse", categoryId: "0193b000-0000-7000-8000-000000005082" }, // sports coaching group
   // Typed searches with no results, counted in search.zero_result_searches (ST-033, DEC-020): the
