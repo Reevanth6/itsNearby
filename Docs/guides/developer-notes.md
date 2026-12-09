@@ -529,8 +529,8 @@ Remove a story's section once its items are done.
   fails there with "Bad file descriptor" (silently with `2>/dev/null`, as `load-lock-check.sh`'s gate COMMIT did
   until 2026-12-09). Write to a coprocess from the main shell, with `write_to_coprocess` (`perf/lib/coprocess.sh`).
   A write to one that ended but isn't reaped yet raises SIGPIPE, which would end the script without its EXIT trap
-  (a run lock left held), so the function ignores SIGPIPE meanwhile. Once bash has reaped it (at its next fork or
-  `wait`) the descriptor is closed and the write fails with "Bad file descriptor" instead, which only `2>/dev/null`
+  (a run lock left held), so the function ignores SIGPIPE meanwhile. Once bash has reaped it (at the latest at its
+  next `wait`) the descriptor is closed and the write fails with "Bad file descriptor" instead, which only `2>/dev/null`
   placed before `>&fd` silences: redirections apply left to right. Define every function the EXIT trap calls before
   the first command that can exit: `load-lock-check.sh` exited 127 instead of 2 under a held run lock until then
   (ST-034).
