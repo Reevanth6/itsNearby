@@ -594,9 +594,13 @@ Remove a story's section once its items are done.
   SQL first, in a second ST-034 PR (the architect's scaling table: a nearest-first read for a place, a
   location-bounded keyword candidate); the OpenSearch shadow (ADR-05) only if tuned search still misses NFR-01 on 5
   lakh. The harness merged first, so the weekly baseline fails until the tuning lands (the gate stays as it is).
-  **Tuned (DEC-024, second ST-034 PR):** location cells and nearest-first place reads; one request at a time every
-  statement without a filter takes 2-61 ms ("whitefield" 15 ms probe and 61 ms candidates, was 2.2 s), relevance
-  unchanged. A place query with a filter almost nothing passes took up to 9 s, until its reads ended at the radius,
+  **Tuned (DEC-024, second ST-034 PR):** location cells and nearest-first place reads; one request at a time
+  "whitefield" takes a 15 ms probe and 61 ms of candidates (was 2.2 s), and the slowest statement without a filter
+  89 ms; relevance unchanged. **The 5-lakh baseline still fails** (458dae1: p95 9.3 s at 22.3 of 50 req/s): a search
+  costs about 90 ms of Postgres CPU, more as the cores fill, so a 4-core laptop runs out at about 30 req/s and then
+  collapses into probe fallbacks (DEC-024, "Under load"). A plan's duration leaves planning out (17 ms a search):
+  for the cost of a search, run Postgres with `pg_stat_statements` and `track_planning`, and compare the container's
+  `cpu.stat` at steady rates below the limit. A place query with a filter almost nothing passes took up to 9 s, until its reads ended at the radius,
   the filters and kinds got indexes (migration 0026) and the probe looked through a capped number of documents: now
   its probe takes 2-45 ms (DEC-024 item 6 has each filter). Still open: a short config-driven timeout on search
   statements (07 SR-7 spirit) and the API pool against `max_connections` (devops, with the production-like config).
@@ -774,8 +778,10 @@ Remove a story's section once its items are done.
   "coming soon", and a signed-in user's searches reach the server history only from API clients until then.
 - **Perf:** the signed-in scenarios sign in one user per virtual user (the profile's most: 5 smoke, 100 baseline)
   with test-range phones `+9199999xxxxx`; one shared user would queue every history write on one lock. Signing in
-  100 users sends 100 codes, so `compose.perf.yml` raises the per-phone OTP limits and the k6 `setupTimeout` is
-  5 minutes (`signInSetupTimeout`). Tokens are not refreshed during a run, so `compose.perf.yml` makes them last
+  100 users sends and verifies 100 codes from one IP, so `compose.perf.yml` raises the OTP limits (sends per phone and
+  IP, verifications per IP) and the k6 `setupTimeout` is 5 minutes (`signInSetupTimeout`). The first signed-in
+  baselines (458dae1) stopped at the verification limit and were recorded with the sign-ins' p95; `record.mjs` now
+  refuses a run in which no iteration finished. Tokens are not refreshed during a run, so `compose.perf.yml` makes them last
   30 minutes (`Identity__Sessions__AccessTokenMinutes`): setup (5 min at most) plus the longest profile (baseline,
   12 min). An expired token would not fail anything: search and suggestions answer it as a guest, so the run would
   quietly measure guest requests. `signIn` in `k6/lib/session.js` therefore refuses a token with under 25 minutes
@@ -884,8 +890,9 @@ Remove a story's section once its items are done.
   (`SearchPlan.IsPlaceBrowse`), where everything matches, looks through a capped number of the nearest documents with
   a storefront (KNN on the point index) until `MinCount` pass the filters, and reads as many service areas covering
   the origin from its cells; only when that isn't enough does it read everything the filters pass in the largest ring,
-  unordered. The candidates follow the same split. On 5 lakh documents every statement without a filter takes 2-61 ms;
-  DEC-024 item 6 has the filters. The wider-ring pass still grows with the matches across the city: when search p95
+  unordered. The candidates follow the same split. On 5 lakh documents a statement without a filter takes up to 89 ms
+  with no load; DEC-024 has the filters (item 6) and the cost under load. The 200 ms cover every ring of the probe and
+  the wait for a connection, so a small API pool turns queueing into fallbacks. The wider-ring pass still grows with the matches across the city: when search p95
   passes 400 ms, that is the ADR-05 trigger for the OpenSearch shadow. The perf gate fails a `search` run above 1 %
   fallbacks (`probeFallbackRateFail`; a `search` run without the count is refused), and `perf/run.sh` counts them from
   the API log's "Search probe passed" (keep that text). EXPLAIN any new probe or candidate SQL on the perf data, for a
@@ -921,8 +928,10 @@ Remove a story's section once its items are done.
   on the perf data. Slowest now on 5 lakh documents: `resultKinds=PROVIDER`, 199-224 ms of candidates, then
   `inStockOnly`, 134-138 ms (it has no index of its own and reads the ring's offers), which falls back to 10 km when no
   stock in the city is fresh (0.7 s in all). `verifiedOnly` falls back too (0.4 s in all) where the 2,000 nearest
-  documents are offers of unverified shops, which takes two shops of 1,000. Measure both under load before ST-035 and
-  ST-036 offer the filters, `verifiedOnly` with 2, 5 and 20 such shops and `NearestLookLimit` at 2,000 and 5,000.
+  documents are offers of unverified shops, which takes two shops of 1,000; a verified provider beyond 10 km is then
+  not found until the user widens the radius. Measure both under load before ST-035 and ST-036 offer the filters,
+  `verifiedOnly` with 2, 5 and 20 such shops, from an origin whose verified providers are all beyond 10 km, and with
+  `NearestLookLimit` at 2,000 and 5,000.
 - **A kind's point index only for reads by place (DEC-024).** `gx_sd_offer_point` and `gx_sd_branch_point` keep a read
   for one kind from walking past the other: a shop's offers share its point, and a new city has many branches and few
   offers. The planner may use a partial index wherever the query implies its predicate, so a `doc_kind = 'BRANCH'` in a

@@ -34,10 +34,12 @@ describe("toRunRecord", () => {
     assert.equal(toRunRecord(summary, metadata).droppedIterationRate, 0.3);
   });
 
-  it("names the iterations metric when k6 dropped some but reported none completed", () => {
+  it("refuses a run whose setup stopped, so its sign-ins are never recorded as searches (ST-034)", () => {
+    // The first signed-in baselines stopped at a 429 in setup(): k6 still wrote a summary, of the
+    // sign-in requests and without this metric, recorded as p95 19.3 ms.
     const summary = k6Summary();
-    summary.metrics.dropped_iterations = { type: "counter", values: { count: 3, rate: 0.1 } };
-    assert.throws(() => toRunRecord(summary, metadata), /k6 summary has no "iterations" metric/);
+    delete summary.metrics.iterations;
+    assert.throws(() => toRunRecord(summary, metadata), /no "iterations" metric.*setup/);
   });
 
   it("records the share of requests that fell back after a slow probe when given (search)", () => {

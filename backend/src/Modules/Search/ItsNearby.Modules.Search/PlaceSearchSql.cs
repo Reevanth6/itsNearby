@@ -57,9 +57,9 @@ internal static class PlaceSearchSql
     /// it looked at is known, so when <c>near</c> is enough, it holds what makes the first ring that is enough so, and
     /// everything in the rings before it. Only when it isn't (the filters pass few of the documents it looked through)
     /// does <c>reached</c> add every one they pass in the largest ring, unordered, so the planner reads a filter's
-    /// index (<c>ix_sd_price</c>, migration 0026); that is slow when they pass many elsewhere in the city (DEC-024
-    /// item 6). Without the look's limit a nearest-first read for such a filter could walk the city whatever
-    /// indexes there are: the planner expects to reach <c>MinCount</c> early (up to 9 s, DEC-024).
+    /// index (migrations 0025 and 0026; in stock has none); that is slow when they pass many elsewhere in the city
+    /// (DEC-024 item 6). Without the look's limit a nearest-first read for a filter that passes almost none could walk
+    /// the city whatever indexes there are: the planner expects to reach <c>MinCount</c> early (up to 9 s, DEC-024).
     /// </summary>
     internal const string PlaceProbeSql = $"""
         WITH near AS MATERIALIZED (

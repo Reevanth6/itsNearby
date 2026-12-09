@@ -71,7 +71,8 @@ Decision: **A** (migrations 0025 and 0026, `SearchSql`, `PlaceSearchSql`):
    beside large shops, `inStockOnly` without fresh stock), two are over, in the candidates: `resultKinds=PROVIDER`
    (199-224 ms) and, in a city of many branches and few offers (below), a query with no filter (158-186 ms). Most of
    both is checking the 12,900 providers' service areas that touch Whitefield's cell in the synthetic city. Accepted
-   until the baseline under load; `inStockOnly` is close to the limit.
+   until the baseline under load, which failed ("Under load" below): they are open again with it. `inStockOnly` is
+   close to the limit.
 
    **The perf data hides two shapes**, so they were measured apart. Beside 400 shops of 1,000 offers each (ENT-01's
    ceiling; a shop's offers share its point) `resultKinds=PROVIDER` took 442 ms to probe and 1.9 s of candidates at
@@ -95,15 +96,41 @@ Decision: **A** (migrations 0025 and 0026, `SearchSql`, `PlaceSearchSql`):
 
    The mix gains `minRating=5&verifiedOnly=true` and `resultKinds=PROVIDER` (dataset version 3).
 
-Measured on 5 lakh documents, one request at a time (plans in the scratch log, the weekly baseline to confirm): every
-statement without item 6's filters 2-61 ms (was up to 2.2 s): "plumber" 17 ms probe and 18 ms candidates (was
-190-330 ms), "whitefield" 15 ms probe and 61 ms candidates (was 2.2 s), the largest category tree 17 and 50 ms. The
+Measured on 5 lakh documents, one request at a time, execution only (planning adds 4-9 ms a statement): "plumber"
+17 ms probe and 18 ms candidates (was 190-330 ms), "whitefield" 15 ms probe and 61 ms candidates (was 2.2 s), the
+largest category tree 17 and 50 ms. The baseline's plan pass, over the whole mix, was slower: without item 6's filters
+up to 89 ms for a keyword probe (over 07 §2's 60 ms), 77 ms for keyword and 69 ms for place candidates. The
 relevance corpus is unchanged (89.4 %, nDCG@10 0.702, the same failing queries). Migration 0025 takes 128 s on 5 lakh
 documents (83 s rewriting the table for the generated column, 42 s building its GIN indexes), all under an exclusive
 lock; 0026 takes 11 s. Freshness updates stay HOT for storefronts and for service areas of up to 10 km radius (every
 one of 4,500 sampled); from about 70 cells Postgres stores the cells compressed, and a rewrite of such a row is not
 HOT (136 of 500 areas of 20 km radius stayed HOT, none of 30 km), as a large coverage polygon wasn't while
 `gx_sd_coverage` indexed it.
+
+**Under load (2026-12-09, 458dae1): tuned search still misses NFR-01 on 5 lakh documents.** The baseline gave p95 9.3 s
+at 22.3 of its 50 req/s, with 1.5 % errors and 72.5 % probe fallbacks (before the tuning 30.9 s at 13.8 req/s, 28.7 %
+errors, on dataset version 2). Steady 45 s steps of the same mix, not recorded, show why. Everything shares a laptop
+with 4 cores (8 threads, 1.7 GHz):
+
+| Rate | p95 | Postgres CPU a search | Postgres threads in use |
+|---|---|---|---|
+| 10 req/s | 237-246 ms | 89-91 ms | 0.9 |
+| 20 req/s | 285-297 ms | 108-112 ms | 2.2-2.3 |
+| 30 req/s | 365 ms, 472 ms and 3.1 s in three steps | 130-179 ms | 3.9-5.4 |
+| 40 req/s, 1 GB of shared buffers | 6.8 s (29 req/s went out) | 170 ms | 6.8 |
+| 50 req/s, 1 GB of shared buffers | 9.0 s (23 req/s went out) | 138 ms | 6.9 |
+
+- The limit is CPU in Postgres, about 30 req/s here. Disk reads are a few ms a search. At 10 req/s a search costs 17 ms
+  of planning and 61 ms of execution; at 30, with the cores shared, 30 and 110 ms. The API adds about 20 ms.
+- Past the limit it collapses instead of levelling off: probes pass 200 ms, so searches fall back, and connections pile
+  up to `max_connections`.
+- 1 GB of shared buffers (default 128 MB; the table and its indexes take 796 MB) cut p95 at 10 req/s to 168 ms, but did
+  not move the limit.
+- An API pool of 10 connections (with 1 GB) ended the errors and held 33 req/s at the 50 req/s step, p95 3.8 s. Almost
+  every probe then fell back, as the 200 ms include waiting for a connection.
+- 05 §8 asks for 150 req/s at peak, three times the baseline's rate.
+
+DEC-023 item 1 revisits the OpenSearch shadow in this case: the question is with the owner.
 Rationale / citations: NFR-01, 01 §3.5, 07 SR-2, SR-3, SR-7, SD-2, SD-3, SD-7, SQ-2, DEC-023, ADR-05 (the shadow
 stays the next step if tuned search misses NFR-01), ADR-14 (cells are per city's documents; nothing reads across
 regions; a read that ends at its radius stays in its city).

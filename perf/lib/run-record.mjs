@@ -7,9 +7,9 @@ function roundToTenth(value) {
   return Math.round(value * 10) / 10;
 }
 
-function requireMetric(summary, metricName) {
+function requireMetric(summary, metricName, question = "did any request run?") {
   const metric = summary.metrics?.[metricName];
-  if (!metric) throw new Error(`k6 summary has no "${metricName}" metric; did any request run?`);
+  if (!metric) throw new Error(`k6 summary has no "${metricName}" metric; ${question}`);
   return metric.values;
 }
 
@@ -46,9 +46,14 @@ export function latencyByQueryKind(summary) {
  */
 function droppedIterationRateOf(summary) {
   const droppedCount = summary.metrics.dropped_iterations?.values.count ?? 0;
-  if (droppedCount === 0) return 0;
-  // k6's iterations counter counts completed ones (not those cut off at the end of the run).
-  const completedCount = requireMetric(summary, "iterations").count;
+  // k6's iterations counter counts completed ones (not those cut off at the end of the run). It has
+  // none when setup() stopped the run: the summary is then of the setup's requests (the sign-ins of
+  // a signed-in scenario), which must never be recorded as the scenario's (ST-034).
+  const completedCount = requireMetric(
+    summary,
+    "iterations",
+    "no iteration finished: did the script's setup fail?",
+  ).count;
   return droppedCount / (droppedCount + completedCount);
 }
 
