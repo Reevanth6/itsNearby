@@ -43,6 +43,10 @@ start a task; update it before you finish one.
 **CI does not check backend formatting** (2026-12-04)
 - CI checks Prettier (web, perf) and `dart format` (mobile), but not `dotnet format`. Run the check above before
   every backend commit. Follow-up for **devops**: add a backend format check to CI.
+- Perf's run records are out of the Prettier check (root `.prettierignore`: `perf/history/`,
+  `perf/relevance/history/`, for CI and for editors that format on save): `JSON.stringify` spreads a short array
+  over several lines where Prettier would join it, and a record is never reformatted by hand. CI's perf format
+  check failed on the first relevance record until then (ST-034, 2026-12-09).
 - Even with every file in LF, `dotnet format` still reports `WHITESPACE` in 15 files from ST-010 to ST-017 (found
   2026-12-05, ST-023): it wants line breaks inside some anonymous objects and argument lists (for example
   `RetentionTests.cs`, `SessionService.cs`, `Jobs.cs`, `RefreshCookie.cs`). Fix them in one formatting-only commit
@@ -547,10 +551,6 @@ Remove a story's section once its items are done.
   deliberate drop yet. Before the first deliberate
   trade, add `--accept-drop "DEC-nnn: ..."` as perf's `--accept-regression` works (an APPROVED decision, verdict
   `accepted`, the reference restarting at that run).
-- **Run records are out of the Prettier check** (root `.prettierignore`: `perf/history/`, `perf/relevance/history/`):
-  `JSON.stringify` spreads a short array over several lines where Prettier would join it, and a record is never
-  reformatted by hand. CI job perf's format check failed on the first relevance record until then (ST-034,
-  2026-12-09).
 - **The nightly workflow** (`.github/workflows/nightly.yml`) runs only once it is on `main`: GitHub schedules
   workflows from the default branch. Each job writes its run's TRENDS rows to the job summary. **Devops:** the two
   jobs take about 90 runner minutes a night (about 2,700 a month): free while the repository is public, but over the
