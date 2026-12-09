@@ -74,13 +74,13 @@ expect_document_count() {
   [[ "$document_count" == "$2" ]] || fail "expected $2 documents with ids $1-*, found $document_count"
 }
 
-# Polls the query $2 until it answers t, for at most wait_seconds; fails saying it was waiting until $1 (which
-# names the process), or, when the process $3 ended first, with its output (the file $4).
+# Polls the query $2 until it answers t, for at most wait_seconds; fails saying what it waited for ($1, which names
+# the process) with the output of the process $3 (the file $4), when the process ends first or the time runs out.
 wait_until() {
   local deadline=$((SECONDS + wait_seconds))
   until [[ "$(psql_in_stack -tA -c "$2")" == t ]]; do
-    if ! kill -0 "$3" 2>/dev/null; then fail "the process ended before $1: $(cat "$4")"; fi
-    [[ "$SECONDS" -lt "$deadline" ]] || fail "waited ${wait_seconds}s, and still not $1"
+    if ! kill -0 "$3" 2>/dev/null; then fail "the process ended while waiting for $1: $(cat "$4")"; fi
+    [[ "$SECONDS" -lt "$deadline" ]] || fail "waited ${wait_seconds}s for: $1; its output so far: $(cat "$4")"
     sleep 0.2
   done
 }
@@ -89,7 +89,8 @@ wait_until() {
 # refuse that load. Locks are per database; a bigint advisory key shows as its high (classid) and low (objid) bits.
 this_database="(SELECT oid FROM pg_database WHERE datname = current_database())"
 documents_table="'search.search_documents'::regclass"
-gate_application_name="load-lock-check gate"
+# Per run: two checks whose run locks live in different places (Git Bash and WSL) mustn't see each other's gate.
+gate_application_name="load-lock-check gate $$"
 is_gate_closed_query="SELECT EXISTS (SELECT 1 FROM pg_locks lock JOIN pg_stat_activity activity USING (pid)
   WHERE lock.locktype = 'relation' AND lock.granted AND lock.mode = 'ShareLock' AND lock.database = $this_database
     AND lock.relation = $documents_table AND activity.application_name = '$gate_application_name')"
@@ -110,19 +111,26 @@ close_gate() {
   coproc gate_session { psql_in_stack >"$output_directory/gate" 2>&1; }
   gate_session_input="${gate_session[1]}"
   gate_session_process="$gate_session_PID"
-  printf "SET application_name = '%s';\nSET lock_timeout = '%ss';\nBEGIN;\n%s\n" "$gate_application_name" \
-    "$wait_seconds" "LOCK TABLE search.search_documents IN SHARE MODE;" >&"$gate_session_input"
-  wait_until "the gate session closed the gate" "$is_gate_closed_query" "$gate_session_process" \
+  send_to_gate_session "SET application_name = '$gate_application_name';" "SET lock_timeout = '${wait_seconds}s';" \
+    'BEGIN;' 'LOCK TABLE search.search_documents IN SHARE MODE;'
+  wait_until "the gate session to close the gate" "$is_gate_closed_query" "$gate_session_process" \
     "$output_directory/gate"
 }
 open_gate() {
   if [[ -z "$gate_session_input" ]]; then return 0; fi
+  send_to_gate_session 'COMMIT;'
   local input="$gate_session_input"
   gate_session_input=""
-  # In a subshell: a gate session that already ended would end this script with SIGPIPE.
-  (printf 'COMMIT;\n' >&"$input") 2>/dev/null || true
   exec {input}>&-
   wait "$gate_session_process" || true
+}
+# Writes the statements $@ to the gate session. A session that already ended would end this script with SIGPIPE,
+# skipping its clean-up, so SIGPIPE is ignored meanwhile and the write may fail (wait_until then shows the session's
+# output). It can't run in a subshell instead: bash closes a coprocess's pipe there.
+send_to_gate_session() {
+  trap '' PIPE
+  printf '%s\n' "$@" >&"$gate_session_input" 2>/dev/null || true
+  trap - PIPE
 }
 
 # Starts the load $1 (load_synthetic_documents or load_relevance_seed) behind the closed gate, waits until it holds
@@ -133,7 +141,7 @@ race_at_gate() {
   close_gate
   "$holding_load" "$output_directory/holding" &
   holding_load_process=$!
-  wait_until "$holding_load held the lock at the gate" "$is_load_held_at_gate_query" "$holding_load_process" \
+  wait_until "$holding_load to hold the lock at the gate" "$is_load_held_at_gate_query" "$holding_load_process" \
     "$output_directory/holding"
   "$refused_load" "$output_directory/refused" "SET lock_timeout = '${wait_seconds}s';" || exit_code=$?
   expect_refused "$exit_code" "$output_directory/refused" "$lock_refusal"
