@@ -14,8 +14,8 @@
 # Env: PERF_ENVIRONMENT (default "local"; CI sets "ci-github") names the machine profile, since only
 #      runs on the same environment are compared. PERF_SEARCH_DOCUMENTS overrides the profile's number of synthetic
 #      search documents (40 000 for smoke, 5 lakh for baseline; DEC-022), e.g. 2000000 for the 05 §9 scale.
-#      PERF_RUN_LOCK overrides the host-wide lock directory (default $TMPDIR or /tmp, itsnearby-perf-run.lock; the
-#      perf tests point it elsewhere).
+#      PERF_RUN_LOCK overrides the run lock directory (default $TMPDIR or /tmp, itsnearby-perf-run.lock; the perf
+#      tests point it elsewhere; its scope is one shell environment, see "One run at a time" below).
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -194,19 +194,9 @@ fi
 # run leaves it. Shells with separate temp folders on one Docker engine (Git Bash and WSL; a per-user TMPDIR) don't
 # see each other's lock.
 run_lock="${PERF_RUN_LOCK:-${TMPDIR:-/tmp}/itsnearby-perf-run.lock}"
-if ! mkdir "$run_lock" 2>/dev/null; then
-  echo "Another perf run (process $(cat "$run_lock/pid" 2>/dev/null || echo unknown)) holds $run_lock. If none is" \
-    "running, a killed run left it: remove it and run again." >&2
-  exit 2
-fi
-# The trap isn't set yet, so a failed write gives the lock back here rather than leave one no run owns.
-if ! echo "$$" >"$run_lock/pid"; then
-  rm -rf "$run_lock"
-  echo "Could not write the process id into $run_lock." >&2
-  exit 2
-fi
 
-# Removes the lock only while it is still this run's: someone may have removed it as stale and started another run.
+# Removes the lock only while it is still this run's: another run's lock, or one someone removed as stale and another
+# run took, stays.
 release_run_lock() {
   if [[ "$(cat "$run_lock/pid" 2>/dev/null)" == "$$" ]]; then rm -rf "$run_lock"; fi
 }
@@ -224,7 +214,20 @@ clean_up() {
   fi
   release_run_lock
 }
+# Set before the lock is taken, so an interrupt right after taking it still gives it back.
 trap clean_up EXIT
+
+if ! mkdir "$run_lock" 2>/dev/null; then
+  echo "Another perf run (process $(cat "$run_lock/pid" 2>/dev/null || echo unknown)) holds $run_lock. If none is" \
+    "running, a killed run left it: remove it and run again." >&2
+  exit 2
+fi
+# Without its process id the lock isn't this run's to release_run_lock, so a failed write removes it here.
+if ! echo "$$" >"$run_lock/pid"; then
+  rm -rf "$run_lock"
+  echo "Could not write the process id into $run_lock." >&2
+  exit 2
+fi
 
 # --control: the parent's checkout lives in a worktree beside this one for the length of the run.
 if [[ -n "$control_ref" ]]; then

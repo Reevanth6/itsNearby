@@ -243,7 +243,7 @@ describe("controlRuns (perf/run.sh --control, DEC-022)", () => {
     );
     assert.throws(
       () => controlRuns(change, [control({ errorRate: 0.5 })], gate),
-      /has no usable control runs; left out: 2026-12-10T02:00:00\.000Z: error rate 50\.00% is over 1%$/,
+      /no usable control runs; left out: 2026-12-10T02:00:00\.000Z: error rate 50\.00% is over 1%$/,
     );
   });
 
@@ -267,7 +267,7 @@ describe("evaluateRun", () => {
     assert.deepEqual(evaluation.baseline, { medianP95Ms: null, changePercent: null, runs: [] });
   });
 
-  it("lists the baseline's runs, median and change, so a record explains its verdict (ST-034)", () => {
+  it("lists the baseline's runs, median and change, so a record explains itself (ST-034)", () => {
     const evaluation = evaluateRun(runRecord(), historyWithP95([90, 110]), gate);
     assert.deepEqual(evaluation.baseline, {
       medianP95Ms: 100,

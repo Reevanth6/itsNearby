@@ -79,7 +79,7 @@ Rationale / citations: ReqSec/01 §x (IDs …)
 Affects: modules, screens, APIs, tests
 Revisit when: OD-xx closes / date
 Accepts perf slowdown: `<scenario>`[, `<scenario>`]   (only when the decision accepts a perf gate slowdown;
-                                                     perf/record.mjs --accept-regression requires this line)
+                                                     one line; perf/record.mjs --accept-regression requires it)
 ```
 
 ## Reviewing discovery proposals (from the business analyst)

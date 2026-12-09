@@ -82,7 +82,8 @@ function requireValidSession({ role, session }) {
 function requireOwnerDecision(acceptedRegression) {
   if (acceptedRegression !== undefined && !decisionIdPattern.test(acceptedRegression))
     throw new Error(
-      `--accept-regression must name the owner's decision (DEC-nnn), not "${acceptedRegression}"\n${usage}`,
+      "--accept-regression must name the owner's decision (DEC-nnn), " +
+        `not "${acceptedRegression}"\n${usage}`,
     );
 }
 
@@ -107,7 +108,8 @@ async function requireApprovedDecision(acceptedRegression, decisionLogPath, scen
   const acceptedScenarios = entry.match(/^Accepts perf slowdown: (.*)$/m)?.[1] ?? "";
   if (!acceptedScenarios.includes(`\`${scenario}\``))
     throw new Error(
-      `--accept-regression names ${decisionId}, which has no "Accepts perf slowdown:" line naming \`${scenario}\``,
+      `--accept-regression names ${decisionId}, ` +
+        `which has no "Accepts perf slowdown:" line naming \`${scenario}\``,
     );
 }
 

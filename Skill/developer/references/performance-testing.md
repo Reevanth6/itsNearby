@@ -51,7 +51,7 @@ Origins are sampled from the priority neighbourhoods (OD-02). 20 % of requests u
 | `peak` | Before release | ramp to target peak RPS (from the NFR-13 assumptions), hold 15 min |
 | `soak` | Before release | peak × 2 h; memory growth ≤ 10 % (NFR-13.2) |
 
-## Run record (`history/<scenario>/<date>_<sha>.json`)
+## Run record (`history/<scenario>/<date>T<HHMMSS>Z_<sha>.json`; older records `<date>_<sha>.json`)
 
 ```json
 {

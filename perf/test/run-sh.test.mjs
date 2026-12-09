@@ -50,10 +50,15 @@ afterEach(async () => {
   await rm(workDirectory, { recursive: true, force: true });
 });
 
-/** The environment without the developer's PERF_* settings, which could stop run.sh early. */
+/**
+ * The environment without the developer's PERF_* settings, which could stop run.sh early, and with
+ * PATH replaced whatever its case (Windows passes `Path`), so the shim comes first on every system.
+ */
 function runEnvironment() {
   const environment = Object.fromEntries(
-    Object.entries(process.env).filter(([name]) => !name.startsWith("PERF_")),
+    Object.entries(process.env).filter(
+      ([name]) => !name.startsWith("PERF_") && name.toUpperCase() !== "PATH",
+    ),
   );
   return {
     ...environment,

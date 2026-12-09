@@ -218,7 +218,7 @@ describe("main", () => {
     assert.deepEqual(record.reasons, []);
   });
 
-  it("records control runs without gating them, then judges the change against them (DEC-022)", async () => {
+  it("records controls ungated, then judges the change against them (DEC-022)", async () => {
     const slowSummary = k6Summary();
     slowSummary.metrics.http_req_duration.values["p(95)"] = 8;
     await writeFile(summaryPath, JSON.stringify(slowSummary));
@@ -272,7 +272,7 @@ describe("main", () => {
     );
   });
 
-  it("refuses a slowdown accepted under a decision the log doesn't hold or the owner hasn't approved", async () => {
+  it("refuses an accepted slowdown the decision log doesn't back", async () => {
     await main(recordArguments(), () => {});
     for (const [decision, message] of [
       ["DEC-097: typo", /names DEC-097, which isn't in .*decision-log\.md/],
