@@ -217,6 +217,8 @@ itsNearby/
 │  ├─ db/migrations/               ordered SQL migrations (0001 bootstrap … 0006)
 │  └─ terraform/digitalocean/      BLR1 baseline (skeleton)
 ├─ .github/workflows/ci.yml        backend, migrations, local-stack, perf, web, mobile, mobile-device jobs
+├─ .github/workflows/nightly.yml   the NFR-05 relevance corpus (ST-034)
+├─ .github/workflows/weekly-perf.yml  the 5-lakh perf baseline (ST-034, DEC-023)
 ├─ .github/dependabot.yml          weekly SHA-pinned action updates (14-day cooldown)
 └─ .env.example
 ```

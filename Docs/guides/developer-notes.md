@@ -572,13 +572,14 @@ Remove a story's section once its items are done.
   Still open: a short config-driven timeout on search statements (07 SR-7 spirit) and the API pool against
   `max_connections` (devops, with the production-like config). Since then a record keeps the share of iterations k6
   dropped, and the gate fails a run over 1 %: that run sent less than its rate.
-- **The nightly corpus and the weekly perf baseline** (`.github/workflows/nightly.yml`, `weekly-perf.yml`, Sunday
-  03:37 in Bengaluru) run only once they are on `main`: GitHub schedules workflows from the default branch; start one
-  by hand with "Run workflow" (`workflow_dispatch`). Each job writes its run's TRENDS rows to the job summary.
-  **Devops:** run every night, the two jobs came to about 2,700 runner minutes a month, over the 2,000 free minutes of
-  a private repository on the Free plan, so the 5-lakh baseline runs weekly (DEC-023); ST-084's staging can still
-  take it. The baseline's relative change (DEC-022: reported, not gated) isn't computed on runners: their records
-  aren't committed, so no run has a baseline; it needs history kept between runs on a stable environment.
+- **The nightly corpus and the weekly perf baseline** (`.github/workflows/nightly.yml`, `weekly-perf.yml`, Sunday 03:37
+  in Bengaluru) run only once they are on `main`: GitHub schedules workflows from the default branch; start one by hand
+  with "Run workflow" (`workflow_dispatch`). Each job writes its run's TRENDS rows to the job summary. **Devops:** run
+  every night, the two jobs came to about 2,700 runner minutes a month, over the 2,000 free minutes of a private
+  repository on the Free plan, so the 5-lakh baseline runs weekly (DEC-023); ST-084's staging can still take it. The
+  2,000 minutes also cover `ci.yml` (7 Linux jobs a push): check the actual use once the repository is private again
+  (architect, DEC-023 review). The baseline's relative change (DEC-022: reported, not gated) isn't computed on runners:
+  their records aren't committed, so no run has a baseline; it needs history kept between runs on a stable environment.
 - **The run lock covers one shell environment** (its temp folder): Git Bash and WSL on one Docker engine don't see
   each other's lock, for relevance runs as for perf runs (the ST-034 harness review follow-up in the backlog). The
   scripts refuse rather than delete each other's documents, so a run from the other shell can't empty the read model
