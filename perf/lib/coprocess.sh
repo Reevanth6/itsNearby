@@ -5,8 +5,9 @@
 
 # Writes the lines $2... to the file descriptor $1, a coprocess's input, with SIGPIPE ignored meanwhile, then resets
 # SIGPIPE to its default. Returns 1, silently, when the write fails because the coprocess ended (a broken pipe, or
-# one bash already closed on reaping it). For short writes, well under a pipe buffer (64 KB): a coprocess that stops
-# reading would block a longer one for good.
+# one bash already closed on reaping it). For short writes, well under 4 KB (the gate's statements are a few hundred
+# bytes; some systems' pipes hold little more): a coprocess that stops reading would block a longer one for good.
+# Write only until the caller closes the input: a later open could reuse the closed number and receive the write.
 write_to_coprocess() {
   local input="$1" exit_code=0
   shift

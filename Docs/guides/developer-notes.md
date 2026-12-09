@@ -526,11 +526,14 @@ Remove a story's section once its items are done.
   going. A refused `seed.sql` exits `run.sh` with 3. Queries that find nothing land in
   `search.zero_result_searches`, as the perf mix's do.
 - **Bash coprocesses in the perf scripts:** bash closes a coprocess's pipe in every subshell, so `(printf ... >&fd)`
-  fails there with "Bad file descriptor" (hidden by `2>/dev/null`, as `load-lock-check.sh`'s gate COMMIT was until
-  2026-12-09). Write to a coprocess from the main shell; a write to one that already ended raises SIGPIPE, which
-  ends the script without its EXIT trap (a run lock left held), so ignore SIGPIPE around the write
-  (`write_to_coprocess` in `perf/lib/coprocess.sh`). Define every function the EXIT trap calls before the first
-  command that can exit: `load-lock-check.sh` exited 127 instead of 2 under a held run lock until then (ST-034).
+  fails there with "Bad file descriptor" (silently with `2>/dev/null`, as `load-lock-check.sh`'s gate COMMIT did
+  until 2026-12-09). Write to a coprocess from the main shell, with `write_to_coprocess` (`perf/lib/coprocess.sh`).
+  A write to one that ended but isn't reaped yet raises SIGPIPE, which would end the script without its EXIT trap
+  (a run lock left held), so the function ignores SIGPIPE meanwhile. Once bash has reaped it (at its next fork or
+  `wait`) the descriptor is closed and the write fails with "Bad file descriptor" instead, which only `2>/dev/null`
+  placed before `>&fd` silences: redirections apply left to right. Define every function the EXIT trap calls before
+  the first command that can exit: `load-lock-check.sh` exited 127 instead of 2 under a held run lock until then
+  (ST-034).
 - **A run with a probe fallback isn't recorded:** a probe slower than `Search:ProbeTimeoutMs` (200 ms) makes the
   search fall back to 10 km (07 SR-7), and a sparse-area query then misses what it should, so the pass rate would
   depend on the machine. `run.sh` exits 1 and records nothing; run it again when the machine is quieter. Watch the

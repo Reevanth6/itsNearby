@@ -90,7 +90,7 @@ describe("perf/load-lock-check.sh", () => {
     // The gate's psql ended at once, so wait_until stopped with its output; the EXIT trap then
     // opened the gate that never closed, removed both id prefixes and released the lock. Whether
     // the statements met a closed pipe or a broken one depends on timing; coprocess.test.mjs forces
-    // the broken one.
+    // both.
     assert.equal(result.status, 1, result.stderr);
     assert.match(
       result.stderr,
