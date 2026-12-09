@@ -570,11 +570,14 @@ Remove a story's section once its items are done.
   narrows nothing. A new filter (open now, live status with ST-040) needs a name in `NarrowingFilters` **and** in
   0024's CHECK (a new migration): a unit test fails when a `SearchFilters` property has none, and
   `Every_filter_name_the_log_can_write_is_allowed_by_the_table` fails when the CHECK refuses one of
-  `ZeroResultLog.FilterNames`. Widen the CHECK without locking the table for a scan: add the new one `NOT VALID`,
-  `VALIDATE CONSTRAINT` it, then drop the old one, and deploy that migration before the code that writes the name
-  (architect, ST-033). Rows are finer now (query, locality, filters, day), so a rare row is likelier to be one
-  person's search: still names only, staff only and 90 days; the security-privacy review's "no k-anonymity floor"
-  needs the owner's re-confirmation for it. The locality is the query's place, else the chosen
+  `ZeroResultLog.FilterNames`. Widen the CHECK in two migration files, because `SqlMigrator` runs each file in one
+  transaction and `ADD CONSTRAINT` holds a lock that blocks reads and writes until commit: file N adds the wider
+  CHECK `NOT VALID`; file N+1 runs `VALIDATE CONSTRAINT` on it (a weaker lock that lets reads and writes go on), then
+  drops the old CHECK. Both start with a short `SET LOCAL lock_timeout`, so a long report query can't queue every
+  count behind the `ALTER`, and both deploy before the code that writes the new name (architect, ST-033). Rows are
+  finer now (query, locality, filters, day), so a rare row is likelier to be one person's search; the security
+  re-check stays LOW (DEC-020 item 7) and the owner is asked to re-confirm "no k-anonymity floor" (backlog, ST-033
+  row). The locality is the query's place, else the chosen
   `localityId`, else the nearest gazetteer centroid within `Search:ZeroResults:MaxLocalityDistanceKm` (5 km), else
   none (one row, `NULLS NOT DISTINCT`). No user, session, device or coordinates.
   `GET /v1/admin/search/zero-results?from&to&localityId&filtered&limit&lang` (moderator or platform admin; not in

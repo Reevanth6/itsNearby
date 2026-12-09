@@ -54,7 +54,7 @@ internal sealed partial class ZeroResultLog(
 
     /// <summary>Every name <see cref="FiltersOf"/> can write, in order; the table's CHECK must allow each.</summary>
     internal static IReadOnlyList<string> FilterNames { get; } =
-        NarrowingFilters.Select(filter => filter.Name).ToArray();
+        Array.AsReadOnly(NarrowingFilters.Select(filter => filter.Name).ToArray());
 
     public async Task RecordAsync(SearchParameters parameters, SearchQuery query, SearchResult result,
         CancellationToken ct)

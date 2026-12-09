@@ -45,16 +45,18 @@ const FILTERED_CHOICES: ReadonlyArray<readonly [FilteredChoice, string]> = [
   ["without", "Only without filters"],
 ];
 
-/** Which searches a report lists, for its caption and for when it lists none. */
-const LISTED: Readonly<Record<FilteredChoice, { caption: string; noneEmpty: string }>> = {
-  all: { caption: "Most searched first", noneEmpty: "No search came up empty" },
+/** Which searches a report lists: its caption, and the sentence shown when it has no rows. */
+type ListedSearches = { caption: string; emptyReport: string };
+
+const LISTED: Readonly<Record<FilteredChoice, ListedSearches>> = {
+  all: { caption: "Most searched first", emptyReport: "No search came up empty" },
   with: {
     caption: "Searches with filters, most searched first",
-    noneEmpty: "No search with filters came up empty",
+    emptyReport: "No search with filters came up empty",
   },
   without: {
     caption: "Searches without filters, most searched first",
-    noneEmpty: "No search without filters came up empty",
+    emptyReport: "No search without filters came up empty",
   },
 };
 
@@ -171,14 +173,14 @@ function ReportView({ sessionStatus, outcome, filtered }: ReportViewProps) {
   }
 }
 
-type ReportTableProps = { report: ZeroResultReport; listed: (typeof LISTED)[FilteredChoice] };
+type ReportTableProps = { report: ZeroResultReport; listed: ListedSearches };
 
 function ReportTable({ report, listed }: ReportTableProps) {
   const days = `${report.from} to ${report.to} (Indian days)`;
   if (report.items.length === 0)
     return (
       <p>
-        {listed.noneEmpty} from {days}.
+        {listed.emptyReport} from {days}.
       </p>
     );
   return (

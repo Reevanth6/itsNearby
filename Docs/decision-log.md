@@ -45,7 +45,11 @@ Decision:
    first offered, can't tell those two apart, so each row keeps the **names** of the filters that narrowed it
    (RADIUS, NO_AUTO_EXPAND, CATEGORY, RESULT_KINDS, PRICE_TYPES, MIN_PRICE, MAX_PRICE, MIN_RATING, IN_STOCK,
    VERIFIED; migration 0024), never their values, so rows stay anonymous. The report lists them per row and can show
-   only searches with filters or only those without (`filtered=true|false`).
+   only searches with filters or only those without (`filtered=true|false`). Security-privacy re-check
+   (2026-12-09): rows are finer (query, locality, filter names, day), so a row counted once is likelier to be one
+   person's search, but the names are a fixed set the CHECK enforces, carry no values, and add little to what the
+   query text already says; staff-only access, 90-day retention and the masking are unchanged. Still LOW; the
+   2026-12-08 review's "no k-anonymity floor" stands unless the owner asks for one (open on the ST-033 row).
 Rationale / citations: owner decision, 2026-12-08. SRCH-01.2, SRCH-02, API-20.2, API-30.7, ENG-01, ENG-02, ENG-02.1,
 SCR-MC-03, SCR-MC-04, 07 §2 and the suggestions cache, 03 §3 `engagement.search_history`, owner idea 5 (backlog
 created 2026-11-28).
