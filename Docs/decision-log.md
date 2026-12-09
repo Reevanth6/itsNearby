@@ -113,11 +113,11 @@ Decision: **A** (migrations 0025 and 0026, `SearchSql`, `PlaceSearchSql`):
    | no filter | 12 ms | 11-15 ms | 39-56 ms |
 
    **Against 07 §2** (60 ms to probe, 150 ms to rank), besides the two probes below that fall back (`verifiedOnly`
-   beside large shops, `inStockOnly` without fresh stock), two are over, in the candidates: `resultKinds=PROVIDER`
-   (199-224 ms) and, in a city of many branches and few offers (below), a query with no filter (158-186 ms). Most of
-   both is checking the 12,900 providers' service areas that touch Whitefield's cell in the synthetic city. Accepted
-   until the baseline under load, which failed ("Under load" below): they are open again with it. `inStockOnly` is
-   close to the limit.
+   beside large shops, `inStockOnly` without fresh stock), two are over in these rounds, in the candidates:
+   `resultKinds=PROVIDER` (199-224 ms) and, in a city of many branches and few offers (below), a query with no filter
+   (158-186 ms); the baselines' plan passes were slower ("Measured" below). Most of both is checking the 12,900
+   providers' service areas that touch Whitefield's cell in the synthetic city. Accepted until the baseline under load,
+   which failed ("Under load" below): they are open again with it. `inStockOnly` is close to the limit.
 
    **The perf data hides two shapes**, so they were measured apart. Beside 400 shops of 1,000 offers each (ENT-01's
    ceiling; a shop's offers share its point) `resultKinds=PROVIDER` took 442 ms to probe and 1.9 s of candidates at
@@ -150,7 +150,7 @@ to probe and 150 ms to rank:
 | Statement | Slowest in each pass | 07 §2 |
 |---|---|---|
 | keyword probe | 89, 139, 88 ms | over |
-| keyword candidates | 77, 150, 82 ms | at the limit in one pass |
+| keyword candidates | 77, 150, 82 ms | just over in one pass |
 | category browse, probe and candidates | 46, 82, 56 ms | a probe over in one pass |
 | only a place, candidates without a filter | 69, 192, 87 ms | over in one pass |
 | only a place, `resultKinds=PROVIDER` candidates | 188, 516, 253 ms | over |
