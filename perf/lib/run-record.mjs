@@ -47,8 +47,9 @@ export function latencyByQueryKind(summary) {
 function droppedIterationRateOf(summary) {
   const droppedCount = summary.metrics.dropped_iterations?.values.count ?? 0;
   if (droppedCount === 0) return 0;
-  const startedCount = requireMetric(summary, "iterations").count;
-  return droppedCount / (droppedCount + startedCount);
+  // k6's iterations counter counts completed ones (not those cut off at the end of the run).
+  const completedCount = requireMetric(summary, "iterations").count;
+  return droppedCount / (droppedCount + completedCount);
 }
 
 /**

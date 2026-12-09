@@ -158,8 +158,9 @@ function byDate(first, second) {
 /**
  * The usable control runs of a change run's session, oldest first; a change needs at least one. A
  * control that didn't measure the full work is left out: over the error-rate fail (failed requests
- * are fast: a parent missing an endpoint the script calls, or older code on a newer schema), or
- * over a probe-fallback or skipped-work limit (fast answers that did less). Its p95 means nothing.
+ * are fast: a parent missing an endpoint the script calls, or older code on a newer schema), over
+ * a probe-fallback or skipped-work limit (fast answers that did less), or over the dropped
+ * iteration limit (it sent less than its rate). Its p95 means nothing.
  */
 export function controlRuns(run, history, gate) {
   const sessionControls = history
@@ -172,7 +173,7 @@ export function controlRuns(run, history, gate) {
     .sort(byDate);
   const judgedControls = sessionControls.map((control) => ({
     control,
-    failures: judgeErrorsAndLoggedShares(control, gate).failures,
+    failures: judgeMeasuredFullWork(control, gate).failures,
   }));
   const controls = judgedControls
     .filter(({ failures }) => failures.length === 0)
@@ -241,7 +242,7 @@ export function evaluateRun(run, history, gate) {
       ? [`p95 ${run.latencyMs.p95} ms is over the ${p95TargetMs} ms target`]
       : [];
   const change = judgeChange(run, { baselineRunCount: baseline.length, changePercent }, gate);
-  const measurement = judgeErrorsAndLoggedShares(run, gate);
+  const measurement = judgeMeasuredFullWork(run, gate);
   const failures = [...targetFailures, ...change.failures, ...measurement.failures];
   const warnings = [...change.warnings, ...measurement.warnings];
 
@@ -293,11 +294,11 @@ function judgeChange(run, { baselineRunCount, changePercent }, gate) {
 }
 
 /**
- * The error-rate and {@link loggedShares} (probe fallbacks, skipped work) failures and warnings:
- * whether the run measured the full work.
+ * Whether the run measured the full work: the failures and warnings of its error rate, its dropped
+ * iterations and its {@link loggedShares} (probe fallbacks, skipped work).
  * @returns {{ failures: string[], warnings: string[] }}
  */
-function judgeErrorsAndLoggedShares(run, gate) {
+function judgeMeasuredFullWork(run, gate) {
   const failures = [];
   const warnings = [];
   // Failed requests are fast, so a high error rate makes the latency meaningless: fail, don't warn.

@@ -34,7 +34,7 @@ describe("toRunRecord", () => {
     assert.equal(toRunRecord(summary, metadata).droppedIterationRate, 0.3);
   });
 
-  it("names the iterations metric when k6 dropped some but reported none started", () => {
+  it("names the iterations metric when k6 dropped some but reported none completed", () => {
     const summary = k6Summary();
     summary.metrics.dropped_iterations = { type: "counter", values: { count: 3, rate: 0.1 } };
     assert.throws(() => toRunRecord(summary, metadata), /k6 summary has no "iterations" metric/);
