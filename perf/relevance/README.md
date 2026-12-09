@@ -1,0 +1,49 @@
+# Relevance corpus (NFR-05, ST-034)
+
+NFR-05: at least 90 % of queries have a result graded 2 or 3 in their top 3, and their top 1 is not graded 0. This folder holds a fixed seed of search documents and about 200 judged queries over it. `run.sh` runs every query against the local stack and records the pass rate and nDCG@10, overall and per language, cluster and tag (DEC-022).
+
+## Run it
+
+```bash
+perf/relevance/run.sh --note "what changed"
+```
+
+It needs bash, Docker and Node 24. It builds and starts the compose stack with the perf settings (as `perf/run.sh` does, and under the same run lock), loads `documents.json` through `seed.sql`, queries the API on `http://localhost:5080` one query at a time, then removes the seed. It refuses to load next to other search documents (a killed perf run's synthetic ones: run `perf/run.sh` once, or delete ids `00000000-0000-7000-9000-*`).
+
+Run it on every change to ranking, query understanding, synonyms and aliases, taxonomy terms or the search SQL (search-relevance skill, change workflow): once before the change and once after, both on clean commits, and commit the history file in a separate commit, as for perf runs. The nightly CI job runs it against the committed history.
+
+## The gate (`gate.json`)
+
+- **Fail:** the pass rate is more than `dropFailPoints` (2) under the latest clean, unfailed run of the same corpus version. The run exits 1.
+- **Warn:** the pass rate is under `targetPercent` (90). While the judgments are drafts this only warns: launch item A6 needs 500 queries judged by a person.
+- A run with uncommitted changes to the search code, the database, this folder or `perf/lib` is recorded as `-dirty` and never becomes a reference.
+- Any change to the seed or the corpus is a new corpus version (a hash of both), which starts a new series: nothing is compared across versions.
+
+## Files
+
+| File | What it holds |
+|---|---|
+| `documents.json` | The seed: branches and offers, each with a `key` the judgments name. Ids follow the position in the file, so append new documents at the end. Left-out fields default as `seed.sql` says (managed, active, unverified, quality 0.5, confirmed 2 days ago, a 3 km service area, an offer in stock). |
+| `seed.sql` | Writes the documents the way `SearchDocumentWriter` does (07 SD-2..6). Categories are active slugs from the launch catalog. Coverage is a circle around the point, where a real provider's is built from locality boundaries (07 SQ-8). |
+| `corpus.jsonl` | One query per line: `id`, `query`, `lang` (`en`, `kn`, `kn-Latn`, `mixed`), `cluster`, `tags`, `origin {lat, lon}` (where the person searches from), optional `filters` (search API parameters such as `verifiedOnly`, `maxPrice`), `status` (`DRAFT` or `JUDGED`) and `judgments` (`docKey`, `grade` 0–3). |
+| `gate.json` | The gate above. |
+| `evaluate.mjs` | Entry point; the logic is in `perf/lib/relevance.mjs` and `perf/lib/relevance-cli.mjs` (100 % covered). |
+| `history/` | One record per run (`<date>T<time>Z_<sha>.json`) and `TRENDS.md`. A record lists the failing queries with their top 3, so a drop explains itself. |
+
+## Judging
+
+Grades (05 §7.3): 3 exact or perfect, 2 relevant, 1 marginal, 0 wrong. An unjudged result counts as 0. Every query needs at least one result graded 2 or 3.
+
+The first corpus was drafted by the build, not by a person (`status: DRAFT`), with these rules:
+
+- **Category queries** ("plumber", "ಬೇಕರಿ"): a provider in the category scores by reach, its storefront distance or 0 km when its service area covers the origin: up to 5 km is 3, up to 12 km 2, up to 25 km 1. In sparse areas (tag `sparse`) the bands are 10, 25 and 50 km. A city-wide service pro gets at most 2, so a local pro covering the origin should come first (07 SQ-9). An offer in the category gets at most 2.
+- **Product and brand queries** ("ceiling fan", "havells fan"): an offer naming the item (and the brand) scores by reach; other offers in the category get at most 1; a shop in the category scores one grade below its reach.
+- **Name queries**: the named branch is 3 and its offers 2.
+- **Related categories** (an electrician for "fan repair") get 1 within 12 km.
+- An unmanaged listing gets at most 2.
+
+A person checking a query sets its `status` to `JUDGED`. The record counts those (`judgedByPersonCount`).
+
+## Keeping the balance
+
+About 30 % `en`, 25 % `kn`, 25 % `kn-Latn` and 20 % `mixed`, spread over the four priority clusters. Tags mark what a query exercises: `typo`, `location` (a place in the query), `service-area`, `sparse`, `filler` ("near me", "ಹತ್ತಿರ"), `compound` ("tooth brush"), `brand`, `category` and `filter`. Ids are `hs-` (home services), `ar-` (appliance repair), `eh-` (electrical and hardware) and `er-` (everyday retail) with a number. Add the queries that show a problem before changing ranking.

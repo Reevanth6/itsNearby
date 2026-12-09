@@ -1,0 +1,5 @@
+{
+  "$comment": "NFR-05 relevance gate (ST-034, DEC-022). targetPercent: the NFR-05 pass rate; a run under it warns while the judgments are drafts (launch item A6 needs 500 judged by a person). dropFailPoints: a run whose pass rate is more than this many points under the latest clean, unfailed run of the same corpus version fails.",
+  "targetPercent": 90,
+  "dropFailPoints": 2
+}

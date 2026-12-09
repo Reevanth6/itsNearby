@@ -21,12 +21,11 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-compose=(docker compose -f "$repo_root/infra/docker-compose.yml" -f "$repo_root/perf/compose.perf.yml" --profile app)
+# compose, wait_for_ready_api and psql_in_stack, shared with perf/relevance/run.sh.
+source "$repo_root/perf/lib/stack.sh"
 k6_image="grafana/k6:2.4.0"
 compose_network="itsnearby_default"
 api_base_url_in_network="http://api:8080"
-api_base_url_on_host="http://localhost:5080"
-ready_timeout_seconds=180
 perf_environment="${PERF_ENVIRONMENT:-local}"
 search_documents_sql="$repo_root/perf/data/search-documents.sql"
 decision_log="$repo_root/Docs/decision-log.md"
@@ -88,18 +87,6 @@ fi
 host_perf_directory="$repo_root/perf"
 if command -v cygpath >/dev/null; then host_perf_directory="$(cygpath -m "$host_perf_directory")"; fi
 
-wait_for_ready_api() {
-  local waited_seconds=0
-  until [[ "$(curl -s "$api_base_url_on_host/health/ready" || true)" == *'"ready"'* ]]; do
-    if [[ "$waited_seconds" -ge "$ready_timeout_seconds" ]]; then
-      echo "API not ready after ${ready_timeout_seconds}s" >&2
-      return 1
-    fi
-    sleep 2
-    waited_seconds=$((waited_seconds + 2))
-  done
-}
-
 # Builds and starts the API and worker from the checkout at $1 (this one, or a control worktree). The compose
 # project name is fixed (itsnearby), so every checkout shares the one database and its loaded documents. Only this
 # checkout starts the other services: a control swaps just the API and worker (--no-deps), so Postgres keeps this
@@ -113,10 +100,6 @@ start_stack_from() {
     up -d --build --quiet-pull ${services[@]+"${services[@]}"}
   stack_source="$1"
   wait_for_ready_api
-}
-
-psql_in_stack() {
-  "${compose[@]}" exec -T postgres psql -U itsnearby -d itsnearby -v ON_ERROR_STOP=1 -q "$@"
 }
 
 # ST-032: no module writes branch or offer documents yet, so the search scenario would measure an empty read
@@ -209,25 +192,16 @@ dataset_json() {
 # Records from uncommitted code are marked, so they are not mistaken for a commit's result and never
 # join a baseline. Anything that changes what is measured or how it is judged counts: the API, the
 # stack, and all of perf/ (scripts, gate.json, gate code) except its output and docs.
-dirty_relevant_paths=(backend infra perf ":(exclude)perf/history" ":(exclude)perf/out" ":(exclude)perf/*.md")
+dirty_relevant_paths=(backend infra perf ":(exclude)perf/history" ":(exclude)perf/out" ":(exclude)perf/*.md"
+  ":(exclude)perf/relevance")
 git_sha="$(git -C "$repo_root" rev-parse --short HEAD)"
 if [[ -n "$(git -C "$repo_root" status --porcelain -- "${dirty_relevant_paths[@]}")" ]]; then
   git_sha="$git_sha-dirty"
 fi
 
-# One run at a time: every checkout and worktree shares the itsnearby compose project, its database and the synthetic
-# documents' id range, so a second run would swap the stack and delete the documents under the first (CS-46). The
-# lock lives outside any checkout, in this shell environment's temp folder, and holds its run's process id; a killed
-# run leaves it. Shells with separate temp folders on one Docker engine (Git Bash and WSL; a per-user TMPDIR) don't
-# see each other's lock.
-run_lock="${PERF_RUN_LOCK:-${TMPDIR:-/tmp}/itsnearby-perf-run.lock}"
-
-# Removes the lock only if this run took it and it still holds this run's process id: a refused run never touches
-# it, and one someone removed as stale and another run took stays (CS-44).
-is_run_lock_held=false
-release_run_lock() {
-  if [[ "$is_run_lock_held" == true && "$(cat "$run_lock/pid" 2>/dev/null)" == "$$" ]]; then rm -rf "$run_lock"; fi
-}
+# One run at a time (perf/lib/run-lock.sh): a second run, or a relevance run (perf/relevance/run.sh), would swap the
+# stack or change the documents under this one.
+source "$repo_root/perf/lib/run-lock.sh"
 
 control_worktree=""
 control_sha=""
@@ -247,18 +221,7 @@ clean_up() {
 # Set before the lock is taken, so an interrupt once its process id is written still gives it back.
 trap clean_up EXIT
 
-if ! mkdir "$run_lock" 2>/dev/null; then
-  echo "Another perf run (process $(cat "$run_lock/pid" 2>/dev/null || echo unknown)) holds $run_lock. If none is" \
-    "running, a killed run left it: remove it and run again." >&2
-  exit 2
-fi
-# release_run_lock removes only a lock holding this run's process id, so a failed write removes it here.
-if ! echo "$$" >"$run_lock/pid"; then
-  rm -rf "$run_lock"
-  echo "Could not write the process id into $run_lock." >&2
-  exit 2
-fi
-is_run_lock_held=true
+take_run_lock
 
 # --control: the parent's checkout lives in a worktree beside this one for the length of the run.
 if [[ -n "$control_ref" ]]; then

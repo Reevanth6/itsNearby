@@ -1,0 +1,125 @@
+-- The NFR-05 relevance seed (ST-034, DEC-022): the documents of perf/relevance/documents.json, written the way
+-- SearchDocumentWriter writes them (07 SD-2..6), so the corpus judges search over documents it knows. No module
+-- writes branch or offer documents yet (ST-051, ST-060), so they are written here directly. perf/relevance/run.sh
+-- puts the file's JSON array in the temporary table relevance_input (one row, column documents) before this runs,
+-- and removes the documents again when it exits.
+--
+-- Ids: the document at position n (from 1) is 00000000-0000-7000-9100-<n in hex>, apart from the perf harness's
+-- synthetic documents (9000, 9001); lib/relevance.mjs's relevanceDocumentIdOf gives the same id. A branch's own
+-- document id is its branch id, and an offer's branch is its branchKey's document. Each branch is its own business.
+--
+-- Defaults for what a document leaves out: managed, active, unverified, unrated, quality 0.5, confirmed 2 days
+-- ago, a service area 3 km around its point, an offer in stock at a fixed price when it has an amount (else on
+-- quote), no end date. Coverage is a circle, where a real provider's is built from locality boundaries (07 SQ-8).
+BEGIN;
+
+-- The relevance run measures only the seed: other documents (a killed perf run's synthetic ones, say) would change
+-- every ranking.
+DO $$
+DECLARE
+  other_count bigint;
+BEGIN
+  SELECT count(*) INTO other_count FROM search.search_documents
+  WHERE id NOT BETWEEN '00000000-0000-7000-9100-000000000000' AND '00000000-0000-7000-9100-ffffffffffff';
+  IF other_count > 0 THEN
+    RAISE EXCEPTION 'search.search_documents holds % documents besides the relevance seed; remove them first '
+      '(a killed perf run''s synthetic documents: run perf/run.sh once, or delete ids 00000000-0000-7000-9000-*)',
+      other_count;
+  END IF;
+END $$;
+
+CREATE TEMPORARY TABLE relevance_document ON COMMIT DROP AS
+SELECT document.position, document.body ->> 'key' AS key,
+  ('00000000-0000-7000-9100-' || lpad(to_hex(document.position), 12, '0'))::uuid AS id,
+  document.body
+FROM relevance_input, jsonb_array_elements(relevance_input.documents) WITH ORDINALITY AS document(body, position);
+
+DO $$
+DECLARE
+  unknown_slugs text;
+BEGIN
+  SELECT string_agg(DISTINCT slug.value, ', ') INTO unknown_slugs
+  FROM relevance_document, jsonb_array_elements_text(relevance_document.body -> 'categories') AS slug(value)
+  WHERE NOT EXISTS (
+    SELECT 1 FROM taxonomy.categories category WHERE category.slug = slug.value AND category.is_active);
+  IF unknown_slugs IS NOT NULL THEN
+    RAISE EXCEPTION 'documents.json names categories that are not active slugs: %', unknown_slugs;
+  END IF;
+END $$;
+
+WITH facts AS (
+  SELECT document.id, document.body ->> 'kind' AS doc_kind,
+    coalesce(branch.id, document.id) AS branch_id,
+    (SELECT array_agg(category.id ORDER BY category.slug)
+      FROM taxonomy.categories category
+      WHERE category.slug IN (SELECT jsonb_array_elements_text(document.body -> 'categories'))) AS category_ids,
+    document.body ->> 'locationType' AS location_type,
+    ST_SetSRID(ST_MakePoint((document.body ->> 'lon')::float8, (document.body ->> 'lat')::float8), 4326) AS point,
+    coalesce((document.body ->> 'coverageKm')::float8, 3) AS coverage_km,
+    document.body ->> 'title' AS title,
+    document.body ->> 'titleKn' AS title_kn,
+    document.body ->> 'titleTransliterated' AS title_transliterated,
+    document.body ->> 'brand' AS brand,
+    document.body ->> 'model' AS model,
+    document.body ->> 'description' AS description,
+    (document.body ->> 'priceAmount')::numeric(12, 2) AS price_amount,
+    document.body ->> 'priceType' AS price_type,
+    document.body ->> 'stockStatus' AS stock_status,
+    now() - interval '1 day' * coalesce((document.body ->> 'confirmedDaysAgo')::float8, 2) AS confirmed_at,
+    coalesce((document.body ->> 'isVerified')::boolean, false) AS is_verified_provider,
+    (document.body ->> 'rating')::numeric(3, 2) AS rating_avg,
+    coalesce((document.body ->> 'reviewCount')::int, 0) AS review_count,
+    coalesce(document.body ->> 'managementStatus', 'MANAGED') AS management_status,
+    coalesce((document.body ->> 'qualityScore')::real, 0.5) AS quality_score
+  FROM relevance_document document
+  LEFT JOIN relevance_document branch
+    ON document.body ->> 'kind' = 'OFFER' AND branch.key = document.body ->> 'branchKey'
+),
+placed AS (
+  SELECT facts.*,
+    CASE WHEN location_type <> 'SERVICE_AREA_ONLY' THEN point::geography END AS public_point,
+    CASE WHEN location_type <> 'STOREFRONT'
+      THEN ST_Multi(ST_Buffer(point::geography, coverage_km * 1000)::geometry)::geography
+    END AS coverage
+  FROM facts
+),
+-- As SearchDocumentWriter: the title text holds the title, its Kannada form and that form in Latin letters, the
+-- brand and the model; the category text the categories' names and aliases from Taxonomy's public view.
+searchable AS (
+  SELECT placed.*,
+    search.normalize_search_text(concat_ws(' ', title, title_kn, title_transliterated, brand, model)) AS title_text,
+    search.normalize_search_text(title_transliterated) AS translit_text,
+    coalesce(search.normalize_search_text((
+      SELECT string_agg(term.term, ' ' ORDER BY term.category_id, term.term)
+      FROM taxonomy.v_public_category_terms term
+      WHERE term.category_id = ANY(placed.category_ids))), '') AS category_text,
+    -- concat_ws, as the writer's: a document with no description gets empty detail text, not a NULL tsv.
+    search.normalize_search_text(concat_ws(' ', description)) AS detail_text
+  FROM placed
+)
+INSERT INTO search.search_documents (
+  id, doc_kind, branch_id, business_id, category_ids, region_code, location_type, public_point, coverage,
+  coverage_area_km2, geohash6, geohash7, title, title_kn, brand, model, tsv, trigram_text, search_text_translit,
+  price_type, price_amount, price_confirmed_at, stock_status, stock_confirmed_at, service_confirmed_at, valid_until,
+  is_verified_provider, rating_avg, review_count, management_status, operational_status, quality_score,
+  is_searchable, source_version)
+SELECT id, doc_kind, branch_id, branch_id, category_ids, 'BLR', location_type, public_point, coverage,
+  ST_Area(coverage) / 1e6, left(ST_GeoHash(point, 7), 6), ST_GeoHash(point, 7), title, title_kn, brand, model,
+  setweight(to_tsvector('public.itsnearby_simple', title_text), 'A')
+    || setweight(to_tsvector('public.itsnearby_simple', category_text), 'B')
+    || setweight(to_tsvector('public.itsnearby_simple', detail_text), 'C'),
+  title_text, translit_text,
+  CASE WHEN doc_kind = 'OFFER'
+    THEN coalesce(price_type, CASE WHEN price_amount IS NULL THEN 'QUOTE' ELSE 'FIXED' END) END,
+  CASE WHEN doc_kind = 'OFFER' THEN price_amount END,
+  CASE WHEN doc_kind = 'OFFER' THEN confirmed_at END,
+  CASE WHEN doc_kind = 'OFFER' THEN coalesce(stock_status, 'IN_STOCK') END,
+  CASE WHEN doc_kind = 'OFFER' THEN confirmed_at END,
+  CASE WHEN doc_kind = 'BRANCH' THEN confirmed_at END,
+  NULL,
+  is_verified_provider, rating_avg, review_count, management_status, 'ACTIVE', quality_score, true, 1
+FROM searchable;
+
+COMMIT;
+
+VACUUM (ANALYZE) search.search_documents;

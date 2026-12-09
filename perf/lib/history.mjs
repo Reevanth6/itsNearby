@@ -36,15 +36,18 @@ export async function writeRunRecord(historyDirectory, run) {
   return recordPath;
 }
 
-/** Inserts a row under the table header (newest first); creates TRENDS.md when missing. */
-export async function prependTrendsRow(trendsPath, row) {
+/**
+ * Inserts a row under the table header (newest first); creates the file with `header` (the perf
+ * TRENDS.md's by default) when missing.
+ */
+export async function prependTrendsRow(trendsPath, row, header = trendsHeader) {
   // Copy the header: splice below must never change the shared constant.
   const existingLines = existsSync(trendsPath)
     ? (await readFile(trendsPath, "utf8")).trimEnd().split("\n")
-    : [...trendsHeader];
+    : [...header];
   const separatorIndex = existingLines.findIndex((line) => line.startsWith("|---"));
   if (separatorIndex === -1)
-    throw new Error(`${trendsPath} has no table header; restore it from perf/lib/history.mjs`);
+    throw new Error(`${trendsPath} has no table header; restore it from git`);
   existingLines.splice(separatorIndex + 1, 0, row);
   await writeFile(trendsPath, `${existingLines.join("\n")}\n`);
 }

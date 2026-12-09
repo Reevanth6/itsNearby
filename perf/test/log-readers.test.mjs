@@ -120,7 +120,7 @@ describe("postgres_log_between (07 SR-3 plan pass)", () => {
     assert.equal(withoutStart.status, 3);
   });
 
-  it("fails when docker can't read the whole log, even with both markers in what it printed", async () => {
+  it("fails when docker stops partway, even with both markers printed", async () => {
     const result = await runReader(passLines, 'postgres_log_between 0 "1 start" "1 end"', 1);
 
     assert.equal(result.status, 1);
@@ -159,7 +159,7 @@ describe("count_api_log_lines_after (probe fallbacks and skipped work)", () => {
     assert.equal(result.status, 3);
   });
 
-  it("fails when docker can't read the whole log, even with the marker in what it printed", async () => {
+  it("fails when docker stops partway, even with the marker printed", async () => {
     const result = await runReader(
       apiLines,
       'count_api_log_lines_after "perf-run-mark run search 1"',

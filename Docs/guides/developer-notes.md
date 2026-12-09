@@ -512,6 +512,36 @@ A lower number means the API didn't apply the newest files; check that it found 
 
 Remove a story's section once its items are done.
 
+### ST-034 relevance corpus (in progress, 2026-12-09)
+
+- **Running it:** `bash perf/relevance/run.sh --note "..."` (from Git Bash on Windows) starts the perf stack, loads
+  the seed, runs the 217 queries and removes the seed (`perf/relevance/README.md`). Run it before and after every
+  change to ranking, query understanding, aliases or the search SQL, on clean commits, and commit its history file
+  separately, as for perf runs. It shares `perf/run.sh`'s lock. The nightly workflow (`.github/workflows/nightly.yml`)
+  runs only once it is on `main`: GitHub schedules workflows from the default branch. A killed relevance run leaves
+  the seed (ids `00000000-0000-7000-9100-*`) in `search.search_documents`: the next relevance run removes it, but a
+  perf run would count it in its dataset, so delete it first. Queries that find nothing land in
+  `search.zero_result_searches`, as the perf mix's do.
+- **The judgments are drafts** (`status: DRAFT`), made by the build with the distance rules in the README; launch item
+  A6 needs 500 judged by a person. Edit `corpus.jsonl` by hand from now on; every edit is a new corpus version, so
+  record a run on the new version before comparing.
+- **First run (corpus a552be4cb7b3, 2026-12-09): 89.4 % pass, nDCG@10 0.702**, under the 90 % target. By language:
+  en 91 %, kn 92.6 %, kn-Latn 84.9 %, mixed 88.4 %; electrical and hardware 78.8 %, home services 98.2 %; typo 50 %,
+  sparse 77.8 %. The 23 failing queries, by cause (for search-relevance; ST-031 and ST-033 own the behaviour):
+  - typos that match no title find nothing, because similarity covers titles only, not category names and aliases:
+    "refrigirator repair", "led blub", "grocry store", "bakary", "eletrishiyan", "simentu" (`plumbr` passes through
+    titles that contain "plumbing");
+  - Kannada typed in Latin letters other than a curated alias finds nothing: "friju ripeari", "tivi ripeari", "fyaan
+    angadi", "paint angadi", "neerina tank" (the ST-031 note on sound keys below);
+  - every keyword must match, so a word that matches nothing empties the answer: "laptop repair maadtare", "chicken
+    ಅಂಗಡಿ", "mobile screen ಬದಲಾವಣೆ", "Asian Paints ಬಣ್ಣ", "LED ಬಲ್ಬ್", "Exide ಬ್ಯಾಟರಿ";
+  - Kannada suffixes: "ವೈರ್" against "ವೈರ್‌ಗಳು", "ನೀರಿನ ಟ್ಯಾಂಕ್" against "ನೀರಿನ ಟ್ಯಾಂಕ್‌ಗಳು" (it finds only tank
+    cleaning), "ಹಣ್ಣಿನ ಅಂಗಡಿ" against "ಹಣ್ಣು";
+  - ranking: for "grocery store" and "ದಿನಸಿ ಅಂಗಡಿ" from Hesaraghatta, offers 20 km away rank above the village store
+    0.4 km away (EXACT_OFFER is the first tier even for a category query); "electrical shop" finds only shops whose
+    description says "electrical shop", since "electricals" in a name doesn't match "electrical" and "shop" is
+    required.
+
 ### ST-033 suggestions, search history, zero-result report (in progress, 2026-12-08)
 
 - `GET /v1/search/suggestions` (DEC-020: SRCH-01.2 over API-20.2) answers from one `SuggestionIndex` per taxonomy
