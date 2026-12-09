@@ -16,7 +16,8 @@ Already planned, whatever is chosen: ADR-14 (Proposed) adds read replicas at abo
 (stage 2), before OpenSearch (stage 4). 150 req/s is also 05 §8's peak test.
 
 Options for (1):
-- **A (recommended).** One more round on the Postgres search in ST-034, every step measured at DEC-024's rates:
+- **A (recommended).** One more round on the Postgres search in ST-034, every step measured at DEC-024's rates
+  (`bash perf/run.sh search --rates 10,20,30,40,50`):
   - one read instead of two: for a keyword query or a category browse, the probe and the candidates read the same
     matches up to 10 km, so read the candidates at once and count them. Estimated to save up to a quarter of the
     database time; changes 07 SR-2;
@@ -210,7 +211,8 @@ target rate, which the last steps missed); the gate allows 1 % fallbacks:
 
 - The limit is CPU in Postgres: about 30 req/s here, where a step passed or collapsed by chance. Disk reads are a few ms
   a search. At 10 req/s a search spends 17 ms planning and 61 ms executing in the database; at 30, with the cores
-  shared, 30 and 110 ms. The API adds about 20 ms of CPU.
+  shared, 30 and 110 ms. The container's idle work (its health check, the worker's polling) is another 6 ms a search
+  at 10 req/s and 2 at 30. The API adds about 20 ms of CPU.
 - Past the limit it collapses instead of levelling off: probes pass 200 ms and searches fall back, a search costs three
   times the CPU it does at 10 req/s, and in the baseline connections piled up to `max_connections`.
 - 1 GB of shared buffers (default 128 MB; the table and its indexes take 796 MB) helped at 10 req/s and didn't move the

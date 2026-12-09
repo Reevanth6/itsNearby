@@ -5,7 +5,7 @@
 import { maxVusOf, optionsFor } from "./lib/profiles.js";
 import { queryKinds, searchOnce } from "./lib/search-mix.js";
 import { signInSetupTimeout, signInUsers, tokenOfThisUser } from "./lib/session.js";
-import { summaryWriter } from "./lib/summary.js";
+import { summaryWriter, timedSetup } from "./lib/summary.js";
 
 const baseUrl = __ENV.BASE_URL || "http://api:8080";
 const gate = JSON.parse(open("../gate.json"));
@@ -17,9 +17,7 @@ export const options = {
 };
 
 // One user per virtual user: a shared one would queue every history write on one user's lock.
-export function setup() {
-  return { tokens: signInUsers(baseUrl, maxVusOf(profile)) };
-}
+export const setup = timedSetup(() => ({ tokens: signInUsers(baseUrl, maxVusOf(profile)) }));
 
 export default function (data) {
   searchOnce(baseUrl, tokenOfThisUser(data.tokens));

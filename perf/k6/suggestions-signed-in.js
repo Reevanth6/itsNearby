@@ -6,7 +6,7 @@
 import http from "k6/http";
 import { maxVusOf, optionsFor } from "./lib/profiles.js";
 import { bearer, signInSetupTimeout, signInUsers, tokenOfThisUser } from "./lib/session.js";
-import { summaryWriter } from "./lib/summary.js";
+import { summaryWriter, timedSetup } from "./lib/summary.js";
 import { recentSearches, suggestionKinds, suggestOnce } from "./lib/suggestion-mix.js";
 
 const baseUrl = __ENV.BASE_URL || "http://api:8080";
@@ -24,7 +24,7 @@ function expectStatus(response, step, status = 200) {
   return response;
 }
 
-export function setup() {
+export const setup = timedSetup(() => {
   const tokens = signInUsers(baseUrl, maxVusOf(profile));
   for (const token of tokens) {
     const signedIn = { headers: bearer(token) };
@@ -44,7 +44,7 @@ export function setup() {
     if (missing.length > 0) throw new Error(`History did not keep: ${missing.join(", ")}`);
   }
   return { tokens };
-}
+});
 
 export default function (data) {
   suggestOnce(baseUrl, tokenOfThisUser(data.tokens));

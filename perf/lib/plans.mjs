@@ -12,6 +12,14 @@ const sqlPreviewLength = 120;
 
 const statementIdLength = 12;
 
+/**
+ * Stands in for the text of a plan logged without one. Postgres evaluates our immutable SQL functions
+ * (search.reach_box, search.ring_cells) on constants while it plans a statement, outside any running
+ * one, so auto_explain logs their bodies as statements of their own; and a body written as RETURN ...
+ * is stored parsed, with no text to log.
+ */
+const functionBodySql = "(no SQL text: an SQL function's body, run while planning)";
+
 /** Whether a parsed entry holds what summarisePlans reads: the statement's text and plan tree. */
 function isReadablePlan(plan) {
   const tree = plan?.Plan;
@@ -130,7 +138,7 @@ export function summarisePlans({ entries, unreadableCount }) {
     if (!statements.has(id))
       statements.set(id, {
         statementId: id,
-        sql: sql.slice(0, sqlPreviewLength),
+        sql: sql === "" ? functionBodySql : sql.slice(0, sqlPreviewLength),
         ...newStatistics(),
         shapes: new Map(),
       });

@@ -1,16 +1,36 @@
-// Turns a k6 handleSummary() export into a run record (perf/history/<scenario>/<time>_<sha>.json).
+// Turns a k6 summary (perf/k6/lib/summary.js) into a run record
+// (perf/history/<scenario>/<time>_<sha>.json).
+// Also imported by k6 (profiles.js, summary.js), like gate.mjs: no node: imports.
 
-const durationMetric = "http_req_duration";
+/**
+ * k6's tag on the requests a profile sends, which those of setup() don't carry: a signed-in
+ * scenario's sign-ins and searches are no part of what it measures (ST-034). k6 names the scenario
+ * of a profile of virtual users `default`, and profiles.js gives every other profile's that name. A
+ * summary holds a tagged metric only when the script set a threshold on it, as profiles.js does.
+ */
+export const ownRequestsTag = "{scenario:default}";
+
 const queryKindSubmetricPattern = /^http_req_duration\{kind:([a-z_]+)\}$/;
 
-function roundToTenth(value) {
+export function roundToTenth(value) {
   return Math.round(value * 10) / 10;
 }
 
-function requireMetric(summary, metricName) {
-  const metric = summary.metrics?.[metricName];
-  if (!metric) throw new Error(`k6 summary has no "${metricName}" metric; did any request run?`);
+/** The values of a k6 metric over the profile's own requests. */
+function ownRequestsMetric(summary, metricName) {
+  const taggedName = `${metricName}${ownRequestsTag}`;
+  const metric = summary.metrics[taggedName];
+  if (!metric)
+    throw new Error(
+      `k6 summary has no "${taggedName}" metric; did the script set a threshold on it?`,
+    );
   return metric.values;
+}
+
+/** The profile's own requests a second, over the part of the run after setup(). */
+export function ownRequestsPerSecond(summary) {
+  const profileMs = summary.state.testRunDurationMs - summary.setupMs;
+  return ownRequestsMetric(summary, "http_reqs").count / (profileMs / 1000);
 }
 
 function latencyFrom(values) {
@@ -40,8 +60,8 @@ export function latencyByQueryKind(summary) {
 
 /**
  * How many iterations the run finished (k6 doesn't count those cut off at its end). None when
- * setup() stopped the run: the summary is then of the setup's requests (the sign-ins of a signed-in
- * scenario), which must never be recorded as the scenario's (ST-034).
+ * setup() stopped the run: k6 then gives the profile's own latency as 0, which must never be
+ * recorded (ST-034).
  */
 function finishedIterationCountOf(summary) {
   const finishedCount = summary.metrics.iterations?.values.count ?? 0;
@@ -61,25 +81,40 @@ function droppedIterationRateOf(summary) {
   return droppedCount / (droppedCount + finishedIterationCountOf(summary));
 }
 
+/** The milliseconds of CPU time a request took in each container, from its total over the run. */
+function cpuMsPerRequestOf(cpuUsec, requestCount) {
+  return Object.fromEntries(
+    Object.entries(cpuUsec).map(([container, usec]) => [
+      container,
+      roundToTenth(usec / 1000 / requestCount),
+    ]),
+  );
+}
+
 /**
- * @param summary k6 summary data (`handleSummary(data)` argument, saved as JSON)
+ * @param summary the k6 summary perf/k6/lib/summary.js wrote
  * @param metadata { scenario, profile, environment, searchEngine, gitSha, date, dataset,
- *   probeFallbacks?, skippedWork?, role?, session?, acceptedRegression? } probeFallbacks: search
- *   only, the requests that fell back after a slow probe; skippedWork: the requests whose
- *   best-effort work its timeout cut off (ST-033); role and session: a `perf/run.sh --control` run;
- *   acceptedRegression: the owner's decision accepting a slowdown (DEC-022)
+ *   probeFallbacks?, skippedWork?, cpuUsec?, role?, session?, acceptedRegression? } probeFallbacks:
+ *   search only, the requests that fell back after a slow probe; skippedWork: the requests whose
+ *   best-effort work its timeout cut off (ST-033); cpuUsec: the CPU time each container used over
+ *   the run, in microseconds (ST-034); role and session: a `perf/run.sh --control` or `--rates`
+ *   run; acceptedRegression: the owner's decision accepting a slowdown (DEC-022)
  */
 export function toRunRecord(summary, metadata) {
-  const durationValues = requireMetric(summary, durationMetric);
-  const requests = requireMetric(summary, "http_reqs");
+  const droppedIterationRate = droppedIterationRateOf(summary);
+  const requestCount = ownRequestsMetric(summary, "http_reqs").count;
   const probeFallbacks =
     metadata.probeFallbacks === undefined
       ? {}
-      : { probeFallbackRate: metadata.probeFallbacks / requests.count };
+      : { probeFallbackRate: metadata.probeFallbacks / requestCount };
   const skippedWork =
     metadata.skippedWork === undefined
       ? {}
-      : { skippedWorkRate: metadata.skippedWork / requests.count };
+      : { skippedWorkRate: metadata.skippedWork / requestCount };
+  const cpuTime =
+    metadata.cpuUsec === undefined
+      ? {}
+      : { cpuMsPerRequest: cpuMsPerRequestOf(metadata.cpuUsec, requestCount) };
   const optionalFields = Object.fromEntries(
     ["role", "session", "acceptedRegression"]
       .filter((field) => metadata[field] !== undefined)
@@ -93,12 +128,13 @@ export function toRunRecord(summary, metadata) {
     environment: metadata.environment,
     searchEngine: metadata.searchEngine,
     dataset: metadata.dataset,
-    latencyMs: latencyFrom(durationValues),
-    rps: roundToTenth(requests.rate),
-    errorRate: requireMetric(summary, "http_req_failed").rate,
-    droppedIterationRate: droppedIterationRateOf(summary),
+    latencyMs: latencyFrom(ownRequestsMetric(summary, "http_req_duration")),
+    rps: roundToTenth(ownRequestsPerSecond(summary)),
+    errorRate: ownRequestsMetric(summary, "http_req_failed").rate,
+    droppedIterationRate,
     ...probeFallbacks,
     ...skippedWork,
+    ...cpuTime,
     ...optionalFields,
     byQueryKind: latencyByQueryKind(summary),
   };

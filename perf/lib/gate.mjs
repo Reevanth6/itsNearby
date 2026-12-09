@@ -9,15 +9,16 @@
  *   date: string, gitSha: string, dataset: Dataset,
  *   latencyMs: { p50: number, p95: number, p99: number },
  *   rps: number, errorRate: number, droppedIterationRate?: number, probeFallbackRate?: number,
- *   skippedWorkRate?: number, role?: string, session?: string,
- *   acceptedRegression?: string }} RunRecord
+ *   skippedWorkRate?: number, cpuMsPerRequest?: Record<string, number>, role?: string,
+ *   session?: string, acceptedRegression?: string }} RunRecord
  *   droppedIterationRate: the share of the profile's iterations k6 dropped for want of virtual
  *   users (ST-034; records from before it was kept carry none).
  *   probeFallbackRate: search only (perf/run.sh), the share of requests that fell back to 10 km
  *   after a slow probe (07 SR-7). skippedWorkRate: the share of requests whose best-effort work
- *   failed or was cut off by its timeout (ST-033). role and session: a run of `perf/run.sh
- *   --control` (see {@link RunRole}). acceptedRegression: the owner's decision accepting a slowdown
- *   (DEC-022). */
+ *   failed or was cut off by its timeout (ST-033). cpuMsPerRequest: the CPU time a request took in
+ *   the `postgres` and `api` containers, not gated (ST-034). role and session: a run of
+ *   `perf/run.sh --control` or `--rates` (see {@link RunRole}). acceptedRegression: the owner's
+ *   decision accepting a slowdown (DEC-022). */
 
 /**
  * Shares of requests counted in the API log by perf/run.sh, each failing the gate above its limit:
@@ -58,11 +59,15 @@ export const Verdict = Object.freeze({
 });
 
 /**
- * Local runs drift about 30 % between days, so `perf/run.sh --control <sha>` runs the parent sha
- * before and after the change on one stack (DEC-022). Each run of the session carries its role and
- * the session id; the change is judged against the session's control runs, not the history.
+ * The part a run plays in a session; it carries the session's id too.
+ * - control, change: local runs drift about 30 % between days, so `perf/run.sh --control <sha>`
+ *   runs the parent sha before and after the change on one stack (DEC-022). The change is judged
+ *   against the session's control runs, not the history.
+ * - step: one rate of a `perf/run.sh --rates` session, which looks for the rate a scenario gives
+ *   out at (ST-034). Judged on the limits alone: near that rate p95 swings far more than the
+ *   relative limits (365 ms to 3.1 s in three steps at one rate, DEC-024).
  */
-export const RunRole = Object.freeze({ control: "control", change: "change" });
+export const RunRole = Object.freeze({ control: "control", change: "change", step: "step" });
 
 /** The failure for one of {@link loggedShares}, or null when the run is within its limit. */
 function loggedShareFailure(run, gate, share) {
@@ -246,14 +251,8 @@ export function evaluateRun(run, history, gate) {
   const failures = [...targetFailures, ...change.failures, ...measurement.failures];
   const warnings = [...change.warnings, ...measurement.warnings];
 
-  const isImprovement = changePercent !== null && changePercent < -gate.improvementPercent;
   const verdict =
-    run.role === RunRole.control
-      ? Verdict.control
-      : chooseVerdict(failures, warnings, {
-          isImprovement,
-          isAcceptedRegression: change.isAcceptedRegression,
-        });
+    run.role === RunRole.control ? Verdict.control : chooseVerdict(failures, warnings, change);
   return {
     verdict,
     p95TargetMs,
@@ -265,13 +264,21 @@ export function evaluateRun(run, history, gate) {
 }
 
 /**
- * The relative change's failure or warning against the baseline, and whether a failing regression
- * was accepted by the owner's decision (--accept-regression), which makes it a warning instead.
- * @returns {{ failures: string[], warnings: string[], isAcceptedRegression: boolean }}
+ * The relative change's failure or warning against the baseline, whether it is an improvement, and
+ * whether a failing regression was accepted by the owner's decision (--accept-regression), which
+ * makes it a warning instead. Nothing for a step, which is judged on the limits alone.
+ * @returns {{ failures: string[], warnings: string[], isImprovement: boolean,
+ *   isAcceptedRegression: boolean }}
  */
 function judgeChange(run, { baselineRunCount, changePercent }, gate) {
-  const noFinding = { failures: [], warnings: [], isAcceptedRegression: false };
-  if (changePercent === null) return noFinding;
+  const noFinding = {
+    failures: [],
+    warnings: [],
+    isImprovement: false,
+    isAcceptedRegression: false,
+  };
+  if (changePercent === null || run.role === RunRole.step) return noFinding;
+  if (changePercent < -gate.improvementPercent) return { ...noFinding, isImprovement: true };
   const runKind = run.role === RunRole.change ? "control run" : "run";
   const baselineName =
     baselineRunCount === 1 ? `1 ${runKind}` : `the median of ${baselineRunCount} ${runKind}s`;

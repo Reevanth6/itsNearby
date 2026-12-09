@@ -129,9 +129,7 @@ describe("main", () => {
   });
 
   it("logs the reasons, stores the fail verdict and exits 1 when the gate fails", async () => {
-    const slowSummary = k6Summary();
-    slowSummary.metrics.http_req_duration.values["p(95)"] = 450;
-    await writeFile(summaryPath, JSON.stringify(slowSummary));
+    await writeFile(summaryPath, JSON.stringify(k6Summary({ p95: 450 })));
     const logLines = [];
 
     const exitCode = await main(recordArguments(), (line) => logLines.push(line));
@@ -143,9 +141,7 @@ describe("main", () => {
   });
 
   it("does not let a failed run become the next run's baseline", async () => {
-    const slowSummary = k6Summary();
-    slowSummary.metrics.http_req_duration.values["p(95)"] = 450;
-    await writeFile(summaryPath, JSON.stringify(slowSummary));
+    await writeFile(summaryPath, JSON.stringify(k6Summary({ p95: 450 })));
     await main(recordArguments(), () => {});
     await writeFile(summaryPath, JSON.stringify(k6Summary()));
 
@@ -177,6 +173,15 @@ describe("main", () => {
     assert.equal(exitCode, 0);
     const record = await readRecord("2026-12-10T020000Z_abc1234.json");
     assert.equal(record.skippedWorkRate, 68 / 68899);
+  });
+
+  it("stores the CPU time a request took in each container (ST-034)", async () => {
+    const cpuUsec = JSON.stringify({ postgres: 68_899 * 90_000, api: 68_899 * 20_000 });
+
+    await main(recordArguments({ "cpu-usec": cpuUsec }), () => {});
+
+    const record = await readRecord("2026-12-10T020000Z_abc1234.json");
+    assert.deepEqual(record.cpuMsPerRequest, { postgres: 90, api: 20 });
   });
 
   it("refuses a count from the API log that is not a whole number", () => {
@@ -251,9 +256,7 @@ describe("main", () => {
   });
 
   it("records controls ungated, then judges the change against them (DEC-022)", async () => {
-    const slowSummary = k6Summary();
-    slowSummary.metrics.http_req_duration.values["p(95)"] = 8;
-    await writeFile(summaryPath, JSON.stringify(slowSummary));
+    await writeFile(summaryPath, JSON.stringify(k6Summary({ p95: 8 })));
     const session = { role: "control", session: "s1", "git-sha": "parent1" };
     const firstControlExit = await main(
       recordArguments({ ...session, date: "2026-12-10T01:00:00.000Z" }),
@@ -284,9 +287,7 @@ describe("main", () => {
 
   it("records an accepted slowdown as accepted and exits 0 (DEC-022)", async () => {
     await main(recordArguments(), () => {});
-    const slowerSummary = k6Summary();
-    slowerSummary.metrics.http_req_duration.values["p(95)"] = 8;
-    await writeFile(summaryPath, JSON.stringify(slowerSummary));
+    await writeFile(summaryPath, JSON.stringify(k6Summary({ p95: 8 })));
 
     const exitCode = await main(
       recordArguments({
@@ -330,6 +331,22 @@ describe("main", () => {
     ]);
   });
 
+  it("records a step of a --rates run with its session, ungated on the change (ST-034)", async () => {
+    const step = { profile: "steady-30", role: "step" };
+    await main(recordArguments({ ...step, session: "s1" }), () => {});
+    await writeFile(summaryPath, JSON.stringify(k6Summary({ p95: 250 })));
+
+    const exitCode = await main(
+      recordArguments({ ...step, session: "s2", date: "2026-12-11T02:00:00.000Z" }),
+      () => {},
+    );
+
+    assert.equal(exitCode, 0);
+    const record = await readRecord("2026-12-11T020000Z_abc1234.json");
+    assert.deepEqual([record.role, record.session, record.verdict], ["step", "s2", "ok"]);
+    assert.equal(record.baseline.medianP95Ms, 6.9);
+  });
+
   it("refuses a role without a session, a session without a role, or an unknown role", () => {
     const withRequired = (extraOptions) => toArguments({ ...requiredOptions(), ...extraOptions });
     assert.throws(
@@ -342,7 +359,7 @@ describe("main", () => {
     );
     assert.throws(
       () => parseRecordArguments(withRequired({ role: "baseline", session: "s1" })),
-      /--role must be control or change, not "baseline"/,
+      /--role must be control, change or step, not "baseline"/,
     );
   });
 

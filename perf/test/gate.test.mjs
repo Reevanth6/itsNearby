@@ -328,6 +328,28 @@ describe("evaluateRun", () => {
     assert.deepEqual(evaluation.reasons, ["p95 400 ms is over the 300 ms target"]);
   });
 
+  it("judges a step of a --rates run on the limits, not on the change (ST-034)", () => {
+    // Near the rate a scenario gives out at, p95 swings too far to judge (DEC-024: 365 ms to 3.1 s).
+    const step = (p95, overrides = {}) =>
+      runRecord({
+        role: RunRole.step,
+        session: "s1",
+        latencyMs: { p50: 4, p95, p99: 150 },
+        ...overrides,
+      });
+    const history = historyWithP95([100]);
+
+    const slowerStep = evaluateRun(step(200), history, gate);
+
+    assert.equal(slowerStep.verdict, Verdict.ok);
+    assert.deepEqual(slowerStep.reasons, []);
+    assert.equal(slowerStep.changePercent, 100);
+    assert.equal(evaluateRun(step(50), history, gate).verdict, Verdict.ok);
+    assert.equal(evaluateRun(step(301), history, gate).verdict, Verdict.fail);
+    const shortOfItsRate = step(100, { droppedIterationRate: 0.5 });
+    assert.equal(evaluateRun(shortOfItsRate, history, gate).verdict, Verdict.fail);
+  });
+
   it("accepts a relative regression the owner's decision names, and says so", () => {
     const run = runRecord({
       acceptedRegression: "DEC-099: the new filter costs 12 %",

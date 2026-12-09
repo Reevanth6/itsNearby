@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { latencyByQueryKind, recordFileName, toRunRecord } from "../lib/run-record.mjs";
-import { k6Summary, runRecord } from "./fixtures.mjs";
+import { k6Summary, k6SummaryOfFailedSetup, runRecord } from "./fixtures.mjs";
 
 const metadata = {
   scenario: "localities",
@@ -15,7 +15,8 @@ const metadata = {
 };
 
 describe("toRunRecord", () => {
-  it("copies the metadata and rounds latency, throughput and per-kind p95 to 0.1 ms", () => {
+  it("records the profile's own requests, never those of setup(), rounded to a tenth (ST-034)", () => {
+    // The fixture's setup() took 10 of the run's 70 s, with slower requests, some of them refused.
     assert.deepEqual(toRunRecord(k6Summary(), metadata), {
       ...metadata,
       latencyMs: { p50: 3.6, p95: 6.9, p99: 9.8 },
@@ -34,14 +35,13 @@ describe("toRunRecord", () => {
     assert.equal(toRunRecord(summary, metadata).droppedIterationRate, 0.3);
   });
 
-  it("refuses a run that finished no iteration, so sign-ins are never recorded as searches (ST-034)", () => {
-    // The first signed-in baselines stopped at a 429 in setup(): k6 still wrote a summary, of the
-    // sign-in requests and without the iterations metric, recorded as p95 19.3 ms.
-    const stoppedInSetup = k6Summary();
-    delete stoppedInSetup.metrics.iterations;
+  it("refuses a run that finished no iteration, so a failed setup() is never a fast run (ST-034)", () => {
+    // The first signed-in baselines stopped at a 429 in setup(): k6 still wrote a summary, without
+    // the iterations metric and with the profile's own p95 as 0.
+    const stoppedInSetup = k6SummaryOfFailedSetup();
     // A threshold on iterations would make k6 report the metric even then, as 0.
-    const countedNone = k6Summary();
-    countedNone.metrics.iterations.values.count = 0;
+    const countedNone = k6SummaryOfFailedSetup();
+    countedNone.metrics.iterations = { type: "counter", values: { rate: 0, count: 0 } };
     for (const summary of [stoppedInSetup, countedNone])
       assert.throws(() => toRunRecord(summary, metadata), /finished no iteration.*setup/);
   });
@@ -57,6 +57,14 @@ describe("toRunRecord", () => {
     assert.equal(record.skippedWorkRate, 689 / 68899);
     assert.equal("skippedWork" in record, false);
     assert.equal("skippedWorkRate" in toRunRecord(k6Summary(), metadata), false);
+  });
+
+  it("records the CPU time a request took in each container when given (ST-034)", () => {
+    const cpuUsec = { postgres: 68_899 * 89_960, api: 68_899 * 20_000 };
+    const record = toRunRecord(k6Summary(), { ...metadata, cpuUsec });
+    assert.deepEqual(record.cpuMsPerRequest, { postgres: 90, api: 20 });
+    assert.equal("cpuUsec" in record, false);
+    assert.equal("cpuMsPerRequest" in toRunRecord(k6Summary(), metadata), false);
   });
 
   it("adds the role, session and accepted regression only when given (DEC-022)", () => {
@@ -76,17 +84,13 @@ describe("toRunRecord", () => {
     );
   });
 
-  it("explains a summary with no requests", () => {
-    assert.throws(
-      () => toRunRecord({}, metadata),
-      /no "http_req_duration" metric; did any request run\?/,
-    );
-  });
-
-  it("names the missing metric", () => {
+  it("names a missing metric, such as one the script set no threshold on", () => {
     const summary = k6Summary();
-    delete summary.metrics.http_req_failed;
-    assert.throws(() => toRunRecord(summary, metadata), /no "http_req_failed" metric/);
+    delete summary.metrics["http_req_failed{scenario:default}"];
+    assert.throws(
+      () => toRunRecord(summary, metadata),
+      /no "http_req_failed\{scenario:default\}" metric; did the script set a threshold on it\?/,
+    );
   });
 });
 

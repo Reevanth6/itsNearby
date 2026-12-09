@@ -583,29 +583,39 @@ Remove a story's section once its items are done.
   trade, add `--accept-drop "DEC-nnn: ..."` as perf's `--accept-regression` works (an APPROVED decision, verdict
   `accepted`, the reference restarting at that run).
 - **First 5-lakh baseline (dd818a3, 2026-12-09): search fails NFR-01; suggestions pass (p95 2.6 ms).** At 50 req/s
-  search p95 was 30.9 s, 28.7 % errors, 86.8 % probe fallbacks; only 13.8 req/s went out (k6 ran out of its 100
-  VUs). The cost is in the query design, before any queueing (plan pass, one request at a time): a query of only a
-  place reads every document near it and sorts them (55,962 blocks, 2.2 s; 132 ms on 40,000), keyword candidates
-  take 190-330 ms (a BitmapOr over the text indexes with distance only as a filter, so a broad word reads matches
-  city-wide; no BitmapAnd with the location index, which answers 07 SR-3's open gate question), and no ring probe
-  finished within 200 ms. Under load the API's pool then exceeded Postgres's default `max_connections` (100):
-  "53300: sorry, too many clients already", and statements ran into Npgsql's default 30 s command timeout. The
-  search p95 > 400 ms trigger fired (both notes in section 4 on the probe). **Decided (DEC-023):** tune the search
-  SQL first, in a second ST-034 PR (the architect's scaling table: a nearest-first read for a place, a
-  location-bounded keyword candidate); the OpenSearch shadow (ADR-05) only if tuned search still misses NFR-01 on 5
-  lakh. The harness merged first (PR #32); the gate stays as it is, so the weekly baseline fails until search passes.
-  **Tuned (DEC-024, second ST-034 PR):** location cells and nearest-first place reads; one request at a time
-  "whitefield" takes a 15 ms probe and 61 ms of candidates (was 2.2 s), and the slowest statement without a filter
-  88-192 ms in the baselines' three plan passes; relevance unchanged. **The 5-lakh baseline still fails** (458dae1: p95
-  9.3 s at 22.3 of 50 req/s): a search costs about 90 ms of Postgres CPU, more as the cores fill, so a 4-core laptop
-  runs out at about 30 req/s and then collapses into probe fallbacks (DEC-024, "Under load"). A plan's duration leaves
-  planning out (17 ms a search): for the cost of a search, run Postgres with `pg_stat_statements` and `track_planning`,
-  and compare the container's `cpu.stat` at steady rates below the limit. A place query with a filter almost nothing
-  passes took up to 9 s, until its reads ended at the radius, the filters and kinds got indexes (migration 0026) and the
-  probe looked through a capped number of documents: now its probe takes 2-45 ms, 92 ms in the slowest plan pass
-  (DEC-024 item 6 has each filter). Still open: a short config-driven timeout on search statements (07 SR-7 spirit) and
-  the API pool against `max_connections` (DEC-025, PROPOSED; devops). Since then a record keeps the share of iterations
-  k6 dropped, and the gate fails a run over 1 %: that run sent less than its rate.
+  search p95 was 30.9 s, 28.7 % errors, 86.8 % probe fallbacks; only 13.8 req/s went out (k6 ran out of its 100 VUs).
+  The cost is in the query design, before any queueing (plan pass, one request at a time): a query of only a place reads
+  every document near it and sorts them (55,962 blocks, 2.2 s; 132 ms on 40,000), keyword candidates take 190-330 ms (a
+  BitmapOr over the text indexes with distance only as a filter, so a broad word reads matches city-wide; no BitmapAnd
+  with the location index, which answers 07 SR-3's open gate question), and no ring probe finished within 200 ms. Under
+  load the API's pool then exceeded Postgres's default `max_connections` (100): "53300: sorry, too many clients
+  already", and statements ran into Npgsql's default 30 s command timeout. The search p95 > 400 ms trigger fired (both
+  notes in section 4 on the probe). **Decided (DEC-023):** tune the search SQL first, in a second ST-034 PR (the
+  architect's scaling table: a nearest-first read for a place, a location-bounded keyword candidate); the OpenSearch
+  shadow (ADR-05) only if tuned search still misses NFR-01 on 5 lakh. The harness merged first (PR #32); the gate stays
+  as it is, so the weekly baseline fails until search passes. **Tuned (DEC-024, second ST-034 PR):** location cells and
+  nearest-first place reads; one request at a time "whitefield" takes a 15 ms probe and 61 ms of candidates (was 2.2 s),
+  and the slowest statement without a filter 88-192 ms in the baselines' three plan passes; relevance unchanged. **The
+  5-lakh baseline still fails** (458dae1: p95 9.3 s at 22.3 of 50 req/s): a search costs about 90 ms of Postgres CPU,
+  more as the cores fill, so a 4-core laptop runs out at about 30 req/s and then collapses into probe fallbacks
+  (DEC-024, "Under load"). A plan's duration leaves planning out (17 ms a search): for the cost of a search, compare its
+  CPU time in `perf/run.sh search --rates` (below), and run Postgres with `pg_stat_statements` and `track_planning` to
+  see which statement it goes to. A place query with a filter almost nothing passes took up to 9 s, until its reads
+  ended at the radius, the filters and kinds got indexes (migration 0026) and the probe looked through a capped number
+  of documents: now its probe takes 2-45 ms, 92 ms in the slowest plan pass (DEC-024 item 6 has each filter). Still
+  open: a short config-driven timeout on search statements (07 SR-7 spirit) and the API pool against `max_connections`
+  (DEC-025, PROPOSED; devops). Since then a record keeps the share of iterations k6 dropped, and the gate fails a run
+  over 1 %: that run sent less than its rate.
+- **How much load a scenario holds (2026-12-10):** `bash perf/run.sh search --rates 10,20,30,40,50` holds each rate for
+  45 s over 5 lakh documents, records each and prints what it cost with the highest rate held (`perf/README.md`). Run it
+  on the commit before a tuning step and on the step, the same day, and compare the CPU time per search at the rates
+  both hold: it moved about 2-4 % between steps at 10 and 20 req/s, while near the limit a step passes or collapses by
+  chance (DEC-024). A failed step doesn't fail the run.
+- **A k6 script with a `setup()`** must wrap it in `timedSetup` (`perf/k6/lib/summary.js`, which refuses one that
+  doesn't say how long it took), and a new profile's k6 scenario must be named `default`: records take their latency,
+  rate, errors and shares from the requests k6 tags with that name, so a setup's sign-ins and searches stay out
+  (2026-12-10). Signed-in records from before (62d4963 and older) have them in. It shows in the baseline of
+  `suggestions-signed-in`: p95 8.9 ms where each kind has 8.1-8.6, and p99 51.5 ms where each has about 10.
 - **The nightly corpus and the weekly perf baseline** (`.github/workflows/nightly.yml`, `weekly-perf.yml`, Sunday 03:37
   in Bengaluru) run only once they are on `main`: GitHub schedules workflows from the default branch; start one by hand
   with "Run workflow" (`workflow_dispatch`). Each job writes its run's TRENDS rows to the job summary. **Devops:** run

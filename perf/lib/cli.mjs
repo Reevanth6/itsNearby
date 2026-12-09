@@ -10,7 +10,8 @@ import { toRunRecord } from "./run-record.mjs";
 export const usage = `Usage: node perf/record.mjs --summary <k6 summary.json> --scenario <name>
   --profile <name> --environment <name> --git-sha <sha> --dataset '<json>'
   [--search-engine postgres] [--note <text>] [--date <ISO>] [--probe-fallbacks <count>]
-  [--skipped-work <count>] [--role control|change --session <id>]
+  [--skipped-work <count>] [--cpu-usec '{"postgres":<microseconds>,"api":<microseconds>}']
+  [--role control|change|step --session <id>]
   [--accept-regression '<DEC-nnn: reason>'] [--decision-log Docs/decision-log.md]
   [--plans-log <auto_explain log>]
   [--history-dir perf/history] [--gate perf/gate.json]`;
@@ -42,6 +43,7 @@ export function parseRecordArguments(argv) {
       gate: { type: "string", default: path.join("perf", "gate.json") },
       "probe-fallbacks": { type: "string" },
       "skipped-work": { type: "string" },
+      "cpu-usec": { type: "string" },
       role: { type: "string" },
       session: { type: "string" },
       "accept-regression": { type: "string" },
@@ -63,17 +65,18 @@ export function parseRecordArguments(argv) {
     );
   requireValidSession(values);
   requireOwnerDecision(values["accept-regression"]);
-  // A --control session judges its change against the controls, so there is no history baseline to
-  // move; an accepted change run would also start the plain runs' series from a session's run.
+  // A --control session judges its change against the controls, and a --rates step isn't judged on
+  // the change, so neither has a baseline to move; an accepted change run would also start the plain
+  // runs' series from a session's run.
   if (values.role !== undefined && values["accept-regression"] !== undefined)
     throw new Error(`--accept-regression doesn't go with --role\n${usage}`);
   return values;
 }
 
-/** A control-session run names its role and session together (perf/run.sh --control). */
+/** A session's run names its role and session together (perf/run.sh --control or --rates). */
 function requireValidSession({ role, session }) {
   if (role !== undefined && !Object.values(RunRole).includes(role))
-    throw new Error(`--role must be control or change, not "${role}"\n${usage}`);
+    throw new Error(`--role must be control, change or step, not "${role}"\n${usage}`);
   if ((role === undefined) !== (session === undefined))
     throw new Error(`--role and --session go together\n${usage}`);
 }
@@ -120,6 +123,10 @@ function countOf(option) {
   return option === undefined ? undefined : Number(option);
 }
 
+function jsonOf(option) {
+  return option === undefined ? undefined : JSON.parse(option);
+}
+
 async function readJson(filePath) {
   return JSON.parse(await readFile(filePath, "utf8"));
 }
@@ -161,6 +168,7 @@ export async function main(argv, log = console.log) {
     dataset: JSON.parse(options.dataset),
     probeFallbacks: countOf(options["probe-fallbacks"]),
     skippedWork: countOf(options["skipped-work"]),
+    cpuUsec: jsonOf(options["cpu-usec"]),
     role: options.role,
     session: options.session,
     acceptedRegression: options["accept-regression"],

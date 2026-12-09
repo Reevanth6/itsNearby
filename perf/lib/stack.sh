@@ -49,6 +49,13 @@ count_search_documents() {
   psql_in_stack -tA -c "SELECT count(*) FROM search.search_documents WHERE $(id_prefix_condition "$1")"
 }
 
+# Prints the CPU time the container of the service $1 has used since it started, in microseconds (cgroup v2); fails
+# when it can't be read. The path stays inside sh -c, or Git Bash would make it a Windows one.
+container_cpu_usec() {
+  "${compose[@]}" exec -T "$1" sh -c 'cat /sys/fs/cgroup/cpu.stat' |
+    awk '$1 == "usage_usec" { print $2; is_found = 1 } END { exit !is_found }'
+}
+
 # Writes the line $1 into the API container's log (its main process's standard output), as a marker the log readers
 # (perf/lib/log-readers.sh) count after. Needs sh in the API image (aspnet:10.0 has it; a chiseled image would not),
 # and exec must run as the main process's user to open its output (both run as USER $APP_UID, backend/Dockerfile).
