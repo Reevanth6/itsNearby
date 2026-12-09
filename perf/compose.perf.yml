@@ -23,8 +23,12 @@ services:
   # SYSTEM after the measured run, so measured runs pay nothing for it. Its settings stay off this
   # command line: a -c option outranks ALTER SYSTEM, so the plan pass could never switch it on.
   # Each pass adds a few MB of plans to the Postgres log, so it rotates instead of growing run
-  # after run.
+  # after run. Docker gives a container 64 MB of /dev/shm, where Postgres puts the shared memory of
+  # parallel work; a parallel VACUUM sizes its share from maintenance_work_mem (64 MB), so on 5 lakh
+  # documents the load's VACUUM (ANALYZE) and the clean-up's VACUUM failed with "could not resize
+  # shared memory segment" (ST-034). A managed Postgres has no such cap, so the perf stack lifts it.
   postgres:
     command: ["postgres", "-c", "session_preload_libraries=auto_explain"]
+    shm_size: "512mb"
     logging:
       options: { max-size: "20m", max-file: "5" }
