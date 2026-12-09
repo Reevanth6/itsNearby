@@ -6,7 +6,7 @@ This is the single place to see **what is done and what is pending**. Stories ar
 - **Bugs:** tracked in [bugs.md](bugs.md). A story with an open S1/S2 bug cannot be `DONE`.
 - **Launch:** gated separately by [../launch-readiness.md](../launch-readiness.md).
 
-Last updated: 2026-12-07
+Last updated: 2026-12-09
 
 ## Progress summary
 

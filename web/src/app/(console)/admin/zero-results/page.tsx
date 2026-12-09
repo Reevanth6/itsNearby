@@ -46,17 +46,17 @@ const FILTERED_CHOICES: ReadonlyArray<readonly [FilteredChoice, string]> = [
 ];
 
 /** Which searches a report lists: its caption, and the sentence shown when it has no rows. */
-type ListedSearches = { caption: string; emptyReport: string };
+type ListedSearches = { caption: string; emptyReportText: string };
 
 const LISTED: Readonly<Record<FilteredChoice, ListedSearches>> = {
-  all: { caption: "Most searched first", emptyReport: "No search came up empty" },
+  all: { caption: "Most searched first", emptyReportText: "No search came up empty" },
   with: {
     caption: "Searches with filters, most searched first",
-    emptyReport: "No search with filters came up empty",
+    emptyReportText: "No search with filters came up empty",
   },
   without: {
     caption: "Searches without filters, most searched first",
-    emptyReport: "No search without filters came up empty",
+    emptyReportText: "No search without filters came up empty",
   },
 };
 
@@ -180,7 +180,7 @@ function ReportTable({ report, listed }: ReportTableProps) {
   if (report.items.length === 0)
     return (
       <p>
-        {listed.emptyReport} from {days}.
+        {listed.emptyReportText} from {days}.
       </p>
     );
   return (

@@ -574,7 +574,9 @@ Remove a story's section once its items are done.
   transaction and `ADD CONSTRAINT` holds a lock that blocks reads and writes until commit: file N adds the wider
   CHECK `NOT VALID`; file N+1 runs `VALIDATE CONSTRAINT` on it (a weaker lock that lets reads and writes go on), then
   drops the old CHECK. Both start with a short `SET LOCAL lock_timeout`, so a long report query can't queue every
-  count behind the `ALTER`, and both deploy before the code that writes the new name (architect, ST-033). Rows are
+  count behind the `ALTER`, and both deploy before the code that writes the new name (architect, ST-033). If the
+  lock timeout fires, that file's transaction rolls back and `platform.schema_migrations` doesn't record it, so
+  running the deploy again is safe: a timed-out file isn't a broken migration. Rows are
   finer now (query, locality, filters, day), so a rare row is likelier to be one person's search; the security
   re-check stays LOW (DEC-020 item 7) and the owner is asked to re-confirm "no k-anonymity floor" (backlog, ST-033
   row). The locality is the query's place, else the chosen
