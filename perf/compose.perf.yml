@@ -1,14 +1,14 @@
 # Perf override for infra/docker-compose.yml: all load comes from one k6 container (one IP), so the
 # guest per-IP limit (03 §4.3, 60/min) would turn the run into 429s. The limiter stays on, so its
 # overhead is still measured. The signed-in scenarios sign a user in per virtual user for each
-# warm-up and run (perf/k6/lib/session.js): more OTP sends per IP than an hour allows and, from
-# baseline's 100 users, more verifications than a minute does, and later runs reuse phones from
-# earlier ones, so the per-phone limits are raised too. Its tokens are not
-# refreshed during a run, so they last 30 minutes here: setup (at most 5) plus the longest profile
-# (baseline, 12) with room to spare. Npgsql logs every SQL command at Information (BUG-005, open):
-# about 15 lines per signed-in keystroke, which makes the log driver rotate away the lines run.sh
-# counts, and measures logging BUG-005 would turn off in production too, so it logs at Warning here:
-# drop that line when BUG-005 is fixed. Never used outside perf runs.
+# warm-up and run (perf/k6/lib/session.js): more OTP sends per IP than an hour allows and, with
+# baseline's 100 users, more verifications than a minute allows. Later runs reuse phones from
+# earlier ones, so the per-phone limits are raised too. Tokens are not refreshed during a run, so
+# they last 30 minutes here: setup (at most 5) plus the longest profile (baseline, 12) with room to
+# spare. Npgsql logs every SQL command at Information (BUG-005, open): about 15 lines per signed-in
+# keystroke, which makes the log driver rotate away the lines run.sh counts, and measures logging
+# BUG-005 would turn off in production too, so it logs at Warning here: drop that line when BUG-005
+# is fixed. Never used outside perf runs.
 services:
   api:
     environment:

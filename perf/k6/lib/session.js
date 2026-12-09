@@ -3,11 +3,13 @@
 // three consents the gate needs (DEC-006) at the versions the API asks for. Phones are in the test range
 // +9199999xxxxx (as AuthTestHost.NewPhone), so a stack with a real SMS sender never texts a real number, and each
 // user gets their own. Later runs reuse phones from earlier ones (the perf database is kept), so
-// perf/compose.perf.yml raises the per-phone OTP limits as well as the per-IP one. These requests count in the run's
-// metrics: next to the thousands a profile sends, they don't move p95. Tokens are not refreshed: perf/compose.perf.yml
-// makes an access token last 30 minutes, which covers setup (at most signInSetupTimeout, 5 min) and the longest
-// profile (baseline, 12 min). A token that expired mid-run would not fail anything: search and suggestions answer it
-// as a guest, so the run would quietly measure cheaper guest requests. signIn therefore refuses a token with less than
+// perf/compose.perf.yml raises the per-phone OTP limits as well as the per-IP ones (sends and verifications). These
+// requests count in the run's metrics and move them a little: they are 1,200 of the 34,499 requests of
+// suggestions-signed-in's first baseline, whose p95 was 8.9 ms (8.1-8.6 for each kind of suggestion) and whose p99 of
+// 51.5 ms was theirs (about 10 for each kind; ST-034). Tokens are not refreshed: perf/compose.perf.yml makes an access
+// token last 30 minutes, which covers setup (at most signInSetupTimeout, 5 min) and the longest profile (baseline,
+// 12 min). A token that expired mid-run would not fail anything: search and suggestions answer it as a guest, so the
+// run would quietly measure cheaper guest requests. signIn therefore refuses a token with less than
 // MIN_TOKEN_MINUTES_LEFT to go, which also catches an override that doesn't bind.
 import http from "k6/http";
 import { toReadableTimestamp } from "../../lib/api-timestamp.mjs";

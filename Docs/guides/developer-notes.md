@@ -593,19 +593,19 @@ Remove a story's section once its items are done.
   search p95 > 400 ms trigger fired (both notes in section 4 on the probe). **Decided (DEC-023):** tune the search
   SQL first, in a second ST-034 PR (the architect's scaling table: a nearest-first read for a place, a
   location-bounded keyword candidate); the OpenSearch shadow (ADR-05) only if tuned search still misses NFR-01 on 5
-  lakh. The harness merged first, so the weekly baseline fails until the tuning lands (the gate stays as it is).
+  lakh. The harness merged first (PR #32); the gate stays as it is, so the weekly baseline fails until search passes.
   **Tuned (DEC-024, second ST-034 PR):** location cells and nearest-first place reads; one request at a time
   "whitefield" takes a 15 ms probe and 61 ms of candidates (was 2.2 s), and the slowest statement without a filter
   89 ms; relevance unchanged. **The 5-lakh baseline still fails** (458dae1: p95 9.3 s at 22.3 of 50 req/s): a search
   costs about 90 ms of Postgres CPU, more as the cores fill, so a 4-core laptop runs out at about 30 req/s and then
   collapses into probe fallbacks (DEC-024, "Under load"). A plan's duration leaves planning out (17 ms a search):
   for the cost of a search, run Postgres with `pg_stat_statements` and `track_planning`, and compare the container's
-  `cpu.stat` at steady rates below the limit. A place query with a filter almost nothing passes took up to 9 s, until its reads ended at the radius,
-  the filters and kinds got indexes (migration 0026) and the probe looked through a capped number of documents: now
-  its probe takes 2-45 ms (DEC-024 item 6 has each filter). Still open: a short config-driven timeout on search
-  statements (07 SR-7 spirit) and the API pool against `max_connections` (devops, with the production-like config).
-  Since then a record keeps the share of iterations k6 dropped, and the gate fails a run over 1 %: that run sent less
-  than its rate.
+  `cpu.stat` at steady rates below the limit. A place query with a filter almost nothing passes took up to 9 s, until
+  its reads ended at the radius, the filters and kinds got indexes (migration 0026) and the probe looked through a
+  capped number of documents: now its probe takes 2-45 ms (DEC-024 item 6 has each filter). Still open: a short
+  config-driven timeout on search statements (07 SR-7 spirit) and the API pool against `max_connections` (DEC-025,
+  PROPOSED; devops). Since then a record keeps the share of iterations k6 dropped, and the gate fails a run over 1 %:
+  that run sent less than its rate.
 - **The nightly corpus and the weekly perf baseline** (`.github/workflows/nightly.yml`, `weekly-perf.yml`, Sunday 03:37
   in Bengaluru) run only once they are on `main`: GitHub schedules workflows from the default branch; start one by hand
   with "Run workflow" (`workflow_dispatch`). Each job writes its run's TRENDS rows to the job summary. **Devops:** run
@@ -781,17 +781,16 @@ Remove a story's section once its items are done.
   100 users sends and verifies 100 codes from one IP, so `compose.perf.yml` raises the OTP limits (sends per phone and
   IP, verifications per IP) and the k6 `setupTimeout` is 5 minutes (`signInSetupTimeout`). The first signed-in
   baselines (458dae1) stopped at the verification limit and were recorded with the sign-ins' p95; `record.mjs` now
-  refuses a run in which no iteration finished. Tokens are not refreshed during a run, so `compose.perf.yml` makes them last
-  30 minutes (`Identity__Sessions__AccessTokenMinutes`): setup (5 min at most) plus the longest profile (baseline,
+  refuses a run in which no iteration finished. Tokens are not refreshed during a run, so `compose.perf.yml` makes them
+  last 30 minutes (`Identity__Sessions__AccessTokenMinutes`): setup (5 min at most) plus the longest profile (baseline,
   12 min). An expired token would not fail anything: search and suggestions answer it as a guest, so the run would
-  quietly measure guest requests. `signIn` in `k6/lib/session.js` therefore refuses a token with under 25 minutes
-  left, which also catches an override that doesn't bind (a longer profile must raise both). API timestamps carry 0
-  to 7 decimal places of a second (trailing zeros dropped), and JavaScript's `Date.parse` is only guaranteed to read
-  exactly 3, so `perf/lib/api-timestamp.mjs` (unit tested) pads or cuts the fraction to 3 first.
-  `web/src/lib/auth.ts` parses `accessExpiresAt` as it comes: browsers read longer fractions, but that is outside
-  the spec.
-  `suggestions-signed-in` clears each user's history first and checks the seeded recents were kept, so it measures
-  suggestions with recents, not without.
+  quietly measure guest requests. `signIn` in `k6/lib/session.js` therefore refuses a token with under 25 minutes left,
+  which also catches an override that doesn't bind (a longer profile must raise both). API timestamps carry 0 to 7
+  decimal places of a second (trailing zeros dropped), and JavaScript's `Date.parse` is only guaranteed to read exactly
+  3, so `perf/lib/api-timestamp.mjs` (unit tested) pads or cuts the fraction to 3 first. `web/src/lib/auth.ts` parses
+  `accessExpiresAt` as it comes: browsers read longer fractions, but that is outside the spec. `suggestions-signed-in`
+  clears each user's history first and checks the seeded recents were kept, so it measures suggestions with recents,
+  not without.
 - **Perf skipped-work gate:** answers made fast by skipping best-effort work would pass p95 while measuring less.
   `run.sh` counts the API log lines "…suggestions answer without…", "Could not keep a search" and "Could not count a
   search" (failures and timeouts alike: the work is skipped either way; each call site says so) during `search`,
@@ -892,12 +891,12 @@ Remove a story's section once its items are done.
   the origin from its cells; only when that isn't enough does it read everything the filters pass in the largest ring,
   unordered. The candidates follow the same split. On 5 lakh documents a statement without a filter takes up to 89 ms
   with no load; DEC-024 has the filters (item 6) and the cost under load. The 200 ms cover every ring of the probe and
-  the wait for a connection, so a small API pool turns queueing into fallbacks. The wider-ring pass still grows with the matches across the city: when search p95
-  passes 400 ms, that is the ADR-05 trigger for the OpenSearch shadow. The perf gate fails a `search` run above 1 %
-  fallbacks (`probeFallbackRateFail`; a `search` run without the count is refused), and `perf/run.sh` counts them from
-  the API log's "Search probe passed" (keep that text). EXPLAIN any new probe or candidate SQL on the perf data, for a
-  keyword query, a category browse and a query of only a place, with and without a selective filter. Follow-up: count
-  fallbacks as an OTel metric so production alerts on them (ST-084).
+  the wait for a connection, so a small API pool turns queueing into fallbacks. The wider-ring pass still grows with
+  the matches across the city: when search p95 passes 400 ms, that is the ADR-05 trigger for the OpenSearch shadow. The
+  perf gate fails a `search` run above 1 % fallbacks (`probeFallbackRateFail`; a `search` run without the count is
+  refused), and `perf/run.sh` counts them from the API log's "Search probe passed" (keep that text). EXPLAIN any new
+  probe or candidate SQL on the perf data, for a keyword query, a category browse and a query of only a place, with and
+  without a selective filter. Follow-up: count fallbacks as an OTel metric so production alerts on them (ST-084).
 - **Location cells (migration 0025, DEC-024).** `search_documents.location_cells` is a generated column: writers never
   set it, and an update that moves a point or coverage regenerates it. Cells are geohash5 (about 4.8 km square): 'p' +
   the storefront's cell, 'co' or 'cb' (offer or branch) + each cell the service area touches. Only migration 0025's

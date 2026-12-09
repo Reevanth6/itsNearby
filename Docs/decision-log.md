@@ -2,6 +2,51 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-025 Tuned search still misses NFR-01 on 5 lakh documents: what comes next   (2026-12-10)
+Status: PROPOSED (developer; the owner decides)
+Question: DEC-023 item 1 revisits the OpenSearch shadow if tuned search still misses NFR-01 on 5 lakh documents, and it
+does: p95 9.3 s at the baseline's 50 req/s. On a 4-core laptop that also runs the API and k6, p95 stays under 300 ms up
+to 20 req/s and search gives out at about 30, because Postgres runs out of CPU (DEC-024, "Under load"). (1) What comes
+next? (2) Each API process may open 100 connections (Npgsql's default), as many as Postgres accepts in all
+(`max_connections`), and ADR-14 starts with 2-3 API servers; past that, searches fail with 53300. Limit them?
+
+Already planned, whatever is chosen: ST-034 builds the page-one cache (07 SQ-6, DEC-019 item 2), and ADR-14 (Proposed)
+adds read replicas at about 150 searches/s or 20 lakh offers (stage 2), before OpenSearch (stage 4). 150 req/s is also
+05 §8's peak test.
+
+Options for (1):
+- **A (recommended).** One more round on the Postgres search in ST-034, every step measured at DEC-024's rates:
+  - one read instead of two: for a keyword query or a category browse, the probe and the candidates read the same
+    matches up to 10 km, so read the candidates at once and count them. Estimated to save up to a quarter of the
+    database time; changes 07 SR-2;
+  - less planning, 17 of the 78 ms a search spends in the database. How much can go isn't known: a prepared statement
+    can get a slow generic plan (139-336 ms for ST-030's reindex batch).
+
+  Then a baseline on production-like hardware with k6 on another machine (staging, ST-084), and a read replica before
+  the shadow.
+- **B.** The OpenSearch shadow now (ADR-05). A shadow still answers from Postgres, so it takes no load off until the
+  cutover. It is one more service to run (ADR-10: none at launch, $300-700 a month at growth), and nothing is measured
+  on our data yet.
+- **C.** A larger database and no more tuning. At about 90 ms of CPU a search, 50 req/s needs 4 to 5 free cores like
+  this laptop's and 150 req/s about 14, more once they are busy: paid every month, partly for reading the same matches
+  twice.
+
+Options for (2):
+- **A (recommended).** A limit on the API's pool. Its size is measured, and checked against the managed plan's
+  connections, the number of API servers, the worker and the readiness check (which uses the same pool). With it, a
+  short timeout on search statements, and the probe's 200 ms and the history write's 100 ms starting once each has its
+  connection. Both count the wait today: in DEC-024's steps a pool of 10 ended the errors, but almost every probe fell
+  back. Sizing the pool therefore measures the searches not kept in the history as well as the fallbacks.
+- **B.** The defaults.
+
+Decision: open. Until then `perf/gate.json` stays as it is (DEC-023 item 2), so the weekly baseline keeps failing after
+the second ST-034 PR merges.
+Rationale / citations: NFR-01, 05 §8, 07 SR-2, SR-7, SQ-6, ADR-05, ADR-10, ADR-14, DEC-019, DEC-023, DEC-024, the
+architect skill's scaling table (tune, then a read replica, then the shadow).
+Affects: ST-034; 07 SR-2 and SR-7 wording (ST-086) for (1) A and (2) A; the connection settings of staging and
+production (ST-084).
+Revisit when: the owner decides; after that, when search is measured on production-like hardware.
+
 ## DEC-024 Search SQL for 5 lakh documents: location cells, ring-by-ring probe, nearest-first place reads   (2026-12-09)
 Status: APPROVED (architect, under DEC-023 item 1: the owner chose this approach)
 Question: how should the search SQL read 5 lakh documents within NFR-01 (search p95 ≤ 500 ms, the probe within its
@@ -109,28 +154,38 @@ HOT (136 of 500 areas of 20 km radius stayed HOT, none of 30 km), as a large cov
 
 **Under load (2026-12-09, 458dae1): tuned search still misses NFR-01 on 5 lakh documents.** The baseline gave p95 9.3 s
 at 22.3 of its 50 req/s, with 1.5 % errors and 72.5 % probe fallbacks (before the tuning 30.9 s at 13.8 req/s, 28.7 %
-errors, on dataset version 2). Steady 45 s steps of the same mix, not recorded, show why. Everything shares a laptop
-with 4 cores (8 threads, 1.7 GHz):
+errors, on dataset version 2). Signed in (62d4963) it gave p95 7.5 s with 46 % of the searches never sent, and 12,925 of
+the 17,952 sent were not kept in their user's history, whose write has 100 ms (`Search:RecordTimeoutMs`). Suggestions
+pass for guests and signed in (p95 2.6 and 8.9 ms).
 
-| Rate | p95 | Postgres CPU a search | Postgres threads in use |
-|---|---|---|---|
-| 10 req/s | 237-246 ms | 89-91 ms | 0.9 |
-| 20 req/s | 285-297 ms | 108-112 ms | 2.2-2.3 |
-| 30 req/s | 365 ms, 472 ms and 3.1 s in three steps | 130-179 ms | 3.9-5.4 |
-| 40 req/s, 1 GB of shared buffers | 6.8 s (29 req/s went out) | 170 ms | 6.8 |
-| 50 req/s, 1 GB of shared buffers | 9.0 s (23 req/s went out) | 138 ms | 6.9 |
+Steady 45 s steps of the guests' mix, not recorded, show why. Everything shares a laptop with 4 cores (8 threads,
+1.7 GHz). CPU per search is the Postgres container's CPU time over the step, divided by the searches k6 sent (not by the
+target rate, which the last steps missed); the gate allows 1 % fallbacks:
 
-- The limit is CPU in Postgres, about 30 req/s here. Disk reads are a few ms a search. At 10 req/s a search costs 17 ms
-  of planning and 61 ms of execution; at 30, with the cores shared, 30 and 110 ms. The API adds about 20 ms.
-- Past the limit it collapses instead of levelling off: probes pass 200 ms, so searches fall back, and connections pile
-  up to `max_connections`.
-- 1 GB of shared buffers (default 128 MB; the table and its indexes take 796 MB) cut p95 at 10 req/s to 168 ms, but did
-  not move the limit.
-- An API pool of 10 connections (with 1 GB) ended the errors and held 33 req/s at the 50 req/s step, p95 3.8 s. Almost
-  every probe then fell back, as the 200 ms include waiting for a connection.
-- 05 §8 asks for 150 req/s at peak, three times the baseline's rate.
+| Rate | Shared buffers | p95 | Probe fallbacks | Postgres CPU per search | Postgres threads in use |
+|---|---|---|---|---|---|
+| 10 req/s | 128 MB | 237-246 ms | 0-0.2 % | 89-91 ms | 0.9 |
+| 20 req/s | 128 MB | 285-297 ms | 1.0-1.1 % | 108-112 ms | 2.2 |
+| 30 req/s, three steps | 128 MB | 365 ms, 472 ms, 3.1 s | 1.6 %, 3.8 %, 38 % | 130, 141, 181 ms | 3.9, 4.2, 5.4 |
+| 10 req/s | 1 GB | 168 ms | 0 % | 84 ms | 0.8 |
+| 30 req/s | 1 GB | 2.4 s | 29 % | 160 ms | 4.8 |
+| 40 req/s (29 sent) | 1 GB | 6.8 s | 59 % | 216 ms | 6.3 |
+| 50 req/s (23 sent) | 1 GB | 9.0 s | 65 % | 283 ms | 6.5 |
+| 30 req/s | 1 GB, API pool of 10 | 1.3 s | 73 % | 198 ms | 5.8 |
+| 40 req/s (34 sent) | 1 GB, API pool of 10 | 3.4 s | 98 % | 183 ms | 6.3 |
+| 50 req/s (33 sent) | 1 GB, API pool of 10 | 3.8 s | 99 % | 189 ms | 6.2 |
 
-DEC-023 item 1 revisits the OpenSearch shadow in this case: the question is with the owner.
+- The limit is CPU in Postgres: about 30 req/s here, where a step passed or collapsed by chance. Disk reads are a few ms
+  a search. At 10 req/s a search spends 17 ms planning and 61 ms executing in the database; at 30, with the cores
+  shared, 30 and 110 ms. The API adds about 20 ms of CPU.
+- Past the limit it collapses instead of levelling off: probes pass 200 ms and searches fall back, a search costs three
+  times the CPU it does at 10 req/s, and in the baseline connections piled up to `max_connections`.
+- 1 GB of shared buffers (default 128 MB; the table and its indexes take 796 MB) helped at 10 req/s and didn't move the
+  limit.
+- An API pool of 10 connections ended the errors and kept 33-34 req/s going out. Almost every probe then fell back, as
+  its 200 ms include the wait for a connection.
+
+DEC-023 item 1 revisits the OpenSearch shadow in this case: DEC-025 has the options.
 Rationale / citations: NFR-01, 01 §3.5, 07 SR-2, SR-3, SR-7, SD-2, SD-3, SD-7, SQ-2, DEC-023, ADR-05 (the shadow
 stays the next step if tuned search misses NFR-01), ADR-14 (cells are per city's documents; nothing reads across
 regions; a read that ends at its radius stays in its city).
