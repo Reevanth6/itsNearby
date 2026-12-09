@@ -38,6 +38,14 @@ Decision:
    (07 SR-6), so a taxonomy change reaches suggestions within `Taxonomy:CacheSeconds` + 300 s (about 10 minutes);
    signed-in answers are never cached. The owner accepted this (A, recommended) over versioned suggestion URLs that
    a change busts (B) or no HTTP cache (C). The 07 SR-6 wording is noted on ST-086.
+7. **Follow-up 2026-12-09: narrowed searches.** The first build skipped a search narrowed by a filter, a manual
+   radius or `autoExpand=false` (search-relevance: its empty answer says more about the filter than about supply).
+   The owner chose to keep them, so the report can also show gaps such as "verified plumbers" or "something cheaper"
+   in a locality, which guide which providers to recruit or verify. A yes/no `has_filters` column, the alternative
+   first offered, can't tell those two apart, so each row keeps the **names** of the filters that narrowed it
+   (RADIUS, NO_AUTO_EXPAND, CATEGORY, RESULT_KINDS, PRICE_TYPES, MIN_PRICE, MAX_PRICE, MIN_RATING, IN_STOCK,
+   VERIFIED; migration 0024), never their values, so rows stay anonymous. The report lists them per row and can show
+   only searches with filters or only those without (`filtered=true|false`).
 Rationale / citations: owner decision, 2026-12-08. SRCH-01.2, SRCH-02, API-20.2, API-30.7, ENG-01, ENG-02, ENG-02.1,
 SCR-MC-03, SCR-MC-04, 07 §2 and the suggestions cache, 03 §3 `engagement.search_history`, owner idea 5 (backlog
 created 2026-11-28).

@@ -559,20 +559,24 @@ Remove a story's section once its items are done.
   review: the data export (ID-05.3) doesn't include the search history yet (TODO, ST-072). The history keeps the
   query as typed (spaces collapsed), which may hold whatever the user typed; only they can read it, and they can
   clear it.
-- Zero-result counts (`search.zero_result_searches`, migration 0023; DEC-020 part 4): a typed first page that found
-  nothing adds one to (Indian day, normalised query, locality). Runs of 7 or more digits become `#`, and a search
-  whose text holds an email address is not counted at all (security review). A search narrowed by a filter or a
-  manual radius (`ZeroResultLog.IsNarrowed`: radius, category, result kinds, price types, price, rating, in stock,
-  verified) is not counted either (search-relevance, 2026-12-08): "whitefield" under 6,000 rupees says more about
-  the filter than about missing supply. `autoExpand=false` narrows too, as it keeps the search at its first ring
-  like a manual radius; a sort doesn't. A unit test fails when a new `SearchFilters` property (open now, live status
-  with ST-040) is missing from `IsNarrowed`. The alternative, a `has_filters` column, is offered to the owner with
-  the PR. The locality is the query's place, else the chosen `localityId`, else the nearest gazetteer centroid within
-  `Search:ZeroResults:MaxLocalityDistanceKm` (5 km), else none (one row, `NULLS NOT DISTINCT`). No user, session,
-  device or coordinates. `GET /v1/admin/search/zero-results?from&to&localityId&limit&lang` (moderator or platform
-  admin; not in 03 §4.15 yet, ST-086) sums them: 7 days and 50 rows unless asked, at most 90 days and 200 rows. The
-  worker deletes rows older than `Search:Retention:ZeroResultDays` (90) Indian days. A query longer than the
-  column's 200 characters (normalising can lengthen one) is cut between whole characters.
+- Zero-result counts (`search.zero_result_searches`, migrations 0023 and 0024; DEC-020 part 4 and item 7): a typed
+  first page that found nothing adds one to (Indian day, normalised query, locality, filters). Runs of 7 or more
+  digits become `#`, and a search whose text holds an email address is not counted at all (security review).
+  `filters` holds the names of what narrowed the search (`ZeroResultLog.NarrowingFilters`: RADIUS, NO_AUTO_EXPAND,
+  CATEGORY, RESULT_KINDS, PRICE_TYPES, MIN_PRICE, MAX_PRICE, MIN_RATING, IN_STOCK, VERIFIED), never their values;
+  `{}` for none. The owner chose this on 2026-12-09 over skipping narrowed searches (the first build): "verified
+  plumbers" or "something cheaper" nobody offers guides which providers to recruit or verify. The names are written
+  in that list's fixed order, so one set of filters makes one row; the key is (day, query, locality, filters). A sort
+  narrows nothing. A new filter (open now, live status with ST-040) needs a name in `NarrowingFilters` **and** in
+  0024's CHECK (a new migration): a unit test fails when a `SearchFilters` property has none, and the integration
+  test with every filter fails when the CHECK refuses a name. The locality is the query's place, else the chosen
+  `localityId`, else the nearest gazetteer centroid within `Search:ZeroResults:MaxLocalityDistanceKm` (5 km), else
+  none (one row, `NULLS NOT DISTINCT`). No user, session, device or coordinates.
+  `GET /v1/admin/search/zero-results?from&to&localityId&filtered&limit&lang` (moderator or platform admin; not in
+  03 §4.15 yet, ST-086) sums them per query, locality and filters: 7 days and 50 rows unless asked, at most 90 days
+  and 200 rows; `filtered=true` shows only searches with filters, `false` only those without. The worker deletes
+  rows older than `Search:Retention:ZeroResultDays` (90) Indian days. A query longer than the column's 200
+  characters (normalising can lengthen one) is cut between whole characters.
 - **0023 was edited after commit e69f1ce** (still unmerged): the extra `ix_zero_result_day` index is gone, because the
   unique key's btree already starts with `day`. A local database that ran the first version keeps the extra index;
   it is harmless, or recreate the database (section 2).

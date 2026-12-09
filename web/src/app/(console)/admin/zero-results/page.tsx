@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   readZeroResultReport,
-  type DayRange,
+  type FilteredChoice,
   type ReportOutcome,
+  type ReportRequest,
   type ZeroResultQuery,
   type ZeroResultReport,
 } from "@/lib/admin-api";
@@ -24,10 +25,30 @@ const LAST_SEARCHED = new Intl.DateTimeFormat("en-IN", {
   timeStyle: "short",
 });
 
+/** What each filter name the API stores means (DEC-020 item 7); values are never kept. */
+const FILTER_LABELS: Readonly<Record<string, string>> = {
+  RADIUS: "Within a radius",
+  NO_AUTO_EXPAND: "Not widened",
+  CATEGORY: "Category",
+  RESULT_KINDS: "Result kinds",
+  PRICE_TYPES: "Price types",
+  MIN_PRICE: "Min price",
+  MAX_PRICE: "Max price",
+  MIN_RATING: "Min rating",
+  IN_STOCK: "In stock",
+  VERIFIED: "Verified only",
+};
+
+const FILTERED_CHOICES: ReadonlyArray<readonly [FilteredChoice, string]> = [
+  ["all", "All"],
+  ["with", "Only with filters"],
+  ["without", "Only without filters"],
+];
+
 export default function ZeroResultsPage() {
   const session = useSession();
-  const [range, setRange] = useState<DayRange>({ from: "", to: "" });
-  const [asked, setAsked] = useState<DayRange>(range);
+  const [request, setRequest] = useState<ReportRequest>({ from: "", to: "", filtered: "all" });
+  const [asked, setAsked] = useState<ReportRequest>(request);
   const [outcome, setOutcome] = useState<ReportOutcome | null>(null);
 
   useEffect(() => {
@@ -48,32 +69,48 @@ export default function ZeroResultsPage() {
   function show(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setOutcome(null);
-    setAsked({ ...range });
+    setAsked({ ...request });
   }
 
   return (
     <main>
       <h1>Searches that found nothing</h1>
       <p className="muted">
-        Counted without who searched, by day, query and nearest locality. Long numbers in queries
-        show as #.
+        Counted without who searched, by day, query, nearest locality and the filters used (not
+        their values). Long numbers in queries show as #. A search narrowed by filters may find
+        something without them: the gap is in that kind of provider.
       </p>
       <form className="report-range" onSubmit={show}>
         <label>
           From
           <input
             type="date"
-            value={range.from}
-            onChange={(event) => setRange({ ...range, from: event.target.value })}
+            value={request.from}
+            onChange={(event) => setRequest({ ...request, from: event.target.value })}
           />
         </label>
         <label>
           To
           <input
             type="date"
-            value={range.to}
-            onChange={(event) => setRange({ ...range, to: event.target.value })}
+            value={request.to}
+            onChange={(event) => setRequest({ ...request, to: event.target.value })}
           />
+        </label>
+        <label>
+          Searches
+          <select
+            value={request.filtered}
+            onChange={(event) =>
+              setRequest({ ...request, filtered: event.target.value as FilteredChoice })
+            }
+          >
+            {FILTERED_CHOICES.map(([choice, label]) => (
+              <option key={choice} value={choice}>
+                {label}
+              </option>
+            ))}
+          </select>
         </label>
         <button type="submit">Show</button>
       </form>
@@ -127,15 +164,17 @@ function ReportTable({ report }: { report: ZeroResultReport }) {
         <tr>
           <th scope="col">Query</th>
           <th scope="col">Locality</th>
+          <th scope="col">Filters</th>
           <th scope="col">Searches</th>
           <th scope="col">Last searched</th>
         </tr>
       </thead>
       <tbody>
         {report.items.map((item) => (
-          <tr key={`${item.normalizedQuery} ${item.localityId}`}>
+          <tr key={`${item.normalizedQuery} ${item.localityId} ${item.filters.join(",")}`}>
             <td>{item.normalizedQuery}</td>
             <td>{localityOf(item)}</td>
+            <td>{filtersOf(item)}</td>
             <td>{item.searchCount}</td>
             <td>{LAST_SEARCHED.format(new Date(item.lastSearchedAt))}</td>
           </tr>
@@ -143,6 +182,12 @@ function ReportTable({ report }: { report: ZeroResultReport }) {
       </tbody>
     </table>
   );
+}
+
+/** A name this page doesn't know yet (a newer API) is shown as sent. */
+function filtersOf(item: ZeroResultQuery): string {
+  if (item.filters.length === 0) return "None";
+  return item.filters.map((name) => FILTER_LABELS[name] ?? name).join(", ");
 }
 
 /** No locality within reach of the search, or one the gazetteer no longer has. */

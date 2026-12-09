@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ReportOutcome, ZeroResultReport } from "@/lib/admin-api";
+import type { ReportOutcome, ReportRequest, ZeroResultReport } from "@/lib/admin-api";
 import type { Session } from "@/lib/auth";
 import ZeroResultsPage from "./page";
 
@@ -17,7 +17,7 @@ vi.mock("@/lib/auth", () => ({
 }));
 
 const api = vi.hoisted(() => ({
-  readZeroResultReport: vi.fn<(range: { from: string; to: string }) => Promise<unknown>>(),
+  readZeroResultReport: vi.fn<(request: ReportRequest) => Promise<unknown>>(),
 }));
 vi.mock("@/lib/admin-api", () => api);
 
@@ -34,13 +34,23 @@ const report: ZeroResultReport = {
       normalizedQuery: "solar inverter",
       localityId: "0193a000-0000-7000-8000-000000000002",
       localityName: "Koramangala",
+      filters: [],
       searchCount: 9,
       lastSearchedAt: "2026-12-07T04:30:00Z",
+    },
+    {
+      normalizedQuery: "plumber",
+      localityId: "0193a000-0000-7000-8000-000000000002",
+      localityName: "Koramangala",
+      filters: ["MAX_PRICE", "VERIFIED", "OPEN_NOW"],
+      searchCount: 4,
+      lastSearchedAt: "2026-12-07T03:30:00Z",
     },
     {
       normalizedQuery: "call +#",
       localityId: null,
       localityName: null,
+      filters: [],
       searchCount: 2,
       lastSearchedAt: "2026-12-06T04:30:00Z",
     },
@@ -48,6 +58,16 @@ const report: ZeroResultReport = {
       normalizedQuery: "kite",
       localityId: "0193a000-0000-7000-8000-000000000099",
       localityName: null,
+      filters: [
+        "RADIUS",
+        "NO_AUTO_EXPAND",
+        "CATEGORY",
+        "RESULT_KINDS",
+        "PRICE_TYPES",
+        "MIN_PRICE",
+        "MIN_RATING",
+        "IN_STOCK",
+      ],
       searchCount: 1,
       lastSearchedAt: "2026-12-05T04:30:00Z",
     },
@@ -76,7 +96,7 @@ describe("the zero-result report (DEC-020 part 4)", () => {
     await renderPage();
 
     expect(auth.restoreSession).toHaveBeenCalled();
-    expect(api.readZeroResultReport).toHaveBeenCalledWith({ from: "", to: "" });
+    expect(api.readZeroResultReport).toHaveBeenCalledWith({ from: "", to: "", filtered: "all" });
     const table = screen.getByRole("table", {
       name: "Most searched first, 2026-12-01 to 2026-12-07 (Indian days)",
     });
@@ -88,13 +108,20 @@ describe("the zero-result report (DEC-020 part 4)", () => {
           .getAllByRole("cell")
           .map((cell) => cell.textContent),
       );
-    expect(rows.map((row) => row.slice(0, 3))).toEqual([
-      ["solar inverter", "Koramangala", "9"],
-      ["call +#", "None nearby", "2"],
-      ["kite", "No longer listed", "1"],
+    expect(rows.map((row) => row.slice(0, 4))).toEqual([
+      ["solar inverter", "Koramangala", "None", "9"],
+      // DEC-020 item 7: named, never valued; a name the page doesn't know yet is shown as sent.
+      ["plumber", "Koramangala", "Max price, Verified only, OPEN_NOW", "4"],
+      ["call +#", "None nearby", "None", "2"],
+      [
+        "kite",
+        "No longer listed",
+        "Within a radius, Not widened, Category, Result kinds, Price types, Min price, Min rating, In stock",
+        "1",
+      ],
     ]);
     // Shown in Indian time: 04:30 UTC is 10:00 IST.
-    expect(rows[0][3]).toMatch(/7 Dec 2026.*10:00/);
+    expect(rows[0][4]).toMatch(/7 Dec 2026.*10:00/);
   });
 
   it("asks for the days chosen", async () => {
@@ -103,6 +130,7 @@ describe("the zero-result report (DEC-020 part 4)", () => {
 
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-11-01" } });
     fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-11-30" } });
+    fireEvent.change(screen.getByLabelText("Searches"), { target: { value: "with" } });
     fireEvent.click(screen.getByRole("button", { name: "Show" }));
     expect(screen.getByText("Loading…")).toBeVisible();
     await act(async () => {});
@@ -110,7 +138,13 @@ describe("the zero-result report (DEC-020 part 4)", () => {
     expect(api.readZeroResultReport).toHaveBeenLastCalledWith({
       from: "2026-11-01",
       to: "2026-11-30",
+      filtered: "with",
     });
+    expect(
+      within(screen.getByLabelText("Searches"))
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["All", "Only with filters", "Only without filters"]);
     expect(
       screen.getByText("No search came up empty from 2026-12-01 to 2026-12-07 (Indian days)."),
     ).toBeVisible();

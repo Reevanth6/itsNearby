@@ -9,7 +9,8 @@ namespace ItsNearby.IntegrationTests;
 
 /// <summary>
 /// DEC-020 part 4 (ST-033): searches that found nothing are counted anonymously in
-/// <c>search.zero_result_searches</c> by Indian day, masked query and locality, and moderators and platform admins
+/// <c>search.zero_result_searches</c> by Indian day, masked query, locality and the names of the filters that narrowed
+/// them (item 7), and moderators and platform admins
 /// read the counts through <c>GET /v1/admin/search/zero-results</c>; the worker purges them after 90 days. Other
 /// tests in the collection search too, so each test uses query words of its own and, for the report, days of its own.
 /// </summary>
@@ -20,6 +21,7 @@ public sealed class ZeroResultSearchTests(PostgresFixture database)
     private const string NearKoramangala = "lat=12.9352&lon=77.6245";
     private static readonly Guid Koramangala = Guid.Parse("0193a000-0000-7000-8000-000000000002");
     private static readonly Guid Whitefield = Guid.Parse("0193a000-0000-7000-8000-000000000001");
+    private const string Plumbing = "0193b000-0000-7000-8000-000000000011";
 
     [Fact]
     public async Task A_search_that_found_nothing_is_counted_by_day_masked_query_and_locality_and_nothing_personal()
@@ -48,6 +50,33 @@ public sealed class ZeroResultSearchTests(PostgresFixture database)
         string[] personalWords = ["user", "session", "device", "lat", "lon", "origin", "raw"];
         Assert.DoesNotContain(columns,
             column => personalWords.Any(word => column.Contains(word, StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task A_narrowed_search_is_counted_apart_with_the_names_of_its_filters_and_no_values()
+    {
+        // DEC-020 item 7: "verified plumbers" or "something cheaper" nobody offers, for ops to recruit or verify.
+        await using var host = Host();
+        var word = UniqueWord();
+        var everyFilter = $"radiusKm=5&autoExpand=false&categoryId={Plumbing}&resultKinds=PROVIDER&priceType=FIXED"
+            + "&minPrice=100&maxPrice=500&minRating=4&inStockOnly=true&verifiedOnly=true";
+
+        await SearchAsync(host, null, $"/v1/search?q={word}&{NearKoramangala}");
+        await SearchAsync(host, null, $"/v1/search?q={word}&sort=DISTANCE&{NearKoramangala}");
+        await SearchAsync(host, null, $"/v1/search?q={word}&verifiedOnly=true&{NearKoramangala}");
+        await SearchAsync(host, null, $"/v1/search?q={word}&maxPrice=500&verifiedOnly=true&{NearKoramangala}");
+        await SearchAsync(host, null, $"/v1/search?q={word}&verifiedOnly=true&maxPrice=900&{NearKoramangala}");
+        await SearchAsync(host, null, $"/v1/search?q={word}&{everyFilter}&{NearKoramangala}");
+
+        var today = ZeroResultLog.IndianDayOf(host.Clock.UtcNow);
+        Assert.Equal(
+        [
+            new CountedSearch(today, word, Koramangala, 2),
+            new CountedSearch(today, word, Koramangala, 2, "MAX_PRICE,VERIFIED"),
+            new CountedSearch(today, word, Koramangala, 1, "RADIUS,NO_AUTO_EXPAND,CATEGORY,RESULT_KINDS,PRICE_TYPES,"
+                + "MIN_PRICE,MAX_PRICE,MIN_RATING,IN_STOCK,VERIFIED"),
+            new CountedSearch(today, word, Koramangala, 1, "VERIFIED")
+        ], await CountsOfAsync(word));
     }
 
     [Fact]
@@ -108,6 +137,28 @@ public sealed class ZeroResultSearchTests(PostgresFixture database)
         Assert.Equal([(often, Koramangala, "Koramangala", 9L)], ItemsOf(top));
         var item = english.GetProperty("items")[0];
         Assert.True(item.TryGetProperty("lastSearchedAt", out _));
+    }
+
+    [Fact]
+    public async Task The_report_names_each_rows_filters_and_shows_only_filtered_or_unfiltered_searches_when_asked()
+    {
+        await using var host = Host();
+        var token = await ModeratorTokenAsync(host);
+        var day = ZeroResultLog.IndianDayOf(host.Clock.UtcNow).AddDays(-45);
+        var word = UniqueWord();
+        await InsertAsync(new CountedSearch(day, word, Koramangala, 3),
+            new CountedSearch(day, word, Koramangala, 5, "VERIFIED"),
+            new CountedSearch(day.AddDays(1), word, Koramangala, 2, "VERIFIED"),
+            new CountedSearch(day, word, Koramangala, 1, "MAX_PRICE,VERIFIED"));
+        var range = $"from={day:yyyy-MM-dd}&to={day.AddDays(1):yyyy-MM-dd}&localityId={Koramangala}";
+
+        var both = await ReportAsync(host, token, $"{AdminReport}?{range}");
+        var filtered = await ReportAsync(host, token, $"{AdminReport}?{range}&filtered=true");
+        var unfiltered = await ReportAsync(host, token, $"{AdminReport}?{range}&filtered=false");
+
+        Assert.Equal([(word, "VERIFIED", 7L), (word, "", 3L), (word, "MAX_PRICE,VERIFIED", 1L)], FiltersOf(both));
+        Assert.Equal([(word, "VERIFIED", 7L), (word, "MAX_PRICE,VERIFIED", 1L)], FiltersOf(filtered));
+        Assert.Equal([(word, "", 3L)], FiltersOf(unfiltered));
     }
 
     [Fact]
@@ -246,15 +297,23 @@ public sealed class ZeroResultSearchTests(PostgresFixture database)
             item.GetProperty("localityName").GetString(),
             item.GetProperty("searchCount").GetInt64())).ToList();
 
+    /// <summary>Each item's query, its filters joined by commas ("" for none) and its count.</summary>
+    private static List<(string? Query, string Filters, long SearchCount)> FiltersOf(JsonElement report) =>
+        report.GetProperty("items").EnumerateArray().Select(item => (
+            item.GetProperty("normalizedQuery").GetString(),
+            string.Join(',', item.GetProperty("filters").EnumerateArray().Select(name => name.GetString())),
+            item.GetProperty("searchCount").GetInt64())).ToList();
+
     private async Task<List<CountedSearch>> CountsOfAsync(string word)
     {
-        var rows = await QueryAsync<(DateOnly Day, string NormalizedQuery, Guid? LocalityId, int SearchCount)>("""
-            SELECT day, normalized_query, locality_id, search_count
+        var rows = await QueryAsync<(DateOnly Day, string NormalizedQuery, Guid? LocalityId, int SearchCount,
+            string Filters)>("""
+            SELECT day, normalized_query, locality_id, search_count, array_to_string(filters, ',')
             FROM search.zero_result_searches WHERE normalized_query LIKE @word || '%'
-            ORDER BY normalized_query DESC, search_count DESC
+            ORDER BY normalized_query DESC, search_count DESC, filters
             """, new { word });
-        return rows.Select(row => new CountedSearch(row.Day, row.NormalizedQuery, row.LocalityId, row.SearchCount))
-            .ToList();
+        return rows.Select(row =>
+            new CountedSearch(row.Day, row.NormalizedQuery, row.LocalityId, row.SearchCount, row.Filters)).ToList();
     }
 
     private async Task InsertAsync(params CountedSearch[] counts)
@@ -267,13 +326,14 @@ public sealed class ZeroResultSearchTests(PostgresFixture database)
                 id = Guid.CreateVersion7(),
                 counted.NormalizedQuery,
                 counted.LocalityId,
-                counted.SearchCount
+                counted.SearchCount,
+                filters = counted.Filters.Split(',', StringSplitOptions.RemoveEmptyEntries)
             });
             parameters.Add("day", counted.Day, DbType.Date);
             await connection.ExecuteAsync("""
                 INSERT INTO search.zero_result_searches
-                  (id, day, normalized_query, locality_id, search_count, last_searched_at)
-                VALUES (@id, @day, @NormalizedQuery, @LocalityId, @SearchCount, now())
+                  (id, day, normalized_query, locality_id, filters, search_count, last_searched_at)
+                VALUES (@id, @day, @NormalizedQuery, @LocalityId, @filters, @SearchCount, now())
                 """, parameters);
         }
     }
@@ -289,5 +349,7 @@ public sealed class ZeroResultSearchTests(PostgresFixture database)
         "zq" + string.Concat(Guid.NewGuid().ToString("N")[..10].Select(digit => (char)('a' + Convert.ToInt32(
             digit.ToString(), 16))));
 
-    private sealed record CountedSearch(DateOnly Day, string NormalizedQuery, Guid? LocalityId, int SearchCount);
+    /// <summary>A counted row; <paramref name="Filters"/> are its filter names joined by commas, "" for none.</summary>
+    private sealed record CountedSearch(
+        DateOnly Day, string NormalizedQuery, Guid? LocalityId, int SearchCount, string Filters = "");
 }

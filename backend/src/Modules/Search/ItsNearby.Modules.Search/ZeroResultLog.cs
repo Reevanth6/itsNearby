@@ -12,12 +12,13 @@ namespace ItsNearby.Modules.Search;
 
 /// <summary>
 /// DEC-020 part 4 (owner idea 5): an answered first page of a typed search that found nothing adds one to
-/// <c>search.zero_result_searches</c> for its day (IST), normalised query and locality, so admins can see what people
-/// look for and don't find. Anonymous by design: no user, session, device, coordinates or raw text, and runs of 7 or
-/// more digits (phone numbers) are masked. A search holding an email address is not counted, nor is one narrowed by
-/// a filter or radius (<see cref="IsNarrowed"/>), whose empty answer says little about supply. Counting is best
-/// effort and bounded by <see cref="SearchOptions.RecordTimeoutMs"/>: the search has been answered, so a failure is
-/// logged and the answer stands. Two replicas counting the same row meet on its unique key and both counts are kept.
+/// <c>search.zero_result_searches</c> for its day (IST), normalised query, locality and the names of the filters that
+/// narrowed it (<see cref="FiltersOf"/>; DEC-020 item 7), so admins can see what people look for and don't find, such
+/// as verified plumbers or something cheaper in a locality. Anonymous by design: no user, session, device,
+/// coordinates, raw text or filter values, and runs of 7 or more digits (phone numbers) are masked. A search holding
+/// an email address is not counted. Counting is best effort and bounded by <see cref="SearchOptions.RecordTimeoutMs"/>:
+/// the search has been answered, so a failure is logged and the answer stands. Two replicas counting the same row
+/// meet on its unique key and both counts are kept.
 /// </summary>
 internal sealed partial class ZeroResultLog(
     IDbConnectionFactory database, IIdGenerator ids, IClock clock, QueryVocabularyCache vocabularies,
@@ -31,11 +32,31 @@ internal sealed partial class ZeroResultLog(
 
     private const string MaskedNumber = "#";
 
+    /// <summary>
+    /// Every way a search can be narrowed, named as 0024's CHECK lists them, in the order they are stored, so one set
+    /// of filters always makes the same row. A sort narrows nothing. Every <see cref="SearchFilters"/> property must be
+    /// here; a unit test fails when one isn't.
+    /// </summary>
+    private static readonly (string Name, Func<SearchQuery, bool> IsUsedBy)[] NarrowingFilters =
+    [
+        ("RADIUS", query => query.RadiusKm is not null),
+        // The ladder turned off keeps the search at its first ring, like a manual radius.
+        ("NO_AUTO_EXPAND", query => !query.AutoExpand),
+        ("CATEGORY", query => query.Filters.CategoryId is not null),
+        ("RESULT_KINDS", query => query.Filters.ResultKinds.Count > 0),
+        ("PRICE_TYPES", query => query.Filters.PriceTypes.Count > 0),
+        ("MIN_PRICE", query => query.Filters.MinPrice is not null),
+        ("MAX_PRICE", query => query.Filters.MaxPrice is not null),
+        ("MIN_RATING", query => query.Filters.MinRating is not null),
+        ("IN_STOCK", query => query.Filters.InStockOnly),
+        ("VERIFIED", query => query.Filters.VerifiedOnly)
+    ];
+
     public async Task RecordAsync(SearchParameters parameters, SearchQuery query, SearchResult result,
         CancellationToken ct)
     {
         if (query.Q.Length == 0 || parameters.Cursor is not null || parameters.SearchStateId is not null) return;
-        if (result.Results.Count > 0 || IsNarrowed(query)) return;
+        if (result.Results.Count > 0) return;
         // An email address names someone, and normalising has already taken its "@" apart, so a search holding one
         // is not counted at all (05 §4 data minimisation; ST-033 security review).
         if (EmailAddress().IsMatch(query.Q)) return;
@@ -46,7 +67,8 @@ internal sealed partial class ZeroResultLog(
         try
         {
             var vocabulary = await vocabularies.GetAsync(writeTimeout.Token);
-            await CountAsync(normalizedQuery, LocalityOf(query, result, vocabulary), writeTimeout.Token);
+            await CountAsync(normalizedQuery, LocalityOf(query, result, vocabulary), FiltersOf(query),
+                writeTimeout.Token);
         }
         catch (Exception exception) when (!ct.IsCancellationRequested)
         {
@@ -56,19 +78,13 @@ internal sealed partial class ZeroResultLog(
     }
 
     /// <summary>
-    /// Whether a filter, a manual radius or turning the radius ladder off (which keeps the search at its first ring,
-    /// like a manual radius) narrowed the search: its query may well find something without them, so counting it
-    /// would report a gap that isn't one (ST-033 search-relevance review). A sort narrows nothing. Every
-    /// <see cref="SearchFilters"/> property must be listed here; a unit test fails when one isn't.
+    /// The names of the filters, manual radius or turned-off radius ladder that narrowed the search, without their
+    /// values: empty for a search without them. Its query may well find something without them, so the report keeps
+    /// such a search apart and says what narrowed it ("verified only", "max price"): the gap is then in that kind of
+    /// provider, not in the query (DEC-020 item 7).
     /// </summary>
-    internal static bool IsNarrowed(SearchQuery query)
-    {
-        var filters = query.Filters;
-        return query.RadiusKm is not null || !query.AutoExpand || filters.CategoryId is not null
-            || filters.ResultKinds.Count > 0
-            || filters.PriceTypes.Count > 0 || filters.MinPrice is not null || filters.MaxPrice is not null
-            || filters.MinRating is not null || filters.InStockOnly || filters.VerifiedOnly;
-    }
+    internal static string[] FiltersOf(SearchQuery query) =>
+        NarrowingFilters.Where(filter => filter.IsUsedBy(query)).Select(filter => filter.Name).ToArray();
 
     /// <summary>
     /// The day the search was made on in India, for the report's date range (ANA: business-local days).
@@ -124,18 +140,19 @@ internal sealed partial class ZeroResultLog(
         return Math.Sqrt(northKm * northKm + eastKm * eastKm);
     }
 
-    private async Task CountAsync(string normalizedQuery, Guid? localityId, CancellationToken ct)
+    private async Task CountAsync(string normalizedQuery, Guid? localityId, string[] filters, CancellationToken ct)
     {
         var searchedAt = clock.UtcNow;
-        var parameters = new DynamicParameters(new { id = ids.NewId(), normalizedQuery, localityId, searchedAt });
+        var parameters = new DynamicParameters(
+            new { id = ids.NewId(), normalizedQuery, localityId, filters, searchedAt });
         // Dapper has no mapping for DateOnly; Npgsql writes it as a date once the type is given.
         parameters.Add("day", IndianDayOf(searchedAt), DbType.Date);
         await using var connection = await database.OpenAsync(ct);
         await connection.ExecuteAsync(new CommandDefinition("""
             INSERT INTO search.zero_result_searches
-              (id, day, normalized_query, locality_id, search_count, last_searched_at)
-            VALUES (@id, @day, @normalizedQuery, @localityId, 1, @searchedAt)
-            ON CONFLICT (day, normalized_query, locality_id) DO UPDATE
+              (id, day, normalized_query, locality_id, filters, search_count, last_searched_at)
+            VALUES (@id, @day, @normalizedQuery, @localityId, @filters, 1, @searchedAt)
+            ON CONFLICT (day, normalized_query, locality_id, filters) DO UPDATE
               SET search_count = zero_result_searches.search_count + 1,
                   last_searched_at = greatest(zero_result_searches.last_searched_at, EXCLUDED.last_searched_at)
             """, parameters, cancellationToken: ct));

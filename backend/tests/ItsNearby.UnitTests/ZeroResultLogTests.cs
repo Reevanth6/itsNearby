@@ -10,8 +10,8 @@ using static ItsNearby.UnitTests.TestVocabulary;
 namespace ItsNearby.UnitTests;
 
 /// <summary>
-/// DEC-020 part 4 (ST-033): which searches the anonymous zero-result log counts, under which day, query and locality,
-/// and that counting never fails the search. Writing the count is covered by the integration tests.
+/// DEC-020 part 4 (ST-033): which searches the anonymous zero-result log counts, under which day, query, locality and
+/// filters (item 7), and that counting never fails the search. Writing the count is covered by the integration tests.
 /// </summary>
 public sealed class ZeroResultLogTests
 {
@@ -165,44 +165,61 @@ public sealed class ZeroResultLogTests
     }
 
     [Fact]
-    public async Task A_search_narrowed_by_filters_or_a_radius_is_not_counted()
+    public async Task A_search_narrowed_by_filters_or_a_radius_is_counted_with_their_names_only()
     {
-        // Its query may well find something without them, so counting it would report a gap that isn't one.
+        // DEC-020 item 7: "verified plumbers" or "something cheaper" that nobody offers tells ops whom to recruit or
+        // verify. Names only: no price, category, radius or rating value is kept.
         var fan = new SearchQuery { Q = "fan" };
-        SearchQuery[] narrowed =
+        (SearchQuery Query, string Name)[] narrowed =
         [
-            fan with { RadiusKm = 5 },
-            // The ladder turned off keeps the search at its first ring, like a manual radius.
-            fan with { AutoExpand = false },
-            fan with { Filters = new SearchFilters { CategoryId = Fans } },
-            fan with { Filters = new SearchFilters { ResultKinds = [ResultKind.ExactOffer] } },
-            fan with { Filters = new SearchFilters { PriceTypes = ["FIXED"] } },
-            fan with { Filters = new SearchFilters { MinPrice = 100 } },
-            fan with { Filters = new SearchFilters { MaxPrice = 500 } },
-            fan with { Filters = new SearchFilters { MinRating = 4 } },
-            fan with { Filters = new SearchFilters { InStockOnly = true } },
-            fan with { Filters = new SearchFilters { VerifiedOnly = true } }
+            (fan with { RadiusKm = 5 }, "RADIUS"),
+            (fan with { AutoExpand = false }, "NO_AUTO_EXPAND"),
+            (fan with { Filters = new SearchFilters { CategoryId = Fans } }, "CATEGORY"),
+            (fan with { Filters = new SearchFilters { ResultKinds = [ResultKind.ExactOffer] } }, "RESULT_KINDS"),
+            (fan with { Filters = new SearchFilters { PriceTypes = ["FIXED"] } }, "PRICE_TYPES"),
+            (fan with { Filters = new SearchFilters { MinPrice = 100 } }, "MIN_PRICE"),
+            (fan with { Filters = new SearchFilters { MaxPrice = 500 } }, "MAX_PRICE"),
+            (fan with { Filters = new SearchFilters { MinRating = 4 } }, "MIN_RATING"),
+            (fan with { Filters = new SearchFilters { InStockOnly = true } }, "IN_STOCK"),
+            (fan with { Filters = new SearchFilters { VerifiedOnly = true } }, "VERIFIED")
         ];
 
-        foreach (var query in narrowed)
+        foreach (var (query, _) in narrowed)
             await Log().RecordAsync(new SearchParameters { Q = "fan" }, query, Nothing(SearchTestKit.Origin), default);
 
-        Assert.Equal(0, database.Opened);
-        Assert.False(ZeroResultLog.IsNarrowed(fan with { Sort = SearchSort.Distance }));
+        Assert.Equal(narrowed.Length, database.Opened);
+        Assert.All(narrowed, pair => Assert.Equal([pair.Name], ZeroResultLog.FiltersOf(pair.Query)));
     }
 
     [Fact]
-    public void Every_filter_narrows_a_search()
+    public void Filters_are_named_in_one_order_and_a_sort_narrows_nothing()
     {
-        // A filter added later (open now and live status come with ST-040) must be listed in IsNarrowed, or a search
-        // it empties would be counted as missing supply. A filter of a new type fails here until it has a value.
-        foreach (var filter in typeof(SearchFilters).GetProperties())
+        // One set of filters must make one row, whichever order the request listed them in.
+        var fan = new SearchQuery { Q = "fan" };
+        var narrowed = fan with
+        {
+            RadiusKm = 2,
+            Filters = new SearchFilters { VerifiedOnly = true, MaxPrice = 500, CategoryId = Fans }
+        };
+
+        Assert.Equal(["RADIUS", "CATEGORY", "MAX_PRICE", "VERIFIED"], ZeroResultLog.FiltersOf(narrowed));
+        Assert.Empty(ZeroResultLog.FiltersOf(fan with { Sort = SearchSort.Distance }));
+    }
+
+    [Fact]
+    public void Every_filter_has_a_name_of_its_own()
+    {
+        // A filter added later (open now and live status come with ST-040) must be named in NarrowingFilters (and in
+        // a migration's CHECK), or a search it empties would be counted as missing supply without it. A filter of a
+        // new type fails here until it has a value.
+        var names = typeof(SearchFilters).GetProperties().Select(filter =>
         {
             var filters = new SearchFilters();
             filter.SetValue(filters, NarrowingValues[filter.PropertyType]);
+            return Assert.Single(ZeroResultLog.FiltersOf(new SearchQuery { Q = "fan", Filters = filters }));
+        }).ToList();
 
-            Assert.True(ZeroResultLog.IsNarrowed(new SearchQuery { Q = "fan", Filters = filters }), filter.Name);
-        }
+        Assert.Equal(names.Count, names.Distinct().Count());
     }
 
     [Fact]

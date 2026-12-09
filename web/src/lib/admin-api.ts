@@ -3,11 +3,17 @@ import { ApiError, getWithSession } from "@/lib/auth";
 // Admin console reads (ARC-07.3). The API enforces the staff roles (DEC-020 part 5); these pages
 // only say what its answer means.
 
-/** A query that found nothing, in one locality (or none), over the report's days. */
+/**
+ * A query that found nothing, in one locality (or none) and with one set of filters, over the
+ * report's days. Filters are named, never valued (DEC-020 item 7): RADIUS, NO_AUTO_EXPAND,
+ * CATEGORY, RESULT_KINDS, PRICE_TYPES, MIN_PRICE, MAX_PRICE, MIN_RATING, IN_STOCK, VERIFIED; empty
+ * for a search without them.
+ */
 export type ZeroResultQuery = {
   normalizedQuery: string;
   localityId: string | null;
   localityName: string | null;
+  filters: string[];
   searchCount: number;
   lastSearchedAt: string;
 };
@@ -15,8 +21,11 @@ export type ZeroResultQuery = {
 /** Indian calendar days (yyyy-MM-dd), both included. */
 export type ZeroResultReport = { from: string; to: string; items: ZeroResultQuery[] };
 
-/** The days asked for; empty means the API's default (the last 7 days). */
-export type DayRange = { from: string; to: string };
+/** Searches with filters, without them, or both. */
+export type FilteredChoice = "all" | "with" | "without";
+
+/** The days asked for (empty means the API's default, the last 7 days) and which searches. */
+export type ReportRequest = { from: string; to: string; filtered: FilteredChoice };
 
 export type ReportOutcome =
   | { status: "found"; report: ZeroResultReport }
@@ -24,13 +33,14 @@ export type ReportOutcome =
 
 /**
  * GET /v1/admin/search/zero-results (DEC-020 part 4): the searches that found nothing most often,
- * by locality, with English locality names. Every failure is an outcome the page explains; an
- * answer of another shape is unavailable, and warned about (CS-17).
+ * by locality and filters, with English locality names. Every failure is an outcome the page
+ * explains; an answer of another shape is unavailable, and warned about (CS-17).
  */
-export async function readZeroResultReport(range: DayRange): Promise<ReportOutcome> {
+export async function readZeroResultReport(request: ReportRequest): Promise<ReportOutcome> {
   const query = new URLSearchParams({ lang: "en" });
-  if (range.from !== "") query.set("from", range.from);
-  if (range.to !== "") query.set("to", range.to);
+  if (request.from !== "") query.set("from", request.from);
+  if (request.to !== "") query.set("to", request.to);
+  if (request.filtered !== "all") query.set("filtered", String(request.filtered === "with"));
   try {
     const response = await getWithSession(`/v1/admin/search/zero-results?${query}`);
     const body: unknown = await response.json();
@@ -62,6 +72,8 @@ function isZeroResultQuery(value: unknown): value is ZeroResultQuery {
     typeof item.normalizedQuery === "string" &&
     (item.localityId === null || typeof item.localityId === "string") &&
     (item.localityName === null || typeof item.localityName === "string") &&
+    Array.isArray(item.filters) &&
+    item.filters.every((name) => typeof name === "string") &&
     typeof item.searchCount === "number" &&
     typeof item.lastSearchedAt === "string"
   );
