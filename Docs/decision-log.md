@@ -36,52 +36,62 @@ Decision: **A** (migrations 0025 and 0026, `SearchStore`):
    category scores when they can't beat it. No score changes.
 5. **07 SR-3 is met by the two-column GIN scans** (text and cells in one index scan), not by a BitmapAnd; the plan
    gate SR-3 asks for is still to decide, now on these plans.
-6. **Filters on a query of only a place** (architect reviews of c35a587 and a243499): a nearest-first read stops once
-   it holds enough documents the filters pass, so a filter that passes almost none walked the whole city: on 5 lakh
-   documents `minRating=5` took 5.4 s, `priceType=HOURLY` 5.0 s, `minRating=5&verifiedOnly=true` 5.5 s. Now:
+6. **Filters on a query of only a place** (architect reviews of c35a587, a243499 and 232b350): a nearest-first read
+   stops once it holds enough documents the filters pass, so a filter that passes almost none walked the whole city:
+   on 5 lakh documents `minRating=5` took 5.4 s, `priceType=HOURLY` 5.0 s, `minRating=5&verifiedOnly=true` 5.5 s. Now:
    - each nearest-first read ends at its radius (item 3);
    - a partial index for each filter that can pass few documents and that stock updates leave alone (rating,
      verified, price type; the price range has one from 0025);
+   - a partial point index for each kind, so a read for one kind doesn't walk past the other;
    - a filter only an offer passes (a price type or range, in stock: 01 §3.5) leaves branches unread, and filters
      that leave no kind read nothing;
-   - the probe looks through at most `Search:Expansion:NearestLookLimit` (2,000) of the nearest storefronts for
-     `MinCount` the filters pass. Only when that isn't enough does it read everything they pass within the largest
-     ring, unordered. It stops at the same ring as a full count.
+   - the probe looks through at most `Search:Expansion:NearestLookLimit` (2,000) of the nearest documents with a
+     storefront (each offer of a shop is one) for `MinCount` the filters pass. Only when that isn't enough does it
+     read everything they pass within the largest ring, unordered. It stops at the same ring as a full count.
 
-   The indexes alone (a243499) weren't enough, and its figure of 62-352 ms was wrong: the probe of
+   The filter indexes alone (a243499) weren't enough, and its figure of 62-352 ms was wrong: the probe of
    `minRating=5&verifiedOnly=true` had been cancelled at its 200 ms limit and the search had fallen back to 10 km.
-   The planner expects ten documents soon and prices the walk just under the index. Measured with a 60 s limit, then
-   at 200 ms on the capped probe (no fallback in 44 requests on a warm API):
+   The planner expects ten documents soon and prices the walk just under the index. a243499 measured with a 60 s
+   limit, and the final SQL at 200 ms (four rounds on a warm API, no fallback):
 
    | Query of only a place with | Probe at a243499 | Probe now | Candidates now |
    |---|---|---|---|
-   | `resultKinds=PROVIDER` | 4,408 ms | 10-12 ms | 199-216 ms |
+   | `resultKinds=PROVIDER` | 4,408 ms | 8-11 ms | 199-224 ms |
    | `resultKinds=PROVIDER&priceType=FIXED` (no kind) | 9,223 ms | under 1 ms | under 1 ms |
-   | `resultKinds=PROVIDER&minRating=5` | 4,744 ms | 21-31 ms | 8-9 ms |
-   | `minRating=5&verifiedOnly=true` | 619 ms | 23-27 ms | 10-15 ms |
-   | `minRating=5` | 134 ms | 20-34 ms | 11-14 ms |
-   | `verifiedOnly=true` | 46 ms | 40-79 ms | 138-231 ms |
-   | `priceType=HOURLY` | 20 ms | 11-24 ms | 117-176 ms |
-   | `inStockOnly=true` | 22 ms | 14-22 ms | 372-482 ms |
-   | no filter | 12 ms | 10-11 ms | 71-101 ms |
+   | `resultKinds=PROVIDER&minRating=5` | 4,744 ms | 22-27 ms | 7-8 ms |
+   | `minRating=5&verifiedOnly=true` | 619 ms | 26-45 ms | 9-13 ms |
+   | `minRating=5` | 134 ms | 22-30 ms | 12-14 ms |
+   | `verifiedOnly=true` | 46 ms | 31-37 ms | 84-92 ms |
+   | `priceType=HOURLY` | 20 ms | 4-9 ms | 79-120 ms |
+   | `inStockOnly=true` | 22 ms | 3-5 ms | 134-138 ms |
+   | `resultKinds=EXACT_OFFER` | not measured | 2-3 ms | 42-72 ms |
+   | no filter | 12 ms | 11-15 ms | 39-56 ms |
+
+   **Against 07 §2** (60 ms to probe, 150 ms to rank) one is over: the candidates of `resultKinds=PROVIDER`, most of
+   it checking the 12,900 providers' service areas that touch Whitefield's cell in the synthetic city. Accepted until
+   the baseline under load; `inStockOnly` is close to the limit.
+
+   **The perf data hides two shapes**, so they were measured apart. Beside 400 shops of 1,000 offers each (ENT-01's
+   ceiling; a shop's offers share its point) `resultKinds=PROVIDER` took 442 ms to probe and 1.9 s of candidates at
+   232b350, now under 10 ms together. With 2,000 offers among 3.6 lakh branches, as a city may launch,
+   `resultKinds=EXACT_OFFER` took 87 and 163 ms, now 12 and 4 ms, and no filter 317 ms of candidates, now 158-186 ms.
 
    **In stock has no index, on purpose.** a243499 had one with `stock_status` in its predicate, which Postgres counts
    as an indexed column: changing the stock of 20,000 offers then made no HOT update (3.5 s, 53 MB of WAL), where
-   without it all were HOT (0.3 s, 2 MB), as 07 SD-7 asks. The cost is `inStockOnly` on a query of only a place: its
-   candidates read the whole ring (31,085 storefronts within 5 km; 233 ms with the index), over 07 §2's 150 ms for
-   ranking. When no stock in the city is fresh its probe would take 1.5 s, so it is cancelled and the search runs at
-   10 km. Measure it under load before ST-035 and ST-036 offer the filter.
+   without it all were HOT (0.3 s, 2 MB), as 07 SD-7 asks. When no stock in the city is fresh, the probe of a query of
+   only a place passes its limit and the search runs at 10 km (0.7 s in all). Measure it under load before ST-035 and
+   ST-036 offer the filter.
+
    The mix gains `minRating=5&verifiedOnly=true` and `resultKinds=PROVIDER` (dataset version 3).
 
 Measured on 5 lakh documents, one request at a time (plans in the scratch log, the weekly baseline to confirm): every
 statement without item 6's filters 2-61 ms (was up to 2.2 s): "plumber" 17 ms probe and 18 ms candidates (was
 190-330 ms), "whitefield" 15 ms probe and 61 ms candidates (was 2.2 s), the largest category tree 17 and 50 ms. The
-relevance corpus is
-unchanged (89.4 %, nDCG@10 0.702, the same failing queries). Migration 0025 takes 128 s on 5 lakh documents (83 s
-rewriting the table for the generated column, 42 s building its GIN indexes), all under an exclusive lock; 0026
-takes under 6 s. Freshness updates stay HOT for storefronts and for service areas of up to 10 km radius (every one of
-4,500 sampled); from about 70 cells Postgres stores the cells compressed, and a rewrite of such a row is not HOT
-(136 of 500 areas of 20 km radius stayed HOT, none of 30 km), as a large coverage polygon wasn't while
+relevance corpus is unchanged (89.4 %, nDCG@10 0.702, the same failing queries). Migration 0025 takes 128 s on 5 lakh
+documents (83 s rewriting the table for the generated column, 42 s building its GIN indexes), all under an exclusive
+lock; 0026 takes 11 s. Freshness updates stay HOT for storefronts and for service areas of up to 10 km radius (every
+one of 4,500 sampled); from about 70 cells Postgres stores the cells compressed, and a rewrite of such a row is not
+HOT (136 of 500 areas of 20 km radius stayed HOT, none of 30 km), as a large coverage polygon wasn't while
 `gx_sd_coverage` indexed it.
 Rationale / citations: NFR-01, 01 §3.5, 07 SR-2, SR-3, SR-7, SD-2, SD-3, SD-7, SQ-2, DEC-023, ADR-05 (the shadow
 stays the next step if tuned search misses NFR-01), ADR-14 (cells are per city's documents; nothing reads across

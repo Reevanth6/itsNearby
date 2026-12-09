@@ -165,7 +165,10 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
     /// <summary>
     /// Not expired (checked again at query time for index lag, SRCH-X1), of a kind searched for, and passing the
     /// filters (01 §3.5). When the filters leave no kind, the first condition folds to false and nothing is read:
-    /// Postgres doesn't see that the two kind conditions after it contradict each other.
+    /// Postgres doesn't see that the two <c>&lt;&gt;</c> conditions leave none. Don't write those with <c>=</c>: that is
+    /// the predicate of a kind's point index, and the planner then ANDs the whole of it into reads by words or cells
+    /// (the probe of a search of providers only went from 12 to 140 ms, DEC-024). <see cref="OfSearchedKind"/> is for
+    /// reads by place.
     /// </summary>
     private const string PassesFilters = $"""
         (@includesOffers OR @includesBranches) AND (d.valid_until IS NULL OR d.valid_until > @now)
@@ -178,8 +181,8 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
                  AND d.price_amount <= coalesce(@maxPrice::numeric, d.price_amount)))
         AND (@minRating::numeric IS NULL OR d.rating_avg >= @minRating::numeric)
         AND (NOT @verifiedOnly OR d.is_verified_provider)
-        AND (NOT @inStockOnly OR (d.doc_kind = '{DocKinds.Offer}'
-             AND d.management_status = '{SearchDocumentValues.Managed}'
+        -- Only an offer is in stock: this filter leaves branches out (SearchPlan.IncludesBranches).
+        AND (NOT @inStockOnly OR (d.management_status = '{SearchDocumentValues.Managed}'
              AND d.stock_status IN ('{SearchDocumentValues.InStock}', '{SearchDocumentValues.LowStock}')
              AND d.stock_confirmed_at >= @now - make_interval(secs => coalesce((
                SELECT min(coalesce(stock_window.seconds, @defaultStockSeconds))
@@ -231,11 +234,26 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
     /// </summary>
     private const string InReachBox = $"d.public_point && search.reach_box({Origin}, @radiusMeters)";
 
+    /// <summary>
+    /// For a read by place: only the kind searched for when the filters leave the other out, written as the predicate
+    /// of that kind's point index (<c>gx_sd_offer_point</c>, <c>gx_sd_branch_point</c>, migration 0026). From the index
+    /// of both, a read for one kind walks past all of the other nearby (a shop's offers share its point).
+    /// </summary>
+    private const string OfSearchedKind = $"""
+        (@includesOffers OR d.doc_kind = '{DocKinds.Branch}') AND (@includesBranches OR d.doc_kind = '{DocKinds.Offer}')
+        """;
+
     /// <summary>The origin's cell among offers' service areas (migration 0025 keeps them per kind).</summary>
     private const string OfferCoveringCell = $"search.covering_cell({Origin}, '{DocKinds.Offer}')";
 
     /// <summary>The origin's cell among branches' service areas.</summary>
     private const string BranchCoveringCell = $"search.covering_cell({Origin}, '{DocKinds.Branch}')";
+
+    /// <summary>The origin's cells among the service areas of the kinds searched for.</summary>
+    private const string SearchedCoveringCells = $"""
+        array_remove(ARRAY[CASE WHEN @includesOffers THEN {OfferCoveringCell} END,
+               CASE WHEN @includesBranches THEN {BranchCoveringCell} END], NULL)
+        """;
 
     /// <summary>
     /// The service area covers the origin; beside the origin's cell, which an index finds the areas reaching it by.
@@ -314,14 +332,14 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
     /// <summary>
     /// 07 SR-2 steps 1–2 for a query of only a place (<see cref="SearchPlan.IsPlaceBrowse"/>): every document in reach
     /// matches unless a filter narrows it, and reading them all took 2.2 s on 5 lakh documents (DEC-023). So
-    /// <c>near</c> looks through the <c>@nearestLookLimit</c> nearest storefronts, stopping at the <c>MinCount</c>th
-    /// the filters pass, and reads up to <c>MinCount</c> service areas covering the origin from its cell. Every
-    /// storefront nearer than the last one it looked at is known, so when <c>near</c> is enough, it holds what makes
-    /// the first ring that is enough so, and everything in the rings before it. Only when it isn't (the filters pass
-    /// few documents) does <c>reached</c> add every storefront they pass in the largest ring, unordered, so the
-    /// planner reads a filter's index (<c>ix_sd_price</c>, migration 0026). Without the look's limit a nearest-first
-    /// read for such a filter could walk the city whatever indexes there are: the planner expects to reach
-    /// <c>MinCount</c> early (up to 9 s, DEC-024).
+    /// <c>near</c> looks through the <c>@nearestLookLimit</c> nearest documents with a storefront (each offer of a shop
+    /// is one; only the kinds searched for), stopping at the <c>MinCount</c>th the filters pass, and reads up to
+    /// <c>MinCount</c> service areas covering the origin from its cells. Every such document nearer than the last one
+    /// it looked at is known, so when <c>near</c> is enough, it holds what makes the first ring that is enough so, and
+    /// everything in the rings before it. Only when it isn't (the filters pass few documents) does <c>reached</c> add
+    /// every one they pass in the largest ring, unordered, so the planner reads a filter's index (<c>ix_sd_price</c>,
+    /// migration 0026). Without the look's limit a nearest-first read for such a filter could walk the city whatever
+    /// indexes there are: the planner expects to reach <c>MinCount</c> early (up to 9 s, DEC-024).
     /// </summary>
     private const string PlaceProbeSql = $"""
         WITH near AS MATERIALIZED (
@@ -330,13 +348,13 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
                    d.is_verified_provider, d.management_status, d.stock_status, d.stock_confirmed_at,
                    d.public_point <-> {Origin} AS reach_meters
                  FROM search.search_documents d
-                 WHERE d.is_searchable AND {InReachBox}
+                 WHERE d.is_searchable AND {OfSearchedKind} AND {InReachBox}
                  ORDER BY d.public_point <-> {Origin} LIMIT @nearestLookLimit) AS d
            WHERE {PassesFilters}
            ORDER BY d.reach_meters LIMIT @minCount)
           UNION ALL
           (SELECT d.id, d.doc_kind, 0 FROM search.search_documents d
-           WHERE {Matches} AND d.location_cells && ARRAY[{OfferCoveringCell}, {BranchCoveringCell}]
+           WHERE {Matches} AND d.location_cells && {SearchedCoveringCells}
              AND {AreaCoversOrigin} LIMIT @minCount)),
         reached AS MATERIALIZED (
           SELECT min(found.reach_meters) AS reach_meters, found.doc_kind
@@ -347,7 +365,7 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
             WHERE (SELECT count(DISTINCT near.id) < @minCount
                      AND count(DISTINCT near.id) FILTER (WHERE near.doc_kind = '{DocKinds.Offer}') < @minExact
                    FROM near)
-              AND {Matches} AND {InReachBox}) AS found
+              AND {Matches} AND {OfSearchedKind} AND {InReachBox}) AS found
           -- A place browse scores every document @browseScore (Relevance).
           WHERE @browseScore >= @minRelevance
           GROUP BY found.id, found.doc_kind)
@@ -492,13 +510,14 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
 
     /// <summary>
     /// The offers or branches whose service area covers the origin and whose storefront, if any, is out of the
-    /// radius: all at 0 km for the cut, so by id, at most <paramref name="limit"/>.
+    /// radius: all at 0 km for the cut, so by id, at most <paramref name="limit"/>. The covering cell is the kind's own,
+    /// so the kind's condition isn't repeated (<see cref="PassesFilters"/> says why it shouldn't be).
     /// </summary>
     private static string CoveringPart(PlaceKind kind, string limit) => $"""
         (SELECT d.id, d.doc_kind, NULL::float8 AS storefront_meters, true AS covers_origin
            FROM search.search_documents d
-           WHERE {kind.IncludesParameter} AND {Matches} AND {kind.Condition}
-             AND d.location_cells && ARRAY[{kind.CoveringCell}] AND {AreaCoversOrigin}
+           WHERE {kind.IncludesParameter} AND {Matches} AND d.location_cells && ARRAY[{kind.CoveringCell}]
+             AND {AreaCoversOrigin}
              AND NOT coalesce(ST_Distance(d.public_point, {Origin}, false) <= @radiusMeters, false)
            ORDER BY d.id LIMIT {limit})
         """;

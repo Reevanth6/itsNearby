@@ -9,6 +9,16 @@ CREATE FUNCTION search.reach_box(origin geography, radius_meters float8) RETURNS
   LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
   RETURN _ST_Expand(origin, radius_meters);
 
+-- Each kind by place: results take offers nearest first, then branches, and a filter can leave one kind out. From
+-- gx_sd_point, which holds both, a read for one kind walks past all of the other nearby. A shop's offers share its
+-- point (up to 1,000 a branch, ENT-01): beside 400 such shops a search of providers only took 1.9 s, now 7 ms. Among
+-- 3.6 lakh branches with 2,000 offers, as at launch, a search of offers only took 163 ms, now 4 ms. gx_sd_point stays
+-- for the probe of both kinds.
+CREATE INDEX gx_sd_offer_point ON search.search_documents USING gist (public_point)
+  WHERE is_searchable AND doc_kind = 'OFFER';
+CREATE INDEX gx_sd_branch_point ON search.search_documents USING gist (public_point)
+  WHERE is_searchable AND doc_kind = 'BRANCH';
+
 -- An index per filter of 01 §3.5 that can pass few documents, so the planner can read those and sort them by
 -- distance instead of walking the radius. A price range already has ix_sd_price (migration 0025). Each indexes a
 -- column that stock and freshness updates leave alone, so they stay HOT (07 SD-7). The in-stock filter has none for

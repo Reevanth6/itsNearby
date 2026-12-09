@@ -133,9 +133,9 @@ A lower number means the API didn't apply the newest files; check that it found 
 
 **Migrations 0025 and 0026 tune search for 5 lakh documents** (ST-034, DEC-024; unmerged, 2026-12-09)
 - 0025 adds the generated column `location_cells`, swaps the text, trigram and category GIN indexes for two-column
-  ones with it and drops `gx_sd_coverage`; 0026 adds `search.reach_box` and three partial filter indexes. On 5 lakh
-  documents 0025 takes 128 s (83 s rewriting the table, 42 s building indexes), all under an exclusive lock that
-  stops search and the indexer; 0026 takes under 6 s (`CREATE INDEX` blocks writes, not reads).
+  ones with it and drops `gx_sd_coverage`; 0026 adds `search.reach_box`, a point index per kind and three partial
+  filter indexes. On 5 lakh documents 0025 takes 128 s (83 s rewriting the table, 42 s building indexes), all under an
+  exclusive lock that stops search and the indexer; 0026 takes 11 s (`CREATE INDEX` blocks writes, not reads).
 - That is acceptable only before launch. After launch (ST-084 on), replacing an index takes two releases: create the
   new one `CONCURRENTLY` in one, drop the old one in the next, so the previous release's SQL keeps its indexes during
   a rolling deploy (ARC-08.4). `CREATE INDEX CONCURRENTLY` can't run inside a transaction and `SqlMigrator` runs
@@ -149,8 +149,11 @@ A lower number means the API didn't apply the newest files; check that it found 
 - An index whose predicate names a column makes every change of that column a non-HOT update, whatever the index's
   own columns are. Don't put `stock_status`, `stock_confirmed_at` or the other freshness columns in an index of
   `search_documents`, key or predicate (07 SD-7). 0026 first had such an in-stock index: 20,000 stock changes took
-  3.5 s and 53 MB of WAL with it, 0.3 s and 2 MB without. A local database that ran 0026 before 2026-12-09's change
-  still has it: `DROP INDEX IF EXISTS search.ix_sd_in_stock`.
+  3.5 s and 53 MB of WAL with it, 0.3 s and 2 MB without. HOT also needs room on the row's page: `fillfactor` 90
+  leaves 819 bytes and a document takes 800-900, so about one change a page until it is pruned (3,076 of 5,000 stock
+  changes in one transaction stayed HOT). ST-060 should check the fillfactor against its real update rate.
+- A local database that ran 0026 before its last change (unmerged, 2026-12-09) must be recreated as above, or fixed by
+  hand: `DROP INDEX IF EXISTS search.ix_sd_in_stock`, then the file's two `gx_sd_*_point` indexes.
 
 ## 3. Testing and coverage
 
@@ -592,12 +595,13 @@ Remove a story's section once its items are done.
   location-bounded keyword candidate); the OpenSearch shadow (ADR-05) only if tuned search still misses NFR-01 on 5
   lakh. The harness merged first, so the weekly baseline fails until the tuning lands (the gate stays as it is).
   **Tuned (DEC-024, second ST-034 PR):** location cells and nearest-first place reads; one request at a time every
-  search statement takes 2-61 ms ("whitefield" 15 ms probe and 61 ms candidates, was 2.2 s), relevance unchanged.
-  A place query with a filter almost nothing passes took up to 9 s, until its reads ended at the radius, the filters
-  got indexes (migration 0026) and the probe looked through a capped number of storefronts: now its probe takes
-  10-79 ms (DEC-024 item 6 has each filter). Still open: a short config-driven timeout on search statements (07 SR-7
-  spirit) and the API pool against `max_connections` (devops, with the production-like config). Since then a record keeps the share of iterations k6
-  dropped, and the gate fails a run over 1 %: that run sent less than its rate.
+  statement without a filter takes 2-61 ms ("whitefield" 15 ms probe and 61 ms candidates, was 2.2 s), relevance
+  unchanged. A place query with a filter almost nothing passes took up to 9 s, until its reads ended at the radius,
+  the filters and kinds got indexes (migration 0026) and the probe looked through a capped number of documents: now
+  its probe takes 2-45 ms (DEC-024 item 6 has each filter). Still open: a short config-driven timeout on search
+  statements (07 SR-7 spirit) and the API pool against `max_connections` (devops, with the production-like config).
+  Since then a record keeps the share of iterations k6 dropped, and the gate fails a run over 1 %: that run sent less
+  than its rate.
 - **The nightly corpus and the weekly perf baseline** (`.github/workflows/nightly.yml`, `weekly-perf.yml`, Sunday 03:37
   in Bengaluru) run only once they are on `main`: GitHub schedules workflows from the default branch; start one by hand
   with "Run workflow" (`workflow_dispatch`). Each job writes its run's TRENDS rows to the job summary. **Devops:** run
@@ -909,13 +913,21 @@ Remove a story's section once its items are done.
   that passes few documents would make such a read walk every storefront in the box (4-9 s city-wide), and an index
   for the filter doesn't prevent it under a small `LIMIT`: the planner expects the few rows soon and prices the walk
   just under the index. So the probe (`PlaceProbeSql`) looks through at most `Search:Expansion:NearestLookLimit`
-  storefronts and then reads everything the filters pass, unordered. The candidates' larger `LIMIT` makes the planner
+  documents and then reads everything the filters pass, unordered. The candidates' larger `LIMIT` makes the planner
   take the filter's index (rating, verified and price type in 0026, the price range in 0025). A filter only an offer
   passes leaves branches unread (`SearchPlan.IncludesBranches`). A new search filter that can pass few documents
   needs its own index, unless freshness updates change its column (section 2, 0026): EXPLAIN a place query with it
-  on the perf data. Slowest now: `inStockOnly`, 372-482 ms of candidates on 5 lakh documents (it has no index and
-  reads the whole ring), and 1.5 s a read when no stock in the city is fresh. Measure it under load before ST-035 and
-  ST-036 offer the filter.
+  on the perf data. Slowest now on 5 lakh documents: `resultKinds=PROVIDER`, 199-224 ms of candidates, then
+  `inStockOnly`, 134-138 ms (it has no index of its own and reads the ring's offers), which falls back to 10 km when no
+  stock in the city is fresh (0.7 s in all). Measure `inStockOnly` under load before ST-035 and ST-036 offer the
+  filter.
+- **A kind's point index only for reads by place (DEC-024).** `gx_sd_offer_point` and `gx_sd_branch_point` keep a read
+  for one kind from walking past the other: a shop's offers share its point, and a new city has many branches and few
+  offers. The planner may use a partial index wherever the query implies its predicate, so a `doc_kind = 'BRANCH'` in a
+  read by words or cells made it AND all 3.6 lakh entries in (12 to 140 ms). `PassesFilters` therefore says
+  `doc_kind <> 'OFFER'`, and only `OfSearchedKind` and the nearest parts say `=`. The perf documents hide both shapes
+  (every offer has its own point, 72 % are branches): after changing a place read, also measure with about 1,000
+  offers at one shop's point, and with few offers.
 - **A cancelled probe looks fast.** `auto_explain` doesn't log a statement cancelled at `Search:ProbeTimeoutMs`, and
   the search then answers quickly from the 10 km fallback. Before calling a search fast, look for "Search probe
   passed" in the API log, or measure with a long limit (`Search__ProbeTimeoutMs=60000` on the api container). The

@@ -143,8 +143,9 @@ public sealed class SearchExpansion
     public int CellBoundMaxKm { get; set; } = 10;
 
     /// <summary>
-    /// DEC-024: how many of the nearest storefronts the probe of a query of only a place looks through for
-    /// <see cref="MinCount"/> that its filters pass, before it reads everything they pass.
+    /// DEC-024: how many of the nearest documents with a storefront (each offer of a shop is one) the probe of a
+    /// query of only a place looks through for <see cref="MinCount"/> that its filters pass, before it reads
+    /// everything they pass.
     /// </summary>
     public int NearestLookLimit { get; set; } = 2000;
 
