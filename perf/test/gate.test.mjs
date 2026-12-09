@@ -447,7 +447,7 @@ describe("evaluateRun", () => {
     }
   });
 
-  it("fails signed-in suggestions where over 1 % of requests skipped best-effort work (ST-033)", () => {
+  it("fails signed-in suggestions where over 1 % skipped best-effort work (ST-033)", () => {
     // Recents left out after a slow consent check or history read keep p95 low by doing less.
     const run = runRecord({ scenario: "suggestions-signed-in", skippedWorkRate: 0.25 });
     const evaluation = evaluateRun(run, [], gate);

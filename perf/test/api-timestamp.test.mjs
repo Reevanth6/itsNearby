@@ -1,5 +1,5 @@
-// API timestamps as the k6 sign-in reads them (ST-033): any number of decimal places the API writes becomes the 3
-// that Date.parse is sure to read.
+// API timestamps as the k6 sign-in reads them (ST-033): any number of decimal places the API
+// writes becomes the 3 that Date.parse is sure to read.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { toReadableTimestamp } from "../lib/api-timestamp.mjs";

@@ -168,7 +168,8 @@ reads_api_log() {
 
 count_rows() {
   local table="$1" table_exists
-  table_exists="$("${compose[@]}" exec -T postgres psql -U itsnearby -d itsnearby -tAc "SELECT to_regclass('$table') IS NOT NULL")"
+  table_exists="$("${compose[@]}" exec -T postgres psql -U itsnearby -d itsnearby -tAc \
+    "SELECT to_regclass('$table') IS NOT NULL")"
   if [[ "$table_exists" != t ]]; then echo 0; return; fi
   "${compose[@]}" exec -T postgres psql -U itsnearby -d itsnearby -tAc "SELECT count(*) FROM $table"
 }
