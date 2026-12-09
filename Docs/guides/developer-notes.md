@@ -980,8 +980,16 @@ Remove a story's section once its items are done.
 - `SearchIndexJobsTests.A_rebuild_rewrites_every_document_of_a_kind_and_deletes_those_its_source_lacks` empties
   the search tables first: no test may rely on search documents another test wrote. The search tests share
   `SearchIndexingTestBase` and the in-memory `TestDocumentSource`.
-- The category reindex query (`category_ids && @categoryIds AND id > @afterId ORDER BY id`) uses `ix_sd_categories`
-  or the primary key, whichever the planner picks; check its plan on the perf dataset (ST-034).
+- The category reindex query (`category_ids && @categoryIds AND id > @afterId ORDER BY id LIMIT 200`) on 5 lakh
+  documents (ST-034, 2026-12-09): one category (1,389 documents) reads `ix_sd_categories` and sorts, 4–6 ms for
+  the first batch and 15 ms for a late one; a tree of 30 categories (41,670 documents, about 210 batches) walks the
+  primary key and filters, 32–45 ms a batch. Those are custom plans, which Postgres makes at every run because
+  Npgsql sends unprepared statements (no `Max Auto Prepare` in any connection string). A generic plan, which a
+  prepared statement can get after five runs, ANDs the categories bitmap with a primary-key bitmap of every row
+  when `@afterId` is the zero uuid: the first batch takes 139 ms for one category and 336 ms for the tree (later
+  batches 17–58 ms). If auto-prepare is ever turned on, leave the `id >` condition out of the first batch or set
+  `plan_cache_mode = force_custom_plan` for the job. Measured with `EXPLAIN (ANALYZE, BUFFERS)` under each
+  `plan_cache_mode`, from a one-off script that took the run lock and loaded the perf dataset (not committed).
 - `TaxonomyChangedPayload` is defined in Taxonomy's contracts, but nothing publishes `TaxonomyChanged` until the
   admin taxonomy console (API-90.10).
 
