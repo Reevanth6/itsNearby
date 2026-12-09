@@ -10,12 +10,15 @@ export const usage = `Usage: node perf/record.mjs --summary <k6 summary.json> --
   --profile <name> --environment <name> --git-sha <sha> --dataset '<json>'
   [--search-engine postgres] [--note <text>] [--date <ISO>] [--probe-fallbacks <count>]
   [--skipped-work <count>] [--role control|change --session <id>]
-  [--accept-regression '<DEC-nnn: reason>'] [--history-dir perf/history] [--gate perf/gate.json]`;
+  [--accept-regression '<DEC-nnn: reason>'] [--decision-log Docs/decision-log.md]
+  [--history-dir perf/history] [--gate perf/gate.json]`;
 
 /** Counts perf/run.sh takes from the API log, each a whole number of requests. */
 const countOptions = ["probe-fallbacks", "skipped-work"];
 
 const requiredOptions = ["summary", "scenario", "profile", "environment", "git-sha", "dataset"];
+
+const decisionIdPattern = /\bDEC-\d{3}\b/;
 
 export function parseRecordArguments(argv) {
   const { values } = parseArgs({
@@ -37,6 +40,7 @@ export function parseRecordArguments(argv) {
       role: { type: "string" },
       session: { type: "string" },
       "accept-regression": { type: "string" },
+      "decision-log": { type: "string", default: path.join("Docs", "decision-log.md") },
     },
   });
   const missingOptions = requiredOptions.filter((option) => values[option] === undefined);
@@ -65,10 +69,27 @@ function requireValidSession({ role, session }) {
  * records it, e.g. "DEC-021: host noise" (DEC-022).
  */
 function requireOwnerDecision(acceptedRegression) {
-  if (acceptedRegression !== undefined && !/\bDEC-\d{3}\b/.test(acceptedRegression))
+  if (acceptedRegression !== undefined && !decisionIdPattern.test(acceptedRegression))
     throw new Error(
       `--accept-regression must name the owner's decision (DEC-nnn), not "${acceptedRegression}"\n${usage}`,
     );
+}
+
+/**
+ * The decision a slowdown is accepted under must be in the decision log, approved: a typo or a
+ * proposal still waiting for the owner would otherwise move the baseline (DEC-022).
+ */
+async function requireApprovedDecision(acceptedRegression, decisionLogPath) {
+  if (acceptedRegression === undefined) return;
+  const decisionId = acceptedRegression.match(decisionIdPattern)[0];
+  const decisionLog = await readFile(decisionLogPath, "utf8");
+  const entry = decisionLog
+    .split(/^## /m)
+    .find((section) => new RegExp(`^${decisionId}\\b`).test(section));
+  if (entry === undefined)
+    throw new Error(`--accept-regression names ${decisionId}, which isn't in ${decisionLogPath}`);
+  if (!/^Status: APPROVED\b/m.test(entry))
+    throw new Error(`--accept-regression names ${decisionId}, which the owner hasn't approved`);
 }
 
 function countOf(option) {
@@ -94,6 +115,7 @@ async function readK6Summary(summaryPath, scenario) {
 /** Returns the process exit code: 1 when the gate fails, otherwise 0. */
 export async function main(argv, log = console.log) {
   const options = parseRecordArguments(argv);
+  await requireApprovedDecision(options["accept-regression"], options["decision-log"]);
   const gate = await readJson(options.gate);
   const run = toRunRecord(await readK6Summary(options.summary, options.scenario), {
     scenario: options.scenario,

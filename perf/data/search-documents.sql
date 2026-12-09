@@ -5,7 +5,8 @@
 -- SearchDocumentWriter writes them (07 SD-2..6): weighted tsvector, normalised trigram text, storefront point and/or
 -- generalised coverage, geohash cells, freshness timestamps.
 --
--- Shape (05 §9, version 2 of this file; run.sh puts the version in the dataset so other versions aren't compared):
+-- Shape (05 §9; run.sh reads its version from the shape-version line below and puts it in the dataset, so runs over
+-- another shape aren't compared; change the version with the shape):
 -- providers 60 % storefront, 25 % service area, 15 % hybrid; offers in all four price types, 15 % from hybrid
 -- shops, confirmations from fresh to stale, 10 % already expired (valid_until passed: indexed while valid, then
 -- filtered at query time) and 30 % expiring later.
@@ -15,6 +16,8 @@
 -- always writes the same rows.
 --
 -- Ids: documents use 00000000-0000-7000-9000-<n>; the branches their offers belong to use ...-9001-<n>.
+--
+-- shape-version: 2
 BEGIN;
 
 DELETE FROM search.search_documents
@@ -130,5 +133,6 @@ FROM placed;
 
 COMMIT;
 
--- Fresh statistics, so the planner sees the loaded table rather than an empty one.
-ANALYZE search.search_documents;
+-- Fresh statistics, so the planner sees the loaded table rather than an empty one, and a visibility map, so the
+-- measured run gets the index-only scans and set hint bits a settled production table has.
+VACUUM (ANALYZE) search.search_documents;

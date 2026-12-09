@@ -152,18 +152,26 @@ function byDate(first, second) {
   return first.date.localeCompare(second.date);
 }
 
-/** The control runs of a change run's session, oldest first; a change needs at least one. */
-export function controlRuns(run, history) {
+/**
+ * The usable control runs of a change run's session, oldest first; a change needs at least one. A
+ * control whose error rate is over the gate's fail limit is left out: failed requests are fast,
+ * so its p95 means nothing (a parent missing an endpoint the script calls, or older code on a
+ * newer schema).
+ */
+export function controlRuns(run, history, gate) {
   const controls = history
     .filter(
       (previousRun) =>
         previousRun.role === RunRole.control &&
         previousRun.session === run.session &&
-        isComparable(run, previousRun),
+        isComparable(run, previousRun) &&
+        previousRun.errorRate <= gate.errorRateFail,
     )
     .sort(byDate);
   if (controls.length === 0)
-    throw new Error(`The ${run.scenario} change of session ${run.session} has no control runs`);
+    throw new Error(
+      `The ${run.scenario} change of session ${run.session} has no usable control runs`,
+    );
   return controls;
 }
 
@@ -174,13 +182,15 @@ export function controlRuns(run, history) {
  * it again.
  */
 export function baselineRuns(run, history, gate) {
-  if (run.role === RunRole.change) return controlRuns(run, history);
+  if (run.role === RunRole.change) return controlRuns(run, history, gate);
   const candidates = history
     .filter((previousRun) => previousRun.date < run.date && isComparable(run, previousRun))
     .filter(isBaselineCandidate)
     .sort(byDate);
+  // Only a run whose slowdown was actually accepted moves the start, not one that merely carried
+  // the option.
   const latestAcceptance = candidates.findLastIndex(
-    (previousRun) => previousRun.acceptedRegression !== undefined,
+    (previousRun) => previousRun.verdict === Verdict.accepted,
   );
   return candidates.slice(Math.max(latestAcceptance, 0)).slice(-gate.comparableRunCount);
 }
@@ -213,33 +223,15 @@ export function evaluateRun(run, history, gate) {
     baselineMedianP95Ms === null
       ? null
       : ((run.latencyMs.p95 - baselineMedianP95Ms) / baselineMedianP95Ms) * 100;
-  const baselineName =
-    run.role === RunRole.change
-      ? `the median of ${baseline.length} control runs`
-      : `the median of ${baseline.length} runs`;
-
   const failures = [];
   const warnings = [];
-  let isAcceptedRegression = false;
   if (run.latencyMs.p95 > p95TargetMs)
     failures.push(`p95 ${run.latencyMs.p95} ms is over the ${p95TargetMs} ms target`);
-  if (changePercent !== null && changePercent > gate.regressionFailPercent) {
-    const regression = `p95 regressed ${formatPercent(changePercent)} against ${baselineName}`;
-    isAcceptedRegression = run.acceptedRegression !== undefined;
-    if (isAcceptedRegression) warnings.push(`${regression}, accepted: ${run.acceptedRegression}`);
-    else failures.push(regression);
-  } else if (changePercent !== null && changePercent > gate.regressionWarnPercent) {
-    warnings.push(`p95 is ${formatPercent(changePercent)} worse than ${baselineName}`);
-  }
-  // Failed requests are fast, so a high error rate makes the latency meaningless: fail, don't warn.
-  const errorRateText = `error rate ${(run.errorRate * 100).toFixed(2)}%`;
-  if (run.errorRate > gate.errorRateFail)
-    failures.push(`${errorRateText} is over ${gate.errorRateFail * 100}%`);
-  else if (run.errorRate > gate.errorRateWarn) warnings.push(`${errorRateText} is high`);
-  for (const share of loggedShares) {
-    const failure = loggedShareFailure(run, gate, share);
-    if (failure !== null) failures.push(failure);
-  }
+  const isAcceptedRegression = judgeChange(run, baseline.length, changePercent, gate, {
+    failures,
+    warnings,
+  });
+  judgeErrorsAndSkippedWork(run, gate, { failures, warnings });
 
   const isImprovement = changePercent !== null && changePercent < -gate.improvementPercent;
   const verdict =
@@ -254,6 +246,42 @@ export function evaluateRun(run, history, gate) {
     reasons: [...failures, ...warnings],
     baseline: baselineSummary(baseline, baselineMedianP95Ms, changePercent),
   };
+}
+
+/**
+ * Adds the relative-change failure or warning; returns whether a failing regression was accepted
+ * by the owner's decision (--accept-regression), which makes it a warning instead.
+ */
+function judgeChange(run, baselineRunCount, changePercent, gate, { failures, warnings }) {
+  if (changePercent === null) return false;
+  const runKind = run.role === RunRole.change ? "control run" : "run";
+  const baselineName =
+    baselineRunCount === 1 ? `1 ${runKind}` : `the median of ${baselineRunCount} ${runKind}s`;
+  if (changePercent > gate.regressionFailPercent) {
+    const regression = `p95 regressed ${formatPercent(changePercent)} against ${baselineName}`;
+    if (run.acceptedRegression === undefined) {
+      failures.push(regression);
+      return false;
+    }
+    warnings.push(`${regression}, accepted: ${run.acceptedRegression}`);
+    return true;
+  }
+  if (changePercent > gate.regressionWarnPercent)
+    warnings.push(`p95 is ${formatPercent(changePercent)} worse than ${baselineName}`);
+  return false;
+}
+
+/** Adds the error-rate and logged-share (probe fallbacks, skipped work) failures and warnings. */
+function judgeErrorsAndSkippedWork(run, gate, { failures, warnings }) {
+  // Failed requests are fast, so a high error rate makes the latency meaningless: fail, don't warn.
+  const errorRateText = `error rate ${(run.errorRate * 100).toFixed(2)}%`;
+  if (run.errorRate > gate.errorRateFail)
+    failures.push(`${errorRateText} is over ${gate.errorRateFail * 100}%`);
+  else if (run.errorRate > gate.errorRateWarn) warnings.push(`${errorRateText} is high`);
+  for (const share of loggedShares) {
+    const failure = loggedShareFailure(run, gate, share);
+    if (failure !== null) failures.push(failure);
+  }
 }
 
 function chooseVerdict(failures, warnings, { isImprovement, isAcceptedRegression }) {

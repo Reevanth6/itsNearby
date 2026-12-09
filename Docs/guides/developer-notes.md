@@ -247,10 +247,10 @@ A lower number means the API didn't apply the newest files; check that it found 
   <sha>`, run `<scratch>/perf/run.sh`, then `git worktree remove --force <scratch>`): its records stay in the
   worktree and go with it. Give both numbers in the `TRENDS.md` note. Don't build, test or lint while perf runs:
   they take the same CPU.
-- Follow-ups in ST-034 (architect, da03ad6 review): a record type for such an A/B check that never joins a baseline;
-  letting an owner-approved "improved" start a new series, so an old slow run doesn't loosen the next gate; a
-  host-health check before measuring, or `smoke @ local` thresholds tuned to this variance.
-- Unfixed nit: `perf/lib/gate.mjs` writes "the median of 1 runs". Make it singular when that file is next touched.
+- Follow-ups from the da03ad6 review (architect): the A/B record that never joins a baseline now exists (`role:
+  control`, ST-034). Still open: letting an owner-approved "improved" start a new series, so an old slow run doesn't
+  loosen the next gate; a host-health check before measuring, or `smoke @ local` thresholds tuned to this variance
+  (a minimum regression in ms, or a floor; needs an owner decision).
 
 **Race tests**
 - Hold the work at a gate (`TaskCompletionSource`) so the race really happens, then assert the outcome, including
@@ -683,11 +683,15 @@ Remove a story's section once its items are done.
   and ca28793's API, run after them on the same stack, was 28-30 % slower than on 2026-12-08. The baseline is the
   median of passing runs only, so with this host's drift (about 30 % between days, about 9 % within a session,
   against a 10 % fail) it sinks toward the fastest runs. When a smoke run fails on code that can't explain it, run
-  a control: `bash perf/run.sh <scenarios> --control <parent sha>` (ST-034, DEC-022) measures the parent, the
-  change, then the parent again on one stack and judges the change against the two control runs (`perf/README.md`).
-  It needs `../<repo>-perf-control` free (a leftover from an interrupted run: `git worktree remove --force` it). A
-  control older than the branch's migrations runs on their schema: ca28793's zero-result count fails on 0024
-  (42P10). If the change still fails only as the control does, the owner accepts it in the decision log and the
+  a control: `bash perf/run.sh <scenarios> --control "$(git merge-base main HEAD)"` (ST-034, DEC-022; the ref must
+  be an ancestor of HEAD) measures the parent, the change, then the parent again on one stack and judges the change
+  against the two control runs (`perf/README.md`). It needs `../<repo>-perf-control` free. A run killed outright
+  (SIGKILL, a stopped background task) skips its clean-up: it leaves that directory, the synthetic documents and
+  possibly `api`, `worker` and `object-storage` running the control's code from the deleted worktree (Docker then
+  recreates `infra/seaweedfs/s3.json` there as an empty directory, so git no longer lists it). Restart the stack from
+  this checkout (`docker compose -f infra/docker-compose.yml -f perf/compose.perf.yml --profile app up -d --build`)
+  before deleting the directory; the next run removes the documents itself. A control older than the branch's
+  migrations runs on their schema: ca28793's zero-result count fails on 0024 (42P10). If the change still fails only as the control does, the owner accepts it in the decision log and the
   next run carries `--accept-regression "DEC-nnn: ..."`. Even the controls are noisy on small numbers: with the
   same API code, localities (p95 about 14 ms) came out +11.9 % against its controls, and search's probe fallbacks
   were 0.56 %, 1.02 % and 0.11 % (ST-034 harness check, 2026-12-09). Architect, ST-033 and ST-034.

@@ -7,7 +7,9 @@
 #   --control <ref>: local runs drift about 30 % between days, so measure <ref>'s API (from a git worktree), then
 #     this checkout's, then <ref>'s again, on one stack and dataset, and judge this checkout against those two
 #     control runs instead of the history (DEC-022). The control runs are recorded but never gated.
-#   --accept-regression: the owner's decision accepting a slowdown (perf/README.md); later runs compare from here.
+#   --control <ref>: <ref> must be an ancestor of this checkout, e.g. "$(git merge-base main HEAD)".
+#   --accept-regression: the owner's approved decision accepting a slowdown of one scenario (perf/README.md); later
+#     runs of it compare from here.
 # Env: PERF_ENVIRONMENT (default "local"; CI sets "ci-github") names the machine profile, since only
 #      runs on the same environment are compared. PERF_SEARCH_DOCUMENTS overrides the profile's number of synthetic
 #      search documents (40 000 for smoke, 5 lakh for baseline; DEC-022), e.g. 2000000 for the 05 §9 scale.
@@ -21,8 +23,15 @@ api_base_url_in_network="http://api:8080"
 api_base_url_on_host="http://localhost:5080"
 ready_timeout_seconds=180
 perf_environment="${PERF_ENVIRONMENT:-local}"
-# The version of perf/data/search-documents.sql's shape: runs over another version are never compared.
-search_documents_version=2
+search_documents_sql="$repo_root/perf/data/search-documents.sql"
+decision_log="$repo_root/Docs/decision-log.md"
+# The version of the synthetic documents' shape, from the SQL's "-- shape-version: <n>" line: runs over another
+# version are never compared.
+search_documents_version="$(sed -n 's/^-- shape-version: //p' "$search_documents_sql")"
+if [[ ! "$search_documents_version" =~ ^[0-9]+$ ]]; then
+  echo "$search_documents_sql has no '-- shape-version: <n>' line." >&2
+  exit 2
+fi
 
 profile="smoke"
 note=""
@@ -47,12 +56,21 @@ if [[ -n "$control_ref" && -n "$accepted_regression" ]]; then
   echo "--accept-regression records a slowdown against the history; a --control run is judged against its controls." >&2
   exit 2
 fi
+# The decision accepts one scenario's slowdown; applied to several, it would hide the others' regressions.
+if [[ -n "$accepted_regression" && ${#scenarios[@]} -ne 1 ]]; then
+  echo "--accept-regression accepts the slowdown of one scenario; run it with exactly one." >&2
+  exit 2
+fi
 
 case "$profile" in
   baseline) default_document_count=500000 ;;
   *) default_document_count=40000 ;;
 esac
 document_count="${PERF_SEARCH_DOCUMENTS:-$default_document_count}"
+if [[ ! "$document_count" =~ ^[0-9]+$ ]]; then
+  echo "PERF_SEARCH_DOCUMENTS must be a whole number, not \"$document_count\"." >&2
+  exit 2
+fi
 
 # Docker on Windows (Git Bash) needs a Windows-style path for the bind mount.
 host_perf_directory="$repo_root/perf"
@@ -166,9 +184,18 @@ control_sha=""
 session=""
 if [[ -n "$control_ref" ]]; then
   control_sha="$(git -C "$repo_root" rev-parse --short "$control_ref^{commit}")"
+  # A control is what this checkout changed (DEC-022: the parent); any other commit would judge it against
+  # unrelated code, and an older schema would only run on this checkout's migrations by luck.
+  if ! git -C "$repo_root" merge-base --is-ancestor "$control_sha" HEAD; then
+    echo "--control $control_ref must be an ancestor of HEAD, e.g. \"\$(git merge-base main HEAD)\"." >&2
+    exit 2
+  fi
   control_worktree="$repo_root/../$(basename "$repo_root")-perf-control"
+  # A run killed outright (no EXIT trap) leaves it, and possibly the stack on its code; Docker can also leave an
+  # empty bind-mount path there after git removed the worktree.
   if [[ -e "$control_worktree" ]]; then
-    echo "$control_worktree already exists; remove it (git worktree remove) and run again." >&2
+    echo "$control_worktree already exists, left by an interrupted run: 'git worktree remove --force' it (or delete" \
+      "it if git no longer lists it) and run again." >&2
     exit 2
   fi
   git -C "$repo_root" worktree add --quiet --detach "$control_worktree" "$control_sha"
@@ -185,9 +212,13 @@ clean_up() {
 }
 trap clean_up EXIT
 
-start_stack_from "${control_worktree:-$repo_root}"
+# This checkout first, so its migrations have run before its SQL loads the documents; a --control run then switches
+# to the control's code for the first phase.
+start_stack_from "$repo_root"
+# A run killed before its clean-up left its documents; remove them, and their dead rows, before loading.
+remove_synthetic_documents
 echo "Loading $document_count synthetic search documents (perf/data/search-documents.sql)..."
-psql_in_stack -v document_count="$document_count" < "$repo_root/perf/data/search-documents.sql"
+psql_in_stack -v document_count="$document_count" < "$search_documents_sql"
 dataset="$(dataset_json)"
 mkdir -p "$repo_root/perf/out"
 # The k6 image runs as a non-root user (uid 12345); on Linux it can't write to a runner-owned 755 directory.
@@ -195,67 +226,85 @@ chmod a+rwx "$repo_root/perf/out"
 
 failed_scenarios=()
 
-# Measures every scenario against the running stack. The k6 scripts always come from this checkout, so a control
-# phase sends the same requests. Each measured run leaves perf/out/<phase>/<scenario>.json (the k6 summary) and
-# <scenario>.meta (its end time and API log counts) for record_phase; a scenario that can't be measured is listed
-# in perf/out/<phase>/unmeasured.
+# Runs scenario $1's k6 script under the k6 profile $2 against the running stack, with k6 run options $3...; the
+# summary, when k6 writes one, lands in perf/out/<scenario>.json.
+run_k6() {
+  local scenario="$1" k6_profile="$2"
+  shift 2
+  MSYS_NO_PATHCONV=1 docker run --rm --network "$compose_network" -v "$host_perf_directory:/perf" \
+    -e BASE_URL="$api_base_url_in_network" -e PERF_PROFILE="$k6_profile" \
+    "$k6_image" run --quiet "$@" "/perf/k6/$scenario.js"
+}
+
+# Lists scenario $2 as unmeasured in the phase directory $1, saying why ($3..., joined like echo's arguments).
+leave_unmeasured() {
+  echo "${@:3}" >&2
+  echo "$2" >>"$1/unmeasured"
+}
+
+# Appends to the meta file $3 the API log counts scenario $1's record carries, counted after the marker line $2;
+# fails when the log can't be read or no longer holds the marker.
+append_api_log_counts() {
+  local scenario="$1" log_counts probe_fallbacks skipped_work
+  log_counts="$(count_api_log_lines_after "$2")" || return 1
+  read -r probe_fallbacks skipped_work <<<"$log_counts"
+  {
+    if counts_probe_fallbacks "$scenario"; then echo "probe_fallbacks=$probe_fallbacks"; fi
+    if counts_skipped_work "$scenario"; then echo "skipped_work=$skipped_work"; fi
+  } >>"$3"
+}
+
+# Measures scenario $2 of phase $1 into the phase directory $3: <scenario>.json (the k6 summary) and <scenario>.meta
+# (its end time, k6 exit code and API log counts), or lists it in unmeasured.
+measure_scenario() {
+  local phase="$1" scenario="$2" phase_directory="$3"
+  local warmup_exit_code=0 run_marker="" mark_exit_code=0 k6_exit_code=0
+  echo "== $phase: $scenario ($profile @ $perf_environment, dataset $dataset)"
+  # Warm-up: the same requests under the `warmup` profile (perf/k6/lib/profiles.js), unrecorded (no summary, no
+  # thresholds). With thresholds off, k6 fails only when it can't run at all (a bad flag, script or config, or a
+  # Docker error); measuring then would be the cold run the warm-up prevents.
+  run_k6 "$scenario" warmup --summary-mode=disabled --no-thresholds || warmup_exit_code=$?
+  if [[ "$warmup_exit_code" -ne 0 ]]; then
+    leave_unmeasured "$phase_directory" "$scenario" \
+      "Warm-up of $scenario failed (exit $warmup_exit_code); not measuring it."
+    return
+  fi
+  # Whatever the warm-up wrote must never be recorded as the measured run.
+  rm -f "$repo_root/perf/out/$scenario.json"
+  if reads_api_log "$scenario"; then
+    run_marker="perf-run-mark $phase $scenario $(date +%s%N)-$RANDOM"
+    mark_api_log "$run_marker" || mark_exit_code=$?
+    if [[ "$mark_exit_code" -ne 0 ]]; then
+      leave_unmeasured "$phase_directory" "$scenario" \
+        "Could not mark the API log before the $scenario run (exit $mark_exit_code); not measuring it."
+      return
+    fi
+  fi
+  run_k6 "$scenario" "$profile" || k6_exit_code=$?
+  printf 'date=%s\nk6_exit_code=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" "$k6_exit_code" \
+    >"$phase_directory/$scenario.meta"
+  if reads_api_log "$scenario" &&
+    ! append_api_log_counts "$scenario" "$run_marker" "$phase_directory/$scenario.meta"; then
+    leave_unmeasured "$phase_directory" "$scenario" "The API log can't be read or no longer holds the start of" \
+      "the $scenario run (rotated, or the container was recreated), so its probe fallbacks and skipped work can't" \
+      "be counted; not recording it."
+    return
+  fi
+  # k6 writes no summary when it can't start; record_scenario then says so through record.mjs.
+  if [[ -f "$repo_root/perf/out/$scenario.json" ]]; then
+    mv "$repo_root/perf/out/$scenario.json" "$phase_directory/"
+  fi
+}
+
+# Measures every scenario against the running stack into perf/out/<phase>/. The k6 scripts always come from this
+# checkout, so a control phase sends the same requests.
 measure_phase() {
-  local phase="$1" scenario warmup_exit_code run_marker mark_exit_code k6_exit_code log_counts
+  local phase="$1" scenario
   local phase_directory="$repo_root/perf/out/$phase"
   rm -rf "$phase_directory"
   mkdir -p "$phase_directory"
-  chmod a+rwx "$phase_directory"
   for scenario in "${scenarios[@]}"; do
-    echo "== $phase: $scenario ($profile @ $perf_environment, dataset $dataset)"
-    # Warm-up: the same requests under the `warmup` profile (perf/k6/lib/profiles.js), unrecorded (no summary, no
-    # thresholds). With thresholds off, k6 fails only when it can't run at all (a bad flag, script or config, or a
-    # Docker error); measuring then would be the cold run the warm-up prevents.
-    warmup_exit_code=0
-    MSYS_NO_PATHCONV=1 docker run --rm --network "$compose_network" -v "$host_perf_directory:/perf" \
-      -e BASE_URL="$api_base_url_in_network" -e PERF_PROFILE=warmup \
-      "$k6_image" run --quiet --summary-mode=disabled --no-thresholds "/perf/k6/$scenario.js" || warmup_exit_code=$?
-    if [[ "$warmup_exit_code" -ne 0 ]]; then
-      echo "Warm-up of $scenario failed (exit $warmup_exit_code); not measuring it." >&2
-      echo "$scenario" >>"$phase_directory/unmeasured"
-      continue
-    fi
-    # Whatever the warm-up wrote must never be recorded as the measured run.
-    rm -f "$repo_root/perf/out/$scenario.json"
-    if reads_api_log "$scenario"; then
-      run_marker="perf-run-mark $phase $scenario $(date +%s%N)-$RANDOM"
-      mark_exit_code=0
-      mark_api_log "$run_marker" || mark_exit_code=$?
-      if [[ "$mark_exit_code" -ne 0 ]]; then
-        echo "Could not mark the API log before the $scenario run (exit $mark_exit_code); not measuring it." >&2
-        echo "$scenario" >>"$phase_directory/unmeasured"
-        continue
-      fi
-    fi
-    k6_exit_code=0
-    MSYS_NO_PATHCONV=1 docker run --rm --network "$compose_network" -v "$host_perf_directory:/perf" \
-      -e BASE_URL="$api_base_url_in_network" -e PERF_PROFILE="$profile" \
-      "$k6_image" run --quiet "/perf/k6/$scenario.js" || k6_exit_code=$?
-    {
-      echo "date=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)"
-      echo "k6_exit_code=$k6_exit_code"
-    } >"$phase_directory/$scenario.meta"
-    if reads_api_log "$scenario"; then
-      if ! log_counts="$(count_api_log_lines_after "$run_marker")"; then
-        echo "The API log can't be read or no longer holds the start of the $scenario run (rotated, or the" \
-          "container was recreated), so its probe fallbacks and skipped work can't be counted; not recording it." >&2
-        echo "$scenario" >>"$phase_directory/unmeasured"
-        continue
-      fi
-      read -r probe_fallbacks skipped_work <<<"$log_counts"
-      {
-        if counts_probe_fallbacks "$scenario"; then echo "probe_fallbacks=$probe_fallbacks"; fi
-        if counts_skipped_work "$scenario"; then echo "skipped_work=$skipped_work"; fi
-      } >>"$phase_directory/$scenario.meta"
-    fi
-    # k6 writes no summary when it can't start; record_phase then says so through record.mjs.
-    if [[ -f "$repo_root/perf/out/$scenario.json" ]]; then
-      mv "$repo_root/perf/out/$scenario.json" "$phase_directory/"
-    fi
+    measure_scenario "$phase" "$scenario" "$phase_directory"
   done
 }
 
@@ -264,62 +313,62 @@ meta_value() {
   sed -n "s/^$2=//p" "$1"
 }
 
-# Records every measured scenario of a phase: record_phase <phase> <git sha> [record.mjs options...]. A change or
-# plain run that fails k6's thresholds or the gate, or wasn't measured, is listed in failed_scenarios; a control run
-# never is (it measures the parent, and record.mjs doesn't gate it).
+# Records scenario $2 of the phase directory $1 as commit $3's run, with further record.mjs options $4...; fails
+# when the scenario wasn't measured, can't be recorded or fails the gate (record.mjs never fails a control run).
+record_scenario() {
+  local phase_directory="$1" scenario="$2" phase_sha="$3"
+  local meta="$phase_directory/$scenario.meta" count_arguments=()
+  shift 3
+  if grep -qx "$scenario" "$phase_directory/unmeasured" 2>/dev/null || [[ ! -f "$meta" ]]; then return 1; fi
+  if counts_probe_fallbacks "$scenario"; then
+    count_arguments+=(--probe-fallbacks "$(meta_value "$meta" probe_fallbacks)")
+  fi
+  if counts_skipped_work "$scenario"; then
+    count_arguments+=(--skipped-work "$(meta_value "$meta" skipped_work)")
+  fi
+  node "$repo_root/perf/record.mjs" --summary "$phase_directory/$scenario.json" --scenario "$scenario" \
+    --profile "$profile" --environment "$perf_environment" --git-sha "$phase_sha" --dataset "$dataset" \
+    --note "$note" --date "$(meta_value "$meta" date)" --history-dir "$repo_root/perf/history" \
+    --gate "$repo_root/perf/gate.json" --decision-log "$decision_log" "${count_arguments[@]}" "$@"
+}
+
+# Records every measured scenario of a phase: record_phase <phase> <git sha> [control|change]. With a role the runs
+# join the --control session. A change or plain run that wasn't measured, crossed a k6 threshold (exit 99) or failed
+# the gate (NFR target, > 10 % regression, errors, probe fallbacks, skipped work) is listed in failed_scenarios; a
+# control run never is: it measures the parent.
 record_phase() {
-  local phase="$1" phase_sha="$2" scenario meta record_arguments gate_exit_code k6_exit_code
-  shift 2
-  local phase_directory="$repo_root/perf/out/$phase"
-  local is_control=false
-  if [[ "${1:-}" == --role && "${2:-}" == control ]]; then is_control=true; fi
+  local phase="$1" phase_sha="$2" role="${3:-}" scenario record_exit_code
+  local phase_directory="$repo_root/perf/out/$phase" judging_arguments=()
+  if [[ -n "$role" ]]; then judging_arguments+=(--role "$role" --session "$session"); fi
+  if [[ -n "$accepted_regression" ]]; then judging_arguments+=(--accept-regression "$accepted_regression"); fi
   for scenario in "${scenarios[@]}"; do
-    meta="$phase_directory/$scenario.meta"
-    if grep -qx "$scenario" "$phase_directory/unmeasured" 2>/dev/null || [[ ! -f "$meta" ]]; then
-      if [[ "$is_control" == false ]]; then failed_scenarios+=("$scenario"); fi
-      continue
-    fi
-    record_arguments=(--date "$(meta_value "$meta" date)")
-    if counts_probe_fallbacks "$scenario"; then
-      record_arguments+=(--probe-fallbacks "$(meta_value "$meta" probe_fallbacks)")
-    fi
-    if counts_skipped_work "$scenario"; then
-      record_arguments+=(--skipped-work "$(meta_value "$meta" skipped_work)")
-    fi
-    gate_exit_code=0
-    node "$repo_root/perf/record.mjs" --summary "$phase_directory/$scenario.json" --scenario "$scenario" \
-      --profile "$profile" --environment "$perf_environment" --git-sha "$phase_sha" --dataset "$dataset" \
-      --note "$note" --history-dir "$repo_root/perf/history" --gate "$repo_root/perf/gate.json" \
-      "${record_arguments[@]}" "$@" || gate_exit_code=$?
-    k6_exit_code="$(meta_value "$meta" k6_exit_code)"
-    # k6 exits 99 when a threshold is crossed; the gate also fails on NFR breach, > 10 % regression, probe
-    # fallbacks or skipped work.
-    if [[ "$is_control" == false && ("$k6_exit_code" -ne 0 || "$gate_exit_code" -ne 0) ]]; then
+    record_exit_code=0
+    record_scenario "$phase_directory" "$scenario" "$phase_sha" "${judging_arguments[@]}" || record_exit_code=$?
+    if [[ "$role" == control ]]; then
+      if [[ "$record_exit_code" -ne 0 ]]; then
+        echo "Could not record the $scenario control run (exit $record_exit_code)." >&2
+      fi
+    elif [[ "$record_exit_code" -ne 0 ]] ||
+      [[ "$(meta_value "$phase_directory/$scenario.meta" k6_exit_code)" -ne 0 ]]; then
       failed_scenarios+=("$scenario")
-    fi
-    if [[ "$is_control" == true && "$gate_exit_code" -ne 0 ]]; then
-      echo "Could not record the $scenario control run (exit $gate_exit_code)." >&2
     fi
   done
 }
 
 if [[ -n "$control_ref" ]]; then
+  start_stack_from "$control_worktree"
   measure_phase control-before
   start_stack_from "$repo_root"
   measure_phase change
   start_stack_from "$control_worktree"
   measure_phase control-after
   # Controls first, so the change is judged against both.
-  record_phase control-before "$control_sha" --role control --session "$session"
-  record_phase control-after "$control_sha" --role control --session "$session"
-  record_phase change "$git_sha" --role change --session "$session"
+  record_phase control-before "$control_sha" control
+  record_phase control-after "$control_sha" control
+  record_phase change "$git_sha" change
 else
   measure_phase run
-  if [[ -n "$accepted_regression" ]]; then
-    record_phase run "$git_sha" --accept-regression "$accepted_regression"
-  else
-    record_phase run "$git_sha"
-  fi
+  record_phase run "$git_sha"
 fi
 
 if [[ ${#failed_scenarios[@]} -gt 0 ]]; then

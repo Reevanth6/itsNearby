@@ -169,11 +169,25 @@ describe("isBaselineCandidate (NFR-01/02)", () => {
 describe("baselineRuns after an accepted slowdown (DEC-022)", () => {
   it("starts at the latest run that accepted a slowdown", () => {
     const history = historyWithP95([100, 100, 120, 121]).map((previousRun, index) =>
-      index === 2 ? { ...previousRun, acceptedRegression: "DEC-099: needed" } : previousRun,
+      index === 2
+        ? { ...previousRun, acceptedRegression: "DEC-099: needed", verdict: Verdict.accepted }
+        : previousRun,
     );
     assert.deepEqual(
       baselineRuns(runRecord(), history, gate).map((previousRun) => previousRun.latencyMs.p95),
       [120, 121],
+    );
+  });
+
+  it("doesn't restart at a run that carried an acceptance but had nothing to accept", () => {
+    const history = historyWithP95([100, 104]).map((previousRun, index) =>
+      index === 1
+        ? { ...previousRun, acceptedRegression: "DEC-099: needed", verdict: Verdict.ok }
+        : previousRun,
+    );
+    assert.deepEqual(
+      baselineRuns(runRecord(), history, gate).map((previousRun) => previousRun.latencyMs.p95),
+      [100, 104],
     );
   });
 
@@ -204,16 +218,29 @@ describe("controlRuns (perf/run.sh --control, DEC-022)", () => {
       runRecord({ gitSha: "plain run" }),
     ];
     assert.deepEqual(
-      controlRuns(change, history).map((previousRun) => previousRun.gitSha),
+      controlRuns(change, history, gate).map((previousRun) => previousRun.gitSha),
       ["before", "after"],
     );
   });
 
-  it("refuses a change with no control runs, rather than judge it against nothing", () =>
-    assert.throws(
-      () => controlRuns(change, [runRecord()]),
-      /The localities change of session s1 has no control runs/,
-    ));
+  it("leaves out a control whose errors make its p95 meaningless", () => {
+    const history = [
+      control({ gitSha: "clean", errorRate: 0.01 }),
+      control({ gitSha: "erroring", errorRate: 0.2 }),
+    ];
+    assert.deepEqual(
+      controlRuns(change, history, gate).map((previousRun) => previousRun.gitSha),
+      ["clean"],
+    );
+  });
+
+  it("refuses a change with no usable control runs, rather than judge it against nothing", () => {
+    for (const history of [[runRecord()], [control({ errorRate: 0.5 })]])
+      assert.throws(
+        () => controlRuns(change, history, gate),
+        /The localities change of session s1 has no usable control runs/,
+      );
+  });
 
   it("is the baseline of a change, controls after it included", () => {
     const history = [control({ date: "2026-12-10T03:00:00.000Z" }), ...historyWithP95([50])];
@@ -280,7 +307,7 @@ describe("evaluateRun", () => {
     });
     const evaluation = evaluateRun(change, [control], gate);
     assert.equal(evaluation.verdict, Verdict.warn);
-    assert.match(evaluation.reasons[0], /worse than the median of 1 control runs/);
+    assert.match(evaluation.reasons[0], /worse than 1 control run$/);
   });
 
   it("never gates a control run, however slow, but keeps its reasons", () => {
@@ -303,7 +330,7 @@ describe("evaluateRun", () => {
     const evaluation = evaluateRun(run, historyWithP95([100]), gate);
     assert.equal(evaluation.verdict, Verdict.accepted);
     assert.deepEqual(evaluation.reasons, [
-      "p95 regressed +12.0% against the median of 1 runs, accepted: DEC-099: the new filter costs 12 %",
+      "p95 regressed +12.0% against 1 run, accepted: DEC-099: the new filter costs 12 %",
     ]);
   });
 
@@ -338,7 +365,7 @@ describe("evaluateRun", () => {
     );
     assert.equal(evaluation.verdict, Verdict.fail);
     assert.equal(evaluation.baselineMedianP95Ms, 100);
-    assert.match(evaluation.reasons[0], /regressed \+11\.0% against the median of 1 runs/);
+    assert.match(evaluation.reasons[0], /regressed \+11\.0% against 1 run$/);
   });
 
   it("warns when p95 is 5–10 % worse", () => {

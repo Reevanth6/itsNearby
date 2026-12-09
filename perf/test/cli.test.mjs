@@ -11,13 +11,28 @@ let workDirectory;
 let summaryPath;
 let gatePath;
 let historyDirectory;
+let decisionLogPath;
 
 beforeEach(async () => {
   workDirectory = await mkdtemp(path.join(tmpdir(), "perf-cli-"));
   summaryPath = path.join(workDirectory, "localities.json");
   gatePath = path.join(workDirectory, "gate.json");
   historyDirectory = path.join(workDirectory, "history");
+  decisionLogPath = path.join(workDirectory, "decision-log.md");
   await writeFile(summaryPath, JSON.stringify(k6Summary()));
+  await writeFile(
+    decisionLogPath,
+    [
+      "# Decision log",
+      "",
+      "## DEC-100 A proposal   (2026-12-12)",
+      "Status: PROPOSED",
+      "",
+      "## DEC-099 The filter's cost is accepted   (2026-12-11)",
+      "Status: APPROVED (by owner)",
+      "",
+    ].join("\n"),
+  );
   await writeFile(gatePath, JSON.stringify(gate));
 });
 afterEach(async () => {
@@ -40,13 +55,14 @@ function requiredOptions() {
   };
 }
 
-/** Required options plus a fixed date and the test's own history directory and gate file. */
+/** Required options plus a fixed date and the test's own history, gate and decision log. */
 function recordArguments(extraOptions = {}) {
   return toArguments({
     ...requiredOptions(),
     date: "2026-12-10T02:00:00.000Z",
     "history-dir": historyDirectory,
     gate: gatePath,
+    "decision-log": decisionLogPath,
     ...extraOptions,
   });
 }
@@ -70,13 +86,14 @@ describe("parseRecordArguments", () => {
     );
   });
 
-  it("defaults the engine, note, date, history directory and gate file", () => {
+  it("defaults the engine, note, date, history directory, gate file and decision log", () => {
     const options = parseRecordArguments(toArguments(requiredOptions()));
     assert.equal(options["search-engine"], "postgres");
     assert.equal(options.note, "");
     assert.equal(options.date, undefined);
     assert.equal(options["history-dir"], path.join("perf", "history"));
     assert.equal(options.gate, path.join("perf", "gate.json"));
+    assert.equal(options["decision-log"], path.join("Docs", "decision-log.md"));
   });
 });
 
@@ -243,6 +260,24 @@ describe("main", () => {
       [record.verdict, record.acceptedRegression],
       ["accepted", "DEC-099: the filter costs 16 %"],
     );
+  });
+
+  it("refuses a slowdown accepted under a decision the log doesn't hold or the owner hasn't approved", async () => {
+    await main(recordArguments(), () => {});
+    for (const [decision, message] of [
+      ["DEC-098: typo", /names DEC-098, which isn't in .*decision-log\.md/],
+      ["DEC-100: still a proposal", /names DEC-100, which the owner hasn't approved/],
+    ])
+      await assert.rejects(
+        main(
+          recordArguments({ date: "2026-12-11T02:00:00.000Z", "accept-regression": decision }),
+          () => {},
+        ),
+        message,
+      );
+    assert.deepEqual(await readdir(path.join(historyDirectory, "localities")), [
+      "2026-12-10T020000Z_abc1234.json",
+    ]);
   });
 
   it("refuses a role without a session, a session without a role, or an unknown role", () => {

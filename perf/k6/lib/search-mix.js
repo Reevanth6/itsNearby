@@ -1,8 +1,8 @@
 // GET /v1/search (API-20.1, ST-032): where the searcher stands and what they search, over the synthetic documents
-// perf/data/search-documents.sql loads (40 000 across Bengaluru). Keyword queries and category browses take one
-// probe, a query of only a place the other, so the mix has both. Shared by search.js (guests) and
-// search-signed-in.js. Keep it stable: the gate compares runs of one scenario, so a changed mix needs new scenario
-// names.
+// perf/data/search-documents.sql loads across Bengaluru (40 000 for smoke, 5 lakh for baseline). Keyword queries
+// and category browses take one probe, a query of only a place the other, so the mix has both. Shared by search.js
+// (guests) and search-signed-in.js. Keep it stable: the gate compares runs of one scenario, so a changed mix needs
+// new scenario names.
 import http from "k6/http";
 import { check } from "k6";
 import { bearer } from "./session.js";
