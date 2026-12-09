@@ -98,7 +98,8 @@ perf/
 ├─ data/                synthetic search documents run.sh loads for every run (ST-032)
 ├─ k6/                  scenarios and shared profiles/summary writer
 ├─ lib/                 record, gate, history and plan-summary logic (100 % covered); gate.mjs and
-│                       api-timestamp.mjs are also imported by k6, so they take no node: imports
+│                       api-timestamp.mjs are also imported by k6, so they take no node: imports;
+│                       log-readers.sh holds run.sh's log readers (tested in bash)
 ├─ test/                node:test specs (`npm run test:coverage` in perf/)
 └─ history/             committed run records and TRENDS.md
 ```

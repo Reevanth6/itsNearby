@@ -14,7 +14,9 @@ const statementIdLength = 12;
 
 /** Whether a parsed entry holds what summarisePlans reads: the statement's text and plan tree. */
 function isReadablePlan(plan) {
-  return typeof plan?.["Query Text"] === "string" && plan.Plan instanceof Object;
+  const tree = plan?.Plan;
+  const isTree = typeof tree === "object" && tree !== null && !Array.isArray(tree);
+  return typeof plan?.["Query Text"] === "string" && isTree;
 }
 
 function parsedOrNull(json) {

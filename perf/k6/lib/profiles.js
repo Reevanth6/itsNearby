@@ -3,7 +3,7 @@
 import { p95TargetFor } from "../../lib/gate.mjs";
 
 /** 07 SR-3: the profile of run.sh's plan pass, and how many requests it sends. */
-export const plansProfile = "plans";
+export const planPassProfileName = "plans";
 export const planPassIterations = 24;
 
 const profiles = {
@@ -15,7 +15,7 @@ const profiles = {
   // 07 SR-3: run.sh's plan pass after a phase's measured runs, with auto_explain on: one
   // virtual user goes through the scenario's requests (search's mix in order; search-mix.js
   // refuses a mix longer than the pass), recording nothing.
-  [plansProfile]: { vus: 1, iterations: planPassIterations },
+  [planPassProfileName]: { vus: 1, iterations: planPassIterations },
   // Nightly: ramp to 50 requests/s and hold for 10 minutes.
   baseline: {
     scenarios: {

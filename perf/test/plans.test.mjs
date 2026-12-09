@@ -80,20 +80,28 @@ describe("parsePlanLog", () => {
     );
   });
 
-  it("counts an entry without its statement's text or plan tree, so the record still gets made", () => {
+  it("counts an entry without its statement's text or plan tree", () => {
     const entryOf = (fields) =>
       [`${prefix} LOG:  duration: 2 ms  plan:`, `\t${JSON.stringify(fields)}`].join("\n");
-    const { entries, unreadableCount } = parsePlanLog(
-      [
-        entryOf({ Plan: indexScan }),
-        entryOf({ "Query Text": "SELECT 1" }),
-        entryOf({ "Query Text": "SELECT 1", Plan: null }),
-        logEntry(1, "SELECT 2", indexScan),
-      ].join("\n"),
-    );
-    assert.equal(unreadableCount, 3);
+    const log = [
+      entryOf({ Plan: indexScan }),
+      entryOf({ "Query Text": "SELECT 1" }),
+      entryOf({ "Query Text": "SELECT 1", Plan: null }),
+      entryOf({ "Query Text": "SELECT 1", Plan: [indexScan] }),
+      logEntry(1, "SELECT 2", indexScan),
+    ].join("\n");
+
+    const parsed = parsePlanLog(log);
+
+    assert.equal(parsed.unreadableCount, 4);
     assert.deepEqual(
-      entries.map((entry) => entry.plan["Query Text"]),
+      parsed.entries.map((entry) => entry.plan["Query Text"]),
+      ["SELECT 2"],
+    );
+    const summary = summarisePlans(parsed);
+    assert.equal(summary.unreadablePlans, 4);
+    assert.deepEqual(
+      summary.statements.map(({ sql }) => sql),
       ["SELECT 2"],
     );
   });

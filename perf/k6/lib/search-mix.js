@@ -7,7 +7,7 @@
 import http from "k6/http";
 import exec from "k6/execution";
 import { check } from "k6";
-import { planPassIterations, plansProfile } from "./profiles.js";
+import { planPassIterations, planPassProfileName } from "./profiles.js";
 import { bearer } from "./session.js";
 
 // Where the searcher stands: the synthetic documents cover the core city, so the edge origin has
@@ -59,9 +59,10 @@ function pick(items) {
 }
 
 // The plan pass takes the queries in order from origins in turn, so every kind's plans are
-// kept each run; measured runs pick at random.
-const isPlanPass = __ENV.PERF_PROFILE === plansProfile;
-if (isPlanPass && queries.length > planPassIterations)
+// kept each run; measured runs pick at random. A mix longer than the pass stops every profile
+// at start, so the warm-up fails the scenario instead of the pass quietly losing its plans.
+const isPlanPass = __ENV.PERF_PROFILE === planPassProfileName;
+if (queries.length > planPassIterations)
   throw new Error(
     `The plan pass sends ${planPassIterations} searches, fewer than the mix's ${queries.length}: ` +
       "raise planPassIterations in profiles.js",

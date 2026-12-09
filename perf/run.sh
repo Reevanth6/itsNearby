@@ -139,26 +139,14 @@ remove_synthetic_documents() {
 # - ST-033: best-effort work that failed or was cut off by its timeout: recents left out of suggestions
 #   (SearchSuggestions), a search not kept in the history (SearchHistoryRecorder) or not counted as a zero-result
 #   search (ZeroResultLog); skippedWorkRateFail.
-# The log is streamed through one awk pass, which takes both counts.
-probe_fallback_lines="Search probe passed"
-skipped_work_lines="suggestions answer without|Could not keep a search|Could not count a search"
+# perf/lib/log-readers.sh reads the log (count_api_log_lines_after), in one awk pass that takes both counts.
+source "$repo_root/perf/lib/log-readers.sh"
 
 # Writes the line $1 into the API container's log (its main process's standard output). Needs sh in the API image
 # (aspnet:10.0 has it; a chiseled image would not), and exec must run as the main process's user to open its
 # output (both run as USER $APP_UID, backend/Dockerfile).
 mark_api_log() {
   "${compose[@]}" exec -T api sh -c 'printf "%s\n" "$1" > /proc/1/fd/1' mark "$1"
-}
-
-# Prints "<probe fallbacks> <skipped work>" counted in the API log after the marker line $1; fails when the log
-# can't be read or no longer holds the marker.
-count_api_log_lines_after() {
-  "${compose[@]}" logs --no-color api |
-    awk -v marker="$1" -v fallback_pattern="$probe_fallback_lines" -v skipped_pattern="$skipped_work_lines" '
-      index($0, marker) { is_after_marker = 1; next }
-      is_after_marker && $0 ~ fallback_pattern { fallbacks++ }
-      is_after_marker && $0 ~ skipped_pattern { skipped++ }
-      END { if (!is_after_marker) exit 3; print fallbacks + 0, skipped + 0 }'
 }
 
 # Plan pass (07 SR-3): after a phase's measured runs, auto_explain (loaded into every session by compose.perf.yml,
@@ -191,18 +179,6 @@ set_plan_logging() {
 # Writes the line $1 (a marker of this script's own, no quotes) into the Postgres log.
 mark_postgres_log() {
   psql_in_stack -c "DO \$\$BEGIN RAISE LOG '$1'; END\$\$"
-}
-
-# Prints the Postgres log lines between the marker lines $2 and $3, read from the time $1 (Unix seconds) on; fails
-# when the log can't be read or no longer holds both markers. awk reads to the end: leaving early would stop
-# `docker compose logs` with a broken pipe, which pipefail reports as a failure.
-postgres_log_between() {
-  "${compose[@]}" logs --no-color --no-log-prefix --since "$1" postgres |
-    awk -v start_marker="$2" -v end_marker="$3" '
-      index($0, end_marker) { is_ended = 1 }
-      is_started && !is_ended { print }
-      index($0, start_marker) { is_started = 1 }
-      END { if (!is_started || !is_ended) exit 3 }'
 }
 
 # The scenarios whose runs carry each count (gate.json probeFallbackScenarios, skippedWorkScenarios).
@@ -403,7 +379,7 @@ capture_scenario_plans() {
   log_since_seconds="$(($(date +%s) - 60))"
   marker="perf-plans $scenario $(date +%s%N)-$RANDOM"
   mark_postgres_log "$marker start" || return 1
-  # The k6 profile is perf/k6/lib/profiles.js's plansProfile.
+  # The k6 profile is perf/k6/lib/profiles.js's planPassProfileName.
   run_k6 "$scenario" plans --summary-mode=disabled --no-thresholds || return 1
   rm -f "$repo_root/perf/out/$scenario.json"
   mark_postgres_log "$marker end" || return 1
