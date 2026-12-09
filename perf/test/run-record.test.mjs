@@ -38,6 +38,23 @@ describe("toRunRecord", () => {
     assert.equal("skippedWorkRate" in toRunRecord(k6Summary(), metadata), false);
   });
 
+  it("adds the role, session and accepted regression only when given (DEC-022)", () => {
+    const plainRecord = toRunRecord(k6Summary(), metadata);
+    for (const field of ["role", "session", "acceptedRegression"])
+      assert.equal(Object.hasOwn(plainRecord, field), false, field);
+
+    const controlRecord = toRunRecord(k6Summary(), {
+      ...metadata,
+      role: "control",
+      session: "s1",
+      acceptedRegression: "DEC-021: host noise",
+    });
+    assert.deepEqual(
+      [controlRecord.role, controlRecord.session, controlRecord.acceptedRegression],
+      ["control", "s1", "DEC-021: host noise"],
+    );
+  });
+
   it("explains a summary with no requests", () => {
     assert.throws(
       () => toRunRecord({}, metadata),
@@ -76,6 +93,6 @@ describe("latencyByQueryKind", () => {
 });
 
 describe("recordFileName", () => {
-  it("is the UTC date and the git sha", () =>
-    assert.equal(recordFileName(runRecord()), "2026-12-10_abc1234.json"));
+  it("is the UTC date and time and the git sha, so a rerun keeps its own file (ST-034)", () =>
+    assert.equal(recordFileName(runRecord()), "2026-12-10T020000Z_abc1234.json"));
 });

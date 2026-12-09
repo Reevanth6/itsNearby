@@ -9,15 +9,18 @@ Requires Docker Desktop (running) and Node 24+. k6 runs from the pinned `grafana
 ```bash
 bash perf/run.sh localities categories category-search reverse-geocode search search-signed-in suggestions \
   suggestions-signed-in                                 # smoke: 5 VUs × 1 min each
-bash perf/run.sh localities --profile baseline          # nightly shape: 50 req/s for 10 min
+bash perf/run.sh localities --profile baseline          # nightly shape: 50 req/s for 10 min, 5 lakh documents
 bash perf/run.sh localities --note "new trigram index"  # the note goes into TRENDS.md
+bash perf/run.sh search search-signed-in --control main # judge this checkout against main's API (see below)
+bash perf/run.sh search --accept-regression "DEC-123: the new filter costs 12 %"
+PERF_SEARCH_DOCUMENTS=2000000 bash perf/run.sh search --profile baseline  # the 05 §9 scale
 ```
 
 `run.sh` does the following:
 1. Starts the compose stack with `perf/compose.perf.yml`. That file raises the guest per-IP rate limit, because all load comes from one IP. The limiter stays on, so its cost is still measured.
-2. Loads the synthetic search documents from `data/search-documents.sql` (ST-032) and removes them again when it exits, so the local database is left as it was. No module writes branch or offer documents yet (ST-051, ST-060), so without them `search` would measure an empty read model. They are loaded for every run, whatever the scenarios, so all records of a run count the same dataset.
+2. Loads the synthetic search documents from `data/search-documents.sql` (ST-032) and removes them again when it exits, then runs `VACUUM` on the table, so the local database is left as it was and repeated loads don't grow its indexes. No module writes branch or offer documents yet (ST-051, ST-060), so without them `search` would measure an empty read model. They are loaded for every run, whatever the scenarios, so all records of a run count the same dataset. How many depends on the profile (DEC-022): 40 000 for smoke, 5 lakh for `baseline`; `PERF_SEARCH_DOCUMENTS` overrides it. Their shape follows 05 §9: providers 60 % storefront, 25 % service area, 15 % hybrid; offers in all four price types, 15 % from hybrid shops, confirmations from fresh to stale, 10 % already expired and 30 % expiring later. The shape has a version (`version` in the dataset, now 2), and runs over another version are never compared.
 3. Runs each scenario in a k6 container on the compose network: first a 15-second warm-up (2 VUs, `warmup` profile, `--summary-mode=disabled`) that records nothing, then the measured run. A warm-up that can't run fails the scenario instead of measuring it cold. Without the warm-up, the first scenario after an image rebuild paid for JIT and the connection pool (ST-023: 13 ms cold, 9–10 ms warm).
-4. Writes a run record to `history/<scenario>/<date>_<sha>.json`.
+4. Writes a run record to `history/<scenario>/<YYYY-MM-DD>T<HHMMSS>Z_<sha>.json` (UTC), so a rerun keeps its own file. Each record carries its verdict, its reasons and its `baseline`: the median, the change and the runs (sha, date, p95) it was compared with, so a verdict explains itself. Older records are named `<date>_<sha>.json`.
 5. Gates the run and adds a row to `history/TRENDS.md`.
 
 It exits non-zero when any scenario fails.
@@ -27,14 +30,14 @@ It exits non-zero when any scenario fails.
 2. Run perf. The sha is now clean.
 3. Commit `perf/history` as a follow-up commit on the same PR.
 
-**Removing a committed record:** only when the environment was at fault (a cold API after an image rebuild, a
-loaded host), only when the record is slower than its reruns on the same code, and only before the PR merges. Keep
-its `TRENDS.md` row and give the reason there. Removing a fast run would loosen the gate, which is what the
-failed-run and `-dirty` exclusions below prevent.
+**Removing a committed record:** don't. Since ST-034 every run keeps its own file, and a rerun is simply another
+record. Explain an environmental failure in its `TRENDS.md` note, and use `--control` to show it (below).
 
 A run gets a `-dirty` sha when `backend/`, `infra/` or `perf/` has uncommitted changes. That covers scripts, `gate.json` and gate code, but not `perf/history`, `perf/out` or docs. A `-dirty` run is never mistaken for a commit's result, and it never joins a baseline. Failed runs never join a baseline either. Otherwise re-running a regression over a few days would pull the median up until the gate passed.
 
-**Accepting a deliberate slowdown:** this isn't supported yet. Say a needed change makes p95 12 % slower but still within the NFR target. Every later run then fails against the old median. Until an owner-approved, traceable way to accept it exists (follow-up in ST-034), raise it with the product owner and record the decision in `Docs/decision-log.md`. Never hand-edit history JSON.
+**Judging a change against its parent (`--control <ref>`, DEC-022):** local runs drift about 30 % between days and about 9 % within a session, more than the 10 % fail, and the median of past runs follows the fastest of them (failed runs drop out). With `--control`, `run.sh` checks `<ref>` out in a worktree beside this one (`<repo>-perf-control`), then measures `<ref>`'s API, this checkout's API, and `<ref>`'s again, on one stack and one loaded dataset, with this checkout's k6 scripts. The compose project name is fixed, so every build shares the one database. The two control runs are recorded with `role: control` and the session id. They are never gated and never join a baseline. This checkout's run (`role: change`) is judged against the median of the two control runs, not the history, on every other rule as usual. At the end the stack runs this checkout's code again and the worktree is removed. A control older than this branch's migrations runs on their schema (ST-033: the parent's zero-result count failed on 0024). TRENDS.md shows `control` and `control median` in the p95 column.
+
+**Accepting a deliberate slowdown (`--accept-regression "DEC-nnn: reason"`, DEC-022):** say a needed change makes p95 12 % slower but still within the NFR target. Every later run would then fail against the old median. First the product owner decides and the decision goes in `Docs/decision-log.md`. Then run with `--accept-regression` naming it; `record.mjs` refuses text without a `DEC-nnn`. That run's relative regression becomes a warning, its verdict is `accepted`, and later baselines start from it. Every absolute rule (the NFR target, errors, probe fallbacks, skipped work) still fails it. Never hand-edit history JSON.
 
 ## The gate (`gate.json`, provisional)
 
@@ -53,9 +56,10 @@ Runs are comparable only if all of these match:
 - profile;
 - environment (`PERF_ENVIRONMENT`: `local` by default, `ci-github` in CI);
 - search engine;
-- dataset size: every table `run.sh` counts (`searchDocuments`, `offers`, `categories`, `localities`) in the same order-of-magnitude band. A table an older record didn't count is taken as empty.
+- dataset size: every table `run.sh` counts (`searchDocuments`, `offers`, `categories`, `localities`) in the same order-of-magnitude band. A table an older record didn't count is taken as empty;
+- dataset version: the shape of the synthetic documents (records from before ST-034 are version 1).
 
-So a seed that changes a table's order of magnitude starts a new series in every scenario. ST-023 did this: the launch catalog took `categories` from 9 to 379. ST-032 did it again: the synthetic documents took `searchDocuments` from 0 to 40 000.
+So a seed that changes a table's order of magnitude starts a new series in every scenario. ST-023 did this: the launch catalog took `categories` from 9 to 379. ST-032 did it again: the synthetic documents took `searchDocuments` from 0 to 40 000. ST-034 started another: the documents' new shape is version 2, and `baseline` now loads 5 lakh.
 
 The first run in a series has no baseline and is checked against the NFR targets only.
 

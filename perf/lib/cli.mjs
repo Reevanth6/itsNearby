@@ -2,14 +2,15 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { evaluateRun, trendsRow, Verdict } from "./gate.mjs";
+import { evaluateRun, RunRole, trendsRow, Verdict } from "./gate.mjs";
 import { prependTrendsRow, readHistory, writeRunRecord } from "./history.mjs";
 import { toRunRecord } from "./run-record.mjs";
 
 export const usage = `Usage: node perf/record.mjs --summary <k6 summary.json> --scenario <name>
   --profile <name> --environment <name> --git-sha <sha> --dataset '<json>'
   [--search-engine postgres] [--note <text>] [--date <ISO>] [--probe-fallbacks <count>]
-  [--skipped-work <count>] [--history-dir perf/history] [--gate perf/gate.json]`;
+  [--skipped-work <count>] [--role control|change --session <id>]
+  [--accept-regression '<DEC-nnn: reason>'] [--history-dir perf/history] [--gate perf/gate.json]`;
 
 /** Counts perf/run.sh takes from the API log, each a whole number of requests. */
 const countOptions = ["probe-fallbacks", "skipped-work"];
@@ -33,6 +34,9 @@ export function parseRecordArguments(argv) {
       gate: { type: "string", default: path.join("perf", "gate.json") },
       "probe-fallbacks": { type: "string" },
       "skipped-work": { type: "string" },
+      role: { type: "string" },
+      session: { type: "string" },
+      "accept-regression": { type: "string" },
     },
   });
   const missingOptions = requiredOptions.filter((option) => values[option] === undefined);
@@ -43,7 +47,28 @@ export function parseRecordArguments(argv) {
     if (count !== undefined && !/^\d+$/.test(count))
       throw new Error(`--${option} must be a whole number, not "${count}"\n${usage}`);
   }
+  requireValidSession(values);
+  requireOwnerDecision(values["accept-regression"]);
   return values;
+}
+
+/** A control-session run names its role and session together (perf/run.sh --control). */
+function requireValidSession({ role, session }) {
+  if (role !== undefined && !Object.values(RunRole).includes(role))
+    throw new Error(`--role must be control or change, not "${role}"\n${usage}`);
+  if ((role === undefined) !== (session === undefined))
+    throw new Error(`--role and --session go together\n${usage}`);
+}
+
+/**
+ * Accepting a slowdown is the owner's call (perf/README.md), so it must name the decision that
+ * records it, e.g. "DEC-021: host noise" (DEC-022).
+ */
+function requireOwnerDecision(acceptedRegression) {
+  if (acceptedRegression !== undefined && !/\bDEC-\d{3}\b/.test(acceptedRegression))
+    throw new Error(
+      `--accept-regression must name the owner's decision (DEC-nnn), not "${acceptedRegression}"\n${usage}`,
+    );
 }
 
 function countOf(option) {
@@ -80,14 +105,20 @@ export async function main(argv, log = console.log) {
     dataset: JSON.parse(options.dataset),
     probeFallbacks: countOf(options["probe-fallbacks"]),
     skippedWork: countOf(options["skipped-work"]),
+    role: options.role,
+    session: options.session,
+    acceptedRegression: options["accept-regression"],
   });
 
   const history = await readHistory(options["history-dir"], run.scenario);
   const evaluation = evaluateRun(run, history, gate);
-  // The verdict is stored so later baselines can leave failed runs out.
+  // The verdict is stored so later baselines can leave failed runs out; the baseline and reasons so
+  // the record explains its verdict on its own.
   const recordPath = await writeRunRecord(options["history-dir"], {
     ...run,
     verdict: evaluation.verdict,
+    baseline: evaluation.baseline,
+    reasons: evaluation.reasons,
   });
   await prependTrendsRow(
     path.join(options["history-dir"], "TRENDS.md"),

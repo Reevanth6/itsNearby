@@ -25,20 +25,36 @@ describe("readHistory and writeRunRecord", () => {
     await writeRunRecord(historyDirectory, runRecord({ gitSha: "def5678" }));
     await writeFile(path.join(historyDirectory, "localities", "notes.txt"), "not a record");
 
-    assert.equal(recordPath, path.join(historyDirectory, "localities", "2026-12-10_abc1234.json"));
+    assert.equal(
+      recordPath,
+      path.join(historyDirectory, "localities", "2026-12-10T020000Z_abc1234.json"),
+    );
     const shas = (await readHistory(historyDirectory, "localities"))
       .map((run) => run.gitSha)
       .sort();
     assert.deepEqual(shas, ["abc1234", "def5678"]);
   });
 
-  it("replaces a record from the same day and sha", async () => {
+  it("keeps a rerun on the same day and sha apart from the first run (ST-034)", async () => {
     await writeRunRecord(historyDirectory, runRecord({ rps: 10 }));
-    await writeRunRecord(historyDirectory, runRecord({ rps: 20 }));
+    await writeRunRecord(
+      historyDirectory,
+      runRecord({ rps: 20, date: "2026-12-10T02:15:30.000Z" }),
+    );
     const history = await readHistory(historyDirectory, "localities");
+    assert.deepEqual(history.map((run) => run.rps).sort(), [10, 20]);
+  });
+
+  it("still reads records named before the time was in the name", async () => {
+    const scenarioDirectory = path.join(historyDirectory, "localities");
+    await mkdir(scenarioDirectory, { recursive: true });
+    await writeFile(
+      path.join(scenarioDirectory, "2026-12-09_abc1234.json"),
+      JSON.stringify(runRecord({ rps: 7 })),
+    );
     assert.deepEqual(
-      history.map((run) => run.rps),
-      [20],
+      (await readHistory(historyDirectory, "localities")).map((run) => run.rps),
+      [7],
     );
   });
 });

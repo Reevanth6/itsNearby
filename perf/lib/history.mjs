@@ -1,4 +1,4 @@
-// Run history on disk: perf/history/<scenario>/<YYYY-MM-DD>_<sha>.json and perf/history/TRENDS.md.
+// Run history on disk: perf/history/<scenario>/<time>_<sha>.json and perf/history/TRENDS.md.
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -27,7 +27,7 @@ export async function readHistory(historyDirectory, scenario) {
   return contents.map((content) => JSON.parse(content));
 }
 
-/** Writes the run record and returns its path. A rerun on the same day and sha replaces it. */
+/** Writes the run record and returns its path; every run keeps its own file (time in the name). */
 export async function writeRunRecord(historyDirectory, run) {
   const scenarioDirectory = path.join(historyDirectory, run.scenario);
   await mkdir(scenarioDirectory, { recursive: true });

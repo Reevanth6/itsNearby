@@ -1,4 +1,4 @@
-// Turns a k6 handleSummary() export into a run record (perf/history/<scenario>/<date>_<sha>.json).
+// Turns a k6 handleSummary() export into a run record (perf/history/<scenario>/<time>_<sha>.json).
 
 const durationMetric = "http_req_duration";
 const queryKindSubmetricPattern = /^http_req_duration\{kind:([a-z_]+)\}$/;
@@ -41,8 +41,10 @@ export function latencyByQueryKind(summary) {
 /**
  * @param summary k6 summary data (`handleSummary(data)` argument, saved as JSON)
  * @param metadata { scenario, profile, environment, searchEngine, gitSha, date, dataset,
- *   probeFallbacks?, skippedWork? } probeFallbacks: search only, the requests that fell back after a
- *   slow probe; skippedWork: the requests whose best-effort work its timeout cut off (ST-033)
+ *   probeFallbacks?, skippedWork?, role?, session?, acceptedRegression? } probeFallbacks: search
+ *   only, the requests that fell back after a slow probe; skippedWork: the requests whose
+ *   best-effort work its timeout cut off (ST-033); role and session: a `perf/run.sh --control` run;
+ *   acceptedRegression: the owner's decision accepting a slowdown (DEC-022)
  */
 export function toRunRecord(summary, metadata) {
   const durationValues = requireMetric(summary, durationMetric);
@@ -55,6 +57,11 @@ export function toRunRecord(summary, metadata) {
     metadata.skippedWork === undefined
       ? {}
       : { skippedWorkRate: metadata.skippedWork / requests.count };
+  const optionalFields = Object.fromEntries(
+    ["role", "session", "acceptedRegression"]
+      .filter((field) => metadata[field] !== undefined)
+      .map((field) => [field, metadata[field]]),
+  );
   return {
     scenario: metadata.scenario,
     profile: metadata.profile,
@@ -68,11 +75,16 @@ export function toRunRecord(summary, metadata) {
     errorRate: requireMetric(summary, "http_req_failed").rate,
     ...probeFallbacks,
     ...skippedWork,
+    ...optionalFields,
     byQueryKind: latencyByQueryKind(summary),
   };
 }
 
-/** History file name: <YYYY-MM-DD>_<sha>.json (date in UTC). */
+/**
+ * History file name: <YYYY-MM-DD>T<HHMMSS>Z_<sha>.json (UTC), so a rerun on the same day and sha
+ * keeps both records (ST-034). Records named <YYYY-MM-DD>_<sha>.json before that are still read.
+ */
 export function recordFileName(run) {
-  return `${run.date.slice(0, 10)}_${run.gitSha}.json`;
+  const time = run.date.slice(11, 19).replaceAll(":", "");
+  return `${run.date.slice(0, 10)}T${time}Z_${run.gitSha}.json`;
 }

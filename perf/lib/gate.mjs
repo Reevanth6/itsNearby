@@ -4,14 +4,17 @@
 // no process, fs or other Node-only APIs. Only k6 would break, and unit tests would not notice.
 
 /** @typedef {Record<string, number>} Dataset row counts by table (perf/run.sh: searchDocuments,
- *   offers, categories, localities) */
+ *   offers, categories, localities), and `version`: the shape of perf/data/search-documents.sql */
 /** @typedef {{ scenario: string, profile: string, environment: string, searchEngine: string,
  *   date: string, gitSha: string, dataset: Dataset,
  *   latencyMs: { p50: number, p95: number, p99: number },
- *   rps: number, errorRate: number, probeFallbackRate?: number, skippedWorkRate?: number }} RunRecord
+ *   rps: number, errorRate: number, probeFallbackRate?: number, skippedWorkRate?: number,
+ *   role?: string, session?: string, acceptedRegression?: string }} RunRecord
  *   probeFallbackRate: search only (perf/run.sh), the share of requests that fell back to 10 km
  *   after a slow probe (07 SR-7). skippedWorkRate: the share of requests whose best-effort work
- *   failed or was cut off by its timeout (ST-033). */
+ *   failed or was cut off by its timeout (ST-033). role and session: a run of `perf/run.sh
+ *   --control` (see {@link RunRole}). acceptedRegression: the owner's decision accepting a slowdown
+ *   (DEC-022). */
 
 /**
  * Shares of requests counted in the API log by perf/run.sh, each failing the gate above its limit:
@@ -45,7 +48,18 @@ export const Verdict = Object.freeze({
   warn: "warn",
   ok: "ok",
   improved: "improved",
+  // A relative regression the owner accepted (--accept-regression): later runs compare from here.
+  accepted: "accepted",
+  // A run of the parent sha in a `perf/run.sh --control` session: recorded, never gated.
+  control: "control",
 });
+
+/**
+ * Local runs drift about 30 % between days, so `perf/run.sh --control <sha>` runs the parent sha
+ * before and after the change on one stack (DEC-022). Each run of the session carries its role and
+ * the session id; the change is judged against the session's control runs, not the history.
+ */
+export const RunRole = Object.freeze({ control: "control", change: "change" });
 
 /** The failure for one of {@link loggedShares}, or null when the run is within its limit. */
 function loggedShareFailure(run, gate, share) {
@@ -75,6 +89,9 @@ export function sizeBand(rowCount) {
   return rowCount > 0 ? Math.floor(Math.log10(rowCount)) + 1 : 0;
 }
 
+/** The dataset key naming the generator's version rather than a table. */
+const datasetVersionKey = "version";
+
 /**
  * Two datasets are the same size when every counted table is in the same band. A scenario is as
  * fast as the tables it reads: seeding the launch catalog took categories from 9 to 379 while
@@ -82,19 +99,32 @@ export function sizeBand(rowCount) {
  */
 export function haveSameSizeDatasets(dataset, previousDataset) {
   const tables = new Set([...Object.keys(dataset), ...Object.keys(previousDataset)]);
+  tables.delete(datasetVersionKey);
   return [...tables].every(
     (table) => sizeBand(dataset[table] ?? 0) === sizeBand(previousDataset[table] ?? 0),
   );
 }
 
-/** Runs are comparable only with the same profile, environment, engine and dataset size. */
+/**
+ * The version of the synthetic documents' shape; records from before it was counted are version 1
+ * (ST-034 made it 2: hybrid shops, all price types, expired offers).
+ */
+export function datasetVersionOf(dataset) {
+  return dataset[datasetVersionKey] ?? 1;
+}
+
+/**
+ * Runs are comparable only with the same profile, environment, engine, dataset size and dataset
+ * version: the same number of documents in another shape is another workload.
+ */
 export function isComparable(run, previousRun) {
   return (
     run.scenario === previousRun.scenario &&
     run.profile === previousRun.profile &&
     run.environment === previousRun.environment &&
     run.searchEngine === previousRun.searchEngine &&
-    haveSameSizeDatasets(run.dataset, previousRun.dataset)
+    haveSameSizeDatasets(run.dataset, previousRun.dataset) &&
+    datasetVersionOf(run.dataset) === datasetVersionOf(previousRun.dataset)
   );
 }
 
@@ -107,48 +137,99 @@ export const dirtyShaSuffix = "-dirty";
 
 /**
  * Failed runs and runs of uncommitted code never join the baseline. Otherwise a regression
- * re-run on a few days would become the median and then pass the gate.
+ * re-run on a few days would become the median and then pass the gate. Control runs don't either:
+ * they measure an older sha, for one session's comparison only.
  */
 export function isBaselineCandidate(previousRun) {
-  return previousRun.verdict !== Verdict.fail && !previousRun.gitSha.endsWith(dirtyShaSuffix);
+  return (
+    previousRun.verdict !== Verdict.fail &&
+    previousRun.role !== RunRole.control &&
+    !previousRun.gitSha.endsWith(dirtyShaSuffix)
+  );
 }
 
-/** The last `comparableRunCount` comparable baseline runs before this one, oldest first. */
-export function baselineRuns(run, history, gate) {
-  return history
-    .filter((previousRun) => previousRun.date < run.date && isComparable(run, previousRun))
-    .filter(isBaselineCandidate)
-    .sort((first, second) => first.date.localeCompare(second.date))
-    .slice(-gate.comparableRunCount);
+function byDate(first, second) {
+  return first.date.localeCompare(second.date);
+}
+
+/** The control runs of a change run's session, oldest first; a change needs at least one. */
+export function controlRuns(run, history) {
+  const controls = history
+    .filter(
+      (previousRun) =>
+        previousRun.role === RunRole.control &&
+        previousRun.session === run.session &&
+        isComparable(run, previousRun),
+    )
+    .sort(byDate);
+  if (controls.length === 0)
+    throw new Error(`The ${run.scenario} change of session ${run.session} has no control runs`);
+  return controls;
 }
 
 /**
- * Evaluates a run against the NFR target and the rolling median of comparable runs.
+ * The runs a run is judged against, oldest first. A change run: its session's control runs. Any
+ * other run: the last `comparableRunCount` comparable baseline runs before it, starting no earlier
+ * than the latest one that accepted a slowdown, so the runs before an accepted slowdown don't fail
+ * it again.
+ */
+export function baselineRuns(run, history, gate) {
+  if (run.role === RunRole.change) return controlRuns(run, history);
+  const candidates = history
+    .filter((previousRun) => previousRun.date < run.date && isComparable(run, previousRun))
+    .filter(isBaselineCandidate)
+    .sort(byDate);
+  const latestAcceptance = candidates.findLastIndex(
+    (previousRun) => previousRun.acceptedRegression !== undefined,
+  );
+  return candidates.slice(Math.max(latestAcceptance, 0)).slice(-gate.comparableRunCount);
+}
+
+/** What a run was compared with, stored in its record so the verdict explains itself. */
+function baselineSummary(baseline, baselineMedianP95Ms, changePercent) {
+  return {
+    medianP95Ms: baselineMedianP95Ms,
+    changePercent,
+    runs: baseline.map((previousRun) => ({
+      gitSha: previousRun.gitSha,
+      date: previousRun.date,
+      p95: previousRun.latencyMs.p95,
+    })),
+  };
+}
+
+/**
+ * Evaluates a run against the NFR target and the median of its baseline runs (see
+ * {@link baselineRuns}). A control run is never gated: its verdict is `control`.
  * @returns {{ verdict: string, p95TargetMs: number, baselineMedianP95Ms: number | null,
- *   changePercent: number | null, reasons: string[] }}
+ *   changePercent: number | null, reasons: string[], baseline: object }}
  */
 export function evaluateRun(run, history, gate) {
   const p95TargetMs = p95TargetFor(run.scenario, gate);
-  const baseline = baselineRuns(run, history, gate);
+  const baseline = run.role === RunRole.control ? [] : baselineRuns(run, history, gate);
   const baselineMedianP95Ms =
     baseline.length > 0 ? median(baseline.map((previousRun) => previousRun.latencyMs.p95)) : null;
   const changePercent =
     baselineMedianP95Ms === null
       ? null
       : ((run.latencyMs.p95 - baselineMedianP95Ms) / baselineMedianP95Ms) * 100;
+  const baselineName =
+    run.role === RunRole.change
+      ? `the median of ${baseline.length} control runs`
+      : `the median of ${baseline.length} runs`;
 
   const failures = [];
   const warnings = [];
+  let isAcceptedRegression = false;
   if (run.latencyMs.p95 > p95TargetMs)
     failures.push(`p95 ${run.latencyMs.p95} ms is over the ${p95TargetMs} ms target`);
   if (changePercent !== null && changePercent > gate.regressionFailPercent) {
-    failures.push(
-      `p95 regressed ${formatPercent(changePercent)} against the median of ${baseline.length} runs`,
-    );
+    const regression = `p95 regressed ${formatPercent(changePercent)} against ${baselineName}`;
+    isAcceptedRegression = run.acceptedRegression !== undefined;
+    if (isAcceptedRegression) warnings.push(`${regression}, accepted: ${run.acceptedRegression}`);
+    else failures.push(regression);
   } else if (changePercent !== null && changePercent > gate.regressionWarnPercent) {
-    warnings.push(
-      `p95 is ${formatPercent(changePercent)} worse than the median of ${baseline.length} runs`,
-    );
+    warnings.push(`p95 is ${formatPercent(changePercent)} worse than ${baselineName}`);
   }
   // Failed requests are fast, so a high error rate makes the latency meaningless: fail, don't warn.
   const errorRateText = `error rate ${(run.errorRate * 100).toFixed(2)}%`;
@@ -161,18 +242,23 @@ export function evaluateRun(run, history, gate) {
   }
 
   const isImprovement = changePercent !== null && changePercent < -gate.improvementPercent;
-  const verdict = chooseVerdict(failures, warnings, isImprovement);
+  const verdict =
+    run.role === RunRole.control
+      ? Verdict.control
+      : chooseVerdict(failures, warnings, { isImprovement, isAcceptedRegression });
   return {
     verdict,
     p95TargetMs,
     baselineMedianP95Ms,
     changePercent,
     reasons: [...failures, ...warnings],
+    baseline: baselineSummary(baseline, baselineMedianP95Ms, changePercent),
   };
 }
 
-function chooseVerdict(failures, warnings, isImprovement) {
+function chooseVerdict(failures, warnings, { isImprovement, isAcceptedRegression }) {
   if (failures.length > 0) return Verdict.fail;
+  if (isAcceptedRegression) return Verdict.accepted;
   if (warnings.length > 0) return Verdict.warn;
   return isImprovement ? Verdict.improved : Verdict.ok;
 }
@@ -182,12 +268,18 @@ export function formatPercent(changePercent) {
   return `${sign}${changePercent.toFixed(1)}%`;
 }
 
+/** The p95 cell's comparison: the baseline median and change, or what the run had instead. */
+function comparisonText(run, evaluation) {
+  if (run.role === RunRole.control) return "control";
+  if (evaluation.baselineMedianP95Ms === null) return "no baseline";
+  const medianName = run.role === RunRole.change ? "control median" : "median";
+  const change = formatPercent(evaluation.changePercent);
+  return `${medianName} ${evaluation.baselineMedianP95Ms}, ${change}`;
+}
+
 /** One TRENDS.md row: date, sha, scenario, profile, engine, p95 (median, change), verdict, note. */
 export function trendsRow(run, evaluation, note) {
-  const comparison =
-    evaluation.baselineMedianP95Ms === null
-      ? "no baseline"
-      : `median ${evaluation.baselineMedianP95Ms}, ${formatPercent(evaluation.changePercent)}`;
+  const comparison = comparisonText(run, evaluation);
   const cells = [
     run.date.slice(0, 10),
     run.gitSha,

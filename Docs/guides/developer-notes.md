@@ -683,14 +683,14 @@ Remove a story's section once its items are done.
   and ca28793's API, run after them on the same stack, was 28-30 % slower than on 2026-12-08. The baseline is the
   median of passing runs only, so with this host's drift (about 30 % between days, about 9 % within a session,
   against a 10 % fail) it sinks toward the fastest runs. When a smoke run fails on code that can't explain it, run
-  a control in the order control, change, control: the parent sha in a worktree
-  (`git worktree add --detach ../itsNearby-perf-ab <sha>`, then `bash perf/run.sh ...` there). Compose's project
-  name is fixed (`itsnearby`), so it rebuilds only the API and worker and reuses the same database; copy the
-  control's records and TRENDS rows into the branch with a note, remove the worktree, and run `docker compose -f
-  infra/docker-compose.yml -f perf/compose.perf.yml --profile app up -d --build` here to put the stack back. A
+  a control: `bash perf/run.sh <scenarios> --control <parent sha>` (ST-034, DEC-022) measures the parent, the
+  change, then the parent again on one stack and judges the change against the two control runs (`perf/README.md`).
+  It needs `../<repo>-perf-control` free (a leftover from an interrupted run: `git worktree remove --force` it). A
   control older than the branch's migrations runs on their schema: ca28793's zero-result count fails on 0024
-  (42P10). If the change still fails only as the control does, the owner accepts it in the decision log
-  (`perf/README.md`, accepting a slowdown). Architect, ST-033.
+  (42P10). If the change still fails only as the control does, the owner accepts it in the decision log and the
+  next run carries `--accept-regression "DEC-nnn: ..."`. Even the controls are noisy on small numbers: with the
+  same API code, localities (p95 about 14 ms) came out +11.9 % against its controls, and search's probe fallbacks
+  were 0.56 %, 1.02 % and 0.11 % (ST-034 harness check, 2026-12-09). Architect, ST-033 and ST-034.
   Open NITs from the architect review of a02face (ST-034): the `mark_api_log` comment could map exit codes to their
   cause (127: no `sh`; 2: can't open the output), and the counting step still prints one message for both "the
   marker is gone" (awk exits 3) and "`docker compose logs` failed": capture its exit code as the marker step does.

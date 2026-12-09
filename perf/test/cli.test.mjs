@@ -89,16 +89,16 @@ describe("main", () => {
 
     assert.equal(exitCode, 0);
     assert.deepEqual(await readdir(path.join(historyDirectory, "localities")), [
-      "2026-12-10_abc1234.json",
+      "2026-12-10T020000Z_abc1234.json",
     ]);
-    assert.equal((await readRecord("2026-12-10_abc1234.json")).verdict, "ok");
+    assert.equal((await readRecord("2026-12-10T020000Z_abc1234.json")).verdict, "ok");
     const trends = await readFile(path.join(historyDirectory, "TRENDS.md"), "utf8");
     const expectedRow =
       "| 2026-12-10 | abc1234 | localities | smoke @ local | postgres " +
       "| p95 6.9 (no baseline) | ok | first run |";
     assert.ok(trends.includes(expectedRow), trends);
     assert.match(logLines[0], /localities: p95 6\.9 ms \(target 300 ms\) → ok/);
-    assert.match(logLines.at(-1), /recorded .*2026-12-10_abc1234\.json/);
+    assert.match(logLines.at(-1), /recorded .*2026-12-10T020000Z_abc1234\.json/);
   });
 
   it("logs the reasons, stores the fail verdict and exits 1 when the gate fails", async () => {
@@ -112,7 +112,7 @@ describe("main", () => {
     assert.equal(exitCode, 1);
     assert.match(logLines[0], /→ fail/);
     assert.match(logLines[1], /p95 450 ms is over the 300 ms target/);
-    assert.equal((await readRecord("2026-12-10_abc1234.json")).verdict, "fail");
+    assert.equal((await readRecord("2026-12-10T020000Z_abc1234.json")).verdict, "fail");
   });
 
   it("does not let a failed run become the next run's baseline", async () => {
@@ -140,7 +140,7 @@ describe("main", () => {
 
     assert.equal(exitCode, 1);
     assert.match(logLines[1], /10\.00% of requests fell back after a slow probe/);
-    const record = await readRecord("2026-12-10_abc1234.json");
+    const record = await readRecord("2026-12-10T020000Z_abc1234.json");
     assert.deepEqual([record.verdict, record.probeFallbackRate], ["fail", 6890 / 68899]);
   });
 
@@ -148,7 +148,7 @@ describe("main", () => {
     const exitCode = await main(recordArguments({ "skipped-work": "68" }), () => {});
 
     assert.equal(exitCode, 0);
-    const record = await readRecord("2026-12-10_abc1234.json");
+    const record = await readRecord("2026-12-10T020000Z_abc1234.json");
     assert.equal(record.skippedWorkRate, 68 / 68899);
   });
 
@@ -177,6 +177,99 @@ describe("main", () => {
     );
   });
 
+  it("stores the baseline it compared with and the reasons in the record (ST-034)", async () => {
+    await main(recordArguments(), () => {});
+
+    await main(recordArguments({ date: "2026-12-11T02:00:00.000Z" }), () => {});
+
+    const record = await readRecord("2026-12-11T020000Z_abc1234.json");
+    assert.deepEqual(record.baseline, {
+      medianP95Ms: 6.9,
+      changePercent: 0,
+      runs: [{ gitSha: "abc1234", date: "2026-12-10T02:00:00.000Z", p95: 6.9 }],
+    });
+    assert.deepEqual(record.reasons, []);
+  });
+
+  it("records control runs without gating them, then judges the change against them (DEC-022)", async () => {
+    const slowSummary = k6Summary();
+    slowSummary.metrics.http_req_duration.values["p(95)"] = 8;
+    await writeFile(summaryPath, JSON.stringify(slowSummary));
+    const session = { role: "control", session: "s1", "git-sha": "parent1" };
+    const firstControlExit = await main(
+      recordArguments({ ...session, date: "2026-12-10T01:00:00.000Z" }),
+      () => {},
+    );
+    await main(recordArguments({ ...session, date: "2026-12-10T03:00:00.000Z" }), () => {});
+    await writeFile(summaryPath, JSON.stringify(k6Summary()));
+    const logLines = [];
+
+    const changeExit = await main(recordArguments({ role: "change", session: "s1" }), (line) =>
+      logLines.push(line),
+    );
+
+    assert.deepEqual([firstControlExit, changeExit], [0, 0]);
+    const controlRecord = await readRecord("2026-12-10T010000Z_parent1.json");
+    assert.deepEqual(
+      [controlRecord.verdict, controlRecord.role, controlRecord.session],
+      ["control", "control", "s1"],
+    );
+    const changeRecord = await readRecord("2026-12-10T020000Z_abc1234.json");
+    assert.equal(changeRecord.verdict, "improved");
+    assert.deepEqual(
+      changeRecord.baseline.runs.map((run) => run.gitSha),
+      ["parent1", "parent1"],
+    );
+    assert.match(logLines[0], /→ improved/);
+  });
+
+  it("records an accepted slowdown as accepted and exits 0 (DEC-022)", async () => {
+    await main(recordArguments(), () => {});
+    const slowerSummary = k6Summary();
+    slowerSummary.metrics.http_req_duration.values["p(95)"] = 8;
+    await writeFile(summaryPath, JSON.stringify(slowerSummary));
+
+    const exitCode = await main(
+      recordArguments({
+        date: "2026-12-11T02:00:00.000Z",
+        "accept-regression": "DEC-099: the filter costs 16 %",
+      }),
+      () => {},
+    );
+
+    assert.equal(exitCode, 0);
+    const record = await readRecord("2026-12-11T020000Z_abc1234.json");
+    assert.deepEqual(
+      [record.verdict, record.acceptedRegression],
+      ["accepted", "DEC-099: the filter costs 16 %"],
+    );
+  });
+
+  it("refuses a role without a session, a session without a role, or an unknown role", () => {
+    const withRequired = (extraOptions) => toArguments({ ...requiredOptions(), ...extraOptions });
+    assert.throws(
+      () => parseRecordArguments(withRequired({ role: "control" })),
+      /--role and --session go together/,
+    );
+    assert.throws(
+      () => parseRecordArguments(withRequired({ session: "s1" })),
+      /--role and --session go together/,
+    );
+    assert.throws(
+      () => parseRecordArguments(withRequired({ role: "baseline", session: "s1" })),
+      /--role must be control or change, not "baseline"/,
+    );
+  });
+
+  it("refuses to accept a slowdown that names no owner decision", () =>
+    assert.throws(
+      () =>
+        parseRecordArguments(
+          toArguments({ ...requiredOptions(), "accept-regression": "looks fine to me" }),
+        ),
+      /--accept-regression must name the owner's decision \(DEC-nnn\), not "looks fine to me"/,
+    ));
+
   it("stamps the current time and logs to the console by default", async (context) => {
     const consoleLog = context.mock.method(console, "log", () => {});
     const argumentsWithoutDate = toArguments({
@@ -189,7 +282,7 @@ describe("main", () => {
 
     assert.equal(exitCode, 0);
     const [recordFile] = await readdir(path.join(historyDirectory, "localities"));
-    assert.match(recordFile, /^\d{4}-\d{2}-\d{2}_abc1234\.json$/);
+    assert.match(recordFile, /^\d{4}-\d{2}-\d{2}T\d{6}Z_abc1234\.json$/);
     assert.ok(consoleLog.mock.callCount() >= 2);
   });
 });

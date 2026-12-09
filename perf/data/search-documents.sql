@@ -1,12 +1,18 @@
--- Synthetic search documents for the perf harness (ST-032): 40 000 documents over the launch catalog's leaf
--- categories, spread across Bengaluru, so GET /v1/search is measured over a filled read model instead of an empty
--- one. No module writes branch or offer documents yet (ST-051, ST-060), so they are written here directly, the way
--- SearchDocumentWriter writes them (07 SD-2..6): weighted tsvector, normalised trigram text, storefront point or
+-- Synthetic search documents for the perf harness (ST-032, ST-034): :document_count documents over the launch
+-- catalog's leaf categories, spread across Bengaluru, so GET /v1/search is measured over a filled read model instead
+-- of an empty one. run.sh sets the count from the profile (DEC-022): 40 000 for smoke, 5 lakh for baseline. No
+-- module writes branch or offer documents yet (ST-051, ST-060), so they are written here directly, the way
+-- SearchDocumentWriter writes them (07 SD-2..6): weighted tsvector, normalised trigram text, storefront point and/or
 -- generalised coverage, geohash cells, freshness timestamps.
+--
+-- Shape (05 §9, version 2 of this file; run.sh puts the version in the dataset so other versions aren't compared):
+-- providers 60 % storefront, 25 % service area, 15 % hybrid; offers in all four price types, 15 % from hybrid
+-- shops, confirmations from fresh to stale, 10 % already expired (valid_until passed: indexed while valid, then
+-- filtered at query time) and 30 % expiring later.
 --
 -- run.sh loads this before counting the dataset and removes the rows again when it exits (see the DELETE below),
 -- so the local database is left as it was. Every value comes from a hash of the document number: the same file
--- always writes the same rows. The 5-lakh-offer dataset with the peak and soak profiles is ST-034.
+-- always writes the same rows.
 --
 -- Ids: documents use 00000000-0000-7000-9000-<n>; the branches their offers belong to use ...-9001-<n>.
 BEGIN;
@@ -40,15 +46,29 @@ numbered AS (
       THEN 'BRANCH' ELSE 'OFFER' END AS doc_kind,
     ST_SetSRID(ST_MakePoint(
       77.46 + 0.32 * pg_temp.unit_hash(document_number || 'lon'),
-      12.84 + 0.30 * pg_temp.unit_hash(document_number || 'lat')), 4326) AS point
-  FROM generate_series(1, 40000) AS document_number
+      12.84 + 0.30 * pg_temp.unit_hash(document_number || 'lat')), 4326) AS point,
+    -- Independent buckets from their own hashes, so location, price type and validity don't move together.
+    floor(20 * pg_temp.unit_hash(document_number || 'location'))::int AS location_bucket,
+    floor(10 * pg_temp.unit_hash(document_number || 'price-type'))::int AS price_bucket,
+    floor(10 * pg_temp.unit_hash(document_number || 'validity'))::int AS validity_bucket
+  FROM generate_series(1, :document_count) AS document_number
   JOIN leaf ON leaf.position = document_number % (SELECT count(*) FROM leaf)
 ),
 shaped AS (
   SELECT numbered.*,
     ('00000000-0000-7000-9000-' || lpad(to_hex(document_number), 12, '0'))::uuid AS document_id,
-    -- Every third provider serves an area instead of a storefront (LOC-05): coverage, never a point.
-    doc_kind = 'BRANCH' AND document_number % 3 = 0 AS is_service_area,
+    -- 05 §9: of 20 providers, 12 have a storefront, 5 serve an area only (LOC-05: coverage, never a point) and 3
+    -- both; of 20 offers, 3 come from hybrid shops.
+    CASE
+      WHEN doc_kind = 'BRANCH' AND location_bucket BETWEEN 12 AND 16 THEN 'SERVICE_AREA_ONLY'
+      WHEN location_bucket >= 17 THEN 'HYBRID'
+      ELSE 'STOREFRONT'
+    END AS location_type,
+    -- 05 §9 "all price types": of 10 offers, 6 FIXED, 2 STARTING_AT, 1 HOURLY, 1 QUOTE (no amount).
+    CASE WHEN doc_kind = 'OFFER'
+      THEN (ARRAY['FIXED', 'FIXED', 'FIXED', 'FIXED', 'FIXED', 'FIXED', 'STARTING_AT', 'STARTING_AT', 'HOURLY',
+        'QUOTE'])[price_bucket + 1]
+    END AS price_type,
     CASE WHEN doc_kind = 'OFFER'
       THEN name_en || ' '
         || (ARRAY['Classic', 'Pro', 'Deluxe', 'Basic', 'Premium', 'Value'])[document_number % 6 + 1]
@@ -59,8 +79,8 @@ shaped AS (
 ),
 placed AS (
   SELECT shaped.*,
-    CASE WHEN is_service_area THEN NULL ELSE point::geography END AS public_point,
-    CASE WHEN is_service_area
+    CASE WHEN location_type = 'SERVICE_AREA_ONLY' THEN NULL ELSE point::geography END AS public_point,
+    CASE WHEN location_type <> 'STOREFRONT'
       THEN ST_Multi(ST_Buffer(point::geography,
         2000 + 4000 * pg_temp.unit_hash(document_number || 'radius'))::geometry)::geography
     END AS coverage,
@@ -70,29 +90,36 @@ placed AS (
 INSERT INTO search.search_documents (
   id, doc_kind, branch_id, business_id, category_ids, region_code, location_type, public_point, coverage,
   coverage_area_km2, geohash6, geohash7, title, title_kn, tsv, trigram_text, price_type, price_amount,
-  price_confirmed_at, stock_status, stock_confirmed_at, service_confirmed_at, is_verified_provider, rating_avg,
-  review_count, management_status, operational_status, quality_score, is_searchable, source_version)
+  price_confirmed_at, stock_status, stock_confirmed_at, service_confirmed_at, valid_until, is_verified_provider,
+  rating_avg, review_count, management_status, operational_status, quality_score, is_searchable, source_version)
 SELECT document_id, doc_kind,
   CASE WHEN doc_kind = 'BRANCH' THEN document_id
     ELSE ('00000000-0000-7000-9001-' || lpad(to_hex(document_number / 4), 12, '0'))::uuid END,
   ('00000000-0000-7000-9001-' || lpad(to_hex(document_number / 4), 12, '0'))::uuid,
-  ARRAY[category_id], 'BLR', CASE WHEN is_service_area THEN 'SERVICE_AREA_ONLY' ELSE 'STOREFRONT' END,
+  ARRAY[category_id], 'BLR', location_type,
   public_point, coverage, ST_Area(coverage) / 1e6,
   left(ST_GeoHash(point, 7), 6), ST_GeoHash(point, 7), title, name_kn,
   setweight(to_tsvector('public.itsnearby_simple', title_text), 'A')
     || setweight(to_tsvector('public.itsnearby_simple', category_text), 'B'),
   title_text,
-  CASE WHEN doc_kind = 'OFFER' THEN 'FIXED' END,
-  CASE WHEN doc_kind = 'OFFER'
+  price_type,
+  CASE WHEN price_type <> 'QUOTE'
     THEN round((50 + 4950 * pg_temp.unit_hash(document_number || 'price'))::numeric, 2) END,
+  -- From just confirmed to two months old, so fresh and stale prices both rank (01 §3.6 freshness).
   CASE WHEN doc_kind = 'OFFER'
-    THEN now() - interval '20 days' * pg_temp.unit_hash(document_number || 'price-age') END,
+    THEN now() - interval '60 days' * pg_temp.unit_hash(document_number || 'price-age') END,
   CASE WHEN doc_kind = 'OFFER' THEN (ARRAY['IN_STOCK', 'IN_STOCK', 'LOW_STOCK', 'OUT_OF_STOCK', 'UNKNOWN'])
     [document_number % 5 + 1] END,
   CASE WHEN doc_kind = 'OFFER'
     THEN now() - interval '72 hours' * pg_temp.unit_hash(document_number || 'stock-age') END,
   CASE WHEN doc_kind = 'BRANCH'
-    THEN now() - interval '30 days' * pg_temp.unit_hash(document_number || 'service-age') END,
+    THEN now() - interval '90 days' * pg_temp.unit_hash(document_number || 'service-age') END,
+  -- Of 10 offers, 1 already expired and 3 expiring within a month; the rest carry no end date.
+  CASE
+    WHEN doc_kind <> 'OFFER' THEN NULL
+    WHEN validity_bucket = 0 THEN now() - interval '10 days' * pg_temp.unit_hash(document_number || 'expired')
+    WHEN validity_bucket <= 3 THEN now() + interval '30 days' * pg_temp.unit_hash(document_number || 'expires')
+  END,
   pg_temp.unit_hash(document_number || 'verified') < 0.3,
   CASE WHEN document_number % 4 <> 0
     THEN round((3 + 2 * pg_temp.unit_hash(document_number || 'rating'))::numeric, 2) END,
