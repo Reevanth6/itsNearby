@@ -11,6 +11,8 @@
 #     an ancestor of this checkout, e.g. "$(git merge-base main HEAD)".
 #   --accept-regression: the owner's approved decision accepting a slowdown of one scenario (perf/README.md); later
 #     runs of it compare from here.
+# After each phase's measured runs, a plan pass keeps the plans each scenario's statements ran with (07 SR-3) in its
+# record ("Plan pass" below).
 # Env: PERF_ENVIRONMENT (default "local"; CI sets "ci-github") names the machine profile, since only
 #      runs on the same environment are compared. PERF_SEARCH_DOCUMENTS overrides the profile's number of synthetic
 #      search documents (40 000 for smoke, 5 lakh for baseline; DEC-022), e.g. 2000000 for the 05 §9 scale.
@@ -99,12 +101,16 @@ wait_for_ready_api() {
 }
 
 # Builds and starts the API and worker from the checkout at $1 (this one, or a control worktree). The compose
-# project name is fixed (itsnearby), so every checkout shares the one database and its loaded documents.
+# project name is fixed (itsnearby), so every checkout shares the one database and its loaded documents. Only this
+# checkout starts the other services: a control swaps just the API and worker (--no-deps), so Postgres keeps this
+# checkout's settings (auto_explain loaded) and its warm cache, and no bind mount points into the control's worktree.
 stack_source=""
 start_stack_from() {
+  local services=()
+  if [[ "$1" != "$repo_root" ]]; then services=(--no-deps api worker); fi
   echo "Starting the stack from $1 with perf settings (perf/compose.perf.yml)..."
   docker compose -f "$1/infra/docker-compose.yml" -f "$1/perf/compose.perf.yml" --profile app \
-    up -d --build --quiet-pull
+    up -d --build --quiet-pull ${services[@]+"${services[@]}"}
   stack_source="$1"
   wait_for_ready_api
 }
@@ -153,6 +159,48 @@ count_api_log_lines_after() {
       is_after_marker && $0 ~ fallback_pattern { fallbacks++ }
       is_after_marker && $0 ~ skipped_pattern { skipped++ }
       END { if (!is_after_marker) exit 3; print fallbacks + 0, skipped + 0 }'
+}
+
+# Plan pass (07 SR-3): after a phase's measured runs, auto_explain (loaded into every session by compose.perf.yml,
+# logging nothing until now) logs every statement's plan as JSON, with actual rows and buffers but without per-node
+# timing or parameter values. One virtual user then goes through each scenario's requests (the k6 `plans` profile)
+# between two marker lines in the Postgres log, and the plans between them are kept in <scenario>.plans.log, which
+# record.mjs summarises into the record. The worker is stopped meanwhile, so its polling stays out of the log; the
+# measured runs never pay for the logging. A pass that fails only leaves the record without plans: no gate reads
+# them yet.
+plan_logging_settings=(log_min_duration=0 log_analyze=on log_buffers=on log_timing=off log_format=json
+  log_parameter_max_length=0)
+is_plan_pass_running=false
+
+# Switches the plan logging on or off ($1) for every session, the API's pooled ones included (they reload the
+# settings before their next statement); fails when Postgres refuses.
+set_plan_logging() {
+  local setting statements=""
+  for setting in "${plan_logging_settings[@]}"; do
+    if [[ "$1" == on ]]; then
+      statements+="ALTER SYSTEM SET auto_explain.${setting%%=*} = '${setting#*=}';"$'\n'
+    else
+      statements+="ALTER SYSTEM RESET auto_explain.${setting%%=*};"$'\n'
+    fi
+  done
+  psql_in_stack <<<"${statements}SELECT pg_reload_conf();" >/dev/null || return
+  sleep 1
+}
+
+# Writes the line $1 (a marker of this script's own, no quotes) into the Postgres log.
+mark_postgres_log() {
+  psql_in_stack -c "DO \$\$BEGIN RAISE LOG '$1'; END\$\$"
+}
+
+# Prints the Postgres log lines between the marker lines $2 and $3, read from the time $1 (Unix seconds) on; fails
+# when the log can't be read or no longer holds both markers.
+postgres_log_between() {
+  "${compose[@]}" logs --no-color --no-log-prefix --since "$1" postgres |
+    awk -v start_marker="$2" -v end_marker="$3" '
+      index($0, end_marker) { is_ended = 1; exit }
+      is_started { print }
+      index($0, start_marker) { is_started = 1 }
+      END { if (!is_started || !is_ended) exit 3 }'
 }
 
 # The scenarios whose runs carry each count (gate.json probeFallbackScenarios, skippedWorkScenarios).
@@ -208,6 +256,8 @@ control_sha=""
 session=""
 are_documents_loaded=false
 clean_up() {
+  # Plan logging left on would log every statement of every later session.
+  if [[ "$is_plan_pass_running" == true ]]; then end_plan_pass || true; fi
   if [[ "$are_documents_loaded" == true ]]; then remove_synthetic_documents; fi
   if [[ -n "$control_worktree" ]]; then
     # Leave the stack running this checkout's code, as a run without --control does.
@@ -258,6 +308,9 @@ fi
 # This checkout first, so its migrations have run before its SQL loads the documents; a --control run then switches
 # to the control's code for the first phase.
 start_stack_from "$repo_root"
+# A run killed during its plan pass left the plan logging on (ALTER SYSTEM outlives the container), which the
+# measured runs would pay for.
+set_plan_logging off
 # A run killed before its clean-up left its documents; remove them, and their dead rows, before loading.
 are_documents_loaded=true
 remove_synthetic_documents
@@ -340,6 +393,48 @@ measure_scenario() {
   fi
 }
 
+# Keeps the plans of scenario $2's requests in the phase directory $1 as <scenario>.plans.log; fails when the pass
+# can't run or its plans can't be read back from the log. Plan logging must be on.
+capture_scenario_plans() {
+  local phase_directory="$1" scenario="$2" marker log_since_seconds
+  # The Docker engine's clock (a VM's, on Windows) can trail this one by a few seconds.
+  log_since_seconds="$(($(date +%s) - 60))"
+  marker="perf-plans $scenario $(date +%s%N)-$RANDOM"
+  mark_postgres_log "$marker start" || return 1
+  run_k6 "$scenario" plans --summary-mode=disabled --no-thresholds || return 1
+  rm -f "$repo_root/perf/out/$scenario.json"
+  mark_postgres_log "$marker end" || return 1
+  postgres_log_between "$log_since_seconds" "$marker start" "$marker end" >"$phase_directory/$scenario.plans.log"
+}
+
+# Runs the plan pass over the measured scenarios of the phase directory $1. The run stops if the logging can't be
+# switched off again: the next phase would measure it.
+capture_phase_plans() {
+  local phase_directory="$1" scenario
+  echo "Plan pass (07 SR-3): keeping the plans of each scenario's statements..."
+  is_plan_pass_running=true
+  if ! "${compose[@]}" stop worker >/dev/null || ! set_plan_logging on; then
+    echo "Could not start the plan pass; this phase's records have no plans." >&2
+    end_plan_pass
+    return
+  fi
+  for scenario in "${scenarios[@]}"; do
+    if grep -qx "$scenario" "$phase_directory/unmeasured" 2>/dev/null; then continue; fi
+    if ! capture_scenario_plans "$phase_directory" "$scenario"; then
+      rm -f "$phase_directory/$scenario.plans.log"
+      echo "Could not keep the plans of $scenario; its record has none." >&2
+    fi
+  done
+  end_plan_pass
+}
+
+# Switches the plan logging off and starts the worker again; clean_up calls it after an interrupted pass.
+end_plan_pass() {
+  set_plan_logging off
+  "${compose[@]}" start worker >/dev/null
+  is_plan_pass_running=false
+}
+
 # Measures every scenario against the running stack into perf/out/<phase>/. The k6 scripts always come from this
 # checkout, so a control phase sends the same requests.
 measure_phase() {
@@ -350,6 +445,7 @@ measure_phase() {
   for scenario in "${scenarios[@]}"; do
     measure_scenario "$phase" "$scenario" "$phase_directory"
   done
+  capture_phase_plans "$phase_directory"
 }
 
 # Prints the value of $2 in the meta file $1 (empty when absent).
@@ -361,19 +457,21 @@ meta_value() {
 # when the scenario wasn't measured, can't be recorded or fails the gate (record.mjs never fails a control run).
 record_scenario() {
   local phase_directory="$1" scenario="$2" phase_sha="$3"
-  local meta="$phase_directory/$scenario.meta" count_arguments=()
+  local meta="$phase_directory/$scenario.meta" plans_log="$phase_directory/$scenario.plans.log" record_arguments=()
   shift 3
   if grep -qx "$scenario" "$phase_directory/unmeasured" 2>/dev/null || [[ ! -f "$meta" ]]; then return 1; fi
+  if [[ -f "$plans_log" ]]; then record_arguments+=(--plans-log "$plans_log"); fi
   if counts_probe_fallbacks "$scenario"; then
-    count_arguments+=(--probe-fallbacks "$(meta_value "$meta" probe_fallbacks)")
+    record_arguments+=(--probe-fallbacks "$(meta_value "$meta" probe_fallbacks)")
   fi
   if counts_skipped_work "$scenario"; then
-    count_arguments+=(--skipped-work "$(meta_value "$meta" skipped_work)")
+    record_arguments+=(--skipped-work "$(meta_value "$meta" skipped_work)")
   fi
   node "$repo_root/perf/record.mjs" --summary "$phase_directory/$scenario.json" --scenario "$scenario" \
     --profile "$profile" --environment "$perf_environment" --git-sha "$phase_sha" --dataset "$dataset" \
     --note "$note" --date "$(meta_value "$meta" date)" --history-dir "$repo_root/perf/history" \
-    --gate "$repo_root/perf/gate.json" --decision-log "$decision_log" ${count_arguments[@]+"${count_arguments[@]}"} "$@"
+    --gate "$repo_root/perf/gate.json" --decision-log "$decision_log" \
+    ${record_arguments[@]+"${record_arguments[@]}"} "$@"
 }
 
 # Records every measured scenario of a phase: record_phase <phase> <git sha> [control|change]. With a role the runs

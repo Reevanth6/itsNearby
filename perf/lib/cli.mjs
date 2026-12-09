@@ -4,6 +4,7 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { evaluateRun, RunRole, trendsRow, Verdict } from "./gate.mjs";
 import { prependTrendsRow, readHistory, writeRunRecord } from "./history.mjs";
+import { parsePlanLog, summarisePlans } from "./plans.mjs";
 import { toRunRecord } from "./run-record.mjs";
 
 export const usage = `Usage: node perf/record.mjs --summary <k6 summary.json> --scenario <name>
@@ -11,6 +12,7 @@ export const usage = `Usage: node perf/record.mjs --summary <k6 summary.json> --
   [--search-engine postgres] [--note <text>] [--date <ISO>] [--probe-fallbacks <count>]
   [--skipped-work <count>] [--role control|change --session <id>]
   [--accept-regression '<DEC-nnn: reason>'] [--decision-log Docs/decision-log.md]
+  [--plans-log <auto_explain log>]
   [--history-dir perf/history] [--gate perf/gate.json]`;
 
 /** Counts perf/run.sh takes from the API log, each a whole number of requests. */
@@ -44,6 +46,7 @@ export function parseRecordArguments(argv) {
       session: { type: "string" },
       "accept-regression": { type: "string" },
       "decision-log": { type: "string", default: path.join("Docs", "decision-log.md") },
+      "plans-log": { type: "string" },
     },
   });
   const missingOptions = requiredOptions.filter((option) => values[option] === undefined);
@@ -133,6 +136,12 @@ async function readK6Summary(summaryPath, scenario) {
   }
 }
 
+/** The plan summary (07 SR-3) from run.sh's plan pass log, or nothing when it had none. */
+async function readPlans(plansLogPath) {
+  if (plansLogPath === undefined) return {};
+  return { plans: summarisePlans(parsePlanLog(await readFile(plansLogPath, "utf8"))) };
+}
+
 /** Returns the process exit code: 1 when the gate fails, otherwise 0. */
 export async function main(argv, log = console.log) {
   const options = parseRecordArguments(argv);
@@ -166,6 +175,7 @@ export async function main(argv, log = console.log) {
     verdict: evaluation.verdict,
     baseline: evaluation.baseline,
     reasons: evaluation.reasons,
+    ...(await readPlans(options["plans-log"])),
   });
   await prependTrendsRow(
     path.join(options["history-dir"], "TRENDS.md"),

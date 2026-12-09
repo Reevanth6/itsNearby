@@ -2,8 +2,9 @@
 // perf/data/search-documents.sql loads across Bengaluru (40 000 for smoke, 5 lakh for baseline). Keyword queries
 // and category browses take one probe, a query of only a place the other, so the mix has both. Shared by search.js
 // (guests) and search-signed-in.js. Keep it stable: the gate compares runs of one scenario, so a changed mix needs
-// new scenario names.
+// new scenario names, or rides with a new dataset version as the zero kind did (ST-034, version 2).
 import http from "k6/http";
+import exec from "k6/execution";
 import { check } from "k6";
 import { bearer } from "./session.js";
 
@@ -42,6 +43,12 @@ const queries = [
   { kind: "place", q: "whitefield", extraParameters: "&minPrice=6000" },
   { kind: "browse", categoryId: "0193b000-0000-7000-8000-000000000021" }, // fans (a leaf)
   { kind: "browse", categoryId: "0193b000-0000-7000-8000-000000005082" }, // sports coaching group
+  // Typed searches with no results, counted in search.zero_result_searches (ST-033, DEC-020): the
+  // insert, its filters key and the "Could not count a search" guard are then measured. A word
+  // nothing resembles reads the whole ladder to 50 km; a real query under a filter nothing meets
+  // (synthetic prices are 50-5,000) is stored with MIN_PRICE.
+  { kind: "zero", q: "zqxwvplk" },
+  { kind: "zero", q: "ceiling fan", extraParameters: "&minPrice=6000" },
 ];
 export const queryKinds = [...new Set(queries.map((query) => query.kind))];
 
@@ -49,9 +56,20 @@ function pick(items) {
   return items[Math.floor(Math.random() * items.length)];
 }
 
+// The plan pass (PERF_PROFILE=plans) takes the queries in order from origins in turn, so every kind's
+// plans are kept each run; measured runs pick at random.
+function nextSearch() {
+  if (__ENV.PERF_PROFILE !== "plans") {
+    const query = pick(queries);
+    return { query, origin: query.origin || pick(cityOrigins) };
+  }
+  const iteration = exec.scenario.iterationInTest;
+  const query = queries[iteration % queries.length];
+  return { query, origin: query.origin || cityOrigins[iteration % cityOrigins.length] };
+}
+
 export function searchOnce(baseUrl, token) {
-  const query = pick(queries);
-  const origin = query.origin || pick(cityOrigins);
+  const { query, origin } = nextSearch();
   const location = `lat=${origin.lat}&lon=${origin.lon}`;
   const what = query.q ? `q=${encodeURIComponent(query.q)}` : `categoryId=${query.categoryId}`;
   const url = `${baseUrl}/v1/search?${what}&${location}${query.extraParameters || ""}`;

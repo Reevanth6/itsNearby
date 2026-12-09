@@ -204,6 +204,38 @@ describe("main", () => {
     );
   });
 
+  it("summarises the plan pass's statements into the record (07 SR-3)", async () => {
+    const plansLogPath = path.join(workDirectory, "localities.plans.log");
+    const plan = {
+      "Query Text": "SELECT id\r\nFROM taxonomy.localities",
+      Plan: { "Node Type": "Seq Scan" },
+    };
+    await writeFile(
+      plansLogPath,
+      [
+        "2026-12-10 02:00:00.000 UTC [7] LOG:  duration: 1.25 ms  plan:",
+        ...JSON.stringify(plan, null, 2)
+          .split("\n")
+          .map((line) => `\t${line}`),
+      ].join("\n"),
+    );
+
+    await main(recordArguments({ "plans-log": plansLogPath }), () => {});
+
+    const record = await readRecord("2026-12-10T020000Z_abc1234.json");
+    assert.equal(record.plans.unreadablePlans, 0);
+    assert.deepEqual(
+      record.plans.statements.map(({ sql, calls, shapes }) => [sql, calls, shapes[0].plan]),
+      [["SELECT id FROM taxonomy.localities", 1, "Seq Scan"]],
+    );
+  });
+
+  it("keeps no plans in a record that had no plan pass", async () => {
+    await main(recordArguments(), () => {});
+
+    assert.equal((await readRecord("2026-12-10T020000Z_abc1234.json")).plans, undefined);
+  });
+
   it("stores the baseline it compared with and the reasons in the record (ST-034)", async () => {
     await main(recordArguments(), () => {});
 

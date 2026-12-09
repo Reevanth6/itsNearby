@@ -687,10 +687,14 @@ Remove a story's section once its items are done.
   be an ancestor of HEAD) measures the parent, the change, then the parent again on one stack and judges the change
   against the two control runs (`perf/README.md`). It needs `../<repo>-perf-control` free. A run killed outright
   (SIGKILL, a stopped background task) skips its clean-up: it leaves that directory, the synthetic documents and
-  possibly `api`, `worker` and `object-storage` running the control's code from the deleted worktree (Docker then
-  recreates `infra/seaweedfs/s3.json` there as an empty directory, so git no longer lists it). Restart the stack from
-  this checkout (`docker compose -f infra/docker-compose.yml -f perf/compose.perf.yml --profile app up -d --build`)
-  before deleting the directory; the next run removes the documents itself. A control older than the branch's
+  possibly `api` and `worker` running the control's code (a control swaps only those two since the plan pass; before
+  it, `object-storage` too, and Docker recreated `infra/seaweedfs/s3.json` in the deleted worktree as an empty
+  directory, so git no longer listed it). Restart the stack from this checkout (`docker compose -f
+  infra/docker-compose.yml -f perf/compose.perf.yml --profile app up -d --build`) before deleting the directory; the
+  next run removes the documents itself. Killed during a plan pass, it also leaves the worker stopped (the restart
+  starts it) and `auto_explain` logging every statement's plan into the Postgres log, which slows every query: the
+  next run switches it off before measuring, or run `ALTER SYSTEM RESET auto_explain.log_min_duration; SELECT
+  pg_reload_conf();` in the compose Postgres. A control older than the branch's
   migrations runs on their schema: ca28793's zero-result count fails on 0024 (42P10). A killed run also leaves
   the lock `$TMPDIR/itsnearby-perf-run.lock` (Git Bash: `/tmp`, the Windows user temp folder; it holds the run's
   process id): remove it once no run is going. It covers one shell environment: Git Bash and WSL on one Docker
