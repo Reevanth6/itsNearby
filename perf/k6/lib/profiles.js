@@ -2,12 +2,20 @@
 // peak and soak are added with the search scenarios (ST-034), once NFR-13 peak RPS is fixed.
 import { p95TargetFor } from "../../lib/gate.mjs";
 
+/** 07 SR-3: the profile of run.sh's plan pass, and how many requests it sends. */
+export const planPassProfileName = "plans";
+export const planPassIterations = 24;
+
 const profiles = {
   // Every PR touching search or hot paths: 5 VUs for 1 minute.
   smoke: { vus: 5, duration: "1m" },
   // run.sh runs this before each measured run and records nothing from it: after an image rebuild the first
   // requests pay for JIT, the connection pool and caches, which made the first scenario of a run slower.
   warmup: { vus: 2, duration: "15s" },
+  // 07 SR-3: run.sh's plan pass after a phase's measured runs, with auto_explain on: one
+  // virtual user goes through the scenario's requests (search's mix in order; search-mix.js
+  // refuses a mix longer than the pass), recording nothing.
+  [planPassProfileName]: { vus: 1, iterations: planPassIterations },
   // Nightly: ramp to 50 requests/s and hold for 10 minutes.
   baseline: {
     scenarios: {

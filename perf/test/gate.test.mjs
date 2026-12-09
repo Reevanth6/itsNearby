@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   baselineRuns,
+  controlRuns,
+  datasetVersionOf,
   evaluateRun,
   formatPercent,
   haveSameSizeDatasets,
@@ -10,6 +12,7 @@ import {
   isComparable,
   median,
   p95TargetFor,
+  RunRole,
   sizeBand,
   trendsRow,
   Verdict,
@@ -79,6 +82,24 @@ describe("isComparable", () => {
   }
 });
 
+describe("dataset versions (ST-034)", () => {
+  it("takes a dataset with no version as version 1", () => {
+    assert.equal(datasetVersionOf({ searchDocuments: 40000 }), 1);
+    assert.equal(datasetVersionOf({ version: 2, searchDocuments: 40000 }), 2);
+  });
+
+  it("never compares runs over different versions of the synthetic documents", () => {
+    const run = runRecord({ dataset: { version: 2, searchDocuments: 40000 } });
+    const sameShape = runRecord({ dataset: { version: 2, searchDocuments: 41000 } });
+    const oldShape = runRecord({ dataset: { searchDocuments: 40000 } });
+    assert.equal(isComparable(run, sameShape), true);
+    assert.equal(isComparable(run, oldShape), false);
+  });
+
+  it("doesn't band the version as if it were a table", () =>
+    assert.equal(haveSameSizeDatasets({ version: 2 }, { version: 30 }), true));
+});
+
 describe("p95TargetFor", () => {
   it("uses the scenario's own NFR target", () => assert.equal(p95TargetFor("search", gate), 500));
   it("falls back to the default API target", () =>
@@ -123,10 +144,116 @@ describe("baselineRuns (NFR-01/02: regression baseline)", () => {
 });
 
 describe("isBaselineCandidate (NFR-01/02)", () => {
-  it("accepts ok, warn and improved runs, and older records with no verdict", () => {
-    for (const verdict of [Verdict.ok, Verdict.warn, Verdict.improved, undefined]) {
+  it("accepts ok, warn, improved and accepted runs, and older records with no verdict", () => {
+    for (const verdict of [
+      Verdict.ok,
+      Verdict.warn,
+      Verdict.improved,
+      Verdict.accepted,
+      undefined,
+    ]) {
       assert.equal(isBaselineCandidate(runRecord({ verdict })), true);
     }
+  });
+
+  it("leaves out control runs: they measure an older sha for one session (DEC-022)", () => {
+    const controlRun = runRecord({
+      role: RunRole.control,
+      session: "s1",
+      verdict: Verdict.control,
+    });
+    assert.equal(isBaselineCandidate(controlRun), false);
+  });
+});
+
+describe("baselineRuns after an accepted slowdown (DEC-022)", () => {
+  it("starts at the latest run that accepted a slowdown", () => {
+    const history = historyWithP95([100, 100, 120, 121]).map((previousRun, index) =>
+      index === 2
+        ? { ...previousRun, acceptedRegression: "DEC-099: needed", verdict: Verdict.accepted }
+        : previousRun,
+    );
+    assert.deepEqual(
+      baselineRuns(runRecord(), history, gate).map((previousRun) => previousRun.latencyMs.p95),
+      [120, 121],
+    );
+  });
+
+  it("doesn't restart at a run that carried an acceptance but had nothing to accept", () => {
+    const history = historyWithP95([100, 104]).map((previousRun, index) =>
+      index === 1
+        ? { ...previousRun, acceptedRegression: "DEC-099: needed", verdict: Verdict.ok }
+        : previousRun,
+    );
+    assert.deepEqual(
+      baselineRuns(runRecord(), history, gate).map((previousRun) => previousRun.latencyMs.p95),
+      [100, 104],
+    );
+  });
+
+  it("ignores an acceptance whose run failed for another reason", () => {
+    const history = historyWithP95([100, 300]).map((previousRun, index) =>
+      index === 1
+        ? { ...previousRun, acceptedRegression: "DEC-099: needed", verdict: Verdict.fail }
+        : previousRun,
+    );
+    assert.deepEqual(
+      baselineRuns(runRecord(), history, gate).map((previousRun) => previousRun.latencyMs.p95),
+      [100],
+    );
+  });
+});
+
+describe("controlRuns (perf/run.sh --control, DEC-022)", () => {
+  const change = runRecord({ role: RunRole.change, session: "s1" });
+  const control = (overrides) =>
+    runRecord({ role: RunRole.control, session: "s1", verdict: Verdict.control, ...overrides });
+
+  it("takes the comparable control runs of the change's own session, oldest first", () => {
+    const history = [
+      control({ date: "2026-12-10T02:20:00.000Z", gitSha: "after" }),
+      control({ date: "2026-12-10T01:40:00.000Z", gitSha: "before" }),
+      control({ session: "s2", gitSha: "other session" }),
+      control({ environment: "ci-github", gitSha: "other environment" }),
+      runRecord({ gitSha: "plain run" }),
+    ];
+    assert.deepEqual(
+      controlRuns(change, history, gate).map((previousRun) => previousRun.gitSha),
+      ["before", "after"],
+    );
+  });
+
+  it("leaves out a control that didn't measure the full work, so its p95 means nothing", () => {
+    const history = [
+      control({ gitSha: "clean", errorRate: 0.01 }),
+      control({ gitSha: "erroring", errorRate: 0.2 }),
+      control({ gitSha: "falling back", probeFallbackRate: 0.05 }),
+      control({ gitSha: "skipping work", skippedWorkRate: 0.05 }),
+      control({ gitSha: "short of its rate", droppedIterationRate: 0.05 }),
+    ];
+    assert.deepEqual(
+      controlRuns(change, history, gate).map((previousRun) => previousRun.gitSha),
+      ["clean"],
+    );
+  });
+
+  it("refuses a change with no usable control runs, rather than judge it against nothing", () => {
+    assert.throws(
+      () => controlRuns(change, [runRecord()], gate),
+      /^Error: The localities change of session s1 has no usable control runs$/,
+    );
+    assert.throws(
+      () => controlRuns(change, [control({ errorRate: 0.5 })], gate),
+      /no usable control runs; left out: 2026-12-10T02:00:00\.000Z: error rate 50\.00% is over 1%$/,
+    );
+  });
+
+  it("is the baseline of a change, controls after it included", () => {
+    const history = [control({ date: "2026-12-10T03:00:00.000Z" }), ...historyWithP95([50])];
+    assert.deepEqual(
+      baselineRuns(change, history, gate).map((previousRun) => previousRun.date),
+      ["2026-12-10T03:00:00.000Z"],
+    );
   });
 });
 
@@ -138,6 +265,92 @@ describe("evaluateRun", () => {
     assert.equal(evaluation.changePercent, null);
     assert.equal(evaluation.p95TargetMs, 300);
     assert.deepEqual(evaluation.reasons, []);
+    assert.deepEqual(evaluation.baseline, { medianP95Ms: null, changePercent: null, runs: [] });
+  });
+
+  it("lists the baseline's runs, median and change, so a record explains itself (ST-034)", () => {
+    const evaluation = evaluateRun(runRecord(), historyWithP95([90, 110]), gate);
+    assert.deepEqual(evaluation.baseline, {
+      medianP95Ms: 100,
+      changePercent: 0,
+      runs: [
+        { gitSha: "sha0", date: "2026-12-01T02:00:00.000Z", p95: 90 },
+        { gitSha: "sha1", date: "2026-12-02T02:00:00.000Z", p95: 110 },
+      ],
+    });
+  });
+
+  it("judges a change against its session's control runs (DEC-022)", () => {
+    const controls = [130, 90].map((p95, index) =>
+      runRecord({
+        role: RunRole.control,
+        session: "s1",
+        verdict: Verdict.control,
+        date: `2026-12-10T0${index + 1}:30:00.000Z`,
+        latencyMs: { p50: 4, p95, p99: 150 },
+      }),
+    );
+    const change = runRecord({
+      role: RunRole.change,
+      session: "s1",
+      latencyMs: { p50: 4, p95: 125, p99: 150 },
+    });
+
+    const evaluation = evaluateRun(change, [...historyWithP95([80]), ...controls], gate);
+
+    assert.equal(evaluation.verdict, Verdict.fail);
+    assert.equal(evaluation.baselineMedianP95Ms, 110);
+    assert.match(evaluation.reasons[0], /regressed \+13\.6% against the median of 2 control runs/);
+  });
+
+  it("warns about a change 5–10 % slower than its controls in the same words", () => {
+    const control = runRecord({ role: RunRole.control, session: "s1", verdict: Verdict.control });
+    const change = runRecord({
+      role: RunRole.change,
+      session: "s1",
+      date: "2026-12-10T03:00:00.000Z",
+      latencyMs: { p50: 4, p95: 107, p99: 150 },
+    });
+    const evaluation = evaluateRun(change, [control], gate);
+    assert.equal(evaluation.verdict, Verdict.warn);
+    assert.match(evaluation.reasons[0], /worse than 1 control run$/);
+  });
+
+  it("never gates a control run, however slow, but keeps its reasons", () => {
+    const slowControl = runRecord({
+      role: RunRole.control,
+      session: "s1",
+      latencyMs: { p50: 4, p95: 400, p99: 450 },
+    });
+    const evaluation = evaluateRun(slowControl, historyWithP95([100]), gate);
+    assert.equal(evaluation.verdict, Verdict.control);
+    assert.equal(evaluation.baselineMedianP95Ms, null);
+    assert.deepEqual(evaluation.reasons, ["p95 400 ms is over the 300 ms target"]);
+  });
+
+  it("accepts a relative regression the owner's decision names, and says so", () => {
+    const run = runRecord({
+      acceptedRegression: "DEC-099: the new filter costs 12 %",
+      latencyMs: { p50: 4, p95: 112, p99: 150 },
+    });
+    const evaluation = evaluateRun(run, historyWithP95([100]), gate);
+    assert.equal(evaluation.verdict, Verdict.accepted);
+    assert.deepEqual(evaluation.reasons, [
+      "p95 regressed +12.0% against 1 run, accepted: DEC-099: the new filter costs 12 %",
+    ]);
+  });
+
+  it("still fails an accepted regression that breaks the NFR target", () => {
+    const run = runRecord({
+      acceptedRegression: "DEC-099: needed",
+      latencyMs: { p50: 4, p95: 330, p99: 400 },
+    });
+    assert.equal(evaluateRun(run, historyWithP95([100]), gate).verdict, Verdict.fail);
+  });
+
+  it("gives an acceptance with no regression to accept its plain verdict", () => {
+    const run = runRecord({ acceptedRegression: "DEC-099: needed" });
+    assert.equal(evaluateRun(run, historyWithP95([100]), gate).verdict, Verdict.ok);
   });
 
   it("fails when p95 is over the NFR target, even with no baseline", () => {
@@ -158,7 +371,7 @@ describe("evaluateRun", () => {
     );
     assert.equal(evaluation.verdict, Verdict.fail);
     assert.equal(evaluation.baselineMedianP95Ms, 100);
-    assert.match(evaluation.reasons[0], /regressed \+11\.0% against the median of 1 runs/);
+    assert.match(evaluation.reasons[0], /regressed \+11\.0% against 1 run$/);
   });
 
   it("warns when p95 is 5–10 % worse", () => {
@@ -235,7 +448,7 @@ describe("evaluateRun", () => {
     }
   });
 
-  it("fails signed-in suggestions where over 1 % of requests skipped best-effort work (ST-033)", () => {
+  it("fails signed-in suggestions where over 1 % skipped best-effort work (ST-033)", () => {
     // Recents left out after a slow consent check or history read keep p95 low by doing less.
     const run = runRecord({ scenario: "suggestions-signed-in", skippedWorkRate: 0.25 });
     const evaluation = evaluateRun(run, [], gate);
@@ -266,6 +479,32 @@ describe("evaluateRun", () => {
     assert.throws(
       () => evaluateRun(run, [], { ...gate, skippedWorkScenarios: undefined }),
       /The gate's skippedWorkScenarios must list the scenarios that count skipped work/,
+    );
+  });
+
+  it("fails a run that dropped over 1 % of its iterations: it sent less than its rate", () => {
+    // ST-034: the first 5-lakh search baseline sent 13.8 of 50 req/s, a lighter load than named.
+    const run = runRecord({ profile: "baseline", droppedIterationRate: 0.72 });
+    const evaluation = evaluateRun(run, [], gate);
+    assert.equal(evaluation.verdict, Verdict.fail);
+    assert.deepEqual(evaluation.reasons, [
+      "72.00% of the profile's iterations were dropped (over 1%): k6 ran out of virtual users," +
+        " so the run sent less than its rate",
+    ]);
+  });
+
+  it("allows up to 1 % of dropped iterations; judges records without the rate as before", () => {
+    const withinLimit = runRecord({ profile: "baseline", droppedIterationRate: 0.01 });
+    assert.equal(evaluateRun(withinLimit, [], gate).verdict, Verdict.ok);
+    assert.equal(evaluateRun(runRecord(), [], gate).verdict, Verdict.ok);
+  });
+
+  it("refuses to judge dropped iterations with no limit in the gate", () => {
+    const { droppedIterationRateFail, ...gateWithoutLimit } = gate;
+    assert.equal(droppedIterationRateFail, 0.01);
+    assert.throws(
+      () => evaluateRun(runRecord({ droppedIterationRate: 0 }), [], gateWithoutLimit),
+      /The gate has no droppedIterationRateFail for a run with dropped iterations/,
     );
   });
 
@@ -305,6 +544,24 @@ describe("trendsRow", () => {
       "| 2026-12-10 | abc1234 | localities | smoke @ local | postgres " +
         "| p95 301 (no baseline) | fail | " +
         "p95 301 ms is over the 300 ms target |",
+    );
+  });
+
+  it("marks a control run and a change's control median (DEC-022)", () => {
+    const control = runRecord({ role: RunRole.control, session: "s1", verdict: Verdict.control });
+    const change = runRecord({
+      role: RunRole.change,
+      session: "s1",
+      date: "2026-12-10T03:00:00.000Z",
+      latencyMs: { p50: 4, p95: 103, p99: 150 },
+    });
+    assert.match(
+      trendsRow(control, evaluateRun(control, [], gate), "before"),
+      /\| p95 100 \(control\) \| control \| before \|$/,
+    );
+    assert.match(
+      trendsRow(change, evaluateRun(change, [control], gate), ""),
+      /\| p95 103 \(control median 100, \+3\.0%\) \| ok \|  \|$/,
     );
   });
 

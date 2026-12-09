@@ -1,0 +1,5 @@
+# Machine-written run records (perf/record.mjs, perf/relevance/evaluate.mjs), never hand-edited or reformatted: CI
+# job perf's format check and editors leave them alone. JSON.stringify spreads a short array over several lines
+# where Prettier would join it (ST-034). Prettier still reads .gitignore too, so perf/out stays out.
+perf/history/
+perf/relevance/history/

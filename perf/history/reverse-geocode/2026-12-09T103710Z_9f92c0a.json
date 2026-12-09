@@ -1,0 +1,57 @@
+{
+  "scenario": "reverse-geocode",
+  "profile": "smoke",
+  "date": "2026-12-09T10:37:10.000Z",
+  "gitSha": "9f92c0a",
+  "environment": "local",
+  "searchEngine": "postgres",
+  "dataset": {
+    "version": 2,
+    "searchDocuments": 40000,
+    "offers": 0,
+    "categories": 379,
+    "localities": 1632
+  },
+  "latencyMs": {
+    "p50": 5.5,
+    "p95": 10.4,
+    "p99": 13.9
+  },
+  "rps": 770.7,
+  "errorRate": 0,
+  "byQueryKind": {
+    "inside": {
+      "p95": 10.5
+    },
+    "outside": {
+      "p95": 10
+    }
+  },
+  "verdict": "ok",
+  "baseline": {
+    "medianP95Ms": null,
+    "changePercent": null,
+    "runs": []
+  },
+  "reasons": [],
+  "plans": {
+    "unreadablePlans": 0,
+    "statements": [
+      {
+        "statementId": "0ec62a2e35e9",
+        "sql": "WITH origin AS (SELECT ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography AS point), region AS ( SELECT EXISTS (SELECT 1 ",
+        "calls": 24,
+        "maxMs": 0.83,
+        "maxSharedBlocks": 13,
+        "shapes": [
+          {
+            "shape": "Nested Loop(Result(Index Scan on service_regions using service_regions_pkey(CTE Scan CTE origin)), Limit(CTE Scan CTE origin, CTE Scan CTE origin, Sort(Index Scan on localities using gx_localities_boundary)), Limit(CTE Scan CTE origin, Index Scan on localities using gx_localities_centroid), CTE Scan CTE region, Nested Loop(Nested Loop(CTE Scan CTE region, Index Scan on localities using localities_pkey), Index Scan on localities using localities_pkey))",
+            "calls": 24,
+            "maxMs": 0.83,
+            "maxSharedBlocks": 13
+          }
+        ]
+      }
+    ]
+  }
+}

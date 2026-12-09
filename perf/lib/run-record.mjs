@@ -1,4 +1,4 @@
-// Turns a k6 handleSummary() export into a run record (perf/history/<scenario>/<date>_<sha>.json).
+// Turns a k6 handleSummary() export into a run record (perf/history/<scenario>/<time>_<sha>.json).
 
 const durationMetric = "http_req_duration";
 const queryKindSubmetricPattern = /^http_req_duration\{kind:([a-z_]+)\}$/;
@@ -39,10 +39,26 @@ export function latencyByQueryKind(summary) {
 }
 
 /**
+ * The share of an arrival-rate profile's iterations (`baseline`) that k6 dropped because every
+ * virtual user was busy: the run then sent less than its rate, so its latency measured a lighter
+ * load than the profile names (ST-034: the first 5-lakh search baseline sent 13.8 of 50 req/s).
+ * k6 reports the metric only once it drops one; a profile of fixed users (smoke) never does.
+ */
+function droppedIterationRateOf(summary) {
+  const droppedCount = summary.metrics.dropped_iterations?.values.count ?? 0;
+  if (droppedCount === 0) return 0;
+  // k6's iterations counter counts completed ones (not those cut off at the end of the run).
+  const completedCount = requireMetric(summary, "iterations").count;
+  return droppedCount / (droppedCount + completedCount);
+}
+
+/**
  * @param summary k6 summary data (`handleSummary(data)` argument, saved as JSON)
  * @param metadata { scenario, profile, environment, searchEngine, gitSha, date, dataset,
- *   probeFallbacks?, skippedWork? } probeFallbacks: search only, the requests that fell back after a
- *   slow probe; skippedWork: the requests whose best-effort work its timeout cut off (ST-033)
+ *   probeFallbacks?, skippedWork?, role?, session?, acceptedRegression? } probeFallbacks: search
+ *   only, the requests that fell back after a slow probe; skippedWork: the requests whose
+ *   best-effort work its timeout cut off (ST-033); role and session: a `perf/run.sh --control` run;
+ *   acceptedRegression: the owner's decision accepting a slowdown (DEC-022)
  */
 export function toRunRecord(summary, metadata) {
   const durationValues = requireMetric(summary, durationMetric);
@@ -55,6 +71,11 @@ export function toRunRecord(summary, metadata) {
     metadata.skippedWork === undefined
       ? {}
       : { skippedWorkRate: metadata.skippedWork / requests.count };
+  const optionalFields = Object.fromEntries(
+    ["role", "session", "acceptedRegression"]
+      .filter((field) => metadata[field] !== undefined)
+      .map((field) => [field, metadata[field]]),
+  );
   return {
     scenario: metadata.scenario,
     profile: metadata.profile,
@@ -66,13 +87,19 @@ export function toRunRecord(summary, metadata) {
     latencyMs: latencyFrom(durationValues),
     rps: roundToTenth(requests.rate),
     errorRate: requireMetric(summary, "http_req_failed").rate,
+    droppedIterationRate: droppedIterationRateOf(summary),
     ...probeFallbacks,
     ...skippedWork,
+    ...optionalFields,
     byQueryKind: latencyByQueryKind(summary),
   };
 }
 
-/** History file name: <YYYY-MM-DD>_<sha>.json (date in UTC). */
+/**
+ * History file name: <YYYY-MM-DD>T<HHMMSS>Z_<sha>.json (UTC), so a rerun on the same day and sha
+ * keeps both records (ST-034). Records named <YYYY-MM-DD>_<sha>.json before that are still read.
+ */
 export function recordFileName(run) {
-  return `${run.date.slice(0, 10)}_${run.gitSha}.json`;
+  const time = run.date.slice(11, 19).replaceAll(":", "");
+  return `${run.date.slice(0, 10)}T${time}Z_${run.gitSha}.json`;
 }

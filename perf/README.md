@@ -9,32 +9,37 @@ Requires Docker Desktop (running) and Node 24+. k6 runs from the pinned `grafana
 ```bash
 bash perf/run.sh localities categories category-search reverse-geocode search search-signed-in suggestions \
   suggestions-signed-in                                 # smoke: 5 VUs × 1 min each
-bash perf/run.sh localities --profile baseline          # nightly shape: 50 req/s for 10 min
+bash perf/run.sh localities --profile baseline          # weekly CI shape: 50 req/s for 10 min, 5 lakh documents
 bash perf/run.sh localities --note "new trigram index"  # the note goes into TRENDS.md
+# judge this checkout against the API it branched from (see below)
+bash perf/run.sh search search-signed-in --control "$(git merge-base main HEAD)"
+bash perf/run.sh search --accept-regression "DEC-123: the new filter costs 12 %"  # one scenario at a time
+PERF_SEARCH_DOCUMENTS=2000000 bash perf/run.sh search --profile baseline  # the 05 §9 scale
 ```
 
 `run.sh` does the following:
-1. Starts the compose stack with `perf/compose.perf.yml`. That file raises the guest per-IP rate limit, because all load comes from one IP. The limiter stays on, so its cost is still measured.
-2. Loads the synthetic search documents from `data/search-documents.sql` (ST-032) and removes them again when it exits, so the local database is left as it was. No module writes branch or offer documents yet (ST-051, ST-060), so without them `search` would measure an empty read model. They are loaded for every run, whatever the scenarios, so all records of a run count the same dataset.
+1. Starts the compose stack from this checkout with `perf/compose.perf.yml`, so its migrations run before the load. That file raises the guest per-IP rate limit, because all load comes from one IP. The limiter stays on, so its cost is still measured.
+2. Loads the synthetic search documents from `data/search-documents.sql` (ST-032), then runs `VACUUM (ANALYZE)` so the measured run sees fresh statistics and a set visibility map. It removes them again when it exits, and before loading in case a killed run left them, then runs `VACUUM` on the table, so the local database is left as it was and repeated loads don't grow its indexes. No module writes branch or offer documents yet (ST-051, ST-060), so without them `search` would measure an empty read model. They are loaded for every run, whatever the scenarios, so all records of a run count the same dataset. How many depends on the profile (DEC-022): 40 000 for smoke, 5 lakh for `baseline`; `PERF_SEARCH_DOCUMENTS` overrides it. Their shape follows 05 §9: providers 60 % storefront, 25 % service area, 15 % hybrid; offers in all four price types, 15 % from hybrid shops, confirmations from fresh to stale, 10 % already expired and 30 % expiring later. The shape has a version: the SQL's `-- shape-version: <n>` line (now 2), which `run.sh` puts in the dataset as `version`. Runs over another version are never compared, so change the line with the shape.
 3. Runs each scenario in a k6 container on the compose network: first a 15-second warm-up (2 VUs, `warmup` profile, `--summary-mode=disabled`) that records nothing, then the measured run. A warm-up that can't run fails the scenario instead of measuring it cold. Without the warm-up, the first scenario after an image rebuild paid for JIT and the connection pool (ST-023: 13 ms cold, 9–10 ms warm).
-4. Writes a run record to `history/<scenario>/<date>_<sha>.json`.
-5. Gates the run and adds a row to `history/TRENDS.md`.
+4. Keeps the plans after each phase's measured runs (07 SR-3, the plan pass). `compose.perf.yml` loads `auto_explain` into every Postgres session, logging nothing; `run.sh` stops the worker (its polling would fill the log), switches the logging on with `ALTER SYSTEM` (JSON plans with actual rows and buffers, no per-node timing, no parameter values), and sends each measured scenario's requests once more with one virtual user (`plans` profile, 24 iterations; `search` takes its mix in order, so every query kind's plans are kept, and refuses a mix longer than the pass) between two marker lines it writes into the Postgres log. A signed-in scenario's k6 setup (sign-in and consents; for `suggestions-signed-in` also its searches and history clear) runs inside that window, so its statements are among the plans. It then switches the logging off and starts the worker; an interrupted pass is switched off on exit, and a run that can't switch it off stops, since the next phase would measure it. `lib/plans.mjs` summarises the plans between the markers into the record's `plans`: per statement (`statementId` from its whitespace-normalised text, `sql` the start of the text, calls, slowest run, most shared buffers) each plan `shape` it ran with, as one line of node types, tables and indexes, leaving out subplans that read no data; an entry it can't read is counted in `unreadablePlans`. A pass that fails leaves the record without plans: no gate reads them yet (07 SR-3's "a plan that drops the BitmapAnd fails the gate" is still open, ST-034). The measured runs never pay for the logging. `perf/out/<phase>/<scenario>.plans.log` keeps the raw plans until the next run.
+5. Writes a run record to `history/<scenario>/<YYYY-MM-DD>T<HHMMSS>Z_<sha>.json` (UTC), so a rerun keeps its own file. Each record carries its verdict, its reasons and its `baseline`: the median, the change and the runs (sha, date, p95) it was compared with, so a verdict explains itself. Older records are named `<date>_<sha>.json`.
+6. Gates the run and adds a row to `history/TRENDS.md`.
 
-It exits non-zero when any scenario fails.
+It exits non-zero when any scenario fails. Every checkout and worktree shares the compose project, its database and the synthetic documents, so only one run goes at a time: `run.sh` holds the lock directory `$TMPDIR/itsnearby-perf-run.lock` (`/tmp/...` without `TMPDIR`; `PERF_RUN_LOCK` overrides it) with its process id inside. A killed run leaves it; remove it once no run is going. The lock covers one shell environment: Git Bash and WSL on one Docker engine, or users with their own `TMPDIR`, don't see each other's lock, so don't start runs from both. Scenario names are lowercase words joined by hyphens, each with its `k6/<name>.js`; `run.sh` refuses others before starting.
 
 **Committing results:**
 1. Commit the code change.
 2. Run perf. The sha is now clean.
 3. Commit `perf/history` as a follow-up commit on the same PR.
 
-**Removing a committed record:** only when the environment was at fault (a cold API after an image rebuild, a
-loaded host), only when the record is slower than its reruns on the same code, and only before the PR merges. Keep
-its `TRENDS.md` row and give the reason there. Removing a fast run would loosen the gate, which is what the
-failed-run and `-dirty` exclusions below prevent.
+**Removing a committed record:** don't. Since ST-034 every run keeps its own file, and a rerun is simply another
+record. Explain an environmental failure in its `TRENDS.md` note, and use `--control` to show it (below).
 
 A run gets a `-dirty` sha when `backend/`, `infra/` or `perf/` has uncommitted changes. That covers scripts, `gate.json` and gate code, but not `perf/history`, `perf/out` or docs. A `-dirty` run is never mistaken for a commit's result, and it never joins a baseline. Failed runs never join a baseline either. Otherwise re-running a regression over a few days would pull the median up until the gate passed.
 
-**Accepting a deliberate slowdown:** this isn't supported yet. Say a needed change makes p95 12 % slower but still within the NFR target. Every later run then fails against the old median. Until an owner-approved, traceable way to accept it exists (follow-up in ST-034), raise it with the product owner and record the decision in `Docs/decision-log.md`. Never hand-edit history JSON.
+**Judging a change against its parent (`--control <ref>`, DEC-022):** local runs drift about 30 % between days and about 9 % within a session, more than the 10 % fail, and the median of past runs follows the fastest of them (failed runs drop out). `<ref>` must be an ancestor of this checkout (`run.sh` refuses anything else): the commit the branch started from, `"$(git merge-base main HEAD)"`, or `HEAD~1` for the last commit alone. With `--control`, `run.sh` checks `<ref>` out in a worktree beside this one (`<repo>-perf-control`), loads the documents with this checkout's stack, then measures `<ref>`'s API, this checkout's API, and `<ref>`'s again (only the API and worker containers are swapped, so Postgres keeps this checkout's settings and its warm cache), on one stack and one loaded dataset, with this checkout's k6 scripts. The compose project name is fixed, so every build shares the one database. The two control runs are recorded with `role: control` and the session id. They are never gated and never join a baseline. This checkout's run (`role: change`) is judged against the median of the two control runs, not the history, on every other rule as usual. A control that didn't measure the full work is left out: error rate, probe fallbacks or skipped work over its fail limit (fast answers that did less, so its p95 means nothing). A change with no usable control isn't recorded. At the end the stack runs this checkout's code again and the worktree is removed. A control older than this branch's migrations runs on their schema (ST-033: the parent's zero-result count failed on 0024). TRENDS.md shows `control` and `control median` in the p95 column.
+
+**Accepting a deliberate slowdown (`--accept-regression "DEC-nnn: reason"`, DEC-022):** say a needed change makes p95 12 % slower but still within the NFR target. Every later run would then fail against the old median. First the product owner decides and the decision goes in `Docs/decision-log.md`. Then run the one slowed scenario with `--accept-regression` naming it. `record.mjs` refuses text without a `DEC-nnn`, a decision that isn't in `Docs/decision-log.md` with `Status: APPROVED` (`--decision-log` names another file), a decision without an `Accepts perf slowdown:` line naming the scenario as code (`` Accepts perf slowdown: `search` ``; the product-owner skill's format; scenario names are everyday words in other decisions), and an acceptance in a `--control` session. That run's relative regression becomes a warning, its verdict is `accepted`, and later baselines start from it. A run that carried the option without needing it (its verdict isn't `accepted`) moves nothing. Every absolute rule (the NFR target, errors, probe fallbacks, skipped work) still fails it. Never hand-edit history JSON.
 
 ## The gate (`gate.json`, provisional)
 
@@ -43,6 +48,7 @@ A run gets a `-dirty` sha when `backend/`, `infra/` or `perf/` has uncommitted c
 | p95 over the NFR target (search 500 ms, suggestions 150 ms, other APIs 300 ms) | **fail** |
 | p95 more than 10 % worse than the median of the last 5 comparable runs | **fail** |
 | Error rate over 1 % (failed requests are fast, so their latency would mislead) | **fail** |
+| More than 1 % (`droppedIterationRateFail`) of the profile's iterations dropped: an arrival-rate profile (`baseline`) whose k6 ran out of virtual users sent less than its rate, so its latency measured a lighter load (ST-034: the first 5-lakh search baseline sent 13.8 of 50 req/s). Each record keeps `droppedIterationRate`; records from before carry none and are judged as before | **fail** |
 | `search` and `search-signed-in` only: more than 1 % (`probeFallbackRateFail`) of the measured requests fell back to 10 km after a probe slower than `Search:ProbeTimeoutMs` (07 SR-7). `run.sh` counts them in the API log after a marker line it writes there just before the measured run (no clock involved; a log rotated past the marker, or a recreated container, fails the scenario rather than pass it with a short count) and passes `--probe-fallbacks`; the record keeps `probeFallbackRate`. The fallback keeps p95 under the target while measuring the wrong search. `probeFallbackScenarios` (a list, required) names the scenarios whose runs must carry the count: the gate refuses a `search` or `search-signed-in` run without it | **fail** |
 | `search`, `search-signed-in` and `suggestions-signed-in` only: more than 1 % (`skippedWorkRateFail`) of the measured requests skipped best-effort work that failed or was cut off by its timeout: recents left out of suggestions, a search not kept in the history or not counted as a zero-result search (ST-033). `run.sh` counts the API log lines "…suggestions answer without…", "Could not keep a search" and "Could not count a search" (failures and timeouts alike: the work is skipped either way) the same way and passes `--skipped-work`; the record keeps `skippedWorkRate`. Skipping the work keeps p95 under the target while measuring less. `skippedWorkScenarios` (a list, required) names the scenarios whose runs must carry the count. Change a log line's wording and `run.sh` together | **fail** |
 | p95 5–10 % worse, or error rate over 0.5 % | warn |
@@ -53,9 +59,10 @@ Runs are comparable only if all of these match:
 - profile;
 - environment (`PERF_ENVIRONMENT`: `local` by default, `ci-github` in CI);
 - search engine;
-- dataset size: every table `run.sh` counts (`searchDocuments`, `offers`, `categories`, `localities`) in the same order-of-magnitude band. A table an older record didn't count is taken as empty.
+- dataset size: every table `run.sh` counts (`searchDocuments`, `offers`, `categories`, `localities`) in the same order-of-magnitude band. A table an older record didn't count is taken as empty;
+- dataset version: the shape of the synthetic documents (records from before ST-034 are version 1).
 
-So a seed that changes a table's order of magnitude starts a new series in every scenario. ST-023 did this: the launch catalog took `categories` from 9 to 379. ST-032 did it again: the synthetic documents took `searchDocuments` from 0 to 40 000.
+So a seed that changes a table's order of magnitude starts a new series in every scenario. ST-023 did this: the launch catalog took `categories` from 9 to 379. ST-032 did it again: the synthetic documents took `searchDocuments` from 0 to 40 000. ST-034 started another: the documents' new shape is version 2, and `baseline` now loads 5 lakh.
 
 The first run in a series has no baseline and is checked against the NFR targets only.
 
@@ -67,8 +74,8 @@ The first run in a series has no baseline and is checked against the NFR targets
 | `categories` | `GET /v1/categories?lang=` (API-20.6): every root category | `en`, `kn` | p95 ≤ 300 ms |
 | `category-search` | `GET /v1/categories?q=` (API-20.6, SCR-MC-12) over the launch catalog (ST-023) | English, Kannada script, transliterated, typos (trigram path) | p95 ≤ 300 ms |
 | `reverse-geocode` | `GET /v1/geocode/reverse?lat&lon` (API-20.8, LOC-01.6) over the gazetteer (ST-021) | Points inside Bengaluru (EN and KN names) and outside it | p95 ≤ 300 ms |
-| `search` | `GET /v1/search?q&lat&lon` and `?categoryId&lat&lon` (API-20.1, ST-032) over the 40 000 synthetic documents, as a guest | English, Kannada script, transliterated, typos, location in the query, a sparse edge origin that expands the radius, category browses (a leaf, the largest tree) and queries of only a place (one with a filter nothing matches, the per-ring probe's worst case), which take the other probe (`k6/lib/search-mix.js`) | p95 ≤ 500 ms; probe fallbacks ≤ 1 %; skipped work ≤ 1 % |
-| `search-signed-in` | The same, signed in with the consents (ST-033): adds the gate's session and consent checks and the history write (the mix makes almost no counted zero-result search, so that write goes unmeasured: ST-034) | As `search` | p95 ≤ 500 ms; probe fallbacks ≤ 1 %; skipped work ≤ 1 % |
+| `search` | `GET /v1/search?q&lat&lon` and `?categoryId&lat&lon` (API-20.1, ST-032) over the 40 000 synthetic documents, as a guest | English, Kannada script, transliterated, typos, location in the query, a sparse edge origin that expands the radius, category browses (a leaf, the largest tree), queries of only a place (one with a filter nothing matches, the per-ring probe's worst case), which take the other probe, and zero-result queries counted as zero-result searches (a word in no document; a price filter above every synthetic price) (`k6/lib/search-mix.js`) | p95 ≤ 500 ms; probe fallbacks ≤ 1 %; skipped work ≤ 1 % |
+| `search-signed-in` | The same, signed in with the consents (ST-033): adds the gate's session and consent checks and the history write; the mix's zero-result queries also measure the zero-result count (ST-034) | As `search` | p95 ≤ 500 ms; probe fallbacks ≤ 1 %; skipped work ≤ 1 % |
 | `suggestions` | `GET /v1/search/suggestions?q&lang` (API-20.2, ST-033), as a guest (k6 keeps no HTTP cache, so every request reaches the API) | Prefixes of 2 to 11 characters in English, Kannada script and Kannada in Latin letters, place names, misspellings ("Did you mean") (`k6/lib/suggestion-mix.js`) | p95 ≤ 150 ms |
 | `suggestions-signed-in` | The same, signed in: adds the gate's checks and the user's recent searches (setup makes five per user) | As `suggestions` | p95 ≤ 150 ms; skipped work ≤ 1 % |
 
@@ -77,7 +84,7 @@ Each request is tagged with its query kind, so the record has a p95 for each kin
 The signed-in scenarios sign in one user per virtual user (the profile's most) during k6's `setup()` through the Development OTP inbox and give the consents (`k6/lib/session.js`), so recordings don't all queue on one user's history lock. Phones are in the test range `+9199999xxxxx`, so a stack with a real SMS sender never texts a real number. `suggestions-signed-in` first clears each user's history (a run after another starts from the same five), then makes five searches per user and checks the history kept them. These setup requests count in the run's metrics. `compose.perf.yml` raises the per-IP and per-phone OTP send limits for them, and k6 allows the setup 5 minutes (`signInSetupTimeout`): the `baseline` profile signs in 100 users. Tokens are not refreshed, so `compose.perf.yml` makes an access token last 30 minutes, enough for the setup and the `baseline` profile (5 + 12 minutes). An expired token would not fail anything (search and suggestions answer it as a guest, so the run would quietly measure guest requests), so setup refuses a token with under 25 minutes left; a longer profile must raise both.
 
 **Still to come:**
-- `branch_profile.js` (ST-040);
+- `branch-profile.js` (ST-040);
 - the 5-lakh-offer perf dataset with the `peak` and `soak` profiles (ST-034).
 
 ## Layout
@@ -86,13 +93,22 @@ The signed-in scenarios sign in one user per virtual user (the profile's most) d
 perf/
 ├─ run.sh               run scenarios against the compose stack, record and gate each run
 ├─ record.mjs           entry point: k6 summary → history record → gate → TRENDS.md row
+├─ load-lock-check.sh   two loads against Postgres: the lock the search-document loads share (CI)
 ├─ gate.json            gate thresholds (provisional)
 ├─ compose.perf.yml     perf-only compose override (rate and OTP limits, 30-minute tokens, Npgsql at
-│                       Warning until BUG-005)
+│                       Warning until BUG-005, auto_explain loaded for the plan pass, 512 MB of
+│                       /dev/shm for Postgres's parallel VACUUM on 5 lakh documents)
 ├─ data/                synthetic search documents run.sh loads for every run (ST-032)
 ├─ k6/                  scenarios and shared profiles/summary writer
-├─ lib/                 record, gate and history logic (100 % covered); gate.mjs and api-timestamp.mjs
-│                       are also imported by k6, so they take no node: imports
+├─ lib/                 record, gate, history, plan-summary and relevance logic (100 % covered);
+│                       gate.mjs and api-timestamp.mjs are also imported by k6, so they take no node:
+│                       imports; the shell libraries, shared by run.sh and relevance/run.sh, are
+│                       log-readers.sh (the API and Postgres log readers, tested in bash), run-lock.sh
+│                       (the run lock) and stack.sh (the compose stack, document removal and the API
+│                       log marker); trends-summary.sh writes a run's TRENDS rows to the CI job
+│                       summary (tested in bash); coprocess.sh writes to a coprocess for
+│                       load-lock-check.sh (tested in bash)
+├─ relevance/           the NFR-05 relevance corpus, its fixed seed and its history (relevance/README.md)
 ├─ test/                node:test specs (`npm run test:coverage` in perf/)
 └─ history/             committed run records and TRENDS.md
 ```

@@ -43,6 +43,10 @@ start a task; update it before you finish one.
 **CI does not check backend formatting** (2026-12-04)
 - CI checks Prettier (web, perf) and `dart format` (mobile), but not `dotnet format`. Run the check above before
   every backend commit. Follow-up for **devops**: add a backend format check to CI.
+- Perf's run records are out of the Prettier check (root `.prettierignore`: `perf/history/`,
+  `perf/relevance/history/`, for CI and for editors that format on save): `JSON.stringify` spreads a short array
+  over several lines where Prettier would join it, and a record is never reformatted by hand. CI's perf format
+  check failed on the first relevance record until then (ST-034, 2026-12-09).
 - Even with every file in LF, `dotnet format` still reports `WHITESPACE` in 15 files from ST-010 to ST-017 (found
   2026-12-05, ST-023): it wants line breaks inside some anonymous objects and argument lists (for example
   `RetentionTests.cs`, `SessionService.cs`, `Jobs.cs`, `RefreshCookie.cs`). Fix them in one formatting-only commit
@@ -247,10 +251,16 @@ A lower number means the API didn't apply the newest files; check that it found 
   <sha>`, run `<scratch>/perf/run.sh`, then `git worktree remove --force <scratch>`): its records stay in the
   worktree and go with it. Give both numbers in the `TRENDS.md` note. Don't build, test or lint while perf runs:
   they take the same CPU.
-- Follow-ups in ST-034 (architect, da03ad6 review): a record type for such an A/B check that never joins a baseline;
-  letting an owner-approved "improved" start a new series, so an old slow run doesn't loosen the next gate; a
-  host-health check before measuring, or `smoke @ local` thresholds tuned to this variance.
-- Unfixed nit: `perf/lib/gate.mjs` writes "the median of 1 runs". Make it singular when that file is next touched.
+- **5 lakh documents need more than Docker's 64 MB of `/dev/shm`:** `perf/compose.perf.yml` gives the perf stack's
+  Postgres 512 MB since 2026-12-09 (ST-034). Without it a parallel VACUUM fails with "could not resize shared memory
+  segment ... No space left on device": the load stops with exit 3, and the clean-up's VACUUM fails unseen. Two
+  places still have 64 MB: a scratch worktree of a commit from before that change (its own `compose.perf.yml`), so
+  measure such a commit at most at the smoke's 40,000 documents (`PERF_SEARCH_DOCUMENTS`), and the plain dev stack,
+  so don't load the perf dataset there by hand.
+- Follow-ups from the da03ad6 review (architect): the A/B record that never joins a baseline now exists (`role:
+  control`, ST-034). Still open: letting an owner-approved "improved" start a new series, so an old slow run doesn't
+  loosen the next gate; a host-health check before measuring, or `smoke @ local` thresholds tuned to this variance
+  (a minimum regression in ms, or a floor; needs an owner decision).
 
 **Race tests**
 - Hold the work at a gate (`TaskCompletionSource`) so the race really happens, then assert the outcome, including
@@ -512,6 +522,88 @@ A lower number means the API didn't apply the newest files; check that it found 
 
 Remove a story's section once its items are done.
 
+### ST-034 relevance corpus (in progress, 2026-12-09)
+
+- **Running it:** `bash perf/relevance/run.sh --note "..."` (from Git Bash on Windows) starts the perf stack, loads
+  the seed, warms up (every query once, nothing kept), runs the 217 queries, counts the API log's probe fallbacks and
+  records the run, then removes the seed (`perf/relevance/README.md`). Run it before and after every change to
+  ranking, query understanding, aliases or the search SQL, on clean commits, and commit its history file separately,
+  as for perf runs. It shares `perf/run.sh`'s lock, and each script refuses to load next to the other's documents
+  (the relevance seed `00000000-0000-7000-9100-*`, the perf run's `...-9000-*`), checked inside its load under a
+  shared advisory lock, so two loads from different shells can't both pass (`perf/load-lock-check.sh` races both
+  against Postgres in CI, under the run lock; locally it needs the stack up and `search.search_documents` empty, or
+  it exits 2; about 30 s): a killed run of the other script leaves them, so delete them by hand once no run is
+  going. A refused `seed.sql` exits `run.sh` with 3. Queries that find nothing land in
+  `search.zero_result_searches`, as the perf mix's do.
+- **Bash coprocesses in the perf scripts:** bash closes a coprocess's pipe in every subshell, so `(printf ... >&fd)`
+  fails there with "Bad file descriptor" (silently with `2>/dev/null`, as `load-lock-check.sh`'s gate COMMIT did
+  until 2026-12-09). Write to a coprocess from the main shell, with `write_to_coprocess` (`perf/lib/coprocess.sh`).
+  A write to one that ended but isn't reaped yet raises SIGPIPE, which would end the script without its EXIT trap
+  (a run lock left held), so the function ignores SIGPIPE meanwhile. Once bash has reaped it (at the latest at its
+  next `wait`) the descriptor is closed and the write fails with "Bad file descriptor" instead, which only `2>/dev/null`
+  placed before `>&fd` silences: redirections apply left to right. Define every function the EXIT trap calls before
+  the first command that can exit: `load-lock-check.sh` exited 127 instead of 2 under a held run lock until then
+  (ST-034).
+- **A run with a probe fallback isn't recorded:** a probe slower than `Search:ProbeTimeoutMs` (200 ms) makes the
+  search fall back to 10 km (07 SR-7), and a sparse-area query then misses what it should, so the pass rate would
+  depend on the machine. `run.sh` exits 1 and records nothing; run it again when the machine is quieter. Watch the
+  first nightlies: a refusal looks like a regression in the job status. If refusals recur on GitHub's runners,
+  measure once more after a fallback before refusing; don't raise `Search:ProbeTimeoutMs` for perf only, which
+  would change what is measured.
+- **Every corpus version needs a committed reference:** the nightly job runs with `--require-reference` and fails
+  when the history holds no clean, unfailed run of the current corpus version. Commit a clean run's record whenever
+  `documents.json` or `corpus.jsonl` changes (a552be4cb7b3's is e05e37e's, committed 2026-12-09). The reference is
+  the best such run, so a ranking change that trades a fair judgment away fails for good: there is no way to accept a
+  deliberate drop yet. Before the first deliberate
+  trade, add `--accept-drop "DEC-nnn: ..."` as perf's `--accept-regression` works (an APPROVED decision, verdict
+  `accepted`, the reference restarting at that run).
+- **First 5-lakh baseline (dd818a3, 2026-12-09): search fails NFR-01; suggestions pass (p95 2.6 ms).** At 50 req/s
+  search p95 was 30.9 s, 28.7 % errors, 86.8 % probe fallbacks; only 13.8 req/s went out (k6 ran out of its 100
+  VUs). The cost is in the query design, before any queueing (plan pass, one request at a time): a query of only a
+  place reads every document near it and sorts them (55,962 blocks, 2.2 s; 132 ms on 40,000), keyword candidates
+  take 190-330 ms (a BitmapOr over the text indexes with distance only as a filter, so a broad word reads matches
+  city-wide; no BitmapAnd with the location index, which answers 07 SR-3's open gate question), and no ring probe
+  finished within 200 ms. Under load the API's pool then exceeded Postgres's default `max_connections` (100):
+  "53300: sorry, too many clients already", and statements ran into Npgsql's default 30 s command timeout. The
+  search p95 > 400 ms trigger fired (both notes in section 4 on the probe). **Decided (DEC-023):** tune the search
+  SQL first, in a second ST-034 PR (the architect's scaling table: a nearest-first read for a place, a
+  location-bounded keyword candidate); the OpenSearch shadow (ADR-05) only if tuned search still misses NFR-01 on 5
+  lakh. The harness merged first, so the weekly baseline fails until the tuning lands (the gate stays as it is).
+  Still open: a short config-driven timeout on search statements (07 SR-7 spirit) and the API pool against
+  `max_connections` (devops, with the production-like config). Since then a record keeps the share of iterations k6
+  dropped, and the gate fails a run over 1 %: that run sent less than its rate.
+- **The nightly corpus and the weekly perf baseline** (`.github/workflows/nightly.yml`, `weekly-perf.yml`, Sunday 03:37
+  in Bengaluru) run only once they are on `main`: GitHub schedules workflows from the default branch; start one by hand
+  with "Run workflow" (`workflow_dispatch`). Each job writes its run's TRENDS rows to the job summary. **Devops:** run
+  every night, the two jobs came to about 2,700 runner minutes a month, over the 2,000 free minutes of a private
+  repository on the Free plan, so the 5-lakh baseline runs weekly (DEC-023); ST-084's staging can still take it. The
+  2,000 minutes also cover `ci.yml` (7 Linux jobs a push): check the actual use once the repository is private again
+  (architect, DEC-023 review). The baseline's relative change (DEC-022: reported, not gated) isn't computed on runners:
+  their records aren't committed, so no run has a baseline; it needs history kept between runs on a stable environment.
+- **The run lock covers one shell environment** (its temp folder): Git Bash and WSL on one Docker engine don't see
+  each other's lock, for relevance runs as for perf runs (the ST-034 harness review follow-up in the backlog). The
+  scripts refuse rather than delete each other's documents, so a run from the other shell can't empty the read model
+  under a measured run; it can still restart the stack under it.
+- **The judgments are drafts** (`status: DRAFT`), made by the build with the distance rules in the README; launch item
+  A6 needs 500 judged by a person. Edit `corpus.jsonl` by hand from now on; every edit is a new corpus version, so
+  record a run on the new version before comparing.
+- **First run (corpus a552be4cb7b3, 2026-12-09): 89.4 % pass, nDCG@10 0.702**, under the 90 % target. By language:
+  en 91 %, kn 92.6 %, kn-Latn 84.9 %, mixed 88.4 %; electrical and hardware 78.8 %, home services 98.2 %; typo 50 %,
+  sparse 77.8 %. The 23 failing queries, by cause (for search-relevance; ST-031 and ST-033 own the behaviour):
+  - typos that match no title find nothing, because similarity covers titles only, not category names and aliases:
+    "refrigirator repair", "led blub", "grocry store", "bakary", "eletrishiyan", "simentu" (`plumbr` passes through
+    titles that contain "plumbing");
+  - Kannada typed in Latin letters other than a curated alias finds nothing: "friju ripeari", "tivi ripeari", "fyaan
+    angadi", "paint angadi", "neerina tank" (the ST-031 note on sound keys below);
+  - every keyword must match, so a word that matches nothing empties the answer: "laptop repair maadtare", "chicken
+    ಅಂಗಡಿ", "mobile screen ಬದಲಾವಣೆ", "Asian Paints ಬಣ್ಣ", "LED ಬಲ್ಬ್", "Exide ಬ್ಯಾಟರಿ";
+  - Kannada suffixes: "ವೈರ್" against "ವೈರ್‌ಗಳು", "ನೀರಿನ ಟ್ಯಾಂಕ್" against "ನೀರಿನ ಟ್ಯಾಂಕ್‌ಗಳು" (it finds only tank
+    cleaning), "ಹಣ್ಣಿನ ಅಂಗಡಿ" against "ಹಣ್ಣು";
+  - ranking: for "grocery store" and "ದಿನಸಿ ಅಂಗಡಿ" from Hesaraghatta, offers 20 km away rank above the village store
+    0.4 km away (EXACT_OFFER is the first tier even for a category query); "electrical shop" finds only shops whose
+    description says "electrical shop", since "electricals" in a name doesn't match "electrical" and "shop" is
+    required.
+
 ### ST-033 suggestions, search history, zero-result report (in progress, 2026-12-08)
 
 - `GET /v1/search/suggestions` (DEC-020: SRCH-01.2 over API-20.2) answers from one `SuggestionIndex` per taxonomy
@@ -683,14 +775,36 @@ Remove a story's section once its items are done.
   and ca28793's API, run after them on the same stack, was 28-30 % slower than on 2026-12-08. The baseline is the
   median of passing runs only, so with this host's drift (about 30 % between days, about 9 % within a session,
   against a 10 % fail) it sinks toward the fastest runs. When a smoke run fails on code that can't explain it, run
-  a control in the order control, change, control: the parent sha in a worktree
-  (`git worktree add --detach ../itsNearby-perf-ab <sha>`, then `bash perf/run.sh ...` there). Compose's project
-  name is fixed (`itsnearby`), so it rebuilds only the API and worker and reuses the same database; copy the
-  control's records and TRENDS rows into the branch with a note, remove the worktree, and run `docker compose -f
-  infra/docker-compose.yml -f perf/compose.perf.yml --profile app up -d --build` here to put the stack back. A
-  control older than the branch's migrations runs on their schema: ca28793's zero-result count fails on 0024
-  (42P10). If the change still fails only as the control does, the owner accepts it in the decision log
-  (`perf/README.md`, accepting a slowdown). Architect, ST-033.
+  a control: `bash perf/run.sh <scenarios> --control "$(git merge-base main HEAD)"` (ST-034, DEC-022; the ref must
+  be an ancestor of HEAD) measures the parent, the change, then the parent again on one stack and judges the change
+  against the two control runs (`perf/README.md`). It needs `../<repo>-perf-control` free. A run killed outright
+  (SIGKILL, a stopped background task) skips its clean-up: it leaves that directory, the synthetic documents and
+  possibly `api` and `worker` running the control's code (a control swaps only those two since the plan pass; before
+  it, `object-storage` too, and Docker recreated `infra/seaweedfs/s3.json` in the deleted worktree as an empty
+  directory, so git no longer listed it). Restart the stack from this checkout (`docker compose -f
+  infra/docker-compose.yml -f perf/compose.perf.yml --profile app up -d --build`) before deleting the directory; the
+  next run removes the documents itself. Killed during a plan pass, it also leaves the worker stopped (the restart
+  starts it) and `auto_explain` logging every statement's plan into the Postgres log, which slows every query: the
+  next run switches it off before measuring, or run `ALTER SYSTEM RESET auto_explain.log_min_duration; SELECT
+  pg_reload_conf();` in the compose Postgres. A control older than the branch's
+  migrations runs on their schema: ca28793's zero-result count fails on 0024 (42P10). A killed run also leaves
+  the lock `$TMPDIR/itsnearby-perf-run.lock` (Git Bash: `/tmp`, the Windows user temp folder; it holds the run's
+  process id): remove it once no run is going. It covers one shell environment: Git Bash and WSL on one Docker
+  engine don't see each other's lock, so start perf runs from one of them (a lock on the engine itself, such as a
+  named container, is a possible follow-up); a run from the other one could also be measured while the plan pass
+  has `auto_explain` logging on. Perf runs leave their zero-result searches (the mix's `zero` kind) in
+  `search.zero_result_searches`, so the local admin zero-result report shows them. Switching between the plain dev
+  stack and the perf stack recreates Postgres (its command and log options differ): the data stays in the volume,
+  but the first queries after a switch run on a cold cache. `perf/test/run-sh.test.mjs` spawns `bash perf/run.sh`
+  and `perf/test/log-readers.test.mjs` runs `perf/lib/log-readers.sh` in `bash`, both with `D:/...` paths, so on
+  Windows run the perf tests from Git Bash (a PowerShell `bash` can be WSL's). If the change still fails only as the
+  control does, the owner accepts it in the decision log (with a line `` Accepts perf slowdown: `search` ``) and the
+  next run carries `--accept-regression "DEC-nnn: ..."`. Even the controls are noisy on small numbers: with the
+  same API code, localities (p95 about 14 ms) came out +11.9 % against its controls, and search's probe fallbacks
+  were 0.56 %, 1.02 % and 0.11 % (ST-034 harness check, 2026-12-09). Architect, ST-033 and ST-034.
+  The backend comments that name the counted log lines (SearchService.cs, SearchSuggestions.cs,
+  SearchHistoryRecorder.cs, ZeroResultLog.cs, SearchServiceTests.cs) still say "perf/run.sh counts"; the patterns
+  are in `perf/lib/log-readers.sh` since 2026-12-09: repoint them the next time those files change.
   Open NITs from the architect review of a02face (ST-034): the `mark_api_log` comment could map exit codes to their
   cause (127: no `sh`; 2: can't open the output), and the counting step still prints one message for both "the
   marker is gone" (awk exits 3) and "`docker compose logs` failed": capture its exit code as the marker step does.
@@ -740,8 +854,9 @@ Remove a story's section once its items are done.
   matching everything first took 0.7 s for "whitefield", and one read per ring instead of one per count halved a filter
   matching nothing (about 90 ms). The match form's work grows with the matches within 50 km (a broad word, a big
   category tree at production density): when search p95 passes 400 ms, that is the ADR-05 trigger for the OpenSearch
-  shadow. The perf gate fails a `search` run above 1 % fallbacks (`probeFallbackRateFail`; a `search` run without the
-  count is refused), and `perf/run.sh` counts them from the API log's "Search probe passed" (keep that text). EXPLAIN
+  shadow. **Fired 2026-12-09** on the first 5-lakh baseline (ST-034 section below). The perf gate fails a `search`
+  run above 1 % fallbacks (`probeFallbackRateFail`; a `search` run without the count is refused), and `perf/run.sh`
+  counts them from the API log's "Search probe passed" (keep that text). EXPLAIN
   any new probe or candidate SQL on the perf data, for a keyword query, a category browse and a query of only a place,
   with and without a selective filter (a filter can keep the per-ring probe from reaching its `LIMIT`, so it walks the
   whole ring). Follow-ups: count fallbacks as an OTel metric so production alerts on them (ST-084); the match form
@@ -780,7 +895,7 @@ Remove a story's section once its items are done.
   architect call for R0 (review of a93b39f), with search-relevance and devops informed through this note and the
   backlog; ST-086 rewords SR-2 and its "Rejected" line. Revisit when search p95 passes 400 ms, or when the ST-034
   EXPLAIN on 5 lakh offers shows the probe over 200 ms for a broad word or the largest category tree: either means
-  starting the OpenSearch shadow (ADR-05).
+  starting the OpenSearch shadow (ADR-05). **Fired 2026-12-09** (ST-034 section below).
 - When the query only offers a place ("plumber near whitfield", SRCH-03.2), its words stay keywords but the marker
   ("near", "in", "alli", "hatra") is dropped, so it never becomes a required word.
 - Sampling: `InterpretationSampleRate` (0.05) of first pages with a `q` write a row to `search.query_interpretations`
@@ -866,8 +981,16 @@ Remove a story's section once its items are done.
 - `SearchIndexJobsTests.A_rebuild_rewrites_every_document_of_a_kind_and_deletes_those_its_source_lacks` empties
   the search tables first: no test may rely on search documents another test wrote. The search tests share
   `SearchIndexingTestBase` and the in-memory `TestDocumentSource`.
-- The category reindex query (`category_ids && @categoryIds AND id > @afterId ORDER BY id`) uses `ix_sd_categories`
-  or the primary key, whichever the planner picks; check its plan on the perf dataset (ST-034).
+- The category reindex query (`category_ids && @categoryIds AND id > @afterId ORDER BY id LIMIT 200`) on 5 lakh
+  documents (ST-034, 2026-12-09): one category (1,389 documents) reads `ix_sd_categories` and sorts, 4–6 ms for
+  the first batch and 15 ms for a late one; a tree of 30 categories (41,670 documents, about 210 batches) walks the
+  primary key and filters, 32–45 ms a batch. Those are custom plans, which Postgres makes at every run because
+  Npgsql sends unprepared statements (no `Max Auto Prepare` in any connection string). A generic plan, which a
+  prepared statement can get after five runs, ANDs the categories bitmap with a primary-key bitmap of every row
+  when `@afterId` is the zero uuid: the first batch takes 139 ms for one category and 336 ms for the tree (later
+  batches 17–58 ms). If auto-prepare is ever turned on, leave the `id >` condition out of the first batch or set
+  `plan_cache_mode = force_custom_plan` for the job. Measured with `EXPLAIN (ANALYZE, BUFFERS)` under each
+  `plan_cache_mode`, from a one-off script that took the run lock and loaded the perf dataset (not committed).
 - `TaxonomyChangedPayload` is defined in Taxonomy's contracts, but nothing publishes `TaxonomyChanged` until the
   admin taxonomy console (API-90.10).
 

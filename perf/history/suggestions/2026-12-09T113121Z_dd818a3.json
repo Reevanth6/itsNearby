@@ -1,0 +1,50 @@
+{
+  "scenario": "suggestions",
+  "profile": "baseline",
+  "date": "2026-12-09T11:31:21.000Z",
+  "gitSha": "dd818a3",
+  "environment": "local",
+  "searchEngine": "postgres",
+  "dataset": {
+    "version": 2,
+    "searchDocuments": 500000,
+    "offers": 0,
+    "categories": 379,
+    "localities": 1632
+  },
+  "latencyMs": {
+    "p50": 1.7,
+    "p95": 2.6,
+    "p99": 3.6
+  },
+  "rps": 46.2,
+  "errorRate": 0,
+  "byQueryKind": {
+    "en": {
+      "p95": 2.4
+    },
+    "kn": {
+      "p95": 2.6
+    },
+    "locality": {
+      "p95": 2.5
+    },
+    "transliterated": {
+      "p95": 3.1
+    },
+    "typo": {
+      "p95": 2.9
+    }
+  },
+  "verdict": "ok",
+  "baseline": {
+    "medianP95Ms": null,
+    "changePercent": null,
+    "runs": []
+  },
+  "reasons": [],
+  "plans": {
+    "unreadablePlans": 0,
+    "statements": []
+  }
+}

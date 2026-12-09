@@ -15,8 +15,8 @@ perf/
 │  ├─ categories.js        GET /v1/categories (built, ST-003)
 │  ├─ search.js            GET /v1/search: mixed query mix (below) (ST-032)
 │  ├─ suggestions.js       GET /v1/search/suggestions (ST-033)
-│  ├─ branch_profile.js    GET /v1/branches/{id} (ST-040)
-│  ├─ offer_update.js      authenticated write path (NFR-02.2)
+│  ├─ branch-profile.js    GET /v1/branches/{id} (ST-040)
+│  ├─ offer-update.js      authenticated write path (NFR-02.2)
 │  └─ lib/                 profiles and summary writer
 ├─ data/                   perf dataset generator and query mix (ST-034)
 ├─ lib/  test/             gate, records, history: node:test, 100 % covered
@@ -51,7 +51,7 @@ Origins are sampled from the priority neighbourhoods (OD-02). 20 % of requests u
 | `peak` | Before release | ramp to target peak RPS (from the NFR-13 assumptions), hold 15 min |
 | `soak` | Before release | peak × 2 h; memory growth ≤ 10 % (NFR-13.2) |
 
-## Run record (`history/<scenario>/<date>_<sha>.json`)
+## Run record (`history/<scenario>/<date>T<HHMMSS>Z_<sha>.json`; older records `<date>_<sha>.json`)
 
 ```json
 {
@@ -83,6 +83,6 @@ Only compare runs with the same `profile`, `environment`, dataset size band and 
 
 ## Also track, per run (from Postgres)
 
-- `EXPLAIN (ANALYZE, BUFFERS)` of the 3 slowest query kinds, saved next to the run JSON.
+- The plans every statement ran with (07 SR-3): `run.sh`'s plan pass logs them with `auto_explain` (ANALYZE and BUFFERS, JSON, no parameter values) after each phase's measured runs, and the record's `plans` keeps, per statement, its slowest run, its most shared buffers and each plan shape (node types, tables, indexes). Compare a record's shapes with the run before it when search SQL or indexes change (`perf/README.md`).
 - Index usage of `gix_sd_tsv`, `ix_sd_trgm`, `gx_sd_point`.
 - These feed the ADR-05 switch criteria: p95 > 400 ms sustained for a week, > 2 crore documents, or > ~300 QPS means start the OpenSearch shadow.

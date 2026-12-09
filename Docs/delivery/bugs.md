@@ -4,7 +4,7 @@ The tester **reports** bugs here and **verifies** them once they are fixed. The 
 
 **Rule:** a bug is closed only after the tester has verified the fix **and** an automated regression test exists.
 
-Last updated: 2026-12-01
+Last updated: 2026-12-09
 
 ## Summary
 
@@ -12,7 +12,7 @@ Last updated: 2026-12-01
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 0 |
 | S2 major | 0 | 0 | 0 |
-| S3 minor | 2 | 0 | 3 |
+| S3 minor | 8 | 0 | 3 |
 | S4 cosmetic | 1 | 0 | 0 |
 
 ## Lifecycle
@@ -37,6 +37,12 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-012 | "electrical shop" misses shops named "… Electricals": a name's word form doesn't match, and "shop" is required | S3 | NEW | ST-032 | NFR-05, SRCH-01 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
+| BUG-011 | A category query from a sparse area ranks offers 20 km away above the store 0.4 km away | S3 | NEW | ST-032 | NFR-05, 01 §3.6 (tiers, then geo), D002 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
+| BUG-010 | Kannada word forms don't match: "ವೈರ್" misses "ವೈರ್‌ಗಳು", "ಹಣ್ಣಿನ" misses "ಹಣ್ಣು" | S3 | NEW | ST-031 | NFR-05, SRCH-02 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
+| BUG-009 | One keyword that matches nothing empties the answer: every keyword is required | S3 | NEW | ST-032 | NFR-05, SRCH-02.1 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
+| BUG-008 | Kannada typed in Latin letters finds nothing unless it is a curated alias ("friju ripeari", "fyaan angadi") | S3 | NEW | ST-031 | NFR-05, SRCH-02.1 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
+| BUG-007 | A typo finds nothing when no title resembles it: similarity covers titles, not category names or aliases | S3 | NEW | ST-032 | NFR-05, 07 SD-5 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-006 | On a fresh database the worker logs two errors at start-up: it polls before the API has applied the migrations | S4 | NEW | ST-002 | ARC-09 (an error log should mean something is wrong) | 2026-12-01, local compose (tester session) | | | |
 | BUG-005 | API and worker log every SQL statement at Information level (`Npgsql.Command`), about 2.5 lines a second while idle | S3 | NEW | ST-001 | ARC-09.1, 05 §4 (application logs 30 d hot / 90 d archive; log volume and cost) | 2026-12-01, local compose (tester session) | | | |
 | BUG-004 | Local smoke and perf scripts can silently test a non-compose process on `localhost:5080` | S3 | NEW | ST-002 | ARC-08.1 (test harness) | 2026-11-29, local (tester session) | | | |
@@ -69,6 +75,110 @@ Verification: <date, client, result>
 ## Bug details
 
 <!-- Add BUG-nnn sections here, newest first. -->
+
+BUG-007..012 come from the relevance corpus's reference run (corpus a552be4cb7b3, 89.4 % against NFR-05's 90 %;
+DEC-023 item 3). Each is reproduced by `bash perf/relevance/run.sh` (a guest search from the query's origin over the
+fixed seed): the record's `failingQueries` lists the ids below with their top 3. The judgments are drafts
+(`perf/relevance/corpus.jsonl`, DEC-022), so a fix that moves a judgment needs the search-relevance skill's review.
+A fix's regression test is the corpus query passing in a committed run, plus a unit or integration test of the
+behaviour.
+
+### BUG-012: "electrical shop" misses shops named "… Electricals"
+Severity: S3        Status: NEW        Story: ST-032
+IDs violated: NFR-05, SRCH-01
+Client / version: API e05e37e
+Role / language / location: guest / en / Jayanagar (12.9265, 77.584)
+Steps to reproduce:
+  1. `bash perf/relevance/run.sh`; query eh-006 "electrical shop".
+Expected (cite doc §): Balaji Electricals (graded 3) and the other electrical shops near Jayanagar in the top 3
+  (NFR-05.1).
+Actual: only shops whose description says "electrical shop" (whitefield-volt-electricals, hoskote-electricals, both
+  far). "electricals" in a name doesn't match "electrical" (no stemming in `itsnearby_simple`), and "shop" is a
+  required keyword.
+Evidence: `perf/relevance/history/2026-12-09T102658Z_e05e37e.json`.
+Fix:          Regression test:
+Verification:
+
+### BUG-011: A category query from a sparse area ranks offers 20 km away above the store 0.4 km away
+Severity: S3        Status: NEW        Story: ST-032
+IDs violated: NFR-05, 01 §3.6 (tiers first, then score with geo), D002
+Client / version: API e05e37e
+Role / language / location: guest / en and kn / Hesaraghatta (13.138, 77.48)
+Steps to reproduce:
+  1. `bash perf/relevance/run.sh`; queries er-013 "grocery store" and er-032 "ದಿನಸಿ ಅಂಗಡಿ".
+Expected (cite doc §): the village store 0.4 km away (hesaraghatta-village-store, graded 3) in the top 3.
+Actual: three grocery offers about 20 km away (Indiranagar, Koramangala, Whitefield) fill the top 3: EXACT_OFFER is
+  the first tier (D002) even when the query names a category, not a product. **Needs a product-owner ruling** on
+  whether D002's tiers apply to a category query before it is fixed.
+Evidence: `perf/relevance/history/2026-12-09T102658Z_e05e37e.json`.
+Fix:          Regression test:
+Verification:
+
+### BUG-010: Kannada word forms don't match their stem
+Severity: S3        Status: NEW        Story: ST-031
+IDs violated: NFR-05, SRCH-02
+Client / version: API e05e37e
+Role / language / location: guest / kn / the query's origin
+Steps to reproduce:
+  1. `bash perf/relevance/run.sh`; queries eh-029 "ವೈರ್" (Whitefield), eh-027 "ನೀರಿನ ಟ್ಯಾಂಕ್" (Yelahanka),
+     er-033 "ಹಣ್ಣಿನ ಅಂಗಡಿ" (Koramangala).
+Expected (cite doc §): "ವೈರ್" finds "ವೈರ್‌ಗಳು" (wires), "ನೀರಿನ ಟ್ಯಾಂಕ್" finds "ನೀರಿನ ಟ್ಯಾಂಕ್‌ಗಳು" (water tanks),
+  "ಹಣ್ಣಿನ" (of fruit) finds "ಹಣ್ಣು" (fruit).
+Actual: eh-029 and er-033 find nothing; eh-027 finds only tank cleaning (citywide-sparkle). Kannada plural and case
+  suffixes are separate words to `itsnearby_simple`.
+Evidence: `perf/relevance/history/2026-12-09T102658Z_e05e37e.json`.
+Fix:          Regression test:
+Verification:
+
+### BUG-009: One keyword that matches nothing empties the answer
+Severity: S3        Status: NEW        Story: ST-032
+IDs violated: NFR-05, SRCH-02.1 (mixed-language queries)
+Client / version: API e05e37e
+Role / language / location: guest / mixed and kn-Latn / the query's origin
+Steps to reproduce:
+  1. `bash perf/relevance/run.sh`; queries ar-035 "laptop repair maadtare", er-048 "chicken ಅಂಗಡಿ", ar-049 "mobile
+     screen ಬದಲಾವಣೆ", eh-050 "Asian Paints ಬಣ್ಣ", eh-041 "LED ಬಲ್ಬ್", eh-047 "Exide ಬ್ಯಾಟರಿ".
+Expected (cite doc §): the shops the known words find (laptop repair in Koramangala, the chicken shop in JP Nagar,
+  and so on).
+Actual: nothing. Every keyword must match a document, so one word that matches no title ("maadtare", "ಅಂಗಡಿ",
+  "ಬದಲಾವಣೆ", "ಬಣ್ಣ", "ಬಲ್ಬ್", "ಬ್ಯಾಟರಿ") empties the answer. ST-031's filler and synonym rows would cover some of
+  these words, but not an unknown word in general.
+Evidence: `perf/relevance/history/2026-12-09T102658Z_e05e37e.json`.
+Fix:          Regression test:
+Verification:
+
+### BUG-008: Kannada typed in Latin letters finds nothing unless it is a curated alias
+Severity: S3        Status: NEW        Story: ST-031
+IDs violated: NFR-05, SRCH-02.1
+Client / version: API e05e37e
+Role / language / location: guest / kn-Latn / the query's origin
+Steps to reproduce:
+  1. `bash perf/relevance/run.sh`; queries ar-029 "friju ripeari", ar-030 "tivi ripeari", eh-032 "fyaan angadi",
+     eh-034 "paint angadi", eh-039 "neerina tank".
+Expected (cite doc §): the same results as the English or Kannada query (fridge repair, TV repair, fan shop, paint
+  shop, water tank).
+Actual: nothing. Transliteration matches only curated aliases; the developer notes' ST-031 entry on sound keys
+  describes the gap.
+Evidence: `perf/relevance/history/2026-12-09T102658Z_e05e37e.json`.
+Fix:          Regression test:
+Verification:
+
+### BUG-007: A typo finds nothing when no title resembles it
+Severity: S3        Status: NEW        Story: ST-032
+IDs violated: NFR-05, 07 SD-5 (typo tolerance)
+Client / version: API e05e37e
+Role / language / location: guest / en and kn-Latn / the query's origin
+Steps to reproduce:
+  1. `bash perf/relevance/run.sh`; queries ar-008 "refrigirator repair", eh-017 "led blub", er-017 "grocry store",
+     er-018 "bakary", eh-037 "simentu", hs-052 "eletrishiyan".
+Expected (cite doc §): the fridge repairers, bulbs, grocery stores, bakeries, cement and electricians the corrected
+  query finds.
+Actual: nothing. Trigram similarity covers document titles only, not category names or aliases, so a typo of a
+  category word ("grocry", "bakary") matches no title. ST-033's "Did you mean" may offer the correction, but the
+  answer itself is empty.
+Evidence: `perf/relevance/history/2026-12-09T102658Z_e05e37e.json`.
+Fix:          Regression test:
+Verification:
 
 ### BUG-006: On a fresh database the worker logs two errors at start-up
 Severity: S4        Status: NEW        Story: ST-002

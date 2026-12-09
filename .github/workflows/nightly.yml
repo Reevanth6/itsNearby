@@ -1,0 +1,44 @@
+# Nightly check (ST-034, DEC-022). GitHub runs scheduled workflows from the default branch only. The job writes its
+# run's TRENDS.md rows to the job summary and uploads its record as an artifact; nothing is committed.
+# - relevance: the NFR-05 corpus over its fixed seed (perf/relevance), failing on a drop of more than 2 points from
+#   the best committed run of the same corpus version, or when none is committed (--require-reference). Ranking is
+#   deterministic once no search falls back after a slow probe (07 SR-7), and run.sh records no run that has one,
+#   so a runner's pass rate matches a local run of the same commit.
+# The 5-lakh perf baseline runs weekly instead (weekly-perf.yml, DEC-023: runner minutes).
+name: nightly
+
+on:
+  schedule:
+    - cron: "37 21 * * *" # 03:07 in Bengaluru, off the hour
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  relevance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false } # no job pushes; keep the token out of .git/config
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24 }
+      - name: Relevance corpus (NFR-05)
+        run: bash perf/relevance/run.sh --require-reference --note "nightly run $GITHUB_RUN_ID"
+      - name: Summary
+        if: always()
+        run: >-
+          bash perf/lib/trends-summary.sh "Relevance corpus (NFR-05)" perf/relevance/history/TRENDS.md
+          "nightly run $GITHUB_RUN_ID"
+      - name: Upload the relevance record
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: relevance-record
+          retention-days: 30
+          path: perf/relevance/history

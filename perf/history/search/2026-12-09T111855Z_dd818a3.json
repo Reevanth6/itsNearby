@@ -1,0 +1,316 @@
+{
+  "scenario": "search",
+  "profile": "baseline",
+  "date": "2026-12-09T11:18:55.000Z",
+  "gitSha": "dd818a3",
+  "environment": "local",
+  "searchEngine": "postgres",
+  "dataset": {
+    "version": 2,
+    "searchDocuments": 500000,
+    "offers": 0,
+    "categories": 379,
+    "localities": 1632
+  },
+  "latencyMs": {
+    "p50": 4351.3,
+    "p95": 30914.2,
+    "p99": 31469.4
+  },
+  "rps": 13.8,
+  "errorRate": 0.286957381588055,
+  "probeFallbackRate": 0.8677939286067438,
+  "skippedWorkRate": 0.04924354790863245,
+  "byQueryKind": {
+    "browse": {
+      "p95": 13275.6
+    },
+    "en": {
+      "p95": 8749.5
+    },
+    "kn": {
+      "p95": 12562.1
+    },
+    "location": {
+      "p95": 9192
+    },
+    "place": {
+      "p95": 31536.5
+    },
+    "sparse": {
+      "p95": 6693.9
+    },
+    "transliterated": {
+      "p95": 8660.6
+    },
+    "typo": {
+      "p95": 9035.1
+    },
+    "zero": {
+      "p95": 3357.1
+    }
+  },
+  "verdict": "fail",
+  "baseline": {
+    "medianP95Ms": null,
+    "changePercent": null,
+    "runs": []
+  },
+  "reasons": [
+    "p95 30914.2 ms is over the 500 ms target",
+    "error rate 28.70% is over 1%",
+    "86.78% of requests fell back after a slow probe (over 1%)",
+    "4.92% of requests skipped best-effort work (over 1%)"
+  ],
+  "plans": {
+    "unreadablePlans": 0,
+    "statements": [
+      {
+        "statementId": "b40967ac3647",
+        "sql": "SELECT d.id, d.doc_kind AS docKind, d.branch_id AS branchId, d.business_id AS businessId, d.catalog_item_id AS catalogIt",
+        "calls": 5,
+        "maxMs": 2246.22,
+        "maxSharedBlocks": 55962,
+        "shapes": [
+          {
+            "shape": "Limit(Result(Sort(Bitmap Heap Scan on search_documents(BitmapOr(Bitmap Index Scan using gx_sd_point, Bitmap Index Scan using gx_sd_coverage)))))",
+            "calls": 3,
+            "maxMs": 2246.22,
+            "maxSharedBlocks": 55962
+          },
+          {
+            "shape": "Limit(Result(Sort(Bitmap Heap Scan on search_documents(BitmapAnd(Bitmap Index Scan using ix_sd_categories, BitmapOr(Bitmap Index Scan using gx_sd_point, Bitmap Index Scan using gx_sd_coverage))))))",
+            "calls": 2,
+            "maxMs": 167.93,
+            "maxSharedBlocks": 2971
+          }
+        ]
+      },
+      {
+        "statementId": "1220930fdd18",
+        "sql": "SELECT d.id, d.doc_kind AS docKind, d.branch_id AS branchId, d.business_id AS businessId, d.catalog_item_id AS catalogIt",
+        "calls": 7,
+        "maxMs": 328.75,
+        "maxSharedBlocks": 811,
+        "shapes": [
+          {
+            "shape": "Limit(Result(Sort(Bitmap Heap Scan on search_documents(BitmapOr(Bitmap Index Scan using gix_sd_tsv, Bitmap Index Scan using ix_sd_trgm, Bitmap Index Scan using ix_sd_categories)))))",
+            "calls": 7,
+            "maxMs": 328.75,
+            "maxSharedBlocks": 811
+          }
+        ]
+      },
+      {
+        "statementId": "22e94f792dd7",
+        "sql": "SELECT d.id, d.doc_kind AS docKind, d.branch_id AS branchId, d.business_id AS businessId, d.catalog_item_id AS catalogIt",
+        "calls": 12,
+        "maxMs": 189.97,
+        "maxSharedBlocks": 775,
+        "shapes": [
+          {
+            "shape": "Limit(Result(Sort(Bitmap Heap Scan on search_documents(BitmapOr(Bitmap Index Scan using gix_sd_tsv, Bitmap Index Scan using ix_sd_trgm, Bitmap Index Scan using ix_sd_categories)))))",
+            "calls": 12,
+            "maxMs": 189.97,
+            "maxSharedBlocks": 775
+          }
+        ]
+      },
+      {
+        "statementId": "0f507d775c95",
+        "sql": "WITH matched AS MATERIALIZED ( SELECT d.doc_kind, CASE WHEN ST_Covers(d.coverage, ST_SetSRID(ST_MakePoint($1, $2), 4326)",
+        "calls": 5,
+        "maxMs": 150.04,
+        "maxSharedBlocks": 372,
+        "shapes": [
+          {
+            "shape": "Sort(Bitmap Heap Scan on search_documents(BitmapOr(Bitmap Index Scan using gix_sd_tsv, Bitmap Index Scan using ix_sd_trgm, Bitmap Index Scan using ix_sd_categories)), Function Scan(Aggregate(CTE Scan CTE matched), Aggregate(CTE Scan CTE matched)))",
+            "calls": 5,
+            "maxMs": 150.04,
+            "maxSharedBlocks": 372
+          }
+        ]
+      },
+      {
+        "statementId": "e7611ea2cfa5",
+        "sql": "WITH matched AS MATERIALIZED ( SELECT d.doc_kind, CASE WHEN ST_Covers(d.coverage, ST_SetSRID(ST_MakePoint($1, $2), 4326)",
+        "calls": 6,
+        "maxMs": 128.02,
+        "maxSharedBlocks": 304,
+        "shapes": [
+          {
+            "shape": "Sort(Bitmap Heap Scan on search_documents(BitmapOr(Bitmap Index Scan using gix_sd_tsv, Bitmap Index Scan using ix_sd_trgm, Bitmap Index Scan using ix_sd_categories)), Function Scan(Aggregate(CTE Scan CTE matched), Aggregate(CTE Scan CTE matched)))",
+            "calls": 6,
+            "maxMs": 128.02,
+            "maxSharedBlocks": 304
+          }
+        ]
+      },
+      {
+        "statementId": "e94c16dbb264",
+        "sql": "WITH matched AS MATERIALIZED ( SELECT d.doc_kind, CASE WHEN ST_Covers(d.coverage, ST_SetSRID(ST_MakePoint($1, $2), 4326)",
+        "calls": 1,
+        "maxMs": 20.66,
+        "maxSharedBlocks": 136,
+        "shapes": [
+          {
+            "shape": "Sort(Bitmap Heap Scan on search_documents(Bitmap Index Scan using ix_sd_categories), Function Scan(Aggregate(CTE Scan CTE matched), Aggregate(CTE Scan CTE matched)))",
+            "calls": 1,
+            "maxMs": 20.66,
+            "maxSharedBlocks": 136
+          }
+        ]
+      },
+      {
+        "statementId": "361b0f6fae96",
+        "sql": "SELECT id, name_en AS nameEn, name_kn AS nameKn, aliases, ST_Y(centroid::geometry) AS lat, ST_X(centroid::geometry) AS l",
+        "calls": 1,
+        "maxMs": 12.11,
+        "maxSharedBlocks": 76,
+        "shapes": [
+          {
+            "shape": "Seq Scan on localities",
+            "calls": 1,
+            "maxMs": 12.11,
+            "maxSharedBlocks": 76
+          }
+        ]
+      },
+      {
+        "statementId": "6549df73f2f7",
+        "sql": "SELECT c.id, c.parent_id AS parentId, c.slug::text AS slug, c.kind, c.cluster, c.sort_order AS sortOrder, c.icon_key AS ",
+        "calls": 1,
+        "maxMs": 4.14,
+        "maxSharedBlocks": 26,
+        "shapes": [
+          {
+            "shape": "Hash Join(Hash Join(Seq Scan on category_translations, Hash(Seq Scan on categories)), Hash(Seq Scan on category_translations))",
+            "calls": 1,
+            "maxMs": 4.14,
+            "maxSharedBlocks": 26
+          }
+        ]
+      },
+      {
+        "statementId": "10a264da2f40",
+        "sql": "SELECT category_id AS categoryId, alias, locale FROM taxonomy.category_aliases",
+        "calls": 1,
+        "maxMs": 2.15,
+        "maxSharedBlocks": 17,
+        "shapes": [
+          {
+            "shape": "Seq Scan on category_aliases",
+            "calls": 1,
+            "maxMs": 2.15,
+            "maxSharedBlocks": 17
+          }
+        ]
+      },
+      {
+        "statementId": "d92d5901fb54",
+        "sql": "SELECT category_id AS categoryId, typical_location_type AS typicalLocationType, allowed_location_types AS allowedLocatio",
+        "calls": 1,
+        "maxMs": 0.8,
+        "maxSharedBlocks": 5,
+        "shapes": [
+          {
+            "shape": "Seq Scan on category_profiles",
+            "calls": 1,
+            "maxMs": 0.8,
+            "maxSharedBlocks": 5
+          }
+        ]
+      },
+      {
+        "statementId": "20c265f56236",
+        "sql": "SELECT category_id AS categoryId, key, data_type AS dataType, unit, enum_values AS enumValues, is_required AS isRequired",
+        "calls": 1,
+        "maxMs": 0.51,
+        "maxSharedBlocks": 2,
+        "shapes": [
+          {
+            "shape": "Seq Scan on attribute_definitions",
+            "calls": 1,
+            "maxMs": 0.51,
+            "maxSharedBlocks": 2
+          }
+        ]
+      },
+      {
+        "statementId": "b295ace43d78",
+        "sql": "INSERT INTO search.zero_result_searches (id, day, normalized_query, locality_id, filters, search_count, last_searched_at",
+        "calls": 2,
+        "maxMs": 0.34,
+        "maxSharedBlocks": 35,
+        "shapes": [
+          {
+            "shape": "ModifyTable on zero_result_searches",
+            "calls": 2,
+            "maxMs": 0.34,
+            "maxSharedBlocks": 35
+          }
+        ]
+      },
+      {
+        "statementId": "0740466bc6ea",
+        "sql": "INSERT INTO search.query_interpretations (id, raw_query, normalized, detected_locale, interpreted, confidence, result_co",
+        "calls": 1,
+        "maxMs": 0.23,
+        "maxSharedBlocks": 5,
+        "shapes": [
+          {
+            "shape": "ModifyTable on query_interpretations",
+            "calls": 1,
+            "maxMs": 0.23,
+            "maxSharedBlocks": 5
+          }
+        ]
+      },
+      {
+        "statementId": "fbfb16655693",
+        "sql": "SELECT code, name_en AS nameEn, name_kn AS nameKn, sort_order AS sortOrder, is_active AS isActive, is_restricted AS isRe",
+        "calls": 1,
+        "maxMs": 0.06,
+        "maxSharedBlocks": 1,
+        "shapes": [
+          {
+            "shape": "Seq Scan on clusters",
+            "calls": 1,
+            "maxMs": 0.06,
+            "maxSharedBlocks": 1
+          }
+        ]
+      },
+      {
+        "statementId": "f7217fcdd3d3",
+        "sql": "SELECT locale, term_normalized AS termNormalized, expands_to AS expandsTo, kind FROM taxonomy.search_synonyms WHERE is_a",
+        "calls": 1,
+        "maxMs": 0.05,
+        "maxSharedBlocks": 1,
+        "shapes": [
+          {
+            "shape": "Seq Scan on search_synonyms",
+            "calls": 1,
+            "maxMs": 0.05,
+            "maxSharedBlocks": 1
+          }
+        ]
+      },
+      {
+        "statementId": "381f0ea84451",
+        "sql": "SELECT category_id AS categoryId, field, fresh_for AS freshFor FROM taxonomy.freshness_policies",
+        "calls": 1,
+        "maxMs": 0.05,
+        "maxSharedBlocks": 1,
+        "shapes": [
+          {
+            "shape": "Seq Scan on freshness_policies",
+            "calls": 1,
+            "maxMs": 0.05,
+            "maxSharedBlocks": 1
+          }
+        ]
+      }
+    ]
+  }
+}

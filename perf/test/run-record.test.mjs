@@ -21,8 +21,23 @@ describe("toRunRecord", () => {
       latencyMs: { p50: 3.6, p95: 6.9, p99: 9.8 },
       rps: 1148.3,
       errorRate: 0,
+      droppedIterationRate: 0,
       byQueryKind: { en: { p95: 6.9 }, kn: { p95: 7 } },
     });
+  });
+
+  it("records the share of iterations k6 dropped for want of virtual users (ST-034)", () => {
+    // The first 5-lakh search baseline sent 13.8 of its 50 req/s; k6 adds the metric only then.
+    const summary = k6Summary();
+    summary.metrics.dropped_iterations = { type: "counter", values: { count: 300, rate: 0.4 } };
+    summary.metrics.iterations = { type: "counter", values: { count: 700, rate: 1 } };
+    assert.equal(toRunRecord(summary, metadata).droppedIterationRate, 0.3);
+  });
+
+  it("names the iterations metric when k6 dropped some but reported none completed", () => {
+    const summary = k6Summary();
+    summary.metrics.dropped_iterations = { type: "counter", values: { count: 3, rate: 0.1 } };
+    assert.throws(() => toRunRecord(summary, metadata), /k6 summary has no "iterations" metric/);
   });
 
   it("records the share of requests that fell back after a slow probe when given (search)", () => {
@@ -36,6 +51,23 @@ describe("toRunRecord", () => {
     assert.equal(record.skippedWorkRate, 689 / 68899);
     assert.equal("skippedWork" in record, false);
     assert.equal("skippedWorkRate" in toRunRecord(k6Summary(), metadata), false);
+  });
+
+  it("adds the role, session and accepted regression only when given (DEC-022)", () => {
+    const plainRecord = toRunRecord(k6Summary(), metadata);
+    for (const field of ["role", "session", "acceptedRegression"])
+      assert.equal(Object.hasOwn(plainRecord, field), false, field);
+
+    const controlRecord = toRunRecord(k6Summary(), {
+      ...metadata,
+      role: "control",
+      session: "s1",
+      acceptedRegression: "DEC-021: host noise",
+    });
+    assert.deepEqual(
+      [controlRecord.role, controlRecord.session, controlRecord.acceptedRegression],
+      ["control", "s1", "DEC-021: host noise"],
+    );
   });
 
   it("explains a summary with no requests", () => {
@@ -76,6 +108,6 @@ describe("latencyByQueryKind", () => {
 });
 
 describe("recordFileName", () => {
-  it("is the UTC date and the git sha", () =>
-    assert.equal(recordFileName(runRecord()), "2026-12-10_abc1234.json"));
+  it("is the UTC date and time and the git sha, so a rerun keeps its own file (ST-034)", () =>
+    assert.equal(recordFileName(runRecord()), "2026-12-10T020000Z_abc1234.json"));
 });

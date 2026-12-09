@@ -2,6 +2,80 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-023 Search fails NFR-01 on 5 lakh: tune its SQL in ST-034, merge the harness first, weekly baseline   (2026-12-09)
+Status: APPROVED (by owner)
+Question: the first 5-lakh baseline (dd818a3) fails search: p95 30.9 s, 28.7 % errors, 86.8 % probe fallbacks, 13.8
+of 50 req/s sent (suggestions pass, p95 2.6 ms). The cost is in the query design: a query of only a place reads
+every document near it (2.2 s), keyword candidates read their matches city-wide with distance only as a filter
+(190-330 ms), and no ring probe finishes within 200 ms; under load the API's pool passes Postgres's
+`max_connections`. ADR-05's trigger (search p95 > 400 ms) fired. (1) Tune the search SQL or start the OpenSearch
+shadow, and in which story? (2) Merge ST-034's harness (PR #32) with a nightly that fails until then, or fix first?
+(3) The corpus's 23 failing queries (89.4 %, under NFR-05's 90 %): fix in ST-034, or bugs against the stories that
+own the behaviour? (4) The nightly takes about 2,700 runner minutes a month, over a private repository's 2,000 free:
+move the 5-lakh baseline to staging (ST-084) or run it weekly?
+Options: (1) A. tune the SQL first, as the architect's scaling table says: a nearest-first read for a query of only
+a place, a keyword candidate bounded by location (recommended); B. start the OpenSearch shadow (ADR-05); either in
+ST-034 or a new story. (2) A. merge now, the failure visible, the gate unchanged (recommended); B. fix first. (3) A.
+bugs (recommended); B. fix in ST-034. (4) A. staging (ST-084); B. weekly.
+Decision:
+1. **(1) A, in ST-034.** PR #32 merges the harness and ST-034 stays IN_PROGRESS; the tuning comes in a second ST-034
+   PR, measured on 5 lakh documents with its plans in each record, and the relevance corpus run before and after it
+   (no drop of more than 2 points; SRCH-04.1's invariants unchanged). ADR-05's trigger fired on a local run, not a
+   week of production: the shadow is revisited only if tuned search still misses NFR-01 on 5 lakh documents.
+2. **(2) A.** PR #32 merges with a perf baseline that fails until the tuning lands; `perf/gate.json` stays as it is.
+3. **(3) A.** The 23 failing queries are filed as BUG-007..012 against the stories whose behaviour they are: ST-031
+   (query understanding: Kannada in Latin letters, Kannada suffixes) and ST-032 (matching and ranking: typos outside
+   titles, every keyword required, a category query's tiers, a word form in a name); ST-033's "Did you mean" is the
+   fallback for some typos.
+4. **(4) B.** The 5-lakh baseline runs weekly (`.github/workflows/weekly-perf.yml`); the relevance corpus stays
+   nightly (NFR-05.3).
+Not decided yet (notes on the ST-034 row): a short timeout on search statements, the API pool against
+`max_connections` (devops), and `--accept-drop` for a deliberate relevance drop.
+Rationale / citations: owner decision, 2026-12-09. NFR-01, NFR-05, ADR-05, 07 SR-3, SR-7, DEC-022, the architect
+skill's scaling table, `perf/history/search/2026-12-09T111855Z_dd818a3.json`, developer notes (ST-034).
+Affects: ST-034 (a second PR; stays IN_PROGRESS), ST-031 and ST-032 (bugs), the nightly and weekly workflows,
+ST-084 (the baseline can still move to staging).
+Revisit when: the tuned search is measured on 5 lakh documents (shadow or not), or the repository's runner minutes
+change (public again, or a paid plan).
+
+## DEC-022 ST-034 scope: a 5 lakh perf baseline, a draft relevance corpus, gate fixes and a control run   (2026-12-09)
+Status: APPROVED (by owner)
+Question: ST-034 (the perf dataset, baseline and gates, and the relevance corpus) is next. (1) Offers and branches
+aren't built yet (DEC-018), so the dataset is synthetic search documents: what size? The story says 5 lakh offers;
+05 §9 also asks for a generator up to 20k branches and 20 lakh offers. (2) The corpus needs ≥ 500 queries judged by
+two Kannada-fluent people (05 §9), which the developer can't replace: how far now? (3) The row carries about 25
+review follow-ups: which belong here? (4) Local smoke runs drift about 30 % between days, and the baseline (passing
+runs only) drifts down toward the fastest; CI keeps no history between runs: how should the gate judge a change?
+Options: (1) A. a generator with a size setting, 5 lakh for the `baseline` profile and 40,000 for smoke
+(recommended); B. 5 lakh for every run; C. 20 lakh for the baseline. (2) A. the harness, a fixed seed and about 200
+queries with draft judgments, nightly in CI (recommended); B. all 500 with draft judgments; C. the harness and seed
+only. (3) A. gate and harness fixes, measurements on the new dataset and the mix rework, with ranking questions
+answered against the corpus where it can (recommended); B. all of them; C. the dataset and corpus only. (4) A. a
+control run of the parent sha locally, CI nightly on absolute targets and the corpus (recommended); B. keep the
+median, a relative fail needs 3 runs; C. a relative gate on CI with history pushed by the workflow.
+Decision:
+1. **(1) A.** One generator, sized by a setting: 5 lakh synthetic search documents for the `baseline` profile, the
+   40,000 kept for smoke; 20 lakh by the setting, not run routinely. The mix of branch and offer documents follows
+   05 §9's shape (storefront, service-area and hybrid branches; all price types; fresh, stale and expired offers).
+2. **(2) A.** `perf/relevance/`: a fixed seed dataset, a runner that reports the NFR-05 metric and nDCG@10 per
+   segment, and about 200 queries across 05 §9's languages and kinds, their judgments marked DRAFT. It runs nightly
+   in CI and fails on a drop of more than 2 points (NFR-05.3). Launch item A6 stays open until the corpus has ≥ 500
+   queries judged by two Kannada-fluent people, disagreements adjudicated (05 §9).
+3. **(3) A.** In ST-034: the gate and harness fixes from the row (time in the record name, the baseline's median and
+   shas in each record, a traceable way to accept a deliberate slowdown, the control run), measurements on the 5
+   lakh dataset (EXPLAIN plans kept with each run, the probe timeout, the page-one cache question of DEC-019) and the
+   mix rework (a counted zero-result query, with and without a filter). Ranking and matching questions are answered
+   against the corpus where it can; the others stay as notes on the row.
+4. **(4) A.** Locally, `run.sh --control <sha>` runs the parent, the change, then the parent again on one stack and
+   judges the change against the parent's runs; history is still kept. CI runs nightly on the absolute targets (p95
+   500 ms for search, 300 ms otherwise) and the relevance corpus; its relative perf change is reported, not gated.
+Rationale / citations: owner decision, 2026-12-09. NFR-01, NFR-05, 05 §8 (k6), 05 §9 (seed and corpus), 07 SR-1,
+SR-3, SR-7, DEC-018, DEC-019, DEC-021, `perf/README.md`.
+Affects: ST-034's scope and its backlog row; launch item A6 (the human judging); ST-084 (staging, where the baseline
+can move once it exists).
+Revisit when: staging exists (ST-084: move the nightly baseline there), or real branches and offers replace the
+synthetic documents.
+
 ## DEC-021 ST-033's search smoke-gate fail is accepted as host noise   (2026-12-09)
 Status: APPROVED (by owner)
 Question: on ST-033's final code (8d6430d) the `search` smoke run failed the perf gate: p95 271.7 ms, +10.9 % against
