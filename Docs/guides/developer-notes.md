@@ -557,6 +557,20 @@ Remove a story's section once its items are done.
   deliberate drop yet. Before the first deliberate
   trade, add `--accept-drop "DEC-nnn: ..."` as perf's `--accept-regression` works (an APPROVED decision, verdict
   `accepted`, the reference restarting at that run).
+- **First 5-lakh baseline (dd818a3, 2026-12-09): search fails NFR-01; suggestions pass (p95 2.6 ms).** At 50 req/s
+  search p95 was 30.9 s, 28.7 % errors, 86.8 % probe fallbacks; only 13.8 req/s went out (k6 ran out of its 100
+  VUs). The cost is in the query design, before any queueing (plan pass, one request at a time): a query of only a
+  place reads every document near it and sorts them (55,962 blocks, 2.2 s; 132 ms on 40,000), keyword candidates
+  take 190-330 ms (a BitmapOr over the text indexes with distance only as a filter, so a broad word reads matches
+  city-wide; no BitmapAnd with the location index, which answers 07 SR-3's open gate question), and no ring probe
+  finished within 200 ms. Under load the API's pool then exceeded Postgres's default `max_connections` (100):
+  "53300: sorry, too many clients already", and statements ran into Npgsql's default 30 s command timeout. The
+  search p95 > 400 ms trigger fired (both notes in section 4 on the probe). **Owner and architect decide** (decision
+  log): tune the search SQL first (the architect's scaling table: a nearest-first read for a place, a
+  location-bounded keyword candidate), or start the OpenSearch shadow (ADR-05); whether ST-034 merges with a nightly
+  that fails every night until then (the gate stays as it is); and the follow-ups: a short config-driven timeout on
+  search statements (07 SR-7 spirit), the API pool against `max_connections` (devops, with the production-like
+  config), and recording k6's dropped iterations so a saturated run shows it didn't deliver its rate.
 - **The nightly workflow** (`.github/workflows/nightly.yml`) runs only once it is on `main`: GitHub schedules
   workflows from the default branch. Each job writes its run's TRENDS rows to the job summary. **Devops:** the two
   jobs take about 90 runner minutes a night (about 2,700 a month): free while the repository is public, but over the
@@ -838,8 +852,9 @@ Remove a story's section once its items are done.
   matching everything first took 0.7 s for "whitefield", and one read per ring instead of one per count halved a filter
   matching nothing (about 90 ms). The match form's work grows with the matches within 50 km (a broad word, a big
   category tree at production density): when search p95 passes 400 ms, that is the ADR-05 trigger for the OpenSearch
-  shadow. The perf gate fails a `search` run above 1 % fallbacks (`probeFallbackRateFail`; a `search` run without the
-  count is refused), and `perf/run.sh` counts them from the API log's "Search probe passed" (keep that text). EXPLAIN
+  shadow. **Fired 2026-12-09** on the first 5-lakh baseline (ST-034 section below). The perf gate fails a `search`
+  run above 1 % fallbacks (`probeFallbackRateFail`; a `search` run without the count is refused), and `perf/run.sh`
+  counts them from the API log's "Search probe passed" (keep that text). EXPLAIN
   any new probe or candidate SQL on the perf data, for a keyword query, a category browse and a query of only a place,
   with and without a selective filter (a filter can keep the per-ring probe from reaching its `LIMIT`, so it walks the
   whole ring). Follow-ups: count fallbacks as an OTel metric so production alerts on them (ST-084); the match form
@@ -878,7 +893,7 @@ Remove a story's section once its items are done.
   architect call for R0 (review of a93b39f), with search-relevance and devops informed through this note and the
   backlog; ST-086 rewords SR-2 and its "Rejected" line. Revisit when search p95 passes 400 ms, or when the ST-034
   EXPLAIN on 5 lakh offers shows the probe over 200 ms for a broad word or the largest category tree: either means
-  starting the OpenSearch shadow (ADR-05).
+  starting the OpenSearch shadow (ADR-05). **Fired 2026-12-09** (ST-034 section below).
 - When the query only offers a place ("plumber near whitfield", SRCH-03.2), its words stay keywords but the marker
   ("near", "in", "alli", "hatra") is dropped, so it never becomes a required word.
 - Sampling: `InterpretationSampleRate` (0.05) of first pages with a `q` write a row to `search.query_interpretations`
