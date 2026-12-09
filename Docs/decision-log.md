@@ -79,11 +79,13 @@ Decision: **A** (migrations 0025 and 0026, `SearchSql`, `PlaceSearchSql`):
    `resultKinds=EXACT_OFFER` took 87 and 163 ms, now 12 and 4 ms, and no filter 317 ms of candidates, now 158-186 ms.
    One case stays: the 2,000 nearest documents hold too few that pass the filter (fewer than `MinCount`, and fewer
    than `MinExact` offers), covering service areas don't make up the difference, and the filter passes many documents
-   elsewhere in the city. Two large shops side by side are enough. Measured for `verifiedOnly` where the nearest shops
-   hold 1,000 offers each and aren't verified: reading the 1.2 lakh verified documents within 50 km takes 2.0 s, so
-   the probe is cancelled at 200 ms and the search runs at 10 km. Accepted because that answers in 0.4 s, with results
-   from a ring that may be wider than needed (07 SR-7). Before raising `NearestLookLimit`, measure
-   `minRating=5&verifiedOnly=true` with it: every filter that passes few documents pays for a longer look.
+   elsewhere in the city. By `NearestLookLimit`, two shops of 1,000 offers side by side are enough. Measured for
+   `verifiedOnly` where the 20 nearest shops hold 1,000 offers each and aren't verified: reading the 1.2 lakh verified
+   documents within 50 km takes 2.0 s, so the probe is cancelled at 200 ms and the search runs at 10 km, 0.4 s in all.
+   Accepted as 07 SR-7's fallback, with its cost: 10 km may be wider than the ladder would choose, or narrower, and
+   then the search misses results that expansion would have found until the user widens the radius (LOC-03). Before
+   raising `NearestLookLimit`, measure `minRating=5&verifiedOnly=true` with it: every filter that passes few documents
+   pays for a longer look.
 
    **In stock has no index, on purpose.** a243499 had one with `stock_status` in its predicate, which Postgres counts
    as an indexed column: changing the stock of 20,000 offers then made no HOT update (3.5 s, 53 MB of WAL), where

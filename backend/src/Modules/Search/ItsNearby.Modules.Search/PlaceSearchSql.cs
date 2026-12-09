@@ -55,9 +55,10 @@ internal static class PlaceSearchSql
     /// is one; only the kinds searched for), stopping at the <c>MinCount</c>th the filters pass, and reads up to
     /// <c>MinCount</c> service areas covering the origin from its cells. Every such document nearer than the last one
     /// it looked at is known, so when <c>near</c> is enough, it holds what makes the first ring that is enough so, and
-    /// everything in the rings before it. Only when it isn't (the filters pass few documents) does <c>reached</c> add
-    /// every one they pass in the largest ring, unordered, so the planner reads a filter's index (<c>ix_sd_price</c>,
-    /// migration 0026). Without the look's limit a nearest-first read for such a filter could walk the city whatever
+    /// everything in the rings before it. Only when it isn't (the filters pass few of the documents it looked through)
+    /// does <c>reached</c> add every one they pass in the largest ring, unordered, so the planner reads a filter's
+    /// index (<c>ix_sd_price</c>, migration 0026); that is slow when they pass many elsewhere in the city (DEC-024
+    /// item 6). Without the look's limit a nearest-first read for such a filter could walk the city whatever
     /// indexes there are: the planner expects to reach <c>MinCount</c> early (up to 9 s, DEC-024).
     /// </summary>
     internal const string PlaceProbeSql = $"""
