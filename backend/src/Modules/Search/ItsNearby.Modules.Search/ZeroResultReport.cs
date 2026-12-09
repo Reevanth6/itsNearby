@@ -23,8 +23,8 @@ public sealed class ZeroResultReportParameters
 
 /// <summary>
 /// A query that found nothing, in one locality (or none) and with one set of filters (<c>[]</c>: none), over the
-/// report's days. Filters are named as <c>ZeroResultLog</c> stores them: RADIUS, NO_AUTO_EXPAND, CATEGORY,
-/// RESULT_KINDS, PRICE_TYPES, MIN_PRICE, MAX_PRICE, MIN_RATING, IN_STOCK, VERIFIED.
+/// report's days. Filters are named, never valued, as <see cref="ZeroResultLog.FilterNames"/> lists them (DEC-020
+/// item 7).
 /// </summary>
 public sealed record ZeroResultQuery(
     string NormalizedQuery, Guid? LocalityId, string? LocalityName, IReadOnlyList<string> Filters, long SearchCount,

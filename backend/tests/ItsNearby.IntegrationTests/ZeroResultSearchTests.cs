@@ -80,6 +80,19 @@ public sealed class ZeroResultSearchTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task Every_filter_name_the_log_can_write_is_allowed_by_the_table()
+    {
+        // A filter named in ZeroResultLog without a migration widening 0024's CHECK would fail each count it narrows.
+        var word = UniqueWord();
+        var everyName = string.Join(',', ZeroResultLog.FilterNames);
+        var today = ZeroResultLog.IndianDayOf(DateTimeOffset.UtcNow);
+
+        await InsertAsync(new CountedSearch(today, word, null, 1, everyName));
+
+        Assert.Equal(everyName, Assert.Single(await CountsOfAsync(word)).Filters);
+    }
+
+    [Fact]
     public async Task Searches_counting_the_same_row_at_once_are_all_counted()
     {
         // CS-46, CS-48: replicas meet on the row's unique key; the upsert keeps every count.

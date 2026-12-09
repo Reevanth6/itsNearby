@@ -45,6 +45,19 @@ const FILTERED_CHOICES: ReadonlyArray<readonly [FilteredChoice, string]> = [
   ["without", "Only without filters"],
 ];
 
+/** Which searches a report lists, for its caption and for when it lists none. */
+const LISTED: Readonly<Record<FilteredChoice, { caption: string; noneEmpty: string }>> = {
+  all: { caption: "Most searched first", noneEmpty: "No search came up empty" },
+  with: {
+    caption: "Searches with filters, most searched first",
+    noneEmpty: "No search with filters came up empty",
+  },
+  without: {
+    caption: "Searches without filters, most searched first",
+    noneEmpty: "No search without filters came up empty",
+  },
+};
+
 export default function ZeroResultsPage() {
   const session = useSession();
   const [request, setRequest] = useState<ReportRequest>({ from: "", to: "", filtered: "all" });
@@ -114,14 +127,18 @@ export default function ZeroResultsPage() {
         </label>
         <button type="submit">Show</button>
       </form>
-      <ReportView sessionStatus={session.status} outcome={outcome} />
+      <ReportView sessionStatus={session.status} outcome={outcome} filtered={asked.filtered} />
     </main>
   );
 }
 
-type ReportViewProps = { sessionStatus: Session["status"]; outcome: ReportOutcome | null };
+type ReportViewProps = {
+  sessionStatus: Session["status"];
+  outcome: ReportOutcome | null;
+  filtered: FilteredChoice;
+};
 
-function ReportView({ sessionStatus, outcome }: ReportViewProps) {
+function ReportView({ sessionStatus, outcome, filtered }: ReportViewProps) {
   if (sessionStatus === "unknown") return <p className="muted">Loading…</p>;
   if (sessionStatus === "guest" || outcome?.status === "signed-out")
     return (
@@ -133,7 +150,7 @@ function ReportView({ sessionStatus, outcome }: ReportViewProps) {
   if (outcome === null) return <p className="muted">Loading…</p>;
   switch (outcome.status) {
     case "found":
-      return <ReportTable report={outcome.report} />;
+      return <ReportTable report={outcome.report} listed={LISTED[filtered]} />;
     case "forbidden":
       return <p className="error">Only moderators and platform admins can see this report.</p>;
     case "consent-required":
@@ -154,12 +171,21 @@ function ReportView({ sessionStatus, outcome }: ReportViewProps) {
   }
 }
 
-function ReportTable({ report }: { report: ZeroResultReport }) {
+type ReportTableProps = { report: ZeroResultReport; listed: (typeof LISTED)[FilteredChoice] };
+
+function ReportTable({ report, listed }: ReportTableProps) {
   const days = `${report.from} to ${report.to} (Indian days)`;
-  if (report.items.length === 0) return <p>No search came up empty from {days}.</p>;
+  if (report.items.length === 0)
+    return (
+      <p>
+        {listed.noneEmpty} from {days}.
+      </p>
+    );
   return (
     <table className="report">
-      <caption>Most searched first, {days}</caption>
+      <caption>
+        {listed.caption}, {days}
+      </caption>
       <thead>
         <tr>
           <th scope="col">Query</th>

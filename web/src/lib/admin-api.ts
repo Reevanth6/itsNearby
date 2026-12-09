@@ -5,9 +5,8 @@ import { ApiError, getWithSession } from "@/lib/auth";
 
 /**
  * A query that found nothing, in one locality (or none) and with one set of filters, over the
- * report's days. Filters are named, never valued (DEC-020 item 7): RADIUS, NO_AUTO_EXPAND,
- * CATEGORY, RESULT_KINDS, PRICE_TYPES, MIN_PRICE, MAX_PRICE, MIN_RATING, IN_STOCK, VERIFIED; empty
- * for a search without them.
+ * report's days. Filters are named, never valued, as the API's ZeroResultLog.FilterNames lists
+ * them (DEC-020 item 7); empty for a search without them.
  */
 export type ZeroResultQuery = {
   normalizedQuery: string;

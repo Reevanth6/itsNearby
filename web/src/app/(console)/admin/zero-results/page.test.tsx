@@ -146,7 +146,28 @@ describe("the zero-result report (DEC-020 part 4)", () => {
         .map((option) => option.textContent),
     ).toEqual(["All", "Only with filters", "Only without filters"]);
     expect(
+      screen.getByText(
+        "No search with filters came up empty from 2026-12-01 to 2026-12-07 (Indian days).",
+      ),
+    ).toBeVisible();
+  });
+
+  it("says which searches it lists, and when none came up empty", async () => {
+    answer({ status: "found", report: { ...report, items: [] } });
+    await renderPage();
+    expect(
       screen.getByText("No search came up empty from 2026-12-01 to 2026-12-07 (Indian days)."),
+    ).toBeVisible();
+
+    answer({ status: "found", report });
+    fireEvent.change(screen.getByLabelText("Searches"), { target: { value: "without" } });
+    fireEvent.click(screen.getByRole("button", { name: "Show" }));
+    await act(async () => {});
+
+    expect(
+      screen.getByRole("table", {
+        name: "Searches without filters, most searched first, 2026-12-01 to 2026-12-07 (Indian days)",
+      }),
     ).toBeVisible();
   });
 
