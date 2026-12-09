@@ -167,14 +167,17 @@ export function controlRuns(run, history, gate) {
         isComparable(run, previousRun),
     )
     .sort(byDate);
-  const controls = sessionControls.filter(
-    (control) => judgeErrorsAndLoggedShares(control, gate).failures.length === 0,
-  );
+  const judgedControls = sessionControls.map((control) => ({
+    control,
+    failures: judgeErrorsAndLoggedShares(control, gate).failures,
+  }));
+  const controls = judgedControls
+    .filter(({ failures }) => failures.length === 0)
+    .map(({ control }) => control);
   if (controls.length > 0) return controls;
   // Say why each one was left out: probe fallbacks near their 1 % limit make this a common case.
-  const leftOut = sessionControls.map(
-    (control) =>
-      `${control.date}: ${judgeErrorsAndLoggedShares(control, gate).failures.join("; ")}`,
+  const leftOut = judgedControls.map(
+    ({ control, failures }) => `${control.date}: ${failures.join("; ")}`,
   );
   const leftOutText = leftOut.length > 0 ? `; left out: ${leftOut.join(", ")}` : "";
   throw new Error(

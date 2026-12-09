@@ -3,7 +3,8 @@
 # Usage: perf/run.sh <scenario>... [--profile smoke|baseline] [--note "text"] [--control <git ref>]
 #          [--accept-regression "DEC-nnn: reason"]
 #   scenarios: localities, categories, category-search, reverse-geocode, search, search-signed-in,
-#   suggestions, suggestions-signed-in (branch_profile arrives with ST-040)
+#   suggestions, suggestions-signed-in (branch-profile arrives with ST-040); a name is lowercase words joined by
+#   hyphens and has a perf/k6/<name>.js
 #   --control <ref>: local runs drift about 30 % between days, so measure <ref>'s API (from a git worktree), then
 #     this checkout's, then <ref>'s again, on one stack and dataset, and judge this checkout against those two
 #     control runs instead of the history (DEC-022). The control runs are recorded but never gated. <ref> must be
@@ -54,6 +55,13 @@ if [[ ${#scenarios[@]} -eq 0 ]]; then
     "[--accept-regression \"DEC-nnn: reason\"]" >&2
   exit 2
 fi
+# record.mjs refuses any other name, but only after the measured runs.
+for scenario in "${scenarios[@]}"; do
+  if [[ ! "$scenario" =~ ^[a-z]+(-[a-z]+)*$ || ! -f "$repo_root/perf/k6/$scenario.js" ]]; then
+    echo "Unknown scenario \"$scenario\": it needs lowercase words joined by hyphens and a perf/k6/$scenario.js." >&2
+    exit 2
+  fi
+done
 if [[ -n "$control_ref" && -n "$accepted_regression" ]]; then
   echo "--accept-regression records a slowdown against the history; a --control run is judged against its controls." >&2
   exit 2
@@ -180,16 +188,23 @@ if [[ -n "$(git -C "$repo_root" status --porcelain -- "${dirty_relevant_paths[@]
   git_sha="$git_sha-dirty"
 fi
 
-# One run per host: every checkout and worktree shares the itsnearby compose project, its database and the synthetic
+# One run at a time: every checkout and worktree shares the itsnearby compose project, its database and the synthetic
 # documents' id range, so a second run would swap the stack and delete the documents under the first (CS-46). The
-# lock lives outside any checkout and holds its run's process id; a killed run leaves it.
+# lock lives outside any checkout, in this shell environment's temp folder, and holds its run's process id; a killed
+# run leaves it. Shells with separate temp folders on one Docker engine (Git Bash and WSL; a per-user TMPDIR) don't
+# see each other's lock.
 run_lock="${PERF_RUN_LOCK:-${TMPDIR:-/tmp}/itsnearby-perf-run.lock}"
 if ! mkdir "$run_lock" 2>/dev/null; then
   echo "Another perf run (process $(cat "$run_lock/pid" 2>/dev/null || echo unknown)) holds $run_lock. If none is" \
     "running, a killed run left it: remove it and run again." >&2
   exit 2
 fi
-echo "$$" >"$run_lock/pid"
+# The trap isn't set yet, so a failed write gives the lock back here rather than leave one no run owns.
+if ! echo "$$" >"$run_lock/pid"; then
+  rm -rf "$run_lock"
+  echo "Could not write the process id into $run_lock." >&2
+  exit 2
+fi
 
 # Removes the lock only while it is still this run's: someone may have removed it as stale and started another run.
 release_run_lock() {

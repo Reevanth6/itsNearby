@@ -30,15 +30,16 @@ beforeEach(async () => {
       "",
       "## DEC-099 The filter's cost is accepted   (2026-12-11)",
       "Status: APPROVED (by owner)",
-      "Decision: the `localities` slowdown stays.",
+      "Decision: the slowdown stays.",
+      "Accepts perf slowdown: `search`, `localities`",
       "",
       "## DEC-098 Another scenario's slowdown is accepted   (2026-12-10)",
       "Status: APPROVED (by owner)",
-      "Decision: the `localities-by-name` slowdown stays.",
+      "Accepts perf slowdown: `localities-by-name`",
       "",
       "## DEC-096 A decision that only mentions localities in passing   (2026-12-09)",
       "Status: APPROVED (by owner)",
-      "Decision: the localities list keeps its order.",
+      "Decision: the `localities` list keeps its order.",
       "",
     ].join("\n"),
   );
@@ -276,8 +277,14 @@ describe("main", () => {
     for (const [decision, message] of [
       ["DEC-097: typo", /names DEC-097, which isn't in .*decision-log\.md/],
       ["DEC-100: still a proposal", /names DEC-100, which the owner hasn't approved/],
-      ["DEC-098: another scenario", /names DEC-098, which doesn't name the localities scenario/],
-      ["DEC-096: in passing", /names DEC-096, which doesn't name the localities scenario/],
+      [
+        "DEC-098: another scenario",
+        /names DEC-098, which has no "Accepts perf slowdown:" line naming `localities`/,
+      ],
+      [
+        "DEC-096: in passing",
+        /names DEC-096, which has no "Accepts perf slowdown:" line naming `localities`/,
+      ],
     ])
       await assert.rejects(
         main(

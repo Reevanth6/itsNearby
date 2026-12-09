@@ -20,7 +20,7 @@ const requiredOptions = ["summary", "scenario", "profile", "environment", "git-s
 
 const decisionIdPattern = /\bDEC-\d{3}\b/;
 
-/** Lowercase words joined by hyphens: safe in a RegExp and a file path. */
+/** Lowercase words joined by hyphens: safe in a file path and a Markdown code span. */
 const scenarioNamePattern = /^[a-z]+(-[a-z]+)*$/;
 
 export function parseRecordArguments(argv) {
@@ -87,11 +87,11 @@ function requireOwnerDecision(acceptedRegression) {
 }
 
 /**
- * The decision a slowdown is accepted under must be in the decision log, approved, and name the
- * scenario it accepts as code (`search`): a mistyped or unrelated decision, or a proposal still
- * waiting for the owner, would otherwise move the baseline (DEC-022). The plain words "search" or
- * "localities" appear in most decisions, so they don't count. It can't tell a typo to another
- * approved decision that names the same scenario as code.
+ * The decision a slowdown is accepted under must be in the decision log, approved, and carry an
+ * "Accepts perf slowdown:" line naming the scenario as code (`search`; Skill/product-owner's
+ * format): a mistyped or unrelated decision, or a proposal still waiting for the owner, would
+ * otherwise move the baseline (DEC-022). Scenario names are everyday words in other decisions, so
+ * only that line counts.
  */
 async function requireApprovedDecision(acceptedRegression, decisionLogPath, scenario) {
   if (acceptedRegression === undefined) return;
@@ -104,9 +104,10 @@ async function requireApprovedDecision(acceptedRegression, decisionLogPath, scen
     throw new Error(`--accept-regression names ${decisionId}, which isn't in ${decisionLogPath}`);
   if (!/^Status: APPROVED\b/m.test(entry))
     throw new Error(`--accept-regression names ${decisionId}, which the owner hasn't approved`);
-  if (!entry.includes(`\`${scenario}\``))
+  const acceptedScenarios = entry.match(/^Accepts perf slowdown: (.*)$/m)?.[1] ?? "";
+  if (!acceptedScenarios.includes(`\`${scenario}\``))
     throw new Error(
-      `--accept-regression names ${decisionId}, which doesn't name the ${scenario} scenario`,
+      `--accept-regression names ${decisionId}, which has no "Accepts perf slowdown:" line naming \`${scenario}\``,
     );
 }
 

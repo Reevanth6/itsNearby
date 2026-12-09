@@ -15,8 +15,8 @@ perf/
 │  ├─ categories.js        GET /v1/categories (built, ST-003)
 │  ├─ search.js            GET /v1/search: mixed query mix (below) (ST-032)
 │  ├─ suggestions.js       GET /v1/search/suggestions (ST-033)
-│  ├─ branch_profile.js    GET /v1/branches/{id} (ST-040)
-│  ├─ offer_update.js      authenticated write path (NFR-02.2)
+│  ├─ branch-profile.js    GET /v1/branches/{id} (ST-040)
+│  ├─ offer-update.js      authenticated write path (NFR-02.2)
 │  └─ lib/                 profiles and summary writer
 ├─ data/                   perf dataset generator and query mix (ST-034)
 ├─ lib/  test/             gate, records, history: node:test, 100 % covered
