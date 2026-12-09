@@ -3,13 +3,16 @@
 # that started the coprocess, where a write to one that already ended raises SIGPIPE: that would end the shell
 # without its EXIT trap, leaving what the trap releases (a run lock) held.
 
-# Writes the lines $2... to the file descriptor $1, a coprocess's input, with SIGPIPE ignored meanwhile. Returns 1
-# when the write fails because the coprocess ended (a broken or already closed pipe).
+# Writes the lines $2... to the file descriptor $1, a coprocess's input, with SIGPIPE ignored meanwhile, then resets
+# SIGPIPE to its default. Returns 1, silently, when the write fails because the coprocess ended (a broken pipe, or
+# one bash already closed on reaping it). For short writes, well under a pipe buffer (64 KB): a coprocess that stops
+# reading would block a longer one for good.
 write_to_coprocess() {
   local input="$1" exit_code=0
   shift
   trap '' PIPE
-  printf '%s\n' "$@" >&"$input" 2>/dev/null || exit_code=$?
+  # 2>/dev/null first: redirections apply left to right, and a closed descriptor's error comes from the second.
+  printf '%s\n' "$@" 2>/dev/null >&"$input" || exit_code=$?
   trap - PIPE
   return "$exit_code"
 }

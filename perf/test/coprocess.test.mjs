@@ -39,11 +39,11 @@ describe("write_to_coprocess", () => {
     assert.equal(result.stdout, "SET lock_timeout = '25s';\nBEGIN;\nexit trap ran\n");
   });
 
-  it("fails on a broken pipe instead of ending the shell, and restores SIGPIPE", () => {
+  it("fails on a broken pipe instead of ending the shell, then resets SIGPIPE", () => {
     // The coprocess closes its input, says so, and keeps running: the write meets a broken pipe,
     // whose SIGPIPE would end bash without its EXIT trap (exit 141) if it weren't ignored.
     const result = runWithLibrary([
-      "coproc reader { exec 0<&- 2>/dev/null; echo closed; sleep 5; }",
+      "coproc reader { exec 0<&- 2>/dev/null; echo closed; exec sleep 5; }",
       'reader_process="$reader_PID"',
       'read -r line <&"${reader[0]}"',
       'write_to_coprocess "${reader[1]}" "COMMIT;" && echo "written" || echo "failed $?"',
@@ -53,5 +53,19 @@ describe("write_to_coprocess", () => {
 
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout, "failed 1\nSIGPIPE trap after: []\nexit trap ran\n");
+    assert.equal(result.stderr, "");
+  });
+
+  it("fails silently on the pipe bash closed when it reaped the coprocess", () => {
+    const result = runWithLibrary([
+      "coproc quick { :; }",
+      'input="${quick[1]}"',
+      'wait "$quick_PID" || true',
+      'write_to_coprocess "$input" "COMMIT;" && echo "written" || echo "failed $?"',
+    ]);
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, "failed 1\nexit trap ran\n");
+    assert.equal(result.stderr, "");
   });
 });
