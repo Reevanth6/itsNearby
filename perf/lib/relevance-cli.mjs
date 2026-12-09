@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { verdictText } from "./gate.mjs";
+import { tableRow, verdictText } from "./gate.mjs";
 import { prependTrendsRow } from "./history.mjs";
 import {
   corpusVersionOf,
@@ -133,12 +133,16 @@ async function readRelevanceHistory(historyDirectory) {
 export function relevanceTrendsRow(record, note) {
   const referenceText =
     record.reference === null ? "none" : `${record.reference.passRatePercent} %`;
-  return (
-    `| ${record.date.slice(0, 10)} | ${record.gitSha} | ${record.corpusVersion} ` +
-    `| ${record.queryCount} (${record.judgedByPersonCount}) ` +
-    `| ${record.passRatePercent} % (${referenceText}) | ${record.ndcgAt10} ` +
-    `| ${verdictText(record)} | ${note} |`
-  );
+  return tableRow([
+    record.date.slice(0, 10),
+    record.gitSha,
+    record.corpusVersion,
+    `${record.queryCount} (${record.judgedByPersonCount})`,
+    `${record.passRatePercent} % (${referenceText})`,
+    record.ndcgAt10,
+    verdictText(record),
+    note,
+  ]);
 }
 
 /** Sends every query; writes what each returned to --output, or keeps nothing (a warm-up). */

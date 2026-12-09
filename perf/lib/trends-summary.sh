@@ -14,8 +14,9 @@ trends_file="$2"
 note="$3"
 
 # The note is a row's last column, so a note that only starts the same way ("nightly run 12" against
-# "nightly run 123") doesn't match.
-run_rows="$(grep -F -- "| $note |" "$trends_file" 2>/dev/null || true)"
+# "nightly run 123") doesn't match. The table escapes a | in it (tableRow, perf/lib/gate.mjs).
+note_cell="${note//|/\\|}"
+run_rows="$(grep -F -- "| $note_cell |" "$trends_file" 2>/dev/null || true)"
 {
   printf '### %s\n\n' "$title"
   if [[ -z "$run_rows" ]]; then

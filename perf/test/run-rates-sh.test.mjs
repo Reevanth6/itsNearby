@@ -39,12 +39,18 @@ const copiedPaths = [
 // a profile (none: k6 fails to start), and <profile>.fallbacks, how many probe fallbacks the API
 // logs meanwhile. A measured run uses 90 ms of Postgres's CPU and 20 ms of the API's for each of
 // 450 requests, which the containers' cpu.stat then shows. Records are named by the second, so a
-// measured run takes one.
+// measured run takes one. WARMUP makes a warm-up fail after writing a summary, or leave a directory
+// where the summary goes, which rm -f can't remove.
 const dockerShim = `#!/usr/bin/env bash
 api_log="$K6_DIRECTORY/api.log"
 call="$*"
 case "$call" in
-  *"PERF_PROFILE=warmup"*) echo "$call" >>"$DOCKER_CALLS_FILE" ;;
+  *"PERF_PROFILE=warmup"*)
+    echo "$call" >>"$DOCKER_CALLS_FILE"
+    case "\${WARMUP:-}" in
+      fails) cp "$K6_DIRECTORY/steady-10.json" "$CHECKOUT/perf/out/search.json"; exit 107 ;;
+      leaves-a-directory) mkdir "$CHECKOUT/perf/out/search.json" ;;
+    esac ;;
   *"PERF_PROFILE="*)
     echo "$call" >>"$DOCKER_CALLS_FILE"
     profile="\${call#*PERF_PROFILE=}"
@@ -198,6 +204,30 @@ describe("perf/run.sh --rates", { concurrency: true }, () => {
     assert.equal(result.status, 1, result.stderr);
     assert.match(result.stdout, /\| 10 req\/s .* \| ok \|\n\nNo record of search at 20 req\/s/);
     assert.match(result.stderr, /Not every rate was recorded: search/);
+  });
+
+  it("doesn't measure after a warm-up that failed, or whose output it can't remove", async (context) => {
+    for (const [warmup, message, isOutputLeft] of [
+      ["fails", "Warm-up of search failed (exit 107); not measuring it.", false],
+      [
+        "leaves-a-directory",
+        "Could not remove what the warm-up of search wrote; not measuring it.",
+        true,
+      ],
+    ]) {
+      const run = await createCheckout(context);
+      await letK6Measure(run, "steady-10", { p95: 240 });
+
+      const result = await runPerfScript(run, ["search", "--rates", "10"], { WARMUP: warmup });
+
+      assert.equal(result.status, 1, warmup);
+      assert.ok(result.stderr.includes(message), result.stderr);
+      assert.match(result.stdout, /No record of search at 10 req\/s/, warmup);
+      assert.doesNotMatch(await readFile(run.dockerCallsFile, "utf8"), /PERF_PROFILE=steady/);
+      // What a warm-up wrote must never be taken for a measured run.
+      const outputPath = path.join(run.checkout, "perf", "out", "search.json");
+      assert.equal(existsSync(outputPath), isOutputLeft, warmup);
+    }
   });
 
   it("records a step without its CPU time when the containers' can't be read, and says so", async (context) => {

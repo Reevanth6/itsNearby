@@ -1,7 +1,7 @@
 // perf/run.sh --rates (ST-034): holds a scenario at one rate after another to find where it gives
 // out. The names of the k6 profiles that hold a rate, and the report over a run's steps.
 // Also imported by k6 (perf/k6/lib/profiles.js), like gate.mjs: no node: imports.
-import { Verdict, verdictText } from "./gate.mjs";
+import { tableRow, Verdict, verdictText } from "./gate.mjs";
 import { roundToTenth } from "./run-record.mjs";
 
 const steadyProfilePattern = /^steady-([1-9]\d*)$/;
@@ -45,10 +45,6 @@ const columns = [
   ["API CPU per request", (step) => cpuTimeText(step.cpuMsPerRequest?.api)],
   ["Verdict", verdictText],
 ];
-
-function tableRow(cells) {
-  return `| ${cells.join(" | ")} |`;
-}
 
 /**
  * The highest rate the scenario holds: the one before the first that failed, as a pass above a

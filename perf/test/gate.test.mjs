@@ -614,4 +614,16 @@ describe("trendsRow", () => {
         "| p95 103 (median 100, +3.0%) | ok | new index |",
     );
   });
+
+  it("escapes a | in the note or an accepted decision's reason, which would split the cell", () => {
+    const run = runRecord({
+      acceptedRegression: "DEC-099: rating | verified filters",
+      latencyMs: { p50: 4, p95: 112, p99: 150 },
+    });
+    const row = trendsRow(run, evaluateRun(run, historyWithP95([100]), gate), "index a|b");
+    assert.equal(
+      row.slice(row.indexOf("accepted: DEC-099")),
+      "accepted: DEC-099: rating \\| verified filters | index a\\|b |",
+    );
+  });
 });

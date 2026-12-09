@@ -71,6 +71,16 @@ describe("perf/lib/trends-summary.sh", () => {
     assert.equal(await readFile(summaryFile, "utf8"), expectedLines.join("\n"));
   });
 
+  it("finds the rows of a note with a |, which the table escapes", async () => {
+    const row = "| 2026-12-10 | abc1234 | 90 % | ok | tap\\|nalli |";
+    await writeFile(trendsFile, [...trendsHeader, row, ...otherRunRows, ""].join("\n"));
+
+    const result = runSummary(["Relevance corpus", toShellPath(trendsFile), "tap|nalli"]);
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal((await readFile(summaryFile, "utf8")).split("\n").at(-2), row);
+  });
+
   it("says no run was recorded when the table holds none of its rows or is missing", async () => {
     await writeFile(trendsFile, [...trendsHeader, ...otherRunRows, ""].join("\n"));
     const missingFile = toShellPath(path.join(workDirectory, "missing", "TRENDS.md"));

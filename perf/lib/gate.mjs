@@ -380,13 +380,18 @@ export function verdictText({ verdict, reasons }) {
   return [verdict, reasons.join("; ")].filter(Boolean).join(": ");
 }
 
+/** A Markdown table row; a | in a cell (a note, an accepted decision's reason) is escaped. */
+export function tableRow(cells) {
+  return `| ${cells.map((cell) => String(cell).replaceAll("|", "\\|")).join(" | ")} |`;
+}
+
 /**
  * One TRENDS.md row: date, sha, scenario, profile, engine, p95 (median, change), verdict and note.
  * The note stays a cell of its own, by which trends-summary.sh finds a run's rows.
  */
 export function trendsRow(run, evaluation, note) {
   const comparison = comparisonText(run, evaluation);
-  const cells = [
+  return tableRow([
     run.date.slice(0, 10),
     run.gitSha,
     run.scenario,
@@ -395,6 +400,5 @@ export function trendsRow(run, evaluation, note) {
     `p95 ${run.latencyMs.p95} (${comparison})`,
     verdictText(evaluation),
     note,
-  ];
-  return `| ${cells.join(" | ")} |`;
+  ]);
 }

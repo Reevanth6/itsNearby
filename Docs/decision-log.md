@@ -18,11 +18,17 @@ Already planned, whatever is chosen: ADR-14 (Proposed) adds read replicas at abo
 Options for (1):
 - **A (recommended).** One more round on the Postgres search in ST-034, every step measured at DEC-024's rates
   (`bash perf/run.sh search --rates 10,20,30,40,50`):
+  - first, two small changes that return the same results, timed by hand on 5 lakh documents. One stops comparing a
+    title with the query's words when its category already scores as much: "ಸೀರೆ ಅಂಗಡಿ", the query that starts the
+    collapse (DEC-024), takes 95 ms in the database instead of 175, the mix's three other saree queries a third less,
+    and the mix 50 ms on average instead of 56. The other keeps fewer statistics on the titles, each of which the
+    planner compares with the query's words: 4-7 ms less planning for the two searches timed. Without that one query the
+    mix held 40 req/s, but not 50;
   - one read instead of two: for a keyword query or a category browse, the probe and the candidates read the same
     matches up to 10 km, so read the candidates at once and count them. Estimated to save up to a quarter of the
     database time; changes 07 SR-2;
-  - less planning, 17 of the 78 ms a search spends in the database. How much can go isn't known: a prepared statement
-    can get a slow generic plan (139-336 ms for ST-030's reindex batch).
+  - less planning, 17 of the 78 ms a search spends in the database. How much can go beyond those 4-7 ms isn't known: a
+    prepared statement can get a slow generic plan (139-336 ms for ST-030's reindex batch).
 
   Then a baseline on production-like hardware with k6 on another machine (staging, ST-084), and a read replica before
   the shadow.
@@ -38,7 +44,8 @@ Options for (2):
   connections, the number of API servers, the worker and the readiness check (which uses the same pool). With it, a
   short timeout on search statements, and the probe's 200 ms and the history write's 100 ms starting once each has its
   connection. Both count the wait today: in DEC-024's steps a pool of 10 ended the errors, but almost every probe fell
-  back. Sizing the pool therefore measures the searches not kept in the history as well as the fallbacks.
+  back. Sizing the pool therefore measures the searches not kept in the history as well as the fallbacks: signed in at
+  40 req/s, 72 % weren't kept.
 - **B.** The defaults.
 
 Options for (3). The cache keeps a first page for 60 s, for the same query from the same geohash-7 cell (about 150 m) or
@@ -219,6 +226,30 @@ target rate, which the last steps missed); the gate allows 1 % fallbacks:
   limit.
 - An API pool of 10 connections ended the errors and kept 33-34 req/s going out. Almost every probe then fell back, as
   its 200 ms include the wait for a connection.
+
+**Recorded steps (night of 2026-12-09, 9e33eca, the same SQL; `perf/run.sh search search-signed-in --rates
+10,20,30,40,50`): guests and signed-in users both hold 20 req/s and fail at 30.** The laptop was faster than in the
+steps above. At 30 req/s the p95 of all searches still passes; Kannada queries and the fallbacks fail the step:
+
+| Rate | Guests: p95 | Slowest kind, p95 | Fallbacks | Postgres CPU per search | Signed in: p95 | Slowest kind, p95 | Fallbacks |
+|---|---|---|---|---|---|---|---|
+| 10 req/s | 206 ms | Kannada, 253 ms | 0 % | 79 ms | 223 ms | only a place, 247 ms | 0 % |
+| 20 req/s | 231 ms | Kannada, 286 ms | 0.2 % | 88 ms | 242 ms | Kannada, 308 ms | 0 % |
+| 30 req/s | 309 ms | Kannada, 576 ms | 1.5 % | 105 ms | 309 ms | Kannada, 610 ms | 1.04 % |
+| 40 req/s (signed in, 35.6 sent) | 328 ms | Kannada, 591 ms | 1.2 % | 114 ms | 4.8 s | Kannada, 6.0 s | 53 % |
+| 50 req/s (35.4 and 37 sent) | 6.3 s | only a place, 8.6 s | 71 % | 199 ms | 4.9 s | only a place, 5.7 s | 53 % |
+
+**One query starts the collapse** (timed by hand on 5 lakh documents the same night, not recorded):
+- "ಸೀರೆ ಅಂಗಡಿ" (saree shop) takes 206 ms with nothing else running; the mix's other two Kannada queries take 39 and 41
+  ms. No document in the ring has both words, so every match comes from its category, and for each of the 883 it scores
+  Postgres compares the title with the words three times, once to match and twice to score. The trigram index takes
+  another 24 ms to find nothing.
+- Without that query, one of the mix's 24, search held 40 req/s (p95 268 ms, 3 fallbacks in 1,800 searches). With it,
+  just before, the same step gave p95 5.0 s and 1,232 fallbacks. At 30 req/s the whole mix had 15 and 3 fallbacks in
+  1,350 searches, the mix without it none. At 50 both collapsed.
+- A fallback adds load instead of shedding it: reading candidates at 10 km (07 SR-7) takes 60 ms on average over the mix
+  from one origin, and 33 ms at the radius the probe would have chosen. So once probes start to pass 200 ms, more of
+  them do.
 
 DEC-023 item 1 revisits the OpenSearch shadow in this case: DEC-025 has the options.
 Rationale / citations: NFR-01, 01 §3.5, 07 SR-2, SR-3, SR-7, SD-2, SD-3, SD-7, SQ-2, DEC-023, ADR-05 (the shadow

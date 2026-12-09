@@ -611,13 +611,25 @@ Remove a story's section once its items are done.
   on the commit before a tuning step and on the step, the same day, and compare the CPU time per search at the rates
   both hold: it moved about 2-4 % between steps at 10 and 20 req/s, while near the limit a step passes or collapses by
   chance (DEC-024). A failed step doesn't fail the run. One kind of query over the p95 target fails a step, as it fails
-  any run; at 10 req/s most kinds have only about 40 requests, so look at that kind's p95 in the record first.
+  any run; at 10 req/s most kinds have only about 40 requests, so check whether that kind is also the slowest at the
+  other rates. **First run (9e33eca): guests and signed-in users hold 20 req/s and fail at 30.** Kannada queries fail
+  first, and only because of one of the three, "ಸೀರೆ ಅಂಗಡಿ" (206 ms alone, the others about 40): it also causes the
+  fallbacks that tip search over (DEC-024, "One query starts the collapse"). Two changes that return the same results
+  almost halve its database time; they wait for DEC-025.
+- **Finding which query is slow, and why (2026-12-10):** a kind's p95 can be one query of it. Load the documents as
+  `run.sh` does (`perf/data/search-documents.sql` with `document_count`, then `VACUUM (ANALYZE)`) on the perf stack and
+  time each query of the mix alone. For its plans, switch `auto_explain` on with `ALTER SYSTEM` as `run.sh`'s plan pass
+  does, with `log_format = text` and `log_parameter_max_length = -1`: the log then holds the statement and every value,
+  enough to run it again in psql with a change. Compare variants in one psql session, in turn: a new connection adds
+  about 30 ms each to planning and execution until its caches are filled. Check that the results are the same, and don't
+  read times from plans logged with `log_timing` on: it doubles a place query's. Reset the settings and remove the
+  documents after.
 - **A k6 script with a `setup()`** must wrap it in `timedSetup` (`perf/k6/lib/summary.js`, which refuses one that
   doesn't say how long it took), and a new profile's k6 scenario must be named `default`: records take their latency,
   rate, errors and number of requests from those k6 tags with that name, so a setup's sign-ins and searches stay out
   (2026-12-10). Skipped work is counted in the API log from just before k6 starts, so what a setup's searches skip is
-  still in it. Signed-in records from before (62d4963 and older) have them in. It shows in the baseline of
-  `suggestions-signed-in`: p95 8.9 ms where each kind has 8.1-8.6, and p99 51.5 ms where each has about 10.
+  still in it. Signed-in records from before (62d4963 and older) include the setup's requests. It shows in the baseline
+  of `suggestions-signed-in`: p95 8.9 ms where each kind has 8.1-8.6, and p99 51.5 ms where each has about 10.
 - **The nightly corpus and the weekly perf baseline** (`.github/workflows/nightly.yml`, `weekly-perf.yml`, Sunday 03:37
   in Bengaluru) run only once they are on `main`: GitHub schedules workflows from the default branch; start one by hand
   with "Run workflow" (`workflow_dispatch`). Each job writes its run's TRENDS rows to the job summary. **Devops:** run

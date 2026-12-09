@@ -334,12 +334,16 @@ append_api_log_counts() {
 # Warms the API and database up for scenario $2 of the phase directory $1: the same requests under the `warmup`
 # profile (perf/k6/lib/profiles.js), unrecorded (no summary, no thresholds). With thresholds off, k6 fails only when it
 # can't run at all (a bad flag, script or config, or a Docker error); measuring then would be the cold run the warm-up
-# prevents, so it lists the scenario in unmeasured and fails.
+# prevents, so it lists the scenario in unmeasured and fails. So does output it can't remove, which must never be
+# recorded as the measured run.
 warm_up_scenario() {
   local phase_directory="$1" scenario="$2" warmup_exit_code=0
   run_k6 "$scenario" warmup --summary-mode=disabled --no-thresholds || warmup_exit_code=$?
-  # Whatever the warm-up wrote must never be recorded as the measured run.
-  rm -f "$repo_root/perf/out/$scenario.json" || warmup_exit_code=$?
+  if ! rm -f "$repo_root/perf/out/$scenario.json"; then
+    leave_unmeasured "$phase_directory" "$scenario" \
+      "Could not remove what the warm-up of $scenario wrote; not measuring it."
+    return 1
+  fi
   if [[ "$warmup_exit_code" -ne 0 ]]; then
     leave_unmeasured "$phase_directory" "$scenario" \
       "Warm-up of $scenario failed (exit $warmup_exit_code); not measuring it."
