@@ -154,9 +154,9 @@ function byDate(first, second) {
 
 /**
  * The usable control runs of a change run's session, oldest first; a change needs at least one. A
- * control whose error rate is over the gate's fail limit is left out: failed requests are fast,
- * so its p95 means nothing (a parent missing an endpoint the script calls, or older code on a
- * newer schema).
+ * control that didn't measure the full work is left out: over the error-rate fail (failed requests
+ * are fast: a parent missing an endpoint the script calls, or older code on a newer schema), or
+ * over a probe-fallback or skipped-work limit (fast answers that did less). Its p95 means nothing.
  */
 export function controlRuns(run, history, gate) {
   const controls = history
@@ -165,7 +165,7 @@ export function controlRuns(run, history, gate) {
         previousRun.role === RunRole.control &&
         previousRun.session === run.session &&
         isComparable(run, previousRun) &&
-        previousRun.errorRate <= gate.errorRateFail,
+        judgeErrorsAndLoggedShares(previousRun, gate).failures.length === 0,
     )
     .sort(byDate);
   if (controls.length === 0)
@@ -223,21 +223,23 @@ export function evaluateRun(run, history, gate) {
     baselineMedianP95Ms === null
       ? null
       : ((run.latencyMs.p95 - baselineMedianP95Ms) / baselineMedianP95Ms) * 100;
-  const failures = [];
-  const warnings = [];
-  if (run.latencyMs.p95 > p95TargetMs)
-    failures.push(`p95 ${run.latencyMs.p95} ms is over the ${p95TargetMs} ms target`);
-  const isAcceptedRegression = judgeChange(run, baseline.length, changePercent, gate, {
-    failures,
-    warnings,
-  });
-  judgeErrorsAndSkippedWork(run, gate, { failures, warnings });
+  const targetFailures =
+    run.latencyMs.p95 > p95TargetMs
+      ? [`p95 ${run.latencyMs.p95} ms is over the ${p95TargetMs} ms target`]
+      : [];
+  const change = judgeChange(run, { baselineRunCount: baseline.length, changePercent }, gate);
+  const measurement = judgeErrorsAndLoggedShares(run, gate);
+  const failures = [...targetFailures, ...change.failures, ...measurement.failures];
+  const warnings = [...change.warnings, ...measurement.warnings];
 
   const isImprovement = changePercent !== null && changePercent < -gate.improvementPercent;
   const verdict =
     run.role === RunRole.control
       ? Verdict.control
-      : chooseVerdict(failures, warnings, { isImprovement, isAcceptedRegression });
+      : chooseVerdict(failures, warnings, {
+          isImprovement,
+          isAcceptedRegression: change.isAcceptedRegression,
+        });
   return {
     verdict,
     p95TargetMs,
@@ -249,30 +251,41 @@ export function evaluateRun(run, history, gate) {
 }
 
 /**
- * Adds the relative-change failure or warning; returns whether a failing regression was accepted
- * by the owner's decision (--accept-regression), which makes it a warning instead.
+ * The relative change's failure or warning against the baseline, and whether a failing regression
+ * was accepted by the owner's decision (--accept-regression), which makes it a warning instead.
+ * @returns {{ failures: string[], warnings: string[], isAcceptedRegression: boolean }}
  */
-function judgeChange(run, baselineRunCount, changePercent, gate, { failures, warnings }) {
-  if (changePercent === null) return false;
+function judgeChange(run, { baselineRunCount, changePercent }, gate) {
+  const noFinding = { failures: [], warnings: [], isAcceptedRegression: false };
+  if (changePercent === null) return noFinding;
   const runKind = run.role === RunRole.change ? "control run" : "run";
   const baselineName =
     baselineRunCount === 1 ? `1 ${runKind}` : `the median of ${baselineRunCount} ${runKind}s`;
   if (changePercent > gate.regressionFailPercent) {
     const regression = `p95 regressed ${formatPercent(changePercent)} against ${baselineName}`;
-    if (run.acceptedRegression === undefined) {
-      failures.push(regression);
-      return false;
-    }
-    warnings.push(`${regression}, accepted: ${run.acceptedRegression}`);
-    return true;
+    if (run.acceptedRegression === undefined) return { ...noFinding, failures: [regression] };
+    return {
+      ...noFinding,
+      warnings: [`${regression}, accepted: ${run.acceptedRegression}`],
+      isAcceptedRegression: true,
+    };
   }
   if (changePercent > gate.regressionWarnPercent)
-    warnings.push(`p95 is ${formatPercent(changePercent)} worse than ${baselineName}`);
-  return false;
+    return {
+      ...noFinding,
+      warnings: [`p95 is ${formatPercent(changePercent)} worse than ${baselineName}`],
+    };
+  return noFinding;
 }
 
-/** Adds the error-rate and logged-share (probe fallbacks, skipped work) failures and warnings. */
-function judgeErrorsAndSkippedWork(run, gate, { failures, warnings }) {
+/**
+ * The error-rate and {@link loggedShares} (probe fallbacks, skipped work) failures and warnings:
+ * whether the run measured the full work.
+ * @returns {{ failures: string[], warnings: string[] }}
+ */
+function judgeErrorsAndLoggedShares(run, gate) {
+  const failures = [];
+  const warnings = [];
   // Failed requests are fast, so a high error rate makes the latency meaningless: fail, don't warn.
   const errorRateText = `error rate ${(run.errorRate * 100).toFixed(2)}%`;
   if (run.errorRate > gate.errorRateFail)
@@ -282,6 +295,7 @@ function judgeErrorsAndSkippedWork(run, gate, { failures, warnings }) {
     const failure = loggedShareFailure(run, gate, share);
     if (failure !== null) failures.push(failure);
   }
+  return { failures, warnings };
 }
 
 function chooseVerdict(failures, warnings, { isImprovement, isAcceptedRegression }) {

@@ -30,6 +30,11 @@ beforeEach(async () => {
       "",
       "## DEC-099 The filter's cost is accepted   (2026-12-11)",
       "Status: APPROVED (by owner)",
+      "Decision: the `localities` slowdown stays.",
+      "",
+      "## DEC-098 Another scenario's slowdown is accepted   (2026-12-10)",
+      "Status: APPROVED (by owner)",
+      "Decision: the `localities-by-name` slowdown stays.",
       "",
     ].join("\n"),
   );
@@ -265,8 +270,9 @@ describe("main", () => {
   it("refuses a slowdown accepted under a decision the log doesn't hold or the owner hasn't approved", async () => {
     await main(recordArguments(), () => {});
     for (const [decision, message] of [
-      ["DEC-098: typo", /names DEC-098, which isn't in .*decision-log\.md/],
+      ["DEC-097: typo", /names DEC-097, which isn't in .*decision-log\.md/],
       ["DEC-100: still a proposal", /names DEC-100, which the owner hasn't approved/],
+      ["DEC-098: another scenario", /names DEC-098, which doesn't name the localities scenario/],
     ])
       await assert.rejects(
         main(
@@ -295,6 +301,20 @@ describe("main", () => {
       /--role must be control or change, not "baseline"/,
     );
   });
+
+  it("refuses an accepted slowdown in a --control session, which has no history baseline", () =>
+    assert.throws(
+      () =>
+        parseRecordArguments(
+          toArguments({
+            ...requiredOptions(),
+            role: "change",
+            session: "s1",
+            "accept-regression": "DEC-099: needed",
+          }),
+        ),
+      /--accept-regression doesn't go with --role/,
+    ));
 
   it("refuses to accept a slowdown that names no owner decision", () =>
     assert.throws(

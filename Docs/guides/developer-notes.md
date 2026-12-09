@@ -691,7 +691,9 @@ Remove a story's section once its items are done.
   recreates `infra/seaweedfs/s3.json` there as an empty directory, so git no longer lists it). Restart the stack from
   this checkout (`docker compose -f infra/docker-compose.yml -f perf/compose.perf.yml --profile app up -d --build`)
   before deleting the directory; the next run removes the documents itself. A control older than the branch's
-  migrations runs on their schema: ca28793's zero-result count fails on 0024 (42P10). If the change still fails only as the control does, the owner accepts it in the decision log and the
+  migrations runs on their schema: ca28793's zero-result count fails on 0024 (42P10). A killed run also leaves
+  `perf/out/.run-lock` (one run per host): remove it once no run is going. If the change still fails only as the
+  control does, the owner accepts it in the decision log (naming the scenario) and the
   next run carries `--accept-regression "DEC-nnn: ..."`. Even the controls are noisy on small numbers: with the
   same API code, localities (p95 about 14 ms) came out +11.9 % against its controls, and search's probe fallbacks
   were 0.56 %, 1.02 % and 0.11 % (ST-034 harness check, 2026-12-09). Architect, ST-033 and ST-034.

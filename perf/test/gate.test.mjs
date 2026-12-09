@@ -223,10 +223,12 @@ describe("controlRuns (perf/run.sh --control, DEC-022)", () => {
     );
   });
 
-  it("leaves out a control whose errors make its p95 meaningless", () => {
+  it("leaves out a control that didn't measure the full work, so its p95 means nothing", () => {
     const history = [
       control({ gitSha: "clean", errorRate: 0.01 }),
       control({ gitSha: "erroring", errorRate: 0.2 }),
+      control({ gitSha: "falling back", probeFallbackRate: 0.05 }),
+      control({ gitSha: "skipping work", skippedWorkRate: 0.05 }),
     ];
     assert.deepEqual(
       controlRuns(change, history, gate).map((previousRun) => previousRun.gitSha),

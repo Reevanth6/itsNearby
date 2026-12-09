@@ -6,8 +6,8 @@
 #   suggestions, suggestions-signed-in (branch_profile arrives with ST-040)
 #   --control <ref>: local runs drift about 30 % between days, so measure <ref>'s API (from a git worktree), then
 #     this checkout's, then <ref>'s again, on one stack and dataset, and judge this checkout against those two
-#     control runs instead of the history (DEC-022). The control runs are recorded but never gated.
-#   --control <ref>: <ref> must be an ancestor of this checkout, e.g. "$(git merge-base main HEAD)".
+#     control runs instead of the history (DEC-022). The control runs are recorded but never gated. <ref> must be
+#     an ancestor of this checkout, e.g. "$(git merge-base main HEAD)".
 #   --accept-regression: the owner's approved decision accepting a slowdown of one scenario (perf/README.md); later
 #     runs of it compare from here.
 # Env: PERF_ENVIRONMENT (default "local"; CI sets "ci-github") names the machine profile, since only
@@ -178,10 +178,31 @@ if [[ -n "$(git -C "$repo_root" status --porcelain -- "${dirty_relevant_paths[@]
   git_sha="$git_sha-dirty"
 fi
 
-# --control: the parent's checkout lives in a worktree beside this one for the length of the run.
+# One run per host: runs share the compose project, its database and the synthetic documents' id range, so a second
+# run would swap the stack and delete the documents under the first (CS-46). A killed run leaves the lock.
+mkdir -p "$repo_root/perf/out"
+run_lock="$repo_root/perf/out/.run-lock"
+if ! mkdir "$run_lock" 2>/dev/null; then
+  echo "Another perf run holds $run_lock. If none is running, a killed run left it: remove it and run again." >&2
+  exit 2
+fi
+
 control_worktree=""
 control_sha=""
 session=""
+are_documents_loaded=false
+clean_up() {
+  if [[ "$are_documents_loaded" == true ]]; then remove_synthetic_documents; fi
+  if [[ -n "$control_worktree" ]]; then
+    # Leave the stack running this checkout's code, as a run without --control does.
+    if [[ "$stack_source" == "$control_worktree" ]]; then start_stack_from "$repo_root" || true; fi
+    git -C "$repo_root" worktree remove --force "$control_worktree" || true
+  fi
+  rmdir "$run_lock"
+}
+trap clean_up EXIT
+
+# --control: the parent's checkout lives in a worktree beside this one for the length of the run.
 if [[ -n "$control_ref" ]]; then
   control_sha="$(git -C "$repo_root" rev-parse --short "$control_ref^{commit}")"
   # A control is what this checkout changed (DEC-022: the parent); any other commit would judge it against
@@ -190,37 +211,29 @@ if [[ -n "$control_ref" ]]; then
     echo "--control $control_ref must be an ancestor of HEAD, e.g. \"\$(git merge-base main HEAD)\"." >&2
     exit 2
   fi
-  control_worktree="$repo_root/../$(basename "$repo_root")-perf-control"
+  control_directory="$repo_root/../$(basename "$repo_root")-perf-control"
   # A run killed outright (no EXIT trap) leaves it, and possibly the stack on its code; Docker can also leave an
-  # empty bind-mount path there after git removed the worktree.
-  if [[ -e "$control_worktree" ]]; then
-    echo "$control_worktree already exists, left by an interrupted run: 'git worktree remove --force' it (or delete" \
-      "it if git no longer lists it) and run again." >&2
+  # empty bind-mount path there after git removed the worktree. Never removed here: it may hold someone's work.
+  if [[ -e "$control_directory" ]]; then
+    echo "$control_directory already exists, left by an interrupted run: 'git worktree remove --force' it (or" \
+      "delete it if git no longer lists it) and run again." >&2
     exit 2
   fi
-  git -C "$repo_root" worktree add --quiet --detach "$control_worktree" "$control_sha"
+  git -C "$repo_root" worktree add --quiet --detach "$control_directory" "$control_sha"
+  # Only now is it this run's to remove.
+  control_worktree="$control_directory"
   session="control-$control_sha-$(date -u +%Y%m%dT%H%M%SZ)"
 fi
-
-clean_up() {
-  remove_synthetic_documents
-  if [[ -n "$control_worktree" ]]; then
-    # Leave the stack running this checkout's code, as a run without --control does.
-    if [[ "$stack_source" == "$control_worktree" ]]; then start_stack_from "$repo_root" || true; fi
-    git -C "$repo_root" worktree remove --force "$control_worktree" || true
-  fi
-}
-trap clean_up EXIT
 
 # This checkout first, so its migrations have run before its SQL loads the documents; a --control run then switches
 # to the control's code for the first phase.
 start_stack_from "$repo_root"
 # A run killed before its clean-up left its documents; remove them, and their dead rows, before loading.
+are_documents_loaded=true
 remove_synthetic_documents
 echo "Loading $document_count synthetic search documents (perf/data/search-documents.sql)..."
 psql_in_stack -v document_count="$document_count" < "$search_documents_sql"
 dataset="$(dataset_json)"
-mkdir -p "$repo_root/perf/out"
 # The k6 image runs as a non-root user (uid 12345); on Linux it can't write to a runner-owned 755 directory.
 chmod a+rwx "$repo_root/perf/out"
 
@@ -329,7 +342,7 @@ record_scenario() {
   node "$repo_root/perf/record.mjs" --summary "$phase_directory/$scenario.json" --scenario "$scenario" \
     --profile "$profile" --environment "$perf_environment" --git-sha "$phase_sha" --dataset "$dataset" \
     --note "$note" --date "$(meta_value "$meta" date)" --history-dir "$repo_root/perf/history" \
-    --gate "$repo_root/perf/gate.json" --decision-log "$decision_log" "${count_arguments[@]}" "$@"
+    --gate "$repo_root/perf/gate.json" --decision-log "$decision_log" ${count_arguments[@]+"${count_arguments[@]}"} "$@"
 }
 
 # Records every measured scenario of a phase: record_phase <phase> <git sha> [control|change]. With a role the runs
@@ -343,7 +356,8 @@ record_phase() {
   if [[ -n "$accepted_regression" ]]; then judging_arguments+=(--accept-regression "$accepted_regression"); fi
   for scenario in "${scenarios[@]}"; do
     record_exit_code=0
-    record_scenario "$phase_directory" "$scenario" "$phase_sha" "${judging_arguments[@]}" || record_exit_code=$?
+    record_scenario "$phase_directory" "$scenario" "$phase_sha" ${judging_arguments[@]+"${judging_arguments[@]}"} ||
+      record_exit_code=$?
     if [[ "$role" == control ]]; then
       if [[ "$record_exit_code" -ne 0 ]]; then
         echo "Could not record the $scenario control run (exit $record_exit_code)." >&2

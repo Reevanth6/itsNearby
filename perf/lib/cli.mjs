@@ -53,6 +53,10 @@ export function parseRecordArguments(argv) {
   }
   requireValidSession(values);
   requireOwnerDecision(values["accept-regression"]);
+  // A --control session judges its change against the controls, so there is no history baseline to
+  // move; an accepted change run would also start the plain runs' series from a session's run.
+  if (values.role !== undefined && values["accept-regression"] !== undefined)
+    throw new Error(`--accept-regression doesn't go with --role\n${usage}`);
   return values;
 }
 
@@ -76,10 +80,12 @@ function requireOwnerDecision(acceptedRegression) {
 }
 
 /**
- * The decision a slowdown is accepted under must be in the decision log, approved: a typo or a
- * proposal still waiting for the owner would otherwise move the baseline (DEC-022).
+ * The decision a slowdown is accepted under must be in the decision log, approved, and name the
+ * scenario it accepts: a mistyped or unrelated decision, or a proposal still waiting for the owner,
+ * would otherwise move the baseline (DEC-022). It can't tell a typo to another approved decision
+ * that names the same scenario.
  */
-async function requireApprovedDecision(acceptedRegression, decisionLogPath) {
+async function requireApprovedDecision(acceptedRegression, decisionLogPath, scenario) {
   if (acceptedRegression === undefined) return;
   const decisionId = acceptedRegression.match(decisionIdPattern)[0];
   const decisionLog = await readFile(decisionLogPath, "utf8");
@@ -90,6 +96,12 @@ async function requireApprovedDecision(acceptedRegression, decisionLogPath) {
     throw new Error(`--accept-regression names ${decisionId}, which isn't in ${decisionLogPath}`);
   if (!/^Status: APPROVED\b/m.test(entry))
     throw new Error(`--accept-regression names ${decisionId}, which the owner hasn't approved`);
+  // Scenario names are lowercase words joined by hyphens, so "search" must not match inside
+  // "search-signed-in".
+  if (!new RegExp(`(?<![\\w-])${scenario}(?![\\w-])`).test(entry))
+    throw new Error(
+      `--accept-regression names ${decisionId}, which doesn't name the ${scenario} scenario`,
+    );
 }
 
 function countOf(option) {
@@ -115,7 +127,11 @@ async function readK6Summary(summaryPath, scenario) {
 /** Returns the process exit code: 1 when the gate fails, otherwise 0. */
 export async function main(argv, log = console.log) {
   const options = parseRecordArguments(argv);
-  await requireApprovedDecision(options["accept-regression"], options["decision-log"]);
+  await requireApprovedDecision(
+    options["accept-regression"],
+    options["decision-log"],
+    options.scenario,
+  );
   const gate = await readJson(options.gate);
   const run = toRunRecord(await readK6Summary(options.summary, options.scenario), {
     scenario: options.scenario,
