@@ -17,18 +17,18 @@ Already planned, whatever is chosen: ADR-14 (Proposed) adds read replicas at abo
 
 Options for (1):
 - **A (recommended).** One more round on the Postgres search in ST-034, every step measured at DEC-024's rates
-  (`bash perf/run.sh search --rates 10,20,30,40,50`):
-  - first, two small changes that return the same results, timed by hand on 5 lakh documents. One stops comparing a
-    title with the query's words when its category already scores as much: "ಸೀರೆ ಅಂಗಡಿ", the query that starts the
-    collapse (DEC-024), takes 95 ms in the database instead of 175, the mix's three other saree queries a third less,
-    and the mix 50 ms on average instead of 56. The other keeps fewer statistics on the titles, each of which the
-    planner compares with the query's words: 4-7 ms less planning for the two searches timed. Without that one query the
-    mix held 40 req/s, but not 50;
-  - one read instead of two: for a keyword query or a category browse, the probe and the candidates read the same
-    matches up to 10 km, so read the candidates at once and count them. Estimated to save up to a quarter of the
-    database time; changes 07 SR-2;
-  - less planning, 17 of the 78 ms a search spends in the database. How much can go beyond those 4-7 ms isn't known: a
-    prepared statement can get a slow generic plan (139-336 ms for ST-030's reindex batch).
+  (`bash perf/run.sh search --rates 10,20,30,40,50`). The first three steps would cut the mix's database time from 58 to
+  32 ms a search: an estimate, from timing each of its queries from all its origins on 5 lakh documents with nothing
+  else running. Whether that is enough for 50 req/s, only the measured steps can tell:
+  1. don't compare a title with the query's words when its category already scores as much: 58 to 52 ms, and 182 to 97
+     for "ಸೀರೆ ಅಂಗಡಿ", the query behind the fallbacks at 30 req/s (DEC-024). Every search returned the same results;
+  2. keep fewer statistics on the titles, each of which the planner compares with the query's words: 52 to 47 ms, with
+     the same plans;
+  3. one read instead of two: for a keyword query or a category browse, the probe and the candidates read the same
+     matches up to 10 km, so read the candidates at once and count them: 47 to 32 ms. Changes 07 SR-2;
+  4. less planning, which takes 17 of the 78 ms a search spends in the database at 10 req/s. How much can go beyond
+     steps 2 and 3 isn't known: a prepared statement can get a slow generic plan (139-336 ms for ST-030's reindex
+     batch).
 
   Then a baseline on production-like hardware with k6 on another machine (staging, ST-084), and a read replica before
   the shadow.
@@ -239,14 +239,16 @@ steps above. At 30 req/s the p95 of all searches still passes; Kannada queries a
 | 40 req/s (signed in, 35.6 sent) | 328 ms | Kannada, 591 ms | 1.2 % | 114 ms | 4.8 s | Kannada, 6.0 s | 53 % |
 | 50 req/s (35.4 and 37 sent) | 6.3 s | only a place, 8.6 s | 71 % | 199 ms | 4.9 s | only a place, 5.7 s | 53 % |
 
-**One query starts the collapse** (timed by hand on 5 lakh documents the same night, not recorded):
+**The fallbacks at 30 req/s come from one query** (timed by hand on 5 lakh documents the same night, not recorded):
 - "ಸೀರೆ ಅಂಗಡಿ" (saree shop) takes 206 ms with nothing else running; the mix's other two Kannada queries take 39 and 41
   ms. No document in the ring has both words, so every match comes from its category, and for each of the 883 it scores
   Postgres compares the title with the words three times, once to match and twice to score. The trigram index takes
   another 24 ms to find nothing.
-- Without that query, one of the mix's 24, search held 40 req/s (p95 268 ms, 3 fallbacks in 1,800 searches). With it,
-  just before, the same step gave p95 5.0 s and 1,232 fallbacks. At 30 req/s the whole mix had 15 and 3 fallbacks in
-  1,350 searches, the mix without it none. At 50 both collapsed.
+- At 30 req/s, two steps each, the whole mix had 15 and 3 fallbacks in 1,350 searches, and the mix without that query,
+  one of its 24, none. The Kannada p95 was 413 and 333 ms with it and 86 ms without.
+- At 40 req/s it isn't the only cause. Of five steps each, search held three without it (p95 267-312 ms) and none with
+  it (p95 0.7-7.5 s); the other two without it collapsed as well (p95 1.7 and 2.1 s). So 40 req/s is close to the limit
+  either way. At 50, one step each, both collapsed.
 - A fallback adds load instead of shedding it: reading candidates at 10 km (07 SR-7) takes 60 ms on average over the mix
   from one origin, and 33 ms at the radius the probe would have chosen. So once probes start to pass 200 ms, more of
   them do.

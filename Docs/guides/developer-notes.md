@@ -610,12 +610,26 @@ Remove a story's section once its items are done.
   45 s over 5 lakh documents, records each and prints what it cost with the highest rate held (`perf/README.md`). Run it
   on the commit before a tuning step and on the step, the same day, and compare the CPU time per search at the rates
   both hold: it moved about 2-4 % between steps at 10 and 20 req/s, while near the limit a step passes or collapses by
-  chance (DEC-024). A failed step doesn't fail the run. One kind of query over the p95 target fails a step, as it fails
-  any run; at 10 req/s most kinds have only about 40 requests, so check whether that kind is also the slowest at the
-  other rates. **First run (9e33eca): guests and signed-in users hold 20 req/s and fail at 30.** Kannada queries fail
-  first, and only because of one of the three, "ಸೀರೆ ಅಂಗಡಿ" (206 ms alone, the others about 40): it also causes the
-  fallbacks that tip search over (DEC-024, "One query starts the collapse"). Two changes that return the same results
-  almost halve its database time; they wait for DEC-025.
+  chance (DEC-024). Repeat a step there before you conclude anything: without one slow query the first step at 40 req/s
+  held, and then two of four more collapsed. A failed step doesn't fail the run. One kind of query over the p95 target
+  fails a step, as it fails any run; at 10 req/s most kinds have only about 40 requests, so check whether that kind is
+  also the slowest at the other rates. **First run (9e33eca): guests and signed-in users hold 20 req/s and fail at 30.**
+  Kannada queries fail first, and only because of one of the three, "ಸೀರೆ ಅಂಗಡಿ" (206 ms alone, the others about 40): it
+  also causes the fallbacks at 30 req/s (DEC-024).
+- **Three cheaper steps for search, worked out but not built (2026-12-10; they wait for DEC-025 item 1):** estimated to
+  take the mix's database time from 58 ms a search to 52, then 47, then 32 on 5 lakh documents.
+  1. In `SearchSql.Matches`, test `category_ids` before the similar title. In `SearchSql.Relevance`, skip the word
+     similarity of a document in one of the query's categories when no similarity can score more: `CategoryScale` times
+     the query's lowest category confidence is at least `SimilarScale`. All 90 searches of the mix returned the same
+     results.
+  2. A migration that sets the statistics target of `search_documents.trigram_text` to 10 (default 100) and analyses the
+     column: the planner works out a word similarity for every value it keeps. No plan changed.
+  3. For a ring read through its cells, read the candidates at once and count the relevant ones, without a probe first.
+     Count them before the `LIMIT` cuts any. The probe's 200 ms (07 SR-7) then no longer covers these searches: decide
+     what a slow read falls back to.
+
+  Measure each with `--rates`, compare the ordered results of the whole mix before and after, and run the relevance
+  corpus.
 - **Finding which query is slow, and why (2026-12-10):** a kind's p95 can be one query of it. Load the documents as
   `run.sh` does (`perf/data/search-documents.sql` with `document_count`, then `VACUUM (ANALYZE)`) on the perf stack and
   time each query of the mix alone. For its plans, switch `auto_explain` on with `ALTER SYSTEM` as `run.sh`'s plan pass
