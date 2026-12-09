@@ -2,6 +2,7 @@ using System.Text.Json;
 using Dapper;
 using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Search.Contracts;
+using Npgsql;
 
 namespace ItsNearby.Modules.Search;
 
@@ -54,10 +55,9 @@ internal sealed record SearchPlan
 }
 
 /// <summary>
-/// One ring of the probe (07 SR-2): its radius and its counts, capped at <c>MinCount</c> and <c>MinExact</c>. A ring
-/// is enough when either count reaches its minimum. <see cref="ExactCount"/> is right while
-/// <see cref="FirstPartyCount"/> is under <c>MinCount</c>; once it reaches <c>MinCount</c>, a query of only a place
-/// may count fewer exact offers than there are (<c>BrowseProbeSql</c>), which can't change the ring chosen.
+/// One ring of the probe (07 SR-2): its radius and its counts of relevant first-party matches and exact offers,
+/// capped at <c>MinCount</c> and <c>MinExact</c>. A ring is enough when either count reaches its minimum
+/// (<see cref="SearchExpansion.IsEnough"/>).
 /// </summary>
 internal sealed record RingCount(int RadiusKm, int FirstPartyCount, int ExactCount);
 
@@ -109,8 +109,8 @@ internal sealed record SearchCandidate
 internal interface ISearchDocumentStore
 {
     /// <summary>
-    /// For each radius, the first-party matches and exact offers of the minimum relevance, capped; the exact count
-    /// only right while the first-party count is under <c>MinCount</c> (<see cref="RingCount"/>).
+    /// The rings of <paramref name="radiiKm"/>, smallest first, up to the first that is enough
+    /// (<see cref="SearchExpansion.IsEnough"/>), or all of them when none is: a store may stop counting there.
     /// </summary>
     Task<IReadOnlyList<RingCount>> ProbeAsync(SearchPlan plan, IReadOnlyList<int> radiiKm, CancellationToken ct);
 
@@ -119,16 +119,23 @@ internal interface ISearchDocumentStore
 }
 
 /// <summary>
-/// The Postgres search (ADR-05) over <c>search.search_documents</c> (07 §3–§4). Queries are written so the planner can
-/// combine the text, trigram and category GIN indexes with the GiST location indexes (07 SR-3): every match and place
-/// condition is an indexable predicate on the document's own columns, and the query's tsquery is an uncorrelated
-/// scalar subquery (an init plan, so the GIN index can use it). The SQL is put together from constant fragments, with
-/// one similarity condition per typed keyword (<see cref="WithSimilarTitle"/>); every value is a parameter.
+/// The Postgres search (ADR-05) over <c>search.search_documents</c> (07 §3–§4). A ring up to
+/// <see cref="SearchExpansion.CellBoundMaxKm"/> is read through its location cells (DEC-024, migration 0025): the
+/// text, trigram and category GIN indexes include each document's cells, so one index scan finds the matches near the
+/// origin (07 SR-3). Every match and cell condition is an indexable predicate on the document's own columns, and the
+/// query's tsquery is an uncorrelated scalar subquery (an init plan, so the GIN index can use it). A query of only a
+/// place reads nearest first from the point index instead. Npgsql doesn't prepare these statements, so each is planned
+/// with its parameters' values: a condition such as <c>@isBrowse OR …</c> folds away. The SQL is put together from
+/// constant fragments, with one similarity condition per typed keyword (<see cref="WithSimilarTitle"/>); every value
+/// is a parameter.
 /// </summary>
 internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database, SearchOptions options)
     : ISearchDocumentStore
 {
     private const string Origin = "ST_SetSRID(ST_MakePoint(@originLon, @originLat), 4326)::geography";
+
+    /// <summary>The origin on the plane, for service areas (<see cref="Reach"/>).</summary>
+    private const string OriginPoint = "ST_SetSRID(ST_MakePoint(@originLon, @originLat), 4326)";
 
     /// <summary>
     /// Each keyword's forms OR-ed, the keywords AND-ed (aggregates from migration 0019). Null when there are none.
@@ -175,54 +182,96 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
         """;
 
     /// <summary>
-    /// 07 SD-2/SD-3: a storefront within the radius (spherical, SQ-2), or a service area covering the origin.
+    /// 07 SD-2/SD-3: how far the storefront is from the origin (spherical, SQ-2; null without one) and whether the
+    /// service area covers the origin. DEC-024: on 5 lakh documents a spherical <c>ST_DWithin</c> filter cost about
+    /// 16 µs a row and a geography <c>ST_Covers</c> 31 µs, where <c>ST_Distance</c> costs 2 µs and a planar
+    /// <c>ST_Covers</c> 1 µs; the location cells do the narrowing their indexes did. A planar service area differs
+    /// from the spherical one by metres along its edges, over generalised polygons.
     /// </summary>
-    private const string WithinRadius = $"""
-        (ST_DWithin(d.public_point, {Origin}, @radiusMeters, false) OR ST_Covers(d.coverage, {Origin}))
+    private const string Reach = $"""
+        CROSS JOIN LATERAL (SELECT ST_Distance(d.public_point, {Origin}, false) AS storefront_meters,
+            coalesce(ST_Covers(d.coverage::geometry, {OriginPoint}), false) AS covers_origin) AS reach
+        """;
+
+    /// <summary>A storefront within the radius, or a service area covering the origin (07 SD-2/SD-3).</summary>
+    private const string WithinRadius = "(reach.storefront_meters <= @radiusMeters OR reach.covers_origin)";
+
+    /// <summary>
+    /// DEC-024: in a ring up to <see cref="SearchExpansion.CellBoundMaxKm"/>, only documents in its cells (null
+    /// <c>@cellRadiusMeters</c> for a wider ring, whose cells reach most of the city and would only add work to the
+    /// index scan). A superset of the ring, so <see cref="WithinRadius"/> still decides.
+    /// </summary>
+    private const string InRingCells = $"""
+        (@cellRadiusMeters::float8 IS NULL
+         OR d.location_cells && search.ring_cells({Origin}, @cellRadiusMeters::float8))
+        """;
+
+    /// <summary>The origin's cell among offers' service areas (migration 0025 keeps them per kind).</summary>
+    private const string OfferCoveringCell = $"search.covering_cell({Origin}, '{DocKinds.Offer}')";
+
+    /// <summary>The origin's cell among branches' service areas.</summary>
+    private const string BranchCoveringCell = $"search.covering_cell({Origin}, '{DocKinds.Branch}')";
+
+    /// <summary>How a read for a query of only a place picks offers (<see cref="PlaceKind"/>).</summary>
+    private static readonly PlaceKind PlaceOffers = new("@includesOffers", $"d.doc_kind = '{DocKinds.Offer}'",
+        OfferCoveringCell);
+
+    private static readonly PlaceKind PlaceBranches = new("@includesBranches", $"d.doc_kind = '{DocKinds.Branch}'",
+        BranchCoveringCell);
+
+    /// <summary>The match's text part: every keyword in the title, brand or model, else anywhere in the text.</summary>
+    private const string TextScore = """
+        CASE WHEN query.keywords IS NULL THEN 0
+             WHEN ts_filter(d.tsv, '{a}') @@ query.keywords THEN @titleScore
+             WHEN d.tsv @@ query.keywords THEN @textScore
+             ELSE 0 END
         """;
 
     /// <summary>
     /// The match feature (<see cref="SearchMatchScores"/>) and whether every keyword is in the title text. A similar
-    /// title scores the word similarity of the keyword it resembles least.
+    /// title scores the word similarity of the keyword it resembles least, once each keyword (Postgres computes the
+    /// two equal <c>min</c>s as one aggregate; <c>&lt;%</c> is that similarity at the threshold). DEC-024: when any
+    /// text match scores at least what a similar title, a category or a browse can (each score is at most its scale
+    /// times 1), a text match skips them; on 5 lakh documents each similarity cost about 9 µs a row.
     /// </summary>
     private const string Relevance = $$"""
         CROSS JOIN LATERAL (SELECT {{Keywords}} AS keywords) AS query
         CROSS JOIN LATERAL (SELECT
-            greatest(
-              CASE WHEN query.keywords IS NULL THEN 0
-                   WHEN ts_filter(d.tsv, '{a}') @@ query.keywords THEN @titleScore
-                   WHEN d.tsv @@ query.keywords THEN @textScore
-                   ELSE 0 END,
-              CASE WHEN cardinality(@typedKeywords::text[]) = 0 THEN 0
-                   ELSE coalesce((SELECT CASE WHEN bool_and(typed.keyword <% d.trigram_text)
-                                              THEN min(word_similarity(typed.keyword, d.trigram_text)) END
-                                  FROM unnest(@typedKeywords::text[]) AS typed(keyword)), 0) * @similarScale END,
-              coalesce((SELECT max(category.confidence)
-                        FROM unnest(@categoryIds::uuid[], @categoryConfidences::float8[]) AS category(id, confidence)
-                        WHERE category.id = ANY(d.category_ids)), 0) * @categoryScale,
-              CASE WHEN @isBrowse THEN @browseScore ELSE 0 END) AS score,
+            CASE WHEN least(@titleScore, @textScore) >= greatest(@similarScale,
+                        @categoryScale * @maxCategoryConfidence, CASE WHEN @isBrowse THEN @browseScore ELSE 0 END)
+                      AND d.tsv @@ query.keywords
+                 THEN CASE WHEN ts_filter(d.tsv, '{a}') @@ query.keywords THEN @titleScore ELSE @textScore END
+                 ELSE greatest({{TextScore}},
+                   CASE WHEN cardinality(@typedKeywords::text[]) = 0 THEN 0
+                        ELSE coalesce((SELECT CASE WHEN min(word_similarity(typed.keyword, d.trigram_text))
+                                                         >= current_setting('pg_trgm.word_similarity_threshold')::float8
+                                                   THEN min(word_similarity(typed.keyword, d.trigram_text)) END
+                                       FROM unnest(@typedKeywords::text[]) AS typed(keyword)), 0) * @similarScale END,
+                   coalesce((SELECT max(category.confidence)
+                             FROM unnest(@categoryIds::uuid[], @categoryConfidences::float8[])
+                               AS category(id, confidence)
+                             WHERE category.id = ANY(d.category_ids)), 0) * @categoryScale,
+                   CASE WHEN @isBrowse THEN @browseScore ELSE 0 END) END AS score,
             coalesce(ts_filter(d.tsv, '{a}') @@ query.keywords, false) AS matches_title) AS relevance
         """;
 
     /// <summary>
     /// 07 SR-2 steps 1–2 for a query with something to match, or a category to browse: the relevant matches
-    /// (relevance at least <c>MinRelevance</c>) within the largest ring are found once, from the text, trigram or
-    /// category index, each with its reach (0 m when its service area covers the origin, else its storefront
-    /// distance), and every ring is counted from that set, capped at <c>MinCount</c> and <c>MinExact</c>. Counting
-    /// each ring with its own <c>LIMIT</c>ed scan (as <see cref="BrowseProbeSql"/> does) made the planner expect enough
-    /// rows quickly from the location index and test the match on every document in the ring: on 40,000 documents
-    /// over a second for "plumber" and 240 ms for the largest category tree (about 30 ms here), so searches fell back
-    /// (SR-7; measured with JIT off, ADR-16). Don't add a <c>LIMIT</c> to <c>matched</c>. Its work grows with the
-    /// relevant matches within the largest ring: when that makes search p95 pass 400 ms, start the OpenSearch shadow
-    /// (ADR-05).
+    /// (relevance at least <c>MinRelevance</c>) within the largest ring of <c>@radiiKm</c> are found once, from the
+    /// text, trigram or category index, each with its reach (0 m when its service area covers the origin, else its
+    /// storefront distance), and every ring is counted from that set, capped at <c>MinCount</c> and <c>MinExact</c>.
+    /// <see cref="ProbeAsync"/> sends one ring at a time while rings are cell bound, then the wider rings together.
+    /// Counting with a <c>LIMIT</c>ed scan (as <see cref="PlaceProbeSql"/> does) made the planner expect enough rows
+    /// quickly from the location index and test the match on every document in the ring: on 40,000 documents over a
+    /// second for "plumber" (measured with JIT off, ADR-16). Don't add a <c>LIMIT</c> to <c>matched</c>. Its work grows
+    /// with the relevant matches in the ring's cells; a wider ring's with those in the city: when that makes search
+    /// p95 pass 400 ms, start the OpenSearch shadow (ADR-05).
     /// </summary>
     private const string MatchProbeSql = $"""
         WITH matched AS MATERIALIZED (
-          SELECT d.doc_kind,
-            CASE WHEN ST_Covers(d.coverage, {Origin}) THEN 0
-                 ELSE ST_Distance(d.public_point, {Origin}, false) END AS reach_meters
-          FROM search.search_documents d {Relevance}
-          WHERE {Matches} AND {WithinRadius} AND relevance.score >= @minRelevance)
+          SELECT d.doc_kind, CASE WHEN reach.covers_origin THEN 0 ELSE reach.storefront_meters END AS reach_meters
+          FROM search.search_documents d {Relevance} {Reach}
+          WHERE {Matches} AND {InRingCells} AND {WithinRadius} AND relevance.score >= @minRelevance)
         SELECT ring.km AS radiusKm,
           (SELECT least(count(*), @minCount) FROM matched
            WHERE matched.reach_meters <= ring.km * 1000.0)::int AS firstPartyCount,
@@ -233,51 +282,106 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
         """;
 
     /// <summary>
-    /// 07 SR-2 steps 1–2 for a query of only a place (<see cref="SearchPlan.IsPlaceBrowse"/>): every document in the
-    /// ring matches unless a filter narrows it, so each ring is read from the location index until <c>MinCount</c>
-    /// documents, and its exact offers are counted among them. A ring with fewer than <c>MinCount</c> has all its
-    /// matches read, so its exact count is right; one with <c>MinCount</c> is enough either way. Matching everything
-    /// within the largest ring first took 0.7 s on 40,000 documents. A filter matching nothing reads every ring to
-    /// its edge: about 90 ms with one read per ring, 180 ms with one per count.
+    /// 07 SR-2 steps 1–2 for a query of only a place (<see cref="SearchPlan.IsPlaceBrowse"/>): every document in reach
+    /// matches unless a filter narrows it, so only what can decide a ring is read. The <c>MinCount</c> nearest
+    /// storefronts and <c>MinExact</c> nearest offers come nearest first from the point index (KNN), and
+    /// <c>MinCount</c> and <c>MinExact</c> service areas covering the origin from its cell; a ring holding at least
+    /// <c>MinCount</c> (or <c>MinExact</c> offers) has that many of them within it, and a ring holding fewer has all of
+    /// them. Reading every document in reach took 2.2 s on 5 lakh documents (DEC-023). The radius stays outside the
+    /// nearest-first reads: beside an <c>ST_DWithin</c> the planner reads the whole radius and sorts. A filter that
+    /// rejects nearly every document makes a nearest-first read walk the point index; the price filters have their own
+    /// index (<c>ix_sd_price</c>) for the planner to take instead.
     /// </summary>
-    private const string BrowseProbeSql = $"""
-        SELECT ring.km AS radiusKm, ring_counts.firstPartyCount, ring_counts.exactCount
+    private static readonly string PlaceProbeSql = $"""
+        WITH reached AS MATERIALIZED (
+          SELECT min(found.reach_meters) AS reach_meters, found.doc_kind
+          FROM (
+            (SELECT d.id, d.doc_kind, ST_Distance(d.public_point, {Origin}, false) AS reach_meters
+             FROM search.search_documents d
+             WHERE {Matches} AND d.public_point IS NOT NULL
+             ORDER BY d.public_point <-> {Origin} LIMIT @minCount)
+            UNION ALL
+            (SELECT d.id, d.doc_kind, ST_Distance(d.public_point, {Origin}, false)
+             FROM search.search_documents d
+             WHERE {Matches} AND {PlaceOffers.Condition} AND d.public_point IS NOT NULL
+             ORDER BY d.public_point <-> {Origin} LIMIT @minExact)
+            UNION ALL
+            (SELECT d.id, d.doc_kind, 0 FROM search.search_documents d
+             WHERE {Matches} AND {CoversOrigin($"{OfferCoveringCell}, {BranchCoveringCell}")} LIMIT @minCount)
+            UNION ALL
+            (SELECT d.id, d.doc_kind, 0 FROM search.search_documents d
+             WHERE {Matches} AND {PlaceOffers.Condition} AND {CoversOrigin(OfferCoveringCell)}
+             LIMIT @minExact)) AS found
+          -- A place browse scores every document @browseScore (Relevance).
+          WHERE @browseScore >= @minRelevance
+          GROUP BY found.id, found.doc_kind)
+        SELECT ring.km AS radiusKm,
+          (SELECT least(count(*), @minCount) FROM reached
+           WHERE reached.reach_meters <= ring.km * 1000.0)::int AS firstPartyCount,
+          (SELECT least(count(*), @minExact) FROM reached
+           WHERE reached.reach_meters <= ring.km * 1000.0 AND reached.doc_kind = '{DocKinds.Offer}')::int AS exactCount
         FROM unnest(@radiiKm::int[]) AS ring(km)
-        CROSS JOIN LATERAL (
-          SELECT count(*)::int AS firstPartyCount,
-            least(count(*) FILTER (WHERE ring_documents.doc_kind = '{DocKinds.Offer}'), @minExact)::int AS exactCount
-          FROM (SELECT d.doc_kind FROM search.search_documents d {Relevance}
-                WHERE {Matches} AND {RingRadius} AND relevance.score >= @minRelevance
-                LIMIT @minCount) AS ring_documents) AS ring_counts
         ORDER BY ring.km
         """;
 
-    private const string RingRadius = $"""
-        (ST_DWithin(d.public_point, {Origin}, ring.km * 1000.0, false) OR ST_Covers(d.coverage, {Origin}))
-        """;
-
-    private const string CandidatesSql = $"""
-        SELECT d.id, d.doc_kind AS docKind, d.branch_id AS branchId, d.business_id AS businessId,
+    /// <summary>What ranking and the card read of a candidate (<see cref="SearchCandidate"/>).</summary>
+    private const string CandidateColumns = """
+        d.id, d.doc_kind AS docKind, d.branch_id AS branchId, d.business_id AS businessId,
           d.catalog_item_id AS catalogItemId, d.category_ids AS categoryIds, d.location_type AS locationType,
-          storefront.distance_km AS distanceKm,
-          coalesce(ST_Covers(d.coverage, {Origin}), false) AS coversOrigin,
           d.coverage_area_km2::float8 AS coverageAreaKm2, d.title, d.title_kn AS titleKn, d.brand, d.model,
           d.price_type AS priceType, d.price_amount AS priceAmount, d.price_confirmed_at AS priceConfirmedAt,
           d.stock_status AS stockStatus, d.stock_confirmed_at AS stockConfirmedAt,
           d.service_confirmed_at AS serviceConfirmedAt, d.is_verified_provider AS isVerifiedProvider,
           d.rating_avg AS ratingAvg, d.review_count AS reviewCount, d.management_status AS managementStatus,
-          d.quality_score::float8 AS qualityScore, relevance.score AS matchScore,
-          relevance.matches_title AS matchesTitle
-        FROM search.search_documents d {Relevance}
-        CROSS JOIN LATERAL (SELECT CASE WHEN ST_DWithin(d.public_point, {Origin}, @radiusMeters, false)
-            THEN ST_Distance(d.public_point, {Origin}, false) / 1000 END AS distance_km) AS storefront
-        WHERE {Matches} AND {WithinRadius}
+          d.quality_score::float8 AS qualityScore
+        """;
+
+    private const string CandidatesSql = $"""
+        SELECT {CandidateColumns}, storefront.distance_km AS distanceKm, reach.covers_origin AS coversOrigin,
+          relevance.score AS matchScore, relevance.matches_title AS matchesTitle
+        FROM search.search_documents d {Relevance} {Reach}
+        CROSS JOIN LATERAL (SELECT CASE WHEN reach.storefront_meters <= @radiusMeters
+            THEN reach.storefront_meters / 1000 END AS distance_km) AS storefront
+        WHERE {Matches} AND {InRingCells} AND {WithinRadius}
         -- For the relevance sort the cut orders as ranking does (07 SR-2 step 3): offers first, the tier they can
         -- reach; then the match; then distance, a service area covering the origin counting as 0 km. The DISTANCE
-        -- and PRICE_LOW sorts use the same cut (ST-034 makes it follow the sort's key).
+        -- and PRICE_LOW sorts use the same cut.
         ORDER BY d.doc_kind = '{DocKinds.Offer}' DESC, relevance.score DESC, coalesce(storefront.distance_km, 0), d.id
         LIMIT @candidateLimit
         """;
+
+    /// <summary>
+    /// The candidates of a query of only a place, cut as <see cref="CandidatesSql"/> cuts them (every document scores
+    /// <c>@browseScore</c>, so: offers first, then distance with a covering service area as 0 km, then id), from reads
+    /// that each hold their kind's part of the cut: offers and branches whose service area covers the origin and whose
+    /// storefront (if any) is out of the radius, by id; offers and branches with a storefront in the radius, nearest
+    /// first (<see cref="PlaceProbeSql"/> says why the radius comes after). Branches only fill what offers leave of the
+    /// cut, so where offers fill it their reads stop at once (a <c>LIMIT</c> of 0); a read for a kind the filters leave
+    /// out is folded away.
+    /// </summary>
+    private static readonly string PlaceCandidatesSql = $"""
+        WITH offers AS MATERIALIZED (
+          {CoveringPart(PlaceOffers, "@candidateLimit")}
+          UNION ALL
+          {NearestPart(PlaceOffers, "@candidateLimit")}),
+        branches AS (
+          {CoveringPart(PlaceBranches, BranchesLeft)}
+          UNION ALL
+          {NearestPart(PlaceBranches, BranchesLeft)}),
+        found AS (
+          SELECT offers.id, offers.doc_kind, offers.storefront_meters, offers.covers_origin FROM offers
+          UNION ALL
+          SELECT branches.id, branches.doc_kind, branches.storefront_meters, branches.covers_origin FROM branches)
+        SELECT {CandidateColumns}, found.storefront_meters / 1000 AS distanceKm, found.covers_origin AS coversOrigin,
+          @browseScore AS matchScore, false AS matchesTitle
+        FROM found
+        JOIN search.search_documents d ON d.id = found.id
+        ORDER BY found.doc_kind = '{DocKinds.Offer}' DESC, coalesce(found.storefront_meters, 0), found.id
+        LIMIT @candidateLimit
+        """;
+
+    /// <summary>How much of the cut the offers leave for branches.</summary>
+    private const string BranchesLeft = "(SELECT greatest(@candidateLimit - count(*), 0) FROM offers)";
 
     /// <summary>The parameter of each typed keyword's similarity condition, followed by its position.</summary>
     private const string TypedKeywordParameter = "typedKeyword";
@@ -288,19 +392,21 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
         CancellationToken ct)
     {
         await using var connection = await database.OpenAsync(ct);
-        var parameters = ParametersOf(plan);
-        parameters.AddDynamicParams(new
+        if (plan.IsPlaceBrowse) return await CountRingsAsync(connection, plan, radiiKm, ct);
+
+        // DEC-024: a ring that is enough saves counting the wider ones, which read more of the city.
+        var expansion = options.Expansion;
+        var rings = new List<RingCount>();
+        foreach (var radiusKm in radiiKm.Where(radiusKm => radiusKm <= expansion.CellBoundMaxKm))
         {
-            radiiKm = radiiKm.ToArray(),
-            radiusMeters = radiiKm.Max() * 1000.0,
-            minRelevance = options.Expansion.MinRelevance,
-            minCount = options.Expansion.MinCount,
-            minExact = options.Expansion.MinExact
-        });
-        var probeSql = WithSimilarTitle(plan.IsPlaceBrowse ? BrowseProbeSql : MatchProbeSql, plan);
-        var rings = await connection.QueryAsync<RingCount>(new CommandDefinition(probeSql, parameters,
-            cancellationToken: ct));
-        return rings.ToList();
+            var ring = (await CountRingsAsync(connection, plan, [radiusKm], ct))[0];
+            rings.Add(ring);
+            if (expansion.IsEnough(ring)) return rings;
+        }
+
+        var widerRadiiKm = radiiKm.Where(radiusKm => radiusKm > expansion.CellBoundMaxKm).ToList();
+        if (widerRadiiKm.Count > 0) rings.AddRange(await CountRingsAsync(connection, plan, widerRadiiKm, ct));
+        return rings;
     }
 
     public async Task<IReadOnlyList<SearchCandidate>> FindCandidatesAsync(SearchPlan plan, int radiusKm,
@@ -311,12 +417,76 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
         parameters.AddDynamicParams(new
         {
             radiusMeters = radiusKm * 1000.0,
+            cellRadiusMeters = CellRadiusMetersOf(radiusKm),
             candidateLimit = options.RankCandidateLimit
         });
         var candidates = await connection.QueryAsync<SearchCandidate>(new CommandDefinition(
-            WithSimilarTitle(CandidatesSql, plan), parameters, cancellationToken: ct));
+            WithSimilarTitle(plan.IsPlaceBrowse ? PlaceCandidatesSql : CandidatesSql, plan), parameters,
+            cancellationToken: ct));
         return candidates.ToList();
     }
+
+    /// <summary>
+    /// The counts of these rings: through the largest one's cells when it has them (<see cref="CellRadiusMetersOf"/>),
+    /// else city-wide.
+    /// </summary>
+    private async Task<IReadOnlyList<RingCount>> CountRingsAsync(NpgsqlConnection connection, SearchPlan plan,
+        IReadOnlyList<int> radiiKm, CancellationToken ct)
+    {
+        var parameters = ParametersOf(plan);
+        parameters.AddDynamicParams(new
+        {
+            radiiKm = radiiKm.ToArray(),
+            radiusMeters = radiiKm.Max() * 1000.0,
+            cellRadiusMeters = CellRadiusMetersOf(radiiKm.Max()),
+            minRelevance = options.Expansion.MinRelevance,
+            minCount = options.Expansion.MinCount,
+            minExact = options.Expansion.MinExact
+        });
+        var probeSql = WithSimilarTitle(plan.IsPlaceBrowse ? PlaceProbeSql : MatchProbeSql, plan);
+        var rings = await connection.QueryAsync<RingCount>(new CommandDefinition(probeSql, parameters,
+            cancellationToken: ct));
+        return rings.ToList();
+    }
+
+    /// <summary>The radius whose cells bound the read (DEC-024), or null for a ring too wide for cells.</summary>
+    private double? CellRadiusMetersOf(int radiusKm) =>
+        radiusKm <= options.Expansion.CellBoundMaxKm ? radiusKm * 1000.0 : null;
+
+    /// <summary>
+    /// A service area covering the origin, read from the origin's cell among one or both kinds'
+    /// (<paramref name="coveringCells"/>).
+    /// </summary>
+    private static string CoversOrigin(string coveringCells) =>
+        $"d.location_cells && ARRAY[{coveringCells}] AND ST_Covers(d.coverage::geometry, {OriginPoint})";
+
+    /// <summary>
+    /// The offers or branches whose service area covers the origin and whose storefront, if any, is out of the
+    /// radius: all at 0 km for the cut, so by id, at most <paramref name="limit"/>.
+    /// </summary>
+    private static string CoveringPart(PlaceKind kind, string limit) => $"""
+        (SELECT d.id, d.doc_kind, NULL::float8 AS storefront_meters, true AS covers_origin
+           FROM search.search_documents d
+           WHERE {kind.IncludesParameter} AND {Matches} AND {kind.Condition} AND {CoversOrigin(kind.CoveringCell)}
+             AND NOT coalesce(ST_Distance(d.public_point, {Origin}, false) <= @radiusMeters, false)
+           ORDER BY d.id LIMIT {limit})
+        """;
+
+    /// <summary>
+    /// The offers or branches with a storefront in the radius, nearest first, at most <paramref name="limit"/>.
+    /// Ordered by distance alone: with a second key the planner can't read the point index nearest first, so
+    /// storefronts at exactly the last one's distance (offers of one branch share its point) are cut in the index's
+    /// order, the same each time while the documents don't change.
+    /// </summary>
+    private static string NearestPart(PlaceKind kind, string limit) => $"""
+        (SELECT nearest.id, nearest.doc_kind, nearest.storefront_meters, nearest.covers_origin
+           FROM (SELECT d.id, d.doc_kind, ST_Distance(d.public_point, {Origin}, false) AS storefront_meters,
+                   coalesce(ST_Covers(d.coverage::geometry, {OriginPoint}), false) AS covers_origin
+                 FROM search.search_documents d
+                 WHERE {kind.IncludesParameter} AND {Matches} AND {kind.Condition} AND d.public_point IS NOT NULL
+                 ORDER BY d.public_point <-> {Origin} LIMIT {limit}) AS nearest
+           WHERE nearest.storefront_meters <= @radiusMeters)
+        """;
 
     /// <summary>
     /// The SQL with <see cref="SimilarTitle"/> written out: a title resembling every typed keyword, one indexable
@@ -343,6 +513,7 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
             typedKeywords = plan.TypedKeywords.ToArray(),
             categoryIds = plan.Categories.Select(category => category.Id).ToArray(),
             categoryConfidences = plan.Categories.Select(category => category.Confidence).ToArray(),
+            maxCategoryConfidence = plan.Categories.Select(category => category.Confidence).DefaultIfEmpty(0).Max(),
             isBrowse = plan.IsBrowse,
             filterCategoryIds = plan.FilterCategoryIds.ToArray(),
             includesOffers = plan.IncludesOffers,
@@ -372,4 +543,10 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
 
         return parameters;
     }
+
+    /// <summary>
+    /// One kind's reads for a query of only a place: the filter switch that includes it, its condition and the
+    /// origin's cell among its service areas.
+    /// </summary>
+    private sealed record PlaceKind(string IncludesParameter, string Condition, string CoveringCell);
 }

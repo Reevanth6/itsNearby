@@ -23,6 +23,7 @@ public sealed class SearchOptionsTests
         Assert.Equal([1, 2, 5, 10, 20, 50], options.Expansion.ManualRadii);
         Assert.Equal((10, 3, 0.5, 10), (options.Expansion.MinCount, options.Expansion.MinExact,
             options.Expansion.MinRelevance, options.Expansion.ProbeFallbackKm));
+        Assert.Equal(10, options.Expansion.CellBoundMaxKm); // DEC-024
         Assert.Equal((20, 50, 200, 1000), (options.Paging.DefaultLimit, options.Paging.MaxLimit,
             options.Paging.GuestMaxResults, options.Paging.SignedInMaxResults));
         Assert.Equal((1000, 200, 0.05, 100), (options.RankCandidateLimit, options.ProbeTimeoutMs,
@@ -104,6 +105,10 @@ public sealed class SearchOptionsTests
         {
             options => options.Expansion.ProbeFallbackKm = 0,
             "Search:Expansion:ProbeFallbackKm must be greater than 0."
+        },
+        {
+            options => options.Expansion.CellBoundMaxKm = 0,
+            "Search:Expansion:CellBoundMaxKm must be greater than 0."
         },
         {
             options => options.CoverageSpecificity.BaseServiceAreaGeo = 1.5,

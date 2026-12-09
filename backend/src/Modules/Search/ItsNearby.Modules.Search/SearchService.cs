@@ -100,10 +100,7 @@ internal sealed class SearchService(
         try
         {
             var rings = await store.ProbeAsync(plan, expansion.Ladder, probeTimeout.Token);
-            // Either count reaching its minimum makes a ring enough (RingCount says when ExactCount is exact).
-            return rings.FirstOrDefault(ring => ring.FirstPartyCount >= expansion.MinCount
-                                                || ring.ExactCount >= expansion.MinExact)?.RadiusKm
-                   ?? expansion.Ladder[^1];
+            return rings.FirstOrDefault(expansion.IsEnough)?.RadiusKm ?? expansion.Ladder[^1];
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {

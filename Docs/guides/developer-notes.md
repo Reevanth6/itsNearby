@@ -126,7 +126,8 @@ A lower number means the API didn't apply the newest files; check that it found 
 - Beyond 03 (for ST-086 to write into 03 §3.13/§3.15): named CHECKs on the enum columns,
   `ck_sd_service_area_has_no_point` (LOC-05.1: a SERVICE_AREA_ONLY document never has a point), the normaliser
   function and the view.
-- `ix_sd_categories` is not partial: a category reindex also finds unsearchable documents. No index on `branch_id`
+- `ix_sd_categories_cells` (`ix_sd_categories` until migration 0025, DEC-024) is not partial: a category reindex
+  also finds unsearchable documents, reading the index's first column. No index on `branch_id`
   or `business_id` yet: ST-051 (a branch's update rewrites its offers' documents) and the stories that consume
   `ReviewPublished`, `ProviderVerified` and `BusinessManagementChanged` add them with their queries.
 
@@ -569,6 +570,8 @@ Remove a story's section once its items are done.
   SQL first, in a second ST-034 PR (the architect's scaling table: a nearest-first read for a place, a
   location-bounded keyword candidate); the OpenSearch shadow (ADR-05) only if tuned search still misses NFR-01 on 5
   lakh. The harness merged first, so the weekly baseline fails until the tuning lands (the gate stays as it is).
+  **Tuned (DEC-024, second ST-034 PR):** location cells and nearest-first place reads; one request at a time every
+  search statement takes 2-61 ms ("whitefield" 15 ms probe and 61 ms candidates, was 2.2 s), relevance unchanged.
   Still open: a short config-driven timeout on search statements (07 SR-7 spirit) and the API pool against
   `max_connections` (devops, with the production-like config). Since then a record keeps the share of iterations k6
   dropped, and the gate fails a run over 1 %: that run sent less than its rate.
@@ -845,24 +848,39 @@ Remove a story's section once its items are done.
   `starting` for more than a few minutes (ST-084); the admin taxonomy tools must not delete the platform-default
   freshness rows (ST-081).
 - A probe slower than `ProbeTimeoutMs` (200) stops and the search runs at `ProbeFallbackKm` (10 km, SR-7), with a
-  warning in the log. The probe has two forms (`SearchStore`). A query with something to match, or a category browse,
-  finds the relevant matches within the largest ring once (from the text, trigram or category index) and counts every
-  ring from that set: with a `LIMIT`ed scan per ring the planner started from the location index and tested the match on
-  every document in the ring (1.3 s for "plumber" on 40,000 documents, 240 ms for the largest category tree, so searches
-  fell back while p95 still passed). Only a query of only a place (`SearchPlan.IsPlaceBrowse`), where everything
-  matches, reads each ring from the location index until `MinCount` documents and counts the exact offers among them:
-  matching everything first took 0.7 s for "whitefield", and one read per ring instead of one per count halved a filter
-  matching nothing (about 90 ms). The match form's work grows with the matches within 50 km (a broad word, a big
-  category tree at production density): when search p95 passes 400 ms, that is the ADR-05 trigger for the OpenSearch
-  shadow. **Fired 2026-12-09** on the first 5-lakh baseline (ST-034 section below). The perf gate fails a `search`
-  run above 1 % fallbacks (`probeFallbackRateFail`; a `search` run without the count is refused), and `perf/run.sh`
-  counts them from the API log's "Search probe passed" (keep that text). EXPLAIN
-  any new probe or candidate SQL on the perf data, for a keyword query, a category browse and a query of only a place,
-  with and without a selective filter (a filter can keep the per-ring probe from reaching its `LIMIT`, so it walks the
-  whole ring). Follow-ups: count fallbacks as an OTel metric so production alerts on them (ST-084); the match form
-  computes `ST_Covers` twice per matched document (reach and radius, about 3 ms on the edge query), worth folding if it
-  shows on the perf dataset (ST-034); a query of only a place ranks every document within the radius (the candidate
-  query took about 200 ms for "jayanagar"; check on the perf dataset, ST-034).
+  warning in the log. Since DEC-024 (ST-034) the probe has three forms (`SearchStore`). A query with something to
+  match, or a category browse, counts each ring up to `Search:Expansion:CellBoundMaxKm` (10 km) on its own, through
+  the ring's location cells (`search.ring_cells`, migration 0025), and stops at the first ring that is enough; the
+  wider rings are counted together city-wide, from the relevant matches within the largest (as ST-032 counted every
+  ring). Don't give a ring count a `LIMIT`: with one the planner started from the location index and tested the match
+  on every document in the ring (1.3 s for "plumber" on 40,000 documents). A query of only a place
+  (`SearchPlan.IsPlaceBrowse`), where everything matches, reads the `MinCount` nearest storefronts and `MinExact`
+  nearest offers from the point index (KNN) and as many service areas covering the origin from its cell. The
+  candidates follow the same split. On 5 lakh documents every search statement takes 2-61 ms (DEC-024). The
+  wider-ring pass still grows with the matches across the city: when search p95 passes 400 ms, that is the ADR-05
+  trigger for the OpenSearch shadow. The perf gate fails a `search` run above 1 % fallbacks
+  (`probeFallbackRateFail`; a `search` run without the count is refused), and `perf/run.sh` counts them from the API
+  log's "Search probe passed" (keep that text). EXPLAIN any new probe or candidate SQL on the perf data, for a
+  keyword query, a category browse and a query of only a place, with and without a selective filter. Follow-up:
+  count fallbacks as an OTel metric so production alerts on them (ST-084).
+- **Location cells (migration 0025, DEC-024).** `search_documents.location_cells` is a generated column: writers
+  never set it, and an update that moves a point or coverage regenerates it. Cells are geohash5 (about 4.8 km
+  square): 'p' + the storefront's cell, 'co' or 'cb' (offer or branch) + each cell the service area touches. Only
+  migration 0025's functions spell the prefixes (`search.location_cells`, `search.covering_cell`,
+  `search.ring_cells`); `SearchStore` calls them. The text, trigram and category GIN indexes include the cells as a
+  second column, so one index scan finds a ring's matches. A ring's cells cover its circle's bounding box, so they
+  are a superset: the radius check (`ST_Distance`, planar `ST_Covers`) still decides. Changing the cell size or the
+  prefixes is a new migration that rewrites the table.
+- **Nearest-first reads (DEC-024).** The place reads order by `public_point <-> origin` alone and apply the radius
+  outside their `LIMIT`. Adding a second sort key (such as `id`) or an `ST_DWithin` beside them makes Postgres 16
+  read the whole radius and sort: the candidates went from 61 ms to 2.2 s on 5 lakh documents. So storefronts at
+  exactly the last one's distance (offers of one branch share its point) are cut in the index's order. A filter
+  that rejects nearly every document makes a nearest-first read walk the point index; a price filter has
+  `ix_sd_price` for the planner to take instead, the other filters have none (measure before adding one).
+- Service areas are checked with planar `ST_Covers` on the generalised polygon (DEC-024): about 1 µs a row against
+  31 µs for geography, differing by metres along the polygon's edges. The relevance shortcut (a text match skips
+  the similar-title and category scores when they can't beat it) assumes each part is at most its scale times 1:
+  word similarity is, and `maxCategoryConfidence` bounds the category part; keep it so if a part gains a factor.
 - Typo matching (07 SD-5) needs every typed keyword to resemble the title (one trigram condition per keyword,
   written out by `SearchStore.WithSimilarTitle`; the match scores the least word similarity × `SimilarScale`), as a
   text match needs every keyword. Resembling the whole query let "ac repair" match every "... repair" title (word
@@ -982,7 +1000,8 @@ Remove a story's section once its items are done.
   the search tables first: no test may rely on search documents another test wrote. The search tests share
   `SearchIndexingTestBase` and the in-memory `TestDocumentSource`.
 - The category reindex query (`category_ids && @categoryIds AND id > @afterId ORDER BY id LIMIT 200`) on 5 lakh
-  documents (ST-034, 2026-12-09): one category (1,389 documents) reads `ix_sd_categories` and sorts, 4–6 ms for
+  documents (ST-034, 2026-12-09, before migration 0025 added `location_cells` to that index as a second column): one
+  category (1,389 documents) reads `ix_sd_categories` and sorts, 4–6 ms for
   the first batch and 15 ms for a late one; a tree of 30 categories (41,670 documents, about 210 batches) walks the
   primary key and filters, 32–45 ms a batch. Those are custom plans, which Postgres makes at every run because
   Npgsql sends unprepared statements (no `Max Auto Prepare` in any connection string). A generic plan, which a

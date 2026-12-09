@@ -87,7 +87,7 @@ function readsData(node) {
  * A plan tree on one line: each node's type, relation, index and CTE, its children in parentheses.
  * Subtrees that read no data are left out: the search statements compute their parameters in
  * dozens of subplans over unnest() calls, which would bury the access path. 07 SR-3's combined
- * index use shows as a BitmapAnd over the text and location index scans.
+ * index use shows as a scan of a two-column GIN index over text and location cells (DEC-024).
  */
 export function planShape(node) {
   const parts = [node["Node Type"]];

@@ -36,12 +36,12 @@ const queries = [
   { kind: "location", q: "sarees near koramangala" },
   { kind: "sparse", q: "ac repair", origin: edgeOrigin },
   { kind: "sparse", q: "electrician", origin: edgeOrigin },
-  // A query of only a place matches everything in reach, so it takes the other probe
-  // (SearchStore.BrowseProbeSql); a category browse matches through the category index.
+  // A query of only a place matches everything in reach, so it takes the other probe, nearest first
+  // (SearchStore.PlaceProbeSql, DEC-024); a category browse matches through the category index.
   { kind: "place", q: "whitefield" },
   { kind: "place", q: "jayanagar" },
-  // Its worst case: a filter nothing matches (synthetic prices are 50-5,000), so the per-ring probe
-  // reads every ring to its edge.
+  // Its worst case: a filter nothing matches (synthetic prices are 50-5,000), so a nearest-first read
+  // finds nothing to stop at (ix_sd_price serves it, DEC-024).
   { kind: "place", q: "whitefield", extraParameters: "&minPrice=6000" },
   { kind: "browse", categoryId: "0193b000-0000-7000-8000-000000000021" }, // fans (a leaf)
   { kind: "browse", categoryId: "0193b000-0000-7000-8000-000000005082" }, // sports coaching group

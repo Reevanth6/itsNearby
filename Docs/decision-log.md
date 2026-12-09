@@ -2,6 +2,48 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-024 Search SQL for 5 lakh documents: location cells, ring-by-ring probe, nearest-first place reads   (2026-12-09)
+Status: APPROVED (architect, under DEC-023 item 1: the owner chose this approach)
+Question: how should the search SQL read 5 lakh documents within NFR-01 (search p95 ≤ 500 ms, the probe within its
+200 ms, 07 SR-7)? On dd818a3 a keyword candidate read its matches city-wide with distance only as a filter, the
+planner never ANDed the GiST location index with a text index (07 SR-3), and a query of only a place read every
+document near it.
+Options: A. location cells: each document lists the geohash5 cells of its storefront and service area, the text,
+trigram and category GIN indexes include them, and a ring reads only its cells' matches; a query of only a place
+reads nearest first (KNN) from the point index (recommended); B. a BitmapAnd forced on the GiST indexes (the planner
+can't be made to choose it, and a ring's location bitmap holds up to 86,000 documents in the dense synthetic city);
+C. the OpenSearch shadow now (ADR-05; DEC-023 keeps it for a tuned search that still misses).
+Decision: **A** (migration 0025, `SearchStore`):
+1. **Location cells.** `search_documents.location_cells`, generated from the document's kind, point and coverage:
+   'p' and its storefront's geohash5 cell; 'co' or 'cb' (offer or branch) and each cell its service area touches.
+   The GIN indexes on `tsv`, `trigram_text` and `category_ids` become two-column indexes with `location_cells`; the
+   unused geography coverage index is dropped; a partial price index serves a price filter on a place query.
+2. **Rings up to `Search:Expansion:CellBoundMaxKm` (10 km) read through their cells**, one ring at a time, the probe
+   stopping at the first ring that is enough; wider rings, whose cells reach most of the city, are counted together
+   city-wide as before. Candidates at such a radius read through its cells too. 07 SR-2 counts each ring with a
+   `LIMIT`; this counts each cell-bound ring once, then the wider rings in one pass (as ST-032 did for all of them).
+3. **A query of only a place** probes the `MinCount` nearest storefronts and `MinExact` nearest offers (KNN) and as
+   many service areas covering the origin (from its cell), and takes candidates nearest first, the radius applied
+   after each read; branches only fill what offers leave of the cut. The cut is unchanged (offers first, distance
+   with a covering area as 0 km, id), except that storefronts at exactly the last one's distance are cut in the
+   point index's order: Postgres 16 can't read the index nearest first with a second sort key.
+4. **Cheaper per row:** distance as `ST_Distance` (2 µs a row) instead of an `ST_DWithin` filter (16 µs), a service
+   area checked with planar `ST_Covers` (1 µs) instead of geography (31 µs), which differs by metres along the edges
+   of a generalised polygon; one word similarity per keyword, and a text match that skips the similar-title and
+   category scores when they can't beat it. No score changes.
+5. **07 SR-3 is met by the two-column GIN scans** (text and cells in one index scan), not by a BitmapAnd; the plan
+   gate SR-3 asks for is still to decide, now on these plans.
+Measured on 5 lakh documents, one request at a time (plans in the scratch log, the weekly baseline to confirm): every
+search statement 2-61 ms (was up to 2.2 s): "plumber" 17 ms probe and 18 ms candidates (was 190-330 ms), "whitefield"
+15 ms probe and 61 ms candidates (was 2.2 s), the largest category tree 17 and 50 ms. The relevance corpus is
+unchanged (89.4 %, nDCG@10 0.702, the same failing queries).
+Rationale / citations: NFR-01, 07 SR-2, SR-3, SR-7, SD-2, SD-3, SQ-2, DEC-023, ADR-05 (the shadow stays the next
+step if tuned search misses NFR-01), ADR-14 (cells are per city's documents; nothing reads across regions).
+Affects: ST-034 (second PR), 03 §3.13 (the column, functions and indexes; ST-086 note), 07 SR-2/SR-3 wording,
+ST-051 and ST-060 (writers need nothing new: the column is generated).
+Revisit when: search p95 passes 400 ms again (ADR-05), a city's cells hold so many documents that a ring's read
+grows past the probe budget (smaller cells, or OpenSearch), or Postgres can read GiST nearest first with a second key.
+
 ## DEC-023 Search fails NFR-01 on 5 lakh: tune its SQL in ST-034, merge the harness first, weekly baseline   (2026-12-09)
 Status: APPROVED (by owner)
 Question: the first 5-lakh baseline (dd818a3) fails search: p95 30.9 s, 28.7 % errors, 86.8 % probe fallbacks, 13.8
