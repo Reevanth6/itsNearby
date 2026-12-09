@@ -518,16 +518,21 @@ Remove a story's section once its items are done.
   the seed, warms up (every query once, nothing kept), runs the 217 queries, counts the API log's probe fallbacks and
   records the run, then removes the seed (`perf/relevance/README.md`). Run it before and after every change to
   ranking, query understanding, aliases or the search SQL, on clean commits, and commit its history file separately,
-  as for perf runs. It shares `perf/run.sh`'s lock, and each script removes the other's leftover documents (a killed
-  run's) before loading. Queries that find nothing land in `search.zero_result_searches`, as the perf mix's do.
+  as for perf runs. It shares `perf/run.sh`'s lock, and each script refuses to load next to the other's documents
+  (the relevance seed `00000000-0000-7000-9100-*`, the perf run's `...-9000-*`): a killed run of the other script
+  leaves them, so delete them by hand once no run is going. Queries that find nothing land in `search.zero_result_searches`, as the perf mix's do.
 - **A run with a probe fallback isn't recorded:** a probe slower than `Search:ProbeTimeoutMs` (200 ms) makes the
   search fall back to 10 km (07 SR-7), and a sparse-area query then misses what it should, so the pass rate would
-  depend on the machine. `run.sh` exits 1 and records nothing; run it again when the machine is quieter.
+  depend on the machine. `run.sh` exits 1 and records nothing; run it again when the machine is quieter. Watch the
+  first nightlies: a refusal looks like a regression in the job status. If refusals recur on GitHub's runners,
+  measure once more after a fallback before refusing; don't raise `Search:ProbeTimeoutMs` for perf only, which
+  would change what is measured.
 - **Every corpus version needs a committed reference:** the nightly job runs with `--require-reference` and fails
   when the history holds no clean, unfailed run of the current corpus version. Commit a clean run's record whenever
   `documents.json` or `corpus.jsonl` changes. The reference is the best such run, so a ranking change that trades a
-  fair judgment away fails for good: there is no way to accept a deliberate drop yet (start a new corpus version or
-  raise it with the owner).
+  fair judgment away fails for good: there is no way to accept a deliberate drop yet. Before the first deliberate
+  trade, add `--accept-drop "DEC-nnn: ..."` as perf's `--accept-regression` works (an APPROVED decision, verdict
+  `accepted`, the reference restarting at that run).
 - **The nightly workflow** (`.github/workflows/nightly.yml`) runs only once it is on `main`: GitHub schedules
   workflows from the default branch. Each job writes its run's TRENDS rows to the job summary. **Devops:** the two
   jobs take about 90 runner minutes a night (about 2,700 a month): free while the repository is public, but over the
@@ -536,7 +541,9 @@ Remove a story's section once its items are done.
   computed on runners: their records aren't committed, so no run has a baseline; it needs history kept between runs
   on a stable environment.
 - **The run lock covers one shell environment** (its temp folder): Git Bash and WSL on one Docker engine don't see
-  each other's lock, for relevance runs as for perf runs (the ST-034 harness review follow-up in the backlog).
+  each other's lock, for relevance runs as for perf runs (the ST-034 harness review follow-up in the backlog). The
+  scripts refuse rather than delete each other's documents, so a run from the other shell can't empty the read model
+  under a measured run; it can still restart the stack under it.
 - **The judgments are drafts** (`status: DRAFT`), made by the build with the distance rules in the README; launch item
   A6 needs 500 judged by a person. Edit `corpus.jsonl` by hand from now on; every edit is a new corpus version, so
   record a run on the new version before comparing.

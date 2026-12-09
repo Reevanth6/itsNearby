@@ -64,9 +64,9 @@ echo "Starting the stack with perf settings (perf/compose.perf.yml)..."
 is_stack_started=true
 wait_for_ready_api
 
-# A run killed outright (no EXIT trap) left its seed, or a perf run its synthetic documents (perf/run.sh); remove
-# them, and their dead rows, before loading.
-remove_search_documents "$relevance_seed_id_prefix" "$synthetic_document_id_prefix"
+# A run killed outright (no EXIT trap) left its seed; remove it, and its dead rows, before loading. seed.sql refuses
+# to load next to any other document, such as a perf run's synthetic ones (lib/stack.sh).
+remove_search_documents "$relevance_seed_id_prefix"
 echo "Loading the relevance seed (perf/relevance/documents.json)..."
 # seed.sql reads the documents from relevance_input, in the same psql session. The JSON goes in a dollar-quoted
 # literal, so it must not hold the quote's tag.

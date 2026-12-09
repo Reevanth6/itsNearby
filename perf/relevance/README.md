@@ -15,7 +15,7 @@ It needs bash, Docker and Node 24. It builds and starts the compose stack with t
 3. **Counts probe fallbacks** in the API log after the mark, as `perf/run.sh` does. A probe slower than `Search:ProbeTimeoutMs` makes a search fall back to 10 km (07 SR-7), where a sparse-area query can't find what it should, so the pass rate would measure the machine, not the ranking.
 4. **Records** the run (`evaluate.mjs record`), unless a search fell back: then it records nothing and exits 1; run it again on a quieter machine. It also exits 1 when the API log can't be read.
 
-It removes the seed on exit. Before loading, it removes a seed a killed run left, and a killed perf run's synthetic documents; it refuses to load next to any other search documents.
+It removes the seed on exit, and a seed a killed run left before loading. It refuses to load next to any other search documents, such as a perf run's synthetic ones (ids `00000000-0000-7000-9000-*`): they may belong to a perf run from another shell, which the run lock doesn't see, so delete them only when none is running. `perf/run.sh` likewise refuses to run next to the seed.
 
 Run it on every change to ranking, query understanding, synonyms and aliases, taxonomy terms or the search SQL (search-relevance skill, change workflow): once before the change and once after, both on clean commits, and commit the history file in a separate commit, as for perf runs. The nightly CI job runs it with `--require-reference` against the committed history, so every new corpus version needs a clean run's record committed with it.
 

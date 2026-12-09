@@ -54,7 +54,7 @@ function runSummary(argumentList) {
 }
 
 describe("perf/lib/trends-summary.sh", () => {
-  it("appends the table header and only the run's rows, under the title", async () => {
+  it("appends the table header, only the run's rows and where the reasons are, under the title", async () => {
     await writeFile(
       trendsFile,
       [...trendsHeader, otherRunRows[0], thisRunRow, ...otherRunRows.slice(1), ""].join("\n"),
@@ -63,12 +63,17 @@ describe("perf/lib/trends-summary.sh", () => {
     const result = runSummary(["Relevance corpus", toShellPath(trendsFile), "nightly run 123"]);
 
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(
-      await readFile(summaryFile, "utf8"),
-      ["earlier step", "### Relevance corpus", "", ...trendsHeader.slice(4), thisRunRow, ""].join(
-        "\n",
-      ),
-    );
+    const expectedLines = [
+      "earlier step",
+      "### Relevance corpus",
+      "",
+      ...trendsHeader.slice(4),
+      thisRunRow,
+      "",
+      "Reasons behind each verdict: the job's log and the uploaded records.",
+      "",
+    ];
+    assert.equal(await readFile(summaryFile, "utf8"), expectedLines.join("\n"));
   });
 
   it("says no run was recorded when the table holds none of its rows, or doesn't exist", async () => {

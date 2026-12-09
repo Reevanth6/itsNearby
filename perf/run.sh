@@ -241,10 +241,18 @@ start_stack_from "$repo_root"
 # A run killed during its plan pass left the plan logging on (ALTER SYSTEM outlives the container), which the
 # measured runs would pay for.
 set_plan_logging off
-# A run killed before its clean-up left its documents, or a relevance run its seed (perf/relevance/run.sh); remove
-# them, and their dead rows, before loading.
+# The relevance seed (perf/relevance/run.sh) would sit among the measured documents; it is never removed here, as a
+# relevance run from another shell may be using it (lib/stack.sh).
+relevance_seed_count="$(count_search_documents "$relevance_seed_id_prefix")"
+if [[ "$relevance_seed_count" != 0 ]]; then
+  echo "search.search_documents holds $relevance_seed_count relevance seed documents (perf/relevance/run.sh): a" \
+    "relevance run from another shell is using them, or a killed one left them. When none is running, delete ids" \
+    "$relevance_seed_id_prefix-* and run again." >&2
+  exit 2
+fi
+# A run killed before its clean-up left its documents; remove them, and their dead rows, before loading.
 are_documents_loaded=true
-remove_search_documents "$synthetic_document_id_prefix" "$relevance_seed_id_prefix"
+remove_search_documents "$synthetic_document_id_prefix"
 echo "Loading $document_count synthetic search documents (perf/data/search-documents.sql)..."
 psql_in_stack -v document_count="$document_count" < "$search_documents_sql"
 dataset="$(dataset_json)"

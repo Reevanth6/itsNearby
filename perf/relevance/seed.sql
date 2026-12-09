@@ -13,8 +13,8 @@
 -- quote), no end date. Coverage is a circle, where a real provider's is built from locality boundaries (07 SQ-8).
 BEGIN;
 
--- The relevance run measures only the seed: other documents (a killed perf run's synthetic ones, say) would change
--- every ranking.
+-- The relevance run measures only the seed: other documents (a perf run's synthetic ones, say) would change every
+-- ranking. They are never removed here: a perf run from another shell may be using them (perf/lib/stack.sh).
 DO $$
 DECLARE
   other_count bigint;
@@ -23,7 +23,8 @@ BEGIN
   WHERE id NOT BETWEEN '00000000-0000-7000-9100-000000000000' AND '00000000-0000-7000-9100-ffffffffffff';
   IF other_count > 0 THEN
     RAISE EXCEPTION 'search.search_documents holds % documents besides the relevance seed; remove them first '
-      '(a killed perf run''s synthetic documents: run perf/run.sh once, or delete ids 00000000-0000-7000-9000-*)',
+      '(a perf run''s synthetic documents, from a run in another shell or a killed one: when none is running, '
+      'delete ids 00000000-0000-7000-9000-*)',
       other_count;
   END IF;
 END $$;
