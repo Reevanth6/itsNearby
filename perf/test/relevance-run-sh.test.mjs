@@ -11,7 +11,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { stackShimEnvironment, writeStackShims } from "./stack-shims.mjs";
+import {
+  environmentWithoutPerfSettings,
+  stackShimEnvironment,
+  writeStackShims,
+} from "./stack-shims.mjs";
 import { toShellPath } from "./shell-paths.mjs";
 
 const runScript = toShellPath(fileURLToPath(new URL("../relevance/run.sh", import.meta.url)));
@@ -45,13 +49,8 @@ afterEach(async () => {
 
 /** The environment without the developer's PERF_* settings, with the shim first on PATH. */
 function runEnvironment() {
-  const environment = Object.fromEntries(
-    Object.entries(process.env).filter(
-      ([name]) => !name.startsWith("PERF_") && name.toUpperCase() !== "PATH",
-    ),
-  );
   return {
-    ...environment,
+    ...environmentWithoutPerfSettings(),
     PATH: `${shimDirectory}${path.delimiter}${process.env.PATH}`,
     PERF_RUN_LOCK: toShellPath(runLock),
     DOCKER_SEEN_FILE: toShellPath(dockerSeenFile),

@@ -11,7 +11,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { stackShimEnvironment, writeStackShims } from "./stack-shims.mjs";
+import {
+  environmentWithoutPerfSettings,
+  stackShimEnvironment,
+  writeStackShims,
+} from "./stack-shims.mjs";
 import { toShellPath } from "./shell-paths.mjs";
 
 const checkScript = toShellPath(fileURLToPath(new URL("../load-lock-check.sh", import.meta.url)));
@@ -33,16 +37,14 @@ afterEach(async () => {
   await rm(workDirectory, { recursive: true, force: true });
 });
 
-/** Runs the check without the developer's PERF_* settings, the stand-ins set by `shimSettings`. */
+/**
+ * Runs the check without the developer's PERF_* settings, with the stand-ins configured by
+ * `shimSettings`.
+ */
 function runCheck(shimSettings = {}) {
-  const environment = Object.fromEntries(
-    Object.entries(process.env).filter(
-      ([name]) => !name.startsWith("PERF_") && name.toUpperCase() !== "PATH",
-    ),
-  );
   return spawnSync("bash", [checkScript], {
     env: stackShimEnvironment(
-      { ...environment, PERF_RUN_LOCK: toShellPath(runLock) },
+      { ...environmentWithoutPerfSettings(), PERF_RUN_LOCK: toShellPath(runLock) },
       shimDirectory,
       dockerCallsFile,
       shimSettings,
@@ -87,8 +89,8 @@ describe("perf/load-lock-check.sh", () => {
 
     // The gate's psql ended at once, so wait_until stopped with its output; the EXIT trap then
     // opened the gate that never closed, removed both id prefixes and released the lock. Whether
-    // the statements met a closed pipe or a broken one (the SIGPIPE send_to_gate_session ignores)
-    // depends on timing, which this test can't force.
+    // the statements met a closed pipe or a broken one depends on timing; coprocess.test.mjs forces
+    // the broken one.
     assert.equal(result.status, 1, result.stderr);
     assert.match(
       result.stderr,

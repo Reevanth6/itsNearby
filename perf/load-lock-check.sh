@@ -13,6 +13,7 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # compose, psql_in_stack, the id prefixes, remove_search_documents and count_search_documents.
 source "$repo_root/perf/lib/stack.sh"
 source "$repo_root/perf/lib/run-lock.sh"
+source "$repo_root/perf/lib/coprocess.sh"
 
 lock_key="perf:search-documents-load"
 lock_refusal="another search-document load holds the lock"
@@ -90,8 +91,11 @@ documents_table="'search.search_documents'::regclass"
 # Per run: two checks whose run locks live in different places (Git Bash and WSL, which number processes
 # separately) mustn't see each other's gate.
 gate_application_name="load-lock-check gate $$-$RANDOM$RANDOM"
-# Shorter than wait_seconds, so a gate kept waiting ends first, and wait_until shows its lock timeout error.
-gate_lock_timeout_seconds=$((wait_seconds - 5))
+# wait_until's deadline starts when the gate session is launched, its lock timeout only once docker has started psql
+# and the session has run its SETs, so the margin covers that start: a gate kept waiting usually ends first, and
+# wait_until shows its lock timeout error (on a slow Docker start, the deadline can still come first).
+gate_lock_timeout_margin_seconds=5
+gate_lock_timeout_seconds=$((wait_seconds - gate_lock_timeout_margin_seconds))
 is_gate_closed_query="SELECT EXISTS (SELECT 1 FROM pg_locks lock JOIN pg_stat_activity activity USING (pid)
   WHERE lock.locktype = 'relation' AND lock.granted AND lock.mode = 'ShareLock' AND lock.database = $this_database
     AND lock.relation = $documents_table AND activity.application_name = '$gate_application_name')"
@@ -125,13 +129,10 @@ open_gate() {
   exec {input}>&-
   wait "$gate_session_process" || true
 }
-# Writes the statements $@ to the gate session. A session that already ended would end this script with SIGPIPE,
-# skipping its clean-up, so SIGPIPE is ignored meanwhile and the write may fail (wait_until then shows the session's
-# output). It can't run in a subshell instead: bash closes a coprocess's pipe there.
+# Writes the statements $@ to the gate session. When the session already ended the write fails, and wait_until then
+# shows the session's output (perf/lib/coprocess.sh).
 send_to_gate_session() {
-  trap '' PIPE
-  printf '%s\n' "$@" >&"$gate_session_input" 2>/dev/null || true
-  trap - PIPE
+  write_to_coprocess "$gate_session_input" "$@" || true
 }
 
 # Starts the load $1 (load_synthetic_documents or load_relevance_seed) behind the closed gate, waits until it holds

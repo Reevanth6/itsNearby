@@ -1,12 +1,12 @@
 // Stand-ins for docker and curl that take perf/run.sh, perf/relevance/run.sh and
 // perf/load-lock-check.sh past the stack start without Docker (ST-034, CS-48). docker adds each
 // call's arguments as a line to $DOCKER_CALLS_FILE, answers the count of the relevance seed's
-// documents with $DOCKER_RELEVANCE_SEED_COUNT and the count of all documents with
-// $DOCKER_DOCUMENT_COUNT (both 0 by default), and ends a psql call that reads its statements from
-// standard input (a load, the plan logging switch, a gate session) with $DOCKER_STDIN_PSQL_EXIT (0
-// by default) once its input ends, or, with DOCKER_STDIN_PSQL_FAILS_TO_CONNECT=true, at once with
-// psql's exit 2 and a connection error; every other call succeeds silently. curl answers the API's
-// ready check.
+// documents with $DOCKER_RELEVANCE_SEED_COUNT and a call ending in the count of all documents
+// (only that query ends there) with $DOCKER_DOCUMENT_COUNT (both 0 by default), and ends a psql
+// call that reads its statements from standard input (a load, the plan logging switch, a gate
+// session) with $DOCKER_STDIN_PSQL_EXIT (0 by default) once its input ends, or, with
+// DOCKER_STDIN_PSQL_FAILS_TO_CONNECT=true, at once with psql's exit 2 and a connection error; every
+// other call succeeds silently. curl answers the API's ready check.
 import { chmod, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { toShellPath } from "./shell-paths.mjs";
@@ -44,6 +44,18 @@ export async function writeStackShims(directory) {
     await writeFile(path.join(directory, name), script);
     await chmod(path.join(directory, name), 0o755);
   }
+}
+
+/**
+ * This process's environment without the developer's PERF_* settings, which could change or stop a
+ * perf script, and without PATH whatever its case (Windows passes `Path`), for the caller to set.
+ */
+export function environmentWithoutPerfSettings() {
+  return Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([name]) => !name.startsWith("PERF_") && name.toUpperCase() !== "PATH",
+    ),
+  );
 }
 
 /**

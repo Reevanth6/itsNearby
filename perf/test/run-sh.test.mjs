@@ -12,7 +12,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { stackShimEnvironment, writeStackShims } from "./stack-shims.mjs";
+import {
+  environmentWithoutPerfSettings,
+  stackShimEnvironment,
+  writeStackShims,
+} from "./stack-shims.mjs";
 import { toShellPath } from "./shell-paths.mjs";
 
 const runScript = toShellPath(fileURLToPath(new URL("../run.sh", import.meta.url)));
@@ -60,13 +64,8 @@ afterEach(async () => {
  * PATH replaced whatever its case (Windows passes `Path`), so the shim comes first on every system.
  */
 function runEnvironment() {
-  const environment = Object.fromEntries(
-    Object.entries(process.env).filter(
-      ([name]) => !name.startsWith("PERF_") && name.toUpperCase() !== "PATH",
-    ),
-  );
   return {
-    ...environment,
+    ...environmentWithoutPerfSettings(),
     PATH: `${shimDirectory}${path.delimiter}${process.env.PATH}`,
     PERF_RUN_LOCK: toShellPath(runLock),
     LOCK_SEEN_FILE: toShellPath(lockSeenFile),

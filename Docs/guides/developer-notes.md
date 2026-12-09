@@ -523,14 +523,14 @@ Remove a story's section once its items are done.
   shared advisory lock, so two loads from different shells can't both pass (`perf/load-lock-check.sh` races both
   against Postgres in CI, under the run lock; locally it needs the stack up and `search.search_documents` empty, or
   it exits 2; about 30 s): a killed run of the other script leaves them, so delete them by hand once no run is
-  going. A refused `seed.sql` exits `run.sh` with 3.
+  going. A refused `seed.sql` exits `run.sh` with 3. Queries that find nothing land in
+  `search.zero_result_searches`, as the perf mix's do.
 - **Bash coprocesses in the perf scripts:** bash closes a coprocess's pipe in every subshell, so `(printf ... >&fd)`
   fails there with "Bad file descriptor" (hidden by `2>/dev/null`, as `load-lock-check.sh`'s gate COMMIT was until
   2026-12-09). Write to a coprocess from the main shell; a write to one that already ended raises SIGPIPE, which
   ends the script without its EXIT trap (a run lock left held), so ignore SIGPIPE around the write
-  (`send_to_gate_session`). Define every function the EXIT trap calls before the first command that can exit:
-  `load-lock-check.sh` exited 127 instead of 2 under a held run lock until then (ST-034).
-  Queries that find nothing land in `search.zero_result_searches`, as the perf mix's do.
+  (`write_to_coprocess` in `perf/lib/coprocess.sh`). Define every function the EXIT trap calls before the first
+  command that can exit: `load-lock-check.sh` exited 127 instead of 2 under a held run lock until then (ST-034).
 - **A run with a probe fallback isn't recorded:** a probe slower than `Search:ProbeTimeoutMs` (200 ms) makes the
   search fall back to 10 km (07 SR-7), and a sparse-area query then misses what it should, so the pass rate would
   depend on the machine. `run.sh` exits 1 and records nothing; run it again when the machine is quieter. Watch the

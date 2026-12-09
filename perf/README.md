@@ -104,7 +104,8 @@ perf/
 │                       log-readers.sh (the API and Postgres log readers, tested in bash), run-lock.sh
 │                       (the run lock) and stack.sh (the compose stack, document removal and the API
 │                       log marker); trends-summary.sh writes a run's TRENDS rows to the nightly job
-│                       summary (tested in bash)
+│                       summary (tested in bash); coprocess.sh writes to a coprocess for
+│                       load-lock-check.sh (tested in bash)
 ├─ relevance/           the NFR-05 relevance corpus, its fixed seed and its history (relevance/README.md)
 ├─ test/                node:test specs (`npm run test:coverage` in perf/)
 └─ history/             committed run records and TRENDS.md
