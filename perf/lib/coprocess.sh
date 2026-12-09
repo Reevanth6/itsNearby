@@ -6,7 +6,7 @@
 # Writes the lines $2... to the file descriptor $1, a coprocess's input, with SIGPIPE ignored meanwhile, then resets
 # SIGPIPE to its default. Returns 1, silently, when the write fails because the coprocess ended (a broken pipe, or
 # one bash already closed on reaping it). For short writes, well under 4 KB (the gate's statements are under 200
-# bytes; a Linux pipe holds one page once its user passes pipe-user-pages-soft): a coprocess that stops reading would
+# bytes, and a pipe can shrink to a page or two under per-user limits): a coprocess that stops reading would
 # block a longer one for good. Write only until the caller closes the input: the next coprocess, or any later open,
 # can get the same number and would receive the write.
 write_to_coprocess() {
