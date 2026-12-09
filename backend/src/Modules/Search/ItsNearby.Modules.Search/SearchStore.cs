@@ -165,10 +165,10 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
     /// <summary>
     /// Not expired (checked again at query time for index lag, SRCH-X1), of a kind searched for, and passing the
     /// filters (01 §3.5). When the filters leave no kind, the first condition folds to false and nothing is read:
-    /// Postgres doesn't see that the two <c>&lt;&gt;</c> conditions leave none. Don't write those with <c>=</c>: that is
-    /// the predicate of a kind's point index, and the planner then ANDs the whole of it into reads by words or cells
-    /// (the probe of a search of providers only went from 12 to 140 ms, DEC-024). <see cref="OfSearchedKind"/> is for
-    /// reads by place.
+    /// Postgres doesn't see that the two <c>&lt;&gt;</c> conditions leave none. Don't write those with <c>=</c>: that
+    /// is the predicate of a kind's point index, and the planner then ANDs the whole of it into reads by words or
+    /// cells (the probe of a search of providers only went from 12 to 140 ms, DEC-024). <see cref="OfSearchedKind"/>
+    /// is for reads by place.
     /// </summary>
     private const string PassesFilters = $"""
         (@includesOffers OR @includesBranches) AND (d.valid_until IS NULL OR d.valid_until > @now)
@@ -510,8 +510,8 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
 
     /// <summary>
     /// The offers or branches whose service area covers the origin and whose storefront, if any, is out of the
-    /// radius: all at 0 km for the cut, so by id, at most <paramref name="limit"/>. The covering cell is the kind's own,
-    /// so the kind's condition isn't repeated (<see cref="PassesFilters"/> says why it shouldn't be).
+    /// radius: all at 0 km for the cut, so by id, at most <paramref name="limit"/>. The covering cell is the kind's
+    /// own, so the kind's condition isn't repeated (<see cref="PassesFilters"/> says why it shouldn't be).
     /// </summary>
     private static string CoveringPart(PlaceKind kind, string limit) => $"""
         (SELECT d.id, d.doc_kind, NULL::float8 AS storefront_meters, true AS covers_origin

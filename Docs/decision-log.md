@@ -67,14 +67,19 @@ Decision: **A** (migrations 0025 and 0026, `SearchStore`):
    | `resultKinds=EXACT_OFFER` | not measured | 2-3 ms | 42-72 ms |
    | no filter | 12 ms | 11-15 ms | 39-56 ms |
 
-   **Against 07 §2** (60 ms to probe, 150 ms to rank) one is over: the candidates of `resultKinds=PROVIDER`, most of
-   it checking the 12,900 providers' service areas that touch Whitefield's cell in the synthetic city. Accepted until
-   the baseline under load; `inStockOnly` is close to the limit.
+   **Against 07 §2** (60 ms to probe, 150 ms to rank) two are over, both in the candidates: `resultKinds=PROVIDER`
+   (199-224 ms) and, in a city of many branches and few offers (below), a query with no filter (158-186 ms). Most of
+   both is checking the 12,900 providers' service areas that touch Whitefield's cell in the synthetic city. Accepted
+   until the baseline under load; `inStockOnly` is close to the limit.
 
    **The perf data hides two shapes**, so they were measured apart. Beside 400 shops of 1,000 offers each (ENT-01's
    ceiling; a shop's offers share its point) `resultKinds=PROVIDER` took 442 ms to probe and 1.9 s of candidates at
    232b350, now under 10 ms together. With 2,000 offers among 3.6 lakh branches, as a city may launch,
    `resultKinds=EXACT_OFFER` took 87 and 163 ms, now 12 and 4 ms, and no filter 317 ms of candidates, now 158-186 ms.
+   One case stays: where the 20 nearest shops hold 1,000 offers each and none is verified, the look passes nothing
+   for `verifiedOnly`, and reading the 1.2 lakh verified documents within 50 km takes 2.0 s. The probe is cancelled at
+   200 ms and the search runs at 10 km (0.4 s in all). Accepted: it needs that many such shops side by side; raise
+   `NearestLookLimit` if real shops do it.
 
    **In stock has no index, on purpose.** a243499 had one with `stock_status` in its predicate, which Postgres counts
    as an indexed column: changing the stock of 20,000 offers then made no HOT update (3.5 s, 53 MB of WAL), where

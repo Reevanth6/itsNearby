@@ -881,10 +881,11 @@ Remove a story's section once its items are done.
   wider rings are counted together city-wide, from the relevant matches within the largest (as ST-032 counted every
   ring). Don't give a ring count a `LIMIT`: with one the planner started from the location index and tested the match
   on every document in the ring (1.3 s for "plumber" on 40,000 documents). A query of only a place
-  (`SearchPlan.IsPlaceBrowse`), where everything matches, reads the `MinCount` nearest storefronts and `MinExact`
-  nearest offers from the point index (KNN) and as many service areas covering the origin from its cell. The
-  candidates follow the same split. On 5 lakh documents every search statement takes 2-61 ms (DEC-024). The
-  wider-ring pass still grows with the matches across the city: when search p95 passes 400 ms, that is the ADR-05
+  (`SearchPlan.IsPlaceBrowse`), where everything matches, looks through a capped number of the nearest documents with
+  a storefront (KNN on the point index) until `MinCount` pass the filters, and reads as many service areas covering
+  the origin from its cells; only when that isn't enough does it read everything the filters pass in the largest
+  ring, unordered. The candidates follow the same split. On 5 lakh documents every statement without a filter takes
+  2-61 ms; DEC-024 item 6 has the filters. The wider-ring pass still grows with the matches across the city: when search p95 passes 400 ms, that is the ADR-05
   trigger for the OpenSearch shadow. The perf gate fails a `search` run above 1 % fallbacks
   (`probeFallbackRateFail`; a `search` run without the count is refused), and `perf/run.sh` counts them from the API
   log's "Search probe passed" (keep that text). EXPLAIN any new probe or candidate SQL on the perf data, for a

@@ -14,7 +14,7 @@ public sealed class SearchPlaceProbeTests(PostgresFixture database) : SearchApiT
 {
     private static readonly int[] Ladder = SearchExpansion.DefaultRadiiKm;
 
-    /// <summary>Filters from ones that pass everything to ones that pass almost nothing, each with what it passes.</summary>
+    /// <summary>Filters that pass everything, few documents or none, each with what it passes.</summary>
     private static readonly (SearchFilters Filters, Func<string, SearchDocumentFacts, bool> Passes)[] FilterCases =
     [
         (new SearchFilters(), (_, _) => true),

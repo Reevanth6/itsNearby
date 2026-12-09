@@ -177,6 +177,36 @@ public sealed class SearchLocationCellTests(PostgresFixture database) : SearchAp
             IdsOf(response).Order());
     }
 
+    [Theory]
+    [InlineData("", "offer,branch")]
+    [InlineData("&resultKinds=EXACT_OFFER", "offer")]
+    [InlineData("&resultKinds=PROVIDER", "branch")]
+    public async Task A_place_query_finds_each_covering_service_area_once_under_its_own_kind(string filters,
+        string expectedNames)
+    {
+        // Only the cell's prefix tells the covering offers from the covering branches (migration 0025): an offer read
+        // among the branches, or the other way round, would come twice or under a filter that leaves it out (01 §3.5).
+        var whitefield = await WhitefieldCentreAsync();
+        var documents = new Dictionary<string, SearchDocumentFacts>
+        {
+            ["offer"] = ServiceAreaOf(OfferAt(0, "Fan fitting")),
+            ["branch"] = ServiceAreaOf(BranchAt(0, "Fan Repairs Whitefield", Fans))
+        };
+        await SeedAsync([documents["offer"]], [documents["branch"]]);
+        await using var api = Api();
+
+        var response = await SearchAsync(api.CreateClient(), NearPlace(whitefield, "whitefield", filters));
+
+        Assert.Equal(expectedNames.Split(',').Select(name => documents[name].Id).Order(), IdsOf(response).Order());
+
+        SearchDocumentFacts ServiceAreaOf(SearchDocumentFacts facts) => facts with
+        {
+            LocationType = "SERVICE_AREA_ONLY",
+            PublicPoint = null,
+            CoverageGeoJson = SquareAround(whitefield, 4)
+        };
+    }
+
     [Fact]
     public async Task A_place_query_finds_the_storefronts_at_its_radius_in_every_direction()
     {
