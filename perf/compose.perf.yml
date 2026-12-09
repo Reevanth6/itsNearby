@@ -22,7 +22,8 @@ services:
   # nothing (its log_min_duration defaults to -1) until run.sh's plan pass switches it on with ALTER
   # SYSTEM after the measured run, so measured runs pay nothing for it. Its settings stay off this
   # command line: a -c option outranks ALTER SYSTEM, so the plan pass could never switch it on.
-  # Each pass adds a few MB of plans to the Postgres log, so it rotates instead of growing run after run.
+  # Each pass adds a few MB of plans to the Postgres log, so it rotates instead of growing run
+  # after run.
   postgres:
     command: ["postgres", "-c", "session_preload_libraries=auto_explain"]
     logging:

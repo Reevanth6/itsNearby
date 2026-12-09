@@ -12,9 +12,23 @@ const sqlPreviewLength = 120;
 
 const statementIdLength = 12;
 
+/** Whether a parsed entry holds what summarisePlans reads: the statement's text and plan tree. */
+function isReadablePlan(plan) {
+  return typeof plan?.["Query Text"] === "string" && plan.Plan instanceof Object;
+}
+
+function parsedOrNull(json) {
+  try {
+    return JSON.parse(json);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The auto_explain entries in a Postgres log. An entry another process's log message split (large
- * messages are written in more than one piece) can't be read as JSON: it is counted, not returned.
+ * messages are written in more than one piece) can't be read as JSON, and one without its text or
+ * plan tree can't be summarised: both are counted, not returned.
  * @returns {{ entries: { durationMs: number, plan: object }[], unreadableCount: number }}
  */
 export function parsePlanLog(logText) {
@@ -23,11 +37,9 @@ export function parsePlanLog(logText) {
   let current = null;
   const finishEntry = () => {
     if (current === null) return;
-    try {
-      entries.push({ durationMs: current.durationMs, plan: JSON.parse(current.lines.join("\n")) });
-    } catch {
-      unreadableCount += 1;
-    }
+    const plan = parsedOrNull(current.lines.join("\n"));
+    if (isReadablePlan(plan)) entries.push({ durationMs: current.durationMs, plan });
+    else unreadableCount += 1;
     current = null;
   };
   for (const line of logText.split(/\r?\n/)) {
@@ -115,7 +127,7 @@ export function summarisePlans({ entries, unreadableCount }) {
     const id = statementIdOf(sql);
     if (!statements.has(id))
       statements.set(id, {
-        statement: id,
+        statementId: id,
         sql: sql.slice(0, sqlPreviewLength),
         ...newStatistics(),
         shapes: new Map(),
@@ -134,7 +146,7 @@ export function summarisePlans({ entries, unreadableCount }) {
       .map(({ shapes, ...statement }) => ({
         ...statement,
         shapes: [...shapes.entries()]
-          .map(([plan, statistics]) => ({ plan, ...statistics }))
+          .map(([shape, statistics]) => ({ shape, ...statistics }))
           .sort((first, second) => second.calls - first.calls),
       })),
   };

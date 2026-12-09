@@ -80,6 +80,24 @@ describe("parsePlanLog", () => {
     );
   });
 
+  it("counts an entry without its statement's text or plan tree, so the record still gets made", () => {
+    const entryOf = (fields) =>
+      [`${prefix} LOG:  duration: 2 ms  plan:`, `\t${JSON.stringify(fields)}`].join("\n");
+    const { entries, unreadableCount } = parsePlanLog(
+      [
+        entryOf({ Plan: indexScan }),
+        entryOf({ "Query Text": "SELECT 1" }),
+        entryOf({ "Query Text": "SELECT 1", Plan: null }),
+        logEntry(1, "SELECT 2", indexScan),
+      ].join("\n"),
+    );
+    assert.equal(unreadableCount, 3);
+    assert.deepEqual(
+      entries.map((entry) => entry.plan["Query Text"]),
+      ["SELECT 2"],
+    );
+  });
+
   it("reads an empty log as no plans", () =>
     assert.deepEqual(parsePlanLog(""), { entries: [], unreadableCount: 0 }));
 });
@@ -155,14 +173,14 @@ describe("summarisePlans", () => {
     );
     assert.deepEqual(summary.statements[1].shapes, [
       {
-        plan: "Index Scan on categories using categories_pkey",
+        shape: "Index Scan on categories using categories_pkey",
         calls: 2,
         maxMs: 3.5,
         maxSharedBlocks: 5,
       },
-      { plan: "Seq Scan on categories", calls: 1, maxMs: 9, maxSharedBlocks: 0 },
+      { shape: "Seq Scan on categories", calls: 1, maxMs: 9, maxSharedBlocks: 0 },
     ]);
-    assert.equal(summary.statements[1].statement, statementIdOf("SELECT name FROM categories"));
+    assert.equal(summary.statements[1].statementId, statementIdOf("SELECT name FROM categories"));
   });
 
   it("keeps only the start of a long statement's text", () => {

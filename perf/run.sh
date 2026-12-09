@@ -184,6 +184,7 @@ set_plan_logging() {
     fi
   done
   psql_in_stack <<<"${statements}SELECT pg_reload_conf();" >/dev/null || return
+  # pg_reload_conf() only signals the postmaster, which passes the reload on to the backends afterwards.
   sleep 1
 }
 
@@ -193,12 +194,13 @@ mark_postgres_log() {
 }
 
 # Prints the Postgres log lines between the marker lines $2 and $3, read from the time $1 (Unix seconds) on; fails
-# when the log can't be read or no longer holds both markers.
+# when the log can't be read or no longer holds both markers. awk reads to the end: leaving early would stop
+# `docker compose logs` with a broken pipe, which pipefail reports as a failure.
 postgres_log_between() {
   "${compose[@]}" logs --no-color --no-log-prefix --since "$1" postgres |
     awk -v start_marker="$2" -v end_marker="$3" '
-      index($0, end_marker) { is_ended = 1; exit }
-      is_started { print }
+      index($0, end_marker) { is_ended = 1 }
+      is_started && !is_ended { print }
       index($0, start_marker) { is_started = 1 }
       END { if (!is_started || !is_ended) exit 3 }'
 }
@@ -401,6 +403,7 @@ capture_scenario_plans() {
   log_since_seconds="$(($(date +%s) - 60))"
   marker="perf-plans $scenario $(date +%s%N)-$RANDOM"
   mark_postgres_log "$marker start" || return 1
+  # The k6 profile is perf/k6/lib/profiles.js's plansProfile.
   run_k6 "$scenario" plans --summary-mode=disabled --no-thresholds || return 1
   rm -f "$repo_root/perf/out/$scenario.json"
   mark_postgres_log "$marker end" || return 1

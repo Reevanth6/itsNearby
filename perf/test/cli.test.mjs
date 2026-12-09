@@ -225,7 +225,7 @@ describe("main", () => {
     const record = await readRecord("2026-12-10T020000Z_abc1234.json");
     assert.equal(record.plans.unreadablePlans, 0);
     assert.deepEqual(
-      record.plans.statements.map(({ sql, calls, shapes }) => [sql, calls, shapes[0].plan]),
+      record.plans.statements.map(({ sql, calls, shapes }) => [sql, calls, shapes[0].shape]),
       [["SELECT id FROM taxonomy.localities", 1, "Seq Scan"]],
     );
   });

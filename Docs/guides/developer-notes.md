@@ -699,7 +699,11 @@ Remove a story's section once its items are done.
   the lock `$TMPDIR/itsnearby-perf-run.lock` (Git Bash: `/tmp`, the Windows user temp folder; it holds the run's
   process id): remove it once no run is going. It covers one shell environment: Git Bash and WSL on one Docker
   engine don't see each other's lock, so start perf runs from one of them (a lock on the engine itself, such as a
-  named container, is a possible follow-up). `perf/test/run-sh.test.mjs` spawns `bash perf/run.sh`, so
+  named container, is a possible follow-up); a run from the other one could also be measured while the plan pass
+  has `auto_explain` logging on. Perf runs leave their zero-result searches (the mix's `zero` kind) in
+  `search.zero_result_searches`, so the local admin zero-result report shows them. Switching between the plain dev
+  stack and the perf stack recreates Postgres (its command and log options differ): the data stays in the volume,
+  but the first queries after a switch run on a cold cache. `perf/test/run-sh.test.mjs` spawns `bash perf/run.sh`, so
   on Windows run the perf tests from Git Bash (a PowerShell `bash` can be WSL's). If the change still fails only as the
   control does, the owner accepts it in the decision log (with a line `` Accepts perf slowdown: `search` ``) and the
   next run carries `--accept-regression "DEC-nnn: ..."`. Even the controls are noisy on small numbers: with the

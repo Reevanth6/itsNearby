@@ -2,10 +2,12 @@
 // perf/data/search-documents.sql loads across Bengaluru (40 000 for smoke, 5 lakh for baseline). Keyword queries
 // and category browses take one probe, a query of only a place the other, so the mix has both. Shared by search.js
 // (guests) and search-signed-in.js. Keep it stable: the gate compares runs of one scenario, so a changed mix needs
-// new scenario names, or rides with a new dataset version as the zero kind did (ST-034, version 2).
+// new scenario names, or rides with a new dataset version as the zero kind did
+// (ST-034, version 2).
 import http from "k6/http";
 import exec from "k6/execution";
 import { check } from "k6";
+import { planPassIterations, plansProfile } from "./profiles.js";
 import { bearer } from "./session.js";
 
 // Where the searcher stands: the synthetic documents cover the core city, so the edge origin has
@@ -56,10 +58,17 @@ function pick(items) {
   return items[Math.floor(Math.random() * items.length)];
 }
 
-// The plan pass (PERF_PROFILE=plans) takes the queries in order from origins in turn, so every kind's
-// plans are kept each run; measured runs pick at random.
+// The plan pass takes the queries in order from origins in turn, so every kind's plans are
+// kept each run; measured runs pick at random.
+const isPlanPass = __ENV.PERF_PROFILE === plansProfile;
+if (isPlanPass && queries.length > planPassIterations)
+  throw new Error(
+    `The plan pass sends ${planPassIterations} searches, fewer than the mix's ${queries.length}: ` +
+      "raise planPassIterations in profiles.js",
+  );
+
 function nextSearch() {
-  if (__ENV.PERF_PROFILE !== "plans") {
+  if (!isPlanPass) {
     const query = pick(queries);
     return { query, origin: query.origin || pick(cityOrigins) };
   }
