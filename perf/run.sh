@@ -104,13 +104,8 @@ start_stack_from() {
 
 # ST-032: no module writes branch or offer documents yet, so the search scenario would measure an empty read
 # model. Every run loads the synthetic documents (perf/data/search-documents.sql) before counting the dataset, so
-# all scenarios of a run see the same data, and removes them on exit to leave the local database as it was. The
-# VACUUM after the delete frees their pages: repeated loads otherwise grow the indexes run after run (ST-033 drift).
-synthetic_document_ids="id BETWEEN '00000000-0000-7000-9000-000000000000' AND '00000000-0000-7000-9000-ffffffffffff'"
-remove_synthetic_documents() {
-  psql_in_stack -c "DELETE FROM search.search_documents WHERE $synthetic_document_ids" >/dev/null || true
-  psql_in_stack -c "VACUUM search.search_documents" >/dev/null || true
-}
+# all scenarios of a run see the same data, and removes them on exit (lib/stack.sh's remove_search_documents) to
+# leave the local database as it was.
 
 # Answers made fast by doing less keep p95 within the target while measuring less work, so record.mjs gets their
 # count in the measured run and the gate fails it above its gate.json limit. They are counted in the API log after a
@@ -122,15 +117,9 @@ remove_synthetic_documents() {
 # - ST-033: best-effort work that failed or was cut off by its timeout: recents left out of suggestions
 #   (SearchSuggestions), a search not kept in the history (SearchHistoryRecorder) or not counted as a zero-result
 #   search (ZeroResultLog); skippedWorkRateFail.
-# perf/lib/log-readers.sh reads the log (count_api_log_lines_after), in one awk pass that takes both counts.
+# lib/stack.sh writes the marker (mark_api_log); perf/lib/log-readers.sh reads the log (count_api_log_lines_after),
+# in one awk pass that takes both counts.
 source "$repo_root/perf/lib/log-readers.sh"
-
-# Writes the line $1 into the API container's log (its main process's standard output). Needs sh in the API image
-# (aspnet:10.0 has it; a chiseled image would not), and exec must run as the main process's user to open its
-# output (both run as USER $APP_UID, backend/Dockerfile).
-mark_api_log() {
-  "${compose[@]}" exec -T api sh -c 'printf "%s\n" "$1" > /proc/1/fd/1' mark "$1"
-}
 
 # Plan pass (07 SR-3): after a phase's measured runs, auto_explain (loaded into every session by compose.perf.yml,
 # logging nothing until now) logs every statement's plan as JSON, with actual rows and buffers but without per-node
@@ -210,7 +199,7 @@ are_documents_loaded=false
 clean_up() {
   # Plan logging left on would log every statement of every later session.
   if [[ "$is_plan_pass_running" == true ]]; then end_plan_pass || true; fi
-  if [[ "$are_documents_loaded" == true ]]; then remove_synthetic_documents; fi
+  if [[ "$are_documents_loaded" == true ]]; then remove_search_documents "$synthetic_document_id_prefix"; fi
   if [[ -n "$control_worktree" ]]; then
     # Leave the stack running this checkout's code, as a run without --control does.
     if [[ "$stack_source" == "$control_worktree" ]]; then start_stack_from "$repo_root" || true; fi
@@ -252,9 +241,10 @@ start_stack_from "$repo_root"
 # A run killed during its plan pass left the plan logging on (ALTER SYSTEM outlives the container), which the
 # measured runs would pay for.
 set_plan_logging off
-# A run killed before its clean-up left its documents; remove them, and their dead rows, before loading.
+# A run killed before its clean-up left its documents, or a relevance run its seed (perf/relevance/run.sh); remove
+# them, and their dead rows, before loading.
 are_documents_loaded=true
-remove_synthetic_documents
+remove_search_documents "$synthetic_document_id_prefix" "$relevance_seed_id_prefix"
 echo "Loading $document_count synthetic search documents (perf/data/search-documents.sql)..."
 psql_in_stack -v document_count="$document_count" < "$search_documents_sql"
 dataset="$(dataset_json)"

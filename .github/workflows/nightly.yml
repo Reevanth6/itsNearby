@@ -1,10 +1,13 @@
-# Nightly checks (ST-034, DEC-022). GitHub runs scheduled workflows from the default branch only.
+# Nightly checks (ST-034, DEC-022). GitHub runs scheduled workflows from the default branch only. Each job writes
+# its run's TRENDS.md rows to the job summary and uploads its records as artifacts; nothing is committed.
 # - relevance: the NFR-05 corpus over its fixed seed (perf/relevance), failing on a drop of more than 2 points from
-#   the latest committed run of the same corpus version. Ranking is deterministic, so a runner's pass rate matches a
-#   local run of the same commit.
+#   the best committed run of the same corpus version, or when none is committed (--require-reference). Ranking is
+#   deterministic once no search falls back after a slow probe (07 SR-7), and run.sh records no run that has one,
+#   so a runner's pass rate matches a local run of the same commit.
 # - perf-baseline: the search and suggestion scenarios on the baseline profile over 5 lakh documents, gated on the
-#   absolute NFR targets and error rates only: runners are noisy and not comparable with local runs
-#   (PERF_ENVIRONMENT=ci-github), so no history comparison. Records are uploaded as artifacts, not committed.
+#   absolute NFR targets, the error rate, probe fallbacks and skipped work (perf/gate.json). Runners are noisy and
+#   not comparable with local runs (PERF_ENVIRONMENT=ci-github), and their records aren't committed, so no run has
+#   a baseline: the relative change DEC-022 reports isn't computed here yet (developer notes, ST-034).
 name: nightly
 
 on:
@@ -29,7 +32,12 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: 24 }
       - name: Relevance corpus (NFR-05)
-        run: bash perf/relevance/run.sh --note "nightly"
+        run: bash perf/relevance/run.sh --require-reference --note "nightly run $GITHUB_RUN_ID"
+      - name: Summary
+        if: always()
+        run: >-
+          bash perf/lib/trends-summary.sh "Relevance corpus (NFR-05)" perf/relevance/history/TRENDS.md
+          "nightly run $GITHUB_RUN_ID"
       - name: Upload the relevance record
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -50,7 +58,12 @@ jobs:
         env: { PERF_ENVIRONMENT: ci-github }
         run: >-
           bash perf/run.sh search search-signed-in suggestions suggestions-signed-in --profile baseline
-          --note "nightly"
+          --note "nightly run $GITHUB_RUN_ID"
+      - name: Summary
+        if: always()
+        run: >-
+          bash perf/lib/trends-summary.sh "Perf baseline (5 lakh documents)" perf/history/TRENDS.md
+          "nightly run $GITHUB_RUN_ID"
       - name: Upload perf records
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -515,13 +515,28 @@ Remove a story's section once its items are done.
 ### ST-034 relevance corpus (in progress, 2026-12-09)
 
 - **Running it:** `bash perf/relevance/run.sh --note "..."` (from Git Bash on Windows) starts the perf stack, loads
-  the seed, runs the 217 queries and removes the seed (`perf/relevance/README.md`). Run it before and after every
-  change to ranking, query understanding, aliases or the search SQL, on clean commits, and commit its history file
-  separately, as for perf runs. It shares `perf/run.sh`'s lock. The nightly workflow (`.github/workflows/nightly.yml`)
-  runs only once it is on `main`: GitHub schedules workflows from the default branch. A killed relevance run leaves
-  the seed (ids `00000000-0000-7000-9100-*`) in `search.search_documents`: the next relevance run removes it, but a
-  perf run would count it in its dataset, so delete it first. Queries that find nothing land in
-  `search.zero_result_searches`, as the perf mix's do.
+  the seed, warms up (every query once, nothing kept), runs the 217 queries, counts the API log's probe fallbacks and
+  records the run, then removes the seed (`perf/relevance/README.md`). Run it before and after every change to
+  ranking, query understanding, aliases or the search SQL, on clean commits, and commit its history file separately,
+  as for perf runs. It shares `perf/run.sh`'s lock, and each script removes the other's leftover documents (a killed
+  run's) before loading. Queries that find nothing land in `search.zero_result_searches`, as the perf mix's do.
+- **A run with a probe fallback isn't recorded:** a probe slower than `Search:ProbeTimeoutMs` (200 ms) makes the
+  search fall back to 10 km (07 SR-7), and a sparse-area query then misses what it should, so the pass rate would
+  depend on the machine. `run.sh` exits 1 and records nothing; run it again when the machine is quieter.
+- **Every corpus version needs a committed reference:** the nightly job runs with `--require-reference` and fails
+  when the history holds no clean, unfailed run of the current corpus version. Commit a clean run's record whenever
+  `documents.json` or `corpus.jsonl` changes. The reference is the best such run, so a ranking change that trades a
+  fair judgment away fails for good: there is no way to accept a deliberate drop yet (start a new corpus version or
+  raise it with the owner).
+- **The nightly workflow** (`.github/workflows/nightly.yml`) runs only once it is on `main`: GitHub schedules
+  workflows from the default branch. Each job writes its run's TRENDS rows to the job summary. **Devops:** the two
+  jobs take about 90 runner minutes a night (about 2,700 a month): free while the repository is public, but over the
+  2,000 free minutes of a private repository on the Free plan. Before the repository goes private, move the 5-lakh
+  baseline to staging (ST-084) or run it weekly. The baseline's relative change (DEC-022: reported, not gated) isn't
+  computed on runners: their records aren't committed, so no run has a baseline; it needs history kept between runs
+  on a stable environment.
+- **The run lock covers one shell environment** (its temp folder): Git Bash and WSL on one Docker engine don't see
+  each other's lock, for relevance runs as for perf runs (the ST-034 harness review follow-up in the backlog).
 - **The judgments are drafts** (`status: DRAFT`), made by the build with the distance rules in the README; launch item
   A6 needs 500 judged by a person. Edit `corpus.jsonl` by hand from now on; every edit is a new corpus version, so
   record a run on the new version before comparing.

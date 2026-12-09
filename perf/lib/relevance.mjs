@@ -129,6 +129,8 @@ export function parseCorpus(corpusText, documents) {
     ids.add(query.id);
     queries.push({ tags: [], filters: {}, ...query });
   });
+  // An empty corpus would score NaN and pass as a first run: a truncated file must stop the run.
+  if (queries.length === 0) throw new Error("corpus.jsonl holds no queries");
   return queries;
 }
 
@@ -226,43 +228,69 @@ export function summariseRelevance(queries, judgedQueries) {
 export const RelevanceVerdict = Object.freeze({ fail: "fail", warn: "warn", ok: "ok" });
 
 /**
- * The run judged against the latest comparable run: same corpus version, a clean commit and not
- * failed (DEC-022: a drop of more than gate.dropFailPoints fails, and a failed run must not become
- * the next one's reference). Below gate.targetPercent (NFR-05) warns: the judgments are drafts
- * until launch item A6.
- * @param run { corpusVersion, passRatePercent }
- * @param history earlier records: { date, gitSha, corpusVersion, passRatePercent, verdict }
- * @param gate { targetPercent, dropFailPoints }
+ * The best comparable run: same corpus version, a clean commit and not failed (a failed run must
+ * never become a reference); the latest of equal ones. The best, not the latest, so small drops
+ * can't add up run after run.
  */
-export function judgeRelevance(run, history, gate) {
-  const previous = history
+function referenceOf(run, history) {
+  return history
     .filter(
       (record) =>
         record.corpusVersion === run.corpusVersion &&
         !record.gitSha.endsWith("-dirty") &&
         record.verdict !== RelevanceVerdict.fail,
     )
-    .sort((first, second) => first.date.localeCompare(second.date))
+    .sort(
+      (first, second) =>
+        first.passRatePercent - second.passRatePercent || first.date.localeCompare(second.date),
+    )
     .at(-1);
+}
+
+/**
+ * The run judged against its reference (DEC-022): a drop of more than gate.dropFailPoints fails.
+ * Below gate.targetPercent (NFR-05) warns: the judgments are drafts until launch item A6. With
+ * isReferenceRequired (the nightly job), a run with no reference fails, since it could never fail
+ * on a drop.
+ * @param run { corpusVersion, passRatePercent }
+ * @param history earlier records: { date, gitSha, corpusVersion, passRatePercent, verdict }
+ * @param gate { targetPercent, dropFailPoints }
+ */
+export function judgeRelevance(run, history, gate, { isReferenceRequired = false } = {}) {
+  const reference = referenceOf(run, history);
+  const isMissingReference = reference === undefined && isReferenceRequired;
   const isBelowTarget = run.passRatePercent < gate.targetPercent;
   const hasDropped =
-    previous !== undefined && previous.passRatePercent - run.passRatePercent > gate.dropFailPoints;
+    reference !== undefined &&
+    reference.passRatePercent - run.passRatePercent > gate.dropFailPoints;
   const reasons = [];
-  if (previous === undefined)
+  if (isMissingReference)
+    reasons.push(
+      `no reference run of corpus version ${run.corpusVersion}: commit a clean run's record ` +
+        "(perf/relevance/README.md)",
+    );
+  else if (reference === undefined)
     reasons.push(`first run of corpus version ${run.corpusVersion}: nothing to compare with`);
   if (hasDropped)
     reasons.push(
       `pass rate ${run.passRatePercent} % dropped more than ${gate.dropFailPoints} points ` +
-        `from ${previous.passRatePercent} % (${previous.gitSha})`,
+        `from ${reference.passRatePercent} % (${reference.gitSha})`,
     );
   if (isBelowTarget)
     reasons.push(`pass rate ${run.passRatePercent} % is under the NFR-05 ${gate.targetPercent} %`);
   let verdict = RelevanceVerdict.ok;
-  if (hasDropped) verdict = RelevanceVerdict.fail;
+  if (hasDropped || isMissingReference) verdict = RelevanceVerdict.fail;
   else if (isBelowTarget) verdict = RelevanceVerdict.warn;
-  const reference =
-    previous === undefined
-      ? null
-      : { gitSha: previous.gitSha, date: previous.date, passRatePercent: previous.passRatePercent };
-  return { verdict, reasons, previous: reference };
+  return {
+    verdict,
+    reasons,
+    reference:
+      reference === undefined
+        ? null
+        : {
+            gitSha: reference.gitSha,
+            date: reference.date,
+            passRatePercent: reference.passRatePercent,
+          },
+  };
 }

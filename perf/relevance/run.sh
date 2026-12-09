@@ -1,21 +1,39 @@
 #!/usr/bin/env bash
 # Runs the NFR-05 relevance corpus (corpus.jsonl) against the local compose stack over the fixed seed (documents.json,
 # loaded by seed.sql) and records the run in perf/relevance/history (ST-034, DEC-022). See perf/relevance/README.md.
-# Usage: perf/relevance/run.sh [--note "text"]
-# Exits 1 when the run fails the gate (gate.json), 2 on a usage error or when another perf run holds the lock.
+# Usage: perf/relevance/run.sh [--note "text"] [--require-reference]
+#   --require-reference fails the run when the history holds no reference run of the corpus (the nightly job).
+# Exits 1 when the run fails the gate (gate.json) or can't be recorded (a search fell back after a slow probe, or the
+# API log can't be read), 2 on a usage error or when another perf run holds the lock.
 # Env: PERF_RUN_LOCK overrides the run lock directory (perf/lib/run-lock.sh).
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 relevance_directory="$repo_root/perf/relevance"
-# compose, wait_for_ready_api and psql_in_stack, shared with perf/run.sh.
+# compose, wait_for_ready_api, psql_in_stack, remove_search_documents and mark_api_log, shared with perf/run.sh.
 source "$repo_root/perf/lib/stack.sh"
+# count_api_log_lines_after, shared with perf/run.sh.
+source "$repo_root/perf/lib/log-readers.sh"
+
+refuse_usage() {
+  echo "Usage: perf/relevance/run.sh [--note \"text\"] [--require-reference]" >&2
+  exit 2
+}
 
 note=""
+require_reference=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --note) note="$2"; shift 2 ;;
-    *) echo "Usage: perf/relevance/run.sh [--note \"text\"]" >&2; exit 2 ;;
+    --note)
+      if [[ $# -lt 2 ]]; then refuse_usage; fi
+      note="$2"
+      shift 2
+      ;;
+    --require-reference)
+      require_reference=(--require-reference)
+      shift
+      ;;
+    *) refuse_usage ;;
   esac
 done
 
@@ -32,17 +50,10 @@ fi
 # to load next to them.
 source "$repo_root/perf/lib/run-lock.sh"
 
-# The seed's ids (seed.sql); removed on exit to leave the local database as it was, and before loading in case a
-# killed run left them. The VACUUM frees their pages, as perf/run.sh does for its documents.
-seed_document_ids="id BETWEEN '00000000-0000-7000-9100-000000000000' AND '00000000-0000-7000-9100-ffffffffffff'"
-remove_seed_documents() {
-  psql_in_stack -c "DELETE FROM search.search_documents WHERE $seed_document_ids" >/dev/null || true
-  psql_in_stack -c "VACUUM search.search_documents" >/dev/null || true
-}
-
+# The seed is removed on exit to leave the local database as it was.
 is_stack_started=false
 clean_up() {
-  if [[ "$is_stack_started" == true ]]; then remove_seed_documents; fi
+  if [[ "$is_stack_started" == true ]]; then remove_search_documents "$relevance_seed_id_prefix"; fi
   release_run_lock
 }
 trap clean_up EXIT
@@ -53,7 +64,9 @@ echo "Starting the stack with perf settings (perf/compose.perf.yml)..."
 is_stack_started=true
 wait_for_ready_api
 
-remove_seed_documents
+# A run killed outright (no EXIT trap) left its seed, or a perf run its synthetic documents (perf/run.sh); remove
+# them, and their dead rows, before loading.
+remove_search_documents "$relevance_seed_id_prefix" "$synthetic_document_id_prefix"
 echo "Loading the relevance seed (perf/relevance/documents.json)..."
 # seed.sql reads the documents from relevance_input, in the same psql session. The JSON goes in a dollar-quoted
 # literal, so it must not hold the quote's tag.
@@ -68,6 +81,31 @@ fi
   cat "$relevance_directory/seed.sql"
 } | psql_in_stack
 
+evaluate=(node "$repo_root/perf/relevance/evaluate.mjs")
+# A cold API or database is slow on its first searches: a probe slower than Search:ProbeTimeoutMs makes the search
+# fall back to 10 km (07 SR-7), where a sparse-area query can't find what it should. The warm-up sends every query
+# once and keeps nothing.
+echo "Warming up (every query once; nothing kept)..."
+"${evaluate[@]}" measure --base-url "$api_base_url_on_host" --relevance-dir "$relevance_directory"
+
+# The measured run's probe fallbacks are counted in the API log after a marker line, as perf/run.sh counts them; the
+# record step refuses a run with any, so the pass rate measures the ranking, not the machine.
+results_path="$repo_root/perf/out/relevance/results.json"
+rm -f "$results_path"
+run_marker="relevance-run-mark $(date +%s%N)-$RANDOM"
+if ! mark_api_log "$run_marker"; then
+  echo "Could not mark the API log before the run, so its probe fallbacks can't be counted; nothing recorded." >&2
+  exit 1
+fi
 echo "Running the corpus..."
-node "$repo_root/perf/relevance/evaluate.mjs" --base-url "$api_base_url_on_host" --git-sha "$git_sha" \
-  --relevance-dir "$relevance_directory" --note "$note"
+"${evaluate[@]}" measure --base-url "$api_base_url_on_host" --relevance-dir "$relevance_directory" \
+  --output "$results_path"
+if ! log_counts="$(count_api_log_lines_after "$run_marker")"; then
+  echo "The API log can't be read or no longer holds the start of the run (rotated, or the container was" \
+    "recreated), so its probe fallbacks can't be counted; nothing recorded." >&2
+  exit 1
+fi
+read -r probe_fallbacks _ <<<"$log_counts"
+
+"${evaluate[@]}" record --results "$results_path" --git-sha "$git_sha" --probe-fallbacks "$probe_fallbacks" \
+  ${require_reference[@]+"${require_reference[@]}"} --relevance-dir "$relevance_directory" --note "$note"

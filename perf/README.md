@@ -99,9 +99,11 @@ perf/
 ├─ k6/                  scenarios and shared profiles/summary writer
 ├─ lib/                 record, gate, history, plan-summary and relevance logic (100 % covered);
 │                       gate.mjs and api-timestamp.mjs are also imported by k6, so they take no node:
-│                       imports; the shell libraries are log-readers.sh (run.sh's log readers, tested
-│                       in bash), run-lock.sh (the run lock) and stack.sh (the compose stack), the last
-│                       two shared by run.sh and relevance/run.sh
+│                       imports; the shell libraries, shared by run.sh and relevance/run.sh, are
+│                       log-readers.sh (the API and Postgres log readers, tested in bash), run-lock.sh
+│                       (the run lock) and stack.sh (the compose stack, document removal and the API
+│                       log marker); trends-summary.sh writes a run's TRENDS rows to the nightly job
+│                       summary (tested in bash)
 ├─ relevance/           the NFR-05 relevance corpus, its fixed seed and its history (relevance/README.md)
 ├─ test/                node:test specs (`npm run test:coverage` in perf/)
 └─ history/             committed run records and TRENDS.md

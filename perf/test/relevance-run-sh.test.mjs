@@ -68,14 +68,22 @@ function runRelevanceScript(argumentList = []) {
 }
 
 describe("perf/relevance/run.sh", () => {
-  it("refuses an unknown option before taking the lock", () => {
-    const result = runRelevanceScript(["--profile", "baseline"]);
+  for (const [name, argumentList] of [
+    ["an unknown option", ["--profile", "baseline"]],
+    ["a note with no text", ["--require-reference", "--note"]],
+  ]) {
+    it(`refuses ${name} before taking the lock`, () => {
+      const result = runRelevanceScript(argumentList);
 
-    assert.equal(result.status, 2, result.stderr);
-    assert.match(result.stderr, /Usage: perf\/relevance\/run\.sh \[--note "text"\]/);
-    assert.equal(existsSync(runLock), false);
-    assert.equal(existsSync(dockerSeenFile), false);
-  });
+      assert.equal(result.status, 2, result.stderr);
+      assert.match(
+        result.stderr,
+        /^Usage: perf\/relevance\/run\.sh \[--note "text"\] \[--require-reference\]\n$/,
+      );
+      assert.equal(existsSync(runLock), false);
+      assert.equal(existsSync(dockerSeenFile), false);
+    });
+  }
 
   it("refuses to start while another run holds the lock, and leaves that lock alone", async () => {
     await mkdir(runLock);

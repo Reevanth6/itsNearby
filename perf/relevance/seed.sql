@@ -94,7 +94,9 @@ searchable AS (
       FROM taxonomy.v_public_category_terms term
       WHERE term.category_id = ANY(placed.category_ids))), '') AS category_text,
     -- concat_ws, as the writer's: a document with no description gets empty detail text, not a NULL tsv.
-    search.normalize_search_text(concat_ws(' ', description)) AS detail_text
+    search.normalize_search_text(concat_ws(' ', description)) AS detail_text,
+    -- As the writer's: the public point's cell, or the coverage centre's for a service-area-only document.
+    ST_GeoHash(coalesce(public_point::geometry, ST_Centroid(coverage::geometry)), 7) AS geohash7
   FROM placed
 )
 INSERT INTO search.search_documents (
@@ -104,7 +106,7 @@ INSERT INTO search.search_documents (
   is_verified_provider, rating_avg, review_count, management_status, operational_status, quality_score,
   is_searchable, source_version)
 SELECT id, doc_kind, branch_id, branch_id, category_ids, 'BLR', location_type, public_point, coverage,
-  ST_Area(coverage) / 1e6, left(ST_GeoHash(point, 7), 6), ST_GeoHash(point, 7), title, title_kn, brand, model,
+  ST_Area(coverage) / 1e6, left(geohash7, 6), geohash7, title, title_kn, brand, model,
   setweight(to_tsvector('public.itsnearby_simple', title_text), 'A')
     || setweight(to_tsvector('public.itsnearby_simple', category_text), 'B')
     || setweight(to_tsvector('public.itsnearby_simple', detail_text), 'C'),

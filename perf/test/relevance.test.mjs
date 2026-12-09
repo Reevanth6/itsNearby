@@ -145,6 +145,11 @@ describe("parseCorpus", () => {
     });
   }
 
+  it("refuses a corpus with no queries", () => {
+    assert.throws(() => parseCorpus("", documents), /corpus\.jsonl holds no queries/);
+    assert.throws(() => parseCorpus("\n\r\n", documents), /holds no queries/);
+  });
+
   it("refuses an id used twice", () => {
     assert.throws(
       () => parseCorpus(`${corpusLine()}\n${corpusLine()}`, documents),
@@ -300,7 +305,7 @@ describe("judgeRelevance (DEC-022 gate)", () => {
     assert.deepEqual(judgeRelevance(run, [earlier({ corpusVersion: "v0" })], gate), {
       verdict: RelevanceVerdict.ok,
       reasons: ["first run of corpus version v1: nothing to compare with"],
-      previous: null,
+      reference: null,
     });
   });
 
@@ -312,7 +317,7 @@ describe("judgeRelevance (DEC-022 gate)", () => {
     assert.deepEqual(dropped.reasons, [
       "pass rate 91.9 % dropped more than 2 points from 94 % (abc1234)",
     ]);
-    assert.deepEqual(dropped.previous, {
+    assert.deepEqual(dropped.reference, {
       gitSha: "abc1234",
       date: "2026-12-10T02:00:00.000Z",
       passRatePercent: 94,
@@ -329,17 +334,42 @@ describe("judgeRelevance (DEC-022 gate)", () => {
     assert.deepEqual(below.reasons, ["pass rate 85 % is under the NFR-05 90 %"]);
   });
 
-  it("compares with the latest clean, unfailed run of the same version", () => {
+  it("compares with the best clean, unfailed run of the same version, the latest of equals", () => {
     const history = [
       earlier({ date: "2026-12-11T02:00:00.000Z", gitSha: "newest1", passRatePercent: 99 }),
-      earlier({ date: "2026-12-12T02:00:00.000Z", gitSha: "dirty12-dirty", passRatePercent: 99 }),
+      earlier({ date: "2026-12-10T02:00:00.000Z", gitSha: "equal01", passRatePercent: 99 }),
+      earlier({ date: "2026-12-12T02:00:00.000Z", gitSha: "dirty12-dirty", passRatePercent: 99.5 }),
       earlier({
         date: "2026-12-13T02:00:00.000Z",
         gitSha: "failed1",
+        passRatePercent: 100,
         verdict: RelevanceVerdict.fail,
       }),
-      earlier({ date: "2026-12-09T02:00:00.000Z", gitSha: "oldest1", passRatePercent: 92 }),
+      earlier({ date: "2026-12-14T02:00:00.000Z", gitSha: "latest1", passRatePercent: 92 }),
     ];
-    assert.equal(judgeRelevance(run, history, gate).previous.gitSha, "newest1");
+    assert.equal(judgeRelevance(run, history, gate).reference.gitSha, "newest1");
+  });
+
+  it("fails drops of 2 points or less once they add up past 2", () => {
+    const history = [
+      earlier({ date: "2026-12-10T02:00:00.000Z", gitSha: "best001", passRatePercent: 94 }),
+      earlier({ date: "2026-12-11T02:00:00.000Z", gitSha: "later01", passRatePercent: 92.5 }),
+    ];
+    const judgement = judgeRelevance({ ...run, passRatePercent: 91.5 }, history, gate);
+    assert.equal(judgement.verdict, RelevanceVerdict.fail);
+    assert.equal(judgement.reference.gitSha, "best001");
+  });
+
+  it("fails a run with no reference when one is required (the nightly job)", () => {
+    const required = { isReferenceRequired: true };
+    assert.deepEqual(judgeRelevance(run, [], gate, required), {
+      verdict: RelevanceVerdict.fail,
+      reasons: [
+        "no reference run of corpus version v1: commit a clean run's record " +
+          "(perf/relevance/README.md)",
+      ],
+      reference: null,
+    });
+    assert.equal(judgeRelevance(run, [earlier()], gate, required).verdict, RelevanceVerdict.ok);
   });
 });

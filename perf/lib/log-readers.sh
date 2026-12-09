@@ -1,9 +1,10 @@
-# Log readers for perf/run.sh, which sources this file after defining `compose` (its docker compose command). Each
-# streams a container's log through one awk pass that reads it to the end: leaving early would stop `docker compose
-# logs` with a broken pipe, which pipefail reports as a failure. perf/test/log-readers.test.mjs runs them against a
-# stand-in docker.
+# Log readers for perf/run.sh and perf/relevance/run.sh, which source this file after perf/lib/stack.sh (their
+# `compose` command, and mark_api_log, which writes the marker lines). Each streams a container's log through one
+# awk pass that reads it to the end: leaving early would stop `docker compose logs` with a broken pipe, which
+# pipefail reports as a failure. perf/test/log-readers.test.mjs runs them against a stand-in docker.
 
-# The API log lines run.sh counts: probe fallbacks (ST-032) and skipped best-effort work (ST-033); see run.sh.
+# The API log lines the scripts count: probe fallbacks (ST-032) and skipped best-effort work (ST-033); see
+# perf/run.sh. perf/relevance/run.sh uses only the probe fallbacks.
 probe_fallback_lines="Search probe passed"
 skipped_work_lines="suggestions answer without|Could not keep a search|Could not count a search"
 

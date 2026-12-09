@@ -5,16 +5,25 @@ NFR-05: at least 90 % of queries have a result graded 2 or 3 in their top 3, and
 ## Run it
 
 ```bash
-perf/relevance/run.sh --note "what changed"
+perf/relevance/run.sh --note "what changed" [--require-reference]
 ```
 
-It needs bash, Docker and Node 24. It builds and starts the compose stack with the perf settings (as `perf/run.sh` does, and under the same run lock), loads `documents.json` through `seed.sql`, queries the API on `http://localhost:5080` one query at a time, then removes the seed. It refuses to load next to other search documents (a killed perf run's synthetic ones: run `perf/run.sh` once, or delete ids `00000000-0000-7000-9000-*`).
+It needs bash, Docker and Node 24. It builds and starts the compose stack with the perf settings (as `perf/run.sh` does, and under the same run lock), loads `documents.json` through `seed.sql`, then:
 
-Run it on every change to ranking, query understanding, synonyms and aliases, taxonomy terms or the search SQL (search-relevance skill, change workflow): once before the change and once after, both on clean commits, and commit the history file in a separate commit, as for perf runs. The nightly CI job runs it against the committed history.
+1. **Warms up:** sends every query once and keeps nothing (`evaluate.mjs measure`), so a cold API or database doesn't slow the first searches.
+2. **Measures:** marks the API log, sends every query again one at a time to `http://localhost:5080`, and writes what each returned to `perf/out/relevance/results.json` (`evaluate.mjs measure --output`).
+3. **Counts probe fallbacks** in the API log after the mark, as `perf/run.sh` does. A probe slower than `Search:ProbeTimeoutMs` makes a search fall back to 10 km (07 SR-7), where a sparse-area query can't find what it should, so the pass rate would measure the machine, not the ranking.
+4. **Records** the run (`evaluate.mjs record`), unless a search fell back: then it records nothing and exits 1; run it again on a quieter machine. It also exits 1 when the API log can't be read.
+
+It removes the seed on exit. Before loading, it removes a seed a killed run left, and a killed perf run's synthetic documents; it refuses to load next to any other search documents.
+
+Run it on every change to ranking, query understanding, synonyms and aliases, taxonomy terms or the search SQL (search-relevance skill, change workflow): once before the change and once after, both on clean commits, and commit the history file in a separate commit, as for perf runs. The nightly CI job runs it with `--require-reference` against the committed history, so every new corpus version needs a clean run's record committed with it.
 
 ## The gate (`gate.json`)
 
-- **Fail:** the pass rate is more than `dropFailPoints` (2) under the latest clean, unfailed run of the same corpus version. The run exits 1.
+- **Fail:** the pass rate is more than `dropFailPoints` (2) under the reference: the best clean, unfailed run of the same corpus version (the latest of equal ones). The best, not the latest, so drops of 2 points or less can't add up run after run. The run exits 1.
+- **Fail with `--require-reference`:** the history holds no reference of the corpus version. Without the option, a first run of a version has nothing to compare with and passes.
+- A deliberate drop (a fair judgment that a ranking change trades away) has no way to be accepted yet: change the corpus (a new version, a new series) or raise it with the owner.
 - **Warn:** the pass rate is under `targetPercent` (90). While the judgments are drafts this only warns: launch item A6 needs 500 queries judged by a person.
 - A run with uncommitted changes to the search code, the database, this folder or `perf/lib` is recorded as `-dirty` and never becomes a reference.
 - Any change to the seed or the corpus is a new corpus version (a hash of both), which starts a new series: nothing is compared across versions.
