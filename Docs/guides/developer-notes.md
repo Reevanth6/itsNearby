@@ -547,6 +547,10 @@ Remove a story's section once its items are done.
   deliberate drop yet. Before the first deliberate
   trade, add `--accept-drop "DEC-nnn: ..."` as perf's `--accept-regression` works (an APPROVED decision, verdict
   `accepted`, the reference restarting at that run).
+- **Run records are out of the Prettier check** (root `.prettierignore`: `perf/history/`, `perf/relevance/history/`):
+  `JSON.stringify` spreads a short array over several lines where Prettier would join it, and a record is never
+  reformatted by hand. CI job perf's format check failed on the first relevance record until then (ST-034,
+  2026-12-09).
 - **The nightly workflow** (`.github/workflows/nightly.yml`) runs only once it is on `main`: GitHub schedules
   workflows from the default branch. Each job writes its run's TRENDS rows to the job summary. **Devops:** the two
   jobs take about 90 runner minutes a night (about 2,700 a month): free while the repository is public, but over the
