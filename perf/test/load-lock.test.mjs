@@ -1,14 +1,19 @@
 // The lock the two search-document loads share (ST-034, CS-46/CS-48):
 // perf/data/search-documents.sql and perf/relevance/seed.sql take the same transaction-scoped
-// advisory lock, inside their transaction, as a statement of its own before they check for each
-// other's documents, and before they change anything. A key that drifted in one file would silently
-// drop the protection. perf/load-lock-check.sh runs two loads against Postgres (CI job perf).
+// advisory lock, inside a READ COMMITTED transaction that lasts until their documents are written,
+// as a statement of its own before they check for each other's documents, and before they change
+// anything. A key that drifted in one file, or a lock outside the transaction (released at the end
+// of its statement), would silently drop the protection. perf/load-lock-check.sh races two loads
+// against Postgres (CI job perf).
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { describe, it } from "node:test";
 
 const loadFiles = ["data/search-documents.sql", "relevance/seed.sql"];
 const lockPattern = /pg_try_advisory_xact_lock\(hashtextextended\('([^']+)', 0\)\)/g;
+// The check's snapshot follows the lock only under READ COMMITTED (a statement's own snapshot).
+const transactionStart = "BEGIN ISOLATION LEVEL READ COMMITTED;";
+const documentInsert = "INSERT INTO search.search_documents";
 
 /** The file's SQL without its comment lines, so only statements are searched. */
 async function statementsOf(loadFile) {
@@ -33,11 +38,19 @@ describe("the search-document load lock", () => {
   for (const loadFile of loadFiles) {
     it(`is taken inside ${loadFile}'s transaction before any document statement`, async () => {
       const statements = await statementsOf(loadFile);
+      const beginAt = statements.indexOf(transactionStart);
       const lockAt = statements.search(lockPattern);
       const firstDocumentStatementAt = statements.indexOf("search.search_documents");
+      const insertAt = statements.indexOf(documentInsert);
 
-      assert.ok(statements.indexOf("BEGIN;") < lockAt, "the lock follows BEGIN;");
+      assert.ok(beginAt >= 0 && beginAt < lockAt, `the lock follows ${transactionStart}`);
       assert.ok(lockAt < firstDocumentStatementAt, "the lock comes before any document statement");
+      assert.ok(insertAt > lockAt, "the documents are written after the lock");
+      assert.doesNotMatch(
+        statements.slice(beginAt, insertAt),
+        /\bCOMMIT;/,
+        "the transaction, and so the lock, lasts until the documents are written",
+      );
       assert.match(
         statements.slice(lockAt, firstDocumentStatementAt),
         /END IF;/,

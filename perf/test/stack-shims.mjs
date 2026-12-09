@@ -6,6 +6,7 @@
 // every other call succeeds silently. curl answers the API's ready check.
 import { chmod, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { toShellPath } from "./shell-paths.mjs";
 
 const dockerShim = `#!/usr/bin/env bash
 printf '%s\\n' "$*" >>"$DOCKER_CALLS_FILE"
@@ -24,11 +25,6 @@ const curlShim = `#!/usr/bin/env bash
 echo '{"status":"ready"}'
 `;
 
-// Git Bash on Windows takes D:/... paths.
-function toShellPath(filePath) {
-  return filePath.replaceAll("\\", "/");
-}
-
 /** Writes the docker and curl stand-ins into a new directory, to put first on PATH. */
 export async function writeStackShims(directory) {
   await mkdir(directory, { recursive: true });
@@ -42,9 +38,9 @@ export async function writeStackShims(directory) {
 }
 
 /**
- * The environment of a run with the stand-ins in `directory` first on PATH, docker's calls going to
- * `callsFile`, and the stand-ins' settings in `shimSettings` (DOCKER_RELEVANCE_SEED_COUNT,
- * DOCKER_STDIN_PSQL_EXIT).
+ * `baseEnvironment` with PATH replaced by `directory` then this process's PATH (other stand-ins on
+ * the base's PATH, such as a git one, drop out), docker's calls going to `callsFile`, and the
+ * stand-ins' settings in `shimSettings` (DOCKER_RELEVANCE_SEED_COUNT, DOCKER_STDIN_PSQL_EXIT).
  */
 export function stackShimEnvironment(baseEnvironment, directory, callsFile, shimSettings = {}) {
   return {

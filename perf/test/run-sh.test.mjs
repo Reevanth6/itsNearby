@@ -13,11 +13,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { stackShimEnvironment, writeStackShims } from "./stack-shims.mjs";
-
-// Git Bash on Windows takes D:/... paths; backslashes would reach dirname inside run.sh.
-function toShellPath(filePath) {
-  return filePath.replaceAll("\\", "/");
-}
+import { toShellPath } from "./shell-paths.mjs";
 
 const runScript = toShellPath(fileURLToPath(new URL("../run.sh", import.meta.url)));
 const missingControlRef = "perf-test-no-such-ref";

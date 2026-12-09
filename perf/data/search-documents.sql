@@ -18,7 +18,7 @@
 -- Ids: documents use 00000000-0000-7000-9000-<n>; the branches their offers belong to use ...-9001-<n>.
 --
 -- shape-version: 2
-BEGIN;
+BEGIN ISOLATION LEVEL READ COMMITTED;
 
 -- The relevance seed (perf/relevance/seed.sql) would sit among the measured documents, and is never removed here: a
 -- relevance run from another shell may be using it (perf/lib/stack.sh). The check runs under the lock seed.sql also

@@ -7,11 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, it } from "node:test";
-
-// Git Bash on Windows takes D:/... paths.
-function toShellPath(filePath) {
-  return filePath.replaceAll("\\", "/");
-}
+import { toShellPath } from "./shell-paths.mjs";
 
 const readersScript = toShellPath(fileURLToPath(new URL("../lib/log-readers.sh", import.meta.url)));
 const runTimeoutMs = 30_000;
