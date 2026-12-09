@@ -4,6 +4,8 @@ One row per recorded run, newest first. Written by `perf/record.mjs`; see `perf/
 
 | Date | Git sha | Scenario | Profile @ environment | Engine | p95 ms (baseline median, change) | Verdict | Note |
 |---|---|---|---|---|---|---|---|
+| 2026-12-09 | dd818a3 | suggestions | baseline @ local | postgres | p95 2.6 (no baseline) | ok | ST-034 first 5-lakh baseline (shape 2) |
+| 2026-12-09 | dd818a3 | search | baseline @ local | postgres | p95 30914.2 (no baseline) | fail | ST-034 first 5-lakh baseline (shape 2) |
 | 2026-12-09 | 9f92c0a | suggestions-signed-in | smoke @ local | postgres | p95 12.5 (no baseline) | ok | ST-034 first smoke on dataset shape 2 |
 | 2026-12-09 | 9f92c0a | suggestions | smoke @ local | postgres | p95 3.5 (no baseline) | ok | ST-034 first smoke on dataset shape 2 |
 | 2026-12-09 | 9f92c0a | search-signed-in | smoke @ local | postgres | p95 264.8 (no baseline) | ok | ST-034 first smoke on dataset shape 2 |
