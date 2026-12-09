@@ -2,6 +2,29 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-021 ST-033's search smoke-gate fail is accepted as host noise   (2026-12-09)
+Status: APPROVED (by owner)
+Question: on ST-033's final code (8d6430d) the `search` smoke run failed the perf gate: p95 271.7 ms, +10.9 % against
+the median of passing runs (244.9 ms), where the gate fails at +10 % (target 500 ms). `search-signed-in` passed
+(251.9 ms). Is it a regression to fix, or the host's noise to accept (`perf/README.md`, accepting a slowdown)?
+Options: A. accept it as host noise and merge (recommended); B. more runs before merging.
+Decision: **A.** The owner accepted the fail as the host's noise. The evidence, in `perf/history/TRENDS.md`
+(2026-12-09):
+1. No request in the perf mix reaches the changed code. The only narrowed entry, `whitefield&minPrice=6000`,
+   normalises to "" once the place is taken out and returns before counting; the runs skipped nothing and left no
+   zero-result rows.
+2. The parent ca28793, run just before and just after the change on the same stack, gave 270.6 and 244.1 ms: it moved
+   10.9 % within minutes, and its first run is +10.5 % against the same median. The change was 0.4 % slower than the
+   first control.
+3. The same parent code was about 30 % slower than its own passing run on 2026-12-08.
+The failed records stay as they are (`fail`, joining no baseline); no history file is edited.
+Rationale / citations: owner decision, 2026-12-09. NFR-01 (p95 ≤ 500 ms, met by every run), the ST-003 perf gate
+(`perf/gate.json`, provisional), `perf/README.md` (accepting a slowdown), the architect review of 29c6d23.
+Affects: ST-033's merge (PR #31). ST-034 keeps the follow-ups: a counted zero-result query in the mix, a `run.sh`
+control option or merges gated on CI, and a traceable way to accept a slowdown.
+Revisit when: a later smoke run on unchanged search code fails the same way (then the gate, not the code, needs
+ST-034's fix first).
+
 ## DEC-020 ST-033 scope: vocabulary suggestions, web and Android, search history, zero-result report   (2026-12-08)
 Status: APPROVED (by owner)
 Question: ST-033 (suggestions as you type, recent searches, "Did you mean", the zero-result log with an admin report;
