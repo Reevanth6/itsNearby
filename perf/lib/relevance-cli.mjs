@@ -75,7 +75,7 @@ export function parseRelevanceArguments(argv) {
   return { command, options: values };
 }
 
-/** GETs a URL and returns its JSON body; any status but 200, or no answer in time, stops the run. */
+/** GETs a URL and returns its JSON body; any status but 200, or no answer in time, stops a run. */
 export async function fetchJson(url, timeoutMs = requestTimeoutMs) {
   const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
   if (response.status !== 200)

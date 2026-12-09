@@ -1,8 +1,9 @@
-// perf/run.sh's run lock (ST-034, CS-46/CS-48): both paths end before the stack starts, so these
-// need bash and git but no Docker; and its refusal to run next to the relevance seed, past the stack
-// start with stand-ins for docker and curl (stack-shims.mjs). PERF_RUN_LOCK points the lock at a temporary directory, never at
-// a real run's lock. Each run names a --control ref that doesn't exist, so even a broken lock check
-// stops at `git rev-parse` before touching the stack.
+// perf/run.sh (ST-034, CS-46/CS-48): its run lock, whose tests end before the stack starts, so
+// they need bash and git but no Docker; and its refusal to run next to the relevance seed, taken
+// past the stack start by stand-ins for docker and curl (stack-shims.mjs). PERF_RUN_LOCK points
+// the lock at a temporary directory, never at a real run's lock. Each lock test names a --control
+// ref that doesn't exist, so even a broken lock check stops at `git rev-parse` before touching the
+// stack.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -11,7 +12,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { writeStackShims } from "./stack-shims.mjs";
+import { stackShimEnvironment, writeStackShims } from "./stack-shims.mjs";
 
 // Git Bash on Windows takes D:/... paths; backslashes would reach dirname inside run.sh.
 function toShellPath(filePath) {
@@ -126,18 +127,15 @@ describe("perf/run.sh lock", () => {
 });
 
 describe("perf/run.sh next to the relevance seed", () => {
-  it("refuses to run, deleting and loading nothing, while the seed is in the database", async () => {
+  it("refuses to run while the seed is in the database, deleting and loading nothing", async () => {
     const stackShimDirectory = path.join(workDirectory, "stack-bin");
     const dockerCallsFile = path.join(workDirectory, "docker-calls");
     await writeStackShims(stackShimDirectory);
 
     const result = spawnSync("bash", [runScript, "localities"], {
-      env: {
-        ...runEnvironment(),
-        PATH: `${stackShimDirectory}${path.delimiter}${process.env.PATH}`,
-        DOCKER_CALLS_FILE: toShellPath(dockerCallsFile),
+      env: stackShimEnvironment(runEnvironment(), stackShimDirectory, dockerCallsFile, {
         DOCKER_RELEVANCE_SEED_COUNT: "168",
-      },
+      }),
       encoding: "utf8",
       timeout: runTimeoutMs,
     });

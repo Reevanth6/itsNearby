@@ -54,7 +54,7 @@ function runSummary(argumentList) {
 }
 
 describe("perf/lib/trends-summary.sh", () => {
-  it("appends the table header, only the run's rows and where the reasons are, under the title", async () => {
+  it("appends the header, the run's rows only and where reasons are, under the title", async () => {
     await writeFile(
       trendsFile,
       [...trendsHeader, otherRunRows[0], thisRunRow, ...otherRunRows.slice(1), ""].join("\n"),
@@ -76,7 +76,7 @@ describe("perf/lib/trends-summary.sh", () => {
     assert.equal(await readFile(summaryFile, "utf8"), expectedLines.join("\n"));
   });
 
-  it("says no run was recorded when the table holds none of its rows, or doesn't exist", async () => {
+  it("says no run was recorded when the table holds none of its rows or is missing", async () => {
     await writeFile(trendsFile, [...trendsHeader, ...otherRunRows, ""].join("\n"));
     const missingFile = toShellPath(path.join(workDirectory, "missing", "TRENDS.md"));
 

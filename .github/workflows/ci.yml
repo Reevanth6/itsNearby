@@ -93,6 +93,8 @@ jobs:
       - name: k6 smoke (localities, categories, category-search, reverse-geocode, search)
         env: { PERF_ENVIRONMENT: ci-github }
         run: bash perf/run.sh localities categories category-search reverse-geocode search
+      - name: Search-document load lock, two sessions against Postgres (ST-034)
+        run: bash perf/load-lock-check.sh
       - name: Upload perf records
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

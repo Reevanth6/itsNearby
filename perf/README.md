@@ -92,6 +92,7 @@ The signed-in scenarios sign in one user per virtual user (the profile's most) d
 perf/
 ├─ run.sh               run scenarios against the compose stack, record and gate each run
 ├─ record.mjs           entry point: k6 summary → history record → gate → TRENDS.md row
+├─ load-lock-check.sh   two loads against Postgres: the lock the search-document loads share (CI)
 ├─ gate.json            gate thresholds (provisional)
 ├─ compose.perf.yml     perf-only compose override (rate and OTP limits, 30-minute tokens, Npgsql at
 │                       Warning until BUG-005, auto_explain loaded for the plan pass)

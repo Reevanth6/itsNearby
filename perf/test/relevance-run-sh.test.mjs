@@ -1,7 +1,8 @@
 // perf/relevance/run.sh (ST-034, CS-46/CS-48): its options, the run lock it shares with
-// perf/run.sh, and what it removes when seed.sql refuses to load. Stand-ins for docker (and curl) on
-// PATH keep every test off the real stack: one stops each run at its first compose call, the others
-// (stack-shims.mjs) take it to the load. PERF_RUN_LOCK points the lock at a temporary directory.
+// perf/run.sh, and what it removes when seed.sql refuses to load. Stand-ins for docker (and curl)
+// on PATH keep every test off the real stack: one stops each run at its first compose call, the
+// others (stack-shims.mjs) take it to the load. PERF_RUN_LOCK points the lock at a temporary
+// directory.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -10,7 +11,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { writeStackShims } from "./stack-shims.mjs";
+import { stackShimEnvironment, writeStackShims } from "./stack-shims.mjs";
 
 // Git Bash on Windows takes D:/... paths; backslashes would reach dirname inside run.sh.
 function toShellPath(filePath) {
@@ -119,18 +120,15 @@ describe("perf/relevance/run.sh", () => {
 });
 
 describe("perf/relevance/run.sh when seed.sql refuses to load", () => {
-  it("exits with psql's code and removes only the seed's own ids, before loading and on exit", async () => {
+  it("exits with psql's code and removes only the seed's ids, on loading and on exit", async () => {
     const stackShimDirectory = path.join(workDirectory, "stack-bin");
     const dockerCallsFile = path.join(workDirectory, "docker-calls");
     await writeStackShims(stackShimDirectory);
 
     const result = spawnSync("bash", [runScript], {
-      env: {
-        ...runEnvironment(),
-        PATH: `${stackShimDirectory}${path.delimiter}${process.env.PATH}`,
-        DOCKER_CALLS_FILE: toShellPath(dockerCallsFile),
+      env: stackShimEnvironment(runEnvironment(), stackShimDirectory, dockerCallsFile, {
         DOCKER_STDIN_PSQL_EXIT: "3",
-      },
+      }),
       encoding: "utf8",
       timeout: runTimeoutMs,
     });

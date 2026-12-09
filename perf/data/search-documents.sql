@@ -23,12 +23,15 @@ BEGIN;
 -- The relevance seed (perf/relevance/seed.sql) would sit among the measured documents, and is never removed here: a
 -- relevance run from another shell may be using it (perf/lib/stack.sh). The check runs under the lock seed.sql also
 -- takes, held until COMMIT: of two loads at once, the second is refused here or, once the first committed, sees its
--- documents (CS-46). run.sh checks first too, for a clearer message.
+-- documents (CS-46). The check is its own statement after the lock, so under READ COMMITTED its snapshot is taken
+-- once the lock is held; folded into one IF, the snapshot could predate the lock. run.sh checks first too, for a
+-- clearer message. perf/test/load-lock.test.mjs checks both files take the same lock first; perf/load-lock-check.sh
+-- runs two loads against Postgres.
 DO $$
 BEGIN
   IF NOT pg_try_advisory_xact_lock(hashtextextended('perf:search-documents-load', 0)) THEN
-    RAISE EXCEPTION 'perf/relevance/seed.sql is loading the relevance seed (a relevance run from another shell); '
-      'run again once it is done';
+    RAISE EXCEPTION 'another search-document load holds the lock (perf/run.sh or perf/relevance/run.sh from '
+      'another shell); run again once that run has finished';
   END IF;
   IF EXISTS (
     SELECT 1 FROM search.search_documents
