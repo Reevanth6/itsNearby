@@ -2,6 +2,44 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-022 ST-034 scope: a 5 lakh perf baseline, a draft relevance corpus, gate fixes and a control run   (2026-12-09)
+Status: APPROVED (by owner)
+Question: ST-034 (the perf dataset, baseline and gates, and the relevance corpus) is next. (1) Offers and branches
+aren't built yet (DEC-018), so the dataset is synthetic search documents: what size? The story says 5 lakh offers;
+05 §9 also asks for a generator up to 20k branches and 20 lakh offers. (2) The corpus needs ≥ 500 queries judged by
+two Kannada-fluent people (05 §9), which the developer can't replace: how far now? (3) The row carries about 25
+review follow-ups: which belong here? (4) Local smoke runs drift about 30 % between days, and the baseline (passing
+runs only) drifts down toward the fastest; CI keeps no history between runs: how should the gate judge a change?
+Options: (1) A. a generator with a size setting, 5 lakh for the `baseline` profile and 40,000 for smoke
+(recommended); B. 5 lakh for every run; C. 20 lakh for the baseline. (2) A. the harness, a fixed seed and about 200
+queries with draft judgments, nightly in CI (recommended); B. all 500 with draft judgments; C. the harness and seed
+only. (3) A. gate and harness fixes, measurements on the new dataset and the mix rework, with ranking questions
+answered against the corpus where it can (recommended); B. all of them; C. the dataset and corpus only. (4) A. a
+control run of the parent sha locally, CI nightly on absolute targets and the corpus (recommended); B. keep the
+median, a relative fail needs 3 runs; C. a relative gate on CI with history pushed by the workflow.
+Decision:
+1. **(1) A.** One generator, sized by a setting: 5 lakh synthetic search documents for the `baseline` profile, the
+   40,000 kept for smoke; 20 lakh by the setting, not run routinely. The mix of branch and offer documents follows
+   05 §9's shape (storefront, service-area and hybrid branches; all price types; fresh, stale and expired offers).
+2. **(2) A.** `perf/relevance/`: a fixed seed dataset, a runner that reports the NFR-05 metric and nDCG@10 per
+   segment, and about 200 queries across 05 §9's languages and kinds, their judgments marked DRAFT. It runs nightly
+   in CI and fails on a drop of more than 2 points (NFR-05.3). Launch item A6 stays open until the corpus has ≥ 500
+   queries judged by two Kannada-fluent people, disagreements adjudicated (05 §9).
+3. **(3) A.** In ST-034: the gate and harness fixes from the row (time in the record name, the baseline's median and
+   shas in each record, a traceable way to accept a deliberate slowdown, the control run), measurements on the 5
+   lakh dataset (EXPLAIN plans kept with each run, the probe timeout, the page-one cache question of DEC-019) and the
+   mix rework (a counted zero-result query, with and without a filter). Ranking and matching questions are answered
+   against the corpus where it can; the others stay as notes on the row.
+4. **(4) A.** Locally, `run.sh --control <sha>` runs the parent, the change, then the parent again on one stack and
+   judges the change against the parent's runs; history is still kept. CI runs nightly on the absolute targets (p95
+   500 ms for search, 300 ms otherwise) and the relevance corpus; its relative perf change is reported, not gated.
+Rationale / citations: owner decision, 2026-12-09. NFR-01, NFR-05, 05 §8 (k6), 05 §9 (seed and corpus), 07 SR-1,
+SR-3, SR-7, DEC-018, DEC-019, DEC-021, `perf/README.md`.
+Affects: ST-034's scope and its backlog row; launch item A6 (the human judging); ST-084 (staging, where the baseline
+can move once it exists).
+Revisit when: staging exists (ST-084: move the nightly baseline there), or real branches and offers replace the
+synthetic documents.
+
 ## DEC-021 ST-033's search smoke-gate fail is accepted as host noise   (2026-12-09)
 Status: APPROVED (by owner)
 Question: on ST-033's final code (8d6430d) the `search` smoke run failed the perf gate: p95 271.7 ms, +10.9 % against

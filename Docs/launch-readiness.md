@@ -15,7 +15,7 @@ Overall status: **NOT READY** (0 / 23 done). Last reviewed: 2026-12-01 (B4 added
 | A3 | English + Kannada flows, mixed-language search, accessibility pass (WCAG 2.1 AA) | UX & Localization + Tester | NOT_STARTED | |
 | A4 | Import, image and notification failure recovery without catalog corruption | Tester | NOT_STARTED | |
 | A5 | NFR-01/02 load tests pass (search p95 ≤ 500 ms, API ≤ 300 ms) with perf history | Developer | NOT_STARTED | |
-| A6 | Search relevance ≥ 90 % on the bilingual corpus (NFR-05) | Search Relevance | NOT_STARTED | |
+| A6 | Search relevance ≥ 90 % on the bilingual corpus (NFR-05) | Search Relevance | NOT_STARTED | ST-034 (DEC-022) builds the harness and about 200 draft-judged queries; DONE needs ≥ 500 queries judged by two Kannada-fluent people, disagreements adjudicated (05 §9) |
 | A7 | Every seeded launch locality (≥ 60) has a mapped boundary (07 SQ-8) | Product owner + Admin | NOT_STARTED | |
 | A8 | Priority-neighbourhood coverage and freshness thresholds met (OD-02) | Product owner | NOT_STARTED | |
 
