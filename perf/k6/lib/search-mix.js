@@ -58,15 +58,17 @@ function pick(items) {
   return items[Math.floor(Math.random() * items.length)];
 }
 
-// The plan pass takes the queries in order from origins in turn, so every kind's plans are
-// kept each run; measured runs pick at random. A mix longer than the pass stops every profile
-// at start, so the warm-up fails the scenario instead of the pass quietly losing its plans.
-const isPlanPass = __ENV.PERF_PROFILE === planPassProfileName;
+// A mix longer than the plan pass stops every profile at start, so the warm-up fails the scenario
+// instead of the pass quietly losing plans.
 if (queries.length > planPassIterations)
   throw new Error(
     `The plan pass sends ${planPassIterations} searches, fewer than the mix's ${queries.length}: ` +
       "raise planPassIterations in profiles.js",
   );
+
+// The plan pass takes the queries in order from origins in turn, so every kind's plans are kept
+// each run; measured runs pick at random.
+const isPlanPass = __ENV.PERF_PROFILE === planPassProfileName;
 
 function nextSearch() {
   if (!isPlanPass) {

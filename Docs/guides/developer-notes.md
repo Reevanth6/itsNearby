@@ -703,12 +703,16 @@ Remove a story's section once its items are done.
   has `auto_explain` logging on. Perf runs leave their zero-result searches (the mix's `zero` kind) in
   `search.zero_result_searches`, so the local admin zero-result report shows them. Switching between the plain dev
   stack and the perf stack recreates Postgres (its command and log options differ): the data stays in the volume,
-  but the first queries after a switch run on a cold cache. `perf/test/run-sh.test.mjs` spawns `bash perf/run.sh`, so
-  on Windows run the perf tests from Git Bash (a PowerShell `bash` can be WSL's). If the change still fails only as the
+  but the first queries after a switch run on a cold cache. `perf/test/run-sh.test.mjs` spawns `bash perf/run.sh`
+  and `perf/test/log-readers.test.mjs` runs `perf/lib/log-readers.sh` in `bash`, both with `D:/...` paths, so on
+  Windows run the perf tests from Git Bash (a PowerShell `bash` can be WSL's). If the change still fails only as the
   control does, the owner accepts it in the decision log (with a line `` Accepts perf slowdown: `search` ``) and the
   next run carries `--accept-regression "DEC-nnn: ..."`. Even the controls are noisy on small numbers: with the
   same API code, localities (p95 about 14 ms) came out +11.9 % against its controls, and search's probe fallbacks
   were 0.56 %, 1.02 % and 0.11 % (ST-034 harness check, 2026-12-09). Architect, ST-033 and ST-034.
+  The backend comments that name the counted log lines (SearchService.cs, SearchSuggestions.cs,
+  SearchHistoryRecorder.cs, ZeroResultLog.cs, SearchServiceTests.cs) still say "perf/run.sh counts"; the patterns
+  are in `perf/lib/log-readers.sh` since 2026-12-09: repoint them the next time those files change.
   Open NITs from the architect review of a02face (ST-034): the `mark_api_log` comment could map exit codes to their
   cause (127: no `sh`; 2: can't open the output), and the counting step still prints one message for both "the
   marker is gone" (awk exits 3) and "`docker compose logs` failed": capture its exit code as the marker step does.
