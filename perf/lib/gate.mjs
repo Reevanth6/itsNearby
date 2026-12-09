@@ -261,8 +261,8 @@ export function evaluateRun(run, history, gate) {
 }
 
 /**
- * The failure of the run's p95 over the NFR target or, with that within it, of the query kinds whose
- * own p95 is over it: the rest of the mix can hide one slow kind. k6 fails such a run too (the
+ * Fails a run whose p95 is over the NFR target. When the run is within it, fails it for the query
+ * kinds that aren't, as the rest of the mix can hide one slow kind. k6 fails such a run too (the
  * thresholds of profiles.js), but only the gate's reasons stay in the record, and a step of --rates
  * is judged by its record alone (ST-034).
  * @returns {string[]}
@@ -375,7 +375,15 @@ function comparisonText(run, evaluation) {
   return `${medianName} ${evaluation.baselineMedianP95Ms}, ${change}`;
 }
 
-/** One TRENDS.md row: date, sha, scenario, profile, engine, p95 (median, change), verdict, note. */
+/** A verdict with its reasons, as the tables show it ("fail: error rate 2.00% is over 1%"). */
+export function verdictText({ verdict, reasons }) {
+  return [verdict, reasons.join("; ")].filter(Boolean).join(": ");
+}
+
+/**
+ * One TRENDS.md row: date, sha, scenario, profile, engine, p95 (median, change), verdict and note.
+ * The note stays a cell of its own, by which trends-summary.sh finds a run's rows.
+ */
 export function trendsRow(run, evaluation, note) {
   const comparison = comparisonText(run, evaluation);
   const cells = [
@@ -385,8 +393,8 @@ export function trendsRow(run, evaluation, note) {
     `${run.profile} @ ${run.environment}`,
     run.searchEngine,
     `p95 ${run.latencyMs.p95} (${comparison})`,
-    evaluation.verdict,
-    note || evaluation.reasons.join("; "),
+    verdictText(evaluation),
+    note,
   ];
   return `| ${cells.join(" | ")} |`;
 }

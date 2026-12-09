@@ -34,12 +34,12 @@ const copiedPaths = [
   "data",
 ];
 
-// Stands in for docker where a measured run needs more than a silent success, and passes every other
-// call on to stack-shims.mjs's. K6_DIRECTORY holds <profile>.json, the summary k6 writes for a
-// profile (none: k6 fails to start), and <profile>.fallbacks, how many probe fallbacks the API logs
-// meanwhile. A measured run uses 90 ms of Postgres's CPU and 20 ms of the API's for each of 450
-// requests, which the containers' cpu.stat then shows. Records are named by the second, so a measured
-// run takes one.
+// Stands in for docker where a measured run needs more than a silent success, and passes every
+// other call on to stack-shims.mjs's. K6_DIRECTORY holds <profile>.json, the summary k6 writes for
+// a profile (none: k6 fails to start), and <profile>.fallbacks, how many probe fallbacks the API
+// logs meanwhile. A measured run uses 90 ms of Postgres's CPU and 20 ms of the API's for each of
+// 450 requests, which the containers' cpu.stat then shows. Records are named by the second, so a
+// measured run takes one.
 const dockerShim = `#!/usr/bin/env bash
 api_log="$K6_DIRECTORY/api.log"
 call="$*"

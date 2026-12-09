@@ -66,8 +66,8 @@ export function parseRecordArguments(argv) {
   requireValidSession(values);
   requireOwnerDecision(values["accept-regression"]);
   // A --control session judges its change against the controls, and a --rates step isn't judged on
-  // the change, so neither has a baseline to move; an accepted change run would also start the plain
-  // runs' series from a session's run.
+  // the change, so neither has a baseline to move; an accepted change run would also start the
+  // plain runs' series from a session's run.
   if (values.role !== undefined && values["accept-regression"] !== undefined)
     throw new Error(`--accept-regression doesn't go with --role\n${usage}`);
   return values;

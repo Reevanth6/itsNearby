@@ -329,7 +329,7 @@ describe("evaluateRun", () => {
   });
 
   it("judges a step of a --rates run on the limits, not on the change (ST-034)", () => {
-    // Near the rate a scenario gives out at, p95 swings too far to judge (DEC-024: 365 ms to 3.1 s).
+    // Near its limit a scenario's p95 swings too far to judge (DEC-024: 365 ms to 3.1 s).
     const step = (p95, overrides = {}) =>
       runRecord({
         role: RunRole.step,
@@ -577,14 +577,13 @@ describe("formatPercent", () => {
 });
 
 describe("trendsRow", () => {
-  it("shows 'no baseline' and the reasons when there is no history and no note", () => {
-    const run = runRecord({ latencyMs: { p50: 100, p95: 301, p99: 400 } });
-    const row = trendsRow(run, evaluateRun(run, [], gate), "");
+  it("shows 'no baseline' without a history, and the verdict's reasons beside the note", () => {
+    const run = runRecord({ latencyMs: { p50: 100, p95: 301, p99: 400 }, errorRate: 0.02 });
+    const row = trendsRow(run, evaluateRun(run, [], gate), "new index");
     assert.equal(
       row,
-      "| 2026-12-10 | abc1234 | localities | smoke @ local | postgres " +
-        "| p95 301 (no baseline) | fail | " +
-        "p95 301 ms is over the 300 ms target |",
+      "| 2026-12-10 | abc1234 | localities | smoke @ local | postgres | p95 301 (no baseline) " +
+        "| fail: p95 301 ms is over the 300 ms target; error rate 2.00% is over 1% | new index |",
     );
   });
 

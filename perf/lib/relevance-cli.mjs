@@ -5,6 +5,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
+import { verdictText } from "./gate.mjs";
 import { prependTrendsRow } from "./history.mjs";
 import {
   corpusVersionOf,
@@ -136,7 +137,7 @@ export function relevanceTrendsRow(record, note) {
     `| ${record.date.slice(0, 10)} | ${record.gitSha} | ${record.corpusVersion} ` +
     `| ${record.queryCount} (${record.judgedByPersonCount}) ` +
     `| ${record.passRatePercent} % (${referenceText}) | ${record.ndcgAt10} ` +
-    `| ${record.verdict} | ${note} |`
+    `| ${verdictText(record)} | ${note} |`
   );
 }
 

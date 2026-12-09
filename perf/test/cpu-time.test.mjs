@@ -1,6 +1,6 @@
-// perf/lib/cpu-time.sh (ST-034): the CPU time run.sh reads around a measured run, run in bash against
-// a stand-in docker that prints each container's cpu.stat from a file (none: the exec fails, as for a
-// stopped container).
+// perf/lib/cpu-time.sh (ST-034): the CPU time run.sh reads around a measured run, run in bash
+// against a stand-in docker that prints each container's cpu.stat from a file (none: the exec
+// fails, as for a stopped container).
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";

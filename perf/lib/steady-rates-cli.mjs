@@ -9,7 +9,7 @@ export const usage = `Usage: node perf/steady-rates.mjs --scenario <name> --sess
 
 const requiredOptions = ["scenario", "session", "rates"];
 
-/** Returns the process exit code: 1 when a rate has no record, otherwise 0, whatever the verdicts. */
+/** Returns the process exit code: 1 when a rate has no record, else 0, whatever the verdicts. */
 export async function main(argv, log = console.log) {
   const { values: options } = parseArgs({
     args: argv,

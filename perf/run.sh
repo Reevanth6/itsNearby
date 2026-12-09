@@ -338,13 +338,13 @@ append_api_log_counts() {
 warm_up_scenario() {
   local phase_directory="$1" scenario="$2" warmup_exit_code=0
   run_k6 "$scenario" warmup --summary-mode=disabled --no-thresholds || warmup_exit_code=$?
+  # Whatever the warm-up wrote must never be recorded as the measured run.
+  rm -f "$repo_root/perf/out/$scenario.json" || warmup_exit_code=$?
   if [[ "$warmup_exit_code" -ne 0 ]]; then
     leave_unmeasured "$phase_directory" "$scenario" \
       "Warm-up of $scenario failed (exit $warmup_exit_code); not measuring it."
     return 1
   fi
-  # Whatever the warm-up wrote must never be recorded as the measured run.
-  rm -f "$repo_root/perf/out/$scenario.json"
 }
 
 # Measures scenario $2 of phase $1 into the phase directory $3: <scenario>.json (the k6 summary) and <scenario>.meta

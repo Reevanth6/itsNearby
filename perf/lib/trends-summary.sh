@@ -23,7 +23,5 @@ run_rows="$(grep -F -- "| $note |" "$trends_file" 2>/dev/null || true)"
   else
     grep -m 2 -E '^\| Date \||^\|---' "$trends_file"
     printf '%s\n' "$run_rows"
-    # A row holds the verdict, not its reasons; the log prints them and the records hold them.
-    printf '\nReasons behind each verdict: the job'"'"'s log and the uploaded records.\n'
   fi
 } >>"${GITHUB_STEP_SUMMARY:?GITHUB_STEP_SUMMARY names the job summary file}"

@@ -1,7 +1,7 @@
 // perf/run.sh --rates (ST-034): holds a scenario at one rate after another to find where it gives
 // out. The names of the k6 profiles that hold a rate, and the report over a run's steps.
 // Also imported by k6 (perf/k6/lib/profiles.js), like gate.mjs: no node: imports.
-import { Verdict } from "./gate.mjs";
+import { Verdict, verdictText } from "./gate.mjs";
 import { roundToTenth } from "./run-record.mjs";
 
 const steadyProfilePattern = /^steady-([1-9]\d*)$/;
@@ -43,7 +43,7 @@ const columns = [
   ["Postgres CPU per request", (step) => cpuTimeText(step.cpuMsPerRequest?.postgres)],
   ["Postgres CPUs in use", (step) => cpusInUseText(step.cpuMsPerRequest?.postgres, step.rps)],
   ["API CPU per request", (step) => cpuTimeText(step.cpuMsPerRequest?.api)],
-  ["Verdict", (step) => [step.verdict, step.reasons.join("; ")].filter(Boolean).join(": ")],
+  ["Verdict", verdictText],
 ];
 
 function tableRow(cells) {
@@ -52,7 +52,7 @@ function tableRow(cells) {
 
 /**
  * The highest rate the scenario holds: the one before the first that failed, as a pass above a
- * failed rate is chance (DEC-024: at 30 req/s search passed or collapsed from one step to the next).
+ * failed rate is chance (DEC-024: at 30 req/s search passed or collapsed from step to step).
  */
 function highestHeldRateText(scenario, steps) {
   const failedIndex = steps.findIndex((step) => step.verdict === Verdict.fail);

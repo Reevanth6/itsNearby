@@ -610,11 +610,13 @@ Remove a story's section once its items are done.
   45 s over 5 lakh documents, records each and prints what it cost with the highest rate held (`perf/README.md`). Run it
   on the commit before a tuning step and on the step, the same day, and compare the CPU time per search at the rates
   both hold: it moved about 2-4 % between steps at 10 and 20 req/s, while near the limit a step passes or collapses by
-  chance (DEC-024). A failed step doesn't fail the run.
+  chance (DEC-024). A failed step doesn't fail the run. One kind of query over the p95 target fails a step, as it fails
+  any run; at 10 req/s most kinds have only about 40 requests, so look at that kind's p95 in the record first.
 - **A k6 script with a `setup()`** must wrap it in `timedSetup` (`perf/k6/lib/summary.js`, which refuses one that
   doesn't say how long it took), and a new profile's k6 scenario must be named `default`: records take their latency,
-  rate, errors and shares from the requests k6 tags with that name, so a setup's sign-ins and searches stay out
-  (2026-12-10). Signed-in records from before (62d4963 and older) have them in. It shows in the baseline of
+  rate, errors and number of requests from those k6 tags with that name, so a setup's sign-ins and searches stay out
+  (2026-12-10). Skipped work is counted in the API log from just before k6 starts, so what a setup's searches skip is
+  still in it. Signed-in records from before (62d4963 and older) have them in. It shows in the baseline of
   `suggestions-signed-in`: p95 8.9 ms where each kind has 8.1-8.6, and p99 51.5 ms where each has about 10.
 - **The nightly corpus and the weekly perf baseline** (`.github/workflows/nightly.yml`, `weekly-perf.yml`, Sunday 03:37
   in Bengaluru) run only once they are on `main`: GitHub schedules workflows from the default branch; start one by hand
