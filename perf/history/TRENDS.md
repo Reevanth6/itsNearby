@@ -4,6 +4,14 @@ One row per recorded run, newest first. Written by `perf/record.mjs`; see `perf/
 
 | Date | Git sha | Scenario | Profile @ environment | Engine | p95 ms (baseline median, change) | Verdict | Note |
 |---|---|---|---|---|---|---|---|
+| 2026-12-09 | 9f92c0a | suggestions-signed-in | smoke @ local | postgres | p95 12.5 (no baseline) | ok | ST-034 first smoke on dataset shape 2 |
+| 2026-12-09 | 9f92c0a | suggestions | smoke @ local | postgres | p95 3.5 (no baseline) | ok | ST-034 first smoke on dataset shape 2 |
+| 2026-12-09 | 9f92c0a | search-signed-in | smoke @ local | postgres | p95 264.8 (no baseline) | ok | ST-034 first smoke on dataset shape 2 |
+| 2026-12-09 | 9f92c0a | search | smoke @ local | postgres | p95 255.5 (no baseline) | ok | ST-034 first smoke on dataset shape 2 |
+| 2026-12-09 | 9f92c0a | reverse-geocode | smoke @ local | postgres | p95 10.4 (no baseline) | ok | ST-034 first smoke on dataset shape 2 |
+| 2026-12-09 | 9f92c0a | category-search | smoke @ local | postgres | p95 8.8 (no baseline) | ok | ST-034 first smoke on dataset shape 2 |
+| 2026-12-09 | 9f92c0a | categories | smoke @ local | postgres | p95 5.2 (no baseline) | ok | ST-034 first smoke on dataset shape 2 |
+| 2026-12-09 | 9f92c0a | localities | smoke @ local | postgres | p95 13.2 (no baseline) | ok | ST-034 first smoke on dataset shape 2 |
 | 2026-12-09 | ca28793 | search-signed-in | smoke @ local | postgres | p95 259.3 (median 264.2, -1.9%) | ok | Control 2, run just after the change. ca28793's API built in a worktree on the same stack and database (developer notes, perf). Verdict and median are against ca28793's own history, not this branch's; its record isn't kept (one file per sha and day, ST-034), so it joins no baseline here. Against this branch's median (258.65) it is +0.3 %. |
 | 2026-12-09 | ca28793 | search | smoke @ local | postgres | p95 244.1 (median 270.6, -9.8%) | ok | Control 2, run just after the change. ca28793's API built in a worktree on the same stack and database (developer notes, perf). Verdict and median are against ca28793's own history, not this branch's; its record isn't kept (one file per sha and day, ST-034), so it joins no baseline here. Against this branch's median (244.9) it is -0.3 %. |
 | 2026-12-09 | 8d6430d | search-signed-in | smoke @ local | postgres | p95 251.9 (median 258.65, -2.6%) | ok | ST-033 change (8d6430d: dbad05f's API code) between two ca28793 controls minutes apart on one stack: controls 296.9 and 259.3, change 251.9, faster than both. |
