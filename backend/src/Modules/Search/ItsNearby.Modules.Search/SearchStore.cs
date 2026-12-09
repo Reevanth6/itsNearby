@@ -50,8 +50,16 @@ internal sealed record SearchPlan
     public bool IncludesOffers =>
         Filters.ResultKinds.Count == 0 || Filters.ResultKinds.Contains(ResultKind.ExactOffer);
 
-    public bool IncludesBranches => Filters.ResultKinds.Count == 0
-        || Filters.ResultKinds.Any(kind => kind is ResultKind.Provider or ResultKind.PotentialSeller);
+    /// <summary>
+    /// The result kinds include providers or potential sellers, and no filter is one only an offer passes: a price
+    /// type or range, or in stock (a price and stock are an offer's, 01 §3.5). DEC-024: on 5 lakh documents reading
+    /// the branches such a filter rejects took 4 s for a query of only a place.
+    /// </summary>
+    public bool IncludesBranches => !HasOfferOnlyFilter && (Filters.ResultKinds.Count == 0
+        || Filters.ResultKinds.Any(kind => kind is ResultKind.Provider or ResultKind.PotentialSeller));
+
+    private bool HasOfferOnlyFilter => Filters.PriceTypes.Count > 0 || Filters.MinPrice is not null
+        || Filters.MaxPrice is not null || Filters.InStockOnly;
 }
 
 /// <summary>
@@ -206,6 +214,13 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
          OR d.location_cells && search.ring_cells({Origin}, @cellRadiusMeters::float8))
         """;
 
+    /// <summary>
+    /// A storefront in the box around the radius (<c>@radiusMeters</c>; migration 0026). Beside a nearest-first order
+    /// it is an index condition the point index ends the read at, where <c>ST_DWithin</c> makes the planner read the
+    /// whole radius and sort, so the radius itself is checked after the read.
+    /// </summary>
+    private const string InReachBox = $"d.public_point && search.reach_box({Origin}, @radiusMeters)";
+
     /// <summary>The origin's cell among offers' service areas (migration 0025 keeps them per kind).</summary>
     private const string OfferCoveringCell = $"search.covering_cell({Origin}, '{DocKinds.Offer}')";
 
@@ -287,10 +302,10 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
     /// storefronts and <c>MinExact</c> nearest offers come nearest first from the point index (KNN), and
     /// <c>MinCount</c> and <c>MinExact</c> service areas covering the origin from its cell; a ring holding at least
     /// <c>MinCount</c> (or <c>MinExact</c> offers) has that many of them within it, and a ring holding fewer has all of
-    /// them. Reading every document in reach took 2.2 s on 5 lakh documents (DEC-023). The radius stays outside the
-    /// nearest-first reads: beside an <c>ST_DWithin</c> the planner reads the whole radius and sorts. A filter that
-    /// rejects nearly every document makes a nearest-first read walk the point index; the price filters have their own
-    /// index (<c>ix_sd_price</c>) for the planner to take instead.
+    /// them. Reading every document in reach took 2.2 s on 5 lakh documents (DEC-023). A nearest-first read ends at the
+    /// largest ring (<see cref="InReachBox"/>). A filter that passes few documents would make it walk every storefront
+    /// up to there (4–5 s city-wide): each such filter has an index for the planner to read instead
+    /// (<c>ix_sd_price</c>, migration 0026).
     /// </summary>
     private static readonly string PlaceProbeSql = $"""
         WITH reached AS MATERIALIZED (
@@ -298,12 +313,12 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
           FROM (
             (SELECT d.id, d.doc_kind, ST_Distance(d.public_point, {Origin}, false) AS reach_meters
              FROM search.search_documents d
-             WHERE {Matches} AND d.public_point IS NOT NULL
+             WHERE {Matches} AND {InReachBox}
              ORDER BY d.public_point <-> {Origin} LIMIT @minCount)
             UNION ALL
             (SELECT d.id, d.doc_kind, ST_Distance(d.public_point, {Origin}, false)
              FROM search.search_documents d
-             WHERE {Matches} AND {PlaceOffers.Condition} AND d.public_point IS NOT NULL
+             WHERE {Matches} AND {PlaceOffers.Condition} AND {InReachBox}
              ORDER BY d.public_point <-> {Origin} LIMIT @minExact)
             UNION ALL
             (SELECT d.id, d.doc_kind, 0 FROM search.search_documents d
@@ -345,7 +360,7 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
         WHERE {Matches} AND {InRingCells} AND {WithinRadius}
         -- For the relevance sort the cut orders as ranking does (07 SR-2 step 3): offers first, the tier they can
         -- reach; then the match; then distance, a service area covering the origin counting as 0 km. The DISTANCE
-        -- and PRICE_LOW sorts use the same cut.
+        -- and PRICE_LOW sorts use the same cut (ST-034 makes it follow the sort's key).
         ORDER BY d.doc_kind = '{DocKinds.Offer}' DESC, relevance.score DESC, coalesce(storefront.distance_km, 0), d.id
         LIMIT @candidateLimit
         """;
@@ -355,7 +370,7 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
     /// <c>@browseScore</c>, so: offers first, then distance with a covering service area as 0 km, then id), from reads
     /// that each hold their kind's part of the cut: offers and branches whose service area covers the origin and whose
     /// storefront (if any) is out of the radius, by id; offers and branches with a storefront in the radius, nearest
-    /// first (<see cref="PlaceProbeSql"/> says why the radius comes after). Branches only fill what offers leave of the
+    /// first (<see cref="InReachBox"/> says why the radius comes after). Branches only fill what offers leave of the
     /// cut, so where offers fill it their reads stop at once (a <c>LIMIT</c> of 0); a read for a kind the filters leave
     /// out is folded away.
     /// </summary>
@@ -473,17 +488,17 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
         """;
 
     /// <summary>
-    /// The offers or branches with a storefront in the radius, nearest first, at most <paramref name="limit"/>.
-    /// Ordered by distance alone: with a second key the planner can't read the point index nearest first, so
-    /// storefronts at exactly the last one's distance (offers of one branch share its point) are cut in the index's
-    /// order, the same each time while the documents don't change.
+    /// The offers or branches with a storefront in the radius, nearest first, at most <paramref name="limit"/>; the
+    /// read ends at the radius (<see cref="InReachBox"/>). Ordered by distance alone: with a second key the planner
+    /// can't read the point index nearest first, so storefronts at exactly the last one's distance (offers of one
+    /// branch share its point) are cut in the index's order, the same each time while the documents don't change.
     /// </summary>
     private static string NearestPart(PlaceKind kind, string limit) => $"""
         (SELECT nearest.id, nearest.doc_kind, nearest.storefront_meters, nearest.covers_origin
            FROM (SELECT d.id, d.doc_kind, ST_Distance(d.public_point, {Origin}, false) AS storefront_meters,
                    coalesce(ST_Covers(d.coverage::geometry, {OriginPoint}), false) AS covers_origin
                  FROM search.search_documents d
-                 WHERE {kind.IncludesParameter} AND {Matches} AND {kind.Condition} AND d.public_point IS NOT NULL
+                 WHERE {kind.IncludesParameter} AND {Matches} AND {kind.Condition} AND {InReachBox}
                  ORDER BY d.public_point <-> {Origin} LIMIT {limit}) AS nearest
            WHERE nearest.storefront_meters <= @radiusMeters)
         """;

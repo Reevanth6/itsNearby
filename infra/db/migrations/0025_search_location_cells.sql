@@ -49,8 +49,10 @@ CREATE FUNCTION search.ring_cells(origin geography, radius_meters float8) RETURN
            || ARRAY[search.covering_cell(origin, 'OFFER'), search.covering_cell(origin, 'BRANCH')]
     FROM (SELECT degrees(radius_meters / 6371008.7714) * 1.001 AS degrees) AS reach);
 
--- Rewrites the table once. An indexer update recomputes the cells; one that changes neither place keeps them equal,
--- so freshness updates stay HOT (07 SD-7).
+-- Rewrites the table once (128 s on 5 lakh documents, all of this file under an exclusive lock). An indexer update
+-- recomputes the cells; one that changes neither place writes the same cells, so a freshness update stays HOT
+-- (07 SD-7) unless the row stores them compressed, as Postgres did from about 70 cells (a service area some 40 km
+-- across): every write of such a row enters its cells in the three GIN indexes again (DEC-024).
 ALTER TABLE search.search_documents ADD COLUMN location_cells text[] NOT NULL
   GENERATED ALWAYS AS (search.location_cells(doc_kind, public_point, coverage)) STORED;
 

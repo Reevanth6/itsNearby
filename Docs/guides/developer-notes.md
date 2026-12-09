@@ -126,6 +126,17 @@ A lower number means the API didn't apply the newest files; check that it found 
 - Beyond 03 (for ST-086 to write into 03 §3.13/§3.15): named CHECKs on the enum columns,
   `ck_sd_service_area_has_no_point` (LOC-05.1: a SERVICE_AREA_ONLY document never has a point), the normaliser
   function and the view.
+**Migrations 0025 and 0026 tune search for 5 lakh documents** (ST-034, DEC-024; unmerged, 2026-12-09)
+- 0025 adds the generated column `location_cells`, swaps the text, trigram and category GIN indexes for two-column
+  ones with it and drops `gx_sd_coverage`; 0026 adds `search.reach_box` and four partial filter indexes. On 5 lakh
+  documents 0025 takes 128 s (83 s rewriting the table, 42 s building indexes), all under an exclusive lock that
+  stops search and the indexer; 0026 takes 5.5 s (`CREATE INDEX` blocks writes, not reads).
+- That is acceptable only before launch. After launch (ST-084 on), replacing an index takes two releases: create the
+  new one `CONCURRENTLY` in one, drop the old one in the next, so the previous release's SQL keeps its indexes during
+  a rolling deploy (ARC-08.4). `CREATE INDEX CONCURRENTLY` can't run inside a transaction and `SqlMigrator` runs
+  each file in one, so the migrator first needs a kind of file it runs outside a transaction (devops, before
+  ST-084). A column like `location_cells` then goes in as a plain column backfilled in batches, not a stored
+  generated column that rewrites the table in one statement.
 - `ix_sd_categories_cells` (`ix_sd_categories` until migration 0025, DEC-024) is not partial: a category reindex
   also finds unsearchable documents, reading the index's first column. No index on `branch_id`
   or `business_id` yet: ST-051 (a branch's update rewrites its offers' documents) and the stories that consume
@@ -572,7 +583,8 @@ Remove a story's section once its items are done.
   lakh. The harness merged first, so the weekly baseline fails until the tuning lands (the gate stays as it is).
   **Tuned (DEC-024, second ST-034 PR):** location cells and nearest-first place reads; one request at a time every
   search statement takes 2-61 ms ("whitefield" 15 ms probe and 61 ms candidates, was 2.2 s), relevance unchanged.
-  Still open: a short config-driven timeout on search statements (07 SR-7 spirit) and the API pool against
+  A place query with a filter almost nothing passes took 5 s until its reads ended at the radius and the filters got
+  indexes (migration 0026): now 62-352 ms. Still open: a short config-driven timeout on search statements (07 SR-7 spirit) and the API pool against
   `max_connections` (devops, with the production-like config). Since then a record keeps the share of iterations k6
   dropped, and the gate fails a run over 1 %: that run sent less than its rate.
 - **The nightly corpus and the weekly perf baseline** (`.github/workflows/nightly.yml`, `weekly-perf.yml`, Sunday 03:37
@@ -870,13 +882,30 @@ Remove a story's section once its items are done.
   `search.ring_cells`); `SearchStore` calls them. The text, trigram and category GIN indexes include the cells as a
   second column, so one index scan finds a ring's matches. A ring's cells cover its circle's bounding box, so they
   are a superset: the radius check (`ST_Distance`, planar `ST_Covers`) still decides. Changing the cell size or the
-  prefixes is a new migration that rewrites the table.
-- **Nearest-first reads (DEC-024).** The place reads order by `public_point <-> origin` alone and apply the radius
-  outside their `LIMIT`. Adding a second sort key (such as `id`) or an `ST_DWithin` beside them makes Postgres 16
-  read the whole radius and sort: the candidates went from 61 ms to 2.2 s on 5 lakh documents. So storefronts at
+  prefixes is a new migration that rewrites the table. An indexer rewrite stays HOT (07 SD-7) while the row's cells
+  are stored uncompressed: storefronts and service areas up to about 10 km radius (measured: every one of 4,500).
+  From about 70 cells (an area some 40 km across) Postgres compresses the array, so every rewrite of that row enters
+  its cells in the three GIN indexes again (none of 500 areas of 30 km radius stayed HOT). Before 0025 a large
+  coverage polygon did the same through `gx_sd_coverage`. If large service areas make those writes matter, write
+  coarser cells for them or keep the array uncompressed (DEC-024 revisit). The array's size is bounded only by
+  07 SD-3 clipping coverage to the service region, and the writer trusts its input: ST-051 should clip the polygon
+  or cap its cells, so a bad polygon can't write thousands.
+- **Nearest-first reads (DEC-024).** The place reads order by `public_point <-> origin` alone, end at the box around
+  their radius (`search.reach_box`, an index condition the point index stops at, migration 0026) and check the
+  radius after their `LIMIT`. Adding a second sort key (such as `id`) or an `ST_DWithin` beside them makes Postgres
+  16 read the whole radius and sort: the candidates went from 61 ms to 2.2 s on 5 lakh documents. So storefronts at
   exactly the last one's distance (offers of one branch share its point) are cut in the index's order. A filter
-  that rejects nearly every document makes a nearest-first read walk the point index; a price filter has
-  `ix_sd_price` for the planner to take instead, the other filters have none (measure before adding one).
+  that passes few documents would make a read walk every storefront in the box (before 0026: 4-5 s city-wide for
+  `minRating=5` or `priceType=HOURLY`). Rating, verified, price type and in stock each have a partial index (0026;
+  a price range has `ix_sd_price`) for the planner to read instead, and a filter only an offer passes leaves branches
+  unread (`SearchPlan.IncludesBranches`). A new search filter that can pass few documents needs its own index:
+  EXPLAIN a place query with it on the perf data. Slowest now: `inStockOnly`, 283 ms of candidates on 5 lakh
+  documents, because the planner can't see through the per-category freshness window (it reads every in-stock offer
+  and sorts; a nearest-first walk costs about the same).
+- The search statements, like the reindex query below, are planned with their values only because Npgsql doesn't
+  prepare them: `@isBrowse OR …`, `@cellRadiusMeters IS NULL OR …`, the kind switches and the filters fold away, and
+  the place reads' boxes become constants the point index can use. If auto-prepare is ever turned on, set
+  `plan_cache_mode = force_custom_plan` for search (or write each case as its own statement), and EXPLAIN again.
 - Service areas are checked with planar `ST_Covers` on the generalised polygon (DEC-024): about 1 µs a row against
   31 µs for geography, differing by metres along the polygon's edges. The relevance shortcut (a text match skips
   the similar-title and category scores when they can't beat it) assumes each part is at most its scale times 1:
@@ -886,7 +915,9 @@ Remove a story's section once its items are done.
   text match needs every keyword. Resembling the whole query let "ac repair" match every "... repair" title (word
   similarity 0.7: 2,777 of 40,000 documents scored, a 270 ms probe, and laptop repair shops counted as relevant).
   A keyword matched only through another form (a synonym, the other script) and a misspelt keyword in one query
-  match neither way; spelling suggestions (ST-033) and the corpus (ST-034) decide whether that needs more.
+  match neither way; spelling suggestions (ST-033) and the corpus (ST-034) decide whether that needs more. The
+  similar-title score compares the least similarity with `current_setting('pg_trgm.word_similarity_threshold')`
+  (DEC-024), the setting `<%` itself reads, so a value set per role or per database applies to both.
   The integration tests set 10,000 ms (`SearchApiTestBase.Api`) so a slow CI container never
   takes the fallback; any new factory that searches must do the same.
 - Depth caps (SRCH-X4): a guest still gets a cursor at 200 results, and using it answers 401 `sign_in_required`

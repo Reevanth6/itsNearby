@@ -8,8 +8,9 @@ namespace ItsNearby.IntegrationTests;
 
 /// <summary>
 /// ST-034, DEC-024: the search SQL tuned for 5 lakh documents. Rings read through their location cells (migration
-/// 0025) find what a ring holds and nothing less; a query of only a place reads nearest first and cuts as before; a
-/// text match skips the scores that can't beat it without changing any score (07 SR-2, LOC-03.1, 07 §4.5).
+/// 0025) find what a ring holds and nothing less; a query of only a place reads nearest first up to the radius
+/// (migration 0026) and cuts as before; a text match skips the scores that can't beat it without changing any score
+/// (07 SR-2, LOC-03.1, 07 §4.5).
 /// </summary>
 [Collection(PostgresCollection.Name)]
 public sealed class SearchLocationCellTests(PostgresFixture database) : SearchApiTestBase(database)
@@ -55,6 +56,28 @@ public sealed class SearchLocationCellTests(PostgresFixture database) : SearchAp
 
         Assert.Equal([0L], missedStorefronts);
         Assert.Equal([0L], missedAreas);
+    }
+
+    [Fact]
+    public async Task Every_point_within_a_radius_is_in_its_reach_box()
+    {
+        // A place query's nearest-first reads end at this box (migration 0026), so it must hold every storefront
+        // within the radius (spherical, as the search measures it), in every direction, up to the edge.
+        var missedStorefronts = await QueryAsync<long>("""
+            WITH origin AS (
+              SELECT ST_SetSRID(ST_MakePoint(ring.lon, ring.lat), 4326)::geography AS place, ring.radius_meters
+              FROM (VALUES (77.6245, 12.9352, 5000.0), (77.6245, 12.9352, 50000.0), (77.6, 13.1, 20000.0))
+                AS ring(lon, lat, radius_meters)),
+            storefront AS (
+              SELECT origin.place, origin.radius_meters,
+                ST_Project(origin.place, origin.radius_meters * fraction, radians(bearing)) AS point
+              FROM origin, generate_series(0, 359.5, 0.5) AS bearing, unnest('{0.5,0.995,0.9999,1.0}'::float8[])
+                AS fraction)
+            SELECT count(*) FILTER (WHERE NOT point && search.reach_box(place, radius_meters))
+            FROM storefront WHERE ST_Distance(point, place, false) <= radius_meters
+            """);
+
+        Assert.Equal([0L], missedStorefronts);
     }
 
     [Fact]
@@ -154,14 +177,38 @@ public sealed class SearchLocationCellTests(PostgresFixture database) : SearchAp
             IdsOf(response).Order());
     }
 
+    [Fact]
+    public async Task A_place_query_finds_the_storefronts_at_its_radius_in_every_direction()
+    {
+        // LOC-03.1 with the reads ending at the box around the radius (migration 0026): 4.9 km from Whitefield in
+        // eight directions, all in the first ring; 5.2 km is past it.
+        var whitefield = await WhitefieldCentreAsync();
+        var atEdge = Enumerable.Range(0, 8)
+            .Select(octant => OfferAt(0) with { PublicPoint = Towards(octant * 45, 4.9, whitefield) }).ToList();
+        var pastEdge = OfferAt(0) with { PublicPoint = Towards(45, 5.2, whitefield) };
+        await SeedAsync([.. atEdge, pastEdge]);
+        await using var api = Api();
+
+        var response = await SearchAsync(api.CreateClient(), NearPlace(whitefield, "whitefield"));
+
+        Assert.Equal(5, response.GetProperty("location").GetProperty("radiusKm").GetInt32());
+        Assert.Equal(atEdge.Select(offer => offer.Id).Order(), IdsOf(response).Order());
+    }
+
     [Theory]
     [InlineData("&resultKinds=PROVIDER", "branch")]
     [InlineData("&resultKinds=EXACT_OFFER", "fixedCheap,fixedDear,quoted")]
     [InlineData("&minPrice=1000", "fixedDear")]
     [InlineData("&maxPrice=1000", "fixedCheap")]
+    [InlineData("&priceType=QUOTE", "quoted")]
+    [InlineData("&inStockOnly=true", "fixedCheap")]
+    [InlineData("&minRating=4", "fixedCheap")]
+    [InlineData("&verifiedOnly=true", "fixedDear,branch")]
+    [InlineData("&minRating=3&verifiedOnly=true", "branch")]
     public async Task A_place_query_keeps_only_what_its_filters_match(string filters, string expectedNames)
     {
-        // 01 §3.5 on the nearest-first reads: a kind left out isn't read; a price filter (ix_sd_price) keeps its range.
+        // 01 §3.5 on the nearest-first reads: a kind left out isn't read, nor a branch under a price or stock filter;
+        // each filter keeps what it passes, whether the planner reads its index (ix_sd_price, migration 0026) or not.
         var whitefield = await WhitefieldCentreAsync();
         var documents = new Dictionary<string, SearchDocumentFacts>
         {
@@ -169,16 +216,25 @@ public sealed class SearchLocationCellTests(PostgresFixture database) : SearchAp
             {
                 PublicPoint = East(1, whitefield),
                 PriceType = "FIXED",
-                PriceAmount = 500
+                PriceAmount = 500,
+                RatingAvg = 4.5m,
+                StockStatus = "IN_STOCK",
+                StockConfirmedAt = DateTimeOffset.UtcNow
             },
             ["fixedDear"] = OfferAt(0) with
             {
                 PublicPoint = East(2, whitefield),
                 PriceType = "FIXED",
-                PriceAmount = 2000
+                PriceAmount = 2000,
+                IsVerifiedProvider = true
             },
             ["quoted"] = OfferAt(0) with { PublicPoint = East(3, whitefield), PriceType = "QUOTE" },
-            ["branch"] = BranchAt(0, "Whitefield Fans", Fans) with { PublicPoint = East(1, whitefield) }
+            ["branch"] = BranchAt(0, "Whitefield Fans", Fans) with
+            {
+                PublicPoint = East(1, whitefield),
+                IsVerifiedProvider = true,
+                RatingAvg = 3.5m
+            }
         };
         await SeedAsync([documents["fixedCheap"], documents["fixedDear"], documents["quoted"]], [documents["branch"]]);
         await using var api = Api();
@@ -253,12 +309,16 @@ public sealed class SearchLocationCellTests(PostgresFixture database) : SearchAp
         string.Create(CultureInfo.InvariantCulture,
             $"/v1/search?q={Uri.EscapeDataString(query)}&lat={place.Lat}&lon={place.Lon}{extra}");
 
-    /// <summary>A point this far from the origin at this bearing (degrees clockwise from north), nearly flat.</summary>
-    private static GeoPoint Towards(double bearingDegrees, double kilometres)
+    /// <summary>
+    /// A point this far from <paramref name="from"/> (default the origin) at this bearing (degrees clockwise from
+    /// north), nearly flat.
+    /// </summary>
+    private static GeoPoint Towards(double bearingDegrees, double kilometres, GeoPoint? from = null)
     {
+        var start = from ?? Origin;
         var bearing = bearingDegrees * Math.PI / 180;
-        var kilometresPerDegreeLongitude = KilometresPerDegreeLatitude * Math.Cos(Origin.Lat * Math.PI / 180);
-        return new GeoPoint(Origin.Lat + (kilometres * Math.Cos(bearing) / KilometresPerDegreeLatitude),
-            Origin.Lon + (kilometres * Math.Sin(bearing) / kilometresPerDegreeLongitude));
+        var kilometresPerDegreeLongitude = KilometresPerDegreeLatitude * Math.Cos(start.Lat * Math.PI / 180);
+        return new GeoPoint(start.Lat + (kilometres * Math.Cos(bearing) / KilometresPerDegreeLatitude),
+            start.Lon + (kilometres * Math.Sin(bearing) / kilometresPerDegreeLongitude));
     }
 }

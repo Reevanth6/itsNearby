@@ -13,7 +13,7 @@ trigram and category GIN indexes include them, and a ring reads only its cells' 
 reads nearest first (KNN) from the point index (recommended); B. a BitmapAnd forced on the GiST indexes (the planner
 can't be made to choose it, and a ring's location bitmap holds up to 86,000 documents in the dense synthetic city);
 C. the OpenSearch shadow now (ADR-05; DEC-023 keeps it for a tuned search that still misses).
-Decision: **A** (migration 0025, `SearchStore`):
+Decision: **A** (migrations 0025 and 0026, `SearchStore`):
 1. **Location cells.** `search_documents.location_cells`, generated from the document's kind, point and coverage:
    'p' and its storefront's geohash5 cell; 'co' or 'cb' (offer or branch) and each cell its service area touches.
    The GIN indexes on `tsv`, `trigram_text` and `category_ids` become two-column indexes with `location_cells`; the
@@ -23,26 +23,46 @@ Decision: **A** (migration 0025, `SearchStore`):
    city-wide as before. Candidates at such a radius read through its cells too. 07 SR-2 counts each ring with a
    `LIMIT`; this counts each cell-bound ring once, then the wider rings in one pass (as ST-032 did for all of them).
 3. **A query of only a place** probes the `MinCount` nearest storefronts and `MinExact` nearest offers (KNN) and as
-   many service areas covering the origin (from its cell), and takes candidates nearest first, the radius applied
-   after each read; branches only fill what offers leave of the cut. The cut is unchanged (offers first, distance
-   with a covering area as 0 km, id), except that storefronts at exactly the last one's distance are cut in the
-   point index's order: Postgres 16 can't read the index nearest first with a second sort key.
+   many service areas covering the origin (from its cell), and takes candidates nearest first; each read ends at the
+   box around its radius (`search.reach_box`, the bound PostGIS's `ST_DWithin` gives the point index, migration
+   0026) and the radius is checked after it (`ST_DWithin` itself there made the planner read the whole radius and
+   sort: 320 ms for 1,000 branches, where the box takes 25 ms); branches only fill what offers leave of the cut.
+   The cut is unchanged (offers first, distance with a covering area as 0 km, id), except that storefronts at
+   exactly the last one's distance are cut in the point index's order: Postgres 16 can't read the index nearest
+   first with a second sort key.
 4. **Cheaper per row:** distance as `ST_Distance` (2 µs a row) instead of an `ST_DWithin` filter (16 µs), a service
    area checked with planar `ST_Covers` (1 µs) instead of geography (31 µs), which differs by metres along the edges
    of a generalised polygon; one word similarity per keyword, and a text match that skips the similar-title and
    category scores when they can't beat it. No score changes.
 5. **07 SR-3 is met by the two-column GIN scans** (text and cells in one index scan), not by a BitmapAnd; the plan
    gate SR-3 asks for is still to decide, now on these plans.
+6. **Filters on a query of only a place** (architect review of c35a587): a nearest-first read stops once it holds
+   enough documents the filters pass, so a filter that passes almost none walked the whole city: on 5 lakh documents
+   `minRating=5` took 5.4 s, `priceType=HOURLY` 5.0 s, `minRating=5&verifiedOnly=true` 5.5 s. Now each read ends at
+   its radius (item 3); a partial index per filter that can pass few documents (rating, verified, price type, in
+   stock; the price range has one from 0025) lets the planner read those and sort them by distance; and a filter
+   only an offer passes (a price type or range, in stock: 01 §3.5) leaves branches unread. The same requests take
+   62-352 ms; the slowest is `inStockOnly` (283 ms of candidates: the planner can't see through the per-category
+   freshness window, so it reads every in-stock offer and sorts; a nearest-first walk would cost about the same).
+   The mix gains `minRating=5&verifiedOnly=true`, the worst of them before.
 Measured on 5 lakh documents, one request at a time (plans in the scratch log, the weekly baseline to confirm): every
 search statement 2-61 ms (was up to 2.2 s): "plumber" 17 ms probe and 18 ms candidates (was 190-330 ms), "whitefield"
 15 ms probe and 61 ms candidates (was 2.2 s), the largest category tree 17 and 50 ms. The relevance corpus is
-unchanged (89.4 %, nDCG@10 0.702, the same failing queries).
-Rationale / citations: NFR-01, 07 SR-2, SR-3, SR-7, SD-2, SD-3, SQ-2, DEC-023, ADR-05 (the shadow stays the next
-step if tuned search misses NFR-01), ADR-14 (cells are per city's documents; nothing reads across regions).
+unchanged (89.4 %, nDCG@10 0.702, the same failing queries). Migration 0025 takes 128 s on 5 lakh documents (83 s
+rewriting the table for the generated column, 42 s building its GIN indexes), all under an exclusive lock; 0026
+takes 5.5 s. Freshness updates stay HOT for storefronts and for service areas of up to 10 km radius (every one of
+4,500 sampled); from about 70 cells Postgres stores the cells compressed, and a rewrite of such a row is not HOT
+(136 of 500 areas of 20 km radius stayed HOT, none of 30 km), as a large coverage polygon wasn't while
+`gx_sd_coverage` indexed it.
+Rationale / citations: NFR-01, 01 §3.5, 07 SR-2, SR-3, SR-7, SD-2, SD-3, SD-7, SQ-2, DEC-023, ADR-05 (the shadow
+stays the next step if tuned search misses NFR-01), ADR-14 (cells are per city's documents; nothing reads across
+regions; a read that ends at its radius stays in its city).
 Affects: ST-034 (second PR), 03 §3.13 (the column, functions and indexes; ST-086 note), 07 SR-2/SR-3 wording,
 ST-051 and ST-060 (writers need nothing new: the column is generated).
 Revisit when: search p95 passes 400 ms again (ADR-05), a city's cells hold so many documents that a ring's read
-grows past the probe budget (smaller cells, or OpenSearch), or Postgres can read GiST nearest first with a second key.
+grows past the probe budget (smaller cells, or OpenSearch), Postgres can read GiST nearest first with a second key,
+or large service areas make the indexer's GIN writes matter (write coarser cells for them, or keep the cells
+uncompressed).
 
 ## DEC-023 Search fails NFR-01 on 5 lakh: tune its SQL in ST-034, merge the harness first, weekly baseline   (2026-12-09)
 Status: APPROVED (by owner)
