@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Appends to the GitHub job summary ($GITHUB_STEP_SUMMARY) the rows one run added to a TRENDS.md table (perf/history
-# or perf/relevance/history), picked by the run's note, under a title: the nightly reports what it measured
+# or perf/relevance/history), picked by the run's note, under a title: a CI job reports what it measured
 # (ST-034, DEC-022). perf/test/trends-summary.test.mjs runs it in bash.
 # Usage: perf/lib/trends-summary.sh <title> <TRENDS.md file> <the run's note>
 set -euo pipefail

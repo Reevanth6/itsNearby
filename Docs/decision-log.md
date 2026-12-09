@@ -2,6 +2,42 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-023 Search fails NFR-01 on 5 lakh: tune its SQL in ST-034, merge the harness first, weekly baseline   (2026-12-09)
+Status: APPROVED (by owner)
+Question: the first 5-lakh baseline (dd818a3) fails search: p95 30.9 s, 28.7 % errors, 86.8 % probe fallbacks, 13.8
+of 50 req/s sent (suggestions pass, p95 2.6 ms). The cost is in the query design: a query of only a place reads
+every document near it (2.2 s), keyword candidates read their matches city-wide with distance only as a filter
+(190-330 ms), and no ring probe finishes within 200 ms; under load the API's pool passes Postgres's
+`max_connections`. ADR-05's trigger (search p95 > 400 ms) fired. (1) Tune the search SQL or start the OpenSearch
+shadow, and in which story? (2) Merge ST-034's harness (PR #32) with a nightly that fails until then, or fix first?
+(3) The corpus's 23 failing queries (89.4 %, under NFR-05's 90 %): fix in ST-034, or bugs against the stories that
+own the behaviour? (4) The nightly takes about 2,700 runner minutes a month, over a private repository's 2,000 free:
+move the 5-lakh baseline to staging (ST-084) or run it weekly?
+Options: (1) A. tune the SQL first, as the architect's scaling table says: a nearest-first read for a query of only
+a place, a keyword candidate bounded by location (recommended); B. start the OpenSearch shadow (ADR-05); either in
+ST-034 or a new story. (2) A. merge now, the failure visible, the gate unchanged (recommended); B. fix first. (3) A.
+bugs (recommended); B. fix in ST-034. (4) A. staging (ST-084); B. weekly.
+Decision:
+1. **(1) A, in ST-034.** PR #32 merges the harness and ST-034 stays IN_PROGRESS; the tuning comes in a second ST-034
+   PR, measured on 5 lakh documents with its plans in each record, and the relevance corpus run before and after it
+   (no drop of more than 2 points; SRCH-04.1's invariants unchanged). ADR-05's trigger fired on a local run, not a
+   week of production: the shadow is revisited only if tuned search still misses NFR-01 on 5 lakh documents.
+2. **(2) A.** PR #32 merges with a perf baseline that fails until the tuning lands; `perf/gate.json` stays as it is.
+3. **(3) A.** The 23 failing queries are filed as BUG-007..012 against the stories whose behaviour they are: ST-031
+   (query understanding: Kannada in Latin letters, Kannada suffixes) and ST-032 (matching and ranking: typos outside
+   titles, every keyword required, a category query's tiers, a word form in a name); ST-033's "Did you mean" is the
+   fallback for some typos.
+4. **(4) B.** The 5-lakh baseline runs weekly (`.github/workflows/weekly-perf.yml`); the relevance corpus stays
+   nightly (NFR-05.3).
+Not decided yet (notes on the ST-034 row): a short timeout on search statements, the API pool against
+`max_connections` (devops), and `--accept-drop` for a deliberate relevance drop.
+Rationale / citations: owner decision, 2026-12-09. NFR-01, NFR-05, ADR-05, 07 SR-3, SR-7, DEC-022, the architect
+skill's scaling table, `perf/history/search/2026-12-09T111855Z_dd818a3.json`, developer notes (ST-034).
+Affects: ST-034 (a second PR; stays IN_PROGRESS), ST-031 and ST-032 (bugs), the nightly and weekly workflows,
+ST-084 (the baseline can still move to staging).
+Revisit when: the tuned search is measured on 5 lakh documents (shadow or not), or the repository's runner minutes
+change (public again, or a paid plan).
+
 ## DEC-022 ST-034 scope: a 5 lakh perf baseline, a draft relevance corpus, gate fixes and a control run   (2026-12-09)
 Status: APPROVED (by owner)
 Question: ST-034 (the perf dataset, baseline and gates, and the relevance corpus) is next. (1) Offers and branches

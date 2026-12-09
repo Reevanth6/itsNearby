@@ -9,7 +9,7 @@ Requires Docker Desktop (running) and Node 24+. k6 runs from the pinned `grafana
 ```bash
 bash perf/run.sh localities categories category-search reverse-geocode search search-signed-in suggestions \
   suggestions-signed-in                                 # smoke: 5 VUs × 1 min each
-bash perf/run.sh localities --profile baseline          # nightly shape: 50 req/s for 10 min, 5 lakh documents
+bash perf/run.sh localities --profile baseline          # weekly CI shape: 50 req/s for 10 min, 5 lakh documents
 bash perf/run.sh localities --note "new trigram index"  # the note goes into TRENDS.md
 # judge this checkout against the API it branched from (see below)
 bash perf/run.sh search search-signed-in --control "$(git merge-base main HEAD)"
@@ -105,7 +105,7 @@ perf/
 │                       imports; the shell libraries, shared by run.sh and relevance/run.sh, are
 │                       log-readers.sh (the API and Postgres log readers, tested in bash), run-lock.sh
 │                       (the run lock) and stack.sh (the compose stack, document removal and the API
-│                       log marker); trends-summary.sh writes a run's TRENDS rows to the nightly job
+│                       log marker); trends-summary.sh writes a run's TRENDS rows to the CI job
 │                       summary (tested in bash); coprocess.sh writes to a coprocess for
 │                       load-lock-check.sh (tested in bash)
 ├─ relevance/           the NFR-05 relevance corpus, its fixed seed and its history (relevance/README.md)

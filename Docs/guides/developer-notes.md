@@ -565,20 +565,20 @@ Remove a story's section once its items are done.
   city-wide; no BitmapAnd with the location index, which answers 07 SR-3's open gate question), and no ring probe
   finished within 200 ms. Under load the API's pool then exceeded Postgres's default `max_connections` (100):
   "53300: sorry, too many clients already", and statements ran into Npgsql's default 30 s command timeout. The
-  search p95 > 400 ms trigger fired (both notes in section 4 on the probe). **Owner and architect decide** (decision
-  log): tune the search SQL first (the architect's scaling table: a nearest-first read for a place, a
-  location-bounded keyword candidate), or start the OpenSearch shadow (ADR-05); whether ST-034 merges with a nightly
-  that fails every night until then (the gate stays as it is); and the follow-ups: a short config-driven timeout on
-  search statements (07 SR-7 spirit) and the API pool against `max_connections` (devops, with the production-like
-  config). Since then a record keeps the share of iterations k6 dropped, and the gate fails a run over 1 %: that run
-  sent less than its rate.
-- **The nightly workflow** (`.github/workflows/nightly.yml`) runs only once it is on `main`: GitHub schedules
-  workflows from the default branch. Each job writes its run's TRENDS rows to the job summary. **Devops:** the two
-  jobs take about 90 runner minutes a night (about 2,700 a month): free while the repository is public, but over the
-  2,000 free minutes of a private repository on the Free plan. Before the repository goes private, move the 5-lakh
-  baseline to staging (ST-084) or run it weekly. The baseline's relative change (DEC-022: reported, not gated) isn't
-  computed on runners: their records aren't committed, so no run has a baseline; it needs history kept between runs
-  on a stable environment.
+  search p95 > 400 ms trigger fired (both notes in section 4 on the probe). **Decided (DEC-023):** tune the search
+  SQL first, in a second ST-034 PR (the architect's scaling table: a nearest-first read for a place, a
+  location-bounded keyword candidate); the OpenSearch shadow (ADR-05) only if tuned search still misses NFR-01 on 5
+  lakh. The harness merged first, so the weekly baseline fails until the tuning lands (the gate stays as it is).
+  Still open: a short config-driven timeout on search statements (07 SR-7 spirit) and the API pool against
+  `max_connections` (devops, with the production-like config). Since then a record keeps the share of iterations k6
+  dropped, and the gate fails a run over 1 %: that run sent less than its rate.
+- **The nightly corpus and the weekly perf baseline** (`.github/workflows/nightly.yml`, `weekly-perf.yml`, Sunday
+  03:37 in Bengaluru) run only once they are on `main`: GitHub schedules workflows from the default branch; start one
+  by hand with "Run workflow" (`workflow_dispatch`). Each job writes its run's TRENDS rows to the job summary.
+  **Devops:** run every night, the two jobs came to about 2,700 runner minutes a month, over the 2,000 free minutes of
+  a private repository on the Free plan, so the 5-lakh baseline runs weekly (DEC-023); ST-084's staging can still
+  take it. The baseline's relative change (DEC-022: reported, not gated) isn't computed on runners: their records
+  aren't committed, so no run has a baseline; it needs history kept between runs on a stable environment.
 - **The run lock covers one shell environment** (its temp folder): Git Bash and WSL on one Docker engine don't see
   each other's lock, for relevance runs as for perf runs (the ST-034 harness review follow-up in the backlog). The
   scripts refuse rather than delete each other's documents, so a run from the other shell can't empty the read model
