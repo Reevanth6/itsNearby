@@ -195,10 +195,11 @@ fi
 # see each other's lock.
 run_lock="${PERF_RUN_LOCK:-${TMPDIR:-/tmp}/itsnearby-perf-run.lock}"
 
-# Removes the lock only while it is still this run's: another run's lock, or one someone removed as stale and another
-# run took, stays.
+# Removes the lock only if this run took it and it still holds this run's process id: a refused run never touches
+# it, and one someone removed as stale and another run took stays (CS-44).
+is_run_lock_held=false
 release_run_lock() {
-  if [[ "$(cat "$run_lock/pid" 2>/dev/null)" == "$$" ]]; then rm -rf "$run_lock"; fi
+  if [[ "$is_run_lock_held" == true && "$(cat "$run_lock/pid" 2>/dev/null)" == "$$" ]]; then rm -rf "$run_lock"; fi
 }
 
 control_worktree=""
@@ -214,7 +215,7 @@ clean_up() {
   fi
   release_run_lock
 }
-# Set before the lock is taken, so an interrupt right after taking it still gives it back.
+# Set before the lock is taken, so an interrupt once its process id is written still gives it back.
 trap clean_up EXIT
 
 if ! mkdir "$run_lock" 2>/dev/null; then
@@ -222,12 +223,13 @@ if ! mkdir "$run_lock" 2>/dev/null; then
     "running, a killed run left it: remove it and run again." >&2
   exit 2
 fi
-# Without its process id the lock isn't this run's to release_run_lock, so a failed write removes it here.
+# release_run_lock removes only a lock holding this run's process id, so a failed write removes it here.
 if ! echo "$$" >"$run_lock/pid"; then
   rm -rf "$run_lock"
   echo "Could not write the process id into $run_lock." >&2
   exit 2
 fi
+is_run_lock_held=true
 
 # --control: the parent's checkout lives in a worktree beside this one for the length of the run.
 if [[ -n "$control_ref" ]]; then
