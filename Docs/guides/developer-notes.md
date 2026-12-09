@@ -251,6 +251,12 @@ A lower number means the API didn't apply the newest files; check that it found 
   <sha>`, run `<scratch>/perf/run.sh`, then `git worktree remove --force <scratch>`): its records stay in the
   worktree and go with it. Give both numbers in the `TRENDS.md` note. Don't build, test or lint while perf runs:
   they take the same CPU.
+- **5 lakh documents need more than Docker's 64 MB of `/dev/shm`:** `perf/compose.perf.yml` gives the perf stack's
+  Postgres 512 MB since 2026-12-09 (ST-034). Without it a parallel VACUUM fails with "could not resize shared memory
+  segment ... No space left on device": the load stops with exit 3, and the clean-up's VACUUM fails unseen. Two
+  places still have 64 MB: a scratch worktree of a commit from before that change (its own `compose.perf.yml`), so
+  measure such a commit at most at the smoke's 40,000 documents (`PERF_SEARCH_DOCUMENTS`), and the plain dev stack,
+  so don't load the perf dataset there by hand.
 - Follow-ups from the da03ad6 review (architect): the A/B record that never joins a baseline now exists (`role:
   control`, ST-034). Still open: letting an owner-approved "improved" start a new series, so an old slow run doesn't
   loosen the next gate; a host-health check before measuring, or `smoke @ local` thresholds tuned to this variance

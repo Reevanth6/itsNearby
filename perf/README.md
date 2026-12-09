@@ -95,7 +95,8 @@ perf/
 ├─ load-lock-check.sh   two loads against Postgres: the lock the search-document loads share (CI)
 ├─ gate.json            gate thresholds (provisional)
 ├─ compose.perf.yml     perf-only compose override (rate and OTP limits, 30-minute tokens, Npgsql at
-│                       Warning until BUG-005, auto_explain loaded for the plan pass)
+│                       Warning until BUG-005, auto_explain loaded for the plan pass, 512 MB of
+│                       /dev/shm for Postgres's parallel VACUUM on 5 lakh documents)
 ├─ data/                synthetic search documents run.sh loads for every run (ST-032)
 ├─ k6/                  scenarios and shared profiles/summary writer
 ├─ lib/                 record, gate, history, plan-summary and relevance logic (100 % covered);
