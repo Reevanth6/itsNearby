@@ -8,11 +8,12 @@ Question: DEC-023 item 1 revisits the OpenSearch shadow if tuned search still mi
 does: p95 9.3 s at the baseline's 50 req/s. On a 4-core laptop that also runs the API and k6, p95 stays under 300 ms up
 to 20 req/s and search gives out at about 30, because Postgres runs out of CPU (DEC-024, "Under load"). (1) What comes
 next? (2) Each API process may open 100 connections (Npgsql's default), as many as Postgres accepts in all
-(`max_connections`), and ADR-14 starts with 2-3 API servers; past that, searches fail with 53300. Limit them?
+(`max_connections`), and ADR-14 starts with 2-3 API servers; past that, searches fail with 53300. Limit them? (3)
+DEC-019 item 2 has ST-034 build the page-one cache (07 SQ-6). An estimate says it would rarely have an answer ready at
+our traffic. Build it now or later?
 
-Already planned, whatever is chosen: ST-034 builds the page-one cache (07 SQ-6, DEC-019 item 2), and ADR-14 (Proposed)
-adds read replicas at about 150 searches/s or 20 lakh offers (stage 2), before OpenSearch (stage 4). 150 req/s is also
-05 §8's peak test.
+Already planned, whatever is chosen: ADR-14 (Proposed) adds read replicas at about 150 searches/s or 20 lakh offers
+(stage 2), before OpenSearch (stage 4). 150 req/s is also 05 §8's peak test.
 
 Options for (1):
 - **A (recommended).** One more round on the Postgres search in ST-034, every step measured at DEC-024's rates:
@@ -39,12 +40,33 @@ Options for (2):
   back. Sizing the pool therefore measures the searches not kept in the history as well as the fallbacks.
 - **B.** The defaults.
 
+Options for (3). The cache keeps a first page for 60 s, for the same query from the same geohash-7 cell (about 150 m) or
+chosen locality. The share of first pages it would answer, estimated, as there is no real traffic yet:
+
+| Searching from | 8 searches/s | 50/s | 150/s |
+|---|---|---|---|
+| their own location (GPS), 32,700 cells in 740 km² | 0-2 % | 0-7 % | 0-12 % |
+| a chosen locality, 1,632 of them | 3-8 % | 9-20 % | 15-31 % |
+
+8 a second is the peak of NFR-13's 50,000 daily users, at ADR-14's 4 searches a day and its peak of 3.3 times the
+average. A key searched r times a second is answered from the cache in 60r of every 1 + 60r searches. The low figures
+assume 2,000 different queries (Zipf 0.9) and GPS searches spread evenly; the high ones 200 queries (Zipf 1.0) and a
+third of the GPS searches from the busiest 1 % of cells. In both, the busiest 1 % of localities have a quarter of their
+searches (Zipf 0.8). Both lean towards more: one language, and no filter or sort to split the keys. To pass at 50 req/s
+here the cache would have to answer about 60 %. People reloading their own results aren't counted: the app or browser
+can keep the page.
+- **A (recommended).** Later: at ADR-14's stage 2, or once production shows enough repeats (ST-084 counts the first
+  pages searched again within 60 s from the same cell). Until then it adds a client library and a way to fail for
+  little.
+- **B.** Now, as DEC-019 says.
+
 Decision: open. Until then `perf/gate.json` stays as it is (DEC-023 item 2), so the weekly baseline keeps failing after
 the second ST-034 PR merges.
-Rationale / citations: NFR-01, 05 §8, 07 SR-2, SR-7, SQ-6, ADR-05, ADR-10, ADR-14, DEC-019, DEC-023, DEC-024, the
-architect skill's scaling table (tune, then a read replica, then the shadow).
+Rationale / citations: NFR-01, NFR-13, 05 §8, 07 SR-2, SR-6, SR-7, SQ-6, ADR-02 (scale on measured load), ADR-05,
+ADR-10, ADR-14, DEC-019 (to be revisited with ST-034's runs), DEC-023, DEC-024, the architect skill's scaling table
+(tune, then a read replica, then the shadow).
 Affects: ST-034; 07 SR-2 and SR-7 wording (ST-086) for (1) A and (2) A; the connection settings of staging and
-production (ST-084).
+production (ST-084); DEC-019 item 2 and ST-084 for (3) A.
 Revisit when: the owner decides; after that, when search is measured on production-like hardware.
 
 ## DEC-024 Search SQL for 5 lakh documents: location cells, ring-by-ring probe, nearest-first place reads   (2026-12-09)

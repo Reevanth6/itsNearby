@@ -862,7 +862,7 @@ Remove a story's section once its items are done.
   under `Search` in the API appsettings (provisional, A-09).
 - DEC-019: a card carries only what `search_documents` holds. No branch name, hours or live status yet (hydration
   with ST-040 and ST-051), so `openNow` and `liveStatus` answer 400 `validation_failed`; `savedLocationId` answers
-  400 until saved places are on the server (ST-072). No Valkey page-one cache (ST-034 decides it from measurements);
+  400 until saved places are on the server (ST-072). No Valkey page-one cache (DEC-025 item 3 asks when to build it);
   the unused `Search:Cache` settings are gone.
 - `Search:StateSigningKey` (at least 32 bytes) signs cursors and `searchStateId`s (HMAC-SHA256 over purpose and body,
   30 minutes). `appsettings.Development.json` has a local value; outside Development the API refuses to start without
@@ -969,8 +969,15 @@ Remove a story's section once its items are done.
   position (tier, sort value, score, distance, branch, id) and a hash of the request without `cursor`, `limit`,
   `lang` or sign-in. Each page ranks the documents again, so a document whose freshness or rating changes between
   two pages can move across the cursor: shown twice or skipped. Card freshness is also judged at the first page's
-  `rankedAt` while the SQL filters use the current time. Acceptable for now; ST-034's page-one cache work should
-  look at both.
+  `rankedAt` while the SQL filters use the current time. Acceptable for now; the page-one cache should look at both.
+- **If the page-one cache (07 SQ-6) is built** (DEC-025 item 3; found while planning it, 2026-12-10): `nextCursor` holds
+  a hash of the request's exact coordinates and text, so a cached page needs a cursor signed for each caller, or page
+  two answers 400 `invalid_cursor`. Search from the centre of the caller's geohash-7 cell, on every page and with or
+  without the cache (at most about 106 m off). Otherwise the first caller's distances and order go to the next one (up
+  to 213 m off, past SQ-6's 150 m), and page two, ranked from the caller's own point, can repeat or skip results. Keep
+  the query text and the origin out of the entry (07 §5) and rebuild `query`, `location` and the notices for each
+  caller. Don't keep a page that fell back to 10 km for the full 60 s. Measure it with origins spread over the city: the
+  perf mix has 90 pairs of query and origin and would be about 97 % hits.
 - `inStockOnly` keeps exactly the offers whose card says `availabilityConfirmed`: MANAGED, IN_STOCK or LOW_STOCK,
   and confirmed within the shortest stock window of their categories (the default window when the offer has no
   category). An UNMANAGED offer never passes (01 §4, 01 §3.8).
