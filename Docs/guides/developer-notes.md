@@ -679,6 +679,18 @@ Remove a story's section once its items are done.
   beyond the host's noise: on ca28793 the same binary as 9f23024 first failed the gate (search p95 299 ms, +12.6 %;
   every query kind slower, guest suggestions too) and passed on the rerun minutes later (240 ms, -9.5 %). A run
   that does show `improved` after it should name Npgsql command logging as the cause in TRENDS.md.
+  On dbad05f (2026-12-09) both runs failed (+12-18 %) although no request in the mix reaches the changed code,
+  and ca28793's API, run after them on the same stack, was 28-30 % slower than on 2026-12-08. The baseline is the
+  median of passing runs only, so with this host's drift (about 30 % between days, about 9 % within a session,
+  against a 10 % fail) it sinks toward the fastest runs. When a smoke run fails on code that can't explain it, run
+  a control in the order control, change, control: the parent sha in a worktree
+  (`git worktree add --detach ../itsNearby-perf-ab <sha>`, then `bash perf/run.sh ...` there). Compose's project
+  name is fixed (`itsnearby`), so it rebuilds only the API and worker and reuses the same database; copy the
+  control's records and TRENDS rows into the branch with a note, remove the worktree, and run `docker compose -f
+  infra/docker-compose.yml -f perf/compose.perf.yml --profile app up -d --build` here to put the stack back. A
+  control older than the branch's migrations runs on their schema: ca28793's zero-result count fails on 0024
+  (42P10). If the change still fails only as the control does, the owner accepts it in the decision log
+  (`perf/README.md`, accepting a slowdown). Architect, ST-033.
   Open NITs from the architect review of a02face (ST-034): the `mark_api_log` comment could map exit codes to their
   cause (127: no `sh`; 2: can't open the output), and the counting step still prints one message for both "the
   marker is gone" (awk exits 3) and "`docker compose logs` failed": capture its exit code as the marker step does.
