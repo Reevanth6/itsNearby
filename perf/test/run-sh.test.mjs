@@ -21,11 +21,17 @@ const missingControlRef = "perf-test-no-such-ref";
 const runTimeoutMs = 60_000;
 const realGit = spawnSync("bash", ["-c", "command -v git"], { encoding: "utf8" }).stdout.trim();
 
-// Stands in for git on PATH: when run.sh looks up the missing control ref (after taking the lock),
-// it copies the lock's process id to a side file and fails as git would; anything else goes to git.
+// Stands in for git on PATH. With CLAIM_LOCK_AS_RUN set, run.sh's first git call (its sha, before
+// the lock) makes the lock hold run.sh's own process id ($PPID here is run.sh's $$), as a pid reused
+// or shared across shell environments would. When run.sh looks up the missing control ref (after
+// taking the lock), it writes the lock's process id and its own $PPID to a side file and fails as
+// git would. Anything else goes to git.
 const gitShim = `#!/usr/bin/env bash
+if [[ -n "$CLAIM_LOCK_AS_RUN" && "$*" == *"rev-parse --short HEAD"* ]]; then
+  mkdir -p "$PERF_RUN_LOCK" && echo "$PPID" >"$PERF_RUN_LOCK/pid"
+fi
 if [[ "$*" == *${missingControlRef}* ]]; then
-  cat "$PERF_RUN_LOCK/pid" >"$LOCK_SEEN_FILE" 2>/dev/null
+  echo "$(cat "$PERF_RUN_LOCK/pid" 2>/dev/null) $PPID" >"$LOCK_SEEN_FILE"
   echo "fatal: Needed a single revision" >&2
   exit 128
 fi
@@ -69,9 +75,9 @@ function runEnvironment() {
   };
 }
 
-function runPerfScript() {
+function runPerfScript(extraEnvironment = {}) {
   return spawnSync("bash", [runScript, "localities", "--control", missingControlRef], {
-    env: runEnvironment(),
+    env: { ...runEnvironment(), ...extraEnvironment },
     encoding: "utf8",
     timeout: runTimeoutMs,
   });
@@ -93,13 +99,26 @@ describe("perf/run.sh lock", () => {
     assert.equal(existsSync(lockSeenFile), false);
   });
 
+  it("leaves a lock it was refused alone, even when that lock holds its own process id", async () => {
+    const result = runPerfScript({ CLAIM_LOCK_AS_RUN: "1" });
+
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stderr, /Another perf run \(process \d+\) holds/);
+    assert.match(await readFile(path.join(runLock, "pid"), "utf8"), /^\d+\n$/);
+  });
+
   it("takes the lock with its process id, then releases it when the run stops early", async () => {
     const result = runPerfScript();
 
-    // The shim ran while the lock was held (its process id was in it); then git's fatal exit (128)
-    // stopped run.sh under set -e, and the EXIT trap released the lock.
+    // The shim ran while the lock was held with run.sh's process id (its own $PPID, which also shows
+    // the previous test's claim really names run.sh); then git's fatal exit (128) stopped run.sh
+    // under set -e, and the EXIT trap released the lock.
     assert.equal(result.status, 128, result.stderr);
-    assert.match(await readFile(lockSeenFile, "utf8"), /^\d+\n$/);
+    const [lockProcessId, shimParentProcessId] = (await readFile(lockSeenFile, "utf8"))
+      .trim()
+      .split(" ");
+    assert.match(lockProcessId, /^\d+$/);
+    assert.equal(lockProcessId, shimParentProcessId);
     assert.equal(existsSync(runLock), false);
   });
 });
