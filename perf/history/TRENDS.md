@@ -4,6 +4,18 @@ One row per recorded run, newest first. Written by `perf/record.mjs`; see `perf/
 
 | Date | Git sha | Scenario | Profile @ environment | Engine | p95 ms (baseline median, change) | Verdict | Note |
 |---|---|---|---|---|---|---|---|
+| 2026-12-09 | 9e33eca | search-signed-in | steady-50 @ local | postgres | p95 4946.4 (no baseline) | fail | ST-034 DEC-025: how much load the tuned search SQL holds on 5 lakh documents |
+| 2026-12-09 | 9e33eca | search | steady-50 @ local | postgres | p95 6318 (no baseline) | fail | ST-034 DEC-025: how much load the tuned search SQL holds on 5 lakh documents |
+| 2026-12-09 | 9e33eca | search-signed-in | steady-40 @ local | postgres | p95 4826.8 (no baseline) | fail | ST-034 DEC-025: how much load the tuned search SQL holds on 5 lakh documents |
+| 2026-12-09 | 9e33eca | search | steady-40 @ local | postgres | p95 328.4 (no baseline) | fail | ST-034 DEC-025: how much load the tuned search SQL holds on 5 lakh documents |
+| 2026-12-09 | 9e33eca | search-signed-in | steady-30 @ local | postgres | p95 309.1 (no baseline) | fail | ST-034 DEC-025: how much load the tuned search SQL holds on 5 lakh documents |
+| 2026-12-09 | 9e33eca | search | steady-30 @ local | postgres | p95 308.8 (no baseline) | fail | ST-034 DEC-025: how much load the tuned search SQL holds on 5 lakh documents |
+| 2026-12-09 | 9e33eca | search-signed-in | steady-20 @ local | postgres | p95 242.3 (no baseline) | ok | ST-034 DEC-025: how much load the tuned search SQL holds on 5 lakh documents |
+| 2026-12-09 | 9e33eca | search | steady-20 @ local | postgres | p95 230.9 (no baseline) | ok | ST-034 DEC-025: how much load the tuned search SQL holds on 5 lakh documents |
+| 2026-12-09 | 9e33eca | search-signed-in | steady-10 @ local | postgres | p95 222.9 (no baseline) | ok | ST-034 DEC-025: how much load the tuned search SQL holds on 5 lakh documents |
+| 2026-12-09 | 9e33eca | search | steady-10 @ local | postgres | p95 206 (no baseline) | ok | ST-034 DEC-025: how much load the tuned search SQL holds on 5 lakh documents |
+| 2026-12-09 | 9e33eca | suggestions-signed-in | smoke @ local | postgres | p95 13 (no baseline) | ok | ST-034: first signed-in runs whose numbers leave k6's setup out |
+| 2026-12-09 | 9e33eca | search-signed-in | smoke @ local | postgres | p95 118.5 (median 141.4, -16.2%) | improved | ST-034: first signed-in runs whose numbers leave k6's setup out. The host, not a change: backend and migrations are 458dae1's, and setup sent only 25 of the 4,327 requests. The --rates run after it was faster than DEC-024's steps too. |
 | 2026-12-09 | 62d4963 | search-signed-in | baseline @ local | postgres | p95 7493.6 (no baseline) | fail | ST-034 DEC-024: the first signed-in baseline that measured searches (tuned search SQL at 5 lakh documents, dataset version 3). Fails as search does, for the same reason (DEC-024, "Under load"): 46.1 % of the iterations dropped, probe fallbacks 56.9 %, 93 requests failed (the API log holds 94 errors 53300). Skipped work 72.2 %: 12,925 searches were not kept in their user's history and 393 that found nothing were not counted, each within Search:RecordTimeoutMs (100 ms). |
 | 2026-12-09 | 62d4963 | suggestions-signed-in | baseline @ local | postgres | p95 8.9 (no baseline) | ok | ST-034 DEC-024: the first signed-in baseline that measured suggestions (5 lakh documents, dataset version 3); no work skipped. Its p99 (51.5 ms) is of the searches in k6's setup; every kind of suggestion has one of about 10 ms. |
 | 2026-12-09 | 458dae1 | suggestions-signed-in | baseline @ local | postgres | p95 18.5 (no baseline) | fail | ST-034 DEC-024: measured no suggestion, for the reason in the search-signed-in row of the same run; the p95 is of the sign-in requests. |

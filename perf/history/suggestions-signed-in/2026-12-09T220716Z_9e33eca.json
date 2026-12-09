@@ -1,0 +1,428 @@
+{
+  "scenario": "suggestions-signed-in",
+  "profile": "smoke",
+  "date": "2026-12-09T22:07:16.000Z",
+  "gitSha": "9e33eca",
+  "environment": "local",
+  "searchEngine": "postgres",
+  "dataset": {
+    "version": 3,
+    "searchDocuments": 40000,
+    "offers": 0,
+    "categories": 379,
+    "localities": 1632
+  },
+  "latencyMs": {
+    "p50": 7.5,
+    "p95": 13,
+    "p99": 16.9
+  },
+  "rps": 583.4,
+  "errorRate": 0,
+  "droppedIterationRate": 0,
+  "skippedWorkRate": 0,
+  "byQueryKind": {
+    "en": {
+      "p95": 12.6
+    },
+    "kn": {
+      "p95": 13.1
+    },
+    "locality": {
+      "p95": 12.7
+    },
+    "transliterated": {
+      "p95": 13.5
+    },
+    "typo": {
+      "p95": 13.3
+    }
+  },
+  "verdict": "ok",
+  "baseline": {
+    "medianP95Ms": null,
+    "changePercent": null,
+    "runs": []
+  },
+  "reasons": [],
+  "plans": {
+    "unreadablePlans": 0,
+    "statements": [
+      {
+        "statementId": "0c4aa36801af",
+        "sql": "WITH matched AS MATERIALIZED ( SELECT d.doc_kind, CASE WHEN reach.covers_origin THEN 0 ELSE reach.storefront_meters END ",
+        "calls": 5,
+        "maxMs": 4.81,
+        "maxSharedBlocks": 469,
+        "shapes": [
+          {
+            "shape": "Sort(Bitmap Heap Scan on search_documents(BitmapOr(Bitmap Index Scan using gix_sd_tsv_cells, Bitmap Index Scan using ix_sd_trgm_cells, Bitmap Index Scan using ix_sd_categories_cells)), Function Scan(Aggregate(CTE Scan CTE matched), Aggregate(CTE Scan CTE matched)))",
+            "calls": 5,
+            "maxMs": 4.81,
+            "maxSharedBlocks": 469
+          }
+        ]
+      },
+      {
+        "statementId": "7b2871a3185f",
+        "sql": "SELECT d.id, d.doc_kind AS docKind, d.branch_id AS branchId, d.business_id AS businessId, d.catalog_item_id AS catalogIt",
+        "calls": 2,
+        "maxMs": 3.85,
+        "maxSharedBlocks": 245,
+        "shapes": [
+          {
+            "shape": "Limit(Result(Sort(Bitmap Heap Scan on search_documents(BitmapOr(Bitmap Index Scan using gix_sd_tsv_cells, Bitmap Index Scan using ix_sd_trgm_cells, Bitmap Index Scan using ix_sd_categories_cells)))))",
+            "calls": 2,
+            "maxMs": 3.85,
+            "maxSharedBlocks": 245
+          }
+        ]
+      },
+      {
+        "statementId": "e7e2da9525c5",
+        "sql": "SELECT d.id, d.doc_kind AS docKind, d.branch_id AS branchId, d.business_id AS businessId, d.catalog_item_id AS catalogIt",
+        "calls": 3,
+        "maxMs": 3.65,
+        "maxSharedBlocks": 469,
+        "shapes": [
+          {
+            "shape": "Limit(Result(Sort(Bitmap Heap Scan on search_documents(BitmapOr(Bitmap Index Scan using gix_sd_tsv_cells, Bitmap Index Scan using ix_sd_trgm_cells, Bitmap Index Scan using ix_sd_categories_cells)))))",
+            "calls": 3,
+            "maxMs": 3.65,
+            "maxSharedBlocks": 469
+          }
+        ]
+      },
+      {
+        "statementId": "9feb54f49fd2",
+        "sql": "WITH matched AS MATERIALIZED ( SELECT d.doc_kind, CASE WHEN reach.covers_origin THEN 0 ELSE reach.storefront_meters END ",
+        "calls": 2,
+        "maxMs": 3.16,
+        "maxSharedBlocks": 245,
+        "shapes": [
+          {
+            "shape": "Sort(Bitmap Heap Scan on search_documents(BitmapOr(Bitmap Index Scan using gix_sd_tsv_cells, Bitmap Index Scan using ix_sd_trgm_cells, Bitmap Index Scan using ix_sd_categories_cells)), Function Scan(Aggregate(CTE Scan CTE matched), Aggregate(CTE Scan CTE matched)))",
+            "calls": 2,
+            "maxMs": 3.16,
+            "maxSharedBlocks": 245
+          }
+        ]
+      },
+      {
+        "statementId": "e3b0c44298fc",
+        "sql": "(no SQL text: an SQL function's body, run while planning)",
+        "calls": 36,
+        "maxMs": 1.31,
+        "maxSharedBlocks": 0,
+        "shapes": [
+          {
+            "shape": "Result",
+            "calls": 36,
+            "maxMs": 1.31,
+            "maxSharedBlocks": 0
+          }
+        ]
+      },
+      {
+        "statementId": "00e3f7d8a0b5",
+        "sql": "INSERT INTO identity.consents (id, user_id, consent_type, granted, policy_version, source, created_at) VALUES ($1, $2, $",
+        "calls": 3,
+        "maxMs": 0.53,
+        "maxSharedBlocks": 5,
+        "shapes": [
+          {
+            "shape": "ModifyTable on consents",
+            "calls": 3,
+            "maxMs": 0.53,
+            "maxSharedBlocks": 5
+          }
+        ]
+      },
+      {
+        "statementId": "d5803f22c723",
+        "sql": "UPDATE identity.otp_challenges SET status = $1, attempts = $2, verified_at = CASE WHEN $1 = $3 THEN $4 ELSE verified_at ",
+        "calls": 1,
+        "maxMs": 0.46,
+        "maxSharedBlocks": 15,
+        "shapes": [
+          {
+            "shape": "ModifyTable on otp_challenges(Index Scan on otp_challenges using otp_challenges_pkey)",
+            "calls": 1,
+            "maxMs": 0.46,
+            "maxSharedBlocks": 15
+          }
+        ]
+      },
+      {
+        "statementId": "666fb3edc4a8",
+        "sql": "UPDATE identity.users SET last_login_at = $1, phone_verified_at = coalesce(phone_verified_at, $1) WHERE phone_e164 = $2 ",
+        "calls": 1,
+        "maxMs": 0.36,
+        "maxSharedBlocks": 7,
+        "shapes": [
+          {
+            "shape": "ModifyTable on users(Index Scan on users using ux_users_phone_active)",
+            "calls": 1,
+            "maxMs": 0.36,
+            "maxSharedBlocks": 7
+          }
+        ]
+      },
+      {
+        "statementId": "80e061a26934",
+        "sql": "SELECT coalesce(sum(1 + resend_count) FILTER (WHERE phone_e164 = $1 AND created_at > $2), 0) AS phoneHourSends, min(crea",
+        "calls": 1,
+        "maxMs": 0.33,
+        "maxSharedBlocks": 13,
+        "shapes": [
+          {
+            "shape": "Aggregate(Seq Scan on otp_challenges)",
+            "calls": 1,
+            "maxMs": 0.33,
+            "maxSharedBlocks": 13
+          }
+        ]
+      },
+      {
+        "statementId": "e1018bf9d3af",
+        "sql": "INSERT INTO identity.sessions (id, user_id, access_token_hash, refresh_token_hash, refresh_family_id, client_type, devic",
+        "calls": 1,
+        "maxMs": 0.32,
+        "maxSharedBlocks": 15,
+        "shapes": [
+          {
+            "shape": "ModifyTable on sessions",
+            "calls": 1,
+            "maxMs": 0.32,
+            "maxSharedBlocks": 15
+          }
+        ]
+      },
+      {
+        "statementId": "d0b6ba6d6898",
+        "sql": "INSERT INTO identity.otp_challenges (id, phone_e164, purpose, code_hash, channel, max_attempts, expires_at, ip_hash, dev",
+        "calls": 1,
+        "maxMs": 0.26,
+        "maxSharedBlocks": 10,
+        "shapes": [
+          {
+            "shape": "ModifyTable on otp_challenges",
+            "calls": 1,
+            "maxMs": 0.26,
+            "maxSharedBlocks": 10
+          }
+        ]
+      },
+      {
+        "statementId": "e52da6fce5af",
+        "sql": "INSERT INTO engagement.search_history (id, user_id, query_text, locale, locality_id, filters, searched_at) SELECT $1, $2",
+        "calls": 5,
+        "maxMs": 0.24,
+        "maxSharedBlocks": 14,
+        "shapes": [
+          {
+            "shape": "ModifyTable on search_history(Index Scan on search_history_settings using search_history_settings_pkey)",
+            "calls": 5,
+            "maxMs": 0.24,
+            "maxSharedBlocks": 14
+          }
+        ]
+      },
+      {
+        "statementId": "462fafcf8763",
+        "sql": "INSERT INTO identity.users (id, phone_e164, phone_verified_at, last_login_at) VALUES ($1, $2, $3, $3) ON CONFLICT (phone",
+        "calls": 1,
+        "maxMs": 0.19,
+        "maxSharedBlocks": 8,
+        "shapes": [
+          {
+            "shape": "ModifyTable on users",
+            "calls": 1,
+            "maxMs": 0.19,
+            "maxSharedBlocks": 8
+          }
+        ]
+      },
+      {
+        "statementId": "c3e075038754",
+        "sql": "UPDATE identity.otp_challenges SET status = CASE WHEN $1 THEN $2 ELSE $3 END, provider_message_id = coalesce($4, provide",
+        "calls": 1,
+        "maxMs": 0.18,
+        "maxSharedBlocks": 6,
+        "shapes": [
+          {
+            "shape": "ModifyTable on otp_challenges(Index Scan on otp_challenges using otp_challenges_pkey)",
+            "calls": 1,
+            "maxMs": 0.18,
+            "maxSharedBlocks": 6
+          }
+        ]
+      },
+      {
+        "statementId": "a9c7dfd38602",
+        "sql": "SELECT DISTINCT ON (consent_type) consent_type AS type, granted, policy_version AS policyVersion, created_at AS recorded",
+        "calls": 33,
+        "maxMs": 0.17,
+        "maxSharedBlocks": 3,
+        "shapes": [
+          {
+            "shape": "Unique(Incremental Sort(Index Scan on consents using ix_consents_user_type))",
+            "calls": 33,
+            "maxMs": 0.17,
+            "maxSharedBlocks": 3
+          }
+        ]
+      },
+      {
+        "statementId": "7e2b37c561af",
+        "sql": "SELECT u.phone_e164 AS phone, s.client_type AS clientType FROM identity.sessions s JOIN identity.users u ON u.id = s.use",
+        "calls": 33,
+        "maxMs": 0.12,
+        "maxSharedBlocks": 6,
+        "shapes": [
+          {
+            "shape": "Nested Loop(Index Scan on sessions using ix_sessions_user, Index Scan on users using users_pkey)",
+            "calls": 33,
+            "maxMs": 0.12,
+            "maxSharedBlocks": 6
+          }
+        ]
+      },
+      {
+        "statementId": "670b40637bdc",
+        "sql": "SELECT id, query_text AS QueryText, locale, locality_id AS LocalityId, filters::text AS FiltersJson, searched_at AS Sear",
+        "calls": 25,
+        "maxMs": 0.12,
+        "maxSharedBlocks": 7,
+        "shapes": [
+          {
+            "shape": "Limit(Incremental Sort(Index Scan on search_history using ix_search_hist_user))",
+            "calls": 25,
+            "maxMs": 0.12,
+            "maxSharedBlocks": 7
+          }
+        ]
+      },
+      {
+        "statementId": "c814e4fc06c5",
+        "sql": "DELETE FROM engagement.search_history WHERE id IN (SELECT id FROM engagement.search_history WHERE user_id = $1 ORDER BY ",
+        "calls": 5,
+        "maxMs": 0.06,
+        "maxSharedBlocks": 7,
+        "shapes": [
+          {
+            "shape": "ModifyTable on search_history(Nested Loop(Aggregate(Subquery Scan(Limit(Incremental Sort(Index Scan on search_history using ix_search_hist_user)))), Index Scan on search_history using search_history_pkey))",
+            "calls": 5,
+            "maxMs": 0.06,
+            "maxSharedBlocks": 7
+          }
+        ]
+      },
+      {
+        "statementId": "b8a6e8407b08",
+        "sql": "SELECT status, last_sent_at AS lastSentAtUtc FROM identity.otp_challenges WHERE phone_e164 = $1 ORDER BY created_at DESC",
+        "calls": 1,
+        "maxMs": 0.05,
+        "maxSharedBlocks": 2,
+        "shapes": [
+          {
+            "shape": "Limit(Incremental Sort(Index Scan on otp_challenges using ix_otp_phone_created))",
+            "calls": 1,
+            "maxMs": 0.05,
+            "maxSharedBlocks": 2
+          }
+        ]
+      },
+      {
+        "statementId": "13cbaa9d1570",
+        "sql": "SELECT id, phone_e164 AS phone, purpose, code_hash AS codeHash, status, attempts, max_attempts AS maxAttempts, expires_a",
+        "calls": 1,
+        "maxMs": 0.05,
+        "maxSharedBlocks": 4,
+        "shapes": [
+          {
+            "shape": "LockRows(Index Scan on otp_challenges using otp_challenges_pkey)",
+            "calls": 1,
+            "maxMs": 0.05,
+            "maxSharedBlocks": 4
+          }
+        ]
+      },
+      {
+        "statementId": "795d182db662",
+        "sql": "INSERT INTO platform.outbox_events (id, type, version, aggregate_type, aggregate_id, payload, correlation_id, actor_user",
+        "calls": 1,
+        "maxMs": 0.05,
+        "maxSharedBlocks": 4,
+        "shapes": [
+          {
+            "shape": "ModifyTable on outbox_events",
+            "calls": 1,
+            "maxMs": 0.05,
+            "maxSharedBlocks": 4
+          }
+        ]
+      },
+      {
+        "statementId": "f900e81e17bf",
+        "sql": "DELETE FROM engagement.search_history WHERE user_id = $1",
+        "calls": 1,
+        "maxMs": 0.03,
+        "maxSharedBlocks": 2,
+        "shapes": [
+          {
+            "shape": "ModifyTable on search_history(Index Scan on search_history using ux_search_hist_user_query)",
+            "calls": 1,
+            "maxMs": 0.03,
+            "maxSharedBlocks": 2
+          }
+        ]
+      },
+      {
+        "statementId": "c68b5f84173a",
+        "sql": "SELECT role, business_id AS businessId, branch_id AS branchId, permissions FROM identity.role_assignments WHERE user_id ",
+        "calls": 1,
+        "maxMs": 0.02,
+        "maxSharedBlocks": 2,
+        "shapes": [
+          {
+            "shape": "Incremental Sort(Index Scan on role_assignments using ix_role_user_role)",
+            "calls": 1,
+            "maxMs": 0.02,
+            "maxSharedBlocks": 2
+          }
+        ]
+      },
+      {
+        "statementId": "751f836dc8f7",
+        "sql": "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+        "calls": 2,
+        "maxMs": 0.01,
+        "maxSharedBlocks": 0,
+        "shapes": [
+          {
+            "shape": "Result",
+            "calls": 2,
+            "maxMs": 0.01,
+            "maxSharedBlocks": 0
+          }
+        ]
+      },
+      {
+        "statementId": "2ae933a9e933",
+        "sql": "SELECT pg_advisory_xact_lock(hashtextextended('engagement.search_history:' || $1::text, 0))",
+        "calls": 6,
+        "maxMs": 0.01,
+        "maxSharedBlocks": 0,
+        "shapes": [
+          {
+            "shape": "Result",
+            "calls": 6,
+            "maxMs": 0.01,
+            "maxSharedBlocks": 0
+          }
+        ]
+      }
+    ]
+  }
+}
