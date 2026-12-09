@@ -569,8 +569,9 @@ Remove a story's section once its items are done.
   log): tune the search SQL first (the architect's scaling table: a nearest-first read for a place, a
   location-bounded keyword candidate), or start the OpenSearch shadow (ADR-05); whether ST-034 merges with a nightly
   that fails every night until then (the gate stays as it is); and the follow-ups: a short config-driven timeout on
-  search statements (07 SR-7 spirit), the API pool against `max_connections` (devops, with the production-like
-  config), and recording k6's dropped iterations so a saturated run shows it didn't deliver its rate.
+  search statements (07 SR-7 spirit) and the API pool against `max_connections` (devops, with the production-like
+  config). Since then a record keeps the share of iterations k6 dropped, and the gate fails a run over 1 %: that run
+  sent less than its rate.
 - **The nightly workflow** (`.github/workflows/nightly.yml`) runs only once it is on `main`: GitHub schedules
   workflows from the default branch. Each job writes its run's TRENDS rows to the job summary. **Devops:** the two
   jobs take about 90 runner minutes a night (about 2,700 a month): free while the repository is public, but over the

@@ -7,6 +7,7 @@ export const gate = {
   improvementPercent: 10,
   errorRateWarn: 0.005,
   errorRateFail: 0.01,
+  droppedIterationRateFail: 0.01,
   probeFallbackRateFail: 0.01,
   probeFallbackScenarios: ["search"],
   skippedWorkRateFail: 0.01,

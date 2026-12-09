@@ -21,8 +21,23 @@ describe("toRunRecord", () => {
       latencyMs: { p50: 3.6, p95: 6.9, p99: 9.8 },
       rps: 1148.3,
       errorRate: 0,
+      droppedIterationRate: 0,
       byQueryKind: { en: { p95: 6.9 }, kn: { p95: 7 } },
     });
+  });
+
+  it("records the share of iterations k6 dropped for want of virtual users (ST-034)", () => {
+    // The first 5-lakh search baseline sent 13.8 of its 50 req/s; k6 adds the metric only then.
+    const summary = k6Summary();
+    summary.metrics.dropped_iterations = { type: "counter", values: { count: 300, rate: 0.4 } };
+    summary.metrics.iterations = { type: "counter", values: { count: 700, rate: 1 } };
+    assert.equal(toRunRecord(summary, metadata).droppedIterationRate, 0.3);
+  });
+
+  it("names the iterations metric when k6 dropped some but reported none started", () => {
+    const summary = k6Summary();
+    summary.metrics.dropped_iterations = { type: "counter", values: { count: 3, rate: 0.1 } };
+    assert.throws(() => toRunRecord(summary, metadata), /k6 summary has no "iterations" metric/);
   });
 
   it("records the share of requests that fell back after a slow probe when given (search)", () => {

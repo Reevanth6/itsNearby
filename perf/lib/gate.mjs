@@ -8,8 +8,11 @@
 /** @typedef {{ scenario: string, profile: string, environment: string, searchEngine: string,
  *   date: string, gitSha: string, dataset: Dataset,
  *   latencyMs: { p50: number, p95: number, p99: number },
- *   rps: number, errorRate: number, probeFallbackRate?: number, skippedWorkRate?: number,
- *   role?: string, session?: string, acceptedRegression?: string }} RunRecord
+ *   rps: number, errorRate: number, droppedIterationRate?: number, probeFallbackRate?: number,
+ *   skippedWorkRate?: number, role?: string, session?: string,
+ *   acceptedRegression?: string }} RunRecord
+ *   droppedIterationRate: the share of the profile's iterations k6 dropped for want of virtual
+ *   users (ST-034; records from before it was kept carry none).
  *   probeFallbackRate: search only (perf/run.sh), the share of requests that fell back to 10 km
  *   after a slow probe (07 SR-7). skippedWorkRate: the share of requests whose best-effort work
  *   failed or was cut off by its timeout (ST-033). role and session: a run of `perf/run.sh
@@ -302,11 +305,31 @@ function judgeErrorsAndLoggedShares(run, gate) {
   if (run.errorRate > gate.errorRateFail)
     failures.push(`${errorRateText} is over ${gate.errorRateFail * 100}%`);
   else if (run.errorRate > gate.errorRateWarn) warnings.push(`${errorRateText} is high`);
+  const droppedFailure = droppedIterationFailure(run, gate);
+  if (droppedFailure !== null) failures.push(droppedFailure);
   for (const share of loggedShares) {
     const failure = loggedShareFailure(run, gate, share);
     if (failure !== null) failures.push(failure);
   }
   return { failures, warnings };
+}
+
+/**
+ * The failure for a run that sent less than its profile's rate, or null (ST-034): its latency
+ * measured a lighter load, so it would pass a saturated system. A record from before the rate was
+ * kept carries none and is judged as before; a gate without the limit can't judge one that has it.
+ */
+function droppedIterationFailure(run, gate) {
+  const rate = run.droppedIterationRate;
+  if (rate === undefined) return null;
+  const limit = gate.droppedIterationRateFail;
+  if (typeof limit !== "number")
+    throw new Error("The gate has no droppedIterationRateFail for a run with dropped iterations");
+  if (!(rate > limit)) return null;
+  return (
+    `${(rate * 100).toFixed(2)}% of the profile's iterations were dropped (over ${limit * 100}%):` +
+    " k6 ran out of virtual users, so the run sent less than its rate"
+  );
 }
 
 function chooseVerdict(failures, warnings, { isImprovement, isAcceptedRegression }) {

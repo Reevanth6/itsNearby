@@ -39,6 +39,19 @@ export function latencyByQueryKind(summary) {
 }
 
 /**
+ * The share of an arrival-rate profile's iterations (`baseline`) that k6 dropped because every
+ * virtual user was busy: the run then sent less than its rate, so its latency measured a lighter
+ * load than the profile names (ST-034: the first 5-lakh search baseline sent 13.8 of 50 req/s).
+ * k6 reports the metric only once it drops one; a profile of fixed users (smoke) never does.
+ */
+function droppedIterationRateOf(summary) {
+  const droppedCount = summary.metrics.dropped_iterations?.values.count ?? 0;
+  if (droppedCount === 0) return 0;
+  const startedCount = requireMetric(summary, "iterations").count;
+  return droppedCount / (droppedCount + startedCount);
+}
+
+/**
  * @param summary k6 summary data (`handleSummary(data)` argument, saved as JSON)
  * @param metadata { scenario, profile, environment, searchEngine, gitSha, date, dataset,
  *   probeFallbacks?, skippedWork?, role?, session?, acceptedRegression? } probeFallbacks: search
@@ -73,6 +86,7 @@ export function toRunRecord(summary, metadata) {
     latencyMs: latencyFrom(durationValues),
     rps: roundToTenth(requests.rate),
     errorRate: requireMetric(summary, "http_req_failed").rate,
+    droppedIterationRate: droppedIterationRateOf(summary),
     ...probeFallbacks,
     ...skippedWork,
     ...optionalFields,

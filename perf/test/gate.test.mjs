@@ -229,6 +229,7 @@ describe("controlRuns (perf/run.sh --control, DEC-022)", () => {
       control({ gitSha: "erroring", errorRate: 0.2 }),
       control({ gitSha: "falling back", probeFallbackRate: 0.05 }),
       control({ gitSha: "skipping work", skippedWorkRate: 0.05 }),
+      control({ gitSha: "short of its rate", droppedIterationRate: 0.05 }),
     ];
     assert.deepEqual(
       controlRuns(change, history, gate).map((previousRun) => previousRun.gitSha),
@@ -478,6 +479,32 @@ describe("evaluateRun", () => {
     assert.throws(
       () => evaluateRun(run, [], { ...gate, skippedWorkScenarios: undefined }),
       /The gate's skippedWorkScenarios must list the scenarios that count skipped work/,
+    );
+  });
+
+  it("fails a run that dropped over 1 % of its iterations: it sent less than its rate", () => {
+    // ST-034: the first 5-lakh search baseline sent 13.8 of 50 req/s, a lighter load than named.
+    const run = runRecord({ profile: "baseline", droppedIterationRate: 0.72 });
+    const evaluation = evaluateRun(run, [], gate);
+    assert.equal(evaluation.verdict, Verdict.fail);
+    assert.deepEqual(evaluation.reasons, [
+      "72.00% of the profile's iterations were dropped (over 1%): k6 ran out of virtual users," +
+        " so the run sent less than its rate",
+    ]);
+  });
+
+  it("allows up to 1 % of dropped iterations; judges records without the rate as before", () => {
+    const withinLimit = runRecord({ profile: "baseline", droppedIterationRate: 0.01 });
+    assert.equal(evaluateRun(withinLimit, [], gate).verdict, Verdict.ok);
+    assert.equal(evaluateRun(runRecord(), [], gate).verdict, Verdict.ok);
+  });
+
+  it("refuses to judge dropped iterations with no limit in the gate", () => {
+    const { droppedIterationRateFail, ...gateWithoutLimit } = gate;
+    assert.equal(droppedIterationRateFail, 0.01);
+    assert.throws(
+      () => evaluateRun(runRecord({ droppedIterationRate: 0 }), [], gateWithoutLimit),
+      /The gate has no droppedIterationRateFail for a run with dropped iterations/,
     );
   });
 
