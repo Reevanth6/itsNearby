@@ -37,7 +37,7 @@ const queries = [
   { kind: "sparse", q: "ac repair", origin: edgeOrigin },
   { kind: "sparse", q: "electrician", origin: edgeOrigin },
   // A query of only a place matches everything in reach, so it takes the other probe, nearest first
-  // (SearchStore.PlaceProbeSql, DEC-024); a category browse matches through the category index.
+  // (PlaceSearchSql.PlaceProbeSql, DEC-024); a category browse matches through the category index.
   { kind: "place", q: "whitefield" },
   { kind: "place", q: "jayanagar" },
   // Its worst case: a filter nothing matches (synthetic prices are 50-5,000), so a nearest-first read

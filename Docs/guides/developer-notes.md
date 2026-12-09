@@ -875,37 +875,37 @@ Remove a story's section once its items are done.
   `starting` for more than a few minutes (ST-084); the admin taxonomy tools must not delete the platform-default
   freshness rows (ST-081).
 - A probe slower than `ProbeTimeoutMs` (200) stops and the search runs at `ProbeFallbackKm` (10 km, SR-7), with a
-  warning in the log. Since DEC-024 (ST-034) the probe has three forms (`SearchStore`). A query with something to
-  match, or a category browse, counts each ring up to `Search:Expansion:CellBoundMaxKm` (10 km) on its own, through
-  the ring's location cells (`search.ring_cells`, migration 0025), and stops at the first ring that is enough; the
-  wider rings are counted together city-wide, from the relevant matches within the largest (as ST-032 counted every
-  ring). Don't give a ring count a `LIMIT`: with one the planner started from the location index and tested the match
-  on every document in the ring (1.3 s for "plumber" on 40,000 documents). A query of only a place
+  warning in the log. Since DEC-024 (ST-034) the probe has three forms (`SearchSql`, `PlaceSearchSql`). A query with
+  something to match, or a category browse, counts each ring up to `Search:Expansion:CellBoundMaxKm` (10 km) on its
+  own, through the ring's location cells (`search.ring_cells`, migration 0025), and stops at the first ring that is
+  enough; the wider rings are counted together city-wide, from the relevant matches within the largest (as ST-032
+  counted every ring). Don't give a ring count a `LIMIT`: with one the planner started from the location index and
+  tested the match on every document in the ring (1.3 s for "plumber" on 40,000 documents). A query of only a place
   (`SearchPlan.IsPlaceBrowse`), where everything matches, looks through a capped number of the nearest documents with
   a storefront (KNN on the point index) until `MinCount` pass the filters, and reads as many service areas covering
-  the origin from its cells; only when that isn't enough does it read everything the filters pass in the largest
-  ring, unordered. The candidates follow the same split. On 5 lakh documents every statement without a filter takes
-  2-61 ms; DEC-024 item 6 has the filters. The wider-ring pass still grows with the matches across the city: when search p95 passes 400 ms, that is the ADR-05
-  trigger for the OpenSearch shadow. The perf gate fails a `search` run above 1 % fallbacks
-  (`probeFallbackRateFail`; a `search` run without the count is refused), and `perf/run.sh` counts them from the API
-  log's "Search probe passed" (keep that text). EXPLAIN any new probe or candidate SQL on the perf data, for a
-  keyword query, a category browse and a query of only a place, with and without a selective filter. Follow-up:
-  count fallbacks as an OTel metric so production alerts on them (ST-084).
-- **Location cells (migration 0025, DEC-024).** `search_documents.location_cells` is a generated column: writers
-  never set it, and an update that moves a point or coverage regenerates it. Cells are geohash5 (about 4.8 km
-  square): 'p' + the storefront's cell, 'co' or 'cb' (offer or branch) + each cell the service area touches. Only
-  migration 0025's functions spell the prefixes (`search.location_cells`, `search.covering_cell`,
-  `search.ring_cells`); `SearchStore` calls them. The text, trigram and category GIN indexes include the cells as a
-  second column, so one index scan finds a ring's matches. A ring's cells cover its circle's bounding box, so they
-  are a superset: the radius check (`ST_Distance`, planar `ST_Covers`) still decides. Changing the cell size or the
-  prefixes is a new migration that rewrites the table. An indexer rewrite stays HOT (07 SD-7) while the row's cells
-  are stored uncompressed: storefronts and service areas up to about 10 km radius (measured: every one of 4,500).
-  From about 70 cells (an area some 40 km across) Postgres compresses the array, so every rewrite of that row enters
-  its cells in the three GIN indexes again (none of 500 areas of 30 km radius stayed HOT). Before 0025 a large
-  coverage polygon did the same through `gx_sd_coverage`. If large service areas make those writes matter, write
-  coarser cells for them or keep the array uncompressed (DEC-024 revisit). The array's size is bounded only by
-  07 SD-3 clipping coverage to the service region, and the writer trusts its input: ST-051 should clip the polygon
-  or cap its cells, so a bad polygon can't write thousands.
+  the origin from its cells; only when that isn't enough does it read everything the filters pass in the largest ring,
+  unordered. The candidates follow the same split. On 5 lakh documents every statement without a filter takes 2-61 ms;
+  DEC-024 item 6 has the filters. The wider-ring pass still grows with the matches across the city: when search p95
+  passes 400 ms, that is the ADR-05 trigger for the OpenSearch shadow. The perf gate fails a `search` run above 1 %
+  fallbacks (`probeFallbackRateFail`; a `search` run without the count is refused), and `perf/run.sh` counts them from
+  the API log's "Search probe passed" (keep that text). EXPLAIN any new probe or candidate SQL on the perf data, for a
+  keyword query, a category browse and a query of only a place, with and without a selective filter. Follow-up: count
+  fallbacks as an OTel metric so production alerts on them (ST-084).
+- **Location cells (migration 0025, DEC-024).** `search_documents.location_cells` is a generated column: writers never
+  set it, and an update that moves a point or coverage regenerates it. Cells are geohash5 (about 4.8 km square): 'p' +
+  the storefront's cell, 'co' or 'cb' (offer or branch) + each cell the service area touches. Only migration 0025's
+  functions spell the prefixes (`search.location_cells`, `search.covering_cell`, `search.ring_cells`); `SearchSql` and
+  `PlaceSearchSql` call them. The text, trigram and category GIN indexes include the cells as a second column, so one
+  index scan finds a ring's matches. A ring's cells cover its circle's bounding box, so they are a superset: the
+  radius check (`ST_Distance`, planar `ST_Covers`) still decides. Changing the cell size or the prefixes is a new
+  migration that rewrites the table. An indexer rewrite stays HOT (07 SD-7) while the row's cells are stored
+  uncompressed: storefronts and service areas up to about 10 km radius (measured: every one of 4,500). From about 70
+  cells (an area some 40 km across) Postgres compresses the array, so every rewrite of that row enters its cells in
+  the three GIN indexes again (none of 500 areas of 30 km radius stayed HOT). Before 0025 a large coverage polygon did
+  the same through `gx_sd_coverage`. If large service areas make those writes matter, write coarser cells for them or
+  keep the array uncompressed (DEC-024 revisit). The array's size is bounded only by 07 SD-3 clipping coverage to the
+  service region, and the writer trusts its input: ST-051 should clip the polygon or cap its cells, so a bad polygon
+  can't write thousands.
 - **Nearest-first reads (DEC-024).** The place reads order by `public_point <-> origin` alone, end at the box around
   their radius (`search.reach_box`, an index condition the point index stops at, migration 0026) and check the
   radius after their `LIMIT`. Adding a second sort key (such as `id`) or an `ST_DWithin` beside them makes Postgres
@@ -920,8 +920,9 @@ Remove a story's section once its items are done.
   needs its own index, unless freshness updates change its column (section 2, 0026): EXPLAIN a place query with it
   on the perf data. Slowest now on 5 lakh documents: `resultKinds=PROVIDER`, 199-224 ms of candidates, then
   `inStockOnly`, 134-138 ms (it has no index of its own and reads the ring's offers), which falls back to 10 km when no
-  stock in the city is fresh (0.7 s in all). Measure `inStockOnly` under load before ST-035 and ST-036 offer the
-  filter.
+  stock in the city is fresh (0.7 s in all). `verifiedOnly` falls back too (0.4 s in all) where the 2,000 nearest
+  documents are offers of unverified shops, which takes two shops of 1,000. Measure both under load before ST-035 and
+  ST-036 offer the filters, `verifiedOnly` with 2, 5 and 20 such shops and `NearestLookLimit` at 2,000 and 5,000.
 - **A kind's point index only for reads by place (DEC-024).** `gx_sd_offer_point` and `gx_sd_branch_point` keep a read
   for one kind from walking past the other: a shop's offers share its point, and a new city has many branches and few
   offers. The planner may use a partial index wherever the query implies its predicate, so a `doc_kind = 'BRANCH'` in a
@@ -945,7 +946,7 @@ Remove a story's section once its items are done.
   the similar-title and category scores when they can't beat it) assumes each part is at most its scale times 1:
   word similarity is, and `maxCategoryConfidence` bounds the category part; keep it so if a part gains a factor.
 - Typo matching (07 SD-5) needs every typed keyword to resemble the title (one trigram condition per keyword,
-  written out by `SearchStore.WithSimilarTitle`; the match scores the least word similarity × `SimilarScale`), as a
+  written out by `SearchSql.WithSimilarTitle`; the match scores the least word similarity × `SimilarScale`), as a
   text match needs every keyword. Resembling the whole query let "ac repair" match every "... repair" title (word
   similarity 0.7: 2,777 of 40,000 documents scored, a 270 ms probe, and laptop repair shops counted as relevant).
   A keyword matched only through another form (a synonym, the other script) and a misspelt keyword in one query

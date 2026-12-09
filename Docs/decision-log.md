@@ -13,7 +13,7 @@ trigram and category GIN indexes include them, and a ring reads only its cells' 
 reads nearest first (KNN) from the point index (recommended); B. a BitmapAnd forced on the GiST indexes (the planner
 can't be made to choose it, and a ring's location bitmap holds up to 86,000 documents in the dense synthetic city);
 C. the OpenSearch shadow now (ADR-05; DEC-023 keeps it for a tuned search that still misses).
-Decision: **A** (migrations 0025 and 0026, `SearchStore`):
+Decision: **A** (migrations 0025 and 0026, `SearchSql`, `PlaceSearchSql`):
 1. **Location cells.** `search_documents.location_cells`, generated from the document's kind, point and coverage:
    'p' and its storefront's geohash5 cell; 'co' or 'cb' (offer or branch) and each cell its service area touches.
    The GIN indexes on `tsv`, `trigram_text` and `category_ids` become two-column indexes with `location_cells`; the
@@ -67,7 +67,8 @@ Decision: **A** (migrations 0025 and 0026, `SearchStore`):
    | `resultKinds=EXACT_OFFER` | not measured | 2-3 ms | 42-72 ms |
    | no filter | 12 ms | 11-15 ms | 39-56 ms |
 
-   **Against 07 §2** (60 ms to probe, 150 ms to rank) two are over, both in the candidates: `resultKinds=PROVIDER`
+   **Against 07 §2** (60 ms to probe, 150 ms to rank), besides the two probes below that fall back (`verifiedOnly`
+   beside large shops, `inStockOnly` without fresh stock), two are over, in the candidates: `resultKinds=PROVIDER`
    (199-224 ms) and, in a city of many branches and few offers (below), a query with no filter (158-186 ms). Most of
    both is checking the 12,900 providers' service areas that touch Whitefield's cell in the synthetic city. Accepted
    until the baseline under load; `inStockOnly` is close to the limit.
@@ -76,10 +77,13 @@ Decision: **A** (migrations 0025 and 0026, `SearchStore`):
    ceiling; a shop's offers share its point) `resultKinds=PROVIDER` took 442 ms to probe and 1.9 s of candidates at
    232b350, now under 10 ms together. With 2,000 offers among 3.6 lakh branches, as a city may launch,
    `resultKinds=EXACT_OFFER` took 87 and 163 ms, now 12 and 4 ms, and no filter 317 ms of candidates, now 158-186 ms.
-   One case stays: where the 20 nearest shops hold 1,000 offers each and none is verified, the look passes nothing
-   for `verifiedOnly`, and reading the 1.2 lakh verified documents within 50 km takes 2.0 s. The probe is cancelled at
-   200 ms and the search runs at 10 km (0.4 s in all). Accepted: it needs that many such shops side by side; raise
-   `NearestLookLimit` if real shops do it.
+   One case stays: the 2,000 nearest documents hold too few that pass the filter (fewer than `MinCount`, and fewer
+   than `MinExact` offers), covering service areas don't make up the difference, and the filter passes many documents
+   elsewhere in the city. Two large shops side by side are enough. Measured for `verifiedOnly` where the nearest shops
+   hold 1,000 offers each and aren't verified: reading the 1.2 lakh verified documents within 50 km takes 2.0 s, so
+   the probe is cancelled at 200 ms and the search runs at 10 km. Accepted because that answers in 0.4 s, with results
+   from a ring that may be wider than needed (07 SR-7). Before raising `NearestLookLimit`, measure
+   `minRating=5&verifiedOnly=true` with it: every filter that passes few documents pays for a longer look.
 
    **In stock has no index, on purpose.** a243499 had one with `stock_status` in its predicate, which Postgres counts
    as an indexed column: changing the stock of 20,000 offers then made no HOT update (3.5 s, 53 MB of WAL), where

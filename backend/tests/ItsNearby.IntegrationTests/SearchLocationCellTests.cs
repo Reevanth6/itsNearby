@@ -184,8 +184,8 @@ public sealed class SearchLocationCellTests(PostgresFixture database) : SearchAp
     public async Task A_place_query_finds_each_covering_service_area_once_under_its_own_kind(string filters,
         string expectedNames)
     {
-        // Only the cell's prefix tells the covering offers from the covering branches (migration 0025): an offer read
-        // among the branches, or the other way round, would come twice or under a filter that leaves it out (01 §3.5).
+        // Without a kind filter only the cell's prefix (migration 0025) tells the covering offers from the covering
+        // branches: a shared prefix would return each twice, and swapped ones nothing under a kind filter (01 §3.5).
         var whitefield = await WhitefieldCentreAsync();
         var documents = new Dictionary<string, SearchDocumentFacts>
         {
