@@ -1,0 +1,87 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/search/search_suggestions.dart';
+import '../../../core/utf16_length_limiting_formatter.dart';
+import '../../../l10n/generated/app_localizations.dart';
+import 'search_for.dart';
+import 'suggestion_list.dart';
+
+/// SCR-MC-04 search input: suggestions as the user types (API-20.2, SRCH-01.2), grouped, with "Did
+/// you mean" when nothing completes the text, and the recent searches while it is empty (ENG-02).
+class SearchScreen extends ConsumerStatefulWidget {
+  const SearchScreen({super.key});
+
+  @override
+  ConsumerState<SearchScreen> createState() => _SearchScreenState();
+}
+
+class _SearchScreenState extends ConsumerState<SearchScreen> {
+  final _controller = TextEditingController();
+  Timer? _delay;
+
+  /// The text suggestions were asked for, once typing paused.
+  var _asked = '';
+
+  @override
+  void dispose() {
+    _delay?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _onChanged(String text) {
+    _delay?.cancel();
+    _delay = Timer(suggestionDelay, () => setState(() => _asked = text.trim()));
+    // At once, not after the pause: suggestions for older text hide and the clear button shows.
+    setState(() {});
+  }
+
+  void _clearText() {
+    _controller.clear();
+    _onChanged('');
+  }
+
+  void _search(String text) {
+    final searched = text.trim();
+    if (searched.isEmpty) return;
+    _delay?.cancel();
+    _controller.value = TextEditingValue(
+      text: searched,
+      selection: TextSelection.collapsed(offset: searched.length),
+    );
+    setState(() => _asked = searched);
+    searchFor(context, ref, searched);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final typed = _controller.text.trim();
+    return Scaffold(
+      appBar: AppBar(
+        title: TextField(
+          controller: _controller,
+          autofocus: true,
+          textInputAction: TextInputAction.search,
+          // The API counts UTF-16 code units, not characters (API-20.1).
+          inputFormatters: const [Utf16LengthLimitingTextInputFormatter(maxSearchQueryLength)],
+          decoration: InputDecoration(hintText: strings.searchHint, border: InputBorder.none),
+          onChanged: _onChanged,
+          onSubmitted: _search,
+        ),
+        actions: [
+          if (typed.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.clear),
+              tooltip: strings.searchClearText,
+              onPressed: _clearText,
+            ),
+        ],
+      ),
+      body: SuggestionList(typed: typed, asked: _asked, onChoose: _search),
+    );
+  }
+}

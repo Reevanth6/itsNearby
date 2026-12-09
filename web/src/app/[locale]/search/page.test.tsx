@@ -16,7 +16,7 @@ describe("search page shell (SCR-WC, ADR-13 list only)", () => {
   it("keeps the query in the search box", async () => {
     await renderSearch("en", "philips toothbrush");
 
-    expect(screen.getByRole("textbox", { name: "Search a product, service or shop" })).toHaveValue(
+    expect(screen.getByRole("combobox", { name: "Search a product, service or shop" })).toHaveValue(
       "philips toothbrush",
     );
   });
@@ -39,7 +39,7 @@ describe("search page shell (SCR-WC, ADR-13 list only)", () => {
   it("renders an empty box when there is no query", async () => {
     await renderSearch("en");
 
-    expect(screen.getByRole("textbox")).toHaveValue("");
+    expect(screen.getByRole("combobox")).toHaveValue("");
   });
 
   it("returns 404 for an unsupported locale", async () => {

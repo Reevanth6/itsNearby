@@ -25,8 +25,18 @@ public sealed class SearchOptionsTests
             options.Expansion.MinRelevance, options.Expansion.ProbeFallbackKm));
         Assert.Equal((20, 50, 200, 1000), (options.Paging.DefaultLimit, options.Paging.MaxLimit,
             options.Paging.GuestMaxResults, options.Paging.SignedInMaxResults));
-        Assert.Equal((1000, 200, 0.05), (options.RankCandidateLimit, options.ProbeTimeoutMs,
-            options.InterpretationSampleRate));
+        Assert.Equal((1000, 200, 0.05, 100), (options.RankCandidateLimit, options.ProbeTimeoutMs,
+            options.InterpretationSampleRate, options.RecordTimeoutMs));
+        // SRCH-01.2, 07 §6, DEC-020: 8 suggestions, 3 of them recent searches, from 2 characters or 1 Kannada
+        // grapheme cluster, guest answers cached 5 minutes; recents wait at most 50 ms (NFR-13).
+        Assert.Equal((8, 3, 2, 1, 300, 50), (options.Suggestions.MaxItems, options.Suggestions.MaxRecent,
+            options.Suggestions.MinCharacters, options.Suggestions.MinKannadaGraphemes,
+            options.Suggestions.CacheSeconds, options.Suggestions.RecentsTimeoutMs));
+        // DEC-020 part 4: a device origin counts in a locality within 5 km; the report shows 7 days and 50 queries
+        // unless asked, at most 90 days (the log's retention) and 200 queries.
+        Assert.Equal((5.0, 7, 90, 50, 200), (options.ZeroResults.MaxLocalityDistanceKm,
+            options.ZeroResults.ReportDefaultDays, options.ZeroResults.ReportMaxDays,
+            options.ZeroResults.ReportDefaultLimit, options.ZeroResults.ReportMaxLimit));
     }
 
     [Fact]
@@ -64,6 +74,7 @@ public sealed class SearchOptionsTests
         { options => options.ProbeTimeoutMs = 0, "Search:ProbeTimeoutMs must be greater than 0." },
         { options => options.MaxQueryLength = 0, "Search:MaxQueryLength must be greater than 0." },
         { options => options.WarmupRetrySeconds = 0, "Search:WarmupRetrySeconds must be greater than 0." },
+        { options => options.RecordTimeoutMs = 0, "Search:RecordTimeoutMs must be greater than 0." },
         { options => options.InterpretationSampleRate = 1.1, "Search:InterpretationSampleRate must be from 0 to 1." },
         { options => options.InterpretationSampleRate = -0.1, "Search:InterpretationSampleRate must be from 0 to 1." },
         { options => options.Weights.Match = 1.2, "Search:Weights:Match must be from 0 to 1." },
@@ -141,6 +152,45 @@ public sealed class SearchOptionsTests
         {
             options => options.Paging.StateLifetimeMinutes = 0,
             "Search:Paging:StateLifetimeMinutes must be greater than 0."
+        },
+        { options => options.Suggestions.MaxItems = 0, "Search:Suggestions:MaxItems must be from 1 to 10 (API-20.2)." },
+        {
+            options => options.Suggestions.MaxItems = 11, "Search:Suggestions:MaxItems must be from 1 to 10 (API-20.2)."
+        },
+        { options => options.Suggestions.MaxRecent = -1, "Search:Suggestions:MaxRecent must be from 0 to MaxItems." },
+        { options => options.Suggestions.MaxRecent = 9, "Search:Suggestions:MaxRecent must be from 0 to MaxItems." },
+        {
+            options => options.Suggestions.MinCharacters = 0,
+            "Search:Suggestions MinCharacters and MinKannadaGraphemes must be greater than 0."
+        },
+        {
+            options => options.Suggestions.MinKannadaGraphemes = 0,
+            "Search:Suggestions MinCharacters and MinKannadaGraphemes must be greater than 0."
+        },
+        { options => options.Suggestions.CacheSeconds = -1, "Search:Suggestions:CacheSeconds must not be negative." },
+        {
+            options => options.Suggestions.RecentsTimeoutMs = 0,
+            "Search:Suggestions:RecentsTimeoutMs must be greater than 0."
+        },
+        {
+            options => options.ZeroResults.MaxLocalityDistanceKm = 0,
+            "Search:ZeroResults:MaxLocalityDistanceKm must be greater than 0."
+        },
+        {
+            options => options.ZeroResults.ReportDefaultDays = 0,
+            "Search:ZeroResults:ReportDefaultDays must be from 1 to ReportMaxDays."
+        },
+        {
+            options => options.ZeroResults.ReportMaxDays = 6,
+            "Search:ZeroResults:ReportDefaultDays must be from 1 to ReportMaxDays."
+        },
+        {
+            options => options.ZeroResults.ReportDefaultLimit = 0,
+            "Search:ZeroResults:ReportDefaultLimit must be from 1 to ReportMaxLimit."
+        },
+        {
+            options => options.ZeroResults.ReportMaxLimit = 49,
+            "Search:ZeroResults:ReportDefaultLimit must be from 1 to ReportMaxLimit."
         }
     };
 
@@ -183,15 +233,19 @@ public sealed class SearchOptionsTests
     }
 
     [Fact]
-    public void Search_retention_defaults_to_30_days_and_must_be_positive()
+    public void Search_retention_defaults_to_30_and_90_days_and_must_be_positive()
     {
-        // 03 §3.13: query interpretation samples are kept 30 days.
+        // 03 §3.13: query interpretation samples are kept 30 days; DEC-020 part 4: zero-result counts 90.
         new SearchRetentionOptions().EnsureValid();
-        Assert.Equal(30, new SearchRetentionOptions().QueryInterpretationDays);
+        Assert.Equal((30, 90), (new SearchRetentionOptions().QueryInterpretationDays,
+            new SearchRetentionOptions().ZeroResultDays));
 
-        var error = Assert.Throws<InvalidOperationException>(
+        var interpretations = Assert.Throws<InvalidOperationException>(
             new SearchRetentionOptions { QueryInterpretationDays = 0 }.EnsureValid);
+        var zeroResults = Assert.Throws<InvalidOperationException>(
+            new SearchRetentionOptions { ZeroResultDays = 0 }.EnsureValid);
 
-        Assert.Equal("Search:Retention:QueryInterpretationDays must be greater than 0.", error.Message);
+        Assert.Equal("Search:Retention:QueryInterpretationDays must be greater than 0.", interpretations.Message);
+        Assert.Equal("Search:Retention:ZeroResultDays must be greater than 0.", zeroResults.Message);
     }
 }

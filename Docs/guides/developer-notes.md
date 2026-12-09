@@ -234,6 +234,9 @@ A lower number means the API didn't apply the newest files; check that it found 
   Follow-ups in ST-034: the time in the name; the baseline median and shas in each record.
 - Removing a committed record is allowed only by the `perf/README.md` rule (environment at fault, slower than its
   reruns, before the PR merges, its `TRENDS.md` row kept with the reason).
+- A rerun on a later commit that changed only `perf/history` or docs measures the same code under a new sha. It is a
+  clean run and joins the baseline like any other, so the series holds two runs of that code (ST-033: d9cfd12
+  reran `suggestions-signed-in` from ca28793).
 - The local smoke gate is close to its own noise: the same code moved 5 % between two runs on 3284d1d
   (`category-search` warned at +5.2 %, `localities` +5.0 %) and 8.8 % on 63af385. Before the gate blocks PRs on
   noise, tune `regressionWarnPercent`, `regressionFailPercent` or the smoke duration for `smoke @ local` from this
@@ -509,7 +512,197 @@ A lower number means the API didn't apply the newest files; check that it found 
 
 Remove a story's section once its items are done.
 
-### ST-032 search API (branch st-032-search-api; in progress)
+### ST-033 suggestions, search history, zero-result report (in progress, 2026-12-08)
+
+- `GET /v1/search/suggestions` (DEC-020: SRCH-01.2 over API-20.2) answers from one `SuggestionIndex` per taxonomy
+  snapshot (built with the query vocabulary) plus the user's recent searches. A guest answer is
+  `Cache-Control: public, max-age=300` with `Vary: Authorization`; a signed-in answer and every error are
+  `no-store`. **Devops (ST-084):** Cloudflare ignores `Vary` other than `Accept-Encoding`, so any CDN cache rule for
+  this path must bypass requests that carry `Authorization`, or a signed-in user gets the guest answer without their
+  recents. A taxonomy change shows within `Taxonomy:CacheSeconds` + 300 s; 07 SR-6 says the cache is cleared on
+  `TaxonomyChanged`, and the owner accepted the delay (DEC-020 item 6; SR-6 wording on ST-086).
+- **The default policy now also needs a live session** (`LiveSessionRequirement`, ST-033): every gated request
+  reads the session (one more query, besides the consent query), so a logged-out or deleted account's access token
+  gets 401 `unauthenticated` at once instead of passing the gate for up to 15 minutes. The result handler answers a
+  dead session first, then missing consents (403 `consent_required`), then a missing staff role (403 `forbidden`).
+  Account-management endpoints (`AllowBeforeConsents`) still check the session themselves. The session and consent
+  checks are two handlers with a pooled connection each, so two round trips per gated request; they stay separate
+  (each requirement is reused on its own) unless the perf runs show the second one matters (architect, ST-033).
+- Search and suggestions are open to guests, so the gate never runs for them. Anything they offer only to signed-in
+  users (recording history, recent-search suggestions) asks `SignedInUsers.ConsentedIdOfAsync`, which runs the
+  default policy (session and consent queries) with a token the caller can bound (`CancellableAuthorization`). A
+  signed-in caller without the consents is served as a guest, but never with a cached guest answer. Recording checks
+  only on a first page with typed text; suggestions check per keystroke and, if the check fails, log it and answer
+  without recents. Suggestions skip the check for text too short to suggest anything, and bound the check, then the
+  recents read, by `Search:Suggestions:RecentsTimeoutMs` (50 ms each; NFR-13). A timeout is logged at Warning
+  without the exception (expected when the database is slow, so no stack trace), any other failure at Warning with
+  it. **Devops:** a slow database therefore logs a Warning on every signed-in keystroke; an alert on the Warning rate
+  should expect it. The architect asked for a metric counting these timeouts (ARC-06): the backend has no metrics
+  yet, so it comes with ST-082's OTel wiring (a `search.best_effort_skipped{work}` counter for recents, history and
+  zero-result counts); until then the perf gate counts the log lines (below). Known quirk: the search depth cap
+  (`SearchQuery.IsSignedIn`, SRCH-X4) counts any authenticated caller, so a signed-in user without consents still
+  pages to 1,000 results.
+- Recording a search (`SearchHistoryStore.RememberAsync`) takes the user's advisory lock for its transaction, so
+  two replicas recording for one user take turns (the trim never deletes an entry just searched again, and two
+  trims can't deadlock). Clearing the history and the account-deletion purge take the same lock. The hourly purge
+  (`SearchHistoryCleanup`) takes no lock and deletes with `FOR UPDATE SKIP LOCKED`, so it never waits on (or
+  deadlocks with) any of them; skipped rows go with that delete or the next hour. Recording and the zero-result
+  count are best effort, each bounded by `Search:RecordTimeoutMs` (100 ms; was `HistoryRecordTimeoutMs`), consent
+  check included, and they run together, so a search waits for one bound, not two; a slower one is logged and the
+  search answers. Tests that check them set it to 10 s. So do the zero-result unit tests, except the one about the
+  bound, which prepares the vocabulary first: the count waits for the vocabulary inside the bound, and a fresh
+  `QueryVocabularyCache` prepares in the background, so at 50 ms a slow CI runner timed out before the database was
+  asked (PR #31).
+- EVT-04 (`SearchHistoryPurge`) deletes the user's history and sets `is_recording_enabled = false` for good, so a
+  search still recording under a token that outlives the request isn't kept. If an account deletion can ever be
+  withdrawn, the user must turn recording back on (or the withdrawal must). Known gaps for the security-privacy
+  review: the data export (ID-05.3) doesn't include the search history yet (TODO, ST-072). The history keeps the
+  query as typed (spaces collapsed), which may hold whatever the user typed; only they can read it, and they can
+  clear it.
+- Zero-result counts (`search.zero_result_searches`, migrations 0023 and 0024; DEC-020 part 4 and item 7): a typed
+  first page that found nothing adds one to (Indian day, normalised query, locality, filters). Runs of 7 or more
+  digits become `#`, and a search whose text holds an email address is not counted at all (security review).
+  `filters` holds the names of what narrowed the search (`ZeroResultLog.NarrowingFilters`: RADIUS, NO_AUTO_EXPAND,
+  CATEGORY, RESULT_KINDS, PRICE_TYPES, MIN_PRICE, MAX_PRICE, MIN_RATING, IN_STOCK, VERIFIED), never their values;
+  `{}` for none. The owner chose this on 2026-12-09 over skipping narrowed searches (the first build): "verified
+  plumbers" or "something cheaper" nobody offers guides which providers to recruit or verify. The names are written
+  in that list's fixed order, so one set of filters makes one row; the key is (day, query, locality, filters). A sort
+  narrows nothing. A new filter (open now, live status with ST-040) needs a name in `NarrowingFilters` **and** in
+  0024's CHECK (a new migration): a unit test fails when a `SearchFilters` property has none, and
+  `Every_filter_name_the_log_can_write_is_allowed_by_the_table` fails when the CHECK refuses one of
+  `ZeroResultLog.FilterNames`. Widen the CHECK in two migration files, because `SqlMigrator` runs each file in one
+  transaction and `ADD CONSTRAINT` holds a lock that blocks reads and writes until commit: file N adds the wider
+  CHECK `NOT VALID`; file N+1 runs `VALIDATE CONSTRAINT` on it (a weaker lock that lets reads and writes go on), then
+  drops the old CHECK. Both start with a short `SET LOCAL lock_timeout`, so a long report query can't queue every
+  count behind the `ALTER`, and both deploy before the code that writes the new name (architect, ST-033). If the
+  lock timeout fires, that file's transaction rolls back and `platform.schema_migrations` doesn't record it, so
+  running the deploy again is safe: a timed-out file isn't a broken migration. Rows are
+  finer now (query, locality, filters, day), so a rare row is likelier to be one person's search; the security
+  re-check stays LOW (DEC-020 item 7) and the owner is asked to re-confirm "no k-anonymity floor" (backlog, ST-033
+  row). The locality is the query's place, else the chosen
+  `localityId`, else the nearest gazetteer centroid within `Search:ZeroResults:MaxLocalityDistanceKm` (5 km), else
+  none (one row, `NULLS NOT DISTINCT`). No user, session, device or coordinates.
+  `GET /v1/admin/search/zero-results?from&to&localityId&filtered&limit&lang` (moderator or platform admin; not in
+  03 §4.15 yet, ST-086) sums them per query, locality and filters: 7 days and 50 rows unless asked, at most 90 days
+  and 200 rows; `filtered=true` shows only searches with filters, `false` only those without. The worker deletes
+  rows older than `Search:Retention:ZeroResultDays` (90) Indian days. A query longer than the column's 200
+  characters (normalising can lengthen one) is cut between whole characters.
+- **0023 was edited after commit e69f1ce** (still unmerged): the extra `ix_zero_result_day` index is gone, because the
+  unique key's btree already starts with `day`. A local database that ran the first version keeps the extra index;
+  it is harmless, or recreate the database (section 2).
+- Open question from the architect review: the nearest-locality pick scans every centroid (1,632 today) per
+  zero-result search: fine for Bengaluru, index it before ADR-14's multi-city stages.
+- **Security-privacy review (2026-12-08, APPROVE WITH CHANGES):** emails are no longer counted (fixed). Accepted as
+  LOW: a name or street typed into a search that found nothing is kept (no link to anyone, staff only, 90 days; no
+  k-anonymity floor, as single searches are the signal: add one if the report ever goes beyond moderators); after
+  the EVT-04 purge the user's `search_history_settings` row stays (user id and `false` only), so it belongs on the
+  DB-01.4 list of retained records (ST-086); a settings `PUT` in the seconds between the deletion request and its
+  processing could re-enable recording, but the live-session gate shuts the token once processing deletes the
+  sessions, and any row it kept is purged at 90 days and points at the anonymised user. Still open, before launch:
+  the export without the history (ST-072), staff grants without an audit row and OTP-only staff sign-in (ST-052),
+  and the CDN rule for suggestions (ST-084, above). Architect follow-ups for the same reviewers: the revocations
+  made by an account deletion belong in ST-082's ACCOUNT_ANONYMISED audit event (ARC-05); the revoked, pseudonymous
+  `role_assignments` rows go on the DB-01.4 retained-records list (ST-086); before ST-050 adds OWNER roles, decide
+  what deleting a business's only owner does (block the deletion, or transfer ownership; ID-05.2).
+- **Staff roles (DEC-020 part 5)**: `identity.role_assignments` (migration 0022, the 03 §3.1 DDL). Admin endpoints
+  use the `StaffAccess.ModeratorOrPlatformAdmin` policy (gate + an ACTIVE MODERATOR or PLATFORM_ADMIN row, read on
+  every request, so a revoke works at once); `GET /v1/me` and sign-in list the user's ACTIVE roles, and
+  `hasProviderAccess` is true for OWNER, BRANCH_MANAGER or CATALOG_EDITOR. Until invitations (ST-102) and the staff
+  screens (ST-081), ops grant and revoke by SQL on the primary, recording who and why in the ops ticket (nothing
+  writes `admin.audit_events` for these yet, ARC-05; ids are v4 here, not v7):
+
+  ```sql
+  INSERT INTO identity.role_assignments (id, user_id, role, granted_reason)
+  SELECT gen_random_uuid(), id, 'MODERATOR', 'OPS-123' FROM identity.users WHERE phone_e164 = '+91XXXXXXXXXX';
+  UPDATE identity.role_assignments SET status = 'REVOKED', revoked_at = now(), revoke_reason = 'OPS-124'
+  WHERE user_id = '<user id>' AND role = 'MODERATOR' AND status = 'ACTIVE';
+  ```
+
+  Staff sign in with OTP only; 01 §1.3 wants OTP plus TOTP for staff (noted on ST-052). Deleting an account
+  revokes its ACTIVE assignments (`revoke_reason` `ACCOUNT_DELETED`) in the anonymisation transaction.
+- Dapper gotchas met here: it has no mapping for `DateOnly` parameters (add them with
+  `DynamicParameters.Add(name, value, DbType.Date)`; Npgsql reads `date` back as `DateOnly`), and it can't build a
+  positional record from a `text[]` column (the field type is `Array`): read into a class with init properties.
+- Integration tests that sign in several users from one `AuthTestHost` need `RateLimiting:Guest:BurstRequests`
+  raised (the sign-in calls are guest requests); `StaffAccessTests` and `ZeroResultSearchTests` set 500.
+- The 90-day purges (`SearchHistoryCleanup`, `SearchRetentionCleanup`) are one unlimited `DELETE` in the job's
+  transaction; split them into batches when volume grows.
+- **Web (SCR-MC-03/04):** `SearchBox` (home and results page) is an ARIA combobox: suggestions 250 ms after typing
+  pauses, grouped Recent searches / Categories / Products (the API's `BRAND`) / Places, "Did you mean" first, arrow
+  keys in the order shown. It calls `restoreSession()` itself (the results page has no header). A guest's searches
+  stay in `localStorage` `itsnearby.recentSearches` (version 1, newest 20) and their matching ones are merged into
+  the suggestions; a signed-in user's come from the API. Merging a guest's into the account on sign-in is ST-072.
+  `/admin/zero-results` is the report page, English-only like the rest of the console (ST-053). The input's role
+  is `combobox`, so e2e specs find it with `getByRole("combobox", { name: "Search a product, service or shop" })`;
+  the first push of PR #31 still looked for a `textbox` and failed CI's e2e step. Run `pnpm e2e` the way the "Web
+  end-to-end tests" notes above say before pushing a change to shared web components.
+- **Android (SCR-MC-03/04):** the home's search box is read-only and opens `SearchScreen` (suggestions 250 ms after
+  typing pauses, the same groups and "Did you mean"; leaving or typing past cancels the ask). A guest's searches stay
+  in secure storage `itsnearby.recentSearches` (the web's JSON, version 1, newest 20); the home lists the newest 5
+  under the location chip. `SessionNotifier.readSignedIn` / `sendSignedIn` are the public signed-in calls (history
+  GET and DELETE). Dart has no Unicode normalisation built in, so matching a guest's phone searches compares lower
+  case and single spaces only (the web adds NFKC). `testContainer` now overrides the recent-search store too; a test
+  that builds its own container must do the same, or the real Keystore plugin is called. `SessionNotifier` sets a
+  new `SignedInSession` on every token refresh (the class has no `==`), so anything that reads the server for the
+  signed-in user must watch `sessionProvider.select(...)` on who is signed in, not the session itself: watching it
+  re-reads on every refresh, and a request that refreshes its own token then loops (the recents and suggestions
+  tests with a zero-lifetime token catch it). The home's read-only box is a button to screen readers
+  (`Semantics(button: true, excludeSemantics: true)`): nothing is typed there.
+- **Neither client calls `GET /v1/search` yet** (Results are ST-035): choosing a suggestion or a recent search says
+  "coming soon", and a signed-in user's searches reach the server history only from API clients until then.
+- **Perf:** the signed-in scenarios sign in one user per virtual user (the profile's most: 5 smoke, 100 baseline)
+  with test-range phones `+9199999xxxxx`; one shared user would queue every history write on one lock. Signing in
+  100 users sends 100 codes, so `compose.perf.yml` raises the per-phone OTP limits and the k6 `setupTimeout` is
+  5 minutes (`signInSetupTimeout`). Tokens are not refreshed during a run, so `compose.perf.yml` makes them last
+  30 minutes (`Identity__Sessions__AccessTokenMinutes`): setup (5 min at most) plus the longest profile (baseline,
+  12 min). An expired token would not fail anything: search and suggestions answer it as a guest, so the run would
+  quietly measure guest requests. `signIn` in `k6/lib/session.js` therefore refuses a token with under 25 minutes
+  left, which also catches an override that doesn't bind (a longer profile must raise both). API timestamps carry 0
+  to 7 decimal places of a second (trailing zeros dropped), and JavaScript's `Date.parse` is only guaranteed to read
+  exactly 3, so `perf/lib/api-timestamp.mjs` (unit tested) pads or cuts the fraction to 3 first.
+  `web/src/lib/auth.ts` parses `accessExpiresAt` as it comes: browsers read longer fractions, but that is outside
+  the spec.
+  `suggestions-signed-in` clears each user's history first and checks the seeded recents were kept, so it measures
+  suggestions with recents, not without.
+- **Perf skipped-work gate:** answers made fast by skipping best-effort work would pass p95 while measuring less.
+  `run.sh` counts the API log lines "…suggestions answer without…", "Could not keep a search" and "Could not count a
+  search" (failures and timeouts alike: the work is skipped either way; each call site says so) during `search`,
+  `search-signed-in` and `suggestions-signed-in`, and the gate fails a run above `gate.json` `skippedWorkRateFail`
+  (1 % of requests), as it does for probe fallbacks. The lines are Warnings, so a quieter log level for Search must
+  keep Warning, or the count drops to 0. A log line's wording is therefore part of the gate: change both together.
+  `run.sh` writes a unique marker line into the API log (`/proc/1/fd/1` of the container) just before the measured
+  run and counts only after it, in one `awk` pass; a log that no longer holds the marker (rotated, or the container
+  was recreated) fails the scenario. The first smoke run on 9f23024 met exactly that: Npgsql's command logging
+  (BUG-005, open) filled the `local` log driver's 100 MB and the old before/after counts went down, so the gate
+  refused to record `suggestions-signed-in`. `compose.perf.yml` now sets `Logging__LogLevel__Npgsql` to Warning;
+  drop that line once BUG-005 sets it in appsettings (bugs.md says so too). On smoke runs the change showed no gain
+  beyond the host's noise: on ca28793 the same binary as 9f23024 first failed the gate (search p95 299 ms, +12.6 %;
+  every query kind slower, guest suggestions too) and passed on the rerun minutes later (240 ms, -9.5 %). A run
+  that does show `improved` after it should name Npgsql command logging as the cause in TRENDS.md.
+  On dbad05f (2026-12-09) both runs failed (+12-18 %) although no request in the mix reaches the changed code,
+  and ca28793's API, run after them on the same stack, was 28-30 % slower than on 2026-12-08. The baseline is the
+  median of passing runs only, so with this host's drift (about 30 % between days, about 9 % within a session,
+  against a 10 % fail) it sinks toward the fastest runs. When a smoke run fails on code that can't explain it, run
+  a control in the order control, change, control: the parent sha in a worktree
+  (`git worktree add --detach ../itsNearby-perf-ab <sha>`, then `bash perf/run.sh ...` there). Compose's project
+  name is fixed (`itsnearby`), so it rebuilds only the API and worker and reuses the same database; copy the
+  control's records and TRENDS rows into the branch with a note, remove the worktree, and run `docker compose -f
+  infra/docker-compose.yml -f perf/compose.perf.yml --profile app up -d --build` here to put the stack back. A
+  control older than the branch's migrations runs on their schema: ca28793's zero-result count fails on 0024
+  (42P10). If the change still fails only as the control does, the owner accepts it in the decision log
+  (`perf/README.md`, accepting a slowdown). Architect, ST-033.
+  Open NITs from the architect review of a02face (ST-034): the `mark_api_log` comment could map exit codes to their
+  cause (127: no `sh`; 2: can't open the output), and the counting step still prints one message for both "the
+  marker is gone" (awk exits 3) and "`docker compose logs` failed": capture its exit code as the marker step does.
+- **Npgsql cancellation is soft:** the 50 ms and 100 ms bounds cancel a running query by opening a new server
+  connection for the cancel request, then waiting up to the connection string's `Cancellation Timeout` (2 s by
+  default; not set anywhere in the repo). A stalled database can still hold a keystroke for about 2 s, and every
+  timeout adds a short-lived server connection on every replica. Decide `Cancellation Timeout` from the signed-in
+  runs' skipped-work rates (devops, ST-034/ST-084). **Pool sizing:** recording and the zero-result count run
+  together, so a signed-in first page that finds nothing holds 2 pooled connections at once instead of 1;
+  size `Maximum Pool Size` with that in mind.
+
+### ST-032 search API (PR #30, merged 2026-12-08; in test)
 
 - `GET /v1/search` (API-20.1, guests allowed, `Cache-Control: no-store`) runs: `SearchRequestReader` (01 §3.2
   step 1: parameters, control characters stripped, `q` at most `MaxQueryLength` 200) → `QueryInterpreter` (ST-031)

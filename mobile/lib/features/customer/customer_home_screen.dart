@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,9 +10,11 @@ import '../account/account_button.dart';
 import 'all_categories_screen.dart';
 import 'category_list_screen.dart';
 import 'location/location_chip.dart';
+import 'search/recent_searches_section.dart';
+import 'search/search_screen.dart';
 
-/// SCR-MC-03 unified home (D009): search first, then the cluster shortcuts with "All categories"
-/// last (DEC-011).
+/// SCR-MC-03 unified home (D009): search first, with the recent searches under the location chip
+/// (ENG-02), then the cluster shortcuts with "All categories" last (DEC-011).
 class CustomerHomeScreen extends ConsumerWidget {
   const CustomerHomeScreen({super.key});
 
@@ -38,15 +42,26 @@ class CustomerHomeScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            TextField(
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.search),
-                hintText: strings.searchHint,
-                border: const OutlineInputBorder(),
+            // Opens the search screen, where suggestions show as the user types (SCR-MC-04).
+            // Nothing is typed here, so a screen reader hears a button (WCAG 4.1.2).
+            Semantics(
+              button: true,
+              label: strings.searchHint,
+              onTap: () => _openSearch(context),
+              excludeSemantics: true,
+              child: TextField(
+                readOnly: true,
+                onTap: () => _openSearch(context),
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search),
+                  hintText: strings.searchHint,
+                  border: const OutlineInputBorder(),
+                ),
               ),
             ),
             // SCR-MC-03: the location chip with the search bar (ST-024).
             const LocationChip(),
+            const RecentSearchesSection(),
             const SizedBox(height: 16),
             Text(strings.browseCategories, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
@@ -56,6 +71,10 @@ class CustomerHomeScreen extends ConsumerWidget {
       ),
     );
   }
+
+  static void _openSearch(BuildContext context) => unawaited(
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SearchScreen())),
+  );
 }
 
 /// The cluster shortcuts with "All categories" last. "All categories" stays reachable while the

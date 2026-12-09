@@ -9,6 +9,8 @@ export const gate = {
   errorRateFail: 0.01,
   probeFallbackRateFail: 0.01,
   probeFallbackScenarios: ["search"],
+  skippedWorkRateFail: 0.01,
+  skippedWorkScenarios: ["suggestions-signed-in"],
   comparableRunCount: 5,
 };
 

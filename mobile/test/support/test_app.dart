@@ -9,11 +9,13 @@ import 'package:itsnearby/core/api_client.dart';
 import 'package:itsnearby/core/app_mode.dart';
 import 'package:itsnearby/core/clock.dart';
 import 'package:itsnearby/core/location/location_store.dart';
+import 'package:itsnearby/core/search/recent_searches.dart';
 import 'package:itsnearby/core/session_store.dart';
 import 'package:itsnearby/main.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'location.dart';
+import 'recent_searches.dart';
 
 /// One answer with its own status and headers. A null body is an empty one (a 204); an error
 /// status comes as problem+json, like the API's (03 §4.2).
@@ -150,20 +152,23 @@ List<FlutterErrorDetails> collectReportedErrors() {
 Dio fakeDio(FakeHttpAdapter adapter) =>
     Dio(BaseOptions(baseUrl: 'http://api.test'))..httpClientAdapter = adapter;
 
-/// A container wired to the fake API and in-memory session and location stores. It uses the same
-/// retry policy the app ships with, so error paths are tested the way users experience them
-/// (architect review ST-005). [hasProviderAccess] stands in for a signed-in provider.
+/// A container wired to the fake API and in-memory session, location and recent-search stores. It
+/// uses the same retry policy the app ships with, so error paths are tested the way users
+/// experience them (architect review ST-005). [hasProviderAccess] stands in for a signed-in
+/// provider.
 ProviderContainer testContainer(
   FakeHttpAdapter adapter, {
   bool hasProviderAccess = false,
   SessionStore? store,
   LocationStore? locationStore,
+  RecentSearchStore? recentSearchStore,
   DateTime Function()? clock,
 }) => ProviderContainer(
   overrides: [
     dioProvider.overrideWithValue(fakeDio(adapter)),
     sessionStoreProvider.overrideWithValue(store ?? FakeSessionStore()),
     locationStoreProvider.overrideWithValue(locationStore ?? FakeLocationStore()),
+    recentSearchStoreProvider.overrideWithValue(recentSearchStore ?? FakeRecentSearchStore()),
     if (clock != null) clockProvider.overrideWithValue(clock),
     if (hasProviderAccess) hasProviderAccessProvider.overrideWithValue(true),
   ],

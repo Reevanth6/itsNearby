@@ -21,8 +21,28 @@ public sealed class RequiredConsentsHandler(ConsentService consents)
     {
         // A guest never meets it; the authenticated-user requirement answers them with 401 first.
         // With endpoint routing the resource is the request, so an abandoned request stops the query.
-        var ct = context.Resource is HttpContext httpContext ? httpContext.RequestAborted : CancellationToken.None;
+        var ct = CancellableAuthorization.Of(context.Resource);
         if (Callers.Read(context.User) is { } caller && await consents.HasRequiredAsync(caller.UserId, ct))
+            context.Succeed(requirement);
+    }
+}
+
+/// <summary>
+/// The access token's session is still live: not logged out or revoked, and its user is active (not deleted). The
+/// token outlives logout and an account deletion by up to 15 minutes (DB-01.2), so every gated endpoint checks this
+/// as the account endpoints do (ID-05.1; ST-033 review). Part of the default, fallback and staff policies.
+/// </summary>
+public sealed class LiveSessionRequirement : IAuthorizationRequirement;
+
+public sealed class LiveSessionHandler(IDbConnectionFactory database) : AuthorizationHandler<LiveSessionRequirement>
+{
+    protected override async Task HandleRequirementAsync(AuthorizationHandlerContext context,
+        LiveSessionRequirement requirement)
+    {
+        if (Callers.Read(context.User) is not { } caller) return;
+        var ct = CancellableAuthorization.Of(context.Resource);
+        await using var connection = await database.OpenAsync(ct);
+        if (await UserAccounts.LiveSessionAsync(connection, transaction: null, caller, ct) is not null)
             context.Succeed(requirement);
     }
 }
@@ -42,8 +62,9 @@ public static class ConsentGate
 }
 
 /// <summary>
-/// Answers a caller who is signed in but missing required consents with 403 <c>consent_required</c> (problem+json,
-/// 03 §4.2), so the app shows the consent screen. Every other result keeps ASP.NET's default handling.
+/// Answers a signed-in caller the policy refused with problem+json (03 §4.2), in this order: a dead session 401
+/// <c>unauthenticated</c> (sign in again), missing consents 403 <c>consent_required</c> (the app shows the consent
+/// screen), no staff role 403 <c>forbidden</c>. Every other result keeps ASP.NET's default handling.
 /// </summary>
 internal sealed class ConsentAwareAuthorizationResultHandler : IAuthorizationMiddlewareResultHandler
 {
@@ -52,10 +73,13 @@ internal sealed class ConsentAwareAuthorizationResultHandler : IAuthorizationMid
     public Task HandleAsync(RequestDelegate next, HttpContext context, AuthorizationPolicy policy,
         PolicyAuthorizationResult authorizeResult)
     {
-        var isMissingConsents = authorizeResult.AuthorizationFailure?.FailedRequirements
-            .OfType<RequiredConsentsRequirement>().Any() ?? false;
-        return isMissingConsents
-            ? Problems.Write(context, IdentityErrors.ConsentRequired)
+        var failed = authorizeResult.AuthorizationFailure?.FailedRequirements.ToList() ?? [];
+        if (failed.OfType<LiveSessionRequirement>().Any())
+            return Problems.Write(context, IdentityErrors.SessionInvalid);
+        if (failed.OfType<RequiredConsentsRequirement>().Any())
+            return Problems.Write(context, IdentityErrors.ConsentRequired);
+        return failed.OfType<StaffRoleRequirement>().Any()
+            ? Problems.Write(context, IdentityErrors.StaffRoleRequired)
             : _defaultHandler.HandleAsync(next, context, policy, authorizeResult);
     }
 }

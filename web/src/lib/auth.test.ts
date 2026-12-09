@@ -343,6 +343,49 @@ describe("required consents (ID-02.0, API-10.9)", () => {
   });
 });
 
+describe("signed-in calls (API-30.7, ST-033)", () => {
+  it("sends a GET and a DELETE with the access token and no body", async () => {
+    await signIn("access-1");
+    fetchMock
+      .mockResolvedValueOnce(json(200, { items: [] }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    await auth.getWithSession("/v1/me/search-history");
+    await auth.sendWithSession("/v1/me/search-history", "DELETE");
+
+    expect(requestAt(1).url).toBe(`${API}/v1/me/search-history`);
+    expect(requestAt(1).init.method).toBe("GET");
+    expect(headersAt(1)).toEqual({ Authorization: "Bearer access-1" });
+    expect(requestAt(2).init.method).toBe("DELETE");
+    expect(requestAt(2).init.body).toBeUndefined();
+    expect(headersAt(2)).toEqual({ Authorization: "Bearer access-1" });
+  });
+
+  it("sends a change's body as JSON", async () => {
+    await signIn("access-1");
+    fetchMock.mockResolvedValueOnce(json(200, { isRecordingEnabled: false }));
+
+    await auth.sendWithSession("/v1/me/search-history/settings", "PUT", {
+      isRecordingEnabled: false,
+    });
+
+    expect(requestAt(1).init.method).toBe("PUT");
+    expect(headersAt(1)).toEqual({
+      Authorization: "Bearer access-1",
+      "Content-Type": "application/json",
+    });
+    expect(bodyAt(1)).toEqual({ isRecordingEnabled: false });
+  });
+
+  it("refuses with 401 unauthenticated when there is no session", async () => {
+    fetchMock.mockResolvedValueOnce(problem(401, "unauthenticated"));
+
+    await expect(auth.getWithSession("/v1/me/search-history")).rejects.toEqual(
+      expect.objectContaining({ status: 401, code: "unauthenticated" }),
+    );
+  });
+});
+
 describe("access token and refresh (API-10.4, DEC-009)", () => {
   it("reuses a fresh access token without calling the API", async () => {
     await signIn("access-1");

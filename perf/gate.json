@@ -1,8 +1,10 @@
 {
-  "$comment": "Regression gate settings (developer performance-testing reference). Provisional: tune with history. p95 targets are NFR-01/02/13. probeFallbackRateFail: share of search requests that fell back to 10 km after a slow probe (07 SR-7, ST-032); probeFallbackScenarios: the scenarios whose runs must carry that share.",
+  "$comment": "Regression gate settings (developer performance-testing reference). Provisional: tune with history. p95 targets are NFR-01/02/13. probeFallbackRateFail: share of search requests that fell back to 10 km after a slow probe (07 SR-7, ST-032); probeFallbackScenarios: the scenarios whose runs must carry that share. skippedWorkRateFail: share of requests whose best-effort work (recents in suggestions, the history write, the zero-result count) failed or was cut off by its timeout (ST-033); skippedWorkScenarios: the scenarios whose runs must carry that share.",
   "p95TargetMs": {
     "search": 500,
+    "search-signed-in": 500,
     "suggestions": 150,
+    "suggestions-signed-in": 150,
     "default": 300
   },
   "regressionFailPercent": 10,
@@ -11,6 +13,8 @@
   "errorRateWarn": 0.005,
   "errorRateFail": 0.01,
   "probeFallbackRateFail": 0.01,
-  "probeFallbackScenarios": ["search"],
+  "probeFallbackScenarios": ["search", "search-signed-in"],
+  "skippedWorkRateFail": 0.01,
+  "skippedWorkScenarios": ["search", "search-signed-in", "suggestions-signed-in"],
   "comparableRunCount": 5
 }

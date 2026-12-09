@@ -230,9 +230,43 @@ describe("evaluateRun", () => {
       assert.throws(
         () =>
           evaluateRun(runRecord({ scenario: "search" }), [], { ...gate, probeFallbackScenarios }),
-        /The gate's probeFallbackScenarios must list the scenarios that count fallbacks/,
+        /The gate's probeFallbackScenarios must list the scenarios that count probe fallbacks/,
       );
     }
+  });
+
+  it("fails signed-in suggestions where over 1 % of requests skipped best-effort work (ST-033)", () => {
+    // Recents left out after a slow consent check or history read keep p95 low by doing less.
+    const run = runRecord({ scenario: "suggestions-signed-in", skippedWorkRate: 0.25 });
+    const evaluation = evaluateRun(run, [], gate);
+    assert.equal(evaluation.verdict, Verdict.fail);
+    assert.deepEqual(evaluation.reasons, ["25.00% of requests skipped best-effort work (over 1%)"]);
+  });
+
+  it("allows up to 1 % of skipped work", () => {
+    const run = runRecord({ scenario: "suggestions-signed-in", skippedWorkRate: 0.01 });
+    assert.equal(evaluateRun(run, [], gate).verdict, Verdict.ok);
+  });
+
+  it("refuses a signed-in suggestions run that doesn't carry its skipped work", () => {
+    assert.throws(
+      () => evaluateRun(runRecord({ scenario: "suggestions-signed-in" }), [], gate),
+      /A suggestions-signed-in run must carry its skipped work \(--skipped-work\)/,
+    );
+  });
+
+  it("refuses to judge skipped work with no limit in the gate, or no scenario list", () => {
+    const run = runRecord({ scenario: "suggestions-signed-in", skippedWorkRate: 0.5 });
+    const { skippedWorkRateFail, ...gateWithoutLimit } = gate;
+    assert.equal(skippedWorkRateFail, 0.01);
+    assert.throws(
+      () => evaluateRun(run, [], gateWithoutLimit),
+      /The gate has no skippedWorkRateFail for a run with skipped work/,
+    );
+    assert.throws(
+      () => evaluateRun(run, [], { ...gate, skippedWorkScenarios: undefined }),
+      /The gate's skippedWorkScenarios must list the scenarios that count skipped work/,
+    );
   });
 
   it("marks an improvement of more than 10 %", () => {

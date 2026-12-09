@@ -3,5 +3,10 @@
     <ProjectReference Include="..\..\..\BuildingBlocks\ItsNearby.Infrastructure\ItsNearby.Infrastructure.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\ItsNearby.Adapters\ItsNearby.Adapters.csproj" />
     <ProjectReference Include="..\ItsNearby.Modules.Engagement.Contracts\ItsNearby.Modules.Engagement.Contracts.csproj" />
+    <ProjectReference Include="..\..\Identity\ItsNearby.Modules.Identity.Contracts\ItsNearby.Modules.Identity.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The history store is internal: Search reaches it through ISearchHistory, the tests directly. -->
+    <InternalsVisibleTo Include="ItsNearby.IntegrationTests" />
   </ItemGroup>
 </Project>

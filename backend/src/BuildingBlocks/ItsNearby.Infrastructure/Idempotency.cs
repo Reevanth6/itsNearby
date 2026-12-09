@@ -63,8 +63,6 @@ public static class Idempotency
 internal sealed class IdempotencyFilter(IDbConnectionFactory database, IClock clock, IOptions<JsonOptions> json)
     : IEndpointFilter
 {
-    // The access token's user id claim (IdentityClaims.UserId; Infrastructure can't reference the module).
-    private const string UserClaim = "sub";
     private const string Completed = "COMPLETED";
 
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext invocation, EndpointFilterDelegate next)
@@ -76,7 +74,7 @@ internal sealed class IdempotencyFilter(IDbConnectionFactory database, IClock cl
                 $"{Idempotency.KeyHeader} is required ({Idempotency.MinimumKeyLength}–"
                 + $"{Idempotency.MaximumKeyLength} characters).", 400));
 
-        var scope = Idempotency.UserScope(context.User.FindFirst(UserClaim)?.Value
+        var scope = Idempotency.UserScope(context.User.FindFirst(SignedInUsers.UserIdClaim)?.Value
             ?? throw new InvalidOperationException(
                 "Idempotent endpoints are signed-in only until the guest scope of API-03.2 is built."));
         var entry = new IdempotencyEntry(scope, key, context.Request.Method, context.Request.Path,

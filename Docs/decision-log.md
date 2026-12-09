@@ -2,6 +2,85 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-021 ST-033's search smoke-gate fail is accepted as host noise   (2026-12-09)
+Status: APPROVED (by owner)
+Question: on ST-033's final code (8d6430d) the `search` smoke run failed the perf gate: p95 271.7 ms, +10.9 % against
+the median of passing runs (244.9 ms), where the gate fails at +10 % (target 500 ms). `search-signed-in` passed
+(251.9 ms). Is it a regression to fix, or the host's noise to accept (`perf/README.md`, accepting a slowdown)?
+Options: A. accept it as host noise and merge (recommended); B. more runs before merging.
+Decision: **A.** The owner accepted the fail as the host's noise. The evidence, in `perf/history/TRENDS.md`
+(2026-12-09):
+1. No request in the perf mix reaches the changed code. The only narrowed entry, `whitefield&minPrice=6000`,
+   normalises to "" once the place is taken out and returns before counting; the runs skipped nothing and left no
+   zero-result rows.
+2. The parent ca28793, run just before and just after the change on the same stack, gave 270.6 and 244.1 ms: it moved
+   10.9 % within minutes, and its first run is +10.5 % against the same median. The change was 0.4 % slower than the
+   first control.
+3. The same parent code was about 30 % slower than its own passing run on 2026-12-08.
+The failed records stay as they are (`fail`, joining no baseline); no history file is edited.
+Rationale / citations: owner decision, 2026-12-09. NFR-01 (p95 ≤ 500 ms, met by every run), the ST-003 perf gate
+(`perf/gate.json`, provisional), `perf/README.md` (accepting a slowdown), the architect review of 29c6d23.
+Affects: ST-033's merge (PR #31). ST-034 keeps the follow-ups: a counted zero-result query in the mix, a `run.sh`
+control option or merges gated on CI, and a traceable way to accept a slowdown.
+Revisit when: a later smoke run on unchanged search code fails the same way (then the gate, not the code, needs
+ST-034's fix first).
+
+## DEC-020 ST-033 scope: vocabulary suggestions, web and Android, search history, zero-result report   (2026-12-08)
+Status: APPROVED (by owner)
+Question: ST-033 (suggestions as you type, recent searches, "Did you mean", the zero-result log with an admin report;
+owner idea 5) is next. (1) The specs disagree on suggestions: SRCH-01.2 and 07 say up to 8 items from 2 characters
+(1 Kannada grapheme cluster), from the vocabulary and localities, with kinds CATEGORY, ITEM, BRAND, PROVIDER,
+LOCALITY, RECENT; API-20.2 says up to 10 items from 1 character, with `lat`/`lon` and kinds CATEGORY, BRAND, MODEL,
+PROVIDER, LOCALITY, RECENT. (2) Which clients: ST-035 and ST-036 build the results pages, and no story builds the
+search input screen (SCR-MC-04). (3) How much of signed-in recent-search sync (ENG-02, API-30.7). (4) How admins see
+the zero-result log.
+Options: (1) A. the vocabulary and recents (recommended); B. also business and product names near `lat`/`lon`.
+(2) A. the API plus web and Android (recommended); B. the backend only. (3) A. the history API now, the
+guest-to-account merge with ST-072 (recommended); B. the device only for now. (4) A. an admin API and a page in the
+web admin shell (recommended); B. the API only, the page with ST-081.
+Decision:
+1. **(1) A.** `GET /v1/search/suggestions` follows SRCH-01.2 and 07: up to 8 items, from 2 characters or 1 Kannada
+   grapheme cluster, from categories, brands, localities and the user's recent searches, cached for 5 minutes by
+   prefix and language and invalidated by `TaxonomyChanged` (see 6), p95 ≤ 150 ms. Business and product names come later,
+   once real listings exist. The conflict with API-20.2 is noted on ST-086.
+2. **(2) A.** ST-033 builds the APIs and the search input on web and Android: the suggestion list grouped as on
+   SCR-MC-04, the "Did you mean" row, and recent searches on the home and the input.
+3. **(3) A.** Signed-in searches are recorded in `engagement.search_history` (the last 50 per user, purged after 90
+   days, no coordinates), with `GET/DELETE /v1/me/search-history` (API-30.7) and a setting to stop recording.
+   Guests keep recent searches on the device. The merge on first sign-in (ENG-02.1) comes with ST-072.
+4. **(4) A.** Searches that find nothing are counted anonymously (the normalised query, the locality and the day; no
+   user id), and admins see the top zero-result queries by locality and date range through an admin-only API and a
+   simple page in the web admin shell.
+5. **Follow-up the same day: staff roles.** No staff roles existed (`identity.role_assignments` had no migration and
+   no endpoint checked a staff role), so the owner chose (A, recommended) minimal staff roles in ST-033 over (B)
+   moving the admin API and page to ST-052: the `identity.role_assignments` table as 03 §3 defines it, a
+   MODERATOR or PLATFORM_ADMIN check on admin endpoints, the roles in `GET /v1/me`, and a security-privacy review.
+   Staff are granted by an ops SQL step until invitations arrive (ST-102); ST-052 reuses the check.
+6. **Follow-up the same day: cache delay.** The build keeps one suggestion index per taxonomy snapshot and lets
+   browsers and the CDN keep a guest's answer 5 minutes (07 §6) instead of clearing a cache on `TaxonomyChanged`
+   (07 SR-6), so a taxonomy change reaches suggestions within `Taxonomy:CacheSeconds` + 300 s (about 10 minutes);
+   signed-in answers are never cached. The owner accepted this (A, recommended) over versioned suggestion URLs that
+   a change busts (B) or no HTTP cache (C). The 07 SR-6 wording is noted on ST-086.
+7. **Follow-up 2026-12-09: narrowed searches.** The first build skipped a search narrowed by a filter, a manual
+   radius or `autoExpand=false` (search-relevance: its empty answer says more about the filter than about supply).
+   The owner chose to keep them, so the report can also show gaps such as "verified plumbers" or "something cheaper"
+   in a locality, which guide which providers to recruit or verify. A yes/no `has_filters` column, the alternative
+   first offered, can't tell those two apart, so each row keeps the **names** of the filters that narrowed it
+   (RADIUS, NO_AUTO_EXPAND, CATEGORY, RESULT_KINDS, PRICE_TYPES, MIN_PRICE, MAX_PRICE, MIN_RATING, IN_STOCK,
+   VERIFIED; migration 0024), never their values, so rows stay anonymous. The report lists them per row and can show
+   only searches with filters or only those without (`filtered=true|false`). Security-privacy re-check
+   (2026-12-09): rows are finer (query, locality, filter names, day), so a row counted once is likelier to be one
+   person's search, but the names are a fixed set the CHECK enforces, carry no values, and add little to what the
+   query text already says; staff-only access, 90-day retention and the masking are unchanged. Still LOW; the
+   2026-12-08 review's "no k-anonymity floor" stands unless the owner asks for one (open on the ST-033 row).
+Rationale / citations: owner decision, 2026-12-08. SRCH-01.2, SRCH-02, API-20.2, API-30.7, ENG-01, ENG-02, ENG-02.1,
+SCR-MC-03, SCR-MC-04, 07 §2 and the suggestions cache, 03 §3 `engagement.search_history`, owner idea 5 (backlog
+created 2026-11-28).
+Affects: ST-033's scope; backlog notes on ST-052 (reuses the staff-role check), ST-072 (the merge), ST-081 (the
+admin console takes over the page), ST-086 (the suggestion spec conflict) and ST-102 (invitations replace the SQL
+grant).
+Revisit when: real listings exist (business and product suggestions), or ST-072 and ST-081 are built.
+
 ## DEC-019 ST-032 searches the documents as they are; branch details and the page-one cache come later   (2026-12-08)
 Status: APPROVED (by owner)
 Question: ST-032 builds `GET /v1/search` (API-20.1). (1) `search.search_documents` holds what filtering and ranking

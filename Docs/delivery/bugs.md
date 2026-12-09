@@ -106,6 +106,8 @@ Evidence: `docker logs itsnearby-worker-1 | grep -E "^(info|fail):" | sort | uni
 Suggested fix: `"Npgsql": "Warning"` under `Logging:LogLevel` in both hosts' appsettings.json. Keep slow-query
 visibility through OpenTelemetry (ST-082).
 Regression test: a unit test that the configured log level for `Npgsql` is Warning or higher in both hosts.
+Note (ST-033, 2026-12-08): `perf/compose.perf.yml` sets `Logging__LogLevel__Npgsql: "Warning"` meanwhile, because this
+logging rotated away the lines the perf gate counts. Remove that override with the fix.
 
 ### BUG-004: Local smoke and perf scripts can silently test a non-compose process on `localhost:5080`
 Severity: S3        Status: NEW        Story: ST-002

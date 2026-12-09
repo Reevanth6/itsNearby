@@ -79,7 +79,7 @@ internal sealed class SearchRequestReader(SearchOptions options, SearchTokens to
             LocalityId = parameters.LocalityId,
             RadiusKm = parameters.RadiusKm,
             AutoExpand = parameters.AutoExpand ?? true,
-            Lang = parameters.Lang == QueryVocabulary.Kannada ? QueryVocabulary.Kannada : QueryVocabulary.English,
+            Lang = LangOf(parameters.Lang),
             Filters = FiltersOf(parameters),
             Sort = parameters.Sort is { } sort ? SortsByName[sort] : SearchSort.Relevance,
             Cursor = parameters.Cursor,
@@ -94,10 +94,10 @@ internal sealed class SearchRequestReader(SearchOptions options, SearchTokens to
     public static Error ToError(SearchError error) => new(error.Code, error.Message, error.Status);
 
     /// <summary>01 §3.2 step 1: control characters stripped, then trimmed.</summary>
-    private static string TextOf(string? raw) =>
+    internal static string TextOf(string? raw) =>
         raw is null ? "" : new string(raw.Where(character => !char.IsControl(character)).ToArray()).Trim();
 
-    private string? QueryError(string query) => query.Length > options.MaxQueryLength
+    internal string? QueryError(string query) => query.Length > options.MaxQueryLength
         ? $"q must be at most {options.MaxQueryLength} characters."
         : null;
 
@@ -165,5 +165,9 @@ internal sealed class SearchRequestReader(SearchOptions options, SearchTokens to
     private static bool IsPrice(decimal? amount) => amount is not { } value || (value >= 0 && value <= MaxPriceInr
         && decimal.Truncate(value) == value);
 
-    private static Error Invalid(string message) => new(ErrorCodes.ValidationFailed, message, 400);
+    /// <summary>The answer's language: kn, or en for anything else (API-20.1).</summary>
+    internal static string LangOf(string? lang) =>
+        lang == QueryVocabulary.Kannada ? QueryVocabulary.Kannada : QueryVocabulary.English;
+
+    internal static Error Invalid(string message) => new(ErrorCodes.ValidationFailed, message, 400);
 }

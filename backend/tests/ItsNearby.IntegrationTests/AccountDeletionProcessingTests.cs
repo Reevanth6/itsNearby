@@ -39,6 +39,7 @@ public sealed class AccountDeletionProcessingTests(PostgresFixture database)
         var signedIn = await host.SignInAsync(phone);
         var userId = UserIdOf(signedIn);
         await RecordRequiredConsentsAsync(host, signedIn);
+        await GrantModeratorAsync(userId);
         var requestId = await RequestAsync(host, phone, signedIn, DeletionKinds.AccountDeletion);
 
         await RunJobsAsync(host);
@@ -62,6 +63,12 @@ public sealed class AccountDeletionProcessingTests(PostgresFixture database)
         Assert.Equal(0, await CountAsync(
             "SELECT count(*) FROM platform.idempotency_keys WHERE scope = @id", userId.ToString()));
         Assert.Equal(3, await CountAsync("SELECT count(*) FROM identity.consents WHERE user_id = @id", userId));
+        // No staff or business list shows a deleted account as active (DB-01.4, CS-47).
+        var role = await connection.QuerySingleAsync<(string Status, DateTime? RevokedAt, string? Reason)>(
+            "SELECT status, revoked_at, revoke_reason FROM identity.role_assignments WHERE user_id = @userId",
+            new { userId });
+        Assert.Equal(("REVOKED", "ACCOUNT_DELETED"), (role.Status, role.Reason));
+        Assert.NotNull(role.RevokedAt);
         // Every device is signed out for good.
         Assert.Equal(HttpStatusCode.Unauthorized,
             (await host.RefreshAsync(AuthTestHost.RefreshTokenOf(otherDevice))).StatusCode);
@@ -242,6 +249,15 @@ public sealed class AccountDeletionProcessingTests(PostgresFixture database)
         await host.LogoutAsync(AuthTestHost.AccessTokenOf(signedIn), null);
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await DownloadAsync(host, signedIn, exportId)).StatusCode);
+    }
+
+    /// <summary>Grants the user an ACTIVE MODERATOR role, as the ops SQL step does until ST-102.</summary>
+    private async Task GrantModeratorAsync(Guid userId)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await connection.ExecuteAsync(
+            "INSERT INTO identity.role_assignments (id, user_id, role) VALUES (@id, @userId, 'MODERATOR')",
+            new { id = Guid.CreateVersion7(), userId });
     }
 
     /// <summary>

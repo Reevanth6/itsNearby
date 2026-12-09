@@ -19,6 +19,9 @@ class FakeIdentityApi {
 
   final answers = <String, FutureOr<Object?> Function(RequestOptions request)>{};
   var hasProviderAccess = false;
+
+  /// The account the next sign-in or refresh answers with.
+  var userId = 'user-1';
   var missingConsents = List.of(requiredConsents);
   var accessLifetime = const Duration(minutes: 15);
   var _sessions = 0;
@@ -65,7 +68,7 @@ class FakeIdentityApi {
     'refreshToken': refreshToken,
     'refreshExpiresAt': _in(seconds: 30 * 24 * 3600),
     'user': {
-      'id': 'user-1',
+      'id': userId,
       'phoneMasked': '+91XXXXXX0001',
       'displayName': null,
       'preferredLocale': 'en',

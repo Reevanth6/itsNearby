@@ -2,6 +2,7 @@ using Dapper;
 using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Identity.Contracts;
 using ItsNearby.SharedKernel;
+using Npgsql;
 
 namespace ItsNearby.Modules.Identity;
 
@@ -22,20 +23,50 @@ public sealed class UserAccounts(IIdGenerator ids, IClock clock, OutboxWriter ou
     /// token outlives logout by up to 15 minutes, so account endpoints check this instead of trusting the token.
     /// </summary>
     public static Task<LiveSession?> LiveSessionAsync(DbScope scope, SignedInSession caller, CancellationToken ct) =>
-        scope.Connection.QuerySingleOrDefaultAsync<LiveSession>(new CommandDefinition("""
+        LiveSessionAsync(scope.Connection, scope.Transaction, caller, ct);
+
+    /// <summary>The same check outside a transaction (the gate's <see cref="LiveSessionHandler"/>).</summary>
+    public static Task<LiveSession?> LiveSessionAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
+        SignedInSession caller, CancellationToken ct) =>
+        connection.QuerySingleOrDefaultAsync<LiveSession>(new CommandDefinition("""
             SELECT u.phone_e164 AS phone, s.client_type AS clientType
             FROM identity.sessions s JOIN identity.users u ON u.id = s.user_id
             WHERE s.id = @sessionId AND s.user_id = @userId AND s.revoked_at IS NULL AND u.status = @active
             """, new { sessionId = caller.SessionId, userId = caller.UserId, active = UserStatus.Active },
-            scope.Transaction, cancellationToken: ct));
+            transaction, cancellationToken: ct));
 
     /// <summary>
-    /// MeDto (API-10.7). Roles and provider access come from role assignments, which arrive with provider claims
-    /// (ST-050); until then every user is a customer.
+    /// MeDto (API-10.7): the user's active role assignments (03 §3.1). Staff roles come from the ops grant until
+    /// invitations (DEC-020, ST-102); business roles arrive with provider claims (ST-050), and only those give
+    /// provider access (ARC-07.7: the mode switch).
     /// </summary>
-    public static MeDto ToMe(UserRow user) =>
-        new(user.Id, PhoneNumbers.Mask(user.Phone), user.DisplayName, user.PreferredLocale, Roles: [],
-            HasProviderAccess: false);
+    public static MeDto ToMe(UserRow user, IReadOnlyList<RoleDto> roles) =>
+        new(user.Id, PhoneNumbers.Mask(user.Phone), user.DisplayName, user.PreferredLocale, roles,
+            HasProviderAccess: roles.Any(role => BusinessRoles.All.Contains(role.Role)));
+
+    /// <summary>The user's ACTIVE role assignments, in a stable order.</summary>
+    public static async Task<IReadOnlyList<RoleDto>> RolesAsync(NpgsqlConnection connection,
+        NpgsqlTransaction? transaction, Guid userId, CancellationToken ct)
+    {
+        var rows = await connection.QueryAsync<RoleRow>(new CommandDefinition("""
+            SELECT role, business_id AS businessId, branch_id AS branchId, permissions
+            FROM identity.role_assignments
+            WHERE user_id = @userId AND status = @active
+            ORDER BY role, business_id NULLS FIRST, branch_id NULLS FIRST, id
+            """, new { userId, active = RoleAssignmentStatus.Active }, transaction, cancellationToken: ct));
+        return rows.Select(row => new RoleDto(row.Role, row.BusinessId, row.BranchId, row.Permissions)).ToList();
+    }
+
+    /// <summary>
+    /// A class, not a positional record: Dapper matches constructors by field type, and text[] is Array.
+    /// </summary>
+    private sealed class RoleRow
+    {
+        public required string Role { get; init; }
+        public Guid? BusinessId { get; init; }
+        public Guid? BranchId { get; init; }
+        public required string[] Permissions { get; init; }
+    }
 
     public async Task<(UserRow User, bool IsNewUser)> SignInAsync(DbScope scope, string phone, Guid correlationId,
         CancellationToken ct)

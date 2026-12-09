@@ -27,6 +27,17 @@ const profiles = {
 };
 
 /**
+ * The most virtual users the profile runs at once, so a signed-in scenario can sign in one user per virtual user
+ * in setup() (ST-033): users who share one account would queue on its history lock, a load production never sees.
+ */
+export function maxVusOf(profileName) {
+  const profile = profiles[profileName];
+  if (!profile) throw new Error(`Unknown PERF_PROFILE "${profileName}"`);
+  if (profile.vus !== undefined) return profile.vus;
+  return Math.max(...Object.values(profile.scenarios).map((scenario) => scenario.maxVUs));
+}
+
+/**
  * k6 options for the profile: p50/p95/p99 in the summary, and thresholds from perf/gate.json
  * (the same file the gate uses, so the provisional values live in one place).
  * `gate` is read by the scenario script with open(), which k6 allows only in the init context.

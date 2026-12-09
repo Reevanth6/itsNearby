@@ -35,11 +35,13 @@ test("Kannada home declares lang=kn", async ({ page }) => {
 test("searching from the home keeps the query on the search page", async ({ page }) => {
   await page.goto("/en");
 
-  await page.getByRole("textbox", { name: "Search a product, service or shop" }).fill("plumber");
+  await page.getByRole("combobox", { name: "Search a product, service or shop" }).fill("plumber");
   await page.getByRole("button", { name: "Search", exact: true }).click();
 
   await expect(page).toHaveURL(/\/en\/search\?q=plumber$/);
-  await expect(page.getByRole("textbox")).toHaveValue("plumber");
+  await expect(
+    page.getByRole("combobox", { name: "Search a product, service or shop" }),
+  ).toHaveValue("plumber");
 });
 
 test("unsupported locale returns 404", async ({ page }) => {

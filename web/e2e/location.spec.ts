@@ -55,7 +55,7 @@ function chip(page: Page) {
 }
 
 async function search(page: Page, text: string) {
-  await page.getByRole("textbox", { name: "Search a product, service or shop" }).fill(text);
+  await page.getByRole("combobox", { name: "Search a product, service or shop" }).fill(text);
   await page.getByRole("button", { name: "Search", exact: true }).click();
 }
 

@@ -45,7 +45,8 @@ public sealed class DeletionRequestProcessor(IClock clock, DataExportOptions exp
         else
             await ExportAsync(job, request, now, ct);
         // TODO(R0, ST-070/ST-072): stay PROCESSING until every EVT-04 consumer confirms its purge (ID-05.1). Today
-        // only Identity holds personal data, so its own work completes the request.
+        // Identity's own work completes the request; Engagement deletes the search history on the same event
+        // (ST-033), within the outbox's delivery time.
         // TODO(R0, ST-082): ACCOUNT_ANONYMISED / DATA_EXPORT_CREATED audit event in this transaction (ARC-05.1,
         // pseudonymous actor).
         await connection.ExecuteAsync(new CommandDefinition(
@@ -56,7 +57,8 @@ public sealed class DeletionRequestProcessor(IClock clock, DataExportOptions exp
 
     /// <summary>
     /// DB-01.4 and AC-ID-05.a. Deleted: sessions and their step-up grants, export files, stored idempotent answers.
-    /// Anonymised: the user row (phone replaced by an `anon:` marker, name and sign-in times removed). The user's
+    /// Anonymised: the user row (phone replaced by an `anon:` marker, name and sign-in times removed). Revoked: the
+    /// user's active role assignments, so no staff or business list shows a deleted account (CS-47). The user's
     /// other open requests are cancelled first, so no export is written after this. Kept as documented retention
     /// records: consents (what was agreed, keyed by the now pseudonymous id), the requests themselves, and the
     /// sign-in codes sent to the phone, which are security records for 24 h (05 §4) that the abuse limits count
@@ -73,6 +75,9 @@ public sealed class DeletionRequestProcessor(IClock clock, DataExportOptions exp
             UPDATE identity.deletion_requests SET status = @cancelled, blocked_reason = @accountDeleted
               WHERE user_id = @UserId AND id <> @Id AND status = ANY(@open);
             DELETE FROM identity.data_exports WHERE user_id = @UserId;
+            UPDATE identity.role_assignments
+              SET status = @revoked, revoked_at = @now, revoke_reason = @accountDeleted
+              WHERE user_id = @UserId AND status = @active;
             UPDATE identity.users
               SET phone_e164 = 'anon:' || encode(sha256(convert_to(id::text, 'UTF8')), 'hex'),
                   display_name = NULL, phone_verified_at = NULL, last_login_at = NULL,
@@ -82,7 +87,8 @@ public sealed class DeletionRequestProcessor(IClock clock, DataExportOptions exp
         {
             request.UserId, request.Id, now, cancelled = DeletionStatuses.Cancelled,
             accountDeleted = DeletionStatuses.AccountDeletedReason, open = DeletionStatuses.Open,
-            anonymised = UserStatus.Anonymised
+            anonymised = UserStatus.Anonymised, revoked = RoleAssignmentStatus.Revoked,
+            active = RoleAssignmentStatus.Active
         }, job.Transaction, cancellationToken: ct));
         await Idempotency.DeleteForUserAsync(job.Connection, job.Transaction, request.UserId, ct);
     }
@@ -91,6 +97,8 @@ public sealed class DeletionRequestProcessor(IClock clock, DataExportOptions exp
     /// ID-05.3: the user's own data as one JSON file, downloadable in the app for ExportDownloadDays (DEC-008), then
     /// deleted by <see cref="DataExportCleanup"/>. Covers Identity's data; other modules add their part when they
     /// hold personal data (saved locations ST-072, reviews ST-070).
+    /// TODO(R0, ST-072): add Engagement's search history (ST-033) with the saved locations, through
+    /// Engagement.Contracts (ID-05.3).
     /// </summary>
     private async Task ExportAsync(JobExecution job, OpenRequest request, DateTimeOffset now, CancellationToken ct)
     {
