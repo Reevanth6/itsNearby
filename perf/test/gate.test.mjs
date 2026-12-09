@@ -237,11 +237,14 @@ describe("controlRuns (perf/run.sh --control, DEC-022)", () => {
   });
 
   it("refuses a change with no usable control runs, rather than judge it against nothing", () => {
-    for (const history of [[runRecord()], [control({ errorRate: 0.5 })]])
-      assert.throws(
-        () => controlRuns(change, history, gate),
-        /The localities change of session s1 has no usable control runs/,
-      );
+    assert.throws(
+      () => controlRuns(change, [runRecord()], gate),
+      /^Error: The localities change of session s1 has no usable control runs$/,
+    );
+    assert.throws(
+      () => controlRuns(change, [control({ errorRate: 0.5 })], gate),
+      /has no usable control runs; left out: 2026-12-10T02:00:00\.000Z: error rate 50\.00% is over 1%$/,
+    );
   });
 
   it("is the baseline of a change, controls after it included", () => {

@@ -36,6 +36,10 @@ beforeEach(async () => {
       "Status: APPROVED (by owner)",
       "Decision: the `localities-by-name` slowdown stays.",
       "",
+      "## DEC-096 A decision that only mentions localities in passing   (2026-12-09)",
+      "Status: APPROVED (by owner)",
+      "Decision: the localities list keeps its order.",
+      "",
     ].join("\n"),
   );
   await writeFile(gatePath, JSON.stringify(gate));
@@ -273,6 +277,7 @@ describe("main", () => {
       ["DEC-097: typo", /names DEC-097, which isn't in .*decision-log\.md/],
       ["DEC-100: still a proposal", /names DEC-100, which the owner hasn't approved/],
       ["DEC-098: another scenario", /names DEC-098, which doesn't name the localities scenario/],
+      ["DEC-096: in passing", /names DEC-096, which doesn't name the localities scenario/],
     ])
       await assert.rejects(
         main(
@@ -300,6 +305,14 @@ describe("main", () => {
       () => parseRecordArguments(withRequired({ role: "baseline", session: "s1" })),
       /--role must be control or change, not "baseline"/,
     );
+  });
+
+  it("refuses a scenario name that isn't lowercase words joined by hyphens", () => {
+    for (const scenario of ["search.js", "../search", "search(", "Search"])
+      assert.throws(
+        () => parseRecordArguments(toArguments({ ...requiredOptions(), scenario })),
+        /--scenario must be lowercase words joined by hyphens/,
+      );
   });
 
   it("refuses an accepted slowdown in a --control session, which has no history baseline", () =>

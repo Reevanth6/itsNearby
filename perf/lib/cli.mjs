@@ -20,6 +20,9 @@ const requiredOptions = ["summary", "scenario", "profile", "environment", "git-s
 
 const decisionIdPattern = /\bDEC-\d{3}\b/;
 
+/** Lowercase words joined by hyphens: safe in a RegExp and a file path. */
+const scenarioNamePattern = /^[a-z]+(-[a-z]+)*$/;
+
 export function parseRecordArguments(argv) {
   const { values } = parseArgs({
     args: argv,
@@ -51,6 +54,10 @@ export function parseRecordArguments(argv) {
     if (count !== undefined && !/^\d+$/.test(count))
       throw new Error(`--${option} must be a whole number, not "${count}"\n${usage}`);
   }
+  if (!scenarioNamePattern.test(values.scenario))
+    throw new Error(
+      `--scenario must be lowercase words joined by hyphens, not "${values.scenario}"\n${usage}`,
+    );
   requireValidSession(values);
   requireOwnerDecision(values["accept-regression"]);
   // A --control session judges its change against the controls, so there is no history baseline to
@@ -81,9 +88,10 @@ function requireOwnerDecision(acceptedRegression) {
 
 /**
  * The decision a slowdown is accepted under must be in the decision log, approved, and name the
- * scenario it accepts: a mistyped or unrelated decision, or a proposal still waiting for the owner,
- * would otherwise move the baseline (DEC-022). It can't tell a typo to another approved decision
- * that names the same scenario.
+ * scenario it accepts as code (`search`): a mistyped or unrelated decision, or a proposal still
+ * waiting for the owner, would otherwise move the baseline (DEC-022). The plain words "search" or
+ * "localities" appear in most decisions, so they don't count. It can't tell a typo to another
+ * approved decision that names the same scenario as code.
  */
 async function requireApprovedDecision(acceptedRegression, decisionLogPath, scenario) {
   if (acceptedRegression === undefined) return;
@@ -96,9 +104,7 @@ async function requireApprovedDecision(acceptedRegression, decisionLogPath, scen
     throw new Error(`--accept-regression names ${decisionId}, which isn't in ${decisionLogPath}`);
   if (!/^Status: APPROVED\b/m.test(entry))
     throw new Error(`--accept-regression names ${decisionId}, which the owner hasn't approved`);
-  // Scenario names are lowercase words joined by hyphens, so "search" must not match inside
-  // "search-signed-in".
-  if (!new RegExp(`(?<![\\w-])${scenario}(?![\\w-])`).test(entry))
+  if (!entry.includes(`\`${scenario}\``))
     throw new Error(
       `--accept-regression names ${decisionId}, which doesn't name the ${scenario} scenario`,
     );

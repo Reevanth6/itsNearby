@@ -13,6 +13,8 @@
 # Env: PERF_ENVIRONMENT (default "local"; CI sets "ci-github") names the machine profile, since only
 #      runs on the same environment are compared. PERF_SEARCH_DOCUMENTS overrides the profile's number of synthetic
 #      search documents (40 000 for smoke, 5 lakh for baseline; DEC-022), e.g. 2000000 for the 05 §9 scale.
+#      PERF_RUN_LOCK overrides the host-wide lock directory (default $TMPDIR or /tmp, itsnearby-perf-run.lock; the
+#      perf tests point it elsewhere).
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -178,14 +180,21 @@ if [[ -n "$(git -C "$repo_root" status --porcelain -- "${dirty_relevant_paths[@]
   git_sha="$git_sha-dirty"
 fi
 
-# One run per host: runs share the compose project, its database and the synthetic documents' id range, so a second
-# run would swap the stack and delete the documents under the first (CS-46). A killed run leaves the lock.
-mkdir -p "$repo_root/perf/out"
-run_lock="$repo_root/perf/out/.run-lock"
+# One run per host: every checkout and worktree shares the itsnearby compose project, its database and the synthetic
+# documents' id range, so a second run would swap the stack and delete the documents under the first (CS-46). The
+# lock lives outside any checkout and holds its run's process id; a killed run leaves it.
+run_lock="${PERF_RUN_LOCK:-${TMPDIR:-/tmp}/itsnearby-perf-run.lock}"
 if ! mkdir "$run_lock" 2>/dev/null; then
-  echo "Another perf run holds $run_lock. If none is running, a killed run left it: remove it and run again." >&2
+  echo "Another perf run (process $(cat "$run_lock/pid" 2>/dev/null || echo unknown)) holds $run_lock. If none is" \
+    "running, a killed run left it: remove it and run again." >&2
   exit 2
 fi
+echo "$$" >"$run_lock/pid"
+
+# Removes the lock only while it is still this run's: someone may have removed it as stale and started another run.
+release_run_lock() {
+  if [[ "$(cat "$run_lock/pid" 2>/dev/null)" == "$$" ]]; then rm -rf "$run_lock"; fi
+}
 
 control_worktree=""
 control_sha=""
@@ -198,7 +207,7 @@ clean_up() {
     if [[ "$stack_source" == "$control_worktree" ]]; then start_stack_from "$repo_root" || true; fi
     git -C "$repo_root" worktree remove --force "$control_worktree" || true
   fi
-  rmdir "$run_lock"
+  release_run_lock
 }
 trap clean_up EXIT
 
@@ -234,6 +243,7 @@ remove_synthetic_documents
 echo "Loading $document_count synthetic search documents (perf/data/search-documents.sql)..."
 psql_in_stack -v document_count="$document_count" < "$search_documents_sql"
 dataset="$(dataset_json)"
+mkdir -p "$repo_root/perf/out"
 # The k6 image runs as a non-root user (uid 12345); on Linux it can't write to a runner-owned 755 directory.
 chmod a+rwx "$repo_root/perf/out"
 

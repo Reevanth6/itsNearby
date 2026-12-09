@@ -159,20 +159,27 @@ function byDate(first, second) {
  * over a probe-fallback or skipped-work limit (fast answers that did less). Its p95 means nothing.
  */
 export function controlRuns(run, history, gate) {
-  const controls = history
+  const sessionControls = history
     .filter(
       (previousRun) =>
         previousRun.role === RunRole.control &&
         previousRun.session === run.session &&
-        isComparable(run, previousRun) &&
-        judgeErrorsAndLoggedShares(previousRun, gate).failures.length === 0,
+        isComparable(run, previousRun),
     )
     .sort(byDate);
-  if (controls.length === 0)
-    throw new Error(
-      `The ${run.scenario} change of session ${run.session} has no usable control runs`,
-    );
-  return controls;
+  const controls = sessionControls.filter(
+    (control) => judgeErrorsAndLoggedShares(control, gate).failures.length === 0,
+  );
+  if (controls.length > 0) return controls;
+  // Say why each one was left out: probe fallbacks near their 1 % limit make this a common case.
+  const leftOut = sessionControls.map(
+    (control) =>
+      `${control.date}: ${judgeErrorsAndLoggedShares(control, gate).failures.join("; ")}`,
+  );
+  const leftOutText = leftOut.length > 0 ? `; left out: ${leftOut.join(", ")}` : "";
+  throw new Error(
+    `The ${run.scenario} change of session ${run.session} has no usable control runs${leftOutText}`,
+  );
 }
 
 /**
@@ -263,6 +270,7 @@ function judgeChange(run, { baselineRunCount, changePercent }, gate) {
     baselineRunCount === 1 ? `1 ${runKind}` : `the median of ${baselineRunCount} ${runKind}s`;
   if (changePercent > gate.regressionFailPercent) {
     const regression = `p95 regressed ${formatPercent(changePercent)} against ${baselineName}`;
+    // record.mjs never sends a change run with an acceptance; the gate stays general.
     if (run.acceptedRegression === undefined) return { ...noFinding, failures: [regression] };
     return {
       ...noFinding,
