@@ -138,8 +138,8 @@ internal static class SearchSql
     /// (relevance at least <c>MinRelevance</c>) within the largest ring of <c>@radiiKm</c> are found once, from the
     /// text, trigram or category index, each with its reach (0 m when its service area covers the origin, else its
     /// storefront distance), and every ring is counted from that set, capped at <c>MinCount</c> and <c>MinExact</c>.
-    /// <see cref="PostgresSearchDocumentStore.ProbeAsync"/> sends one ring at a time while rings are cell bound, then
-    /// the wider rings together. Counting with a <c>LIMIT</c>ed scan (as <see cref="PlaceSearchSql.PlaceProbeSql"/>
+    /// <see cref="CandidateFinder"/> asks for the rings wider than cells together, and for a ring within them only when
+    /// its candidates were cut. Counting with a <c>LIMIT</c>ed scan (as <see cref="PlaceSearchSql.PlaceProbeSql"/>
     /// does) made the planner expect enough rows quickly from the location index and test the match on every document
     /// in the ring: on 40,000 documents over a second for "plumber" (measured with JIT off, ADR-16). Don't add a
     /// <c>LIMIT</c> to <c>matched</c>. Its work grows with the relevant matches in the ring's cells; a wider ring's

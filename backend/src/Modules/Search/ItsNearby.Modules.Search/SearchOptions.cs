@@ -16,7 +16,8 @@ public sealed class SearchOptions
     public int RankCandidateLimit { get; set; } = 1000;
 
     /// <summary>
-    /// 07 SR-7: a slower probe is abandoned and the search runs at <see cref="SearchExpansion.ProbeFallbackKm"/>.
+    /// 07 SR-7: how long after it got its connection a search may still count rings. Past that it answers with the
+    /// widest ring it has read, or at <see cref="SearchExpansion.ProbeFallbackKm"/> if that is wider (DEC-025).
     /// </summary>
     public int ProbeTimeoutMs { get; set; } = 200;
 
@@ -133,12 +134,13 @@ public sealed class SearchExpansion
 
     public double MinRelevance { get; set; } = 0.5;
 
-    /// <summary>07 SR-7: the radius searched when the probe times out.</summary>
+    /// <summary>07 SR-7: the radius searched, at least, when counting the rings takes too long.</summary>
     public int ProbeFallbackKm { get; set; } = 10;
 
     /// <summary>
-    /// DEC-024: a ring up to this radius is read through its location cells (migration 0025), one ring at a time;
-    /// wider rings, whose cells reach most of the city, are read city-wide together.
+    /// DEC-024: a ring up to this radius is read through its location cells (migration 0025), and without being counted
+    /// first (DEC-025). Wider rings, whose cells reach most of the city, are read city-wide, after one count of them
+    /// all.
     /// </summary>
     public int CellBoundMaxKm { get; set; } = 10;
 

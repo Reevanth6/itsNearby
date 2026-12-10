@@ -7,10 +7,10 @@ using ItsNearby.SharedKernel;
 namespace ItsNearby.IntegrationTests;
 
 /// <summary>
-/// ST-034, DEC-024: the search SQL tuned for 5 lakh documents. Rings read through their location cells (migration
-/// 0025) find what a ring holds and nothing less; a query of only a place reads nearest first up to the radius
-/// (migration 0026) and cuts as before; a text match skips the scores that can't beat it without changing any score
-/// (07 SR-2, LOC-03.1, 07 §4.5).
+/// ST-034, DEC-024, DEC-025: the search SQL tuned for 5 lakh documents. Rings read through their location cells
+/// (migration 0025) find what a ring holds and nothing less; a query of only a place reads nearest first up to the
+/// radius (migration 0026) and cuts as before; a text or category match skips the scores that can't beat it without
+/// changing any score (07 SR-2, LOC-03.1, 07 §4.5); the planner keeps few titles (migration 0027).
 /// </summary>
 [Collection(PostgresCollection.Name)]
 public sealed class SearchLocationCellTests(PostgresFixture database) : SearchApiTestBase(database)
@@ -330,7 +330,8 @@ public sealed class SearchLocationCellTests(PostgresFixture database) : SearchAp
     public async Task The_planner_keeps_few_titles_to_compare_a_word_with_but_enough_to_use_them()
     {
         // Migration 0027, DEC-025: each title kept in the statistics costs a word similarity whenever a search is
-        // planned. Under 10, Postgres ignores the histogram and guesses how many titles resemble a word.
+        // planned. A target of 10 keeps a histogram of 11: one of fewer than 10 values Postgres ignores, and guesses
+        // how many titles resemble a word.
         var statisticsTargets = await QueryAsync<int>("""
             SELECT attstattarget::int FROM pg_attribute
             WHERE attrelid = 'search.search_documents'::regclass AND attname = 'trigram_text'
@@ -350,22 +351,14 @@ public sealed class SearchLocationCellTests(PostgresFixture database) : SearchAp
     private async Task<Dictionary<Guid, double>> MatchScoresAsync(SearchMatchScores match,
         params PlannedCategory[] categories)
     {
-        var store = new PostgresSearchDocumentStore(new NpgsqlConnectionFactory(Database.DataSource),
-            new SearchOptions { Match = match });
-        var plan = new SearchPlan
+        var plan = PlanOfOnlyAPlace() with
         {
-            OriginLat = Origin.Lat,
-            OriginLon = Origin.Lon,
             Keywords = [["ceiling"], ["fan"]],
             TypedKeywords = ["ceiling", "fan"],
-            Categories = categories,
-            FilterCategoryIds = [],
-            Filters = new SearchFilters(),
-            StockWindows = new Dictionary<Guid, TimeSpan>(),
-            DefaultStockWindow = TimeSpan.FromHours(72),
-            Now = DateTimeOffset.UtcNow
+            Categories = categories
         };
-        var candidates = await store.FindCandidatesAsync(plan, 5, CancellationToken.None);
+        await using var reader = await OpenReaderAsync(plan, new SearchOptions { Match = match });
+        var candidates = await reader.FindCandidatesAsync(5, CancellationToken.None);
         return candidates.ToDictionary(candidate => candidate.Id, candidate => candidate.MatchScore);
     }
 

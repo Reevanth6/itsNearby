@@ -30,7 +30,7 @@ public sealed class SearchModule : IModule
         services.AddSingleton(queryOptions).AddSingleton(searchOptions).AddSingleton<QueryVocabularyCache>()
             .AddSingleton<QueryInterpreter>().AddSingleton<SearchTokens>().AddSingleton<SearchRanker>()
             .AddSingleton<SearchResults>().AddSingleton<QueryInterpretationLog>().AddSingleton<SearchCollaborators>()
-            .AddSingleton<ISearchDocumentStore, PostgresSearchDocumentStore>()
+            .AddSingleton<ISearchDocumentStore, PostgresSearchDocumentStore>().AddSingleton<CandidateFinder>()
             .AddSingleton<ISearchService, SearchService>().AddSingleton<SearchRequestReader>()
             .AddSingleton<RecentSearchSuggestions>().AddSingleton<SearchSuggester>()
             .AddSingleton<SearchHistoryRecorder>().AddSingleton<ZeroResultLog>().AddSingleton<ZeroResultReport>()

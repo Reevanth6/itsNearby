@@ -28,8 +28,8 @@ internal sealed record SearchEndpointServices(
 /// <summary>
 /// API-20.1 <c>GET /v1/search</c> (ST-032) and API-20.2 <c>GET /v1/search/suggestions</c> (ST-033), open to guests
 /// (ID-01.1). Search answers depend on the caller's location and on whether they are signed in (the depth cap), so
-/// they are never cached by clients or proxies (<c>Cache-Control: no-store</c>; the page-one cache comes with ST-034,
-/// DEC-019).
+/// they are never cached by clients or proxies (<c>Cache-Control: no-store</c>; the page-one cache comes later,
+/// DEC-025).
 /// </summary>
 public static class SearchEndpoints
 {

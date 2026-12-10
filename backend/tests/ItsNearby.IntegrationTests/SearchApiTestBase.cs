@@ -2,7 +2,9 @@ using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Dapper;
+using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Search;
+using ItsNearby.Modules.Search.Contracts;
 using ItsNearby.SharedKernel;
 
 namespace ItsNearby.IntegrationTests;
@@ -105,6 +107,25 @@ public abstract class SearchApiTestBase(PostgresFixture database)
             CancellationToken.None);
         await transaction.CommitAsync();
     }
+
+    /// <summary>A plan from the origin with nothing to match: every document in reach does.</summary>
+    private protected static SearchPlan PlanOfOnlyAPlace() => new()
+    {
+        OriginLat = Origin.Lat,
+        OriginLon = Origin.Lon,
+        Keywords = [],
+        TypedKeywords = [],
+        Categories = [],
+        FilterCategoryIds = [],
+        Filters = new SearchFilters(),
+        StockWindows = new Dictionary<Guid, TimeSpan>(),
+        DefaultStockWindow = TimeSpan.FromHours(72),
+        Now = DateTimeOffset.UtcNow
+    };
+
+    private protected Task<ISearchDocumentReader> OpenReaderAsync(SearchPlan plan, SearchOptions options) =>
+        new PostgresSearchDocumentStore(new NpgsqlConnectionFactory(database.DataSource), options)
+            .OpenAsync(plan, CancellationToken.None);
 
     /// <summary>Whitefield's centre in the migrated gazetteer.</summary>
     protected async Task<GeoPoint> WhitefieldCentreAsync()

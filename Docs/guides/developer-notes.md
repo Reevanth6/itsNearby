@@ -147,7 +147,8 @@ A lower number means the API didn't apply the newest files; check that it found 
   or `business_id` yet: ST-051 (a branch's update rewrites its offers' documents) and the stories that consume
   `ReviewPublished`, `ProviderVerified` and `BusinessManagementChanged` add them with their queries.
 
-**Migrations 0025 and 0026 tune search for 5 lakh documents** (ST-034, DEC-024; unmerged, 2026-12-09)
+**Migrations 0025 and 0026 tune search for 5 lakh documents** (ST-034, DEC-024; on `main` and frozen since PR #33,
+2026-12-10)
 - 0025 adds the generated column `location_cells`, swaps the text, trigram and category GIN indexes for two-column
   ones with it and drops `gx_sd_coverage`; 0026 adds `search.reach_box`, a point index per kind and three partial
   filter indexes. On 5 lakh documents 0025 takes 128 s (83 s rewriting the table, 42 s building indexes), all under an
@@ -168,8 +169,18 @@ A lower number means the API didn't apply the newest files; check that it found 
   3.5 s and 53 MB of WAL with it, 0.3 s and 2 MB without. HOT also needs room on the row's page: `fillfactor` 90
   leaves 819 bytes and a document takes 800-900, so about one change a page until it is pruned (3,076 of 5,000 stock
   changes in one transaction stayed HOT). ST-060 should check the fillfactor against its real update rate.
-- A local database that ran 0026 before its last change (unmerged, 2026-12-09) must be recreated as above, or fixed by
-  hand: `DROP INDEX IF EXISTS search.ix_sd_in_stock`, then the file's two `gx_sd_*_point` indexes.
+- A local database that ran 0026 before its last change (2026-12-09, before the merge) must be recreated as above, or
+  fixed by hand: `DROP INDEX IF EXISTS search.ix_sd_in_stock`, then the file's two `gx_sd_*_point` indexes.
+
+**Migration 0027 keeps fewer statistics of the search titles** (ST-034, DEC-025)
+- The planner works out a word similarity for every value it keeps of `search_documents.trigram_text`. With a statistics
+  target of 10 instead of the default 100, planning takes 4.3 ms a search statement instead of 6.9 on 5 lakh documents
+  (5 or 1 save no more). Neither searches nor writes wait for the migration.
+- The estimate of how many titles resemble a word gets coarser for it: 11 histogram values have about a tenth of the
+  weight, and the rest is Postgres's default of 1 %. A rare or misspelt word looks commoner than it is: about 4,450 of
+  5 lakh titles, where it was 50. No plan of the perf mix changed, but the perf documents have only about 360 different
+  titles. **Check the plans of rare and misspelt words once there are real titles (ST-084).** If one goes wrong over
+  this estimate, raise the target and measure the planning again.
 
 ## 3. Testing and coverage
 
@@ -627,7 +638,11 @@ Remove a story's section once its items are done.
   on the commit before a tuning step and on the step, the same day, and compare the CPU time per search at the rates
   both hold: it moved about 2-4 % between steps at 10 and 20 req/s, while near the limit a step passes or collapses by
   chance (DEC-024). Repeat a step there before you conclude anything: without one slow query the first step at 40 req/s
-  held, and then two of four more collapsed. A failed step doesn't fail the run. One kind of query over the p95 target
+  held, and then two of four more collapsed. When the tuning step has a migration, run the earlier commit first: the
+  migration stays in the local database (the `pgdata` volume), and `--control` swaps only the API and the worker. To run
+  the earlier commit later, undo the migration by hand (0027: `ALTER TABLE search.search_documents ALTER COLUMN
+  trigram_text SET STATISTICS -1`, and 10 again afterwards; the load's `VACUUM (ANALYZE)` applies either). A failed step
+  doesn't fail the run. One kind of query over the p95 target
   fails a step, as it fails any run; at 10 req/s most kinds have only about 40 requests, so check whether that kind is
   also the slowest at the other rates. **First run (9e33eca): guests and signed-in users hold 20 req/s and fail at 30.**
   Kannada queries fail first, and only because of one of the three, "ಸೀರೆ ಅಂಗಡಿ" (206 ms alone, the others about 40): it
@@ -639,15 +654,11 @@ Remove a story's section once its items are done.
      the category's confidence is at least `SimilarScale`. With the defaults that takes a category understood for sure
      (confidence 1): raise `SimilarScale` above `CategoryScale` and every category match is compared with the words
      again.
-  2. Built: migration 0027 sets the statistics target of `search_documents.trigram_text` to 10 (default 100) and
-     analyses the column. The planner works out a word similarity for every value it keeps: planning took 6.9 ms a
-     statement with 100, 4.3 with 10, and no less with 5 or 1. The estimate of how many titles resemble a word gets
-     coarser: a histogram of 11 values has about a tenth of the weight, and the rest is Postgres's default of 1 % (under
-     10 values, all of it). No plan of the mix changed. If a plan ever goes wrong over this estimate, raise the target
-     and measure the planning again.
-  3. Not built yet: for a ring read through its cells, read the candidates at once and count the relevant ones, without
-     a probe first. Count them before the `LIMIT` cuts any. The probe's 200 ms (07 SR-7) then no longer covers these
-     searches: decide what a slow read falls back to.
+  2. Built: migration 0027 keeps fewer statistics of the titles, so planning a statement takes 4.3 ms instead of 6.9
+     (section 2). No plan of the mix changed.
+  3. Built: `CandidateFinder` reads a ring up to 10 km at once and counts the candidates it read, so a search whose
+     first ring is enough, as most are, reads its matches once, not twice (how a search finds its radius, under ST-032
+     below).
 
   Measure each with `--rates`, compare the ordered results of the whole mix before and after, and run the relevance
   corpus.
@@ -917,10 +928,10 @@ Remove a story's section once its items are done.
 - `GET /v1/search` (API-20.1, guests allowed, `Cache-Control: no-store`) runs: `SearchRequestReader` (01 §3.2
   step 1: parameters, control characters stripped, `q` at most `MaxQueryLength` 200) → `QueryInterpreter` (ST-031)
   → `SearchPlanner` (each keyword with its forms, the named categories with every category below them, the filters)
-  → one probe statement over the ladder (07 SR-2) → at most `RankCandidateLimit` (1,000) candidates at the radius
-  used → `SearchRanker` (tiers, then 0.40 match + 0.20 geo + 0.15 freshness + 0.15 trust + 0.10 quality) →
-  `SearchResults` (cards, the `query` block with rounded confidences, the location, the notices). Every setting is
-  under `Search` in the API appsettings (provisional, A-09).
+  → `CandidateFinder` (07 SR-2: the radius, and at most `RankCandidateLimit` (1,000) candidates within it) →
+  `SearchRanker` (tiers, then 0.40 match + 0.20 geo + 0.15 freshness + 0.15 trust + 0.10 quality) → `SearchResults`
+  (cards, the `query` block with rounded confidences, the location, the notices). Every setting is under `Search` in
+  the API appsettings (provisional, A-09).
 - DEC-019: a card carries only what `search_documents` holds. No branch name, hours or live status yet (hydration with
   ST-040 and ST-051), so `openNow` and `liveStatus` answer 400 `validation_failed`; `savedLocationId` answers 400 until
   saved places are on the server (ST-072). No Valkey page-one cache (later, DEC-025 item 3); the unused `Search:Cache`
@@ -940,25 +951,30 @@ Remove a story's section once its items are done.
   replica out of rotation. Follow-ups: alert when readiness stays
   `starting` for more than a few minutes (ST-084); the admin taxonomy tools must not delete the platform-default
   freshness rows (ST-081).
-- A probe slower than `ProbeTimeoutMs` (200) stops and the search runs at `ProbeFallbackKm` (10 km, SR-7), with a
-  warning in the log. Since DEC-024 (ST-034) the probe has three forms (`SearchSql`, `PlaceSearchSql`). A query with
-  something to match, or a category browse, counts each ring up to `Search:Expansion:CellBoundMaxKm` (10 km) on its
-  own, through the ring's location cells (`search.ring_cells`, migration 0025), and stops at the first ring that is
-  enough; the wider rings are counted together city-wide, from the relevant matches within the largest (as ST-032
-  counted every ring). Don't give a ring count a `LIMIT`: with one the planner started from the location index and
-  tested the match on every document in the ring (1.3 s for "plumber" on 40,000 documents). A query of only a place
-  (`SearchPlan.IsPlaceBrowse`), where everything matches, looks through a capped number of the nearest documents with
-  a storefront (KNN on the point index) until `MinCount` pass the filters, and reads as many service areas covering
-  the origin from its cells; only when that isn't enough does it read everything the filters pass in the largest ring,
-  unordered. The candidates follow the same split. On 5 lakh documents the slowest statement without a filter
-  takes 88-192 ms with no load (three plan passes); DEC-024 has the filters (item 6) and the cost under load. The 200 ms
-  cover every ring of the probe and the wait for a connection, so a small API pool turns queueing into fallbacks. The
-  wider-ring pass still grows with the matches across the city: when search p95 passes 400 ms, that is the ADR-05
-  trigger for the OpenSearch shadow. The perf gate fails a `search` run above 1 % fallbacks (`probeFallbackRateFail`; a
-  `search` run without the count is refused), and `perf/run.sh` counts them from the API log's "Search probe passed"
-  (keep that text). EXPLAIN any new probe or candidate SQL on the perf data, for a keyword query, a category browse and
-  a query of only a place, with and without a selective filter. Follow-up: count fallbacks as an OTel metric so
-  production alerts on them (ST-084).
+- **How a search finds its radius** (`CandidateFinder`, over one connection; ST-034, DEC-024 and DEC-025). A query with
+  something to match, or a category browse, reads each ring up to `Search:Expansion:CellBoundMaxKm` (10 km) at once,
+  through the ring's location cells (`search.ring_cells`, migration 0025), counts the relevant candidates it read, and
+  stops at the first ring that is enough. The wider rings are counted together city-wide (the probe), from the relevant
+  matches within the largest (as ST-032 counted every ring), and the one that is enough is read, else the last. When a
+  ring's candidates were cut at `RankCandidateLimit`, relevant ones may be missing (the cut takes offers first), so the
+  probe's SQL counts the ring before the search passes it. Don't give a ring count a `LIMIT`: with one the planner
+  started from the location index and tested the match on every document in the ring (1.3 s for "plumber" on 40,000
+  documents). A query of only a place (`SearchPlan.IsPlaceBrowse`), where everything matches, reads its first ring at
+  once and counts the others in one probe. That looks through a capped number of the nearest documents with a storefront
+  (KNN on the point index) until `MinCount` pass the filters, and reads as many service areas covering the origin from
+  its cells; only when that isn't enough does it read everything the filters pass in the largest ring, unordered. On 5
+  lakh documents the slowest statement without a filter takes 88-192 ms with no load (three plan passes); DEC-024 has
+  the filters (item 6) and the cost under load. EXPLAIN any new probe or candidate SQL on the perf data, for a keyword
+  query, a category browse and a query of only a place, with and without a selective filter.
+- **A search that counts for too long falls back** (07 SR-7). It may count rings until `ProbeTimeoutMs` (200) after it
+  got its connection, the time its reads took included. Past that it answers with the widest ring it has read, or at
+  `ProbeFallbackKm` (10 km) if that is wider, with a warning in the log. A ring being read isn't abandoned for it: the
+  ring is the answer, or what the search falls back to. So only a search that needs more than 10 km falls back, or a
+  query of only a place that needs more than its first ring. The wider count still grows with the matches across the
+  city: when search p95 passes 400 ms, that is the ADR-05 trigger for the OpenSearch shadow. The perf gate fails a
+  `search` run above 1 % fallbacks (`probeFallbackRateFail`; a `search` run without the count is refused), counted from
+  the API log's "Search probe passed" (`perf/lib/log-readers.sh`; keep that text). Follow-up: count fallbacks as an OTel
+  metric so production alerts on them (ST-084).
 - **Location cells (migration 0025, DEC-024).** `search_documents.location_cells` is a generated column: writers never
   set it, and an update that moves a point or coverage regenerates it. Cells are geohash5 (about 4.8 km square): 'p' +
   the storefront's cell, 'co' or 'cb' (offer or branch) + each cell the service area touches. Only migration 0025's
@@ -1049,12 +1065,14 @@ Remove a story's section once its items are done.
   the larger of its storefront geo and its coverage geo. Both depart from the 07 text (§3.3, §4.5, SR-2 step 3);
   they are architect calls from the ST-032 review that search-relevance confirms on the corpus (ST-034) before
   ST-086 rewords 07.
-- The probe for a keyword query or a category browse is the option 07 SR-2 rejects ("one 50 km query with ring
-  bucketing"): it matches everything within 50 km once and counts the rings from that set, so SR-2's "each ring
-  count stops after 10 rows" holds only for a query of only a place. Measured on 40,000 documents, the per-ring
-  `LIMIT` form took 1.3 s ("plumber") and 240 ms (the largest category tree), the one-pass form 10–70 ms. An
-  architect call for R0 (review of a93b39f), with search-relevance and devops informed through this note and the
-  backlog; ST-086 rewords SR-2 and its "Rejected" line. Revisit when search p95 passes 400 ms, or when the ST-034
+- For a keyword query or a category browse, a search does both things 07 SR-2 rejects. Past 10 km it is "one 50 km
+  query with ring bucketing": the probe matches everything within 50 km once and counts the rings from that set, so
+  SR-2's "each ring count stops after 10 rows" holds only for a query of only a place. Measured on 40,000 documents, the
+  per-ring `LIMIT` form took 1.3 s ("plumber") and 240 ms (the largest category tree), the one-pass form 10–70 ms. Up
+  to 10 km it is "the full search at each radius in turn", for at most two rings, because a count would read the same
+  matches (DEC-025). The first is an architect call for R0 (review of a93b39f), with search-relevance and devops
+  informed through this note and the backlog, the second the owner's; ST-086 rewords SR-2, its "Rejected" line and
+  SR-7. Revisit when search p95 passes 400 ms, or when the ST-034
   EXPLAIN on 5 lakh offers shows the probe over 200 ms for a broad word or the largest category tree: either means
   starting the OpenSearch shadow (ADR-05). **Fired 2026-12-09** (ST-034 section below).
 - When the query only offers a place ("plumber near whitfield", SRCH-03.2), its words stay keywords but the marker
