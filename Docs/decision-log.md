@@ -2,6 +2,49 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-026 Web results: the browser calls the search, the tab keeps the cursor, the approximate area goes as a point   (2026-12-10)
+Status: items 1-4 APPROVED (architect, design review of ST-035); items 5-9 PROPOSED, for the product owner or the owner
+Question: how does the web results page (SCR-WC-02) call the search and keep its state? 02 §4.2 and ARC-07.1 say
+`/search` is server-rendered, and 01 §3.7 puts the cursor and the scroll position in the URL. But the access token
+lives only in the browser (DEC-009), the API limits guests by address, a cursor dies after 30 minutes, and a search
+with no chosen origin has to start from the IP's approximate area without keeping it (LOC-01.7, DEC-016).
+Options: (1) who searches: A. the browser, inside a server-rendered frame (recommended); B. the Next.js server for the
+first page (needs a trusted forwarded address, can't search as the signed-in user, so no history entry and 200
+results at most); C. a server proxy holding the user's token (against DEC-009). (2) the cursor and scroll: A. kept in
+the tab (recommended); B. in the URL as 01 §3.7 says (a reloaded or shared link answers `invalid_cursor`, and the
+cards before a cursor can't be loaded). (3) the approximate area: A. the browser sends the area's centre as `lat` and
+`lon` in the API request only (recommended); B. as `localityId` (the API would write it into a signed-in user's
+history); C. the API resolves the address itself (a second lookup that can fail differently from the chip's).
+Decision:
+1. **(1) A.** The server renders the frame (`noindex,follow`); the browser calls `GET /v1/search`. On the results page
+   the URL changes with the History API, so a filter costs no round trip to the Next.js server.
+2. **(2) A.** The URL holds the query, origin, radius, filters and sort, under the API's own names (`r` for the
+   radius, as 02 §4.2). The loaded pages are kept in the tab's memory and the progress (cards loaded, scroll) in
+   `sessionStorage`. A search is restored on back, forward, reload and the return from sign-in; anything else starts
+   afresh. `searchStateId` stays unused on the web.
+3. **(3) A.** No address lookup inside search, and no API change. Nothing derived from the area goes into the URL,
+   the browser's history or its storage. This replaces the plan noted at ST-024.
+4. **A second slice** adds one API parameter, `queryPlace` (`OFF`, or an offered `localityId`), so a place taken from
+   the query can be removed (SRCH-03.1) and a place's "Did you mean" applied (SRCH-03.2). Its own PR, with a
+   search-relevance review. Until then a place's "Did you mean" is text; a category's opens `?categoryId=`.
+
+Proposed, and built so until decided:
+5. In stock only and Verified only stay off the page until they are measured under load (DEC-024 item 6).
+6. Crawlers get the frame of `/search` only, as 02 §4.2's `noindex,follow` says.
+7. A link to results carries the searcher's point to 3 decimals (about 100 m), as 02 §4.2 and ST-024's form already
+   do: the owner accepts it or asks for a change, after the story's security review.
+8. No Result type filter for now: 01 §3.5's Products, Services and Businesses don't map to the API's result kinds, and
+   the groups already show the kinds.
+9. The price range follows 01 §3.5 and the API (fixed and "starting from" prices), not 02 SRCH-08.1's "fixed only".
+Rationale / citations: architect's design review, 2026-12-10 (the note is Docs/design/ST-035-web-results.md).
+DEC-009, DEC-016, DEC-019, DEC-020, DEC-024 item 6, DEC-025 item 2, LOC-01.7, LOC-01.8, LOC-01.9, SRCH-03, SRCH-06,
+SRCH-X3, SRCH-X4, ENG-02, UX-WEB-10, the per-address limit of 03 §4.3.
+Affects: ST-035, ST-036 (the approximate area as a point, a query's place with no origin, sign-in at 200 results,
+repeated cards); wording of 02 §4.2, ARC-07.1, 01 §3.7, SCR-WC-02 and 03 SRCH-06.1 (ST-086); the ST-024 items in the
+developer notes.
+Revisit when: a cold load's first result misses UX-WEB-10's 2.5 s in ST-035's measurement, or the API gains a way to
+search for a signed-in user from the server.
+
 ## DEC-025 5-lakh search: one more tuning round, a limit on the API's connections, the page-one cache later   (2026-12-10)
 Status: APPROVED (by owner)
 Question: DEC-023 item 1 revisits the OpenSearch shadow if tuned search still misses NFR-01 on 5 lakh documents, and it
