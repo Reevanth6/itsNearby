@@ -134,6 +134,10 @@ Findings (most severe first):
 Follow-ups (non-blocking): …
 ```
 
+**NITs only on lines the reviewed diff adds or changes.** A NIT you notice elsewhere goes under Follow-ups, so that a
+commit that fixes one review doesn't start another round over text already reviewed. This limits NITs only: raise a
+BLOCKER, MAJOR or MINOR wherever the change leads you.
+
 A **BLOCKER** (invariant breach, boundary violation, data loss risk, security hole, failing tests, deadlock risk, a lock that can stay held, lost atomicity) means REJECT. No commit to `main` with open blockers.
 
 ## Scaling guidance (when DevOps or metrics ask)
