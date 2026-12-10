@@ -1,50 +1,92 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { SearchedCategory } from "@/components/search/SearchResults";
+import type { CategoryDetail, Lookup } from "@/lib/api";
 import { expectNotFound } from "@/test/expect-not-found";
-import Search from "./page";
+import LoadingSearch from "./loading";
+import Search, { metadata } from "./page";
 
-// ST-024: the location chip asks for the approximate area from the browser.
-vi.mock("@/lib/location-api", () => ({ getApproximateArea: () => Promise.resolve(null) }));
+// ST-035 (SCR-WC-02, DEC-026): the server's part of the results page: the frame and the category.
 
-async function renderSearch(locale: string, q?: string) {
+const results = vi.hoisted(() => ({ category: undefined as SearchedCategory | null | undefined }));
+vi.mock("@/components/search/SearchResults", () => ({
+  SearchResults: ({ category }: { category: SearchedCategory | null }) => {
+    results.category = category;
+    return null;
+  },
+}));
+const api = vi.hoisted(() => ({
+  getCategory: vi.fn<(id: string, lang: string) => Promise<unknown>>(),
+}));
+vi.mock("@/lib/api", () => ({ getCategory: api.getCategory }));
+const route = vi.hoisted(() => ({ locale: "en" }));
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  useParams: () => route,
+}));
+
+const ID = "0193b000-0000-7000-8000-00000000001a";
+
+async function open(searchParams: Record<string, string | string[]>, locale = "en") {
   render(
-    await Search({ params: Promise.resolve({ locale }), searchParams: Promise.resolve({ q }) }),
+    await Search({
+      params: Promise.resolve({ locale }),
+      searchParams: Promise.resolve(searchParams),
+    }),
   );
 }
 
-describe("search page shell (SCR-WC, ADR-13 list only)", () => {
-  it("keeps the query in the search box", async () => {
-    await renderSearch("en", "philips toothbrush");
+beforeEach(() => {
+  api.getCategory.mockReset();
+  results.category = undefined;
+});
 
-    expect(screen.getByRole("combobox", { name: "Search a product, service or shop" })).toHaveValue(
-      "philips toothbrush",
-    );
+describe("the results page's frame", () => {
+  it("is never indexed, and its links are followed (02 §4.2)", () => {
+    expect(metadata.robots).toEqual({ index: false, follow: true });
   });
 
-  it("shows the location chip next to the search box (UX SearchBar, LOC-01.9)", async () => {
-    await renderSearch("en", "plumber");
+  it.each<[Lookup<CategoryDetail>, Omit<SearchedCategory, "id">]>([
+    [
+      { status: "found", value: { name: "ಪ್ಲಂಬಿಂಗ್" } as CategoryDetail },
+      { isKnown: true, name: "ಪ್ಲಂಬಿಂಗ್" },
+    ],
+    [{ status: "notFound" }, { isKnown: false, name: null }],
+    [{ status: "unavailable" }, { isKnown: true, name: null }],
+  ])("names the URL's category in the page's language: %o", async (lookup, category) => {
+    api.getCategory.mockResolvedValue(lookup);
 
-    expect(
-      await screen.findByRole("button", { name: "Choose your area, search location" }),
-    ).toBeVisible();
+    await open({ categoryId: ID.toUpperCase() }, "kn");
+
+    expect(api.getCategory).toHaveBeenCalledWith(ID, "kn");
+    expect(results.category).toEqual({ id: ID, ...category });
   });
 
-  it("shows the coming-soon notice in Kannada", async () => {
-    await renderSearch("kn", "ನಲ್ಲಿ ರಿಪೇರಿ");
+  it.each([{}, { categoryId: "plumbing" }, { categoryId: [ID, ID] }])(
+    "asks the API for nothing but a category id: %o",
+    async (searchParams) => {
+      await open(searchParams as Record<string, string>);
 
-    expect(screen.getByText("ಹುಡುಕಾಟ ಫಲಿತಾಂಶಗಳು ಶೀಘ್ರದಲ್ಲೇ ಬರಲಿವೆ.")).toBeVisible();
-    expect(screen.getByRole("button", { name: "ಹುಡುಕಿ" })).toBeVisible();
-  });
-
-  it("renders an empty box when there is no query", async () => {
-    await renderSearch("en");
-
-    expect(screen.getByRole("combobox")).toHaveValue("");
-  });
+      expect(api.getCategory).not.toHaveBeenCalled();
+      expect(results.category).toBeNull();
+    },
+  );
 
   it("returns 404 for an unsupported locale", async () => {
     await expectNotFound(
       Search({ params: Promise.resolve({ locale: "fr" }), searchParams: Promise.resolve({}) }),
     );
+  });
+});
+
+describe("on the way to the results", () => {
+  it.each([
+    ["en", "Searching…"],
+    ["kn", "ಹುಡುಕಲಾಗುತ್ತಿದೆ…"],
+  ])("the skeleton shows at once (%s)", (locale, text) => {
+    route.locale = locale;
+    render(<LoadingSearch />);
+
+    expect(screen.getByRole("status")).toHaveTextContent(text);
   });
 });

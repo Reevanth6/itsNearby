@@ -16,6 +16,7 @@ import {
 import { format, isLocale, t, type Locale } from "@/lib/i18n";
 import { queryString } from "@/lib/query";
 import { cutToCodeUnits } from "@/lib/text";
+import { isUuid } from "@/lib/uuid";
 
 type SearchParam = string | string[] | undefined;
 
@@ -40,11 +41,9 @@ type View = {
 // category pages are /bengaluru/{category} (SCR-WC-03); links stay followable.
 export const metadata: Metadata = { robots: { index: false, follow: true } };
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 // SCR-MC-12 All categories on the web (DEC-011): the clusters, a cluster's categories, a
 // category's sub-categories, and a search within categories. A category with sub-categories opens
-// their list; any other opens Results filtered to it (API-20.1; the Results page is ST-035). Names
+// their list; any other opens Results filtered to it (API-20.1). Names
 // come from the API in the page language (UX-I18N-03).
 export default async function Categories({ params, searchParams }: CategoriesPageProps) {
   const { locale } = await params;
@@ -114,7 +113,7 @@ async function viewOf(
 ): Promise<View> {
   // A search ignores parentId. Checked before any request, so only a category id reaches the API.
   const subCategoriesOf = query === "" ? parentId : undefined;
-  if (subCategoriesOf !== undefined && !UUID.test(subCategoriesOf)) notFound();
+  if (subCategoriesOf !== undefined && !isUuid(subCategoriesOf)) notFound();
   const [clusters, parent] = await Promise.all([
     getClusters(locale, { shortcuts: false }),
     subCategoriesOf === undefined ? undefined : getCategory(subCategoriesOf, locale),

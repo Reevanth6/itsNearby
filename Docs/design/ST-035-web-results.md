@@ -1,0 +1,293 @@
+# ST-035 design note: the web results page (SCR-WC-02, mirrors SCR-MC-05)
+
+Status: reviewed by the architect on 2026-12-10 (APPROVE WITH CHANGES; the changes are in this text). Decisions:
+DEC-026. Written before any code, as the developer skill asks when a page keeps state on the client.
+
+Requirements: 01 §3.3-3.7 (SRCH-01, -03, -05, -06, -08, SRCH-X3, -X4, LOC-01.7, LOC-01.9, LOC-03), 02 §1.1, §1.2,
+§1.4 (UX-ST-01, -03, -07, -08), SCR-MC-05, SCR-WC-02, 03 §4.7 (API-20.1), DEC-009, DEC-016, DEC-019, DEC-025 item 2.
+
+## 1. What is built, and what waits
+
+**Built (first slice):** `/{locale}/search` shows the results of `GET /v1/search` as a list.
+- Groups: "Confirmed by providers", then providers, then "Businesses that may sell this". When only potential sellers
+  are found, the heading "No provider has confirmed this item nearby" comes first.
+- Cards with what the API sends today: title or name, categories, distance or "Serves your area", price by type,
+  stock with its freshness, verified badge, platform rating, the "not managed" notice.
+- Radius chip: Auto, 5, 10, 20, 50 km. Filters: price type, price range, rating. Sort: relevance, distance, price.
+- Notices: radius expanded, outside Bengaluru, a place taken from the query, "Did you mean".
+- States: loading, slow, empty, error, busy (503), too many requests (429), sign in for more (401 at 200 results).
+- Infinite scroll by cursor. English and Kannada.
+
+**Second slice, its own PR:** undoing a place taken from the query, and applying a place's "Did you mean" (section 4).
+
+**Waits, with the reason:**
+- Call, Directions, the branch name on an offer card, locality name, hours, live status, photo, and a card that opens a
+  profile: the API has none of these until ST-040 and ST-051 (DEC-019). Cards are not links yet.
+- Filters Open now and Live status: the API refuses them until ST-040. Emergency service and a Rating sort: not in
+  API-20.1.
+- Filters In stock only and Verified only: DEC-024 item 6 asks to measure them under load before a page offers them.
+- The Result type filter: 01 §3.5 names Products, Services and Businesses, which the API's three result kinds don't
+  map to. The groups already separate the kinds. Left out until the product owner names it (section 9).
+- Category facets: the API sends none. A `categoryId` in the URL (the categories page links so) shows as a chip that
+  can be removed.
+- Analytics events: no pipeline yet. Offline results: the web has no offline mode (02 §1.3).
+
+## 2. Who calls the search: the browser (a departure from "SSR" for the results)
+
+02 §4.2 and ARC-07.1 say `/search` is server-rendered. The server renders the page's frame (header, search box with
+the query, chip, skeleton, the category's name, `noindex,follow`), and the **browser** calls `GET /v1/search`:
+
+1. **A signed-in search.** The access token lives only in the browser's memory (DEC-009). A search made by the Next.js
+   server is always a guest's: nothing goes into the user's history (ENG-02), and the list stops at 200 results.
+2. **The visitor's address.** The API limits guests by address: a burst of 20 requests, then 60 a minute, shared by
+   everyone behind that address and by suggestions and the area lookup. From the server every visitor would share one
+   address, unless the API trusted a forwarded header from the web server.
+3. **It is how the page's other parts already work:** suggestions, the approximate area and the area search are
+   browser calls, with CORS in place.
+4. The page is `noindex`, so rendering results on the server gains nothing for search engines. Crawlers get the frame.
+
+Cost: the first results appear after the script has started and one request has gone out, instead of with the HTML.
+What keeps that short:
+- The frame shows 6 skeleton cards at once (UX-ST-01). `/search` gets a `loading.tsx` with the same skeleton, so a
+  move from the home page shows it while the server answers.
+- **On the results page the URL changes without the Next.js server**: `window.history.pushState` and `replaceState`,
+  which Next 15 keeps in step with `useSearchParams`. A filter, the sort, the radius, the area and the clean-up of a
+  URL then cost no round trip before the API is asked. (`router.push` on this dynamic route would wait for the server
+  each time.)
+- A guest's request doesn't wait for a session check.
+- Measured as in section 8. If the cold load misses the budget, the search box's submit starts the request before the
+  page changes.
+
+Because the URL changes without a server render, what reads it reads it live: the language switch and the sign-in
+link's `returnTo` (`SiteHeader` takes a server-rendered `path` today), and the search box, which is keyed by `q` so
+Back shows that entry's text.
+
+Rejected: (B) the server fetches the first page. It needs a trusted forwarded address, can't act for a signed-in
+user (the browser would have to search again to record history), and renders the list twice. (C) a server proxy that
+holds the user's token: against DEC-009.
+
+## 3. The search is the URL
+
+`/{locale}/search?q=&lat=&lon=&r=&categoryId=&priceType=&minPrice=&maxPrice=&minRating=&sort=`
+
+- One module (`lib/search-url.ts`) reads a URL into a `SearchState` and writes it back, always in one order, so equal
+  searches have equal URLs. Every control changes the URL; the list shows what the URL says. Back, forward and reload
+  therefore restore query, filters, radius and sort (SRCH-06).
+- The API's own names instead of 02's `f=` (the categories page already links `?categoryId=`); `r` as 02 §4.2 names
+  it. Noted for ST-086.
+- **Not in the URL: `cursor` and the scroll position** (01 §3.7 lists both). A cursor is signed and dies after 30
+  minutes, so a reloaded or shared link would answer `invalid_cursor`, and a keyset cursor can't load the cards before
+  it. They are kept in the tab instead (section 5). `searchStateId` stays unused on the web for the same reasons.
+- A parameter that is unknown, repeated, out of range or malformed (`r=7`, `lat` without `lon`, `minPrice` above
+  `maxPrice`) is **taken out of the URL before the search runs** (`replaceState`), with a `console.warn` naming the
+  parameter and never its value. The address bar then shows the search that ran. Nothing invalid reaches the API.
+- `q` is cleaned as the API cleans it: control characters out, trimmed, cut to 200 UTF-16 units on a whole character
+  (`cutToCodeUnits`). Cleaning a clean URL changes nothing, so the clean-up can't loop (tested).
+- `categoryId`: the server frame asks the existing `getCategory` (cached 300 s). Found: the chip has its name. Not
+  found: the parameter is removed. Unavailable: the chip says "Category" and the search still runs.
+- No `q` and no `categoryId`: nothing to search. The page shows the search box and "Type what you are looking for".
+- **What a change keeps:** choosing an area removes `r` (SRCH-LOC-03.2: a manual radius lasts until a new location is
+  chosen) and keeps the rest. A new query from the search box keeps `r` and the origin, and starts without the
+  category, the filters and the sort, which belonged to the previous results.
+
+## 4. The origin (LOC-01.9 on this page)
+
+The origin of a search is what its URL says. The visitor's own origin (the location store, ST-024) decides only where
+a search without one starts. Points are rounded to 3 decimals before they are compared or sent.
+
+| URL | Visitor's origin | The page |
+|---|---|---|
+| `lat`, `lon` | any | searches from that point |
+| none | chosen (a fix, a locality, a saved place) | writes its point into the URL (`replaceState`), then searches |
+| none | approximate area (IP) | sends the area's centre as `lat` and `lon` **in the API request only**. Nothing derived from the area goes into the URL, the history or either storage (LOC-01.7) |
+| none | not known yet (storage not read, or the area lookup still running) | skeleton |
+| none | none, with a `q` | sends the search **without an origin**: a place named in the query comes first (LOC-01.9), and the API answers it. If the API refuses (400), the page asks for an area |
+| none | none, without a `q` (a category browse) | no search: "Choose your area to see results", with the picker open (DEC-016) |
+
+- **Why a point and not the area's `localityId`:** the API writes a request's `localityId` into a signed-in user's
+  search history. The history never keeps coordinates, so a point leaves nothing of the IP-derived area behind. The
+  API is not changed, and the chip and the results can't disagree. This replaces the plan noted at ST-024 ("the search
+  resolves the address itself").
+- **Telling the refusal apart:** an origin-less search has had every other parameter checked by the page and its
+  category settled by the frame, so a 400 `validation_failed` then means "no origin". With an origin sent, a 400 is
+  the error state.
+- The origin is read once, in the page's client component (`useOrigin`, moved out of `LocationChip`), and passed to
+  the chip and the list. One owner, one area lookup, and neither can cancel the other's.
+- Choosing an area on this page writes the new point into the URL, so the list follows.
+- **The URL's point is not the visitor's own origin** (an old history entry, a link from someone else, another tab
+  changed the area; the visitor's origin may be chosen, approximate or none): the results are those of the URL, and a
+  notice says so, with one action when the visitor has an origin: "These results are for another place. Search from
+  {my area}". A link's place never becomes the visitor's stored origin (LOC-01.8: only what they chose).
+- **A place named in the query** wins in the API (SRCH-03.1). The header then says "Near {name}, from your search".
+- **"Did you mean" for a category** opens `?categoryId=`. **For a place** it is text in the first slice: sending its
+  `localityId` would still require the misspelt word in every result (`SearchPlanner.KeywordsOf`).
+- **Second slice:** one API parameter, `queryPlace`, with the value `OFF` (search the same text from the sent origin,
+  without the query's place) or the offered `localityId` (applied only if the interpreter offers that place for this
+  text; otherwise ignored). It is part of the cursor's hash. `OFF` for a query of only a place, and `OFF` with no
+  origin, are defined there. Its own PR, with a search-relevance review and the note for 03 §4.7.
+
+## 5. What the tab keeps (the shared state)
+
+| Kept | Where | Limit | Dropped |
+|---|---|---|---|
+| Loaded pages of a search: cards, `nextCursor`, notices, location, when it was answered | one module-level store, keyed by the search key | the 5 searches shown most recently; a search stops at the API's cap (200 guest, 1,000 signed in) | 30 minutes after its latest page (that page's cursor's life), on sign-out or a change of user, or when a sixth search is kept (the one shown longest ago goes) |
+| How far the visitor was: cards loaded and `scrollY`, per search | `sessionStorage`, schema-versioned, try/catch as the location store | 5 searches | with the tab; on sign-out or a change of user |
+
+- The **search key**: the locale, the canonical URL query, the origin sent, and who asks: "guest" or the user's id.
+  The locale, because names and disclaimers come in the answer's language. The user's id, because another tab can
+  replace one user with another without a guest state between. Effects watch the session's status and the user's id,
+  never the session object, which is new at every token refresh.
+- The `sessionStorage` record is keyed without the origin sent and without the user's id (the locale, the URL query,
+  "guest" or "user"), so nothing derived from an approximate area and no id is stored.
+- The store is written only from effects and event handlers. The module also loads on the Next.js server, where
+  anything written during a render would be shared between visitors.
+
+**Restore or start afresh.** The browser keeps a state object with every history entry, across back, forward, a reload
+and an unloaded document. An entry whose search has run is marked there (`search-arrival.ts`), so coming to a marked
+entry is a return, and the search is restored:
+- from the store while it is kept: the same cards at the same place, and nothing is asked (AC-SRCH-06);
+- otherwise (a reload, over 30 minutes, the sixth search since): the search runs again and loads the cards the visitor
+  had, at most 100, with `limit=50` (two requests, one after the other), then goes to their place. If the second fails
+  the list stays where it got to.
+
+Everything else makes a new entry without a mark: a submit, a suggestion, a recent search, a category link, a typed
+URL. Such a search drops what was kept of it, asks again and starts at the top, so the same words searched again show
+fresh results and move to the top of the history.
+
+The visitor's place is noted as they scroll and kept when the search or the page is left: by then the list has given way
+to a shorter page, and reading the window's position would be too late. The browser's own scroll restoration is off
+while the page is shown, as it would scroll before the list is there.
+
+**Sign-in at the guest's 200 results.** The page notes that this search is waiting for sign-in and goes to sign-in
+with `returnTo`. Back as a signed-in user, the guest's pages and `nextCursor` are handed to the new key and the next
+page is asked for: the list continues (SCR-MC-05). The cursor allows it, as it isn't bound to the caller. A signed-in
+next page that still answers 401 `sign_in_required` (an expired token is answered as a guest's) is retried once after
+a token refresh; then sign-in is offered.
+
+**A card shown twice.** A document can move across the cursor between two pages. When a page is appended, a card whose
+`offerId` (an offer) or `branchId` and kind (a branch) is already listed is dropped. A page that adds nothing new
+still moves the cursor on.
+
+Races, each with a test that fails without its guard:
+1. **A newer search while one is in flight:** each request belongs to a search key and has an `AbortController`. It is
+   aborted when the key changes, and an answer for a key no longer shown is dropped. An abort is never shown as an
+   error.
+2. **Two "load more" at once** (the observer fires twice, or scroll and the button): one next-page request per key;
+   the second is ignored while the first runs. A page is appended only if its cursor is still the store's
+   `nextCursor`.
+3. **Sign-in, sign-out or another user during a search** (this tab or another, through the existing channel): the key
+   changes, so the answer in flight is dropped and the search runs for the new session. Sign-out or a change of user
+   empties the store and the `sessionStorage` record first, on whatever page it happens (`ForgetSearches`, in both
+   layouts), and until the page has followed, nothing more of the previous user's search is shown or kept.
+4. **A token refresh during a search:** the user's id is the same, so nothing restarts.
+5. **The language is switched:** another key; the store's English cards are not shown on the Kannada page.
+6. **The area changes in another tab:** the chip updates (storage event). The URL, and so the list, doesn't change
+   under the visitor; the "another place" notice of section 4 appears.
+7. **React StrictMode's double mount, and unmount during a request:** the effect's cleanup aborts; a second mount
+   finds the store's entry or starts one request.
+8. **Start-up:** the server and the first client render know neither storage nor the session, so they render the
+   skeleton. The search starts when the origin is settled and the session is no longer "unknown" (a guest's is known
+   without a request).
+9. **An effect that still sees the URL before a push:** Next.js hands a pushed URL to `useSearchParams` in a
+   transition, so a newly chosen area can be rendered beside the old URL. A URL correction names the query its effect
+   read and is dropped when the address bar has moved on (found in the review of dd63ce1).
+
+## 6. Paging and the states
+
+- 20 a page. The next page is asked for when the fifth card from the end comes into view (`IntersectionObserver`), and
+  by a "Show more results" button that is always there (keyboard, no observer). Skeleton cards while it loads.
+- **After a next page fails, only the button asks again**, and not before `Retry-After`. The observer never retries.
+- End of the list: "Widen search to {next} km" unless at 50 km. At the signed-in cap of 1,000 the list says that it
+  shows the first 1,000 results, and doesn't offer a wider radius.
+- 401 `sign_in_required` on a next page: "Sign in to see more results" (section 5).
+- 400 `invalid_cursor` on a next page (over 30 minutes old): the list starts again once from the first page; a second
+  one in a row shows the error state.
+- 503 with `Retry-After` (DEC-025 item 2; only on PR #39's branch until it merges, so tested against a stub): "Search
+  is busy. Try again in a moment", with a Try again button that is enabled after `Retry-After` plus a random 0-2 s.
+  Never "no results", and never retried by the page itself (security review ST-034, S-4).
+- 429: "Too many searches. Try again in {mm:ss}" with a countdown; the button is enabled when it ends (UX-ST-07).
+- Loading for 8 s: "Still loading… slow connection" with Retry (UX-ST-01). A request ends after 15 s, as `auth.ts`'s.
+- Any other failure or an answer of another shape: the error state with Try again and, under "Details", the
+  correlation id of the failed request (UX-ST-03). A failed next page keeps the cards and shows the error under them.
+- A signed-in search whose token can't be refreshed for a reason other than a refused session shows the error state.
+  It is not sent as a guest's search.
+- No results: "No matches within {km} km" with what can help: the "Did you mean" line, widen the radius, remove a
+  filter (each active filter one tap), change the area.
+
+## 7. Inputs that can be wrong
+
+- URL parameters: section 3.
+- `sessionStorage`: another version, not JSON, wrong types, blocked or full: ignored, the list starts at the top.
+- The store's clock: an entry "from the future" counts as expired.
+- The API's answer. A wrong envelope (`results` not a list, no `location`, a `nextCursor` that isn't text or null) is
+  refused: the error state, and a `console.warn` naming the field. One odd card (an unknown `resultKind`, no
+  `branchId`, a price without a type, a number that isn't finite) is skipped and warned about; if every card of an
+  answer was skipped, that is the error state, never "no results". An unknown notice is skipped, as the API may add
+  one. A POTENTIAL_SELLER card that carries a price, stock or model is shown without them, and warned about: SRCH-05.1
+  holds on the page whatever the API sends. So does LOC-05.1: a service-area-only provider's distance is dropped. A
+  quote's amount is dropped, and a card with any other price and no amount, or with an unknown location type, is an
+  odd card.
+- `Retry-After` missing or not a number: 5 s.
+
+## 8. How it is measured
+
+- Unit and component tests at 100 % (Vitest, the web's gate): the URL module, the answer's check, the store and each
+  race above, restore against start afresh, every state, each card kind in English and Kannada, SRCH-01.1's order,
+  SRCH-05.1's DOM check, the accessible names (`a11y.result_card.*`), headings for groups. Each new test is seen to
+  fail with its guard taken out.
+- A signed-in search from an approximate area: nothing derived from the area is in the URL or either storage, and the
+  request carries a point and no `localityId` (LOC-01.7).
+- Playwright with the API stubbed, as the other web journeys: a search from the home page, back and forward, reload, a
+  filter, the next page, the area asked for when none is known.
+- First results: a Playwright run with 4x CPU and "Fast 4G" throttling records the time from pressing Search to the
+  first card, for a search started on the home page and for a cold load of the URL. Budget: UX-WEB-10's 2.5 s. The
+  figures go into the PR. If the cold load misses it, section 2's choice is looked at again.
+
+**Measured, 2026-12-10** (production build, Pixel 7 emulation, Fast 4G, a stub API that answers in 150 ms, 5 runs
+each, medians; on the development laptop while its antivirus took about 80 % of the CPU):
+
+| CPU slowed | Search from the home page | Cold load of the URL |
+|---|---|---|
+| 4x | 2.0 s | 4.0 s |
+| 2x | 1.2 s | 2.1 s |
+| not slowed (3 runs) | 0.8 s | 1.3 s |
+
+- UX-WEB-10 as written is met: the largest contentful paint is the heading, at 1.1-1.2 s with the CPU slowed 4x.
+- This note's own target, the first card within 2.5 s, is met from the home page and missed on a cold load at 4x.
+- The time is the script's, not the network's. At 4x the scripts have arrived after 0.8 s, React has the page ready
+  after about 2.8 s, and only then can the search be sent. The request itself takes 0.3 s.
+- So starting the request earlier saves at most those 0.3 s. Cards within 2.5 s on such a phone need the first page
+  in the server's HTML (DEC-026 option 1B, for guests), or much less script. DEC-026 item 10 puts this to the owner.
+- Repeated the same night with the laptop at 40-50 % CPU: 3.9 s and 1.9 s for the cold load at 4x and 2x, 1.9 s and
+  1.1 s from the home page. So the miss is the page's, not the laptop's load.
+- Still to do: the same on a real mid-range phone before launch.
+
+## 9. Decisions
+
+**Architect (2026-12-10, DEC-026):**
+1. The browser calls the search. Approved; a departure from 02 §4.2 and ARC-07.1.
+2. `cursor` and scroll are kept in the tab, not the URL, and the URL uses the API's names. Approved; a departure from
+   01 §3.7, SCR-WC-02 and 03 SRCH-06.1.
+3. The approximate area comes from the browser, as a point. Approved; no address lookup inside search.
+4. The second slice with `queryPlace` is approved in principle and belongs in R0 (SRCH-03.1 requires a removable
+   place).
+
+**For the product owner or the owner.** The build follows the recommendation until they say otherwise:
+5. In stock only and Verified only stay off the page until they are measured under load (DEC-024 item 6).
+   Recommended: yes.
+6. What crawlers see on `/search`: the frame only, `noindex,follow`, as 02 §4.2 says. Recommended: yes. Category
+   landing pages are SCR-WC-03, another story.
+7. A link to results carries the searcher's point to 3 decimals (about 100 m), a saved Home included, as 02 §4.2's URL
+   and ST-024's form already do. Sharing a link shares that. Security-privacy looks at it in the story's review, and
+   the owner accepts it or asks for a change.
+8. The Result type filter: which labels, or none? Recommended: none for now; the groups show the kinds.
+9. The price range: 01 §3.5 and the API apply it to fixed and "starting from" prices; 02 SRCH-08.1 says fixed only,
+   labelled "Fixed prices between…". Recommended: follow the API, with the label "Price between … and …, fixed or
+   starting from".
+
+Also for the story's security review: the anonymous zero-result count keeps the nearest locality of a search sent
+with a point; confirm that this may include a point that came from an approximate area.
+
+Dependencies: the web's lint tools need `cross-spawn` 7.1.1 and `minimatch` 11.0.10 or later (security review ST-034,
+S-5); raised in this story. ST-036 (Android) follows sections 4, 5 and 6 for the approximate area, a query's place
+with no origin, sign-in at 200 results and repeated cards.

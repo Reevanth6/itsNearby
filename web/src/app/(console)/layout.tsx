@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ForgetSearches } from "@/components/search/ForgetSearches";
 import "../globals.css";
 
 export const metadata: Metadata = {
@@ -11,7 +12,10 @@ export const metadata: Metadata = {
 export default function ConsoleLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <ForgetSearches />
+        {children}
+      </body>
     </html>
   );
 }

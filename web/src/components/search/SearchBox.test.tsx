@@ -417,12 +417,11 @@ describe("the home's recent searches (SCR-MC-03)", () => {
     expect(screen.queryByRole("region")).toBeNull();
   });
 
-  it("are left out of the results page", async () => {
+  it("are left out of a page that doesn't ask for them (the results page)", async () => {
     keepOnDevice("plumber hsr");
 
-    await renderBox({ action: undefined });
+    await renderBox();
 
     expect(screen.queryByRole("region")).toBeNull();
-    expect(screen.getByRole("search")).not.toHaveAttribute("action");
   });
 });
