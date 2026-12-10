@@ -4,7 +4,7 @@ Every requirement ID defined in `ReqSec/0*.md`, with its status in the coverage 
 `python Skill/tester/scripts/requirements_trace.py --inventory`; do not edit by hand. The tester re-runs it
 at the start of every session (tester SKILL.md, project rules).
 
-**620 requirements; 106 tracked in the coverage map; 56 passing.**
+**620 requirements; 128 tracked in the coverage map; 97 passing.**
 
 
 ## ReqSec/00
@@ -57,7 +57,7 @@ at the start of every session (tester SKILL.md, project rules).
 | ID-01.2 | 1.1 Requirements | Guest public endpoints are protected by anonymous rate limits (per IP + per anonymous device ID). PROVISIONAL(… | PARTIAL | AUTO_PASS |
 | ID-01.3 | 1.1 Requirements | Guest device receives an opaque anonymous `installationId` (mobile) / first-party cookie `anon_id` (web) used … | - | NOT TRACKED |
 | ID-02 | 1.1 Requirements | Mobile-OTP authentication is required only for gated features: reviews, synced saves/locations, alerts, claims… | BUILT | AUTO_PASS |
-| ID-02.0 | 1.1 Requirements | Account creation requires confirming "I am 18 or older" and accepting the current Terms and Privacy Notice (ve… | PARTIAL | AUTO_PASS |
+| ID-02.0 | 1.1 Requirements | Account creation requires confirming "I am 18 or older" and accepting the current Terms and Privacy Notice (ve… | BUILT | AUTO_PASS |
 | ID-02.1 | 1.1 Requirements | Phone numbers are normalized to E.164. V1 accepts Indian mobile numbers only (`+91` followed by 10 digits star… | BUILT | AUTO_PASS |
 | ID-02.2 | 1.1 Requirements | OTP challenge rules (see 1.2). | BUILT | AUTO_PASS |
 | ID-02.3 | 1.1 Requirements | First successful verification of a new phone creates `User(status=ACTIVE)` and emits `UserRegistered`. Existin… | BUILT | AUTO_PASS |
@@ -86,42 +86,42 @@ at the start of every session (tester SKILL.md, project rules).
 | AC-ID-04.a | 1.5 RBAC permission matrix | Given a Branch Manager with `staff.manage`, when inviting someone as Owner, then `403 PRIVILEGE_ESCALATION`. | - | NOT TRACKED |
 | AC-ID-05.a | 1.5 RBAC permission matrix | Given a deletion request, when processed, then the user's phone, name, saved locations, history, alerts are de… | PARTIAL | AUTO_PASS |
 | LOC-01 | 2. Location (LOC) | Location sources: device GPS (explicit permission, foreground only), manual area/locality search, saved Home/W… | - | NOT TRACKED |
-| LOC-01.1 | 2. Location (LOC) | App MUST request location permission only on user action ("Use my location"), never at cold start without cont… | NOT_BUILT | NONE |
-| LOC-01.2 | 2. Location (LOC) | No background location (`ACCESS_BACKGROUND_LOCATION`/"Always" MUST NOT be requested). | NOT_BUILT | NONE |
-| LOC-01.3 | 2. Location (LOC) | Denied/unavailable GPS: show manual selector; discovery never blocked. Default origin if nothing chosen: PROVI… | NOT_BUILT | NONE |
-| LOC-01.4 | 2. Location (LOC) | Device coordinates are client-provided per request; server MUST NOT persist raw device coordinates linked to a… | NOT_BUILT | NONE |
-| LOC-01.5 | 2. Location (LOC) | Locality gazetteer: curated Bengaluru localities with EN/KN names, aliases and centroid/polygon (admin-managed… | NOT_BUILT | NONE |
-| LOC-01.6 | 2. Location (LOC) | Origin outside Bengaluru service boundary (PROVISIONAL BBMP + metro buffer polygon, OD-02): allow search, show… | NOT_BUILT | NONE |
-| LOC-01.7 | 2. Location (LOC) | Web approximate-area hint** (approved 2026-11-27). When a web visitor has no chosen, saved or last-used locati… | NOT_BUILT | NONE |
-| LOC-01.8 | 2. Location (LOC) | Remember last-used location** (approved 2026-11-27). The last origin the user explicitly chose (locality, map … | NOT_BUILT | NONE |
-| LOC-01.9 | 2. Location (LOC) | Origin precedence** for a search: location in query text (SRCH-03.1) > location chosen in this session > last-… | NOT_BUILT | NONE |
-| LOC-02 | 2. Location (LOC) | Saved locations: guest local-only; signed-in synced with create/rename/delete. | - | NOT TRACKED |
-| LOC-02.1 | 2. Location (LOC) | Fields: `label` enum HOME/WORK/OTHER, `name` (1–40 chars, required for OTHER), `point` (lat −90..90, lon −180.… | - | NOT TRACKED |
+| LOC-01.1 | 2. Location (LOC) | App MUST request location permission only on user action ("Use my location"), never at cold start without cont… | BUILT | AUTO_PASS |
+| LOC-01.2 | 2. Location (LOC) | No background location (`ACCESS_BACKGROUND_LOCATION`/"Always" MUST NOT be requested). | BUILT | AUTO_PASS |
+| LOC-01.3 | 2. Location (LOC) | Denied/unavailable GPS: show manual selector; discovery never blocked. Default origin if nothing chosen: PROVI… | BUILT | AUTO_PASS |
+| LOC-01.4 | 2. Location (LOC) | Device coordinates are client-provided per request; server MUST NOT persist raw device coordinates linked to a… | BUILT | AUTO_PASS |
+| LOC-01.5 | 2. Location (LOC) | Locality gazetteer: curated Bengaluru localities with EN/KN names, aliases and centroid/polygon (admin-managed… | BUILT | AUTO_PASS |
+| LOC-01.6 | 2. Location (LOC) | Origin outside Bengaluru service boundary (PROVISIONAL BBMP + metro buffer polygon, OD-02): allow search, show… | BUILT | AUTO_PASS |
+| LOC-01.7 | 2. Location (LOC) | Web approximate-area hint** (approved 2026-11-27). When a web visitor has no chosen, saved or last-used locati… | BUILT | AUTO_PASS |
+| LOC-01.8 | 2. Location (LOC) | Remember last-used location** (approved 2026-11-27). The last origin the user explicitly chose (locality, map … | BUILT | AUTO_PASS |
+| LOC-01.9 | 2. Location (LOC) | Origin precedence** for a search: location in query text (SRCH-03.1) > location chosen in this session > last-… | BUILT | AUTO_PASS |
+| LOC-02 | 2. Location (LOC) | Saved locations: guest local-only; signed-in synced with create/rename/delete. | BUILT | AUTO_PASS |
+| LOC-02.1 | 2. Location (LOC) | Fields: `label` enum HOME/WORK/OTHER, `name` (1–40 chars, required for OTHER), `point` (lat −90..90, lon −180.… | BUILT | AUTO_PASS |
 | LOC-02.2 | 2. Location (LOC) | Saved locations stored encrypted at rest (column-level) or under restrictive access; never exposed to provider… | - | NOT TRACKED |
 | LOC-03 | 2. Location (LOC) | Adaptive radius 5 → 10 → 20 → 50 km with user override (see 3.4). | - | NOT TRACKED |
 | LOC-04 | 2. Location (LOC) | Citywide Bengaluru discovery independent of verified-provider coverage; third-party potential sellers allowed … | - | NOT TRACKED |
 | LOC-05 | 2. Location (LOC) | Service-area providers match on coverage; private address/coordinates never exposed (INV-03). | NOT_BUILT | NONE |
-| LOC-05.1 | 2. Location (LOC) | Public projection for SERVICE_AREA_ONLY branch: no `point`, no address lines; exposes `coverage` as locality n… | PARTIAL | AUTO_PASS |
+| LOC-05.1 | 2. Location (LOC) | Public projection for SERVICE_AREA_ONLY branch: no `point`, no address lines; exposes `coverage` as locality n… | BUILT | AUTO_PASS |
 | LOC-05.2 | 2. Location (LOC) | Distance computations for service-area branches MUST NOT allow trilateration: API never returns numeric distan… | - | NOT TRACKED |
 | LOC-05.3 | 2. Location (LOC) | Automated privacy regression tests assert absence of private fields in all public DTOs, map pins, notification… | - | NOT TRACKED |
-| SRCH-01 | 3.1 Requirements | Universal search box covering products, brands/models, categories, providers (by name), and service intent. | NOT_BUILT | NONE |
+| SRCH-01 | 3.1 Requirements | Universal search box covering products, brands/models, categories, providers (by name), and service intent. | BUILT | AUTO_PASS |
 | SRCH-01.1 | 3.1 Requirements | Exact catalog matches rank ahead of potential sellers for precise model queries. | - | NOT TRACKED |
-| SRCH-01.2 | 3.1 Requirements | Typeahead suggestions `GET /v1/search/suggestions?q=&lang=` return up to 8 items typed `CATEGORY | - | NOT TRACKED |
-| SRCH-02 | 3.1 Requirements | English, Kannada, mixed (code-switching), transliteration (Kannada in Latin script and vice versa), synonyms, … | NOT_BUILT | NONE |
-| SRCH-03 | 3.1 Requirements | Extract explicit location and service intent; preserve meaning under uncertainty. | NOT_BUILT | NONE |
-| SRCH-03.1 | 3.1 Requirements | Text location ("near Whitefield", "Whitefield alli", "ವೈಟ್‌ಫೀಲ್ಡ್") overrides device/saved location for that q… | - | NOT TRACKED |
-| SRCH-03.2 | 3.1 Requirements | If interpretation confidence < PROVISIONAL 0.7 (A-09), do not apply silently: show "Did you mean …?" and run w… | - | NOT TRACKED |
-| SRCH-03.3 | 3.1 Requirements | Stores `interpretationConfidence` per component (category, item, brand, location). | - | NOT TRACKED |
-| SRCH-04 | 3.1 Requirements | Organic ranking by relevance, coverage/proximity, freshness, trust, quality; never subscription (INV-02). | NOT_BUILT | NONE |
-| SRCH-04.1 | 3.1 Requirements | Ranking function signature MUST NOT accept entitlement/plan inputs; a unit test asserts the ranking feature ve… | PARTIAL | AUTO_PASS |
-| SRCH-05 | 3.1 Requirements | Result labelling: EXACT_OFFER vs POTENTIAL_SELLER vs PROVIDER vs CATEGORY_PROVIDER (3.3). | NOT_BUILT | NONE |
-| SRCH-06 | 3.1 Requirements | List only** (ADR-13, no map view). Preserve query, filters, scroll, radius and sort across profile visits (bac… | NOT_BUILT | NONE |
-| SRCH-07 | 3.1 Requirements | ~~Map pan/zoom and "Search this area"~~ **Removed (ADR-13). | NOT_BUILT | NONE |
-| SRCH-08 | 3.1 Requirements | Filters (3.5). | NOT_BUILT | NONE |
+| SRCH-01.2 | 3.1 Requirements | Typeahead suggestions `GET /v1/search/suggestions?q=&lang=` return up to 8 items typed `CATEGORY | BUILT | AUTO_PASS |
+| SRCH-02 | 3.1 Requirements | English, Kannada, mixed (code-switching), transliteration (Kannada in Latin script and vice versa), synonyms, … | BUILT | AUTO_PASS |
+| SRCH-03 | 3.1 Requirements | Extract explicit location and service intent; preserve meaning under uncertainty. | BUILT | AUTO_PASS |
+| SRCH-03.1 | 3.1 Requirements | Text location ("near Whitefield", "Whitefield alli", "ವೈಟ್‌ಫೀಲ್ಡ್") overrides device/saved location for that q… | PARTIAL | AUTO_PASS |
+| SRCH-03.2 | 3.1 Requirements | If interpretation confidence < PROVISIONAL 0.7 (A-09), do not apply silently: show "Did you mean …?" and run w… | PARTIAL | AUTO_PASS |
+| SRCH-03.3 | 3.1 Requirements | Stores `interpretationConfidence` per component (category, item, brand, location). | PARTIAL | AUTO_PASS |
+| SRCH-04 | 3.1 Requirements | Organic ranking by relevance, coverage/proximity, freshness, trust, quality; never subscription (INV-02). | BUILT | AUTO_PASS |
+| SRCH-04.1 | 3.1 Requirements | Ranking function signature MUST NOT accept entitlement/plan inputs; a unit test asserts the ranking feature ve… | BUILT | AUTO_PASS |
+| SRCH-05 | 3.1 Requirements | Result labelling: EXACT_OFFER vs POTENTIAL_SELLER vs PROVIDER vs CATEGORY_PROVIDER (3.3). | BUILT | AUTO_PASS |
+| SRCH-06 | 3.1 Requirements | List only** (ADR-13, no map view). Preserve query, filters, scroll, radius and sort across profile visits (bac… | BUILT | AUTO_PASS |
+| SRCH-07 | 3.1 Requirements | ~~Map pan/zoom and "Search this area"~~ **Removed (ADR-13). | BUILT | AUTO_PASS |
+| SRCH-08 | 3.1 Requirements | Filters (3.5). | BUILT | AUTO_PASS |
 | SRCH-X1 | 3.1 Requirements | Public search MUST NOT return unpublished, draft, suspended, archived, or expired offers/branches. Index updat… | - | NOT TRACKED |
 | SRCH-X2 | 3.1 Requirements | Degradation: parser failure → keyword search; third-party adapter failure/rate limit → first-party only with n… | - | NOT TRACKED |
-| SRCH-X3 | 3.1 Requirements | Pagination: cursor-based, page size default 20, max 50. Clients use **infinite scroll**: the next page is pref… | NOT_BUILT | NONE |
-| SRCH-X4 | 3.1 Requirements | Anti-scraping depth caps (approved 2026-11-27): **guests 10 pages (200 results)**, after which the list shows … | NOT_BUILT | NONE |
+| SRCH-X3 | 3.1 Requirements | Pagination: cursor-based, page size default 20, max 50. Clients use **infinite scroll**: the next page is pref… | PARTIAL | AUTO_PASS |
+| SRCH-X4 | 3.1 Requirements | Anti-scraping depth caps (approved 2026-11-27): **guests 10 pages (200 results)**, after which the list shows … | PARTIAL | AUTO_PASS |
 | PROV-01.1 | 4.2 Create or claim (PROV-01) | Create flow first runs duplicate detection: normalized phone (E.164) exact; name trigram ≥ 0.6 within 200 m; a… | - | NOT TRACKED |
 | PROV-01.2 | 4.2 Create or claim (PROV-01) | Claim is available on UNCLAIMED listings and on third-party-linked listings; VERIFIED listings route to owners… | - | NOT TRACKED |
 | PROV-01.3 | 4.2 Create or claim (PROV-01) | One active claim per user per business; max PROVISIONAL 3 concurrent open claims per user. | - | NOT TRACKED |
@@ -168,15 +168,15 @@ at the start of every session (tester SKILL.md, project rules).
 | RPT-02.2 | 8. Reports & moderation (RPT) | Approved correction updates public data (e.g. phone) via audited admin edit and case history. | - | NOT TRACKED |
 | RPT-02.3 | 8. Reports & moderation (RPT) | Moderation actions: hide content, edit factual field, mark stale, suspend offer, suspend branch/business, warn… | - | NOT TRACKED |
 | RPT-02.4 | 8. Reports & moderation (RPT) | Moderation queue SLA PROVISIONAL(OD-09): high 24 h, normal 72 h. | - | NOT TRACKED |
-| ENG-01 | 9. Customer engagement (ENG) | Home: search, categories, recent searches, nearby discovery; works for guests. | NOT_BUILT | NONE |
-| ENG-02 | 9. Customer engagement (ENG) | Saved businesses (branch-level) and recent searches: guest local storage; signed-in synced. Max PROVISIONAL 50… | NOT_BUILT | NONE |
+| ENG-01 | 9. Customer engagement (ENG) | Home: search, categories, recent searches, nearby discovery; works for guests. | PARTIAL | NONE |
+| ENG-02 | 9. Customer engagement (ENG) | Saved businesses (branch-level) and recent searches: guest local storage; signed-in synced. Max PROVISIONAL 50… | PARTIAL | NONE |
 | ENG-02.1 | 9. Customer engagement (ENG) | Guest→account merge: on first login with local items, show "Sync N saved businesses and M recent searches to y… | - | NOT TRACKED |
-| ENG-03 | 9. Customer engagement (ENG) | Availability alerts (authenticated, opt-in): target = catalog item (exact) or item+brand/model; area = origin … | NOT_BUILT | NONE |
+| ENG-03 | 9. Customer engagement (ENG) | Availability alerts (authenticated, opt-in): target = catalog item (exact) or item+brand/model; area = origin … | PARTIAL | NONE |
 | ENG-03.1 | 9. Customer engagement (ENG) | Trigger only on provider-confirmed IN_STOCK/LOW_STOCK transition (from not-in-stock or stale) on a verified, p… | - | NOT TRACKED |
 | ENG-03.2 | 9. Customer engagement (ENG) | Dedup: one notification per alert per branch per PROVISIONAL 24 h; max 3 alert notifications per user per day;… | - | NOT TRACKED |
 | ENG-03.3 | 9. Customer engagement (ENG) | Consent checked at send time; unsubscribed/paused alert → no send. | - | NOT TRACKED |
 | ENG-03.4 | 9. Customer engagement (ENG) | Alert states: `ACTIVE → (TRIGGERED → ACTIVE) | - | NOT TRACKED |
-| ENG-04 | 9. Customer engagement (ENG) | Call and Directions buttons public; click events recorded as `CALL_CLICK`, `DIRECTIONS_CLICK`, `WHATSAPP_LINK_… | NOT_BUILT | NONE |
+| ENG-04 | 9. Customer engagement (ENG) | Call and Directions buttons public; click events recorded as `CALL_CLICK`, `DIRECTIONS_CLICK`, `WHATSAPP_LINK_… | PARTIAL | NONE |
 | ENT-01 | 12. Entitlements (ENT) | Permanent free tier includes: verified listing, branches (≤ PROVISIONAL 50), basic catalog (PROVISIONAL ≤ 1,00… | - | NOT TRACKED |
 | ENT-02 | 12. Entitlements (ENT) | Configurable premium entitlements (feature keys + limits) modeled; no V1 billing, no payment UI; no organic ra… | - | NOT TRACKED |
 | ENT-02.1 | 12. Entitlements (ENT) | Entitlement evaluation service `HasFeature(businessId, featureKey) / GetLimit(...)` with plan defaults and per… | - | NOT TRACKED |
@@ -209,7 +209,7 @@ at the start of every session (tester SKILL.md, project rules).
 | UX-INV-11 | 0.2 Non-negotiable UX invariants | The client never enforces permissions by itself. A hidden button is a convenience only, and every action must … | - | NOT TRACKED |
 | UX-INV-12 | 0.2 Non-negotiable UX invariants | No continuous background location tracking. Location is read only during a foreground action the user started. | - | NOT TRACKED |
 | CAT-01.1 | SCR-MP-05 Catalog list (branch) | Edits apply only to the selected branch. Copying to other branches is an explicit action ("Copy to branches…")… | - | NOT TRACKED |
-| SCR-WC-01 | 7. Next.js customer web | MC-03 | - | NOT TRACKED |
+| SCR-WC-01 | 7. Next.js customer web | MC-03 | BUILT | AUTO_PASS |
 | SCR-WC-02 | 7. Next.js customer web | MC-05 | - | NOT TRACKED |
 | SCR-WC-05 | 7. Next.js customer web | MC-07 | - | NOT TRACKED |
 | SCR-WC-06 | 7. Next.js customer web | MC-09 | - | NOT TRACKED |
@@ -280,7 +280,7 @@ at the start of every session (tester SKILL.md, project rules).
 | ARC-01.10 | 1.1 Architecture decision summary | Cloud vendor and region: **Build default (provisional)** — containerised, cloud-agnostic (Docker images + Post… | - | NOT TRACKED |
 | ARC-02.1 | 1.2 Repository / solution layout | Each module MUST expose a public `*.Contracts` assembly (commands/queries interfaces, DTOs, integration events… | BUILT | AUTO_PASS |
 | ARC-02.2 | 1.2 Repository / solution layout | Each module MUST own a Postgres **schema** (`identity`, `provider`, `taxonomy`, `catalog`, `media`, `search`, … | - | NOT TRACKED |
-| ARC-02.3 | 1.2 Repository / solution layout | No module may **write** another module's tables (Arch §3). Cross-module **reads** for hot paths (search readin… | - | NOT TRACKED |
+| ARC-02.3 | 1.2 Repository / solution layout | No module may **write** another module's tables (Arch §3). Cross-module **reads** for hot paths (search readin… | BUILT | AUTO_PASS |
 | ARC-02.4 | 1.2 Repository / solution layout | Cross-module side effects MUST be via (a) synchronous in-process call to a `*.Contracts` interface inside the … | - | NOT TRACKED |
 | ARC-02.5 | 1.2 Repository / solution layout | Public DTOs MUST be explicit allowlist records; persistence entities MUST NOT be serialized (Arch §12). Contra… | - | NOT TRACKED |
 | ARC-02.6 | 1.2 Repository / solution layout | The API host is stateless; sessions are DB-backed tokens (see 3.2), so any replica can serve any request. | - | NOT TRACKED |
@@ -288,7 +288,7 @@ at the start of every session (tester SKILL.md, project rules).
 | ARC-04.2 | 1.5 Transactional outbox and job design | Event envelope fields: `id` (UUIDv7), `type`, `version` (int), `aggregate_type`, `aggregate_id`, `occurred_at`… | - | NOT TRACKED |
 | ARC-04.3 | 1.5 Transactional outbox and job design | Worker `OutboxDispatcher` polls `SELECT ... WHERE published_at IS NULL AND available_at <= now() ORDER BY id F… | - | NOT TRACKED |
 | ARC-04.4 | 1.5 Transactional outbox and job design | Each consumer MUST be idempotent: before applying, insert `(consumer_name, event_id)` into `platform.inbox_con… | - | NOT TRACKED |
-| ARC-04.5 | 1.5 Transactional outbox and job design | Failure: increment `attempts`, set `available_at = now() + backoff` with exponential backoff `min(2^attempts ×… | - | NOT TRACKED |
+| ARC-04.5 | 1.5 Transactional outbox and job design | Failure: increment `attempts`, set `available_at = now() + backoff` with exponential backoff `min(2^attempts ×… | PARTIAL | AUTO_PASS |
 | ARC-04.6 | 1.5 Transactional outbox and job design | Long-running or scheduled work uses `platform.jobs` (`queue`, `type`, `payload`, `run_at`, `status`, `attempts… | PARTIAL | AUTO_PASS |
 | ARC-04.7 | 1.5 Transactional outbox and job design | Queues (each with its own concurrency, **Build default (provisional)**): `default`(8), `imports`(2), `media`(4… | PARTIAL | AUTO_PASS |
 | ARC-04.8 | 1.5 Transactional outbox and job design | Scheduled jobs (cron in worker, single-run guaranteed by `dedup_key = type + window`): live-status expiry swee… | PARTIAL | AUTO_PASS |
@@ -329,7 +329,7 @@ at the start of every session (tester SKILL.md, project rules).
 | DB-00.10 | 2. Data architecture conventions (apply  | Tenant scope columns `business_id` / `branch_id` present on all provider-owned rows to allow scoped authorizat… | - | NOT TRACKED |
 | DB-00.11 | 2. Data architecture conventions (apply  | Naming: snake_case, plural tables, FK `<entity>_id`, indexes `ix_<table>_<cols>`, unique `ux_...`, check `ck_.… | - | NOT TRACKED |
 | DB-00.12 | 2. Data architecture conventions (apply  | Extensions required: `postgis`, `pg_trgm`, `unaccent`, `citext`, `pgcrypto`, `btree_gist`. | - | NOT TRACKED |
-| DB-00.13 | 2. Data architecture conventions (apply  | Text search: custom config `itsnearby_simple` = `simple` + `unaccent`; Kannada text stored in NFKC; transliter… | - | NOT TRACKED |
+| DB-00.13 | 2. Data architecture conventions (apply  | Text search: custom config `itsnearby_simple` = `simple` + `unaccent`; Kannada text stored in NFKC; transliter… | PARTIAL | AUTO_PASS |
 | DB-01.1 | 3.1 Identity & Access (`identity`) — ID- | OTP code: 6 numeric digits; TTL **Build default (provisional)** 5 min; max 5 verify attempts per challenge; ma… | BUILT | AUTO_PASS |
 | DB-01.2 | 3.1 Identity & Access (`identity`) — ID- | Access token TTL **Build default (provisional)** 30 min; refresh 60 days sliding; refresh rotation per use; re… | BUILT | AUTO_PASS |
 | DB-01.3 | 3.1 Identity & Access (`identity`) — ID- | Invitation TTL **Build default (provisional)** 7 days. | - | NOT TRACKED |
@@ -362,16 +362,16 @@ at the start of every session (tester SKILL.md, project rules).
 | API-10.10 | 4.6 Identity & account — `/v1/auth`, `/v | `POST /v1/me/deletion-requests` | PARTIAL | AUTO_PASS |
 | API-10.11 | 4.6 Identity & account — `/v1/auth`, `/v | `GET /v1/me/sessions`, `DELETE /v1/me/sessions/{id}` | BUILT | AUTO_PASS |
 | API-10.12 | 4.6 Identity & account — `/v1/auth`, `/v | `POST /v1/me/push-devices`, `DELETE /v1/me/push-devices/{id}` | - | NOT TRACKED |
-| API-20.1 | 4.7 Location & discovery — `/v1/search`, | `GET /v1/search` | - | NOT TRACKED |
-| API-20.2 | 4.7 Location & discovery — `/v1/search`, | `GET /v1/search/suggestions` | - | NOT TRACKED |
+| API-20.1 | 4.7 Location & discovery — `/v1/search`, | `GET /v1/search` | BUILT | AUTO_PASS |
+| API-20.2 | 4.7 Location & discovery — `/v1/search`, | `GET /v1/search/suggestions` | BUILT | AUTO_PASS |
 | API-20.4 | 4.7 Location & discovery — `/v1/search`, | `GET /v1/search/filters` | - | NOT TRACKED |
 | API-20.5 | 4.7 Location & discovery — `/v1/search`, | `GET /v1/discovery/home` | - | NOT TRACKED |
 | API-20.6 | 4.7 Location & discovery — `/v1/search`, | `GET /v1/categories` | BUILT | AUTO_PASS |
 | API-20.7 | 4.7 Location & discovery — `/v1/search`, | `GET /v1/localities` | BUILT | AUTO_PASS |
-| API-20.8 | 4.7 Location & discovery — `/v1/search`, | `GET /v1/geocode/reverse` | - | NOT TRACKED |
-| SRCH-02.1 | 4.7 Location & discovery — `/v1/search`, | Given alias "ನಲ್ಲಿ ರಿಪೇರಿ" and transliteration "nalli repair" mapped to Plumbing, When searched with `lang=en`… | - | NOT TRACKED |
-| SRCH-05.1 | 4.7 Location & discovery — `/v1/search`, | POTENTIAL_SELLER cards never contain `price`, `stock`, `model`, or `availabilityConfirmed=true`. Contract test… | PARTIAL | AUTO_PASS |
-| LOC-03.1 | 4.7 Location & discovery — `/v1/search`, | Given fewer than 10 first-party results with relevance ≥ 0.5 and fewer than 3 exact offers within 5 km (Build … | - | NOT TRACKED |
+| API-20.8 | 4.7 Location & discovery — `/v1/search`, | `GET /v1/geocode/reverse` | BUILT | AUTO_PASS |
+| SRCH-02.1 | 4.7 Location & discovery — `/v1/search`, | Given alias "ನಲ್ಲಿ ರಿಪೇರಿ" and transliteration "nalli repair" mapped to Plumbing, When searched with `lang=en`… | PARTIAL | AUTO_PASS |
+| SRCH-05.1 | 4.7 Location & discovery — `/v1/search`, | POTENTIAL_SELLER cards never contain `price`, `stock`, `model`, or `availabilityConfirmed=true`. Contract test… | BUILT | AUTO_PASS |
+| LOC-03.1 | 4.7 Location & discovery — `/v1/search`, | Given fewer than 10 first-party results with relevance ≥ 0.5 and fewer than 3 exact offers within 5 km (Build … | BUILT | AUTO_PASS |
 | SRCH-06.1 | 4.7 Location & discovery — `/v1/search`, | `searchStateId` (signed, 30 min TTL) re-hydrates query, filters, radius, cursor so returning from a profile or… | - | NOT TRACKED |
 | API-21.1 | 4.8 Public business/branch profiles | `GET /v1/branches/{branchId}` | - | NOT TRACKED |
 | API-21.2 | 4.8 Public business/branch profiles | `GET /v1/branches/{branchId}/offers` | - | NOT TRACKED |
@@ -387,7 +387,7 @@ at the start of every session (tester SKILL.md, project rules).
 | API-30.4 | 4.9 Engagement — `/v1/me/...` | `DELETE /v1/me/locations/{id}` | - | NOT TRACKED |
 | API-30.5 | 4.9 Engagement — `/v1/me/...` | `GET /v1/me/favorites`, `POST /v1/me/favorites` `{targetType, targetId}`, `DELETE /v1/me/favorites/{id}` | - | NOT TRACKED |
 | API-30.6 | 4.9 Engagement — `/v1/me/...` | `POST /v1/me/sync` | - | NOT TRACKED |
-| API-30.7 | 4.9 Engagement — `/v1/me/...` | `GET /v1/me/search-history`, `DELETE /v1/me/search-history` (all) / `/{id}` | - | NOT TRACKED |
+| API-30.7 | 4.9 Engagement — `/v1/me/...` | `GET /v1/me/search-history`, `DELETE /v1/me/search-history` (all) / `/{id}` | PARTIAL | AUTO_PASS |
 | API-30.8 | 4.9 Engagement — `/v1/me/...` | `GET /v1/me/alerts`, `POST /v1/me/alerts`, `PATCH /v1/me/alerts/{id}` (status ACTIVE/PAUSED, radius, channels)… | - | NOT TRACKED |
 | API-30.9 | 4.9 Engagement — `/v1/me/...` | `GET /v1/me/notifications` (inbox), `POST /v1/me/notifications/{id}/read`, `POST /v1/me/notifications/read-all… | - | NOT TRACKED |
 | API-30.10 | 4.9 Engagement — `/v1/me/...` | `GET/PUT /v1/me/notification-preferences` | - | NOT TRACKED |
@@ -502,7 +502,7 @@ at the start of every session (tester SKILL.md, project rules).
 | EVT-11 | 5. Event catalog | `LiveStatusChanged` | - | NOT TRACKED |
 | EVT-12 | 5. Event catalog | `BusinessManagementChanged` (V1 schema, V2 use) | - | NOT TRACKED |
 | EVT-13 | 5. Event catalog | `BusinessOperationalStatusChanged` | - | NOT TRACKED |
-| EVT-14 | 5. Event catalog | `TaxonomyChanged` | - | NOT TRACKED |
+| EVT-14 | 5. Event catalog | `TaxonomyChanged` | PARTIAL | AUTO_PASS |
 | EVT-15 | 5. Event catalog | `OfferingChanged` | - | NOT TRACKED |
 | EVT-16 | 5. Event catalog | `OfferPublished` / `OfferExpired` | - | NOT TRACKED |
 | EVT-17 | 5. Event catalog | `AvailabilityConfirmed` (= OfferStockConfirmed) | - | NOT TRACKED |
@@ -630,7 +630,7 @@ at the start of every session (tester SKILL.md, project rules).
 | NFR-02 | 1. Non-functional requirements (expanded | Standard API p95 ≤ 300 ms | - | NOT TRACKED |
 | NFR-03 | 1. Non-functional requirements (expanded | 99.9% monthly | - | NOT TRACKED |
 | NFR-04 | 1. Non-functional requirements (expanded | p95 ≤ 3 s | - | NOT TRACKED |
-| NFR-05 | 1. Non-functional requirements (expanded | ≥ 90% on curated set | - | NOT TRACKED |
+| NFR-05 | 1. Non-functional requirements (expanded | ≥ 90% on curated set | BUILT | AUTO_PASS |
 | NFR-06 | 1. Non-functional requirements (expanded | within 5 min | - | NOT TRACKED |
 | NFR-07 | 1. Non-functional requirements (expanded | RPO ≤ 1 h, RTO ≤ 4 h | - | NOT TRACKED |
 | NFR-08 | 1. Non-functional requirements (expanded | TLS, secrets, encryption, least privilege, OTP limits, scanning | - | NOT TRACKED |
@@ -653,11 +653,11 @@ at the start of every session (tester SKILL.md, project rules).
 | SQ-2 | 1. Scope decisions | Which distance decides "within 5–10 km" and ranking? | - | NOT TRACKED |
 | SQ-3 | 1. Scope decisions | Automatic radius | - | NOT TRACKED |
 | SQ-4 | 1. Scope decisions | How service pros define coverage | - | NOT TRACKED |
-| SQ-5 | 1. Scope decisions | Doc conflict on ranking weights and stop rule (01 §3.4/§3.6 vs 03 §4.7) | - | NOT TRACKED |
+| SQ-5 | 1. Scope decisions | Doc conflict on ranking weights and stop rule (01 §3.4/§3.6 vs 03 §4.7) | BUILT | AUTO_PASS |
 | SQ-6 | 1. Scope decisions | Cache search results? | - | NOT TRACKED |
 | SQ-7 | 1. Scope decisions | Grid system for cells | - | NOT TRACKED |
 | SQ-8 | 1. Scope decisions | Can a pro pick a locality that has no mapped boundary? | NOT_BUILT | NONE |
 | SQ-9 | 1. Scope decisions | Should a pro with a small, specific coverage rank above a city-wide one? | NOT_BUILT | NONE |
-| SD-5 | 7. Traceability | D013, D028, SRCH-02, 01 §3.2 | - | NOT TRACKED |
-| SD-6 | 7. Traceability | D017, CAT-06 | - | NOT TRACKED |
-| SR-5 | 7. Traceability | SRCH-06.1, SRCH-X3, SRCH-X4 | - | NOT TRACKED |
+| SD-5 | 7. Traceability | D013, D028, SRCH-02, 01 §3.2 | PARTIAL | AUTO_PASS |
+| SD-6 | 7. Traceability | D017, CAT-06 | PARTIAL | AUTO_PASS |
+| SR-5 | 7. Traceability | SRCH-06.1, SRCH-X3, SRCH-X4 | BUILT | AUTO_PASS |
