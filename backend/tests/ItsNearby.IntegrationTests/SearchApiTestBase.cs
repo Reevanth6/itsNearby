@@ -47,6 +47,19 @@ public abstract class SearchApiTestBase(PostgresFixture database)
         return new GeoPoint(start.Lat, start.Lon + (kilometres / kilometresPerDegreeLongitude));
     }
 
+    /// <summary>
+    /// A point this far from <paramref name="from"/> (default the origin) at this bearing (degrees clockwise from
+    /// north), nearly flat.
+    /// </summary>
+    protected static GeoPoint Towards(double bearingDegrees, double kilometres, GeoPoint? from = null)
+    {
+        var start = from ?? Origin;
+        var bearing = bearingDegrees * Math.PI / 180;
+        var kilometresPerDegreeLongitude = KilometresPerDegreeLatitude * Math.Cos(start.Lat * Math.PI / 180);
+        return new GeoPoint(start.Lat + (kilometres * Math.Cos(bearing) / KilometresPerDegreeLatitude),
+            start.Lon + (kilometres * Math.Sin(bearing) / kilometresPerDegreeLongitude));
+    }
+
     /// <summary>A square coverage polygon (GeoJSON) of this side centred on a point.</summary>
     protected static string SquareAround(GeoPoint centre, double sideKm)
     {

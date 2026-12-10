@@ -36,7 +36,8 @@ public sealed class SqlMigrator(NpgsqlDataSource dataSource, ILogger<SqlMigrator
     /// <c>SET LOCAL lock_timeout</c>.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// Under 1 ms, which Postgres would read as no limit, or more milliseconds than it takes.
+    /// Under 1 ms, which Postgres would read as no limit, or over 2147483647 ms (about 24.8 days), the most Postgres
+    /// accepts.
     /// </exception>
     public TimeSpan LockWait
     {

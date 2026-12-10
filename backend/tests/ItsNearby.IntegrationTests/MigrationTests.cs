@@ -115,6 +115,29 @@ public sealed class MigrationTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task The_longest_lock_wait_reaches_postgres_to_the_millisecond()
+    {
+        // Postgres keeps this wait in an int of milliseconds. The longest one the migrator accepts must be one
+        // Postgres takes, or every file would fail, and it must arrive whole: a rounded one would be another wait.
+        await WithOwnMigrationsAsync(async (connectionString, directory) =>
+        {
+            await WriteAsync(directory, "0001_longest.sql",
+                "CREATE TABLE public.lock_waits AS SELECT current_setting('lock_timeout') AS lock_wait;");
+            await using var dataSource = NpgsqlDataSource.Create(connectionString);
+            var migrator = new SqlMigrator(dataSource, NullLogger<SqlMigrator>.Instance)
+            {
+                LockWait = TimeSpan.FromMilliseconds(int.MaxValue)
+            };
+
+            await migrator.MigrateAsync(directory.FullName);
+
+            await using var connection = await dataSource.OpenConnectionAsync();
+            Assert.Equal(["2147483647ms"],
+                await connection.QueryAsync<string>("SELECT lock_wait FROM public.lock_waits"));
+        });
+    }
+
+    [Fact]
     public async Task A_file_that_cannot_get_its_lock_fails_and_the_next_run_applies_it()
     {
         // CS-48: a reader holds the table here, as a long report would.
