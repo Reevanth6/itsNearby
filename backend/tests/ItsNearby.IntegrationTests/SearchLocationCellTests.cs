@@ -305,8 +305,8 @@ public sealed class SearchLocationCellTests(PostgresFixture database) : SearchAp
     public async Task A_category_match_skips_the_similar_title_only_when_that_cannot_beat_it()
     {
         // 07 §4.5 f_match, DEC-025: a similar title scores at most 0.8 (SimilarScale), which a document in a category
-        // understood for sure already has. In a category understood at 0.5 (0.4) the similar title wins, also when
-        // the query names another category for sure.
+        // understood for sure already has. In a category understood at 0.5 (0.4), or in none of the query's, the
+        // similar title still counts, also when the query names another category for sure.
         var misspelt = OfferAt(1, "Havells ceiling fann", Kirana);
         await SeedAsync([misspelt]);
         var similarity = await TitleSimilarityAsync(misspelt);
@@ -317,11 +317,13 @@ public sealed class SearchLocationCellTests(PostgresFixture database) : SearchAp
         var sure = await MatchScoresAsync(new SearchMatchScores(), sureKirana);
         var unsure = await MatchScoresAsync(new SearchMatchScores(), unsureKirana);
         var unsureBesideSure = await MatchScoresAsync(new SearchMatchScores(), surePlumbing, unsureKirana);
+        var inAnother = await MatchScoresAsync(new SearchMatchScores(), surePlumbing);
 
         Assert.InRange(similarity, 0.6, 0.99);
         Assert.Equal(0.8, sure[misspelt.Id], 6);
         Assert.Equal(similarity * 0.8, unsure[misspelt.Id], 6);
         Assert.Equal(similarity * 0.8, unsureBesideSure[misspelt.Id], 6);
+        Assert.Equal(similarity * 0.8, inAnother[misspelt.Id], 6);
     }
 
     /// <summary>How much the document's title resembles the word of "ceiling fan" it resembles least.</summary>

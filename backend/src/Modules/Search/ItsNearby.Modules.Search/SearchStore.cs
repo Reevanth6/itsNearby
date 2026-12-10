@@ -212,7 +212,6 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
     {
         var match = options.Match;
         var filters = plan.Filters;
-        var categoryConfidences = plan.Categories.Select(category => category.Confidence).ToArray();
         var parameters = new DynamicParameters(new
         {
             originLat = plan.OriginLat,
@@ -221,9 +220,12 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
             keywords = JsonSerializer.Serialize(plan.Keywords, KeywordJson),
             typedKeywords = plan.TypedKeywords.ToArray(),
             categoryIds = plan.Categories.Select(category => category.Id).ToArray(),
-            categoryConfidences,
-            minCategoryConfidence = categoryConfidences.DefaultIfEmpty(0).Min(),
-            maxCategoryConfidence = categoryConfidences.DefaultIfEmpty(0).Max(),
+            categoryConfidences = plan.Categories.Select(category => category.Confidence).ToArray(),
+            maxCategoryConfidence = plan.Categories.Select(category => category.Confidence).DefaultIfEmpty(0).Max(),
+            // Being in one of these scores at least what any similar title can (SearchSql.Relevance).
+            outscoringCategoryIds = plan.Categories
+                .Where(category => category.Confidence * match.CategoryScale >= match.SimilarScale)
+                .Select(category => category.Id).ToArray(),
             isBrowse = plan.IsBrowse,
             filterCategoryIds = plan.FilterCategoryIds.ToArray(),
             includesOffers = plan.IncludesOffers,
