@@ -90,7 +90,7 @@ Expected (cite doc §): 400 `validation_failed` (API-10.1).
 Actual: 202, and 5 more codes go to the same phone. Signing in with one of them answers 500, because `identity.users`
   refuses the number.
 Cause: the pattern ended in `$`, which in .NET also matches before a final line break.
-Fix: the phone and code patterns end in `\z`. `ck_otp_phone_e164` (migration 0028) makes the database refuse such a
+Fix: the phone and code patterns end in `\z`. `ck_otp_phone_e164` (migration 0029) makes the database refuse such a
   number too, whichever code path writes it.
 Regression test: `IntegrationTests/AuthChallengeTests::Invalid_challenge_requests_are_rejected` (answered 202 before the
   fix), `AuthChallengeTests::The_database_refuses_a_second_spelling_of_a_phone`,
@@ -113,7 +113,9 @@ Severity reasoning: S2. The limit is what ends a stolen session that nobody noti
 Fix: every session row stores when its family signed in (`identity.sessions.family_started_at`, migration 0028), and the
   limit is read from that. A session from before the migration is counted from the oldest row it still has.
 Regression test: `IntegrationTests/RetentionTests::Purging_a_long_sessions_first_row_does_not_move_its_90_day_limit` (answered
-  200 on day 90 before the fix), `AuthSessionTests::A_session_stored_without_its_start_is_capped_from_its_own_creation`
+  200 on day 90 before the fix). For the release before the migration:
+  `AuthSessionTests::A_family_stored_without_its_start_is_capped_from_its_oldest_row`,
+  `AuthSessionTests::A_refresh_by_the_previous_release_does_not_move_the_cap`
 Verification: pending tester.
 
 BUG-007..012 come from the relevance corpus's reference run (corpus a552be4cb7b3, 89.4 % against NFR-05's 90 %;

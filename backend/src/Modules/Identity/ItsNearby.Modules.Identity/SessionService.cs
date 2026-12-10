@@ -161,8 +161,9 @@ public sealed class SessionService(IDbConnectionFactory database, IIdGenerator i
 
     /// <summary>
     /// The token's session, locked, with its family's start for the 90-day cap (ID-X1). Every row stores that start,
-    /// because the purge deletes a long family's first rows (BUG-014). Rows from before migration 0028 have none, so
-    /// their own created_at counts (ARC-08.4).
+    /// because the purge deletes a long family's first rows (BUG-014). Rows written by the release before migration
+    /// 0028 have none and count from their created_at (ARC-08.4). That release can also add one to a family whose
+    /// other rows have the start, so the earliest of the whole family counts, not the session's own.
     /// </summary>
     private static Task<RefreshableSession?> FindByRefreshTokenAsync(DbScope scope, string refreshToken,
         CancellationToken ct) =>

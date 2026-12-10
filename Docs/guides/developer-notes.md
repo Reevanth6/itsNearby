@@ -160,11 +160,21 @@ A lower number means the API didn't apply the newest files; check that it found 
 - The 90-day limit (ID-X1) was counted from the oldest row of a session's family, which the hourly purge deletes after
   about 60 days, so it was never reached. Don't count a limit from rows that a purge deletes: store what it needs on
   a row that stays.
-- `identity.sessions.family_started_at` is nullable for one release (ARC-08.4). After the first deployment that has it
-  (ST-084), a migration can fill the empty ones from `created_at` and make it `NOT NULL`. `SessionService` can then
-  read it from the session's own row; today every refresh reads all rows of the family.
-- 0027 is on the ST-034 branch and may merge after 0028. That is safe: the migrator runs every file a database hasn't
-  recorded, in name order, and the two touch different tables. Delete this line once ST-034 has merged.
+- `identity.sessions.family_started_at` is nullable for one release (ARC-08.4). Once no replica runs an older release
+  (after ST-084's first deployment), a migration can fill the empty ones and make it `NOT NULL`. Fill them with the
+  family's `min(coalesce(family_started_at, created_at))`, as `SessionService` reads it. A row's own `created_at` is
+  wrong: an older release may have added that row to a family that signed in earlier, and its 90 days would start
+  again. `SessionService` can then read the session's own row; today every refresh reads all rows of the family.
+- 0027 is on the ST-034 branch and may merge after 0028 and 0029. That is safe: the migrator runs every file a database
+  hasn't recorded, in name order, and they touch different tables. Delete this line once ST-034 has merged.
+
+**Migration 0029 checks the phone of a sign-in code** (BUG-015, 2026-12-10)
+- `ck_otp_phone_e164` is `NOT VALID`: new rows are checked, rows from before it are not. The purge deletes those within
+  about a day, so a later migration can run `VALIDATE CONSTRAINT ck_otp_phone_e164`.
+- It is a file of its own because `ALTER TABLE` keeps its lock until the file's transaction ends. Signing in uses
+  `otp_challenges` and then `sessions`, a step-up the other way round. The first version changed both tables in one
+  file, and a sign-in running at the same moment failed with `deadlock detected`. Once there is live traffic (ST-084),
+  change one table in use per migration file.
 
 ## 3. Testing and coverage
 
