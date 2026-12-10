@@ -8,6 +8,11 @@ namespace ItsNearby.IntegrationTests;
 [Collection(PostgresCollection.Name)]
 public sealed class AuthSessionTests(PostgresFixture database)
 {
+    private static readonly Dictionary<string, string?> CapOf40Days = new()
+    {
+        ["Identity:Sessions:RefreshAbsoluteDays"] = "40"
+    };
+
     [Fact]
     public async Task A_refresh_rotates_both_tokens_and_keeps_the_user()
     {
@@ -70,9 +75,7 @@ public sealed class AuthSessionTests(PostgresFixture database)
         }
 
         var last = await RefreshOkAsync(host, refreshToken, advanceDays: 2); // day 89
-        // The cap comes from the family's first created_at; Postgres keeps microseconds, the clock 100 ns ticks.
-        var cappedAt = last.GetProperty("refreshExpiresAt").GetDateTimeOffset();
-        Assert.True((signedInAt.AddDays(90) - cappedAt).Duration() < TimeSpan.FromMilliseconds(1), $"{cappedAt}");
+        AssertRefreshExpiresAt(signedInAt.AddDays(90), last);
         host.Clock.Advance(TimeSpan.FromDays(1));
         Assert.Equal(HttpStatusCode.Unauthorized,
             (await host.RefreshAsync(AuthTestHost.RefreshTokenOf(last))).StatusCode);
@@ -97,6 +100,47 @@ public sealed class AuthSessionTests(PostgresFixture database)
         var response = await shorterHost.RefreshAsync(refreshToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_family_stored_without_its_start_is_capped_from_its_oldest_row()
+    {
+        // BUG-014, ARC-08.4: the release before migration 0028 writes no family_started_at.
+        await using var host = new AuthTestHost(database, settings: CapOf40Days);
+        var signedIn = await host.SignInAsync(AuthTestHost.NewPhone());
+        var signedInAt = host.Clock.UtcNow;
+        var refreshed = await RefreshOkAsync(host, AuthTestHost.RefreshTokenOf(signedIn), advanceDays: 10);
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        var changedRows = await connection.ExecuteAsync(
+            "UPDATE identity.sessions SET family_started_at = NULL WHERE user_id = @userId",
+            new { userId = UserIdOf(signedIn) });
+
+        var last = await RefreshOkAsync(host, AuthTestHost.RefreshTokenOf(refreshed), advanceDays: 20);
+
+        Assert.Equal(2, changedRows);
+        AssertRefreshExpiresAt(signedInAt.AddDays(40), last);
+    }
+
+    [Fact]
+    public async Task A_refresh_by_the_previous_release_does_not_move_the_cap()
+    {
+        // BUG-014, ARC-08.4: during a rolling deploy it adds a row without family_started_at to a family that has one,
+        // and the purge may have taken the sign-in's own row by then.
+        await using var host = new AuthTestHost(database, settings: CapOf40Days);
+        var signedIn = await host.SignInAsync(AuthTestHost.NewPhone());
+        var signedInAt = host.Clock.UtcNow;
+        var refreshed = await RefreshOkAsync(host, AuthTestHost.RefreshTokenOf(signedIn), advanceDays: 5);
+        var newest = await RefreshOkAsync(host, AuthTestHost.RefreshTokenOf(refreshed), advanceDays: 5);
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        var changedRows = await connection.ExecuteAsync("""
+            DELETE FROM identity.sessions WHERE user_id = @userId AND created_at = family_started_at;
+            UPDATE identity.sessions SET family_started_at = NULL WHERE user_id = @userId AND revoked_at IS NULL;
+            """, new { userId = UserIdOf(signedIn) });
+
+        var last = await RefreshOkAsync(host, AuthTestHost.RefreshTokenOf(newest), advanceDays: 20);
+
+        Assert.Equal(2, changedRows); // one deleted, one emptied
+        AssertRefreshExpiresAt(signedInAt.AddDays(40), last);
     }
 
     [Theory]
@@ -181,6 +225,13 @@ public sealed class AuthSessionTests(PostgresFixture database)
         var response = await host.RefreshAsync(refreshToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return await AuthTestHost.ReadJsonAsync(response);
+    }
+
+    /// <summary>To the millisecond: Postgres keeps microseconds, the clock 100 ns ticks.</summary>
+    private static void AssertRefreshExpiresAt(DateTimeOffset expected, JsonElement session)
+    {
+        var expiresAt = session.GetProperty("refreshExpiresAt").GetDateTimeOffset();
+        Assert.True((expected - expiresAt).Duration() < TimeSpan.FromMilliseconds(1), $"{expiresAt}");
     }
 
     private static Guid UserIdOf(JsonElement signedIn) => signedIn.GetProperty("user").GetProperty("id").GetGuid();

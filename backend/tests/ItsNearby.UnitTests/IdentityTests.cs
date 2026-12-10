@@ -21,6 +21,7 @@ public sealed class IdentityTests
     [InlineData("+14155550123", false)] // V1 is +91 only (API-10.1)
     [InlineData("9876543210", false)]
     [InlineData("+91987654321", false)]
+    [InlineData("+919876543210\n", false)] // BUG-015: one phone, one spelling
     [InlineData(null, false)]
     public void Only_Indian_mobile_numbers_can_sign_in(string? phone, bool isAccepted)
     {

@@ -102,6 +102,8 @@ start a task, read the entries for the areas and the story you touch (`Skill/dev
 - Integration tests are not affected: Testcontainers starts a fresh database for every run.
 - Follow-up for **devops**, before ST-084 brings the first shared environment: store a checksum per migration and
   fail startup on a mismatch, so "never edit an applied file" is enforced by code.
+- Also for **devops**, before ST-084: give `SqlMigrator` a short `lock_timeout` and a retry. An `ALTER TABLE` that waits
+  for a long transaction makes every later request on that table wait behind it (architect, BUG-014, 2026-12-10).
 
 **Migration 0013 changed on 2026-12-04 (ST-020); it is now on `main` and frozen**
 - Commits `e8106cb` and `670901f` named every column CHECK in `taxonomy.category_profiles` and made its three array
@@ -189,6 +191,26 @@ A lower number means the API didn't apply the newest files; check that it found 
   PL/pgSQL function keeps its plans only until Npgsql's pool resets the connection: it sends `DISCARD ALL` before each
   use, which drops them, so the first call took 1.3 ms and later ones 0.3. Worked out in the API and sent as a value it
   takes 0.02 ms. `search.reach_box` (0.2 ms, only in a query of only a place) stays SQL: its value has no simple form.
+
+**Migration 0028 stores when a session signed in** (BUG-014, 2026-12-10)
+- The 90-day limit (ID-X1) was counted from the oldest row of a session's family, which the hourly purge deletes after
+  about 60 days, so it was never reached. Don't count a limit from rows that a purge deletes: store what it needs on
+  a row that stays.
+- `identity.sessions.family_started_at` is nullable for one release (ARC-08.4). Once no replica runs an older release
+  (after ST-084's first deployment), a migration can fill the empty ones and make it `NOT NULL`. Fill them with the
+  family's `min(coalesce(family_started_at, created_at))`, as `SessionService` reads it. A row's own `created_at` is
+  wrong: an older release may have added that row to a family that signed in earlier, and its 90 days would start
+  again. `SessionService` can then read the session's own row; today every refresh reads all rows of the family.
+- 0027 is on the ST-034 branch and may merge after 0028 and 0029. That is safe: the migrator runs every file a database
+  hasn't recorded, in name order, and they touch different tables. Delete this line once ST-034 has merged.
+
+**Migration 0029 checks the phone of a sign-in code** (BUG-015, 2026-12-10)
+- `ck_otp_phone_e164` is `NOT VALID`: it checks a row when it is written or changed, but not the rows already there. The
+  purge deletes those within about a day, so a later migration can run `VALIDATE CONSTRAINT ck_otp_phone_e164`.
+- It is a file of its own because `ALTER TABLE` keeps its lock until the file's transaction ends. Signing in uses
+  `otp_challenges` and then `sessions`, a step-up the other way round. The first version changed both tables in one
+  file, and a sign-in running at the same moment failed with `deadlock detected`. Once there is live traffic (ST-084),
+  change one table in use per migration file.
 
 ## 3. Testing and coverage
 
@@ -502,6 +524,12 @@ A lower number means the API didn't apply the newest files; check that it found 
 - When OpenTelemetry tracing is added, make sure `BadHttpRequestException` messages are not exported (for example
   by `RecordException`): they quote the value sent. The exception handler middleware writes no diagnostics for an
   exception an `IExceptionHandler` handled (.NET 10 default); keep it that way or set `SuppressDiagnosticsCallback`.
+
+**In .NET, `$` in a pattern also matches before a final line break** (BUG-015, 2026-12-10)
+- `^\+91[6-9][0-9]{9}$` accepted `+919876543210` followed by a line break, and the send limits took that for a second
+  phone. End a pattern that checks input with `\z`.
+- JavaScript, Dart and Postgres don't do this: their `$` matches only at the very end unless multiline is on. So the
+  web, the app or a CHECK can refuse a value that the API accepts.
 
 **Categories are reached through their cluster** (ST-022, DEC-011)
 - The All-categories screens (web `/{locale}/categories`, Android) start from the clusters. A root category with no

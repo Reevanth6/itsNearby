@@ -11,8 +11,8 @@ Last updated: 2026-12-10
 | Severity | Open | Fixed, awaiting verification | Closed |
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 0 |
-| S2 major | 0 | 0 | 0 |
-| S3 minor | 9 | 0 | 3 |
+| S2 major | 0 | 1 | 0 |
+| S3 minor | 9 | 1 | 3 |
 | S4 cosmetic | 1 | 0 | 0 |
 
 ## Lifecycle
@@ -37,6 +37,8 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-015 | A phone number ending in a line break counts as a second phone, so one phone can get twice its codes | S3 | FIXED | ST-010 | DB-01.1, API-10.1 | 2026-12-10, API f8f95ea (security review of ST-010) | branch fix/bug-014-015-sign-in-limits | `IntegrationTests/AuthChallengeTests::Invalid_challenge_requests_are_rejected`, `UnitTests/IdentityTests::Only_Indian_mobile_numbers_can_sign_in` | |
+| BUG-014 | A session in regular use never reaches its 90-day limit: the purge deletes the row the limit is counted from | S2 | FIXED | ST-017 | ID-X1 | 2026-12-10, API and worker f8f95ea (security review of ST-010) | branch fix/bug-014-015-sign-in-limits | `IntegrationTests/RetentionTests::Purging_a_long_sessions_first_row_does_not_move_its_90_day_limit` | |
 | BUG-013 | A search from within about 10 km of the 180° line or a pole answers 500 | S3 | IN_PROGRESS | ST-034 | LOC-01.6, API-20.1 | 2026-12-10, API 21a4941, while tuning search (developer) | st-034-search-tuning | `IntegrationTests/SearchLocationCellTests::A_search_from_the_edge_of_the_map_is_answered`, `UnitTests/LocationCellsTests` | |
 | BUG-012 | "electrical shop" misses shops named "… Electricals": a name's word form doesn't match, and "shop" is required | S3 | NEW | ST-032 | NFR-05, SRCH-01 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-011 | A category query from a sparse area ranks offers 20 km away above the store 0.4 km away | S3 | NEW | ST-032 | NFR-05, 01 §3.6 (tiers, then geo), D002 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
@@ -76,6 +78,46 @@ Verification: <date, client, result>
 ## Bug details
 
 <!-- Add BUG-nnn sections here, newest first. -->
+
+### BUG-015: A phone number ending in a line break counts as a second phone
+Severity: S3        Status: FIXED        Story: ST-010
+IDs violated: DB-01.1 (5 codes an hour and 10 a day per phone), API-10.1 (the phone format)
+Client / version: API f8f95ea
+Role / language / location: guest / n/a / n/a
+Steps to reproduce:
+  1. `POST /v1/auth/otp/challenges` with `{"phone": "+919999900001", "purpose": "LOGIN"}` until it answers 429 (the 6th).
+  2. Send it again with `"phone": "+919999900001\n"`.
+Expected (cite doc §): 400 `validation_failed` (API-10.1).
+Actual: 202, and 5 more codes go to the same phone. Signing in with one of them answers 500, because `identity.users`
+  refuses the number.
+Cause: the pattern ended in `$`, which in .NET also matches before a final line break.
+Fix: the phone and code patterns end in `\z`. `ck_otp_phone_e164` (migration 0029) makes the database refuse such a
+  number too, whichever code path writes it.
+Regression test: `IntegrationTests/AuthChallengeTests::Invalid_challenge_requests_are_rejected` (answered 202 before the
+  fix), `AuthChallengeTests::The_database_refuses_a_second_spelling_of_a_phone`,
+  `UnitTests/IdentityTests::Only_Indian_mobile_numbers_can_sign_in`
+Verification: pending tester.
+
+### BUG-014: A session in regular use never reaches its 90-day limit
+Severity: S2        Status: FIXED        Story: ST-017
+IDs violated: ID-X1 (refresh token: 30 days sliding, 90 days absolute)
+Client / version: API and worker f8f95ea (since ST-017, PR #19)
+Role / language / location: signed-in user / any / any
+Steps to reproduce:
+  1. Sign in, and refresh the session at least every 30 days while the hourly purge runs.
+  2. Refresh it again after day 90.
+Expected (cite doc §): 401 `unauthenticated`, so the user signs in again (01 §1.3).
+Actual: 200. With a refresh every 20 days the session still worked on day 380, where the test stopped.
+Cause: the limit was counted from the oldest row of the session's family, and the purge deletes a row 30 days after its
+  refresh expiry. The oldest row left was never more than about 60 days old. No test ran refreshes and the purge together.
+Severity reasoning: S2. The limit is what ends a stolen session that nobody notices. Nothing is deployed yet.
+Fix: every session row stores when its family signed in (`identity.sessions.family_started_at`, migration 0028), and the
+  limit is read from that. A session from before the migration is counted from the oldest row it still has.
+Regression test: `IntegrationTests/RetentionTests::Purging_a_long_sessions_first_row_does_not_move_its_90_day_limit` (answered
+  200 on day 90 before the fix). For the release before the migration:
+  `AuthSessionTests::A_family_stored_without_its_start_is_capped_from_its_oldest_row`,
+  `AuthSessionTests::A_refresh_by_the_previous_release_does_not_move_the_cap`
+Verification: pending tester.
 
 BUG-007..012 come from the relevance corpus's reference run (corpus a552be4cb7b3, 89.4 % against NFR-05's 90 %;
 DEC-023 item 3). Each is reproduced by `bash perf/relevance/run.sh` (a guest search from the query's origin over the

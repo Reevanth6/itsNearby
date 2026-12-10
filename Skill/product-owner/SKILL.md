@@ -99,6 +99,15 @@ After the **owner** approves (a filled decision line, or in a decision session):
 - If the approval changes an invariant, an ADR or an existing requirement, or moves anything into R0, it also needs a `DEC-nnn` in `Docs/decision-log.md`. Write that on a normal working branch, not the discovery branch, so DEC numbers don't collide.
 - When a release is expanded into stories, turn its future-backlog rows into `ST-` stories in `backlog.md` (with full acceptance criteria) and mark the rows `SCHEDULED (ST-xxx)`.
 
+In a background cycle (run by `Skill/business-analyst/scripts/discovery-cycle.ps1`, no human present), end with this block: plain lines, no table, as the script logs only the few lines after the first. Write `none` where there is nothing.
+
+```
+CYCLE SUMMARY (product-owner) <date>
+Reviewed: IDEA-009 (AGREE, R2, P2), IDEA-010 (ADJUST, R1, P1), IDEA-011 (OBJECT)
+Backlogged: IDEA-004 (R2, P2)
+Pack: 3 awaiting the owner's decision
+```
+
 ## Hand-offs
 
 - From **Business Analyst**: discovery proposals to review, and owner-approved ideas for the future backlog (above).

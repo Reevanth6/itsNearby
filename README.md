@@ -149,7 +149,7 @@ Measurement methods are in [05 §1](ReqSec/05_NFR_Security_Testing_Operations.md
 | Layer | Choice (ADR-03) |
 |---|---|
 | API | ASP.NET Core **.NET 10**, **modular monolith**, REST + OpenAPI, Minimal APIs grouped per module |
-| Data access | EF Core 10 for writes/migrations, **Dapper** for search and hot reads; Npgsql + NetTopologySuite |
+| Data access | Forward-only SQL migrations (`infra/db/migrations`) and **Dapper** for reads and writes (DEC-004); Npgsql + NetTopologySuite |
 | Worker | Separate .NET worker: transactional **outbox** dispatch, jobs, indexing, notifications |
 | Database | **PostgreSQL 16 + PostGIS 3**, `pg_trgm`, `unaccent`, `citext`, `pgcrypto` |
 | Cache / rate limits | Valkey (Redis-compatible) |
@@ -255,8 +255,8 @@ Check it works:
 | URL | Expect |
 |---|---|
 | http://localhost:5080/health/live | `{"status":"live"}` |
-| http://localhost:5080/health/ready | `{"status":"ready","migrations":14}` (one per file in `infra/db/migrations`) |
-| http://localhost:5080/v1/categories?lang=kn | four seeded root categories in Kannada |
+| http://localhost:5080/health/ready | `{"status":"ready","migrations":N}`, where N is the number of files in `infra/db/migrations` |
+| http://localhost:5080/v1/categories?lang=kn | the root categories, with their Kannada names |
 | http://localhost:5080/v1/localities?q=kora | Koramangala with its centroid |
 | http://localhost:5080/openapi/v1.json | OpenAPI document |
 | http://localhost:5080/v2/billing/wallet | `404` problem+json `feature_disabled` |
@@ -298,7 +298,7 @@ After generating, keep `AndroidManifest.xml` free of background-location permiss
 
 | Area | Done | Next (R0 backlog, see 05 §10) |
 |---|---|---|
-| Backend structure | Solution, 2 hosts, 4 building blocks, 13 modules × (impl + Contracts), central packages | EF Core DbContexts per module |
+| Backend structure | Solution, 2 hosts, 4 building blocks, 13 modules × (impl + Contracts), central packages | The modules not built yet, story by story ([backlog](Docs/delivery/backlog.md)) |
 | Request pipeline | Correlation id, problem+json errors, guest rate limit, health, OpenAPI, dev OTP inbox, JWT authentication (ST-010); the default policy needs a live session and the required consents (ST-016, ST-033); a staff policy for admin endpoints (moderator or platform admin, ST-033) | Business role policies (ST-050), idempotency, localization, Valkey limiter |
 | Database | Bootstrap (extensions, 14 schemas, search config, triggers), `platform` tables, full `taxonomy` DDL with category behaviour profiles (0013) and home shortcuts (0014), the 08 launch catalog (0015: 375 categories under 25 clusters with EN and draft KN names, aliases, behaviour profiles, saree and class attributes, grocery and class freshness), the Bengaluru gazetteer and service region (0016: 1,632 OSM localities with EN, KN where OSM has it, aliases, pincodes and area; region `BLR`), the search read model (0017: `search.search_documents` with the 07 §3.8 delta and `search_index_state`, the search text normaliser, Taxonomy's `v_public_category_terms` view), query vocabulary the 01 §3.2 examples name (0018: the `pakka` filler, the `ನಲ್ಲಿ` / `nalli` Plumbing aliases), search retrieval (0019: tsquery aggregates and the `search.query_interpretations` sample), JIT off for the database (0020, ADR-16), search history and its recording setting (0021), staff role assignments (0022: `identity.role_assignments`), zero-result counts (0023, filter names 0024), location cells on search documents and the GIN indexes that include them (0025, DEC-024), the reach box and filter indexes for place queries (0026), fewer planner statistics of the search titles (0027, DEC-025) | provider, catalog, trust and the rest of the identity and engagement DDL from 03 §3 |
 | Endpoints | `GET /v1/categories` (with `cluster` and search `q`), `GET /v1/categories/{id}` (behaviour profile), `GET /v1/category-clusters` (with `shortcuts=true` for the home), these three from an in-memory taxonomy cache; `GET /v1/localities` (ranked, with area), `GET /v1/geocode/reverse` (with the outside-Bengaluru check) and `GET /v1/geocode/approximate-area` (web IP hint), OTP sign-in, refresh and logout (API-10.1–10.5), `GET /v1/search` (ST-032), `GET /v1/search/suggestions`, `GET`/`DELETE /v1/me/search-history` with its recording setting, `GET /v1/admin/search/zero-results` (ST-033; `/v1/me` lists roles), flag-gated `/v2` | API-20.3+ discovery, API-21.x profiles, provider/claims, the rest of admin |
