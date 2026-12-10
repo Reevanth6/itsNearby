@@ -1,6 +1,6 @@
 # Coverage map (living)
 
-**Last synced:** 2026-12-10 (ST-017 signed off)
+**Last synced:** 2026-12-10 (BUG-016 closed)
 **Rule:** every built behaviour has a row. Developers add or modify rows in the same PR as the feature. Testers sync at the start of each session. When you add or change a row, keep each cell to two sentences: what is built, and the test that proves it. Detail belongs in the PR. Older rows are shortened when they are next changed.
 
 **Build status:** `NOT_BUILT` · `PARTIAL` · `BUILT` · `FLAGGED_OFF`
