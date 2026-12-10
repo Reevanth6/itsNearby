@@ -7,6 +7,12 @@ export type SearchArrival = "return" | "new";
 
 const SEARCHED = "itsnearbySearched";
 
+/** The entry's mark, for a change of its URL that leaves its search the same; empty without one. */
+export function searchedMark(): Record<string, true> {
+  const state = window.history.state as Record<string, unknown> | null;
+  return state?.[SEARCHED] === true ? { [SEARCHED]: true } : {};
+}
+
 /** How the visitor arrived at the current history entry, which is marked from now on. */
 export function arriveAtSearch(): SearchArrival {
   const state = window.history.state as Record<string, unknown> | null;

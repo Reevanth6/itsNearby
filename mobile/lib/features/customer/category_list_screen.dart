@@ -86,7 +86,7 @@ void openCategory(BuildContext context, Category category) {
         .push(MaterialPageRoute<void>(builder: (_) => CategoryListScreen.children(category)));
     return;
   }
-  // TODO(R0, ST-035): open Results filtered to category.id (API-20.1 categoryId).
+  // TODO(R0, ST-036): open Results filtered to category.id (API-20.1 categoryId).
   ScaffoldMessenger.of(context)
       .showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).resultsComingSoon)));
 }

@@ -64,7 +64,7 @@ describe("a new search", () => {
   it("asks for the first page, shows it at the top, and keeps it", async () => {
     start();
 
-    expect(shown).toEqual([]);
+    expect(shown).toEqual([{ view: { status: "loading" }, scrollY: null }]);
     expect(api.asked[0].request).toEqual({
       state: fanSearch,
       origin: { lat: 12.935, lon: 77.624 },
@@ -109,6 +109,7 @@ describe("a search the visitor returns to (SRCH-06, AC-SRCH-06)", () => {
     // The entry's search ran before: as after back, forward or a reload.
     start().stop();
     api.asked.length = 0;
+    shown = [];
   });
 
   it("shows the same cards at the same place, and asks nothing", () => {
@@ -137,7 +138,7 @@ describe("a search the visitor returns to (SRCH-06, AC-SRCH-06)", () => {
     start();
     expect(api.asked[0].request).toMatchObject({ cursor: null, limit: 50 });
     await answer(0, answered(pageOfFans(1, 50, "cursor-51")));
-    expect(shown).toEqual([]);
+    expect(latest()?.view).toEqual({ status: "loading" });
     expect(api.asked[1].request).toMatchObject({ cursor: "cursor-51", limit: 50 });
     await answer(1, answered(pageOfFans(51, 100, "cursor-101")));
 
@@ -180,7 +181,7 @@ describe("a search the visitor returns to (SRCH-06, AC-SRCH-06)", () => {
     run.stop();
     await answer(1, answered(pageOfFans(51, 100)));
 
-    expect(shown).toEqual([]);
+    expect(latest()?.view).toEqual({ status: "loading" });
   });
 
   it.each([
@@ -255,7 +256,7 @@ describe("what stops a first page", () => {
     start();
 
     api.asked[0].fail(error);
-    await vi.waitFor(() => expect(shown).toHaveLength(1));
+    await vi.waitFor(() => expect(shown).toHaveLength(2));
 
     expect(latest()?.view).toEqual({ status: "failed", correlationId: null });
     expect(logged).toHaveBeenCalledWith("A search ended unexpectedly", error);

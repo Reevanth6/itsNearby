@@ -65,7 +65,8 @@ export function useSearchResults({ plan, searchCount }: Input): {
  * Follows the visitor's place while the search is shown, and keeps it when the search or the page
  * is left. It is noted as they scroll: once another search is on its way, the list has already
  * given way to a shorter page, and the window's position with it. Until something scrolls there is
- * nothing to keep, and what was kept before stays.
+ * nothing to keep, and what was kept before stays. From back or forward on it is noted no more: the
+ * browser may scroll for the entry it went to while this list is still there.
  */
 function followPlace(search: SearchRun): () => void {
   let scrollY: number | null = null;
@@ -75,22 +76,28 @@ function followPlace(search: SearchRun): () => void {
   const keep = () => {
     if (scrollY !== null) search.keepPlace(scrollY);
   };
+  const stopNoting = () => window.removeEventListener("scroll", note);
   window.addEventListener("scroll", note, { passive: true });
+  window.addEventListener("popstate", stopNoting);
   window.addEventListener("pagehide", keep);
   return () => {
-    window.removeEventListener("scroll", note);
+    stopNoting();
+    window.removeEventListener("popstate", stopNoting);
     window.removeEventListener("pagehide", keep);
     keep();
   };
 }
 
-/** The browser would scroll on back and forward before the list is there; this page does it. */
+/**
+ * The browser would scroll on back and forward before the list is there; this page does it. Left as
+ * "auto", whatever it was: the browser keeps the setting with each history entry and hands it on
+ * to the next, so another page would lose the browser's own restoration.
+ */
 function useManualScrollRestoration(): void {
   useEffect(() => {
-    const before = window.history.scrollRestoration;
     window.history.scrollRestoration = "manual";
     return () => {
-      window.history.scrollRestoration = before;
+      window.history.scrollRestoration = "auto";
     };
   }, []);
 }

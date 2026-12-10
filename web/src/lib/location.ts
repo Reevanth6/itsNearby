@@ -90,8 +90,8 @@ export type Origin =
 
 /**
  * LOC-01.9 on the web: chosen in this visit, then last used, then the approximate area; any choice
- * overrides the approximate area (DEC-016). A location in the query text comes first once search
- * parses it (ST-035); the default saved place joins with synced places (ST-072).
+ * overrides the approximate area (DEC-016). A place named in the query comes before all of these:
+ * the API finds it (SRCH-03.1). The default saved place joins with synced places (ST-072).
  */
 export function activeOrigin(
   stored: StoredLocation,
@@ -116,9 +116,9 @@ export function needsApproximateArea(stored: StoredLocation): boolean {
 }
 
 /**
- * The point the search form sends, or null to let the search decide. The approximate area's
- * centroid comes from the visitor's IP, so it never leaves in a URL (history, access logs): the
- * search resolves the IP again for that request (LOC-01.7, ST-035).
+ * The point that may go into a URL, or null. The approximate area's centre comes from the visitor's
+ * IP, so it never does (history, access logs): the results page sends it with the API request only
+ * (LOC-01.7, DEC-026).
  */
 export function originPoint(origin: Origin): Point | null {
   return origin.kind === "CHOSEN" ? origin.choice.point : null;

@@ -10,7 +10,7 @@ import {
   type AskedPage,
 } from "@/test/search-results";
 import { SearchRun, type ResultsView } from "./search-run";
-import { clearSearches, searchProgress, storedSearch } from "./search-store";
+import { appendPage, clearSearches, searchProgress, storedSearch } from "./search-store";
 
 // ST-035 (SRCH-X3, SRCH-X4, DEC-026): the pages after the first, sign-in at 200 results,
 // an expired cursor, and a run that is stopped or whose user has gone.
@@ -182,12 +182,31 @@ describe("a guest at 200 results (SRCH-X4, SCR-MC-05)", () => {
 
     start(fansOfUser);
 
-    expect(shown[0]).toMatchObject({ view: { status: "listed" }, scrollY: 7_700 });
+    // In one update: of two in a row the page would render only the second.
+    expect(shown).toHaveLength(1);
+    expect(shown[0]).toMatchObject({
+      view: { status: "listed", more: { status: "loading" } },
+      scrollY: 7_700,
+    });
     // No first page again: the next one, with the guest's cursor and the user's token.
     expect(api.asked).toHaveLength(3);
     expect(api.asked[2].request).toMatchObject({ cursor: "cursor-2", isSignedIn: true });
     await answer(2, answered(pageOfFans(21, 40, "cursor-3")));
     expect(storedSearch(fansOfUser.key, now)?.cards).toHaveLength(40);
+  });
+
+  it("shows the guest's list as it is when it had no more pages after all", async () => {
+    const run = await startListed();
+    run.loadMore("scroll");
+    await answer(1, { status: "signInRequired" });
+    appendPage(fans.key, "cursor-2", pageOfFans(21, 22, null), now);
+    auth.user = { id: "user-1" };
+    newHistoryEntry();
+
+    start(fansOfUser);
+
+    expect(moreNow()).toEqual({ status: "ready" });
+    expect(api.asked).toHaveLength(2);
   });
 
   it("goes on after sign-in when the run starts twice (StrictMode, race 7)", async () => {
@@ -269,7 +288,7 @@ describe("a run that is stopped (race 1)", () => {
     await answer(0, answered(pageOfFans(1, 20)));
 
     expect(api.asked[0].signal.aborted).toBe(true);
-    expect(shown).toEqual([]);
+    expect(viewNow()).toEqual({ status: "loading" });
     expect(storedSearch(fans.key, now)).toBeNull();
   });
 
@@ -280,7 +299,7 @@ describe("a run that is stopped (race 1)", () => {
     run.stop();
     await new Promise((resolve) => setTimeout(resolve));
 
-    expect(shown).toEqual([]);
+    expect(viewNow()).toEqual({ status: "loading" });
     expect(storedSearch(fans.key, now)).toBeNull();
   });
 });

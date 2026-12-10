@@ -497,9 +497,20 @@ A lower number means the API didn't apply the newest files; check that it found 
   it so when adding categories.
 - `GET /v1/categories` with no parameter lists **every** root category of every cluster (263 since ST-023), in
   catalog order. Clients go through `cluster=` instead.
-- Choosing a category without sub-categories opens `/{locale}/search?categoryId=…` on the web, which the search
-  shell ignores until ST-035; Android shows "Search results are coming soon." The home shortcuts come from
+- Choosing a category without sub-categories opens its results on the web (`/{locale}/search?categoryId=…`);
+  Android shows "Search results are coming soon." until ST-036. The home shortcuts come from
   `taxonomy.clusters.home_shortcut_rank` (migration 0014): change them there, not in code.
+
+**The web results page and the browser's history** (ST-035, DEC-026)
+- A history entry whose search has run is marked in `history.state` (`search-arrival.ts`), and only a marked entry
+  restores its list and place. `router.refresh()`, a server action or a server patch on this page makes Next.js write
+  the entry's state anew, without the mark: Back would then search again from the top. Don't add one here.
+- Keep Next.js's own fields when writing `history.state`: without them Back reloads the document.
+- Next.js follows the History API only once an effect of its own has run, which on the first load is after the page's
+  effects. A URL change from an effect goes through `correctSearchUrl`, which waits for a microtask.
+- `app/[locale]/search/page.tsx` is a server component and can't import `search-url.ts`, which reaches client hooks
+  through `location.ts`. What both need goes in a module of its own, like `uuid.ts`.
+- `history.scrollRestoration` is handed on to the next history entry, so the page always leaves it as `auto`.
 
 **The launch catalog's conventions** (ST-023, DEC-012)
 - Ids are `0193b000-0000-7000-8000-<number, 12 digits>`. A number is the 08 §3 section × 1000 + a running number
@@ -575,6 +586,17 @@ A lower number means the API didn't apply the newest files; check that it found 
 ## 5. Open items by story
 
 Remove a story's section once its items are done.
+
+### ST-035 web results page (in progress, 2026-12-10)
+
+- Second slice, its own PR: `queryPlace` on `GET /v1/search` (DEC-026 item 4). Until then a place taken from the query
+  can't be removed, and a place's "Did you mean" is text.
+- For the owner: DEC-026 items 5-9. The page is built as they recommend.
+- Cards aren't links and have no Call or Directions until the branch pages exist (ST-040, ST-051, DEC-019).
+- The API's 503 for a busy search is on ST-034's branch (PR #39): the page's handling is tested against a stub only.
+- The new Kannada texts are drafts (NFR-11, ST-106).
+- Locally, `e2e/categories.spec.ts` "the home offers All categories last" fails while the compose API runs on port
+  5080: the test expects no API there, as in CI.
 
 ### ST-034 relevance corpus (in progress, 2026-12-09)
 
@@ -843,8 +865,8 @@ Remove a story's section once its items are done.
   re-reads on every refresh, and a request that refreshes its own token then loops (the recents and suggestions
   tests with a zero-lifetime token catch it). The home's read-only box is a button to screen readers
   (`Semantics(button: true, excludeSemantics: true)`): nothing is typed there.
-- **Neither client calls `GET /v1/search` yet** (Results are ST-035): choosing a suggestion or a recent search says
-  "coming soon", and a signed-in user's searches reach the server history only from API clients until then.
+- **Android doesn't call `GET /v1/search` yet** (ST-036): choosing a suggestion or a recent search says "coming
+  soon", and a signed-in user's searches on the phone don't reach the server history until then.
 - **Perf:** the signed-in scenarios sign in one user per virtual user (the profile's most: 5 smoke, 100 baseline)
   with test-range phones `+9199999xxxxx`; one shared user would queue every history write on one lock. Signing in
   100 users sends and verifies 100 codes from one IP, so `compose.perf.yml` raises the OTP limits (sends per phone and
@@ -998,7 +1020,8 @@ Remove a story's section once its items are done.
   `inStockOnly`, 134-138 ms (it has no index of its own and reads the ring's offers), which falls back to 10 km when no
   stock in the city is fresh (0.7 s in all). `verifiedOnly` falls back too (0.4 s in all) where the 2,000 nearest
   documents are offers of unverified shops, which takes two shops of 1,000; a verified provider beyond 10 km is then
-  not found until the user widens the radius. Measure both under load before ST-035 and ST-036 offer the filters,
+  not found until the user widens the radius. Measure both under load before a client offers the filters (the web
+  page doesn't, DEC-026 item 5),
   `verifiedOnly` with 2, 5 and 20 such shops, from an origin whose verified providers are all beyond 10 km, and with
   `NearestLookLimit` at 2,000 and 5,000.
 - **A kind's point index only for reads by place (DEC-024).** `gx_sd_offer_point` and `gx_sd_branch_point` keep a read
@@ -1210,21 +1233,11 @@ Remove a story's section once its items are done.
   `GET /v1/localities/{id}` or the chosen locale's name kept with the choice).
 - The chip's `aria-label` is "{visible text}, search location" so the name starts with what is seen (WCAG 2.5.3);
   a visually hidden span gave "Koramangala , search location" in Chromium.
-- The search form sends `lat`/`lon` (rounded to 3 dp) for ST-035 to use, for every chosen origin: a fix, a
-  locality or a saved place. The approximate area sends none (LOC-01.7: the IP-derived point is for that request
-  only, so it never goes in a URL, history or access log), and nor does nothing chosen. Nothing reads them yet:
-  search still ignores location until ST-035. Android sends nothing yet: its home search box doesn't submit until
-  ST-036, which should send `originPoint` (same rule: none for the IP's area, which the API resolves again).
-- ST-035 and ST-036: a search with no `lat`/`lon` resolves the approximate area from the caller's IP itself
-  (LOC-01.7, on the web and the phone since DEC-016); with no area it asks for one (the picker) before showing
-  results, as there is no default origin (DEC-016). To settle first for the web (architect, review 3;
-  security-privacy to sign off): the API sees the visitor's IP only if the browser calls `/v1/search` itself, or
-  the Next.js server forwards it through a trusted hop (`TrustedProxies`); the results page is a server component,
-  so by default the API would see the web server's address and every visitor would be asked for an area. The phone
-  calls the API itself, so its IP is seen. Also: the search answer should name the origin it used (source and
-  locality), so the page can show it when it differs from the chip (the browser's area lookup failed but the
-  search's succeeded). Product owner at ST-035: what crawlers see on the server-rendered search and category
-  pages, as they have no location.
+- The search form sends `lat`/`lon` (rounded to 3 dp) for every chosen origin: a fix, a locality or a saved place.
+  The approximate area sends none (LOC-01.7: it never goes in a URL or the browser's history), and nor does nothing
+  chosen. The results page starts from the area itself and sends its centre in the API request only; with no area it
+  asks for one (DEC-016, DEC-026 item 3). The API never looks an address up for a search. ST-036 does the same on
+  Android, whose home search box doesn't submit yet.
 - Not built yet, by design: "Clear location data" and clearing location on sign-out on a shared device (no settings
   page yet; with the account settings story); the default saved place (LOC-01.9 step 4) and the guest merge offer
   at sign-in (ST-072, ARC-07.2); the `location_set` and `location_permission_result` events (analytics pipeline);
@@ -1258,7 +1271,7 @@ Remove a story's section once its items are done.
   at sign-out on shared web devices has no story yet (web sign-out exists since ST-013): owner to approve a backlog
   item.
 - The clients' constants (the 24 h, 10 places, 40 characters, 1 km) are provisional and copied in web and
-  Android; with ST-035 they could come from the API.
+  Android; they could come from the API.
 - devops (with ST-034): a reload-failure counter or a snapshot-age gauge for the taxonomy and locality snapshot.
 - Android storage: `flutter_secure_storage` key `itsnearby.location` (Keystore, like the session), the web's JSON
   and version 1. The choice made since the app started is held in memory only. A read that fails (a Keystore

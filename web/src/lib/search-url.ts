@@ -1,6 +1,7 @@
 import { roundedPoint, type Point } from "@/lib/location";
 import { MAX_SEARCH_QUERY_LENGTH } from "@/lib/search-suggestions";
 import { cutToCodeUnits } from "@/lib/text";
+import { isUuid } from "@/lib/uuid";
 
 // The results page's search is its URL (SCR-WC-02, SRCH-06, DEC-026): query, origin, radius,
 // filters and sort, under the API's own names (API-20.1) and `r` for the radius (02 §4.2). One
@@ -71,7 +72,6 @@ type Parameter = (typeof PARAMETERS)[number];
 const CONTROL_CHARACTERS = /\p{Cc}/gu;
 const DECIMAL = /^-?\d{1,3}(\.\d{1,15})?$/;
 const WHOLE_RUPEES = /^\d{1,8}$/;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * A URL's search, and the names of the parameters it could not use: unknown, repeated, malformed
@@ -196,7 +196,7 @@ function rupeesOf(value: string | null, name: Parameter, invalid: Set<string>): 
 
 function categoryIdOf(value: string | null, invalid: Set<string>): string | null {
   if (value === null) return null;
-  if (UUID.test(value)) return value.toLowerCase();
+  if (isUuid(value)) return value.toLowerCase();
   invalid.add("categoryId");
   return null;
 }

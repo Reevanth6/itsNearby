@@ -77,8 +77,8 @@ export function planSearch({ locale, state, origin, session }: PlanInput): Searc
  * else, another tab changed the area): the results are the URL's, and the page says so
  * (LOC-01.9: the visitor is always told where a search starts from). Compared at 3 decimals.
  */
-export function isAnotherPlace(state: SearchState, origin: Origin | null): boolean {
-  if (state.origin === null || origin === null) return false;
+export function isAnotherPlace(state: SearchState, origin: Origin): boolean {
+  if (state.origin === null) return false;
   const own = originPoint(origin);
   if (own === null) return true;
   const rounded = roundedPoint(own);

@@ -24,6 +24,9 @@ vi.mock("@/lib/search-api", async (importOriginal) => {
   };
 });
 
+const auth = vi.hoisted(() => ({ user: null as { id: string } | null }));
+vi.mock("@/lib/auth", () => ({ getSession: () => ({ user: auth.user }) }));
+
 type Props = Parameters<typeof useSearchResults>[0];
 const fans = runnablePlan(fanSearch);
 const lights = runnablePlan(lightSearch);
@@ -42,6 +45,7 @@ function scrollWindowTo(scrollY: number): void {
 
 beforeEach(() => {
   api.asked.length = 0;
+  auth.user = null;
   clearSearches();
   newHistoryEntry();
   vi.stubGlobal("scrollY", 0);
@@ -87,6 +91,18 @@ describe("one run per search", () => {
 
     expect(result.current.view).toEqual({ status: "loading" });
     expect(api.asked).toHaveLength(2);
+  });
+
+  it("shows the skeleton, not the old list, when a search is left and started again", async () => {
+    const { result, rerender } = show();
+    await answer(0, answered(pageOfFans(1, 20)));
+    // A filter turned on and off again before its answer came: two new searches.
+    newHistoryEntry("/en/search?q=light");
+    rerender({ plan: lights, searchCount: 1 });
+    newHistoryEntry();
+    rerender({ plan: fans, searchCount: 1 });
+
+    expect(result.current.view).toEqual({ status: "loading" });
   });
 
   it("runs the same search again when it is asked for again", async () => {
@@ -197,13 +213,47 @@ describe("the visitor's place (AC-SRCH-06)", () => {
     expect(searchProgress(fans.progressKey)).toMatchObject({ scrollY: 1_450 });
   });
 
-  it("is restored by this page: the browser does nothing itself meanwhile", () => {
-    window.history.scrollRestoration = "auto";
+  it("is not where the browser scrolls for the page it went back to", async () => {
     const { unmount } = show();
-    expect(window.history.scrollRestoration).toBe("manual");
+    await answer(0, answered(pageOfFans(1, 20)));
+    scrollWindowTo(4_000);
 
+    // Back to the home page: the browser scrolls for it before this list has gone.
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    scrollWindowTo(120);
     unmount();
 
-    expect(window.history.scrollRestoration).toBe("auto");
+    expect(searchProgress(fans.progressKey)).toMatchObject({ scrollY: 4_000 });
   });
+
+  it.each([false, true])("is the guest's after sign-in (StrictMode: %s)", async (isStrict) => {
+    const asGuest = show();
+    await answer(0, answered(pageOfFans(1, 20, "cursor-2")));
+    act(() => asGuest.result.current.loadMore("button"));
+    await answer(1, { status: "signInRequired" });
+    scrollWindowTo(7_700);
+    asGuest.unmount();
+    vi.mocked(window.scrollTo).mockClear();
+    auth.user = { id: "user-1" };
+    newHistoryEntry();
+
+    const plan = runnablePlan(fanSearch, { userId: "user-1" });
+    const { result } = show({ plan, searchCount: 1 }, isStrict);
+
+    expect(result.current.view).toMatchObject({ status: "listed", more: { status: "loading" } });
+    expect(window.scrollTo).toHaveBeenLastCalledWith(0, 7_700);
+  });
+
+  it.each(["auto", "manual"] as const)(
+    "is this page's to restore, and the browser's again afterwards (%s before)",
+    (before) => {
+      window.history.scrollRestoration = before;
+      const { unmount } = show();
+      expect(window.history.scrollRestoration).toBe("manual");
+
+      unmount();
+
+      expect(window.history.scrollRestoration).toBe("auto");
+    },
+  );
 });

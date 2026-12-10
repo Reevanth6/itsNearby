@@ -1,0 +1,111 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import type { Locale } from "@/lib/i18n";
+import { searchPageOf } from "@/lib/search-answer";
+import { offerCard, potentialSellerCard, providerCard, searchAnswer } from "@/test/search";
+import { ResultCard } from "./ResultCard";
+
+// ST-035 (SCR-MC-05, 02 §1.1, §1.2): a card shows what its kind may, and says how sure that is.
+
+const NOW = Date.parse("2026-12-10T08:00:00Z");
+
+function show(card: Record<string, unknown>, locale: Locale = "en"): HTMLElement {
+  render(
+    <ul>
+      <ResultCard locale={locale} card={searchPageOf(searchAnswer([card]))!.cards[0]} now={NOW} />
+    </ul>,
+  );
+  return screen.getByRole("article");
+}
+
+describe("an offer", () => {
+  it("shows the item, price and stock with their confirmation, distance, rating, trust", () => {
+    const card = show(offerCard());
+
+    expect(card).toHaveAccessibleName(
+      "Crompton ceiling fan 1200 mm, ₹1,899, In stock, 1.2 km, " +
+        "Provider confirmed, Verified business",
+    );
+    expect(card).toHaveTextContent("Crompton · Hill Briz · Fans");
+    expect(card).toHaveTextContent("₹1,899 · Confirmed yesterday");
+    expect(card).toHaveTextContent("In stock · Confirmed yesterday");
+    expect(card).toHaveTextContent("4.3 out of 5, itsNearby reviews: 27");
+    expect(screen.getAllByTitle("2026-12-09T08:00:00Z")).toHaveLength(2);
+  });
+
+  it("shows a fresh price beside stale stock, each as it is (UX-DS-04)", () => {
+    const stock = { status: "IN_STOCK", confirmedAt: "2026-10-01T08:00:00Z", freshness: "STALE" };
+
+    const card = show(offerCard({ stock }));
+
+    expect(card).toHaveTextContent("₹1,899 · Confirmed yesterday");
+    expect(screen.getByText("Stock not recently confirmed").parentElement).toHaveTextContent(
+      /^Stock not recently confirmed$/,
+    );
+    expect(card).not.toHaveTextContent("In stock");
+  });
+
+  it("says a stale price is, also when nobody knows since when", () => {
+    show(offerCard({ price: { type: "FIXED", amount: 1899, freshness: "STALE" } }));
+
+    expect(screen.getByText(/Not recently confirmed/)).not.toHaveAttribute("title");
+  });
+
+  it("isn't called confirmed when neither price nor stock is fresh", () => {
+    const price = { type: "FIXED", amount: 1899, freshness: "AGING" };
+
+    const card = show(offerCard({ price, stock: undefined, rating: undefined }));
+
+    expect(card).not.toHaveTextContent("Provider confirmed");
+    expect(card).not.toHaveTextContent("out of 5");
+  });
+
+  it("says nothing of a price or stock the provider hasn't given", () => {
+    const card = show(
+      offerCard({ price: undefined, stock: { status: "UNKNOWN", freshness: "STALE" } }),
+    );
+
+    expect(card).not.toHaveTextContent("₹");
+    expect(card).not.toHaveTextContent("tock");
+  });
+});
+
+describe("a provider", () => {
+  it("that serves the area shows that, and never a distance (LOC-05.1)", () => {
+    const card = show(providerCard({ distanceKm: undefined }));
+
+    expect(card).toHaveAccessibleName("Sri Lakshmi Plumbing Works, Serves your area");
+    expect(card).not.toHaveTextContent("km");
+    expect(screen.getAllByRole("list")).toHaveLength(1); // no labels
+  });
+
+  it("with neither a distance nor coverage says neither", () => {
+    expect(show(providerCard({ coversYourArea: undefined }))).toHaveAccessibleName(
+      "Sri Lakshmi Plumbing Works",
+    );
+  });
+});
+
+describe("a shop that may sell it (SRCH-05.1, AC-UX-01)", () => {
+  it.each([
+    ["en", "May sell – not confirmed"],
+    ["kn", "ಮಾರಬಹುದು – ದೃಢೀಕರಿಸಿಲ್ಲ"],
+  ] as const)("always says so, with no price, stock or model (%s)", (locale, label) => {
+    const { price, stock } = offerCard();
+
+    const card = show(
+      potentialSellerCard({ price, stock, model: "Hill Briz", disclaimer: null }),
+      locale,
+    );
+
+    expect(screen.getByText(label)).toBeVisible();
+    expect(card.innerHTML).not.toMatch(/₹|1,899|In stock|ಲಭ್ಯವಿದೆ|Hill Briz/);
+  });
+
+  it("shows the API's disclaimer and that its owner doesn't manage it", () => {
+    const card = show(potentialSellerCard());
+
+    expect(card).toHaveTextContent("Product availability not confirmed");
+    expect(card).toHaveTextContent("Not managed by owner");
+  });
+});

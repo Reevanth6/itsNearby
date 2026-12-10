@@ -92,6 +92,10 @@ test("a chosen locality is used, then remembered as last used (AC-LOC-01, AC-LOC
   await expect(chip(page)).toBeFocused();
   await search(page, "plumber");
   await expect(page).toHaveURL(/lat=12\.935&lon=77\.624$/);
+  // The results page searches from there (ST-035).
+  await expect
+    .poll(() => asked.find((path) => path.startsWith("/v1/search?")))
+    .toContain("lat=12.935&lon=77.624");
 
   // A new tab is a new visit: no location prompt, and no IP lookup either.
   asked.length = 0;

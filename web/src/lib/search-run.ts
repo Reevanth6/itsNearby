@@ -1,4 +1,5 @@
 import { getSession } from "@/lib/auth";
+import type { SearchPage } from "@/lib/search-answer";
 import {
   fetchSearchPage,
   SEARCH_PAGE_SIZE,
@@ -75,9 +76,13 @@ export class SearchRun {
     if (!isReturn) dropSearch(this.plan);
     const kept = storedSearch(this.plan.key, Date.now());
     if (kept === null) return void this.loadFirst();
-    this.update(listed(kept), searchProgress(this.plan.progressKey)?.scrollY ?? null);
-    // SCR-MC-05: after sign-in the list goes on from where the guest's ended.
-    if (kept.isContinuing) this.loadMore("button");
+    const scrollY = searchProgress(this.plan.progressKey)?.scrollY ?? null;
+    // SCR-MC-05: after sign-in the list goes on from where the guest's ended. One update for both:
+    // of two in a row the page renders only the second, and the place would be lost.
+    if (kept.isContinuing && kept.nextCursor !== null) {
+      return this.askForMore(kept, kept.nextCursor, scrollY);
+    }
+    this.update(listed(kept), scrollY);
   }
 
   /** The page shows another search, or is left. */
@@ -93,7 +98,6 @@ export class SearchRun {
     const { view } = this;
     if (view.status === "listed" || view.status === "needsArea") return;
     if ("retryAt" in view && Date.now() < view.retryAt) return;
-    this.update(LOADING);
     void this.loadFirst();
   }
 
@@ -105,8 +109,7 @@ export class SearchRun {
     if (this.view.status !== "listed") return;
     const { search, more } = this.view;
     if (search.nextCursor === null || !mayAskForMore(more, by, Date.now())) return;
-    this.update(listed(search, { status: "loading" }));
-    void this.loadNext(search, search.nextCursor);
+    this.askForMore(search, search.nextCursor);
   }
 
   /** Keeps how far the visitor is in the list, for when they return to it. */
@@ -119,6 +122,7 @@ export class SearchRun {
   private async loadFirst(): Promise<void> {
     this.request.abort();
     this.request = new AbortController();
+    this.update(LOADING);
     // What a returning visitor had, at most 100 cards: two requests of 50, one after the other.
     const progress = searchProgress(this.plan.progressKey);
     const cardsWanted = progress?.cardCount ?? 0;
@@ -127,13 +131,19 @@ export class SearchRun {
     if (first === null) return;
     if (first.status !== "answered") return this.update(this.firstPageProblem(first));
     let search = keepSearch(this.plan.key, first.page, Date.now());
-    if (cardsWanted > limit && search.nextCursor !== null) {
-      const second = await this.ask(search.nextCursor, limit);
+    const cursor = search.nextCursor;
+    if (cardsWanted > limit && cursor !== null) {
+      const second = await this.ask(cursor, limit);
       if (second === null) return;
       // Without the second answer the list stays where it got to.
-      if (second.status === "answered") search = this.longer(search, second) ?? search;
+      if (second.status === "answered") search = this.append(cursor, second.page) ?? search;
     }
     this.update(listed(search), progress?.scrollY ?? 0);
+  }
+
+  private askForMore(search: StoredSearch, cursor: string, scrollY: number | null = null): void {
+    this.update(listed(search, { status: "loading" }), scrollY);
+    void this.loadNext(search, cursor);
   }
 
   private async loadNext(search: StoredSearch, cursor: string): Promise<void> {
@@ -147,7 +157,7 @@ export class SearchRun {
       return this.update(listed(search, moreStateOf(outcome)));
     }
     this.hasRestarted = false;
-    const longer = this.longer(search, outcome);
+    const longer = this.append(cursor, outcome.page);
     // A page the store no longer expects is a failure, so the list's end can't ask for it forever.
     this.update(
       longer === null ? listed(search, { status: "failed", correlationId: null }) : listed(longer),
@@ -159,7 +169,6 @@ export class SearchRun {
     if (this.hasRestarted) return this.update(problemOf(expired));
     this.hasRestarted = true;
     dropSearch(this.plan);
-    this.update(LOADING);
     void this.loadFirst();
   }
 
@@ -189,11 +198,8 @@ export class SearchRun {
     return signal.aborted || !this.isOfCurrentUser() ? null : outcome;
   }
 
-  private longer(
-    search: StoredSearch,
-    { page }: Extract<SearchOutcome, { status: "answered" }>,
-  ): StoredSearch | null {
-    return appendPage(this.plan.key, search.nextCursor!, page, Date.now());
+  private append(cursor: string, page: SearchPage): StoredSearch | null {
+    return appendPage(this.plan.key, cursor, page, Date.now());
   }
 
   /** A refused first page that was sent without an origin means the API needs one (DEC-016). */

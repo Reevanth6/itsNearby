@@ -3,20 +3,16 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { LocationPicker } from "@/components/location/LocationPicker";
 import { originText } from "@/components/location/origin-text";
+import { useOrigin, type VisitorOrigin } from "@/components/location/use-origin";
 import { t, type Locale } from "@/lib/i18n";
 import {
-  activeOrigin,
   chooseOrigin,
-  needsApproximateArea,
   originPoint,
   savableChoice,
-  useStoredLocation,
-  type ApproximateArea,
   type Choice,
   type Origin,
   type StoredLocation,
 } from "@/lib/location";
-import { getApproximateArea } from "@/lib/location-api";
 
 // The DB-IP Lite licence (CC BY 4.0) asks for this link wherever the approximate area shows.
 const DB_IP_URL = "https://db-ip.com";
@@ -33,31 +29,64 @@ type ChipProps = {
  * taps "Use current location" (LOC-01.1).
  */
 export function LocationChip({ locale, formId }: ChipProps) {
-  const stored = useStoredLocation();
+  const visitor = useOrigin(locale);
+  return (
+    <OriginChip locale={locale} visitor={visitor}>
+      {visitor.origin !== null && <OriginFields formId={formId} origin={visitor.origin} />}
+    </OriginChip>
+  );
+}
+
+type OriginChipProps = {
+  locale: Locale;
+  visitor: VisitorOrigin;
+  /** Told of a newly chosen origin, after it is kept: the results page searches from it. */
+  onChosen?: (choice: Choice) => void;
+  /** The page can't go on without an area (DEC-016): the picker opens by itself. */
+  isAreaNeeded?: boolean;
+  children?: React.ReactNode;
+};
+
+/** The chip for a page that owns the visitor's origin itself (the results page). */
+export function OriginChip({ locale, visitor, children, ...rest }: OriginChipProps) {
   // The server render and the first client render can't read this device's storage, so they show
   // SCR-WC-01's "Bengaluru" until it is read.
   return (
     <div className="location">
-      {stored === null ? (
+      {visitor.stored === null ? (
         <ChipButton locale={locale} text={t(locale, "location.bengaluru")} />
       ) : (
-        <KnownLocationChip locale={locale} formId={formId} stored={stored} />
+        <KnownOriginChip
+          locale={locale}
+          stored={visitor.stored}
+          origin={visitor.origin}
+          {...rest}
+        />
       )}
+      {children}
     </div>
   );
 }
 
-function KnownLocationChip({ locale, formId, stored }: ChipProps & { stored: StoredLocation }) {
-  const isApproximateNeeded = needsApproximateArea(stored);
-  const approximate = useApproximateArea(locale, isApproximateNeeded);
+type KnownOriginChipProps = Omit<OriginChipProps, "visitor" | "children"> & {
+  stored: StoredLocation;
+  origin: Origin | null;
+};
+
+function KnownOriginChip({
+  locale,
+  stored,
+  origin,
+  onChosen,
+  isAreaNeeded = false,
+}: KnownOriginChipProps) {
   const [isPickerOpen, setPickerOpen] = useState(false);
   const chip = useRef<HTMLButtonElement>(null);
   const pickerId = useId();
-  // Until the approximate area answers, the chip doesn't know which source it will name.
-  const origin =
-    approximate === "loading" && isApproximateNeeded
-      ? null
-      : activeOrigin(stored, approximate === "loading" ? null : approximate, Date.now());
+
+  useEffect(() => {
+    if (isAreaNeeded) setPickerOpen(true);
+  }, [isAreaNeeded]);
 
   function closePicker() {
     setPickerOpen(false);
@@ -67,6 +96,7 @@ function KnownLocationChip({ locale, formId, stored }: ChipProps & { stored: Sto
   function choose(choice: Choice) {
     chooseOrigin(choice);
     closePicker();
+    onChosen?.(choice);
   }
 
   return (
@@ -79,7 +109,6 @@ function KnownLocationChip({ locale, formId, stored }: ChipProps & { stored: Sto
         isPickerOpen={isPickerOpen}
         onClick={() => (isPickerOpen ? closePicker() : setPickerOpen(true))}
       />
-      {origin !== null && <OriginFields formId={formId} origin={origin} />}
       {origin !== null && (
         <OriginNotice locale={locale} origin={origin} onSetArea={() => setPickerOpen(true)} />
       )}
@@ -131,34 +160,9 @@ function ChipButton({
 }
 
 /**
- * LOC-01.7: asked once per page, only while nothing is chosen or remembered. The answer is never
- * kept; on failure nothing is known and the chip asks for an area (DEC-016).
- */
-function useApproximateArea(locale: Locale, isNeeded: boolean): ApproximateArea | null | "loading" {
-  const [area, setArea] = useState<ApproximateArea | null | "loading">("loading");
-
-  useEffect(() => {
-    if (!isNeeded) return;
-    // Aborted when the chip goes (or StrictMode remounts it): nobody needs the answer then.
-    const request = new AbortController();
-    getApproximateArea(locale, request.signal)
-      .catch((error: unknown) => {
-        if (!request.signal.aborted) console.warn("Approximate area request failed", error);
-        return null;
-      })
-      .then((found) => {
-        if (!request.signal.aborted) setArea(found);
-      });
-    return () => request.abort();
-  }, [locale, isNeeded]);
-
-  return area;
-}
-
-/**
  * A chosen origin goes with the search as `lat` and `lon` (LOC-01.9). The approximate area and
- * nothing chosen send none: the search resolves the IP itself, or asks for an area (LOC-01.7,
- * DEC-016, ST-035).
+ * nothing chosen send none: the results page starts from the area itself, or asks for one
+ * (LOC-01.7, DEC-016, DEC-026).
  */
 function OriginFields({ formId, origin }: { formId: string; origin: Origin }) {
   const point = originPoint(origin);

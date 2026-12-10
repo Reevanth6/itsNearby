@@ -151,7 +151,6 @@ describe("the results are for another place than the visitor's own (LOC-01.9)", 
       true,
     ],
     ["the URL names no place", fanSearch, chosen, false],
-    ["the visitor's origin isn't known yet", fromKoramangala, null, false],
   ])("%s", (_case, state, origin, expected) => {
     expect(isAnotherPlace(state, origin)).toBe(expected);
   });
