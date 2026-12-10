@@ -361,6 +361,18 @@ A lower number means the API didn't apply the newest files; check that it found 
 - Review nit not taken (ST-030): three identical `new JsonSerializerOptions(JsonSerializerDefaults.Web)` instances
   (`Jobs.cs`, `Database.cs`, `SearchIndexer.cs`). When a fourth appears, share one instance from Contracts (CS-15).
 
+**The worker polls less often while it fails** (BUG-016, 2026-12-10)
+- After a failure each job runner and the outbox dispatcher tries again at its normal interval, then doubles the wait up
+  to 30 seconds (`PollPacer`). So after an outage a loop can need up to 30 seconds to start again. A local worker
+  that seems stuck after you restarted Postgres is waiting: its last log line says when it tries next.
+- Only a new error has a stack trace. For the cause of "failed with the same error, 12 times in a row", look up to the
+  last entry of the same loop that has one. "works again after …" marks the end.
+- This is about the loop's own failures (leasing, dispatching). A job whose handler fails is retried by the job's own
+  backoff (ARC-04.5) and doesn't slow its runner.
+- A new polling loop uses its own `PollPacer`, never a shared one: it isn't safe for two loops at once. Test its waits with
+  `RecordingTimeProvider` (no real waiting) and its log with `RecordingLogger`, as `WorkerOutageTests` does. The older
+  `ErrorCountingLogger` copies in three worker suites can move to `RecordingLogger` when those tests next change (CS-15).
+
 **The search indexer** (ST-030, 07 SD-1..7, DEC-018)
 - The consumer `search-indexer` runs on the `search-index` queue (4 runners per worker). For an event, every
   document source that lists the event's type names the documents it changes (of any kind); the writer rewrites
