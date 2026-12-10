@@ -44,8 +44,8 @@ type SearchBoxProps = {
    */
   showRecentSearches?: boolean;
   /**
-   * Shown between the form and the recent searches: the location chip (SCR-MC-02), and on the
-   * results page its heading.
+   * Shown between the form and the recent searches: the location chip (SCR-MC-02) and, on the
+   * results page, the page's heading and its hint.
    */
   children?: ReactNode;
 };
@@ -85,7 +85,8 @@ export function SearchBox({
     void restoreSession();
   }, []);
 
-  // The account's recent searches once signed in, this device's for a guest.
+  // The account's recent searches once signed in, this device's for a guest. Read again when
+  // their section comes back: on the results page the box outlives the searches made from it.
   useEffect(() => {
     if (session.status === "unknown") return;
     let isCurrent = true;
@@ -95,7 +96,7 @@ export function SearchBox({
     return () => {
       isCurrent = false;
     };
-  }, [session.status]);
+  }, [session.status, showRecentSearches]);
 
   // Each keystroke cancels the request before it; the API is asked once typing pauses.
   useEffect(() => {

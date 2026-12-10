@@ -86,7 +86,7 @@ const inIndiranagar = chosen({ lat: 12.972, lon: 77.641 });
 async function open(query: string, category: SearchedCategory | null = null) {
   newHistoryEntry(`/en/search?${query}`);
   await act(async () => {
-    render(<SearchResults locale="en" category={category} start={null} />);
+    render(<SearchResults locale="en" category={category} startSuggestions={null} />);
   });
 }
 const query = () => window.location.search.slice(1);

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { CategoryShortcuts } from "@/components/CategoryShortcuts";
+import { Suspense } from "react";
 import { SearchResults, type SearchedCategory } from "@/components/search/SearchResults";
-import { getCategory, getClusters } from "@/lib/api";
+import { StartSuggestions } from "@/components/search/StartSuggestions";
+import { getCategory } from "@/lib/api";
 import { isLocale, type Locale } from "@/lib/i18n";
 import { isUuid } from "@/lib/uuid";
 
@@ -16,26 +17,29 @@ type SearchPageProps = {
 
 /**
  * SCR-WC-02: the server renders the frame and names the category; the browser runs the search
- * (DEC-026), as only it has a signed-in user's token and the visitor's own address. The server
- * also renders what the page offers while nothing is typed (DEC-027 step 1).
+ * (DEC-026), as only it has a signed-in user's token and the visitor's own address. What the page
+ * offers while nothing is typed (DEC-027 step 1) follows the frame, which never waits for it.
  */
 export default async function Search({ params, searchParams }: SearchPageProps) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const { categoryId } = await searchParams;
-  const [category, shortcuts] = await Promise.all([
-    // Only a category id reaches the API; the page itself leaves out what else can't be used.
-    isUuid(categoryId) ? searchedCategory(categoryId.toLowerCase(), locale) : null,
-    // The answer is kept for 5 minutes and renewed behind a request (`api.ts`), so a search's
-    // page waits for it only while none is kept.
-    getClusters(locale, { shortcuts: true }),
-  ]);
+  // Only a category id reaches the API; the page itself leaves out what else can't be used.
+  const category = isUuid(categoryId)
+    ? await searchedCategory(categoryId.toLowerCase(), locale)
+    : null;
 
   return (
     <SearchResults
       locale={locale}
       category={category}
-      start={<CategoryShortcuts locale={locale} clusters={shortcuts} />}
+      startSuggestions={
+        // Sent after the frame: the browser can't send a search before the frame has arrived,
+        // and a typed search never shows these (DEC-026 item 1).
+        <Suspense fallback={null}>
+          <StartSuggestions locale={locale} />
+        </Suspense>
+      }
     />
   );
 }

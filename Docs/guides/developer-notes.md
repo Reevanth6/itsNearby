@@ -627,10 +627,17 @@ Remove a story's section once its items are done.
   kept out of the URL (item 7, before launch), and the minimum count in the zero-result report (item 11, with ST-037;
   how a row under it shows is still the owner's).
 - DEC-027 (owner, 2026-12-11): the search page with nothing typed shows the home page's shortcuts and recent
-  searches (step 1, built). The server asks for the shortcuts on every render of the search page, as the client can
-  come to "nothing typed" without the server. Next.js keeps the answer for 5 minutes and renews it behind a request
-  (`api.ts`), so a search's page waits for the API only while none is kept. ST-037 counts searches from launch
-  day, for "Most searched near you" after launch (future backlog).
+  searches (step 1, built). The server sends the shortcuts after the page's frame (`StartSuggestions` under
+  `Suspense`). The frame must never wait for them: the browser can't send a search before it has the frame, and
+  Next.js keeps only a 200 answer, so every search would wait for a slow or failing taxonomy call. Seen on the
+  production build with that call taking 3 s and nothing kept: the frame's first byte after 0.12 s, the shortcuts
+  at 3.2 s. ST-037 counts searches from launch day, for "Most searched near you" after launch (future backlog).
+- The web server gives every taxonomy request up after 5 s (`api.ts`); the page then says it couldn't load.
+- The recent searches are read when the search box mounts, when the session changes and when their section comes
+  back. So the list under an emptied box on the results page can lack the searches made since, while results show.
+- devops, with ST-084: while the API fails, every home and search render asks it again from the web server's one
+  address, which shares the API's guest limit for that address. Decide whether the web server gets a budget of
+  its own.
 - **First card on a cold load:** 4.0 s with the CPU slowed 4x on Fast 4G, against this story's own 2.5 s; 2.0 s for a
   search from the home page (design note, section 8; DEC-026 item 10). The time is script, not network, and a calmer
   laptop gave the same. Measure on a real mid-range phone before launch. The tool is a Playwright script kept

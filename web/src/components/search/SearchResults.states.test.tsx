@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useSyncExternalStore } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Origin } from "@/lib/location";
@@ -74,7 +74,8 @@ async function open(query: string) {
   newHistoryEntry(`/en/search?${query}`);
   await act(async () => {
     // The server hands the page the home's shortcuts, with this heading.
-    render(<SearchResults locale="en" category={null} start={<h2>Browse categories</h2>} />);
+    const shortcuts = <h2>Browse categories</h2>;
+    render(<SearchResults locale="en" category={null} startSuggestions={shortcuts} />);
   });
 }
 /** A guest's earlier searches, kept on this device (DEC-020). */
@@ -130,6 +131,23 @@ describe("where a search starts (DEC-027 step 1)", () => {
     expect(screen.queryByRole("region", { name: "Your recent searches" })).toBeNull();
     expect(screen.queryByText("Browse categories")).toBeNull();
     expect(screen.queryByText("Type what you are looking for.")).toBeNull();
+  });
+
+  it("lists a search made here first, once the visitor is back at nothing typed", async () => {
+    keepOnDevice("plumber hsr");
+    await open("");
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "light" } });
+    await click("Search");
+
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "" } });
+    await click("Search");
+
+    const recents = within(screen.getByRole("region", { name: "Your recent searches" }));
+    expect(recents.getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "light",
+      "plumber hsr",
+      "Clear recent searches",
+    ]);
   });
 
   it("beside results, neither the recent searches nor the shortcuts show", async () => {

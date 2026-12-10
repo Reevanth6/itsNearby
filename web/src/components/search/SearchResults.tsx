@@ -44,14 +44,14 @@ type ResultsProps = {
   locale: Locale;
   category: SearchedCategory | null;
   /** What the page offers while nothing is typed: the home page's shortcuts (DEC-027 step 1). */
-  start: React.ReactNode;
+  startSuggestions: React.ReactNode;
 };
 
 /**
  * The results page (SCR-WC-02, DEC-026): the search is the URL, this component runs it and shows
  * it, and every control changes the URL. List only, no map (ADR-13).
  */
-export function SearchResults({ locale, category, start }: ResultsProps) {
+export function SearchResults({ locale, category, startSuggestions }: ResultsProps) {
   const { raw, state, query } = useUrlSearch(category);
   const visitor = useOrigin(locale);
   const session = useSession();
@@ -95,7 +95,7 @@ export function SearchResults({ locale, category, start }: ResultsProps) {
         <h1>{headingOf(locale, state, category)}</h1>
         {!hasSearch && <p>{t(locale, "results.nothing")}</p>}
       </SearchBox>
-      {!hasSearch && start}
+      {!hasSearch && startSuggestions}
       {hasSearch && visitor.origin !== null && isAnotherPlace(state, visitor.origin) && (
         <AnotherPlaceNotice
           locale={locale}

@@ -1,7 +1,8 @@
 import { render, screen } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { isValidElement, Suspense, type ReactElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SearchedCategory } from "@/components/search/SearchResults";
+import { StartSuggestions } from "@/components/search/StartSuggestions";
 import type { CategoryDetail, Lookup } from "@/lib/api";
 import { expectNotFound } from "@/test/expect-not-found";
 import LoadingSearch from "./loading";
@@ -10,11 +11,16 @@ import Search, { metadata } from "./page";
 // ST-035 (SCR-WC-02, DEC-026, DEC-027 step 1): the server's part of the results page: the frame,
 // the category, and what the page offers while nothing is typed.
 
-const results = vi.hoisted(() => ({ category: undefined as SearchedCategory | null | undefined }));
+type FrameProps = { category: SearchedCategory | null; startSuggestions: ReactNode };
+const results = vi.hoisted(() => ({
+  category: undefined as SearchedCategory | null | undefined,
+  startSuggestions: undefined as ReactNode,
+}));
 vi.mock("@/components/search/SearchResults", () => ({
-  SearchResults: ({ category, start }: { category: SearchedCategory | null; start: ReactNode }) => {
-    results.category = category;
-    return <>{start}</>;
+  // The frame, without what it is handed for later: the client decides whether that shows.
+  SearchResults: ({ category, startSuggestions }: FrameProps) => {
+    Object.assign(results, { category, startSuggestions });
+    return null;
   },
 }));
 const api = vi.hoisted(() => ({
@@ -41,7 +47,7 @@ async function open(searchParams: Record<string, string | string[]>, locale = "e
 
 beforeEach(() => {
   api.getCategory.mockReset();
-  api.getClusters.mockReset().mockResolvedValue({ status: "found", value: [] });
+  api.getClusters.mockReset();
   results.category = undefined;
 });
 
@@ -76,34 +82,19 @@ describe("the results page's frame", () => {
     },
   );
 
-  it("renders the home's shortcuts for when nothing is typed, in the page's language", async () => {
-    const homeServices = { code: "HOME_SERVICES", name: "ಮನೆ ಸೇವೆಗಳು", isRestricted: false };
-    api.getClusters.mockResolvedValue({ status: "found", value: [homeServices] });
+  it("hands over what to offer while nothing is typed, and doesn't wait for it", async () => {
+    // DEC-026 item 1: the browser can't send a search before the frame has arrived, so the frame
+    // asks the API for nothing a typed search doesn't need.
+    await open({ q: "fan" }, "kn");
 
-    await open({}, "kn");
-
-    expect(api.getClusters).toHaveBeenCalledWith("kn", { shortcuts: true });
-    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("ವರ್ಗಗಳನ್ನು ನೋಡಿ");
-    expect(screen.getByRole("link", { name: "ಮನೆ ಸೇವೆಗಳು" })).toHaveAttribute(
-      "href",
-      "/kn/categories?cluster=HOME_SERVICES",
-    );
-    expect(screen.getByRole("link", { name: "ಎಲ್ಲಾ ವರ್ಗಗಳು" })).toHaveAttribute(
-      "href",
-      "/kn/categories",
-    );
-  });
-
-  it("says so when the shortcuts can't be loaded, and still offers All categories", async () => {
-    api.getClusters.mockResolvedValue({ status: "unavailable" });
-
-    await open({ q: "fan" });
-
-    expect(screen.getByText("We couldn't load categories. Try again shortly.")).toBeVisible();
-    expect(screen.getByRole("link", { name: "All categories" })).toHaveAttribute(
-      "href",
-      "/en/categories",
-    );
+    expect(api.getClusters).not.toHaveBeenCalled();
+    const boundary = results.startSuggestions as ReactElement<{
+      fallback: ReactNode;
+      children: ReactNode;
+    }>;
+    expect(isValidElement(boundary) && boundary.type).toBe(Suspense);
+    expect(boundary.props.fallback).toBeNull();
+    expect(boundary.props.children).toEqual(<StartSuggestions locale="kn" />);
   });
 
   it("returns 404 for an unsupported locale", async () => {
