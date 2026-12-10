@@ -7,6 +7,8 @@ import { EMPTY_SEARCH } from "./search-url";
 // a guest's.
 
 const auth = vi.hoisted(() => ({
+  /** Runs when a token is asked for, for a test to do something meanwhile. */
+  beforeToken: () => {},
   token: "token-1" as string | null,
   tokenError: null as Error | null,
   refreshed: "token-2" as string | null,
@@ -16,8 +18,10 @@ const auth = vi.hoisted(() => ({
   beforeRefresh: () => {},
 }));
 vi.mock("@/lib/auth", () => ({
-  accessToken: () =>
-    auth.tokenError === null ? Promise.resolve(auth.token) : Promise.reject(auth.tokenError),
+  accessToken: () => {
+    auth.beforeToken();
+    return auth.tokenError === null ? Promise.resolve(auth.token) : Promise.reject(auth.tokenError);
+  },
   refreshSession: () => {
     auth.refreshCount += 1;
     auth.beforeRefresh();
@@ -58,6 +62,7 @@ function requestAt(index: number): { url: string; headers: Record<string, string
 
 beforeEach(() => {
   Object.assign(auth, {
+    beforeToken: () => {},
     token: "token-1",
     tokenError: null,
     refreshed: "token-2",
@@ -81,6 +86,21 @@ describe("a signed-in search is never sent as a guest's", () => {
       correlationId: null,
     });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the session ends", () => (auth.token = null)],
+    ["the token can't be refreshed", () => (auth.tokenError = new Error("network"))],
+  ])("rejects as aborted when the caller aborts and %s meanwhile", async (_case, fail) => {
+    auth.beforeToken = () => {
+      caller.abort();
+      fail();
+    };
+
+    await expect(fetchSearchPage(signedInSearch, caller.signal)).rejects.toMatchObject({
+      name: "AbortError",
+    });
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it("is a failure when the token can't be refreshed", async () => {

@@ -62,7 +62,8 @@ export function progressKeyOf({ locale, query, userId }: Omit<SearchKeyParts, "o
 
 /**
  * The search as kept, or null when it isn't kept or its 30 minutes are over. A search read here is
- * being shown, so it becomes the newest: the one evicted is the one shown longest ago.
+ * being shown, so it becomes the newest: the one evicted is the one shown longest ago. It changes
+ * the store, so, like every write, it is called from effects and event handlers only.
  */
 export function storedSearch(key: string, now: number): StoredSearch | null {
   const kept = searches.get(key);
@@ -151,8 +152,7 @@ export function resumeAfterSignIn(search: SearchKeyParts, now: number): StoredSe
   const waiting = storedSearch(guestKey, now);
   if (waiting === null) return null;
   searches.delete(guestKey);
-  searches.set(searchKeyOf(search), waiting);
-  return waiting;
+  return showAsNewest(searchKeyOf(search), waiting);
 }
 
 /** How far the visitor was in this search, or null when unknown or unreadable. */

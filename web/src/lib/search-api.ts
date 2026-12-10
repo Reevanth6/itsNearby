@@ -110,7 +110,8 @@ async function send(request: SearchRequest, signal: AbortSignal): Promise<Search
       signal: firstSignal([signal, timeoutSignal(SEARCH_TIMEOUT_MS)]),
     });
   } catch (error) {
-    if (signal.aborted) throw error;
+    // The abort is why, whatever failed meanwhile (the token, the request).
+    if (signal.aborted) throw signal.reason;
     // Unreachable, timed out, or the user's token could not be had: never sent as a guest's.
     console.warn("Search request failed", error);
     return { status: "failed", correlationId: null };
@@ -138,9 +139,9 @@ async function outcomeOf(response: Response, signal: AbortSignal): Promise<Searc
   let body: unknown;
   try {
     body = await response.json();
-  } catch (error) {
+  } catch {
     // `fetch` resolves when the headers arrive: an abort after that ends the body's read.
-    if (signal.aborted) throw error;
+    if (signal.aborted) throw signal.reason;
     // Not JSON: a proxy's error page, or an answer cut off on the way.
     console.warn("Search answered something that isn't JSON", response.status);
     return failed;

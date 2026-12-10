@@ -245,6 +245,22 @@ describe("sign-in at the guest's 200 results (SRCH-X4, SCR-MC-05)", () => {
     expect(storedSearch(guestKey, NOW + 60_000)).toBeNull();
   });
 
+  it("makes the resumed search the newest, also when the user had searched this before", () => {
+    keepSearch(userKey, pageOf([offerNumbered(9)]), NOW);
+    for (let number = 2; number <= 4; number++) {
+      keepSearch(`search-${number}`, pageOf([offerNumbered(number)]), NOW);
+    }
+    keepSearch(guestKey, pageOf([offerNumbered(1)]), NOW);
+    awaitSignIn(guestKey);
+
+    resumeAfterSignIn(asUser, NOW);
+    keepSearch("search-5", pageOf([offerNumbered(5)]), NOW);
+    keepSearch("search-6", pageOf([offerNumbered(6)]), NOW);
+
+    expect(titlesOf(userKey)).toEqual(["Fan 1"]);
+    expect(storedSearch("search-2", NOW)).toBeNull();
+  });
+
   it("resumes once", () => {
     keepSearch(guestKey, pageOf([offerNumbered(1)]), NOW);
     awaitSignIn(guestKey);

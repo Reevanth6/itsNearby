@@ -216,7 +216,9 @@ Races, each with a test that fails without its guard:
   `branchId`, a price without a type, a number that isn't finite) is skipped and warned about; if every card of an
   answer was skipped, that is the error state, never "no results". An unknown notice is skipped, as the API may add
   one. A POTENTIAL_SELLER card that carries a price, stock or model is shown without them, and warned about: SRCH-05.1
-  holds on the page whatever the API sends.
+  holds on the page whatever the API sends. So does LOC-05.1: a service-area-only provider's distance is dropped. A
+  quote's amount is dropped, and a card with any other price and no amount, or with an unknown location type, is an
+  odd card.
 - `Retry-After` missing or not a number: 5 s.
 
 ## 8. How it is measured
