@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 using Dapper;
 using ItsNearby.Infrastructure;
@@ -67,6 +68,30 @@ public sealed class RetentionTests(PostgresFixture database)
 
         Assert.False(await ExistsAsync("identity.sessions", gone));
         Assert.True(await ExistsAsync("identity.sessions", kept));
+    }
+
+    [Fact]
+    public async Task Purging_a_long_sessions_first_row_does_not_move_its_90_day_limit()
+    {
+        // BUG-014, ID-X1: each refresh adds a row, and the limit was counted from the oldest one left.
+        await using var host = new AuthTestHost(database, new TestHostOverrides(Clock: _clock));
+        var session = await host.SignInAsync(AuthTestHost.NewPhone());
+        var userId = session.GetProperty("user").GetProperty("id").GetGuid();
+        for (var refresh = 0; refresh < 3; refresh++)
+        {
+            _clock.Advance(TimeSpan.FromDays(29));
+            await RunIdentityPurgeAsync();
+            var refreshed = await host.RefreshAsync(AuthTestHost.RefreshTokenOf(session));
+            Assert.Equal(HttpStatusCode.OK, refreshed.StatusCode);
+            session = await AuthTestHost.ReadJsonAsync(refreshed);
+        }
+        var rowsLeft = await CountAsync("SELECT count(*) FROM identity.sessions WHERE user_id = @id", userId);
+        _clock.Advance(TimeSpan.FromDays(3)); // day 90
+
+        var atTheLimit = await host.RefreshAsync(AuthTestHost.RefreshTokenOf(session));
+
+        Assert.Equal(3, rowsLeft); // of 4: the purge took the sign-in's row
+        Assert.Equal(HttpStatusCode.Unauthorized, atTheLimit.StatusCode);
     }
 
     [Fact]

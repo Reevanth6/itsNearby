@@ -2,6 +2,7 @@ using System.Net;
 using Dapper;
 using ItsNearby.Modules.Identity;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace ItsNearby.IntegrationTests;
 
@@ -95,6 +96,7 @@ public sealed class AuthChallengeTests(PostgresFixture database)
     [Theory]
     [InlineData("+14155550123", "LOGIN", null)]
     [InlineData("9876543210", "LOGIN", null)]
+    [InlineData("+919876543210\n", "LOGIN", null)] // BUG-015: the limits counted it as a second phone
     [InlineData("+919876543210", "PHONE_CHANGE", null)]
     [InlineData("+919876543210", null, null)]
     [InlineData("+919876543210", "LOGIN", "EMAIL")]
@@ -107,6 +109,22 @@ public sealed class AuthChallengeTests(PostgresFixture database)
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("validation_failed", await AuthTestHost.ErrorCodeOf(response));
+    }
+
+    [Fact]
+    public async Task The_database_refuses_a_second_spelling_of_a_phone()
+    {
+        // BUG-015, DB-01.1: the send limits count a phone's rows, whichever code path writes them.
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await using var transaction = await connection.BeginTransactionAsync(); // never committed
+
+        var refused = await Assert.ThrowsAsync<PostgresException>(() => connection.ExecuteAsync("""
+            INSERT INTO identity.otp_challenges (id, phone_e164, purpose, code_hash, channel, expires_at)
+            VALUES (gen_random_uuid(), @phone, 'LOGIN', '\x00'::bytea, 'SMS', now())
+            """, new { phone = $"{AuthTestHost.NewPhone()}\n" }, transaction));
+
+        Assert.Equal(PostgresErrorCodes.CheckViolation, refused.SqlState);
+        Assert.Equal("ck_otp_phone_e164", refused.ConstraintName);
     }
 
     [Fact]
