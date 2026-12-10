@@ -583,37 +583,77 @@ Remove a story's section once its items are done.
   trade, add `--accept-drop "DEC-nnn: ..."` as perf's `--accept-regression` works (an APPROVED decision, verdict
   `accepted`, the reference restarting at that run).
 - **First 5-lakh baseline (dd818a3, 2026-12-09): search fails NFR-01; suggestions pass (p95 2.6 ms).** At 50 req/s
-  search p95 was 30.9 s, 28.7 % errors, 86.8 % probe fallbacks; only 13.8 req/s went out (k6 ran out of its 100
-  VUs). The cost is in the query design, before any queueing (plan pass, one request at a time): a query of only a
-  place reads every document near it and sorts them (55,962 blocks, 2.2 s; 132 ms on 40,000), keyword candidates
-  take 190-330 ms (a BitmapOr over the text indexes with distance only as a filter, so a broad word reads matches
-  city-wide; no BitmapAnd with the location index, which answers 07 SR-3's open gate question), and no ring probe
-  finished within 200 ms. Under load the API's pool then exceeded Postgres's default `max_connections` (100):
-  "53300: sorry, too many clients already", and statements ran into Npgsql's default 30 s command timeout. The
-  search p95 > 400 ms trigger fired (both notes in section 4 on the probe). **Decided (DEC-023):** tune the search
-  SQL first, in a second ST-034 PR (the architect's scaling table: a nearest-first read for a place, a
-  location-bounded keyword candidate); the OpenSearch shadow (ADR-05) only if tuned search still misses NFR-01 on 5
-  lakh. The harness merged first (PR #32); the gate stays as it is, so the weekly baseline fails until search passes.
-  **Tuned (DEC-024, second ST-034 PR):** location cells and nearest-first place reads; one request at a time
-  "whitefield" takes a 15 ms probe and 61 ms of candidates (was 2.2 s), and the slowest statement without a filter
-  88-192 ms in the baselines' three plan passes; relevance unchanged. **The 5-lakh baseline still fails** (458dae1: p95
-  9.3 s at 22.3 of 50 req/s): a search costs about 90 ms of Postgres CPU, more as the cores fill, so a 4-core laptop
-  runs out at about 30 req/s and then collapses into probe fallbacks (DEC-024, "Under load"). A plan's duration leaves
-  planning out (17 ms a search): for the cost of a search, run Postgres with `pg_stat_statements` and `track_planning`,
-  and compare the container's `cpu.stat` at steady rates below the limit. A place query with a filter almost nothing
-  passes took up to 9 s, until its reads ended at the radius, the filters and kinds got indexes (migration 0026) and the
-  probe looked through a capped number of documents: now its probe takes 2-45 ms, 92 ms in the slowest plan pass
-  (DEC-024 item 6 has each filter). Still open: a short config-driven timeout on search statements (07 SR-7 spirit) and
-  the API pool against `max_connections` (DEC-025, PROPOSED; devops). Since then a record keeps the share of iterations
-  k6 dropped, and the gate fails a run over 1 %: that run sent less than its rate.
+  search p95 was 30.9 s, 28.7 % errors, 86.8 % probe fallbacks; only 13.8 req/s went out (k6 ran out of its 100 VUs).
+  The cost is in the query design, before any queueing (plan pass, one request at a time): a query of only a place reads
+  every document near it and sorts them (55,962 blocks, 2.2 s; 132 ms on 40,000), keyword candidates take 190-330 ms (a
+  BitmapOr over the text indexes with distance only as a filter, so a broad word reads matches city-wide; no BitmapAnd
+  with the location index, which answers 07 SR-3's open gate question), and no ring probe finished within 200 ms. Under
+  load the API's pool then exceeded Postgres's default `max_connections` (100): "53300: sorry, too many clients
+  already", and statements ran into Npgsql's default 30 s command timeout. The search p95 > 400 ms trigger fired (both
+  notes in section 4 on the probe). **Decided (DEC-023):** tune the search SQL first, in a second ST-034 PR (the
+  architect's scaling table: a nearest-first read for a place, a location-bounded keyword candidate); the OpenSearch
+  shadow (ADR-05) only if tuned search still misses NFR-01 on 5 lakh. The harness merged first (PR #32); the gate stays
+  as it is, so the weekly baseline fails until search passes. **Tuned (DEC-024, second ST-034 PR):** location cells and
+  nearest-first place reads; one request at a time "whitefield" takes a 15 ms probe and 61 ms of candidates (was 2.2 s),
+  and the slowest statement without a filter 88-192 ms in the baselines' three plan passes; relevance unchanged. **The
+  5-lakh baseline still fails** (458dae1: p95 9.3 s at 22.3 of 50 req/s): a search costs about 90 ms of Postgres CPU,
+  more as the cores fill, so a 4-core laptop runs out at about 30 req/s and then collapses into probe fallbacks
+  (DEC-024, "Under load"). A plan's duration leaves planning out (17 ms a search): for the cost of a search, compare its
+  CPU time in `perf/run.sh search --rates` (below), and run Postgres with `pg_stat_statements` and `track_planning` to
+  see which statement it goes to. A place query with a filter almost nothing passes took up to 9 s, until its reads
+  ended at the radius, the filters and kinds got indexes (migration 0026) and the probe looked through a capped number
+  of documents: now its probe takes 2-45 ms, 92 ms in the slowest plan pass (DEC-024 item 6 has each filter). Next, in
+  ST-034's tuning round (DEC-025 item 2): a short config-driven timeout on search statements (07 SR-7 spirit) and a
+  limit on the API pool against `max_connections`. Since then a record keeps the share of iterations k6 dropped, and the
+  gate fails a run over 1 %: that run sent less than its rate.
+- **How much load a scenario holds (2026-12-10):** `bash perf/run.sh search --rates 10,20,30,40,50` holds each rate for
+  45 s over 5 lakh documents, records each and prints what it cost with the highest rate held (`perf/README.md`). Run it
+  on the commit before a tuning step and on the step, the same day, and compare the CPU time per search at the rates
+  both hold: it moved about 2-4 % between steps at 10 and 20 req/s, while near the limit a step passes or collapses by
+  chance (DEC-024). Repeat a step there before you conclude anything: without one slow query the first step at 40 req/s
+  held, and then two of four more collapsed. A failed step doesn't fail the run. One kind of query over the p95 target
+  fails a step, as it fails any run; at 10 req/s most kinds have only about 40 requests, so check whether that kind is
+  also the slowest at the other rates. **First run (9e33eca): guests and signed-in users hold 20 req/s and fail at 30.**
+  Kannada queries fail first, and only because of one of the three, "ಸೀರೆ ಅಂಗಡಿ" (206 ms alone, the others about 40): it
+  also causes the fallbacks at 30 req/s (DEC-024).
+- **Three cheaper steps for search, worked out but not built (2026-12-10; ST-034's fourth PR, DEC-025 item 1):**
+  estimated to take the mix's database time from 58 ms a search to 52, then 47, then 32 on 5 lakh documents.
+  1. In `SearchSql.Matches`, test `category_ids` before the similar title. In `SearchSql.Relevance`, skip the word
+     similarity of a document in one of the query's categories when no similarity can score more: `CategoryScale` times
+     the query's lowest category confidence is at least `SimilarScale`. All 90 searches of the mix returned the same
+     results.
+  2. A migration that sets the statistics target of `search_documents.trigram_text` to 10 (default 100) and analyses the
+     column: the planner works out a word similarity for every value it keeps. No plan changed.
+  3. For a ring read through its cells, read the candidates at once and count the relevant ones, without a probe first.
+     Count them before the `LIMIT` cuts any. The probe's 200 ms (07 SR-7) then no longer covers these searches: decide
+     what a slow read falls back to.
+
+  Measure each with `--rates`, compare the ordered results of the whole mix before and after, and run the relevance
+  corpus.
+- **Finding which query is slow, and why (2026-12-10):** a kind's p95 can be one query of it. Load the documents as
+  `run.sh` does (`perf/data/search-documents.sql` with `document_count`, then `VACUUM (ANALYZE)`) on the perf stack and
+  time each query of the mix alone. For its plans, switch `auto_explain` on with `ALTER SYSTEM` as `run.sh`'s plan pass
+  does, with `log_format = text` and `log_parameter_max_length = -1`: the log then holds the statement and every value,
+  enough to run it again in psql with a change. Compare variants in one psql session, in turn: a new connection adds
+  about 30 ms each to planning and execution until its caches are filled. Check that the results are the same, and don't
+  read times from plans logged with `log_timing` on: it doubles a place query's. Reset the settings and remove the
+  documents after.
+- **A k6 script with a `setup()`** must wrap it in `timedSetup` (`perf/k6/lib/summary.js`, which refuses one that
+  doesn't say how long it took), and a new profile's k6 scenario must be named `default`: records take their latency,
+  rate, errors and number of requests from those k6 tags with that name, so a setup's sign-ins and searches stay out
+  (2026-12-10). Skipped work is counted in the API log from just before k6 starts, so what a setup's searches skip is
+  still in it. Signed-in records from before (62d4963 and older) include the setup's requests. It shows in the baseline
+  of `suggestions-signed-in`: p95 8.9 ms where each kind has 8.1-8.6, and p99 51.5 ms where each has about 10.
 - **The nightly corpus and the weekly perf baseline** (`.github/workflows/nightly.yml`, `weekly-perf.yml`, Sunday 03:37
   in Bengaluru) run only once they are on `main`: GitHub schedules workflows from the default branch; start one by hand
-  with "Run workflow" (`workflow_dispatch`). Each job writes its run's TRENDS rows to the job summary. **Devops:** run
-  every night, the two jobs came to about 2,700 runner minutes a month, over the 2,000 free minutes of a private
-  repository on the Free plan, so the 5-lakh baseline runs weekly (DEC-023); ST-084's staging can still take it. The
-  2,000 minutes also cover `ci.yml` (7 Linux jobs a push): check the actual use once the repository is private again
-  (architect, DEC-023 review). The baseline's relative change (DEC-022: reported, not gated) isn't computed on runners:
-  their records aren't committed, so no run has a baseline; it needs history kept between runs on a stable environment.
+  with "Run workflow" (`workflow_dispatch`). Each job writes its run's TRENDS rows to the job summary. GitHub didn't
+  start the nightly at its first scheduled time (2026-12-10, 03:07): check that it runs the next night. Started by hand
+  it passed in under 2 minutes, with the local run's result (89.4 %, nDCG@10 0.702). **Devops:** run every night, the
+  two jobs came to about 2,700 runner minutes a month, over the 2,000 free minutes of a private repository on the Free
+  plan, so the 5-lakh baseline runs weekly (DEC-023); ST-084's staging can still take it. The 2,000 minutes also cover
+  `ci.yml` (7 Linux jobs a push): check the actual use once the repository is private again (architect, DEC-023 review).
+  The baseline's relative change (DEC-022: reported, not gated) isn't computed on runners: their records aren't
+  committed, so no run has a baseline; it needs history kept between runs on a stable environment.
 - **The run lock covers one shell environment** (its temp folder): Git Bash and WSL on one Docker engine don't see
   each other's lock, for relevance runs as for perf runs (the ST-034 harness review follow-up in the backlog). The
   scripts refuse rather than delete each other's documents, so a run from the other shell can't empty the read model
@@ -860,10 +900,10 @@ Remove a story's section once its items are done.
   used → `SearchRanker` (tiers, then 0.40 match + 0.20 geo + 0.15 freshness + 0.15 trust + 0.10 quality) →
   `SearchResults` (cards, the `query` block with rounded confidences, the location, the notices). Every setting is
   under `Search` in the API appsettings (provisional, A-09).
-- DEC-019: a card carries only what `search_documents` holds. No branch name, hours or live status yet (hydration
-  with ST-040 and ST-051), so `openNow` and `liveStatus` answer 400 `validation_failed`; `savedLocationId` answers
-  400 until saved places are on the server (ST-072). No Valkey page-one cache (DEC-025 item 3 asks when to build it);
-  the unused `Search:Cache` settings are gone.
+- DEC-019: a card carries only what `search_documents` holds. No branch name, hours or live status yet (hydration with
+  ST-040 and ST-051), so `openNow` and `liveStatus` answer 400 `validation_failed`; `savedLocationId` answers 400 until
+  saved places are on the server (ST-072). No Valkey page-one cache (later, DEC-025 item 3); the unused `Search:Cache`
+  settings are gone.
 - `Search:StateSigningKey` (at least 32 bytes) signs cursors and `searchStateId`s (HMAC-SHA256 over purpose and body,
   30 minutes). `appsettings.Development.json` has a local value; outside Development the API refuses to start without
   a key or with that one (`SearchSecretsGuard`, as for the OTP pepper). **Devops:** add the key to the staging and
@@ -970,14 +1010,14 @@ Remove a story's section once its items are done.
   `lang` or sign-in. Each page ranks the documents again, so a document whose freshness or rating changes between
   two pages can move across the cursor: shown twice or skipped. Card freshness is also judged at the first page's
   `rankedAt` while the SQL filters use the current time. Acceptable for now; the page-one cache should look at both.
-- **If the page-one cache (07 SQ-6) is built** (DEC-025 item 3; found while planning it, 2026-12-10): `nextCursor` holds
-  a hash of the request's exact coordinates and text, so a cached page needs a cursor signed for each caller, or page
-  two answers 400 `invalid_cursor`. Search from the centre of the caller's geohash-7 cell, on every page and with or
-  without the cache (at most about 106 m off). Otherwise the first caller's distances and order go to the next one (up
-  to 213 m off, past SQ-6's 150 m), and page two, ranked from the caller's own point, can repeat or skip results. Keep
-  the query text and the origin out of the entry (07 §5) and rebuild `query`, `location` and the notices for each
-  caller. Don't keep a page that fell back to 10 km for the full 60 s. Measure it with origins spread over the city: the
-  perf mix has 90 pairs of query and origin and would be about 97 % hits.
+- **When the page-one cache (07 SQ-6) is built** (later, DEC-025 item 3; found while planning it, 2026-12-10):
+  `nextCursor` holds a hash of the request's exact coordinates and text, so a cached page needs a cursor signed for each
+  caller, or page two answers 400 `invalid_cursor`. Search from the centre of the caller's geohash-7 cell, on every page
+  and with or without the cache (at most about 106 m off). Otherwise the first caller's distances and order go to the
+  next one (up to 213 m off, past SQ-6's 150 m), and page two, ranked from the caller's own point, can repeat or skip
+  results. Keep the query text and the origin out of the entry (07 §5) and rebuild `query`, `location` and the notices
+  for each caller. Don't keep a page that fell back to 10 km for the full 60 s. Measure it with origins spread over the
+  city: the perf mix has 90 pairs of query and origin and would be about 97 % hits.
 - `inStockOnly` keeps exactly the offers whose card says `availabilityConfirmed`: MANAGED, IN_STOCK or LOW_STOCK,
   and confirmed within the shortest stock window of their categories (the default window when the offer has no
   category). An UNMANAGED offer never passes (01 §4, 01 §3.8).

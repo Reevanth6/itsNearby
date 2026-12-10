@@ -191,6 +191,19 @@ describe("summarisePlans", () => {
     assert.equal(summary.statements[1].statementId, statementIdOf("SELECT name FROM categories"));
   });
 
+  it("names the plans logged without SQL text: our SQL functions, run while planning (07 SR-3)", () => {
+    // search.reach_box(constants) logs {"Query Text": "", "Plan": {"Node Type": "Result"}}.
+    const summary = summarisePlans({
+      entries: [{ durationMs: 0.04, plan: { "Query Text": "", Plan: { "Node Type": "Result" } } }],
+      unreadableCount: 0,
+    });
+
+    assert.deepEqual(
+      summary.statements.map(({ statementId, sql, calls }) => [statementId, sql, calls]),
+      [[statementIdOf(""), "(no SQL text: an SQL function's body, run while planning)", 1]],
+    );
+  });
+
   it("keeps only the start of a long statement's text", () => {
     const longSql = `SELECT ${"column_name, ".repeat(30)}1`;
     const summary = summarisePlans({

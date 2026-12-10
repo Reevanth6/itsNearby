@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 # Runs k6 scenarios against the local compose stack and records each run in perf/history (ST-003).
-# Usage: perf/run.sh <scenario>... [--profile smoke|baseline] [--note "text"] [--control <git ref>]
-#          [--accept-regression "DEC-nnn: reason"]
+# Usage: perf/run.sh <scenario>... [--profile smoke|baseline | --rates <req/s>,<req/s>...] [--note "text"]
+#          [--control <git ref>] [--accept-regression "DEC-nnn: reason"]
 #   scenarios: localities, categories, category-search, reverse-geocode, search, search-signed-in,
 #   suggestions, suggestions-signed-in (branch-profile arrives with ST-040); a name is lowercase words joined by
 #   hyphens and has a perf/k6/<name>.js
+#   --rates 10,20,30: find the rate a scenario gives out at (ST-034, DEC-024 "Under load"). Holds each rate for 45 s,
+#     lowest first, over the baseline's documents, records each as the profile steady-<rate>, and prints what each
+#     cost (p95, errors, fallbacks, CPU per request) with the highest rate held. Each is judged on the limits alone,
+#     and one that fails doesn't fail the run; one that couldn't be recorded does.
 #   --control <ref>: local runs drift about 30 % between days, so measure <ref>'s API (from a git worktree), then
 #     this checkout's, then <ref>'s again, on one stack and dataset, and judge this checkout against those two
 #     control runs instead of the history (DEC-022). The control runs are recorded but never gated. <ref> must be
@@ -12,10 +16,11 @@
 #   --accept-regression: the owner's approved decision accepting a slowdown of one scenario (perf/README.md); later
 #     runs of it compare from here.
 # After each phase's measured runs, a plan pass keeps the plans each scenario's statements ran with (07 SR-3) in its
-# record ("Plan pass" below).
+# record ("Plan pass" below; not with --rates, as the plans don't depend on the rate).
 # Env: PERF_ENVIRONMENT (default "local"; CI sets "ci-github") names the machine profile, since only
 #      runs on the same environment are compared. PERF_SEARCH_DOCUMENTS overrides the profile's number of synthetic
-#      search documents (40 000 for smoke, 5 lakh for baseline; DEC-022), e.g. 2000000 for the 05 §9 scale.
+#      search documents (40 000 for smoke, 5 lakh for baseline and --rates; DEC-022), e.g. 2000000 for the 05 §9
+#      scale.
 #      PERF_RUN_LOCK overrides the run lock directory (default $TMPDIR or /tmp, itsnearby-perf-run.lock; the perf
 #      tests point it elsewhere; its scope is one shell environment, see "One run at a time" below).
 set -euo pipefail
@@ -23,6 +28,7 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # compose, wait_for_ready_api and psql_in_stack, shared with perf/relevance/run.sh.
 source "$repo_root/perf/lib/stack.sh"
+source "$repo_root/perf/lib/cpu-time.sh"
 k6_image="grafana/k6:2.4.0"
 compose_network="itsnearby_default"
 api_base_url_in_network="http://api:8080"
@@ -37,14 +43,31 @@ if [[ ! "$search_documents_version" =~ ^[0-9]+$ ]]; then
   exit 2
 fi
 
-profile="smoke"
+# Whether $1 lists whole numbers from 1 up, joined by commas, each higher than the one before.
+is_rising_list() {
+  local number previous_number=0
+  if [[ ! "$1" =~ ^[1-9][0-9]*(,[1-9][0-9]*)*$ ]]; then return 1; fi
+  for number in ${1//,/ }; do
+    if [[ "$number" -le "$previous_number" ]]; then return 1; fi
+    previous_number="$number"
+  done
+}
+
+profile=""
+rates=""
 note=""
 control_ref=""
 accepted_regression=""
 scenarios=()
 while [[ $# -gt 0 ]]; do
+  # An empty value, such as an unset variable or a failed $(git merge-base ...), would measure something else.
+  if [[ "$1" =~ ^--(profile|rates|control|accept-regression)$ && -z "${2:-}" ]]; then
+    echo "$1 needs a value." >&2
+    exit 2
+  fi
   case "$1" in
     --profile) profile="$2"; shift 2 ;;
+    --rates) rates="$2"; shift 2 ;;
     --note) note="$2"; shift 2 ;;
     --control) control_ref="$2"; shift 2 ;;
     --accept-regression) accepted_regression="$2"; shift 2 ;;
@@ -52,8 +75,8 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 if [[ ${#scenarios[@]} -eq 0 ]]; then
-  echo "Usage: perf/run.sh <scenario>... [--profile smoke|baseline] [--note \"text\"] [--control <git ref>]" \
-    "[--accept-regression \"DEC-nnn: reason\"]" >&2
+  echo "Usage: perf/run.sh <scenario>... [--profile smoke|baseline | --rates <req/s>,<req/s>...]" \
+    "[--note \"text\"] [--control <git ref>] [--accept-regression \"DEC-nnn: reason\"]" >&2
   exit 2
 fi
 # record.mjs refuses any other name, but only after the measured runs.
@@ -73,10 +96,22 @@ if [[ -n "$accepted_regression" && ${#scenarios[@]} -ne 1 ]]; then
   exit 2
 fi
 
-case "$profile" in
-  baseline) default_document_count=500000 ;;
-  *) default_document_count=40000 ;;
-esac
+if [[ -n "$rates" ]]; then
+  # The steps have their own profiles, and no change to judge: compare two checkouts by running each the same day.
+  if [[ -n "$profile$control_ref$accepted_regression" ]]; then
+    echo "--rates doesn't go with --profile, --control or --accept-regression." >&2
+    exit 2
+  fi
+  # Lowest first: the work a rate past the limit leaves queued would slow a lower one after it.
+  if ! is_rising_list "$rates"; then
+    echo "--rates takes whole requests a second, lowest first, such as 10,20,30; not \"$rates\"." >&2
+    exit 2
+  fi
+fi
+profile="${profile:-smoke}"
+
+default_document_count=40000
+if [[ "$profile" == baseline || -n "$rates" ]]; then default_document_count=500000; fi
 document_count="${PERF_SEARCH_DOCUMENTS:-$default_document_count}"
 if [[ ! "$document_count" =~ ^[0-9]+$ ]]; then
   echo "PERF_SEARCH_DOCUMENTS must be a whole number, not \"$document_count\"." >&2
@@ -162,6 +197,12 @@ counts_skipped_work() {
 }
 reads_api_log() {
   counts_probe_fallbacks "$1" || counts_skipped_work "$1"
+}
+
+# The scenarios whose record keeps the CPU time per request: those without a k6 setup(), whose sign-ins and searches
+# the containers' CPU time would include.
+keeps_cpu_time() {
+  [[ "$1" != *-signed-in ]]
 }
 
 count_rows() {
@@ -290,23 +331,33 @@ append_api_log_counts() {
   } >>"$3"
 }
 
-# Measures scenario $2 of phase $1 into the phase directory $3: <scenario>.json (the k6 summary) and <scenario>.meta
-# (its end time, k6 exit code and API log counts), or lists it in unmeasured.
-measure_scenario() {
-  local phase="$1" scenario="$2" phase_directory="$3"
-  local warmup_exit_code=0 run_marker="" mark_exit_code=0 k6_exit_code=0
-  echo "== $phase: $scenario ($profile @ $perf_environment, dataset $dataset)"
-  # Warm-up: the same requests under the `warmup` profile (perf/k6/lib/profiles.js), unrecorded (no summary, no
-  # thresholds). With thresholds off, k6 fails only when it can't run at all (a bad flag, script or config, or a
-  # Docker error); measuring then would be the cold run the warm-up prevents.
+# Warms the API and database up for scenario $2 of the phase directory $1: the same requests under the `warmup`
+# profile (perf/k6/lib/profiles.js), unrecorded (no summary, no thresholds). With thresholds off, k6 fails only when it
+# can't run at all (a bad flag, script or config, or a Docker error); measuring then would be the cold run the warm-up
+# prevents, so it lists the scenario in unmeasured and fails. So does output it can't remove, which must never be
+# recorded as the measured run.
+warm_up_scenario() {
+  local phase_directory="$1" scenario="$2" warmup_exit_code=0
   run_k6 "$scenario" warmup --summary-mode=disabled --no-thresholds || warmup_exit_code=$?
+  if ! rm -f "$repo_root/perf/out/$scenario.json"; then
+    leave_unmeasured "$phase_directory" "$scenario" \
+      "Could not remove what the warm-up of $scenario wrote; not measuring it."
+    return 1
+  fi
   if [[ "$warmup_exit_code" -ne 0 ]]; then
     leave_unmeasured "$phase_directory" "$scenario" \
       "Warm-up of $scenario failed (exit $warmup_exit_code); not measuring it."
-    return
+    return 1
   fi
-  # Whatever the warm-up wrote must never be recorded as the measured run.
-  rm -f "$repo_root/perf/out/$scenario.json"
+}
+
+# Measures scenario $2 of phase $1 into the phase directory $3: <scenario>.json (the k6 summary) and <scenario>.meta
+# (its end time, k6 exit code, API log counts and CPU time), or lists it in unmeasured.
+measure_scenario() {
+  local phase="$1" scenario="$2" phase_directory="$3"
+  local run_marker="" mark_exit_code=0 cpu_usec_before="" k6_exit_code=0
+  echo "== $phase: $scenario ($profile @ $perf_environment, dataset $dataset)"
+  warm_up_scenario "$phase_directory" "$scenario" || return 0
   if reads_api_log "$scenario"; then
     run_marker="perf-run-mark $phase $scenario $(date +%s%N)-$RANDOM"
     mark_api_log "$run_marker" || mark_exit_code=$?
@@ -316,9 +367,14 @@ measure_scenario() {
       return
     fi
   fi
+  if keeps_cpu_time "$scenario"; then cpu_usec_before="$(stack_cpu_usec)" || cpu_usec_before=""; fi
   run_k6 "$scenario" "$profile" || k6_exit_code=$?
   printf 'date=%s\nk6_exit_code=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" "$k6_exit_code" \
     >"$phase_directory/$scenario.meta"
+  # No gate reads the CPU time, so a run is worth recording without it.
+  if keeps_cpu_time "$scenario" && ! append_cpu_time "$cpu_usec_before" "$phase_directory/$scenario.meta"; then
+    echo "Could not read the containers' CPU time; the $scenario record has none." >&2
+  fi
   if reads_api_log "$scenario" &&
     ! append_api_log_counts "$scenario" "$run_marker" "$phase_directory/$scenario.meta"; then
     leave_unmeasured "$phase_directory" "$scenario" "The API log can't be read or no longer holds the start of" \
@@ -375,8 +431,8 @@ end_plan_pass() {
   is_plan_pass_running=false
 }
 
-# Measures every scenario against the running stack into perf/out/<phase>/. The k6 scripts always come from this
-# checkout, so a control phase sends the same requests.
+# Measures every scenario against the running stack into perf/out/<phase>/, and keeps its plans unless the phase is a
+# step of --rates. The k6 scripts always come from this checkout, so a control phase sends the same requests.
 measure_phase() {
   local phase="$1" scenario
   local phase_directory="$repo_root/perf/out/$phase"
@@ -385,7 +441,7 @@ measure_phase() {
   for scenario in "${scenarios[@]}"; do
     measure_scenario "$phase" "$scenario" "$phase_directory"
   done
-  capture_phase_plans "$phase_directory"
+  if [[ -z "$rates" ]]; then capture_phase_plans "$phase_directory"; fi
 }
 
 # Prints the value of $2 in the meta file $1 (empty when absent).
@@ -398,6 +454,7 @@ meta_value() {
 record_scenario() {
   local phase_directory="$1" scenario="$2" phase_sha="$3"
   local meta="$phase_directory/$scenario.meta" plans_log="$phase_directory/$scenario.plans.log" record_arguments=()
+  local cpu_usec
   shift 3
   if grep -qx "$scenario" "$phase_directory/unmeasured" 2>/dev/null || [[ ! -f "$meta" ]]; then return 1; fi
   if [[ -f "$plans_log" ]]; then record_arguments+=(--plans-log "$plans_log"); fi
@@ -407,6 +464,8 @@ record_scenario() {
   if counts_skipped_work "$scenario"; then
     record_arguments+=(--skipped-work "$(meta_value "$meta" skipped_work)")
   fi
+  cpu_usec="$(meta_value "$meta" cpu_usec)"
+  if [[ -n "$cpu_usec" ]]; then record_arguments+=(--cpu-usec "$cpu_usec"); fi
   node "$repo_root/perf/record.mjs" --summary "$phase_directory/$scenario.json" --scenario "$scenario" \
     --profile "$profile" --environment "$perf_environment" --git-sha "$phase_sha" --dataset "$dataset" \
     --note "$note" --date "$(meta_value "$meta" date)" --history-dir "$repo_root/perf/history" \
@@ -414,10 +473,10 @@ record_scenario() {
     ${record_arguments[@]+"${record_arguments[@]}"} "$@"
 }
 
-# Records every measured scenario of a phase: record_phase <phase> <git sha> [control|change]. With a role the runs
-# join the --control session. A change or plain run that wasn't measured, crossed a k6 threshold (exit 99) or failed
-# the gate (NFR target, > 10 % regression, errors, probe fallbacks, skipped work) is listed in failed_scenarios; a
-# control run never is: it measures the parent.
+# Records every measured scenario of a phase: record_phase <phase> <git sha> [control|change|step]. With a role the
+# runs join the --control or --rates session. A run that wasn't measured, crossed a k6 threshold (exit 99) or failed the
+# gate (NFR target, > 10 % regression, errors, probe fallbacks, skipped work) is listed in failed_scenarios; a control
+# run never is: it measures the parent. With --rates nothing reads the list: report_steady_rates ends the run.
 record_phase() {
   local phase="$1" phase_sha="$2" role="${3:-}" scenario record_exit_code
   local phase_directory="$repo_root/perf/out/$phase" judging_arguments=()
@@ -438,6 +497,21 @@ record_phase() {
   done
 }
 
+# Prints each scenario's steps of the --rates session with the highest rate it held; fails when a step has no record.
+report_steady_rates() {
+  local scenario unrecorded_scenarios=()
+  for scenario in "${scenarios[@]}"; do
+    printf '\n%s at steady rates (%s @ %s, dataset %s, session %s)\n\n' \
+      "$scenario" "$git_sha" "$perf_environment" "$dataset" "$session"
+    node "$repo_root/perf/steady-rates.mjs" --scenario "$scenario" --session "$session" --rates "$rates" \
+      --history-dir "$repo_root/perf/history" || unrecorded_scenarios+=("$scenario")
+  done
+  if [[ ${#unrecorded_scenarios[@]} -gt 0 ]]; then
+    echo "Not every rate was recorded: ${unrecorded_scenarios[*]}" >&2
+    return 1
+  fi
+}
+
 if [[ -n "$control_ref" ]]; then
   start_stack_from "$control_worktree"
   measure_phase control-before
@@ -449,6 +523,16 @@ if [[ -n "$control_ref" ]]; then
   record_phase control-before "$control_sha" control
   record_phase control-after "$control_sha" control
   record_phase change "$git_sha" change
+elif [[ -n "$rates" ]]; then
+  session="steady-$git_sha-$(date -u +%Y%m%dT%H%M%SZ)"
+  for rate in ${rates//,/ }; do
+    profile="steady-$rate"
+    measure_phase "$profile"
+    record_phase "$profile" "$git_sha" step
+  done
+  # set -e ends the run here when a rate has no record.
+  report_steady_rates
+  exit 0
 else
   measure_phase run
   record_phase run "$git_sha"

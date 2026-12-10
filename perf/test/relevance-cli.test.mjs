@@ -291,7 +291,9 @@ describe("runRelevance", () => {
     assert.deepEqual(trends.slice(0, relevanceTrendsHeader.length), relevanceTrendsHeader);
     assert.equal(
       trends[relevanceTrendsHeader.length],
-      `| 2026-12-10 | abc1234 | ${record.corpusVersion} | 2 (1) | 100 % (none) | 1 | ok | first |`,
+      `| 2026-12-10 | abc1234 | ${record.corpusVersion} | 2 (1) | 100 % (none) | 1 ` +
+        `| ok: first run of corpus version ${record.corpusVersion}: nothing to compare with ` +
+        "| first |",
     );
     assert.deepEqual(logLines.slice(0, 2), [
       `relevance: measured 2 queries into ${resultsPath}`,
@@ -393,7 +395,7 @@ describe("runRelevance", () => {
 });
 
 describe("relevanceTrendsRow", () => {
-  it("shows the reference pass rate when there is one", () => {
+  it("shows the reference pass rate when there is one, the verdict's reasons and the note", () => {
     const row = relevanceTrendsRow(
       {
         date: "2026-12-11T02:00:00.000Z",
@@ -404,13 +406,15 @@ describe("relevanceTrendsRow", () => {
         passRatePercent: 88.5,
         ndcgAt10: 0.812,
         verdict: "warn",
+        reasons: ["pass rate 88.5 % is under the NFR-05 90 %"],
         reference: { passRatePercent: 89 },
       },
-      "",
+      "new aliases: tap|nalli",
     );
     assert.equal(
       row,
-      "| 2026-12-11 | def5678 | 0123456789ab | 200 (0) | 88.5 % (89 %) | 0.812 | warn |  |",
+      "| 2026-12-11 | def5678 | 0123456789ab | 200 (0) | 88.5 % (89 %) | 0.812 " +
+        "| warn: pass rate 88.5 % is under the NFR-05 90 % | new aliases: tap\\|nalli |",
     );
   });
 });

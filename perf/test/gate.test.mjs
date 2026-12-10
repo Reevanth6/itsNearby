@@ -328,6 +328,28 @@ describe("evaluateRun", () => {
     assert.deepEqual(evaluation.reasons, ["p95 400 ms is over the 300 ms target"]);
   });
 
+  it("judges a step of a --rates run on the limits, not on the change (ST-034)", () => {
+    // Near its limit a scenario's p95 swings too far to judge (DEC-024: 365 ms to 3.1 s).
+    const step = (p95, overrides = {}) =>
+      runRecord({
+        role: RunRole.step,
+        session: "s1",
+        latencyMs: { p50: 4, p95, p99: 150 },
+        ...overrides,
+      });
+    const history = historyWithP95([100]);
+
+    const slowerStep = evaluateRun(step(200), history, gate);
+
+    assert.equal(slowerStep.verdict, Verdict.ok);
+    assert.deepEqual(slowerStep.reasons, []);
+    assert.equal(slowerStep.changePercent, 100);
+    assert.equal(evaluateRun(step(50), history, gate).verdict, Verdict.ok);
+    assert.equal(evaluateRun(step(301), history, gate).verdict, Verdict.fail);
+    const shortOfItsRate = step(100, { droppedIterationRate: 0.5 });
+    assert.equal(evaluateRun(shortOfItsRate, history, gate).verdict, Verdict.fail);
+  });
+
   it("accepts a relative regression the owner's decision names, and says so", () => {
     const run = runRecord({
       acceptedRegression: "DEC-099: the new filter costs 12 %",
@@ -361,6 +383,25 @@ describe("evaluateRun", () => {
     );
     assert.equal(evaluation.verdict, Verdict.fail);
     assert.match(evaluation.reasons[0], /p95 301 ms is over the 300 ms target/);
+  });
+
+  it("fails when a query kind's p95 is over the target, as its k6 threshold fails the run (ST-034)", () => {
+    const byQueryKind = { en: { p95: 300 }, kn: { p95: 340.2 }, place: { p95: 410 } };
+    for (const role of [undefined, RunRole.step]) {
+      const evaluation = evaluateRun(runRecord({ role, byQueryKind }), [], gate);
+      assert.equal(evaluation.verdict, Verdict.fail);
+      assert.deepEqual(evaluation.reasons, [
+        "p95 is over the 300 ms target for some query kinds: kn 340.2 ms, place 410 ms",
+      ]);
+    }
+  });
+
+  it("leaves the query kinds out when the run's own p95 is over the target", () => {
+    const run = runRecord({
+      latencyMs: { p50: 100, p95: 301, p99: 400 },
+      byQueryKind: { place: { p95: 410 } },
+    });
+    assert.deepEqual(evaluateRun(run, [], gate).reasons, ["p95 301 ms is over the 300 ms target"]);
   });
 
   it("fails when p95 regresses more than 10 % against the rolling median", () => {
@@ -536,14 +577,13 @@ describe("formatPercent", () => {
 });
 
 describe("trendsRow", () => {
-  it("shows 'no baseline' and the reasons when there is no history and no note", () => {
-    const run = runRecord({ latencyMs: { p50: 100, p95: 301, p99: 400 } });
-    const row = trendsRow(run, evaluateRun(run, [], gate), "");
+  it("shows 'no baseline' without a history, and the verdict's reasons beside the note", () => {
+    const run = runRecord({ latencyMs: { p50: 100, p95: 301, p99: 400 }, errorRate: 0.02 });
+    const row = trendsRow(run, evaluateRun(run, [], gate), "new index");
     assert.equal(
       row,
-      "| 2026-12-10 | abc1234 | localities | smoke @ local | postgres " +
-        "| p95 301 (no baseline) | fail | " +
-        "p95 301 ms is over the 300 ms target |",
+      "| 2026-12-10 | abc1234 | localities | smoke @ local | postgres | p95 301 (no baseline) " +
+        "| fail: p95 301 ms is over the 300 ms target; error rate 2.00% is over 1% | new index |",
     );
   });
 
@@ -572,6 +612,18 @@ describe("trendsRow", () => {
       row,
       "| 2026-12-10 | abc1234 | localities | smoke @ local | postgres " +
         "| p95 103 (median 100, +3.0%) | ok | new index |",
+    );
+  });
+
+  it("escapes a | in the note or an accepted decision's reason, which would split the cell", () => {
+    const run = runRecord({
+      acceptedRegression: "DEC-099: rating | verified filters",
+      latencyMs: { p50: 4, p95: 112, p99: 150 },
+    });
+    const row = trendsRow(run, evaluateRun(run, historyWithP95([100]), gate), "index a|b");
+    assert.equal(
+      row.slice(row.indexOf("accepted: DEC-099")),
+      "accepted: DEC-099: rating \\| verified filters | index a\\|b |",
     );
   });
 });

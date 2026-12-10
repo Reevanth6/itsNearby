@@ -22,7 +22,8 @@ const trendsHeader = [
   "| Date | Git sha | Pass rate | Verdict | Note |",
   "|---|---|---|---|---|",
 ];
-const thisRunRow = "| 2026-12-10 | abc1234 | 91 % | ok | nightly run 123 |";
+const thisRunRow =
+  "| 2026-12-10 | abc1234 | 87 % | fail: pass rate dropped 2.4 points | nightly run 123 |";
 const otherRunRows = [
   "| 2026-12-09 | 0a1b2c3 | 90 % | ok | nightly run 1234 |",
   "| 2026-12-09 | 0a1b2c3 | 90 % | ok | nightly run 12 |",
@@ -50,7 +51,7 @@ function runSummary(argumentList) {
 }
 
 describe("perf/lib/trends-summary.sh", () => {
-  it("appends the header, the run's rows only and where reasons are, under the title", async () => {
+  it("appends the header and the run's rows only, with their reasons, under the title", async () => {
     await writeFile(
       trendsFile,
       [...trendsHeader, otherRunRows[0], thisRunRow, ...otherRunRows.slice(1), ""].join("\n"),
@@ -66,10 +67,18 @@ describe("perf/lib/trends-summary.sh", () => {
       ...trendsHeader.slice(4),
       thisRunRow,
       "",
-      "Reasons behind each verdict: the job's log and the uploaded records.",
-      "",
     ];
     assert.equal(await readFile(summaryFile, "utf8"), expectedLines.join("\n"));
+  });
+
+  it("finds the rows of a note with a |, which the table escapes", async () => {
+    const row = "| 2026-12-10 | abc1234 | 90 % | ok | tap\\|nalli |";
+    await writeFile(trendsFile, [...trendsHeader, row, ...otherRunRows, ""].join("\n"));
+
+    const result = runSummary(["Relevance corpus", toShellPath(trendsFile), "tap|nalli"]);
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal((await readFile(summaryFile, "utf8")).split("\n").at(-2), row);
   });
 
   it("says no run was recorded when the table holds none of its rows or is missing", async () => {

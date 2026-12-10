@@ -2,8 +2,8 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
-## DEC-025 Tuned search still misses NFR-01 on 5 lakh documents: what comes next   (2026-12-10)
-Status: PROPOSED (developer; the owner decides)
+## DEC-025 5-lakh search: one more tuning round, a limit on the API's connections, the page-one cache later   (2026-12-10)
+Status: APPROVED (by owner)
 Question: DEC-023 item 1 revisits the OpenSearch shadow if tuned search still misses NFR-01 on 5 lakh documents, and it
 does: p95 9.3 s at the baseline's 50 req/s. On a 4-core laptop that also runs the API and k6, p95 stays under 300 ms up
 to 20 req/s and search gives out at about 30, because Postgres runs out of CPU (DEC-024, "Under load"). (1) What comes
@@ -16,12 +16,19 @@ Already planned, whatever is chosen: ADR-14 (Proposed) adds read replicas at abo
 (stage 2), before OpenSearch (stage 4). 150 req/s is also 05 §8's peak test.
 
 Options for (1):
-- **A (recommended).** One more round on the Postgres search in ST-034, every step measured at DEC-024's rates:
-  - one read instead of two: for a keyword query or a category browse, the probe and the candidates read the same
-    matches up to 10 km, so read the candidates at once and count them. Estimated to save up to a quarter of the
-    database time; changes 07 SR-2;
-  - less planning, 17 of the 78 ms a search spends in the database. How much can go isn't known: a prepared statement
-    can get a slow generic plan (139-336 ms for ST-030's reindex batch).
+- **A (recommended).** One more round on the Postgres search in ST-034, every step measured at DEC-024's rates
+  (`bash perf/run.sh search --rates 10,20,30,40,50`). The first three steps would cut the mix's database time from 58 to
+  32 ms a search: an estimate, from timing each of its queries from all its origins on 5 lakh documents with nothing
+  else running. Whether that is enough for 50 req/s, only the measured steps can tell:
+  1. don't compare a title with the query's words when its category already scores as much: 58 to 52 ms, and 182 to 97
+     for "ಸೀರೆ ಅಂಗಡಿ", the query behind the fallbacks at 30 req/s (DEC-024). Every search returned the same results;
+  2. keep fewer statistics on the titles, each of which the planner compares with the query's words: 52 to 47 ms, with
+     the same plans;
+  3. one read instead of two: for a keyword query or a category browse, the probe and the candidates read the same
+     matches up to 10 km, so read the candidates at once and count them: 47 to 32 ms. Changes 07 SR-2;
+  4. less planning, which takes 17 of the 78 ms a search spends in the database at 10 req/s. How much can go beyond
+     steps 2 and 3 isn't known: a prepared statement can get a slow generic plan (139-336 ms for ST-030's reindex
+     batch).
 
   Then a baseline on production-like hardware with k6 on another machine (staging, ST-084), and a read replica before
   the shadow.
@@ -37,7 +44,8 @@ Options for (2):
   connections, the number of API servers, the worker and the readiness check (which uses the same pool). With it, a
   short timeout on search statements, and the probe's 200 ms and the history write's 100 ms starting once each has its
   connection. Both count the wait today: in DEC-024's steps a pool of 10 ended the errors, but almost every probe fell
-  back. Sizing the pool therefore measures the searches not kept in the history as well as the fallbacks.
+  back. Sizing the pool therefore measures the searches not kept in the history as well as the fallbacks: signed in at
+  40 req/s, 72 % weren't kept.
 - **B.** The defaults.
 
 Options for (3). The cache keeps a first page for 60 s, for the same query from the same geohash-7 cell (about 150 m) or
@@ -60,14 +68,23 @@ can keep the page.
   little.
 - **B.** Now, as DEC-019 says.
 
-Decision: open. Until then `perf/gate.json` stays as it is (DEC-023 item 2), so the weekly baseline keeps failing after
-the second ST-034 PR merges.
-Rationale / citations: NFR-01, NFR-13, 05 §8, 07 SR-2, SR-6, SR-7, SQ-6, ADR-02 (scale on measured load), ADR-05,
-ADR-10, ADR-14, DEC-019 (to be revisited with ST-034's runs), DEC-023, DEC-024, the architect skill's scaling table
-(tune, then a read replica, then the shadow).
-Affects: ST-034; 07 SR-2 and SR-7 wording (ST-086) for (1) A and (2) A; the connection settings of staging and
-production (ST-084); DEC-019 item 2 and ST-084 for (3) A.
-Revisit when: the owner decides; after that, when search is measured on production-like hardware.
+Decision:
+1. **(1) A, in ST-034,** which stays IN_PROGRESS: the four steps above, in that order, in a fourth ST-034 PR. Each is
+   measured at DEC-024's rates, with the mix's ordered results compared and the relevance corpus run before and after
+   it (no drop of more than 2 points; SRCH-04.1's invariants unchanged). The OpenSearch shadow waits for that round, a
+   baseline on production-like hardware (ST-084) and a read replica.
+2. **(2) A.** A limit on the API's pool and a short timeout on search statements, their sizes measured in the same
+   round. The time limits of the probe and the history write start once each has its connection.
+3. **(3) A.** The page-one cache leaves ST-034 (DEC-019 item 2). It comes at ADR-14's stage 2, or sooner if production
+   shows enough repeats, which ST-084 counts.
+
+`perf/gate.json` stays as it is (DEC-023 item 2), so the weekly baseline keeps failing until search passes it.
+Rationale / citations: owner decision, 2026-12-10. NFR-01, NFR-13, 05 §8, 07 SR-2, SR-6, SR-7, SQ-6, ADR-02 (scale on
+measured load), ADR-05, ADR-10, ADR-14, DEC-019 (to be revisited with ST-034's runs), DEC-023, DEC-024, the architect
+skill's scaling table (tune, then a read replica, then the shadow).
+Affects: ST-034 (a fourth PR); 07 SR-2 and SR-7 wording (ST-086); DEC-019 item 2; ST-084 (the production-like baseline,
+the pool's size on the managed plan, counting repeated first pages).
+Revisit when: the tuning round is measured, or search is measured on production-like hardware.
 
 ## DEC-024 Search SQL for 5 lakh documents: location cells, ring-by-ring probe, nearest-first place reads   (2026-12-09)
 Status: APPROVED (architect, under DEC-023 item 1: the owner chose this approach)
@@ -210,7 +227,8 @@ target rate, which the last steps missed); the gate allows 1 % fallbacks:
 
 - The limit is CPU in Postgres: about 30 req/s here, where a step passed or collapsed by chance. Disk reads are a few ms
   a search. At 10 req/s a search spends 17 ms planning and 61 ms executing in the database; at 30, with the cores
-  shared, 30 and 110 ms. The API adds about 20 ms of CPU.
+  shared, 30 and 110 ms. The container's idle work (its health check, the worker's polling) is another 6 ms a search
+  at 10 req/s and 2 at 30. The API adds about 20 ms of CPU.
 - Past the limit it collapses instead of levelling off: probes pass 200 ms and searches fall back, a search costs three
   times the CPU it does at 10 req/s, and in the baseline connections piled up to `max_connections`.
 - 1 GB of shared buffers (default 128 MB; the table and its indexes take 796 MB) helped at 10 req/s and didn't move the
@@ -218,7 +236,33 @@ target rate, which the last steps missed); the gate allows 1 % fallbacks:
 - An API pool of 10 connections ended the errors and kept 33-34 req/s going out. Almost every probe then fell back, as
   its 200 ms include the wait for a connection.
 
-DEC-023 item 1 revisits the OpenSearch shadow in this case: DEC-025 has the options.
+**Recorded steps (night of 2026-12-09, 9e33eca, the same SQL; `perf/run.sh search search-signed-in --rates
+10,20,30,40,50`): guests and signed-in users both hold 20 req/s and fail at 30.** The laptop was faster than in the
+steps above. At 30 req/s the p95 of all searches still passes; Kannada queries and the fallbacks fail the step:
+
+| Rate | Guests: p95 | Slowest kind, p95 | Fallbacks | Postgres CPU per search | Signed in: p95 | Slowest kind, p95 | Fallbacks |
+|---|---|---|---|---|---|---|---|
+| 10 req/s | 206 ms | Kannada, 253 ms | 0 % | 79 ms | 223 ms | only a place, 247 ms | 0 % |
+| 20 req/s | 231 ms | Kannada, 286 ms | 0.2 % | 88 ms | 242 ms | Kannada, 308 ms | 0 % |
+| 30 req/s | 309 ms | Kannada, 576 ms | 1.5 % | 105 ms | 309 ms | Kannada, 610 ms | 1.04 % |
+| 40 req/s (signed in, 35.6 sent) | 328 ms | Kannada, 591 ms | 1.2 % | 114 ms | 4.8 s | Kannada, 6.0 s | 53 % |
+| 50 req/s (35.4 and 37 sent) | 6.3 s | only a place, 8.6 s | 71 % | 199 ms | 4.9 s | only a place, 5.7 s | 53 % |
+
+**The fallbacks at 30 req/s come from one query** (timed by hand on 5 lakh documents the same night, not recorded):
+- "ಸೀರೆ ಅಂಗಡಿ" (saree shop) takes 206 ms with nothing else running; the mix's other two Kannada queries take 39 and 41
+  ms. No document in the ring has both words, so every match comes from its category, and for each of the 883 it scores
+  Postgres compares the title with the words three times, once to match and twice to score. The trigram index takes
+  another 24 ms to find nothing.
+- At 30 req/s, two steps each, the whole mix had 15 and 3 fallbacks in 1,350 searches, and the mix without that query,
+  one of its 24, none. The Kannada p95 was 413 and 333 ms with it and 86 ms without.
+- At 40 req/s it isn't the only cause. Of five steps each, search held three without it (p95 267-312 ms) and none with
+  it (p95 0.7-7.5 s); the other two without it collapsed as well (p95 1.7 and 2.1 s). So 40 req/s is close to the limit
+  either way. At 50, one step each, both collapsed.
+- A fallback adds load instead of shedding it: reading candidates at 10 km (07 SR-7) takes 60 ms on average over the mix
+  from one origin, and 33 ms at the radius the probe would have chosen. So once probes start to pass 200 ms, more of
+  them do.
+
+DEC-023 item 1 revisits the OpenSearch shadow in this case. DEC-025: one more tuning round comes first.
 Rationale / citations: NFR-01, 01 §3.5, 07 SR-2, SR-3, SR-7, SD-2, SD-3, SD-7, SQ-2, DEC-023, ADR-05 (the shadow
 stays the next step if tuned search misses NFR-01), ADR-14 (cells are per city's documents; nothing reads across
 regions; a read that ends at its radius stays in its city).
@@ -398,7 +442,8 @@ Decision:
    `openNow` and `liveStatus` filters answer `400 validation_failed` rather than being ignored.
 2. **(2) A.** ST-032 serves without a cache (07 SR-7 already requires search to work with Valkey down). ST-034 adds
    the Valkey page-one cache with the 5-lakh dataset and measures its effect on p95. 07 SR-1's interpretation cache
-   isn't needed, since interpretation runs in memory (ST-031), so `Search:Cache` leaves the API settings.
+   isn't needed, since interpretation runs in memory (ST-031), so `Search:Cache` leaves the API settings. (DEC-025,
+   2026-12-10: the page-one cache comes later, not in ST-034.)
 Rationale / citations: owner decision, 2026-12-08. DEC-018 §3, 07 SD-1, SR-1, SR-2, SR-6, SR-7, SQ-6, ADR-02 (scale
 on measured load).
 Affects: ST-032's scope; backlog notes on ST-034 (page-one cache), ST-040 and ST-051 (hydration, the `openNow` and

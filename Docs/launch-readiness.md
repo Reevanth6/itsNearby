@@ -4,7 +4,7 @@
 Source checklist: `ReqSec/05 §11` (V1) plus the legal items in `ReqSec/05 §4.1`. Keep both in sync.
 
 Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` (with evidence link) · `BLOCKED`
-Overall status: **NOT READY** (0 / 23 done). Last reviewed: 2026-12-01 (B4 added, DEC-007).
+Overall status: **NOT READY** (0 / 23 done). Last reviewed: 2026-12-01 (B4 added, DEC-007); A5 updated 2026-12-10 (ST-034).
 
 ## A. Product and quality
 
@@ -14,7 +14,7 @@ Overall status: **NOT READY** (0 / 23 done). Last reviewed: 2026-12-01 (B4 added
 | A2 | E2E: guest search → profile → sign-in → Call/Directions; claim → verification → catalog publish; on Android, iOS, web | Tester | NOT_STARTED | |
 | A3 | English + Kannada flows, mixed-language search, accessibility pass (WCAG 2.1 AA) | UX & Localization + Tester | NOT_STARTED | |
 | A4 | Import, image and notification failure recovery without catalog corruption | Tester | NOT_STARTED | |
-| A5 | NFR-01/02 load tests pass (search p95 ≤ 500 ms, API ≤ 300 ms) with perf history | Developer | NOT_STARTED | |
+| A5 | NFR-01/02 load tests pass (search p95 ≤ 500 ms, API ≤ 300 ms) with perf history | Developer | IN_PROGRESS | ST-034: load tests with history in `perf/history`, and a weekly run on 5 lakh documents. Suggestions pass at 50 req/s. **Search doesn't:** on a laptop it holds 20 req/s (DEC-024); one more tuning round is next (DEC-025). A run on production-like hardware comes with staging (ST-084) |
 | A6 | Search relevance ≥ 90 % on the bilingual corpus (NFR-05) | Search Relevance | NOT_STARTED | ST-034 (DEC-022) builds the harness and about 200 draft-judged queries; DONE needs ≥ 500 queries judged by two Kannada-fluent people, disagreements adjudicated (05 §9) |
 | A7 | Every seeded launch locality (≥ 60) has a mapped boundary (07 SQ-8) | Product owner + Admin | NOT_STARTED | |
 | A8 | Priority-neighbourhood coverage and freshness thresholds met (OD-02) | Product owner | NOT_STARTED | |

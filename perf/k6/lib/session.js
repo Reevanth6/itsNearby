@@ -4,9 +4,9 @@
 // +9199999xxxxx (as AuthTestHost.NewPhone), so a stack with a real SMS sender never texts a real number, and each
 // user gets their own. Later runs reuse phones from earlier ones (the perf database is kept), so
 // perf/compose.perf.yml raises the per-phone OTP limits as well as the per-IP ones (sends and verifications).
-// All of setup's requests count in the run's metrics: in suggestions-signed-in's baseline on 62d4963 they were 1,200
-// of 34,499, 500 of them from here. They barely moved its p95 (8.9 ms; 8.1-8.6 for each kind of suggestion), but its
-// p99 of 51.5 ms was that script's setup searches (about 10 for each kind; ST-034).
+// A record leaves out setup's requests and the time it took (ownRequestsTag, timedSetup): in suggestions-signed-in's
+// baseline on 62d4963 they were 1,200 of 34,499, and that script's searches made its p99 51.5 ms, where each kind of
+// suggestion had about 10 (ST-034).
 // Tokens are not refreshed: perf/compose.perf.yml makes an access token last 30 minutes, which covers setup (at most
 // signInSetupTimeout, 5 min) and the longest profile (baseline, 12 min). A token that expired mid-run would not fail
 // anything: search and suggestions answer it as a guest, so the run would quietly measure cheaper guest requests.
