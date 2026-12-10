@@ -30,7 +30,8 @@ describe("an offer", () => {
     expect(card).toHaveTextContent("₹1,899 · Confirmed yesterday");
     expect(card).toHaveTextContent("In stock · Confirmed yesterday");
     expect(card).toHaveTextContent("4.3 out of 5, itsNearby reviews: 27");
-    expect(screen.getAllByTitle("2026-12-09T08:00:00Z")).toHaveLength(2);
+    // 08:00 UTC, as a clock in Bengaluru shows it.
+    expect(screen.getAllByTitle(/^9 Dec 2026, 1:30.pm$/i)).toHaveLength(2);
   });
 
   it("shows a fresh price beside stale stock, each as it is (UX-DS-04)", () => {

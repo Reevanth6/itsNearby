@@ -20,11 +20,15 @@ export function searchAgain(query: string): void {
  * Next.js starts to follow the History API in an effect of its own, which on the first load runs
  * after the page's: a change made before that would go unnoticed, and the entry would lose
  * Next.js's own fields. A microtask comes after all of them.
+ *
+ * `from` is the query the effect read (`useSearchParams`). Next.js hands on a new URL in a
+ * transition, so an effect can still see the search before it: such a correction is dropped.
  */
-export function correctSearchUrl(query: string): void {
+export function correctSearchUrl(from: string, query: string): void {
   const page = window.location.pathname;
   queueMicrotask(() => {
-    if (window.location.pathname !== page) return;
+    const { pathname, search } = window.location;
+    if (pathname !== page || new URLSearchParams(search).toString() !== from) return;
     window.history.replaceState(searchedMark(), "", resultsUrl(query));
   });
 }

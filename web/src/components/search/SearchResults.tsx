@@ -47,12 +47,13 @@ type ResultsProps = { locale: Locale; category: SearchedCategory | null };
  * it, and every control changes the URL. List only, no map (ADR-13).
  */
 export function SearchResults({ locale, category }: ResultsProps) {
-  const { state, query } = useUrlSearch(category);
+  const { raw, state, query } = useUrlSearch(category);
   const visitor = useOrigin(locale);
   const session = useSession();
   const [searchCount, setSearchCount] = useState(0);
   const plan = planSearch({ locale, state, origin: visitor.origin, session });
-  useAdoptedOrigin(state, plan.kind === "adoptOrigin" ? plan.point : null);
+  const hasSearch = plan.kind !== "nothing";
+  useAdoptedOrigin(raw, state, plan.kind === "adoptOrigin" ? plan.point : null);
   const results = useSearchResults({ plan: plan.kind === "search" ? plan : null, searchCount });
   const view = plan.kind === "needsArea" ? NEEDS_AREA : results.view;
   const path = query === "" ? "/search" : `/search?${query}`;
@@ -80,19 +81,20 @@ export function SearchResults({ locale, category }: ResultsProps) {
           visitor={visitor}
           isAreaNeeded={view.status === "needsArea"}
           onChosen={(choice) => {
-            if (plan.kind !== "nothing") search(withArea(state, choice.point));
+            // With nothing typed, a place left in the URL would still be the next search's.
+            if (hasSearch || state.origin !== null) search(withArea(state, choice.point));
           }}
         />
       </SearchBox>
       <h1>{headingOf(locale, state, category)}</h1>
-      {visitor.origin !== null && isAnotherPlace(state, visitor.origin) && (
+      {hasSearch && visitor.origin !== null && isAnotherPlace(state, visitor.origin) && (
         <AnotherPlaceNotice
           locale={locale}
           origin={visitor.origin}
           onSearchFrom={(origin) => search(withOwnOrigin(state, origin))}
         />
       )}
-      {plan.kind !== "nothing" && (
+      {hasSearch && (
         <SearchControls
           locale={locale}
           state={state}
@@ -102,11 +104,12 @@ export function SearchResults({ locale, category }: ResultsProps) {
           onChange={search}
         />
       )}
-      {plan.kind === "nothing" ? (
+      {!hasSearch ? (
         <p>{t(locale, "results.nothing")}</p>
       ) : (
         <Results
           locale={locale}
+          searchId={`${searchCount}:${query}`}
           view={view}
           signInHref={signInHref(locale, `/${locale}${path}`)}
           onLoadMore={results.loadMore}
@@ -120,13 +123,17 @@ export function SearchResults({ locale, category }: ResultsProps) {
 
 type ResultsViewProps = {
   locale: Locale;
+  /** Another for each search asked for, so one search's wait isn't counted as the next one's. */
+  searchId: string;
   view: ResultsView;
   onRetry: () => void;
 } & Pick<React.ComponentProps<typeof ResultList>, "signInHref" | "onLoadMore" | "onWiden">;
 
-function Results({ locale, view, onRetry, onWiden, ...listProps }: ResultsViewProps) {
+function Results({ locale, searchId, view, onRetry, onWiden, ...listProps }: ResultsViewProps) {
   if (view.status === "needsArea") return <p role="status">{t(locale, "results.needsArea")}</p>;
-  if (view.status === "loading") return <LoadingResults locale={locale} onRetry={onRetry} />;
+  if (view.status === "loading") {
+    return <LoadingResults key={searchId} locale={locale} onRetry={onRetry} />;
+  }
   if (view.status !== "listed") {
     return <SearchProblemNotice locale={locale} problem={view} onRetry={onRetry} />;
   }
@@ -200,11 +207,14 @@ function AnotherPlaceNotice({ locale, origin, onSearchFrom }: AnotherPlaceProps)
   );
 }
 
+/** `raw` is the URL's query as it is; `query` is how this page writes the same search. */
+type UrlSearch = { raw: string; state: SearchState; query: string };
+
 /**
  * The URL's search. What can't be used (an unknown category among it) is left out of the search at
  * once, and taken out of the address bar, so that shows the search that ran.
  */
-function useUrlSearch(category: SearchedCategory | null): { state: SearchState; query: string } {
+function useUrlSearch(category: SearchedCategory | null): UrlSearch {
   const raw = useSearchParams().toString();
   const { state, invalid } = useMemo(() => {
     const read = readSearchState(new URLSearchParams(raw));
@@ -219,18 +229,18 @@ function useUrlSearch(category: SearchedCategory | null): { state: SearchState; 
     if (query === raw) return;
     // The names only: a value may be personal.
     if (invalid.length > 0) console.warn("Search parameters left out", invalid.join(", "));
-    correctSearchUrl(query);
+    correctSearchUrl(raw, query);
   }, [query, raw, invalid]);
 
-  return { state, query };
+  return { raw, state, query };
 }
 
 /** A search without an origin starts from the visitor's chosen one, which goes into its URL. */
-function useAdoptedOrigin(state: SearchState, point: SearchState["origin"]): void {
+function useAdoptedOrigin(raw: string, state: SearchState, point: SearchState["origin"]): void {
   const adopted = point === null ? null : writeSearchState({ ...state, origin: point });
   useEffect(() => {
-    if (adopted !== null) correctSearchUrl(adopted);
-  }, [adopted]);
+    if (adopted !== null) correctSearchUrl(raw, adopted);
+  }, [raw, adopted]);
 }
 
 /** The search from the visitor's own place; an approximate area never goes into the URL. */

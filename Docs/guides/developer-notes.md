@@ -508,6 +508,10 @@ A lower number means the API didn't apply the newest files; check that it found 
 - Keep Next.js's own fields when writing `history.state`: without them Back reloads the document.
 - Next.js follows the History API only once an effect of its own has run, which on the first load is after the page's
   effects. A URL change from an effect goes through `correctSearchUrl`, which waits for a microtask.
+- Next.js hands a pushed URL to `useSearchParams` in a transition, so for a render or two a component can see a new
+  value from another store (the chosen area, say) beside the old URL. An effect that then rewrites the URL would undo
+  the search just made: `correctSearchUrl` takes the query the effect read and does nothing when the address bar has
+  moved on. The unit tests' `useSearchParams` follows the URL at once and can't show this; `e2e/results.spec.ts` does.
 - `app/[locale]/search/page.tsx` is a server component and can't import `search-url.ts`, which reaches client hooks
   through `location.ts`. What both need goes in a module of its own, like `uuid.ts`.
 - `history.scrollRestoration` is handed on to the next history entry, so the page always leaves it as `auto`.

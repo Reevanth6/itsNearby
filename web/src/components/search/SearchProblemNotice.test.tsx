@@ -25,20 +25,26 @@ describe("what stopped the results", () => {
     expect(button()).toBeDisabled();
 
     act(() => vi.advanceTimersByTime(1_000));
+    expect(screen.getByRole("alert")).toHaveTextContent("Search was busy. You can try again now.");
     fireEvent.click(button());
 
     expect(onRetry).toHaveBeenCalledOnce();
   });
 
-  it("the address's limit counts down in minutes and seconds", () => {
+  it("the address's limit counts down, and is announced only at its start and end", () => {
     show({ status: "rateLimited", retryAt: NOW + 65_000 });
-    expect(screen.getByText("Too many searches. Try again in 1:05.")).toBeVisible();
+    expect(screen.getByText("Try again in 1:05.")).toBeVisible();
+    expect(screen.getByRole("alert")).toHaveTextContent(/^Too many searches.$/);
 
     act(() => vi.advanceTimersByTime(60_000));
-    expect(screen.getByText("Too many searches. Try again in 0:05.")).toBeVisible();
+    expect(screen.getByText("Try again in 0:05.")).toBeVisible();
+    expect(screen.getByRole("alert")).toHaveTextContent(/^Too many searches.$/);
 
     act(() => vi.advanceTimersByTime(5_000));
-    expect(screen.getByText("Too many searches. You can try again now.")).toBeVisible();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Too many searches. You can try again now.",
+    );
+    expect(screen.queryByText(/^Try again in/)).toBeNull();
     expect(button()).toBeEnabled();
     expect(vi.getTimerCount()).toBe(0);
   });

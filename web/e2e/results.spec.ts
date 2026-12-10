@@ -5,6 +5,12 @@ import { expect, test, type Page } from "@playwright/test";
 
 const API = "http://localhost:5080";
 const KORAMANGALA = { lat: 12.935, lon: 77.624 };
+const RICHMOND_TOWN = {
+  id: "locality-1",
+  name: "Richmond Town",
+  centroid: { lat: 12.9634, lon: 77.6046 },
+  area: null,
+};
 const FANS_URL = "/en/search?q=fan&lat=12.935&lon=77.624";
 
 const offer = (query: string, number: number) => ({
@@ -22,16 +28,25 @@ const offer = (query: string, number: number) => ({
   managementStatus: "MANAGED",
 });
 
-type Script = { total?: number; refuse?: (url: URL) => number | null; area?: unknown };
+type Script = {
+  total?: number;
+  refuse?: (url: URL) => number | null;
+  area?: unknown;
+  localities?: unknown[];
+};
 
 /** Answers searches with numbered offers, page by page, and records what was asked. */
-async function scriptApi(page: Page, { total = 60, refuse, area = null }: Script = {}) {
+async function scriptApi(page: Page, script: Script = {}) {
+  const { total = 60, refuse, area = null, localities = [] } = script;
   const asked: URL[] = [];
   await page.route(`${API}/**`, async (route) => {
     const url = new URL(route.request().url());
     const headers = { "Access-Control-Allow-Origin": "http://localhost:3100" };
     if (url.pathname === "/v1/geocode/approximate-area") {
       return route.fulfill({ json: { locality: area, attribution: null }, headers });
+    }
+    if (url.pathname === "/v1/localities") {
+      return route.fulfill({ json: { items: localities }, headers });
     }
     if (url.pathname !== "/v1/search") return route.abort();
     asked.push(url);
@@ -158,6 +173,22 @@ test("a filter is another search: Back returns to the list before it, at its pla
   expect(asked).toHaveLength(askedBefore);
 });
 
+test("Back to a list that was never scrolled shows its top", async ({ page }) => {
+  await scriptApi(page);
+  await chooseKoramangala(page);
+  await page.goto(FANS_URL);
+  await expect(card(page, "fan 1")).toBeVisible();
+  await page.getByRole("button", { name: "10 km" }).click();
+  await expect(page).toHaveURL(`${FANS_URL}&r=10`);
+  await scrollToCard25(page);
+
+  await page.goBack();
+
+  await expect(page.getByRole("button", { name: "Auto" })).toHaveAttribute("aria-pressed", "true");
+  await expect(card(page, "fan 1")).toBeAttached();
+  expect(await scrollY(page)).toBe(0);
+});
+
 test("the same words searched again after going back home ask again, at the top", async ({
   page,
 }) => {
@@ -211,10 +242,27 @@ test("with no area known, it asks for one before a category's results (DEC-016)"
   expect(asked).toHaveLength(0);
 });
 
+test("an area chosen in place of an approximate one starts at the automatic radius", async ({
+  page,
+}) => {
+  const localities = [{ id: "locality-2", name: "Koramangala", centroid: KORAMANGALA, area: null }];
+  const asked = await scriptApi(page, { area: RICHMOND_TOWN, localities });
+  await page.goto("/en/search?q=fan&r=10");
+  await expect(card(page, "fan 1")).toBeVisible();
+
+  await page.getByRole("button", { name: /search location$/ }).click();
+  await page.getByRole("searchbox").fill("kora");
+  await page.getByRole("button", { name: "Koramangala", exact: true }).click();
+
+  await expect.poll(() => asked.at(-1)!.searchParams.get("lat")).toBe("12.935");
+  await expect(card(page, "fan 1")).toBeVisible();
+  await expect(page).toHaveURL(FANS_URL);
+  expect(asked).toHaveLength(2);
+  expect(asked[1].searchParams.has("radiusKm")).toBe(false);
+});
+
 test("an approximate area is searched from, and left nowhere (LOC-01.7)", async ({ page }) => {
-  const centroid = { lat: 12.9634, lon: 77.6046 };
-  const area = { id: "locality-1", name: "Richmond Town", centroid, area: null };
-  const asked = await scriptApi(page, { area });
+  const asked = await scriptApi(page, { area: RICHMOND_TOWN });
 
   await page.goto("/en/search?q=fan");
 

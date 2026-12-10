@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  confirmedAtText,
   confirmedText,
   distanceText,
   priceRangeText,
@@ -14,6 +15,22 @@ import { EMPTY_SEARCH } from "./search-url";
 
 const NOW = Date.parse("2026-12-10T12:00:00Z");
 const fresh = { confirmedAt: null, freshness: "FRESH" } as const;
+
+describe("when a price or stock was confirmed, exactly (UX-DS-02)", () => {
+  it.each([
+    ["en", "9 Dec 2026"],
+    ["kn", "ಡಿಸೆಂ 9, 2026"],
+  ] as const)("is India's date and time, in the page's language: %s", (locale, date) => {
+    const text = confirmedAtText(locale, "2026-12-08T20:00:00Z");
+
+    expect(text).toContain(date);
+    expect(text).toContain("1:30");
+  });
+
+  it.each([null, "soon"])("is left out when it can't be told: %s", (confirmedAt) =>
+    expect(confirmedAtText("en", confirmedAt)).toBeUndefined(),
+  );
+});
 
 describe("distances (UX-DS-16)", () => {
   it.each([

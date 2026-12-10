@@ -34,7 +34,8 @@ vi.mock("@/components/location/use-origin", () => ({
 }));
 vi.mock("@/lib/location-api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/location-api")>()),
-  searchLocalities: () => Promise.resolve([koramangala]),
+  searchLocalities: (text: string) =>
+    Promise.resolve(text === "indira" ? [indiranagar] : [koramangala]),
 }));
 
 // As Next.js does: `useSearchParams` follows the History API.
@@ -59,6 +60,12 @@ for (const method of ["pushState", "replaceState"] as const) {
   };
 }
 
+const indiranagar = {
+  id: "0193a000-0000-7000-8000-000000000002",
+  name: "Indiranagar",
+  centroid: { lat: 12.972, lon: 77.641 },
+  area: null,
+};
 const CATEGORY_ID = "0193b000-0000-7000-8000-000000000011";
 const FROM_KORAMANGALA = "q=fan&lat=12.935&lon=77.624";
 const chosen = (point: { lat: number; lon: number }): Origin => ({
@@ -209,6 +216,30 @@ describe("when an area is needed (DEC-016)", () => {
   });
 });
 
+describe("a place left in the URL with nothing typed (LOC-01.9)", () => {
+  it("gives way to the area chosen then, which the next search starts from", async () => {
+    await open("lat=12.935&lon=77.624");
+
+    await click("Koramangala, search location");
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "indira" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Indiranagar" }));
+    expect(query()).toBe("lat=12.972&lon=77.641");
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "light" } });
+    await click("Search");
+
+    expect(query()).toBe("q=light&lat=12.972&lon=77.641");
+  });
+
+  it("isn't called another place: there are no results", async () => {
+    visitor.origin = inIndiranagar;
+
+    await open("lat=12.935&lon=77.624");
+
+    expect(screen.queryByText("These results are for another place.")).toBeNull();
+  });
+});
+
 describe("the URL is the search", () => {
   it("what can't be used is taken out of it, named without its value", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -303,74 +334,5 @@ describe("the category of the URL (UX-I18N-03)", () => {
 
     expect(query()).toBe("q=tap&lat=12.935&lon=77.624");
     expect(api.asked.at(-1)!.request.state.categoryId).toBeNull();
-  });
-});
-
-describe("what the visitor sees", () => {
-  it.each([
-    [answered(pageOfFans(1, 1)), "1 result"],
-    [answered(pageOfFans(1, 3)), "3 results"],
-    [answered(pageOfFans(1, 20, "cursor-2")), "More than 20 results"],
-  ])("the number of results", async (outcome, text) => {
-    await open(FROM_KORAMANGALA);
-
-    await answer(0, outcome);
-
-    expect(screen.getByText(text)).toBeVisible();
-  });
-
-  it("no matches: how far it looked, and what can help", async () => {
-    await open(FROM_KORAMANGALA);
-
-    await answer(0, answered({ ...pageOfFans(1, 1), cards: [], radiusKm: 20 }));
-
-    expect(screen.getByText("No matches within 20 km")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Widen search to 50 km" })).toBeVisible();
-    expect(screen.getByRole("link", { name: "Browse categories" })).toBeVisible();
-  });
-
-  it("a busy search, never 'no matches' (DEC-025 item 2)", async () => {
-    await open(FROM_KORAMANGALA);
-
-    await answer(0, { status: "busy", retryAfterSeconds: 5 } as never);
-
-    expect(screen.getByRole("alert")).toHaveTextContent("Search is busy");
-    expect(screen.queryByText(/No matches/)).toBeNull();
-  });
-
-  it("after 8 s, that it is slow, and a way to ask again each time (UX-ST-01)", async () => {
-    vi.useFakeTimers();
-    await open(FROM_KORAMANGALA);
-    act(() => vi.advanceTimersByTime(7_999));
-    expect(screen.queryByText(/slow connection/)).toBeNull();
-    act(() => vi.advanceTimersByTime(1));
-
-    await click("Try again");
-
-    expect(api.asked).toHaveLength(2);
-    expect(screen.queryByText(/slow connection/)).toBeNull();
-    act(() => vi.advanceTimersByTime(8_000));
-    expect(screen.getByText(/slow connection/)).toBeVisible();
-  });
-
-  it("a guest's sign-in comes back to this search (SRCH-X4)", async () => {
-    await open(FROM_KORAMANGALA);
-    await answer(0, answered(pageOfFans(1, 20, "cursor-2")));
-    await click("Show more results");
-    await answer(1, { status: "signInRequired" } as never);
-
-    expect(screen.getByRole("link", { name: "Sign in to see more results" })).toHaveAttribute(
-      "href",
-      `/en/signin?returnTo=${encodeURIComponent(`/en/search?${FROM_KORAMANGALA}`)}`,
-    );
-  });
-
-  it("the skeleton until the session is known: a user's search carries their token", async () => {
-    auth.session = { status: "unknown", user: null };
-
-    await open(FROM_KORAMANGALA);
-
-    expect(screen.getByText("Searching…")).toBeInTheDocument();
-    expect(api.asked).toHaveLength(0);
   });
 });

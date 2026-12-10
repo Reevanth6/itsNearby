@@ -76,7 +76,8 @@ export class SearchRun {
     if (!isReturn) dropSearch(this.plan);
     const kept = storedSearch(this.plan.key, Date.now());
     if (kept === null) return void this.loadFirst();
-    const scrollY = searchProgress(this.plan.progressKey)?.scrollY ?? null;
+    // A list that was never scrolled has no place kept: it was at the top.
+    const scrollY = searchProgress(this.plan.progressKey)?.scrollY ?? 0;
     // SCR-MC-05: after sign-in the list goes on from where the guest's ended. One update for both:
     // of two in a row the page renders only the second, and the place would be lost.
     if (kept.isContinuing && kept.nextCursor !== null) {

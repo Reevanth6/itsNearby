@@ -9,13 +9,17 @@ type NoticeProps = { locale: Locale; problem: SearchProblem; onRetry: () => void
 /**
  * Why results didn't load, and Try again: enabled once a refused search's wait is over (DEC-025
  * item 2, UX-ST-07). The page never tries again by itself, and never says "no results" for it.
+ * Screen readers are told of the problem and of the end of the wait, not of every second.
  */
 export function SearchProblemNotice({ locale, problem, onRetry }: NoticeProps) {
   const secondsLeft = useSecondsUntil(problem.status === "failed" ? 0 : problem.retryAt);
 
   return (
-    <div role="alert" className="notice">
-      <p>{messageOf(locale, problem, secondsLeft)}</p>
+    <div className="notice">
+      <p role="alert">{messageOf(locale, problem, secondsLeft > 0)}</p>
+      {problem.status === "rateLimited" && secondsLeft > 0 && (
+        <p>{format(t(locale, "results.tryAgainIn"), { time: minutesAndSeconds(secondsLeft) })}</p>
+      )}
       <button type="button" disabled={secondsLeft > 0} onClick={onRetry}>
         {t(locale, "results.retry")}
       </button>
@@ -29,12 +33,19 @@ export function SearchProblemNotice({ locale, problem, onRetry }: NoticeProps) {
   );
 }
 
-function messageOf(locale: Locale, problem: SearchProblem, secondsLeft: number): string {
-  if (problem.status === "failed") return t(locale, "results.failed");
-  if (problem.status === "busy") return t(locale, "results.busy");
-  if (secondsLeft === 0) return t(locale, "results.rateLimitOver");
-  const time = `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}`;
-  return format(t(locale, "results.rateLimited"), { time });
+function messageOf(locale: Locale, problem: SearchProblem, isWaiting: boolean): string {
+  switch (problem.status) {
+    case "failed":
+      return t(locale, "results.failed");
+    case "busy":
+      return t(locale, isWaiting ? "results.busy" : "results.busyOver");
+    case "rateLimited":
+      return t(locale, isWaiting ? "results.rateLimited" : "results.rateLimitOver");
+  }
+}
+
+function minutesAndSeconds(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
 /** Whole seconds until `deadline` (ms), read from the clock every second; 0 once it has passed. */

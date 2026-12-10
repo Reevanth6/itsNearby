@@ -1,5 +1,5 @@
 import { format, t, type CopyKey, type Locale } from "@/lib/i18n";
-import { confirmedText, placeText, priceText, stockText } from "@/lib/result-text";
+import { confirmedAtText, confirmedText, placeText, priceText, stockText } from "@/lib/result-text";
 import type { ResultCard as Card, CardPrice } from "@/lib/search-answer";
 
 type ResultCardProps = { ref?: React.Ref<HTMLLIElement>; locale: Locale; card: Card; now: number };
@@ -66,7 +66,7 @@ function Confirmation({ confirmed, locale, now }: ConfirmationProps) {
   const text = confirmedText(locale, confirmed, now);
   if (text === null) return null;
   return (
-    <span className="muted" title={confirmed.confirmedAt ?? undefined}>
+    <span className="muted" title={confirmedAtText(locale, confirmed.confirmedAt)}>
       {" "}
       · {text}
     </span>

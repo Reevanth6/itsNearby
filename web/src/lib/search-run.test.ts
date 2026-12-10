@@ -124,12 +124,12 @@ describe("a search the visitor returns to (SRCH-06, AC-SRCH-06)", () => {
     expect(api.asked).toHaveLength(0);
   });
 
-  it("doesn't scroll when it doesn't know where the visitor was", () => {
+  it("shows a list that was never scrolled from its top, wherever the window is now", () => {
     keepSearch(fans.key, pageOfFans(1, 20), now);
 
     start();
 
-    expect(latest()?.scrollY).toBeNull();
+    expect(latest()).toMatchObject({ view: { status: "listed" }, scrollY: 0 });
   });
 
   it("after a reload, loads its 60 cards with two requests of 50, then scrolls back", async () => {

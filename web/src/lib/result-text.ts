@@ -61,6 +61,17 @@ export function confirmedText(
     : format(t(locale, "card.confirmed"), { time: relativeTime(locale, at, now) });
 }
 
+/** UX-DS-02: the confirmation's date and time in India; undefined when it can't be told. */
+export function confirmedAtText(locale: Locale, confirmedAt: string | null): string | undefined {
+  const at = confirmedAt === null ? Number.NaN : Date.parse(confirmedAt);
+  if (Number.isNaN(at)) return undefined;
+  return new Intl.DateTimeFormat(INTL_LOCALES[locale], {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Kolkata",
+  }).format(at);
+}
+
 /** "2 days ago", in whole days from one day on, else in whole hours; a future time is "now". */
 export function relativeTime(locale: Locale, at: number, now: number): string {
   const formatter = new Intl.RelativeTimeFormat(INTL_LOCALES[locale], { numeric: "auto" });

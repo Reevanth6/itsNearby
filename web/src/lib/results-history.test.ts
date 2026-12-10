@@ -40,7 +40,7 @@ describe("the results page's URL", () => {
 
 describe("a URL corrected from an effect", () => {
   it("changes after the page's effects, once Next.js follows the History API", async () => {
-    correctSearchUrl("q=fan&r=10");
+    correctSearchUrl("q=fan", "q=fan&r=10");
     expect(url()).toBe("/en/search?q=fan");
 
     await Promise.resolve();
@@ -49,21 +49,39 @@ describe("a URL corrected from an effect", () => {
   });
 
   it("keeps the mark of a search that has run, and adds none to one that hasn't", async () => {
-    correctSearchUrl("q=fan&r=5");
+    correctSearchUrl("q=fan", "q=fan&r=5");
     await Promise.resolve();
     expect(arriveAtSearch()).toBe("new");
 
-    correctSearchUrl("q=fan&r=10");
+    correctSearchUrl("q=fan&r=5", "q=fan&r=10");
     await Promise.resolve();
     expect(arriveAtSearch()).toBe("return");
   });
 
   it("is left alone when the visitor has gone to another page meanwhile", async () => {
-    correctSearchUrl("q=fan&r=10");
-    newHistoryEntry("/en/categories");
+    correctSearchUrl("q=fan", "q=fan&r=10");
+    newHistoryEntry("/en/categories?q=fan");
 
     await Promise.resolve();
 
-    expect(url()).toBe("/en/categories");
+    expect(url()).toBe("/en/categories?q=fan");
+  });
+
+  it("never overwrites a newer search with the one its effect still saw", async () => {
+    pushSearch("q=fan&lat=12.935&lon=77.624");
+
+    correctSearchUrl("q=fan&r=10", "q=fan&lat=12.935&lon=77.624&r=10");
+    await Promise.resolve();
+
+    expect(url()).toBe("/en/search?q=fan&lat=12.935&lon=77.624");
+  });
+
+  it("knows its own search however the address bar spells it", async () => {
+    newHistoryEntry("/en/search?q=ceiling%20fan");
+
+    correctSearchUrl("q=ceiling+fan", "q=ceiling+fan&r=10");
+    await Promise.resolve();
+
+    expect(url()).toBe("/en/search?q=ceiling+fan&r=10");
   });
 });
