@@ -26,12 +26,22 @@ public sealed class NpgsqlConnectionFactory(NpgsqlDataSource dataSource) : IDbCo
 /// </summary>
 public sealed class SqlMigrator(NpgsqlDataSource dataSource, ILogger<SqlMigrator> logger)
 {
+    private static readonly TimeSpan ShortestLockWait = TimeSpan.FromMilliseconds(1);
+    private readonly TimeSpan lockWait = TimeSpan.FromSeconds(30);
+
     /// <summary>
     /// How long a file's statement waits for a lock before the file fails, to be applied by the next run. While it
     /// waits, every later query of that table waits behind it (CS-44). A file may set its own with
     /// <c>SET LOCAL lock_timeout</c>.
     /// </summary>
-    public TimeSpan LockWait { get; init; } = TimeSpan.FromSeconds(30);
+    /// <exception cref="ArgumentOutOfRangeException">Under 1 ms: Postgres would read it as no limit.</exception>
+    public TimeSpan LockWait
+    {
+        get => lockWait;
+        init => lockWait = value >= ShortestLockWait
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(value), value, "A lock wait under 1 ms would be no limit.");
+    }
 
     public async Task MigrateAsync(string migrationsDirectory, CancellationToken ct = default)
     {
@@ -81,8 +91,9 @@ public sealed class SqlMigrator(NpgsqlDataSource dataSource, ILogger<SqlMigrator
             "SELECT set_config('lock_timeout', @lockWaitMs, true)", new { lockWaitMs }, transaction,
             cancellationToken: ct));
         // No time limit (0), whatever the data source's: a file may rewrite a large table or build its indexes.
-        await connection.ExecuteAsync(new CommandDefinition(
-            await File.ReadAllTextAsync(file, ct), transaction: transaction, commandTimeout: 0, cancellationToken: ct));
+        // NoCache: Dapper would keep each file's text, hundreds of kB, for the life of the process (CS-42).
+        await connection.ExecuteAsync(new CommandDefinition(await File.ReadAllTextAsync(file, ct),
+            transaction: transaction, commandTimeout: 0, flags: CommandFlags.NoCache, cancellationToken: ct));
         await connection.ExecuteAsync(new CommandDefinition(
             "INSERT INTO platform.schema_migrations(name) VALUES (@name)", new { name }, transaction,
             cancellationToken: ct));

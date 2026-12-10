@@ -138,13 +138,28 @@ public sealed class MigrationTests(PostgresFixture database)
                 refused = await Assert.ThrowsAsync<PostgresException>(
                     () => migrator.MigrateAsync(directory.FullName).WaitAsync(TimeSpan.FromSeconds(20)));
             }
-            var appliedWhileHeld = await AppliedAsync(reader);
+            var appliedAfterRefusal = await AppliedAsync(reader);
             await migrator.MigrateAsync(directory.FullName);
 
             Assert.Equal(PostgresErrorCodes.LockNotAvailable, refused.SqlState);
-            Assert.Equal(["0001_table.sql"], appliedWhileHeld);
+            Assert.Equal(["0001_table.sql"], appliedAfterRefusal);
             Assert.Equal(["0001_table.sql", "0002_column.sql"], await AppliedAsync(reader));
         });
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(TimeSpan.TicksPerMillisecond - 1)]
+    public void A_lock_wait_under_a_millisecond_is_refused(long ticks)
+    {
+        // Postgres counts the wait in whole milliseconds and reads 0 as no limit.
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new SqlMigrator(database.DataSource, NullLogger<SqlMigrator>.Instance)
+            {
+                LockWait = TimeSpan.FromTicks(ticks)
+            });
+
+        Assert.StartsWith("A lock wait under 1 ms would be no limit.", exception.Message);
     }
 
     private static Task MigrateAsync(NpgsqlDataSource dataSource) =>

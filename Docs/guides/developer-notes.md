@@ -153,12 +153,13 @@ A lower number means the API didn't apply the newest files; check that it found 
   ones with it and drops `gx_sd_coverage`; 0026 adds `search.reach_box`, a point index per kind and three partial
   filter indexes. On 5 lakh documents 0025 takes 128 s (83 s rewriting the table, 42 s building indexes), all under an
   exclusive lock that stops search and the indexer; 0026 takes 11 s (`CREATE INDEX` blocks writes, not reads).
-- That is acceptable only before launch. After launch (ST-084 on), replacing an index takes two releases: create the
-  new one `CONCURRENTLY` in one, drop the old one in the next, so the previous release's SQL keeps its indexes during
-  a rolling deploy (ARC-08.4). `CREATE INDEX CONCURRENTLY` can't run inside a transaction and `SqlMigrator` runs
-  each file in one, so the migrator first needs a kind of file it runs outside a transaction (devops, before
-  ST-084). A column like `location_cells` then goes in as a plain column backfilled in batches, not a stored
-  generated column that rewrites the table in one statement.
+- That is acceptable only before launch. After launch (ST-084 on), replacing an index takes two releases: create the new
+  one `CONCURRENTLY` in one, drop the old one in the next, so the previous release's SQL keeps its indexes during a
+  rolling deploy (ARC-08.4). `CREATE INDEX CONCURRENTLY` can't run inside a transaction and `SqlMigrator` runs each file
+  in one, so the migrator first needs a kind of file it runs outside a transaction (devops, before ST-084). Such a file
+  needs its lock wait set for the session and reset afterwards: the migrator's `set_config(…, true)` does nothing
+  outside a transaction. A column like `location_cells` then goes in as a plain column backfilled in batches, not a
+  stored generated column that rewrites the table in one statement.
 - `search.reach_box` calls `_ST_Expand`, a private PostGIS function (there is no public one for geography; PostGIS's
   own `ST_DWithin` uses it). Before any PostGIS upgrade, check that it still exists and run
   `SearchLocationCellTests.Every_point_within_a_radius_is_in_its_reach_box` on the new version: the function's body
@@ -1049,16 +1050,18 @@ Remove a story's section once its items are done.
   `Database:CommandTimeoutSeconds` (5 s), then it is stopped and the request answers 500. Npgsql counts that time for
   each read from the server, so a statement that keeps sending rows may take longer. A migration file has no time limit,
   but waits at most 30 s for a lock (`SqlMigrator.LockWait`; its own `SET LOCAL lock_timeout` changes that), then fails,
-  and the next run applies it. As many slow ones as the pool has connections stop the process for that long, so a query
-  that can get heavy needs a shorter limit (`TimeLimit`), as search, suggestions' recents and the taxonomy reload have
-  (security review ST-034, S-3). The worker keeps Npgsql's default (100): `JobRunner` holds a connection for as long as
-  a handler runs, and the handler opens others, so a limit could leave every job waiting for one. With today's queues it
-  uses at most 12 (5 job slots with two each, the dispatcher and the scheduler). **Devops (ST-084):** the managed plan's
-  connections must be at least API servers × `MaxPoolSize` (with one server more during a rolling deploy) + 12 for each
-  worker + some for cancel requests and people's own sessions. The readiness check waits in the same queue, up to about
-  5 s at worst, and takes about 7 s over a connection that has stopped answering (then it answers 503). So the load
-  balancer's probe must allow more than that, and one failed probe mustn't take a server out: a busy server that leaves
-  the rotation overloads the others.
+  and the next run applies it: locally the API stops and compose starts it again, and in production the deploy's
+  migration step has to run again (ST-084). While a file waits, the table's queries wait behind it until they pass their
+  own limit. As many slow ones as the pool has connections stop the process for that long, so a query that can get heavy
+  needs a shorter limit (`TimeLimit`), as search, suggestions' recents and the taxonomy reload have (security review
+  ST-034, S-3). The worker keeps Npgsql's default (100): `JobRunner` holds a connection for as long as a handler runs,
+  and the handler opens others, so a limit could leave every job waiting for one. With today's queues it uses at most 12
+  (5 job slots with two each, the dispatcher and the scheduler). **Devops (ST-084):** the managed plan's connections
+  must be at least API servers × `MaxPoolSize` (with one server more during a rolling deploy) + 12 for each worker +
+  some for cancel requests and people's own sessions. The readiness check waits in the same queue, up to about 5 s at
+  worst, and takes about 7 s over a connection that has stopped answering (then it answers 503). So the load balancer's
+  probe must allow more than that, and one failed probe mustn't take a server out: a busy server that leaves the
+  rotation overloads the others.
 - **Location cells (migration 0025, DEC-024).** `search_documents.location_cells` is a generated column: writers never
   set it, and an update that moves a point or coverage regenerates it. Cells are geohash5 (about 4.8 km square): 'p' +
   the storefront's cell, 'co' or 'cb' (offer or branch) + each cell the service area touches. Migration 0025's functions
@@ -1558,9 +1561,12 @@ Remove a story's section once its items are done.
 - Product owner, with security-privacy for child safety: is an individual running a home crèche a "centre" (Q7,
   listed at R0) or an individual carer (Q6, from R1 with ID checks)? Day care is not restricted, so the future
   listing gate would not hold such a person back at R0, while the 3.21 note says "R0: registered agencies only".
-- devops (ST-084): `SqlMigrator` takes no advisory lock. Two API replicas starting on an unmigrated database both
-  run the same file, and the second fails on `schema_migrations`. Run migrations as one deploy step, or take
-  `pg_advisory_xact_lock` in the migrator (CS-46).
+- devops (ST-084): `SqlMigrator` takes no advisory lock. Two API replicas starting on an unmigrated database both run
+  the same file, and the second fails on `schema_migrations`, or, while the first is inside a long file (0025: 128 s),
+  on its lock wait (55P03) at every restart until the first commits. Run migrations as one deploy step, or take
+  `pg_advisory_xact_lock` in the migrator (CS-46). `MigrateAsync` reloads the types and clears the pool only when every
+  file went through: fine while a failure stops the process, but a step that retries inside one process must do both
+  once any file was applied (BUG-002, ADR-16).
 - No category has an icon (`icon_key` is NULL everywhere; there are no icon assets yet).
 - Optional nits from the last perf-harness review (14efb00), not done: rename `kindOrder` in
   `perf/lib/run-record.mjs` to `compareKindsByCodeUnit` (CS-05); name its test for the behaviour ("lists the kinds
