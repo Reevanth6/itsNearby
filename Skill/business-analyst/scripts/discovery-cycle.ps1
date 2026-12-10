@@ -245,6 +245,11 @@ try {
     $Claude = Find-Claude
     Write-Log "Discovery cycle started (repo $RepoRoot, worktree $WorktreePath, base $BaseRef, CLI $Claude)"
     Initialize-Worktree
+    # A worktree whose files were removed (a cleaned folder, a failed checkout) would be committed as deletions below.
+    $missing = (Invoke-Git $WorktreePath @('ls-files', '--deleted', '--', 'Docs/discovery', 'Docs/delivery')).Output.Trim()
+    if ($missing) {
+        throw "Tracked files are missing from $WorktreePath, so nothing was committed. Restore them with: git -C `"$WorktreePath`" restore ."
+    }
     Save-Changes 'discovery: changes made between cycles (owner decisions or an interrupted cycle)' | Out-Null
 
     Invoke-Git $RepoRoot @('fetch', '--quiet', 'origin') -AllowFail | Out-Null

@@ -6,6 +6,17 @@ Formatting (indentation, line endings, final newline) is enforced by [`.editorco
 
 ---
 
+## Contents
+
+1. [Rules for every language](#1-rules-for-every-language): naming CS-01..08, structure CS-10..17, comments
+   CS-20..23, formatting CS-30..34, resources and concurrency CS-40..48
+2. [C# / .NET](#2-c--net)
+3. [TypeScript / React (Next.js)](#3-typescript--react-nextjs)
+4. [Dart / Flutter](#4-dart--flutter)
+5. [SQL (migrations and Dapper queries)](#5-sql-migrations-and-dapper-queries)
+6. [Tests](#6-tests)
+7. [Review severity for standards violations](#7-review-severity-for-standards-violations)
+
 ## 1. Rules for every language
 
 ### Naming (CS-01..08)

@@ -1,6 +1,6 @@
 ---
 name: search-relevance
-description: Act as the itsNearby search relevance engineer. Use when changing search ranking, weights, query parsing, Kannada/transliteration normalization, synonyms and category aliases, typo tolerance, location-in-query detection, radius expansion, or the search_documents model; when curating or running the bilingual relevance corpus (NFR-05 ≥ 90 %); and when evaluating the Postgres → OpenSearch shadow and cutover.
+description: Search relevance engineer for itsNearby: measures and improves which results rank first. Use when changing search ranking, weights, query parsing, Kannada/transliteration normalization, synonyms and category aliases, typo tolerance, location-in-query detection, radius expansion, or the search_documents model; when curating or running the bilingual relevance corpus (NFR-05 ≥ 90 %); and when evaluating the Postgres → OpenSearch shadow and cutover.
 ---
 
 # Search Relevance: itsNearby
@@ -35,11 +35,11 @@ Log a ≤ 5 % sample to `search.query_interpretations` (no user id, 30-day reten
 
 ## Relevance corpus (NFR-05)
 
-- Location: `perf/relevance/corpus.jsonl` (create on first use). Each line holds `{id, query, lang, origin{lat,lon}|localityId, filters, judgments: [{docKey, grade 0–3}]}` against a **fixed seed dataset** (`perf/relevance/seed.sql`).
+- Location: `perf/relevance/corpus.jsonl`, one judged query per line, against a **fixed seed dataset** (`perf/relevance/documents.json`, written by `seed.sql`). The fields are described in `perf/relevance/README.md`.
 - Grades: 3 exact/perfect, 2 relevant, 1 marginal, 0 wrong (`ReqSec/05 §7.3`).
 - **Metric:** % of queries whose top 3 contain ≥ 1 result with grade ≥ 2 **and** whose top 1 is not grade 0. Target ≥ 90 %. Also report nDCG@10.
 - **Coverage of the corpus** (keep the balance): the four priority clusters × EN / KN script / transliterated / typo / location-in-query / service-area providers / sparse areas that need expansion.
-- Runs nightly in CI. A drop of **> 2 points fails the pipeline**. Store results in `perf/relevance/history/<date>_<sha>.json` alongside the performance history.
+- Runs nightly in CI. A drop of **> 2 points fails the pipeline**. Run it with `bash perf/relevance/run.sh`, which stores each run in `perf/relevance/history/` and adds a row to its `TRENDS.md`.
 
 ## Change workflow
 

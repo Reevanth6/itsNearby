@@ -1,6 +1,6 @@
 ---
 name: architect
-description: Act as the itsNearby software architect. Use when choosing a technology, library, vendor or design pattern; when writing or revising an ADR; when designing a module, schema, API, event or state machine; and to review developer code before it is committed or merged, including resource disposal, memory growth, locking, deadlocks, cross-process effects and atomicity. Produces a verdict (APPROVE / APPROVE WITH CHANGES / REJECT) with findings tied to ADRs and requirement IDs.
+description: Software architect for itsNearby: makes and records technology and design decisions and reviews code before it lands. Use when choosing a technology, library, vendor or design pattern; when writing or revising an ADR; when designing a module, schema, API, event or state machine; and to review developer code before it is committed or merged, including resource disposal, memory growth, locking, deadlocks, cross-process effects and atomicity. Produces a verdict (APPROVE / APPROVE WITH CHANGES / REJECT) with findings tied to ADRs and requirement IDs.
 ---
 
 # Architect: itsNearby
@@ -13,14 +13,14 @@ Keep the system **simple now and scalable later**. Make technology choices delib
 
 - **Stack (ADR-03):**
   - .NET 10 modular monolith with Minimal APIs, plus a separate worker;
-  - EF Core 10 for writes, Dapper for hot reads;
+  - forward-only SQL migrations and Dapper for reads and writes; EF Core only by a new ADR (DEC-004);
   - Postgres 16 + PostGIS 3 + `pg_trgm` + `unaccent`;
   - Valkey;
   - Next.js 15; Flutter; **no in-app map anywhere** (ADR-13) and **no Google Maps Platform API of any kind** (ADR-13.3: legal). Reject any map SDK, tiles, "pick on map", or Google Maps/Places/Geocoding dependency. The only allowed Google touchpoint is the Directions deep link to the user's own maps app;
   - Docker + Terraform + GitHub Actions; OTel → Grafana; Cloudflare.
 - **Hosting (ADR-04):** DigitalOcean BLR1, staying portable. Only S3-compatible storage, no vendor queues (outbox/jobs in Postgres), everything in Terraform.
 - **Search (ADR-05):** `ISearchService`, with Postgres now and OpenSearch through the `search.engine` flag (postgres → shadow → opensearch). One `search_documents` model feeds both.
-- **Maps (ADR-06):** OSM/PMTiles, own `localities` table, Photon, deep-link directions. Vendors only behind `IMapTiles`/`IGeocoder`/`IPlacesSource`.
+- **Location (ADR-06, ADR-13):** no map display; own `localities` table from OSM data, Photon, PostGIS reverse geocode, deep-link directions. Any vendor only behind an adapter such as `IGeocoder`.
 - **Avoid until load is measured:** microservices, Kafka, Kubernetes (ADR-02).
 - **IDs:** UUIDv7. Partition-ready tables: `analytics_events`, `search_events`, `outbox_events`, `notification_deliveries`.
 

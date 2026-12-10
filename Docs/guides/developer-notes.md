@@ -1,8 +1,9 @@
 # Developer notes: things to know
 
 A living list of what a developer (or a Claude session) needs to know before working here: environment gotchas,
-database caveats, how to check work the way CI does, and the open items each story left behind. Read it before you
-start a task; update it before you finish one.
+database caveats, how to check work the way CI does, and the open items each story left behind. Before you
+start a task, read the entries for the areas and the story you touch (`Skill/developer/SKILL.md`, step 4 of
+"Before writing code"); update it before you finish one.
 
 **How to maintain it** (owner rule, 2026-12-04; also in `Skill/developer/SKILL.md`):
 
