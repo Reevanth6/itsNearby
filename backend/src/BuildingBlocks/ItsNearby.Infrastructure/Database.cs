@@ -27,20 +27,24 @@ public sealed class NpgsqlConnectionFactory(NpgsqlDataSource dataSource) : IDbCo
 public sealed class SqlMigrator(NpgsqlDataSource dataSource, ILogger<SqlMigrator> logger)
 {
     private static readonly TimeSpan ShortestLockWait = TimeSpan.FromMilliseconds(1);
-    private readonly TimeSpan lockWait = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan LongestLockWait = TimeSpan.FromMilliseconds(int.MaxValue);
+    private readonly TimeSpan _lockWait = TimeSpan.FromSeconds(30);
 
     /// <summary>
     /// How long a file's statement waits for a lock before the file fails, to be applied by the next run. While it
     /// waits, every later query of that table waits behind it (CS-44). A file may set its own with
     /// <c>SET LOCAL lock_timeout</c>.
     /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">Under 1 ms: Postgres would read it as no limit.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// Under 1 ms, which Postgres would read as no limit, or more milliseconds than it takes.
+    /// </exception>
     public TimeSpan LockWait
     {
-        get => lockWait;
-        init => lockWait = value >= ShortestLockWait
+        get => _lockWait;
+        init => _lockWait = value >= ShortestLockWait && value <= LongestLockWait
             ? value
-            : throw new ArgumentOutOfRangeException(nameof(value), value, "A lock wait under 1 ms would be no limit.");
+            : throw new ArgumentOutOfRangeException(nameof(value), value,
+                $"A lock wait is from 1 ms to {int.MaxValue} ms.");
     }
 
     public async Task MigrateAsync(string migrationsDirectory, CancellationToken ct = default)
@@ -61,12 +65,12 @@ public sealed class SqlMigrator(NpgsqlDataSource dataSource, ILogger<SqlMigrator
     {
         // Returned to the pool before MigrateAsync reloads types and clears the pool, which then closes it too.
         await using var connection = await dataSource.OpenConnectionAsync(ct);
-        await connection.ExecuteAsync(
+        await connection.ExecuteAsync(new CommandDefinition(
             "CREATE SCHEMA IF NOT EXISTS platform; " +
             "CREATE TABLE IF NOT EXISTS platform.schema_migrations (" +
-            "name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now());");
-        var applied =
-            (await connection.QueryAsync<string>("SELECT name FROM platform.schema_migrations")).ToHashSet();
+            "name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now());", cancellationToken: ct));
+        var applied = (await connection.QueryAsync<string>(new CommandDefinition(
+            "SELECT name FROM platform.schema_migrations", cancellationToken: ct))).ToHashSet();
         var appliedNowCount = 0;
 
         foreach (var file in Directory.GetFiles(migrationsDirectory, "*.sql").Order(StringComparer.Ordinal))

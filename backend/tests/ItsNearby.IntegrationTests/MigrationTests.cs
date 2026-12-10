@@ -148,19 +148,44 @@ public sealed class MigrationTests(PostgresFixture database)
     }
 
     [Theory]
+    [InlineData(-1)]
     [InlineData(0)]
     [InlineData(TimeSpan.TicksPerMillisecond - 1)]
-    public void A_lock_wait_under_a_millisecond_is_refused(long ticks)
+    [InlineData((int.MaxValue + 1L) * TimeSpan.TicksPerMillisecond)]
+    public void A_lock_wait_postgres_would_not_keep_is_refused(long ticks)
     {
-        // Postgres counts the wait in whole milliseconds and reads 0 as no limit.
-        var exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new SqlMigrator(database.DataSource, NullLogger<SqlMigrator>.Instance)
-            {
-                LockWait = TimeSpan.FromTicks(ticks)
-            });
+        // Postgres counts the wait in whole milliseconds, reads 0 as no limit and refuses more than an int holds.
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() => MigratorWaiting(TimeSpan.FromTicks(ticks)));
 
-        Assert.StartsWith("A lock wait under 1 ms would be no limit.", exception.Message);
+        Assert.StartsWith("A lock wait is from 1 ms to 2147483647 ms.", exception.Message);
     }
+
+    [Theory]
+    [InlineData(TimeSpan.TicksPerMillisecond)]
+    [InlineData(int.MaxValue * TimeSpan.TicksPerMillisecond)]
+    public void The_shortest_and_the_longest_lock_wait_are_kept(long ticks)
+    {
+        Assert.Equal(TimeSpan.FromTicks(ticks), MigratorWaiting(TimeSpan.FromTicks(ticks)).LockWait);
+    }
+
+    [Fact]
+    public async Task The_text_of_a_file_is_not_kept_in_memory_once_it_has_run()
+    {
+        // CS-42: Dapper keeps every statement it has run for the life of the process, and one seed file is 211 kB.
+        await WithOwnMigrationsAsync(async (connectionString, directory) =>
+        {
+            var marker = $"marker_{Guid.CreateVersion7():N}";
+            await WriteAsync(directory, "0001_marked.sql", $"SELECT 1 AS {marker};");
+            await using var dataSource = NpgsqlDataSource.Create(connectionString);
+
+            await new SqlMigrator(dataSource, NullLogger<SqlMigrator>.Instance).MigrateAsync(directory.FullName);
+
+            Assert.DoesNotContain(SqlMapper.GetCachedSQL(), cached => cached.Item2.Contains(marker));
+        });
+    }
+
+    private SqlMigrator MigratorWaiting(TimeSpan lockWait) =>
+        new(database.DataSource, NullLogger<SqlMigrator>.Instance) { LockWait = lockWait };
 
     private static Task MigrateAsync(NpgsqlDataSource dataSource) =>
         new SqlMigrator(dataSource, NullLogger<SqlMigrator>.Instance).MigrateAsync(PostgresFixture.MigrationsDirectory);

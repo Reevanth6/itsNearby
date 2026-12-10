@@ -9,10 +9,9 @@ namespace ItsNearby.Modules.Taxonomy;
 /// reloads it once it is older than <see cref="TaxonomyOptions.CacheSeconds"/>. One reload at a time: requests that
 /// arrive during the first load wait for it; during a later reload they get the last good snapshot straight away, so
 /// a hung database stalls only the request that reloads. That one gives up after
-/// <see cref="TaxonomyOptions.ReloadTimeoutMs"/> (DEC-025 item 2) or, over a connection that has stopped answering,
-/// after the API's command timeout; either way plus Npgsql's cancellation timeout if the cancel isn't confirmed. If a
-/// reload fails, the last good snapshot keeps being served and the next try waits
-/// <see cref="TaxonomyOptions.ReloadRetrySeconds"/>.
+/// <see cref="TaxonomyOptions.ReloadTimeoutMs"/> (DEC-025 item 2), or later over a connection or a server that has
+/// stopped answering (developer notes, "A pooled connection that has stopped answering"). If a reload fails, the last
+/// good snapshot keeps being served and the next try waits <see cref="TaxonomyOptions.ReloadRetrySeconds"/>.
 /// </summary>
 public sealed class TaxonomyCache(
     ITaxonomySource source, IClock clock, TaxonomyOptions options, ILogger<TaxonomyCache> logger)
