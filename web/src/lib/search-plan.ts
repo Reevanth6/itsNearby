@@ -17,21 +17,25 @@ export type SearchPlan =
   | { kind: "needsArea" }
   /** The visitor's chosen origin goes into the URL first, then the search runs from it. */
   | { kind: "adoptOrigin"; point: Point }
-  | {
-      kind: "search";
-      /**
-       * The point the API gets: the URL's, or the centre of the approximate area, which is sent
-       * and never written anywhere (LOC-01.7). Null for a query with no origin at all: the API
-       * answers it only if the query names a place (LOC-01.9), else the page asks for an area.
-       */
-      originSent: Point | null;
-      /** The signed-in user's id, whose token the search carries; null for a guest. */
-      userId: string | null;
-      /** What `key` is made of: another asker's same search differs only in the user's id. */
-      parts: SearchKeyParts;
-      key: string;
-      progressKey: string;
-    };
+  | RunnableSearch;
+
+export type RunnableSearch = {
+  kind: "search";
+  /** The URL's search: `key` names it too, so a run never changes its search. */
+  state: SearchState;
+  /**
+   * The point the API gets: the URL's, or the centre of the approximate area, which is sent
+   * and never written anywhere (LOC-01.7). Null for a query with no origin at all: the API
+   * answers it only if the query names a place (LOC-01.9), else the page asks for an area.
+   */
+  originSent: Point | null;
+  /** The signed-in user's id, whose token the search carries; null for a guest. */
+  userId: string | null;
+  /** What `key` is made of: another asker's same search differs only in the user's id. */
+  parts: SearchKeyParts;
+  key: string;
+  progressKey: string;
+};
 
 type PlanInput = {
   locale: Locale;
@@ -58,6 +62,7 @@ export function planSearch({ locale, state, origin, session }: PlanInput): Searc
     const parts = { locale, query: writeSearchState(state), origin: originSent, userId };
     return {
       kind: "search",
+      state,
       originSent,
       userId,
       parts,

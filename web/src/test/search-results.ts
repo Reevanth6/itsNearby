@@ -1,8 +1,7 @@
-import type { RunnableSearch } from "@/components/search/use-search-results";
 import type { Locale } from "@/lib/i18n";
 import { searchPageOf, type SearchPage } from "@/lib/search-answer";
 import type { SearchOutcome, SearchRequest } from "@/lib/search-api";
-import { planSearch } from "@/lib/search-plan";
+import { planSearch, type RunnableSearch } from "@/lib/search-plan";
 import { EMPTY_SEARCH, type SearchState } from "@/lib/search-url";
 import { offerCard, searchAnswer } from "@/test/search";
 
@@ -47,6 +46,7 @@ export type AskedPage = {
   request: SearchRequest;
   signal: AbortSignal;
   answer: (outcome: SearchOutcome) => void;
+  fail: (error: Error) => void;
 };
 
 /**
@@ -56,7 +56,12 @@ export type AskedPage = {
 export function waitingSearchApi(asked: AskedPage[]) {
   return (request: SearchRequest, signal: AbortSignal): Promise<SearchOutcome> =>
     new Promise((resolve, reject) => {
-      asked.push({ request, signal, answer: resolve });
+      asked.push({ request, signal, answer: resolve, fail: reject });
       signal.addEventListener("abort", () => reject(signal.reason));
     });
+}
+
+/** The history entry as the visitor finds it: made by a new search, or come back to. */
+export function newHistoryEntry(url = "/en/search?q=fan"): void {
+  window.history.pushState({ __NA: true }, "", url);
 }

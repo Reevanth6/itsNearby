@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   clearSearches,
-  dropSearchProgress,
+  dropSearch,
   keepSearchProgress,
   MAX_KEPT_SEARCHES,
   searchProgress,
@@ -46,11 +46,11 @@ describe("how far the visitor was is kept across a reload", () => {
     expect(searchProgress("a")).toEqual({ cardCount: 20, scrollY: 0 });
   });
 
-  it("drops one search's progress on request", () => {
+  it("goes with its search, and only with that one", () => {
     keepSearchProgress("a", { cardCount: 40, scrollY: 10 });
     keepSearchProgress("b", { cardCount: 20, scrollY: 0 });
 
-    dropSearchProgress("a");
+    dropSearch({ key: "a search", progressKey: "a" });
 
     expect(searchProgress("a")).toBeNull();
     expect(searchProgress("b")).not.toBeNull();

@@ -142,17 +142,21 @@ a search without one starts. Points are rounded to 3 decimals before they are co
 - The store is written only from effects and event handlers. The module also loads on the Next.js server, where
   anything written during a render would be shared between visitors.
 
-**Restore or start afresh.** A search is restored only when the visitor returns to it:
-- back or forward within the site (a `popstate`): the list renders from the store, then `scrollY` is restored. Same
-  cards, same place (AC-SRCH-06). Past 30 minutes it starts again from the first page;
-- a reload, or back to a document that was unloaded (the browser's navigation type says which): the store is empty, so
-  the search runs again and loads the cards it had, at most 100, with `limit=50` (two requests, one after the other),
-  then restores `scrollY`. If the second fails the list stays where it got to;
-- the return from sign-in (below).
+**Restore or start afresh.** The browser keeps a state object with every history entry, across back, forward, a reload
+and an unloaded document. An entry whose search has run is marked there (`search-arrival.ts`), so coming to a marked
+entry is a return, and the search is restored:
+- from the store while it is kept: the same cards at the same place, and nothing is asked (AC-SRCH-06);
+- otherwise (a reload, over 30 minutes, the sixth search since): the search runs again and loads the cards the visitor
+  had, at most 100, with `limit=50` (two requests, one after the other), then goes to their place. If the second fails
+  the list stays where it got to.
 
-Everything else is a new search: a submit, a suggestion, a recent search, a category link, a typed URL. It drops that
-key's entry and progress, asks again and starts at the top, so the same words searched again show fresh results and
-move to the top of the history.
+Everything else makes a new entry without a mark: a submit, a suggestion, a recent search, a category link, a typed
+URL. Such a search drops what was kept of it, asks again and starts at the top, so the same words searched again show
+fresh results and move to the top of the history.
+
+The visitor's place is noted as they scroll and kept when the search or the page is left: by then the list has given way
+to a shorter page, and reading the window's position would be too late. The browser's own scroll restoration is off
+while the page is shown, as it would scroll before the list is there.
 
 **Sign-in at the guest's 200 results.** The page notes that this search is waiting for sign-in and goes to sign-in
 with `returnTo`. Back as a signed-in user, the guest's pages and `nextCursor` are handed to the new key and the next
@@ -173,7 +177,8 @@ Races, each with a test that fails without its guard:
    `nextCursor`.
 3. **Sign-in, sign-out or another user during a search** (this tab or another, through the existing channel): the key
    changes, so the answer in flight is dropped and the search runs for the new session. Sign-out or a change of user
-   empties the store and the `sessionStorage` record first.
+   empties the store and the `sessionStorage` record first, on whatever page it happens (`ForgetSearches`, in both
+   layouts), and until the page has followed, nothing more of the previous user's search is shown or kept.
 4. **A token refresh during a search:** the user's id is the same, so nothing restarts.
 5. **The language is switched:** another key; the store's English cards are not shown on the Kannada page.
 6. **The area changes in another tab:** the chip updates (storage event). The URL, and so the list, doesn't change

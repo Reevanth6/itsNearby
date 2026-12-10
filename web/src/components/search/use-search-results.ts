@@ -1,368 +1,96 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type Dispatch,
-  type RefObject,
-  type SetStateAction,
-} from "react";
-import type { Locale } from "@/lib/i18n";
-import {
-  fetchSearchPage,
-  SEARCH_PAGE_SIZE,
-  SEARCH_RESTORE_PAGE_SIZE,
-  type SearchOutcome,
-  type SearchRequest,
-} from "@/lib/search-api";
-import { searchArrival } from "@/lib/search-arrival";
-import type { SearchPlan } from "@/lib/search-plan";
-import {
-  appendPage,
-  awaitSignIn,
-  clearSearches,
-  dropSearch,
-  dropSearchProgress,
-  keepSearch,
-  keepSearchProgress,
-  progressKeyOf,
-  resumeAfterSignIn,
-  searchProgress,
-  storedSearch,
-  type StoredSearch,
-} from "@/lib/search-store";
-import type { SearchState } from "@/lib/search-url";
-
-// One search of the results page, from its first page to its last (SCR-WC-02, DEC-026): asked by
-// the browser, restored when the visitor returns to it, started afresh otherwise.
-
-/** DEC-025 item 2, security review ST-034 S-4: refused clients don't all come back at once. */
-const BUSY_RETRY_SPREAD_MS = 2_000;
-
-/** What stopped a page from loading, the first or a later one. */
-export type SearchProblem =
-  /** 503: refused, not empty; the visitor may try again after `retryAt` (ms). */
-  | { status: "busy"; retryAt: number }
-  /** 429: this address's limit; the visitor may try again after `retryAt` (ms). */
-  | { status: "rateLimited"; retryAt: number }
-  | { status: "failed"; correlationId: string | null };
-
-export type MoreState =
-  | { status: "ready" }
-  | { status: "loading" }
-  /** A guest at 200 results (SRCH-X4): the list goes on after sign-in. */
-  | { status: "signInRequired" }
-  | SearchProblem;
-
-export type ResultsView =
-  | { status: "loading" }
-  | { status: "listed"; search: StoredSearch; more: MoreState }
-  /** The API needs an origin for this query (DEC-016): the page asks for an area. */
-  | { status: "needsArea" }
-  | SearchProblem;
-
-export type RunnableSearch = Extract<SearchPlan, { kind: "search" }>;
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { RunnableSearch } from "@/lib/search-plan";
+import { LOADING, SearchRun, type ResultsView } from "@/lib/search-run";
 
 type Input = {
   /** The search to show; null while there is none to run (nothing typed, origin not known yet). */
   plan: RunnableSearch | null;
-  state: SearchState;
-  locale: Locale;
-  /** The signed-in user's id; null for a guest and while the session isn't known. */
-  userId: string | null;
-  /** Counts the searches asked for on this page, so the same search asked again runs again. */
+  /**
+   * Counts the searches asked for on this page, so the same search asked again runs again; its new
+   * history entry makes it a new search.
+   */
   searchCount: number;
 };
 
-/** What the latest render knows, for effects and callbacks that must not run again for it. */
-type Latest = Omit<Input, "userId" | "searchCount"> & { run: string | null; view: ResultsView };
+type Shown = { runId: string; view: ResultsView; scrollY: number | null };
 
-type Shown = { run: string; view: ResultsView } | null;
-
-type Unanswered = Exclude<SearchOutcome, { status: "answered" }>;
-
-const LOADING: ResultsView = { status: "loading" };
-const READY: MoreState = { status: "ready" };
-
-export function useSearchResults({ plan, state, locale, userId, searchCount }: Input): {
+/**
+ * Shows one search at a time on the results page (SCR-WC-02, DEC-026): a `SearchRun` for each, and
+ * the visitor's place in its list, restored when they return (AC-SRCH-06).
+ */
+export function useSearchResults({ plan, searchCount }: Input): {
   view: ResultsView;
-  /** Asks for the next page: when the list's end comes into view, or by the button. */
-  loadMore: (by: "scroll" | "button") => void;
-  /** Asks again after a problem with the first page; ignored until its wait is over. */
-  retry: () => void;
+  loadMore: SearchRun["loadMore"];
+  retry: SearchRun["retry"];
 } {
-  const [restartCount, setRestartCount] = useState(0);
-  const run = plan === null ? null : `${searchCount}:${restartCount}:${plan.key}`;
-  const [shown, setShown] = useState<Shown>(null);
-  const view = run !== null && shown?.run === run ? shown.view : LOADING;
-  const latest = useRef<Latest>({ plan, state, locale, run, view });
+  const runId = plan === null ? null : `${searchCount}:${plan.key}`;
+  const [shown, setShown] = useState<Shown | null>(null);
+  const run = useRef<SearchRun | null>(null);
+  // A token refresh makes a new plan for the same key: the run must not start again for it.
+  const latestPlan = useRef(plan);
   useLayoutEffect(() => {
-    latest.current = { plan, state, locale, run, view };
+    latestPlan.current = plan;
   });
-  const restart = useCallback(() => setRestartCount((count) => count + 1), []);
+  useManualScrollRestoration();
 
-  useForgottenOnUserChange(userId);
-  const moreRequest = useRef<AbortController | null>(null);
-  const loadMore = useLoadMore({ latest, setShown, moreRequest, restart });
-  useFirstPage({
-    run,
-    isListed: view.status === "listed",
-    latest,
-    setShown,
-    moreRequest,
-    loadMore,
-  });
-  useKeptProgress(run, latest);
-
-  const retry = useCallback(() => {
-    const seen = latest.current.view;
-    if (seen.status !== "busy" && seen.status !== "rateLimited" && seen.status !== "failed") return;
-    if (seen.status !== "failed" && Date.now() < seen.retryAt) return;
-    restart();
-  }, [restart]);
-
-  return { view, loadMore, retry };
-}
-
-/**
- * Sign-out or another user: nothing of the previous asker's searches stays in the tab. Declared
- * before the search's own effect, so the store is empty before the new asker's search starts.
- */
-function useForgottenOnUserChange(userId: string | null): void {
-  const lastUserId = useRef(userId);
-  useEffect(() => {
-    const previous = lastUserId.current;
-    lastUserId.current = userId;
-    if (previous !== null && previous !== userId) clearSearches();
-  }, [userId]);
-}
-
-type FirstPageInput = {
-  run: string | null;
-  /** The search of `run` is on the page. */
-  isListed: boolean;
-  latest: RefObject<Latest>;
-  setShown: Dispatch<SetStateAction<Shown>>;
-  moreRequest: RefObject<AbortController | null>;
-  loadMore: (by: "scroll" | "button") => void;
-};
-
-/** Shows each search once: when `run` changes, the search before it is aborted and dropped. */
-function useFirstPage(input: FirstPageInput): void {
-  const { run, isListed, latest, setShown, moreRequest, loadMore } = input;
-  const [scrollTarget, setScrollTarget] = useState<number | null>(null);
-  const [continuing, setContinuing] = useState<string | null>(null);
-
-  useEffect(() => {
-    const { plan, state, locale } = latest.current;
-    if (run === null || plan === null) return;
-    const controller = new AbortController();
-    const show = (view: ResultsView, scrollY: number | null = null) => {
-      setShown({ run, view });
-      setScrollTarget(scrollY);
-    };
-    const request = requestOf(plan, state, locale);
-    firstPage({ plan, run, request, signal: controller.signal, show }).then(
-      (isContinuing) => setContinuing(isContinuing ? run : null),
-      () => {
-        // Only an abort rejects: the search was replaced, and its answer is no longer wanted.
-      },
+  // In a layout effect, so a restored list is there in the first paint, without its skeleton.
+  useLayoutEffect(() => {
+    if (runId === null || latestPlan.current === null) return;
+    const search = new SearchRun(latestPlan.current, (view, scrollY) =>
+      setShown({ runId, view, scrollY }),
     );
+    run.current = search;
+    const stopFollowing = followPlace(search);
+    search.start();
     return () => {
-      controller.abort();
-      moreRequest.current?.abort();
-      moreRequest.current = null;
+      stopFollowing();
+      search.stop();
+      run.current = null;
     };
-  }, [run, latest, setShown, moreRequest]);
+  }, [runId]);
 
-  // After the list has rendered: back where the visitor was, or at the top of a new search.
+  // Once the list is rendered: back where the visitor was, or at the top of a new search.
   useLayoutEffect(() => {
-    if (scrollTarget === null) return;
-    window.scrollTo(0, scrollTarget);
-    setScrollTarget(null);
-  }, [scrollTarget]);
+    if (shown !== null && shown.scrollY !== null) window.scrollTo(0, shown.scrollY);
+  }, [shown]);
 
-  // The list goes on after sign-in (SCR-MC-05): the next page follows once the guest's are shown.
+  const loadMore = useCallback((by: "scroll" | "button") => run.current?.loadMore(by), []);
+  const retry = useCallback(() => run.current?.retry(), []);
+  return { view: shown?.runId === runId ? shown.view : LOADING, loadMore, retry };
+}
+
+/**
+ * Follows the visitor's place while the search is shown, and keeps it when the search or the page
+ * is left. It is noted as they scroll: once another search is on its way, the list has already
+ * given way to a shorter page, and the window's position with it. Until something scrolls there is
+ * nothing to keep, and what was kept before stays.
+ */
+function followPlace(search: SearchRun): () => void {
+  let scrollY: number | null = null;
+  const note = () => {
+    scrollY = window.scrollY;
+  };
+  const keep = () => {
+    if (scrollY !== null) search.keepPlace(scrollY);
+  };
+  window.addEventListener("scroll", note, { passive: true });
+  window.addEventListener("pagehide", keep);
+  return () => {
+    window.removeEventListener("scroll", note);
+    window.removeEventListener("pagehide", keep);
+    keep();
+  };
+}
+
+/** The browser would scroll on back and forward before the list is there; this page does it. */
+function useManualScrollRestoration(): void {
   useEffect(() => {
-    if (continuing === null || continuing !== run || !isListed) return;
-    setContinuing(null);
-    loadMore("button");
-  }, [continuing, run, isListed, loadMore]);
-}
-
-/** Where the visitor was, kept for a reload: when the search is left, and when the page is. */
-function useKeptProgress(run: string | null, latest: RefObject<Latest>): void {
-  useLayoutEffect(() => {
-    if (run === null) return;
-    const keep = () => {
-      const { plan, view, run: latestRun } = latest.current;
-      if (plan === null || latestRun !== run || view.status !== "listed") return;
-      keepSearchProgress(plan.progressKey, {
-        cardCount: view.search.cards.length,
-        scrollY: window.scrollY,
-      });
-    };
-    window.addEventListener("pagehide", keep);
+    const before = window.history.scrollRestoration;
+    window.history.scrollRestoration = "manual";
     return () => {
-      window.removeEventListener("pagehide", keep);
-      keep();
+      window.history.scrollRestoration = before;
     };
-  }, [run, latest]);
-}
-
-type LoadMoreInput = {
-  latest: RefObject<Latest>;
-  setShown: Dispatch<SetStateAction<Shown>>;
-  moreRequest: RefObject<AbortController | null>;
-  restart: () => void;
-};
-
-function useLoadMore({ latest, setShown, moreRequest, restart }: LoadMoreInput) {
-  // The search whose expired cursor restarted it: a second expiry in a row is an error.
-  const cursorRestart = useRef<string | null>(null);
-
-  return useCallback(
-    (by: "scroll" | "button") => {
-      const { plan, state, locale, run, view } = latest.current;
-      if (plan === null || run === null || view.status !== "listed") return;
-      const cursor = view.search.nextCursor;
-      // One next-page request at a time: the ref says so before the next render can.
-      if (cursor === null || moreRequest.current !== null) return;
-      if (!mayAskForMore(view.more, by, Date.now())) return;
-
-      const controller = new AbortController();
-      moreRequest.current = controller;
-      const showList = (search: StoredSearch, more: MoreState) =>
-        setShown({ run, view: { status: "listed", search, more } });
-      showList(view.search, { status: "loading" });
-      const request = { ...requestOf(plan, state, locale), cursor, limit: SEARCH_PAGE_SIZE };
-      fetchSearchPage(request, controller.signal).then(
-        (outcome) => {
-          moreRequest.current = null;
-          if (outcome.status === "invalidCursor") {
-            // Over 30 minutes old: the list starts again once; a second time is an error.
-            if (cursorRestart.current === plan.key) {
-              return setShown({ run, view: problemOf(outcome, Date.now()) });
-            }
-            cursorRestart.current = plan.key;
-            return restart();
-          }
-          if (outcome.status === "signInRequired" && plan.userId === null) awaitSignIn(plan.key);
-          if (outcome.status !== "answered") {
-            return showList(view.search, moreStateOf(outcome, Date.now()));
-          }
-          cursorRestart.current = null;
-          const longer = appendPage(plan.key, cursor, outcome.page, Date.now());
-          // Null: the search no longer expects this page; what is shown stays.
-          showList(longer ?? view.search, READY);
-        },
-        () => {
-          // Only an abort rejects: the search was replaced, and with it this request.
-        },
-      );
-    },
-    [latest, setShown, moreRequest, restart],
-  );
-}
-
-type FirstPageRun = {
-  plan: RunnableSearch;
-  run: string;
-  request: Omit<SearchRequest, "cursor" | "limit">;
-  signal: AbortSignal;
-  show: (view: ResultsView, scrollY?: number | null) => void;
-};
-
-/**
- * Shows the search: restored when the visitor returns to it, asked for otherwise. Resolves to true
- * when the next page should follow at once (the list goes on after sign-in); rejects on an abort.
- */
-async function firstPage({ plan, run, request, signal, show }: FirstPageRun): Promise<boolean> {
-  const resumed = resumeAfterSignIn(plan.parts, Date.now());
-  if (resumed !== null) {
-    // The guest's place in the list is the user's now: it was kept under the guest's key.
-    const asGuest = searchProgress(progressKeyOf({ ...plan.parts, userId: null }));
-    show({ status: "listed", search: resumed, more: READY }, asGuest?.scrollY ?? null);
-    return true;
-  }
-  const progress = searchProgress(plan.progressKey);
-
-  const isReturn = searchArrival(run) === "return";
-  const kept = isReturn ? storedSearch(plan.key, Date.now()) : null;
-  if (kept !== null) {
-    show({ status: "listed", search: kept, more: READY }, progress?.scrollY ?? null);
-    return false;
-  }
-  if (!isReturn) {
-    dropSearch(plan.key);
-    dropSearchProgress(plan.progressKey);
-  }
-
-  // A reload loads the cards the visitor had, at most 100: two requests of 50, one after the other.
-  const cardsWanted = isReturn ? (progress?.cardCount ?? 0) : 0;
-  const limit = cardsWanted > SEARCH_PAGE_SIZE ? SEARCH_RESTORE_PAGE_SIZE : SEARCH_PAGE_SIZE;
-  const outcome = await fetchSearchPage({ ...request, cursor: null, limit }, signal);
-  if (outcome.status !== "answered") {
-    show(firstPageProblemOf(outcome, plan, Date.now()));
-    return false;
-  }
-  let search = keepSearch(plan.key, outcome.page, Date.now());
-  const cursor = search.nextCursor;
-  if (cardsWanted > limit && cursor !== null) {
-    const second = await fetchSearchPage({ ...request, cursor, limit }, signal);
-    if (second.status === "answered") {
-      search = appendPage(plan.key, cursor, second.page, Date.now()) ?? search;
-    }
-  }
-  show({ status: "listed", search, more: READY }, isReturn ? (progress?.scrollY ?? 0) : 0);
-  return false;
-}
-
-function requestOf(
-  plan: RunnableSearch,
-  state: SearchState,
-  lang: Locale,
-): Omit<SearchRequest, "cursor" | "limit"> {
-  return { state, origin: plan.originSent, lang, isSignedIn: plan.userId !== null };
-}
-
-/**
- * After a next page fails, only the button asks again, and not before its wait is over: the list's
- * end coming into view never retries by itself (security review ST-034, S-4).
- */
-function mayAskForMore(more: MoreState, by: "scroll" | "button", now: number): boolean {
-  if (more.status === "ready") return true;
-  if (more.status === "loading" || more.status === "signInRequired") return false;
-  return by === "button" && (more.status === "failed" || now >= more.retryAt);
-}
-
-function moreStateOf(outcome: Unanswered, now: number): MoreState {
-  return outcome.status === "signInRequired"
-    ? { status: "signInRequired" }
-    : problemOf(outcome, now);
-}
-
-/** A refused first page that was sent without an origin means the API needs one (DEC-016). */
-function firstPageProblemOf(outcome: Unanswered, plan: RunnableSearch, now: number): ResultsView {
-  if (outcome.status === "refused" && plan.originSent === null) return { status: "needsArea" };
-  return problemOf(outcome, now);
-}
-
-function problemOf(outcome: Unanswered, now: number): SearchProblem {
-  switch (outcome.status) {
-    case "busy": {
-      const spread = Math.random() * BUSY_RETRY_SPREAD_MS;
-      return { status: "busy", retryAt: now + outcome.retryAfterSeconds * 1_000 + spread };
-    }
-    case "rateLimited":
-      return { status: "rateLimited", retryAt: now + outcome.retryAfterSeconds * 1_000 };
-    case "signInRequired":
-      // A first page never needs sign-in (the depth cap is on later pages): an API error.
-      return { status: "failed", correlationId: null };
-    default:
-      return { status: "failed", correlationId: outcome.correlationId };
-  }
+  }, []);
 }

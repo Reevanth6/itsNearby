@@ -102,6 +102,7 @@ describe("a search's keys", () => {
   it("name the search, the origin sent and the asker", () => {
     expect(plan(fromKoramangala, chosen, user)).toEqual({
       kind: "search",
+      state: fromKoramangala,
       originSent: { lat: 12.935, lon: 77.624 },
       userId: "user-1",
       parts: {

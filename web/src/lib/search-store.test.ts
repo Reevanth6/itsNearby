@@ -163,7 +163,7 @@ describe("a search's pages are kept for 30 minutes", () => {
   it("drops a search on request", () => {
     keepSearch("a", pageOf([offerNumbered(1)]), NOW);
 
-    dropSearch("a");
+    dropSearch({ key: "a", progressKey: "a" });
 
     expect(storedSearch("a", NOW)).toBeNull();
   });
@@ -238,11 +238,32 @@ describe("sign-in at the guest's 200 results (SRCH-X4, SCR-MC-05)", () => {
     const kept = keepSearch(guestKey, pageOf([offerNumbered(1)], "cursor-11"), NOW);
     awaitSignIn(guestKey);
 
-    const resumed = resumeAfterSignIn(asUser, NOW + 60_000);
+    expect(resumeAfterSignIn(asUser, NOW + 60_000)).toBe(true);
 
-    expect(resumed).toBe(kept);
-    expect(storedSearch(userKey, NOW + 60_000)).toBe(kept);
+    expect(kept.isContinuing).toBe(false);
+    expect(storedSearch(userKey, NOW + 60_000)).toEqual({ ...kept, isContinuing: true });
     expect(storedSearch(guestKey, NOW + 60_000)).toBeNull();
+  });
+
+  it("hands over the guest's place in the list too", () => {
+    keepSearch(guestKey, pageOf([offerNumbered(1)]), NOW);
+    keepSearchProgress(progressKeyOf(asGuest), { cardCount: 200, scrollY: 7_700 });
+    awaitSignIn(guestKey);
+
+    resumeAfterSignIn(asUser, NOW);
+
+    expect(searchProgress(progressKeyOf(asUser))).toEqual({ cardCount: 200, scrollY: 7_700 });
+    expect(searchProgress(progressKeyOf(asGuest))).toBeNull();
+  });
+
+  it("no longer continues once its next page has been added", () => {
+    keepSearch(guestKey, pageOf([offerNumbered(1)], "cursor-11"), NOW);
+    awaitSignIn(guestKey);
+    resumeAfterSignIn(asUser, NOW);
+
+    const longer = appendPage(userKey, "cursor-11", pageOf([offerNumbered(2)]), NOW);
+
+    expect(longer?.isContinuing).toBe(false);
   });
 
   it("makes the resumed search the newest, also when the user had searched this before", () => {
@@ -267,7 +288,7 @@ describe("sign-in at the guest's 200 results (SRCH-X4, SCR-MC-05)", () => {
     resumeAfterSignIn(asUser, NOW);
     keepSearch(guestKey, pageOf([offerNumbered(2)]), NOW);
 
-    expect(resumeAfterSignIn(asUser, NOW)).toBeNull();
+    expect(resumeAfterSignIn(asUser, NOW)).toBe(false);
     expect(titlesOf(guestKey)).toEqual(["Fan 2"]);
   });
 
@@ -277,25 +298,25 @@ describe("sign-in at the guest's 200 results (SRCH-X4, SCR-MC-05)", () => {
 
     const other = resumeAfterSignIn({ ...asUser, query: "q=light" }, NOW);
 
-    expect(other).toBeNull();
+    expect(other).toBe(false);
     expect(titlesOf(guestKey)).toEqual(["Fan 1"]);
     // The first search still waits, for when the visitor goes back to it signed in.
-    expect(resumeAfterSignIn(asUser, NOW)).not.toBeNull();
+    expect(resumeAfterSignIn(asUser, NOW)).toBe(true);
   });
 
   it("goes on waiting when the visitor comes back without signing in", () => {
     const kept = keepSearch(guestKey, pageOf([offerNumbered(1)]), NOW);
     awaitSignIn(guestKey);
 
-    expect(resumeAfterSignIn(asGuest, NOW)).toBeNull();
+    expect(resumeAfterSignIn(asGuest, NOW)).toBe(false);
     expect(storedSearch(guestKey, NOW)).toBe(kept);
-    expect(resumeAfterSignIn(asUser, NOW)).toBe(kept);
+    expect(resumeAfterSignIn(asUser, NOW)).toBe(true);
   });
 
   it("resumes nothing when no search waits", () => {
     keepSearch(guestKey, pageOf([offerNumbered(1)]), NOW);
 
-    expect(resumeAfterSignIn(asUser, NOW)).toBeNull();
+    expect(resumeAfterSignIn(asUser, NOW)).toBe(false);
     expect(storedSearch(guestKey, NOW)).not.toBeNull();
   });
 
@@ -303,7 +324,7 @@ describe("sign-in at the guest's 200 results (SRCH-X4, SCR-MC-05)", () => {
     keepSearch(guestKey, pageOf([offerNumbered(1)]), NOW);
     awaitSignIn(guestKey);
 
-    expect(resumeAfterSignIn(asUser, NOW + SEARCH_KEPT_MS)).toBeNull();
+    expect(resumeAfterSignIn(asUser, NOW + SEARCH_KEPT_MS)).toBe(false);
     expect(storedSearch(userKey, NOW + SEARCH_KEPT_MS)).toBeNull();
   });
 });
@@ -328,6 +349,6 @@ describe("sign-out or another user: nothing of the previous asker stays", () => 
 
     expect(searchProgress("a")).toBeNull();
     // Nothing waits any more, though the same search is kept again.
-    expect(resumeAfterSignIn({ ...search, userId: "user-1" }, NOW)).toBeNull();
+    expect(resumeAfterSignIn({ ...search, userId: "user-1" }, NOW)).toBe(false);
   });
 });

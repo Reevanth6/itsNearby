@@ -1,106 +1,67 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
+import { newHistoryEntry } from "@/test/search-results";
+import { arriveAtSearch } from "./search-arrival";
 
-// ST-035 (SRCH-06, DEC-026): a search is restored only when the visitor returns to it; anything
-// else is a new search, which asks again and starts at the top.
+// ST-035 (SRCH-06, DEC-026): a search is restored only when the visitor returns to its history
+// entry; anything else is a new search, which asks again and starts at the top.
 
-type ArrivalModule = typeof import("./search-arrival");
-
-let arrivals: ArrivalModule;
-let stopWatching: () => void;
-
-/** The document as the browser reports it loaded: how, and at which address. */
-function documentLoadedBy(type: string, path = window.location.pathname): void {
-  vi.spyOn(performance, "getEntriesByType").mockReturnValue([
-    { type, name: `http://localhost:3000${path}?q=fan` } as unknown as PerformanceEntry,
-  ]);
+/** Goes back or forward, and waits until the browser is there. */
+function traverse(steps: number): Promise<void> {
+  return new Promise((resolve) => {
+    window.addEventListener("popstate", () => resolve(), { once: true });
+    window.history.go(steps);
+  });
 }
 
-beforeEach(async () => {
-  // A fresh module is a freshly loaded document: nothing shown, nothing traversed.
-  vi.resetModules();
-  arrivals = await import("./search-arrival");
-  stopWatching = arrivals.watchHistoryTraversals();
-  documentLoadedBy("navigate");
-  return () => stopWatching();
-});
+beforeEach(() => newHistoryEntry());
 
-describe("a new search", () => {
-  it("is what a link, a submit or a typed address leads to", () => {
-    expect(arrivals.searchArrival("1:a")).toBe("new");
+describe("how the visitor arrived at a search", () => {
+  it("a new entry is a new search: a submit, a link, a typed address", () => {
+    expect(arriveAtSearch()).toBe("new");
   });
 
-  it("is each further search on the page", () => {
-    arrivals.searchArrival("1:a");
+  it("the same entry again is a return: a reload, a second mount, trying again", () => {
+    arriveAtSearch();
 
-    expect(arrivals.searchArrival("2:b")).toBe("new");
+    expect(arriveAtSearch()).toBe("return");
   });
 
-  it("is a search after the home page was reloaded: the results were not what was reloaded", () => {
-    documentLoadedBy("reload", "/en");
+  it("back from another page is a return (AC-SRCH-06)", async () => {
+    arriveAtSearch();
+    newHistoryEntry("/en/categories");
 
-    expect(arrivals.searchArrival("1:a")).toBe("new");
+    await traverse(-1);
+
+    expect(arriveAtSearch()).toBe("return");
   });
 
-  it("is assumed when the browser doesn't say how the document was loaded", () => {
-    vi.spyOn(performance, "getEntriesByType").mockReturnValue([]);
+  it("a search submitted after going back to the home page is new", async () => {
+    newHistoryEntry("/en");
+    newHistoryEntry("/en/search?q=fan");
+    arriveAtSearch();
+    await traverse(-1);
 
-    expect(arrivals.searchArrival("1:a")).toBe("new");
-  });
-});
+    newHistoryEntry("/en/search?q=fan");
 
-describe("a return", () => {
-  it("is back or forward within the site", () => {
-    arrivals.searchArrival("1:a");
-    arrivals.searchArrival("2:b");
-
-    window.dispatchEvent(new PopStateEvent("popstate"));
-
-    expect(arrivals.searchArrival("2:a")).toBe("return");
+    expect(arriveAtSearch()).toBe("new");
   });
 
-  it("is used up by the search it led to: the next one is new", () => {
-    window.dispatchEvent(new PopStateEvent("popstate"));
-    arrivals.searchArrival("1:a");
+  it("forward to a search that was left is a return", async () => {
+    arriveAtSearch();
+    newHistoryEntry("/en/search?q=light");
+    arriveAtSearch();
+    await traverse(-1);
+    await traverse(1);
 
-    expect(arrivals.searchArrival("2:b")).toBe("new");
+    expect(arriveAtSearch()).toBe("return");
   });
 
-  it.each(["reload", "back_forward"])("is a document loaded by %s at the results", (type) => {
-    documentLoadedBy(type);
+  it("keeps the fields Next.js has in the entry, and works without any", () => {
+    arriveAtSearch();
+    expect(window.history.state).toMatchObject({ __NA: true });
 
-    expect(arrivals.searchArrival("1:a")).toBe("return");
-  });
-
-  it("is only the reloaded document's first search", () => {
-    documentLoadedBy("reload");
-    arrivals.searchArrival("1:a");
-
-    expect(arrivals.searchArrival("2:b")).toBe("new");
-  });
-
-  it("is no longer noted once the page stops watching", () => {
-    stopWatching();
-
-    window.dispatchEvent(new PopStateEvent("popstate"));
-
-    expect(arrivals.searchArrival("1:a")).toBe("new");
-  });
-});
-
-describe("asked again for the same search (an effect that runs twice, React StrictMode)", () => {
-  it("says the same for a return, instead of taking it for a new search", () => {
-    window.dispatchEvent(new PopStateEvent("popstate"));
-
-    expect(arrivals.searchArrival("1:a")).toBe("return");
-    expect(arrivals.searchArrival("1:a")).toBe("return");
-  });
-
-  it("says the same for a new search, though the visitor has gone back meanwhile", () => {
-    arrivals.searchArrival("1:a");
-    window.dispatchEvent(new PopStateEvent("popstate"));
-
-    expect(arrivals.searchArrival("1:a")).toBe("new");
-    // The traversal still counts for the search it leads to.
-    expect(arrivals.searchArrival("1:b")).toBe("return");
+    window.history.pushState(null, "", "/en/search?q=light");
+    expect(arriveAtSearch()).toBe("new");
+    expect(arriveAtSearch()).toBe("return");
   });
 });

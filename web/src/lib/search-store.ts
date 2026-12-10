@@ -22,6 +22,8 @@ export type StoredSearch = Omit<SearchPage, "cards" | "nextCursor"> & {
   nextCursor: string | null;
   /** When its latest page was answered (ms): that page's cursor lives 30 minutes from here. */
   answeredAt: number;
+  /** A guest's list taken over at sign-in, whose next page is still to be asked for (SRCH-X4). */
+  isContinuing: boolean;
 };
 
 /** How far the visitor was in a search, kept across a reload. */
@@ -84,6 +86,7 @@ export function keepSearch(key: string, page: SearchPage, now: number): StoredSe
     cards: withoutRepeats([], cards),
     nextCursor,
     answeredAt: now,
+    isContinuing: false,
   });
   for (const oldest of searches.keys()) {
     if (searches.size <= MAX_KEPT_SEARCHES) break;
@@ -117,11 +120,14 @@ export function appendPage(
     cards: withoutRepeats(kept.cards, page.cards),
     nextCursor: page.nextCursor,
     answeredAt: now,
+    isContinuing: false,
   });
 }
 
-export function dropSearch(key: string): void {
+/** Nothing of this search is kept any more: neither its pages nor the visitor's place in it. */
+export function dropSearch({ key, progressKey }: { key: string; progressKey: string }): void {
   searches.delete(key);
+  writeProgressItems(readProgressItems().filter((kept) => kept.key !== progressKey));
 }
 
 /** Sign-out or another user: nothing of the previous asker's searches stays in the tab. */
@@ -141,18 +147,22 @@ export function awaitSignIn(guestKey: string): void {
 }
 
 /**
- * The guest's pages of this same search, now under the user's key; null when this search isn't the
- * one that waits, when it has expired, or for a guest (who came back without signing in: the
- * search goes on waiting). Signing in from another search never takes over the waiting one's cards.
+ * Hands the waiting guest's pages of this same search, and their place in it, to the user; true
+ * when it did. Not for another search (signing in there never takes over the waiting one's cards),
+ * an expired one, or a guest who came back without signing in: their search goes on waiting.
  */
-export function resumeAfterSignIn(search: SearchKeyParts, now: number): StoredSearch | null {
-  const guestKey = searchKeyOf({ ...search, userId: null });
-  if (search.userId === null || awaitingSignIn !== guestKey) return null;
+export function resumeAfterSignIn(search: SearchKeyParts, now: number): boolean {
+  const asGuest = { ...search, userId: null };
+  const guestKey = searchKeyOf(asGuest);
+  if (search.userId === null || awaitingSignIn !== guestKey) return false;
   awaitingSignIn = null;
   const waiting = storedSearch(guestKey, now);
-  if (waiting === null) return null;
-  searches.delete(guestKey);
-  return showAsNewest(searchKeyOf(search), waiting);
+  if (waiting === null) return false;
+  const progress = searchProgress(progressKeyOf(asGuest));
+  dropSearch({ key: guestKey, progressKey: progressKeyOf(asGuest) });
+  showAsNewest(searchKeyOf(search), { ...waiting, isContinuing: true });
+  if (progress !== null) keepSearchProgress(progressKeyOf(search), progress);
+  return true;
 }
 
 /** How far the visitor was in this search, or null when unknown or unreadable. */
@@ -166,10 +176,6 @@ export function keepSearchProgress(progressKey: string, progress: SearchProgress
   // Safari reports a negative scrollY while the page is pulled past its top.
   const item = { key: progressKey, ...progress, scrollY: Math.max(0, progress.scrollY) };
   writeProgressItems([item, ...others].slice(0, MAX_KEPT_SEARCHES));
-}
-
-export function dropSearchProgress(progressKey: string): void {
-  writeProgressItems(readProgressItems().filter((kept) => kept.key !== progressKey));
 }
 
 function withoutRepeats(
