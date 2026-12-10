@@ -96,8 +96,8 @@ public sealed class SearchApiTests(PostgresFixture database) : SearchApiTestBase
     public async Task A_query_of_only_a_place_finds_everything_around_it_ring_by_ring()
     {
         // SRCH-03.1, LOC-03.1: "whitefield" alone has nothing to match, so every document around Whitefield matches
-        // (07 SR-2, the probe that counts each ring from the location index). 5 and 10 km hold 1 offer, 20 km holds
-        // 4 (3 needed); the one at 30 km is left out.
+        // (07 SR-2, DEC-024: the probe that reads the nearest documents and counts each ring among them). 5 and 10 km
+        // hold 1 offer, 20 km holds 4 (3 needed); the one at 30 km is left out.
         var whitefield = await WhitefieldCentreAsync();
         var offers = new[] { 3, 12, 13, 14, 30 }
             .Select(kilometres => OfferAt(0) with { PublicPoint = East(kilometres, whitefield) }).ToList();
@@ -159,8 +159,9 @@ public sealed class SearchApiTests(PostgresFixture database) : SearchApiTestBase
     {
         // 07 SR-2/SD-3, LOC-05: for the radius ladder a service area covering the origin is 0 km away, and so is a
         // hybrid shop's whose storefront is 30 km away. With 2 needed the first ring is enough, with either probe: a
-        // query or a category browse (match once, count every ring), or a query of only a place (count each ring from
-        // the location index). The searcher stands at Whitefield's centre, so the place names where they are.
+        // query or a category browse (each ring's matches through its location cells), or a query of only a place
+        // (the nearest documents and the areas covering the origin's cell; DEC-024). The searcher stands at
+        // Whitefield's centre, so the place names where they are.
         var whitefield = await WhitefieldCentreAsync();
         var serviceAreaPro = BranchAt(0, "Neighbourhood Plumbing", Plumbing) with
         {
@@ -402,14 +403,5 @@ public sealed class SearchApiTests(PostgresFixture database) : SearchApiTestBase
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("q must be at most 200 characters.",
             (await ProblemOfAsync(response)).GetProperty("detail").GetString());
-    }
-
-    /// <summary>Whitefield's centre in the migrated gazetteer.</summary>
-    private async Task<GeoPoint> WhitefieldCentreAsync()
-    {
-        var centre = (await QueryAsync<(double Lat, double Lon)>(
-            "SELECT ST_Y(centroid::geometry), ST_X(centroid::geometry) FROM taxonomy.localities WHERE id = @id::uuid",
-            new { id = WhitefieldId })).Single();
-        return new GeoPoint(centre.Lat, centre.Lon);
     }
 }

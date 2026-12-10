@@ -58,6 +58,7 @@ export function k6Summary() {
       "http_req_duration{expected_response:true}": trend(6.8),
       http_reqs: { type: "counter", values: { rate: 1148.2567, count: 68899 } },
       http_req_failed: { type: "rate", values: { rate: 0, passes: 0, fails: 68899 } },
+      iterations: { type: "counter", values: { rate: 1148.2567, count: 68899 } },
     },
   };
 }

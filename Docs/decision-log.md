@@ -2,6 +2,233 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-025 Tuned search still misses NFR-01 on 5 lakh documents: what comes next   (2026-12-10)
+Status: PROPOSED (developer; the owner decides)
+Question: DEC-023 item 1 revisits the OpenSearch shadow if tuned search still misses NFR-01 on 5 lakh documents, and it
+does: p95 9.3 s at the baseline's 50 req/s. On a 4-core laptop that also runs the API and k6, p95 stays under 300 ms up
+to 20 req/s and search gives out at about 30, because Postgres runs out of CPU (DEC-024, "Under load"). (1) What comes
+next? (2) Each API process may open 100 connections (Npgsql's default), as many as Postgres accepts in all
+(`max_connections`), and ADR-14 starts with 2-3 API servers; past that, searches fail with 53300. Limit them? (3)
+DEC-019 item 2 has ST-034 build the page-one cache (07 SQ-6). An estimate says it would rarely have an answer ready at
+our traffic. Build it now or later?
+
+Already planned, whatever is chosen: ADR-14 (Proposed) adds read replicas at about 150 searches/s or 20 lakh offers
+(stage 2), before OpenSearch (stage 4). 150 req/s is also 05 §8's peak test.
+
+Options for (1):
+- **A (recommended).** One more round on the Postgres search in ST-034, every step measured at DEC-024's rates:
+  - one read instead of two: for a keyword query or a category browse, the probe and the candidates read the same
+    matches up to 10 km, so read the candidates at once and count them. Estimated to save up to a quarter of the
+    database time; changes 07 SR-2;
+  - less planning, 17 of the 78 ms a search spends in the database. How much can go isn't known: a prepared statement
+    can get a slow generic plan (139-336 ms for ST-030's reindex batch).
+
+  Then a baseline on production-like hardware with k6 on another machine (staging, ST-084), and a read replica before
+  the shadow.
+- **B.** The OpenSearch shadow now (ADR-05). A shadow still answers from Postgres, so it takes no load off until the
+  cutover. It is one more service to run (ADR-10: none at launch, $300-700 a month at growth), and nothing is measured
+  on our data yet.
+- **C.** A larger database and no more tuning. At about 90 ms of CPU a search, 50 req/s needs 4 to 5 free cores like
+  this laptop's and 150 req/s about 14, more once they are busy: paid every month, partly for reading the same matches
+  twice.
+
+Options for (2):
+- **A (recommended).** A limit on the API's pool. Its size is measured, and checked against the managed plan's
+  connections, the number of API servers, the worker and the readiness check (which uses the same pool). With it, a
+  short timeout on search statements, and the probe's 200 ms and the history write's 100 ms starting once each has its
+  connection. Both count the wait today: in DEC-024's steps a pool of 10 ended the errors, but almost every probe fell
+  back. Sizing the pool therefore measures the searches not kept in the history as well as the fallbacks.
+- **B.** The defaults.
+
+Options for (3). The cache keeps a first page for 60 s, for the same query from the same geohash-7 cell (about 150 m) or
+chosen locality. The share of first pages it would answer, estimated, as there is no real traffic yet:
+
+| Searching from | 8 searches/s | 50/s | 150/s |
+|---|---|---|---|
+| their own location (GPS), 32,700 cells in 740 km² | 0-2 % | 0-7 % | 0-12 % |
+| a chosen locality, 1,632 of them | 3-8 % | 9-20 % | 15-31 % |
+
+8 a second is the peak of NFR-13's 50,000 daily users, at ADR-14's 4 searches a day and its peak of 3.3 times the
+average. A key searched r times a second is answered from the cache in 60r of every 1 + 60r searches. The low figures
+assume 2,000 different queries (Zipf 0.9) and GPS searches spread evenly; the high ones 200 queries (Zipf 1.0) and a
+third of the GPS searches from the busiest 1 % of cells. In both, the busiest 1 % of localities have a quarter of their
+searches (Zipf 0.8). Both lean towards more: one language, and no filter or sort to split the keys. To pass at 50 req/s
+here the cache would have to answer about 60 %. People reloading their own results aren't counted: the app or browser
+can keep the page.
+- **A (recommended).** Later: at ADR-14's stage 2, or once production shows enough repeats (ST-084 counts the first
+  pages searched again within 60 s from the same cell). Until then it adds a client library and a way to fail for
+  little.
+- **B.** Now, as DEC-019 says.
+
+Decision: open. Until then `perf/gate.json` stays as it is (DEC-023 item 2), so the weekly baseline keeps failing after
+the second ST-034 PR merges.
+Rationale / citations: NFR-01, NFR-13, 05 §8, 07 SR-2, SR-6, SR-7, SQ-6, ADR-02 (scale on measured load), ADR-05,
+ADR-10, ADR-14, DEC-019 (to be revisited with ST-034's runs), DEC-023, DEC-024, the architect skill's scaling table
+(tune, then a read replica, then the shadow).
+Affects: ST-034; 07 SR-2 and SR-7 wording (ST-086) for (1) A and (2) A; the connection settings of staging and
+production (ST-084); DEC-019 item 2 and ST-084 for (3) A.
+Revisit when: the owner decides; after that, when search is measured on production-like hardware.
+
+## DEC-024 Search SQL for 5 lakh documents: location cells, ring-by-ring probe, nearest-first place reads   (2026-12-09)
+Status: APPROVED (architect, under DEC-023 item 1: the owner chose this approach)
+Question: how should the search SQL read 5 lakh documents within NFR-01 (search p95 ≤ 500 ms, the probe within its
+200 ms, 07 SR-7)? On dd818a3 a keyword candidate read its matches city-wide with distance only as a filter, the
+planner never ANDed the GiST location index with a text index (07 SR-3), and a query of only a place read every
+document near it.
+Options: A. location cells: each document lists the geohash5 cells of its storefront and service area, the text,
+trigram and category GIN indexes include them, and a ring reads only its cells' matches; a query of only a place
+reads nearest first (KNN) from the point index (recommended); B. a BitmapAnd forced on the GiST indexes (the planner
+can't be made to choose it, and a ring's location bitmap holds up to 86,000 documents in the dense synthetic city);
+C. the OpenSearch shadow now (ADR-05; DEC-023 keeps it for a tuned search that still misses).
+Decision: **A** (migrations 0025 and 0026, `SearchSql`, `PlaceSearchSql`):
+1. **Location cells.** `search_documents.location_cells`, generated from the document's kind, point and coverage:
+   'p' and its storefront's geohash5 cell; 'co' or 'cb' (offer or branch) and each cell its service area touches.
+   The GIN indexes on `tsv`, `trigram_text` and `category_ids` become two-column indexes with `location_cells`; the
+   unused geography coverage index is dropped; a partial price index serves a price filter on a place query.
+2. **Rings up to `Search:Expansion:CellBoundMaxKm` (10 km) read through their cells**, one ring at a time, the probe
+   stopping at the first ring that is enough; wider rings, whose cells reach most of the city, are counted together
+   city-wide as before. Candidates at such a radius read through its cells too. 07 SR-2 counts each ring with a
+   `LIMIT`; this counts each cell-bound ring once, then the wider rings in one pass (as ST-032 did for all of them).
+3. **A query of only a place** probes the `MinCount` nearest storefronts (KNN, item 6) and as many service areas
+   covering the origin (from its cell), and takes candidates nearest first; each nearest-first read ends at the
+   box around its radius (`search.reach_box`, the bound PostGIS's `ST_DWithin` gives the point index, migration
+   0026) and the radius is checked after it (`ST_DWithin` itself there made the planner read the whole radius and
+   sort: 320 ms for 1,000 branches, where the box takes 25 ms); branches only fill what offers leave of the cut.
+   The cut is unchanged (offers first, distance with a covering area as 0 km, id), except that storefronts at
+   exactly the last one's distance are cut in the point index's order: Postgres 16 can't read the index nearest
+   first with a second sort key.
+4. **Cheaper per row:** distance as `ST_Distance` (2 µs a row) instead of an `ST_DWithin` filter (16 µs), a service
+   area checked with planar `ST_Covers` (1 µs) instead of geography (31 µs), which differs by metres along the edges
+   of a generalised polygon; one word similarity per keyword, and a text match that skips the similar-title and
+   category scores when they can't beat it. No score changes.
+5. **07 SR-3 is met by the two-column GIN scans** (text and cells in one index scan), not by a BitmapAnd; the plan
+   gate SR-3 asks for is still to decide, now on these plans.
+6. **Filters on a query of only a place** (architect reviews of c35a587, a243499 and 232b350): a nearest-first read
+   stops once it holds enough documents the filters pass, so a filter that passes almost none walked the whole city:
+   on 5 lakh documents `minRating=5` took 5.4 s, `priceType=HOURLY` 5.0 s, `minRating=5&verifiedOnly=true` 5.5 s. Now:
+   - each nearest-first read ends at its radius (item 3);
+   - a partial index for each filter that can pass few documents and that stock updates leave alone (rating,
+     verified, price type; the price range has one from 0025);
+   - a partial point index for each kind, so a read for one kind doesn't walk past the other;
+   - a filter only an offer passes (a price type or range, in stock: 01 §3.5) leaves branches unread, and filters
+     that leave no kind read nothing;
+   - the probe looks through at most `Search:Expansion:NearestLookLimit` (2,000) of the nearest documents with a
+     storefront (each offer of a shop is one) for `MinCount` the filters pass. Only when that isn't enough does it
+     read everything they pass within the largest ring, unordered. It stops at the same ring as a full count.
+
+   The filter indexes alone (a243499) weren't enough, and its figure of 62-352 ms was wrong: the probe of
+   `minRating=5&verifiedOnly=true` had been cancelled at its 200 ms limit and the search had fallen back to 10 km.
+   The planner expects ten documents soon and prices the walk just under the index. a243499 measured with a 60 s
+   limit, and the final SQL at 200 ms (four rounds on a warm API, no fallback):
+
+   | Query of only a place with | Probe at a243499 | Probe now | Candidates now |
+   |---|---|---|---|
+   | `resultKinds=PROVIDER` | 4,408 ms | 8-11 ms | 199-224 ms |
+   | `resultKinds=PROVIDER&priceType=FIXED` (no kind) | 9,223 ms | under 1 ms | under 1 ms |
+   | `resultKinds=PROVIDER&minRating=5` | 4,744 ms | 22-27 ms | 7-8 ms |
+   | `minRating=5&verifiedOnly=true` | 619 ms | 26-45 ms | 9-13 ms |
+   | `minRating=5` | 134 ms | 22-30 ms | 12-14 ms |
+   | `verifiedOnly=true` | 46 ms | 31-37 ms | 84-92 ms |
+   | `priceType=HOURLY` | 20 ms | 4-9 ms | 79-120 ms |
+   | `inStockOnly=true` | 22 ms | 3-5 ms | 134-138 ms |
+   | `resultKinds=EXACT_OFFER` | not measured | 2-3 ms | 42-72 ms |
+   | no filter | 12 ms | 11-15 ms | 39-56 ms |
+
+   **Against 07 §2** (60 ms to probe, 150 ms to rank), besides the two probes below that fall back (`verifiedOnly`
+   beside large shops, `inStockOnly` without fresh stock), two are over in these rounds, in the candidates:
+   `resultKinds=PROVIDER` (199-224 ms) and, in a city of many branches and few offers (below), a query with no filter
+   (158-186 ms); the baselines' plan passes were slower ("Measured" below). Most of both is checking the 12,900
+   providers' service areas that touch Whitefield's cell in the synthetic city. Accepted until the baseline under load,
+   which failed ("Under load" below): they are open again with it. `inStockOnly` is close to the limit.
+
+   **The perf data hides two shapes**, so they were measured apart. Beside 400 shops of 1,000 offers each (ENT-01's
+   ceiling; a shop's offers share its point) `resultKinds=PROVIDER` took 442 ms to probe and 1.9 s of candidates at
+   232b350, now under 10 ms together. With 2,000 offers among 3.6 lakh branches, as a city may launch,
+   `resultKinds=EXACT_OFFER` took 87 and 163 ms, now 12 and 4 ms, and no filter 317 ms of candidates, now 158-186 ms.
+   One case stays: the 2,000 nearest documents hold too few that pass the filter (fewer than `MinCount`, and fewer
+   than `MinExact` offers), covering service areas don't make up the difference, and the filter passes many documents
+   elsewhere in the city. By `NearestLookLimit`, two shops of 1,000 offers side by side are enough. Measured for
+   `verifiedOnly` where the 20 nearest shops hold 1,000 offers each and aren't verified: reading the 1.2 lakh verified
+   documents within 50 km takes 2.0 s, so the probe is cancelled at 200 ms and the search runs at 10 km, 0.4 s in all.
+   Accepted as 07 SR-7's fallback, with its cost: 10 km may be wider than the ladder would choose, or narrower, and
+   then the search misses results that expansion would have found until the user widens the radius (LOC-03). Before
+   raising `NearestLookLimit`, measure `minRating=5&verifiedOnly=true` with it: every filter that passes few documents
+   pays for a longer look.
+
+   **In stock has no index, on purpose.** a243499 had one with `stock_status` in its predicate, which Postgres counts
+   as an indexed column: changing the stock of 20,000 offers then made no HOT update (3.5 s, 53 MB of WAL), where
+   without it all were HOT (0.3 s, 2 MB), as 07 SD-7 asks. When no stock in the city is fresh, the probe of a query of
+   only a place passes its limit and the search runs at 10 km (0.7 s in all). Measure it under load before ST-035 and
+   ST-036 offer the filter.
+
+   The mix gains `minRating=5&verifiedOnly=true` and `resultKinds=PROVIDER` (dataset version 3).
+
+Measured on 5 lakh documents, one request at a time, execution only (planning adds 4-9 ms a statement): "plumber"
+17 ms probe and 18 ms candidates (was 190-330 ms), "whitefield" 15 ms probe and 61 ms candidates (was 2.2 s), the
+largest category tree 17 and 50 ms. The baselines' plan passes, each query of the mix once, were slower and varied from
+one to the next. The slowest statement of each kind in the three (two on 458dae1, one on 62d4963), against 07 §2's 60 ms
+to probe and 150 ms to rank:
+
+| Statement | Slowest in each pass | 07 §2 |
+|---|---|---|
+| keyword probe | 89, 139, 88 ms | over |
+| keyword candidates | 77, 150, 82 ms | just over in one pass |
+| category browse, probe and candidates | 46, 82, 56 ms | a probe over in one pass |
+| only a place, candidates without a filter | 69, 192, 87 ms | over in one pass |
+| only a place, `resultKinds=PROVIDER` candidates | 188, 516, 253 ms | over |
+| only a place, probe (slowest with `minRating=5&verifiedOnly=true`) | 34, 92, 45 ms | over in one pass |
+
+The relevance corpus is unchanged (89.4 %, nDCG@10 0.702, the same failing queries). Migration 0025 takes 128 s on 5
+lakh documents (83 s rewriting the table for the generated column, 42 s building its GIN indexes), all under an
+exclusive lock; 0026 takes 11 s. Freshness updates stay HOT for storefronts and for service areas of up to 10 km radius
+(every one of 4,500 sampled); from about 70 cells Postgres stores the cells compressed, and a rewrite of such a row is
+not HOT (136 of 500 areas of 20 km radius stayed HOT, none of 30 km), as a large coverage polygon wasn't while
+`gx_sd_coverage` indexed it.
+
+**Under load (2026-12-09, 458dae1): tuned search still misses NFR-01 on 5 lakh documents.** The baseline gave p95 9.3 s
+at 22.3 of its 50 req/s, with 1.5 % errors and 72.5 % probe fallbacks (before the tuning 30.9 s at 13.8 req/s, 28.7 %
+errors, on dataset version 2). Signed in (62d4963) it gave p95 7.5 s with 46 % of the searches never sent, and 12,925 of
+the 17,952 sent were not kept in their user's history, whose write has 100 ms (`Search:RecordTimeoutMs`). Suggestions
+pass for guests and signed in (p95 2.6 and 8.9 ms).
+
+Steady 45 s steps of the guests' mix, not recorded, show why. Everything shares a laptop with 4 cores (8 threads,
+1.7 GHz). CPU per search is the Postgres container's CPU time over the step, divided by the searches k6 sent (not by the
+target rate, which the last steps missed); the gate allows 1 % fallbacks:
+
+| Rate | Shared buffers | p95 | Probe fallbacks | Postgres CPU per search | Postgres threads in use |
+|---|---|---|---|---|---|
+| 10 req/s | 128 MB | 237-246 ms | 0-0.2 % | 89-91 ms | 0.9 |
+| 20 req/s | 128 MB | 285-297 ms | 1.0-1.1 % | 108-112 ms | 2.2 |
+| 30 req/s, three steps | 128 MB | 365 ms, 472 ms, 3.1 s | 1.6 %, 3.8 %, 38 % | 130, 141, 181 ms | 3.9, 4.2, 5.4 |
+| 10 req/s | 1 GB | 168 ms | 0 % | 84 ms | 0.8 |
+| 30 req/s | 1 GB | 2.4 s | 29 % | 160 ms | 4.8 |
+| 40 req/s (29 sent) | 1 GB | 6.8 s | 59 % | 216 ms | 6.3 |
+| 50 req/s (23 sent) | 1 GB | 9.0 s | 65 % | 283 ms | 6.5 |
+| 30 req/s | 1 GB, API pool of 10 | 1.3 s | 73 % | 198 ms | 5.8 |
+| 40 req/s (34 sent) | 1 GB, API pool of 10 | 3.4 s | 98 % | 183 ms | 6.3 |
+| 50 req/s (33 sent) | 1 GB, API pool of 10 | 3.8 s | 99 % | 189 ms | 6.2 |
+
+- The limit is CPU in Postgres: about 30 req/s here, where a step passed or collapsed by chance. Disk reads are a few ms
+  a search. At 10 req/s a search spends 17 ms planning and 61 ms executing in the database; at 30, with the cores
+  shared, 30 and 110 ms. The API adds about 20 ms of CPU.
+- Past the limit it collapses instead of levelling off: probes pass 200 ms and searches fall back, a search costs three
+  times the CPU it does at 10 req/s, and in the baseline connections piled up to `max_connections`.
+- 1 GB of shared buffers (default 128 MB; the table and its indexes take 796 MB) helped at 10 req/s and didn't move the
+  limit.
+- An API pool of 10 connections ended the errors and kept 33-34 req/s going out. Almost every probe then fell back, as
+  its 200 ms include the wait for a connection.
+
+DEC-023 item 1 revisits the OpenSearch shadow in this case: DEC-025 has the options.
+Rationale / citations: NFR-01, 01 §3.5, 07 SR-2, SR-3, SR-7, SD-2, SD-3, SD-7, SQ-2, DEC-023, ADR-05 (the shadow
+stays the next step if tuned search misses NFR-01), ADR-14 (cells are per city's documents; nothing reads across
+regions; a read that ends at its radius stays in its city).
+Affects: ST-034 (second PR), 03 §3.13 (the column, functions and indexes; ST-086 note), 07 SR-2/SR-3 wording,
+ST-051 and ST-060 (writers need nothing new: the column is generated).
+Revisit when: search p95 passes 400 ms again (ADR-05), a city's cells hold so many documents that a ring's read
+grows past the probe budget (smaller cells, or OpenSearch), Postgres can read GiST nearest first with a second key,
+or large service areas make the indexer's GIN writes matter (write coarser cells for them, or keep the cells
+uncompressed).
+
 ## DEC-023 Search fails NFR-01 on 5 lakh: tune its SQL in ST-034, merge the harness first, weekly baseline   (2026-12-09)
 Status: APPROVED (by owner)
 Question: the first 5-lakh baseline (dd818a3) fails search: p95 30.9 s, 28.7 % errors, 86.8 % probe fallbacks, 13.8

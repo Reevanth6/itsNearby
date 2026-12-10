@@ -137,17 +137,17 @@ public sealed class SearchPlannerTests
         Assert.Empty(plan.Categories);
         Assert.Empty(plan.TypedKeywords);
         Assert.True(plan.IsBrowse);
-        // The category index finds its documents: the match probe, not the per-ring one (07 SR-2).
+        // The category index finds its documents: the match probe, not the nearest-first one (07 SR-2, DEC-024).
         Assert.False(plan.IsPlaceBrowse);
     }
 
     [Theory]
     [InlineData("in whitefield")]
     [InlineData("whitefield")]
-    public void A_query_of_only_a_place_matches_everything_and_takes_the_per_ring_probe(string raw)
+    public void A_query_of_only_a_place_matches_everything_and_takes_the_nearest_first_probe(string raw)
     {
         // SRCH-03.1: the place moves the origin and leaves nothing to match, so only the filters narrow the
-        // documents and each ring is counted from the location index (07 SR-2).
+        // documents and the nearest ones are read from the point index (07 SR-2, DEC-024).
         var interpretation = TestVocabulary.Interpret(raw);
 
         var plan = SearchPlanner.PlanOf(interpretation, new SearchQuery { Q = interpretation.Raw }, Origin,
@@ -179,6 +179,17 @@ public sealed class SearchPlannerTests
     }
 
     [Fact]
+    public void Branches_are_not_searched_under_a_filter_only_an_offer_passes()
+    {
+        // 01 §3.5: a price and stock are an offer's (DEC-024: reading the branches such a filter rejects took 4 s).
+        Assert.Equal((true, false), DocumentsSearchedFor(new SearchFilters { PriceTypes = ["QUOTE"] }));
+        Assert.Equal((true, false), DocumentsSearchedFor(new SearchFilters { MinPrice = 100 }));
+        Assert.Equal((true, false), DocumentsSearchedFor(new SearchFilters { MaxPrice = 100 }));
+        Assert.Equal((true, false), DocumentsSearchedFor(new SearchFilters { InStockOnly = true }));
+        Assert.Equal((true, true), DocumentsSearchedFor(new SearchFilters { MinRating = 4, VerifiedOnly = true }));
+    }
+
+    [Fact]
     public void A_product_search_is_a_product_intent_or_a_browse_of_a_product_category()
     {
         // 01 §3.3: only then does a branch matching by category become a potential seller.
@@ -190,10 +201,12 @@ public sealed class SearchPlannerTests
         Assert.False(SearchPlanner.IsProductSearch(null, new SearchQuery(), Tree));
     }
 
-    private static (bool IncludesOffers, bool IncludesBranches) DocumentsSearchedFor(IReadOnlyList<ResultKind> kinds)
+    private static (bool IncludesOffers, bool IncludesBranches) DocumentsSearchedFor(IReadOnlyList<ResultKind> kinds) =>
+        DocumentsSearchedFor(new SearchFilters { ResultKinds = kinds });
+
+    private static (bool IncludesOffers, bool IncludesBranches) DocumentsSearchedFor(SearchFilters filters)
     {
-        var query = new SearchQuery { Filters = new SearchFilters { ResultKinds = kinds } };
-        var plan = SearchPlanner.PlanOf(null, query, Origin, Tree, Now);
+        var plan = SearchPlanner.PlanOf(null, new SearchQuery { Filters = filters }, Origin, Tree, Now);
         return (plan.IncludesOffers, plan.IncludesBranches);
     }
 

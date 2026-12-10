@@ -1,0 +1,199 @@
+namespace ItsNearby.Modules.Search;
+
+/// <summary>
+/// The SQL of a query with something to match, or a category to browse (07 §3–§4), and the fragments
+/// <see cref="PlaceSearchSql"/> shares. Every value is a parameter (<see cref="PostgresSearchDocumentStore"/> sends
+/// them); the text is put together from constant fragments.
+/// </summary>
+internal static class SearchSql
+{
+    internal const string Origin = "ST_SetSRID(ST_MakePoint(@originLon, @originLat), 4326)::geography";
+
+    /// <summary>The origin on the plane, for service areas (<see cref="Reach"/>).</summary>
+    internal const string OriginPoint = "ST_SetSRID(ST_MakePoint(@originLon, @originLat), 4326)";
+
+    /// <summary>
+    /// Each keyword's forms OR-ed, the keywords AND-ed (aggregates from migration 0019). Null when there are none.
+    /// </summary>
+    private const string Keywords = """
+        (SELECT search.tsquery_all(keyword.forms)
+         FROM (SELECT search.tsquery_any(phraseto_tsquery('public.itsnearby_simple', form.text)) AS forms
+               FROM jsonb_array_elements(@keywords::jsonb) WITH ORDINALITY AS keyword(forms, position)
+               CROSS JOIN LATERAL jsonb_array_elements_text(keyword.forms) AS form(text)
+               GROUP BY keyword.position) AS keyword)
+        """;
+
+    /// <summary>
+    /// Where <see cref="Matches"/> has a title resembling every typed keyword: written out for each search by
+    /// <see cref="WithSimilarTitle"/>. Left in, it is a syntax error, not a silent "no typo matches".
+    /// </summary>
+    private const string SimilarTitle = "<similar title>";
+
+    /// <summary>
+    /// Not expired (checked again at query time for index lag, SRCH-X1), of a kind searched for, and passing the
+    /// filters (01 §3.5). When the filters leave no kind, the first condition folds to false and nothing is read:
+    /// Postgres doesn't see that the two <c>&lt;&gt;</c> conditions leave none. Don't write those with <c>=</c>: that
+    /// is the predicate of a kind's point index, and the planner then ANDs the whole of it into reads by words or
+    /// cells (the probe of a search of providers only went from 12 to 140 ms, DEC-024). Reads by place have their own
+    /// (<c>PlaceSearchSql.OfSearchedKind</c>).
+    /// </summary>
+    internal const string PassesFilters = $"""
+        (@includesOffers OR @includesBranches) AND (d.valid_until IS NULL OR d.valid_until > @now)
+        AND (@includesOffers OR d.doc_kind <> '{DocKinds.Offer}')
+        AND (@includesBranches OR d.doc_kind <> '{DocKinds.Branch}')
+        AND (cardinality(@priceTypes::text[]) = 0 OR d.price_type = ANY(@priceTypes::text[]))
+        AND ((@minPrice::numeric IS NULL AND @maxPrice::numeric IS NULL)
+             OR (d.price_type IN ('{SearchDocumentValues.FixedPrice}', '{SearchDocumentValues.StartingAtPrice}')
+                 AND d.price_amount >= coalesce(@minPrice::numeric, 0)
+                 AND d.price_amount <= coalesce(@maxPrice::numeric, d.price_amount)))
+        AND (@minRating::numeric IS NULL OR d.rating_avg >= @minRating::numeric)
+        AND (NOT @verifiedOnly OR d.is_verified_provider)
+        -- Only an offer is in stock: this filter leaves branches out (SearchPlan.IncludesBranches).
+        AND (NOT @inStockOnly OR (d.management_status = '{SearchDocumentValues.Managed}'
+             AND d.stock_status IN ('{SearchDocumentValues.InStock}', '{SearchDocumentValues.LowStock}')
+             AND d.stock_confirmed_at >= @now - make_interval(secs => coalesce((
+               SELECT min(coalesce(stock_window.seconds, @defaultStockSeconds))
+               FROM unnest(d.category_ids) AS document_category(id)
+               LEFT JOIN unnest(@stockCategoryIds::uuid[], @stockWindowSeconds::float8[])
+                 AS stock_window(id, seconds) ON stock_window.id = document_category.id), @defaultStockSeconds))))
+        """;
+
+    /// <summary>
+    /// 03 §3.13: searchable and matching the query, its similar titles or its categories, or anything for a browse;
+    /// then the category filter and the others (<see cref="PassesFilters"/>).
+    /// </summary>
+    internal const string Matches = $"""
+        d.is_searchable
+        AND (@isBrowse OR d.tsv @@ {Keywords} OR {SimilarTitle} OR d.category_ids && @categoryIds::uuid[])
+        AND (cardinality(@filterCategoryIds::uuid[]) = 0 OR d.category_ids && @filterCategoryIds::uuid[])
+        AND {PassesFilters}
+        """;
+
+    /// <summary>
+    /// 07 SD-2/SD-3: how far the storefront is from the origin (spherical, SQ-2; null without one) and whether the
+    /// service area covers the origin. DEC-024: on 5 lakh documents a spherical <c>ST_DWithin</c> filter cost about
+    /// 16 µs a row and a geography <c>ST_Covers</c> 31 µs, where <c>ST_Distance</c> costs 2 µs and a planar
+    /// <c>ST_Covers</c> 1 µs; the location cells do the narrowing their indexes did. A planar service area differs
+    /// from the spherical one by metres along its edges, over generalised polygons.
+    /// </summary>
+    private const string Reach = $"""
+        CROSS JOIN LATERAL (SELECT ST_Distance(d.public_point, {Origin}, false) AS storefront_meters,
+            coalesce(ST_Covers(d.coverage::geometry, {OriginPoint}), false) AS covers_origin) AS reach
+        """;
+
+    /// <summary>A storefront within the radius, or a service area covering the origin (07 SD-2/SD-3).</summary>
+    private const string WithinRadius = "(reach.storefront_meters <= @radiusMeters OR reach.covers_origin)";
+
+    /// <summary>
+    /// DEC-024: in a ring up to <see cref="SearchExpansion.CellBoundMaxKm"/>, only documents in its cells (null
+    /// <c>@cellRadiusMeters</c> for a wider ring, whose cells reach most of the city and would only add work to the
+    /// index scan). A superset of the ring, so <see cref="WithinRadius"/> still decides.
+    /// </summary>
+    private const string InRingCells = $"""
+        (@cellRadiusMeters::float8 IS NULL
+         OR d.location_cells && search.ring_cells({Origin}, @cellRadiusMeters::float8))
+        """;
+
+    /// <summary>The match's text part: every keyword in the title, brand or model, else anywhere in the text.</summary>
+    private const string TextScore = """
+        CASE WHEN query.keywords IS NULL THEN 0
+             WHEN ts_filter(d.tsv, '{a}') @@ query.keywords THEN @titleScore
+             WHEN d.tsv @@ query.keywords THEN @textScore
+             ELSE 0 END
+        """;
+
+    /// <summary>
+    /// The match feature (<see cref="SearchMatchScores"/>) and whether every keyword is in the title text. A similar
+    /// title scores the word similarity of the keyword it resembles least, once each keyword (Postgres computes the
+    /// two equal <c>min</c>s as one aggregate; <c>&lt;%</c> is that similarity at the threshold). DEC-024: when any
+    /// text match scores at least what a similar title, a category or a browse can (each score is at most its scale
+    /// times 1), a text match skips them; on 5 lakh documents each similarity cost about 9 µs a row.
+    /// </summary>
+    private const string Relevance = $$"""
+        CROSS JOIN LATERAL (SELECT {{Keywords}} AS keywords) AS query
+        CROSS JOIN LATERAL (SELECT
+            CASE WHEN least(@titleScore, @textScore) >= greatest(@similarScale,
+                        @categoryScale * @maxCategoryConfidence, CASE WHEN @isBrowse THEN @browseScore ELSE 0 END)
+                      AND d.tsv @@ query.keywords
+                 THEN CASE WHEN ts_filter(d.tsv, '{a}') @@ query.keywords THEN @titleScore ELSE @textScore END
+                 ELSE greatest({{TextScore}},
+                   CASE WHEN cardinality(@typedKeywords::text[]) = 0 THEN 0
+                        ELSE coalesce((SELECT CASE WHEN min(word_similarity(typed.keyword, d.trigram_text))
+                                                         >= current_setting('pg_trgm.word_similarity_threshold')::float8
+                                                   THEN min(word_similarity(typed.keyword, d.trigram_text)) END
+                                       FROM unnest(@typedKeywords::text[]) AS typed(keyword)), 0) * @similarScale END,
+                   coalesce((SELECT max(category.confidence)
+                             FROM unnest(@categoryIds::uuid[], @categoryConfidences::float8[])
+                               AS category(id, confidence)
+                             WHERE category.id = ANY(d.category_ids)), 0) * @categoryScale,
+                   CASE WHEN @isBrowse THEN @browseScore ELSE 0 END) END AS score,
+            coalesce(ts_filter(d.tsv, '{a}') @@ query.keywords, false) AS matches_title) AS relevance
+        """;
+
+    /// <summary>
+    /// 07 SR-2 steps 1–2 for a query with something to match, or a category to browse: the relevant matches
+    /// (relevance at least <c>MinRelevance</c>) within the largest ring of <c>@radiiKm</c> are found once, from the
+    /// text, trigram or category index, each with its reach (0 m when its service area covers the origin, else its
+    /// storefront distance), and every ring is counted from that set, capped at <c>MinCount</c> and <c>MinExact</c>.
+    /// <see cref="PostgresSearchDocumentStore.ProbeAsync"/> sends one ring at a time while rings are cell bound, then
+    /// the wider rings together. Counting with a <c>LIMIT</c>ed scan (as <see cref="PlaceSearchSql.PlaceProbeSql"/>
+    /// does) made the planner expect enough rows quickly from the location index and test the match on every document
+    /// in the ring: on 40,000 documents over a second for "plumber" (measured with JIT off, ADR-16). Don't add a
+    /// <c>LIMIT</c> to <c>matched</c>. Its work grows with the relevant matches in the ring's cells; a wider ring's
+    /// with those in the city: when that makes search p95 pass 400 ms, start the OpenSearch shadow (ADR-05).
+    /// </summary>
+    internal const string MatchProbeSql = $"""
+        WITH matched AS MATERIALIZED (
+          SELECT d.doc_kind, CASE WHEN reach.covers_origin THEN 0 ELSE reach.storefront_meters END AS reach_meters
+          FROM search.search_documents d {Relevance} {Reach}
+          WHERE {Matches} AND {InRingCells} AND {WithinRadius} AND relevance.score >= @minRelevance)
+        SELECT ring.km AS radiusKm,
+          (SELECT least(count(*), @minCount) FROM matched
+           WHERE matched.reach_meters <= ring.km * 1000.0)::int AS firstPartyCount,
+          (SELECT least(count(*), @minExact) FROM matched
+           WHERE matched.reach_meters <= ring.km * 1000.0 AND matched.doc_kind = '{DocKinds.Offer}')::int AS exactCount
+        FROM unnest(@radiiKm::int[]) AS ring(km)
+        ORDER BY ring.km
+        """;
+
+    /// <summary>What ranking and the card read of a candidate (<see cref="SearchCandidate"/>).</summary>
+    internal const string CandidateColumns = """
+        d.id, d.doc_kind AS docKind, d.branch_id AS branchId, d.business_id AS businessId,
+          d.catalog_item_id AS catalogItemId, d.category_ids AS categoryIds, d.location_type AS locationType,
+          d.coverage_area_km2::float8 AS coverageAreaKm2, d.title, d.title_kn AS titleKn, d.brand, d.model,
+          d.price_type AS priceType, d.price_amount AS priceAmount, d.price_confirmed_at AS priceConfirmedAt,
+          d.stock_status AS stockStatus, d.stock_confirmed_at AS stockConfirmedAt,
+          d.service_confirmed_at AS serviceConfirmedAt, d.is_verified_provider AS isVerifiedProvider,
+          d.rating_avg AS ratingAvg, d.review_count AS reviewCount, d.management_status AS managementStatus,
+          d.quality_score::float8 AS qualityScore
+        """;
+
+    internal const string CandidatesSql = $"""
+        SELECT {CandidateColumns}, storefront.distance_km AS distanceKm, reach.covers_origin AS coversOrigin,
+          relevance.score AS matchScore, relevance.matches_title AS matchesTitle
+        FROM search.search_documents d {Relevance} {Reach}
+        CROSS JOIN LATERAL (SELECT CASE WHEN reach.storefront_meters <= @radiusMeters
+            THEN reach.storefront_meters / 1000 END AS distance_km) AS storefront
+        WHERE {Matches} AND {InRingCells} AND {WithinRadius}
+        -- For the relevance sort the cut orders as ranking does (07 SR-2 step 3): offers first, the tier they can
+        -- reach; then the match; then distance, a service area covering the origin counting as 0 km. The DISTANCE
+        -- and PRICE_LOW sorts use the same cut (ST-034 makes it follow the sort's key).
+        ORDER BY d.doc_kind = '{DocKinds.Offer}' DESC, relevance.score DESC, coalesce(storefront.distance_km, 0), d.id
+        LIMIT @candidateLimit
+        """;
+
+    /// <summary>The parameter of each typed keyword's similarity condition, followed by its position.</summary>
+    internal const string TypedKeywordParameter = "typedKeyword";
+
+    /// <summary>
+    /// The SQL with <see cref="SimilarTitle"/> written out: a title resembling every typed keyword, one indexable
+    /// condition each, so the trigram index finds only those titles (07 SD-5). Resembling the whole query let
+    /// "ac repair" match every "... repair" title (word similarity 0.7): 2,777 of 40,000 documents to score, and a
+    /// probe over its 200 ms budget.
+    /// </summary>
+    internal static string WithSimilarTitle(string sql, SearchPlan plan) =>
+        sql.Replace(SimilarTitle, plan.TypedKeywords.Count == 0
+            ? "false"
+            : "(" + string.Join(" AND ", plan.TypedKeywords.Select((_, position) =>
+                $"@{TypedKeywordParameter}{position} <% d.trigram_text")) + ")", StringComparison.Ordinal);
+}

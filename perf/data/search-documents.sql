@@ -6,7 +6,8 @@
 -- generalised coverage, geohash cells, freshness timestamps.
 --
 -- Shape (05 §9; run.sh reads its version from the shape-version line below and puts it in the dataset, so runs over
--- another shape aren't compared; change the version with the shape):
+-- another shape aren't compared; change the version with the shape, or with the search mix over it: version 3 is
+-- version 2's shape with two more queries in perf/k6/lib/search-mix.js):
 -- providers 60 % storefront, 25 % service area, 15 % hybrid; offers in all four price types, 15 % from hybrid
 -- shops, confirmations from fresh to stale, 10 % already expired (valid_until passed: indexed while valid, then
 -- filtered at query time) and 30 % expiring later.
@@ -17,7 +18,7 @@
 --
 -- Ids: documents use 00000000-0000-7000-9000-<n>; the branches their offers belong to use ...-9001-<n>.
 --
--- shape-version: 2
+-- shape-version: 3
 
 -- READ COMMITTED whatever the database or role default: under REPEATABLE READ the document check below would see a
 -- snapshot taken before the lock.

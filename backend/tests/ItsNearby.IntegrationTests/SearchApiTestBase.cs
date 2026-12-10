@@ -106,6 +106,15 @@ public abstract class SearchApiTestBase(PostgresFixture database)
         await transaction.CommitAsync();
     }
 
+    /// <summary>Whitefield's centre in the migrated gazetteer.</summary>
+    protected async Task<GeoPoint> WhitefieldCentreAsync()
+    {
+        var centre = (await QueryAsync<(double Lat, double Lon)>(
+            "SELECT ST_Y(centroid::geometry), ST_X(centroid::geometry) FROM taxonomy.localities WHERE id = @id::uuid",
+            new { id = WhitefieldId })).Single();
+        return new GeoPoint(centre.Lat, centre.Lon);
+    }
+
     protected async Task ExecuteAsync(string sql, object? parameters = null)
     {
         await using var connection = await database.DataSource.OpenConnectionAsync();

@@ -39,6 +39,18 @@ export function latencyByQueryKind(summary) {
 }
 
 /**
+ * How many iterations the run finished (k6 doesn't count those cut off at its end). None when
+ * setup() stopped the run: the summary is then of the setup's requests (the sign-ins of a signed-in
+ * scenario), which must never be recorded as the scenario's (ST-034).
+ */
+function finishedIterationCountOf(summary) {
+  const finishedCount = summary.metrics.iterations?.values.count ?? 0;
+  if (finishedCount === 0)
+    throw new Error("k6 finished no iteration, so the run measured nothing; did its setup fail?");
+  return finishedCount;
+}
+
+/**
  * The share of an arrival-rate profile's iterations (`baseline`) that k6 dropped because every
  * virtual user was busy: the run then sent less than its rate, so its latency measured a lighter
  * load than the profile names (ST-034: the first 5-lakh search baseline sent 13.8 of 50 req/s).
@@ -46,10 +58,7 @@ export function latencyByQueryKind(summary) {
  */
 function droppedIterationRateOf(summary) {
   const droppedCount = summary.metrics.dropped_iterations?.values.count ?? 0;
-  if (droppedCount === 0) return 0;
-  // k6's iterations counter counts completed ones (not those cut off at the end of the run).
-  const completedCount = requireMetric(summary, "iterations").count;
-  return droppedCount / (droppedCount + completedCount);
+  return droppedCount / (droppedCount + finishedIterationCountOf(summary));
 }
 
 /**
