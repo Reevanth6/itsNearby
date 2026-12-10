@@ -17,7 +17,7 @@ Decision: (1) B and (2) A. Steps 1 and 2a move into R0, which is the owner's to 
 1. **Step 1, R0, with ST-035's follow-up.** The search page with nothing typed and no category shows what the home
    page shows: the admin's category shortcuts and the visitor's recent searches, with Clear.
    - Given `/en/search` with nothing typed, then the shortcuts and, if there are any, "Your recent searches" show
-     under the search box, and choosing one opens its results.
+     under the search box. Choosing a recent search runs it; a shortcut opens its categories, as on the home page.
    - Given the shortcuts can't be loaded, then the page says so as the home page does, and the search box, the
      location chip and the recent searches still work.
    - Given `/kn/search`, then the headings and the category names are in Kannada (UX-I18N-03).
