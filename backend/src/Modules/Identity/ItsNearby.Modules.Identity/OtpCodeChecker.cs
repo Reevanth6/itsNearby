@@ -15,7 +15,7 @@ public sealed record CodeCheck(Guid ChallengeId, string Code, string Purpose, st
 /// </summary>
 public sealed partial class OtpCodeChecker(IClock clock, SecretHasher hasher)
 {
-    [GeneratedRegex(@"^\d{6}$")]
+    [GeneratedRegex(@"^\d{6}\z")]
     private static partial Regex SixDigits();
 
     public static bool IsWellFormed(string code) => SixDigits().IsMatch(code);

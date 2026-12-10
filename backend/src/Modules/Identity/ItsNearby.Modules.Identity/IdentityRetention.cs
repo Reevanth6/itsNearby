@@ -9,7 +9,8 @@ namespace ItsNearby.Modules.Identity;
 /// sessions 30 days after their refresh expiry. The send limits (DB-01.1) look back at most
 /// <see cref="OtpLimits.LongestLookback"/>, so purging older challenges never changes them. The DEC-005 send-failure
 /// pause reads the phone's latest challenges with no time window: a failure older than 24 h no longer counts towards
-/// it once purged (recorded in DEC-005).
+/// it once purged (recorded in DEC-005). The 90-day session cap (ID-X1) doesn't depend on purged rows either: every
+/// session row stores when its family signed in (BUG-014).
 /// </summary>
 public sealed class IdentityRetentionOptions
 {

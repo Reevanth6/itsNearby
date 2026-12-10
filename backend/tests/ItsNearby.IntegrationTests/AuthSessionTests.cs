@@ -70,7 +70,7 @@ public sealed class AuthSessionTests(PostgresFixture database)
         }
 
         var last = await RefreshOkAsync(host, refreshToken, advanceDays: 2); // day 89
-        // The cap comes from the family's first created_at; Postgres keeps microseconds, the clock 100 ns ticks.
+        // The cap comes from the stored family_started_at; Postgres keeps microseconds, the clock 100 ns ticks.
         var cappedAt = last.GetProperty("refreshExpiresAt").GetDateTimeOffset();
         Assert.True((signedInAt.AddDays(90) - cappedAt).Duration() < TimeSpan.FromMilliseconds(1), $"{cappedAt}");
         host.Clock.Advance(TimeSpan.FromDays(1));
@@ -97,6 +97,26 @@ public sealed class AuthSessionTests(PostgresFixture database)
         var response = await shorterHost.RefreshAsync(refreshToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_session_stored_without_its_start_is_capped_from_its_own_creation()
+    {
+        // BUG-014, ARC-08.4: the release before migration 0028 writes no family_started_at.
+        await using var host = new AuthTestHost(database, settings: new Dictionary<string, string?>
+        {
+            ["Identity:Sessions:RefreshAbsoluteDays"] = "40"
+        });
+        var signedIn = await host.SignInAsync(AuthTestHost.NewPhone());
+        var signedInAt = host.Clock.UtcNow;
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await connection.ExecuteAsync("UPDATE identity.sessions SET family_started_at = NULL WHERE user_id = @userId",
+            new { userId = UserIdOf(signedIn) });
+
+        var refreshed = await RefreshOkAsync(host, AuthTestHost.RefreshTokenOf(signedIn), advanceDays: 29);
+
+        var cappedAt = refreshed.GetProperty("refreshExpiresAt").GetDateTimeOffset();
+        Assert.True((signedInAt.AddDays(40) - cappedAt).Duration() < TimeSpan.FromMilliseconds(1), $"{cappedAt}");
     }
 
     [Theory]

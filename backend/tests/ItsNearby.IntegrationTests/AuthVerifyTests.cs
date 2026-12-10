@@ -204,6 +204,7 @@ public sealed class AuthVerifyTests(PostgresFixture database)
     [InlineData(false, null, "ANDROID")]
     [InlineData(false, "12345", "ANDROID")]
     [InlineData(false, "12345a", "ANDROID")]
+    [InlineData(false, "123456\n", "ANDROID")]
     [InlineData(false, "123456", "DESKTOP")]
     [InlineData(false, "123456", null)]
     [InlineData(true, "123456", "ANDROID")]

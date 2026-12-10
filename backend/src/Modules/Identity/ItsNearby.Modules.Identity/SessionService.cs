@@ -133,10 +133,10 @@ public sealed class SessionService(IDbConnectionFactory database, IIdGenerator i
 
         await scope.Connection.ExecuteAsync(new CommandDefinition("""
             INSERT INTO identity.sessions
-              (id, user_id, access_token_hash, refresh_token_hash, refresh_family_id, client_type, device_id,
-               ip_hash, user_agent, access_expires_at, refresh_expires_at, last_seen_at, created_at)
-            VALUES (@sessionId, @userId, @accessHash, @refreshHash, @familyId, @clientType, @deviceId,
-                    @ipHash, @userAgent, @accessExpiresAt, @refreshExpiresAt, @now, @now)
+              (id, user_id, access_token_hash, refresh_token_hash, refresh_family_id, family_started_at, client_type,
+               device_id, ip_hash, user_agent, access_expires_at, refresh_expires_at, last_seen_at, created_at)
+            VALUES (@sessionId, @userId, @accessHash, @refreshHash, @familyId, @familyStartedAt, @clientType,
+                    @deviceId, @ipHash, @userAgent, @accessExpiresAt, @refreshExpiresAt, @now, @now)
             """, new
         {
             sessionId,
@@ -144,6 +144,7 @@ public sealed class SessionService(IDbConnectionFactory database, IIdGenerator i
             accessHash = SecretHasher.HashToken(accessToken),
             refreshHash = SecretHasher.HashToken(refreshToken),
             familyId = seed.FamilyId,
+            familyStartedAt = seed.FamilyStartedAt,
             clientType = seed.Client.ClientType,
             deviceId = seed.Client.DeviceId,
             ipHash = seed.Client.IpHash,
@@ -158,6 +159,11 @@ public sealed class SessionService(IDbConnectionFactory database, IIdGenerator i
             UserAccounts.ToMe(seed.User, roles), seed.IsNewUser);
     }
 
+    /// <summary>
+    /// The token's session, locked, with its family's start for the 90-day cap (ID-X1). Every row stores that start,
+    /// because the purge deletes a long family's first rows (BUG-014). Rows from before migration 0028 have none, so
+    /// their own created_at counts (ARC-08.4).
+    /// </summary>
     private static Task<RefreshableSession?> FindByRefreshTokenAsync(DbScope scope, string refreshToken,
         CancellationToken ct) =>
         scope.Connection.QuerySingleOrDefaultAsync<RefreshableSession>(new CommandDefinition("""
@@ -165,7 +171,7 @@ public sealed class SessionService(IDbConnectionFactory database, IIdGenerator i
                    s.device_id AS deviceId, s.ip_hash AS ipHash, s.user_agent AS userAgent,
                    s.refresh_expires_at AS refreshExpiresAtUtc, s.revoked_at AS revokedAtUtc,
                    s.revoke_reason AS revokeReason,
-                   (SELECT min(f.created_at) FROM identity.sessions f
+                   (SELECT min(coalesce(f.family_started_at, f.created_at)) FROM identity.sessions f
                     WHERE f.refresh_family_id = s.refresh_family_id) AS familyStartedAtUtc,
                    u.phone_e164 AS phone, u.display_name AS displayName, u.preferred_locale AS preferredLocale,
                    u.status AS userStatus

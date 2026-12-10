@@ -156,6 +156,16 @@ A lower number means the API didn't apply the newest files; check that it found 
 - A local database that ran 0026 before its last change (unmerged, 2026-12-09) must be recreated as above, or fixed by
   hand: `DROP INDEX IF EXISTS search.ix_sd_in_stock`, then the file's two `gx_sd_*_point` indexes.
 
+**Migration 0028 stores when a session signed in** (BUG-014, 2026-12-10)
+- The 90-day limit (ID-X1) was counted from the oldest row of a session's family, which the hourly purge deletes after
+  about 60 days, so it was never reached. Don't count a limit from rows that a purge deletes: store what it needs on
+  a row that stays.
+- `identity.sessions.family_started_at` is nullable for one release (ARC-08.4). After the first deployment that has it
+  (ST-084), a migration can fill the empty ones from `created_at` and make it `NOT NULL`. `SessionService` can then
+  read it from the session's own row; today every refresh reads all rows of the family.
+- 0027 is on the ST-034 branch and may merge after 0028. That is safe: the migrator runs every file a database hasn't
+  recorded, in name order, and the two touch different tables. Delete this line once ST-034 has merged.
+
 ## 3. Testing and coverage
 
 **Run what CI runs**
@@ -462,6 +472,12 @@ A lower number means the API didn't apply the newest files; check that it found 
 - When OpenTelemetry tracing is added, make sure `BadHttpRequestException` messages are not exported (for example
   by `RecordException`): they quote the value sent. The exception handler middleware writes no diagnostics for an
   exception an `IExceptionHandler` handled (.NET 10 default); keep it that way or set `SuppressDiagnosticsCallback`.
+
+**In .NET, `$` in a pattern also matches before a final line break** (BUG-015, 2026-12-10)
+- `^\+91[6-9][0-9]{9}$` accepted `+919876543210` followed by a line break, and the send limits took that for a second
+  phone. End a pattern that checks input with `\z`.
+- JavaScript, Dart and Postgres don't do this: their `$` matches only at the very end unless multiline is on. So the
+  web, the app or a CHECK can refuse a value that the API accepts.
 
 **Categories are reached through their cluster** (ST-022, DEC-011)
 - The All-categories screens (web `/{locale}/categories`, Android) start from the clusters. A root category with no
