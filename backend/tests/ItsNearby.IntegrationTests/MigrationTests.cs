@@ -74,6 +74,32 @@ public sealed class MigrationTests(PostgresFixture database)
         });
     }
 
+    [Fact]
+    public async Task A_migration_may_take_longer_than_the_command_timeout()
+    {
+        // DEC-025 item 2: the API gives its statements little time, and migrates on start over the same connections.
+        await InFreshDatabaseAsync(async connectionString =>
+        {
+            var directory = Directory.CreateTempSubdirectory("itsnearby-slow-migration-");
+            try
+            {
+                await File.WriteAllTextAsync(Path.Combine(directory.FullName, "0001_slow.sql"), "SELECT pg_sleep(3);");
+                var impatient = new NpgsqlConnectionStringBuilder(connectionString) { CommandTimeout = 2 };
+                await using var dataSource = NpgsqlDataSource.Create(impatient.ConnectionString);
+
+                await new SqlMigrator(dataSource, NullLogger<SqlMigrator>.Instance).MigrateAsync(directory.FullName);
+
+                await using var connection = await dataSource.OpenConnectionAsync();
+                Assert.Equal("0001_slow.sql",
+                    await connection.ExecuteScalarAsync<string>("SELECT name FROM platform.schema_migrations"));
+            }
+            finally
+            {
+                directory.Delete(recursive: true);
+            }
+        });
+    }
+
     private static Task MigrateAsync(NpgsqlDataSource dataSource) =>
         new SqlMigrator(dataSource, NullLogger<SqlMigrator>.Instance).MigrateAsync(PostgresFixture.MigrationsDirectory);
 

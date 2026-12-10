@@ -956,8 +956,15 @@ Remove a story's section once its items are done.
   Postgres to confirm. So a stalled database can still hold a keystroke for about 2 s, and every timeout adds a
   short-lived server connection, on top of the pool's limit, on every replica. Without a confirmation in that time the
   query still ends as cancelled, but its connection is broken: the pool drops it, and the next query on the same
-  `NpgsqlConnection` opens another by itself (`SearchOverloadTests.A_connection_that_stops_answering_costs_one_search`).
-  Decide `Cancellation Timeout` on staging (devops, ST-084).
+  `NpgsqlConnection` opens another by itself.
+- **A pooled connection that has stopped answering doesn't keep to those limits** (found 2026-12-10). With a reused
+  connection's first statement Npgsql sends a reset, and until that is answered it ignores a cancel. The statement then
+  runs until the command timeout: 5 s in the API (`Database:CommandTimeoutSeconds`; Npgsql's own is 30 s), plus the
+  `Cancellation Timeout` (`SearchOverloadTests.A_connection_that_stops_answering_costs_one_search`). When the whole
+  server has stopped answering (tried with `docker pause`), the cancel request also takes the connection string's
+  `Timeout` (15 s by default), and so does opening a connection, which `ConnectionWaitMs` doesn't stop then: one search
+  took 20 s (503), the next ones 15 s (500). Searches worked again as soon as the server did. **Devops (ST-084):** try a
+  failover on staging, and set `Timeout` and `Cancellation Timeout` by it.
 
 ### ST-032 search API (PR #30, merged 2026-12-08; in test)
 
@@ -1015,32 +1022,33 @@ Remove a story's section once its items are done.
   `Retry-After` (`Search:BusyRetryAfterSeconds`, 5). It waits at most `ConnectionWaitMs` (1 s) for a connection. All its
   reads and counts together may then take `ReadTimeoutMs` (2 s), which must be more than `ProbeTimeoutMs`, or the API
   doesn't start. One request in every 300 s (30 s while reloads fail) also reloads the taxonomy first, for about 2 s at
-  most (section 4). A database that doesn't confirm a cancel adds up to 2 s to a limit ("Npgsql cancellation is soft",
-  under ST-033). A narrower ring it has already read is no answer: that ring wasn't enough, and a page with little on it
-  would say that little is near. The limits are there for an overloaded database: without them searches queued until
-  Npgsql's own (15 s for a connection, 30 s for a statement), long after their users had gone. A database that refuses
-  the connection (down, or 53300) still answers 500. k6 counts a refused search as an error, so an overloaded run fails
-  on errors and p95, and can have few fallbacks. ST-035 and ST-036 show it as "busy, try again", never as "no results".
-  **Not measured yet (2026-12-10):** these limits, the reload's 2 s (`Taxonomy:ReloadTimeoutMs`), the writes' 100 ms and
-  the pool's 20 below. ST-034's fourth PR measures them before it merges.
+  most (section 4). A connection that has stopped answering holds its search for about 7 s, a server for up to 20 s ("A
+  pooled connection that has stopped answering", under ST-033). A narrower ring it has already read is no answer: that
+  ring wasn't enough, and a page with little on it would say that little is near. The limits are there for an overloaded
+  database: without them searches queued until Npgsql's own (15 s for a connection, 30 s for a statement), long after
+  their users had gone. A database that refuses the connection (down, or 53300) still answers 500. k6 counts a refused
+  search as an error, so an overloaded run fails on errors and p95, and can have few fallbacks. ST-035 and ST-036 show
+  it as "busy, try again", never as "no results". **Not measured yet (2026-12-10):** these limits, the reload's 2 s
+  (`Taxonomy:ReloadTimeoutMs`), the writes' 100 ms, and the pool's 20 and a statement's 5 s below. ST-034's fourth PR
+  measures them before it merges.
 - **The API's connection pool** holds at most `Database:MaxPoolSize` connections (20) for each API process
-  (`ApiDatabasePool`, DEC-025 item 2), whatever the connection string says; everything the process does shares them, the
-  readiness check too. Postgres refuses connections past `max_connections` (100 locally), which all API servers and the
-  worker share, and with many more statements running than it has cores, each takes longer and none finish sooner. Past
-  the limit a request waits its turn, first come first served. A search gives up after `ConnectionWaitMs`, so other
+  (`ApiDatabaseLimits`, DEC-025 item 2), whatever the connection string says; everything the process does shares them,
+  the readiness check too. Postgres refuses connections past `max_connections` (100 locally), which all API servers and
+  the worker share, and with many more statements running than it has cores, each takes longer and none finish sooner.
+  Past the limit a request waits its turn, first come first served. A search gives up after `ConnectionWaitMs`, so other
   requests queue behind waiting searches for at most that long, then get the next free connection. A request must never
   hold one connection while it waits for another (CS-45): a pool full of such requests waits until they time out. A
   signed-in first page that finds nothing holds two at once, for two writes that don't wait for each other. Nor may it
-  hold one during an external call (`OtpDispatch` sends the SMS after its transaction). Only search, suggestions'
-  recents and the taxonomy reload limit their own time: any other statement may run for Npgsql's 30 s, and as many slow
-  ones as the pool has connections stop the process for that long, so a query that can get heavy needs a `TimeLimit` too
-  (security review ST-034, S-3). The worker keeps Npgsql's default (100): `JobRunner` holds a connection for as long as
-  a handler runs, and the handler opens others, so a limit could leave every job waiting for one. With today's queues it
-  uses at most 12 (5 job slots with two each, the dispatcher and the scheduler). **Devops (ST-084):** the managed plan's
-  connections must be at least API servers × `MaxPoolSize` (with one server more during a rolling deploy) + 12 for each
-  worker + some for cancel requests and people's own sessions. The readiness check waits in the same queue, up to about
-  5 s at worst, so the load balancer's probe must allow more than that: a busy server that leaves the rotation overloads
-  the others.
+  hold one during an external call (`OtpDispatch` sends the SMS after its transaction). A statement may take
+  `Database:CommandTimeoutSeconds` (5 s), then it is stopped and the request answers 500; a migration has no limit. As
+  many slow ones as the pool has connections stop the process for that long, so a query that can get heavy needs a
+  shorter limit (`TimeLimit`), as search, suggestions' recents and the taxonomy reload have (security review ST-034,
+  S-3). The worker keeps Npgsql's default (100): `JobRunner` holds a connection for as long as a handler runs, and the
+  handler opens others, so a limit could leave every job waiting for one. With today's queues it uses at most 12 (5 job
+  slots with two each, the dispatcher and the scheduler). **Devops (ST-084):** the managed plan's connections must be at
+  least API servers × `MaxPoolSize` (with one server more during a rolling deploy) + 12 for each worker + some for
+  cancel requests and people's own sessions. The readiness check waits in the same queue, up to about 5 s at worst, so
+  the load balancer's probe must allow more than that: a busy server that leaves the rotation overloads the others.
 - **Location cells (migration 0025, DEC-024).** `search_documents.location_cells` is a generated column: writers never
   set it, and an update that moves a point or coverage regenerates it. Cells are geohash5 (about 4.8 km square): 'p' +
   the storefront's cell, 'co' or 'cb' (offer or branch) + each cell the service area touches. Migration 0025's functions

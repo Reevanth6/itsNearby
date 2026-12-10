@@ -56,7 +56,9 @@ public sealed class SqlMigrator(NpgsqlDataSource dataSource, ILogger<SqlMigrator
             if (applied.Contains(name)) continue;
             logger.LogInformation("Applying migration {Migration}", name);
             await using var transaction = await connection.BeginTransactionAsync(ct);
-            await connection.ExecuteAsync(await File.ReadAllTextAsync(file, ct), transaction: transaction);
+            // No time limit (0), whatever the data source's: a file may build an index over a large table.
+            await connection.ExecuteAsync(await File.ReadAllTextAsync(file, ct), transaction: transaction,
+                commandTimeout: 0);
             await connection.ExecuteAsync(
                 "INSERT INTO platform.schema_migrations(name) VALUES (@name)", new { name }, transaction);
             await transaction.CommitAsync(ct);

@@ -25,7 +25,8 @@ public sealed class SearchOptions
 
     /// <summary>
     /// DEC-025 item 2: how long a search may then read, all its rings and counts together, before it is stopped and
-    /// refused (503).
+    /// refused (503). Keep it under <c>Database:CommandTimeoutSeconds</c>, which would end a statement first, and then
+    /// as an error (500).
     /// </summary>
     public int ReadTimeoutMs { get; set; } = 2000;
 

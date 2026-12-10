@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using Dapper;
 using ItsNearby.SharedKernel;
@@ -59,12 +60,14 @@ public sealed class SearchOverloadTests(PostgresFixture database) : SearchApiTes
     [Fact]
     public async Task A_connection_that_stops_answering_costs_one_search()
     {
-        // A stopped backend doesn't confirm a cancel either. Npgsql waits its Cancellation Timeout for that, then gives
-        // the connection up, and the pool opens another.
+        // Npgsql ignores a cancel until a reused connection has answered its reset, which a stopped backend never does.
+        // So the search ends at the command timeout, not at ReadTimeoutMs. Npgsql then waits its Cancellation Timeout,
+        // gives the connection up, and the pool opens another.
         const string applicationName = "stops-answering";
         await SeedAsync([OfferAt(1)]);
-        await using var api = Api([OneConnection, .. ReadsOfTwoSeconds, ("ConnectionStrings:Postgres",
-            $"{Database.ConnectionString};Application Name={applicationName};Cancellation Timeout=500")]);
+        await using var api = Api([OneConnection, .. ReadsOfTwoSeconds, ("Database:CommandTimeoutSeconds", "3"),
+            ("ConnectionStrings:Postgres",
+                $"{Database.ConnectionString};Application Name={applicationName};Cancellation Timeout=500")]);
         var client = await ReadyClientAsync(api);
         var processId = Assert.Single(await QueryAsync<int>(
             "SELECT pid FROM pg_stat_activity WHERE application_name = @applicationName", new { applicationName }));
@@ -72,7 +75,9 @@ public sealed class SearchOverloadTests(PostgresFixture database) : SearchApiTes
         await Database.RunInContainerAsync($"kill -STOP {processId}");
         try
         {
+            var waited = Stopwatch.StartNew();
             await AssertTooBusyAsync(await client.GetAsync(Near("ceiling fan")), retryAfterSeconds: 5);
+            Assert.True(waited.Elapsed < TimeSpan.FromSeconds(20), $"The refusal took {waited.Elapsed}.");
             Assert.Single(ResultsOf(await SearchAsync(client, Near("ceiling fan"))));
         }
         finally
