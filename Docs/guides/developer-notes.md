@@ -87,6 +87,8 @@ start a task, read the entries for the areas and the story you touch (`Skill/dev
 - Integration tests are not affected: Testcontainers starts a fresh database for every run.
 - Follow-up for **devops**, before ST-084 brings the first shared environment: store a checksum per migration and
   fail startup on a mismatch, so "never edit an applied file" is enforced by code.
+- Also for **devops**, before ST-084: give `SqlMigrator` a short `lock_timeout` and a retry. An `ALTER TABLE` that waits
+  for a long transaction makes every later request on that table wait behind it (architect, BUG-014, 2026-12-10).
 
 **Migration 0013 changed on 2026-12-04 (ST-020); it is now on `main` and frozen**
 - Commits `e8106cb` and `670901f` named every column CHECK in `taxonomy.category_profiles` and made its three array
@@ -169,8 +171,8 @@ A lower number means the API didn't apply the newest files; check that it found 
   hasn't recorded, in name order, and they touch different tables. Delete this line once ST-034 has merged.
 
 **Migration 0029 checks the phone of a sign-in code** (BUG-015, 2026-12-10)
-- `ck_otp_phone_e164` is `NOT VALID`: new rows are checked, rows from before it are not. The purge deletes those within
-  about a day, so a later migration can run `VALIDATE CONSTRAINT ck_otp_phone_e164`.
+- `ck_otp_phone_e164` is `NOT VALID`: it checks a row when it is written or changed, but not the rows already there. The
+  purge deletes those within about a day, so a later migration can run `VALIDATE CONSTRAINT ck_otp_phone_e164`.
 - It is a file of its own because `ALTER TABLE` keeps its lock until the file's transaction ends. Signing in uses
   `otp_challenges` and then `sessions`, a step-up the other way round. The first version changed both tables in one
   file, and a sign-in running at the same moment failed with `deadlock detected`. Once there is live traffic (ST-084),
