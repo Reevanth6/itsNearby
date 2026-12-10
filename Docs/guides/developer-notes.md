@@ -646,12 +646,14 @@ Remove a story's section once its items are done.
   of `suggestions-signed-in`: p95 8.9 ms where each kind has 8.1-8.6, and p99 51.5 ms where each has about 10.
 - **The nightly corpus and the weekly perf baseline** (`.github/workflows/nightly.yml`, `weekly-perf.yml`, Sunday 03:37
   in Bengaluru) run only once they are on `main`: GitHub schedules workflows from the default branch; start one by hand
-  with "Run workflow" (`workflow_dispatch`). Each job writes its run's TRENDS rows to the job summary. **Devops:** run
-  every night, the two jobs came to about 2,700 runner minutes a month, over the 2,000 free minutes of a private
-  repository on the Free plan, so the 5-lakh baseline runs weekly (DEC-023); ST-084's staging can still take it. The
-  2,000 minutes also cover `ci.yml` (7 Linux jobs a push): check the actual use once the repository is private again
-  (architect, DEC-023 review). The baseline's relative change (DEC-022: reported, not gated) isn't computed on runners:
-  their records aren't committed, so no run has a baseline; it needs history kept between runs on a stable environment.
+  with "Run workflow" (`workflow_dispatch`). Each job writes its run's TRENDS rows to the job summary. GitHub didn't
+  start the nightly at its first scheduled time (2026-12-10, 03:07): check that it runs the next night. Started by hand
+  it passed in under 2 minutes, with the local run's result (89.4 %, nDCG@10 0.702). **Devops:** run every night, the
+  two jobs came to about 2,700 runner minutes a month, over the 2,000 free minutes of a private repository on the Free
+  plan, so the 5-lakh baseline runs weekly (DEC-023); ST-084's staging can still take it. The 2,000 minutes also cover
+  `ci.yml` (7 Linux jobs a push): check the actual use once the repository is private again (architect, DEC-023 review).
+  The baseline's relative change (DEC-022: reported, not gated) isn't computed on runners: their records aren't
+  committed, so no run has a baseline; it needs history kept between runs on a stable environment.
 - **The run lock covers one shell environment** (its temp folder): Git Bash and WSL on one Docker engine don't see
   each other's lock, for relevance runs as for perf runs (the ST-034 harness review follow-up in the backlog). The
   scripts refuse rather than delete each other's documents, so a run from the other shell can't empty the read model
