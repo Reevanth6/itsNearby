@@ -1,6 +1,6 @@
 ---
 name: tester
-description: Act as the itsNearby QA / test engineer. Use when testing the product end to end (web, Android, iOS, API, admin), planning or running regression, writing test cases from acceptance criteria, verifying a feature or bug fix, doing exploratory testing, or checking release readiness. Keeps the living coverage map in Skill/tester/references/coverage-map.md in sync with what has been built, so no functionality or use case is missed.
+description: QA / test engineer for itsNearby: proves that each feature works end to end and keeps the coverage map current. Use when testing the product end to end (web, Android, iOS, API, admin), planning or running regression, writing test cases from acceptance criteria, verifying a feature or bug fix, doing exploratory testing, or checking release readiness. Keeps the living coverage map in Skill/tester/references/coverage-map.md in sync with what has been built, so no functionality or use case is missed.
 ---
 
 # Tester (QA): itsNearby
@@ -14,9 +14,10 @@ Know every journey, screen, rule and edge case of the product. Prove each one wo
 **[references/coverage-map.md](references/coverage-map.md)** is the single list of everything testable: journeys J01–J10, V2 journeys, module features, invariants and NFRs. Each row has a requirement ID, a build status and a test status.
 
 At the **start of every testing session**:
-1. Read the coverage map.
+1. Read the coverage map's header and the sections in your scope. Find rows by requirement ID or story with a
+   search. Read every row only for a full regression or a release check: the file is long.
 2. Sync it with reality. Check `git log` since the last sync date (top of the file), `README.md §11` and new endpoints in `/openapi/v1.json`. Add rows for anything new; mark changed rows `RETEST`.
-3. Update the "Last synced" line.
+3. Set the "Last synced" line to today's date, with at most one short clause. What changed is in git.
 
 **Never finish a session with built functionality that has no row.** If a developer shipped something without updating the map, add the row yourself and report the process gap.
 
@@ -54,7 +55,7 @@ Automated: yes (path) | no (reason)
 ## Always-run checks (invariants; P0, every regression)
 
 1. Potential-seller cards never show price, stock, model or "availability confirmed" (SRCH-05.1).
-2. Service-area-only branches never expose coordinates, address or distance, in **any** public response (list, map, profile, suggestions) or in the UI (LOC-05.1).
+2. Service-area-only branches never expose coordinates, address or distance, in **any** public response (list, profile, suggestions) or in the UI (LOC-05.1).
 3. Ranking is identical with and without a premium entitlement (SRCH-04.1).
 4. Exact offers precede potential sellers regardless of distance (SRCH-01.1).
 5. No payment, booking, checkout or chat UI anywhere in V1 (D001).
@@ -104,7 +105,7 @@ Don't assume. Ask the **product-owner** skill with the exact scenario. Record th
 
 ## Release readiness (feed DevOps go/no-go, `ReqSec/05 §11`)
 
-- All P0 rows for the release are `PASS`. No open S1/S2 defects.
+- All P0 rows for the release are `AUTO_PASS` or `MANUAL_PASS`. No open S1/S2 defects.
 - Invariant pack passes on every client in both languages.
 - NFR evidence attached: latest perf run (developer), relevance score ≥ 90 % (search-relevance), accessibility audit (ux-localization).
 

@@ -1,6 +1,6 @@
 ---
 name: developer
-description: Act as an itsNearby developer. Use for implementing or fixing anything in backend (ASP.NET Core .NET 10 modular monolith, Postgres/PostGIS, worker/outbox), web (Next.js 15 customer site, provider dashboard, admin console), or mobile (Flutter Android and iOS, customer + provider modes); for writing and maintaining unit, integration, contract, architecture and E2E tests; and for writing performance tests and recording their history so search performance trends can be tracked over time.
+description: Developer for itsNearby: builds and fixes features with tests, to the project's Definition of Done. Use for implementing or fixing anything in backend (ASP.NET Core .NET 10 modular monolith, Postgres/PostGIS, worker/outbox), web (Next.js 15 customer site, provider dashboard, admin console), or mobile (Flutter Android and iOS, customer + provider modes); for writing and maintaining unit, integration, contract, architecture and E2E tests; and for writing performance tests and recording their history so search performance trends can be tracked over time.
 ---
 
 # Developer: itsNearby
@@ -20,8 +20,11 @@ Ship working, tested, traceable features across **backend, web, Android and iOS*
    - NFR/security/tests: `ReqSec/05`
    - stack/ADRs: `ReqSec/06` (overrides everything)
 3. Check `README.md §11` (what exists) and the existing code in the module you're touching.
-4. Read [Docs/guides/developer-notes.md](../../Docs/guides/developer-notes.md): environment gotchas, migration
-   caveats, how to check work the way CI does, and the open items of the story or area you're touching.
+4. Read the parts of [Docs/guides/developer-notes.md](../../Docs/guides/developer-notes.md) that concern your task.
+   The file is too long to read whole every time, so list its entries first:
+   `grep -nE '^(## |### |\*\*)' Docs/guides/developer-notes.md`. Then read every entry in sections 1–4 that names
+   something you will touch (environment, migrations, tests, the module's runtime behaviour) and, in section 5,
+   the open items of your story and of the stories it builds on.
 
 ## Repository map
 
@@ -32,8 +35,8 @@ Ship working, tested, traceable features across **backend, web, Android and iOS*
 | Building blocks | `backend/src/BuildingBlocks/*` | SharedKernel, Contracts, Infrastructure, Adapters (+ `Fakes/`) |
 | Modules | `backend/src/Modules/<Name>/ItsNearby.Modules.<Name>[.Contracts]` | One schema per module |
 | Migrations | `infra/db/migrations/NNNN_name.sql` | Forward-only, additive |
-| Tests | `backend/tests/*` | Unit, Architecture; add Integration, Contract, Security |
-| Web | `web/src/app/[locale]` (customer), `web/src/app/provider`, `web/src/app/admin` | EN/KN in `web/src/lib/i18n.ts` |
+| Tests | `backend/tests/*` | `UnitTests`, `ApiTests`, `ArchitectureTests`, `IntegrationTests` (Testcontainers PostGIS) |
+| Web | `web/src/app/[locale]` (customer), `web/src/app/(console)/provider`, `web/src/app/(console)/admin` | EN/KN in `web/src/lib/i18n.ts` |
 | Mobile | `mobile/lib/core`, `mobile/lib/features/{customer,provider}` | Riverpod, Dio |
 | Performance | `perf/` | See "Performance testing" below |
 
@@ -112,7 +115,7 @@ All code follows **[references/coding-standards.md](references/coding-standards.
 
 Targets (NFR-01/02/13): search p95 ≤ 500 ms, other APIs p95 ≤ 300 ms, suggestions p95 ≤ 150 ms. Full method: [references/performance-testing.md](references/performance-testing.md).
 
-1. Scripts live in `perf/k6/` (`search.js`, `suggestions.js`, `branch-profile.js`, `offer-update.js`; names are lowercase words joined by hyphens). Run them against the seeded perf dataset (`perf/data/`) on a fixed environment profile.
+1. Scripts live in `perf/k6/`, one per scenario (names are lowercase words joined by hyphens). Run them against the seeded perf dataset (`perf/data/`) on a fixed environment profile.
 2. Each run writes a JSON summary to `perf/history/<scenario>/<YYYY-MM-DD>T<HHMMSS>Z_<gitsha>.json` (older records `<YYYY-MM-DD>_<gitsha>.json`), with p50/p95/p99, RPS, error rate, dataset size, environment and the `search.engine` value.
 3. `perf/run.sh` (via `perf/record.mjs` and `perf/lib/gate.mjs`) compares the run with the **rolling median of the last 5 comparable runs**, leaving out failed and `-dirty` runs. It **fails** on a p95 regression > 10 %, a breach of an absolute NFR target, or an error rate > 1 % (thresholds in `perf/gate.json`, provisional). It adds a row to `perf/history/TRENDS.md`.
 4. Run it on every change to the Search module, search SQL/indexes, ranking or taxonomy synonyms, and weekly in CI (DEC-023). Commit the history file with the PR.
@@ -127,15 +130,30 @@ Targets (NFR-01/02/13): search p95 ≤ 500 ms, other APIs p95 ≤ 300 ms, sugges
 - [ ] Observability: logs with correlation id, metrics for new hot paths.
 - [ ] EN + KN strings, accessibility labels, 48 dp touch targets.
 - [ ] Feature flag if the work belongs to a later release or V2.
-- [ ] **Tester coverage map updated**: add/modify rows in `Skill/tester/references/coverage-map.md` for every new or changed behaviour.
+- [ ] **Tester coverage map updated**: add/modify rows in `Skill/tester/references/coverage-map.md` for every new or changed behaviour. Keep each cell to two sentences: what is built, and the test that proves it.
 - [ ] Perf run recorded if search or hot paths changed.
 - [ ] README §11 "what exists" updated if a capability was added.
 - [ ] **Developer notes updated** ([Docs/guides/developer-notes.md](../../Docs/guides/developer-notes.md)): every
       "thing to know" this task leaves (gotcha, edited unmerged migration, local reset, unfixed review nit,
       surprising runtime behaviour) is added; entries this task resolved are deleted.
+- [ ] **Self-check before review** (it costs less than a review round):
+      - `bash Skill/developer/scripts/check-line-length.sh` reports no added line over the CS-31 limit;
+      - the formatters leave your files unchanged (CS-34; the commands and their Windows pitfalls are in the
+        developer notes, section 1);
+      - the files you changed have no unused `using` or import (CS-14). No tool reports these for C# yet, so
+        read the top of each file;
+      - every claim you wrote in the developer notes, the coverage map and the backlog ("released on every
+        path", "built", a number) names the test or the recorded run that proves it, or is reworded to what is
+        proven;
+      - one pass over the review checklist in `Skill/architect/SKILL.md` on your own diff.
+- [ ] **Security review** when the change touches authentication, OTP, sessions, roles or permissions, ownership
+      claims, personal data, private addresses, uploads, admin tools, secrets, logging of personal data, or
+      retention and deletion: the **security-privacy** review is saved in `Docs/security/reviews/` before the PR
+      merges. If the owner defers it, the story's backlog row names the decision (`DEC-nnn`) and the story that
+      will do it.
 - [ ] Ready for **architect** review. No commit to `main` without it.
 - [ ] **100 % line and branch coverage** on the story's code (owner rule, 2026-11-28). Exclusions only in `coverage-exclusions.md`, each with a reason and architect approval. Every acceptance criterion has a test citing its ID.
-- [ ] **Backlog updated** in [Docs/delivery/backlog.md](../../Docs/delivery/backlog.md): status, branch/PR, tests/coverage. Bugs fixed per [Docs/delivery/bugs.md](../../Docs/delivery/bugs.md), with a failing regression test written first.
+- [ ] **Backlog updated** in [Docs/delivery/backlog.md](../../Docs/delivery/backlog.md): status, branch/PR, tests/coverage. Bugs fixed per [Docs/delivery/bugs.md](../../Docs/delivery/bugs.md), with a failing regression test written first. Find your story's row by its ID, and keep what you write in a cell to two sentences, with the detail in the PR.
 
 ## Working order (owner rule, 2026-11-28)
 
@@ -152,8 +170,9 @@ Targets (NFR-01/02/13): search p95 ≤ 500 ms, other APIs p95 ≤ 300 ms, sugges
 - **Keep the developer notes current (owner, 2026-12-04).** `Docs/guides/developer-notes.md` is the living "things to
   know" file. Whenever work leaves something a teammate or a later session must know, add it there in the same
   commit, with what happens, why it matters, what to do, the story or ID and the date. Every "things to know" you
-  report to the owner at the end of a task must also be in that file. Delete an entry once it is resolved. Read
-  the file at the start of every task.
+  report to the owner at the end of a task must also be in that file. Delete an entry once it is resolved. At
+  the start of every task, read the entries for the areas and the story you touch, as step 4 of "Before writing
+  code" says (owner, 2026-12-10: the file had grown too long to read whole every time).
 - **Resources and concurrency (owner, 2026-12-04).** Follow CS-40..48 in every language (C# disposal and locks,
   Flutter `dispose()`, React effect cleanups). Before handing over, list for yourself every resource, cache, lock
   and transaction you added and check each is released, bounded and atomic, including across API replicas and the

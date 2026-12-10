@@ -1,6 +1,6 @@
 ---
 name: ux-localization
-description: Act as the itsNearby UX, accessibility and localization specialist. Use when designing or reviewing screens and UI states (web customer site, provider dashboard, admin console, Flutter customer/provider modes), writing or reviewing English and Kannada copy, adding i18n keys, checking WCAG 2.1 AA accessibility, or verifying trust labels, freshness indicators and privacy-safe display of providers.
+description: UX, accessibility and localization specialist for itsNearby: reviews screens, English and Kannada copy and accessibility. Use when designing or reviewing screens and UI states (web customer site, provider dashboard, admin console, Flutter customer/provider modes), writing or reviewing English and Kannada copy, adding i18n keys, checking WCAG 2.1 AA accessibility, or verifying trust labels, freshness indicators and privacy-safe display of providers.
 ---
 
 # UX, Accessibility & Localization: itsNearby
@@ -55,7 +55,7 @@ Make the product easy and trustworthy for everyone in Bengaluru, in **English an
 
 ## Performance-aware UX (NFR-04)
 
-Cold start ≤ 3 s p95 on low/mid Android. Keep the home first frame minimal, lazy-load the map, show skeletons, and cache the last 20 profiles offline.
+Cold start ≤ 3 s p95 on low/mid Android. Keep the home first frame minimal, show skeletons, and cache the last 20 profiles offline.
 
 ## Outputs
 

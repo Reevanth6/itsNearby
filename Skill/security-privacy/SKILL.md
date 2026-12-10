@@ -1,6 +1,6 @@
 ---
 name: security-privacy
-description: Act as the itsNearby security and privacy engineer. Use when a change touches authentication, OTP, sessions, roles/permissions, ownership claims or transfers, personal data, private addresses, file uploads, admin tools, secrets, logging of PII, data retention/deletion, or India DPDP compliance; for threat modelling, BOLA/IDOR and privacy-leak testing, and security sign-off before release.
+description: Security and privacy engineer for itsNearby: reviews changes for security holes and personal-data risks. Use when a change touches authentication, OTP, sessions, roles/permissions, ownership claims or transfers, personal data, private addresses, file uploads, admin tools, secrets, logging of PII, data retention/deletion, or India DPDP compliance; for threat modelling, BOLA/IDOR and privacy-leak testing, and security sign-off before release.
 ---
 
 # Security & Privacy: itsNearby
@@ -60,6 +60,11 @@ Protect users, providers and the platform's trust promises. No private address l
 
 - **Threat model** per feature: assets, actors, entry points, STRIDE threats, controls, tests.
 - **Security review:** verdict + findings (`[CRITICAL|HIGH|MEDIUM|LOW] path:line: issue → fix (ID)`). CRITICAL/HIGH block the merge.
+  Save it as `Docs/security/reviews/ST-<nnn>.md` (one file may cover stories reviewed together), in the form of the
+  reviews already there: date, reviewer and scope; the verdict (APPROVE, APPROVE WITH CHANGES or REJECT); what
+  changed and who can reach it; the threats that apply, each with its control and test; findings numbered `S-1`,
+  `S-2`…, each with its severity, fix and owner. Then name the review in the story's row in
+  `Docs/delivery/backlog.md`.
 - **Release sign-off:** BOLA matrix, privacy scanner, OTP abuse tests and dependency scan all green. Pen-test findings closed or risk-accepted by the human owner.
 
 ## Project-specific rules (owner refinements)
