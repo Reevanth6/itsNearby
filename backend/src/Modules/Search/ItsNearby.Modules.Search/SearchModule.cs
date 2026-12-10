@@ -29,7 +29,8 @@ public sealed class SearchModule : IModule
         searchOptions.EnsureValid();
         services.AddSingleton(queryOptions).AddSingleton(searchOptions).AddSingleton<QueryVocabularyCache>()
             .AddSingleton<QueryInterpreter>().AddSingleton<SearchTokens>().AddSingleton<SearchRanker>()
-            .AddSingleton<SearchResults>().AddSingleton<QueryInterpretationLog>().AddSingleton<SearchCollaborators>()
+            .AddSingleton<SearchResults>().AddSingleton<BestEffortWriter>().AddSingleton<QueryInterpretationLog>()
+            .AddSingleton<SearchCollaborators>()
             .AddSingleton<ISearchDocumentStore, PostgresSearchDocumentStore>().AddSingleton<CandidateFinder>()
             .AddSingleton<ISearchService, SearchService>().AddSingleton<SearchRequestReader>()
             .AddSingleton<RecentSearchSuggestions>().AddSingleton<SearchSuggester>()

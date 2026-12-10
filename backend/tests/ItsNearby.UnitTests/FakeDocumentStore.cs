@@ -14,11 +14,11 @@ internal sealed class FakeDocumentStore : ISearchDocumentStore
     /// <summary>The service's settings, for the cut and the caps.</summary>
     public SearchOptions Options { get; set; } = new();
 
-    /// <summary>Runs while a connection opens.</summary>
-    public Func<Task>? HoldOpen { get; set; }
+    /// <summary>Runs while a search waits for its connection, with the wait's own cancellation.</summary>
+    public Func<CancellationToken, Task>? HoldOpen { get; set; }
 
-    /// <summary>Runs inside each read of candidates, with the radius read.</summary>
-    public Func<int, Task>? HoldRead { get; set; }
+    /// <summary>Runs inside each read of candidates, with the radius read and the read's own cancellation.</summary>
+    public Func<int, CancellationToken, Task>? HoldRead { get; set; }
 
     /// <summary>Runs inside each count, with the count's own cancellation.</summary>
     public Func<CancellationToken, Task>? HoldCount { get; set; }
@@ -36,7 +36,7 @@ internal sealed class FakeDocumentStore : ISearchDocumentStore
 
     public async Task<ISearchDocumentReader> OpenAsync(SearchPlan plan, CancellationToken ct)
     {
-        if (HoldOpen is { } hold) await hold();
+        if (HoldOpen is { } hold) await hold(ct);
         LastPlan = plan;
         OpenedCount++;
         return new Reader(this);
@@ -58,7 +58,7 @@ internal sealed class FakeDocumentStore : ISearchDocumentStore
         public async Task<IReadOnlyList<SearchCandidate>> FindCandidatesAsync(int radiusKm, CancellationToken ct)
         {
             store.ReadRadiiKm.Add(radiusKm);
-            if (store.HoldRead is { } hold) await hold(radiusKm);
+            if (store.HoldRead is { } hold) await hold(radiusKm, ct);
             return store.Within(radiusKm).OrderByDescending(document => document.DocKind == DocKinds.Offer)
                 .ThenByDescending(document => document.MatchScore).ThenBy(document => document.DistanceKm ?? 0)
                 .Take(store.Options.RankCandidateLimit).ToList();

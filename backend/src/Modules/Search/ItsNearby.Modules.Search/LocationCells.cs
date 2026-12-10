@@ -37,9 +37,9 @@ internal static class LocationCells
 
     /// <summary>
     /// The cells a ring can reach: every cell within the radius, for storefronts, and the origin's own for each kind's
-    /// service areas (<see cref="Covering"/>). A document in none of them can't be in the ring. The first are the cells
-    /// of the circle's bounding box: the radius north and south, and east and west that over the cosine at the box's
-    /// edge nearer the pole, which is at least the circle's widest.
+    /// service areas (<see cref="Covering"/>). A document in none of them can't be in the ring, except beyond
+    /// <see cref="MaxPolewardLat"/>. The first are the cells of the circle's bounding box: the radius north and south,
+    /// and east and west that over the cosine at the box's edge nearer the pole, which is at least the circle's widest.
     /// </summary>
     public static string[] OfRing(double originLat, double originLon, double radiusMeters)
     {

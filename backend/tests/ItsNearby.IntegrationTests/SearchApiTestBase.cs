@@ -35,16 +35,9 @@ public abstract class SearchApiTestBase(PostgresFixture database)
 
     protected PostgresFixture Database => database;
 
-    /// <summary>
-    /// The API over the test database. The probe gets 10 s instead of 200 ms, so a slow CI machine never sends a
-    /// test to the 10 km fallback (07 SR-7 is covered by the unit tests).
-    /// </summary>
-    private protected DatabaseApiFactory Api(params (string Key, string Value)[] settings)
-    {
-        var all = new Dictionary<string, string?> { ["Search:ProbeTimeoutMs"] = "10000" };
-        foreach (var (key, value) in settings) all[key] = value;
-        return new DatabaseApiFactory(database.ConnectionString, all);
-    }
+    /// <summary>The API over the test database, with time for every search (<see cref="UnhurriedSearch"/>).</summary>
+    private protected DatabaseApiFactory Api(params (string Key, string Value)[] settings) =>
+        new(database.ConnectionString, UnhurriedSearch.Settings(settings));
 
     /// <summary>A point this far east of <paramref name="from"/> (default the origin), on PostGIS's sphere.</summary>
     protected static GeoPoint East(double kilometres, GeoPoint? from = null)

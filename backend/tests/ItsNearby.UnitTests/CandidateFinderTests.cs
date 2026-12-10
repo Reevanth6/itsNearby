@@ -1,5 +1,6 @@
 using ItsNearby.Modules.Search;
 using ItsNearby.Modules.Search.Contracts;
+using Microsoft.Extensions.Logging;
 using static ItsNearby.UnitTests.SearchTestKit;
 
 namespace ItsNearby.UnitTests;
@@ -7,7 +8,7 @@ namespace ItsNearby.UnitTests;
 /// <summary>
 /// How a search settles its radius and reads its candidates (LOC-03, 07 SR-2/SR-7, DEC-025): rings within the location
 /// cells are read at once and counted from what was read, wider ones are counted together before one is read, and
-/// everything runs over one connection.
+/// everything runs over one connection. A database too busy to answer in time refuses the search.
 /// </summary>
 public sealed class CandidateFinderTests
 {
@@ -133,7 +134,7 @@ public sealed class CandidateFinderTests
         // 07 SR-7. A ring already read isn't read again.
         store.Options = Options(change => change.ProbeTimeoutMs = 20);
         store.Documents = [.. Branches(3, 8), .. Branches(10, 15)];
-        store.HoldCount = countCancelled => Task.Delay(Timeout.Infinite, countCancelled);
+        store.HoldCount = EndlessWork.UntilCancelledAsync;
 
         var ring = await FindAsync(isOnlyAPlace ? OnlyAPlace : Keywords);
 
@@ -149,7 +150,7 @@ public sealed class CandidateFinderTests
     {
         store.Options = Options(change => change.ProbeTimeoutMs = 20);
         store.Documents = [.. Branches(3, 8), .. Branches(10, 15)];
-        store.HoldRead = _ => Task.Delay(100);
+        store.HoldRead = (_, _) => Task.Delay(100);
 
         var ring = await FindAsync(Keywords);
 
@@ -164,7 +165,7 @@ public sealed class CandidateFinderTests
         // DEC-025: abandoning it would only start a wider, slower read. Nothing is lost, so nothing is logged.
         store.Options = Options(change => change.ProbeTimeoutMs = 20);
         store.Documents = Branches(10, 8);
-        store.HoldRead = _ => Task.Delay(100);
+        store.HoldRead = (_, _) => Task.Delay(100);
 
         var ring = await FindAsync(Keywords);
 
@@ -178,12 +179,63 @@ public sealed class CandidateFinderTests
         // DEC-025 item 2: under load a search waits for a connection, which says nothing about its count.
         store.Options = Options(change => change.ProbeTimeoutMs = 400);
         store.Documents = Branches(10, 15);
-        store.HoldOpen = () => Task.Delay(500);
+        store.HoldOpen = _ => Task.Delay(500);
 
         var ring = await FindAsync(Keywords);
 
         Assert.Equal(20, ring.RadiusKm);
         Assert.Empty(logger.Messages);
+    }
+
+    [Fact]
+    public async Task A_search_that_gets_no_connection_in_time_is_refused()
+    {
+        // DEC-025 item 2: searches don't pile up behind a busy database.
+        store.Options = Options(change => change.ConnectionWaitMs = 20);
+        store.HoldOpen = EndlessWork.UntilCancelledAsync;
+
+        var ring = await Finder().FindAsync(Keywords, fixedRadiusKm: null, CancellationToken.None);
+
+        Assert.Null(ring);
+        Assert.Equal(0, store.OpenedCount);
+        AssertRefusedBecause("Waiting for a database connection took more than 20 ms.");
+    }
+
+    [Theory]
+    [InlineData(2, "2")]
+    [InlineData(null, "5,10")]  // what the 5 km ring holds isn't enough, so it isn't the answer
+    public async Task A_search_whose_reads_take_too_long_is_refused_and_returns_its_connection(int? fixedRadiusKm,
+        string expectedReads)
+    {
+        store.Options = Options(LimitReadsTo100Ms);
+        store.Documents = Branches(3, 1);
+        store.HoldRead = (radiusKm, readCancelled) =>
+            radiusKm == 5 ? Task.CompletedTask : EndlessWork.UntilCancelledAsync(readCancelled);
+
+        var ring = await Finder().FindAsync(Keywords, fixedRadiusKm, CancellationToken.None);
+
+        Assert.Null(ring);
+        Assert.Equal(expectedReads, string.Join(',', store.ReadRadiiKm));
+        Assert.Equal((1, 1), (store.OpenedCount, store.DisposedCount));
+        AssertRefusedBecause("Reading the search documents took more than 100 ms.");
+    }
+
+    [Fact]
+    public async Task A_count_that_goes_on_after_it_was_abandoned_ends_with_the_search_refused()
+    {
+        // Npgsql waits up to 2 s for Postgres to confirm a cancel. That may use up the time to read the fallback ring.
+        store.Options = Options(LimitReadsTo100Ms);
+        store.HoldCount = async countCancelled =>
+        {
+            await Task.Delay(300, CancellationToken.None);
+            countCancelled.ThrowIfCancellationRequested();
+        };
+
+        var ring = await Finder().FindAsync(OnlyAPlace, fixedRadiusKm: null, CancellationToken.None);
+
+        Assert.Null(ring);
+        Assert.Equal([5], store.ReadRadiiKm);
+        AssertRefusedBecause("Reading the search documents took more than 100 ms.");
     }
 
     [Fact]
@@ -193,7 +245,7 @@ public sealed class CandidateFinderTests
         store.HoldCount = async countCancelled =>
         {
             await callerCancels.CancelAsync();
-            await Task.Delay(Timeout.Infinite, countCancelled);
+            await EndlessWork.UntilCancelledAsync(countCancelled);
         };
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
@@ -211,7 +263,7 @@ public sealed class CandidateFinderTests
         await FindAsync(Keywords);
         Assert.Equal((1, 1), (store.OpenedCount, store.DisposedCount));
 
-        store.HoldRead = _ => throw new InvalidOperationException("The read failed.");
+        store.HoldRead = (_, _) => throw new InvalidOperationException("The read failed.");
         await Assert.ThrowsAsync<InvalidOperationException>(() => FindAsync(Keywords));
         Assert.Equal((2, 2), (store.OpenedCount, store.DisposedCount));
     }
@@ -241,8 +293,20 @@ public sealed class CandidateFinderTests
     private IEnumerable<Guid> IdsWithin(int radiusKm) =>
         store.Documents.Where(document => document.DistanceKm <= radiusKm).Select(document => document.Id).Order();
 
-    private Task<SearchRing> FindAsync(SearchPlan plan, int? fixedRadiusKm = null) =>
-        Finder().FindAsync(plan, fixedRadiusKm, CancellationToken.None);
+    private static void LimitReadsTo100Ms(SearchOptions options) =>
+        (options.ProbeTimeoutMs, options.ReadTimeoutMs) = (50, 100);
+
+    /// <summary>One warning, without a stack trace: while the database is busy there is one for every search.</summary>
+    private void AssertRefusedBecause(string reason) => Assert.Equal([new LoggedEntry(LogLevel.Warning,
+        $"Search refused, the database is too busy: {reason}", HasException: false)], logger.Entries);
+
+    /// <summary>The ring of a search the database has time for.</summary>
+    private async Task<SearchRing> FindAsync(SearchPlan plan, int? fixedRadiusKm = null)
+    {
+        var ring = await Finder().FindAsync(plan, fixedRadiusKm, CancellationToken.None);
+        Assert.NotNull(ring);
+        return ring;
+    }
 
     private CandidateFinder Finder() => new(store, store.Options, logger);
 }

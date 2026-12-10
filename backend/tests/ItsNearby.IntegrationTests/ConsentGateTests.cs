@@ -1,6 +1,7 @@
 using System.Net;
 using System.Security.Claims;
 using System.Text.Json;
+using Dapper;
 using ItsNearby.Modules.Identity;
 using ItsNearby.Modules.Identity.Contracts;
 using Microsoft.AspNetCore.Authorization;
@@ -9,6 +10,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
+using Npgsql;
 
 namespace ItsNearby.IntegrationTests;
 
@@ -139,6 +141,26 @@ public sealed class ConsentGateTests(PostgresFixture database)
 
         Assert.True(before.Succeeded);
         Assert.Contains(after.Failure!.FailedRequirements, requirement => requirement is LiveSessionRequirement);
+    }
+
+    [Theory]
+    [InlineData("identity.sessions")]
+    [InlineData("identity.consents")]
+    public async Task A_gate_that_cannot_read_one_of_its_checks_lets_no_one_in(string unreadableTable)
+    {
+        // A busy or broken database is never taken for a live session or a given consent: the request ends in an error.
+        await using var host = new AuthTestHost(database, settings: new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:Postgres"] = $"{database.ConnectionString};Options=-c lock_timeout=500"
+        });
+        var user = PrincipalOf(await host.SignInWithConsentsAsync(AuthTestHost.NewPhone()));
+        await using var blocker = await database.DataSource.OpenConnectionAsync();
+        await using var transaction = await blocker.BeginTransactionAsync();
+        await blocker.ExecuteAsync($"LOCK TABLE {unreadableTable} IN ACCESS EXCLUSIVE MODE", transaction: transaction);
+
+        var failure = await Assert.ThrowsAsync<PostgresException>(() => AuthorizeAsync(host, user));
+
+        Assert.Equal(PostgresErrorCodes.LockNotAvailable, failure.SqlState);
     }
 
     [Fact]

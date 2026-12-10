@@ -29,7 +29,9 @@ internal sealed class SearchService(
         var (origin, originSource) = originAndSource;
         var rankedAt = cursor?.RankedAt ?? collaborators.Clock.UtcNow;
         var plan = SearchPlanner.PlanOf(interpretation, query, origin, vocabulary, collaborators.Clock.UtcNow);
-        var ring = await candidates.FindAsync(plan, cursor?.RadiusKm ?? FixedRadiusOf(query), ct);
+        if (await candidates.FindAsync(plan, cursor?.RadiusKm ?? FixedRadiusOf(query), ct) is not { } ring)
+            return SearchOutcome.Refused(SearchErrors.TooBusy(collaborators.Options.BusyRetryAfterSeconds));
+
         var scope = new SearchScope(origin, originSource, ring.RadiusKm, query.RadiusKm.HasValue);
         var ranked = collaborators.Ranker.Rank(ring.Candidates, new RankingContext(scope.RadiusKm, rankedAt,
             SearchPlanner.IsProductSearch(interpretation, query, vocabulary), query.Filters.ResultKinds, query.Sort,
@@ -140,4 +142,8 @@ internal static class SearchErrors
 
     public static readonly SearchError UnknownCategory = new(ErrorCodes.ValidationFailed,
         "categoryId is not a known category.", 400);
+
+    /// <summary>DEC-025 item 2: the database can't answer in time now, and may after a pause.</summary>
+    public static SearchError TooBusy(int retryAfterSeconds) => new(ErrorCodes.DependencyUnavailable,
+        "Search is busy right now. Try again in a moment.", 503, retryAfterSeconds);
 }

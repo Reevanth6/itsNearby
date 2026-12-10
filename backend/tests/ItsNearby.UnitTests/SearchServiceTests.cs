@@ -1,4 +1,3 @@
-using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Search;
 using ItsNearby.Modules.Search.Contracts;
 using ItsNearby.Modules.Taxonomy.Contracts;
@@ -18,7 +17,7 @@ public sealed class SearchServiceTests
 {
     private readonly FakeDocumentStore store = new();
     private readonly SettableClock clock = new();
-    private readonly FailingConnections connections = new();
+    private readonly FakeConnections connections = new() { Failure = new NpgsqlException("The database is down.") };
     private readonly MessageLogger<QueryInterpretationLog> logger = new();
 
     [Fact]
@@ -134,6 +133,21 @@ public sealed class SearchServiceTests
 
         Assert.Equal((50, 5), (outcome.Result!.Location.RadiusKm, outcome.Result.Location.RadiusExpandedFromKm));
         Assert.Single(outcome.Result.Results);
+    }
+
+    [Fact]
+    public async Task A_search_the_database_is_too_busy_for_is_refused_with_when_to_try_again()
+    {
+        // DEC-025 item 2. Nothing was found out, so nothing is sampled either.
+        store.HoldOpen = EndlessWork.UntilCancelledAsync;
+        var options = Options(change => (change.ConnectionWaitMs, change.BusyRetryAfterSeconds) = (20, 7));
+
+        var outcome = await SearchAsync(Near(), options, sampleEverything: true);
+
+        Assert.Equal((ErrorCodes.DependencyUnavailable, "Search is busy right now. Try again in a moment.", 503),
+            ErrorOf(outcome));
+        Assert.Equal(7, outcome.Error!.RetryAfterSeconds);
+        Assert.Equal(0, connections.OpenCount);
     }
 
     [Fact]
@@ -285,8 +299,8 @@ public sealed class SearchServiceTests
     {
         options ??= Options();
         store.Options = options;
-        var interpretationLog = new QueryInterpretationLog(connections, new UuidV7Generator(), options,
-            logger)
+        var interpretationLog = new QueryInterpretationLog(new BestEffortWriter(connections, options),
+            new UuidV7Generator(), options, logger)
         {
             NextSample = () => sampleEverything ? 0 : 1
         };
@@ -302,19 +316,5 @@ public sealed class SearchServiceTests
     private sealed class FixedVocabularySource : ISearchVocabularySource
     {
         public Task<SearchVocabulary> GetAsync(CancellationToken ct) => Task.FromResult(TestVocabulary.Source);
-    }
-
-    /// <summary>A database that is down: every open fails as Npgsql fails.</summary>
-    private sealed class FailingConnections : IDbConnectionFactory
-    {
-        private int openCount;
-
-        public int OpenCount => openCount;
-
-        public Task<NpgsqlConnection> OpenAsync(CancellationToken ct = default)
-        {
-            Interlocked.Increment(ref openCount);
-            throw new NpgsqlException("The database is down.");
-        }
     }
 }

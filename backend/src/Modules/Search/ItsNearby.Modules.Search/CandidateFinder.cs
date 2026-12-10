@@ -1,3 +1,4 @@
+using ItsNearby.Infrastructure;
 using Microsoft.Extensions.Logging;
 
 namespace ItsNearby.Modules.Search;
@@ -16,21 +17,40 @@ internal sealed class CandidateFinder(
 {
     /// <summary>
     /// The candidates within <paramref name="fixedRadiusKm"/>, or without one in the first ring of the ladder that is
-    /// enough (<see cref="SearchExpansion.IsEnough"/>), else in its last.
+    /// enough (<see cref="SearchExpansion.IsEnough"/>), else in its last. Null when the database is too busy (DEC-025
+    /// item 2): no connection within <see cref="SearchOptions.ConnectionWaitMs"/>, or the reads not done within
+    /// <see cref="SearchOptions.ReadTimeoutMs"/> of getting it. A narrower ring already read is no answer then: it
+    /// wasn't enough, and a page with little or nothing on it would say that little or nothing is near.
     /// </summary>
-    public async Task<SearchRing> FindAsync(SearchPlan plan, int? fixedRadiusKm, CancellationToken ct)
+    public async Task<SearchRing?> FindAsync(SearchPlan plan, int? fixedRadiusKm, CancellationToken ct)
     {
-        await using var reader = await store.OpenAsync(plan, ct);
-        return fixedRadiusKm is { } radiusKm
-            ? await ReadAsync(reader, radiusKm, ct)
-            : await ClimbLadderAsync(reader, plan, ct);
+        try
+        {
+            return await FindWithinLimitsAsync(plan, fixedRadiusKm, ct);
+        }
+        catch (TimeoutException tooBusy)
+        {
+            // Expected while the database is busy, and then for many searches: no stack trace.
+            logger.LogWarning("Search refused, the database is too busy: {Reason}", tooBusy.Message);
+            return null;
+        }
+    }
+
+    private async Task<SearchRing> FindWithinLimitsAsync(SearchPlan plan, int? fixedRadiusKm, CancellationToken ct)
+    {
+        await using var reader = await TimeLimit.RunAsync("Waiting for a database connection",
+            options.ConnectionWaitMs, limit => store.OpenAsync(plan, limit), ct);
+        return await TimeLimit.RunAsync("Reading the search documents", options.ReadTimeoutMs,
+            limit => fixedRadiusKm is { } radiusKm
+                ? ReadAsync(reader, radiusKm, limit)
+                : ClimbLadderAsync(reader, plan, limit), ct);
     }
 
     /// <summary>
     /// 07 SR-7: counting may take until <see cref="SearchOptions.ProbeTimeoutMs"/> after the search got its connection.
     /// Past that, the search answers with the widest ring it has read, or at
-    /// <see cref="SearchExpansion.ProbeFallbackKm"/> if that is wider. Reading a ring isn't cut short: the ring is the
-    /// answer, or what the search falls back to.
+    /// <see cref="SearchExpansion.ProbeFallbackKm"/> if that is wider. It doesn't cut reading a ring short: the ring is
+    /// the answer, or what the search falls back to.
     /// </summary>
     private async Task<SearchRing> ClimbLadderAsync(ISearchDocumentReader reader, SearchPlan plan, CancellationToken ct)
     {

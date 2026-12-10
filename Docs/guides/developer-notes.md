@@ -199,7 +199,11 @@ A lower number means the API didn't apply the newest files; check that it found 
   Report: `backend/artifacts/coverage/report/index.html`.
 - Don't edit `.cs` files while the gate runs: each test project builds in turn, so projects run different line
   layouts of the same file and the merged report shows covered lines as missed (ST-031 lost a 9-minute run to a
-  comment rewrap). Rerun on a settled tree. The full gate now takes about 9 minutes (453 integration tests).
+  comment rewrap). Rerun on a settled tree. The full gate took 9 minutes then, with 453 integration tests, and 19 and
+  26 minutes on a busy laptop on 2026-12-10, with 597.
+- An `await using` followed by a `return`, both inside a `try` block, leaves the block's closing brace uncovered
+  whatever the tests do: coverage expects a step there that only a path without a `return` would take. Move that part
+  into its own method, as `CandidateFinder.FindWithinLimitsAsync` does (ST-034, 2026-12-10: 4,934 of 4,935 lines).
 - Fast loop for one area: `dotnet test backend/tests/ItsNearby.UnitTests --filter "FullyQualifiedName~Taxonomy"`
   (the same filter works for `ItsNearby.IntegrationTests`).
 - Proving a test fails without a line? Toggle the line in place (an edit, or `sed -i`). MSBuild compares
@@ -636,10 +640,9 @@ Remove a story's section once its items are done.
   CPU time in `perf/run.sh search --rates` (below), and run Postgres with `pg_stat_statements` and `track_planning` to
   see which statement it goes to. A place query with a filter almost nothing passes took up to 9 s, until its reads
   ended at the radius, the filters and kinds got indexes (migration 0026) and the probe looked through a capped number
-  of documents: now its probe takes 2-45 ms, 92 ms in the slowest plan pass (DEC-024 item 6 has each filter). Next, in
-  ST-034's tuning round (DEC-025 item 2): a short config-driven timeout on search statements (07 SR-7 spirit) and a
-  limit on the API pool against `max_connections`. Since then a record keeps the share of iterations k6 dropped, and the
-  gate fails a run over 1 %: that run sent less than its rate.
+  of documents: now its probe takes 2-45 ms, 92 ms in the slowest plan pass (DEC-024 item 6 has each filter). Since then
+  a record keeps the share of iterations k6 dropped, and the gate fails a run over 1 %: that run sent less than its
+  rate. The API's pool and a search's time have limits since the tuning round (DEC-025 item 2; under ST-032 below).
 - **How much load a scenario holds (2026-12-10):** `bash perf/run.sh search --rates 10,20,30,40,50` holds each rate for
   45 s over 5 lakh documents, records each and prints what it cost with the highest rate held (`perf/README.md`). Run it
   on the commit before a tuning step and on the step, the same day, and compare the CPU time per search at the rates
@@ -668,6 +671,8 @@ Remove a story's section once its items are done.
      below).
   4. Built: the API works out a ring's cells (`LocationCells`) and sends them as values, about 2 ms less planning a
      statement (section 2). It also fixes BUG-013.
+  5. Built (DEC-025 item 2): an API process opens at most 20 database connections, and a search it can't answer in
+     time is refused (both under ST-032 below).
 
   Measure each with `--rates`, compare the ordered results of the whole mix before and after, and run the relevance
   corpus.
@@ -753,13 +758,15 @@ Remove a story's section once its items are done.
   two replicas recording for one user take turns (the trim never deletes an entry just searched again, and two
   trims can't deadlock). Clearing the history and the account-deletion purge take the same lock. The hourly purge
   (`SearchHistoryCleanup`) takes no lock and deletes with `FOR UPDATE SKIP LOCKED`, so it never waits on (or
-  deadlocks with) any of them; skipped rows go with that delete or the next hour. Recording and the zero-result
-  count are best effort, each bounded by `Search:RecordTimeoutMs` (100 ms; was `HistoryRecordTimeoutMs`), consent
-  check included, and they run together, so a search waits for one bound, not two; a slower one is logged and the
-  search answers. Tests that check them set it to 10 s. So do the zero-result unit tests, except the one about the
-  bound, which prepares the vocabulary first: the count waits for the vocabulary inside the bound, and a fresh
-  `QueryVocabularyCache` prepares in the background, so at 50 ms a slow CI runner timed out before the database was
-  asked (PR #31).
+  deadlocks with) any of them; skipped rows go with that delete or the next hour.
+- **What an answered search writes is best effort** (`BestEffortWriter`, DEC-025 item 2): the history, the zero-result
+  count and the 5 % interpretation sample. Each waits at most `Search:RecordTimeoutMs` (100 ms) for a connection and may
+  then take as long again, for the history with its session and consent checks. One that fails or takes longer is logged
+  and the search answers. The history and the count run together, so a search waits for the slower one. A write uses
+  only the connection it is given: if it held one and waited for a second, enough such searches would hold the whole
+  pool while they all wait (CS-45). So the two checks and the history's insert share one
+  (`CancellableAuthorization.Connection`, `ISearchHistory.RememberAsync`), and the count reads
+  `QueryVocabularyCache.Latest`, which never loads the taxonomy.
 - EVT-04 (`SearchHistoryPurge`) deletes the user's history and sets `is_recording_enabled = false` for good, so a
   search still recording under a token that outlives the request isn't kept. If an account deletion can ever be
   withdrawn, the user must turn recording back on (or the withdrawal must). Known gaps for the security-privacy
@@ -918,19 +925,17 @@ Remove a story's section once its items are done.
   next run carries `--accept-regression "DEC-nnn: ..."`. Even the controls are noisy on small numbers: with the
   same API code, localities (p95 about 14 ms) came out +11.9 % against its controls, and search's probe fallbacks
   were 0.56 %, 1.02 % and 0.11 % (ST-034 harness check, 2026-12-09). Architect, ST-033 and ST-034.
-  The backend comments that name the counted log lines (SearchService.cs, SearchSuggestions.cs,
-  SearchHistoryRecorder.cs, ZeroResultLog.cs, SearchServiceTests.cs) still say "perf/run.sh counts"; the patterns
-  are in `perf/lib/log-readers.sh` since 2026-12-09: repoint them the next time those files change.
   Open NITs from the architect review of a02face (ST-034): the `mark_api_log` comment could map exit codes to their
   cause (127: no `sh`; 2: can't open the output), and the counting step still prints one message for both "the
   marker is gone" (awk exits 3) and "`docker compose logs` failed": capture its exit code as the marker step does.
-- **Npgsql cancellation is soft:** the 50 ms and 100 ms bounds cancel a running query by opening a new server
-  connection for the cancel request, then waiting up to the connection string's `Cancellation Timeout` (2 s by
-  default; not set anywhere in the repo). A stalled database can still hold a keystroke for about 2 s, and every
-  timeout adds a short-lived server connection on every replica. Decide `Cancellation Timeout` from the signed-in
-  runs' skipped-work rates (devops, ST-034/ST-084). **Pool sizing:** recording and the zero-result count run
-  together, so a signed-in first page that finds nothing holds 2 pooled connections at once instead of 1;
-  size `Maximum Pool Size` with that in mind.
+- **Npgsql cancellation is soft:** every time limit on a query (50 ms for a keystroke's recents, `RecordTimeoutMs`, a
+  search's probe and reads) cancels it by opening a new server connection for the cancel request, then waits up to the
+  connection string's `Cancellation Timeout` (2 s by default; not set anywhere in the repo) for Postgres to confirm. So
+  a stalled database can still hold a keystroke for about 2 s, and every timeout adds a short-lived server connection,
+  on top of the pool's limit, on every replica. Without a confirmation in that time the query still ends as cancelled,
+  but its connection is broken: the pool drops it, and the next query on the same `NpgsqlConnection` opens another by
+  itself (`SearchOverloadTests.A_connection_that_stops_answering_costs_one_search`). Decide `Cancellation Timeout` on
+  staging (devops, ST-084).
 
 ### ST-032 search API (PR #30, merged 2026-12-08; in test)
 
@@ -984,12 +989,36 @@ Remove a story's section once its items are done.
   `search` run above 1 % fallbacks (`probeFallbackRateFail`; a `search` run without the count is refused), counted from
   the API log's "Search probe passed" (`perf/lib/log-readers.sh`; keep that text). Follow-up: count fallbacks as an OTel
   metric so production alerts on them (ST-084).
+- **A search the database can't answer in time is refused** (DEC-025 item 2): 503 `dependency_unavailable` with
+  `Retry-After` (`Search:BusyRetryAfterSeconds`, 5). It waits at most `ConnectionWaitMs` (1 s) for a connection. All its
+  reads and counts together may then take `ReadTimeoutMs` (2 s), which must be more than `ProbeTimeoutMs`, or the API
+  doesn't start. A narrower ring it has already read is no answer then: that ring wasn't enough, and a page with little
+  on it would say that little is near. The limits are there for an overloaded database: without them searches queued
+  until Npgsql's own (15 s for a connection, 30 s for a statement), long after their users had gone. k6 counts a refused
+  search as an error, so an overloaded run fails on errors and p95, and can have few fallbacks. ST-035 and ST-036 show
+  it as "busy, try again", never as "no results".
+- **The API's connection pool** holds at most `Database:MaxPoolSize` connections (20) for each API process
+  (`ApiDatabasePool`, DEC-025 item 2), whatever the connection string says; everything the process does shares them, the
+  readiness check too. Postgres refuses connections past `max_connections` (100 locally), which all API servers and the
+  worker share, and with many more statements running than it has cores, each takes longer and none finish sooner. Past
+  the limit a request waits its turn, first come first served. A search gives up after `ConnectionWaitMs`, so other
+  requests queue behind waiting searches for at most that long, then get the next free connection. A request must never
+  hold one connection while it waits for another (CS-45): a pool full of such requests waits until they time out. A
+  signed-in first page that finds nothing holds two at once, for two writes that don't wait for each other. Nor may it
+  hold one during an external call (`OtpDispatch` sends the SMS after its transaction). Only search limits its own time:
+  any other statement may run for Npgsql's 30 s, and as many slow ones as the pool has connections stop the process for
+  that long, so a query that can get heavy needs a `TimeLimit` too (security review ST-034, S-3). The worker keeps
+  Npgsql's default (100): `JobRunner` holds a connection for as long as a handler runs, and the handler opens others, so
+  a limit could leave every job waiting for one. With today's queues it uses at most 12 (5 job slots with two each, the
+  dispatcher and the scheduler). **Devops (ST-084):** the managed plan's connections must be at least API servers ×
+  `MaxPoolSize` (with one server more during a rolling deploy) + 12 for each worker + some for cancel requests and
+  people's own sessions.
 - **Location cells (migration 0025, DEC-024).** `search_documents.location_cells` is a generated column: writers never
   set it, and an update that moves a point or coverage regenerates it. Cells are geohash5 (about 4.8 km square): 'p' +
   the storefront's cell, 'co' or 'cb' (offer or branch) + each cell the service area touches. Migration 0025's functions
   name the documents' cells and `LocationCells` the cells a search sends (section 2 says why), so a change of the cell
   size or a prefix changes both. `SearchLocationCellTests.The_api_names_a_rings_cells_as_the_database_does` compares
-  them through 0025's `search.ring_cells` and `search.covering_cell`, which nothing else calls any more. The text,
+  them through 0025's `search.ring_cells` and `search.covering_cell`, which only tests call now. The text,
   trigram and category GIN indexes include the cells as a second column, so one index scan finds a ring's matches. A
   ring's cells cover its circle's bounding box, so they are a superset: the radius check (`ST_Distance`, planar
   `ST_Covers`) still decides. Changing the cell size or the prefixes is a new migration that rewrites the table. An
@@ -1049,8 +1078,9 @@ Remove a story's section once its items are done.
   match neither way; spelling suggestions (ST-033) and the corpus (ST-034) decide whether that needs more. The
   similar-title score compares the least similarity with `current_setting('pg_trgm.word_similarity_threshold')`
   (DEC-024), the setting `<%` itself reads, so a value set per role or per database applies to both.
-  The integration tests set 10,000 ms (`SearchApiTestBase.Api`) so a slow CI container never
-  takes the fallback; any new factory that searches must do the same.
+- A test that searches but isn't about search's time limits starts its API with `UnhurriedSearch.Settings(...)`
+  (integration tests): limits so long that a slow CI container never takes the 10 km fallback, refuses a search or skips
+  what it records.
 - Depth caps (SRCH-X4): a guest still gets a cursor at 200 results, and using it answers 401 `sign_in_required`
   (the client asks to sign in); signed-in users stop at 1,000 with `nextCursor` null. The cursor holds the last
   position (tier, sort value, score, distance, branch, id) and a hash of the request without `cursor`, `limit`,

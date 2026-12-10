@@ -284,13 +284,9 @@ public sealed class SearchApiTests(PostgresFixture database) : SearchApiTestBase
     {
         // SRCH-X4: signing in mid-way keeps the cursor; signed-in users stop at 1,000 (4 here) with no next cursor.
         await SeedAsync(Enumerable.Range(1, 6).Select(index => OfferAt(index * 0.1)).ToList());
-        await using var host = new AuthTestHost(Database, settings: new Dictionary<string, string?>
-        {
-            ["Search:ProbeTimeoutMs"] = "10000",
-            ["Search:Paging:DefaultLimit"] = "2",
-            ["Search:Paging:GuestMaxResults"] = "3",
-            ["Search:Paging:SignedInMaxResults"] = "4"
-        });
+        await using var host = new AuthTestHost(Database, settings: UnhurriedSearch.Settings(
+            ("Search:Paging:DefaultLimit", "2"), ("Search:Paging:GuestMaxResults", "3"),
+            ("Search:Paging:SignedInMaxResults", "4")));
         var first = await SearchAsync(host.Client, Near("ceiling fan", "&limit=3"));
         var accessToken = AuthTestHost.AccessTokenOf(await host.SignInAsync(AuthTestHost.NewPhone()));
 

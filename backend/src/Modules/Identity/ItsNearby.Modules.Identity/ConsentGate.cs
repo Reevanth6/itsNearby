@@ -13,17 +13,18 @@ namespace ItsNearby.Modules.Identity;
 /// </summary>
 public sealed class RequiredConsentsRequirement : IAuthorizationRequirement;
 
-public sealed class RequiredConsentsHandler(ConsentService consents)
+public sealed class RequiredConsentsHandler(IDbConnectionFactory database, ConsentService consents)
     : AuthorizationHandler<RequiredConsentsRequirement>
 {
     protected override async Task HandleRequirementAsync(AuthorizationHandlerContext context,
         RequiredConsentsRequirement requirement)
     {
         // A guest never meets it; the authenticated-user requirement answers them with 401 first.
+        if (Callers.Read(context.User) is not { } caller) return;
         // With endpoint routing the resource is the request, so an abandoned request stops the query.
-        var ct = CancellableAuthorization.Of(context.Resource);
-        if (Callers.Read(context.User) is { } caller && await consents.HasRequiredAsync(caller.UserId, ct))
-            context.Succeed(requirement);
+        var hasRequiredConsents = await CancellableAuthorization.CheckAsync(context.Resource, database,
+            (connection, ct) => consents.HasRequiredAsync(connection, caller.UserId, ct));
+        if (hasRequiredConsents) context.Succeed(requirement);
     }
 }
 
@@ -40,10 +41,9 @@ public sealed class LiveSessionHandler(IDbConnectionFactory database) : Authoriz
         LiveSessionRequirement requirement)
     {
         if (Callers.Read(context.User) is not { } caller) return;
-        var ct = CancellableAuthorization.Of(context.Resource);
-        await using var connection = await database.OpenAsync(ct);
-        if (await UserAccounts.LiveSessionAsync(connection, transaction: null, caller, ct) is not null)
-            context.Succeed(requirement);
+        var liveSession = await CancellableAuthorization.CheckAsync(context.Resource, database,
+            (connection, ct) => UserAccounts.LiveSessionAsync(connection, transaction: null, caller, ct));
+        if (liveSession is not null) context.Succeed(requirement);
     }
 }
 

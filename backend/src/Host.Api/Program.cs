@@ -16,7 +16,7 @@ var config = builder.Configuration;
 var connectionString = config.GetConnectionString("Postgres");
 if (string.IsNullOrWhiteSpace(connectionString))
     throw new InvalidOperationException("ConnectionStrings:Postgres is required.");
-builder.Services.AddNpgsqlDataSource(connectionString);
+builder.Services.AddNpgsqlDataSource(ApiDatabasePool.Limit(connectionString, config));
 builder.Services.AddSingleton<IDbConnectionFactory, NpgsqlConnectionFactory>();
 builder.Services.AddSingleton<IIdGenerator, UuidV7Generator>();
 builder.Services.AddSingleton<IClock, SystemClock>();
