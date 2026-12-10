@@ -951,13 +951,13 @@ Remove a story's section once its items are done.
   cause (127: no `sh`; 2: can't open the output), and the counting step still prints one message for both "the
   marker is gone" (awk exits 3) and "`docker compose logs` failed": capture its exit code as the marker step does.
 - **Npgsql cancellation is soft:** every time limit on a query (50 ms for a keystroke's recents, `RecordTimeoutMs`, a
-  search's probe and reads) cancels it by opening a new server connection for the cancel request, then waits up to the
-  connection string's `Cancellation Timeout` (2 s by default; not set anywhere in the repo) for Postgres to confirm. So
-  a stalled database can still hold a keystroke for about 2 s, and every timeout adds a short-lived server connection,
-  on top of the pool's limit, on every replica. Without a confirmation in that time the query still ends as cancelled,
-  but its connection is broken: the pool drops it, and the next query on the same `NpgsqlConnection` opens another by
-  itself (`SearchOverloadTests.A_connection_that_stops_answering_costs_one_search`). Decide `Cancellation Timeout` on
-  staging (devops, ST-084).
+  search's probe and reads, a taxonomy reload) cancels it by opening a new server connection for the cancel request,
+  then waits up to the connection string's `Cancellation Timeout` (2 s by default; not set anywhere in the repo) for
+  Postgres to confirm. So a stalled database can still hold a keystroke for about 2 s, and every timeout adds a
+  short-lived server connection, on top of the pool's limit, on every replica. Without a confirmation in that time the
+  query still ends as cancelled, but its connection is broken: the pool drops it, and the next query on the same
+  `NpgsqlConnection` opens another by itself (`SearchOverloadTests.A_connection_that_stops_answering_costs_one_search`).
+  Decide `Cancellation Timeout` on staging (devops, ST-084).
 
 ### ST-032 search API (PR #30, merged 2026-12-08; in test)
 
@@ -1014,14 +1014,15 @@ Remove a story's section once its items are done.
 - **A search the database can't answer in time is refused** (DEC-025 item 2): 503 `dependency_unavailable` with
   `Retry-After` (`Search:BusyRetryAfterSeconds`, 5). It waits at most `ConnectionWaitMs` (1 s) for a connection. All its
   reads and counts together may then take `ReadTimeoutMs` (2 s), which must be more than `ProbeTimeoutMs`, or the API
-  doesn't start. One request in every `Taxonomy:CacheSeconds` also reloads the taxonomy first, for at most 2 s (section
-  4). A narrower ring it has already read is no answer: that ring wasn't enough, and a page with little on it would say
-  that little is near. The limits are there for an overloaded database: without them searches queued until Npgsql's own
-  (15 s for a connection, 30 s for a statement), long after their users had gone. A database that refuses the connection
-  (down, or 53300) still answers 500. k6 counts a refused search as an error, so an overloaded run fails on errors and
-  p95, and can have few fallbacks. ST-035 and ST-036 show it as "busy, try again", never as "no results". **Not measured
-  yet (2026-12-10):** these limits, the writes' 100 ms and the pool's 20 below. ST-034's fourth PR measures them before
-  it merges.
+  doesn't start. One request in every 300 s (30 s while reloads fail) also reloads the taxonomy first, for about 2 s at
+  most (section 4). A database that doesn't confirm a cancel adds up to 2 s to a limit ("Npgsql cancellation is soft",
+  under ST-033). A narrower ring it has already read is no answer: that ring wasn't enough, and a page with little on it
+  would say that little is near. The limits are there for an overloaded database: without them searches queued until
+  Npgsql's own (15 s for a connection, 30 s for a statement), long after their users had gone. A database that refuses
+  the connection (down, or 53300) still answers 500. k6 counts a refused search as an error, so an overloaded run fails
+  on errors and p95, and can have few fallbacks. ST-035 and ST-036 show it as "busy, try again", never as "no results".
+  **Not measured yet (2026-12-10):** these limits, the reload's 2 s (`Taxonomy:ReloadTimeoutMs`), the writes' 100 ms and
+  the pool's 20 below. ST-034's fourth PR measures them before it merges.
 - **The API's connection pool** holds at most `Database:MaxPoolSize` connections (20) for each API process
   (`ApiDatabasePool`, DEC-025 item 2), whatever the connection string says; everything the process does shares them, the
   readiness check too. Postgres refuses connections past `max_connections` (100 locally), which all API servers and the

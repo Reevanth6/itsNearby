@@ -50,7 +50,7 @@ public sealed class SearchOptions
     /// <summary>
     /// ST-033, DEC-025 item 2: how long an answered search waits for a connection to record what it leaves behind
     /// (<see cref="BestEffortWriter"/>), and then for the write, before it answers without it. Best effort, never
-    /// slowing the search much (NFR-01): at most twice this, or four times for a first page whose interpretation is
+    /// slowing the search much (NFR-01): by about twice this, or four times for a first page whose interpretation is
     /// sampled (<see cref="InterpretationSampleRate"/>), as the sample is written before the rest.
     /// </summary>
     public int RecordTimeoutMs { get; set; } = 100;

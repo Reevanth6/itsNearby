@@ -116,11 +116,11 @@ public sealed class TaxonomyCacheTests
     [Fact]
     public async Task A_cancellation_the_caller_did_not_ask_for_is_an_outage_and_the_last_good_snapshot_is_served()
     {
-        // Nobody cancelled the request: a cancellation from inside the load (a reload timeout, say) is an outage.
+        // Nobody cancelled the request, so a cancellation from inside the load is an outage like any other.
         var cache = CacheWith(new TaxonomyOptions { CacheSeconds = 300 });
         var good = await cache.GetAsync(CancellationToken.None);
         clock.Advance(TimeSpan.FromSeconds(300));
-        source.Failure = new TaskCanceledException("reload timeout");
+        source.Failure = new TaskCanceledException("cancelled inside the load");
 
         Assert.Same(good, await cache.GetAsync(CancellationToken.None));
     }
@@ -129,15 +129,23 @@ public sealed class TaxonomyCacheTests
     public async Task A_reload_that_takes_too_long_is_stopped_and_the_last_good_snapshot_is_served()
     {
         // DEC-025 item 2: the request that reloads, such as a search, doesn't wait for a busy database to recover.
-        var cache = CacheWith(new TaxonomyOptions { CacheSeconds = 300, ReloadTimeoutMs = 50 });
+        var cache = CacheWith(
+            new TaxonomyOptions { CacheSeconds = 300, ReloadRetrySeconds = 30, ReloadTimeoutMs = 50 });
         var good = await cache.GetAsync(CancellationToken.None);
         clock.Advance(TimeSpan.FromSeconds(300));
         source.Gate = new TaskCompletionSource(); // never opened
 
         var served = await cache.GetAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(20));
+        source.Gate = null; // the database answers again
+        clock.Advance(TimeSpan.FromSeconds(29));
+        var beforeRetry = await cache.GetAsync(CancellationToken.None);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        var afterRetry = await cache.GetAsync(CancellationToken.None);
 
         Assert.Same(good, served);
-        Assert.Equal(2, source.Loads);
+        Assert.Same(good, beforeRetry); // no new try before ReloadRetrySeconds
+        Assert.NotSame(good, afterRetry); // the stopped reload released its lock (CS-48)
+        Assert.Equal(3, source.Loads);
     }
 
     [Fact]

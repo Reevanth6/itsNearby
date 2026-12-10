@@ -8,9 +8,10 @@ namespace ItsNearby.Modules.Taxonomy;
 /// ARC-01.4 (in-process caching, no Redis), DEC-010: the API serves the taxonomy from one in-memory snapshot and
 /// reloads it once it is older than <see cref="TaxonomyOptions.CacheSeconds"/>. One reload at a time: requests that
 /// arrive during the first load wait for it; during a later reload they get the last good snapshot straight away, so
-/// a hung database stalls only the request that reloads, and that one for at most
-/// <see cref="TaxonomyOptions.ReloadTimeoutMs"/> (DEC-025 item 2). If a reload fails, the last good snapshot keeps
-/// being served and the next try waits <see cref="TaxonomyOptions.ReloadRetrySeconds"/>.
+/// a hung database stalls only the request that reloads. That one gives up after
+/// <see cref="TaxonomyOptions.ReloadTimeoutMs"/> (DEC-025 item 2), plus Npgsql's cancellation timeout if the database
+/// doesn't confirm the cancel. If a reload fails, the last good snapshot keeps being served and the next try waits
+/// <see cref="TaxonomyOptions.ReloadRetrySeconds"/>.
 /// </summary>
 public sealed class TaxonomyCache(
     ITaxonomySource source, IClock clock, TaxonomyOptions options, ILogger<TaxonomyCache> logger)
