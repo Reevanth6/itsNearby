@@ -326,6 +326,19 @@ public sealed class SearchLocationCellTests(PostgresFixture database) : SearchAp
         Assert.Equal(similarity * 0.8, inAnother[misspelt.Id], 6);
     }
 
+    [Fact]
+    public async Task The_planner_keeps_few_titles_to_compare_a_word_with_but_enough_to_use_them()
+    {
+        // Migration 0027, DEC-025: each title kept in the statistics costs a word similarity whenever a search is
+        // planned. Under 10, Postgres ignores the histogram and guesses how many titles resemble a word.
+        var statisticsTargets = await QueryAsync<int>("""
+            SELECT attstattarget::int FROM pg_attribute
+            WHERE attrelid = 'search.search_documents'::regclass AND attname = 'trigram_text'
+            """);
+
+        Assert.Equal([10], statisticsTargets);
+    }
+
     /// <summary>How much the document's title resembles the word of "ceiling fan" it resembles least.</summary>
     private async Task<double> TitleSimilarityAsync(SearchDocumentFacts document) =>
         (await QueryAsync<double>("""

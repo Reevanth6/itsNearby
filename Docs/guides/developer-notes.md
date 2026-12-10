@@ -639,8 +639,12 @@ Remove a story's section once its items are done.
      the category's confidence is at least `SimilarScale`. With the defaults that takes a category understood for sure
      (confidence 1): raise `SimilarScale` above `CategoryScale` and every category match is compared with the words
      again.
-  2. Not built yet: a migration that sets the statistics target of `search_documents.trigram_text` to 10 (default 100)
-     and analyses the column: the planner works out a word similarity for every value it keeps. No plan changed.
+  2. Built: migration 0027 sets the statistics target of `search_documents.trigram_text` to 10 (default 100) and
+     analyses the column. The planner works out a word similarity for every value it keeps: planning took 6.9 ms a
+     statement with 100, 4.3 with 10, and no less with 5 or 1. The estimate of how many titles resemble a word gets
+     coarser: a histogram of 11 values has about a tenth of the weight, and the rest is Postgres's default of 1 % (under
+     10 values, all of it). No plan of the mix changed. If a plan ever goes wrong over this estimate, raise the target
+     and measure the planning again.
   3. Not built yet: for a ring read through its cells, read the candidates at once and count the relevant ones, without
      a probe first. Count them before the `LIMIT` cuts any. The probe's 200 ms (07 SR-7) then no longer covers these
      searches: decide what a slow read falls back to.
