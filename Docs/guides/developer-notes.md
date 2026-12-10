@@ -43,7 +43,7 @@ start a task, read the entries for the areas and the story you touch (`Skill/dev
 
 **CI does not check backend formatting** (2026-12-04)
 - CI checks Prettier (web, perf) and `dart format` (mobile), but not `dotnet format`. Run the check above before
-  every backend commit. Follow-up for **devops**: add a backend format check to CI.
+  every backend commit. ST-089 adds a backend format check to CI.
 - Perf's run records are out of the Prettier check (root `.prettierignore`: `perf/history/`,
   `perf/relevance/history/`, for CI and for editors that format on save): `JSON.stringify` spreads a short array
   over several lines where Prettier would join it, and a record is never reformatted by hand. CI's perf format

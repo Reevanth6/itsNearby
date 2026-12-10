@@ -27,7 +27,7 @@ perf/
 └─ README.md               how to run locally and in CI
 ```
 
-k6 runs from the pinned `grafana/k6` Docker image on the compose network; nothing is installed locally.
+One k6 script per scenario, named in lowercase words joined by hyphens. k6 runs from the pinned `grafana/k6` Docker image on the compose network; nothing is installed locally.
 
 ## Query mix for `search.js` (keep stable; changing it starts a new series)
 
