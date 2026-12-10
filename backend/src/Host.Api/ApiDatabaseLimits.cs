@@ -8,9 +8,10 @@ namespace ItsNearby.Api;
 /// <c>max_connections</c>, which every API server and the worker share; and with many more statements running than it
 /// has cores, each takes longer and none finish sooner. Past the limit a request waits for a connection, in the order
 /// they came.</para>
-/// <para><c>Database:CommandTimeoutSeconds</c>: how long a statement may take. Search and a few others cancel theirs
-/// sooner, but Npgsql ignores a cancel until a reused connection has answered its reset. A connection that has stopped
-/// answering would therefore hold its request for Npgsql's 30 s.</para>
+/// <para><c>Database:CommandTimeoutSeconds</c>: how long a statement may keep its request waiting for the server's next
+/// answer (Npgsql starts the time again with each read). Search and a few others cancel theirs sooner, but Npgsql
+/// ignores a cancel until a reused connection has answered its reset. A connection that has stopped answering would
+/// therefore hold its request for Npgsql's 30 s.</para>
 /// </summary>
 internal static class ApiDatabaseLimits
 {

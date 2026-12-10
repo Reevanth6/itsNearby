@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Dapper;
 using ItsNearby.SharedKernel;
@@ -19,11 +20,19 @@ public sealed class NpgsqlConnectionFactory(NpgsqlDataSource dataSource) : IDbCo
 
 /// <summary>
 /// Applies ordered, forward-only SQL files from infra/db/migrations (ARC-08.4: additive, expand/contract).
-/// Each file runs once in its own transaction and is recorded in platform.schema_migrations.
+/// Each file runs once in its own transaction and is recorded in platform.schema_migrations. A file may take as long
+/// as it needs (0025 rewrites the search documents), but waits only <see cref="LockWait"/> for a lock.
 /// Per-module EF Core migrations can take over once module entities exist.
 /// </summary>
 public sealed class SqlMigrator(NpgsqlDataSource dataSource, ILogger<SqlMigrator> logger)
 {
+    /// <summary>
+    /// How long a file's statement waits for a lock before the file fails, to be applied by the next run. While it
+    /// waits, every later query of that table waits behind it (CS-44). A file may set its own with
+    /// <c>SET LOCAL lock_timeout</c>.
+    /// </summary>
+    public TimeSpan LockWait { get; init; } = TimeSpan.FromSeconds(30);
+
     public async Task MigrateAsync(string migrationsDirectory, CancellationToken ct = default)
     {
         var appliedNowCount = await ApplyPendingMigrationsAsync(migrationsDirectory, ct);
@@ -55,17 +64,29 @@ public sealed class SqlMigrator(NpgsqlDataSource dataSource, ILogger<SqlMigrator
             var name = Path.GetFileName(file);
             if (applied.Contains(name)) continue;
             logger.LogInformation("Applying migration {Migration}", name);
-            await using var transaction = await connection.BeginTransactionAsync(ct);
-            // No time limit (0), whatever the data source's: a file may build an index over a large table.
-            await connection.ExecuteAsync(await File.ReadAllTextAsync(file, ct), transaction: transaction,
-                commandTimeout: 0);
-            await connection.ExecuteAsync(
-                "INSERT INTO platform.schema_migrations(name) VALUES (@name)", new { name }, transaction);
-            await transaction.CommitAsync(ct);
+            await ApplyAsync(connection, file, name, ct);
             appliedNowCount++;
         }
 
         return appliedNowCount;
+    }
+
+    /// <summary>One file and its record, in one transaction.</summary>
+    private async Task ApplyAsync(NpgsqlConnection connection, string file, string name, CancellationToken ct)
+    {
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        // For this transaction only (the third argument), as SET LOCAL, which takes no parameter.
+        var lockWaitMs = ((long)LockWait.TotalMilliseconds).ToString(CultureInfo.InvariantCulture);
+        await connection.ExecuteAsync(new CommandDefinition(
+            "SELECT set_config('lock_timeout', @lockWaitMs, true)", new { lockWaitMs }, transaction,
+            cancellationToken: ct));
+        // No time limit (0), whatever the data source's: a file may rewrite a large table or build its indexes.
+        await connection.ExecuteAsync(new CommandDefinition(
+            await File.ReadAllTextAsync(file, ct), transaction: transaction, commandTimeout: 0, cancellationToken: ct));
+        await connection.ExecuteAsync(new CommandDefinition(
+            "INSERT INTO platform.schema_migrations(name) VALUES (@name)", new { name }, transaction,
+            cancellationToken: ct));
+        await transaction.CommitAsync(ct);
     }
 }
 

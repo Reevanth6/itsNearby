@@ -78,30 +78,100 @@ public sealed class MigrationTests(PostgresFixture database)
     public async Task A_migration_may_take_longer_than_the_command_timeout()
     {
         // DEC-025 item 2: the API gives its statements little time, and migrates on start over the same connections.
-        await InFreshDatabaseAsync(async connectionString =>
+        await WithOwnMigrationsAsync(async (connectionString, directory) =>
         {
-            var directory = Directory.CreateTempSubdirectory("itsnearby-slow-migration-");
+            await WriteAsync(directory, "0001_slow.sql", "SELECT pg_sleep(3);");
+            var impatient = new NpgsqlConnectionStringBuilder(connectionString) { CommandTimeout = 2 };
+            await using var dataSource = NpgsqlDataSource.Create(impatient.ConnectionString);
+
+            await new SqlMigrator(dataSource, NullLogger<SqlMigrator>.Instance).MigrateAsync(directory.FullName);
+
+            await using var connection = await dataSource.OpenConnectionAsync();
+            Assert.Equal(["0001_slow.sql"], await AppliedAsync(connection));
+        });
+    }
+
+    [Fact]
+    public async Task A_file_waits_30_seconds_for_a_lock_unless_it_sets_its_own_wait()
+    {
+        // ARC-08.4, CS-44: a file has no time limit, so without a limit on this wait it could wait for a lock without
+        // end, and every later query of that table would queue behind it. Each file starts with the migrator's wait.
+        await WithOwnMigrationsAsync(async (connectionString, directory) =>
+        {
+            const string keepLockWait =
+                "INSERT INTO public.lock_waits (lock_wait) SELECT current_setting('lock_timeout');";
+            await WriteAsync(directory, "0001_default.sql", "CREATE TABLE public.lock_waits "
+                + $"(position int GENERATED ALWAYS AS IDENTITY, lock_wait text); {keepLockWait}");
+            await WriteAsync(directory, "0002_own.sql", $"SET LOCAL lock_timeout = '2s'; {keepLockWait}");
+            await WriteAsync(directory, "0003_default_again.sql", keepLockWait);
+            await using var dataSource = NpgsqlDataSource.Create(connectionString);
+
+            await new SqlMigrator(dataSource, NullLogger<SqlMigrator>.Instance).MigrateAsync(directory.FullName);
+
+            await using var connection = await dataSource.OpenConnectionAsync();
+            Assert.Equal(["30s", "2s", "30s"],
+                await connection.QueryAsync<string>("SELECT lock_wait FROM public.lock_waits ORDER BY position"));
+        });
+    }
+
+    [Fact]
+    public async Task A_file_that_cannot_get_its_lock_fails_and_the_next_run_applies_it()
+    {
+        // CS-48: a reader holds the table here, as a long report would.
+        await WithOwnMigrationsAsync(async (connectionString, directory) =>
+        {
+            await WriteAsync(directory, "0001_table.sql", "CREATE TABLE public.held (id int);");
+            await using var dataSource = NpgsqlDataSource.Create(connectionString);
+            var migrator = new SqlMigrator(dataSource, NullLogger<SqlMigrator>.Instance)
+            {
+                LockWait = TimeSpan.FromMilliseconds(300)
+            };
+            await migrator.MigrateAsync(directory.FullName);
+            await WriteAsync(directory, "0002_column.sql", "ALTER TABLE public.held ADD COLUMN name text;");
+            await using var reader = await dataSource.OpenConnectionAsync();
+
+            PostgresException refused;
+            await using (var reading = await reader.BeginTransactionAsync())
+            {
+                await reader.ExecuteAsync("LOCK TABLE public.held IN ACCESS SHARE MODE", transaction: reading);
+                // The wait keeps a migrator without the limit from hanging the test run.
+                refused = await Assert.ThrowsAsync<PostgresException>(
+                    () => migrator.MigrateAsync(directory.FullName).WaitAsync(TimeSpan.FromSeconds(20)));
+            }
+            var appliedWhileHeld = await AppliedAsync(reader);
+            await migrator.MigrateAsync(directory.FullName);
+
+            Assert.Equal(PostgresErrorCodes.LockNotAvailable, refused.SqlState);
+            Assert.Equal(["0001_table.sql"], appliedWhileHeld);
+            Assert.Equal(["0001_table.sql", "0002_column.sql"], await AppliedAsync(reader));
+        });
+    }
+
+    private static Task MigrateAsync(NpgsqlDataSource dataSource) =>
+        new SqlMigrator(dataSource, NullLogger<SqlMigrator>.Instance).MigrateAsync(PostgresFixture.MigrationsDirectory);
+
+    private static async Task<List<string>> AppliedAsync(NpgsqlConnection connection) =>
+        (await connection.QueryAsync<string>("SELECT name FROM platform.schema_migrations ORDER BY name")).ToList();
+
+    private static Task WriteAsync(DirectoryInfo directory, string fileName, string sql) =>
+        File.WriteAllTextAsync(Path.Combine(directory.FullName, fileName), sql);
+
+    /// <summary>
+    /// Runs <paramref name="test"/> against a new, empty database, with an empty folder for its own migration files.
+    /// </summary>
+    private Task WithOwnMigrationsAsync(Func<string, DirectoryInfo, Task> test) =>
+        InFreshDatabaseAsync(async connectionString =>
+        {
+            var directory = Directory.CreateTempSubdirectory("itsnearby-migrations-");
             try
             {
-                await File.WriteAllTextAsync(Path.Combine(directory.FullName, "0001_slow.sql"), "SELECT pg_sleep(3);");
-                var impatient = new NpgsqlConnectionStringBuilder(connectionString) { CommandTimeout = 2 };
-                await using var dataSource = NpgsqlDataSource.Create(impatient.ConnectionString);
-
-                await new SqlMigrator(dataSource, NullLogger<SqlMigrator>.Instance).MigrateAsync(directory.FullName);
-
-                await using var connection = await dataSource.OpenConnectionAsync();
-                Assert.Equal("0001_slow.sql",
-                    await connection.ExecuteScalarAsync<string>("SELECT name FROM platform.schema_migrations"));
+                await test(connectionString, directory);
             }
             finally
             {
                 directory.Delete(recursive: true);
             }
         });
-    }
-
-    private static Task MigrateAsync(NpgsqlDataSource dataSource) =>
-        new SqlMigrator(dataSource, NullLogger<SqlMigrator>.Instance).MigrateAsync(PostgresFixture.MigrationsDirectory);
 
     /// <summary>Runs <paramref name="test"/> against a new, empty database, dropped afterwards.</summary>
     private async Task InFreshDatabaseAsync(Func<string, Task> test)

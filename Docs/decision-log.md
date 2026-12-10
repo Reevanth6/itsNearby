@@ -77,6 +77,11 @@ Decision:
    round. The time limits of the probe and the history write start once each has its connection.
 3. **(3) A.** The page-one cache leaves ST-034 (DEC-019 item 2). It comes at ADR-14's stage 2, or sooner if production
    shows enough repeats, which ST-084 counts.
+4. Implementation note (architect, ST-034 review, 2026-12-10): item 2's timeout covers every statement of the API, not
+   only search's: `Database:CommandTimeoutSeconds`, 5 s, provisional. Npgsql ignores a cancel until a reused connection
+   has answered its reset, so over a connection that has stopped answering, search's own 2 s limit ended nothing and
+   the search took Npgsql's 30 s. Any other request whose statement passes the 5 s answers 500. Migrations have no
+   time limit, and wait at most 30 s for a lock. The owner may narrow or widen it.
 
 `perf/gate.json` stays as it is (DEC-023 item 2), so the weekly baseline keeps failing until search passes it.
 Rationale / citations: owner decision, 2026-12-10. NFR-01, NFR-13, 05 §8, 07 SR-2, SR-6, SR-7, SQ-6, ADR-02 (scale on
