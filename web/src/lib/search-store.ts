@@ -1,5 +1,5 @@
 import type { Locale } from "@/lib/i18n";
-import type { Point } from "@/lib/location";
+import { roundedPoint, type Point } from "@/lib/location";
 import type { ResultCard, SearchPage } from "@/lib/search-answer";
 
 // What the tab keeps of its searches (SRCH-06, DEC-026), so that Back shows the same cards at the
@@ -20,7 +20,7 @@ const PROGRESS_VERSION = 1;
 export type StoredSearch = Omit<SearchPage, "cards" | "nextCursor"> & {
   cards: readonly ResultCard[];
   nextCursor: string | null;
-  /** When the first page was answered (ms): the cursor's 30 minutes count from here. */
+  /** When its latest page was answered (ms): that page's cursor lives 30 minutes from here. */
   answeredAt: number;
 };
 
@@ -37,7 +37,7 @@ export type SearchKeyParts = {
   userId: string | null;
 };
 
-// Newest last: a Map keeps insertion order, and a search shown again is inserted again.
+// Newest last: a Map keeps insertion order, so `showAsNewest` deletes a key before it sets it.
 const searches = new Map<string, StoredSearch>();
 let awaitingSignIn: string | null = null;
 
@@ -47,7 +47,8 @@ let awaitingSignIn: string | null = null;
  * and a guest's and a user's lists end at different depths (SRCH-X4).
  */
 export function searchKeyOf({ locale, query, origin, userId }: SearchKeyParts): string {
-  const point = origin === null ? "" : `${origin.lat},${origin.lon}`;
+  const rounded = origin === null ? null : roundedPoint(origin);
+  const point = rounded === null ? "" : `${rounded.lat},${rounded.lon}`;
   return JSON.stringify([locale, query, point, userId ?? "guest"]);
 }
 
@@ -59,22 +60,30 @@ export function progressKeyOf({ locale, query, userId }: Omit<SearchKeyParts, "o
   return JSON.stringify([locale, query, userId === null ? "guest" : "user"]);
 }
 
-/** The search as kept, or null when it isn't kept or its 30 minutes are over. */
+/**
+ * The search as kept, or null when it isn't kept or its 30 minutes are over. A search read here is
+ * being shown, so it becomes the newest: the one evicted is the one shown longest ago.
+ */
 export function storedSearch(key: string, now: number): StoredSearch | null {
   const kept = searches.get(key);
   if (kept === undefined) return null;
   // An entry "from the future" (the clock was set back) can't be trusted to be young either.
-  if (now >= kept.answeredAt && now - kept.answeredAt < SEARCH_KEPT_MS) return kept;
+  if (now >= kept.answeredAt && now - kept.answeredAt < SEARCH_KEPT_MS) {
+    return showAsNewest(key, kept);
+  }
   searches.delete(key);
   return null;
 }
 
-/** Keeps a search's first page as the newest; the oldest goes when 5 are kept. */
+/** Keeps a search's first page as the newest; the one shown longest ago goes when 5 are kept. */
 export function keepSearch(key: string, page: SearchPage, now: number): StoredSearch {
   const { cards, nextCursor, ...header } = page;
-  const kept = { ...header, cards: withoutRepeats([], cards), nextCursor, answeredAt: now };
-  searches.delete(key);
-  searches.set(key, kept);
+  const kept = showAsNewest(key, {
+    ...header,
+    cards: withoutRepeats([], cards),
+    nextCursor,
+    answeredAt: now,
+  });
   for (const oldest of searches.keys()) {
     if (searches.size <= MAX_KEPT_SEARCHES) break;
     searches.delete(oldest);
@@ -82,22 +91,32 @@ export function keepSearch(key: string, page: SearchPage, now: number): StoredSe
   return kept;
 }
 
+function showAsNewest(key: string, search: StoredSearch): StoredSearch {
+  searches.delete(key);
+  searches.set(key, search);
+  return search;
+}
+
 /**
  * Adds the page that `cursor` asked for, or returns null when the search no longer expects it
  * (another request already added it, or the search was replaced). A document can move across the
  * cursor between two pages (07 SR-5), so a card already listed is dropped; a page that adds
- * nothing new still moves the cursor on.
+ * nothing new still moves the cursor on. The page's cursor is new, so the 30 minutes start again.
  */
-export function appendPage(key: string, cursor: string, page: SearchPage): StoredSearch | null {
+export function appendPage(
+  key: string,
+  cursor: string,
+  page: SearchPage,
+  now: number,
+): StoredSearch | null {
   const kept = searches.get(key);
   if (kept === undefined || kept.nextCursor !== cursor) return null;
-  const next = {
+  return showAsNewest(key, {
     ...kept,
     cards: withoutRepeats(kept.cards, page.cards),
     nextCursor: page.nextCursor,
-  };
-  searches.set(key, next);
-  return next;
+    answeredAt: now,
+  });
 }
 
 export function dropSearch(key: string): void {
@@ -144,7 +163,9 @@ export function searchProgress(progressKey: string): SearchProgress | null {
 
 export function keepSearchProgress(progressKey: string, progress: SearchProgress): void {
   const others = readProgressItems().filter((kept) => kept.key !== progressKey);
-  writeProgressItems([{ key: progressKey, ...progress }, ...others].slice(0, MAX_KEPT_SEARCHES));
+  // Safari reports a negative scrollY while the page is pulled past its top.
+  const item = { key: progressKey, ...progress, scrollY: Math.max(0, progress.scrollY) };
+  writeProgressItems([item, ...others].slice(0, MAX_KEPT_SEARCHES));
 }
 
 export function dropSearchProgress(progressKey: string): void {

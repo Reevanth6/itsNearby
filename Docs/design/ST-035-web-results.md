@@ -130,7 +130,7 @@ a search without one starts. Points are rounded to 3 decimals before they are co
 
 | Kept | Where | Limit | Dropped |
 |---|---|---|---|
-| Loaded pages of a search: cards, `nextCursor`, notices, location, when it was answered | one module-level store, keyed by the search key | the last 5 searches; a search stops at the API's cap (200 guest, 1,000 signed in) | after 30 minutes (the cursor's life), on sign-out or a change of user, or by a newer search when 5 are kept |
+| Loaded pages of a search: cards, `nextCursor`, notices, location, when it was answered | one module-level store, keyed by the search key | the 5 searches shown most recently; a search stops at the API's cap (200 guest, 1,000 signed in) | 30 minutes after its latest page (that page's cursor's life), on sign-out or a change of user, or when a sixth search is kept (the one shown longest ago goes) |
 | How far the visitor was: cards loaded and `scrollY`, per search | `sessionStorage`, schema-versioned, try/catch as the location store | 5 searches | with the tab; on sign-out or a change of user |
 
 - The **search key**: the locale, the canonical URL query, the origin sent, and who asks: "guest" or the user's id.

@@ -27,20 +27,20 @@ export const SEARCH_NOTICES = [
 ] as const;
 export type SearchNotice = (typeof SEARCH_NOTICES)[number];
 
-const MANAGEMENT_STATUSES = ["MANAGED", "UNMANAGED", "NEVER_MANAGED"];
+const LOCATION_TYPES = ["STOREFRONT", "SERVICE_AREA_ONLY", "HYBRID"] as const;
+const MANAGEMENT_STATUSES = ["MANAGED", "UNMANAGED", "NEVER_MANAGED"] as const;
 const SUGGESTION_KINDS = ["LOCATION", "CATEGORY"] as const;
-const RADIUS_MODES = ["AUTO", "MANUAL"] as const;
 const MAX_STARS = 5;
 
 export type CardCategory = { id: string; name: string };
 
-/** QUOTE has no amount ("Price on enquiry"); the others are in rupees. */
-export type CardPrice = {
-  type: PriceType;
-  amountInr: number | null;
-  confirmedAt: string | null;
-  freshness: Freshness;
-};
+/**
+ * A price by its type (01 §5.2): a quote has no amount ("Price on enquiry"), and every other type
+ * has one, in rupees. A card can't show a figure for a quote, or a fixed price without one.
+ */
+export type CardPrice = { confirmedAt: string | null; freshness: Freshness } & (
+  { type: "QUOTE" } | { type: Exclude<PriceType, "QUOTE">; amountInr: number }
+);
 
 export type CardStock = { status: StockStatus; confirmedAt: string | null; freshness: Freshness };
 
@@ -53,7 +53,7 @@ export type ResultCard = {
   brand: string | null;
   model: string | null;
   branchId: string;
-  /** Straight-line; never present for a service-area-only provider (LOC-05.1). */
+  /** Straight-line; always null for a service-area-only provider (LOC-05.1). */
   distanceKm: number | null;
   /** A service area covers the origin: "Serves your area" in place of a distance. */
   coversYourArea: boolean;
@@ -127,10 +127,9 @@ function wrongEnvelopeField(
   if (!Array.isArray(answer.results)) return "results";
   if (answer.nextCursor !== null && typeof answer.nextCursor !== "string") return "nextCursor";
   if (!Array.isArray(answer.notices)) return "notices";
-  if (location === null || !isDistance(location.radiusKm)) return "location.radiusKm";
-  if (!isOptional(location.radiusExpandedFromKm, isDistance))
+  if (location === null || !isNonNegativeNumber(location.radiusKm)) return "location.radiusKm";
+  if (!isOptional(location.radiusExpandedFromKm, isNonNegativeNumber))
     return "location.radiusExpandedFromKm";
-  if (!RADIUS_MODES.includes(location.radiusMode as never)) return "location.radiusMode";
   if (query === null) return "query";
   if (!isOptional(query.interpretedLocation, isNamed)) return "query.interpretedLocation";
   if (!isOptional(query.didYouMean, isSuggestion)) return "query.didYouMean";
@@ -147,8 +146,8 @@ function didYouMeanOf(value: unknown): DidYouMean | null {
 /** A card as 03 §4.7 says, or null for any other shape. */
 function cardOf(value: unknown): ResultCard | null {
   const card = fieldsOf(value);
-  if (card === null || !RESULT_KINDS.includes(card.resultKind as never)) return null;
-  const kind = card.resultKind as ResultKind;
+  if (card === null || !isOneOf(RESULT_KINDS, card.resultKind)) return null;
+  const kind = card.resultKind;
   const isOffer = kind === "EXACT_OFFER";
   const title = isOffer ? card.title : card.name;
   const id = isOffer ? card.offerId : card.branchId;
@@ -162,7 +161,7 @@ function cardOf(value: unknown): ResultCard | null {
     brand: textOrNull(card.brand),
     model: textOrNull(card.model),
     branchId: card.branchId,
-    distanceKm: (card.distanceKm as number | undefined) ?? null,
+    distanceKm: distanceOf(card),
     coversYourArea: card.coversYourArea === true,
     categories: (card.categories as CardCategory[]).map(({ id: categoryId, name }) => ({
       id: categoryId,
@@ -190,9 +189,21 @@ function withoutOfferDetails(card: ResultCard): ResultCard {
   return { ...card, price: null, stock: null, model: null, brand: null };
 }
 
+/**
+ * LOC-05.1 holds on the page whatever the API sends: a service-area-only provider never shows a
+ * distance, which would lead towards a private address.
+ */
+function distanceOf(card: Fields): number | null {
+  const distanceKm = (card.distanceKm as number | null | undefined) ?? null;
+  if (card.locationType !== "SERVICE_AREA_ONLY" || distanceKm === null) return distanceKm;
+  console.warn("A service-area provider's card carried a distance; it is not shown");
+  return null;
+}
+
 function hasValidDetails(card: Fields): boolean {
   return (
-    isOptional(card.distanceKm, isDistance) &&
+    isOneOf(LOCATION_TYPES, card.locationType) &&
+    isOptional(card.distanceKm, isNonNegativeNumber) &&
     isOptional(card.coversYourArea, (value) => typeof value === "boolean") &&
     Array.isArray(card.categories) &&
     card.categories.every(isCategory) &&
@@ -200,18 +211,24 @@ function hasValidDetails(card: Fields): boolean {
     isOptional(card.stock, isStock) &&
     isOptional(card.rating, isRating) &&
     typeof card.isVerifiedProvider === "boolean" &&
-    MANAGEMENT_STATUSES.includes(card.managementStatus as string)
+    isOneOf(MANAGEMENT_STATUSES, card.managementStatus)
   );
 }
 
 function priceOf(price: Fields | null): CardPrice | null {
   if (price === null) return null;
-  return {
-    type: price.type as PriceType,
-    amountInr: (price.amount as number | null | undefined) ?? null,
+  const shared = {
     confirmedAt: textOrNull(price.confirmedAt),
     freshness: price.freshness as Freshness,
   };
+  // A quote never shows a number, whatever came with it.
+  return price.type === "QUOTE"
+    ? { type: "QUOTE", ...shared }
+    : {
+        type: price.type as Exclude<PriceType, "QUOTE">,
+        amountInr: price.amount as number,
+        ...shared,
+      };
 }
 
 function stockOf(stock: Fields | null): CardStock | null {
@@ -233,10 +250,11 @@ function isPrice(value: unknown): boolean {
   const price = fieldsOf(value);
   return (
     price !== null &&
-    PRICE_TYPES.includes(price.type as never) &&
-    isOptional(price.amount, isDistance) &&
+    isOneOf(PRICE_TYPES, price.type) &&
+    // 01 §5.2: only a quote has no amount; a fixed price without a figure can't be shown.
+    (price.type === "QUOTE" || isNonNegativeNumber(price.amount)) &&
     isOptional(price.confirmedAt, isText) &&
-    FRESHNESS_STATES.includes(price.freshness as never)
+    isOneOf(FRESHNESS_STATES, price.freshness)
   );
 }
 
@@ -244,9 +262,9 @@ function isStock(value: unknown): boolean {
   const stock = fieldsOf(value);
   return (
     stock !== null &&
-    STOCK_STATUSES.includes(stock.status as never) &&
+    isOneOf(STOCK_STATUSES, stock.status) &&
     isOptional(stock.confirmedAt, isText) &&
-    FRESHNESS_STATES.includes(stock.freshness as never)
+    isOneOf(FRESHNESS_STATES, stock.freshness)
   );
 }
 
@@ -254,7 +272,7 @@ function isRating(value: unknown): boolean {
   const platform = fieldsOf(fieldsOf(value)?.platform);
   return (
     platform !== null &&
-    isDistance(platform.avg) &&
+    isNonNegativeNumber(platform.avg) &&
     platform.avg <= MAX_STARS &&
     Number.isInteger(platform.count) &&
     (platform.count as number) > 0
@@ -272,17 +290,19 @@ function isNamed(value: unknown): boolean {
 
 function isSuggestion(value: unknown): boolean {
   const offered = fieldsOf(value);
-  return (
-    SUGGESTION_KINDS.includes(offered?.kind as never) && isText(offered?.id) && isText(offered.name)
-  );
+  return isOneOf(SUGGESTION_KINDS, offered?.kind) && isText(offered?.id) && isText(offered.name);
 }
 
 function isKnownNotice(value: unknown): value is SearchNotice {
-  return SEARCH_NOTICES.includes(value as never);
+  return isOneOf(SEARCH_NOTICES, value);
+}
+
+function isOneOf<T>(values: readonly T[], value: unknown): value is T {
+  return (values as readonly unknown[]).includes(value);
 }
 
 /** A finite number that isn't negative: a distance, a radius, an amount, a rating. */
-function isDistance(value: unknown): value is number {
+function isNonNegativeNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 

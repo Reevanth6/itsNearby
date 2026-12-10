@@ -117,10 +117,25 @@ describe("an answer as 03 §4.7 says", () => {
 
     expect(searchPageOf(searchAnswer([quote]))?.cards[0].price).toEqual({
       type: "QUOTE",
-      amountInr: null,
       confirmedAt: null,
       freshness: "STALE",
     });
+  });
+
+  it("shows no figure for a quote, whatever amount came with it (01 §5.2)", () => {
+    const quote = offerCard({ price: { type: "QUOTE", amount: 1899, freshness: "FRESH" } });
+
+    expect(searchPageOf(searchAnswer([quote]))?.cards[0].price).toEqual({
+      type: "QUOTE",
+      confirmedAt: null,
+      freshness: "FRESH",
+    });
+  });
+
+  it("doesn't refuse an answer for a radius mode it has no use for", () => {
+    const location = { radiusKm: 5, radiusExpandedFromKm: null, radiusMode: "NEW_MODE" };
+
+    expect(searchPageOf(searchAnswer([], { location }))).not.toBeNull();
   });
 
   it("leaves out a notice it has no words for, as the API may add one", () => {
@@ -161,11 +176,6 @@ describe("an answer of another shape is refused, naming the field (CS-17)", () =
       "a negative starting radius",
       searchAnswer([], { location: { ...validLocation, radiusExpandedFromKm: -5 } }),
       "location.radiusExpandedFromKm",
-    ],
-    [
-      "an unknown radius mode",
-      searchAnswer([], { location: { ...validLocation, radiusMode: "WIDE" } }),
-      "location.radiusMode",
     ],
     ["no query", searchAnswer([], { query: "fan" }), "query"],
     [
@@ -219,11 +229,25 @@ describe("one odd card is left out, and the rest are shown", () => {
       "an amount that is not a number",
       offerCard({ price: { type: "FIXED", amount: "1899", freshness: "FRESH" } }),
     ],
-    ["a price with unknown freshness", offerCard({ price: { type: "FIXED", freshness: "NEW" } })],
+    [
+      "a fixed price without an amount (01 §5.2)",
+      offerCard({ price: { type: "FIXED", freshness: "FRESH" } }),
+    ],
+    [
+      "an hourly price whose amount is null",
+      offerCard({ price: { type: "HOURLY", amount: null, freshness: "FRESH" } }),
+    ],
+    ["a negative amount", offerCard({ price: { type: "FIXED", amount: -1, freshness: "FRESH" } })],
+    [
+      "a price with unknown freshness",
+      offerCard({ price: { type: "FIXED", amount: 10, freshness: "NEW" } }),
+    ],
     [
       "a price confirmed at something that isn't text",
-      offerCard({ price: { type: "FIXED", confirmedAt: 7, freshness: "FRESH" } }),
+      offerCard({ price: { type: "FIXED", amount: 10, confirmedAt: 7, freshness: "FRESH" } }),
     ],
+    ["an unknown location type", offerCard({ locationType: "MOBILE_VAN" })],
+    ["no location type", offerCard({ locationType: undefined })],
     ["stock of an unknown status", offerCard({ stock: { status: "MAYBE", freshness: "FRESH" } })],
     ["stock with unknown freshness", offerCard({ stock: { status: "IN_STOCK", freshness: 1 } })],
     [
@@ -250,6 +274,26 @@ describe("one odd card is left out, and the rest are shown", () => {
 
     expect(page).toBeNull();
     expect(warn).toHaveBeenCalledWith("Search results left out: unexpected shape", 2);
+  });
+});
+
+describe("a service-area provider never shows a distance (LOC-05.1)", () => {
+  it("drops a distance the API should not have sent", () => {
+    const provider = providerCard({ distanceKm: 0.4 });
+
+    const card = searchPageOf(searchAnswer([provider]))?.cards[0];
+
+    expect(card).toMatchObject({ distanceKm: null, coversYourArea: true });
+    expect(warn).toHaveBeenCalledWith(
+      "A service-area provider's card carried a distance; it is not shown",
+    );
+  });
+
+  it("keeps the distance to a hybrid provider's shop", () => {
+    const hybrid = providerCard({ locationType: "HYBRID", distanceKm: 0.4 });
+
+    expect(searchPageOf(searchAnswer([hybrid]))?.cards[0].distanceKm).toBe(0.4);
+    expect(warn).not.toHaveBeenCalled();
   });
 });
 

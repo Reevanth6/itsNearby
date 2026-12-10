@@ -5,22 +5,10 @@ import { EMPTY_SEARCH } from "./search-url";
 
 // ST-035 (DEC-026): the browser calls API-20.1, and tells each refusal apart (03 §4.2, DEC-025).
 
-const auth = vi.hoisted(() => ({
-  token: "token-1" as string | null,
-  tokenError: null as Error | null,
-  refreshed: "token-2" as string | null,
-  refreshError: null as Error | null,
-  refreshCount: 0,
-}));
+// The signed-in searches, with their token's refresh, are in search-api.session.test.ts.
 vi.mock("@/lib/auth", () => ({
-  accessToken: () =>
-    auth.tokenError === null ? Promise.resolve(auth.token) : Promise.reject(auth.tokenError),
-  refreshSession: () => {
-    auth.refreshCount += 1;
-    if (auth.refreshError !== null) return Promise.reject(auth.refreshError);
-    auth.token = auth.refreshed;
-    return Promise.resolve(auth.refreshed);
-  },
+  accessToken: () => Promise.resolve("token-1"),
+  refreshSession: () => Promise.resolve("token-1"),
 }));
 
 // The time limit is the test's, to end when it chooses.
@@ -73,13 +61,6 @@ function requestAt(index: number): { url: string; headers: Record<string, string
 }
 
 beforeEach(() => {
-  Object.assign(auth, {
-    token: "token-1",
-    tokenError: null,
-    refreshed: "token-2",
-    refreshError: null,
-    refreshCount: 0,
-  });
   limit.controller = new AbortController();
   caller = new AbortController();
   fetchMock = vi.fn<typeof fetch>();
@@ -138,6 +119,12 @@ describe("what the API is asked (API-20.1)", () => {
     expect(searchApiQuery(fromApproximateArea)).not.toContain("localityId");
   });
 
+  it("sends a point at 3 decimals, as everywhere a point leaves the page (LOC-01.4)", () => {
+    const precise = { ...guestSearch, origin: { lat: 12.93512, lon: 77.62449 } };
+
+    expect(searchApiQuery(precise)).toBe("q=ceiling+fan&lat=12.935&lon=77.624&lang=en&limit=20");
+  });
+
   it("sends no origin when there is none, and no q for a category browse", () => {
     const browse = { ...EMPTY_SEARCH, categoryId: "0193b000-0000-7000-8000-000000000011" };
 
@@ -189,10 +176,10 @@ describe("what the page is told", () => {
 
   it.each([
     [401, "sign_in_required", { status: "signInRequired" }],
-    [400, "invalid_cursor", { status: "invalidCursor" }],
-    [400, "validation_failed", { status: "refused" }],
+    [400, "invalid_cursor", { status: "invalidCursor", correlationId: "corr-4" }],
+    [400, "validation_failed", { status: "refused", correlationId: "corr-4" }],
   ])("%i %s", async (status, code, outcome) => {
-    fetchMock.mockResolvedValue(problem(status, code));
+    fetchMock.mockResolvedValue(problem(status, code, { "X-Correlation-Id": "corr-4" }));
 
     expect(await fetchSearchPage(guestSearch, caller.signal)).toEqual(outcome);
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -262,78 +249,36 @@ describe("what the page is told", () => {
     await expect(searching).rejects.toMatchObject({ name: "AbortError" });
     expect(warn).not.toHaveBeenCalled();
   });
-});
 
-describe("a signed-in search is never sent as a guest's", () => {
-  it("is a failure when the session has ended", async () => {
-    auth.token = null;
-
-    expect(await fetchSearchPage(signedInSearch, caller.signal)).toEqual({
-      status: "failed",
-      correlationId: null,
+  it("rejects when the caller aborts while the answer's body is still arriving", async () => {
+    // `fetch` resolves with the headers; the abort then ends the body's read.
+    fetchMock.mockImplementation((_url, init) => {
+      const body = new ReadableStream({
+        start(controller) {
+          init!.signal!.addEventListener("abort", () => controller.error(init!.signal!.reason));
+        },
+      });
+      return Promise.resolve(new Response(body, { status: 200 }));
     });
-    expect(fetchMock).not.toHaveBeenCalled();
+
+    const searching = fetchSearchPage(guestSearch, caller.signal);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    caller.abort();
+
+    await expect(searching).rejects.toMatchObject({ name: "AbortError" });
+    expect(warn).not.toHaveBeenCalled();
   });
 
-  it("is a failure when the token can't be refreshed", async () => {
-    auth.tokenError = new Error("network");
-
-    expect(await fetchSearchPage(signedInSearch, caller.signal)).toEqual({
-      status: "failed",
-      correlationId: null,
+  it("rejects when the caller aborted just as the whole answer arrived", async () => {
+    const answered = json(200, searchAnswer());
+    vi.spyOn(answered, "json").mockImplementation(() => {
+      caller.abort();
+      return Promise.resolve(searchAnswer());
     });
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-});
+    fetchMock.mockResolvedValue(answered);
 
-describe("a signed-in page answered as a guest's (an expired token, SRCH-X4)", () => {
-  it("is asked for again once, with a new token", async () => {
-    fetchMock
-      .mockResolvedValueOnce(problem(401, "sign_in_required"))
-      .mockResolvedValueOnce(json(200, searchAnswer()));
-
-    const outcome = await fetchSearchPage(signedInSearch, caller.signal);
-
-    expect(outcome.status).toBe("answered");
-    expect(auth.refreshCount).toBe(1);
-    expect(requestAt(1).headers).toEqual({ Authorization: "Bearer token-2" });
-  });
-
-  it("asks for sign-in when the new token is refused too", async () => {
-    fetchMock.mockImplementation(() => Promise.resolve(problem(401, "sign_in_required")));
-
-    expect(await fetchSearchPage(signedInSearch, caller.signal)).toEqual({
-      status: "signInRequired",
+    await expect(fetchSearchPage(guestSearch, caller.signal)).rejects.toMatchObject({
+      name: "AbortError",
     });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
-
-  it("asks for sign-in when the session is gone", async () => {
-    fetchMock.mockResolvedValue(problem(401, "sign_in_required"));
-    auth.refreshed = null;
-
-    expect(await fetchSearchPage(signedInSearch, caller.signal)).toEqual({
-      status: "signInRequired",
-    });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-
-  it("is a failure when the refresh itself fails", async () => {
-    fetchMock.mockResolvedValue(problem(401, "sign_in_required"));
-    auth.refreshError = new Error("network");
-
-    expect(await fetchSearchPage(signedInSearch, caller.signal)).toEqual({
-      status: "failed",
-      correlationId: null,
-    });
-    expect(warn).toHaveBeenCalledWith("Session refresh failed during a search", auth.refreshError);
-  });
-
-  it("a guest at 200 results is not refreshed: there is no session", async () => {
-    fetchMock.mockResolvedValue(problem(401, "sign_in_required"));
-
-    await fetchSearchPage(guestSearch, caller.signal);
-
-    expect(auth.refreshCount).toBe(0);
   });
 });

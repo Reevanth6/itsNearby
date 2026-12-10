@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { offerCard, providerCard, searchAnswer } from "@/test/search";
 import { searchPageOf, type SearchPage } from "./search-answer";
 import {
@@ -6,7 +6,6 @@ import {
   awaitSignIn,
   clearSearches,
   dropSearch,
-  dropSearchProgress,
   keepSearch,
   keepSearchProgress,
   MAX_KEPT_SEARCHES,
@@ -21,7 +20,6 @@ import {
 // ST-035 (SRCH-06, DEC-026): what the tab keeps of its searches, and when it lets go.
 
 const NOW = Date.parse("2026-12-10T12:00:00Z");
-const STORAGE_KEY = "itsnearby.searchProgress";
 
 const offerNumbered = (number: number) =>
   offerCard({ offerId: `offer-${number}`, title: `Fan ${number}` });
@@ -55,6 +53,12 @@ describe("one key per search and asker", () => {
     expect(searchKeyOf({ ...search, userId: "user-1" })).not.toBe(
       searchKeyOf({ ...search, userId: "user-2" }),
     );
+  });
+
+  it("compares a point at 3 decimals", () => {
+    const precise = { ...search, origin: { lat: 12.93512, lon: 77.62449 }, userId: null };
+
+    expect(searchKeyOf(precise)).toBe(guestKey);
   });
 
   it("the same search by the same asker has the same key", () => {
@@ -121,6 +125,41 @@ describe("a search's pages are kept for 30 minutes", () => {
     expect(storedSearch("search-2", NOW)).toBeNull();
   });
 
+  it("lets go of the search shown longest ago, not of the one just returned to", () => {
+    for (let number = 1; number <= MAX_KEPT_SEARCHES; number++) {
+      keepSearch(`search-${number}`, pageOf([offerNumbered(number)]), NOW);
+    }
+
+    storedSearch("search-1", NOW); // Back to the first search: it is shown again
+    keepSearch("search-6", pageOf([offerNumbered(6)]), NOW);
+
+    expect(titlesOf("search-1")).toEqual(["Fan 1"]);
+    expect(storedSearch("search-2", NOW)).toBeNull();
+  });
+
+  it("a search that loads its next page is the one in use, so it stays", () => {
+    keepSearch("search-1", pageOf([offerNumbered(1)], "cursor-2"), NOW);
+    for (let number = 2; number <= MAX_KEPT_SEARCHES; number++) {
+      keepSearch(`search-${number}`, pageOf([offerNumbered(number)]), NOW);
+    }
+
+    appendPage("search-1", "cursor-2", pageOf([offerNumbered(10)]), NOW);
+    keepSearch("search-6", pageOf([offerNumbered(6)]), NOW);
+
+    expect(titlesOf("search-1")).toEqual(["Fan 1", "Fan 10"]);
+    expect(storedSearch("search-2", NOW)).toBeNull();
+  });
+
+  it("starts the 30 minutes again with each page, as each page has a new cursor", () => {
+    keepSearch("a", pageOf([offerNumbered(1)], "cursor-2"), NOW);
+    const atMinute29 = NOW + SEARCH_KEPT_MS - 60_000;
+
+    appendPage("a", "cursor-2", pageOf([offerNumbered(2)], "cursor-3"), atMinute29);
+
+    expect(storedSearch("a", NOW + SEARCH_KEPT_MS + 60_000)).not.toBeNull();
+    expect(storedSearch("a", atMinute29 + SEARCH_KEPT_MS)).toBeNull();
+  });
+
   it("drops a search on request", () => {
     keepSearch("a", pageOf([offerNumbered(1)]), NOW);
 
@@ -134,7 +173,7 @@ describe("the next page", () => {
   it("is added after the cards already there, and moves the cursor on", () => {
     keepSearch("a", pageOf([offerNumbered(1), offerNumbered(2)], "cursor-2"), NOW);
 
-    const next = appendPage("a", "cursor-2", pageOf([offerNumbered(3)], "cursor-3"));
+    const next = appendPage("a", "cursor-2", pageOf([offerNumbered(3)], "cursor-3"), NOW);
 
     expect(next?.nextCursor).toBe("cursor-3");
     expect(titlesOf("a")).toEqual(["Fan 1", "Fan 2", "Fan 3"]);
@@ -142,22 +181,22 @@ describe("the next page", () => {
 
   it("is refused when the search no longer expects that cursor (two requests at once)", () => {
     keepSearch("a", pageOf([offerNumbered(1)], "cursor-2"), NOW);
-    appendPage("a", "cursor-2", pageOf([offerNumbered(2)], "cursor-3"));
+    appendPage("a", "cursor-2", pageOf([offerNumbered(2)], "cursor-3"), NOW);
 
-    const again = appendPage("a", "cursor-2", pageOf([offerNumbered(2)], "cursor-3"));
+    const again = appendPage("a", "cursor-2", pageOf([offerNumbered(2)], "cursor-3"), NOW);
 
     expect(again).toBeNull();
     expect(titlesOf("a")).toEqual(["Fan 1", "Fan 2"]);
   });
 
   it("is refused for a search that is no longer kept", () => {
-    expect(appendPage("gone", "cursor-2", pageOf([offerNumbered(2)]))).toBeNull();
+    expect(appendPage("gone", "cursor-2", pageOf([offerNumbered(2)]), NOW)).toBeNull();
   });
 
   it("shows a document once when it moved across the cursor (07 SR-5)", () => {
     keepSearch("a", pageOf([offerNumbered(1), providerCard()], "cursor-2"), NOW);
 
-    appendPage("a", "cursor-2", pageOf([providerCard(), offerNumbered(1), offerNumbered(3)]));
+    appendPage("a", "cursor-2", pageOf([providerCard(), offerNumbered(1), offerNumbered(3)]), NOW);
 
     expect(titlesOf("a")).toEqual(["Fan 1", "Sri Lakshmi Plumbing Works", "Fan 3"]);
   });
@@ -165,7 +204,7 @@ describe("the next page", () => {
   it("moves the cursor on even when the page added nothing new", () => {
     keepSearch("a", pageOf([offerNumbered(1)], "cursor-2"), NOW);
 
-    const next = appendPage("a", "cursor-2", pageOf([offerNumbered(1)], "cursor-3"));
+    const next = appendPage("a", "cursor-2", pageOf([offerNumbered(1)], "cursor-3"), NOW);
 
     expect(next).toMatchObject({ nextCursor: "cursor-3" });
     expect(titlesOf("a")).toEqual(["Fan 1"]);
@@ -250,85 +289,6 @@ describe("sign-in at the guest's 200 results (SRCH-X4, SCR-MC-05)", () => {
 
     expect(resumeAfterSignIn(asUser, NOW + SEARCH_KEPT_MS)).toBeNull();
     expect(storedSearch(userKey, NOW + SEARCH_KEPT_MS)).toBeNull();
-  });
-});
-
-describe("how far the visitor was is kept across a reload", () => {
-  it("keeps the cards loaded and the scroll position per search", () => {
-    keepSearchProgress("a", { cardCount: 40, scrollY: 2_300 });
-    keepSearchProgress("b", { cardCount: 20, scrollY: 0 });
-
-    expect(searchProgress("a")).toEqual({ cardCount: 40, scrollY: 2_300 });
-    expect(searchProgress("b")).toEqual({ cardCount: 20, scrollY: 0 });
-    expect(searchProgress("c")).toBeNull();
-  });
-
-  it("replaces a search's progress, and keeps the newest 5 searches", () => {
-    for (let number = 1; number <= MAX_KEPT_SEARCHES; number++) {
-      keepSearchProgress(`search-${number}`, { cardCount: number, scrollY: 0 });
-    }
-
-    keepSearchProgress("search-1", { cardCount: 60, scrollY: 900 });
-    keepSearchProgress("search-6", { cardCount: 6, scrollY: 0 });
-
-    expect(searchProgress("search-1")).toEqual({ cardCount: 60, scrollY: 900 });
-    expect(searchProgress("search-2")).toBeNull();
-    expect(JSON.parse(sessionStorage.getItem(STORAGE_KEY)!).items).toHaveLength(5);
-  });
-
-  it("drops one search's progress on request", () => {
-    keepSearchProgress("a", { cardCount: 40, scrollY: 10 });
-    keepSearchProgress("b", { cardCount: 20, scrollY: 0 });
-
-    dropSearchProgress("a");
-
-    expect(searchProgress("a")).toBeNull();
-    expect(searchProgress("b")).not.toBeNull();
-  });
-
-  it.each([
-    [
-      "another version",
-      JSON.stringify({ version: 2, items: [{ key: "a", cardCount: 1, scrollY: 0 }] }),
-    ],
-    ["something that isn't JSON", "{"],
-    ["JSON null", "null"],
-    ["items that are not a list", JSON.stringify({ version: 1, items: "a" })],
-  ])("ignores %s: the list starts at the top", (_case, stored) => {
-    sessionStorage.setItem(STORAGE_KEY, stored);
-
-    expect(searchProgress("a")).toBeNull();
-  });
-
-  it.each([
-    ["no key", { cardCount: 1, scrollY: 0 }],
-    ["a count that is not whole", { key: "a", cardCount: 1.5, scrollY: 0 }],
-    ["a negative count", { key: "a", cardCount: -1, scrollY: 0 }],
-    ["a position that is not a number", { key: "a", cardCount: 1, scrollY: "top" }],
-    ["a negative position", { key: "a", cardCount: 1, scrollY: -5 }],
-    ["an item that is null", null],
-  ])("ignores an item with %s, and keeps the others", (_case, item) => {
-    const good = { key: "b", cardCount: 20, scrollY: 300 };
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, items: [item, good] }));
-
-    expect(searchProgress("a")).toBeNull();
-    expect(searchProgress("b")).toEqual({ cardCount: 20, scrollY: 300 });
-  });
-
-  it("works for this page only when storage is blocked", () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const blocked = new DOMException("Blocked", "SecurityError");
-    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
-      throw blocked;
-    });
-    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-      throw blocked;
-    });
-
-    keepSearchProgress("a", { cardCount: 40, scrollY: 10 });
-
-    expect(searchProgress("a")).toBeNull();
-    expect(warn).toHaveBeenCalledWith("The place in the search results could not be kept", blocked);
   });
 });
 

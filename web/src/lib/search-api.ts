@@ -1,7 +1,7 @@
 import { apiBaseUrl } from "@/lib/api";
 import { accessToken, refreshSession } from "@/lib/auth";
 import type { Locale } from "@/lib/i18n";
-import type { Point } from "@/lib/location";
+import { roundedPoint, type Point } from "@/lib/location";
 import { searchPageOf, type SearchPage } from "@/lib/search-answer";
 import type { SearchState } from "@/lib/search-url";
 import { firstSignal, timeoutSignal } from "@/lib/timeout";
@@ -48,16 +48,16 @@ export type SearchOutcome =
   /** 401 `sign_in_required`: a guest at 200 results (SRCH-X4). */
   | { status: "signInRequired" }
   /** 400 `invalid_cursor`: the cursor is over 30 minutes old (07 SR-5). */
-  | { status: "invalidCursor" }
+  | { status: "invalidCursor"; correlationId: string | null }
   /** 400 `validation_failed`: for a search sent without an origin, the API needs one (DEC-016). */
-  | { status: "refused" }
+  | { status: "refused"; correlationId: string | null }
   /** Anything else: unreachable, timed out, an error status, an answer of another shape. */
   | { status: "failed"; correlationId: string | null };
 
 /**
  * One page of a search. A signed-in page answered `sign_in_required` is asked for once more after a
- * token refresh, as the API answers an expired token as a guest's. Rejects only when `signal`
- * aborts: a newer search replaced this one, which is not a failure.
+ * token refresh, as the API answers an expired token as a guest's. Rejects when `signal` aborts,
+ * at whatever step, and only then: a newer search replaced this one, which is not a failure.
  */
 export async function fetchSearchPage(
   request: SearchRequest,
@@ -65,21 +65,25 @@ export async function fetchSearchPage(
 ): Promise<SearchOutcome> {
   const outcome = await send(request, signal);
   if (outcome.status !== "signInRequired" || !request.isSignedIn) return outcome;
+  let token: string | null;
   try {
-    if ((await refreshSession()) === null) return outcome;
+    token = await refreshSession();
   } catch (error) {
+    if (signal.aborted) throw signal.reason;
     console.warn("Session refresh failed during a search", error);
     return { status: "failed", correlationId: null };
   }
-  return send(request, signal);
+  if (signal.aborted) throw signal.reason;
+  return token === null ? outcome : send(request, signal);
 }
 
 /** What the API is asked: the URL's search with the origin sent, the page and the language. */
 export function searchApiQuery({ state, origin, lang, cursor, limit }: SearchRequest): string {
   const values: Record<string, string | null> = {
     q: state.q === "" ? null : state.q,
-    lat: origin === null ? null : String(origin.lat),
-    lon: origin === null ? null : String(origin.lon),
+    // 3 decimals, as everywhere a point leaves the page (LOC-01.4).
+    lat: origin === null ? null : String(roundedPoint(origin).lat),
+    lon: origin === null ? null : String(roundedPoint(origin).lon),
     radiusKm: state.radiusKm === null ? null : String(state.radiusKm),
     lang,
     categoryId: state.categoryId,
@@ -111,7 +115,10 @@ async function send(request: SearchRequest, signal: AbortSignal): Promise<Search
     console.warn("Search request failed", error);
     return { status: "failed", correlationId: null };
   }
-  return outcomeOf(response);
+  const outcome = await outcomeOf(response, signal);
+  // The headers may have arrived before the abort, and the whole body with them.
+  if (signal.aborted) throw signal.reason;
+  return outcome;
 }
 
 async function authorization(isSignedIn: boolean): Promise<Record<string, string>> {
@@ -121,11 +128,9 @@ async function authorization(isSignedIn: boolean): Promise<Record<string, string
   return { Authorization: `Bearer ${token}` };
 }
 
-async function outcomeOf(response: Response): Promise<SearchOutcome> {
-  const failed = {
-    status: "failed" as const,
-    correlationId: response.headers.get(CORRELATION_HEADER),
-  };
+async function outcomeOf(response: Response, signal: AbortSignal): Promise<SearchOutcome> {
+  const correlationId = response.headers.get(CORRELATION_HEADER);
+  const failed = { status: "failed" as const, correlationId };
   if (response.status === 503) return { status: "busy", retryAfterSeconds: retryAfterOf(response) };
   if (response.status === 429) {
     return { status: "rateLimited", retryAfterSeconds: retryAfterOf(response) };
@@ -133,22 +138,29 @@ async function outcomeOf(response: Response): Promise<SearchOutcome> {
   let body: unknown;
   try {
     body = await response.json();
-  } catch {
+  } catch (error) {
+    // `fetch` resolves when the headers arrive: an abort after that ends the body's read.
+    if (signal.aborted) throw error;
     // Not JSON: a proxy's error page, or an answer cut off on the way.
     console.warn("Search answered something that isn't JSON", response.status);
     return failed;
   }
-  if (!response.ok) return refusalOf(response.status, body) ?? failed;
+  if (!response.ok) return refusalOf(response.status, body, correlationId) ?? failed;
   const page = searchPageOf(body);
   return page === null ? failed : { status: "answered", page };
 }
 
 /** The refusals the page has an answer to (03 §4.2); null for any other error. */
-function refusalOf(status: number, body: unknown): SearchOutcome | null {
+function refusalOf(
+  status: number,
+  body: unknown,
+  correlationId: string | null,
+): SearchOutcome | null {
   const code = (body as { code?: unknown } | null)?.code;
   if (status === 401 && code === "sign_in_required") return { status: "signInRequired" };
-  if (status === 400 && code === "invalid_cursor") return { status: "invalidCursor" };
-  if (status === 400 && code === "validation_failed") return { status: "refused" };
+  if (status === 400 && code === "invalid_cursor")
+    return { status: "invalidCursor", correlationId };
+  if (status === 400 && code === "validation_failed") return { status: "refused", correlationId };
   console.warn("Search was refused", status, typeof code === "string" ? code : "unknown");
   return null;
 }
