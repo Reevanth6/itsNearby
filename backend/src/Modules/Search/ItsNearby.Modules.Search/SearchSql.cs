@@ -86,14 +86,11 @@ internal static class SearchSql
     private const string WithinRadius = "(reach.storefront_meters <= @radiusMeters OR reach.covers_origin)";
 
     /// <summary>
-    /// DEC-024: in a ring up to <see cref="SearchExpansion.CellBoundMaxKm"/>, only documents in its cells (null
-    /// <c>@cellRadiusMeters</c> for a wider ring, whose cells reach most of the city and would only add work to the
-    /// index scan). A superset of the ring, so <see cref="WithinRadius"/> still decides.
+    /// DEC-024: in a ring up to <see cref="SearchExpansion.CellBoundMaxKm"/>, only documents in its cells
+    /// (<see cref="LocationCells.OfRing"/>); null for a wider ring, whose cells reach most of the city and would only
+    /// add work to the index scan. A superset of the ring, so <see cref="WithinRadius"/> still decides.
     /// </summary>
-    private const string InRingCells = $"""
-        (@cellRadiusMeters::float8 IS NULL
-         OR d.location_cells && search.ring_cells({Origin}, @cellRadiusMeters::float8))
-        """;
+    private const string InRingCells = "(@ringCells::text[] IS NULL OR d.location_cells && @ringCells::text[])";
 
     /// <summary>The match's text part: every keyword in the title, brand or model, else anywhere in the text.</summary>
     private const string TextScore = """

@@ -4,7 +4,7 @@ The tester **reports** bugs here and **verifies** them once they are fixed. The 
 
 **Rule:** a bug is closed only after the tester has verified the fix **and** an automated regression test exists.
 
-Last updated: 2026-12-09
+Last updated: 2026-12-10
 
 ## Summary
 
@@ -12,7 +12,7 @@ Last updated: 2026-12-09
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 0 |
 | S2 major | 0 | 0 | 0 |
-| S3 minor | 8 | 0 | 3 |
+| S3 minor | 9 | 0 | 3 |
 | S4 cosmetic | 1 | 0 | 0 |
 
 ## Lifecycle
@@ -37,6 +37,7 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-013 | A search from within about 10 km of the 180° line or a pole answers 500 | S3 | IN_PROGRESS | ST-034 | LOC-01.6, API-20.1 | 2026-12-10, API 21a4941, while tuning search (developer) | st-034-search-tuning | `IntegrationTests/SearchLocationCellTests::A_search_from_the_edge_of_the_map_is_answered`, `UnitTests/LocationCellsTests` | |
 | BUG-012 | "electrical shop" misses shops named "… Electricals": a name's word form doesn't match, and "shop" is required | S3 | NEW | ST-032 | NFR-05, SRCH-01 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-011 | A category query from a sparse area ranks offers 20 km away above the store 0.4 km away | S3 | NEW | ST-032 | NFR-05, 01 §3.6 (tiers, then geo), D002 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-010 | Kannada word forms don't match: "ವೈರ್" misses "ವೈರ್‌ಗಳು", "ಹಣ್ಣಿನ" misses "ಹಣ್ಣು" | S3 | NEW | ST-031 | NFR-05, SRCH-02 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
@@ -82,6 +83,24 @@ fixed seed): the record's `failingQueries` lists the ids below with their top 3.
 (`perf/relevance/corpus.jsonl`, DEC-022), so a fix that moves a judgment needs the search-relevance skill's review.
 A fix's regression test is the corpus query passing in a committed run, plus a unit or integration test of the
 behaviour.
+
+### BUG-013: A search from within about 10 km of the 180° line or a pole answers 500
+Severity: S3        Status: IN_PROGRESS        Story: ST-034
+IDs violated: LOC-01.6 (an origin outside Bengaluru is searched, with a notice), API-20.1 (`lat` -90 to 90, `lon` -180
+  to 180)
+Client / version: API 21a4941 (since PR #33, migration 0025)
+Role / language / location: guest / en / 12.97, 179.99
+Steps to reproduce:
+  1. `GET /v1/search?q=plumber&lat=12.97&lon=179.99` (or `lat=89.99&lon=77.59`).
+Expected (cite doc §): 200 with no results and the notice OUTSIDE_COVERAGE (LOC-01.6).
+Actual: 500 `internal`. `search.ring_cells` asks `ST_GeoHash` for the names of cells past the line or the pole, which it
+  refuses: "Geohash requires inputs in decimal degrees".
+Evidence: the steps above on a local stack. No customer searches from there, but any guest can cause the error.
+Fix: the API works the cells out (`LocationCells`, DEC-025 step 4): across the line they go on from the other side, and
+  there are none past a pole.
+Regression test: `IntegrationTests/SearchLocationCellTests::A_search_from_the_edge_of_the_map_is_answered` (failed
+  before the fix in all four cases), `UnitTests/LocationCellsTests`
+Verification:
 
 ### BUG-012: "electrical shop" misses shops named "… Electricals"
 Severity: S3        Status: NEW        Story: ST-032

@@ -1,4 +1,3 @@
-using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Search;
 using ItsNearby.Modules.Search.Contracts;
 

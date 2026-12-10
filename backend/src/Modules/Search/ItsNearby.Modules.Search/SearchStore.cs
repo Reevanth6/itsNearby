@@ -173,7 +173,7 @@ internal sealed class PostgresSearchDocumentReader(
         parameters.AddDynamicParams(new
         {
             radiusMeters = radiusKm * 1000.0,
-            cellRadiusMeters = CellRadiusMetersOf(radiusKm),
+            ringCells = RingCellsOf(radiusKm),
             candidateLimit = options.RankCandidateLimit
         });
         var candidatesSql = plan.IsPlaceBrowse ? PlaceSearchSql.PlaceCandidatesSql : SearchSql.CandidatesSql;
@@ -183,7 +183,7 @@ internal sealed class PostgresSearchDocumentReader(
     }
 
     /// <summary>
-    /// Read through the largest ring's cells when it has them (<see cref="CellRadiusMetersOf"/>), else city-wide.
+    /// Read through the largest ring's cells when it has them (<see cref="RingCellsOf"/>), else city-wide.
     /// </summary>
     public async Task<IReadOnlyList<RingCount>> CountRingsAsync(IReadOnlyList<int> radiiKm, CancellationToken ct)
     {
@@ -192,7 +192,7 @@ internal sealed class PostgresSearchDocumentReader(
         {
             radiiKm = radiiKm.ToArray(),
             radiusMeters = radiiKm.Max() * 1000.0,
-            cellRadiusMeters = CellRadiusMetersOf(radiiKm.Max()),
+            ringCells = RingCellsOf(radiiKm.Max()),
             minRelevance = options.Expansion.MinRelevance,
             minCount = options.Expansion.MinCount,
             minExact = options.Expansion.MinExact,
@@ -204,9 +204,10 @@ internal sealed class PostgresSearchDocumentReader(
         return rings.ToList();
     }
 
-    /// <summary>The radius whose cells bound the read (DEC-024), or null for a ring too wide for cells.</summary>
-    private double? CellRadiusMetersOf(int radiusKm) =>
-        radiusKm <= options.Expansion.CellBoundMaxKm ? radiusKm * 1000.0 : null;
+    /// <summary>The cells that bound the read (DEC-024), or null for a ring too wide for cells.</summary>
+    private string[]? RingCellsOf(int radiusKm) => radiusKm <= options.Expansion.CellBoundMaxKm
+        ? LocationCells.OfRing(plan.OriginLat, plan.OriginLon, radiusKm * 1000.0)
+        : null;
 
     private DynamicParameters ParametersOfPlan()
     {
@@ -216,6 +217,8 @@ internal sealed class PostgresSearchDocumentReader(
         {
             originLat = plan.OriginLat,
             originLon = plan.OriginLon,
+            offerCoveringCell = LocationCells.Covering(plan.OriginLat, plan.OriginLon, DocKinds.Offer),
+            branchCoveringCell = LocationCells.Covering(plan.OriginLat, plan.OriginLon, DocKinds.Branch),
             now = plan.Now,
             keywords = JsonSerializer.Serialize(plan.Keywords, KeywordJson),
             typedKeywords = plan.TypedKeywords.ToArray(),

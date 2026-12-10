@@ -96,8 +96,8 @@ public sealed class SearchApiTests(PostgresFixture database) : SearchApiTestBase
     public async Task A_query_of_only_a_place_finds_everything_around_it_ring_by_ring()
     {
         // SRCH-03.1, LOC-03.1: "whitefield" alone has nothing to match, so every document around Whitefield matches
-        // (07 SR-2, DEC-024: the probe that reads the nearest documents and counts each ring among them). 5 and 10 km
-        // hold 1 offer, 20 km holds 4 (3 needed); the one at 30 km is left out.
+        // (07 SR-2). The first ring is read and counted; a probe that reads the nearest documents counts the wider ones
+        // (DEC-024, DEC-025). 5 and 10 km hold 1 offer, 20 km holds 4 (3 needed); the one at 30 km is left out.
         var whitefield = await WhitefieldCentreAsync();
         var offers = new[] { 3, 12, 13, 14, 30 }
             .Select(kilometres => OfferAt(0) with { PublicPoint = East(kilometres, whitefield) }).ToList();
@@ -158,10 +158,10 @@ public sealed class SearchApiTests(PostgresFixture database) : SearchApiTestBase
     public async Task Providers_whose_area_covers_you_count_in_the_first_ring_whatever_their_distance(string search)
     {
         // 07 SR-2/SD-3, LOC-05: for the radius ladder a service area covering the origin is 0 km away, and so is a
-        // hybrid shop's whose storefront is 30 km away. With 2 needed the first ring is enough, with either probe: a
-        // query or a category browse (each ring's matches through its location cells), or a query of only a place
-        // (the nearest documents and the areas covering the origin's cell; DEC-024). The searcher stands at
-        // Whitefield's centre, so the place names where they are.
+        // hybrid shop's whose storefront is 30 km away. With 2 needed the first ring is enough, however it is read
+        // (DEC-024): a query or a category browse through the ring's location cells, or a query of only a place through
+        // the nearest documents and the areas covering the origin's cell. The searcher stands at Whitefield's centre,
+        // so the place names where they are.
         var whitefield = await WhitefieldCentreAsync();
         var serviceAreaPro = BranchAt(0, "Neighbourhood Plumbing", Plumbing) with
         {

@@ -76,7 +76,8 @@ internal sealed class CandidateFinder(
     /// 07 SR-2, from the candidates read. When they were cut, relevant ones may be missing (the cut takes offers first,
     /// whatever their match), so a ring that isn't enough by them is counted.
     /// </summary>
-    private async Task<bool> IsEnoughAsync(ISearchDocumentReader reader, SearchRing ring, CancellationToken probeTimeout)
+    private async Task<bool> IsEnoughAsync(ISearchDocumentReader reader, SearchRing ring,
+        CancellationToken probeTimeout)
     {
         var expansion = options.Expansion;
         if (expansion.IsEnough(RingCount.Of(ring, expansion.MinRelevance))) return true;

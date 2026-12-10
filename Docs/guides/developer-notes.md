@@ -63,8 +63,8 @@ start a task, read the entries for the areas and the story you touch (`Skill/dev
 - Fix it, don't suppress the warning: raise the version in `Directory.Packages.props`. If only another package asks
   for it, add a line there with the fixed version, the advisory and when the line can go. Versions in that file hold
   for those packages too (`CentralPackageTransitivePinningEnabled`).
-- The first was `Microsoft.Bcl.Cryptography`, which comes with JwtBearer (GHSA-jhxf-6qff-p2jg). That advisory also
-  covers the .NET 10 runtime before 10.0.16. An image built on a base image you already have can keep the old
+- On 2026-12-10 it was `Microsoft.Bcl.Cryptography`, which comes with JwtBearer (GHSA-jhxf-6qff-p2jg). That advisory
+  also covers the .NET 10 runtime before 10.0.16. An image built on a base image you already have can keep the old
   runtime: build with `docker build --pull` (ST-084: do so for every image that is deployed).
 - Follow-up for **devops**: Dependabot only watches the GitHub Actions. Let it watch our packages too, so that a fix
   arrives as a PR.
@@ -181,6 +181,13 @@ A lower number means the API didn't apply the newest files; check that it found 
   5 lakh titles, where it was 50. No plan of the perf mix changed, but the perf documents have only about 360 different
   titles. **Check the plans of rare and misspelt words once there are real titles (ST-084).** If one goes wrong over
   this estimate, raise the target and measure the planning again.
+
+**Give a hot statement values, not functions of its parameters** (ST-034, DEC-025)
+- Postgres runs an immutable function of constants while it plans the statement, every time. The body of an SQL function
+  it can't inline is planned again each time too: `search.ring_cells` took 2 ms of each search statement's planning. A
+  PL/pgSQL function keeps its plans only until Npgsql's pool resets the connection: it sends `DISCARD ALL` before each
+  use, which drops them, so the first call took 1.3 ms and later ones 0.3. Worked out in the API and sent as a value it
+  takes 0.02 ms. `search.reach_box` (0.2 ms, only in a query of only a place) stays SQL: its value has no simple form.
 
 ## 3. Testing and coverage
 
@@ -659,6 +666,8 @@ Remove a story's section once its items are done.
   3. Built: `CandidateFinder` reads a ring up to 10 km at once and counts the candidates it read, so a search whose
      first ring is enough, as most are, reads its matches once, not twice (how a search finds its radius, under ST-032
      below).
+  4. Built: the API works out a ring's cells (`LocationCells`) and sends them as values, about 2 ms less planning a
+     statement (section 2). It also fixes BUG-013.
 
   Measure each with `--rates`, compare the ordered results of the whole mix before and after, and run the relevance
   corpus.
@@ -953,19 +962,19 @@ Remove a story's section once its items are done.
   freshness rows (ST-081).
 - **How a search finds its radius** (`CandidateFinder`, over one connection; ST-034, DEC-024 and DEC-025). A query with
   something to match, or a category browse, reads each ring up to `Search:Expansion:CellBoundMaxKm` (10 km) at once,
-  through the ring's location cells (`search.ring_cells`, migration 0025), counts the relevant candidates it read, and
-  stops at the first ring that is enough. The wider rings are counted together city-wide (the probe), from the relevant
-  matches within the largest (as ST-032 counted every ring), and the one that is enough is read, else the last. When a
-  ring's candidates were cut at `RankCandidateLimit`, relevant ones may be missing (the cut takes offers first), so the
-  probe's SQL counts the ring before the search passes it. Don't give a ring count a `LIMIT`: with one the planner
-  started from the location index and tested the match on every document in the ring (1.3 s for "plumber" on 40,000
-  documents). A query of only a place (`SearchPlan.IsPlaceBrowse`), where everything matches, reads its first ring at
-  once and counts the others in one probe. That looks through a capped number of the nearest documents with a storefront
-  (KNN on the point index) until `MinCount` pass the filters, and reads as many service areas covering the origin from
-  its cells; only when that isn't enough does it read everything the filters pass in the largest ring, unordered. On 5
-  lakh documents the slowest statement without a filter takes 88-192 ms with no load (three plan passes); DEC-024 has
-  the filters (item 6) and the cost under load. EXPLAIN any new probe or candidate SQL on the perf data, for a keyword
-  query, a category browse and a query of only a place, with and without a selective filter.
+  through the ring's location cells (`LocationCells`), counts the relevant candidates it read, and stops at the first
+  ring that is enough. The wider rings are counted together city-wide (the probe), from the relevant matches within the
+  largest (as ST-032 counted every ring), and the one that is enough is read, else the last. When a ring's candidates
+  were cut at `RankCandidateLimit`, relevant ones may be missing (the cut takes offers first), so the probe's SQL counts
+  the ring before the search passes it. Don't give a ring count a `LIMIT`: with one the planner started from the
+  location index and tested the match on every document in the ring (1.3 s for "plumber" on 40,000 documents). A query
+  of only a place (`SearchPlan.IsPlaceBrowse`), where everything matches, reads its first ring at once and counts the
+  others in one probe. That looks through a capped number of the nearest documents with a storefront (KNN on the point
+  index) until `MinCount` pass the filters, and reads as many service areas covering the origin from its cells; only
+  when that isn't enough does it read everything the filters pass in the largest ring, unordered. On 5 lakh documents
+  the slowest statement without a filter takes 88-192 ms with no load (three plan passes); DEC-024 has the filters (item
+  6) and the cost under load. EXPLAIN any new probe or candidate SQL on the perf data, for a keyword query, a category
+  browse and a query of only a place, with and without a selective filter.
 - **A search that counts for too long falls back** (07 SR-7). It may count rings until `ProbeTimeoutMs` (200) after it
   got its connection, the time its reads took included. Past that it answers with the widest ring it has read, or at
   `ProbeFallbackKm` (10 km) if that is wider, with a warning in the log. A ring being read isn't abandoned for it: the
@@ -977,19 +986,20 @@ Remove a story's section once its items are done.
   metric so production alerts on them (ST-084).
 - **Location cells (migration 0025, DEC-024).** `search_documents.location_cells` is a generated column: writers never
   set it, and an update that moves a point or coverage regenerates it. Cells are geohash5 (about 4.8 km square): 'p' +
-  the storefront's cell, 'co' or 'cb' (offer or branch) + each cell the service area touches. Only migration 0025's
-  functions spell the prefixes (`search.location_cells`, `search.covering_cell`, `search.ring_cells`); `SearchSql` and
-  `PlaceSearchSql` call them. The text, trigram and category GIN indexes include the cells as a second column, so one
-  index scan finds a ring's matches. A ring's cells cover its circle's bounding box, so they are a superset: the
-  radius check (`ST_Distance`, planar `ST_Covers`) still decides. Changing the cell size or the prefixes is a new
-  migration that rewrites the table. An indexer rewrite stays HOT (07 SD-7) while the row's cells are stored
-  uncompressed: storefronts and service areas up to about 10 km radius (measured: every one of 4,500). From about 70
-  cells (an area some 40 km across) Postgres compresses the array, so every rewrite of that row enters its cells in
-  the three GIN indexes again (none of 500 areas of 30 km radius stayed HOT). Before 0025 a large coverage polygon did
-  the same through `gx_sd_coverage`. If large service areas make those writes matter, write coarser cells for them or
-  keep the array uncompressed (DEC-024 revisit). The array's size is bounded only by 07 SD-3 clipping coverage to the
-  service region, and the writer trusts its input: ST-051 should clip the polygon or cap its cells, so a bad polygon
-  can't write thousands.
+  the storefront's cell, 'co' or 'cb' (offer or branch) + each cell the service area touches. Migration 0025's functions
+  name the documents' cells and `LocationCells` the cells a search sends (section 2 says why), so a change of the cell
+  size or a prefix changes both. `SearchLocationCellTests.The_api_names_a_rings_cells_as_the_database_does` compares
+  them through 0025's `search.ring_cells` and `search.covering_cell`, which nothing else calls any more. The text,
+  trigram and category GIN indexes include the cells as a second column, so one index scan finds a ring's matches. A
+  ring's cells cover its circle's bounding box, so they are a superset: the radius check (`ST_Distance`, planar
+  `ST_Covers`) still decides. Changing the cell size or the prefixes is a new migration that rewrites the table. An
+  indexer rewrite stays HOT (07 SD-7) while the row's cells are stored uncompressed: storefronts and service areas up to
+  about 10 km radius (measured: every one of 4,500). From about 70 cells (an area some 40 km across) Postgres compresses
+  the array, so every rewrite of that row enters its cells in the three GIN indexes again (none of 500 areas of 30 km
+  radius stayed HOT). Before 0025 a large coverage polygon did the same through `gx_sd_coverage`. If large service areas
+  make those writes matter, write coarser cells for them or keep the array uncompressed (DEC-024 revisit). The array's
+  size is bounded only by 07 SD-3 clipping coverage to the service region, and the writer trusts its input: ST-051
+  should clip the polygon or cap its cells, so a bad polygon can't write thousands.
 - **Nearest-first reads (DEC-024).** The place reads order by `public_point <-> origin` alone, end at the box around
   their radius (`search.reach_box`, an index condition the point index stops at, migration 0026) and check the
   radius after their `LIMIT`. Adding a second sort key (such as `id`) or an `ST_DWithin` beside them makes Postgres
@@ -1024,7 +1034,7 @@ Remove a story's section once its items are done.
   hold (`constraint_exclusion` is `partition`), so it reads and tests every row. A read for one kind starts with its
   switch (`@includesOffers AND …`), which folds to false, and `PassesFilters` starts with "some kind is searched for".
 - The search statements, like the reindex query below, are planned with their values only because Npgsql doesn't
-  prepare them: `@isBrowse OR …`, `@cellRadiusMeters IS NULL OR …`, the kind switches and the filters fold away, and
+  prepare them: `@isBrowse OR …`, `@ringCells IS NULL OR …`, the kind switches and the filters fold away, and
   the place reads' boxes become constants the point index can use. If auto-prepare is ever turned on, set
   `plan_cache_mode = force_custom_plan` for search (or write each case as its own statement), and EXPLAIN again.
 - Service areas are checked with planar `ST_Covers` on the generalised polygon (DEC-024): about 1 µs a row against

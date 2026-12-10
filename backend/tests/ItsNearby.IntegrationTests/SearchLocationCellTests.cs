@@ -1,5 +1,4 @@
 using System.Globalization;
-using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Search;
 using ItsNearby.Modules.Search.Contracts;
 using ItsNearby.SharedKernel;
@@ -59,6 +58,26 @@ public sealed class SearchLocationCellTests(PostgresFixture database) : SearchAp
     }
 
     [Fact]
+    public async Task The_api_names_a_rings_cells_as_the_database_does()
+    {
+        // DEC-025: the API sends the cells, and migration 0025's functions name the documents' own. One cell too few
+        // loses storefronts; one too many reads documents that the radius then drops. The origins are just under two
+        // cells apart, so each lies elsewhere in its cell; the last is the corner of four cells.
+        var rings = await QueryAsync<(double Lat, double Lon, double RadiusMeters, string[] Cells)>("""
+            SELECT lat, lon, radius_meters AS radiusMeters,
+              search.ring_cells(ST_SetSRID(ST_MakePoint(lon, lat), 4326)::geography, radius_meters) AS cells
+            FROM (SELECT lat::float8 AS lat, lon::float8 AS lon
+                  FROM generate_series(12.6, 13.4, 0.0791) AS lat, generate_series(77.2, 78.0, 0.0873) AS lon
+                  UNION ALL VALUES (12.9638671875, 77.6953125)) AS origin,
+              unnest('{1000,2000,5000,10000,20000,50000}'::float8[]) AS radius_meters
+            """);
+
+        Assert.NotEmpty(rings);
+        Assert.All(rings,
+            ring => Assert.Equal(ring.Cells, LocationCells.OfRing(ring.Lat, ring.Lon, ring.RadiusMeters)));
+    }
+
+    [Fact]
     public async Task Every_point_within_a_radius_is_in_its_reach_box()
     {
         // A place query's nearest-first reads end at this box (migration 0026), so it must hold every storefront
@@ -93,6 +112,25 @@ public sealed class SearchLocationCellTests(PostgresFixture database) : SearchAp
 
         Assert.Equal(5, response.GetProperty("location").GetProperty("radiusKm").GetInt32());
         Assert.Equal(offers.Select(offer => offer.Id).Order(), IdsOf(response).Order());
+    }
+
+    [Theory]
+    [InlineData("12.97", "179.99")]
+    [InlineData("12.97", "-180")]
+    [InlineData("89.99", "77.59")]
+    [InlineData("-90", "0")]
+    public async Task A_search_from_the_edge_of_the_map_is_answered(string lat, string lon)
+    {
+        // BUG-013: LOC-01.6 allows an origin anywhere, and from here some of a ring's cells would lie past the 180°
+        // line or a pole, where there are none to name.
+        await SeedAsync([OfferAt(1)]);
+        await using var api = Api();
+
+        var response = await SearchAsync(api.CreateClient(), $"/v1/search?q=ceiling%20fan&lat={lat}&lon={lon}");
+
+        Assert.Empty(ResultsOf(response));
+        Assert.Contains("OUTSIDE_COVERAGE", response.GetProperty("notices").EnumerateArray()
+            .Select(notice => notice.GetString()));
     }
 
     [Fact]

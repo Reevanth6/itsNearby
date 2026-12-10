@@ -139,6 +139,7 @@ public sealed class CandidateFinderTests
 
         Assert.Equal((10, 3), (ring.RadiusKm, ring.Candidates.Count));
         Assert.Equal([5, 10], store.ReadRadiiKm);
+        Assert.Equal((1, 1), (store.OpenedCount, store.DisposedCount));
         // perf/lib/log-readers.sh counts "Search probe passed" in the API log: keep the text in step with it.
         Assert.Equal(["Search probe passed 20 ms; searching at 10 km"], logger.Messages);
     }
@@ -199,6 +200,7 @@ public sealed class CandidateFinderTests
             () => Finder().FindAsync(Keywords, fixedRadiusKm: null, callerCancels.Token));
 
         Assert.Equal([5, 10], store.ReadRadiiKm);
+        Assert.Equal((1, 1), (store.OpenedCount, store.DisposedCount));
         Assert.Empty(logger.Messages);
     }
 
