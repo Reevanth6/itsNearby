@@ -1,29 +1,39 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { LocationChip } from "@/components/location/LocationChip";
-import { SearchBox } from "@/components/search/SearchBox";
-import { isLocale, t } from "@/lib/i18n";
+import { SearchResults, type SearchedCategory } from "@/components/search/SearchResults";
+import { getCategory } from "@/lib/api";
+import { isLocale, type Locale } from "@/lib/i18n";
+import { isUuid } from "@/lib/uuid";
 
-const SEARCH_FORM_ID = "site-search";
+// 02 §4.2: results are never indexed; crawlers get the frame (DEC-026 item 6).
+export const metadata: Metadata = { robots: { index: false, follow: true } };
 
 type SearchPageProps = {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-// SCR-WC search results (SRCH-01..08). List only: no in-app map (ADR-13).
-// TODO(R0, ST-035): call GET /v1/search and render result cards grouped EXACT_OFFER > PROVIDER >
-// POTENTIAL_SELLER, with the radius notice and distance or "Serves your area" per card.
+/**
+ * SCR-WC-02: the server renders the frame and names the category; the browser runs the search
+ * (DEC-026), as only it has a signed-in user's token and the visitor's own address.
+ */
 export default async function Search({ params, searchParams }: SearchPageProps) {
   const { locale } = await params;
-  const { q } = await searchParams;
   if (!isLocale(locale)) notFound();
+  const { categoryId } = await searchParams;
+  // Only a category id reaches the API; the page itself leaves out what else can't be used.
+  const category = isUuid(categoryId)
+    ? await searchedCategory(categoryId.toLowerCase(), locale)
+    : null;
 
-  return (
-    <main>
-      <SearchBox locale={locale} formId={SEARCH_FORM_ID} defaultValue={q}>
-        <LocationChip locale={locale} formId={SEARCH_FORM_ID} />
-      </SearchBox>
-      <p className="muted">{t(locale, "search.comingSoon")}</p>
-    </main>
-  );
+  return <SearchResults locale={locale} category={category} />;
+}
+
+async function searchedCategory(id: string, locale: Locale): Promise<SearchedCategory> {
+  const category = await getCategory(id, locale);
+  return {
+    id,
+    isKnown: category.status !== "notFound",
+    name: category.status === "found" ? category.value.name : null,
+  };
 }

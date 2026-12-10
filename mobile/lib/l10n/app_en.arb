@@ -27,7 +27,7 @@
     "placeholders": { "query": { "type": "String" } }
   },
   "resultsComingSoon": "Search results are coming soon.",
-  "@resultsComingSoon": { "description": "Shown on searching or choosing a category until the Results screen exists (ST-035)." },
+  "@resultsComingSoon": { "description": "Shown on searching or choosing a category until the Results screen exists (ST-036)." },
   "searchClearText": "Clear search text",
   "@searchClearText": { "description": "Button that empties the search input (SCR-MC-04)." },
   "searchGroupRecent": "Recent searches",

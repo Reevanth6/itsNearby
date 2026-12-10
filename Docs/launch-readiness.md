@@ -26,13 +26,13 @@ Overall status: **NOT READY** (0 / 23 done). Last reviewed: 2026-12-01 (B4 added
 | B1 | No open critical/high exploitable security issues; pen test complete | Security & Privacy | NOT_STARTED | |
 | B2 | Privacy crawler: zero private addresses/coords in public endpoints, notifications, exports, logs | Security & Privacy | NOT_STARTED | |
 | B3 | BOLA/IDOR matrix and OTP abuse tests green in CI | Security & Privacy | NOT_STARTED | |
-| B4 | Data-principal rights: account deletion and data export requests completed within the SLA (ID-05.1, ID-05.3, AC-ID-05.a; 30 days, OD-11), with evidence (DEC-007, ST-015; needs ST-017 retention purges (built 2026-12-01) and the ARC-04.10 dead-letter alert: security review ST-015 S-1/S-2) | Security & Privacy + Developer | NOT_STARTED | |
+| B4 | Data-principal rights: account deletion and data export requests completed within the SLA (ID-05.1, ID-05.3, AC-ID-05.a; 30 days, OD-11), with evidence (DEC-007, ST-015; ST-017 retention purges verified 2026-12-10, which closes security review ST-015 S-1; still needs the ARC-04.10 dead-letter alert, ST-015 S-2, with an alert when a purge stops, ST-017 S-4) | Security & Privacy + Developer | NOT_STARTED | |
 
 ## C. Legal (LEG-01..05)
 
 | # | Item | Owner role | Status | Evidence |
 |---|---|---|---|---|
-| C1 | **Legal/privacy assessment signed off by a qualified Indian lawyer** (DPDP Act and Rules, IT Rules, consumer protection, category regulations) | Product owner | NOT_STARTED | |
+| C1 | **Legal/privacy assessment signed off by a qualified Indian lawyer** (DPDP Act and Rules, IT Rules, consumer protection, category regulations). Must answer: the one-year minimum retention of DPDP Rules 6(1)(e) and 8(3), from May 2027, against our shorter periods and immediate account deletion (security review ST-017 S-1) | Product owner | NOT_STARTED | |
 | C2 | Grievance Officer published; grievance form, queue and SLAs live (LEG-01) | Product owner + Developer | NOT_STARTED | |
 | C3 | 18+ confirmation at sign-up live (LEG-02) | Developer | NOT_STARTED | |
 | C4 | Breach runbook + EN/KN notification templates approved; tabletop done (LEG-03) | DevOps + Legal | NOT_STARTED | |

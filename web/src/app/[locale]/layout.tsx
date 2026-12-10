@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { ForgetSearches } from "@/components/search/ForgetSearches";
 import { isLocale, locales, t } from "@/lib/i18n";
 import "../globals.css";
 
@@ -35,7 +36,10 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
 
   return (
     <html lang={locale}>
-      <body>{children}</body>
+      <body>
+        <ForgetSearches />
+        {children}
+      </body>
     </html>
   );
 }

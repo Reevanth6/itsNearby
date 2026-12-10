@@ -1,5 +1,6 @@
 "use client";
 
+import Form from "next/form";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { restoreSession, useSession } from "@/lib/auth";
@@ -31,9 +32,12 @@ type Answer = Suggestions & { text: string };
 type SearchBoxProps = {
   locale: Locale;
   formId: string;
-  /** Where the form goes; the page itself when absent (the results page). */
-  action?: string;
+  /** The results page. Reached without a new document, so its skeleton shows at once. */
+  action: string;
+  /** The text of the search on the page; the box follows it, also on Back. */
   defaultValue?: string;
+  /** Searches on the page itself instead of going to `action` (the results page). */
+  onSearch?: (text: string) => void;
   /** The home's "Your recent searches" section, under the form (SCR-MC-03). */
   showRecentSearches?: boolean;
   /** Shown between the form and the recent searches: the location chip (SCR-MC-02). */
@@ -51,11 +55,17 @@ export function SearchBox({
   formId,
   action,
   defaultValue = "",
+  onSearch,
   showRecentSearches = false,
   children,
 }: SearchBoxProps) {
   const session = useSession();
   const [text, setText] = useState(defaultValue);
+  const [followed, setFollowed] = useState(defaultValue);
+  if (followed !== defaultValue) {
+    setFollowed(defaultValue);
+    setText(defaultValue);
+  }
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [answer, setAnswer] = useState<Answer | null>(null);
@@ -135,15 +145,18 @@ export function SearchBox({
 
   return (
     <>
-      <form
+      <Form
         ref={formRef}
         id={formId}
         className="search"
         action={action}
         role="search"
-        onSubmit={() => {
+        onSubmit={(event) => {
           close();
           if (session.status === "guest") rememberGuestSearch(text);
+          if (onSearch === undefined) return;
+          event.preventDefault();
+          onSearch(text);
         }}
       >
         <div className="combobox">
@@ -178,7 +191,7 @@ export function SearchBox({
           />
         </div>
         <button type="submit">{t(locale, "search.button")}</button>
-      </form>
+      </Form>
       {children}
       {showRecentSearches && (
         <RecentSearchesSection

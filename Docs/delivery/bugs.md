@@ -12,7 +12,7 @@ Last updated: 2026-12-10
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 0 |
 | S2 major | 0 | 0 | 1 |
-| S3 minor | 9 | 0 | 4 |
+| S3 minor | 9 | 0 | 5 |
 | S4 cosmetic | 1 | 0 | 0 |
 
 ## Lifecycle
@@ -52,6 +52,7 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Story | Fix | Regression test | Closed |
 |---|---|---|---|---|---|---|
+| BUG-016 | During a database outage each worker logs about 6 errors a second, each with a stack trace | S3 | ST-015 | PR #44 (3ea4fd7) | `IntegrationTests/WorkerOutageTests`, `PollPacerTests` | 2026-12-10 (tester: the report's steps with a worker from before the fix and two with it, in the same 55 s outage: 362 errors and 7,865 lines for the old one, 39 errors and at most 279 lines for each fixed one; 9 of the 14 tests fail with the fix taken out) |
 | BUG-015 | A phone number ending in a line break counts as a second phone, so one phone can get twice its codes | S3 | ST-010 | PR #37 (198662c) | `IntegrationTests/AuthChallengeTests::Invalid_challenge_requests_are_rejected`, `::The_database_refuses_a_second_spelling_of_a_phone`, `UnitTests/IdentityTests::Only_Indian_mobile_numbers_can_sign_in` | 2026-12-10 (tester: the report's steps on the API built from main c0409fa, fresh database: the line-break spelling is 400 `validation_failed` and no code is stored or sent, where the API built from f8f95ea answered 202 five more times and then 500 on sign-in; the three tests fail with the fix taken out) |
 | BUG-014 | A session in regular use never reaches its 90-day limit: the purge deletes the row the limit is counted from | S2 | ST-017 | PR #37 (198662c) | `IntegrationTests/RetentionTests::Purging_a_long_sessions_first_row_does_not_move_its_90_day_limit` | 2026-12-10 (tester: API and worker built from main c0409fa, fresh database, time moved by shifting the session rows' timestamps, the worker's purge before each refresh: 200 up to day 89 with an expiry never past day 90, then 401 on days 91 and 100, where the builds from f8f95ea answered 200 up to day 380; the test fails with the fix taken out, 200 on day 90) |
 | BUG-003 | `/health/live` and `/health/ready` share the guest rate limit, so load-balancer probes can get 429 | S3 | ST-002 | branch fix/bug-003-health-rate-limit (merged) | `ApiTests/PipelineTests::Health_endpoints_answer_even_when_the_guest_rate_limit_is_used_up` | 2026-12-01 (tester: fresh compose stack on main 4e6f03a, 30 rapid `/health/live` calls all 200; the test first proves the guest bucket is empty with a 429, then expects live 200 / ready 503, so it fails without the fix) |
@@ -78,6 +79,44 @@ Verification: <date, client, result>
 ## Bug details
 
 <!-- Add BUG-nnn sections here, newest first. -->
+
+### BUG-016: During a database outage each worker logs about 6 errors a second, each with a stack trace
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-10        Story: ST-015
+IDs violated: ARC-09 (logs), 05 §4 (application logs 30 d hot / 90 d archive: log volume and cost)
+Client / version: worker, main c0409fa (two replicas as host processes, a throwaway database)
+Role / language / location: n/a
+Steps to reproduce:
+  1. Run the API and a worker against a database.
+  2. Make the database refuse connections for about a minute: `ALTER DATABASE itsnearby ALLOW_CONNECTIONS false`, end
+     its sessions with `pg_terminate_backend`, and allow connections again afterwards.
+Expected (cite doc §): the worker keeps running and reports the outage without flooding the log, as the recurring-job
+  scheduler does (one error per 30-second check).
+Actual: in 55 seconds each worker wrote about 340 error entries (246 "Job run failed", 91 from the outbox dispatcher),
+  each with a 22-line stack trace: about 7,400 lines per worker. The five job runners and the dispatcher try again every
+  second with no back-off. Both workers recovered by themselves and ran the next purge.
+Why it matters: an outage of an hour would write about half a million lines per worker, at the moment the logs are
+  needed, and logs cost by volume (see BUG-005).
+Evidence: tester session 2026-12-10 (ST-017 sign-off), counts from the workers' logs.
+Fix: PR #44 (3ea4fd7). The job runners and the outbox dispatcher double their wait after each failure in a
+  row, up to 30 seconds (`PollPacer`). Only a new error has a stack trace, the same error again is one line, and a line
+  says when the loop works again. The recurring-job scheduler is unchanged: one error with its stack trace every 30
+  seconds, which this report gives as the expected behaviour.
+  The steps above with the fix, one worker, 55 seconds (developer, 2026-12-10): 39 error entries and 257 lines. A job
+  queued when the database came back was done within 7 seconds.
+Regression test: `IntegrationTests/WorkerOutageTests` (the two `…_logs_one_stack_trace_for_the_whole_outage` tests logged 3
+  before the fix), `IntegrationTests/PollPacerTests`
+Verification: 2026-12-10, tester, in the session that wrote the fix. One worker built from 3528598 (before the fix) and two
+  from `main` 3ea4fd7's sources, on one throwaway database.
+  - The steps above, 55 s, all three workers in the same outage: the old one wrote 362 errors and 7,865 lines, the fixed
+    ones 39 errors each and 257 and 279 lines. With only the fixed ones left, a job and an outbox event queued when the
+    database was back were done after 6 s.
+  - The server stopped for 150 s: 60 errors and at most 449 lines per worker; in the last minute 14 errors and 58 lines.
+    New work was done 15 s after the server was back, and all 6 loops of each worker reported that they work again.
+  - Connections cut once, database up: one error per worker, and new work done within 3 s.
+  - Both fixed workers kept running throughout. No recurring job was created twice, and no job was left unfinished.
+  - With the old behaviour put back (a fixed pace, a stack trace every time) 9 of the 14 tests fail. With the fix they
+    pass, as do the job runner, dispatcher, queue, retention and account deletion suites (73 tests in all).
+  - No P0 invariant concerns the worker's polling or its log. The automated ones ran in PR #44's CI.
 
 ### BUG-015: A phone number ending in a line break counts as a second phone
 Severity: S3        Status: VERIFIED → CLOSED 2026-12-10        Story: ST-010
