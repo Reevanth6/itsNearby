@@ -102,8 +102,11 @@ start a task, read the entries for the areas and the story you touch (`Skill/dev
 - Integration tests are not affected: Testcontainers starts a fresh database for every run.
 - Follow-up for **devops**, before ST-084 brings the first shared environment: store a checksum per migration and
   fail startup on a mismatch, so "never edit an applied file" is enforced by code.
-- Also for **devops**, before ST-084: give `SqlMigrator` a short `lock_timeout` and a retry. An `ALTER TABLE` that waits
-  for a long transaction makes every later request on that table wait behind it (architect, BUG-014, 2026-12-10).
+- Also for **devops**, before ST-084: an `ALTER TABLE` that waits for a long transaction makes every later request on
+  that table wait behind it (architect, BUG-014, 2026-12-10). `SqlMigrator` now ends that wait after 30 s
+  (`LockWait`, ST-034), and the file is applied by the next run. Still open: the deploy step that runs it again, and a
+  shorter wait than the API's 5 s statement limit, at least for a table on every request's path such as
+  `identity.sessions` (`SET LOCAL lock_timeout` in the file).
 
 **Migration 0013 changed on 2026-12-04 (ST-020); it is now on `main` and frozen**
 - Commits `e8106cb` and `670901f` named every column CHECK in `taxonomy.category_profiles` and made its three array
@@ -201,8 +204,6 @@ A lower number means the API didn't apply the newest files; check that it found 
   family's `min(coalesce(family_started_at, created_at))`, as `SessionService` reads it. A row's own `created_at` is
   wrong: an older release may have added that row to a family that signed in earlier, and its 90 days would start
   again. `SessionService` can then read the session's own row; today every refresh reads all rows of the family.
-- 0027 is on the ST-034 branch and may merge after 0028 and 0029. That is safe: the migrator runs every file a database
-  hasn't recorded, in name order, and they touch different tables. Delete this line once ST-034 has merged.
 
 **Migration 0029 checks the phone of a sign-in code** (BUG-015, 2026-12-10)
 - `ck_otp_phone_e164` is `NOT VALID`: it checks a row when it is written or changed, but not the rows already there. The
@@ -530,6 +531,8 @@ A lower number means the API didn't apply the newest files; check that it found 
   phone. End a pattern that checks input with `\z`.
 - JavaScript, Dart and Postgres don't do this: their `$` matches only at the very end unless multiline is on. So the
   web, the app or a CHECK can refuse a value that the API accepts.
+- `SearchPlanner.NumberWithUnit` still ends in `$`, which is harmless there: it reads one keyword of a query, and
+  `SearchRequestReader` has taken the control characters out (checked 2026-12-10).
 
 **Categories are reached through their cluster** (ST-022, DEC-011)
 - The All-categories screens (web `/{locale}/categories`, Android) start from the clusters. A root category with no
