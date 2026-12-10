@@ -5,7 +5,22 @@ import type { SearchState } from "@/lib/search-url";
 // What a result card says, as text (01 §3.3, 02 §1.1): each part once, for the card and for its
 // accessible name.
 
-const INTL_LOCALES: Record<Locale, string> = { en: "en-IN", kn: "kn-IN" };
+// Made once and shared: a list formats every card again each time it renders (CS-42).
+const perLocale = <T>(make: (tag: string) => T): Record<Locale, T> => ({
+  en: make("en-IN"),
+  kn: make("kn-IN"),
+});
+const RELATIVE_TIME = perLocale((tag) => new Intl.RelativeTimeFormat(tag, { numeric: "auto" }));
+const DATE_AND_TIME = perLocale(
+  (tag) =>
+    new Intl.DateTimeFormat(tag, {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: "Asia/Kolkata",
+    }),
+);
+/** "1,50,000" on both sites: the browsers' Kannada format groups digits the Western way. */
+const RUPEES = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
 const HOUR_MS = 60 * 60 * 1_000;
 const DAY_MS = 24 * HOUR_MS;
 
@@ -65,25 +80,20 @@ export function confirmedText(
 export function confirmedAtText(locale: Locale, confirmedAt: string | null): string | undefined {
   const at = confirmedAt === null ? Number.NaN : Date.parse(confirmedAt);
   if (Number.isNaN(at)) return undefined;
-  return new Intl.DateTimeFormat(INTL_LOCALES[locale], {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "Asia/Kolkata",
-  }).format(at);
+  return DATE_AND_TIME[locale].format(at);
 }
 
 /** "2 days ago", in whole days from one day on, else in whole hours; a future time is "now". */
 export function relativeTime(locale: Locale, at: number, now: number): string {
-  const formatter = new Intl.RelativeTimeFormat(INTL_LOCALES[locale], { numeric: "auto" });
+  const formatter = RELATIVE_TIME[locale];
   const age = Math.max(0, now - at);
   if (age >= DAY_MS) return formatter.format(-Math.floor(age / DAY_MS), "day");
   const hours = Math.floor(age / HOUR_MS);
   return hours === 0 ? formatter.format(0, "second") : formatter.format(-hours, "hour");
 }
 
-/** "1,50,000" on both sites: the browsers' Kannada format groups digits the Western way. */
 export function rupees(amountInr: number): string {
-  return new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(amountInr);
+  return RUPEES.format(amountInr);
 }
 
 /** The price filter in words; null when no price is set. */

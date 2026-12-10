@@ -36,6 +36,10 @@ Proposed, and built so until decided:
 8. No Result type filter for now: 01 §3.5's Products, Services and Businesses don't map to the API's result kinds, and
    the groups already show the kinds.
 9. The price range follows 01 §3.5 and the API (fixed and "starting from" prices), not 02 SRCH-08.1's "fixed only".
+10. The "Revisit when" below is met for a cold load on a slow phone: with the CPU slowed 4x the first card comes
+   after 4.0 s (2.1 s at 2x, 2.0 s for a search from the home page; design note, section 8). UX-WEB-10's own measure,
+   the largest contentful paint, is 1.1-1.2 s. Proposed: keep item 1 for now, measure on a real mid-range phone before
+   launch, and render a guest's first page on the server (option 1B) only if that also misses.
 Rationale / citations: architect's design review, 2026-12-10 (the note is Docs/design/ST-035-web-results.md).
 DEC-009, DEC-016, DEC-019, DEC-020, DEC-024 item 6, DEC-025 item 2, LOC-01.7, LOC-01.8, LOC-01.9, SRCH-03, SRCH-06,
 SRCH-X3, SRCH-X4, ENG-02, UX-WEB-10, the per-address limit of 03 §4.3.

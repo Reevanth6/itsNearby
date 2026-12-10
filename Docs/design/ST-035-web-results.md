@@ -188,6 +188,9 @@ Races, each with a test that fails without its guard:
 8. **Start-up:** the server and the first client render know neither storage nor the session, so they render the
    skeleton. The search starts when the origin is settled and the session is no longer "unknown" (a guest's is known
    without a request).
+9. **An effect that still sees the URL before a push:** Next.js hands a pushed URL to `useSearchParams` in a
+   transition, so a newly chosen area can be rendered beside the old URL. A URL correction names the query its effect
+   read and is dropped when the address bar has moved on (found in the review of dd63ce1).
 
 ## 6. Paging and the states
 
@@ -239,6 +242,23 @@ Races, each with a test that fails without its guard:
 - First results: a Playwright run with 4x CPU and "Fast 4G" throttling records the time from pressing Search to the
   first card, for a search started on the home page and for a cold load of the URL. Budget: UX-WEB-10's 2.5 s. The
   figures go into the PR. If the cold load misses it, section 2's choice is looked at again.
+
+**Measured, 2026-12-10** (production build, Pixel 7 emulation, Fast 4G, a stub API that answers in 150 ms, 5 runs
+each, medians; on the development laptop while its antivirus took about 80 % of the CPU):
+
+| CPU slowed | Search from the home page | Cold load of the URL |
+|---|---|---|
+| 4x | 2.0 s | 4.0 s |
+| 2x | 1.2 s | 2.1 s |
+| not slowed (3 runs) | 0.8 s | 1.3 s |
+
+- UX-WEB-10 as written is met: the largest contentful paint is the heading, at 1.1-1.2 s with the CPU slowed 4x.
+- This note's own target, the first card within 2.5 s, is met from the home page and missed on a cold load at 4x.
+- The time is the script's, not the network's. At 4x the scripts have arrived after 0.8 s, React has the page ready
+  after about 2.8 s, and only then can the search be sent. The request itself takes 0.3 s.
+- So starting the request earlier saves at most those 0.3 s. Cards within 2.5 s on such a phone need the first page
+  in the server's HTML (DEC-026 option 1B, for guests), or much less script. DEC-026 item 10 puts this to the owner.
+- Still to do: the same on a quiet machine, and on a real mid-range phone before launch.
 
 ## 9. Decisions
 

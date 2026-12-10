@@ -290,6 +290,15 @@ test("a busy search says so, and never 'no matches' (DEC-025)", async ({ page })
   await expect(page.getByText("No matches")).toHaveCount(0);
 });
 
+test("a results URL never leaves in a Referer (security review ST-035, S-3)", async ({ page }) => {
+  await scriptApi(page);
+  await chooseKoramangala(page);
+
+  const response = await page.goto(FANS_URL);
+
+  expect(response!.headers()["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+});
+
 test("what a URL can't mean is taken out of it, and the search still runs", async ({ page }) => {
   const asked = await scriptApi(page);
   await chooseKoramangala(page);
