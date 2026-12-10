@@ -27,6 +27,11 @@ public sealed class JobRunner(string queue, NpgsqlDataSource dataSource, IEnumer
     internal const int MaxJitterSeconds = 5;
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(1);
 
+    private readonly PollPacer _pacer = new(logger, $"Job run on queue '{queue}'", PollInterval);
+
+    /// <summary>The clock of the waits between polls; tests replace it.</summary>
+    internal TimeProvider WaitTimeProvider { get; init; } = TimeProvider.System;
+
     internal string WorkerId { get; } = $"{Environment.MachineName}:{Environment.ProcessId}:{Guid.NewGuid():N}";
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -34,21 +39,24 @@ public sealed class JobRunner(string queue, NpgsqlDataSource dataSource, IEnumer
         var handlersByType = handlers.ToDictionary(handler => handler.JobType);
         while (!stoppingToken.IsCancellationRequested)
         {
-            // Drain while jobs are due; sleep only when the queue is empty.
-            if (!await RunSafelyAsync(handlersByType, stoppingToken)) await WaitForNextPollAsync(stoppingToken);
+            // Drain while jobs are due; sleep only when the queue is empty or the run failed.
+            if (!await RunSafelyAsync(handlersByType, stoppingToken))
+                await _pacer.WaitForNextPollAsync(WaitTimeProvider, stoppingToken);
         }
     }
 
     /// <summary>
     /// Runs one job and never throws: a database outage or a shutdown must not crash the worker. False when no
-    /// job ran.
+    /// job ran. After a failure the next run waits longer (<see cref="PollPacer"/>).
     /// </summary>
     internal async Task<bool> RunSafelyAsync(IReadOnlyDictionary<string, IJobHandler> handlersByType,
         CancellationToken stoppingToken)
     {
         try
         {
-            return await RunNextAsync(handlersByType, stoppingToken);
+            var hasRun = await RunNextAsync(handlersByType, stoppingToken);
+            _pacer.RecordSuccess();
+            return hasRun;
         }
         catch (OperationCanceledException)
         {
@@ -58,7 +66,7 @@ public sealed class JobRunner(string queue, NpgsqlDataSource dataSource, IEnumer
         }
         catch (Exception exception)
         {
-            logger.LogError(exception, "Job run failed");
+            _pacer.RecordFailure(exception);
             return false;
         }
     }
@@ -176,18 +184,6 @@ public sealed class JobRunner(string queue, NpgsqlDataSource dataSource, IEnumer
             id = ids.NewId(), jobId = job.Id, attempt = (short)job.Attempts, startedAt, finishedAt = clock.UtcNow,
             outcome, error
         }, transaction));
-
-    private static async Task WaitForNextPollAsync(CancellationToken stoppingToken)
-    {
-        try
-        {
-            await Task.Delay(PollInterval, stoppingToken);
-        }
-        catch (OperationCanceledException)
-        {
-            // Stopping: the loop condition ends the service.
-        }
-    }
 
     private sealed record LeasedJob(Guid Id, string Type, string Payload, int Attempts, int MaxAttempts,
         Guid? CorrelationId);
