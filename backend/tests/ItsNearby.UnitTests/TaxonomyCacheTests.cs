@@ -126,6 +126,37 @@ public sealed class TaxonomyCacheTests
     }
 
     [Fact]
+    public async Task A_reload_that_takes_too_long_is_stopped_and_the_last_good_snapshot_is_served()
+    {
+        // DEC-025 item 2: the request that reloads, such as a search, doesn't wait for a busy database to recover.
+        var cache = CacheWith(new TaxonomyOptions { CacheSeconds = 300, ReloadTimeoutMs = 50 });
+        var good = await cache.GetAsync(CancellationToken.None);
+        clock.Advance(TimeSpan.FromSeconds(300));
+        source.Gate = new TaskCompletionSource(); // never opened
+
+        var served = await cache.GetAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(20));
+
+        Assert.Same(good, served);
+        Assert.Equal(2, source.Loads);
+    }
+
+    [Fact]
+    public async Task The_first_load_may_take_longer_than_a_reload()
+    {
+        // There is no snapshot to serve in its place.
+        var cache = CacheWith(new TaxonomyOptions { ReloadTimeoutMs = 1 });
+        source.Gate = new TaskCompletionSource();
+
+        var loading = cache.GetAsync(CancellationToken.None);
+        await Task.Delay(TimeSpan.FromMilliseconds(100));
+        source.Gate.SetResult();
+        var loaded = await loading;
+
+        Assert.Same(loaded, await cache.GetAsync(CancellationToken.None));
+        Assert.Equal(1, source.Loads);
+    }
+
+    [Fact]
     public async Task Search_gets_the_cached_snapshots_vocabulary() // ST-031, ARC-01.4
     {
         var cache = CacheWith(new TaxonomyOptions());
@@ -138,16 +169,19 @@ public sealed class TaxonomyCacheTests
     }
 
     [Theory]
-    [InlineData(0, 30, 0.3)]
-    [InlineData(300, 0, 0.3)]
-    [InlineData(300, 30, 0)]
-    [InlineData(300, 30, 1.5)]
-    public void Unusable_settings_stop_startup(int cacheSeconds, int reloadRetrySeconds, double misspellingThreshold)
+    [InlineData(0, 30, 2000, 0.3)]
+    [InlineData(300, 0, 2000, 0.3)]
+    [InlineData(300, 30, 0, 0.3)]
+    [InlineData(300, 30, 2000, 0)]
+    [InlineData(300, 30, 2000, 1.5)]
+    public void Unusable_settings_stop_startup(int cacheSeconds, int reloadRetrySeconds, int reloadTimeoutMs,
+        double misspellingThreshold)
     {
         var options = new TaxonomyOptions
         {
             CacheSeconds = cacheSeconds,
             ReloadRetrySeconds = reloadRetrySeconds,
+            ReloadTimeoutMs = reloadTimeoutMs,
             MisspellingThreshold = misspellingThreshold
         };
 

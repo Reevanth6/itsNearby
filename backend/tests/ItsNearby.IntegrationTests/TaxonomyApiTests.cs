@@ -256,9 +256,12 @@ public sealed class TaxonomyApiTests(PostgresFixture database)
     [Fact]
     public async Task The_taxonomy_is_served_from_memory_until_the_cache_expires()
     {
-        // ARC-01.4: no query per request; a change shows up once the snapshot is older than CacheSeconds.
+        // ARC-01.4: no query per request; a change shows up once the snapshot is older than CacheSeconds. A slow CI
+        // machine must not stop the reload.
         var clock = new TestClock();
-        await using var factory = CreateFactory(new TestHostOverrides(Clock: clock));
+        await using var factory = new DatabaseApiFactory(database.ConnectionString,
+            new Dictionary<string, string?> { ["Taxonomy:ReloadTimeoutMs"] = "30000" },
+            new TestHostOverrides(Clock: clock));
         var client = factory.CreateClient();
         await using var connection = await database.DataSource.OpenConnectionAsync();
         var detailPath = $"/v1/categories/{PlumbingId}";

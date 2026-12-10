@@ -434,9 +434,11 @@ A lower number means the API didn't apply the newest files; check that it found 
   (300 s). Responses also carry `Cache-Control: public, max-age=300`, so the browser keeps them too.
 - A category edited straight in the database (seed, psql) can take the TTL plus the max-age to appear. To see it
   at once, restart the API and hard-refresh the browser.
-- A failed reload keeps serving the last good snapshot and retries every `Taxonomy:ReloadRetrySeconds` (30 s); the
-  only sign is the warning log "Taxonomy reload failed". A fresh API with a broken taxonomy answers 500.
-- Localities are queried on every request, but their responses carry the same cache header.
+- A reload that fails, or takes longer than `Taxonomy:ReloadTimeoutMs` (2 s; ST-034), keeps serving the last good
+  snapshot and retries every `Taxonomy:ReloadRetrySeconds` (30 s); the only sign is the warning log "Taxonomy reload
+  failed". A fresh API with a broken taxonomy answers 500.
+- Locality search answers from the same snapshot (ST-024); reverse geocoding and the approximate area query the
+  database.
 
 **Location answers are never cached, and the approximate area depends on who asks** (ST-021, DEC-014)
 - `/v1/geocode/*` sends `Cache-Control: no-store`: the answer depends on the caller's point or IP address. Don't
@@ -701,9 +703,29 @@ Remove a story's section once its items are done.
   The baseline's relative change (DEC-022: reported, not gated) isn't computed on runners: their records aren't
   committed, so no run has a baseline; it needs history kept between runs on a stable environment.
 - **The run lock covers one shell environment** (its temp folder): Git Bash and WSL on one Docker engine don't see
-  each other's lock, for relevance runs as for perf runs (the ST-034 harness review follow-up in the backlog). The
-  scripts refuse rather than delete each other's documents, so a run from the other shell can't empty the read model
-  under a measured run; it can still restart the stack under it.
+  each other's lock, for relevance runs as for perf runs. The scripts refuse rather than delete each other's documents,
+  so a run from the other shell can't empty the read model under a measured run; it can still restart the stack under
+  it. A lock on the engine itself, such as a named container, would cover both.
+- **Still open from ST-034's reviews** (2026-12-10; they were in its backlog row):
+  - **Plan gate (07 SR-3):** nothing fails when a search statement stops using the combined index. Since DEC-024 that
+    is one GIN scan of the text and the location cells, not SR-3's BitmapAnd. A failed plan pass only warns, and
+    TRENDS.md doesn't show that a record has no plans. Give the statements stable names first (an SQL comment such as
+    `/* search.probe */`): a statement's id changes with every edit of its text.
+  - **No signed-in scenario in the PR's `perf` job** (devops): a broken k6 `setup()` shows only when someone runs one
+    by hand or in the weekly run. One more smoke scenario costs about 2 runner minutes a push.
+  - **`--control` with a signed-in scenario** needs a control from 62d4963 or later: the `compose.perf.yml` of an older
+    one stops the sign-ins.
+  - **The 5 % interpretation sample** is written before the answer goes out, and before the history and the count: one
+    first page in 20 waits for it, up to 200 ms on a slow database. Write it after the response.
+  - **The document id prefixes** (`...-9000`, `...-9100`) are spelled out in `perf/lib/stack.sh`, both load files and
+    `perf/lib/relevance.mjs`: pass them with `psql -v`.
+  - **The worker during runs:** once ST-051 and ST-060 make it write `search_documents`, look again at how perf and
+    relevance runs are kept apart from it.
+  - **For search-relevance, on the corpus:** units as admin-managed UNIT synonyms (now `QueryText.Units`); the intent
+    confidences (`QueryInterpreter`), `PlaceFinder.MinNameLength` and `QueryScan.MinSimilarKeyLength` in config once
+    tuned; places or categories tie only on exactly equal scores, so a longer name doesn't win over one scored a
+    thousandth higher; a HYBRID shop that declares city-wide coverage (geo 0.8 wherever it serves) must not push nearby
+    storefronts down; and the candidate cut (under ST-032 below).
 - **The judgments are drafts** (`status: DRAFT`), made by the build with the distance rules in the README; launch item
   A6 needs 500 judged by a person. Edit `corpus.jsonl` by hand from now on; every edit is a new corpus version, so
   record a run on the new version before comparing.
@@ -750,10 +772,10 @@ Remove a story's section once its items are done.
   without the exception (expected when the database is slow, so no stack trace), any other failure at Warning with
   it. **Devops:** a slow database therefore logs a Warning on every signed-in keystroke; an alert on the Warning rate
   should expect it. The architect asked for a metric counting these timeouts (ARC-06): the backend has no metrics
-  yet, so it comes with ST-082's OTel wiring (a `search.best_effort_skipped{work}` counter for recents, history and
-  zero-result counts); until then the perf gate counts the log lines (below). Known quirk: the search depth cap
-  (`SearchQuery.IsSignedIn`, SRCH-X4) counts any authenticated caller, so a signed-in user without consents still
-  pages to 1,000 results.
+  yet, so it comes with ST-082's OTel wiring (a `search.best_effort_skipped{work}` counter for recents, history,
+  zero-result counts and interpretation samples); until then the perf gate counts the log lines (below; not those of the
+  samples). Known quirk: the search depth cap (`SearchQuery.IsSignedIn`, SRCH-X4) counts any authenticated caller, so a
+  signed-in user without consents still pages to 1,000 results.
 - Recording a search (`SearchHistoryStore.RememberAsync`) takes the user's advisory lock for its transaction, so
   two replicas recording for one user take turns (the trim never deletes an entry just searched again, and two
   trims can't deadlock). Clearing the history and the account-deletion purge take the same lock. The hourly purge
@@ -762,11 +784,11 @@ Remove a story's section once its items are done.
 - **What an answered search writes is best effort** (`BestEffortWriter`, DEC-025 item 2): the history, the zero-result
   count and the 5 % interpretation sample. Each waits at most `Search:RecordTimeoutMs` (100 ms) for a connection and may
   then take as long again, for the history with its session and consent checks. One that fails or takes longer is logged
-  and the search answers. The history and the count run together, so a search waits for the slower one. A write uses
-  only the connection it is given: if it held one and waited for a second, enough such searches would hold the whole
-  pool while they all wait (CS-45). So the two checks and the history's insert share one
-  (`CancellableAuthorization.Connection`, `ISearchHistory.RememberAsync`), and the count reads
-  `QueryVocabularyCache.Latest`, which never loads the taxonomy.
+  and the search answers. The history and the count run together, so a search waits for the slower one; a sample (5 % of
+  first pages) is written before them, so such a page can wait for both. A write uses only the connection it is given:
+  if it held one and waited for a second, enough such searches would hold the whole pool while they all wait (CS-45). So
+  the two checks and the history's insert share one (`CancellableAuthorization.Connection`,
+  `ISearchHistory.RememberAsync`), and the count reads `QueryVocabularyCache.Latest`, which never loads the taxonomy.
 - EVT-04 (`SearchHistoryPurge`) deletes the user's history and sets `is_recording_enabled = false` for good, so a
   search still recording under a token that outlives the request isn't kept. If an account deletion can ever be
   withdrawn, the user must turn recording back on (or the withdrawal must). Known gaps for the security-privacy
@@ -992,11 +1014,14 @@ Remove a story's section once its items are done.
 - **A search the database can't answer in time is refused** (DEC-025 item 2): 503 `dependency_unavailable` with
   `Retry-After` (`Search:BusyRetryAfterSeconds`, 5). It waits at most `ConnectionWaitMs` (1 s) for a connection. All its
   reads and counts together may then take `ReadTimeoutMs` (2 s), which must be more than `ProbeTimeoutMs`, or the API
-  doesn't start. A narrower ring it has already read is no answer then: that ring wasn't enough, and a page with little
-  on it would say that little is near. The limits are there for an overloaded database: without them searches queued
-  until Npgsql's own (15 s for a connection, 30 s for a statement), long after their users had gone. k6 counts a refused
-  search as an error, so an overloaded run fails on errors and p95, and can have few fallbacks. ST-035 and ST-036 show
-  it as "busy, try again", never as "no results".
+  doesn't start. One request in every `Taxonomy:CacheSeconds` also reloads the taxonomy first, for at most 2 s (section
+  4). A narrower ring it has already read is no answer: that ring wasn't enough, and a page with little on it would say
+  that little is near. The limits are there for an overloaded database: without them searches queued until Npgsql's own
+  (15 s for a connection, 30 s for a statement), long after their users had gone. A database that refuses the connection
+  (down, or 53300) still answers 500. k6 counts a refused search as an error, so an overloaded run fails on errors and
+  p95, and can have few fallbacks. ST-035 and ST-036 show it as "busy, try again", never as "no results". **Not measured
+  yet (2026-12-10):** these limits, the writes' 100 ms and the pool's 20 below. ST-034's fourth PR measures them before
+  it merges.
 - **The API's connection pool** holds at most `Database:MaxPoolSize` connections (20) for each API process
   (`ApiDatabasePool`, DEC-025 item 2), whatever the connection string says; everything the process does shares them, the
   readiness check too. Postgres refuses connections past `max_connections` (100 locally), which all API servers and the
@@ -1005,14 +1030,16 @@ Remove a story's section once its items are done.
   requests queue behind waiting searches for at most that long, then get the next free connection. A request must never
   hold one connection while it waits for another (CS-45): a pool full of such requests waits until they time out. A
   signed-in first page that finds nothing holds two at once, for two writes that don't wait for each other. Nor may it
-  hold one during an external call (`OtpDispatch` sends the SMS after its transaction). Only search limits its own time:
-  any other statement may run for Npgsql's 30 s, and as many slow ones as the pool has connections stop the process for
-  that long, so a query that can get heavy needs a `TimeLimit` too (security review ST-034, S-3). The worker keeps
-  Npgsql's default (100): `JobRunner` holds a connection for as long as a handler runs, and the handler opens others, so
-  a limit could leave every job waiting for one. With today's queues it uses at most 12 (5 job slots with two each, the
-  dispatcher and the scheduler). **Devops (ST-084):** the managed plan's connections must be at least API servers ×
-  `MaxPoolSize` (with one server more during a rolling deploy) + 12 for each worker + some for cancel requests and
-  people's own sessions.
+  hold one during an external call (`OtpDispatch` sends the SMS after its transaction). Only search, suggestions'
+  recents and the taxonomy reload limit their own time: any other statement may run for Npgsql's 30 s, and as many slow
+  ones as the pool has connections stop the process for that long, so a query that can get heavy needs a `TimeLimit` too
+  (security review ST-034, S-3). The worker keeps Npgsql's default (100): `JobRunner` holds a connection for as long as
+  a handler runs, and the handler opens others, so a limit could leave every job waiting for one. With today's queues it
+  uses at most 12 (5 job slots with two each, the dispatcher and the scheduler). **Devops (ST-084):** the managed plan's
+  connections must be at least API servers × `MaxPoolSize` (with one server more during a rolling deploy) + 12 for each
+  worker + some for cancel requests and people's own sessions. The readiness check waits in the same queue, up to about
+  5 s at worst, so the load balancer's probe must allow more than that: a busy server that leaves the rotation overloads
+  the others.
 - **Location cells (migration 0025, DEC-024).** `search_documents.location_cells` is a generated column: writers never
   set it, and an update that moves a point or coverage regenerates it. Cells are geohash5 (about 4.8 km square): 'p' +
   the storefront's cell, 'co' or 'cb' (offer or branch) + each cell the service area touches. Migration 0025's functions

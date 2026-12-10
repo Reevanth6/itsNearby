@@ -18,7 +18,8 @@ public sealed class SearchOptions
     /// <summary>
     /// DEC-025 item 2: how long a search waits for a database connection before it is refused (503). The API's
     /// connections are limited (<c>Database:MaxPoolSize</c>) and given out in the order they were asked for, so this
-    /// also bounds how long other requests queue behind waiting searches.
+    /// also bounds how long other requests queue behind waiting searches. Keep it under the connection string's
+    /// <c>Timeout</c> (15 s by default), which would end the wait first, and then as an error (500).
     /// </summary>
     public int ConnectionWaitMs { get; set; } = 1000;
 
@@ -49,7 +50,8 @@ public sealed class SearchOptions
     /// <summary>
     /// ST-033, DEC-025 item 2: how long an answered search waits for a connection to record what it leaves behind
     /// (<see cref="BestEffortWriter"/>), and then for the write, before it answers without it. Best effort, never
-    /// slowing the search much (NFR-01).
+    /// slowing the search much (NFR-01): at most twice this, or four times for a first page whose interpretation is
+    /// sampled (<see cref="InterpretationSampleRate"/>), as the sample is written before the rest.
     /// </summary>
     public int RecordTimeoutMs { get; set; } = 100;
 
