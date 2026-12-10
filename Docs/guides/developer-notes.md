@@ -54,6 +54,21 @@ start a task, read the entries for the areas and the story you touch (`Skill/dev
   (`dotnet format backend/ItsNearby.slnx` on LF files, then review the diff) before CI gains the check; until
   then, `--include` your own files as above.
 
+**A new security advisory stops every fresh restore** (2026-12-10, ST-034)
+- NuGet checks each package against the published advisories while it restores, and our warnings are errors. So when
+  an advisory comes out, unchanged code stops building with `NU1903` wherever packages are restored afresh: Docker
+  images, `dotnet restore --force` and CI. A laptop whose restore is up to date still builds, and CI may notice later
+  (on 2026-12-10 it still passed when a restore here failed).
+- Find the package: `dotnet list ItsNearby.slnx package --vulnerable --include-transitive`, in `backend/`.
+- Fix it, don't suppress the warning: raise the version in `Directory.Packages.props`. If only another package asks
+  for it, add a line there with the fixed version, the advisory and when the line can go. Versions in that file hold
+  for those packages too (`CentralPackageTransitivePinningEnabled`).
+- The first was `Microsoft.Bcl.Cryptography`, which comes with JwtBearer (GHSA-jhxf-6qff-p2jg). That advisory also
+  covers the .NET 10 runtime before 10.0.16. An image built on a base image you already have can keep the old
+  runtime: build with `docker build --pull` (ST-084: do so for every image that is deployed).
+- Follow-up for **devops**: Dependabot only watches the GitHub Actions. Let it watch our packages too, so that a fix
+  arrives as a PR.
+
 **Windows PowerShell 5.1 reads UTF-8 files as ANSI** (2026-12-04)
 - `Get-Content` and `Select-String` without `-Encoding UTF8` show `§` as `Â§` and garble Kannada. The file is fine;
   the display is wrong. Use `-Encoding UTF8` (and `-Encoding utf8` on `Set-Content`/`Out-File`), or Git Bash.
