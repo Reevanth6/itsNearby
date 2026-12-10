@@ -528,6 +528,13 @@ A lower number means the API didn't apply the newest files; check that it found 
   through `location.ts`. What both need goes in a module of its own, like `uuid.ts`.
 - `history.scrollRestoration` is handed on to the next history entry, so the page always leaves it as `auto`.
 
+**Stop `next start` before `next build`** (ST-035, 2026-12-10)
+- A server still running on the old build re-renders the home page (it is revalidated every 5 minutes) and writes it
+  into `.next`, also after a new build has replaced that folder. The new server then serves a home page that points at
+  scripts that no longer exist: nothing on it responds, and most browser tests fail on pages nobody changed.
+- Playwright reuses a server already on port 3100 when run locally, so check that none is left, delete `web/.next`
+  and build again.
+
 **The launch catalog's conventions** (ST-023, DEC-012)
 - Ids are `0193b000-0000-7000-8000-<number, 12 digits>`. A number is the 08 §3 section × 1000 + a running number
   (Bharatanatyam is 5002, so `…000000005002`); the five categories 0004 seeded keep 11, 12, 21, 31 and 41. Alias,
@@ -603,7 +610,7 @@ A lower number means the API didn't apply the newest files; check that it found 
 
 Remove a story's section once its items are done.
 
-### ST-035 web results page (in progress, 2026-12-10)
+### ST-035 web results page (PR #47, 2026-12-10)
 
 - Second slice, its own PR: `queryPlace` on `GET /v1/search` (DEC-026 item 4). Until then a place taken from the query
   can't be removed, and a place's "Did you mean" is text.
@@ -620,6 +627,8 @@ Remove a story's section once its items are done.
 - Cards aren't links and have no Call or Directions until the branch pages exist (ST-040, ST-051, DEC-019).
 - The API's 503 for a busy search is on ST-034's branch (PR #39): the page's handling is tested against a stub only.
 - The new Kannada texts are drafts (NFR-11, ST-106).
+- Review nit not taken (architect, 89a5cd4): `rupees()` in `result-text.ts` lost its comment on why Kannada pages
+  group digits with `en-IN`; the comment is on `RUPEES` above it. Move it back with the next change to that file.
 - Locally, `e2e/categories.spec.ts` "the home offers All categories last" fails while the compose API runs on port
   5080: the test expects no API there, as in CI.
 
