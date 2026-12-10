@@ -170,7 +170,7 @@ $StageSpecs = [ordered]@{
         Tools  = $ReadOnlyRepo + @('WebSearch', 'WebFetch', 'Edit(Docs/discovery/**)')
     }
     'product-owner'    = @{
-        Prompt = "$Preamble Act as the product owner: read Skill/product-owner/SKILL.md and follow its section Reviewing discovery proposals. Review every proposal in Docs/discovery/review-pack.md whose PO review line is still pending, and add ideas the owner has already APPROVED to Docs/delivery/future-backlog.md as that section describes. Never approve, defer or reject anything yourself: only the human owner decides. Only edit files under Docs/discovery/ and Docs/delivery/future-backlog.md. End with a block that starts with the line CYCLE SUMMARY (product-owner) and lists the proposals reviewed and the ideas backlogged."
+        Prompt = "$Preamble Act as the product owner: read Skill/product-owner/SKILL.md and follow its section Reviewing discovery proposals. Review every proposal in Docs/discovery/review-pack.md whose PO review line is still pending, and add ideas the owner has already APPROVED to Docs/delivery/future-backlog.md as that section describes. Never approve, defer or reject anything yourself: only the human owner decides. Only edit files under Docs/discovery/ and Docs/delivery/future-backlog.md. End with the CYCLE SUMMARY block that section defines."
         Tools  = $ReadOnlyRepo + @('Edit(Docs/discovery/**)', 'Edit(Docs/delivery/future-backlog.md)')
     }
 }
