@@ -14,6 +14,7 @@ Each folder is one role skill. It is a `SKILL.md` with frontmatter (`name`, `des
 | Search Relevance *(added)* | [search-relevance/](search-relevance/SKILL.md) | Bilingual relevance corpus, ranking weights, synonyms/transliteration, Postgres → OpenSearch readiness |
 | Researcher *(discovery)* | [researcher/](researcher/SKILL.md) | Scanning competitors, customer and provider pain points, Bengaluru context, regulation and technology; sourced findings and raw ideas |
 | Business Analyst *(discovery)* | [business-analyst/](business-analyst/SKILL.md) | Validating and scoring new ideas, the owner's review pack, recording approve/defer/reject decisions, the background discovery cycle |
+| Marketing *(go-to-market)* | [marketing/](marketing/SKILL.md) | Go-to-market strategy, offline and online campaigns, posters and copy in English and Kannada, a growth review of the product ("which features would attract users?") |
 
 ## Why the extra three
 
@@ -46,6 +47,16 @@ Researcher ──findings, ideas──► Business Analyst ──proposals──
 ```
 
 The **researcher** and the **business analyst** look for new features continuously. The business analyst validates each idea against the invariants, `ReqSec` and the backlog, scores it, drafts the first story, and puts the best ones in the owner's review pack. The **product owner** reviews them. Only the **owner** approves, and approved ideas go to `Docs/delivery/future-backlog.md`. A background runner (`business-analyst/scripts/discovery-cycle.ps1`) runs the whole cycle unattended in its own worktree. Details: [Docs/discovery/README.md](../Docs/discovery/README.md).
+
+### Reaching users (marketing)
+
+```
+Marketing ──strategy, campaigns, creative pieces──► Owner decides, spends and runs ──results──► Marketing
+    │
+    └──product changes that would help growth──► Business Analyst (the discovery loop above)
+```
+
+The **marketing** skill reads the product and its requirements, then plans how to reach customers and providers: which neighbourhood and category come first, which channels, what each costs and how it is measured. It writes to `Docs/marketing/`. Every claim it makes must be true of the released product, and it never contacts anyone or spends anything itself. Product changes it suggests become `NEW` ideas in the discovery register only when the owner says so. Details: [Docs/marketing/README.md](../Docs/marketing/README.md).
 
 ## Shared rules for every role
 
