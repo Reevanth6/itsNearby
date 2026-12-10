@@ -17,6 +17,8 @@ Requirements: 01 §3.3-3.7 (SRCH-01, -03, -05, -06, -08, SRCH-X3, -X4, LOC-01.7,
 - Notices: radius expanded, outside Bengaluru, a place taken from the query, "Did you mean".
 - States: loading, slow, empty, error, busy (503), too many requests (429), sign in for more (401 at 200 results).
 - Infinite scroll by cursor. English and Kannada.
+- Added on 2026-12-11 (DEC-027 step 1): with nothing typed, the page shows the home page's category shortcuts,
+  rendered by the server, and the visitor's recent searches.
 
 **Second slice, its own PR:** undoing a place taken from the query, and applying a place's "Did you mean" (section 4).
 

@@ -7,8 +7,9 @@ import { koramangala } from "@/test/location";
 import { answered, newHistoryEntry, pageOfFans, type AskedPage } from "@/test/search-results";
 import { SearchResults } from "./SearchResults";
 
-// ST-035 (SCR-WC-02, UX-ST-01, DEC-025 item 2): what the page shows for a search's answer, its
-// wait and its problems. What it asks is in SearchResults.test.tsx.
+// ST-035 (SCR-WC-02, UX-ST-01, DEC-025 item 2, DEC-027 step 1): what the page shows for a search's
+// answer, its wait and its problems, and while nothing is typed. What it asks is in
+// SearchResults.test.tsx.
 
 const api = vi.hoisted(() => ({ asked: [] as AskedPage[] }));
 vi.mock("@/lib/search-api", async (importOriginal) => {
@@ -72,8 +73,17 @@ const inKoramangala: Origin = {
 async function open(query: string) {
   newHistoryEntry(`/en/search?${query}`);
   await act(async () => {
-    render(<SearchResults locale="en" category={null} />);
+    // The server hands the page the home's shortcuts, with this heading.
+    render(<SearchResults locale="en" category={null} start={<h2>Browse categories</h2>} />);
   });
+}
+/** A guest's earlier searches, kept on this device (DEC-020). */
+function keepOnDevice(...texts: string[]): void {
+  const items = texts.map((text, index) => ({
+    text,
+    searchedAt: new Date(Date.UTC(2026, 11, 10, 12 - index)).toISOString(),
+  }));
+  localStorage.setItem("itsnearby.recentSearches", JSON.stringify({ version: 1, items }));
 }
 const click = (name: string) =>
   act(async () => void fireEvent.click(screen.getByRole("button", { name })));
@@ -91,6 +101,45 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+describe("where a search starts (DEC-027 step 1)", () => {
+  it("nothing typed: the hint, the recent searches, then the home's shortcuts", async () => {
+    keepOnDevice("plumber hsr");
+
+    await open("");
+
+    expect(screen.getByText("Type what you are looking for.")).toBeVisible();
+    // In this order, under the page's own heading.
+    expect(screen.getAllByRole("heading").map((heading) => heading.textContent)).toEqual([
+      "Search",
+      "Your recent searches",
+      "Browse categories",
+    ]);
+    expect(api.asked).toHaveLength(0);
+  });
+
+  it("a recent search runs from the visitor's area, and its results take the page", async () => {
+    keepOnDevice("plumber hsr");
+    await open("");
+
+    await click("plumber hsr");
+
+    expect(window.location.search).toBe("?q=plumber+hsr&lat=12.935&lon=77.624");
+    expect(api.asked).toHaveLength(1);
+    expect(screen.queryByRole("region", { name: "Your recent searches" })).toBeNull();
+    expect(screen.queryByText("Browse categories")).toBeNull();
+    expect(screen.queryByText("Type what you are looking for.")).toBeNull();
+  });
+
+  it("beside results, neither the recent searches nor the shortcuts show", async () => {
+    keepOnDevice("plumber hsr");
+
+    await open(FROM_KORAMANGALA);
+
+    expect(screen.queryByRole("region", { name: "Your recent searches" })).toBeNull();
+    expect(screen.queryByText("Browse categories")).toBeNull();
+  });
 });
 
 describe("what the visitor sees", () => {

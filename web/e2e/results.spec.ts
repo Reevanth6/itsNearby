@@ -279,6 +279,30 @@ test("an approximate area is searched from, and left nowhere (LOC-01.7)", async 
   expect(kept).not.toMatch(/12\.96|77\.60|Richmond|locality-1/);
 });
 
+test("with nothing typed, the page offers recent searches and the categories (DEC-027)", async ({
+  page,
+}) => {
+  await scriptApi(page);
+  await chooseKoramangala(page);
+  await page.addInitScript(() => {
+    const items = [{ text: "fan", searchedAt: "2026-12-10T10:00:00.000Z" }];
+    localStorage.setItem("itsnearby.recentSearches", JSON.stringify({ version: 1, items }));
+  });
+
+  await page.goto("/en/search");
+
+  await expect(page.getByText("Type what you are looking for.")).toBeVisible();
+  // The clusters come from the API, which the server asks: without one, only this link shows.
+  await expect(page.getByRole("heading", { name: "Browse categories" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "All categories" })).toBeVisible();
+  const recents = page.getByRole("region", { name: "Your recent searches" });
+  await recents.getByRole("button", { name: "fan", exact: true }).click();
+
+  await expect(card(page, "fan 1")).toBeVisible();
+  await expect(page).toHaveURL(FANS_URL);
+  await expect(page.getByRole("heading", { name: "Browse categories" })).toHaveCount(0);
+});
+
 test("a busy search says so, and never 'no matches' (DEC-025)", async ({ page }) => {
   await scriptApi(page, { refuse: () => 503 });
   await chooseKoramangala(page);

@@ -38,9 +38,15 @@ type SearchBoxProps = {
   defaultValue?: string;
   /** Searches on the page itself instead of going to `action` (the results page). */
   onSearch?: (text: string) => void;
-  /** The home's "Your recent searches" section, under the form (SCR-MC-03). */
+  /**
+   * "Your recent searches" as a section under the form: on the home page (SCR-MC-03), and on the
+   * results page while nothing is typed (DEC-027 step 1).
+   */
   showRecentSearches?: boolean;
-  /** Shown between the form and the recent searches: the location chip (SCR-MC-02). */
+  /**
+   * Shown between the form and the recent searches: the location chip (SCR-MC-02), and on the
+   * results page its heading.
+   */
   children?: ReactNode;
 };
 

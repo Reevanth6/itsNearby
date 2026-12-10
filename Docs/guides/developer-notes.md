@@ -626,9 +626,11 @@ Remove a story's section once its items are done.
 - The owner approved DEC-026 items 5-11 on 2026-12-11. Still to build from them: a saved place's or a fix's point
   kept out of the URL (item 7, before launch), and the minimum count in the zero-result report (item 11, with ST-037;
   how a row under it shows is still the owner's).
-- DEC-027 (owner, 2026-12-11): the search page with nothing typed is to show the home page's shortcuts and recent
-  searches (step 1, in this story's follow-up). ST-037 counts searches from launch day, for "Most searched near you"
-  after launch (future backlog).
+- DEC-027 (owner, 2026-12-11): the search page with nothing typed shows the home page's shortcuts and recent
+  searches (step 1, built). The server asks for the shortcuts on every render of the search page, as the client can
+  come to "nothing typed" without the server. Next.js keeps the answer for 5 minutes and renews it behind a request
+  (`api.ts`), so a search's page waits for the API only while none is kept. ST-037 counts searches from launch
+  day, for "Most searched near you" after launch (future backlog).
 - **First card on a cold load:** 4.0 s with the CPU slowed 4x on Fast 4G, against this story's own 2.5 s; 2.0 s for a
   search from the home page (design note, section 8; DEC-026 item 10). The time is script, not network, and a calmer
   laptop gave the same. Measure on a real mid-range phone before launch. The tool is a Playwright script kept
