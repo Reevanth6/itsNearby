@@ -145,8 +145,28 @@ jobs:
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: 17 }
       # Pinned so a new stable release can't change analyzer or framework behaviour under us.
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+      - id: flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with: { flutter-version: 3.50.1, channel: stable, cache: true }
+      # Maven Central answers 429 to the runners' shared addresses, which failed this job on main.
+      # Only what Gradle downloads is kept, not build output. After a dependency change the newest
+      # cache of the same Flutter version is restored, so only what is new is downloaded; a Flutter
+      # upgrade starts empty, so old versions don't pile up. Saved only when the job passes.
+      # Gradle's docs: copy modules-2 without its lock files and gc.properties. The exclusions need
+      # the "/*": a directory named on its own is archived whole.
+      - name: Cache Gradle downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: &gradle-downloads
+          path: |
+            ~/.gradle/wrapper/dists
+            ~/.gradle/caches/modules-2/*
+            !~/.gradle/caches/modules-2/*.lock
+            !~/.gradle/caches/modules-2/gc.properties
+          key: >-
+            gradle-${{ runner.os }}-flutter-${{ steps.flutter.outputs.VERSION }}-${{ hashFiles(
+            'mobile/android/**/*.gradle.kts', 'mobile/android/gradle.properties',
+            'mobile/android/gradle/wrapper/gradle-wrapper.properties', 'mobile/pubspec.lock') }}
+          restore-keys: gradle-${{ runner.os }}-flutter-${{ steps.flutter.outputs.VERSION }}-
       - run: flutter pub get
       - run: dart format --set-exit-if-changed --output=none lib test tool integration_test
       - run: flutter analyze
@@ -196,7 +216,8 @@ jobs:
         with: { persist-credentials: false } # no job pushes; keep the token out of .git/config
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: 17 }
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+      - id: flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with: { flutter-version: 3.50.1, channel: stable, cache: true }
       - name: Enable KVM for the emulator
         run: |
@@ -213,6 +234,11 @@ jobs:
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift \
             /opt/hostedtoolcache/CodeQL /usr/local/share/boost
           df -h /
+      # Saved by the mobile job, which this one waits for and which builds the same debug app.
+      # After the clean-up above: the archive and its contents need the space for a moment.
+      - name: Restore Gradle downloads
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: *gradle-downloads
       - run: flutter pub get
       # Headless Automated Test Device image: lighter than google_apis on 2-vCPU runners.
       # API 30 (Android 11): a proven aosp_atd x86_64 image that matches the NFR-04.1 low-end device.

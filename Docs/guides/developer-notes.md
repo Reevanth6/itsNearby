@@ -208,6 +208,15 @@ A lower number means the API didn't apply the newest files; check that it found 
   attempt" branch was reached only by a race that `File.Move` loses on Windows but not on Linux (PR #25's first
   run, 2,525/2,529 lines). Give such a branch a test that reaches it on both systems, without relying on a race.
 
+**CI keeps Gradle's downloads between runs** (2026-12-10)
+- Maven Central answered 429 (too many requests) to `flutter build apk --debug` and failed the `mobile` job on
+  `main`. `ci.yml` now caches what Gradle downloads, per Flutter version. `mobile` saves it when it passes;
+  `mobile-device` only restores it.
+- A 429 can still happen for what isn't cached yet: the new files after a dependency change, or everything after a
+  Flutter upgrade or once GitHub has removed the cache (unused for 7 days, or over the repository's limit). Rerun
+  the failed jobs; nothing in the code is wrong.
+- To start again from an empty cache: `gh cache list --key gradle-`, then `gh cache delete <id>`.
+
 **Database constraint tests** (ST-020)
 - A test that tries a bad insert runs inside a transaction that is never committed, so a value the constraint
   wrongly lets in can't leak into later tests. It asserts `SqlState` (`PostgresErrorCodes.CheckViolation`) and the
