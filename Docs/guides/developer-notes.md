@@ -779,6 +779,20 @@ Remove a story's section once its items are done.
 
   Measure each with `--rates`, compare the ordered results of the whole mix before and after, and run the relevance
   corpus.
+
+  **Still not measured (2026-12-11).** The steps are compared by Postgres CPU a search, against a reference from a
+  quiet night (9e33eca: 79 ms at 10 req/s, 88 at 20). So a run counts only once the laptop has stayed under 12 % of
+  its CPU for five minutes, and on the night of 2026-12-10/11 it never did:
+  - From 02:00 to 03:15, with nobody at it, it stood at 20-21 %. The antivirus's engine (`rsEngineSvc`, Reason
+    Cybersecurity) held one logical core the whole time, which alone is 12.5 % of the 8, and Docker's virtual
+    machine held about half of another with the stack idle.
+  - A restart at 01:07 added an hour of installer and update work before that, and stopped every container. The
+    database came back as it was.
+  - By day the same engine has taken about 1.8 cores (seen on 2026-12-10 at 15:16). A base measured that day used
+    about 60 % more Postgres time a search than the reference, and was discarded.
+
+  Before the next try, look at what the antivirus is doing: only the owner changes its settings. A run on other
+  hardware comes with staging (ST-084).
 - **Finding which query is slow, and why (2026-12-10):** a kind's p95 can be one query of it. Load the documents as
   `run.sh` does (`perf/data/search-documents.sql` with `document_count`, then `VACUUM (ANALYZE)`) on the perf stack and
   time each query of the mix alone. For its plans, switch `auto_explain` on with `ALTER SYSTEM` as `run.sh`'s plan pass
