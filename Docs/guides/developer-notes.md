@@ -619,18 +619,24 @@ A lower number means the API didn't apply the newest files; check that it found 
 
 Remove a story's section once its items are done.
 
-### ST-035 web results page (PR #47, 2026-12-10)
+### ST-035 web results page (PR #47 merged 2026-12-11; follow-up open)
 
 - Second slice, its own PR: `queryPlace` on `GET /v1/search` (DEC-026 item 4). Until then a place taken from the query
   can't be removed, and a place's "Did you mean" is text.
-- For the owner: DEC-026 items 5-10. The page is built as they recommend.
+- The owner approved DEC-026 items 5-11 on 2026-12-11. Still to build from them: a saved place's or a fix's point
+  kept out of the URL (item 7, before launch), and the minimum count in the zero-result report (item 11, with ST-037;
+  how a row under it shows is still the owner's).
+- DEC-027 (owner, 2026-12-11): the search page with nothing typed is to show the home page's shortcuts and recent
+  searches (step 1, in this story's follow-up). ST-037 counts searches from launch day, for "Most searched near you"
+  after launch (future backlog).
 - **First card on a cold load:** 4.0 s with the CPU slowed 4x on Fast 4G, against this story's own 2.5 s; 2.0 s for a
   search from the home page (design note, section 8; DEC-026 item 10). The time is script, not network, and a calmer
   laptop gave the same. Measure on a real mid-range phone before launch. The tool is a Playwright script kept
   outside the repository; the design note says what it does.
-- Security review (`Docs/security/reviews/ST-035.md`): S-1, the point in a shared link, is the owner's before launch
-  (DEC-026 item 7); S-2, the zero-result count and an approximate area; S-5, `cross-spawn` and `minimatch` in the lint
-  tools, waits for the owner's go-ahead to install.
+- Security review (`Docs/security/reviews/ST-035.md`): S-1 is decided and still to be built (above); S-2 is
+  accepted; S-5 has the owner's go-ahead. Its raise (`cross-spawn` 7.1.1 and `minimatch` 11.0.10, in the lockfile
+  only) is a PR of its own, to merge from 2026-12-15: the repository adopts a release only once it is 14 days old
+  (`.github/dependabot.yml`; `pnpm view <package> time` shows when a version was published).
 - ux-localization: the page, its Kannada drafts, the card's accessible name, and with a screen reader that a refused
   search is announced at the start and the end of its wait only.
 - Cards aren't links and have no Call or Directions until the branch pages exist (ST-040, ST-051, DEC-019).

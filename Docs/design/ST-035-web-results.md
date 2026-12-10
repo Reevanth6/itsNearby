@@ -272,14 +272,15 @@ each, medians; on the development laptop while its antivirus took about 80 % of 
 4. The second slice with `queryPlace` is approved in principle and belongs in R0 (SRCH-03.1 requires a removable
    place).
 
-**For the product owner or the owner.** The build follows the recommendation until they say otherwise:
+**Approved by the owner on 2026-12-11** (DEC-026 items 5-11; they were built as recommended, except item 7):
 5. In stock only and Verified only stay off the page until they are measured under load (DEC-024 item 6).
    Recommended: yes.
 6. What crawlers see on `/search`: the frame only, `noindex,follow`, as 02 §4.2 says. Recommended: yes. Category
    landing pages are SCR-WC-03, another story.
 7. A link to results carries the searcher's point to 3 decimals (about 100 m), a saved Home included, as 02 §4.2's URL
    and ST-024's form already do. Sharing a link shares that. Security-privacy looks at it in the story's review, and
-   the owner accepts it or asks for a change.
+   the owner accepts it or asks for a change. **Decided: the point of a saved place or of a GPS fix is to stay out
+   of the URL and go with the history entry (DEC-026 item 7); sections 3 and 4 change when that is built.**
 8. The Result type filter: which labels, or none? Recommended: none for now; the groups show the kinds.
 9. The price range: 01 §3.5 and the API apply it to fixed and "starting from" prices; 02 SRCH-08.1 says fixed only,
    labelled "Fixed prices between…". Recommended: follow the API, with the label "Price between … and …, fixed or
