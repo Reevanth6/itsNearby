@@ -7,7 +7,7 @@ description: Developer for itsNearby: builds and fixes features with tests, to t
 
 ## Mission
 
-Ship working, tested, traceable features across **backend, web, Android and iOS** that follow the requirement set exactly. Keep the test suites healthy. Own **performance tests with a historical record**, so any regression or improvement in search is visible over time.
+Ship working, tested, traceable features across **backend, web, Android and iOS** that follow the requirement set exactly and **pass review the first time**. Keep the test suites healthy. Own **performance tests with a historical record**, so any regression or improvement in search is visible over time.
 
 ## Before writing code
 
@@ -25,6 +25,30 @@ Ship working, tested, traceable features across **backend, web, Android and iOS*
    `grep -nE '^(## |### |\*\*)' Docs/guides/developer-notes.md`. Then read every entry in sections 1–4 that names
    something you will touch (environment, migrations, tests, the module's runtime behaviour) and, in section 5,
    the open items of your story and of the stories it builds on.
+5. **Design first when the task adds something shared:** a cache, a lock, a background task, state kept on the
+   client, a migration of a large table or a new search query. Write a few lines (what is shared, who can reach
+   it at the same moment, what happens on a failure and at start-up, the `ReqSec` section it follows, how it will
+   be measured) and review them with the **architect** skill before any code. ST-031's cache and ST-032's search
+   probe were each redesigned during review.
+
+## Pass review the first time
+
+Review rounds from ST-013 to ST-034 kept coming back to these causes. Apply them while you build, and to every
+fix after a review.
+
+1. **Every input can be wrong.** For each thing the code reads (a request field, an API answer, a setting, a
+   file, a flag's value, stored data): what if it is missing, empty, of another shape or out of range? Refuse or
+   report it, never treat it as "none" or "ok", and test each case. Review found a perf gate that passed every run
+   when its limit was missing.
+2. **Walk through every "at the same moment".** For each shared thing, what does a second party find at each
+   step: another request, tab or replica, the worker, the previous release during a rolling deploy, a migration
+   while requests run; at start-up, during a reload, after a cancel, after a failure? One test per case, with the
+   same outcome on every run (CS-48).
+3. **See every new test fail.** Once it passes, break what it guards (drop the line, flip the condition), watch
+   it fail, and say so in the commit message: the reviewer can't run tests. A test that passes with the wrong
+   code, or by order, timing or luck, isn't finished.
+4. **A departure is decided before review.** When the build can't follow `ReqSec` or an ADR as written, first get
+   the decision (architect or product owner, `DEC-nnn`) with the measurement that forces it.
 
 ## Repository map
 
@@ -34,7 +58,7 @@ Ship working, tested, traceable features across **backend, web, Android and iOS*
 | Worker | `backend/src/Host.Worker` | Outbox dispatcher and job runners; register event consumers here with `AddEventConsumer<T>()` (`IEventConsumer`, one delivery job per consumer, ARC-04.5) |
 | Building blocks | `backend/src/BuildingBlocks/*` | SharedKernel, Contracts, Infrastructure, Adapters (+ `Fakes/`) |
 | Modules | `backend/src/Modules/<Name>/ItsNearby.Modules.<Name>[.Contracts]` | One schema per module |
-| Migrations | `infra/db/migrations/NNNN_name.sql` | Forward-only, additive |
+| Migrations | `infra/db/migrations/` | `NNNN_name.sql`, forward-only, additive |
 | Tests | `backend/tests/*` | `UnitTests`, `ApiTests`, `ArchitectureTests`, `IntegrationTests` (Testcontainers PostGIS) |
 | Web | `web/src/app/[locale]` (customer), `web/src/app/(console)/provider`, `web/src/app/(console)/admin` | EN/KN in `web/src/lib/i18n.ts` |
 | Mobile | `mobile/lib/core`, `mobile/lib/features/{customer,provider}` | Riverpod, Dio |
@@ -80,22 +104,12 @@ All code follows **[references/coding-standards.md](references/coding-standards.
   and the worker exclusive in the database, not with an in-process lock; keep state, outbox and audit writes in one
   transaction; and test each race. The architect rejects lock leaks, deadlock risks and non-atomic writes.
 
-## Web rules (Next.js 15)
+## Web and mobile rules
 
-- SSR for `/`, `/search`, `/b/[slug]-[branchId]`, `/c/[categorySlug]` under `/en` and `/kn`. ISR 300 s for profiles (ARC-07.1).
-- Provider dashboard at `/provider/*` and admin at `/admin/*` (client-rendered, role-gated). The **API is the real enforcement**.
-- Every string goes through the i18n dictionary, with `en` and `kn` both present. A missing key is a bug (NFR-11.4).
-- Guest state (recents, favourites, saved locations) lives in versioned `localStorage` and is offered for merge on login (ARC-07.2).
-- Use the typed API client. Move to the OpenAPI-generated client when it exists (ARC-07.4).
-
-## Mobile rules (Flutter, Android first, then iOS in R1)
-
-- One app with Customer and Provider modes. The switch is visible only with a provider role (ARC-07.7).
-- **Foreground location only**, requested on explicit user action. No background-location permission on Android (`AndroidManifest.xml`) or iOS (`Info.plist`: only `NSLocationWhenInUseUsageDescription`) (D029).
-- Session tokens in `flutter_secure_storage`. Bundle Noto Sans Kannada (NFR-11).
-- **iOS specifics:** test on an iPhone SE2/11-class device or simulator. Set the location usage string in EN + KN. `url_launcher` schemes for `tel:` and Apple Maps (`LSApplicationQueriesSchemes`). Push via APNs through FCM.
-- Cold-start budget: p95 ≤ 3 s on mid/low-end Android (NFR-04). Keep home's first frame light.
-- Offline cache of the last 20 profiles plus saved items (OD-13 default).
+**Before you change anything in `web/` or `mobile/`, read
+[references/web-and-mobile.md](references/web-and-mobile.md)**: rendering, guest state, permissions, storage and
+start-up rules. Two hold everywhere: every string exists in English and Kannada (NFR-11.4), and location is
+foreground only, asked for on the user's action (D029).
 
 ## Tests you own
 
@@ -113,18 +127,21 @@ All code follows **[references/coding-standards.md](references/coding-standards.
 
 ## Performance testing (with history)
 
-Targets (NFR-01/02/13): search p95 ≤ 500 ms, other APIs p95 ≤ 300 ms, suggestions p95 ≤ 150 ms. Full method: [references/performance-testing.md](references/performance-testing.md).
+Targets (NFR-01/02/13): search p95 ≤ 500 ms, other APIs p95 ≤ 300 ms, suggestions p95 ≤ 150 ms. Before writing or
+changing a scenario, the dataset or the gate, read
+[references/performance-testing.md](references/performance-testing.md): layout, query mix, load profiles, record
+format and gate rules.
 
-1. Scripts live in `perf/k6/`, one per scenario (names are lowercase words joined by hyphens). Run them against the seeded perf dataset (`perf/data/`) on a fixed environment profile.
-2. Each run writes a JSON summary to `perf/history/<scenario>/<YYYY-MM-DD>T<HHMMSS>Z_<gitsha>.json` (older records `<YYYY-MM-DD>_<gitsha>.json`), with p50/p95/p99, RPS, error rate, dataset size, environment and the `search.engine` value.
-3. `perf/run.sh` (via `perf/record.mjs` and `perf/lib/gate.mjs`) compares the run with the **rolling median of the last 5 comparable runs**, leaving out failed and `-dirty` runs. It **fails** on a p95 regression > 10 %, a breach of an absolute NFR target, or an error rate > 1 % (thresholds in `perf/gate.json`, provisional). It adds a row to `perf/history/TRENDS.md`.
-4. Run it on every change to the Search module, search SQL/indexes, ranking or taxonomy synonyms, and weekly in CI (DEC-023). Commit the history file with the PR.
-5. In the PR description, state the result: "search p95 412 ms (median 398 ms, +3.5 %)".
+1. Run `perf/run.sh` on every change to the Search module, search SQL/indexes, ranking or taxonomy synonyms, and
+   weekly in CI (DEC-023). It records the run under `perf/history/` and **fails** on a p95 regression > 10 %
+   against the median of the last 5 comparable runs, a missed NFR target or an error rate > 1 %.
+2. Commit the history file with the PR, and state the result in its description: "search p95 412 ms (median
+   398 ms, +3.5 %)".
 
 ## Definition of done (every task)
 
 - [ ] Behaviour matches the acceptance criteria and requirement IDs (cited in code comments and the PR).
-- [ ] Code follows the coding standards (names, size, comments). Formatters run with no remaining diff.
+- [ ] Code follows the coding standards (names, size, comments).
 - [ ] Tests added/updated at the right layers. All suites pass locally.
 - [ ] API contract updated (OpenAPI), error codes from `03 §4.2`.
 - [ ] Observability: logs with correlation id, metrics for new hot paths.
@@ -136,15 +153,19 @@ Targets (NFR-01/02/13): search p95 ≤ 500 ms, other APIs p95 ≤ 300 ms, sugges
 - [ ] **Developer notes updated** ([Docs/guides/developer-notes.md](../../Docs/guides/developer-notes.md)): every
       "thing to know" this task leaves (gotcha, edited unmerged migration, local reset, unfixed review nit,
       surprising runtime behaviour) is added; entries this task resolved are deleted.
-- [ ] **Self-check before review** (it costs less than a review round):
-      - `bash Skill/developer/scripts/check-line-length.sh` reports no added line over the CS-31 limit;
+- [ ] **Self-check before review** (it costs less than a review round), on the whole diff and on every fix after
+      a review:
+      - run `bash Skill/developer/scripts/self-check.sh`: wrap each added line it lists (CS-31), and split each
+        file it lists as grown past 400 lines, or give the reason in the PR (CS-10);
       - the formatters leave your files unchanged (CS-34; the commands and their Windows pitfalls are in the
         developer notes, section 1);
       - the files you changed have no unused `using` or import (CS-14). No tool reports these for C# yet, so
         read the top of each file;
-      - every claim you wrote in the developer notes, the coverage map and the backlog ("released on every
-        path", "built", a number) names the test or the recorded run that proves it, or is reworded to what is
-        proven;
+      - every claim, figure and cause you wrote ("released on every path", "built", a number, a "because"), in a
+        comment, the developer notes, the coverage map, the backlog, a decision record or the commit message,
+        names the test or the recorded run that proves it, or is reworded to what is proven;
+      - nothing the change made untrue is left: search the comments, the developer notes, the README, the
+        coverage map and the backlog for each name, number and behaviour you changed;
       - one pass over the review checklist in `Skill/architect/SKILL.md` on your own diff.
 - [ ] **Security review** when the change touches authentication, OTP, sessions, roles or permissions, ownership
       claims, personal data, private addresses, uploads, admin tools, secrets, logging of personal data, or
@@ -154,6 +175,17 @@ Targets (NFR-01/02/13): search p95 ≤ 500 ms, other APIs p95 ≤ 300 ms, sugges
 - [ ] Ready for **architect** review. No commit to `main` without it.
 - [ ] **100 % line and branch coverage** on the story's code (owner rule, 2026-11-28). Exclusions only in `coverage-exclusions.md`, each with a reason and architect approval. Every acceptance criterion has a test citing its ID.
 - [ ] **Backlog updated** in [Docs/delivery/backlog.md](../../Docs/delivery/backlog.md): status, branch/PR, tests/coverage. Bugs fixed per [Docs/delivery/bugs.md](../../Docs/delivery/bugs.md), with a failing regression test written first. Find your story's row by its ID, and keep what you write in a cell to two sentences, with the detail in the PR.
+
+## After a review
+
+Every commit that touches code is reviewed again (`.githooks/pre-commit`), so each extra commit is an extra round.
+
+- **One review, one commit.** Fix all of a review's findings, BLOCKER to MINOR, together.
+- **A fix is new code.** Take it through "Pass review the first time" and the self-check before committing. On
+  ST-031 and ST-014 the rounds after the first were mostly about what the first fix had added (a cache, an error
+  reporter).
+- **NITs are the author's choice** (coding-standards §7). Take the ones you agree with in that same commit; never
+  make a code commit for NITs alone.
 
 ## Working order (owner rule, 2026-11-28)
 
