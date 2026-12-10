@@ -286,13 +286,11 @@ public sealed class SearchLocationCellTests(PostgresFixture database) : SearchAp
         var misspelt = OfferAt(3, "Havells ceiling fann", Plumbing);
         var categoryOnly = OfferAt(4, "Orient blower", Kirana);
         await SeedAsync([inTitle, inDescription, misspelt, categoryOnly]);
-        var similarity = (await QueryAsync<double>("""
-            SELECT least(word_similarity('ceiling', trigram_text), word_similarity('fan', trigram_text))::float8
-            FROM search.search_documents WHERE id = @id
-            """, new { id = misspelt.Id })).Single();
+        var similarity = await TitleSimilarityAsync(misspelt);
+        var kirana = new PlannedCategory(Guid.Parse(Kirana), 0.9);
 
-        var defaults = await MatchScoresAsync(new SearchMatchScores());
-        var lowText = await MatchScoresAsync(new SearchMatchScores { Text = 0.5 });
+        var defaults = await MatchScoresAsync(new SearchMatchScores(), kirana);
+        var lowText = await MatchScoresAsync(new SearchMatchScores { Text = 0.5 }, kirana);
 
         Assert.Equal(1.0, defaults[inTitle.Id], 6);
         Assert.Equal(0.8, defaults[inDescription.Id], 6);
@@ -303,8 +301,39 @@ public sealed class SearchLocationCellTests(PostgresFixture database) : SearchAp
         Assert.Equal(similarity * 0.8, lowText[misspelt.Id], 6);
     }
 
-    /// <summary>The candidates' match scores at 5 km for "ceiling fan" with Kirana understood at 0.9.</summary>
-    private async Task<Dictionary<Guid, double>> MatchScoresAsync(SearchMatchScores match)
+    [Fact]
+    public async Task A_category_match_skips_the_similar_title_only_when_that_cannot_beat_it()
+    {
+        // 07 §4.5 f_match, DEC-025: a similar title scores at most 0.8 (SimilarScale), which a document in a category
+        // understood for sure already has. In a category understood at 0.5 (0.4) the similar title wins, also when
+        // the query names another category for sure.
+        var misspelt = OfferAt(1, "Havells ceiling fann", Kirana);
+        await SeedAsync([misspelt]);
+        var similarity = await TitleSimilarityAsync(misspelt);
+        var sureKirana = new PlannedCategory(Guid.Parse(Kirana), 1);
+        var unsureKirana = sureKirana with { Confidence = 0.5 };
+        var surePlumbing = new PlannedCategory(Guid.Parse(Plumbing), 1);
+
+        var sure = await MatchScoresAsync(new SearchMatchScores(), sureKirana);
+        var unsure = await MatchScoresAsync(new SearchMatchScores(), unsureKirana);
+        var unsureBesideSure = await MatchScoresAsync(new SearchMatchScores(), surePlumbing, unsureKirana);
+
+        Assert.InRange(similarity, 0.6, 0.99);
+        Assert.Equal(0.8, sure[misspelt.Id], 6);
+        Assert.Equal(similarity * 0.8, unsure[misspelt.Id], 6);
+        Assert.Equal(similarity * 0.8, unsureBesideSure[misspelt.Id], 6);
+    }
+
+    /// <summary>How much the document's title resembles the word of "ceiling fan" it resembles least.</summary>
+    private async Task<double> TitleSimilarityAsync(SearchDocumentFacts document) =>
+        (await QueryAsync<double>("""
+            SELECT least(word_similarity('ceiling', trigram_text), word_similarity('fan', trigram_text))::float8
+            FROM search.search_documents WHERE id = @id
+            """, new { id = document.Id })).Single();
+
+    /// <summary>The candidates' match scores at 5 km for "ceiling fan" with these categories understood.</summary>
+    private async Task<Dictionary<Guid, double>> MatchScoresAsync(SearchMatchScores match,
+        params PlannedCategory[] categories)
     {
         var store = new PostgresSearchDocumentStore(new NpgsqlConnectionFactory(Database.DataSource),
             new SearchOptions { Match = match });
@@ -314,7 +343,7 @@ public sealed class SearchLocationCellTests(PostgresFixture database) : SearchAp
             OriginLon = Origin.Lon,
             Keywords = [["ceiling"], ["fan"]],
             TypedKeywords = ["ceiling", "fan"],
-            Categories = [new PlannedCategory(Guid.Parse(Kirana), 0.9)],
+            Categories = categories,
             FilterCategoryIds = [],
             Filters = new SearchFilters(),
             StockWindows = new Dictionary<Guid, TimeSpan>(),

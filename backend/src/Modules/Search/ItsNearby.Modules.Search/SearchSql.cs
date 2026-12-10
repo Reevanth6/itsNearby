@@ -59,12 +59,13 @@ internal static class SearchSql
         """;
 
     /// <summary>
-    /// 03 §3.13: searchable and matching the query, its similar titles or its categories, or anything for a browse;
-    /// then the category filter and the others (<see cref="PassesFilters"/>).
+    /// 03 §3.13: searchable and matching the query, its categories or its similar titles, or anything for a browse;
+    /// then the category filter and the others (<see cref="PassesFilters"/>). The similar title comes last: Postgres
+    /// checks a row's alternatives in this order, and a word similarity costs about 9 µs a row (DEC-025).
     /// </summary>
     internal const string Matches = $"""
         d.is_searchable
-        AND (@isBrowse OR d.tsv @@ {Keywords} OR {SimilarTitle} OR d.category_ids && @categoryIds::uuid[])
+        AND (@isBrowse OR d.tsv @@ {Keywords} OR d.category_ids && @categoryIds::uuid[] OR {SimilarTitle})
         AND (cardinality(@filterCategoryIds::uuid[]) = 0 OR d.category_ids && @filterCategoryIds::uuid[])
         AND {PassesFilters}
         """;
@@ -105,9 +106,10 @@ internal static class SearchSql
     /// <summary>
     /// The match feature (<see cref="SearchMatchScores"/>) and whether every keyword is in the title text. A similar
     /// title scores the word similarity of the keyword it resembles least, once each keyword (Postgres computes the
-    /// two equal <c>min</c>s as one aggregate; <c>&lt;%</c> is that similarity at the threshold). DEC-024: when any
-    /// text match scores at least what a similar title, a category or a browse can (each score is at most its scale
-    /// times 1), a text match skips them; on 5 lakh documents each similarity cost about 9 µs a row.
+    /// two equal <c>min</c>s as one aggregate; <c>&lt;%</c> is that similarity at the threshold). On 5 lakh documents
+    /// each similarity cost about 9 µs a row, so a row whose score it can't raise skips it (each score is at most its
+    /// scale times 1): a text match, when any scores at least what a similar title, a category or a browse can
+    /// (DEC-024), and a document in one of the query's categories, when the least sure of them does (DEC-025).
     /// </summary>
     private const string Relevance = $$"""
         CROSS JOIN LATERAL (SELECT {{Keywords}} AS keywords) AS query
@@ -117,7 +119,9 @@ internal static class SearchSql
                       AND d.tsv @@ query.keywords
                  THEN CASE WHEN ts_filter(d.tsv, '{a}') @@ query.keywords THEN @titleScore ELSE @textScore END
                  ELSE greatest({{TextScore}},
-                   CASE WHEN cardinality(@typedKeywords::text[]) = 0 THEN 0
+                   CASE WHEN cardinality(@typedKeywords::text[]) = 0
+                          OR (@categoryScale * @minCategoryConfidence >= @similarScale
+                              AND d.category_ids && @categoryIds::uuid[]) THEN 0
                         ELSE coalesce((SELECT CASE WHEN min(word_similarity(typed.keyword, d.trigram_text))
                                                          >= current_setting('pg_trgm.word_similarity_threshold')::float8
                                                    THEN min(word_similarity(typed.keyword, d.trigram_text)) END

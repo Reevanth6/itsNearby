@@ -212,6 +212,7 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
     {
         var match = options.Match;
         var filters = plan.Filters;
+        var categoryConfidences = plan.Categories.Select(category => category.Confidence).ToArray();
         var parameters = new DynamicParameters(new
         {
             originLat = plan.OriginLat,
@@ -220,8 +221,9 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
             keywords = JsonSerializer.Serialize(plan.Keywords, KeywordJson),
             typedKeywords = plan.TypedKeywords.ToArray(),
             categoryIds = plan.Categories.Select(category => category.Id).ToArray(),
-            categoryConfidences = plan.Categories.Select(category => category.Confidence).ToArray(),
-            maxCategoryConfidence = plan.Categories.Select(category => category.Confidence).DefaultIfEmpty(0).Max(),
+            categoryConfidences,
+            minCategoryConfidence = categoryConfidences.DefaultIfEmpty(0).Min(),
+            maxCategoryConfidence = categoryConfidences.DefaultIfEmpty(0).Max(),
             isBrowse = plan.IsBrowse,
             filterCategoryIds = plan.FilterCategoryIds.ToArray(),
             includesOffers = plan.IncludesOffers,

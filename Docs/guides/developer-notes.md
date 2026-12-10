@@ -632,17 +632,18 @@ Remove a story's section once its items are done.
   also the slowest at the other rates. **First run (9e33eca): guests and signed-in users hold 20 req/s and fail at 30.**
   Kannada queries fail first, and only because of one of the three, "ಸೀರೆ ಅಂಗಡಿ" (206 ms alone, the others about 40): it
   also causes the fallbacks at 30 req/s (DEC-024).
-- **Three cheaper steps for search, worked out but not built (2026-12-10; ST-034's fourth PR, DEC-025 item 1):**
-  estimated to take the mix's database time from 58 ms a search to 52, then 47, then 32 on 5 lakh documents.
-  1. In `SearchSql.Matches`, test `category_ids` before the similar title. In `SearchSql.Relevance`, skip the word
-     similarity of a document in one of the query's categories when no similarity can score more: `CategoryScale` times
-     the query's lowest category confidence is at least `SimilarScale`. All 90 searches of the mix returned the same
-     results.
-  2. A migration that sets the statistics target of `search_documents.trigram_text` to 10 (default 100) and analyses the
-     column: the planner works out a word similarity for every value it keeps. No plan changed.
-  3. For a ring read through its cells, read the candidates at once and count the relevant ones, without a probe first.
-     Count them before the `LIMIT` cuts any. The probe's 200 ms (07 SR-7) then no longer covers these searches: decide
-     what a slow read falls back to.
+- **ST-034's tuning round (DEC-025 item 1, 2026-12-10):** three steps, estimated to take the mix's database time from 58
+  ms a search to 52, then 47, then 32 on 5 lakh documents.
+  1. Built: `SearchSql.Matches` tests `category_ids` before the similar title, and `SearchSql.Relevance` skips the word
+     similarity (about 9 µs a row) of a document in one of the query's categories when no similarity can score more:
+     `CategoryScale` times the query's lowest category confidence is at least `SimilarScale`. With the defaults that
+     takes categories understood for sure (confidence 1): raise `SimilarScale` above `CategoryScale` and every
+     category match is compared with the words again.
+  2. Not built yet: a migration that sets the statistics target of `search_documents.trigram_text` to 10 (default 100)
+     and analyses the column: the planner works out a word similarity for every value it keeps. No plan changed.
+  3. Not built yet: for a ring read through its cells, read the candidates at once and count the relevant ones, without
+     a probe first. Count them before the `LIMIT` cuts any. The probe's 200 ms (07 SR-7) then no longer covers these
+     searches: decide what a slow read falls back to.
 
   Measure each with `--rates`, compare the ordered results of the whole mix before and after, and run the relevance
   corpus.
