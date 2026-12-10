@@ -228,6 +228,10 @@ A lower number means the API didn't apply the newest files; check that it found 
 - An `await using` followed by a `return`, both inside a `try` block, leaves the block's closing brace uncovered
   whatever the tests do: coverage expects a step there that only a path without a `return` would take. Move that part
   into its own method, as `CandidateFinder.FindWithinLimitsAsync` does (ST-034, 2026-12-10: 4,934 of 4,935 lines).
+- A pull request that conflicts with `main` gets no CI run at all: no check appears, and nothing says why. Its
+  `mergeable_state` is then `dirty` (`gh api repos/<owner>/<repo>/pulls/<number> --jq .mergeable_state`). Merge `main`
+  and push. Other sessions merge into `main` several times a day, so fetch it just before pushing (ST-034, 2026-12-10:
+  PR #39 had no checks until then).
 - Fast loop for one area: `dotnet test backend/tests/ItsNearby.UnitTests --filter "FullyQualifiedName~Taxonomy"`
   (the same filter works for `ItsNearby.IntegrationTests`).
 - Proving a test fails without a line? Toggle the line in place (an edit, or `sed -i`). MSBuild compares
