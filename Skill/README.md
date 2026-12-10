@@ -35,7 +35,7 @@ Product Owner ──requirements/answers──► Developer ──PR──► Ar
 
 1. **Product Owner** settles what to build and its acceptance criteria (Given/When/Then) with requirement IDs.
 2. **Developer** builds it with tests, adds the feature to the tester's coverage map, and runs performance tests when search or hot paths change.
-3. **Architect** reviews every change before commit/merge. Security, UX or Relevance review is added when the change touches their area.
+3. **Architect** reviews every change before commit/merge, and the design of anything shared (a cache, a lock, a background task, a migration of a large table) before the developer builds it. Security, UX or Relevance review is added when the change touches their area.
 4. **Tester** runs the end-to-end and regression suites from the coverage map and raises defects or questions.
 5. **DevOps** ships through CI/CD, watches health and cost, and decides on scaling.
 
