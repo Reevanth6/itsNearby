@@ -12,7 +12,7 @@ Last updated: 2026-12-10
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 0 |
 | S2 major | 0 | 0 | 1 |
-| S3 minor | 9 | 0 | 4 |
+| S3 minor | 8 | 1 | 4 |
 | S4 cosmetic | 1 | 0 | 0 |
 
 ## Lifecycle
@@ -37,7 +37,7 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-016 | During a database outage each worker logs about 6 errors a second, each with a stack trace | S3 | NEW | ST-015 | ARC-09, 05 §4 (log volume and cost) | 2026-12-10, worker main c0409fa (tester, ST-017 sign-off) | | | |
+| BUG-016 | During a database outage each worker logs about 6 errors a second, each with a stack trace | S3 | FIXED | ST-015 | ARC-09, 05 §4 (log volume and cost) | 2026-12-10, worker main c0409fa (tester, ST-017 sign-off) | branch fix/bug-016-outage-logging | `IntegrationTests/WorkerOutageTests`, `PollPacerTests` | |
 | BUG-012 | "electrical shop" misses shops named "… Electricals": a name's word form doesn't match, and "shop" is required | S3 | NEW | ST-032 | NFR-05, SRCH-01 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-011 | A category query from a sparse area ranks offers 20 km away above the store 0.4 km away | S3 | NEW | ST-032 | NFR-05, 01 §3.6 (tiers, then geo), D002 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-010 | Kannada word forms don't match: "ವೈರ್" misses "ವೈರ್‌ಗಳು", "ಹಣ್ಣಿನ" misses "ಹಣ್ಣು" | S3 | NEW | ST-031 | NFR-05, SRCH-02 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
@@ -80,7 +80,7 @@ Verification: <date, client, result>
 <!-- Add BUG-nnn sections here, newest first. -->
 
 ### BUG-016: During a database outage each worker logs about 6 errors a second, each with a stack trace
-Severity: S3        Status: NEW        Story: ST-015
+Severity: S3        Status: FIXED        Story: ST-015
 IDs violated: ARC-09 (logs), 05 §4 (application logs 30 d hot / 90 d archive: log volume and cost)
 Client / version: worker, main c0409fa (two replicas as host processes, a throwaway database)
 Role / language / location: n/a
@@ -96,7 +96,14 @@ Actual: in 55 seconds each worker wrote about 340 error entries (246 "Job run fa
 Why it matters: an outage of an hour would write about half a million lines per worker, at the moment the logs are
   needed, and logs cost by volume (see BUG-005).
 Evidence: tester session 2026-12-10 (ST-017 sign-off), counts from the workers' logs.
-Fix:           Regression test:
+Fix: branch fix/bug-016-outage-logging. The job runners and the outbox dispatcher double their wait after each failure in a
+  row, up to 30 seconds (`PollPacer`). Only a new error has a stack trace, the same error again is one line, and a line
+  says when the loop works again. The recurring-job scheduler is unchanged: one error with its stack trace every 30
+  seconds, which this report gives as the expected behaviour.
+  The steps above with the fix, one worker, 55 seconds (developer, 2026-12-10): 39 error entries and 257 lines. A job
+  queued when the database came back was done within 7 seconds.
+Regression test: `IntegrationTests/WorkerOutageTests` (the two `…_logs_one_stack_trace_for_the_whole_outage` tests logged 3
+  before the fix), `IntegrationTests/PollPacerTests`
 Verification:
 
 ### BUG-015: A phone number ending in a line break counts as a second phone

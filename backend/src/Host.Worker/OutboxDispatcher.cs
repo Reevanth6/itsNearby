@@ -22,6 +22,7 @@ public sealed class OutboxDispatcher : BackgroundService
     private readonly ILookup<string, IEventConsumer> _consumersByEventType;
     private readonly JobScheduler _jobScheduler;
     private readonly ILogger<OutboxDispatcher> _logger;
+    private readonly PollPacer _pacer;
 
     public OutboxDispatcher(NpgsqlDataSource dataSource, IEnumerable<IEventConsumer> consumers, JobQueues queues,
         JobScheduler jobScheduler, ILogger<OutboxDispatcher> logger)
@@ -35,26 +36,31 @@ public sealed class OutboxDispatcher : BackgroundService
             .ToLookup(pair => pair.eventType, pair => pair.consumer);
         _jobScheduler = jobScheduler;
         _logger = logger;
+        _pacer = new PollPacer(logger, "Outbox dispatch cycle", PollInterval);
     }
+
+    /// <summary>The clock of the waits between cycles; tests replace it.</summary>
+    internal TimeProvider WaitTimeProvider { get; init; } = TimeProvider.System;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
         {
             await DispatchSafelyAsync(stoppingToken);
-            await WaitForNextPollAsync(stoppingToken);
+            await _pacer.WaitForNextPollAsync(WaitTimeProvider, stoppingToken);
         }
     }
 
     /// <summary>
     /// Runs one cycle and never throws: a database outage or a shutdown must not crash the worker. The next cycle
-    /// retries.
+    /// retries, after a longer wait for each failure in a row (<see cref="PollPacer"/>).
     /// </summary>
     internal async Task DispatchSafelyAsync(CancellationToken stoppingToken)
     {
         try
         {
             await DispatchBatchAsync(stoppingToken);
+            _pacer.RecordSuccess();
         }
         catch (OperationCanceledException)
         {
@@ -63,7 +69,7 @@ public sealed class OutboxDispatcher : BackgroundService
         }
         catch (Exception exception)
         {
-            _logger.LogError(exception, "Outbox dispatch cycle failed");
+            _pacer.RecordFailure(exception);
         }
     }
 
@@ -102,18 +108,6 @@ public sealed class OutboxDispatcher : BackgroundService
             .Where(group => group.Count() > 1).Select(group => group.Key).FirstOrDefault();
         if (duplicateName is not null)
             throw new InvalidOperationException($"Two event consumers are named '{duplicateName}'.");
-    }
-
-    private static async Task WaitForNextPollAsync(CancellationToken stoppingToken)
-    {
-        try
-        {
-            await Task.Delay(PollInterval, stoppingToken);
-        }
-        catch (OperationCanceledException)
-        {
-            // Stopping: the loop condition ends the service.
-        }
     }
 
     private sealed record PendingEvent(Guid Id, string Type, Guid CorrelationId);
