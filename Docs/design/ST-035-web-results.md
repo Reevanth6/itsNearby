@@ -258,7 +258,9 @@ each, medians; on the development laptop while its antivirus took about 80 % of 
   after about 2.8 s, and only then can the search be sent. The request itself takes 0.3 s.
 - So starting the request earlier saves at most those 0.3 s. Cards within 2.5 s on such a phone need the first page
   in the server's HTML (DEC-026 option 1B, for guests), or much less script. DEC-026 item 10 puts this to the owner.
-- Still to do: the same on a quiet machine, and on a real mid-range phone before launch.
+- Repeated the same night with the laptop at 40-50 % CPU: 3.9 s and 1.9 s for the cold load at 4x and 2x, 1.9 s and
+  1.1 s from the home page. So the miss is the page's, not the laptop's load.
+- Still to do: the same on a real mid-range phone before launch.
 
 ## 9. Decisions
 

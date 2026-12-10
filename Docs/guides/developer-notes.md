@@ -616,9 +616,9 @@ Remove a story's section once its items are done.
   can't be removed, and a place's "Did you mean" is text.
 - For the owner: DEC-026 items 5-10. The page is built as they recommend.
 - **First card on a cold load:** 4.0 s with the CPU slowed 4x on Fast 4G, against this story's own 2.5 s; 2.0 s for a
-  search from the home page (design note, section 8; DEC-026 item 10). The time is script, not network. Measure again
-  on a quiet machine and on a real mid-range phone. The tool is a Playwright script kept outside the repository; the
-  design note says what it does.
+  search from the home page (design note, section 8; DEC-026 item 10). The time is script, not network, and a calmer
+  laptop gave the same. Measure on a real mid-range phone before launch. The tool is a Playwright script kept
+  outside the repository; the design note says what it does.
 - Security review (`Docs/security/reviews/ST-035.md`): S-1, the point in a shared link, is the owner's before launch
   (DEC-026 item 7); S-2, the zero-result count and an approximate area; S-5, `cross-spawn` and `minimatch` in the lint
   tools, waits for the owner's go-ahead to install.
