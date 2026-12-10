@@ -2,8 +2,8 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
-## DEC-025 Tuned search still misses NFR-01 on 5 lakh documents: what comes next   (2026-12-10)
-Status: PROPOSED (developer; the owner decides)
+## DEC-025 5-lakh search: one more tuning round, a limit on the API's connections, the page-one cache later   (2026-12-10)
+Status: APPROVED (by owner)
 Question: DEC-023 item 1 revisits the OpenSearch shadow if tuned search still misses NFR-01 on 5 lakh documents, and it
 does: p95 9.3 s at the baseline's 50 req/s. On a 4-core laptop that also runs the API and k6, p95 stays under 300 ms up
 to 20 req/s and search gives out at about 30, because Postgres runs out of CPU (DEC-024, "Under load"). (1) What comes
@@ -68,14 +68,23 @@ can keep the page.
   little.
 - **B.** Now, as DEC-019 says.
 
-Decision: open. Until then `perf/gate.json` stays as it is (DEC-023 item 2), so the weekly baseline keeps failing after
-the second ST-034 PR merges.
-Rationale / citations: NFR-01, NFR-13, 05 §8, 07 SR-2, SR-6, SR-7, SQ-6, ADR-02 (scale on measured load), ADR-05,
-ADR-10, ADR-14, DEC-019 (to be revisited with ST-034's runs), DEC-023, DEC-024, the architect skill's scaling table
-(tune, then a read replica, then the shadow).
-Affects: ST-034; 07 SR-2 and SR-7 wording (ST-086) for (1) A and (2) A; the connection settings of staging and
-production (ST-084); DEC-019 item 2 and ST-084 for (3) A.
-Revisit when: the owner decides; after that, when search is measured on production-like hardware.
+Decision:
+1. **(1) A, in ST-034,** which stays IN_PROGRESS: the four steps above, in that order, in a fourth ST-034 PR. Each is
+   measured at DEC-024's rates, with the mix's ordered results compared and the relevance corpus run before and after
+   it (no drop of more than 2 points; SRCH-04.1's invariants unchanged). The OpenSearch shadow waits for that round, a
+   baseline on production-like hardware (ST-084) and a read replica.
+2. **(2) A.** A limit on the API's pool and a short timeout on search statements, their sizes measured in the same
+   round. The time limits of the probe and the history write start once each has its connection.
+3. **(3) A.** The page-one cache leaves ST-034 (DEC-019 item 2). It comes at ADR-14's stage 2, or sooner if production
+   shows enough repeats, which ST-084 counts.
+
+`perf/gate.json` stays as it is (DEC-023 item 2), so the weekly baseline keeps failing until search passes it.
+Rationale / citations: owner decision, 2026-12-10. NFR-01, NFR-13, 05 §8, 07 SR-2, SR-6, SR-7, SQ-6, ADR-02 (scale on
+measured load), ADR-05, ADR-10, ADR-14, DEC-019 (to be revisited with ST-034's runs), DEC-023, DEC-024, the architect
+skill's scaling table (tune, then a read replica, then the shadow).
+Affects: ST-034 (a fourth PR); 07 SR-2 and SR-7 wording (ST-086); DEC-019 item 2; ST-084 (the production-like baseline,
+the pool's size on the managed plan, counting repeated first pages).
+Revisit when: the tuning round is measured, or search is measured on production-like hardware.
 
 ## DEC-024 Search SQL for 5 lakh documents: location cells, ring-by-ring probe, nearest-first place reads   (2026-12-09)
 Status: APPROVED (architect, under DEC-023 item 1: the owner chose this approach)
@@ -253,7 +262,7 @@ steps above. At 30 req/s the p95 of all searches still passes; Kannada queries a
   from one origin, and 33 ms at the radius the probe would have chosen. So once probes start to pass 200 ms, more of
   them do.
 
-DEC-023 item 1 revisits the OpenSearch shadow in this case: DEC-025 has the options.
+DEC-023 item 1 revisits the OpenSearch shadow in this case. DEC-025: one more tuning round comes first.
 Rationale / citations: NFR-01, 01 §3.5, 07 SR-2, SR-3, SR-7, SD-2, SD-3, SD-7, SQ-2, DEC-023, ADR-05 (the shadow
 stays the next step if tuned search misses NFR-01), ADR-14 (cells are per city's documents; nothing reads across
 regions; a read that ends at its radius stays in its city).
@@ -433,7 +442,8 @@ Decision:
    `openNow` and `liveStatus` filters answer `400 validation_failed` rather than being ignored.
 2. **(2) A.** ST-032 serves without a cache (07 SR-7 already requires search to work with Valkey down). ST-034 adds
    the Valkey page-one cache with the 5-lakh dataset and measures its effect on p95. 07 SR-1's interpretation cache
-   isn't needed, since interpretation runs in memory (ST-031), so `Search:Cache` leaves the API settings.
+   isn't needed, since interpretation runs in memory (ST-031), so `Search:Cache` leaves the API settings. (DEC-025,
+   2026-12-10: the page-one cache comes later, not in ST-034.)
 Rationale / citations: owner decision, 2026-12-08. DEC-018 §3, 07 SD-1, SR-1, SR-2, SR-6, SR-7, SQ-6, ADR-02 (scale
 on measured load).
 Affects: ST-032's scope; backlog notes on ST-034 (page-one cache), ST-040 and ST-051 (hydration, the `openNow` and

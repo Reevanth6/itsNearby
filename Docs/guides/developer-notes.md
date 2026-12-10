@@ -602,10 +602,10 @@ Remove a story's section once its items are done.
   CPU time in `perf/run.sh search --rates` (below), and run Postgres with `pg_stat_statements` and `track_planning` to
   see which statement it goes to. A place query with a filter almost nothing passes took up to 9 s, until its reads
   ended at the radius, the filters and kinds got indexes (migration 0026) and the probe looked through a capped number
-  of documents: now its probe takes 2-45 ms, 92 ms in the slowest plan pass (DEC-024 item 6 has each filter). Still
-  open: a short config-driven timeout on search statements (07 SR-7 spirit) and the API pool against `max_connections`
-  (DEC-025, PROPOSED; devops). Since then a record keeps the share of iterations k6 dropped, and the gate fails a run
-  over 1 %: that run sent less than its rate.
+  of documents: now its probe takes 2-45 ms, 92 ms in the slowest plan pass (DEC-024 item 6 has each filter). Next, in
+  ST-034's tuning round (DEC-025 item 2): a short config-driven timeout on search statements (07 SR-7 spirit) and a
+  limit on the API pool against `max_connections`. Since then a record keeps the share of iterations k6 dropped, and the
+  gate fails a run over 1 %: that run sent less than its rate.
 - **How much load a scenario holds (2026-12-10):** `bash perf/run.sh search --rates 10,20,30,40,50` holds each rate for
   45 s over 5 lakh documents, records each and prints what it cost with the highest rate held (`perf/README.md`). Run it
   on the commit before a tuning step and on the step, the same day, and compare the CPU time per search at the rates
@@ -616,8 +616,8 @@ Remove a story's section once its items are done.
   also the slowest at the other rates. **First run (9e33eca): guests and signed-in users hold 20 req/s and fail at 30.**
   Kannada queries fail first, and only because of one of the three, "ಸೀರೆ ಅಂಗಡಿ" (206 ms alone, the others about 40): it
   also causes the fallbacks at 30 req/s (DEC-024).
-- **Three cheaper steps for search, worked out but not built (2026-12-10; they wait for DEC-025 item 1):** estimated to
-  take the mix's database time from 58 ms a search to 52, then 47, then 32 on 5 lakh documents.
+- **Three cheaper steps for search, worked out but not built (2026-12-10; ST-034's fourth PR, DEC-025 item 1):**
+  estimated to take the mix's database time from 58 ms a search to 52, then 47, then 32 on 5 lakh documents.
   1. In `SearchSql.Matches`, test `category_ids` before the similar title. In `SearchSql.Relevance`, skip the word
      similarity of a document in one of the query's categories when no similarity can score more: `CategoryScale` times
      the query's lowest category confidence is at least `SimilarScale`. All 90 searches of the mix returned the same
@@ -900,10 +900,10 @@ Remove a story's section once its items are done.
   used → `SearchRanker` (tiers, then 0.40 match + 0.20 geo + 0.15 freshness + 0.15 trust + 0.10 quality) →
   `SearchResults` (cards, the `query` block with rounded confidences, the location, the notices). Every setting is
   under `Search` in the API appsettings (provisional, A-09).
-- DEC-019: a card carries only what `search_documents` holds. No branch name, hours or live status yet (hydration
-  with ST-040 and ST-051), so `openNow` and `liveStatus` answer 400 `validation_failed`; `savedLocationId` answers
-  400 until saved places are on the server (ST-072). No Valkey page-one cache (DEC-025 item 3 asks when to build it);
-  the unused `Search:Cache` settings are gone.
+- DEC-019: a card carries only what `search_documents` holds. No branch name, hours or live status yet (hydration with
+  ST-040 and ST-051), so `openNow` and `liveStatus` answer 400 `validation_failed`; `savedLocationId` answers 400 until
+  saved places are on the server (ST-072). No Valkey page-one cache (later, DEC-025 item 3); the unused `Search:Cache`
+  settings are gone.
 - `Search:StateSigningKey` (at least 32 bytes) signs cursors and `searchStateId`s (HMAC-SHA256 over purpose and body,
   30 minutes). `appsettings.Development.json` has a local value; outside Development the API refuses to start without
   a key or with that one (`SearchSecretsGuard`, as for the OTP pepper). **Devops:** add the key to the staging and
@@ -1010,14 +1010,14 @@ Remove a story's section once its items are done.
   `lang` or sign-in. Each page ranks the documents again, so a document whose freshness or rating changes between
   two pages can move across the cursor: shown twice or skipped. Card freshness is also judged at the first page's
   `rankedAt` while the SQL filters use the current time. Acceptable for now; the page-one cache should look at both.
-- **If the page-one cache (07 SQ-6) is built** (DEC-025 item 3; found while planning it, 2026-12-10): `nextCursor` holds
-  a hash of the request's exact coordinates and text, so a cached page needs a cursor signed for each caller, or page
-  two answers 400 `invalid_cursor`. Search from the centre of the caller's geohash-7 cell, on every page and with or
-  without the cache (at most about 106 m off). Otherwise the first caller's distances and order go to the next one (up
-  to 213 m off, past SQ-6's 150 m), and page two, ranked from the caller's own point, can repeat or skip results. Keep
-  the query text and the origin out of the entry (07 §5) and rebuild `query`, `location` and the notices for each
-  caller. Don't keep a page that fell back to 10 km for the full 60 s. Measure it with origins spread over the city: the
-  perf mix has 90 pairs of query and origin and would be about 97 % hits.
+- **When the page-one cache (07 SQ-6) is built** (later, DEC-025 item 3; found while planning it, 2026-12-10):
+  `nextCursor` holds a hash of the request's exact coordinates and text, so a cached page needs a cursor signed for each
+  caller, or page two answers 400 `invalid_cursor`. Search from the centre of the caller's geohash-7 cell, on every page
+  and with or without the cache (at most about 106 m off). Otherwise the first caller's distances and order go to the
+  next one (up to 213 m off, past SQ-6's 150 m), and page two, ranked from the caller's own point, can repeat or skip
+  results. Keep the query text and the origin out of the entry (07 §5) and rebuild `query`, `location` and the notices
+  for each caller. Don't keep a page that fell back to 10 km for the full 60 s. Measure it with origins spread over the
+  city: the perf mix has 90 pairs of query and origin and would be about 97 % hits.
 - `inStockOnly` keeps exactly the offers whose card says `availabilityConfirmed`: MANAGED, IN_STOCK or LOW_STOCK,
   and confirmed within the shortest stock window of their categories (the default window when the offer has no
   category). An UNMANAGED offer never passes (01 §4, 01 §3.8).
