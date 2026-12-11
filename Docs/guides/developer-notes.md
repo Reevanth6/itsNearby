@@ -525,8 +525,34 @@ A lower number means the API didn't apply the newest files; check that it found 
 **The web results page and the browser's history** (ST-035, DEC-026)
 - A history entry whose search has run is marked in `history.state` (`search-arrival.ts`), and only a marked entry
   restores its list and place. `router.refresh()`, a server action or a server patch on this page makes Next.js write
-  the entry's state anew, without the mark: Back would then search again from the top. Don't add one here.
+  the entry's state anew, without the mark: Back would then search again from the top. Don't add one here. A reload
+  followed by Back or Forward to an entry with another query is such a server patch (2026-12-11): that entry loses
+  its mark, so a later return to it searches again from the top (ST-035, still to build; the kept point below is
+  written back).
 - Keep Next.js's own fields when writing `history.state`: without them Back reloads the document.
+- The entry's state also holds the point of a search from a saved place or a fix (`itsnearbyOrigin`, DEC-026 item
+  7). Next.js drops it with the mark whenever its router state comes from the server: `router.refresh()`, a server
+  action, a Next.js navigation to the same URL, a reload and then Back to an entry with another query. While the
+  entry is on screen `useKeptPoint`'s effect writes the point back, not the mark (`restoreSearchOrigin`; seen in a
+  browser, `e2e/results-place.spec.ts`). So write the URL and the kept point only through `results-history.ts`, also
+  to remove a point on purpose (LOC-01.8's clearing), or the page puts it back; and never put `ownPoint` into a URL,
+  only `urlPoint` (`location.ts`). jsdom has no Next.js router, so a unit test can only imitate Next.js's write.
+- Every page under `[locale]` loads `results-history.ts` (`HistoryWatch` in the layout), so it hears Back or Forward
+  to a results entry from any page and keeps the point the browser gave it until the site shows another URL: after
+  a reload elsewhere, Next.js drops the point before the results page mounts. Keep `HistoryWatch` in the layout, and
+  let LOC-01.8's clearing, when built, forget that entry (`cameBackTo`) and the hook's agreed entry too (ST-035,
+  2026-12-11). `HistoryWatch` reads `useSearchParams`, so it has a `Suspense` boundary of its own: without it
+  `next build` fails for the pages rendered ahead of time (ARC-07.1).
+- In a browser journey, press Back only once the reloaded page is hydrated (wait for something only the browser can
+  show, such as the stored place on the chip): before that Next.js doesn't listen for Back, and the URL changes
+  while the old page stays on screen.
+- A Next.js `<Link>` or `router.push` between results URLs writes the new entry after the page's render and tells
+  nobody. `useKeptPoint`'s effect reads the entry again (`rereadEntry`); keep that, or such a link leaves the page on
+  "Searching…" (ST-035, 2026-12-11, `e2e/results-place.spec.ts`).
+- `usePathname()` leaves out a `basePath`, `window.location.pathname` doesn't. `useKeptPoint` compares the two, so
+  setting a `basePath` in `next.config` needs that comparison changed first (ST-035, 2026-12-11).
+- `history.state` changes before Next.js hands on the URL. Read apart they can pair a new entry's point with the old
+  URL, so `useKeptPoint` reads both as one value and takes a new point only with its URL (design note, section 4a).
 - Next.js follows the History API only once an effect of its own has run, which on the first load is after the page's
   effects. A URL change from an effect goes through `correctSearchUrl`, which waits for a microtask.
 - Next.js hands a pushed URL to `useSearchParams` in a transition, so for a render or two a component can see a new
@@ -623,9 +649,9 @@ Remove a story's section once its items are done.
 
 - Second slice, its own PR: `queryPlace` on `GET /v1/search` (DEC-026 item 4). Until then a place taken from the query
   can't be removed, and a place's "Did you mean" is text.
-- The owner approved DEC-026 items 5-11 on 2026-12-11. Still to build from them: a saved place's or a fix's point
-  kept out of the URL (item 7, before launch), and the minimum count in the zero-result report (item 11, with ST-037:
-  a row under 10 is shown without its area, not hidden).
+- The owner approved DEC-026 items 5-11 on 2026-12-11. Item 7 is built: a saved place's or a fix's point is kept
+  with the history entry, not in the URL. Still to build: the minimum count in the zero-result report (item 11, with
+  ST-037: a row under 10 is shown without its area, not hidden).
 - DEC-027 (owner, 2026-12-11): the search page with nothing typed shows the home page's shortcuts and recent
   searches (step 1, built). The server sends the shortcuts after the page's frame (`StartSuggestions` under
   `Suspense`). The frame must never wait for them: the browser can't send a search before it has the frame, and
@@ -645,18 +671,27 @@ Remove a story's section once its items are done.
 - devops, with ST-084: while the API fails, every home and search render asks it again from the web server's one
   address, which shares the API's guest limit for that address: decide whether the web server gets a budget of its
   own. While the API hangs, each such render also starts a renewal with no limit of ours, which can hold a socket
-  for Node's default 300 s: give the web server's own requests a limit on headers and body.
+  for Node's default 300 s: the web server's own requests need a limit on headers and body before the first
+  deployment. And nothing between Next.js and the browser may hold a response back until it is whole (nginx does by
+  default): the frame would then arrive with the shortcuts, up to 5 s late. Check it on staging through Cloudflare, by
+  slowing the taxonomy call and timing the search page's first byte.
 - **First card on a cold load:** 4.0 s with the CPU slowed 4x on Fast 4G, against this story's own 2.5 s; 2.0 s for a
   search from the home page (design note, section 8; DEC-026 item 10). The time is script, not network, and a calmer
   laptop gave the same. Measure on a real mid-range phone before launch. The tool is a Playwright script kept
   outside the repository; the design note says what it does.
+  - Again on `main` after PR #50 (2026-12-11, the laptop at about 23 %): 3.1-3.2 s on a cold load and 1.6 s from
+    the home page, so these figures move with the laptop's load and compare only within one session.
+  - The shortcuts don't hold a search back: with the taxonomy call failing after 3 s and nothing kept, the search
+    left the browser at 2.8 s and the first card showed at 3.1 s, while the document stayed open until 3.0 s. With a
+    fast call it was 2.7 s and 3.1 s.
 - Security review (`Docs/security/reviews/ST-035.md`): S-1 is decided and still to be built (above); S-2 is
   accepted; S-5 has the owner's go-ahead. Its raise (`cross-spawn` 7.1.1 and `minimatch` 11.0.10, in the lockfile
   only) is a PR of its own, to merge from 2026-12-15: the repository adopts a release only once it is 14 days old
   (`.github/dependabot.yml`; `pnpm view <package> time` shows when a version was published).
 - ux-localization: the page, its Kannada drafts, the card's accessible name, and with a screen reader that a refused
   search is announced at the start and the end of its wait only. Also the empty search page on a slow connection:
-  the shortcuts arrive after the frame, under the recent searches, with nothing in their place before.
+  the shortcuts arrive after the frame, under the recent searches, with nothing in their place before. The heading
+  and "All categories" need no API and could stand there meanwhile (architect, 2026-12-11).
 - Cards aren't links and have no Call or Directions until the branch pages exist (ST-040, ST-051, DEC-019).
 - The API's 503 for a busy search is on ST-034's branch (PR #39): the page's handling is tested against a stub only.
 - The new Kannada texts are drafts (NFR-11, ST-106).
@@ -1300,9 +1335,10 @@ Remove a story's section once its items are done.
   `GET /v1/localities/{id}` or the chosen locale's name kept with the choice).
 - The chip's `aria-label` is "{visible text}, search location" so the name starts with what is seen (WCAG 2.5.3);
   a visually hidden span gave "Koramangala , search location" in Chromium.
-- The search form sends `lat`/`lon` (rounded to 3 dp) for every chosen origin: a fix, a locality or a saved place.
-  The approximate area sends none (LOC-01.7: it never goes in a URL or the browser's history), and nor does nothing
-  chosen. The results page starts from the area itself and sends its centre in the API request only; with no area it
+- The search form sends `lat`/`lon` (rounded to 3 dp) only for an area chosen by name. A saved place and a fix send
+  none (DEC-026 item 7: the results page keeps their point with its history entry). The approximate area sends none
+  (LOC-01.7: it never goes in a URL or the browser's history), and nor does nothing chosen. The results page starts
+  from the area itself and sends its centre in the API request only; with no area it
   asks for one (DEC-016, DEC-026 item 3). The API never looks an address up for a search. ST-036 does the same on
   Android, whose home search box doesn't submit yet.
 - Not built yet, by design: "Clear location data" and clearing location on sign-out on a shared device (no settings

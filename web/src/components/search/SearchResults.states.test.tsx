@@ -1,5 +1,4 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { useSyncExternalStore } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Origin } from "@/lib/location";
 import { clearSearches } from "@/lib/search-store";
@@ -34,27 +33,9 @@ vi.mock("@/components/location/use-origin", () => ({
   }),
 }));
 
-// As Next.js does: `useSearchParams` follows the History API.
-const urlListeners = vi.hoisted(() => new Set<() => void>());
-vi.mock("next/navigation", () => ({
-  useSearchParams: () => {
-    const search = useSyncExternalStore(
-      (listener) => {
-        urlListeners.add(listener);
-        return () => urlListeners.delete(listener);
-      },
-      () => window.location.search,
-    );
-    return new URLSearchParams(search);
-  },
-}));
-for (const method of ["pushState", "replaceState"] as const) {
-  const original = window.history[method].bind(window.history);
-  window.history[method] = (...change) => {
-    original(...change);
-    if (change[2] !== undefined) urlListeners.forEach((listener) => listener());
-  };
-}
+vi.mock("next/navigation", async () =>
+  (await import("@/test/following-history")).navigationFollowingHistory(),
+);
 
 const FROM_KORAMANGALA = "q=fan&lat=12.935&lon=77.624";
 const inKoramangala: Origin = {
