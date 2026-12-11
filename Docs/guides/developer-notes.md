@@ -540,7 +540,9 @@ A lower number means the API didn't apply the newest files; check that it found 
 - Every page under `[locale]` loads `results-history.ts` (`HistoryWatch` in the layout), so it hears Back or Forward
   to a results entry from any page and keeps the point the browser gave it until the site shows another URL: after
   a reload elsewhere, Next.js drops the point before the results page mounts. Keep `HistoryWatch` in the layout, and
-  let LOC-01.8's clearing, when built, forget that arrival and the hook's agreed entry too (ST-035, 2026-12-11).
+  let LOC-01.8's clearing, when built, forget that entry (`cameBackTo`) and the hook's agreed entry too (ST-035,
+  2026-12-11). `HistoryWatch` reads `useSearchParams`, so it has a `Suspense` boundary of its own: without it
+  `next build` fails for the pages rendered ahead of time (ARC-07.1).
 - In a browser journey, press Back only once the reloaded page is hydrated (wait for something only the browser can
   show, such as the stored place on the chip): before that Next.js doesn't listen for Back, and the URL changes
   while the old page stays on screen.

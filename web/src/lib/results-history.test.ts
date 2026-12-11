@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { newHistoryEntry } from "@/test/search-results";
+import { freshHistoryEntry, goBack, HOME, newHistoryEntry, WORK } from "@/test/search-results";
 import {
   correctSearchUrl,
   entryOf,
@@ -18,22 +18,8 @@ import { arriveAtSearch, keptPoint } from "./search-arrival";
 // place's or a fix's point goes with the entry, never into its URL (item 7).
 
 const url = () => window.location.pathname + window.location.search;
-const HOME = { lat: 12.912, lon: 77.638 };
-const WORK = { lat: 12.972, lon: 77.595 };
 
-/** Goes back, and waits until the browser is there. */
-function back(): Promise<void> {
-  return new Promise((resolve) => {
-    window.addEventListener("popstate", () => resolve(), { once: true });
-    window.history.back();
-  });
-}
-
-// A fresh entry, come to by Back with no point, so no test inherits an earlier one's arrival.
-beforeEach(() => {
-  newHistoryEntry("/en/search?q=fan");
-  window.dispatchEvent(new PopStateEvent("popstate"));
-});
+beforeEach(freshHistoryEntry);
 
 describe("the results page's URL", () => {
   it("another search is another entry, and new", () => {
@@ -72,7 +58,7 @@ describe("a personal point (DEC-026 item 7)", () => {
 
     pushSearch("q=fan", { lat: 12.9716, lon: 77.5946 });
     expect(keptPoint()).toEqual(WORK);
-    await back();
+    await goBack();
 
     expect(keptPoint()).toEqual(HOME);
   });
@@ -202,7 +188,7 @@ describe("the entry Back or Forward came to", () => {
   const cameToHome = async () => {
     pushSearch("q=fan", HOME);
     pushSearch("q=light", WORK);
-    await back();
+    await goBack();
   };
   // After a reload on another page, Next.js writes it anew before the results page is there.
   const dropped = () => window.history.replaceState({ __NA: true }, "");
@@ -341,7 +327,7 @@ describe("the entry as the page reads it", () => {
     expect(revision()).toBe(first + 1);
     searchAgain("q=light", null);
     expect(revision()).toBe(first + 2);
-    await back();
+    await goBack();
     expect(revision()).toBe(first + 3);
 
     // Someone else's write, as Next.js's after it asked the server for the page.
@@ -361,7 +347,7 @@ describe("the entry as the page reads it", () => {
     expect(listener).toHaveBeenCalledTimes(3);
     await Promise.resolve();
     expect(listener).toHaveBeenCalledTimes(3);
-    await back();
+    await goBack();
     expect(listener).toHaveBeenCalledTimes(4);
 
     leave();

@@ -5,29 +5,14 @@ import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it } from "vitest";
 import { pushSearch, searchAgain } from "@/lib/results-history";
 import { keptPoint } from "@/lib/search-arrival";
-import { newHistoryEntry } from "@/test/search-results";
+import { freshHistoryEntry, goBack, HOME, newHistoryEntry, WORK } from "@/test/search-results";
 import { isSamePoint, useKeptPoint } from "./use-kept-point";
 
 // ST-035 (DEC-026 item 7; design note, section 4a): the point kept with a history entry is read
 // with the entry's path and query, and taken only once those are the ones the page has from
 // Next.js. A point that someone else's write drops is gone on with, and written back.
 
-const HOME = { lat: 12.912, lon: 77.638 };
-const WORK = { lat: 12.972, lon: 77.595 };
-
-/** Goes back, and waits until the browser is there. */
-function back(): Promise<void> {
-  return new Promise((resolve) => {
-    window.addEventListener("popstate", () => resolve(), { once: true });
-    window.history.back();
-  });
-}
-
-// A fresh entry, come to by Back with no point, so no test inherits an earlier one's arrival.
-beforeEach(() => {
-  newHistoryEntry("/en/search?q=fan");
-  window.dispatchEvent(new PopStateEvent("popstate"));
-});
+beforeEach(freshHistoryEntry);
 
 describe("the kept point of the search on screen", () => {
   it("is none for an entry without one, and the entry's own for one with it", () => {
@@ -60,7 +45,7 @@ describe("the kept point of the search on screen", () => {
       initialProps: { query: "q=light" },
     });
 
-    await act(back);
+    await act(goBack);
     expect(result.current).toEqual(WORK);
 
     rerender({ query: "q=fan" });
@@ -76,7 +61,7 @@ describe("the kept point of the search on screen", () => {
     expect(result.current).toBeNull();
 
     // Back to the English entry: its point isn't the Kannada search's.
-    await act(back);
+    await act(goBack);
     expect(result.current).toBeNull();
 
     rerender({ path: "/en/search" });
@@ -127,7 +112,7 @@ describe("the kept point of the search on screen", () => {
       { initialProps: { query: "q=light" } },
     );
 
-    await act(back);
+    await act(goBack);
     rerender({ query: "q=fan" });
 
     expect(result.current).toEqual(HOME);
@@ -170,7 +155,7 @@ describe("the kept point of the search on screen", () => {
   it("has the point Back came to when Next.js dropped it before the page was there", async () => {
     act(() => pushSearch("q=fan", HOME));
     act(() => pushSearch("q=light", WORK));
-    await act(back);
+    await act(goBack);
     // After a reload on another page of the site: Next.js writes the entry anew first.
     window.history.replaceState({ __NA: true }, "");
 

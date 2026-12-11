@@ -76,7 +76,7 @@ test("with no area known, it asks for one before a category's results (DEC-016)"
 }) => {
   const asked = await scriptApi(page);
 
-  await page.goto("/en/search?categoryId=0193b000-0000-7000-8000-000000000011");
+  await page.goto(`/en/search?categoryId=${CATEGORY_ID}`);
 
   await expect(page.getByText("Choose your area to see results.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Choose your area" })).toBeVisible();
