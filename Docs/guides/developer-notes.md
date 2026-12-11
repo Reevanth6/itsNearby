@@ -651,9 +651,9 @@ Remove a story's section once its items are done.
   laptop gave the same. Measure on a real mid-range phone before launch. The tool is a Playwright script kept
   outside the repository; the design note says what it does.
 - Security review (`Docs/security/reviews/ST-035.md`): S-1 is decided and still to be built (above); S-2 is
-  accepted; S-5 has the owner's go-ahead. Its raise (`cross-spawn` 7.1.1 and `minimatch` 11.0.10, in the lockfile
-  only) is a PR of its own, to merge from 2026-12-15: the repository adopts a release only once it is 14 days old
-  (`.github/dependabot.yml`; `pnpm view <package> time` shows when a version was published).
+  accepted; S-5 is fixed: the lockfile resolves `cross-spawn` 7.1.1 and `minimatch` 11.0.10, with no override, as
+  the lint tools' own ranges allow them. That PR waited until 2026-12-15: the repository adopts a release only once
+  it is 14 days old (`.github/dependabot.yml`; `pnpm view <package> time` shows when a version was published).
 - ux-localization: the page, its Kannada drafts, the card's accessible name, and with a screen reader that a refused
   search is announced at the start and the end of its wait only. Also the empty search page on a slow connection:
   the shortcuts arrive after the frame, under the recent searches, with nothing in their place before.
