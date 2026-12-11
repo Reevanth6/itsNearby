@@ -23,7 +23,11 @@ function back(): Promise<void> {
   });
 }
 
-beforeEach(() => newHistoryEntry("/en/search?q=fan"));
+// A fresh entry, come to by Back with no point, so no test inherits an earlier one's arrival.
+beforeEach(() => {
+  newHistoryEntry("/en/search?q=fan");
+  window.dispatchEvent(new PopStateEvent("popstate"));
+});
 
 describe("the kept point of the search on screen", () => {
   it("is none for an entry without one, and the entry's own for one with it", () => {
@@ -161,6 +165,19 @@ describe("the kept point of the search on screen", () => {
     rerender({ query: "q=light" });
 
     expect(result.current).toBeNull();
+  });
+
+  it("has the point Back came to when Next.js dropped it before the page was there", async () => {
+    act(() => pushSearch("q=fan", HOME));
+    act(() => pushSearch("q=light", WORK));
+    await act(back);
+    // After a reload on another page of the site: Next.js writes the entry anew first.
+    window.history.replaceState({ __NA: true }, "");
+
+    const { result } = renderHook(() => useKeptPoint("/en/search", "q=fan"));
+
+    expect(result.current).toEqual(HOME);
+    expect(keptPoint()).toEqual(HOME);
   });
 
   it("takes it when the page itself leaves the point out", () => {

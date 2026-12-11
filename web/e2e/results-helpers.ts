@@ -109,6 +109,24 @@ export const chooseSavedHome = (page: Page, point: { lat: number; lon: number })
     localStorage.setItem("itsnearby.location", kept);
   }, point);
 
+/** The visitor chooses Indiranagar by name now, in this document: a reload reads it. */
+export const chooseIndiranagarNow = (page: Page) =>
+  page.evaluate(() => {
+    const lastUsed = {
+      source: "LOCALITY",
+      point: { lat: 12.972, lon: 77.641 },
+      localityId: null,
+      label: "Indiranagar",
+      chosenAt: "2026-12-11T10:00:00.000Z",
+    };
+    const kept = JSON.stringify({ version: 1, lastUsed, savedPlaces: [] });
+    localStorage.setItem("itsnearby.location", kept);
+  });
+
+/** The point kept with the current history entry (DEC-026 item 7). */
+export const keptOrigin = (page: Page) =>
+  page.evaluate(() => window.history.state.itsnearbyOrigin as unknown);
+
 export const card = (page: Page, name: string) =>
   page.getByRole("heading", { level: 3, name, exact: true });
 export const scrollY = (page: Page) => page.evaluate(() => Math.round(window.scrollY));

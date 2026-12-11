@@ -31,7 +31,7 @@ export function useKeptPoint(path: string, query: string): Point | null | undefi
   // may drop the point, or push the entry of its own link. The effect looks at the entry as it is
   // by then.
   useEffect(() => {
-    if (known !== null) restoreSearchOrigin(known);
+    restoreSearchOrigin(known);
     if (snapshot !== null) rereadEntry(snapshot);
   });
 

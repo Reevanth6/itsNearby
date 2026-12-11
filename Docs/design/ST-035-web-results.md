@@ -167,7 +167,9 @@ is not (its point is the area's centre). Sections 3 to 5 hold for everything not
   whenever its router state comes from the server (`preserveCustomHistoryState` false): `router.refresh()`, a server
   action, a Next.js navigation to the same URL, and, after a reload, Back or Forward to an entry with another query or
   to a results entry from another page of the site. While the entry is on screen the page writes the point back
-  (below). It doesn't write the mark back (still to build): a later return to that entry searches again from the top.
+  (below), and so it does for an entry Back or Forward comes to from any page of the site: the store that hears Back
+  is loaded on every page (`HistoryWatch` in the locale layout) and keeps the point the browser gave the entry until
+  the results page has seen it. It doesn't write the mark back (still to build): a later return to that entry searches again from the top.
   So a deliberate removal of a kept point (LOC-01.8's clearing on shared devices) must be a write through
   `results-history.ts`, or the page puts the point back. A kept point outlives a sign-out in the tab's older entries,
   until the tab closes: it goes with LOC-01.8's clearing, which has no story yet.
@@ -181,9 +183,10 @@ is not (its point is the area's centre). Sections 3 to 5 hold for everything not
 
 **Reading the kept point (the shared state).** The URL comes from Next.js's `useSearchParams`, which follows a push
 or Back in a transition; `history.state` changes at once. Read apart, a render could pair the new entry's point with
-the old URL and start a search nobody asked for (as in section 5's race 9). So the page reads one value, the entry's path, query
-and point together (`useSyncExternalStore` over `popstate` and the page's own history writes, as one string, so it is
-the same value until it changes), and takes a new point only once that path and query are the ones Next.js gives.
+the old URL and start a search nobody asked for (as in section 5's race 9). So the page reads one value, the entry's
+path, query and point together (`useSyncExternalStore` over `popstate` and the page's own history writes, as one
+string, so it is the same value until it changes), and takes a new point only once that path and query are the ones
+Next.js gives.
 Until they agree the page goes on with the point it had: `useSearchParams` still gives the search on screen, so that
 search stays as it is, without a skeleton between two lists on Back. On the first render there is none yet, and the
 page waits as it does for the session. The queries are compared as `URLSearchParams` writes them.
@@ -218,17 +221,23 @@ Races, each with a test that fails without its guard:
    point alone.
 9. **Next.js drops the point in the commit that first shows the entry,** after the page's render read it: the page's
    effect reads the entry as it is after that commit and writes the point back, also when the page mounts in that
-   commit (Back to a results entry from another page of the site after a hard load). Not after the page's own search
-   again from no point, back or forward, another URL, or a point that is there.
+   commit. Not after the page's own search again from no point, back or forward, another URL, or a point that is
+   there.
 10. **A Next.js link to another results URL** ("Did you mean" a category): Next.js hands on the URL first and pushes
     the new entry in that commit, telling nobody, so the render reads the old entry. The page's effect reads the
     entry again and renders once more when it moved; without that the page waited on "Searching…" (seen in a
     browser with a saved place, `e2e/results-place.spec.ts`).
+11. **Back to a results entry from another page of the site, after a reload there:** Next.js drops the point about
+    250 ms after Back and the results page mounts about 300 ms later, with nothing left to read (seen in a browser;
+    it then searched from the visitor's own place). The store, loaded on every page, keeps the point Back came to;
+    the page reads it there and writes it back, then the store forgets it, so a later Next.js link to the same URL
+    (a recent search on the home page) has no point. Not after a write of the page's, or on another path or query.
 
 Checked in a browser, as Next.js's handling can't be shown in jsdom: the visitor chooses another place and reloads;
 Back to the older entry searches once, from the point that entry keeps, shows "These results are for another place",
 and the entry has its point again after Next.js dropped it (`e2e/results-place.spec.ts`; it failed before the
-write-back).
+write-back). The same from the home page after a reload there, for a search of words and of a category (race 11; they
+failed before the store was loaded on every page).
 
 Acceptance: DEC-026 item 7's three criteria, in unit tests and in browser journeys (a real history, a reload, a
 second browser context for the shared link).

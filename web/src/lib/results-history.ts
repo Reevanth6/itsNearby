@@ -12,9 +12,17 @@ import { entryKeeping, keepPoint, keptEntryState, keptPoint } from "@/lib/search
  * by someone else's write (design note, section 4a).
  */
 export type HistoryEntry = { revision: number; path: string; query: string; point: Point | null };
+type KeptEntry = HistoryEntry & { point: Point };
 
 const listeners = new Set<() => void>();
 let revision = 0;
+
+/**
+ * The entry Back or Forward last came to, with the point the browser gave it, until the results
+ * page has seen it. After a reload on another page, Next.js writes that entry's state anew with
+ * its own fields only before the results page is there to read it.
+ */
+let arrival: KeptEntry | null = null;
 
 function tellListeners(): void {
   listeners.forEach((listener) => listener());
@@ -25,8 +33,29 @@ function entryChanged(): void {
   tellListeners();
 }
 
-// Not with a listener: the page first reads an entry before React lets it listen.
-if (typeof window !== "undefined") window.addEventListener("popstate", entryChanged);
+function arrived(): void {
+  revision += 1;
+  const entry = currentEntry();
+  arrival = entry.point === null ? null : { ...entry, point: entry.point };
+  tellListeners();
+}
+
+// Not with a listener: the page first reads an entry before React lets it listen. Every page of
+// the site loads this module (`HistoryWatch`), so it hears Back to results from any of them.
+if (typeof window !== "undefined") window.addEventListener("popstate", arrived);
+
+/** The current entry, with the point of the one just arrived at if Next.js has dropped it. */
+function currentEntry(): HistoryEntry {
+  const { pathname, search } = window.location;
+  const query = new URLSearchParams(search).toString();
+  const entry = { revision, path: pathname, query, point: keptPoint() };
+  if (entry.point !== null || arrival === null || !isSameEntry(arrival, entry)) return entry;
+  return { ...entry, point: arrival.point };
+}
+
+function isSameEntry(one: HistoryEntry, other: HistoryEntry): boolean {
+  return one.revision === other.revision && one.path === other.path && one.query === other.query;
+}
 
 /** Calls `listener` on back and forward and after each of the page's own history writes. */
 export function subscribeToEntry(listener: () => void): () => void {
@@ -40,18 +69,17 @@ export function subscribeToEntry(listener: () => void): () => void {
  * before Next.js hands on the URL (design note, section 4a).
  */
 export function entrySnapshot(): string {
-  const point = keptPoint();
-  const { pathname, search } = window.location;
-  const query = new URLSearchParams(search).toString();
+  const { path, query, point } = currentEntry();
   const kept = point === null ? null : [point.lat, point.lon];
-  return JSON.stringify([revision, pathname, query, kept]);
+  return JSON.stringify([revision, path, query, kept]);
 }
 
 /** What `entrySnapshot` wrote. */
 export function entryOf(snapshot: string): HistoryEntry {
   type Written = [number, string, string, [number, number] | null];
-  const [revision, path, query, point] = JSON.parse(snapshot) as Written;
-  return { revision, path, query, point: point === null ? null : { lat: point[0], lon: point[1] } };
+  const [written, path, query, point] = JSON.parse(snapshot) as Written;
+  const kept = point === null ? null : { lat: point[0], lon: point[1] };
+  return { revision: written, path, query, point: kept };
 }
 
 /**
@@ -98,18 +126,22 @@ export function keepSearchOrigin(from: string, point: Point): void {
 }
 
 /**
- * Puts back the point an entry lost without a change of the page's or back and forward. Next.js
- * writes an entry's state anew, with its own fields only, after it had to ask the server for the
- * page: a reload, then Back to an entry with another query.
+ * Puts back the point the entry on screen lost without a change of the page's or back and forward,
+ * from the results page once it has seen the entry, and forgets the arrival. Next.js writes an
+ * entry's state anew, with its own fields only, whenever it had to ask the server for the page.
+ * `known` is the entry as the page last agreed on it; the arrival is the entry as Back or Forward
+ * came to it, before the page was there.
  */
-export function restoreSearchOrigin(entry: HistoryEntry): void {
+export function restoreSearchOrigin(known: HistoryEntry | null): void {
   const { pathname, search } = window.location;
-  const isStillThere =
-    revision === entry.revision &&
-    pathname === entry.path &&
-    new URLSearchParams(search).toString() === entry.query;
-  if (!isStillThere || entry.point === null || keptPoint() !== null) return;
-  keepPoint(entry.point);
+  const query = new URLSearchParams(search).toString();
+  const here = { revision, path: pathname, query, point: null };
+  const lost = [known, arrival].find(
+    (one): one is KeptEntry => one !== null && one.point !== null && isSameEntry(one, here),
+  );
+  arrival = null;
+  if (lost === undefined || keptPoint() !== null) return;
+  keepPoint(lost.point);
   tellListeners();
 }
 
@@ -118,8 +150,8 @@ export function restoreSearchOrigin(entry: HistoryEntry): void {
  * writes the entry of its own link in the commit that hands on the URL, after the page's render,
  * and tells nobody.
  */
-export function rereadEntry(read: string): void {
-  if (entrySnapshot() !== read) tellListeners();
+export function rereadEntry(snapshot: string): void {
+  if (entrySnapshot() !== snapshot) tellListeners();
 }
 
 /** Writes in a microtask, unless the visitor has left the page or the query meanwhile. */

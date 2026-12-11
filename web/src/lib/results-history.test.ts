@@ -28,7 +28,11 @@ function back(): Promise<void> {
   });
 }
 
-beforeEach(() => newHistoryEntry("/en/search?q=fan"));
+// A fresh entry, come to by Back with no point, so no test inherits an earlier one's arrival.
+beforeEach(() => {
+  newHistoryEntry("/en/search?q=fan");
+  window.dispatchEvent(new PopStateEvent("popstate"));
+});
 
 describe("the results page's URL", () => {
   it("another search is another entry, and new", () => {
@@ -190,6 +194,52 @@ describe("a point that someone else's write dropped", () => {
 
     expect(keptPoint()).toBeNull();
     expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+describe("the entry Back or Forward came to", () => {
+  const cameToHome = async () => {
+    pushSearch("q=fan", HOME);
+    pushSearch("q=light", WORK);
+    await back();
+  };
+  // After a reload on another page, Next.js writes it anew before the results page is there.
+  const dropped = () => window.history.replaceState({ __NA: true }, "");
+
+  it("keeps its point until the results page has seen it, which writes it back", async () => {
+    await cameToHome();
+    dropped();
+    expect(entryOf(entrySnapshot()).point).toEqual(HOME);
+
+    restoreSearchOrigin(null);
+
+    expect(keptPoint()).toEqual(HOME);
+    expect(window.history.state).toMatchObject({ __NA: true });
+  });
+
+  it("is forgotten once the page saw it: a Next.js link to that URL has no point", async () => {
+    await cameToHome();
+    restoreSearchOrigin(null);
+
+    // A recent search on the home page, say: a new entry with the same URL.
+    newHistoryEntry("/en/search?q=fan");
+
+    expect(entryOf(entrySnapshot()).point).toBeNull();
+  });
+
+  it.each([
+    ["the page searched again from no point", () => searchAgain("q=fan", null)],
+    ["Next.js went to another query", () => newHistoryEntry("/en/search?q=light")],
+    ["Next.js went to the other language's page", () => newHistoryEntry("/kn/search?q=fan")],
+  ])("isn't taken once %s", async (_, change) => {
+    await cameToHome();
+    dropped();
+
+    change();
+
+    expect(entryOf(entrySnapshot()).point).toBeNull();
+    restoreSearchOrigin(null);
+    expect(keptPoint()).toBeNull();
   });
 });
 

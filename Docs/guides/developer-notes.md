@@ -537,6 +537,13 @@ A lower number means the API didn't apply the newest files; check that it found 
   browser, `e2e/results-place.spec.ts`). So write the URL and the kept point only through `results-history.ts`, also
   to remove a point on purpose (LOC-01.8's clearing), or the page puts it back; and never put `ownPoint` into a URL,
   only `urlPoint` (`location.ts`). jsdom has no Next.js router, so a unit test can only imitate Next.js's write.
+- Every page under `[locale]` loads `results-history.ts` (`HistoryWatch` in the layout), so it hears Back or Forward
+  to a results entry from any page and keeps the point the browser gave it until the results page has seen it: after
+  a reload elsewhere, Next.js drops the point before the results page mounts. Keep `HistoryWatch` in the layout, and
+  let LOC-01.8's clearing, when built, forget that arrival and the hook's agreed entry too (ST-035, 2026-12-11).
+- In a browser journey, press Back only once the reloaded page is hydrated (wait for something only the browser can
+  show, such as the stored place on the chip): before that Next.js doesn't listen for Back, and the URL changes
+  while the old page stays on screen.
 - A Next.js `<Link>` or `router.push` between results URLs writes the new entry after the page's render and tells
   nobody. `useKeptPoint`'s effect reads the entry again (`rereadEntry`); keep that, or such a link leaves the page on
   "Searching…" (ST-035, 2026-12-11, `e2e/results-place.spec.ts`).

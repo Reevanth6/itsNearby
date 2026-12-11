@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
 import {
   card,
+  chooseIndiranagarNow,
   chooseSavedHome,
   FANS_URL,
+  keptOrigin,
   KORAMANGALA,
   RICHMOND_TOWN,
   scriptApi,
@@ -147,8 +149,7 @@ test("a category offered by Did you mean opens from the saved place, kept out of
     "12.935",
     "77.624",
   ]);
-  const origin = () => page.evaluate(() => window.history.state.itsnearbyOrigin as unknown);
-  await expect.poll(origin).toEqual(KORAMANGALA);
+  await expect.poll(() => keptOrigin(page)).toEqual(KORAMANGALA);
 });
 
 test("Back to an older entry after a reload still searches from the place it keeps", async ({
@@ -162,17 +163,7 @@ test("Back to an older entry after a reload still searches from the place it kee
   await expect(page).toHaveURL("/en/search?q=fan&r=10");
   await expect.poll(() => asked.at(-1)?.searchParams.get("radiusKm")).toBe("10");
   // The visitor has chosen another place since: the reloaded page reads it.
-  await page.evaluate(() => {
-    const lastUsed = {
-      source: "LOCALITY",
-      point: { lat: 12.972, lon: 77.641 },
-      localityId: null,
-      label: "Indiranagar",
-      chosenAt: "2026-12-11T10:00:00.000Z",
-    };
-    const kept = JSON.stringify({ version: 1, lastUsed, savedPlaces: [] });
-    localStorage.setItem("itsnearby.location", kept);
-  });
+  await chooseIndiranagarNow(page);
   await page.reload();
   await expect(page.getByText("These results are for another place.")).toBeVisible();
   asked.length = 0;
@@ -184,8 +175,39 @@ test("Back to an older entry after a reload still searches from the place it kee
   await expect(page.getByText("These results are for another place.")).toBeVisible();
   // Next.js drops the entry's point and the page writes it back: no second search from the
   // visitor's own place.
-  const origin = () => page.evaluate(() => window.history.state.itsnearbyOrigin as unknown);
-  await expect.poll(origin).toEqual(KORAMANGALA);
+  await expect.poll(() => keptOrigin(page)).toEqual(KORAMANGALA);
   expect(asked.map((url) => url.searchParams.get("lat"))).toEqual(["12.935"]);
   await expect(page).toHaveURL("/en/search?q=fan");
 });
+
+// Next.js asks the server for the results page on the way back, and writes the entry's state anew.
+const PLUMBING = "0193b000-0000-7000-8000-000000000011";
+for (const [kind, url, first] of [
+  ["words", "/en/search?q=fan", "fan 1"],
+  ["a category", `/en/search?categoryId=${PLUMBING}`, "browse 1"],
+]) {
+  test(`Back to a search of ${kind} from another page, after a reload, keeps its place`, async ({
+    page,
+  }) => {
+    const asked = await scriptApi(page);
+    await chooseSavedHome(page, KORAMANGALA);
+    await page.goto(url);
+    await expect(card(page, first)).toBeVisible();
+    await page.getByRole("link", { name: "itsNearby" }).click();
+    await expect(page).toHaveURL("/en");
+    await chooseIndiranagarNow(page);
+    await page.reload();
+    // Only the hydrated page knows the place, and only then does Next.js listen for Back.
+    const chip = page.getByRole("button", { name: "Indiranagar · last used, search location" });
+    await expect(chip).toBeVisible();
+    asked.length = 0;
+
+    await page.goBack();
+
+    await expect(page).toHaveURL(url);
+    await expect.poll(() => asked.length).toBeGreaterThan(0);
+    expect(asked.map((one) => one.searchParams.get("lat"))).toEqual(["12.935"]);
+    await expect(page.getByText("These results are for another place.")).toBeVisible();
+    await expect.poll(() => keptOrigin(page)).toEqual(KORAMANGALA);
+  });
+}
