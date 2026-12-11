@@ -134,9 +134,8 @@ test("Back to an older entry after a reload still searches from the place it kee
   await expect(card(page, "fan 1")).toBeVisible();
   await page.getByRole("button", { name: "10 km" }).click();
   await expect(page).toHaveURL("/en/search?q=fan&r=10");
-  await expect(card(page, "fan 1")).toBeVisible();
-  await page.reload();
-  await expect(card(page, "fan 1")).toBeVisible();
+  await expect.poll(() => asked.at(-1)?.searchParams.get("radiusKm")).toBe("10");
+  // The visitor has chosen another place since: the reloaded page reads it.
   await page.evaluate(() => {
     const lastUsed = {
       source: "LOCALITY",
@@ -148,11 +147,18 @@ test("Back to an older entry after a reload still searches from the place it kee
     const kept = JSON.stringify({ version: 1, lastUsed, savedPlaces: [] });
     localStorage.setItem("itsnearby.location", kept);
   });
+  await page.reload();
+  await expect(page.getByText("These results are for another place.")).toBeVisible();
   asked.length = 0;
 
   await page.goBack();
 
-  await expect(card(page, "fan 1")).toBeVisible();
   await expect(page).toHaveURL("/en/search?q=fan");
-  expect(asked[0].searchParams.get("lat")).toBe("12.935");
+  await expect.poll(() => asked.length).toBeGreaterThan(0);
+  await expect(page.getByText("These results are for another place.")).toBeVisible();
+  // Once settled: no second search from the visitor's own place, and the entry still has its point.
+  await page.waitForTimeout(500);
+  expect(asked.map((url) => url.searchParams.get("lat"))).toEqual(["12.935"]);
+  await expect(page).toHaveURL("/en/search?q=fan");
+  expect(await page.evaluate(() => window.history.state.itsnearbyOrigin)).toEqual(KORAMANGALA);
 });

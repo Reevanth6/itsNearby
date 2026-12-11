@@ -525,13 +525,19 @@ A lower number means the API didn't apply the newest files; check that it found 
 **The web results page and the browser's history** (ST-035, DEC-026)
 - A history entry whose search has run is marked in `history.state` (`search-arrival.ts`), and only a marked entry
   restores its list and place. `router.refresh()`, a server action or a server patch on this page makes Next.js write
-  the entry's state anew, without the mark: Back would then search again from the top. Don't add one here.
+  the entry's state anew, without the mark: Back would then search again from the top. Don't add one here. A reload
+  followed by Back or Forward to an entry with another query is such a server patch (2026-12-11): that entry loses
+  its mark, so it searches again from the top (a follow-up; the kept point below is written back).
 - Keep Next.js's own fields when writing `history.state`: without them Back reloads the document.
 - The entry's state also holds the point of a search from a saved place or a fix (`itsnearbyOrigin`, DEC-026 item
   7). What loses the mark loses the point: the entry then starts from the visitor's own origin, as a link does. Write
   the URL and the kept point only through `results-history.ts`, so the page hears of it; and never put `ownPoint`
-  into a URL, only `urlPoint` (`location.ts`). A reload and then Back to an older entry keeps that entry's point
-  (seen in a browser, `e2e/results-place.spec.ts`).
+  into a URL, only `urlPoint` (`location.ts`). After a reload, Back to an older entry with another query: Next.js
+  drops that entry's point in the commit that first shows it, and `useKeptPoint`'s effect writes it back
+  (`restoreSearchOrigin`; seen in a browser, `e2e/results-place.spec.ts`). jsdom has no Next.js router, so a unit
+  test can only imitate that write (`use-kept-point.test.ts`).
+- `usePathname()` leaves out a `basePath`, `window.location.pathname` doesn't. `useKeptPoint` compares the two, so
+  setting a `basePath` in `next.config` needs that comparison changed first (ST-035, 2026-12-11).
 - `history.state` changes before Next.js hands on the URL. Read apart they can pair a new entry's point with the old
   URL, so `useKeptPoint` reads both as one value and takes a new point only with its URL (design note, section 4a).
 - Next.js follows the History API only once an effect of its own has run, which on the first load is after the page's

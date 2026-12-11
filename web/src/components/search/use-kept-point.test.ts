@@ -1,13 +1,15 @@
 import { act, renderHook } from "@testing-library/react";
-import { createElement } from "react";
+import { createElement, useInsertionEffect } from "react";
 import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it } from "vitest";
-import { pushSearch } from "@/lib/results-history";
+import { pushSearch, searchAgain } from "@/lib/results-history";
+import { keptPoint } from "@/lib/search-arrival";
 import { newHistoryEntry } from "@/test/search-results";
 import { isSamePoint, useKeptPoint } from "./use-kept-point";
 
 // ST-035 (DEC-026 item 7; design note, section 4a): the point kept with a history entry is read
-// with the entry's query, and taken only once that is the query the page has from Next.js.
+// with the entry's path and query, and taken only once those are the ones the page has from
+// Next.js. A point that someone else's write drops is gone on with, and written back.
 
 const HOME = { lat: 12.912, lon: 77.638 };
 const WORK = { lat: 12.972, lon: 77.595 };
@@ -88,6 +90,53 @@ describe("the kept point of the search on screen", () => {
     rerender({ query: "q=light" });
 
     expect(result.current).toBeUndefined();
+  });
+
+  it("goes on with a point that Next.js's write dropped, and writes it back", () => {
+    act(() => pushSearch("q=fan", HOME));
+    const { result, rerender } = renderHook(() => useKeptPoint("/en/search", "q=fan"));
+
+    // After a reload, Back to an entry with another query: Next.js asks the server for the page
+    // and writes the entry's state anew, with its own fields only.
+    act(() => {
+      window.history.replaceState({ __NA: true }, "");
+      rerender();
+    });
+
+    expect(result.current).toEqual(HOME);
+    expect(keptPoint()).toEqual(HOME);
+  });
+
+  it("writes back a point that Next.js drops in the commit that shows its entry", async () => {
+    act(() => pushSearch("q=fan", HOME));
+    act(() => pushSearch("q=light", WORK));
+    const { result, rerender } = renderHook(
+      ({ query }) => {
+        // Next.js's write, as after a reload: in the commit that hands on the older entry's URL,
+        // after the page has read the entry.
+        useInsertionEffect(() => {
+          if (query === "q=fan") window.history.replaceState({ __NA: true }, "");
+        }, [query]);
+        return useKeptPoint("/en/search", query);
+      },
+      { initialProps: { query: "q=light" } },
+    );
+
+    await act(back);
+    rerender({ query: "q=fan" });
+
+    expect(result.current).toEqual(HOME);
+    expect(keptPoint()).toEqual(HOME);
+  });
+
+  it("takes it when the page itself leaves the point out", () => {
+    act(() => pushSearch("q=fan", HOME));
+    const { result } = renderHook(() => useKeptPoint("/en/search", "q=fan"));
+
+    act(() => searchAgain("q=fan", null));
+
+    expect(result.current).toBeNull();
+    expect(keptPoint()).toBeNull();
   });
 
   it("isn't known on the server, which has no history", () => {

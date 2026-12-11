@@ -145,9 +145,16 @@ describe("where a search starts from (LOC-01.9)", () => {
 
   it("a fix outside Bengaluru is still searched from (LOC-01.6)", () => {
     const outside: Origin = {
-      ...fix,
-      choice: { ...fix.choice, isInServiceRegion: false, point: { lat: 12.296, lon: 76.639 } },
-    } as Origin;
+      ...chosen,
+      choice: {
+        source: "CURRENT",
+        isApproximate: false,
+        isInServiceRegion: false,
+        point: { lat: 12.296, lon: 76.639 },
+        localityId: null,
+        chosenAt: "2026-12-10T10:00:00Z",
+      },
+    };
 
     expect(plan(fanSearch, outside, guest)).toEqual({
       kind: "keepOrigin",

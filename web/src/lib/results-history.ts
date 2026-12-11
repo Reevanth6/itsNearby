@@ -6,20 +6,32 @@ import { entryKeeping, keepPoint, keptEntryState, keptPoint } from "@/lib/search
 // write of the URL or of the kept point goes through here, so that the page hears of each one
 // (`subscribeToEntry`).
 
+/**
+ * The current entry as the page reads it. `change` counts what may change an entry's kept point:
+ * the page's own writes, and back and forward. A point that goes without a change was dropped by
+ * someone else's write (design note, section 4a).
+ */
+export type HistoryEntry = { change: number; path: string; query: string; point: Point | null };
+
 const listeners = new Set<() => void>();
+let changes = 0;
 
 function tellListeners(): void {
   listeners.forEach((listener) => listener());
 }
 
+function entryChanged(): void {
+  changes += 1;
+  tellListeners();
+}
+
+// Not with a listener: the page first reads an entry before React lets it listen.
+if (typeof window !== "undefined") window.addEventListener("popstate", entryChanged);
+
 /** Calls `listener` on back and forward and after each of the page's own history writes. */
 export function subscribeToEntry(listener: () => void): () => void {
   listeners.add(listener);
-  window.addEventListener("popstate", listener);
-  return () => {
-    listeners.delete(listener);
-    window.removeEventListener("popstate", listener);
-  };
+  return () => listeners.delete(listener);
 }
 
 /**
@@ -31,15 +43,15 @@ export function entrySnapshot(): string {
   const point = keptPoint();
   const { pathname, search } = window.location;
   const query = new URLSearchParams(search).toString();
-  return JSON.stringify([pathname, query, point === null ? null : [point.lat, point.lon]]);
+  const kept = point === null ? null : [point.lat, point.lon];
+  return JSON.stringify([changes, pathname, query, kept]);
 }
-
-export type HistoryEntry = { path: string; query: string; point: Point | null };
 
 /** What `entrySnapshot` wrote. */
 export function entryOf(snapshot: string): HistoryEntry {
-  const [path, query, point] = JSON.parse(snapshot) as [string, string, [number, number] | null];
-  return { path, query, point: point === null ? null : { lat: point[0], lon: point[1] } };
+  type Written = [number, string, string, [number, number] | null];
+  const [change, path, query, point] = JSON.parse(snapshot) as Written;
+  return { change, path, query, point: point === null ? null : { lat: point[0], lon: point[1] } };
 }
 
 /**
@@ -48,13 +60,13 @@ export function entryOf(snapshot: string): HistoryEntry {
  */
 export function pushSearch(query: string, point: Point | null): void {
   window.history.pushState(entryKeeping(point), "", resultsUrl(query));
-  tellListeners();
+  entryChanged();
 }
 
 /** The same search asked for again: its entry is as new, without the mark of one that has run. */
 export function searchAgain(query: string, point: Point | null): void {
   window.history.replaceState(entryKeeping(point), "", resultsUrl(query));
-  tellListeners();
+  entryChanged();
 }
 
 /**
@@ -85,6 +97,22 @@ export function keepSearchOrigin(from: string, point: Point): void {
   });
 }
 
+/**
+ * Puts back the point an entry lost without a change of the page's or back and forward. Next.js
+ * writes an entry's state anew, with its own fields only, after it had to ask the server for the
+ * page: a reload, then Back to an entry with another query.
+ */
+export function restoreSearchOrigin(entry: HistoryEntry): void {
+  const { pathname, search } = window.location;
+  const isStillThere =
+    changes === entry.change &&
+    pathname === entry.path &&
+    new URLSearchParams(search).toString() === entry.query;
+  if (!isStillThere || entry.point === null || keptPoint() !== null) return;
+  keepPoint(entry.point);
+  tellListeners();
+}
+
 /** Writes in a microtask, unless the visitor has left the page or the query meanwhile. */
 function whileStillAt(from: string, write: () => void): void {
   const page = window.location.pathname;
@@ -92,7 +120,7 @@ function whileStillAt(from: string, write: () => void): void {
     const { pathname, search } = window.location;
     if (pathname !== page || new URLSearchParams(search).toString() !== from) return;
     write();
-    tellListeners();
+    entryChanged();
   });
 }
 

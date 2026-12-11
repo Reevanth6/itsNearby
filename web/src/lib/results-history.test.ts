@@ -6,6 +6,7 @@ import {
   entrySnapshot,
   keepSearchOrigin,
   pushSearch,
+  restoreSearchOrigin,
   searchAgain,
   subscribeToEntry,
 } from "./results-history";
@@ -124,6 +125,73 @@ describe("a personal point (DEC-026 item 7)", () => {
   });
 });
 
+describe("a point that someone else's write dropped", () => {
+  const dropped = () => {
+    pushSearch("q=fan", HOME);
+    const entry = entryOf(entrySnapshot());
+    // As Next.js does after it had to ask the server for the page: its own fields only.
+    window.history.replaceState({ __NA: true }, "");
+    return entry;
+  };
+
+  it("is put back beside what the entry has, and the page is told", () => {
+    const entry = dropped();
+    const listener = vi.fn();
+    const leave = subscribeToEntry(listener);
+
+    restoreSearchOrigin(entry);
+    leave();
+
+    expect(keptPoint()).toEqual(HOME);
+    expect(window.history.state).toMatchObject({ __NA: true });
+    expect(listener).toHaveBeenCalledOnce();
+    // Nothing of the entry's own changed: it is the entry the page knew.
+    expect(entryOf(entrySnapshot())).toEqual(entry);
+  });
+
+  // Next.js's own writes, which the page doesn't count.
+  it.each([
+    ["another query", () => newHistoryEntry("/en/search?q=light"), null],
+    ["the other language's page", () => newHistoryEntry("/kn/search?q=fan"), null],
+    [
+      "a point that is there",
+      () => window.history.replaceState({ __NA: true, itsnearbyOrigin: WORK }, ""),
+      WORK,
+    ],
+  ])("isn't put on %s", (_, write, expected) => {
+    const entry = dropped();
+
+    write();
+    restoreSearchOrigin(entry);
+
+    expect(keptPoint()).toEqual(expected);
+  });
+
+  it.each([
+    ["the page searched again from no point", () => searchAgain("q=fan", null)],
+    ["back or forward came by", () => window.dispatchEvent(new PopStateEvent("popstate"))],
+  ])("isn't put back on the same URL once %s", (_, change) => {
+    const entry = dropped();
+
+    change();
+    restoreSearchOrigin(entry);
+
+    expect(keptPoint()).toBeNull();
+  });
+
+  it("is nothing to put back for an entry that kept none", () => {
+    pushSearch("q=fan", null);
+    const listener = vi.fn();
+    const leave = subscribeToEntry(listener);
+
+    restoreSearchOrigin(entryOf(entrySnapshot()));
+    leave();
+
+    expect(keptPoint()).toBeNull();
+    expect(listener).not.toHaveBeenCalled();
+  });
+});
+
 describe("a URL corrected from an effect", () => {
   it("changes after the page's effects, once Next.js follows the History API", async () => {
     correctSearchUrl("q=fan", "q=fan&r=10");
@@ -176,12 +244,29 @@ describe("the entry as the page reads it", () => {
   it("is its path, its query as URLSearchParams writes it and its kept point, as one value", () => {
     newHistoryEntry("/kn/search?q=ceiling%20fan");
     const entry = { path: "/kn/search", query: "q=ceiling+fan", point: null };
-    expect(entryOf(entrySnapshot())).toEqual(entry);
+    expect(entryOf(entrySnapshot())).toMatchObject(entry);
 
     pushSearch("q=fan", HOME);
 
-    expect(entryOf(entrySnapshot())).toEqual({ path: "/kn/search", query: "q=fan", point: HOME });
+    const pushed = { path: "/kn/search", query: "q=fan", point: HOME };
+    expect(entryOf(entrySnapshot())).toMatchObject(pushed);
     expect(entrySnapshot()).toBe(entrySnapshot());
+  });
+
+  it("counts what may change a kept point: the page's writes, and back and forward", async () => {
+    const change = () => entryOf(entrySnapshot()).change;
+    const first = change();
+
+    pushSearch("q=light", HOME);
+    expect(change()).toBe(first + 1);
+    searchAgain("q=light", null);
+    expect(change()).toBe(first + 2);
+    await back();
+    expect(change()).toBe(first + 3);
+
+    // Someone else's write, as Next.js's after it asked the server for the page.
+    window.history.replaceState({ __NA: true }, "");
+    expect(change()).toBe(first + 3);
   });
 
   it("tells its listeners of each write and of Back, until they leave", async () => {
