@@ -40,13 +40,18 @@ const NEEDS_AREA: ResultsView = { status: "needsArea" };
 /** The URL's `categoryId` as the server found it: `name` is null when the API couldn't say. */
 export type SearchedCategory = { id: string; isKnown: boolean; name: string | null };
 
-type ResultsProps = { locale: Locale; category: SearchedCategory | null };
+type ResultsProps = {
+  locale: Locale;
+  category: SearchedCategory | null;
+  /** What the page offers while nothing is typed: the home page's shortcuts (DEC-027 step 1). */
+  startSuggestions: React.ReactNode;
+};
 
 /**
  * The results page (SCR-WC-02, DEC-026): the search is the URL, this component runs it and shows
  * it, and every control changes the URL. List only, no map (ADR-13).
  */
-export function SearchResults({ locale, category }: ResultsProps) {
+export function SearchResults({ locale, category, startSuggestions }: ResultsProps) {
   const { raw, state, query } = useUrlSearch(category);
   const visitor = useOrigin(locale);
   const session = useSession();
@@ -75,6 +80,7 @@ export function SearchResults({ locale, category }: ResultsProps) {
         action={`/${locale}/search`}
         defaultValue={state.q}
         onSearch={(text) => search(withNewQuery(state, text))}
+        showRecentSearches={!hasSearch}
       >
         <OriginChip
           locale={locale}
@@ -85,8 +91,11 @@ export function SearchResults({ locale, category }: ResultsProps) {
             if (hasSearch || state.origin !== null) search(withArea(state, choice.point));
           }}
         />
+        {/* Before the recent searches, which follow these: the headings stay in order. */}
+        <h1>{headingOf(locale, state, category)}</h1>
+        {!hasSearch && <p>{t(locale, "results.nothing")}</p>}
       </SearchBox>
-      <h1>{headingOf(locale, state, category)}</h1>
+      {!hasSearch && startSuggestions}
       {hasSearch && visitor.origin !== null && isAnotherPlace(state, visitor.origin) && (
         <AnotherPlaceNotice
           locale={locale}
@@ -104,9 +113,7 @@ export function SearchResults({ locale, category }: ResultsProps) {
           onChange={search}
         />
       )}
-      {!hasSearch ? (
-        <p>{t(locale, "results.nothing")}</p>
-      ) : (
+      {hasSearch && (
         <Results
           locale={locale}
           searchId={`${searchCount}:${query}`}

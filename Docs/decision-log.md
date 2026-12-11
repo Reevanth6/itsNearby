@@ -54,8 +54,7 @@ Revisit when: the first month of counts is in (are the minimum count and the per
 typed words shown.
 
 ## DEC-026 Web results: the browser calls the search, the tab keeps the cursor, the approximate area goes as a point   (2026-12-10)
-Status: items 1-4 APPROVED (architect, design review of ST-035); items 5-11 APPROVED (by owner, 2026-12-11, "Agree to
-all"); the last sentence of item 11 PROPOSED, for the owner
+Status: items 1-4 APPROVED (architect, design review of ST-035); items 5-11 APPROVED (by owner, 2026-12-11)
 Question: how does the web results page (SCR-WC-02) call the search and keep its state? 02 §4.2 and ARC-07.1 say
 `/search` is server-rendered, and 01 §3.7 puts the cursor and the scroll position in the URL. But the access token
 lives only in the browser (DEC-009), the API limits guests by address, a cursor dies after 30 minutes, and a search
@@ -101,8 +100,8 @@ Approved by the owner on 2026-12-11 (items 5, 6, 8 and 9 were built so before th
 11. The zero-result count (DEC-020 part 4) can hold the locality of an approximate area, which comes from an IP
    (security review S-2). Accepted: a row holds no point, user, session or address. LOC-01.7's "for that request only"
    is reworded with ST-086. The report gets a minimum count, which answers the question left open on ST-033's row,
-   and it is built with ST-037. PROPOSED, for the owner: a row under the minimum is shown without its area rather
-   than hidden, as a single search is the signal (DEC-020), and the minimum is 10 (ANA-01.2's k).
+   and it is built with ST-037. A row under the minimum is shown without its area rather than hidden, as a single
+   search is the signal (DEC-020), and the minimum is 10 (ANA-01.2's k): the owner agreed to this the same day.
 Rationale / citations: architect's design review, 2026-12-10 (the note is Docs/design/ST-035-web-results.md).
 DEC-009, DEC-016, DEC-019, DEC-020, DEC-024 item 6, DEC-025 item 2, LOC-01.7, LOC-01.8, LOC-01.9, SRCH-03, SRCH-06,
 SRCH-X3, SRCH-X4, ENG-02, UX-WEB-10, the per-address limit of 03 §4.3.
