@@ -17,6 +17,8 @@ Requirements: 01 §3.3-3.7 (SRCH-01, -03, -05, -06, -08, SRCH-X3, -X4, LOC-01.7,
 - Notices: radius expanded, outside Bengaluru, a place taken from the query, "Did you mean".
 - States: loading, slow, empty, error, busy (503), too many requests (429), sign in for more (401 at 200 results).
 - Infinite scroll by cursor. English and Kannada.
+- Added on 2026-12-11 (DEC-027 step 1): with nothing typed, the page shows the visitor's recent searches and the
+  home page's category shortcuts. The server sends the shortcuts after the frame, which never waits for them.
 
 **Second slice, its own PR:** undoing a place taken from the query, and applying a place's "Did you mean" (section 4).
 
@@ -85,7 +87,8 @@ holds the user's token: against DEC-009.
   (`cutToCodeUnits`). Cleaning a clean URL changes nothing, so the clean-up can't loop (tested).
 - `categoryId`: the server frame asks the existing `getCategory` (cached 300 s). Found: the chip has its name. Not
   found: the parameter is removed. Unavailable: the chip says "Category" and the search still runs.
-- No `q` and no `categoryId`: nothing to search. The page shows the search box and "Type what you are looking for".
+- No `q` and no `categoryId`: nothing to search. The page shows the search box, "Type what you are looking for",
+  the visitor's recent searches and the home page's shortcuts (DEC-027 step 1).
 - **What a change keeps:** choosing an area removes `r` (SRCH-LOC-03.2: a manual radius lasts until a new location is
   chosen) and keeps the rest. A new query from the search box keeps `r` and the origin, and starts without the
   category, the filters and the sort, which belonged to the previous results.

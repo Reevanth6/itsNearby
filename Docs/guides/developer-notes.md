@@ -624,11 +624,28 @@ Remove a story's section once its items are done.
 - Second slice, its own PR: `queryPlace` on `GET /v1/search` (DEC-026 item 4). Until then a place taken from the query
   can't be removed, and a place's "Did you mean" is text.
 - The owner approved DEC-026 items 5-11 on 2026-12-11. Still to build from them: a saved place's or a fix's point
-  kept out of the URL (item 7, before launch), and the minimum count in the zero-result report (item 11, with ST-037;
-  how a row under it shows is still the owner's).
-- DEC-027 (owner, 2026-12-11): the search page with nothing typed is to show the home page's shortcuts and recent
-  searches (step 1, in this story's follow-up). ST-037 counts searches from launch day, for "Most searched near you"
-  after launch (future backlog).
+  kept out of the URL (item 7, before launch), and the minimum count in the zero-result report (item 11, with ST-037:
+  a row under 10 is shown without its area, not hidden).
+- DEC-027 (owner, 2026-12-11): the search page with nothing typed shows the home page's shortcuts and recent
+  searches (step 1, built). The server sends the shortcuts after the page's frame (`StartSuggestions` under
+  `Suspense`). The frame must never wait for them: the browser can't send a search before it has the frame, and
+  Next.js keeps only a 200 answer, so every search would wait for a slow or failing taxonomy call. Seen on the
+  production build with that call taking 3 s and nothing kept: the frame's first byte after 0.12 s, the shortcuts
+  at 3.2 s. ST-037 counts searches from launch day, for "Most searched near you" after launch (future backlog).
+- A taxonomy request that a render waits for is given up after 5 s (`api.ts`); the page then says it couldn't
+  load. The limit doesn't hold for a renewal: Next.js renews a kept answer behind a request and drops our signal for
+  it. A request with a signal also isn't shared within one render. No page asks for one taxonomy URL twice today; it
+  will matter when a page and its `generateMetadata` ask for the same category (SCR-WC-03).
+- The recent searches are read when the search box mounts, when the session changes and when their section comes
+  back; not when it goes, so that its going adds no request to the search starting then. So the list under an
+  emptied box on the results page can lack the searches made since, while results show. Putting the submitted text
+  first in the list on submit would keep it current without a request. A signed-in visitor's history is still read
+  when the box mounts, which on a results page is beside its first search (since ST-033): measure before moving
+  that read to when the box is emptied or focused.
+- devops, with ST-084: while the API fails, every home and search render asks it again from the web server's one
+  address, which shares the API's guest limit for that address: decide whether the web server gets a budget of its
+  own. While the API hangs, each such render also starts a renewal with no limit of ours, which can hold a socket
+  for Node's default 300 s: give the web server's own requests a limit on headers and body.
 - **First card on a cold load:** 4.0 s with the CPU slowed 4x on Fast 4G, against this story's own 2.5 s; 2.0 s for a
   search from the home page (design note, section 8; DEC-026 item 10). The time is script, not network, and a calmer
   laptop gave the same. Measure on a real mid-range phone before launch. The tool is a Playwright script kept
@@ -638,7 +655,8 @@ Remove a story's section once its items are done.
   the lint tools' own ranges allow them. That PR waited until 2026-12-15: the repository adopts a release only once
   it is 14 days old (`.github/dependabot.yml`; `pnpm view <package> time` shows when a version was published).
 - ux-localization: the page, its Kannada drafts, the card's accessible name, and with a screen reader that a refused
-  search is announced at the start and the end of its wait only.
+  search is announced at the start and the end of its wait only. Also the empty search page on a slow connection:
+  the shortcuts arrive after the frame, under the recent searches, with nothing in their place before.
 - Cards aren't links and have no Call or Directions until the branch pages exist (ST-040, ST-051, DEC-019).
 - The API's 503 for a busy search is on ST-034's branch (PR #39): the page's handling is tested against a stub only.
 - The new Kannada texts are drafts (NFR-11, ST-106).
