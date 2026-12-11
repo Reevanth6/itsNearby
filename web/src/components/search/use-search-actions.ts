@@ -81,6 +81,7 @@ export function useSearchActions(input: SearchActionsInput): SearchActions {
 
   return {
     searchCount,
+    // Not `search` itself: a control may not pass a kept point, only this hook's actions may.
     search: (next) => search(next),
     searchFrom,
     searchFromOwn,

@@ -1,6 +1,8 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { Choice, Point } from "@/lib/location";
+import type { Choice, Origin, Point } from "@/lib/location";
+import { offeredCategoryName } from "@/lib/offered-categories";
+import type { DidYouMean } from "@/lib/search-answer";
 import { keptPoint } from "@/lib/search-arrival";
 import { EMPTY_SEARCH, type SearchState } from "@/lib/search-url";
 import { freshHistoryEntry, HOME, KORAMANGALA } from "@/test/search-results";
@@ -11,6 +13,7 @@ import { useSearchActions } from "./use-search-actions";
 
 const fanHere: SearchState = { ...EMPTY_SEARCH, q: "fan" };
 const QUERY = "q=fan";
+const CATEGORY_ID = "0193a9c2-7d4e-7000-8000-000000000042";
 
 const savedHome: Choice = {
   source: "SAVED",
@@ -59,5 +62,32 @@ describe("a search asked for from the results page", () => {
     act(() => actions.current.searchFrom(savedHome));
     expect(shownQuery()).toBe(QUERY);
     expect(keptPoint()).toEqual({ lat: 12.912, lon: 77.638 });
+  });
+
+  it("from an approximate area of the visitor's own neither writes nor keeps it (LOC-01.7)", () => {
+    const actions = actionsWith(HOME);
+    const approximate: Origin = {
+      kind: "APPROXIMATE",
+      area: {
+        locality: { id: "loc-1", name: "Koramangala", centroid: KORAMANGALA, area: null },
+        attribution: null,
+      },
+    };
+
+    act(() => actions.current.searchFromOwn(approximate));
+
+    expect(shownQuery()).toBe(QUERY);
+    expect(keptPoint()).toBeNull();
+  });
+
+  it("for a category offered keeps the place and the offer's name (DEC-026 item 12)", () => {
+    const actions = actionsWith(HOME);
+    const offered: DidYouMean = { kind: "CATEGORY", id: CATEGORY_ID, name: "Ceiling fans" };
+
+    act(() => actions.current.searchOfferedCategory(offered));
+
+    expect(shownQuery()).toBe(`categoryId=${CATEGORY_ID}`);
+    expect(keptPoint()).toEqual(HOME);
+    expect(offeredCategoryName("en", CATEGORY_ID)).toBe("Ceiling fans");
   });
 });
