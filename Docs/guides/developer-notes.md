@@ -637,8 +637,11 @@ Remove a story's section once its items are done.
   it. A request with a signal also isn't shared within one render. No page asks for one taxonomy URL twice today; it
   will matter when a page and its `generateMetadata` ask for the same category (SCR-WC-03).
 - The recent searches are read when the search box mounts, when the session changes and when their section comes
-  back; not when it goes, as a search is starting then and nothing is sent beside it. So the list under an emptied
-  box on the results page can lack the searches made since, while results show.
+  back; not when it goes, so that its going adds no request to the search starting then. So the list under an
+  emptied box on the results page can lack the searches made since, while results show. Putting the submitted text
+  first in the list on submit would keep it current without a request. A signed-in visitor's history is still read
+  when the box mounts, which on a results page is beside its first search (since ST-033): measure before moving
+  that read to when the box is emptied or focused.
 - devops, with ST-084: while the API fails, every home and search render asks it again from the web server's one
   address, which shares the API's guest limit for that address: decide whether the web server gets a budget of its
   own. While the API hangs, each such render also starts a renewal with no limit of ours, which can hold a socket

@@ -61,7 +61,7 @@ describe("the search box on the results page", () => {
   });
 
   it("reads the recent searches again when their section returns, not when it goes", async () => {
-    // The section goes as a search starts: nothing is sent beside a search (owner, 2026-12-10).
+    // The section goes as a search starts: its going adds no request to that search.
     const { rerender } = await renderBox("", true);
     expect(recentSearches).toHaveBeenCalledTimes(1);
 
