@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Choice, Origin, Point } from "@/lib/location";
 import { keepPoint, keptPoint } from "@/lib/search-arrival";
+import { forgetOfferedCategories } from "@/lib/offered-categories";
 import { clearSearches } from "@/lib/search-store";
 import { answered, newHistoryEntry, pageOfFans, type AskedPage } from "@/test/search-results";
 import { SearchResults } from "./SearchResults";
@@ -76,6 +77,7 @@ beforeEach(() => {
   visitor.origin = atHome;
   localStorage.clear();
   clearSearches();
+  forgetOfferedCategories();
   vi.stubGlobal("scrollTo", vi.fn());
 });
 afterEach(() => vi.unstubAllGlobals());

@@ -9,6 +9,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { useSession } from "@/lib/auth";
 import { format, t, type Locale } from "@/lib/i18n";
 import { isPersonal, roundedPoint, type Choice, type Origin, type Point } from "@/lib/location";
+import { offeredCategoryName, rememberOfferedCategory } from "@/lib/offered-categories";
 import { correctSearchUrl, keepSearchOrigin, pushSearch, searchAgain } from "@/lib/results-history";
 import { signInHref } from "@/lib/returnTo";
 import { isAnotherPlace, planSearch } from "@/lib/search-plan";
@@ -59,7 +60,6 @@ export function SearchResults({ locale, category, startSuggestions }: ResultsPro
   const visitor = useOrigin(locale);
   const session = useSession();
   const [searchCount, setSearchCount] = useState(0);
-  const [offeredCategory, setOfferedCategory] = useState<SearchedCategory | null>(null);
   const keptPoint = useKeptPoint(usePathname(), raw);
   const plan = planSearch({ locale, state, keptPoint, origin: visitor.origin, session });
   const hasSearch = plan.kind !== "nothing";
@@ -71,7 +71,6 @@ export function SearchResults({ locale, category, startSuggestions }: ResultsPro
   const results = useSearchResults({ plan: plan.kind === "search" ? plan : null, searchCount });
   const view = plan.kind === "needsArea" ? NEEDS_AREA : results.view;
   const path = query === "" ? "/search" : `/search?${query}`;
-  const namedCategory = [category, offeredCategory].find((one) => one?.id === state.categoryId);
 
   /**
    * Another search, or the same one again: either asks anew and starts at the top. `kept` is the
@@ -95,10 +94,10 @@ export function SearchResults({ locale, category, startSuggestions }: ResultsPro
 
   /**
    * "Did you mean" a category: another search from the same place (DEC-026 item 12). The page
-   * pushes it itself, which the server never hears of, so its offer names it.
+   * pushes it itself, which the server never hears of, so the offer's name is kept to name it.
    */
   function searchOfferedCategory(offered: DidYouMean) {
-    setOfferedCategory({ id: offered.id, isKnown: true, name: offered.name });
+    rememberOfferedCategory(locale, offered.id, offered.name);
     search(withOfferedCategory(state, offered.id));
   }
 
@@ -123,7 +122,7 @@ export function SearchResults({ locale, category, startSuggestions }: ResultsPro
           }}
         />
         {/* Before the recent searches, which follow these: the headings stay in order. */}
-        <h1>{headingOf(locale, state, namedCategory)}</h1>
+        <h1>{headingOf(locale, state, category)}</h1>
         {!hasSearch && <p>{t(locale, "results.nothing")}</p>}
       </SearchBox>
       {!hasSearch && startSuggestions}
@@ -143,9 +142,7 @@ export function SearchResults({ locale, category, startSuggestions }: ResultsPro
           locale={locale}
           state={state}
           categoryName={
-            state.categoryId === null
-              ? null
-              : categoryNameOf(locale, namedCategory, state.categoryId)
+            state.categoryId === null ? null : categoryNameOf(locale, category, state.categoryId)
           }
           onChange={search}
         />
@@ -314,21 +311,24 @@ function withoutArea(state: SearchState): SearchState {
   return { ...state, origin: null, radiusKm: null };
 }
 
-function headingOf(locale: Locale, state: SearchState, category?: SearchedCategory | null): string {
+function headingOf(locale: Locale, state: SearchState, category: SearchedCategory | null): string {
   if (state.q !== "") return format(t(locale, "results.title"), { q: state.q });
   return state.categoryId === null
     ? t(locale, "search.button")
     : categoryNameOf(locale, category, state.categoryId);
 }
 
-/** The category's name as the API gave it (UX-I18N-03), or "Category" when it couldn't say. */
+/**
+ * The category's name as the API gave it (UX-I18N-03): the server's for the URL's category, or the
+ * offer's for one the page searched itself (DEC-026 item 12); "Category" when neither can say.
+ */
 function categoryNameOf(
   locale: Locale,
-  category: SearchedCategory | null | undefined,
+  category: SearchedCategory | null,
   categoryId: string,
 ): string {
   const name = category?.id === categoryId ? category.name : null;
-  return name ?? t(locale, "results.category");
+  return name ?? offeredCategoryName(locale, categoryId) ?? t(locale, "results.category");
 }
 
 function summaryOf(locale: Locale, { cards, nextCursor, radiusKm }: StoredSearch): string {

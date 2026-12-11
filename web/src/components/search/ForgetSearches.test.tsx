@@ -1,6 +1,11 @@
 import { render } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  forgetOfferedCategories,
+  offeredCategoryName,
+  rememberOfferedCategory,
+} from "@/lib/offered-categories";
+import {
   clearSearches,
   keepSearch,
   keepSearchProgress,
@@ -10,7 +15,10 @@ import {
 import { NOW, pageOfFans } from "@/test/search-results";
 import { ForgetSearches } from "./ForgetSearches";
 
-// ST-035 (DEC-026): the tab's searches go with their user, on whatever page the sign-out happens.
+// ST-035 (DEC-026): the tab's searches go with their user, on whatever page the sign-out happens,
+// and the names of the categories offered in them with the searches (item 12).
+
+const PLUMBING = "0193b000-0000-7000-8000-000000000011";
 
 const auth = vi.hoisted(() => ({
   user: null as { id: string } | null,
@@ -29,7 +37,10 @@ function becomes(user: { id: string } | null): void {
   auth.listeners.forEach((listener) => listener());
 }
 
-const isKept = () => storedSearch("a search", NOW) !== null && searchProgress("a search") !== null;
+const isKept = () =>
+  storedSearch("a search", NOW) !== null &&
+  searchProgress("a search") !== null &&
+  offeredCategoryName("en", PLUMBING) !== null;
 
 beforeEach(() => {
   auth.user = null;
@@ -37,6 +48,8 @@ beforeEach(() => {
   clearSearches();
   keepSearch("a search", pageOfFans(1, 20), NOW);
   keepSearchProgress("a search", { cardCount: 20, scrollY: 900 });
+  forgetOfferedCategories();
+  rememberOfferedCategory("en", PLUMBING, "Plumbing");
 });
 
 describe("when the user changes", () => {
@@ -51,6 +64,7 @@ describe("when the user changes", () => {
 
     expect(storedSearch("a search", NOW)).toBeNull();
     expect(searchProgress("a search")).toBeNull();
+    expect(offeredCategoryName("en", PLUMBING)).toBeNull();
   });
 
   it("a session restored after the page loaded counts: its sign-out empties them", () => {

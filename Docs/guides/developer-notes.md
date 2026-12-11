@@ -552,9 +552,10 @@ A lower number means the API didn't apply the newest files; check that it found 
 - Such a push also carries no kept point. So a link on the results page that is another search from the same place
   ("Did you mean" a category, DEC-026 item 12) takes a plain click itself, through `search()`, and leaves a click
   with a modifier key to the browser; its `href` is only for a new tab or a copied address (ST-035, 2026-12-11).
-- The server never hears of a search the page pushes itself, so the `category` it named is still the previous URL's.
-  A category the page searches itself must be named on the page (the offer's name, `searchOfferedCategory`), and
-  only while it is the URL's `categoryId`; otherwise the page is headed "Category" (ST-035, 2026-12-11).
+- The server never hears of a search the page pushes itself, so the `category` it named stays an earlier URL's, also
+  after Home and Back (seen in a browser). A category the page searches itself is named from `offered-categories.ts`,
+  which keeps the offers' names for the tab's life (at most 50, forgotten with the searches by `ForgetSearches`);
+  a name in component state would be lost on Back after another offer, or after leaving the page (ST-035, 2026-12-11).
 - `usePathname()` leaves out a `basePath`, `window.location.pathname` doesn't. `useKeptPoint` compares the two, so
   setting a `basePath` in `next.config` needs that comparison changed first (ST-035, 2026-12-11).
 - `history.state` changes before Next.js hands on the URL. Read apart they can pair a new entry's point with the old

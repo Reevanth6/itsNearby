@@ -163,7 +163,8 @@ is not (its point is the area's centre). Sections 3 to 5 hold for everything not
   filters and sort go (`withOfferedCategory`). Its link, for a new tab or a copied address, holds a named area and
   no kept point. A plain click is the page's own search, so the kept point goes to the new entry; a Next.js push
   would carry none. A click with a modifier key is the browser's. The server, which names the URL's category, never
-  hears of the page's own push, so the offer's name heads the results while its id is the URL's `categoryId`.
+  hears of the page's own push, so the page keeps the offer's name for the tab's life (`offered-categories.ts`, at
+  most 50, forgotten with the searches on sign-out) and names the URL's category by it when the server didn't.
 - **The home page's form** sends `lat` and `lon` only for a named area. For a saved place or a fix it sends none, and
   the results page keeps the point itself (row 4). Taking the point out on the results page would be too late: the
   request for the page, and so the web server's log, would already hold it.
@@ -229,10 +230,10 @@ Races, each with a test that fails without its guard:
    effect reads the entry as it is after that commit and writes the point back, also when the page mounts in that
    commit. Not after the page's own search again from no point, back or forward, another URL, or a point that is
    there.
-10. **A Next.js link to another results URL** (the header's language switch): Next.js hands on the URL first and
-    pushes the new entry in that commit, telling nobody, so the render reads the old entry. The page's effect reads
-    the entry again and renders once more when it moved; without that the page waited on "Searching…" (seen in a
-    browser with a saved place while "Did you mean" was such a link, before DEC-026 item 12;
+10. **A Next.js link to another results URL** (the header's language switch is the one left): Next.js hands on the
+    URL first and pushes the new entry in that commit, telling nobody, so the render reads the old entry. The page's
+    effect reads the entry again and renders once more when it moved; without that the page waited on "Searching…"
+    (seen in a browser with a saved place while "Did you mean" was such a link, before DEC-026 item 12;
     `use-kept-point.test.ts` holds it).
 11. **Back to a results entry from another page of the site, after a reload there:** Next.js drops the point about
     250 ms after Back and the results page mounts about 300 ms later, with nothing left to read (seen in a browser;

@@ -137,8 +137,8 @@ describe("the kept point of the search on screen", () => {
     act(() => pushSearch("q=fan", HOME));
     const { result, rerender } = renderHook(
       ({ query }) => {
-        // A Next.js link between results URLs (the header's language switch): the URL is handed
-        // on first, and the new entry written in that commit, without a word to the page.
+        // A Next.js link to another results URL: the URL is handed on first, and the new entry
+        // written in that commit, without a word to the page.
         useInsertionEffect(() => {
           if (query === "q=light") newHistoryEntry("/en/search?q=light");
         }, [query]);

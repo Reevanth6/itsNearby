@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Origin } from "@/lib/location";
+import { forgetOfferedCategories } from "@/lib/offered-categories";
 import { clearSearches } from "@/lib/search-store";
 import { koramangala, richmondTown } from "@/test/location";
 import {
@@ -89,6 +90,7 @@ beforeEach(() => {
   visitor.origin = inKoramangala;
   localStorage.clear();
   clearSearches();
+  forgetOfferedCategories();
   vi.stubGlobal("scrollTo", vi.fn());
 });
 afterEach(() => {
@@ -328,7 +330,7 @@ describe("the category of the URL (UX-I18N-03)", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Category$/);
   });
 
-  it("named by the server is named so again on Back from a category 'Did you mean' offered", async () => {
+  it("named by the server keeps that name on Back from an offered category", async () => {
     await open(`q=tap&${url}`, { id: CATEGORY_ID, isKnown: true, name: "Plumbing" });
     const didYouMean = { kind: "CATEGORY", id: OTHER_CATEGORY_ID, name: "Painting" } as const;
     await answer(0, answered({ ...pageOfFans(1, 3), didYouMean }));
@@ -339,6 +341,24 @@ describe("the category of the URL (UX-I18N-03)", () => {
 
     expect(query()).toBe(`q=tap&${url}`);
     expect(screen.getByRole("button", { name: "Remove filter: Plumbing" })).toBeVisible();
+  });
+
+  it("offered by 'Did you mean' keeps its name on Back, also after another offer", async () => {
+    await open(FROM_KORAMANGALA);
+    const plumbing = { kind: "CATEGORY", id: CATEGORY_ID, name: "Plumbing" } as const;
+    await answer(0, answered({ ...pageOfFans(1, 3), didYouMean: plumbing }));
+    await act(async () => void fireEvent.click(screen.getByRole("link", { name: "Plumbing" })));
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "paint" } });
+    await click("Search");
+    const painting = { kind: "CATEGORY", id: OTHER_CATEGORY_ID, name: "Painting" } as const;
+    await answer(2, answered({ ...pageOfFans(1, 3), didYouMean: painting }));
+    await act(async () => void fireEvent.click(screen.getByRole("link", { name: "Painting" })));
+
+    await act(goBack);
+    await act(goBack);
+
+    expect(query()).toBe(url);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Plumbing$/);
   });
 
   it("heads the page when nothing is typed", async () => {

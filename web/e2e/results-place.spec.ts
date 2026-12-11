@@ -168,6 +168,13 @@ test("Did you mean a category opens from the results' named area, in the link", 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Fans");
   expect(pointOf(asked.at(-1))).toEqual(["12.963", "77.605"]);
   expect(await keptOrigin(page)).toBeUndefined();
+
+  // Home and Back: the server, which names the URL's category, never heard of this search.
+  await page.getByRole("link", { name: "itsNearby", exact: true }).click();
+  await expect(page).toHaveURL("/en");
+  await page.goBack();
+  await expect(page).toHaveURL(there);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Fans");
 });
 
 test("Back to an older entry after a reload still searches from the place it keeps", async ({
