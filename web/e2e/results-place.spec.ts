@@ -120,29 +120,62 @@ test("an approximate area is searched from, and left nowhere (LOC-01.7)", async 
   expect(kept).not.toMatch(/12\.96|77\.60|Richmond|locality-1/);
 });
 
-test("a category offered by Did you mean opens from the saved place, kept out of the link", async ({
+// DEC-026 item 12: a category offered by "Did you mean" is searched from the place of the results
+// it was offered on, as new words typed there are, whatever the visitor's own place is now.
+const FANS = { kind: "CATEGORY", id: CATEGORY_ID, name: "Fans" };
+const offerFans = (url: URL) => (url.searchParams.get("q") === "fann" ? FANS : null);
+const pointOf = (url: URL | undefined) => [
+  url?.searchParams.get("lat"),
+  url?.searchParams.get("lon"),
+];
+
+test("Did you mean a category opens from the results' saved place, out of the link", async ({
   page,
 }) => {
-  const FANS = { kind: "CATEGORY", id: CATEGORY_ID, name: "Fans" };
-  const asked = await scriptApi(page, {
-    didYouMean: (url) => (url.searchParams.get("q") === "fann" ? FANS : null),
-  });
+  const asked = await scriptApi(page, { didYouMean: offerFans });
   await chooseSavedHome(page, KORAMANGALA);
   await page.goto("/en/search?q=fann");
   await expect(card(page, "fann 1")).toBeVisible();
+  await chooseIndiranagarNow(page);
+  await page.reload();
+  await expect(page.getByText("These results are for another place.")).toBeVisible();
 
-  // A Next.js link: a push the page itself didn't write.
   await page.getByRole("link", { name: "Fans", exact: true }).click();
 
   await expect(page).toHaveURL(`/en/search?categoryId=${FANS.id}`);
   await expect(card(page, "browse 1")).toBeVisible();
-  const last = asked.at(-1);
-  expect(last?.searchParams.get("categoryId")).toBe(FANS.id);
-  expect([last?.searchParams.get("lat"), last?.searchParams.get("lon")]).toEqual([
-    "12.935",
-    "77.624",
-  ]);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Fans");
+  expect(asked.at(-1)?.searchParams.get("categoryId")).toBe(FANS.id);
+  expect(pointOf(asked.at(-1))).toEqual(["12.935", "77.624"]);
   await expect.poll(() => keptOrigin(page)).toEqual(KORAMANGALA);
+});
+
+test("Did you mean a category opens from the results' named area, in the link", async ({
+  page,
+}) => {
+  const asked = await scriptApi(page, { didYouMean: offerFans });
+  await chooseSavedHome(page, KORAMANGALA);
+  await page.goto("/en/search?q=fann&lat=12.963&lon=77.605");
+  await expect(card(page, "fann 1")).toBeVisible();
+  const offered = page.getByRole("link", { name: "Fans", exact: true });
+  const there = `/en/search?lat=12.963&lon=77.605&categoryId=${FANS.id}`;
+  await expect(offered).toHaveAttribute("href", there);
+
+  await offered.click();
+
+  await expect(page).toHaveURL(there);
+  await expect(card(page, "browse 1")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Fans");
+  expect(pointOf(asked.at(-1))).toEqual(["12.963", "77.605"]);
+  expect(await keptOrigin(page)).toBeUndefined();
+
+  await test.step("Home and Back: still named, though the server never heard of it", async () => {
+    await page.getByRole("link", { name: "itsNearby", exact: true }).click();
+    await expect(page).toHaveURL("/en");
+    await page.goBack();
+    await expect(page).toHaveURL(there);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Fans");
+  });
 });
 
 test("Back to an older entry after a reload still searches from the place it keeps", async ({

@@ -122,8 +122,9 @@ a search without one starts. Points are rounded to 3 decimals before they are co
   notice says so, with one action when the visitor has an origin: "These results are for another place. Search from
   {my area}". A link's place never becomes the visitor's stored origin (LOC-01.8: only what they chose).
 - **A place named in the query** wins in the API (SRCH-03.1). The header then says "Near {name}, from your search".
-- **"Did you mean" for a category** opens `?categoryId=`. **For a place** it is text in the first slice: sending its
-  `localityId` would still require the misspelt word in every result (`SearchPlanner.KeywordsOf`).
+- **"Did you mean" for a category** searches it from the same place, as new words do (DEC-026 item 12; section 4a).
+  **For a place** it is text in the first slice: sending its `localityId` would still require the misspelt word in
+  every result (`SearchPlanner.KeywordsOf`).
 - **Second slice:** one API parameter, `queryPlace`, with the value `OFF` (search the same text from the sent origin,
   without the query's place) or the offered `localityId` (applied only if the interpreter offers that place for this
   text; otherwise ignored). It is part of the cursor's hash. `OFF` for a query of only a place, and `OFF` with no
@@ -158,6 +159,12 @@ is not (its point is the area's centre). Sections 3 to 5 hold for everything not
   or a fix with the point kept and none in the URL. That is a push also when the URL's query stays the same: the same
   words from another place are another search. Only the same query from the same point is "the same search again".
   With nothing typed, a place chosen replaces a point left in the URL or kept with the entry, as section 4 does today.
+- **A category "Did you mean" offers** (DEC-026 item 12) is such a search: the origin and the radius stay; the words,
+  filters and sort go (`withOfferedCategory`). Its link, for a new tab or a copied address, holds a named area and
+  no kept point. A plain click is the page's own search, so the kept point goes to the new entry; a Next.js push
+  would carry none. A click with a modifier key is the browser's. The server, which names the URL's category, never
+  hears of the page's own push, so the page keeps the offer's name for the tab's life (`offered-categories.ts`,
+  section 5) and names the URL's category by it when the server didn't.
 - **The home page's form** sends `lat` and `lon` only for a named area. For a saved place or a fix it sends none, and
   the results page keeps the point itself (row 4). Taking the point out on the results page would be too late: the
   request for the page, and so the web server's log, would already hold it.
@@ -223,10 +230,11 @@ Races, each with a test that fails without its guard:
    effect reads the entry as it is after that commit and writes the point back, also when the page mounts in that
    commit. Not after the page's own search again from no point, back or forward, another URL, or a point that is
    there.
-10. **A Next.js link to another results URL** ("Did you mean" a category): Next.js hands on the URL first and pushes
-    the new entry in that commit, telling nobody, so the render reads the old entry. The page's effect reads the
-    entry again and renders once more when it moved; without that the page waited on "Searching…" (seen in a
-    browser with a saved place, `e2e/results-place.spec.ts`).
+10. **A Next.js link to another results URL** (the header's language switch is the one left): Next.js hands on the
+    URL first and pushes the new entry in that commit, telling nobody, so the render reads the old entry. The page's
+    effect reads the entry again and renders once more when it moved; without that the page waited on "Searching…"
+    (seen in a browser with a saved place while "Did you mean" was such a link, before DEC-026 item 12;
+    `use-kept-point.test.ts` holds it).
 11. **Back to a results entry from another page of the site, after a reload there:** Next.js drops the point about
     250 ms after Back and the results page mounts about 300 ms later, with nothing left to read (seen in a browser;
     it then searched from the visitor's own place). The store, loaded on every page, keeps the point Back came to;
@@ -250,6 +258,7 @@ second browser context for the shared link).
 |---|---|---|---|
 | Loaded pages of a search: cards, `nextCursor`, notices, location, when it was answered | one module-level store, keyed by the search key | the 5 searches shown most recently; a search stops at the API's cap (200 guest, 1,000 signed in) | 30 minutes after its latest page (that page's cursor's life), on sign-out or a change of user, or when a sixth search is kept (the one shown longest ago goes) |
 | How far the visitor was: cards loaded and `scrollY`, per search | `sessionStorage`, schema-versioned, try/catch as the location store | 5 searches | with the tab; on sign-out or a change of user |
+| The name of a category "Did you mean" offered and the page searched itself (DEC-026 item 12) | one module-level map (`offered-categories.ts`), keyed by locale and category id, written only by the click | 50 names | with the tab, or when a 51st is kept (the one kept longest ago goes). Kept across a sign-out: catalog names, read only for an id the URL holds, and forgetting them would rename the page on screen "Category" |
 
 - The **search key**: the locale, the canonical URL query, the origin sent, and who asks: "guest" or the user's id.
   The locale, because names and disclaimers come in the answer's language. The user's id, because another tab can
@@ -390,7 +399,8 @@ each, medians; on the development laptop while its antivirus took about 80 % of 
 4. The second slice with `queryPlace` is approved in principle and belongs in R0 (SRCH-03.1 requires a removable
    place).
 
-**Approved by the owner on 2026-12-11** (DEC-026 items 5-11; they were built as recommended, except item 7):
+**Approved by the owner on 2026-12-11** (DEC-026 items 5-12; they were built as recommended, except item 7; item 12
+is section 4a's "Did you mean" bullet):
 5. In stock only and Verified only stay off the page until they are measured under load (DEC-024 item 6).
    Recommended: yes.
 6. What crawlers see on `/search`: the frame only, `noindex,follow`, as 02 §4.2 says. Recommended: yes. Category

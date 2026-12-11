@@ -9,15 +9,18 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { useSession } from "@/lib/auth";
 import { format, t, type Locale } from "@/lib/i18n";
 import { isPersonal, roundedPoint, type Choice, type Origin, type Point } from "@/lib/location";
+import { offeredCategoryName, rememberOfferedCategory } from "@/lib/offered-categories";
 import { correctSearchUrl, keepSearchOrigin, pushSearch, searchAgain } from "@/lib/results-history";
 import { signInHref } from "@/lib/returnTo";
 import { isAnotherPlace, planSearch } from "@/lib/search-plan";
+import type { DidYouMean } from "@/lib/search-answer";
 import type { ResultsView } from "@/lib/search-run";
 import type { StoredSearch } from "@/lib/search-store";
 import {
   readSearchState,
   withArea,
   withNewQuery,
+  withOfferedCategory,
   writeSearchState,
   type SearchState,
 } from "@/lib/search-url";
@@ -89,6 +92,15 @@ export function SearchResults({ locale, category, startSuggestions }: ResultsPro
     search(withoutArea(state), roundedPoint(choice.point));
   }
 
+  /**
+   * "Did you mean" a category: another search from the same place (DEC-026 item 12). The page
+   * pushes it itself, which the server never hears of, so the offer's name is kept to name it.
+   */
+  function searchOfferedCategory(offered: DidYouMean) {
+    rememberOfferedCategory(locale, offered.id, offered.name);
+    search(withOfferedCategory(state, offered.id));
+  }
+
   return (
     <main>
       <SiteHeader locale={locale} path={path} />
@@ -144,6 +156,10 @@ export function SearchResults({ locale, category, startSuggestions }: ResultsPro
           onLoadMore={results.loadMore}
           onRetry={results.retry}
           onWiden={(radiusKm) => search({ ...state, radiusKm })}
+          categoryHref={(categoryId) =>
+            `/${locale}/search?${writeSearchState(withOfferedCategory(state, categoryId))}`
+          }
+          onSearchCategory={searchOfferedCategory}
         />
       )}
     </main>
@@ -156,9 +172,12 @@ type ResultsViewProps = {
   searchId: string;
   view: ResultsView;
   onRetry: () => void;
-} & Pick<React.ComponentProps<typeof ResultList>, "signInHref" | "onLoadMore" | "onWiden">;
+} & Pick<React.ComponentProps<typeof ResultList>, "signInHref" | "onLoadMore" | "onWiden"> &
+  Pick<React.ComponentProps<typeof SearchNotices>, "categoryHref" | "onSearchCategory">;
 
-function Results({ locale, searchId, view, onRetry, onWiden, ...listProps }: ResultsViewProps) {
+function Results(props: ResultsViewProps) {
+  const { locale, searchId, view, onRetry, onWiden, categoryHref, onSearchCategory, ...listProps } =
+    props;
   if (view.status === "needsArea") return <p role="status">{t(locale, "results.needsArea")}</p>;
   if (view.status === "loading") {
     return <LoadingResults key={searchId} locale={locale} onRetry={onRetry} />;
@@ -170,7 +189,12 @@ function Results({ locale, searchId, view, onRetry, onWiden, ...listProps }: Res
   return (
     <>
       <p role="status">{summaryOf(locale, search)}</p>
-      <SearchNotices locale={locale} search={search} />
+      <SearchNotices
+        locale={locale}
+        search={search}
+        categoryHref={categoryHref}
+        onSearchCategory={onSearchCategory}
+      />
       {search.cards.length === 0 ? (
         <>
           <p>{t(locale, "results.emptyHelp")}</p>
@@ -294,14 +318,17 @@ function headingOf(locale: Locale, state: SearchState, category: SearchedCategor
     : categoryNameOf(locale, category, state.categoryId);
 }
 
-/** The category's name as the API gave it (UX-I18N-03), or "Category" when it couldn't say. */
+/**
+ * The category's name as the API gave it (UX-I18N-03): the server's for the URL's category, or the
+ * offer's for one the page searched itself (DEC-026 item 12); "Category" when neither can say.
+ */
 function categoryNameOf(
   locale: Locale,
   category: SearchedCategory | null,
   categoryId: string,
 ): string {
   const name = category?.id === categoryId ? category.name : null;
-  return name ?? t(locale, "results.category");
+  return name ?? offeredCategoryName(locale, categoryId) ?? t(locale, "results.category");
 }
 
 function summaryOf(locale: Locale, { cards, nextCursor, radiusKm }: StoredSearch): string {

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Choice, Origin, Point } from "@/lib/location";
 import { keepPoint, keptPoint } from "@/lib/search-arrival";
 import { clearSearches } from "@/lib/search-store";
-import { newHistoryEntry, type AskedPage } from "@/test/search-results";
+import { answered, newHistoryEntry, pageOfFans, type AskedPage } from "@/test/search-results";
 import { SearchResults } from "./SearchResults";
 
 // ST-035 (DEC-026 item 7; design note, section 4a): a saved place's or a fix's point says where
@@ -35,6 +35,7 @@ vi.mock("next/navigation", async () =>
 
 const HOME: Point = { lat: 12.912, lon: 77.638 };
 const WORK: Point = { lat: 12.972, lon: 77.595 };
+const PLUMBING_ID = "0193b000-0000-7000-8000-000000000011";
 const chosen = (choice: Choice): Origin => ({
   kind: "CHOSEN",
   isLastUsed: false,
@@ -168,5 +169,22 @@ describe("a URL to correct and a point to keep, both due on one entry", () => {
     expect(keptPoint()).toEqual(HOME);
     expect(api.asked).toHaveLength(1);
     expect(lastOrigin()).toEqual(HOME);
+  });
+});
+
+describe("a category offered by 'Did you mean' (DEC-026 item 12)", () => {
+  it("is searched from the point the results' entry keeps, out of its URL", async () => {
+    await open("q=plumbr", WORK);
+    const entries = window.history.length;
+    const didYouMean = { kind: "CATEGORY", id: PLUMBING_ID, name: "Plumbing" } as const;
+    await act(async () => api.asked[0].answer(answered({ ...pageOfFans(1, 3), didYouMean })));
+
+    await act(async () => void fireEvent.click(screen.getByRole("link", { name: "Plumbing" })));
+
+    expect(query()).toBe(`categoryId=${PLUMBING_ID}`);
+    expect(window.history.length).toBe(entries + 1);
+    expect(keptPoint()).toEqual(WORK);
+    expect(api.asked).toHaveLength(2);
+    expect(lastOrigin()).toEqual(WORK);
   });
 });
