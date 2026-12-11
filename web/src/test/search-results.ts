@@ -67,10 +67,24 @@ export const WORK = { lat: 12.972, lon: 77.595 };
 
 /** Goes back, and waits until the browser is there. */
 export function goBack(): Promise<void> {
+  return traverseHistory(-1);
+}
+
+/** Goes forward, and waits until the browser is there. */
+export function goForward(): Promise<void> {
+  return traverseHistory(1);
+}
+
+function traverseHistory(steps: number): Promise<void> {
   return new Promise((resolve) => {
     window.addEventListener("popstate", () => resolve(), { once: true });
-    window.history.back();
+    window.history.go(steps);
   });
+}
+
+/** As Next.js writes an entry after it had to ask the server for the page: its own fields only. */
+export function dropState(): void {
+  window.history.replaceState({ __NA: true }, "");
 }
 
 /**

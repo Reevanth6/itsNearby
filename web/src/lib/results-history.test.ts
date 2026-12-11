@@ -1,18 +1,26 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { freshHistoryEntry, goBack, HOME, newHistoryEntry, WORK } from "@/test/search-results";
 import {
+  dropState,
+  freshHistoryEntry,
+  goBack,
+  HOME,
+  newHistoryEntry,
+  WORK,
+} from "@/test/search-results";
+import {
+  arriveAtSearch,
   correctSearchUrl,
   entryOf,
   entrySnapshot,
   keepSearchOrigin,
   pushSearch,
   rereadEntry,
-  restoreSearchOrigin,
+  restoreEntryState,
   searchAgain,
   subscribeToEntry,
   urlShown,
 } from "./results-history";
-import { arriveAtSearch, keptPoint } from "./search-arrival";
+import { keptPoint } from "./search-arrival";
 
 // ST-035 (DEC-026): the results page's history writes, and what they mean for Back. A saved
 // place's or a fix's point goes with the entry, never into its URL (item 7).
@@ -121,8 +129,7 @@ describe("a point that someone else's write dropped", () => {
   const dropped = () => {
     pushSearch("q=fan", HOME);
     const entry = entryOf(entrySnapshot());
-    // As Next.js does after it had to ask the server for the page: its own fields only.
-    window.history.replaceState({ __NA: true }, "");
+    dropState();
     return entry;
   };
 
@@ -131,7 +138,7 @@ describe("a point that someone else's write dropped", () => {
     const listener = vi.fn();
     const leave = subscribeToEntry(listener);
 
-    restoreSearchOrigin(entry);
+    restoreEntryState(entry);
     leave();
 
     expect(keptPoint()).toEqual(HOME);
@@ -154,7 +161,7 @@ describe("a point that someone else's write dropped", () => {
     const entry = dropped();
 
     write();
-    restoreSearchOrigin(entry);
+    restoreEntryState(entry);
 
     expect(keptPoint()).toEqual(expected);
   });
@@ -166,7 +173,7 @@ describe("a point that someone else's write dropped", () => {
     const entry = dropped();
 
     change();
-    restoreSearchOrigin(entry);
+    restoreEntryState(entry);
 
     expect(keptPoint()).toBeNull();
   });
@@ -176,7 +183,7 @@ describe("a point that someone else's write dropped", () => {
     const listener = vi.fn();
     const leave = subscribeToEntry(listener);
 
-    restoreSearchOrigin(entryOf(entrySnapshot()));
+    restoreEntryState(entryOf(entrySnapshot()));
     leave();
 
     expect(keptPoint()).toBeNull();
@@ -190,16 +197,15 @@ describe("the entry Back or Forward came to", () => {
     pushSearch("q=light", WORK);
     await goBack();
   };
-  // After a reload on another page, Next.js writes it anew before the results page is there.
-  const dropped = () => window.history.replaceState({ __NA: true }, "");
 
   it("keeps the point the browser gave it, which the results page writes back", async () => {
     await cameToHome();
     urlShown("/en/search", "q=fan");
-    dropped();
+    // After a reload on another page, Next.js writes it anew before the results page is there.
+    dropState();
     expect(entryOf(entrySnapshot()).point).toEqual(HOME);
 
-    restoreSearchOrigin(null);
+    restoreEntryState(null);
 
     expect(keptPoint()).toEqual(HOME);
     expect(window.history.state).toMatchObject({ __NA: true });
@@ -221,7 +227,7 @@ describe("the entry Back or Forward came to", () => {
       newHistoryEntry("/en/search?q=fan");
 
       expect(entryOf(entrySnapshot()).point).toBeNull();
-      restoreSearchOrigin(null);
+      restoreEntryState(null);
       expect(keptPoint()).toBeNull();
     },
   );
@@ -232,12 +238,12 @@ describe("the entry Back or Forward came to", () => {
     ["Next.js went to the other language's page", () => newHistoryEntry("/kn/search?q=fan")],
   ])("isn't taken once %s", async (_, change) => {
     await cameToHome();
-    dropped();
+    dropState();
 
     change();
 
     expect(entryOf(entrySnapshot()).point).toBeNull();
-    restoreSearchOrigin(null);
+    restoreEntryState(null);
     expect(keptPoint()).toBeNull();
   });
 });
@@ -331,7 +337,7 @@ describe("the entry as the page reads it", () => {
     expect(revision()).toBe(first + 3);
 
     // Someone else's write, as Next.js's after it asked the server for the page.
-    window.history.replaceState({ __NA: true }, "");
+    dropState();
     expect(revision()).toBe(first + 3);
   });
 

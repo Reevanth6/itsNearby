@@ -2,7 +2,16 @@ import { expect, test } from "@playwright/test";
 import {
   card,
   chooseKoramangala,
+  chooseSavedHome,
+  countDroppedMarks,
+  expectAtPlace,
   FANS_URL,
+  isMarked,
+  keptOrigin,
+  KORAMANGALA,
+  marksDropped,
+  pointOf,
+  resetDroppedMarks,
   scriptApi,
   scrollToCard25,
   scrollY,
@@ -119,6 +128,81 @@ test("the same words searched again after going back home ask again, at the top"
 
   expect(asked).toHaveLength(1);
   expect(await scrollY(page)).toBeLessThan(400);
+});
+
+// Design note, section 4b: Next.js asks the server for an entry it no longer has after a reload,
+// and writes the entry's state anew without the mark of a search that has run.
+
+test("Back from another page after a reload there returns to the list's place (race 12)", async ({
+  page,
+}) => {
+  const asked = await scriptApi(page);
+  await chooseSavedHome(page, KORAMANGALA);
+  await page.goto("/en/search?q=fan");
+  const place = await scrollToCard25(page);
+  await page.evaluate(() => document.querySelector<HTMLElement>("a.brand")!.click());
+  await expect(page).toHaveURL(/\/en$/);
+  await page.reload();
+  // Only the hydrated page listens for Back.
+  await expect(page.getByRole("button", { name: /search location$/ })).toBeVisible();
+  asked.length = 0;
+
+  await page.goBack();
+
+  await expect(page).toHaveURL("/en/search?q=fan");
+  await expect(card(page, "fan 25")).toBeInViewport();
+  await expectAtPlace(page, place);
+  expect(pointOf(asked[0])).toEqual(["12.935", "77.624"]);
+  await expect.poll(() => keptOrigin(page)).toEqual(KORAMANGALA);
+  await expect.poll(() => isMarked(page)).toBe(true);
+
+  await test.step("Forward and Back: a return still, with nothing asked", async () => {
+    const askedBefore = asked.length;
+    await page.goForward();
+    await expect(page).toHaveURL(/\/en$/);
+    await page.goBack();
+    await expect(card(page, "fan 25")).toBeInViewport();
+    await expectAtPlace(page, place);
+    expect(asked).toHaveLength(askedBefore);
+  });
+});
+
+test("Back to another query after a reload: Forward and Back keep the place (race 13)", async ({
+  page,
+}) => {
+  const asked = await scriptApi(page);
+  await chooseKoramangala(page);
+  await countDroppedMarks(page);
+  // The area in the URL: nothing the page reads changes when the mark goes.
+  await page.goto(FANS_URL);
+  const place = await scrollToCard25(page);
+  // Clicked from the page: Playwright's click would first scroll the button into view.
+  await page.evaluate(() =>
+    [...document.querySelectorAll("button")].find((b) => b.textContent === "10 km")!.click(),
+  );
+  await expect(page).toHaveURL(`${FANS_URL}&r=10`);
+  await expect(card(page, "fan 1")).toBeInViewport();
+  await page.reload();
+  await expect(card(page, "fan 1")).toBeVisible();
+  await resetDroppedMarks(page);
+
+  await page.goBack();
+
+  await expect(page).toHaveURL(FANS_URL);
+  await expect(card(page, "fan 25")).toBeInViewport();
+  // Next.js's answer comes after the return and drops the mark; the page puts it back.
+  await expect.poll(() => marksDropped(page)).toBeGreaterThan(0);
+  await expect.poll(() => isMarked(page)).toBe(true);
+  const askedBefore = asked.length;
+
+  await page.goForward();
+  await expect(page).toHaveURL(`${FANS_URL}&r=10`);
+  await page.goBack();
+
+  await expect(page).toHaveURL(FANS_URL);
+  await expect(card(page, "fan 25")).toBeInViewport();
+  await expectAtPlace(page, place);
+  expect(asked).toHaveLength(askedBefore);
 });
 
 test("a new search from the box keeps the area, and Back brings the old words back", async ({
