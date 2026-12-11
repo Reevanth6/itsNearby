@@ -552,6 +552,9 @@ A lower number means the API didn't apply the newest files; check that it found 
 - Such a push also carries no kept point. So a link on the results page that is another search from the same place
   ("Did you mean" a category, DEC-026 item 12) takes a plain click itself, through `search()`, and leaves a click
   with a modifier key to the browser; its `href` is only for a new tab or a copied address (ST-035, 2026-12-11).
+- The server never hears of a search the page pushes itself, so the `category` it named is still the previous URL's.
+  A category the page searches itself must be named on the page (the offer's name, `searchOfferedCategory`), and
+  only while it is the URL's `categoryId`; otherwise the page is headed "Category" (ST-035, 2026-12-11).
 - `usePathname()` leaves out a `basePath`, `window.location.pathname` doesn't. `useKeptPoint` compares the two, so
   setting a `basePath` in `next.config` needs that comparison changed first (ST-035, 2026-12-11).
 - `history.state` changes before Next.js hands on the URL. Read apart they can pair a new entry's point with the old
@@ -653,8 +656,9 @@ Remove a story's section once its items are done.
 - Second slice, its own PR: `queryPlace` on `GET /v1/search` (DEC-026 item 4). Until then a place taken from the query
   can't be removed, and a place's "Did you mean" is text.
 - The owner approved DEC-026 items 5-12 on 2026-12-11. Items 7 and 12 are built: a saved place's or a fix's point is
-  kept with the history entry, not in the URL, and a category "Did you mean" offers is searched from the same place. Still to build: the minimum count in the zero-result report (item 11, with
-  ST-037: a row under 10 is shown without its area, not hidden).
+  kept with the history entry, not in the URL, and a category "Did you mean" offers is searched from the same place.
+  Still to build: the minimum count in the zero-result report (item 11, with ST-037: a row under 10 is shown without
+  its area, not hidden).
 - DEC-027 (owner, 2026-12-11): the search page with nothing typed shows the home page's shortcuts and recent
   searches (step 1, built). The server sends the shortcuts after the page's frame (`StartSuggestions` under
   `Suspense`). The frame must never wait for them: the browser can't send a search before it has the frame, and

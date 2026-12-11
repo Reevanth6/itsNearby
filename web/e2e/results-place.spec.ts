@@ -144,6 +144,7 @@ test("Did you mean a category opens from the results' saved place, out of the li
 
   await expect(page).toHaveURL(`/en/search?categoryId=${FANS.id}`);
   await expect(card(page, "browse 1")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Fans");
   expect(asked.at(-1)?.searchParams.get("categoryId")).toBe(FANS.id);
   expect(pointOf(asked.at(-1))).toEqual(["12.935", "77.624"]);
   await expect.poll(() => keptOrigin(page)).toEqual(KORAMANGALA);
@@ -164,6 +165,7 @@ test("Did you mean a category opens from the results' named area, in the link", 
 
   await expect(page).toHaveURL(there);
   await expect(card(page, "browse 1")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Fans");
   expect(pointOf(asked.at(-1))).toEqual(["12.963", "77.605"]);
   expect(await keptOrigin(page)).toBeUndefined();
 });

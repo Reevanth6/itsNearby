@@ -12,6 +12,7 @@ import { isPersonal, roundedPoint, type Choice, type Origin, type Point } from "
 import { correctSearchUrl, keepSearchOrigin, pushSearch, searchAgain } from "@/lib/results-history";
 import { signInHref } from "@/lib/returnTo";
 import { isAnotherPlace, planSearch } from "@/lib/search-plan";
+import type { DidYouMean } from "@/lib/search-answer";
 import type { ResultsView } from "@/lib/search-run";
 import type { StoredSearch } from "@/lib/search-store";
 import {
@@ -58,6 +59,7 @@ export function SearchResults({ locale, category, startSuggestions }: ResultsPro
   const visitor = useOrigin(locale);
   const session = useSession();
   const [searchCount, setSearchCount] = useState(0);
+  const [offeredCategory, setOfferedCategory] = useState<SearchedCategory | null>(null);
   const keptPoint = useKeptPoint(usePathname(), raw);
   const plan = planSearch({ locale, state, keptPoint, origin: visitor.origin, session });
   const hasSearch = plan.kind !== "nothing";
@@ -69,6 +71,7 @@ export function SearchResults({ locale, category, startSuggestions }: ResultsPro
   const results = useSearchResults({ plan: plan.kind === "search" ? plan : null, searchCount });
   const view = plan.kind === "needsArea" ? NEEDS_AREA : results.view;
   const path = query === "" ? "/search" : `/search?${query}`;
+  const namedCategory = [category, offeredCategory].find((one) => one?.id === state.categoryId);
 
   /**
    * Another search, or the same one again: either asks anew and starts at the top. `kept` is the
@@ -88,6 +91,15 @@ export function SearchResults({ locale, category, startSuggestions }: ResultsPro
   function searchFrom(choice: Choice) {
     if (!isPersonal(choice)) return search(withArea(state, choice.point), null);
     search(withoutArea(state), roundedPoint(choice.point));
+  }
+
+  /**
+   * "Did you mean" a category: another search from the same place (DEC-026 item 12). The page
+   * pushes it itself, which the server never hears of, so its offer names it.
+   */
+  function searchOfferedCategory(offered: DidYouMean) {
+    setOfferedCategory({ id: offered.id, isKnown: true, name: offered.name });
+    search(withOfferedCategory(state, offered.id));
   }
 
   return (
@@ -111,7 +123,7 @@ export function SearchResults({ locale, category, startSuggestions }: ResultsPro
           }}
         />
         {/* Before the recent searches, which follow these: the headings stay in order. */}
-        <h1>{headingOf(locale, state, category)}</h1>
+        <h1>{headingOf(locale, state, namedCategory)}</h1>
         {!hasSearch && <p>{t(locale, "results.nothing")}</p>}
       </SearchBox>
       {!hasSearch && startSuggestions}
@@ -131,7 +143,9 @@ export function SearchResults({ locale, category, startSuggestions }: ResultsPro
           locale={locale}
           state={state}
           categoryName={
-            state.categoryId === null ? null : categoryNameOf(locale, category, state.categoryId)
+            state.categoryId === null
+              ? null
+              : categoryNameOf(locale, namedCategory, state.categoryId)
           }
           onChange={search}
         />
@@ -148,7 +162,7 @@ export function SearchResults({ locale, category, startSuggestions }: ResultsPro
           categoryHref={(categoryId) =>
             `/${locale}/search?${writeSearchState(withOfferedCategory(state, categoryId))}`
           }
-          onCategory={(categoryId) => search(withOfferedCategory(state, categoryId))}
+          onSearchCategory={searchOfferedCategory}
         />
       )}
     </main>
@@ -162,10 +176,10 @@ type ResultsViewProps = {
   view: ResultsView;
   onRetry: () => void;
 } & Pick<React.ComponentProps<typeof ResultList>, "signInHref" | "onLoadMore" | "onWiden"> &
-  Pick<React.ComponentProps<typeof SearchNotices>, "categoryHref" | "onCategory">;
+  Pick<React.ComponentProps<typeof SearchNotices>, "categoryHref" | "onSearchCategory">;
 
 function Results(props: ResultsViewProps) {
-  const { locale, searchId, view, onRetry, onWiden, categoryHref, onCategory, ...listProps } =
+  const { locale, searchId, view, onRetry, onWiden, categoryHref, onSearchCategory, ...listProps } =
     props;
   if (view.status === "needsArea") return <p role="status">{t(locale, "results.needsArea")}</p>;
   if (view.status === "loading") {
@@ -182,7 +196,7 @@ function Results(props: ResultsViewProps) {
         locale={locale}
         search={search}
         categoryHref={categoryHref}
-        onCategory={onCategory}
+        onSearchCategory={onSearchCategory}
       />
       {search.cards.length === 0 ? (
         <>
@@ -300,7 +314,7 @@ function withoutArea(state: SearchState): SearchState {
   return { ...state, origin: null, radiusKm: null };
 }
 
-function headingOf(locale: Locale, state: SearchState, category: SearchedCategory | null): string {
+function headingOf(locale: Locale, state: SearchState, category?: SearchedCategory | null): string {
   if (state.q !== "") return format(t(locale, "results.title"), { q: state.q });
   return state.categoryId === null
     ? t(locale, "search.button")
@@ -310,7 +324,7 @@ function headingOf(locale: Locale, state: SearchState, category: SearchedCategor
 /** The category's name as the API gave it (UX-I18N-03), or "Category" when it couldn't say. */
 function categoryNameOf(
   locale: Locale,
-  category: SearchedCategory | null,
+  category: SearchedCategory | null | undefined,
   categoryId: string,
 ): string {
   const name = category?.id === categoryId ? category.name : null;

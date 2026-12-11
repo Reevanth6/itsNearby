@@ -105,9 +105,12 @@ Approved by the owner on 2026-12-11 (items 5, 6, 8 and 9 were built so before th
 12. A category offered by "Did you mean" (SRCH-03.2) is another search from the place of the results it was offered
    on, as new words typed there are: the origin and the radius stay; the words, filters and sort go. Its link holds a
    named area, and a saved place's or a fix's point goes with its history entry (item 7). Before, it opened the
-   category alone, from the visitor's own place. Built on 2026-12-11 (branch `st-035-did-you-mean-place`).
+   category alone, from the visitor's own place. A place the API took from the words (SRCH-03.1) goes with the words,
+   as it would with new words, until `queryPlace` (item 4) can carry it. Built on 2026-12-11 (branch
+   `st-035-did-you-mean-place`).
    - Given results from a saved place, and the visitor's own place changed since, when the offered category is
-     clicked, then its results start from the saved place and its address holds no `lat` or `lon`.
+     clicked, then its results start from the saved place, are headed with the category's name, and its address
+     holds no `lat` or `lon`.
    - Given results from an area chosen by name, then the offered category's link holds that area and the radius.
    - Given that link opened in a new tab, then it starts from the link's area, or else from the reader's own origin.
 Rationale / citations: architect's design review, 2026-12-10 (the note is Docs/design/ST-035-web-results.md).

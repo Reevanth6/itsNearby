@@ -6,14 +6,14 @@ import { SearchNotices } from "./SearchNotices";
 
 // ST-035 (LOC-03.1, LOC-01.6, SRCH-03, SRCH-X2): what the API says about the search it ran.
 
-const onCategory = vi.fn();
+const onSearchCategory = vi.fn();
 const show = (overrides: Partial<StoredSearch>) =>
   render(
     <SearchNotices
       locale="en"
       search={{ ...pageOfFans(1, 2), answeredAt: NOW, isContinuing: false, ...overrides }}
       categoryHref={(categoryId) => `/en/search?categoryId=${categoryId}&lat=12.935&lon=77.624`}
-      onCategory={onCategory}
+      onSearchCategory={onSearchCategory}
     />,
   );
 const offerPlumbing = () =>
@@ -26,7 +26,7 @@ const keepFromBrowser = (event: Event) => {
   event.preventDefault();
 };
 beforeEach(() => {
-  onCategory.mockReset();
+  onSearchCategory.mockReset();
   wasPrevented = null;
   document.addEventListener("click", keepFromBrowser);
 });
@@ -54,7 +54,11 @@ describe("the notices", () => {
 
     fireEvent.click(screen.getByRole("link", { name: "Plumbing" }));
 
-    expect(onCategory).toHaveBeenCalledExactlyOnceWith("cat-1");
+    expect(onSearchCategory).toHaveBeenCalledExactlyOnceWith({
+      kind: "CATEGORY",
+      id: "cat-1",
+      name: "Plumbing",
+    });
     expect(wasPrevented).toBe(true);
   });
 
@@ -65,7 +69,7 @@ describe("the notices", () => {
 
       fireEvent.click(screen.getByRole("link", { name: "Plumbing" }), { [modifier]: true });
 
-      expect(onCategory).not.toHaveBeenCalled();
+      expect(onSearchCategory).not.toHaveBeenCalled();
       expect(wasPrevented).toBe(false);
     },
   );

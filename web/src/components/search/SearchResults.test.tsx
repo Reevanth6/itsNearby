@@ -3,7 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Origin } from "@/lib/location";
 import { clearSearches } from "@/lib/search-store";
 import { koramangala, richmondTown } from "@/test/location";
-import { answered, newHistoryEntry, pageOfFans, type AskedPage } from "@/test/search-results";
+import {
+  answered,
+  goBack,
+  newHistoryEntry,
+  pageOfFans,
+  type AskedPage,
+} from "@/test/search-results";
 import { SearchResults, type SearchedCategory } from "./SearchResults";
 
 // ST-035 (SCR-WC-02, DEC-026): the page as a whole. The search is the URL; the origin, the session
@@ -48,6 +54,7 @@ const indiranagar = {
   area: null,
 };
 const CATEGORY_ID = "0193b000-0000-7000-8000-000000000011";
+const OTHER_CATEGORY_ID = "0193b000-0000-7000-8000-000000000012";
 const FROM_KORAMANGALA = "q=fan&lat=12.935&lon=77.624";
 const chosen = (point: { lat: number; lon: number }): Origin => ({
   kind: "CHOSEN",
@@ -292,6 +299,9 @@ describe("the URL is the search", () => {
     expect(query()).toBe(there);
     expect(api.asked).toHaveLength(2);
     expect(api.asked[1].request.origin).toEqual({ lat: 12.935, lon: 77.624 });
+    // The server never hears of this search: its offer names it (UX-I18N-03).
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Electricals$/);
+    expect(screen.getByRole("button", { name: "Remove filter: Electricals" })).toBeVisible();
   });
 });
 
@@ -316,6 +326,19 @@ describe("the category of the URL (UX-I18N-03)", () => {
     await open(url, category);
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Category$/);
+  });
+
+  it("named by the server is named so again on Back from a category 'Did you mean' offered", async () => {
+    await open(`q=tap&${url}`, { id: CATEGORY_ID, isKnown: true, name: "Plumbing" });
+    const didYouMean = { kind: "CATEGORY", id: OTHER_CATEGORY_ID, name: "Painting" } as const;
+    await answer(0, answered({ ...pageOfFans(1, 3), didYouMean }));
+    await act(async () => void fireEvent.click(screen.getByRole("link", { name: "Painting" })));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Painting$/);
+
+    await act(goBack);
+
+    expect(query()).toBe(`q=tap&${url}`);
+    expect(screen.getByRole("button", { name: "Remove filter: Plumbing" })).toBeVisible();
   });
 
   it("heads the page when nothing is typed", async () => {

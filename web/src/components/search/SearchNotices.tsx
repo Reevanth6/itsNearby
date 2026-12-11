@@ -11,8 +11,8 @@ type NoticesProps = {
 type CategoryLinkProps = {
   /** The URL of the search for an offered category, for a new tab or a copied link. */
   categoryHref: (categoryId: string) => string;
-  /** The search for an offered category, from the place of the results on screen. */
-  onCategory: (categoryId: string) => void;
+  /** Searches an offered category from the place of the results on screen. */
+  onSearchCategory: (offered: DidYouMean) => void;
 };
 
 /** What the API says about the search it ran (LOC-03.1, LOC-01.6, SRCH-03, SRCH-X2). */
@@ -46,20 +46,21 @@ type DidYouMeanProps = { locale: Locale; offered: DidYouMean } & CategoryLinkPro
  * saved place or a fix keeps out of the link (DEC-026 items 7 and 12); a place is text until the
  * API can apply it (DEC-026 item 4).
  */
-function DidYouMeanLine({ locale, offered, categoryHref, onCategory }: DidYouMeanProps) {
+function DidYouMeanLine({ locale, offered, categoryHref, onSearchCategory }: DidYouMeanProps) {
   const [before, after] = t(locale, "search.didYouMean").split("{text}");
   const follow = (event: React.MouseEvent<HTMLAnchorElement>) => {
     // A click that opens a new tab or window is the browser's: the tab opens the link itself, with
     // a named area but without a kept point.
     if (isPlainClick(event)) {
       event.preventDefault();
-      onCategory(offered.id);
+      onSearchCategory(offered);
     }
   };
   return (
     <p>
       {before}
       {offered.kind === "CATEGORY" ? (
+        // No prefetch: a plain click never opens this URL, the page searches it itself.
         <Link href={categoryHref(offered.id)} prefetch={false} onClick={follow}>
           {offered.name}
         </Link>
