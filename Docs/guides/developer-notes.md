@@ -535,8 +535,9 @@ A lower number means the API didn't apply the newest files; check that it found 
   7). Next.js drops it with the mark whenever its router state comes from the server: `router.refresh()`, a server
   action, a Next.js navigation to the same URL, a reload and then Back to an entry with another query. While the
   entry is on screen `useKeptPoint`'s effect writes the point back, and for an entry Back or Forward came to also the
-  mark (`restoreEntryState`; seen in a browser, `e2e/results-place.spec.ts` and `e2e/results.spec.ts`). After
-  `router.refresh()`, a server action or a Next.js navigation to the same URL the mark stays lost. So write the URL
+  mark (`restoreEntryState`; seen in a browser, `e2e/results-place.spec.ts` and `e2e/results.spec.ts`). On any
+  other entry, after `router.refresh()`, a server action or a Next.js navigation to the same URL, the mark stays
+  lost. So write the URL
   and the kept point only through `results-history.ts`, also to remove a point on purpose (LOC-01.8's clearing), or
   the page puts it back; and never put `ownPoint` into a URL, only `urlPoint` (`location.ts`). jsdom has no Next.js
   router, so a unit test can only imitate Next.js's write.
