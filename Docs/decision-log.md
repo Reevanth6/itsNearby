@@ -205,12 +205,44 @@ Decision:
    requests may be compromised for it.
 
 `perf/gate.json` stays as it is (DEC-023 item 2), so the weekly baseline keeps failing until search passes it.
+
+**Measured (2026-12-12, 01:09-03:42; records in 048eb21).** On the 4-core laptop, quiet (about 8 % for the five
+minutes before the first run), `perf/run.sh search --rates 10,20,30,40,50` over 5 lakh documents, each step in turn:
+
+| Step | Commit | Postgres CPU a search, 10 / 20 req/s | Postgres + API, 50 req/s | Holds |
+|---|---|---|---|---|
+| Base | d1d3c7c | 69.5 / 71.1 ms | 144 ms | 30 req/s; at 40, 1.8 % of probes fall back |
+| 1. no title comparison | 0e854a0 | 61.3 / 62.1 ms | 101 ms | 40 req/s; at 50, 2.8 % fall back |
+| 2. fewer statistics | 2751ca3 | 59.0 / 62.0 ms | 97 ms | 40 req/s; at 50, `place` p95 899 ms |
+| 3. a ring read once | 3f9df1b | 40.6 / 39.3 ms | 59 ms | every rate measured, up to 50 |
+| 4. cells as values | 5569aa8 | 40.5 / 39.2 ms | 56 ms | up to 50 |
+| Item 2, the limits | 5241301 | 39.4 / 37.0 ms | 56 ms | up to 50 (p95 78-166 ms) |
+
+- 43 % less Postgres time a search at 10 req/s and 48 % at 20, about as estimated (58 to 32 ms, 45 %); step 3
+  brought most of it. Step 4 saved
+  little more CPU; it also fixed BUG-013. Signed in, the base held 30 req/s and 5241301 every rate up to 50 (p95
+  90-197 ms). 5241301 run again at the end used about 5 % more CPU (the night's drift); its p95 at one rate moved up to
+  47 % at the same CPU, so a step's p95 is noise and the steps compare by CPU.
+- The same answers: the mix's 817 searches (1,516 pages, 58,528 results) gave the same results in the same order on
+  5241301's build as on `main`'s, and the relevance corpus gave 89.4 %, nDCG@10 0.702 before and after.
+- Item 2's sizes, measured by hand on 5241301 (not recorded): pools of 10, 16, 20 and 30 at 40, 50 and 75 req/s,
+  guest and signed in. Every size answered every rate in full, with no search refused, no statement past 5 s and
+  `/health/ready` always 200 (0.30 s at most). With a reload every 5 s, no taxonomy reload failed its 2 s. Up to 50
+  req/s at most one best-effort write a step went unkept; signed in at 75, 187 of about 3,375 at 10 connections
+  (5.5 %), 23 at 16, 1 at 20, 4 at 30. Search's p95 at 75 req/s: 198 ms at 10, 248 at 16, 253 at 20, 383 at 30.
+  **`Database:MaxPoolSize` is 10** (was 20): the smallest pool that answers as many searches as the larger ones, with
+  the best p95 past the limit, and one that leaves a managed plan room (a 4 GiB plan has 97 connections: three API
+  servers and one more during a deploy take 40, each worker 12). Past the limit, signed-in searches keep fewer of their
+  history and count writes: search comes first (item 4). The other limits stay.
+- Not measured here: the weekly baseline's own profile, and production-like hardware with k6 on another machine
+  (ST-084). `place` queries are now the slowest kind at every rate (p95 about 190-250 ms, the others 30-110).
+
 Rationale / citations: owner decision, 2026-12-10. NFR-01, NFR-13, 05 §8, 07 SR-2, SR-6, SR-7, SQ-6, ADR-02 (scale on
 measured load), ADR-05, ADR-10, ADR-14, DEC-019 (to be revisited with ST-034's runs), DEC-023, DEC-024, the architect
 skill's scaling table (tune, then a read replica, then the shadow).
 Affects: ST-034 (a fourth PR); 07 SR-2 and SR-7 wording (ST-086); DEC-019 item 2; ST-084 (the production-like baseline,
 the pool's size on the managed plan, counting repeated first pages).
-Revisit when: the tuning round is measured, or search is measured on production-like hardware.
+Revisit when: search is measured on production-like hardware (ST-084); the tuning round was measured on 2026-12-12.
 
 ## DEC-024 Search SQL for 5 lakh documents: location cells, ring-by-ring probe, nearest-first place reads   (2026-12-09)
 Status: APPROVED (architect, under DEC-023 item 1: the owner chose this approach)

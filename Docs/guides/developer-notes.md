@@ -759,6 +759,22 @@ Remove a story's section once its items are done.
   group digits with `en-IN`; the comment is on `RUPEES` above it. Move it back with the next change to that file.
 - Locally, `e2e/categories.spec.ts` "the home offers All categories last" fails while the compose API runs on port
   5080: the test expects no API there, as in CI.
+- From the architect's review of `main`'s merge into ST-034 (d9bca0a, 2026-12-12), for ST-035's next change:
+  - [MINOR] `SearchResults.tsx`: `search(next, kept = keptPoint ?? null)` takes a point not known yet (`undefined`,
+    while the URL and the entry disagree, as between two pushes) for none, so a radius or sort click then searches
+    from the visitor's own place. Fall back to the entry's own point, or wait, with a unit test (DEC-026 item 7).
+  - [MINOR] `api.ts`: say beside `TAXONOMY_TIMEOUT_MS` that a fetch with a signal isn't shared within one render
+    (above).
+  - [MINOR] `SearchResults` is past CS-10's 40 lines: move `search`, `searchFrom` and `searchOfferedCategory` into a
+    hook such as `useSearchActions`. [NIT] `SearchNotices.tsx`: `follow` → `searchHereOnPlainClick`.
+  - `StartSuggestions` asks for the clusters on every `/search` render, typed searches too, so while the API is slow
+    each results page's document stays open up to 5 s and asks it again. Check it with UX-WEB-10's measurement; if
+    it shows, send the shortcuts only when nothing is typed.
+  - Development only: the `popstate` listener is added again on each hot reload (a guard on `window` would stop it).
+  - With scripts off the shortcuts stay in the hidden streamed `<div>`: crawlers follow them (DEC-027 item 1),
+    visitors don't see them. ux-localization to confirm.
+  - LOC-01.8's clearing on shared devices must remove kept points through `results-history.ts`, or the page writes
+    them back (design note, section 4a): put it in that story's acceptance criteria.
 
 ### ST-034 relevance corpus (in progress, 2026-12-09)
 
@@ -846,25 +862,21 @@ Remove a story's section once its items are done.
      below).
   4. Built: the API works out a ring's cells (`LocationCells`) and sends them as values, about 2 ms less planning a
      statement (section 2). It also fixes BUG-013.
-  5. Built (DEC-025 item 2): an API process opens at most 20 database connections, and a search it can't answer in
-     time is refused (both under ST-032 below).
+  5. Built (DEC-025 item 2): an API process opens at most 10 database connections (measured, below), and a search it
+     can't answer in time is refused (both under ST-032 below).
 
-  Measure each with `--rates`, compare the ordered results of the whole mix before and after, and run the relevance
-  corpus.
-
-  **Still not measured (2026-12-11).** The steps are compared by Postgres CPU a search, against a reference from a
-  quiet night (9e33eca: 79 ms at 10 req/s, 88 at 20). So a run counts only once the laptop has stayed under 12 % of
-  its CPU for five minutes, and on the night of 2026-12-10/11 it never did:
-  - From 02:00 to 03:15, with nobody at it, it stood at 20-21 %. The antivirus's engine (`rsEngineSvc`, Reason
-    Cybersecurity) held one logical core the whole time, which alone is 12.5 % of the 8, and Docker's virtual
-    machine held about half of another with the stack idle.
-  - A restart at 01:07 added an hour of installer and update work before that, and stopped every container. The
-    database came back as it was.
-  - By day the same engine has taken about 1.8 cores (seen on 2026-12-10 at 15:16). A base measured that day used
-    about 60 % more Postgres time a search than the reference, and was discarded.
-
-  Before the next try, look at what the antivirus is doing: only the owner changes its settings. A run on other
-  hardware comes with staging (ST-084).
+  **Measured on 2026-12-12, 01:09-03:42** (the records of 048eb21; DEC-025 has the table). A run counts only once the
+  laptop has stayed under 12 % of its CPU for five minutes: it did, at about 8 %, once the owner had RAV Endpoint
+  Protection removed (2026-12-11; its engine had held one of the 8 logical cores the night before, and by day up to 1.8).
+  Defender is the antivirus now, with Docker's WSL disks excluded; its daily scan runs at 02:00, so move it for a night
+  run (only the owner changes its settings). The base (d1d3c7c) used 69.5 and 71.1 ms of Postgres CPU a search at 10 and
+  20 req/s, under the reference's 79 and 88 (9e33eca), and held 30 req/s; 5241301 used 39.4 and 37.0 and held every
+  rate up to 50, guest and signed in. Step 3 brought most of it. The same searches gave the same answers as `main`'s
+  build (817 searches, 58,528 results) and the corpus the same 89.4 %. Run again at the end, 5241301 used about 5 % more
+  CPU (the night's drift), and a step's p95 differed by up to 47 % (145.2 against 98.8 ms at 40 req/s): run-to-run
+  noise at the same CPU, not a regression, though that record's note ("once more") doesn't say so. Records are never
+  edited; read p95 at one step with that in mind, and compare steps by CPU. `place` is now the slowest kind at every
+  rate (p95 about 190-250 ms, the others 30-110): the next target, if search must get faster still.
 - **Finding which query is slow, and why (2026-12-10):** a kind's p95 can be one query of it. Load the documents as
   `run.sh` does (`perf/data/search-documents.sql` with `document_count`, then `VACUUM (ANALYZE)`) on the perf stack and
   time each query of the mix alone. For its plans, switch `auto_explain` on with `ALTER SYSTEM` as `run.sh`'s plan pass
@@ -887,6 +899,10 @@ Remove a story's section once its items are done.
   two jobs came to about 2,700 runner minutes a month, over the 2,000 free minutes of a private repository on the Free
   plan, so the 5-lakh baseline runs weekly (DEC-023); ST-084's staging can still take it. The 2,000 minutes also cover
   `ci.yml` (7 Linux jobs a push): check the actual use once the repository is private again (architect, DEC-023 review).
+  Counted on 2026-12-11: 4,161 billable minutes from 2026-11-27, about 300 a day in December, nearly all `ci.yml` at
+  about 28 a run (Android 7, perf 7, emulator 6, backend 4); a private repository on the Free plan would run out in
+  about a week. The owner is weighing it: running the Android, emulator and perf jobs only when their files change
+  would take a web-only push to about 5-8 minutes.
   The baseline's relative change (DEC-022: reported, not gated) isn't computed on runners: their records aren't
   committed, so no run has a baseline; it needs history kept between runs on a stable environment.
 - **The run lock covers one shell environment** (its temp folder): Git Bash and WSL on one Docker engine don't see
@@ -914,6 +930,10 @@ Remove a story's section once its items are done.
     `perf/lib/relevance.mjs`: pass them with `psql -v`.
   - **The worker during runs:** once ST-051 and ST-060 make it write `search_documents`, look again at how perf and
     relevance runs are kept apart from it.
+  - **`perf/record.mjs` doesn't round the median it compares with** (review of 048eb21, 2026-12-12): a TRENDS row can
+    say "median 212.10000000000002", and so can the record (`2026-12-11T201323Z_0e854a0.json`). Round
+    `medianP95Ms` and `changePercent` to a tenth before they are written, as the other figures are; the records
+    already written stay as they are.
   - **For search-relevance, on the corpus:** units as admin-managed UNIT synonyms (now `QueryText.Units`); the intent
     confidences (`QueryInterpreter`), `PlaceFinder.MinNameLength` and `QueryScan.MinSimilarKeyLength` in config once
     tuned; places or categories tie only on exactly equal scores, so a longer name doesn't win over one scored a
@@ -1221,12 +1241,16 @@ Remove a story's section once its items are done.
   there for an overloaded database: without them searches queued until Npgsql's own (15 s for a connection, 30 s for a
   statement), long after their users had gone. A database that refuses the connection (down, or 53300) still answers
   500. k6 counts a refused search as an error, so an overloaded run fails on errors and p95, and can have few fallbacks.
-  ST-035 and ST-036 show it as "busy, try again", never as "no results". **Not measured yet (2026-12-10):** these
-  limits, the reload's 2 s (`Taxonomy:ReloadTimeoutMs`), the writes' 100 ms, and the pool's 20 and a statement's 5 s
-  below. ST-034's fourth PR measures them before it merges.
-- **The API's connection pool** holds at most `Database:MaxPoolSize` connections (20) for each API process
+  ST-035 and ST-036 show it as "busy, try again", never as "no results". **Measured on 2026-12-12** (5241301, 5 lakh
+  documents, pools of 10, 16, 20 and 30 at 40, 50 and 75 req/s, guest and signed in; DEC-025): no search was refused,
+  no statement reached its 5 s, and with a reload every 5 s none failed its 2 s (`Taxonomy:ReloadTimeoutMs`). The
+  writes' 100 ms kept all but at most one a step up to 50 req/s; signed in at 75, a pool of 10 left 187 of about 3,375
+  unkept (5.5 %), 16 left 23. These limits stay as they are.
+- **The API's connection pool** holds at most `Database:MaxPoolSize` connections (10) for each API process
   (`ApiDatabaseLimits`, DEC-025 item 2), whatever the connection string says; everything the process does shares them,
-  the readiness check too. Postgres refuses connections past `max_connections` (100 locally), which all API servers and
+  the readiness check too. It was 20 until the round was measured (2026-12-12): 10 answered as many searches a second
+  as 16, 20 and 30, with the lowest p95 at 75 req/s (198 ms, against 248-383), and leaves more of a managed plan's
+  connections free (DEC-025). Measure again before raising it. Postgres refuses connections past `max_connections` (100 locally), which all API servers and
   the worker share, and with many more statements running than it has cores, each takes longer and none finish sooner.
   Past the limit a request waits its turn, first come first served. A search gives up after `ConnectionWaitMs`, so other
   requests queue behind waiting searches for at most that long, then get the next free connection. A request must never

@@ -7,8 +7,9 @@ namespace ItsNearby.ApiTests;
 public sealed class ApiDatabaseLimitsTests
 {
     [Fact]
-    public async Task The_api_opens_at_most_20_connections_and_gives_a_statement_5_seconds_unless_configured()
+    public async Task The_api_opens_at_most_10_connections_and_gives_a_statement_5_seconds_unless_configured()
     {
+        // 10: the smallest pool that answered as many searches as 16, 20 and 30 did (DEC-025, measured 2026-12-12).
         await using var byDefault = new ApiFactory();
         await using var configured = new ApiFactory(settings: new Dictionary<string, string?>
         {
@@ -16,7 +17,7 @@ public sealed class ApiDatabaseLimitsTests
             ["Database:CommandTimeoutSeconds"] = "9"
         });
 
-        Assert.Equal((20, 5), LimitsOf(byDefault));
+        Assert.Equal((10, 5), LimitsOf(byDefault));
         Assert.Equal((7, 9), LimitsOf(configured));
     }
 
@@ -30,7 +31,7 @@ public sealed class ApiDatabaseLimitsTests
                 $"{ApiFactory.UnreachableDatabase};Maximum Pool Size=50;Command Timeout=60"
         });
 
-        Assert.Equal((20, 5), LimitsOf(factory));
+        Assert.Equal((10, 5), LimitsOf(factory));
     }
 
     [Theory]

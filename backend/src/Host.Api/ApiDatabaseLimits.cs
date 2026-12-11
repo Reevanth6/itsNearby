@@ -15,7 +15,7 @@ namespace ItsNearby.Api;
 /// </summary>
 internal static class ApiDatabaseLimits
 {
-    private const int DefaultMaxPoolSize = 20;
+    private const int DefaultMaxPoolSize = 10;
     private const int DefaultCommandTimeoutSeconds = 5;
 
     /// <summary>The connection string with these limits, in place of any of its own.</summary>
