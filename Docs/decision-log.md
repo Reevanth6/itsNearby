@@ -2,8 +2,60 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-027 Suggestions where a search starts: the home's shortcuts on the empty search page, then "Most searched near you"   (2026-12-11)
+Status: APPROVED (by owner); the values of item 7 PROVISIONAL
+Question: the owner asked for more than an empty start: "Show some suggestions on service or product which attracts
+user to dive in. Show most searched things in their area." Today the home page shows 8 shortcuts the admin chose
+(08 G-4, DEC-011) and the visitor's own recent searches (ENG-02); the search page with nothing typed shows one line,
+"Type what you are looking for." ReqSec has no popular searches for customers: 03 §3.9's `analytics.demand_daily` and
+ANA-01 are aggregates for providers (ST-205, R2). (1) When is it built? (2) What may it show?
+Options: (1) A. all of it before launch; B. the empty search page now, the counting before launch, the section right
+after launch (recommended: on launch day there are no searches to show, and counting from that day means there are
+some when the section is built); C. all of it after launch. (2) A. only names from our own catalog (recommended);
+B. the words people typed (they can hold names and phone numbers, and a shop could search its own name to be listed).
+Decision: (1) B and (2) A. Steps 1 and 2a move into R0, which is the owner's to do (ADR-01).
+1. **Step 1, R0, with ST-035's follow-up.** The search page with nothing typed and no category shows what the home
+   page shows: the admin's category shortcuts and the visitor's recent searches, with Clear.
+   - Given `/en/search` with nothing typed, then the shortcuts and, if there are any, "Your recent searches" show
+     under the search box. Choosing a recent search runs it; a shortcut opens its categories, as on the home page.
+   - Given the shortcuts can't be loaded, then the page says so as the home page does, and the search box, the
+     location chip and the recent searches still work.
+   - Given `/kn/search`, then the headings and the category names are in Kannada (UX-I18N-03).
+   - The page stays `noindex,follow` (DEC-026 item 6), and the shortcuts are links a crawler can follow.
+2. **Step 2a, R0, new story ST-037.** Searches are counted by area and catalog name from launch day.
+   - Given a typed first page that the API answered and understood as a catalog name, then one is added to that
+     name's count for the Indian day and the search's locality, picked as the zero-result count picks it (DEC-020).
+   - Nothing else is kept: no user, session, device, address, coordinates or typed text (ANA-01.1). A search
+     understood as no catalog name adds nothing.
+   - A later page, a list restored on Back, a category opened without typing, and a refused or failed search add
+     nothing.
+   - Given the count can't be written in time, then the search is answered as if it had been (best effort, as
+     DEC-025 item 2: search comes first).
+   - Rows older than the retention period are deleted (ARC-04.8).
+3. **Step 2b, R1, future backlog.** The section "Most searched near you" on the home page, on the empty search page
+   and under the empty search box, on the web and Android. Its draft story is in `Docs/delivery/future-backlog.md`.
+4. **What may appear, on every surface:** only names from our own catalog (categories, brands, items), in the page's
+   language. Never typed words, a provider's name or a locality.
+5. **A minimum count.** A name shows for an area only once it has been searched there the minimum number of times
+   in the period (AC-ANA-01). An area with too few names shows the city's list, and a city with too few shows the
+   admin's shortcuts, so nothing looks empty on launch day.
+6. **Never for sale.** The list comes from the counts alone: no plan, payment or entitlement decides it, and nobody
+   is placed in it (D010, D023). An admin may hide a name.
+7. PROVISIONAL, configurable, to be set in the design: the minimum count (10, ANA-01.2's k), the period (14 days),
+   the list's length (8), the retention (90 days, as the zero-result count), and whether one address counts once a
+   day for a name.
+Rationale / citations: the owner, 2026-12-11. ANA-01.1, ANA-01.2, AC-ANA-01, 03 §3.9, ENG-02, SRCH-01.2, 08 G-4,
+DEC-011, DEC-020 parts 3 and 4, DEC-025 item 2, DEC-026 items 6 and 11, LOC-01.4, LOC-01.7, D010, D023, ADR-01.
+Affects: ST-035 (step 1), ST-037 (new, R0), the future backlog (step 2b, R1), SCR-MC-03, SCR-MC-04, SCR-WC-01,
+SCR-WC-02. A design note and a security-privacy review come before ST-037 is built: the counted area can come from
+an IP's approximate area. The architect names the table and the API (03 has none; `analytics.demand_daily` is the
+nearest), listed for ST-086.
+Revisit when: the first month of counts is in (are the minimum count and the period right?), or the owner wants
+typed words shown.
+
 ## DEC-026 Web results: the browser calls the search, the tab keeps the cursor, the approximate area goes as a point   (2026-12-10)
-Status: items 1-4 APPROVED (architect, design review of ST-035); items 5-9 PROPOSED, for the product owner or the owner
+Status: items 1-4 APPROVED (architect, design review of ST-035); items 5-11 APPROVED (by owner, 2026-12-11, "Agree to
+all"); the last sentence of item 11 PROPOSED, for the owner
 Question: how does the web results page (SCR-WC-02) call the search and keep its state? 02 §4.2 and ARC-07.1 say
 `/search` is server-rendered, and 01 §3.7 puts the cursor and the scroll position in the URL. But the access token
 lives only in the browser (DEC-009), the API limits guests by address, a cursor dies after 30 minutes, and a search
@@ -28,24 +80,35 @@ Decision:
    the query can be removed (SRCH-03.1) and a place's "Did you mean" applied (SRCH-03.2). Its own PR, with a
    search-relevance review. Until then a place's "Did you mean" is text; a category's opens `?categoryId=`.
 
-Proposed, and built so until decided:
+Approved by the owner on 2026-12-11 (items 5, 6, 8 and 9 were built so before that):
 5. In stock only and Verified only stay off the page until they are measured under load (DEC-024 item 6).
 6. Crawlers get the frame of `/search` only, as 02 §4.2's `noindex,follow` says.
-7. A link to results carries the searcher's point to 3 decimals (about 100 m), as 02 §4.2 and ST-024's form already
-   do: the owner accepts it or asks for a change, after the story's security review.
+7. A link to results doesn't carry a personal point: option (b) of the security review's S-1. The point of a saved
+   place or of a GPS fix stays out of the URL and is kept with the history entry; an area chosen by name stays in the
+   URL, as its centre isn't personal. To be built before launch, in ST-035's follow-up. It departs from 02 §4.2's
+   `lat` and `lon` for those two origins. Until then a link carries the point to 3 decimals (about 100 m).
+   - Given a search from a saved place or a fix, started on any page, then the address holds no `lat` or `lon`.
+   - Given Back, forward or a reload on that entry, then the same results from the same place.
+   - Given that address opened in another browser, then the search starts from that visitor's own origin, or asks
+     for an area (DEC-016).
 8. No Result type filter for now: 01 §3.5's Products, Services and Businesses don't map to the API's result kinds, and
    the groups already show the kinds.
 9. The price range follows 01 §3.5 and the API (fixed and "starting from" prices), not 02 SRCH-08.1's "fixed only".
 10. The "Revisit when" below is met for a cold load on a slow phone: with the CPU slowed 4x the first card comes
    after 4.0 s (2.1 s at 2x, 2.0 s for a search from the home page; design note, section 8). UX-WEB-10's own measure,
-   the largest contentful paint, is 1.1-1.2 s. Proposed: keep item 1 for now, measure on a real mid-range phone before
+   the largest contentful paint, is 1.1-1.2 s. Approved: keep item 1, measure on a real mid-range phone before
    launch, and render a guest's first page on the server (option 1B) only if that also misses.
+11. The zero-result count (DEC-020 part 4) can hold the locality of an approximate area, which comes from an IP
+   (security review S-2). Accepted: a row holds no point, user, session or address. LOC-01.7's "for that request only"
+   is reworded with ST-086. The report gets a minimum count, which answers the question left open on ST-033's row,
+   and it is built with ST-037. PROPOSED, for the owner: a row under the minimum is shown without its area rather
+   than hidden, as a single search is the signal (DEC-020), and the minimum is 10 (ANA-01.2's k).
 Rationale / citations: architect's design review, 2026-12-10 (the note is Docs/design/ST-035-web-results.md).
 DEC-009, DEC-016, DEC-019, DEC-020, DEC-024 item 6, DEC-025 item 2, LOC-01.7, LOC-01.8, LOC-01.9, SRCH-03, SRCH-06,
 SRCH-X3, SRCH-X4, ENG-02, UX-WEB-10, the per-address limit of 03 §4.3.
 Affects: ST-035, ST-036 (the approximate area as a point, a query's place with no origin, sign-in at 200 results,
-repeated cards); wording of 02 §4.2, ARC-07.1, 01 §3.7, SCR-WC-02 and 03 SRCH-06.1 (ST-086); the ST-024 items in the
-developer notes.
+repeated cards); wording of 02 §4.2, ARC-07.1, 01 §3.7, SCR-WC-02, 03 SRCH-06.1 and LOC-01.7 (ST-086); the ST-024
+items in the developer notes; ST-035's follow-up (item 7) and ST-037 (item 11's minimum count).
 Revisit when: a cold load's first result misses UX-WEB-10's 2.5 s in ST-035's measurement, or the API gains a way to
 search for a signed-in user from the server.
 
