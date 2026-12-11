@@ -867,16 +867,16 @@ Remove a story's section once its items are done.
 
   **Measured on 2026-12-12, 01:09-03:42** (the records of 048eb21; DEC-025 has the table). A run counts only once the
   laptop has stayed under 12 % of its CPU for five minutes: it did, at about 8 %, once the owner had RAV Endpoint
-  Protection removed (2026-12-11; its engine had held one of the 8 logical cores the night before, and by day up to 1.8).
-  Defender is the antivirus now, with Docker's WSL disks excluded; its daily scan runs at 02:00, so move it for a night
-  run (only the owner changes its settings). The base (d1d3c7c) used 69.5 and 71.1 ms of Postgres CPU a search at 10 and
-  20 req/s, under the reference's 79 and 88 (9e33eca), and held 30 req/s; 5241301 used 39.4 and 37.0 and held every
-  rate up to 50, guest and signed in. Step 3 brought most of it. The same searches gave the same answers as `main`'s
-  build (817 searches, 58,528 results) and the corpus the same 89.4 %. Run again at the end, 5241301 used about 5 % more
-  CPU (the night's drift), and a step's p95 differed by up to 47 % (145.2 against 98.8 ms at 40 req/s): run-to-run
-  noise at the same CPU, not a regression, though that record's note ("once more") doesn't say so. Records are never
-  edited; read p95 at one step with that in mind, and compare steps by CPU. `place` is now the slowest kind at every
-  rate (p95 about 190-250 ms, the others 30-110): the next target, if search must get faster still.
+  Protection removed (2026-12-11; its engine had held one of the 8 logical cores the night before, and by day up to
+  1.8). Defender is the antivirus now, with Docker's WSL disks excluded; its daily scan runs at 02:00, so move it for a
+  night run (only the owner changes its settings). The base (d1d3c7c) used 69.5 and 71.1 ms of Postgres CPU a search at
+  10 and 20 req/s, under the reference's 79 and 88 (9e33eca), and held 30 req/s; 5241301 used 39.4 and 37.0 and held
+  every rate up to 50, guest and signed in. Step 3 brought most of it. The same searches gave the same answers as
+  `main`'s build (817 searches, 58,528 results) and the corpus the same 89.4 %. Run again at the end, 5241301 used about
+  5 % more CPU (the night's drift), and a step's p95 differed by up to 47 % (145.2 against 98.8 ms at 40 req/s):
+  run-to-run noise at the same CPU, not a regression, though that record's note ("once more") doesn't say so. Records
+  are never edited; read p95 at one step with that in mind, and compare steps by CPU. `place` is now the slowest kind at
+  every rate (p95 about 190-250 ms, the others 30-110): the next target, if search must get faster still.
 - **Finding which query is slow, and why (2026-12-10):** a kind's p95 can be one query of it. Load the documents as
   `run.sh` does (`perf/data/search-documents.sql` with `document_count`, then `VACUUM (ANALYZE)`) on the perf stack and
   time each query of the mix alone. For its plans, switch `auto_explain` on with `ALTER SYSTEM` as `run.sh`'s plan pass
@@ -934,6 +934,10 @@ Remove a story's section once its items are done.
     say "median 212.10000000000002", and so can the record (`2026-12-11T201323Z_0e854a0.json`). Round
     `medianP95Ms` and `changePercent` to a tenth before they are written, as the other figures are; the records
     already written stay as they are.
+  - **The pool's default is written twice** (review of 8eed2bf, CS-15): `ApiDatabaseLimits.DefaultMaxPoolSize` and
+    `Database:MaxPoolSize` in `appsettings.json`. Change both, or keep one, or add a test that they agree. If the
+    signed-in writes lost past the limit (5.5 % at 75 req/s with 10 connections) come to matter for product metrics,
+    raise it with the product owner once there is real traffic.
   - **For search-relevance, on the corpus:** units as admin-managed UNIT synonyms (now `QueryText.Units`); the intent
     confidences (`QueryInterpreter`), `PlaceFinder.MinNameLength` and `QueryScan.MinSimilarKeyLength` in config once
     tuned; places or categories tie only on exactly equal scores, so a longer name doesn't win over one scored a
@@ -1248,30 +1252,30 @@ Remove a story's section once its items are done.
   unkept (5.5 %), 16 left 23. These limits stay as they are.
 - **The API's connection pool** holds at most `Database:MaxPoolSize` connections (10) for each API process
   (`ApiDatabaseLimits`, DEC-025 item 2), whatever the connection string says; everything the process does shares them,
-  the readiness check too. It was 20 until the round was measured (2026-12-12): 10 answered as many searches a second
-  as 16, 20 and 30, with the lowest p95 at 75 req/s (198 ms, against 248-383), and leaves more of a managed plan's
-  connections free (DEC-025). Measure again before raising it. Postgres refuses connections past `max_connections` (100 locally), which all API servers and
-  the worker share, and with many more statements running than it has cores, each takes longer and none finish sooner.
-  Past the limit a request waits its turn, first come first served. A search gives up after `ConnectionWaitMs`, so other
-  requests queue behind waiting searches for at most that long, then get the next free connection. A request must never
-  hold one connection while it waits for another (CS-45): a pool full of such requests waits until they time out. A
-  signed-in first page that finds nothing holds two at once, for two writes that don't wait for each other. Nor may it
-  hold one during an external call (`OtpDispatch` sends the SMS after its transaction). A statement may take
-  `Database:CommandTimeoutSeconds` (5 s), then it is stopped and the request answers 500. Npgsql counts that time for
-  each read from the server, so a statement that keeps sending rows may take longer. A migration file has no time limit,
-  but waits at most 30 s for a lock (`SqlMigrator.LockWait`; its own `SET LOCAL lock_timeout` changes that), then fails,
-  and the next run applies it: locally the API stops and compose starts it again, and in production the deploy's
-  migration step has to run again (ST-084). While a file waits, the table's queries wait behind it until they pass their
-  own limit. As many slow ones as the pool has connections stop the process for that long, so a query that can get heavy
-  needs a shorter limit (`TimeLimit`), as search, suggestions' recents and the taxonomy reload have (security review
-  ST-034, S-3). The worker keeps Npgsql's default (100): `JobRunner` holds a connection for as long as a handler runs,
-  and the handler opens others, so a limit could leave every job waiting for one. With today's queues it uses at most 12
-  (5 job slots with two each, the dispatcher and the scheduler). **Devops (ST-084):** the managed plan's connections
-  must be at least API servers × `MaxPoolSize` (with one server more during a rolling deploy) + 12 for each worker +
-  some for cancel requests and people's own sessions. The readiness check waits in the same queue, up to about 5 s at
-  worst, and takes about 7 s over a connection that has stopped answering (then it answers 503). So the load balancer's
-  probe must allow more than that, and one failed probe mustn't take a server out: a busy server that leaves the
-  rotation overloads the others.
+  the readiness check too. It was 20 until the round was measured (2026-12-12): 10 answered as many searches a second as
+  16, 20 and 30, with the lowest p95 at 75 req/s (198 ms, against 248-383), and leaves more of a managed plan's
+  connections free (DEC-025). Measure again before raising it. Postgres refuses connections past `max_connections` (100
+  locally), which all API servers and the worker share, and with many more statements running than it has cores, each
+  takes longer and none finish sooner. Past the limit a request waits its turn, first come first served. A search gives
+  up after `ConnectionWaitMs`, so other requests queue behind waiting searches for at most that long, then get the next
+  free connection. A request must never hold one connection while it waits for another (CS-45): a pool full of such
+  requests waits until they time out. A signed-in first page that finds nothing holds two at once, for two writes that
+  don't wait for each other. Nor may it hold one during an external call (`OtpDispatch` sends the SMS after its
+  transaction). A statement may take `Database:CommandTimeoutSeconds` (5 s), then it is stopped and the request answers
+  500. Npgsql counts that time for each read from the server, so a statement that keeps sending rows may take longer. A
+  migration file has no time limit, but waits at most 30 s for a lock (`SqlMigrator.LockWait`; its own `SET LOCAL
+  lock_timeout` changes that), then fails, and the next run applies it: locally the API stops and compose starts it
+  again, and in production the deploy's migration step has to run again (ST-084). While a file waits, the table's
+  queries wait behind it until they pass their own limit. As many slow ones as the pool has connections stop the process
+  for that long, so a query that can get heavy needs a shorter limit (`TimeLimit`), as search, suggestions' recents and
+  the taxonomy reload have (security review ST-034, S-3). The worker keeps Npgsql's default (100): `JobRunner` holds a
+  connection for as long as a handler runs, and the handler opens others, so a limit could leave every job waiting for
+  one. With today's queues it uses at most 12 (5 job slots with two each, the dispatcher and the scheduler). **Devops
+  (ST-084):** the managed plan's connections must be at least API servers × `MaxPoolSize` (with one server more during a
+  rolling deploy) + 12 for each worker + some for cancel requests and people's own sessions. The readiness check waits
+  in the same queue, up to about 5 s at worst, and takes about 7 s over a connection that has stopped answering (then it
+  answers 503). So the load balancer's probe must allow more than that, and one failed probe mustn't take a server out:
+  a busy server that leaves the rotation overloads the others.
 - **Location cells (migration 0025, DEC-024).** `search_documents.location_cells` is a generated column: writers never
   set it, and an update that moves a point or coverage regenerates it. Cells are geohash5 (about 4.8 km square): 'p' +
   the storefront's cell, 'co' or 'cb' (offer or branch) + each cell the service area touches. Migration 0025's functions
