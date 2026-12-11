@@ -54,14 +54,17 @@ const indiranagar = {
   area: null,
 };
 const CATEGORY_ID = "0193b000-0000-7000-8000-000000000011";
+/** Offers' ids start above the file's fixed category ids (…011, …012). */
+const FIRST_OFFERED_NUMBER = 101;
+let offerCount = 0;
 /**
  * A category "Did you mean" offers, with an id no other offer or test has: the tab keeps an
  * offer's name for its life (DEC-026 item 12), so a name one test leaves must meet no other's.
  */
-let offerCount = 0;
 function offeredCategory(name: string) {
+  const number = FIRST_OFFERED_NUMBER + offerCount;
   offerCount += 1;
-  const id = `0193b000-0000-7000-8000-${String(offerCount + 100).padStart(12, "0")}`;
+  const id = `0193b000-0000-7000-8000-${String(number).padStart(12, "0")}`;
   return { kind: "CATEGORY", id, name } as const;
 }
 const FROM_KORAMANGALA = "q=fan&lat=12.935&lon=77.624";
