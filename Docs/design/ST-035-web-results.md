@@ -163,8 +163,8 @@ is not (its point is the area's centre). Sections 3 to 5 hold for everything not
   filters and sort go (`withOfferedCategory`). Its link, for a new tab or a copied address, holds a named area and
   no kept point. A plain click is the page's own search, so the kept point goes to the new entry; a Next.js push
   would carry none. A click with a modifier key is the browser's. The server, which names the URL's category, never
-  hears of the page's own push, so the page keeps the offer's name for the tab's life (`offered-categories.ts`, at
-  most 50, forgotten with the searches on sign-out) and names the URL's category by it when the server didn't.
+  hears of the page's own push, so the page keeps the offer's name for the tab's life (`offered-categories.ts`,
+  section 5) and names the URL's category by it when the server didn't.
 - **The home page's form** sends `lat` and `lon` only for a named area. For a saved place or a fix it sends none, and
   the results page keeps the point itself (row 4). Taking the point out on the results page would be too late: the
   request for the page, and so the web server's log, would already hold it.
@@ -258,6 +258,7 @@ second browser context for the shared link).
 |---|---|---|---|
 | Loaded pages of a search: cards, `nextCursor`, notices, location, when it was answered | one module-level store, keyed by the search key | the 5 searches shown most recently; a search stops at the API's cap (200 guest, 1,000 signed in) | 30 minutes after its latest page (that page's cursor's life), on sign-out or a change of user, or when a sixth search is kept (the one shown longest ago goes) |
 | How far the visitor was: cards loaded and `scrollY`, per search | `sessionStorage`, schema-versioned, try/catch as the location store | 5 searches | with the tab; on sign-out or a change of user |
+| The name of a category "Did you mean" offered and the page searched itself (DEC-026 item 12) | one module-level map (`offered-categories.ts`), keyed by locale and category id, written only by the click | 50 names | with the tab, or when a 51st is kept (the one kept longest ago goes). Kept across a sign-out: catalog names, read only for an id the URL holds, and forgetting them would rename the page on screen "Category" |
 
 - The **search key**: the locale, the canonical URL query, the origin sent, and who asks: "guest" or the user's id.
   The locale, because names and disclaimers come in the answer's language. The user's id, because another tab can

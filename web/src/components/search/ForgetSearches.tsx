@@ -2,7 +2,6 @@
 
 import { useEffect } from "react";
 import { getSession, subscribe } from "@/lib/auth";
-import { forgetOfferedCategories } from "@/lib/offered-categories";
 import { clearSearches } from "@/lib/search-store";
 
 /**
@@ -16,9 +15,7 @@ export function ForgetSearches() {
     return subscribe(() => {
       const previous = userId;
       userId = currentUserId();
-      if (previous === null || previous === userId) return;
-      clearSearches();
-      forgetOfferedCategories();
+      if (previous !== null && previous !== userId) clearSearches();
     });
   }, []);
   return null;

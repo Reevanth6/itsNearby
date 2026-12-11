@@ -1,7 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Origin } from "@/lib/location";
-import { forgetOfferedCategories } from "@/lib/offered-categories";
 import { clearSearches } from "@/lib/search-store";
 import { koramangala, richmondTown } from "@/test/location";
 import {
@@ -55,7 +54,10 @@ const indiranagar = {
   area: null,
 };
 const CATEGORY_ID = "0193b000-0000-7000-8000-000000000011";
-const OTHER_CATEGORY_ID = "0193b000-0000-7000-8000-000000000012";
+// Offers have ids of their own: the tab keeps an offer's name for its life (DEC-026 item 12), and
+// it would name a category another test expects the page to call "Category".
+const ELECTRICALS_ID = "0193b000-0000-7000-8000-000000000021";
+const PAINTING_ID = "0193b000-0000-7000-8000-000000000022";
 const FROM_KORAMANGALA = "q=fan&lat=12.935&lon=77.624";
 const chosen = (point: { lat: number; lon: number }): Origin => ({
   kind: "CHOSEN",
@@ -90,7 +92,6 @@ beforeEach(() => {
   visitor.origin = inKoramangala;
   localStorage.clear();
   clearSearches();
-  forgetOfferedCategories();
   vi.stubGlobal("scrollTo", vi.fn());
 });
 afterEach(() => {
@@ -290,10 +291,10 @@ describe("the URL is the search", () => {
   it("a category 'Did you mean' offers is searched from the same area and radius", async () => {
     // DEC-026 item 12: as new words typed on the page are.
     await open(`${FROM_KORAMANGALA}&r=10&sort=DISTANCE`);
-    const didYouMean = { kind: "CATEGORY", id: CATEGORY_ID, name: "Electricals" } as const;
+    const didYouMean = { kind: "CATEGORY", id: ELECTRICALS_ID, name: "Electricals" } as const;
     await answer(0, answered({ ...pageOfFans(1, 3), didYouMean }));
     const offered = screen.getByRole("link", { name: "Electricals" });
-    const there = `lat=12.935&lon=77.624&r=10&categoryId=${CATEGORY_ID}`;
+    const there = `lat=12.935&lon=77.624&r=10&categoryId=${ELECTRICALS_ID}`;
     expect(offered).toHaveAttribute("href", `/en/search?${there}`);
 
     await act(async () => void fireEvent.click(offered));
@@ -332,7 +333,7 @@ describe("the category of the URL (UX-I18N-03)", () => {
 
   it("named by the server keeps that name on Back from an offered category", async () => {
     await open(`q=tap&${url}`, { id: CATEGORY_ID, isKnown: true, name: "Plumbing" });
-    const didYouMean = { kind: "CATEGORY", id: OTHER_CATEGORY_ID, name: "Painting" } as const;
+    const didYouMean = { kind: "CATEGORY", id: PAINTING_ID, name: "Painting" } as const;
     await answer(0, answered({ ...pageOfFans(1, 3), didYouMean }));
     await act(async () => void fireEvent.click(screen.getByRole("link", { name: "Painting" })));
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Painting$/);
@@ -345,20 +346,20 @@ describe("the category of the URL (UX-I18N-03)", () => {
 
   it("offered by 'Did you mean' keeps its name on Back, also after another offer", async () => {
     await open(FROM_KORAMANGALA);
-    const plumbing = { kind: "CATEGORY", id: CATEGORY_ID, name: "Plumbing" } as const;
-    await answer(0, answered({ ...pageOfFans(1, 3), didYouMean: plumbing }));
-    await act(async () => void fireEvent.click(screen.getByRole("link", { name: "Plumbing" })));
+    const electricals = { kind: "CATEGORY", id: ELECTRICALS_ID, name: "Electricals" } as const;
+    await answer(0, answered({ ...pageOfFans(1, 3), didYouMean: electricals }));
+    await act(async () => void fireEvent.click(screen.getByRole("link", { name: "Electricals" })));
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "paint" } });
     await click("Search");
-    const painting = { kind: "CATEGORY", id: OTHER_CATEGORY_ID, name: "Painting" } as const;
+    const painting = { kind: "CATEGORY", id: PAINTING_ID, name: "Painting" } as const;
     await answer(2, answered({ ...pageOfFans(1, 3), didYouMean: painting }));
     await act(async () => void fireEvent.click(screen.getByRole("link", { name: "Painting" })));
 
     await act(goBack);
     await act(goBack);
 
-    expect(query()).toBe(url);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Plumbing$/);
+    expect(query()).toBe(`lat=12.935&lon=77.624&categoryId=${ELECTRICALS_ID}`);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Electricals$/);
   });
 
   it("heads the page when nothing is typed", async () => {
