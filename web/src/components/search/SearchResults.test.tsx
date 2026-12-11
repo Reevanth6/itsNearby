@@ -277,6 +277,22 @@ describe("the URL is the search", () => {
 
     expect(query()).toBe(`${FROM_KORAMANGALA}&r=10`);
   });
+
+  it("a category 'Did you mean' offers is searched from the same area and radius", async () => {
+    // DEC-026 item 12: as new words typed on the page are.
+    await open(`${FROM_KORAMANGALA}&r=10&sort=DISTANCE`);
+    const didYouMean = { kind: "CATEGORY", id: CATEGORY_ID, name: "Electricals" } as const;
+    await answer(0, answered({ ...pageOfFans(1, 3), didYouMean }));
+    const offered = screen.getByRole("link", { name: "Electricals" });
+    const there = `lat=12.935&lon=77.624&r=10&categoryId=${CATEGORY_ID}`;
+    expect(offered).toHaveAttribute("href", `/en/search?${there}`);
+
+    await act(async () => void fireEvent.click(offered));
+
+    expect(query()).toBe(there);
+    expect(api.asked).toHaveLength(2);
+    expect(api.asked[1].request.origin).toEqual({ lat: 12.935, lon: 77.624 });
+  });
 });
 
 describe("the category of the URL (UX-I18N-03)", () => {

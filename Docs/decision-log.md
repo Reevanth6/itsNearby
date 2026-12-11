@@ -54,7 +54,7 @@ Revisit when: the first month of counts is in (are the minimum count and the per
 typed words shown.
 
 ## DEC-026 Web results: the browser calls the search, the tab keeps the cursor, the approximate area goes as a point   (2026-12-10)
-Status: items 1-4 APPROVED (architect, design review of ST-035); items 5-11 APPROVED (by owner, 2026-12-11)
+Status: items 1-4 APPROVED (architect, design review of ST-035); items 5-12 APPROVED (by owner, 2026-12-11)
 Question: how does the web results page (SCR-WC-02) call the search and keep its state? 02 §4.2 and ARC-07.1 say
 `/search` is server-rendered, and 01 §3.7 puts the cursor and the scroll position in the URL. But the access token
 lives only in the browser (DEC-009), the API limits guests by address, a cursor dies after 30 minutes, and a search
@@ -77,7 +77,7 @@ Decision:
    the browser's history or its storage. This replaces the plan noted at ST-024.
 4. **A second slice** adds one API parameter, `queryPlace` (`OFF`, or an offered `localityId`), so a place taken from
    the query can be removed (SRCH-03.1) and a place's "Did you mean" applied (SRCH-03.2). Its own PR, with a
-   search-relevance review. Until then a place's "Did you mean" is text; a category's opens `?categoryId=`.
+   search-relevance review. Until then a place's "Did you mean" is text; a category's opens its results (item 12).
 
 Approved by the owner on 2026-12-11 (items 5, 6, 8 and 9 were built so before that):
 5. In stock only and Verified only stay off the page until they are measured under load (DEC-024 item 6).
@@ -102,6 +102,14 @@ Approved by the owner on 2026-12-11 (items 5, 6, 8 and 9 were built so before th
    is reworded with ST-086. The report gets a minimum count, which answers the question left open on ST-033's row,
    and it is built with ST-037. A row under the minimum is shown without its area rather than hidden, as a single
    search is the signal (DEC-020), and the minimum is 10 (ANA-01.2's k): the owner agreed to this the same day.
+12. A category offered by "Did you mean" (SRCH-03.2) is another search from the place of the results it was offered
+   on, as new words typed there are: the origin and the radius stay; the words, filters and sort go. Its link holds a
+   named area, and a saved place's or a fix's point goes with its history entry (item 7). Before, it opened the
+   category alone, from the visitor's own place. Built on 2026-12-11 (branch `st-035-did-you-mean-place`).
+   - Given results from a saved place, and the visitor's own place changed since, when the offered category is
+     clicked, then its results start from the saved place and its address holds no `lat` or `lon`.
+   - Given results from an area chosen by name, then the offered category's link holds that area and the radius.
+   - Given that link opened in a new tab, then it starts from the link's area, or else from the reader's own origin.
 Rationale / citations: architect's design review, 2026-12-10 (the note is Docs/design/ST-035-web-results.md).
 DEC-009, DEC-016, DEC-019, DEC-020, DEC-024 item 6, DEC-025 item 2, LOC-01.7, LOC-01.8, LOC-01.9, SRCH-03, SRCH-06,
 SRCH-X3, SRCH-X4, ENG-02, UX-WEB-10, the per-address limit of 03 §4.3.

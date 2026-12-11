@@ -18,6 +18,7 @@ import {
   readSearchState,
   withArea,
   withNewQuery,
+  withOfferedCategory,
   writeSearchState,
   type SearchState,
 } from "@/lib/search-url";
@@ -144,6 +145,10 @@ export function SearchResults({ locale, category, startSuggestions }: ResultsPro
           onLoadMore={results.loadMore}
           onRetry={results.retry}
           onWiden={(radiusKm) => search({ ...state, radiusKm })}
+          categoryHref={(categoryId) =>
+            `/${locale}/search?${writeSearchState(withOfferedCategory(state, categoryId))}`
+          }
+          onCategory={(categoryId) => search(withOfferedCategory(state, categoryId))}
         />
       )}
     </main>
@@ -156,9 +161,12 @@ type ResultsViewProps = {
   searchId: string;
   view: ResultsView;
   onRetry: () => void;
-} & Pick<React.ComponentProps<typeof ResultList>, "signInHref" | "onLoadMore" | "onWiden">;
+} & Pick<React.ComponentProps<typeof ResultList>, "signInHref" | "onLoadMore" | "onWiden"> &
+  Pick<React.ComponentProps<typeof SearchNotices>, "categoryHref" | "onCategory">;
 
-function Results({ locale, searchId, view, onRetry, onWiden, ...listProps }: ResultsViewProps) {
+function Results(props: ResultsViewProps) {
+  const { locale, searchId, view, onRetry, onWiden, categoryHref, onCategory, ...listProps } =
+    props;
   if (view.status === "needsArea") return <p role="status">{t(locale, "results.needsArea")}</p>;
   if (view.status === "loading") {
     return <LoadingResults key={searchId} locale={locale} onRetry={onRetry} />;
@@ -170,7 +178,12 @@ function Results({ locale, searchId, view, onRetry, onWiden, ...listProps }: Res
   return (
     <>
       <p role="status">{summaryOf(locale, search)}</p>
-      <SearchNotices locale={locale} search={search} />
+      <SearchNotices
+        locale={locale}
+        search={search}
+        categoryHref={categoryHref}
+        onCategory={onCategory}
+      />
       {search.cards.length === 0 ? (
         <>
           <p>{t(locale, "results.emptyHelp")}</p>

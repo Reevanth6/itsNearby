@@ -548,7 +548,10 @@ A lower number means the API didn't apply the newest files; check that it found 
   while the old page stays on screen.
 - A Next.js `<Link>` or `router.push` between results URLs writes the new entry after the page's render and tells
   nobody. `useKeptPoint`'s effect reads the entry again (`rereadEntry`); keep that, or such a link leaves the page on
-  "Searching…" (ST-035, 2026-12-11, `e2e/results-place.spec.ts`).
+  "Searching…" (ST-035, 2026-12-11, `use-kept-point.test.ts`).
+- Such a push also carries no kept point. So a link on the results page that is another search from the same place
+  ("Did you mean" a category, DEC-026 item 12) takes a plain click itself, through `search()`, and leaves a click
+  with a modifier key to the browser; its `href` is only for a new tab or a copied address (ST-035, 2026-12-11).
 - `usePathname()` leaves out a `basePath`, `window.location.pathname` doesn't. `useKeptPoint` compares the two, so
   setting a `basePath` in `next.config` needs that comparison changed first (ST-035, 2026-12-11).
 - `history.state` changes before Next.js hands on the URL. Read apart they can pair a new entry's point with the old
@@ -649,8 +652,8 @@ Remove a story's section once its items are done.
 
 - Second slice, its own PR: `queryPlace` on `GET /v1/search` (DEC-026 item 4). Until then a place taken from the query
   can't be removed, and a place's "Did you mean" is text.
-- The owner approved DEC-026 items 5-11 on 2026-12-11. Item 7 is built: a saved place's or a fix's point is kept
-  with the history entry, not in the URL. Still to build: the minimum count in the zero-result report (item 11, with
+- The owner approved DEC-026 items 5-12 on 2026-12-11. Items 7 and 12 are built: a saved place's or a fix's point is
+  kept with the history entry, not in the URL, and a category "Did you mean" offers is searched from the same place. Still to build: the minimum count in the zero-result report (item 11, with
   ST-037: a row under 10 is shown without its area, not hidden).
 - DEC-027 (owner, 2026-12-11): the search page with nothing typed shows the home page's shortcuts and recent
   searches (step 1, built). The server sends the shortcuts after the page's frame (`StartSuggestions` under

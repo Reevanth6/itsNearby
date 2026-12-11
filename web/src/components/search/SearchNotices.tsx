@@ -6,17 +6,26 @@ import type { StoredSearch } from "@/lib/search-store";
 type NoticesProps = {
   locale: Locale;
   search: StoredSearch;
+} & CategoryLinkProps;
+
+type CategoryLinkProps = {
+  /** The URL of the search for an offered category, for a new tab or a copied link. */
+  categoryHref: (categoryId: string) => string;
+  /** The search for an offered category, from the place of the results on screen. */
+  onCategory: (categoryId: string) => void;
 };
 
 /** What the API says about the search it ran (LOC-03.1, LOC-01.6, SRCH-03, SRCH-X2). */
-export function SearchNotices({ locale, search }: NoticesProps) {
+export function SearchNotices({ locale, search, ...categoryLink }: NoticesProps) {
   const { placeFromQuery, didYouMean, notices, radiusKm } = search;
   return (
     <>
       {placeFromQuery !== null && (
         <p>{format(t(locale, "results.placeFromQuery"), { place: placeFromQuery })}</p>
       )}
-      {didYouMean !== null && <DidYouMeanLine locale={locale} offered={didYouMean} />}
+      {didYouMean !== null && (
+        <DidYouMeanLine locale={locale} offered={didYouMean} {...categoryLink} />
+      )}
       {notices.includes("RADIUS_EXPANDED") && search.cards.length > 0 && (
         <p className="notice">{format(t(locale, "results.expanded"), { km: radiusKm })}</p>
       )}
@@ -30,17 +39,28 @@ export function SearchNotices({ locale, search }: NoticesProps) {
   );
 }
 
+type DidYouMeanProps = { locale: Locale; offered: DidYouMean } & CategoryLinkProps;
+
 /**
- * SRCH-03.2: offered, never applied. A category opens its results; a place is text until the API
- * can apply it (DEC-026 item 4).
+ * SRCH-03.2: offered, never applied. A category opens its results from the same place, which a
+ * saved place or a fix keeps out of the link (DEC-026 items 7 and 12); a place is text until the
+ * API can apply it (DEC-026 item 4).
  */
-function DidYouMeanLine({ locale, offered }: { locale: Locale; offered: DidYouMean }) {
+function DidYouMeanLine({ locale, offered, categoryHref, onCategory }: DidYouMeanProps) {
   const [before, after] = t(locale, "search.didYouMean").split("{text}");
+  const follow = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    // A click that opens a new tab or window is the browser's: the tab opens the link itself, with
+    // a named area but without a kept point.
+    if (isPlainClick(event)) {
+      event.preventDefault();
+      onCategory(offered.id);
+    }
+  };
   return (
     <p>
       {before}
       {offered.kind === "CATEGORY" ? (
-        <Link href={`/${locale}/search?categoryId=${encodeURIComponent(offered.id)}`}>
+        <Link href={categoryHref(offered.id)} prefetch={false} onClick={follow}>
           {offered.name}
         </Link>
       ) : (
@@ -49,4 +69,9 @@ function DidYouMeanLine({ locale, offered }: { locale: Locale; offered: DidYouMe
       {after}
     </p>
   );
+}
+
+/** A click with a modifier key opens a new tab or window, or saves the link. */
+function isPlainClick(event: React.MouseEvent): boolean {
+  return !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
 }
