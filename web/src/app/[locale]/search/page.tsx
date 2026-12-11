@@ -34,8 +34,9 @@ export default async function Search({ params, searchParams }: SearchPageProps) 
       locale={locale}
       category={category}
       startSuggestions={
-        // Sent after the frame: the browser can't send a search before the frame has arrived,
-        // and a typed search never shows these (DEC-026 item 1).
+        // Sent after the frame, which the browser must have before it can send a search
+        // (DEC-026 item 1). Results never show beside these, but every page gets them: the box
+        // can be emptied without the server.
         <Suspense fallback={null}>
           <StartSuggestions locale={locale} />
         </Suspense>

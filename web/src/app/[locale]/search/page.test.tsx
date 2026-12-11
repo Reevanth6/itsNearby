@@ -48,7 +48,7 @@ async function open(searchParams: Record<string, string | string[]>, locale = "e
 beforeEach(() => {
   api.getCategory.mockReset();
   api.getClusters.mockReset();
-  results.category = undefined;
+  Object.assign(results, { category: undefined, startSuggestions: undefined });
 });
 
 describe("the results page's frame", () => {

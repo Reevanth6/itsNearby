@@ -67,6 +67,12 @@ export function SearchBox({
 }: SearchBoxProps) {
   const session = useSession();
   const [text, setText] = useState(defaultValue);
+  // How often the recent searches' section has come back.
+  const [section, setSection] = useState({ isShown: showRecentSearches, returns: 0 });
+  if (section.isShown !== showRecentSearches) {
+    const returns = section.returns + (showRecentSearches ? 1 : 0);
+    setSection({ isShown: showRecentSearches, returns });
+  }
   const [followed, setFollowed] = useState(defaultValue);
   if (followed !== defaultValue) {
     setFollowed(defaultValue);
@@ -87,6 +93,7 @@ export function SearchBox({
 
   // The account's recent searches once signed in, this device's for a guest. Read again when
   // their section comes back: on the results page the box outlives the searches made from it.
+  // Not when the section goes: a search is starting then, and nothing is sent beside it.
   useEffect(() => {
     if (session.status === "unknown") return;
     let isCurrent = true;
@@ -96,7 +103,7 @@ export function SearchBox({
     return () => {
       isCurrent = false;
     };
-  }, [session.status, showRecentSearches]);
+  }, [session.status, section.returns]);
 
   // Each keystroke cancels the request before it; the API is asked once typing pauses.
   useEffect(() => {

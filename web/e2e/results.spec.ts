@@ -303,17 +303,17 @@ test("with nothing typed, the page offers recent searches and the categories (DE
   await expect(page.getByRole("heading", { name: "Browse categories" })).toHaveCount(0);
 });
 
-test("the server sends the categories as links, also to a reader without scripts", async ({
-  browser,
-}) => {
-  const context = await browser.newContext({ javaScriptEnabled: false });
-  const page = await context.newPage();
+test.describe("with scripts off", () => {
+  test.use({ javaScriptEnabled: false });
 
-  await page.goto("/en/search");
+  test("the categories' link is in the document the server sends (DEC-027 item 1)", async ({
+    page,
+  }) => {
+    await page.goto("/en/search");
 
-  // Sent after the frame, so without scripts it stays where it arrived: there, if not in place.
-  await expect(page.locator('a[href="/en/categories"]')).toHaveCount(1);
-  await context.close();
+    // Sent after the frame: with scripts off it stays where it arrived, hidden but in the document.
+    await expect(page.locator('a[href="/en/categories"]')).toHaveCount(1);
+  });
 });
 
 test("a busy search says so, and never 'no matches' (DEC-025)", async ({ page }) => {

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   apiBaseUrl,
   DEFAULT_API_BASE_URL,
@@ -54,6 +54,9 @@ function answer(response: Response) {
 }
 
 describe("api client", () => {
+  beforeEach(() => {
+    limit.controller = new AbortController();
+  });
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
@@ -180,7 +183,6 @@ describe("api client", () => {
   });
 
   it("gives a request up after 5 s, and the page then says it couldn't load", async () => {
-    limit.controller = new AbortController();
     const neverAnswers = (_url: string, init: RequestInit) =>
       new Promise<Response>((_resolve, reject) => {
         init.signal?.addEventListener("abort", () => reject(init.signal?.reason));
