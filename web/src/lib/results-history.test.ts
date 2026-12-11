@@ -1,11 +1,29 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { newHistoryEntry } from "@/test/search-results";
-import { correctSearchUrl, pushSearch, searchAgain } from "./results-history";
-import { arriveAtSearch } from "./search-arrival";
+import {
+  correctSearchUrl,
+  entryOf,
+  entrySnapshot,
+  keepSearchOrigin,
+  pushSearch,
+  searchAgain,
+  subscribeToEntry,
+} from "./results-history";
+import { arriveAtSearch, keptPoint } from "./search-arrival";
 
-// ST-035 (DEC-026): the results page's URL changes, and what they mean for Back.
+// ST-035 (DEC-026): the results page's history writes, and what they mean for Back. A saved
+// place's or a fix's point goes with the entry, never into its URL (item 7).
 
 const url = () => window.location.pathname + window.location.search;
+const HOME = { lat: 12.912, lon: 77.638 };
+
+/** Goes back, and waits until the browser is there. */
+function back(): Promise<void> {
+  return new Promise((resolve) => {
+    window.addEventListener("popstate", () => resolve(), { once: true });
+    window.history.back();
+  });
+}
 
 beforeEach(() => newHistoryEntry("/en/search?q=fan"));
 
@@ -14,7 +32,7 @@ describe("the results page's URL", () => {
     arriveAtSearch();
     const before = window.history.length;
 
-    pushSearch("q=light");
+    pushSearch("q=light", null);
 
     expect(url()).toBe("/en/search?q=light");
     expect(window.history.length).toBeGreaterThanOrEqual(before);
@@ -25,16 +43,74 @@ describe("the results page's URL", () => {
     arriveAtSearch();
     const before = window.history.length;
 
-    searchAgain("q=fan");
+    searchAgain("q=fan", null);
 
     expect(window.history.length).toBe(before);
     expect(arriveAtSearch()).toBe("new");
   });
 
   it("a search without any parameter has no bare question mark", () => {
-    pushSearch("");
+    pushSearch("", null);
 
     expect(url()).toBe("/en/search");
+  });
+});
+
+describe("a personal point (DEC-026 item 7)", () => {
+  it("goes with a new entry and not into its URL, and Back finds the one before", async () => {
+    pushSearch("q=fan", HOME);
+    expect(url()).toBe("/en/search?q=fan");
+    expect(keptPoint()).toEqual(HOME);
+
+    pushSearch("q=fan", { lat: 12.9716, lon: 77.5946 });
+    expect(keptPoint()).toEqual({ lat: 12.972, lon: 77.595 });
+    await back();
+
+    expect(keptPoint()).toEqual(HOME);
+  });
+
+  it("stays with a search asked for again, which is as new", () => {
+    pushSearch("q=fan", HOME);
+    arriveAtSearch();
+
+    searchAgain("q=fan", HOME);
+
+    expect(keptPoint()).toEqual(HOME);
+    expect(arriveAtSearch()).toBe("new");
+  });
+
+  it("is kept from an effect, beside the mark and Next.js's fields, once the page's effects ran", async () => {
+    arriveAtSearch();
+
+    keepSearchOrigin("q=fan", HOME);
+    expect(keptPoint()).toBeNull();
+    await Promise.resolve();
+
+    expect(keptPoint()).toEqual(HOME);
+    expect(url()).toBe("/en/search?q=fan");
+    expect(window.history.state).toMatchObject({ __NA: true });
+    expect(arriveAtSearch()).toBe("return");
+  });
+
+  it("isn't kept with a search the visitor has moved on to meanwhile", async () => {
+    keepSearchOrigin("q=fan", HOME);
+    pushSearch("q=light", null);
+
+    await Promise.resolve();
+
+    expect(keptPoint()).toBeNull();
+  });
+
+  it("survives a correction of its entry's URL, with the mark", async () => {
+    pushSearch("q=fan&note=x", HOME);
+    arriveAtSearch();
+
+    correctSearchUrl("q=fan&note=x", "q=fan");
+    await Promise.resolve();
+
+    expect(url()).toBe("/en/search?q=fan");
+    expect(keptPoint()).toEqual(HOME);
+    expect(arriveAtSearch()).toBe("return");
   });
 });
 
@@ -68,7 +144,7 @@ describe("a URL corrected from an effect", () => {
   });
 
   it("never overwrites a newer search with the one its effect still saw", async () => {
-    pushSearch("q=fan&lat=12.935&lon=77.624");
+    pushSearch("q=fan&lat=12.935&lon=77.624", null);
 
     correctSearchUrl("q=fan&r=10", "q=fan&lat=12.935&lon=77.624&r=10");
     await Promise.resolve();
@@ -83,5 +159,37 @@ describe("a URL corrected from an effect", () => {
     await Promise.resolve();
 
     expect(url()).toBe("/en/search?q=ceiling+fan&r=10");
+  });
+});
+
+describe("the entry as the page reads it", () => {
+  it("is its query as URLSearchParams writes it, and its kept point, as one value", () => {
+    newHistoryEntry("/en/search?q=ceiling%20fan");
+    expect(entryOf(entrySnapshot())).toEqual({ query: "q=ceiling+fan", point: null });
+
+    pushSearch("q=fan", HOME);
+
+    expect(entryOf(entrySnapshot())).toEqual({ query: "q=fan", point: HOME });
+    expect(entrySnapshot()).toBe(entrySnapshot());
+  });
+
+  it("tells its listeners of each write and of Back, until they leave", async () => {
+    const listener = vi.fn();
+    const leave = subscribeToEntry(listener);
+
+    pushSearch("q=light", null);
+    searchAgain("q=light", HOME);
+    correctSearchUrl("q=light", "q=light&r=10");
+    keepSearchOrigin("q=light", HOME);
+    await Promise.resolve();
+    expect(listener).toHaveBeenCalledTimes(3);
+    await Promise.resolve();
+    expect(listener).toHaveBeenCalledTimes(3);
+    await back();
+    expect(listener).toHaveBeenCalledTimes(4);
+
+    leave();
+    pushSearch("q=tap", null);
+    expect(listener).toHaveBeenCalledTimes(4);
   });
 });

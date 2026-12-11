@@ -131,7 +131,8 @@ a search without one starts. Points are rounded to 3 decimals before they are co
 
 ## 4a. A personal origin stays out of the URL (DEC-026 item 7; designed 2026-12-11, before its code)
 
-Reviewed by the architect on 2026-12-11 (APPROVE WITH CHANGES; the changes are in this text).
+Reviewed by the architect on 2026-12-11 (APPROVE WITH CHANGES; the changes are in this text), and built the same
+day.
 
 Until this is built, every chosen origin is written into the URL (section 4). The owner decided that a link must not
 say where the searcher is: the point of a **saved place** or of a **GPS fix** is personal, an **area chosen by name**

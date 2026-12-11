@@ -527,6 +527,12 @@ A lower number means the API didn't apply the newest files; check that it found 
   restores its list and place. `router.refresh()`, a server action or a server patch on this page makes Next.js write
   the entry's state anew, without the mark: Back would then search again from the top. Don't add one here.
 - Keep Next.js's own fields when writing `history.state`: without them Back reloads the document.
+- The entry's state also holds the point of a search from a saved place or a fix (`itsnearbyOrigin`, DEC-026 item
+  7). What loses the mark loses the point: the entry then starts from the visitor's own origin, as a link does. Write
+  the page's history only through `results-history.ts`, so the page hears of it; and never put `ownPoint` into a URL,
+  only `urlPoint` (`location.ts`).
+- `history.state` changes before Next.js hands on the URL. Read apart they can pair a new entry's point with the old
+  URL, so `useKeptPoint` reads both as one value and takes a new point only with its URL (design note, section 4a).
 - Next.js follows the History API only once an effect of its own has run, which on the first load is after the page's
   effects. A URL change from an effect goes through `correctSearchUrl`, which waits for a microtask.
 - Next.js hands a pushed URL to `useSearchParams` in a transition, so for a render or two a component can see a new
@@ -623,9 +629,9 @@ Remove a story's section once its items are done.
 
 - Second slice, its own PR: `queryPlace` on `GET /v1/search` (DEC-026 item 4). Until then a place taken from the query
   can't be removed, and a place's "Did you mean" is text.
-- The owner approved DEC-026 items 5-11 on 2026-12-11. Still to build from them: a saved place's or a fix's point
-  kept out of the URL (item 7, before launch), and the minimum count in the zero-result report (item 11, with ST-037:
-  a row under 10 is shown without its area, not hidden).
+- The owner approved DEC-026 items 5-11 on 2026-12-11. Item 7 is built: a saved place's or a fix's point is kept
+  with the history entry, not in the URL. Still to build: the minimum count in the zero-result report (item 11, with
+  ST-037: a row under 10 is shown without its area, not hidden).
 - DEC-027 (owner, 2026-12-11): the search page with nothing typed shows the home page's shortcuts and recent
   searches (step 1, built). The server sends the shortcuts after the page's frame (`StartSuggestions` under
   `Suspense`). The frame must never wait for them: the browser can't send a search before it has the frame, and
@@ -1309,9 +1315,10 @@ Remove a story's section once its items are done.
   `GET /v1/localities/{id}` or the chosen locale's name kept with the choice).
 - The chip's `aria-label` is "{visible text}, search location" so the name starts with what is seen (WCAG 2.5.3);
   a visually hidden span gave "Koramangala , search location" in Chromium.
-- The search form sends `lat`/`lon` (rounded to 3 dp) for every chosen origin: a fix, a locality or a saved place.
-  The approximate area sends none (LOC-01.7: it never goes in a URL or the browser's history), and nor does nothing
-  chosen. The results page starts from the area itself and sends its centre in the API request only; with no area it
+- The search form sends `lat`/`lon` (rounded to 3 dp) only for an area chosen by name. A saved place and a fix send
+  none (DEC-026 item 7: the results page keeps their point with its history entry). The approximate area sends none
+  (LOC-01.7: it never goes in a URL or the browser's history), and nor does nothing chosen. The results page starts
+  from the area itself and sends its centre in the API request only; with no area it
   asks for one (DEC-016, DEC-026 item 3). The API never looks an address up for a search. ST-036 does the same on
   Android, whose home search box doesn't submit yet.
 - Not built yet, by design: "Clear location data" and clearing location on sign-out on a shared device (no settings

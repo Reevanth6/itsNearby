@@ -84,8 +84,8 @@ Approved by the owner on 2026-12-11 (items 5, 6, 8 and 9 were built so before th
 6. Crawlers get the frame of `/search` only, as 02 §4.2's `noindex,follow` says.
 7. A link to results doesn't carry a personal point: option (b) of the security review's S-1. The point of a saved
    place or of a GPS fix stays out of the URL and is kept with the history entry; an area chosen by name stays in the
-   URL, as its centre isn't personal. To be built before launch, in ST-035's follow-up. It departs from 02 §4.2's
-   `lat` and `lon` for those two origins. Until then a link carries the point to 3 decimals (about 100 m).
+   URL, as its centre isn't personal. Built on 2026-12-11 (branch `st-035-personal-point`; design note, section 4a).
+   It departs from 02 §4.2's `lat` and `lon` for those two origins.
    - Given a search from a saved place or a fix, started on any page, then the address holds no `lat` or `lon`.
    - Given Back, forward or a reload on that entry, then the same results from the same place.
    - Given that address opened in another browser, then the search starts from that visitor's own origin, or asks

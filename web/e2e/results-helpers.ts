@@ -1,0 +1,121 @@
+import { expect, type Page } from "@playwright/test";
+
+// What the journeys of the results page share: a scripted API, as the browser calls it, visitors with a place
+// chosen earlier, and the cards.
+
+const API = "http://localhost:5080";
+export const KORAMANGALA = { lat: 12.935, lon: 77.624 };
+export const RICHMOND_TOWN = {
+  id: "locality-1",
+  name: "Richmond Town",
+  centroid: { lat: 12.9634, lon: 77.6046 },
+  area: null,
+};
+export const FANS_URL = "/en/search?q=fan&lat=12.935&lon=77.624";
+
+const offer = (query: string, number: number) => ({
+  resultKind: "EXACT_OFFER",
+  source: "FIRST_PARTY",
+  offerId: `${query}-${number}`,
+  title: `${query} ${number}`,
+  branchId: `branch-${number}`,
+  businessId: `business-${number}`,
+  locationType: "STOREFRONT",
+  distanceKm: number / 10,
+  categories: [{ id: "category-1", name: "Fans" }],
+  price: { type: "FIXED", amount: 1899, currency: "INR", confirmedAt: null, freshness: "FRESH" },
+  isVerifiedProvider: true,
+  managementStatus: "MANAGED",
+});
+
+type Script = {
+  total?: number;
+  refuse?: (url: URL) => number | null;
+  area?: unknown;
+  localities?: unknown[];
+};
+
+/** Answers searches with numbered offers, page by page, and records what was asked. */
+export async function scriptApi(page: Page, script: Script = {}) {
+  const { total = 60, refuse, area = null, localities = [] } = script;
+  const asked: URL[] = [];
+  await page.route(`${API}/**`, async (route) => {
+    const url = new URL(route.request().url());
+    const headers = { "Access-Control-Allow-Origin": "http://localhost:3100" };
+    if (url.pathname === "/v1/geocode/approximate-area") {
+      return route.fulfill({ json: { locality: area, attribution: null }, headers });
+    }
+    if (url.pathname === "/v1/localities") {
+      return route.fulfill({ json: { items: localities }, headers });
+    }
+    if (url.pathname !== "/v1/search") return route.abort();
+    asked.push(url);
+    const status = refuse?.(url) ?? null;
+    if (status !== null) {
+      const json = {
+        status,
+        code: status === 503 ? "dependency_unavailable" : "validation_failed",
+      };
+      return route.fulfill({ status, json, headers });
+    }
+    const from = Number(url.searchParams.get("cursor") ?? 0);
+    const to = Math.min(total, from + Number(url.searchParams.get("limit")));
+    const q = url.searchParams.get("q") ?? "browse";
+    return route.fulfill({
+      headers,
+      json: {
+        query: { interpretedLocation: null, didYouMean: null },
+        location: { radiusKm: Number(url.searchParams.get("radiusKm") ?? 5) },
+        results: Array.from({ length: to - from }, (_, index) => offer(q, from + index + 1)),
+        nextCursor: to < total ? String(to) : null,
+        notices: [],
+      },
+    });
+  });
+  return asked;
+}
+
+/** The visitor chose Koramangala on an earlier visit. */
+export const chooseKoramangala = (page: Page) =>
+  page.addInitScript((point) => {
+    const lastUsed = {
+      source: "LOCALITY",
+      point,
+      localityId: null,
+      label: "Koramangala",
+      chosenAt: "2026-12-10T10:00:00.000Z",
+    };
+    const kept = JSON.stringify({ version: 1, lastUsed, savedPlaces: [] });
+    localStorage.setItem("itsnearby.location", kept);
+  }, KORAMANGALA);
+
+/**
+ * The visitor chose their saved Home on an earlier visit. Only while nothing is kept, so a test
+ * can change the place and reload.
+ */
+export const chooseSavedHome = (page: Page, point: { lat: number; lon: number }) =>
+  page.addInitScript((home) => {
+    if (localStorage.getItem("itsnearby.location") !== null) return;
+    const lastUsed = {
+      source: "SAVED",
+      point: home,
+      localityId: null,
+      place: { label: "HOME", customName: null },
+      chosenAt: "2026-12-10T10:00:00.000Z",
+    };
+    const kept = JSON.stringify({ version: 1, lastUsed, savedPlaces: [] });
+    localStorage.setItem("itsnearby.location", kept);
+  }, point);
+
+export const card = (page: Page, name: string) =>
+  page.getByRole("heading", { level: 3, name, exact: true });
+export const scrollY = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
+
+/** Scrolls until the second page of results is there, then to card 25. */
+export async function scrollToCard25(page: Page): Promise<number> {
+  await card(page, "fan 18").scrollIntoViewIfNeeded();
+  await expect(card(page, "fan 40")).toBeAttached();
+  await card(page, "fan 25").evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await expect(card(page, "fan 25")).toBeInViewport();
+  return scrollY(page);
+}

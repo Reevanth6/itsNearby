@@ -1,0 +1,157 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Choice, Origin, Point } from "@/lib/location";
+import { keepPoint, keptPoint } from "@/lib/search-arrival";
+import { clearSearches } from "@/lib/search-store";
+import { newHistoryEntry, type AskedPage } from "@/test/search-results";
+import { SearchResults } from "./SearchResults";
+
+// ST-035 (DEC-026 item 7; design note, section 4a): a saved place's or a fix's point says where
+// the visitor is. It goes with the search's history entry and to the API, never into the URL.
+
+const api = vi.hoisted(() => ({ asked: [] as AskedPage[] }));
+vi.mock("@/lib/search-api", async (importOriginal) => {
+  const { waitingSearchApi } = await import("@/test/search-results");
+  return {
+    ...(await importOriginal<typeof import("@/lib/search-api")>()),
+    fetchSearchPage: waitingSearchApi(api.asked),
+  };
+});
+vi.mock("@/lib/auth", () => ({
+  useSession: () => ({ status: "guest", user: null }),
+  getSession: () => ({ status: "guest", user: null }),
+  restoreSession: () => Promise.resolve(),
+}));
+const visitor = vi.hoisted(() => ({ origin: null as Origin | null }));
+vi.mock("@/components/location/use-origin", () => ({
+  useOrigin: () => ({
+    stored: { lastUsed: null, isChosenThisVisit: false, savedPlaces: [] },
+    origin: visitor.origin,
+  }),
+}));
+vi.mock("next/navigation", async () =>
+  (await import("@/test/following-history")).navigationFollowingHistory(),
+);
+
+const HOME: Point = { lat: 12.912, lon: 77.638 };
+const WORK: Point = { lat: 12.972, lon: 77.595 };
+const chosen = (choice: Choice): Origin => ({
+  kind: "CHOSEN",
+  isLastUsed: false,
+  isStale: false,
+  choice,
+});
+const atHome = chosen({
+  source: "SAVED",
+  place: { label: "HOME", customName: null },
+  point: HOME,
+  localityId: null,
+  chosenAt: "2026-12-11T10:00:00.000Z",
+});
+const atAFix = chosen({
+  source: "CURRENT",
+  isApproximate: false,
+  isInServiceRegion: true,
+  point: { lat: 12.97161, lon: 77.59462 },
+  localityId: null,
+  chosenAt: "2026-12-11T10:00:00.000Z",
+});
+
+/** Opens the page on a new history entry, which keeps `kept` if one is given. */
+async function open(query: string, kept: Point | null = null) {
+  newHistoryEntry(`/en/search?${query}`);
+  if (kept !== null) keepPoint(kept);
+  await act(async () => {
+    render(<SearchResults locale="en" category={null} startSuggestions={null} />);
+  });
+}
+const query = () => window.location.search.slice(1);
+const click = (name: string) =>
+  act(async () => void fireEvent.click(screen.getByRole("button", { name })));
+const lastOrigin = () => api.asked.at(-1)?.request.origin;
+
+beforeEach(() => {
+  api.asked.length = 0;
+  visitor.origin = atHome;
+  localStorage.clear();
+  clearSearches();
+  vi.stubGlobal("scrollTo", vi.fn());
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("a search from a saved place or a fix", () => {
+  it.each([
+    ["a saved place", atHome, HOME],
+    ["a fix", atAFix, WORK],
+  ])(
+    "from %s: the point goes with the entry and to the API, not into the URL",
+    async (_c, own, point) => {
+      visitor.origin = own;
+
+      await open("q=fan");
+
+      expect(query()).toBe("q=fan");
+      expect(keptPoint()).toEqual(point);
+      expect(api.asked).toHaveLength(1);
+      expect(lastOrigin()).toEqual(point);
+    },
+  );
+
+  it("starts from the point its entry keeps, whatever the visitor's own place is now", async () => {
+    await open("q=fan", WORK);
+
+    expect(lastOrigin()).toEqual(WORK);
+    expect(keptPoint()).toEqual(WORK);
+    expect(screen.getByText("These results are for another place.")).toBeVisible();
+  });
+
+  it("another search from there takes the point to its new entry", async () => {
+    await open("q=fan");
+    const entries = window.history.length;
+
+    await click("10 km");
+
+    expect(query()).toBe("q=fan&r=10");
+    expect(window.history.length).toBe(entries + 1);
+    expect(keptPoint()).toEqual(HOME);
+    expect(lastOrigin()).toEqual(HOME);
+  });
+
+  it("the same words again are the same entry, asked again from the same point", async () => {
+    await open("q=fan");
+    const entries = window.history.length;
+
+    await click("Search");
+
+    expect(window.history.length).toBe(entries);
+    expect(keptPoint()).toEqual(HOME);
+    expect(api.asked).toHaveLength(2);
+    expect(lastOrigin()).toEqual(HOME);
+  });
+});
+
+describe("going on from the visitor's own saved place", () => {
+  it("takes the named area out of the URL and keeps the saved place with the entry", async () => {
+    await open("q=fan&lat=12.935&lon=77.624&r=10");
+
+    await click("Search from my area");
+
+    expect(query()).toBe("q=fan");
+    expect(keptPoint()).toEqual(HOME);
+    expect(lastOrigin()).toEqual(HOME);
+  });
+
+  it("is another search, and another entry, also when the URL stays the same", async () => {
+    await open("q=fan", WORK);
+    const entries = window.history.length;
+
+    await click("Search from my area");
+
+    expect(query()).toBe("q=fan");
+    expect(window.history.length).toBe(entries + 1);
+    expect(keptPoint()).toEqual(HOME);
+    expect(api.asked).toHaveLength(2);
+    expect(lastOrigin()).toEqual(HOME);
+    expect(screen.queryByText("These results are for another place.")).toBeNull();
+  });
+});

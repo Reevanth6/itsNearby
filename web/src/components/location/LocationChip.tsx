@@ -7,7 +7,7 @@ import { useOrigin, type VisitorOrigin } from "@/components/location/use-origin"
 import { t, type Locale } from "@/lib/i18n";
 import {
   chooseOrigin,
-  originPoint,
+  urlPoint,
   savableChoice,
   type Choice,
   type Origin,
@@ -160,12 +160,12 @@ function ChipButton({
 }
 
 /**
- * A chosen origin goes with the search as `lat` and `lon` (LOC-01.9). The approximate area and
- * nothing chosen send none: the results page starts from the area itself, or asks for one
- * (LOC-01.7, DEC-016, DEC-026).
+ * An area chosen by name goes with the search as `lat` and `lon` (LOC-01.9). A saved place, a
+ * fix, the approximate area and nothing chosen send none: the results page starts from the
+ * visitor's origin itself, or asks for an area (LOC-01.7, DEC-016, DEC-026 items 3 and 7).
  */
 function OriginFields({ formId, origin }: { formId: string; origin: Origin }) {
-  const point = originPoint(origin);
+  const point = urlPoint(origin);
   if (point === null) return null;
   return (
     <>

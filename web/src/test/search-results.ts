@@ -28,7 +28,7 @@ export function runnablePlan(
     userId === null
       ? ({ status: "guest", user: null } as const)
       : ({ status: "signed-in", user: { id: userId } } as const);
-  return planSearch({ locale, state, origin: null, session }) as RunnableSearch;
+  return planSearch({ locale, state, keptPoint: null, origin: null, session }) as RunnableSearch;
 }
 
 export const offerNumbered = (number: number) =>
