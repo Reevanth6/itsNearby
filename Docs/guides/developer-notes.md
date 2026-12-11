@@ -534,16 +534,18 @@ A lower number means the API didn't apply the newest files; check that it found 
 - The entry's state also holds the point of a search from a saved place or a fix (`itsnearbyOrigin`, DEC-026 item
   7). Next.js drops it with the mark whenever its router state comes from the server: `router.refresh()`, a server
   action, a Next.js navigation to the same URL, a reload and then Back to an entry with another query. While the
-  entry is on screen `useKeptPoint`'s effect writes the point and the mark back (`restoreEntryState`; seen in a
-  browser, `e2e/results-place.spec.ts` and `e2e/results.spec.ts`). So write the URL and the kept point only through `results-history.ts`, also
-  to remove a point on purpose (LOC-01.8's clearing), or the page puts it back; and never put `ownPoint` into a URL,
-  only `urlPoint` (`location.ts`). jsdom has no Next.js router, so a unit test can only imitate Next.js's write.
+  entry is on screen `useKeptPoint`'s effect writes the point back, and for an entry Back or Forward came to also the
+  mark (`restoreEntryState`; seen in a browser, `e2e/results-place.spec.ts` and `e2e/results.spec.ts`). After
+  `router.refresh()`, a server action or a Next.js navigation to the same URL the mark stays lost. So write the URL
+  and the kept point only through `results-history.ts`, also to remove a point on purpose (LOC-01.8's clearing), or
+  the page puts it back; and never put `ownPoint` into a URL, only `urlPoint` (`location.ts`). jsdom has no Next.js
+  router, so a unit test can only imitate Next.js's write.
 - Every page under `[locale]` loads `results-history.ts` (`HistoryWatch` in the layout), so it hears Back or Forward
-  to a results entry from any page and keeps the point and the mark the browser gave it until the site shows another
-  URL: after a reload elsewhere, Next.js drops both before the results page mounts. Keep `HistoryWatch` in the layout, and
-  let LOC-01.8's clearing, when built, forget that entry (`cameBackTo`) and the hook's agreed entry too (ST-035,
-  2026-12-11). `HistoryWatch` reads `useSearchParams`, so it has a `Suspense` boundary of its own: without it
-  `next build` fails for the pages rendered ahead of time (ARC-07.1).
+  to a results entry from any page and keeps the point and the mark the browser gave it until the site shows
+  another URL: after a reload elsewhere, Next.js drops both before the results page mounts. Keep `HistoryWatch` in
+  the layout, and let LOC-01.8's clearing, when built, forget that entry (`cameBackTo`) and the hook's agreed entry
+  too (ST-035, 2026-12-11). `HistoryWatch` reads `useSearchParams`, so it has a `Suspense` boundary of its own:
+  without it `next build` fails for the pages rendered ahead of time (ARC-07.1).
 - In a browser journey, press Back only once the reloaded page is hydrated (wait for something only the browser can
   show, such as the stored place on the chip): before that Next.js doesn't listen for Back, and the URL changes
   while the old page stays on screen.

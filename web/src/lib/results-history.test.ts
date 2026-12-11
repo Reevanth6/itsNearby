@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { freshHistoryEntry, goBack, HOME, newHistoryEntry, WORK } from "@/test/search-results";
+import {
+  dropState,
+  freshHistoryEntry,
+  goBack,
+  HOME,
+  newHistoryEntry,
+  WORK,
+} from "@/test/search-results";
 import {
   arriveAtSearch,
   correctSearchUrl,
@@ -19,9 +26,6 @@ import { keptPoint } from "./search-arrival";
 // place's or a fix's point goes with the entry, never into its URL (item 7).
 
 const url = () => window.location.pathname + window.location.search;
-
-/** As Next.js writes an entry after it had to ask the server for the page: its own fields only. */
-const dropState = () => window.history.replaceState({ __NA: true }, "");
 
 beforeEach(freshHistoryEntry);
 
@@ -125,8 +129,7 @@ describe("a point that someone else's write dropped", () => {
   const dropped = () => {
     pushSearch("q=fan", HOME);
     const entry = entryOf(entrySnapshot());
-    // As Next.js does after it had to ask the server for the page: its own fields only.
-    window.history.replaceState({ __NA: true }, "");
+    dropState();
     return entry;
   };
 
@@ -334,7 +337,7 @@ describe("the entry as the page reads it", () => {
     expect(revision()).toBe(first + 3);
 
     // Someone else's write, as Next.js's after it asked the server for the page.
-    window.history.replaceState({ __NA: true }, "");
+    dropState();
     expect(revision()).toBe(first + 3);
   });
 

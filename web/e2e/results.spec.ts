@@ -1,11 +1,17 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import {
   card,
   chooseKoramangala,
   chooseSavedHome,
+  countDroppedMarks,
+  expectAtPlace,
   FANS_URL,
+  isMarked,
   keptOrigin,
   KORAMANGALA,
+  marksDropped,
+  pointOf,
+  resetDroppedMarks,
   scriptApi,
   scrollToCard25,
   scrollY,
@@ -126,17 +132,6 @@ test("the same words searched again after going back home ask again, at the top"
 
 // Design note, section 4b: Next.js asks the server for an entry it no longer has after a reload,
 // and writes the entry's state anew without the mark of a search that has run.
-const isMarked = (page: Page) =>
-  page.evaluate(() => window.history.state?.itsnearbySearched === true);
-const isNearPlace = async (page: Page, place: number) =>
-  Math.abs((await scrollY(page)) - place) < 5;
-const pointOf = (url: URL | undefined) => [
-  url?.searchParams.get("lat"),
-  url?.searchParams.get("lon"),
-];
-type Dropped = { marksDropped: number };
-const marksDropped = (page: Page) =>
-  page.evaluate(() => (window as unknown as Dropped).marksDropped);
 
 test("Back from another page after a reload there returns to the list's place (race 12)", async ({
   page,
@@ -156,7 +151,7 @@ test("Back from another page after a reload there returns to the list's place (r
 
   await expect(page).toHaveURL("/en/search?q=fan");
   await expect(card(page, "fan 25")).toBeInViewport();
-  expect(await isNearPlace(page, place)).toBe(true);
+  await expectAtPlace(page, place);
   expect(pointOf(asked[0])).toEqual(["12.935", "77.624"]);
   await expect.poll(() => keptOrigin(page)).toEqual(KORAMANGALA);
   await expect.poll(() => isMarked(page)).toBe(true);
@@ -167,7 +162,7 @@ test("Back from another page after a reload there returns to the list's place (r
     await expect(page).toHaveURL(/\/en$/);
     await page.goBack();
     await expect(card(page, "fan 25")).toBeInViewport();
-    expect(await isNearPlace(page, place)).toBe(true);
+    await expectAtPlace(page, place);
     expect(asked).toHaveLength(askedBefore);
   });
 });
@@ -177,18 +172,7 @@ test("Back to another query after a reload: Forward and Back keep the place (rac
 }) => {
   const asked = await scriptApi(page);
   await chooseKoramangala(page);
-  // Counts Next.js's writes of an entry without the mark, as the page can't see them.
-  await page.addInitScript(() => {
-    const replaceState = History.prototype.replaceState;
-    Object.assign(window, { marksDropped: 0 });
-    History.prototype.replaceState = function (state: unknown, unused: string, url?: string | URL) {
-      const fields = (state ?? {}) as Record<string, unknown>;
-      if ("__NA" in fields && !("itsnearbySearched" in fields)) {
-        Object.assign(window, { marksDropped: (window as unknown as Dropped).marksDropped + 1 });
-      }
-      replaceState.call(this, state, unused, url);
-    };
-  });
+  await countDroppedMarks(page);
   // The area in the URL: nothing the page reads changes when the mark goes.
   await page.goto(FANS_URL);
   const place = await scrollToCard25(page);
@@ -200,7 +184,7 @@ test("Back to another query after a reload: Forward and Back keep the place (rac
   await expect(card(page, "fan 1")).toBeInViewport();
   await page.reload();
   await expect(card(page, "fan 1")).toBeVisible();
-  await page.evaluate(() => Object.assign(window, { marksDropped: 0 }));
+  await resetDroppedMarks(page);
 
   await page.goBack();
 
@@ -217,7 +201,7 @@ test("Back to another query after a reload: Forward and Back keep the place (rac
 
   await expect(page).toHaveURL(FANS_URL);
   await expect(card(page, "fan 25")).toBeInViewport();
-  expect(await isNearPlace(page, place)).toBe(true);
+  await expectAtPlace(page, place);
   expect(asked).toHaveLength(askedBefore);
 });
 

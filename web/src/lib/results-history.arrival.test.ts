@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { freshHistoryEntry, goBack, HOME, newHistoryEntry } from "@/test/search-results";
+import {
+  dropState,
+  freshHistoryEntry,
+  goBack,
+  goForward,
+  HOME,
+  newHistoryEntry,
+} from "@/test/search-results";
 import {
   arriveAtSearch,
   entryOf,
@@ -14,17 +21,6 @@ import { isMarkedEntry, keepPoint, keptPoint } from "./search-arrival";
 
 // ST-035 (SRCH-06, DEC-026): how the visitor arrived at a search, from the mark kept with its
 // history entry, and the mark Next.js drops after a reload (design note, section 4b).
-
-/** Goes back or forward, and waits until the browser is there. */
-function traverse(steps: number): Promise<void> {
-  return new Promise((resolve) => {
-    window.addEventListener("popstate", () => resolve(), { once: true });
-    window.history.go(steps);
-  });
-}
-
-/** As Next.js writes an entry after it had to ask the server for the page: its own fields only. */
-const dropState = () => window.history.replaceState({ __NA: true }, "");
 
 beforeEach(freshHistoryEntry);
 
@@ -47,7 +43,7 @@ describe("how the visitor arrived at a search", () => {
     arriveAtSearch();
     newHistoryEntry("/en/categories");
 
-    await traverse(-1);
+    await goBack();
 
     expect(arriveAtSearch()).toBe("return");
   });
@@ -56,7 +52,7 @@ describe("how the visitor arrived at a search", () => {
     newHistoryEntry("/en");
     newHistoryEntry("/en/search?q=fan");
     arriveAtSearch();
-    await traverse(-1);
+    await goBack();
 
     newHistoryEntry("/en/search?q=fan");
 
@@ -67,8 +63,8 @@ describe("how the visitor arrived at a search", () => {
     arriveAtSearch();
     newHistoryEntry("/en/search?q=light");
     arriveAtSearch();
-    await traverse(-1);
-    await traverse(1);
+    await goBack();
+    await goForward();
 
     expect(arriveAtSearch()).toBe("return");
   });
@@ -97,7 +93,7 @@ describe("a mark that Next.js dropped (section 4b)", () => {
     arriveAtSearch();
     newHistoryEntry("/en/categories");
     urlShown("/en/categories", "");
-    await traverse(-1);
+    await goBack();
     urlShown("/en/search", "q=fan");
     // After a reload on the other page, Next.js writes the entry before the results page is there.
     dropState();
@@ -111,7 +107,7 @@ describe("a mark that Next.js dropped (section 4b)", () => {
     arriveAtSearch();
     pushSearch("q=light", null);
     arriveAtSearch();
-    await traverse(-1);
+    await goBack();
     expect(arriveAtSearch()).toBe("return");
     const read = entrySnapshot();
     // Next.js's answer, about 250 ms after Back.
@@ -126,8 +122,8 @@ describe("a mark that Next.js dropped (section 4b)", () => {
     expect(listener).not.toHaveBeenCalled();
     expect(entrySnapshot()).toBe(read);
     // Forward and Back: a return still.
-    await traverse(1);
-    await traverse(-1);
+    await goForward();
+    await goBack();
     expect(arriveAtSearch()).toBe("return");
   });
 
@@ -160,6 +156,19 @@ describe("a mark that Next.js dropped (section 4b)", () => {
     expect(isMarkedEntry()).toBe(true);
   });
 
+  it("isn't put on an entry Back came to whose search never ran", async () => {
+    // A search the visitor left before it ran: its entry has no mark.
+    pushSearch("q=fan", null);
+    newHistoryEntry("/en/categories");
+    await goBack();
+    dropState();
+
+    restoreEntryState(null);
+
+    expect(isMarkedEntry()).toBe(false);
+    expect(arriveAtSearch()).toBe("new");
+  });
+
   it.each([
     ["another search of the same words", () => pushSearch("q=fan", null)],
     ["the same search again", () => searchAgain("q=fan", null)],
@@ -183,7 +192,7 @@ describe("a mark that Next.js dropped (section 4b)", () => {
   it("is forgotten once the site shows another URL: a later link to its URL is new", async () => {
     arriveAtSearch();
     newHistoryEntry("/en/categories");
-    await traverse(-1);
+    await goBack();
     // The visitor leaves by a link before the results page is there.
     newHistoryEntry("/en");
     urlShown("/en", "");

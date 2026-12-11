@@ -3,6 +3,7 @@ import { newHistoryEntry } from "@/test/search-results";
 import {
   entryKeeping,
   isMarkedEntry,
+  keepMark,
   keepPoint,
   keepWithEntry,
   keptEntryState,
@@ -11,7 +12,7 @@ import {
 
 // ST-035 (SRCH-06, DEC-026): what the results page keeps with a history entry: the mark of a
 // search that has run, and a saved place's or a fix's point. How an arrival reads the mark is in
-// `results-history.test.ts`.
+// `results-history.arrival.test.ts`.
 
 beforeEach(() => newHistoryEntry());
 
@@ -20,7 +21,7 @@ describe("the mark of a search that has run", () => {
     keepPoint({ lat: 12.912, lon: 77.638 });
     expect(isMarkedEntry()).toBe(false);
 
-    keepWithEntry(null, true);
+    keepMark();
 
     expect(isMarkedEntry()).toBe(true);
     expect(keptPoint()).toEqual({ lat: 12.912, lon: 77.638 });
@@ -31,7 +32,7 @@ describe("the mark of a search that has run", () => {
     window.history.pushState(null, "", "/en/search?q=light");
     expect(isMarkedEntry()).toBe(false);
 
-    keepWithEntry(null, true);
+    keepMark();
 
     expect(isMarkedEntry()).toBe(true);
   });
@@ -49,7 +50,7 @@ describe("the mark of a search that has run", () => {
 
 describe("a point kept with a history entry (DEC-026 item 7)", () => {
   it("is kept beside what the entry has, rounded to 3 decimals, and leaves its mark", () => {
-    keepWithEntry(null, true);
+    keepMark();
 
     keepPoint({ lat: 12.91234, lon: 77.63849 });
 
@@ -77,7 +78,7 @@ describe("a point kept with a history entry (DEC-026 item 7)", () => {
   it("goes with its entry's mark to a corrected URL; an entry with neither takes nothing", () => {
     expect(keptEntryState()).toEqual({});
 
-    keepWithEntry(null, true);
+    keepMark();
     keepPoint({ lat: 12.912, lon: 77.638 });
 
     expect(keptEntryState()).toEqual({

@@ -45,15 +45,21 @@ export function keptEntryState(): Record<string, unknown> {
 }
 
 /**
- * Keeps a point, the mark, or both with the current entry, beside what is there: Next.js keeps its
- * own fields in it, and reloads the document on the way back to an entry that has lost them.
+ * Adds a point, the mark, or both to the current entry in one write, beside what is there: Next.js
+ * keeps its own fields in it, and reloads the document on the way back to an entry that has lost
+ * them. Without `shouldMark` a mark that is there stays.
  */
-export function keepWithEntry(point: Point | null, isMarked: boolean): void {
-  const mark = isMarked ? { [SEARCHED]: true } : {};
+export function keepWithEntry(point: Point | null, shouldMark: boolean): void {
+  const mark = shouldMark ? { [SEARCHED]: true } : {};
   window.history.replaceState({ ...entryFields(), ...entryKeeping(point), ...mark }, "");
 }
 
 /** Keeps the point with the current entry, beside what is there. */
 export function keepPoint(point: Point): void {
   keepWithEntry(point, false);
+}
+
+/** Marks the current entry as one whose search has run, beside what is there. */
+export function keepMark(): void {
+  keepWithEntry(null, true);
 }

@@ -2,6 +2,7 @@ import type { Point } from "@/lib/location";
 import {
   entryKeeping,
   isMarkedEntry,
+  keepMark,
   keepPoint,
   keepWithEntry,
   keptEntryState,
@@ -60,14 +61,14 @@ function currentEntry(): HistoryEntry {
   const { pathname, search } = window.location;
   const query = new URLSearchParams(search).toString();
   const entry = { revision, path: pathname, query, point: keptPoint() };
-  return { ...entry, point: entry.point ?? cameBackHere(entry)?.point ?? null };
+  return { ...entry, point: entry.point ?? entryCameBackTo(entry)?.point ?? null };
 }
 
 /**
  * The entry Back or Forward came to, while it is still the current one and the page hasn't written
  * it since.
  */
-function cameBackHere(here: HistoryEntry): CameBack | null {
+function entryCameBackTo(here: HistoryEntry): CameBack | null {
   return cameBackTo !== null && isSameEntry(cameBackTo, here) ? cameBackTo : null;
 }
 
@@ -156,11 +157,11 @@ export function keepSearchOrigin(from: string, point: Point): void {
  * mark, or had it when Back or Forward came to it, before Next.js dropped it (section 4b).
  */
 export function arriveAtSearch(): SearchArrival {
-  const cameHere = cameBackHere(currentEntry());
-  const isReturn = isMarkedEntry() || cameHere?.isSearched === true;
-  if (!isMarkedEntry()) keepWithEntry(null, true);
+  const returnedTo = entryCameBackTo(currentEntry());
+  const isReturn = isMarkedEntry() || returnedTo?.isSearched === true;
+  if (!isMarkedEntry()) keepMark();
   // Searched from now on: a mark Next.js drops after this is put back too.
-  if (cameHere !== null) cameBackTo = { ...cameHere, isSearched: true };
+  if (returnedTo !== null) cameBackTo = { ...returnedTo, isSearched: true };
   return isReturn ? "return" : "new";
 }
 
@@ -172,9 +173,9 @@ export function arriveAtSearch(): SearchArrival {
  */
 export function restoreEntryState(known: HistoryEntry | null): void {
   const here = currentEntry();
-  const cameHere = cameBackHere(here);
-  const lostPoint = keptPoint() === null ? pointOf(here, [known, cameHere]) : null;
-  const isMarkLost = cameHere?.isSearched === true && !isMarkedEntry();
+  const returnedTo = entryCameBackTo(here);
+  const lostPoint = keptPoint() === null ? pointOf(here, [known, returnedTo]) : null;
+  const isMarkLost = returnedTo?.isSearched === true && !isMarkedEntry();
   if (lostPoint === null && !isMarkLost) return;
   keepWithEntry(lostPoint, isMarkLost);
   // What the page shows depends on the point; the mark matters only to the next arrival.

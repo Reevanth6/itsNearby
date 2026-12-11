@@ -127,6 +127,43 @@ export const chooseIndiranagarNow = (page: Page) =>
 export const keptOrigin = (page: Page) =>
   page.evaluate(() => window.history.state.itsnearbyOrigin as unknown);
 
+/** Whether the current history entry has the mark of a search that has run (SRCH-06). */
+export const isMarked = (page: Page) =>
+  page.evaluate(() => window.history.state?.itsnearbySearched === true);
+
+type MarkCount = { marksDropped: number };
+
+/**
+ * Counts, in every document the page loads from now on, the writes of an entry's state with
+ * Next.js's fields and without the mark (design note, section 4b): the page can't see Next.js's.
+ */
+export const countDroppedMarks = (page: Page) =>
+  page.addInitScript(() => {
+    const replaceState = History.prototype.replaceState;
+    const counter = window as unknown as MarkCount;
+    counter.marksDropped = 0;
+    History.prototype.replaceState = function (state: unknown, unused: string, url?: string | URL) {
+      const fields = (state ?? {}) as Record<string, unknown>;
+      if ("__NA" in fields && !("itsnearbySearched" in fields)) counter.marksDropped += 1;
+      replaceState.call(this, state, unused, url);
+    };
+  });
+
+/** How many marks were dropped since the document loaded or the count was reset. */
+export const marksDropped = (page: Page) =>
+  page.evaluate(() => (window as unknown as MarkCount).marksDropped);
+
+export const resetDroppedMarks = (page: Page) =>
+  page.evaluate(() => {
+    (window as unknown as MarkCount).marksDropped = 0;
+  });
+
+/** The point a search request was sent from. */
+export const pointOf = (url: URL | undefined) => [
+  url?.searchParams.get("lat"),
+  url?.searchParams.get("lon"),
+];
+
 export const card = (page: Page, name: string) =>
   page.getByRole("heading", { level: 3, name, exact: true });
 export const scrollY = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
@@ -138,4 +175,9 @@ export async function scrollToCard25(page: Page): Promise<number> {
   await card(page, "fan 25").evaluate((element) => element.scrollIntoView({ block: "center" }));
   await expect(card(page, "fan 25")).toBeInViewport();
   return scrollY(page);
+}
+
+/** The page is scrolled to `place`, give or take the rounding of a few pixels. */
+export async function expectAtPlace(page: Page, place: number): Promise<void> {
+  expect(Math.abs((await scrollY(page)) - place)).toBeLessThan(5);
 }

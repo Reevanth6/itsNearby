@@ -176,8 +176,8 @@ is not (its point is the area's centre). Sections 3 to 5 hold for everything not
   to a results entry from another page of the site. While the entry is on screen the page writes the point back
   (below), and so it does for an entry Back or Forward comes to from any page of the site: the store that hears Back
   is loaded on every page (`HistoryWatch` in the locale layout) and keeps the point the browser gave the entry until
-  the site shows another URL. The mark goes the same way and is put back the same way (section 4b). So a deliberate
-  removal of a kept point (LOC-01.8's clearing on shared devices) must be a write
+  the site shows another URL. The mark goes the same way; it is put back only for an entry Back or Forward came to
+  (section 4b). So a deliberate removal of a kept point (LOC-01.8's clearing on shared devices) must be a write
   through `results-history.ts`, or the page puts the point back. A kept point outlives a sign-out in the tab's older
   entries, until the tab closes: it goes with LOC-01.8's clearing, which has no story yet.
 - **The notice "These results are for another place"** compares the search's origin, from the URL or the entry, with
@@ -297,9 +297,15 @@ return from sign-in (no Back: it is resumed, section 5); the language switch (a 
 tabs (each has its own history and its own copy of the store).
 
 Not put back after one of the page's own writes (a push, or the same search again, which drops the mark on purpose:
-the revision moves on), on another path or query, or when the mark is there. Accepted: Next.js's answer can still
-arrive after the visitor asked for the same search again within those 250 ms; that entry then loses its new mark, and
-a later return to it searches again from the top.
+the revision moves on), on another path or query, or when the mark is there. Accepted:
+- Next.js's answer can still arrive after the visitor asked for the same search again within those 250 ms; that entry
+  then loses its new mark, and a later return to it searches again from the top.
+- The page's other writes also move the revision: keeping the visitor's own point with an entry that had none
+  (`keepSearchOrigin`), or a URL correction (`correctSearchUrl`). On an entry Back came to, the cases known write
+  only when its search now starts from another place than before (the visitor's chosen point, or their named area
+  added to the URL), so its list is another one and is asked for anyway; a later return to it after Next.js's
+  answer then searches again from the top too (read in the code, architect review of 2026-12-11; not seen in a
+  browser).
 
 Races, each with a test that fails without its guard:
 12. **Back from another page after a reload:** the first return restores the list and the place, and the entry has its

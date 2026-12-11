@@ -6,6 +6,7 @@ import {
   FANS_URL,
   keptOrigin,
   KORAMANGALA,
+  pointOf,
   RICHMOND_TOWN,
   scriptApi,
   scrollToCard25,
@@ -124,10 +125,6 @@ test("an approximate area is searched from, and left nowhere (LOC-01.7)", async 
 // it was offered on, as new words typed there are, whatever the visitor's own place is now.
 const FANS = { kind: "CATEGORY", id: CATEGORY_ID, name: "Fans" };
 const offerFans = (url: URL) => (url.searchParams.get("q") === "fann" ? FANS : null);
-const pointOf = (url: URL | undefined) => [
-  url?.searchParams.get("lat"),
-  url?.searchParams.get("lon"),
-];
 
 test("Did you mean a category opens from the results' saved place, out of the link", async ({
   page,
