@@ -163,12 +163,14 @@ is not (its point is the area's centre). Sections 3 to 5 hold for everything not
   request for the page, and so the web server's log, would already hold it.
 - **One function says what may go into a URL** (a named area's point) and another what a search starts from (any
   chosen point), so a caller can't write a personal point into a URL by taking the wrong one.
-- **What loses a kept point:** what loses the mark (`router.refresh()`, a server action; developer notes). The entry
-  then starts from the visitor's own origin, as a link does. One loss the page undoes: after a reload, Back or Forward
-  to an entry with another query makes Next.js ask the server for the page and write the entry's state anew with its
-  own fields only (`preserveCustomHistoryState` false), in the commit that first shows that entry. The page writes
-  the point back (below). A kept point outlives a sign-out in the tab's older
-  entries, until the tab closes: it goes with LOC-01.8's clearing on shared devices, which has no story yet.
+- **What drops a kept point, and what puts it back:** Next.js writes an entry's state anew with its own fields only
+  whenever its router state comes from the server (`preserveCustomHistoryState` false): `router.refresh()`, a server
+  action, a Next.js navigation to the same URL, and, after a reload, Back or Forward to an entry with another query or
+  to a results entry from another page of the site. While the entry is on screen the page writes the point back
+  (below). It doesn't write the mark back (still to build): a later return to that entry searches again from the top.
+  So a deliberate removal of a kept point (LOC-01.8's clearing on shared devices) must be a write through
+  `results-history.ts`, or the page puts the point back. A kept point outlives a sign-out in the tab's older entries,
+  until the tab closes: it goes with LOC-01.8's clearing, which has no story yet.
 - **The notice "These results are for another place"** compares the search's origin, from the URL or the entry, with
   the visitor's own, as before.
 - **The keys of section 5 don't change.** The search key already holds the point sent. The `sessionStorage` record
@@ -179,7 +181,7 @@ is not (its point is the area's centre). Sections 3 to 5 hold for everything not
 
 **Reading the kept point (the shared state).** The URL comes from Next.js's `useSearchParams`, which follows a push
 or Back in a transition; `history.state` changes at once. Read apart, a render could pair the new entry's point with
-the old URL and start a search nobody asked for (race 9's kind). So the page reads one value, the entry's path, query
+the old URL and start a search nobody asked for (as in section 5's race 9). So the page reads one value, the entry's path, query
 and point together (`useSyncExternalStore` over `popstate` and the page's own history writes, as one string, so it is
 the same value until it changes), and takes a new point only once that path and query are the ones Next.js gives.
 Until they agree the page goes on with the point it had: `useSearchParams` still gives the search on screen, so that
@@ -215,8 +217,13 @@ Races, each with a test that fails without its guard:
 8. **A keep queued for an entry, then a newer entry of the same query with its own point:** the keep leaves that
    point alone.
 9. **Next.js drops the point in the commit that first shows the entry,** after the page's render read it: the page's
-   effect reads the entry as it is after that commit and writes the point back. Not after the page's own search again
-   from no point, back or forward, another URL, or a point that is there.
+   effect reads the entry as it is after that commit and writes the point back, also when the page mounts in that
+   commit (Back to a results entry from another page of the site after a hard load). Not after the page's own search
+   again from no point, back or forward, another URL, or a point that is there.
+10. **A Next.js link to another results URL** ("Did you mean" a category): Next.js hands on the URL first and pushes
+    the new entry in that commit, telling nobody, so the render reads the old entry. The page's effect reads the
+    entry again and renders once more when it moved; without that the page waited on "Searching…" (seen in a
+    browser with a saved place, `e2e/results-place.spec.ts`).
 
 Checked in a browser, as Next.js's handling can't be shown in jsdom: the visitor chooses another place and reloads;
 Back to the older entry searches once, from the point that entry keeps, shows "These results are for another place",

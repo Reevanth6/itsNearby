@@ -5,6 +5,7 @@ import type { Point } from "@/lib/location";
 import {
   entryOf,
   entrySnapshot,
+  rereadEntry,
   restoreSearchOrigin,
   subscribeToEntry,
   type HistoryEntry,
@@ -22,22 +23,27 @@ import {
 export function useKeptPoint(path: string, query: string): Point | null | undefined {
   const snapshot = useSyncExternalStore(subscribeToEntry, entrySnapshot, () => null);
   const [agreed, setAgreed] = useState<HistoryEntry | null>(null);
-  const isHere = (one: HistoryEntry | null): one is HistoryEntry =>
-    one?.path === path && one.query === query;
+  const isHere = (one: HistoryEntry): boolean => one.path === path && one.query === query;
 
   const entry = snapshot === null ? null : entryOf(snapshot);
-  const known = isHere(agreed) ? agreed : null;
-  // Next.js may drop the point in the very commit that first shows this entry, after this render
-  // read it: the effect looks at the entry as it is by then.
+  const known = agreed !== null && isHere(agreed) ? agreed : null;
+  // Next.js writes the entry in the very commit that first shows it, after this render read it: it
+  // may drop the point, or push the entry of its own link. The effect looks at the entry as it is
+  // by then.
   useEffect(() => {
     if (known !== null) restoreSearchOrigin(known);
+    if (snapshot !== null) rereadEntry(snapshot);
   });
 
   if (entry === null) return undefined;
   const isLost =
-    isHere(entry) && entry.point === null && known?.change === entry.change && known.point !== null;
+    isHere(entry) &&
+    entry.point === null &&
+    known?.revision === entry.revision &&
+    known.point !== null;
   if (!isHere(entry) || isLost) return known?.point;
-  if (known?.change !== entry.change || !isSamePoint(known.point, entry.point)) setAgreed(entry);
+  if (known?.revision !== entry.revision || !isSamePoint(known.point, entry.point))
+    setAgreed(entry);
   return entry.point;
 }
 

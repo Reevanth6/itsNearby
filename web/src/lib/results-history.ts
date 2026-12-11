@@ -7,21 +7,21 @@ import { entryKeeping, keepPoint, keptEntryState, keptPoint } from "@/lib/search
 // (`subscribeToEntry`).
 
 /**
- * The current entry as the page reads it. `change` counts what may change an entry's kept point:
- * the page's own writes, and back and forward. A point that goes without a change was dropped by
- * someone else's write (design note, section 4a).
+ * The current entry as the page reads it. `revision` counts what may change an entry's kept point:
+ * the page's own writes, and back and forward. A point that goes without a new revision was dropped
+ * by someone else's write (design note, section 4a).
  */
-export type HistoryEntry = { change: number; path: string; query: string; point: Point | null };
+export type HistoryEntry = { revision: number; path: string; query: string; point: Point | null };
 
 const listeners = new Set<() => void>();
-let changes = 0;
+let revision = 0;
 
 function tellListeners(): void {
   listeners.forEach((listener) => listener());
 }
 
 function entryChanged(): void {
-  changes += 1;
+  revision += 1;
   tellListeners();
 }
 
@@ -44,14 +44,14 @@ export function entrySnapshot(): string {
   const { pathname, search } = window.location;
   const query = new URLSearchParams(search).toString();
   const kept = point === null ? null : [point.lat, point.lon];
-  return JSON.stringify([changes, pathname, query, kept]);
+  return JSON.stringify([revision, pathname, query, kept]);
 }
 
 /** What `entrySnapshot` wrote. */
 export function entryOf(snapshot: string): HistoryEntry {
   type Written = [number, string, string, [number, number] | null];
-  const [change, path, query, point] = JSON.parse(snapshot) as Written;
-  return { change, path, query, point: point === null ? null : { lat: point[0], lon: point[1] } };
+  const [revision, path, query, point] = JSON.parse(snapshot) as Written;
+  return { revision, path, query, point: point === null ? null : { lat: point[0], lon: point[1] } };
 }
 
 /**
@@ -105,12 +105,21 @@ export function keepSearchOrigin(from: string, point: Point): void {
 export function restoreSearchOrigin(entry: HistoryEntry): void {
   const { pathname, search } = window.location;
   const isStillThere =
-    changes === entry.change &&
+    revision === entry.revision &&
     pathname === entry.path &&
     new URLSearchParams(search).toString() === entry.query;
   if (!isStillThere || entry.point === null || keptPoint() !== null) return;
   keepPoint(entry.point);
   tellListeners();
+}
+
+/**
+ * Tells the page again when the entry is no longer the one it read (`entrySnapshot`). Next.js
+ * writes the entry of its own link in the commit that hands on the URL, after the page's render,
+ * and tells nobody.
+ */
+export function rereadEntry(read: string): void {
+  if (entrySnapshot() !== read) tellListeners();
 }
 
 /** Writes in a microtask, unless the visitor has left the page or the query meanwhile. */

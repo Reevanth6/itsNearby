@@ -527,15 +527,19 @@ A lower number means the API didn't apply the newest files; check that it found 
   restores its list and place. `router.refresh()`, a server action or a server patch on this page makes Next.js write
   the entry's state anew, without the mark: Back would then search again from the top. Don't add one here. A reload
   followed by Back or Forward to an entry with another query is such a server patch (2026-12-11): that entry loses
-  its mark, so it searches again from the top (a follow-up; the kept point below is written back).
+  its mark, so a later return to it searches again from the top (ST-035, still to build; the kept point below is
+  written back).
 - Keep Next.js's own fields when writing `history.state`: without them Back reloads the document.
 - The entry's state also holds the point of a search from a saved place or a fix (`itsnearbyOrigin`, DEC-026 item
-  7). What loses the mark loses the point: the entry then starts from the visitor's own origin, as a link does. Write
-  the URL and the kept point only through `results-history.ts`, so the page hears of it; and never put `ownPoint`
-  into a URL, only `urlPoint` (`location.ts`). After a reload, Back to an older entry with another query: Next.js
-  drops that entry's point in the commit that first shows it, and `useKeptPoint`'s effect writes it back
-  (`restoreSearchOrigin`; seen in a browser, `e2e/results-place.spec.ts`). jsdom has no Next.js router, so a unit
-  test can only imitate that write (`use-kept-point.test.ts`).
+  7). Next.js drops it with the mark whenever its router state comes from the server: `router.refresh()`, a server
+  action, a Next.js navigation to the same URL, a reload and then Back to an entry with another query. While the
+  entry is on screen `useKeptPoint`'s effect writes the point back, not the mark (`restoreSearchOrigin`; seen in a
+  browser, `e2e/results-place.spec.ts`). So write the URL and the kept point only through `results-history.ts`, also
+  to remove a point on purpose (LOC-01.8's clearing), or the page puts it back; and never put `ownPoint` into a URL,
+  only `urlPoint` (`location.ts`). jsdom has no Next.js router, so a unit test can only imitate Next.js's write.
+- A Next.js `<Link>` or `router.push` between results URLs writes the new entry after the page's render and tells
+  nobody. `useKeptPoint`'s effect reads the entry again (`rereadEntry`); keep that, or such a link leaves the page on
+  "Searching…" (ST-035, 2026-12-11, `e2e/results-place.spec.ts`).
 - `usePathname()` leaves out a `basePath`, `window.location.pathname` doesn't. `useKeptPoint` compares the two, so
   setting a `basePath` in `next.config` needs that comparison changed first (ST-035, 2026-12-11).
 - `history.state` changes before Next.js hands on the URL. Read apart they can pair a new entry's point with the old

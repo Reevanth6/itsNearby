@@ -1,5 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { createElement, useInsertionEffect } from "react";
+import { hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it } from "vitest";
 import { pushSearch, searchAgain } from "@/lib/results-history";
@@ -129,6 +130,39 @@ describe("the kept point of the search on screen", () => {
     expect(keptPoint()).toEqual(HOME);
   });
 
+  it("writes back a point that Next.js drops in the commit that mounts the page", () => {
+    act(() => pushSearch("q=fan", HOME));
+
+    // Back to a results entry from another page of the site after a hard load: the page mounts in
+    // the commit of Next.js's server patch.
+    const { result } = renderHook(() => {
+      useInsertionEffect(() => window.history.replaceState({ __NA: true }, ""), []);
+      return useKeptPoint("/en/search", "q=fan");
+    });
+
+    expect(result.current).toEqual(HOME);
+    expect(keptPoint()).toEqual(HOME);
+  });
+
+  it("follows the entry of a Next.js link, which Next.js writes after the render", () => {
+    act(() => pushSearch("q=fan", HOME));
+    const { result, rerender } = renderHook(
+      ({ query }) => {
+        // A Next.js link ("Did you mean"): the URL is handed on first, and the new entry written
+        // in that commit, without a word to the page.
+        useInsertionEffect(() => {
+          if (query === "q=light") newHistoryEntry("/en/search?q=light");
+        }, [query]);
+        return useKeptPoint("/en/search", query);
+      },
+      { initialProps: { query: "q=fan" } },
+    );
+
+    rerender({ query: "q=light" });
+
+    expect(result.current).toBeNull();
+  });
+
   it("takes it when the page itself leaves the point out", () => {
     act(() => pushSearch("q=fan", HOME));
     const { result } = renderHook(() => useKeptPoint("/en/search", "q=fan"));
@@ -143,6 +177,23 @@ describe("the kept point of the search on screen", () => {
     const Probe = () => createElement("p", null, String(useKeptPoint("/en/search", "q=fan")));
 
     expect(renderToString(createElement(Probe))).toBe("<p>undefined</p>");
+  });
+
+  it("is read once the page rendered on the server is hydrated", async () => {
+    act(() => pushSearch("q=fan", HOME));
+    const Probe = () =>
+      createElement("p", null, JSON.stringify(useKeptPoint("/en/search", "q=fan") ?? "unknown"));
+    const page = document.createElement("div");
+    page.innerHTML = renderToString(createElement(Probe));
+    expect(page.textContent).toBe('"unknown"');
+
+    let root: Root | undefined;
+    await act(async () => {
+      root = hydrateRoot(page, createElement(Probe));
+    });
+
+    expect(page.textContent).toBe(JSON.stringify(HOME));
+    act(() => root?.unmount());
   });
 });
 

@@ -125,6 +125,32 @@ test("an approximate area is searched from, and left nowhere (LOC-01.7)", async 
   expect(kept).not.toMatch(/12\.96|77\.60|Richmond|locality-1/);
 });
 
+test("a category offered by Did you mean opens from the saved place, kept out of the link", async ({
+  page,
+}) => {
+  const FANS = { kind: "CATEGORY", id: "0193b000-0000-7000-8000-000000000011", name: "Fans" };
+  const asked = await scriptApi(page, {
+    didYouMean: (url) => (url.searchParams.get("q") === "fann" ? FANS : null),
+  });
+  await chooseSavedHome(page, KORAMANGALA);
+  await page.goto("/en/search?q=fann");
+  await expect(card(page, "fann 1")).toBeVisible();
+
+  // A Next.js link: a push the page itself didn't write.
+  await page.getByRole("link", { name: "Fans", exact: true }).click();
+
+  await expect(page).toHaveURL(`/en/search?categoryId=${FANS.id}`);
+  await expect(card(page, "browse 1")).toBeVisible();
+  const last = asked.at(-1);
+  expect(last?.searchParams.get("categoryId")).toBe(FANS.id);
+  expect([last?.searchParams.get("lat"), last?.searchParams.get("lon")]).toEqual([
+    "12.935",
+    "77.624",
+  ]);
+  const origin = () => page.evaluate(() => window.history.state.itsnearbyOrigin as unknown);
+  await expect.poll(origin).toEqual(KORAMANGALA);
+});
+
 test("Back to an older entry after a reload still searches from the place it keeps", async ({
   page,
 }) => {
@@ -156,9 +182,10 @@ test("Back to an older entry after a reload still searches from the place it kee
   await expect(page).toHaveURL("/en/search?q=fan");
   await expect.poll(() => asked.length).toBeGreaterThan(0);
   await expect(page.getByText("These results are for another place.")).toBeVisible();
-  // Once settled: no second search from the visitor's own place, and the entry still has its point.
-  await page.waitForTimeout(500);
+  // Next.js drops the entry's point and the page writes it back: no second search from the
+  // visitor's own place.
+  const origin = () => page.evaluate(() => window.history.state.itsnearbyOrigin as unknown);
+  await expect.poll(origin).toEqual(KORAMANGALA);
   expect(asked.map((url) => url.searchParams.get("lat"))).toEqual(["12.935"]);
   await expect(page).toHaveURL("/en/search?q=fan");
-  expect(await page.evaluate(() => window.history.state.itsnearbyOrigin)).toEqual(KORAMANGALA);
 });

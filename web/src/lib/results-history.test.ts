@@ -6,6 +6,7 @@ import {
   entrySnapshot,
   keepSearchOrigin,
   pushSearch,
+  rereadEntry,
   restoreSearchOrigin,
   searchAgain,
   subscribeToEntry,
@@ -192,6 +193,22 @@ describe("a point that someone else's write dropped", () => {
   });
 });
 
+describe("an entry someone else moved", () => {
+  it("is read again, and not while it is the one the page read", () => {
+    const read = entrySnapshot();
+    const listener = vi.fn();
+    const leave = subscribeToEntry(listener);
+
+    rereadEntry(read);
+    expect(listener).not.toHaveBeenCalled();
+
+    newHistoryEntry("/en/search?q=light");
+    rereadEntry(read);
+    leave();
+    expect(listener).toHaveBeenCalledOnce();
+  });
+});
+
 describe("a URL corrected from an effect", () => {
   it("changes after the page's effects, once Next.js follows the History API", async () => {
     correctSearchUrl("q=fan", "q=fan&r=10");
@@ -254,19 +271,19 @@ describe("the entry as the page reads it", () => {
   });
 
   it("counts what may change a kept point: the page's writes, and back and forward", async () => {
-    const change = () => entryOf(entrySnapshot()).change;
-    const first = change();
+    const revision = () => entryOf(entrySnapshot()).revision;
+    const first = revision();
 
     pushSearch("q=light", HOME);
-    expect(change()).toBe(first + 1);
+    expect(revision()).toBe(first + 1);
     searchAgain("q=light", null);
-    expect(change()).toBe(first + 2);
+    expect(revision()).toBe(first + 2);
     await back();
-    expect(change()).toBe(first + 3);
+    expect(revision()).toBe(first + 3);
 
     // Someone else's write, as Next.js's after it asked the server for the page.
     window.history.replaceState({ __NA: true }, "");
-    expect(change()).toBe(first + 3);
+    expect(revision()).toBe(first + 3);
   });
 
   it("tells its listeners of each write and of Back, until they leave", async () => {
