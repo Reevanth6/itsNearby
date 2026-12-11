@@ -4,5 +4,7 @@ One row per corpus run, newest first. Written by `perf/relevance/evaluate.mjs`; 
 
 | Date | Git sha | Corpus | Queries (judged by a person) | Pass rate (reference) | nDCG@10 | Verdict | Note |
 |---|---|---|---|---|---|---|---|
+| 2026-12-11 | 5241301 | a552be4cb7b3 | 217 (0) | 89.4 % (89.4 %) | 0.702 | warn: pass rate 89.4 % is under the NFR-05 90 % | DEC-025 tuning round: after |
+| 2026-12-11 | d1d3c7c | a552be4cb7b3 | 217 (0) | 89.4 % (89.4 %) | 0.702 | warn: pass rate 89.4 % is under the NFR-05 90 % | DEC-025 tuning round: before |
 | 2026-12-09 | 458dae1 | a552be4cb7b3 | 217 (0) | 89.4 % (89.4 %) | 0.702 | warn | ST-034 DEC-024: tuned search SQL |
 | 2026-12-09 | e05e37e | a552be4cb7b3 | 217 (0) | 89.4 % (none) | 0.702 | warn | ST-034 reference run, before the corpus gaps are worked |
