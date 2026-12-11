@@ -151,7 +151,22 @@ describe("going on from the visitor's own saved place", () => {
     expect(window.history.length).toBe(entries + 1);
     expect(keptPoint()).toEqual(HOME);
     expect(api.asked).toHaveLength(2);
+    expect(api.asked[0].signal.aborted).toBe(true);
     expect(lastOrigin()).toEqual(HOME);
     expect(screen.queryByText("These results are for another place.")).toBeNull();
+  });
+});
+
+describe("a URL to correct and a point to keep, both due on one entry", () => {
+  it("corrects the URL first, then keeps the point, and searches once", async () => {
+    // The keeping finds another query than its effect read and is dropped: it must come again.
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    await open("q=fan&note=x");
+
+    expect(query()).toBe("q=fan");
+    expect(keptPoint()).toEqual(HOME);
+    expect(api.asked).toHaveLength(1);
+    expect(lastOrigin()).toEqual(HOME);
   });
 });

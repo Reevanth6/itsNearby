@@ -176,8 +176,8 @@ is not (its point is the area's centre). Sections 3 to 5 hold for everything not
 
 **Reading the kept point (the shared state).** The URL comes from Next.js's `useSearchParams`, which follows a push
 or Back in a transition; `history.state` changes at once. Read apart, a render could pair the new entry's point with
-the old URL and start a search nobody asked for (race 9's kind). So the page reads one value, the entry's query and
-point together (`useSyncExternalStore` over `popstate` and the page's own history writes, as one string, so it is
+the old URL and start a search nobody asked for (race 9's kind). So the page reads one value, the entry's path, query
+and point together (`useSyncExternalStore` over `popstate` and the page's own history writes, as one string, so it is
 the same value until it changes), and takes a new point only once that query is the one `useSearchParams` gives.
 Until they agree the page goes on with the point it had: `useSearchParams` still gives the search on screen, so that
 search stays as it is, without a skeleton between two lists on Back. On the first render there is none yet, and the
@@ -191,7 +191,7 @@ the same URL and another kept point is a new entry the router leaves alone.
 **Writing it.** Every write of the page's history goes through `results-history.ts`: a push or a replace carries the
 kept point it is given, and a URL correction keeps the entry's own (with the mark). The write that keeps a point
 (row 4) follows `correctSearchUrl`'s rules: in a microtask, and only if the address bar still holds the query its
-effect read.
+effect read. It also writes only while the entry keeps no point: the same query from another point is another entry.
 
 Races, each with a test that fails without its guard:
 1. **Back to an entry with another kept point:** no search runs for the new point with the old URL.
@@ -203,6 +203,13 @@ Races, each with a test that fails without its guard:
    visitor's own origin.
 6. **A URL correction and a point to keep, both due on one entry** (an unknown parameter beside a saved place): the
    correction goes first, the keeping finds another query and is dropped, and the next render queues it again.
+7. **Back to the other language's entry of the same query** (the language switch keeps the query): the entry is
+   named by its path too, so the page that is leaving doesn't take that entry's point.
+8. **A keep queued for an entry, then a newer entry of the same query with its own point:** the keep leaves that
+   point alone.
+
+Checked in a browser, as Next.js's handling can't be shown in jsdom: after a reload, Back to an older entry still
+searches from the point that entry keeps (`e2e/results-place.spec.ts`).
 
 Acceptance: DEC-026 item 7's three criteria, in unit tests and in browser journeys (a real history, a reload, a
 second browser context for the shared link).

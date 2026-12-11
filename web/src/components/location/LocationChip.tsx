@@ -7,8 +7,8 @@ import { useOrigin, type VisitorOrigin } from "@/components/location/use-origin"
 import { t, type Locale } from "@/lib/i18n";
 import {
   chooseOrigin,
-  urlPoint,
   savableChoice,
+  urlPoint,
   type Choice,
   type Origin,
   type StoredLocation,

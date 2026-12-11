@@ -9,8 +9,8 @@ import {
   scrollToCard25,
 } from "./results-helpers";
 
-// ST-035 (LOC-01.7, LOC-01.9, DEC-016, DEC-026 items 3 and 7): where a search on the results page starts
-// from, and what of that place goes into its link.
+// ST-035 (LOC-01.7, LOC-01.9, DEC-016, DEC-026 items 3 and 7): where a search on the results
+// page starts from, and what of that place goes into its link.
 
 test("a search from a saved place keeps the place out of the link (DEC-026 item 7)", async ({
   page,
@@ -123,4 +123,36 @@ test("an approximate area is searched from, and left nowhere (LOC-01.7)", async 
   );
   expect(kept).toContain("searchProgress");
   expect(kept).not.toMatch(/12\.96|77\.60|Richmond|locality-1/);
+});
+
+test("Back to an older entry after a reload still searches from the place it keeps", async ({
+  page,
+}) => {
+  const asked = await scriptApi(page);
+  await chooseSavedHome(page, KORAMANGALA);
+  await page.goto("/en/search?q=fan");
+  await expect(card(page, "fan 1")).toBeVisible();
+  await page.getByRole("button", { name: "10 km" }).click();
+  await expect(page).toHaveURL("/en/search?q=fan&r=10");
+  await expect(card(page, "fan 1")).toBeVisible();
+  await page.reload();
+  await expect(card(page, "fan 1")).toBeVisible();
+  await page.evaluate(() => {
+    const lastUsed = {
+      source: "LOCALITY",
+      point: { lat: 12.972, lon: 77.641 },
+      localityId: null,
+      label: "Indiranagar",
+      chosenAt: "2026-12-11T10:00:00.000Z",
+    };
+    const kept = JSON.stringify({ version: 1, lastUsed, savedPlaces: [] });
+    localStorage.setItem("itsnearby.location", kept);
+  });
+  asked.length = 0;
+
+  await page.goBack();
+
+  await expect(card(page, "fan 1")).toBeVisible();
+  await expect(page).toHaveURL("/en/search?q=fan");
+  expect(asked[0].searchParams.get("lat")).toBe("12.935");
 });

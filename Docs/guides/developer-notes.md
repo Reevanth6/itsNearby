@@ -529,8 +529,9 @@ A lower number means the API didn't apply the newest files; check that it found 
 - Keep Next.js's own fields when writing `history.state`: without them Back reloads the document.
 - The entry's state also holds the point of a search from a saved place or a fix (`itsnearbyOrigin`, DEC-026 item
   7). What loses the mark loses the point: the entry then starts from the visitor's own origin, as a link does. Write
-  the page's history only through `results-history.ts`, so the page hears of it; and never put `ownPoint` into a URL,
-  only `urlPoint` (`location.ts`).
+  the URL and the kept point only through `results-history.ts`, so the page hears of it; and never put `ownPoint`
+  into a URL, only `urlPoint` (`location.ts`). A reload and then Back to an older entry keeps that entry's point
+  (seen in a browser, `e2e/results-place.spec.ts`).
 - `history.state` changes before Next.js hands on the URL. Read apart they can pair a new entry's point with the old
   URL, so `useKeptPoint` reads both as one value and takes a new point only with its URL (design note, section 4a).
 - Next.js follows the History API only once an effect of its own has run, which on the first load is after the page's

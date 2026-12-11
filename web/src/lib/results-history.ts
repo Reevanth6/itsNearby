@@ -3,7 +3,8 @@ import { entryKeeping, keepPoint, keptEntryState, keptPoint } from "@/lib/search
 
 // The results page's history writes (DEC-026). With the History API, which Next.js keeps
 // `useSearchParams` in step with, so a filter costs no round trip to the Next.js server. Every
-// write goes through here, so that the page hears of each one (`subscribeToEntry`).
+// write of the URL or of the kept point goes through here, so that the page hears of each one
+// (`subscribeToEntry`).
 
 const listeners = new Set<() => void>();
 
@@ -22,20 +23,23 @@ export function subscribeToEntry(listener: () => void): () => void {
 }
 
 /**
- * The current entry as one value, the same until it changes: its query as `URLSearchParams` writes
- * it, and its kept point. Read together, as `history.state` changes before Next.js hands on the
- * URL (design note, section 4a).
+ * The current entry as one value, the same until it changes: its path, its query as
+ * `URLSearchParams` writes it, and its kept point. Read together, as `history.state` changes
+ * before Next.js hands on the URL (design note, section 4a).
  */
 export function entrySnapshot(): string {
   const point = keptPoint();
-  const query = new URLSearchParams(window.location.search).toString();
-  return JSON.stringify([query, point === null ? null : [point.lat, point.lon]]);
+  const { pathname, search } = window.location;
+  const query = new URLSearchParams(search).toString();
+  return JSON.stringify([pathname, query, point === null ? null : [point.lat, point.lon]]);
 }
 
+export type HistoryEntry = { path: string; query: string; point: Point | null };
+
 /** What `entrySnapshot` wrote. */
-export function entryOf(snapshot: string): { query: string; point: Point | null } {
-  const [query, point] = JSON.parse(snapshot) as [string, [number, number] | null];
-  return { query, point: point === null ? null : { lat: point[0], lon: point[1] } };
+export function entryOf(snapshot: string): HistoryEntry {
+  const [path, query, point] = JSON.parse(snapshot) as [string, string, [number, number] | null];
+  return { path, query, point: point === null ? null : { lat: point[0], lon: point[1] } };
 }
 
 /**
@@ -72,10 +76,13 @@ export function correctSearchUrl(from: string, query: string): void {
 
 /**
  * Keeps the visitor's own point with the entry, from an effect: a saved place's or a fix's, which
- * the search then starts from (DEC-026 item 7). Under `correctSearchUrl`'s rules.
+ * the search then starts from (DEC-026 item 7). Under `correctSearchUrl`'s rules, and only while
+ * the entry keeps none: the same query from another point is another entry, with its own.
  */
 export function keepSearchOrigin(from: string, point: Point): void {
-  whileStillAt(from, () => keepPoint(point));
+  whileStillAt(from, () => {
+    if (keptPoint() === null) keepPoint(point);
+  });
 }
 
 /** Writes in a microtask, unless the visitor has left the page or the query meanwhile. */

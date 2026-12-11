@@ -29,8 +29,8 @@ export type RunnableSearch = {
   /**
    * The point the API gets: the URL's, the one kept with the history entry, or the centre of
    * the approximate area, which is sent and never written anywhere (LOC-01.7). Null for a query
-   * with no origin at all: the API
-   * answers it only if the query names a place (LOC-01.9), else the page asks for an area.
+   * with no origin at all: the API answers it only if the query names a place (LOC-01.9), else
+   * the page asks for an area.
    */
   originSent: Point | null;
   /** The signed-in user's id, whose token the search carries; null for a guest. */

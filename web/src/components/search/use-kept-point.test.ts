@@ -24,7 +24,7 @@ beforeEach(() => newHistoryEntry("/en/search?q=fan"));
 
 describe("the kept point of the search on screen", () => {
   it("is none for an entry without one, and the entry's own for one with it", () => {
-    const without = renderHook(() => useKeptPoint("q=fan"));
+    const without = renderHook(() => useKeptPoint("/en/search", "q=fan"));
     expect(without.result.current).toBeNull();
 
     act(() => pushSearch("q=fan", HOME));
@@ -34,7 +34,7 @@ describe("the kept point of the search on screen", () => {
 
   it("stays the search's own while the entry has changed and the URL hasn't arrived", () => {
     act(() => pushSearch("q=fan", HOME));
-    const { result, rerender } = renderHook(({ query }) => useKeptPoint(query), {
+    const { result, rerender } = renderHook(({ query }) => useKeptPoint("/en/search", query), {
       initialProps: { query: "q=fan" },
     });
 
@@ -49,7 +49,7 @@ describe("the kept point of the search on screen", () => {
   it("follows Back to an entry with another point only with its URL", async () => {
     act(() => pushSearch("q=fan", HOME));
     act(() => pushSearch("q=light", WORK));
-    const { result, rerender } = renderHook(({ query }) => useKeptPoint(query), {
+    const { result, rerender } = renderHook(({ query }) => useKeptPoint("/en/search", query), {
       initialProps: { query: "q=light" },
     });
 
@@ -60,9 +60,25 @@ describe("the kept point of the search on screen", () => {
     expect(result.current).toEqual(HOME);
   });
 
+  it("isn't taken from an entry of the other language's page with the same query", async () => {
+    act(() => pushSearch("q=fan", HOME));
+    newHistoryEntry("/kn/search?q=fan");
+    const { result, rerender } = renderHook(({ path }) => useKeptPoint(path, "q=fan"), {
+      initialProps: { path: "/kn/search" },
+    });
+    expect(result.current).toBeNull();
+
+    // Back to the English entry: its point isn't the Kannada search's.
+    await act(back);
+    expect(result.current).toBeNull();
+
+    rerender({ path: "/en/search" });
+    expect(result.current).toEqual(HOME);
+  });
+
   it("isn't known for a URL the page has never seen with its entry", () => {
     act(() => pushSearch("q=fan", HOME));
-    const { result, rerender } = renderHook(({ query }) => useKeptPoint(query), {
+    const { result, rerender } = renderHook(({ query }) => useKeptPoint("/en/search", query), {
       initialProps: { query: "q=fan" },
     });
     act(() => pushSearch("q=light", WORK));
@@ -75,7 +91,7 @@ describe("the kept point of the search on screen", () => {
   });
 
   it("isn't known on the server, which has no history", () => {
-    const Probe = () => createElement("p", null, String(useKeptPoint("q=fan")));
+    const Probe = () => createElement("p", null, String(useKeptPoint("/en/search", "q=fan")));
 
     expect(renderToString(createElement(Probe))).toBe("<p>undefined</p>");
   });

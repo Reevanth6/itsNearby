@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
-// What the journeys of the results page share: a scripted API, as the browser calls it, visitors with a place
-// chosen earlier, and the cards.
+// What the journeys of the results page share: a scripted API, as the browser calls it, visitors
+// with a place chosen earlier, and the cards.
 
 const API = "http://localhost:5080";
 export const KORAMANGALA = { lat: 12.935, lon: 77.624 };

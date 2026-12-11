@@ -26,9 +26,10 @@ function subscribe(listener: () => void): () => void {
 }
 
 /** What `vi.mock("next/navigation", ...)` returns in a results page test; called once a file. */
-export function navigationFollowingHistory(): { useSearchParams: () => URLSearchParams } {
+export function navigationFollowingHistory() {
   follow();
   return {
+    usePathname: () => useSyncExternalStore(subscribe, () => window.location.pathname),
     useSearchParams: () =>
       new URLSearchParams(useSyncExternalStore(subscribe, () => window.location.search)),
   };

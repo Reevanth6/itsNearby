@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { OriginChip } from "@/components/location/LocationChip";
 import { useOrigin } from "@/components/location/use-origin";
@@ -57,7 +57,7 @@ export function SearchResults({ locale, category, startSuggestions }: ResultsPro
   const visitor = useOrigin(locale);
   const session = useSession();
   const [searchCount, setSearchCount] = useState(0);
-  const keptPoint = useKeptPoint(raw);
+  const keptPoint = useKeptPoint(usePathname(), raw);
   const plan = planSearch({ locale, state, keptPoint, origin: visitor.origin, session });
   const hasSearch = plan.kind !== "nothing";
   useAdoptedOrigin(raw, state, plan.kind === "adoptOrigin" ? plan.point : null);

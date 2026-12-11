@@ -16,6 +16,7 @@ import { arriveAtSearch, keptPoint } from "./search-arrival";
 
 const url = () => window.location.pathname + window.location.search;
 const HOME = { lat: 12.912, lon: 77.638 };
+const WORK = { lat: 12.972, lon: 77.595 };
 
 /** Goes back, and waits until the browser is there. */
 function back(): Promise<void> {
@@ -63,7 +64,7 @@ describe("a personal point (DEC-026 item 7)", () => {
     expect(keptPoint()).toEqual(HOME);
 
     pushSearch("q=fan", { lat: 12.9716, lon: 77.5946 });
-    expect(keptPoint()).toEqual({ lat: 12.972, lon: 77.595 });
+    expect(keptPoint()).toEqual(WORK);
     await back();
 
     expect(keptPoint()).toEqual(HOME);
@@ -79,7 +80,7 @@ describe("a personal point (DEC-026 item 7)", () => {
     expect(arriveAtSearch()).toBe("new");
   });
 
-  it("is kept from an effect, beside the mark and Next.js's fields, once the page's effects ran", async () => {
+  it("is kept from an effect, after the page's effects, beside what the entry has", async () => {
     arriveAtSearch();
 
     keepSearchOrigin("q=fan", HOME);
@@ -99,6 +100,15 @@ describe("a personal point (DEC-026 item 7)", () => {
     await Promise.resolve();
 
     expect(keptPoint()).toBeNull();
+  });
+
+  it("never replaces the point of a newer search of the same words", async () => {
+    keepSearchOrigin("q=fan", HOME);
+    pushSearch("q=fan", WORK);
+
+    await Promise.resolve();
+
+    expect(keptPoint()).toEqual(WORK);
   });
 
   it("survives a correction of its entry's URL, with the mark", async () => {
@@ -163,13 +173,14 @@ describe("a URL corrected from an effect", () => {
 });
 
 describe("the entry as the page reads it", () => {
-  it("is its query as URLSearchParams writes it, and its kept point, as one value", () => {
-    newHistoryEntry("/en/search?q=ceiling%20fan");
-    expect(entryOf(entrySnapshot())).toEqual({ query: "q=ceiling+fan", point: null });
+  it("is its path, its query as URLSearchParams writes it and its kept point, as one value", () => {
+    newHistoryEntry("/kn/search?q=ceiling%20fan");
+    const entry = { path: "/kn/search", query: "q=ceiling+fan", point: null };
+    expect(entryOf(entrySnapshot())).toEqual(entry);
 
     pushSearch("q=fan", HOME);
 
-    expect(entryOf(entrySnapshot())).toEqual({ query: "q=fan", point: HOME });
+    expect(entryOf(entrySnapshot())).toEqual({ path: "/kn/search", query: "q=fan", point: HOME });
     expect(entrySnapshot()).toBe(entrySnapshot());
   });
 

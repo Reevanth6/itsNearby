@@ -143,6 +143,18 @@ describe("where a search starts from (LOC-01.9)", () => {
     expect(plan(fanSearch, origin, guest)).toEqual({ kind: "keepOrigin", point });
   });
 
+  it("a fix outside Bengaluru is still searched from (LOC-01.6)", () => {
+    const outside: Origin = {
+      ...fix,
+      choice: { ...fix.choice, isInServiceRegion: false, point: { lat: 12.296, lon: 76.639 } },
+    } as Origin;
+
+    expect(plan(fanSearch, outside, guest)).toEqual({
+      kind: "keepOrigin",
+      point: { lat: 12.296, lon: 76.639 },
+    });
+  });
+
   it("the visitor's named area goes into the URL first, at 3 decimals", () => {
     expect(plan(fanSearch, chosen, guest)).toEqual({
       kind: "adoptOrigin",
