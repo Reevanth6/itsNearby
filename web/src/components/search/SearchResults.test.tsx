@@ -1,10 +1,15 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { useSyncExternalStore } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Origin } from "@/lib/location";
 import { clearSearches } from "@/lib/search-store";
 import { koramangala, richmondTown } from "@/test/location";
-import { answered, newHistoryEntry, pageOfFans, type AskedPage } from "@/test/search-results";
+import {
+  answered,
+  goBack,
+  newHistoryEntry,
+  pageOfFans,
+  type AskedPage,
+} from "@/test/search-results";
 import { SearchResults, type SearchedCategory } from "./SearchResults";
 
 // ST-035 (SCR-WC-02, DEC-026): the page as a whole. The search is the URL; the origin, the session
@@ -38,27 +43,9 @@ vi.mock("@/lib/location-api", async (importOriginal) => ({
     Promise.resolve(text === "indira" ? [indiranagar] : [koramangala]),
 }));
 
-// As Next.js does: `useSearchParams` follows the History API.
-const urlListeners = vi.hoisted(() => new Set<() => void>());
-vi.mock("next/navigation", () => ({
-  useSearchParams: () => {
-    const search = useSyncExternalStore(
-      (listener) => {
-        urlListeners.add(listener);
-        return () => urlListeners.delete(listener);
-      },
-      () => window.location.search,
-    );
-    return new URLSearchParams(search);
-  },
-}));
-for (const method of ["pushState", "replaceState"] as const) {
-  const original = window.history[method].bind(window.history);
-  window.history[method] = (...change) => {
-    original(...change);
-    if (change[2] !== undefined) urlListeners.forEach((listener) => listener());
-  };
-}
+vi.mock("next/navigation", async () =>
+  (await import("@/test/following-history")).navigationFollowingHistory(),
+);
 
 const indiranagar = {
   id: "0193a000-0000-7000-8000-000000000002",
@@ -67,6 +54,19 @@ const indiranagar = {
   area: null,
 };
 const CATEGORY_ID = "0193b000-0000-7000-8000-000000000011";
+/** Offers' ids start above the file's fixed category ids (…011, …012). */
+const FIRST_OFFERED_NUMBER = 101;
+let offerCount = 0;
+/**
+ * A category "Did you mean" offers, with an id no other offer or test has: the tab keeps an
+ * offer's name for its life (DEC-026 item 12), so a name one test leaves must meet no other's.
+ */
+function offeredCategory(name: string) {
+  const number = FIRST_OFFERED_NUMBER + offerCount;
+  offerCount += 1;
+  const id = `0193b000-0000-7000-8000-${String(number).padStart(12, "0")}`;
+  return { kind: "CATEGORY", id, name } as const;
+}
 const FROM_KORAMANGALA = "q=fan&lat=12.935&lon=77.624";
 const chosen = (point: { lat: number; lon: number }): Origin => ({
   kind: "CHOSEN",
@@ -86,7 +86,7 @@ const inIndiranagar = chosen({ lat: 12.972, lon: 77.641 });
 async function open(query: string, category: SearchedCategory | null = null) {
   newHistoryEntry(`/en/search?${query}`);
   await act(async () => {
-    render(<SearchResults locale="en" category={category} />);
+    render(<SearchResults locale="en" category={category} startSuggestions={null} />);
   });
 }
 const query = () => window.location.search.slice(1);
@@ -296,6 +296,25 @@ describe("the URL is the search", () => {
 
     expect(query()).toBe(`${FROM_KORAMANGALA}&r=10`);
   });
+
+  it("a category 'Did you mean' offers is searched from the same area and radius", async () => {
+    // DEC-026 item 12: as new words typed on the page are.
+    await open(`${FROM_KORAMANGALA}&r=10&sort=DISTANCE`);
+    const didYouMean = offeredCategory("Electricals");
+    await answer(0, answered({ ...pageOfFans(1, 3), didYouMean }));
+    const offered = screen.getByRole("link", { name: "Electricals" });
+    const there = `lat=12.935&lon=77.624&r=10&categoryId=${didYouMean.id}`;
+    expect(offered).toHaveAttribute("href", `/en/search?${there}`);
+
+    await act(async () => void fireEvent.click(offered));
+
+    expect(query()).toBe(there);
+    expect(api.asked).toHaveLength(2);
+    expect(api.asked[1].request.origin).toEqual({ lat: 12.935, lon: 77.624 });
+    // The server never hears of this search: its offer names it (UX-I18N-03).
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Electricals$/);
+    expect(screen.getByRole("button", { name: "Remove filter: Electricals" })).toBeVisible();
+  });
 });
 
 describe("the category of the URL (UX-I18N-03)", () => {
@@ -319,6 +338,37 @@ describe("the category of the URL (UX-I18N-03)", () => {
     await open(url, category);
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Category$/);
+  });
+
+  it("named by the server keeps that name on Back from an offered category", async () => {
+    await open(`q=tap&${url}`, { id: CATEGORY_ID, isKnown: true, name: "Plumbing" });
+    const didYouMean = offeredCategory("Painting");
+    await answer(0, answered({ ...pageOfFans(1, 3), didYouMean }));
+    await act(async () => void fireEvent.click(screen.getByRole("link", { name: "Painting" })));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Painting$/);
+
+    await act(goBack);
+
+    expect(query()).toBe(`q=tap&${url}`);
+    expect(screen.getByRole("button", { name: "Remove filter: Plumbing" })).toBeVisible();
+  });
+
+  it("offered by 'Did you mean' keeps its name on Back, also after another offer", async () => {
+    await open(FROM_KORAMANGALA);
+    const electricals = offeredCategory("Electricals");
+    await answer(0, answered({ ...pageOfFans(1, 3), didYouMean: electricals }));
+    await act(async () => void fireEvent.click(screen.getByRole("link", { name: "Electricals" })));
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "paint" } });
+    await click("Search");
+    const painting = offeredCategory("Painting");
+    await answer(2, answered({ ...pageOfFans(1, 3), didYouMean: painting }));
+    await act(async () => void fireEvent.click(screen.getByRole("link", { name: "Painting" })));
+
+    await act(goBack);
+    await act(goBack);
+
+    expect(query()).toBe(`lat=12.935&lon=77.624&categoryId=${electricals.id}`);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Electricals$/);
   });
 
   it("heads the page when nothing is typed", async () => {

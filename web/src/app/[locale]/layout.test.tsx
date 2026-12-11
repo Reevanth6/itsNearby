@@ -1,5 +1,6 @@
-import { isValidElement, type ReactElement } from "react";
+import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import { describe, expect, it } from "vitest";
+import { HistoryWatch } from "@/components/search/HistoryWatch";
 import { expectNotFound } from "@/test/expect-not-found";
 import LocaleLayout, { dynamicParams, generateMetadata, generateStaticParams } from "./layout";
 
@@ -21,6 +22,18 @@ describe("customer root layout", () => {
 
     expect(html.type).toBe("html");
     expect(html.props.lang).toBe(locale);
+  });
+
+  it("loads the results page's history store on every page (DEC-026 item 7)", async () => {
+    const html = await renderLayout("en");
+    const body = (html.props as unknown as { children: ReactElement<{ children: ReactNode }> })
+      .children;
+
+    const types = Children.toArray(body.props.children).map((child) =>
+      isValidElement(child) ? child.type : null,
+    );
+
+    expect(types).toContain(HistoryWatch);
   });
 
   it("returns 404 for an unsupported locale", async () => {

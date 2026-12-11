@@ -153,6 +153,14 @@ export function withNewQuery(state: SearchState, q: string): SearchState {
 }
 
 /**
+ * A category offered by "Did you mean" (SRCH-03.2): another search from the same place, as new
+ * words typed on the page are, with the category in place of the words (DEC-026 item 12).
+ */
+export function withOfferedCategory(state: SearchState, categoryId: string): SearchState {
+  return { ...withNewQuery(state, ""), categoryId };
+}
+
+/**
  * A query as the API reads it (01 §3.2 step 1): control characters out, trimmed, and at most 200
  * UTF-16 code units, cut on a whole character so a Kannada letter keeps its vowel sign.
  */

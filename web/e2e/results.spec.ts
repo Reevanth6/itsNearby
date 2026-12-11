@@ -1,106 +1,24 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import {
+  card,
+  chooseKoramangala,
+  chooseSavedHome,
+  countDroppedMarks,
+  expectAtPlace,
+  FANS_URL,
+  isMarked,
+  keptOrigin,
+  KORAMANGALA,
+  marksDropped,
+  pointOf,
+  resetDroppedMarks,
+  scriptApi,
+  scrollToCard25,
+  scrollY,
+} from "./results-helpers";
 
 // ST-035 the results page (SCR-WC-02, DEC-026) against a scripted API, as the browser calls it.
 // What jsdom can't show: real history entries, real scrolling and Next.js's own URL handling.
-
-const API = "http://localhost:5080";
-const KORAMANGALA = { lat: 12.935, lon: 77.624 };
-const RICHMOND_TOWN = {
-  id: "locality-1",
-  name: "Richmond Town",
-  centroid: { lat: 12.9634, lon: 77.6046 },
-  area: null,
-};
-const FANS_URL = "/en/search?q=fan&lat=12.935&lon=77.624";
-
-const offer = (query: string, number: number) => ({
-  resultKind: "EXACT_OFFER",
-  source: "FIRST_PARTY",
-  offerId: `${query}-${number}`,
-  title: `${query} ${number}`,
-  branchId: `branch-${number}`,
-  businessId: `business-${number}`,
-  locationType: "STOREFRONT",
-  distanceKm: number / 10,
-  categories: [{ id: "category-1", name: "Fans" }],
-  price: { type: "FIXED", amount: 1899, currency: "INR", confirmedAt: null, freshness: "FRESH" },
-  isVerifiedProvider: true,
-  managementStatus: "MANAGED",
-});
-
-type Script = {
-  total?: number;
-  refuse?: (url: URL) => number | null;
-  area?: unknown;
-  localities?: unknown[];
-};
-
-/** Answers searches with numbered offers, page by page, and records what was asked. */
-async function scriptApi(page: Page, script: Script = {}) {
-  const { total = 60, refuse, area = null, localities = [] } = script;
-  const asked: URL[] = [];
-  await page.route(`${API}/**`, async (route) => {
-    const url = new URL(route.request().url());
-    const headers = { "Access-Control-Allow-Origin": "http://localhost:3100" };
-    if (url.pathname === "/v1/geocode/approximate-area") {
-      return route.fulfill({ json: { locality: area, attribution: null }, headers });
-    }
-    if (url.pathname === "/v1/localities") {
-      return route.fulfill({ json: { items: localities }, headers });
-    }
-    if (url.pathname !== "/v1/search") return route.abort();
-    asked.push(url);
-    const status = refuse?.(url) ?? null;
-    if (status !== null) {
-      const json = {
-        status,
-        code: status === 503 ? "dependency_unavailable" : "validation_failed",
-      };
-      return route.fulfill({ status, json, headers });
-    }
-    const from = Number(url.searchParams.get("cursor") ?? 0);
-    const to = Math.min(total, from + Number(url.searchParams.get("limit")));
-    const q = url.searchParams.get("q") ?? "browse";
-    return route.fulfill({
-      headers,
-      json: {
-        query: { interpretedLocation: null, didYouMean: null },
-        location: { radiusKm: Number(url.searchParams.get("radiusKm") ?? 5) },
-        results: Array.from({ length: to - from }, (_, index) => offer(q, from + index + 1)),
-        nextCursor: to < total ? String(to) : null,
-        notices: [],
-      },
-    });
-  });
-  return asked;
-}
-
-/** The visitor chose Koramangala on an earlier visit. */
-const chooseKoramangala = (page: Page) =>
-  page.addInitScript((point) => {
-    const lastUsed = {
-      source: "LOCALITY",
-      point,
-      localityId: null,
-      label: "Koramangala",
-      chosenAt: "2026-12-10T10:00:00.000Z",
-    };
-    const kept = JSON.stringify({ version: 1, lastUsed, savedPlaces: [] });
-    localStorage.setItem("itsnearby.location", kept);
-  }, KORAMANGALA);
-
-const card = (page: Page, name: string) =>
-  page.getByRole("heading", { level: 3, name, exact: true });
-const scrollY = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
-
-/** Scrolls until the second page of results is there, then to card 25. */
-async function scrollToCard25(page: Page): Promise<number> {
-  await card(page, "fan 18").scrollIntoViewIfNeeded();
-  await expect(card(page, "fan 40")).toBeAttached();
-  await card(page, "fan 25").evaluate((element) => element.scrollIntoView({ block: "center" }));
-  await expect(card(page, "fan 25")).toBeInViewport();
-  return scrollY(page);
-}
 
 test("a search from the home page starts from the chosen area, without a new document", async ({
   page,
@@ -212,6 +130,81 @@ test("the same words searched again after going back home ask again, at the top"
   expect(await scrollY(page)).toBeLessThan(400);
 });
 
+// Design note, section 4b: Next.js asks the server for an entry it no longer has after a reload,
+// and writes the entry's state anew without the mark of a search that has run.
+
+test("Back from another page after a reload there returns to the list's place (race 12)", async ({
+  page,
+}) => {
+  const asked = await scriptApi(page);
+  await chooseSavedHome(page, KORAMANGALA);
+  await page.goto("/en/search?q=fan");
+  const place = await scrollToCard25(page);
+  await page.evaluate(() => document.querySelector<HTMLElement>("a.brand")!.click());
+  await expect(page).toHaveURL(/\/en$/);
+  await page.reload();
+  // Only the hydrated page listens for Back.
+  await expect(page.getByRole("button", { name: /search location$/ })).toBeVisible();
+  asked.length = 0;
+
+  await page.goBack();
+
+  await expect(page).toHaveURL("/en/search?q=fan");
+  await expect(card(page, "fan 25")).toBeInViewport();
+  await expectAtPlace(page, place);
+  expect(pointOf(asked[0])).toEqual(["12.935", "77.624"]);
+  await expect.poll(() => keptOrigin(page)).toEqual(KORAMANGALA);
+  await expect.poll(() => isMarked(page)).toBe(true);
+
+  await test.step("Forward and Back: a return still, with nothing asked", async () => {
+    const askedBefore = asked.length;
+    await page.goForward();
+    await expect(page).toHaveURL(/\/en$/);
+    await page.goBack();
+    await expect(card(page, "fan 25")).toBeInViewport();
+    await expectAtPlace(page, place);
+    expect(asked).toHaveLength(askedBefore);
+  });
+});
+
+test("Back to another query after a reload: Forward and Back keep the place (race 13)", async ({
+  page,
+}) => {
+  const asked = await scriptApi(page);
+  await chooseKoramangala(page);
+  await countDroppedMarks(page);
+  // The area in the URL: nothing the page reads changes when the mark goes.
+  await page.goto(FANS_URL);
+  const place = await scrollToCard25(page);
+  // Clicked from the page: Playwright's click would first scroll the button into view.
+  await page.evaluate(() =>
+    [...document.querySelectorAll("button")].find((b) => b.textContent === "10 km")!.click(),
+  );
+  await expect(page).toHaveURL(`${FANS_URL}&r=10`);
+  await expect(card(page, "fan 1")).toBeInViewport();
+  await page.reload();
+  await expect(card(page, "fan 1")).toBeVisible();
+  await resetDroppedMarks(page);
+
+  await page.goBack();
+
+  await expect(page).toHaveURL(FANS_URL);
+  await expect(card(page, "fan 25")).toBeInViewport();
+  // Next.js's answer comes after the return and drops the mark; the page puts it back.
+  await expect.poll(() => marksDropped(page)).toBeGreaterThan(0);
+  await expect.poll(() => isMarked(page)).toBe(true);
+  const askedBefore = asked.length;
+
+  await page.goForward();
+  await expect(page).toHaveURL(`${FANS_URL}&r=10`);
+  await page.goBack();
+
+  await expect(page).toHaveURL(FANS_URL);
+  await expect(card(page, "fan 25")).toBeInViewport();
+  await expectAtPlace(page, place);
+  expect(asked).toHaveLength(askedBefore);
+});
+
 test("a new search from the box keeps the area, and Back brings the old words back", async ({
   page,
 }) => {
@@ -230,53 +223,41 @@ test("a new search from the box keeps the area, and Back brings the old words ba
   await expect(page.getByRole("combobox")).toHaveValue("fan");
 });
 
-test("with no area known, it asks for one before a category's results (DEC-016)", async ({
+test("with nothing typed, the page offers recent searches and the categories (DEC-027)", async ({
   page,
 }) => {
-  const asked = await scriptApi(page);
+  await scriptApi(page);
+  await chooseKoramangala(page);
+  await page.addInitScript(() => {
+    const items = [{ text: "fan", searchedAt: "2026-12-10T10:00:00.000Z" }];
+    localStorage.setItem("itsnearby.recentSearches", JSON.stringify({ version: 1, items }));
+  });
 
-  await page.goto("/en/search?categoryId=0193b000-0000-7000-8000-000000000011");
+  await page.goto("/en/search");
 
-  await expect(page.getByText("Choose your area to see results.")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Choose your area" })).toBeVisible();
-  expect(asked).toHaveLength(0);
-});
+  await expect(page.getByText("Type what you are looking for.")).toBeVisible();
+  // The clusters come from the API, which the server asks: without one, only this link shows.
+  await expect(page.getByRole("heading", { name: "Browse categories" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "All categories" })).toBeVisible();
+  const recents = page.getByRole("region", { name: "Your recent searches" });
+  await recents.getByRole("button", { name: "fan", exact: true }).click();
 
-test("an area chosen in place of an approximate one starts at the automatic radius", async ({
-  page,
-}) => {
-  const localities = [{ id: "locality-2", name: "Koramangala", centroid: KORAMANGALA, area: null }];
-  const asked = await scriptApi(page, { area: RICHMOND_TOWN, localities });
-  await page.goto("/en/search?q=fan&r=10");
-  await expect(card(page, "fan 1")).toBeVisible();
-
-  await page.getByRole("button", { name: /search location$/ }).click();
-  await page.getByRole("searchbox").fill("kora");
-  await page.getByRole("button", { name: "Koramangala", exact: true }).click();
-
-  await expect.poll(() => asked.at(-1)!.searchParams.get("lat")).toBe("12.935");
   await expect(card(page, "fan 1")).toBeVisible();
   await expect(page).toHaveURL(FANS_URL);
-  expect(asked).toHaveLength(2);
-  expect(asked[1].searchParams.has("radiusKm")).toBe(false);
+  await expect(page.getByRole("heading", { name: "Browse categories" })).toHaveCount(0);
 });
 
-test("an approximate area is searched from, and left nowhere (LOC-01.7)", async ({ page }) => {
-  const asked = await scriptApi(page, { area: RICHMOND_TOWN });
+test.describe("with scripts off", () => {
+  test.use({ javaScriptEnabled: false });
 
-  await page.goto("/en/search?q=fan");
+  test("the categories' link is in the document the server sends (DEC-027 item 1)", async ({
+    page,
+  }) => {
+    await page.goto("/en/search");
 
-  await expect(card(page, "fan 1")).toBeVisible();
-  expect(asked[0].searchParams.get("lat")).toBe("12.963");
-  expect(asked[0].searchParams.has("localityId")).toBe(false);
-  await expect(page).toHaveURL("/en/search?q=fan");
-  await scrollToCard25(page);
-  await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
-  const kept = await page.evaluate(() =>
-    JSON.stringify([{ ...localStorage }, { ...sessionStorage }, window.history.state]),
-  );
-  expect(kept).toContain("searchProgress");
-  expect(kept).not.toMatch(/12\.96|77\.60|Richmond|locality-1/);
+    // Sent after the frame: with scripts off it stays where it arrived, hidden but in the document.
+    await expect(page.locator('a[href="/en/categories"]')).toHaveCount(1);
+  });
 });
 
 test("a busy search says so, and never 'no matches' (DEC-025)", async ({ page }) => {

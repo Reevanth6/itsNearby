@@ -38,9 +38,15 @@ type SearchBoxProps = {
   defaultValue?: string;
   /** Searches on the page itself instead of going to `action` (the results page). */
   onSearch?: (text: string) => void;
-  /** The home's "Your recent searches" section, under the form (SCR-MC-03). */
+  /**
+   * "Your recent searches" as a section under the form: on the home page (SCR-MC-03), and on the
+   * results page while nothing is typed (DEC-027 step 1).
+   */
   showRecentSearches?: boolean;
-  /** Shown between the form and the recent searches: the location chip (SCR-MC-02). */
+  /**
+   * Shown between the form and the recent searches: the location chip (SCR-MC-02) and, on the
+   * results page, the page's heading and its hint.
+   */
   children?: ReactNode;
 };
 
@@ -66,6 +72,12 @@ export function SearchBox({
     setFollowed(defaultValue);
     setText(defaultValue);
   }
+  // How often the recent searches' section has come back.
+  const [recentsSection, setRecentsSection] = useState({ isShown: showRecentSearches, returns: 0 });
+  if (recentsSection.isShown !== showRecentSearches) {
+    const returns = recentsSection.returns + (showRecentSearches ? 1 : 0);
+    setRecentsSection({ isShown: showRecentSearches, returns });
+  }
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [answer, setAnswer] = useState<Answer | null>(null);
@@ -79,7 +91,9 @@ export function SearchBox({
     void restoreSession();
   }, []);
 
-  // The account's recent searches once signed in, this device's for a guest.
+  // The account's recent searches once signed in, this device's for a guest. Read again when
+  // their section comes back: on the results page the box outlives the searches made from it.
+  // Not when the section goes, so that its going adds no request to the search starting then.
   useEffect(() => {
     if (session.status === "unknown") return;
     let isCurrent = true;
@@ -89,7 +103,7 @@ export function SearchBox({
     return () => {
       isCurrent = false;
     };
-  }, [session.status]);
+  }, [session.status, recentsSection.returns]);
 
   // Each keystroke cancels the request before it; the API is asked once typing pauses.
   useEffect(() => {
