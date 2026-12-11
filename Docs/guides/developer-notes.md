@@ -624,8 +624,8 @@ Remove a story's section once its items are done.
 - Second slice, its own PR: `queryPlace` on `GET /v1/search` (DEC-026 item 4). Until then a place taken from the query
   can't be removed, and a place's "Did you mean" is text.
 - The owner approved DEC-026 items 5-11 on 2026-12-11. Still to build from them: a saved place's or a fix's point
-  kept out of the URL (item 7, before launch), and the minimum count in the zero-result report (item 11, with ST-037;
-  how a row under it shows is still the owner's).
+  kept out of the URL (item 7, before launch), and the minimum count in the zero-result report (item 11, with ST-037:
+  a row under 10 is shown without its area, not hidden).
 - DEC-027 (owner, 2026-12-11): the search page with nothing typed shows the home page's shortcuts and recent
   searches (step 1, built). The server sends the shortcuts after the page's frame (`StartSuggestions` under
   `Suspense`). The frame must never wait for them: the browser can't send a search before it has the frame, and
