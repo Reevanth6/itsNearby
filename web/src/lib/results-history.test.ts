@@ -10,6 +10,7 @@ import {
   restoreSearchOrigin,
   searchAgain,
   subscribeToEntry,
+  urlShown,
 } from "./results-history";
 import { arriveAtSearch, keptPoint } from "./search-arrival";
 
@@ -206,8 +207,9 @@ describe("the entry Back or Forward came to", () => {
   // After a reload on another page, Next.js writes it anew before the results page is there.
   const dropped = () => window.history.replaceState({ __NA: true }, "");
 
-  it("keeps its point until the results page has seen it, which writes it back", async () => {
+  it("keeps the point the browser gave it, which the results page writes back", async () => {
     await cameToHome();
+    urlShown("/en/search", "q=fan");
     dropped();
     expect(entryOf(entrySnapshot()).point).toEqual(HOME);
 
@@ -217,15 +219,26 @@ describe("the entry Back or Forward came to", () => {
     expect(window.history.state).toMatchObject({ __NA: true });
   });
 
-  it("is forgotten once the page saw it: a Next.js link to that URL has no point", async () => {
-    await cameToHome();
-    restoreSearchOrigin(null);
+  it.each([
+    ["another page", "/en/categories", ""],
+    ["another search", "/en/search", "q=light"],
+    ["the other language's page", "/kn/search", "q=fan"],
+  ])(
+    "is forgotten once the site shows %s: a Next.js link back to its URL has none",
+    async (_, path, query) => {
+      await cameToHome();
+      // The visitor leaves by a link before the results page is there.
+      newHistoryEntry(query === "" ? path : `${path}?${query}`);
+      urlShown(path, query);
 
-    // A recent search on the home page, say: a new entry with the same URL.
-    newHistoryEntry("/en/search?q=fan");
+      // A recent search on the home page, say: a new entry with the same URL.
+      newHistoryEntry("/en/search?q=fan");
 
-    expect(entryOf(entrySnapshot()).point).toBeNull();
-  });
+      expect(entryOf(entrySnapshot()).point).toBeNull();
+      restoreSearchOrigin(null);
+      expect(keptPoint()).toBeNull();
+    },
+  );
 
   it.each([
     ["the page searched again from no point", () => searchAgain("q=fan", null)],

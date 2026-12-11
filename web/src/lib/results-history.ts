@@ -18,11 +18,11 @@ const listeners = new Set<() => void>();
 let revision = 0;
 
 /**
- * The entry Back or Forward last came to, with the point the browser gave it, until the results
- * page has seen it. After a reload on another page, Next.js writes that entry's state anew with
- * its own fields only before the results page is there to read it.
+ * The entry Back or Forward last came to, with the point the browser gave it, until the site shows
+ * another URL. After a reload on another page, Next.js writes that entry's state anew with its own
+ * fields only before the results page is there to read it.
  */
-let arrival: KeptEntry | null = null;
+let cameBackTo: KeptEntry | null = null;
 
 function tellListeners(): void {
   listeners.forEach((listener) => listener());
@@ -33,28 +33,36 @@ function entryChanged(): void {
   tellListeners();
 }
 
-function arrived(): void {
+function cameBack(): void {
   revision += 1;
   const entry = currentEntry();
-  arrival = entry.point === null ? null : { ...entry, point: entry.point };
+  cameBackTo = entry.point === null ? null : { ...entry, point: entry.point };
   tellListeners();
 }
 
 // Not with a listener: the page first reads an entry before React lets it listen. Every page of
 // the site loads this module (`HistoryWatch`), so it hears Back to results from any of them.
-if (typeof window !== "undefined") window.addEventListener("popstate", arrived);
+if (typeof window !== "undefined") window.addEventListener("popstate", cameBack);
 
-/** The current entry, with the point of the one just arrived at if Next.js has dropped it. */
+/** The current entry, with the point of the one Back came to if Next.js has dropped it. */
 function currentEntry(): HistoryEntry {
   const { pathname, search } = window.location;
   const query = new URLSearchParams(search).toString();
   const entry = { revision, path: pathname, query, point: keptPoint() };
-  if (entry.point !== null || arrival === null || !isSameEntry(arrival, entry)) return entry;
-  return { ...entry, point: arrival.point };
+  if (entry.point !== null || cameBackTo === null || !isSameEntry(cameBackTo, entry)) return entry;
+  return { ...entry, point: cameBackTo.point };
 }
 
 function isSameEntry(one: HistoryEntry, other: HistoryEntry): boolean {
   return one.revision === other.revision && one.path === other.path && one.query === other.query;
+}
+
+/**
+ * The URL Next.js shows (`HistoryWatch`, on every page). Once it is another than the entry Back
+ * came to, that entry is forgotten: a later entry with its URL, from a Next.js link, is another.
+ */
+export function urlShown(path: string, query: string): void {
+  if (cameBackTo?.path !== path || cameBackTo.query !== query) cameBackTo = null;
 }
 
 /** Calls `listener` on back and forward and after each of the page's own history writes. */
@@ -126,20 +134,16 @@ export function keepSearchOrigin(from: string, point: Point): void {
 }
 
 /**
- * Puts back the point the entry on screen lost without a change of the page's or back and forward,
- * from the results page once it has seen the entry, and forgets the arrival. Next.js writes an
- * entry's state anew, with its own fields only, whenever it had to ask the server for the page.
- * `known` is the entry as the page last agreed on it; the arrival is the entry as Back or Forward
- * came to it, before the page was there.
+ * Puts back the point the entry on screen lost without a change of the page's or back and forward.
+ * Next.js writes an entry's state anew, with its own fields only, whenever it had to ask the
+ * server for the page. `known` is the entry as the page last agreed on it; the entry Back came to
+ * has the point the browser gave it, before the page was there.
  */
 export function restoreSearchOrigin(known: HistoryEntry | null): void {
-  const { pathname, search } = window.location;
-  const query = new URLSearchParams(search).toString();
-  const here = { revision, path: pathname, query, point: null };
-  const lost = [known, arrival].find(
+  const here = currentEntry();
+  const lost = [known, cameBackTo].find(
     (one): one is KeptEntry => one !== null && one.point !== null && isSameEntry(one, here),
   );
-  arrival = null;
   if (lost === undefined || keptPoint() !== null) return;
   keepPoint(lost.point);
   tellListeners();

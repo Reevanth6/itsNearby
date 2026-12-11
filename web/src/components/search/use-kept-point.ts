@@ -29,7 +29,7 @@ export function useKeptPoint(path: string, query: string): Point | null | undefi
   const known = agreed !== null && isHere(agreed) ? agreed : null;
   // Next.js writes the entry in the very commit that first shows it, after this render read it: it
   // may drop the point, or push the entry of its own link. The effect looks at the entry as it is
-  // by then.
+  // by then, and writes back a point Next.js dropped, also one the store kept from Back.
   useEffect(() => {
     restoreSearchOrigin(known);
     if (snapshot !== null) rereadEntry(snapshot);

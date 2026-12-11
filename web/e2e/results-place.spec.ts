@@ -14,6 +14,9 @@ import {
 // ST-035 (LOC-01.7, LOC-01.9, DEC-016, DEC-026 items 3 and 7): where a search on the results
 // page starts from, and what of that place goes into its link.
 
+/** A catalog category of the seed (Plumbing). */
+const CATEGORY_ID = "0193b000-0000-7000-8000-000000000011";
+
 test("a search from a saved place keeps the place out of the link (DEC-026 item 7)", async ({
   page,
 }) => {
@@ -44,17 +47,7 @@ test("a reload searches from the place its entry keeps, whatever the visitor cho
   await chooseSavedHome(page, KORAMANGALA);
   await page.goto("/en/search?q=fan");
   await expect(card(page, "fan 1")).toBeVisible();
-  await page.evaluate(() => {
-    const lastUsed = {
-      source: "LOCALITY",
-      point: { lat: 12.972, lon: 77.641 },
-      localityId: null,
-      label: "Indiranagar",
-      chosenAt: "2026-12-11T10:00:00.000Z",
-    };
-    const kept = JSON.stringify({ version: 1, lastUsed, savedPlaces: [] });
-    localStorage.setItem("itsnearby.location", kept);
-  });
+  await chooseIndiranagarNow(page);
   asked.length = 0;
 
   await page.reload();
@@ -130,7 +123,7 @@ test("an approximate area is searched from, and left nowhere (LOC-01.7)", async 
 test("a category offered by Did you mean opens from the saved place, kept out of the link", async ({
   page,
 }) => {
-  const FANS = { kind: "CATEGORY", id: "0193b000-0000-7000-8000-000000000011", name: "Fans" };
+  const FANS = { kind: "CATEGORY", id: CATEGORY_ID, name: "Fans" };
   const asked = await scriptApi(page, {
     didYouMean: (url) => (url.searchParams.get("q") === "fann" ? FANS : null),
   });
@@ -181,10 +174,9 @@ test("Back to an older entry after a reload still searches from the place it kee
 });
 
 // Next.js asks the server for the results page on the way back, and writes the entry's state anew.
-const PLUMBING = "0193b000-0000-7000-8000-000000000011";
 for (const [kind, url, first] of [
   ["words", "/en/search?q=fan", "fan 1"],
-  ["a category", `/en/search?categoryId=${PLUMBING}`, "browse 1"],
+  ["a category", `/en/search?categoryId=${CATEGORY_ID}`, "browse 1"],
 ]) {
   test(`Back to a search of ${kind} from another page, after a reload, keeps its place`, async ({
     page,
@@ -206,8 +198,9 @@ for (const [kind, url, first] of [
 
     await expect(page).toHaveURL(url);
     await expect.poll(() => asked.length).toBeGreaterThan(0);
-    expect(asked.map((one) => one.searchParams.get("lat"))).toEqual(["12.935"]);
     await expect(page.getByText("These results are for another place.")).toBeVisible();
     await expect.poll(() => keptOrigin(page)).toEqual(KORAMANGALA);
+    // Settled: no second search from the visitor's own place.
+    expect(asked.map((one) => one.searchParams.get("lat"))).toEqual(["12.935"]);
   });
 }

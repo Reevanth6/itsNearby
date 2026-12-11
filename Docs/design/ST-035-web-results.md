@@ -169,10 +169,10 @@ is not (its point is the area's centre). Sections 3 to 5 hold for everything not
   to a results entry from another page of the site. While the entry is on screen the page writes the point back
   (below), and so it does for an entry Back or Forward comes to from any page of the site: the store that hears Back
   is loaded on every page (`HistoryWatch` in the locale layout) and keeps the point the browser gave the entry until
-  the results page has seen it. It doesn't write the mark back (still to build): a later return to that entry searches again from the top.
-  So a deliberate removal of a kept point (LOC-01.8's clearing on shared devices) must be a write through
-  `results-history.ts`, or the page puts the point back. A kept point outlives a sign-out in the tab's older entries,
-  until the tab closes: it goes with LOC-01.8's clearing, which has no story yet.
+  the site shows another URL. It doesn't write the mark back (still to build): a later return to that entry searches
+  again from the top. So a deliberate removal of a kept point (LOC-01.8's clearing on shared devices) must be a write
+  through `results-history.ts`, or the page puts the point back. A kept point outlives a sign-out in the tab's older
+  entries, until the tab closes: it goes with LOC-01.8's clearing, which has no story yet.
 - **The notice "These results are for another place"** compares the search's origin, from the URL or the entry, with
   the visitor's own, as before.
 - **The keys of section 5 don't change.** The search key already holds the point sent. The `sessionStorage` record
@@ -230,8 +230,10 @@ Races, each with a test that fails without its guard:
 11. **Back to a results entry from another page of the site, after a reload there:** Next.js drops the point about
     250 ms after Back and the results page mounts about 300 ms later, with nothing left to read (seen in a browser;
     it then searched from the visitor's own place). The store, loaded on every page, keeps the point Back came to;
-    the page reads it there and writes it back, then the store forgets it, so a later Next.js link to the same URL
-    (a recent search on the home page) has no point. Not after a write of the page's, or on another path or query.
+    the page reads it there and writes it back. The store forgets it once the site shows another URL (`HistoryWatch`
+    tells it each one), so a later Next.js link to the same URL (a recent search on the home page) has no point, also
+    when the visitor left before the results page was there. Not after a write of the page's, or on another path or
+    query.
 
 Checked in a browser, as Next.js's handling can't be shown in jsdom: the visitor chooses another place and reloads;
 Back to the older entry searches once, from the point that entry keeps, shows "These results are for another place",

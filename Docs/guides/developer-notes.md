@@ -538,7 +538,7 @@ A lower number means the API didn't apply the newest files; check that it found 
   to remove a point on purpose (LOC-01.8's clearing), or the page puts it back; and never put `ownPoint` into a URL,
   only `urlPoint` (`location.ts`). jsdom has no Next.js router, so a unit test can only imitate Next.js's write.
 - Every page under `[locale]` loads `results-history.ts` (`HistoryWatch` in the layout), so it hears Back or Forward
-  to a results entry from any page and keeps the point the browser gave it until the results page has seen it: after
+  to a results entry from any page and keeps the point the browser gave it until the site shows another URL: after
   a reload elsewhere, Next.js drops the point before the results page mounts. Keep `HistoryWatch` in the layout, and
   let LOC-01.8's clearing, when built, forget that arrival and the hook's agreed entry too (ST-035, 2026-12-11).
 - In a browser journey, press Back only once the reloaded page is hydrated (wait for something only the browser can
