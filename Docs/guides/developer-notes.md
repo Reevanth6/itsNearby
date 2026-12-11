@@ -645,18 +645,27 @@ Remove a story's section once its items are done.
 - devops, with ST-084: while the API fails, every home and search render asks it again from the web server's one
   address, which shares the API's guest limit for that address: decide whether the web server gets a budget of its
   own. While the API hangs, each such render also starts a renewal with no limit of ours, which can hold a socket
-  for Node's default 300 s: give the web server's own requests a limit on headers and body.
+  for Node's default 300 s: the web server's own requests need a limit on headers and body before the first
+  deployment. And nothing between Next.js and the browser may hold a response back until it is whole (nginx does by
+  default): the frame would then arrive with the shortcuts, up to 5 s late. Check it on staging through Cloudflare, by
+  slowing the taxonomy call and timing the search page's first byte.
 - **First card on a cold load:** 4.0 s with the CPU slowed 4x on Fast 4G, against this story's own 2.5 s; 2.0 s for a
   search from the home page (design note, section 8; DEC-026 item 10). The time is script, not network, and a calmer
   laptop gave the same. Measure on a real mid-range phone before launch. The tool is a Playwright script kept
   outside the repository; the design note says what it does.
+  - Again on `main` after PR #50 (2026-12-11, the laptop at about 23 %): 3.1-3.2 s on a cold load and 1.6 s from
+    the home page, so these figures move with the laptop's load and compare only within one session.
+  - The shortcuts don't hold a search back: with the taxonomy call failing after 3 s and nothing kept, the search
+    left the browser at 2.8 s and the first card showed at 3.1 s, while the document stayed open until 3.0 s. With a
+    fast call it was 2.7 s and 3.1 s.
 - Security review (`Docs/security/reviews/ST-035.md`): S-1 is decided and still to be built (above); S-2 is
   accepted; S-5 has the owner's go-ahead. Its raise (`cross-spawn` 7.1.1 and `minimatch` 11.0.10, in the lockfile
   only) is a PR of its own, to merge from 2026-12-15: the repository adopts a release only once it is 14 days old
   (`.github/dependabot.yml`; `pnpm view <package> time` shows when a version was published).
 - ux-localization: the page, its Kannada drafts, the card's accessible name, and with a screen reader that a refused
   search is announced at the start and the end of its wait only. Also the empty search page on a slow connection:
-  the shortcuts arrive after the frame, under the recent searches, with nothing in their place before.
+  the shortcuts arrive after the frame, under the recent searches, with nothing in their place before. The heading
+  and "All categories" need no API and could stand there meanwhile (architect, 2026-12-11).
 - Cards aren't links and have no Call or Directions until the branch pages exist (ST-040, ST-051, DEC-019).
 - The API's 503 for a busy search is on ST-034's branch (PR #39): the page's handling is tested against a stub only.
 - The new Kannada texts are drafts (NFR-11, ST-106).
