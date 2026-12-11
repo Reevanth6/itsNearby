@@ -1,4 +1,5 @@
 import { getSession } from "@/lib/auth";
+import { arriveAtSearch } from "@/lib/results-history";
 import type { SearchPage } from "@/lib/search-answer";
 import {
   fetchSearchPage,
@@ -6,7 +7,6 @@ import {
   SEARCH_RESTORE_PAGE_SIZE,
   type SearchOutcome,
 } from "@/lib/search-api";
-import { arriveAtSearch } from "@/lib/search-arrival";
 import type { RunnableSearch } from "@/lib/search-plan";
 import {
   appendPage,

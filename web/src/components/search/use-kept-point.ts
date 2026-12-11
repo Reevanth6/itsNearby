@@ -6,7 +6,7 @@ import {
   entryOf,
   entrySnapshot,
   rereadEntry,
-  restoreSearchOrigin,
+  restoreEntryState,
   subscribeToEntry,
   type HistoryEntry,
 } from "@/lib/results-history";
@@ -28,10 +28,11 @@ export function useKeptPoint(path: string, query: string): Point | null | undefi
   const entry = snapshot === null ? null : entryOf(snapshot);
   const known = agreed !== null && isHere(agreed) ? agreed : null;
   // Next.js writes the entry in the very commit that first shows it, after this render read it: it
-  // may drop the point, or push the entry of its own link. The effect looks at the entry as it is
-  // by then, and writes back a point Next.js dropped, also one the store kept from Back.
+  // may drop the point and the mark, or push the entry of its own link. The effect looks at the
+  // entry as it is by then, and writes back what Next.js dropped, also what the store kept from
+  // Back (design note, sections 4a and 4b).
   useEffect(() => {
-    restoreSearchOrigin(known);
+    restoreEntryState(known);
     if (snapshot !== null) rereadEntry(snapshot);
   });
 

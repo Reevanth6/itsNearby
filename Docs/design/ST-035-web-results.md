@@ -176,8 +176,8 @@ is not (its point is the area's centre). Sections 3 to 5 hold for everything not
   to a results entry from another page of the site. While the entry is on screen the page writes the point back
   (below), and so it does for an entry Back or Forward comes to from any page of the site: the store that hears Back
   is loaded on every page (`HistoryWatch` in the locale layout) and keeps the point the browser gave the entry until
-  the site shows another URL. It doesn't write the mark back (still to build): a later return to that entry searches
-  again from the top. So a deliberate removal of a kept point (LOC-01.8's clearing on shared devices) must be a write
+  the site shows another URL. The mark goes the same way and is put back the same way (section 4b). So a deliberate
+  removal of a kept point (LOC-01.8's clearing on shared devices) must be a write
   through `results-history.ts`, or the page puts the point back. A kept point outlives a sign-out in the tab's older
   entries, until the tab closes: it goes with LOC-01.8's clearing, which has no story yet.
 - **The notice "These results are for another place"** compares the search's origin, from the URL or the entry, with
@@ -204,7 +204,7 @@ push or Back spreads the entry's state (`preserveCustomHistoryState`, read in th
 the same URL and another kept point is a new entry the router leaves alone. The one write that drops the point is the
 server patch above. The page counts its own writes and back and forward with the value it reads; a point gone without
 such a change was dropped by someone else, so the page goes on with the point it had and, after the commit, writes it
-back beside Next.js's fields (`restoreSearchOrigin`), only while the URL and the count are still the same and the entry
+back beside Next.js's fields (`restoreEntryState`), only while the URL and the count are still the same and the entry
 keeps no point.
 
 **Writing it.** Every write of the page's history goes through `results-history.ts`: a push or a replace carries the
@@ -251,6 +251,72 @@ failed before the store was loaded on every page).
 
 Acceptance: DEC-026 item 7's three criteria, in unit tests and in browser journeys (a real history, a reload, a
 second browser context for the shared link).
+
+## 4b. The mark of a searched entry is put back as its point is (designed 2026-12-11, before its code)
+
+Reviewed by the architect on 2026-12-11 (APPROVE WITH CHANGES; the changes are in this text).
+
+Next.js drops the mark of section 5 with the kept point (section 4a, "What drops a kept point"). Before this design
+the page put back only the point, so the visitor lost their place in the list:
+- **Back from another page of the site, after a reload there** (race 11): Next.js writes the entry's state anew before
+  the results page mounts, so even the first return found no mark. The search ran again from the top.
+- **Back or Forward to an entry with another query, after a reload:** the page usually reads the mark before Next.js's
+  answer arrives, about 250 ms later, so the first return was a return. Then the entry had no mark, and the next
+  return to it (Forward and Back) searched again from the top.
+
+Seen in a browser on 2026-12-11, before this change, for a search with its area in the URL and the visitor 25 cards
+down (4,474 px): Back after a reload elsewhere came back at 4,474 px, and the entry had lost its mark 1.5 s later;
+Forward and Back then came back at the top, searched again. From the home page after a reload there, Back came back
+at the top on the first return.
+
+**What the store keeps of the entry Back or Forward came to** (`cameBackTo` in `results-history.ts`): its revision,
+path and query, the point and whether it was marked, as the browser gave them at `popstate`. Kept for every entry
+now, not only one with a point. As today, it is forgotten once the site shows another URL (`urlShown`) and ignored
+once the page writes the entry (the revision moves on).
+
+**Arriving** (`arriveAtSearch`, which moves from `search-arrival.ts` to `results-history.ts`, as it writes the
+entry's state): a return if the entry has the mark, or if it is the entry Back came to and that one had it. Otherwise
+it is new, and the mark is written. In both cases the remembered entry counts as searched from then on, so a mark the
+page wrote itself, and Next.js dropped after that, is put back too. `search-arrival.ts` keeps reading and writing the
+fields; `search-run.ts` asks `results-history.ts`.
+
+**Putting back** (`restoreEntryState`, which `restoreSearchOrigin` becomes; in `useKeptPoint`'s effect, after the
+commit, as now): the mark is written back when the entry on screen is the one Back came to (the same revision, path and
+query), that one was searched, and the entry's state has lost the mark. It is one `replaceState` with what is there
+(Next.js's fields), the point and the mark. The listeners are told only for a point: what the page shows doesn't depend
+on the mark, only the next arrival does. So the mark stays out of the snapshot the page reads (section 4a).
+
+The arrival runs in a layout effect (`useSearchResults` starts the run), the putting back in a passive one, and either
+can come first: the arrival asks the store as well as the entry, and the putting back looks at the entry as it is.
+**The putting back needs the page to render after Next.js's answer**, so that its effect runs after the drop. For an
+entry with a kept point the journeys of section 4a show it does. For an entry with its area in the URL nothing the page
+reads changes when the mark goes, so race 13's journey uses such an entry; if it fails, this design changes.
+
+Looked at and unaffected: React's double start in development (the second start finds the mark the first wrote); the
+return from sign-in (no Back: it is resumed, section 5); the language switch (a Next.js link makes a new entry); two
+tabs (each has its own history and its own copy of the store).
+
+Not put back after one of the page's own writes (a push, or the same search again, which drops the mark on purpose:
+the revision moves on), on another path or query, or when the mark is there. Accepted: Next.js's answer can still
+arrive after the visitor asked for the same search again within those 250 ms; that entry then loses its new mark, and
+a later return to it searches again from the top.
+
+Races, each with a test that fails without its guard:
+12. **Back from another page after a reload:** the first return restores the list and the place, and the entry has its
+    mark again once Next.js has dropped it.
+13. **Back to an entry with another query after a reload, then Forward and Back:** the second return asks nothing, as
+    the store still has the search, and keeps the place.
+14. **The mark of an entry the page arrived at as new** (one that had lost it before), dropped by Next.js after that:
+    put back.
+15. **The page's own write between Back and Next.js's answer** (another search, the same search again): no mark is put
+    on the newer entry's state from the entry Back came to.
+
+Acceptance: races 12 and 13 in browser journeys (desktop and Pixel 7), the rest in unit tests. Security and privacy:
+the mark is a `true` beside Next.js's fields; the point is kept and put back as section 4a says, in the same places.
+
+Built on 2026-12-11: races 12-15 and the forgetting in `results-history.arrival.test.ts`, races 12 and 13 in
+`e2e/results.spec.ts`. Race 13's journey counts Next.js's write without the mark after the return and sees the mark
+back afterwards, so the page does render after Next.js's answer for an entry with its area in the URL.
 
 ## 5. What the tab keeps (the shared state)
 

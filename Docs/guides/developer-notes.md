@@ -526,20 +526,21 @@ A lower number means the API didn't apply the newest files; check that it found 
 - A history entry whose search has run is marked in `history.state` (`search-arrival.ts`), and only a marked entry
   restores its list and place. `router.refresh()`, a server action or a server patch on this page makes Next.js write
   the entry's state anew, without the mark: Back would then search again from the top. Don't add one here. A reload
-  followed by Back or Forward to an entry with another query is such a server patch (2026-12-11): that entry loses
-  its mark, so a later return to it searches again from the top (ST-035, still to build; the kept point below is
-  written back).
+  followed by Back or Forward is such a server patch: the store keeps the mark of the entry Back came to, and the
+  page writes it back with the kept point below (design note, section 4b; ST-035, 2026-12-11). That needs a render
+  after Next.js's answer, which `e2e/results.spec.ts` shows (race 13); if a Next.js upgrade breaks it, that test
+  fails.
 - Keep Next.js's own fields when writing `history.state`: without them Back reloads the document.
 - The entry's state also holds the point of a search from a saved place or a fix (`itsnearbyOrigin`, DEC-026 item
   7). Next.js drops it with the mark whenever its router state comes from the server: `router.refresh()`, a server
   action, a Next.js navigation to the same URL, a reload and then Back to an entry with another query. While the
-  entry is on screen `useKeptPoint`'s effect writes the point back, not the mark (`restoreSearchOrigin`; seen in a
-  browser, `e2e/results-place.spec.ts`). So write the URL and the kept point only through `results-history.ts`, also
+  entry is on screen `useKeptPoint`'s effect writes the point and the mark back (`restoreEntryState`; seen in a
+  browser, `e2e/results-place.spec.ts` and `e2e/results.spec.ts`). So write the URL and the kept point only through `results-history.ts`, also
   to remove a point on purpose (LOC-01.8's clearing), or the page puts it back; and never put `ownPoint` into a URL,
   only `urlPoint` (`location.ts`). jsdom has no Next.js router, so a unit test can only imitate Next.js's write.
 - Every page under `[locale]` loads `results-history.ts` (`HistoryWatch` in the layout), so it hears Back or Forward
-  to a results entry from any page and keeps the point the browser gave it until the site shows another URL: after
-  a reload elsewhere, Next.js drops the point before the results page mounts. Keep `HistoryWatch` in the layout, and
+  to a results entry from any page and keeps the point and the mark the browser gave it until the site shows another
+  URL: after a reload elsewhere, Next.js drops both before the results page mounts. Keep `HistoryWatch` in the layout, and
   let LOC-01.8's clearing, when built, forget that entry (`cameBackTo`) and the hook's agreed entry too (ST-035,
   2026-12-11). `HistoryWatch` reads `useSearchParams`, so it has a `Suspense` boundary of its own: without it
   `next build` fails for the pages rendered ahead of time (ARC-07.1).

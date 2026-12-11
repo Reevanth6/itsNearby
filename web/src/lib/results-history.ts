@@ -1,5 +1,12 @@
 import type { Point } from "@/lib/location";
-import { entryKeeping, keepPoint, keptEntryState, keptPoint } from "@/lib/search-arrival";
+import {
+  entryKeeping,
+  isMarkedEntry,
+  keepPoint,
+  keepWithEntry,
+  keptEntryState,
+  keptPoint,
+} from "@/lib/search-arrival";
 
 // The results page's history writes (DEC-026). With the History API, which Next.js keeps
 // `useSearchParams` in step with, so a filter costs no round trip to the Next.js server. Every
@@ -12,17 +19,22 @@ import { entryKeeping, keepPoint, keptEntryState, keptPoint } from "@/lib/search
  * by someone else's write (design note, section 4a).
  */
 export type HistoryEntry = { revision: number; path: string; query: string; point: Point | null };
-type KeptEntry = HistoryEntry & { point: Point };
+
+/** A return restores the search's list and place; a new search asks again from the top. */
+export type SearchArrival = "return" | "new";
+
+/** An entry Back or Forward came to, with its point and whether it had the mark of a search run. */
+type CameBack = HistoryEntry & { isSearched: boolean };
 
 const listeners = new Set<() => void>();
 let revision = 0;
 
 /**
- * The entry Back or Forward last came to, with the point the browser gave it, until the site shows
- * another URL. After a reload on another page, Next.js writes that entry's state anew with its own
- * fields only before the results page is there to read it.
+ * The entry Back or Forward last came to, with the point and the mark the browser gave it, until
+ * the site shows another URL. After a reload, Next.js writes that entry's state anew with its own
+ * fields only, also before the results page is there to read it (design note, sections 4a, 4b).
  */
-let cameBackTo: KeptEntry | null = null;
+let cameBackTo: CameBack | null = null;
 
 function tellListeners(): void {
   listeners.forEach((listener) => listener());
@@ -35,8 +47,7 @@ function entryChanged(): void {
 
 function cameBack(): void {
   revision += 1;
-  const entry = currentEntry();
-  cameBackTo = entry.point === null ? null : { ...entry, point: entry.point };
+  cameBackTo = { ...currentEntry(), isSearched: isMarkedEntry() };
   tellListeners();
 }
 
@@ -49,8 +60,15 @@ function currentEntry(): HistoryEntry {
   const { pathname, search } = window.location;
   const query = new URLSearchParams(search).toString();
   const entry = { revision, path: pathname, query, point: keptPoint() };
-  if (entry.point !== null || cameBackTo === null || !isSameEntry(cameBackTo, entry)) return entry;
-  return { ...entry, point: cameBackTo.point };
+  return { ...entry, point: entry.point ?? cameBackHere(entry)?.point ?? null };
+}
+
+/**
+ * The entry Back or Forward came to, while it is still the current one and the page hasn't written
+ * it since.
+ */
+function cameBackHere(here: HistoryEntry): CameBack | null {
+  return cameBackTo !== null && isSameEntry(cameBackTo, here) ? cameBackTo : null;
 }
 
 function isSameEntry(one: HistoryEntry, other: HistoryEntry): boolean {
@@ -134,19 +152,41 @@ export function keepSearchOrigin(from: string, point: Point): void {
 }
 
 /**
- * Puts back the point the entry on screen lost without a change of the page's or back and forward.
- * Next.js writes an entry's state anew, with its own fields only, whenever it had to ask the
- * server for the page. `known` is the entry as the page last agreed on it; the entry Back came to
- * has the point the browser gave it, before the page was there.
+ * How the visitor arrived at the current entry, which is marked from now on: a return if it has the
+ * mark, or had it when Back or Forward came to it, before Next.js dropped it (section 4b).
  */
-export function restoreSearchOrigin(known: HistoryEntry | null): void {
+export function arriveAtSearch(): SearchArrival {
+  const cameHere = cameBackHere(currentEntry());
+  const isReturn = isMarkedEntry() || cameHere?.isSearched === true;
+  if (!isMarkedEntry()) keepWithEntry(null, true);
+  // Searched from now on: a mark Next.js drops after this is put back too.
+  if (cameHere !== null) cameBackTo = { ...cameHere, isSearched: true };
+  return isReturn ? "return" : "new";
+}
+
+/**
+ * Puts back the point and the mark the entry on screen lost without a change of the page's or back
+ * and forward. Next.js writes an entry's state anew, with its own fields only, whenever it had to
+ * ask the server for the page. `known` is the entry as the page last agreed on it; the entry Back
+ * came to has the point and the mark the browser gave it, before the page was there.
+ */
+export function restoreEntryState(known: HistoryEntry | null): void {
   const here = currentEntry();
-  const lost = [known, cameBackTo].find(
-    (one): one is KeptEntry => one !== null && one.point !== null && isSameEntry(one, here),
+  const cameHere = cameBackHere(here);
+  const lostPoint = keptPoint() === null ? pointOf(here, [known, cameHere]) : null;
+  const isMarkLost = cameHere?.isSearched === true && !isMarkedEntry();
+  if (lostPoint === null && !isMarkLost) return;
+  keepWithEntry(lostPoint, isMarkLost);
+  // What the page shows depends on the point; the mark matters only to the next arrival.
+  if (lostPoint !== null) tellListeners();
+}
+
+/** The point one of `entries` knew for `here`, if any. */
+function pointOf(here: HistoryEntry, entries: (HistoryEntry | null)[]): Point | null {
+  const knowing = entries.find(
+    (one) => one !== null && one.point !== null && isSameEntry(one, here),
   );
-  if (lost === undefined || keptPoint() !== null) return;
-  keepPoint(lost.point);
-  tellListeners();
+  return knowing?.point ?? null;
 }
 
 /**
