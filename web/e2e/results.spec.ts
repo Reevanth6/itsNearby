@@ -4,7 +4,7 @@ import {
   chooseKoramangala,
   chooseSavedHome,
   countDroppedMarks,
-  expectAtPlace,
+  expectScrolledTo,
   FANS_URL,
   isMarked,
   keptOrigin,
@@ -151,7 +151,7 @@ test("Back from another page after a reload there returns to the list's place (r
 
   await expect(page).toHaveURL("/en/search?q=fan");
   await expect(card(page, "fan 25")).toBeInViewport();
-  await expectAtPlace(page, place);
+  await expectScrolledTo(page, place);
   expect(pointOf(asked[0])).toEqual(["12.935", "77.624"]);
   await expect.poll(() => keptOrigin(page)).toEqual(KORAMANGALA);
   await expect.poll(() => isMarked(page)).toBe(true);
@@ -162,7 +162,7 @@ test("Back from another page after a reload there returns to the list's place (r
     await expect(page).toHaveURL(/\/en$/);
     await page.goBack();
     await expect(card(page, "fan 25")).toBeInViewport();
-    await expectAtPlace(page, place);
+    await expectScrolledTo(page, place);
     expect(asked).toHaveLength(askedBefore);
   });
 });
@@ -201,7 +201,7 @@ test("Back to another query after a reload: Forward and Back keep the place (rac
 
   await expect(page).toHaveURL(FANS_URL);
   await expect(card(page, "fan 25")).toBeInViewport();
-  await expectAtPlace(page, place);
+  await expectScrolledTo(page, place);
   expect(asked).toHaveLength(askedBefore);
 });
 

@@ -197,6 +197,11 @@ Next.js gives.
 Until they agree the page goes on with the point it had: `useSearchParams` still gives the search on screen, so that
 search stays as it is, without a skeleton between two lists on Back. On the first render there is none yet, and the
 page waits as it does for the session. The queries are compared as `URLSearchParams` writes them.
+While the point isn't known (no entry yet, or the entry is another URL's and none was agreed for this one, as when
+Next.js hands on the first of two pushes), a control that would go on from it pushes nothing (`useSearchActions`,
+added 2026-12-12 from a review of the merge into ST-034): a search from no point would run from the visitor's own
+place, and would come after the entry about to be shown. A search whose URL names a place, or from a place the visitor
+chooses, needs no kept point and is pushed.
 
 Next.js's own history writes keep what the page put there: its patch passes a state with its own fields through
 untouched, copies those fields into a state without them and then tells the router, and the router's write after a

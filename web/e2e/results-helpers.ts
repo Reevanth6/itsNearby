@@ -177,7 +177,10 @@ export async function scrollToCard25(page: Page): Promise<number> {
   return scrollY(page);
 }
 
-/** The page is scrolled to `place`, give or take the rounding of a few pixels. */
-export async function expectAtPlace(page: Page, place: number): Promise<void> {
-  expect(Math.abs((await scrollY(page)) - place)).toBeLessThan(5);
+/** How far a scroll position may be from the one kept: the browser rounds it to device pixels. */
+const SCROLL_TOLERANCE_PX = 5;
+
+/** The page is scrolled to `scrollYPx`, give or take the browser's rounding. */
+export async function expectScrolledTo(page: Page, scrollYPx: number): Promise<void> {
+  expect(Math.abs((await scrollY(page)) - scrollYPx)).toBeLessThan(SCROLL_TOLERANCE_PX);
 }
