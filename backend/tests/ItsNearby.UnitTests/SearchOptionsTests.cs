@@ -212,6 +212,10 @@ public sealed class SearchOptionsTests
             "Search:ZeroResults:ReportMinimumCount must be greater than 0."
         },
         {
+            options => options.ZeroResults.ReportMinimumDaysForLocalities = 0,
+            "Search:ZeroResults:ReportMinimumDaysForLocalities must be from 1 to ReportMaxDays."
+        },
+        {
             options => options.ZeroResults.ReportMinimumDaysForLocalities = 91,
             "Search:ZeroResults:ReportMinimumDaysForLocalities must be from 1 to ReportMaxDays."
         },

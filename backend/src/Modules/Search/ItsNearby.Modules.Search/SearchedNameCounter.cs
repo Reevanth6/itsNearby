@@ -67,8 +67,8 @@ internal sealed class SearchedNameCounter(
     internal static IEnumerable<SearchedName> NamesOf(QuerySummary summary)
     {
         if (summary.InterpretedCategory is { } category) yield return new SearchedName(CategoryKind, category.Id, null);
-        if (summary.InterpretedBrand is { Name: { Length: > 0 and <= MaxBrandNameLength } brand })
-            yield return new SearchedName(BrandKind, null, brand);
+        if (summary.InterpretedBrand is { } brand && brand.Name.Length is > 0 and <= MaxBrandNameLength)
+            yield return new SearchedName(BrandKind, null, brand.Name);
     }
 
     internal static string KeyOf(SearchedName name, Guid? localityId) =>
