@@ -12,13 +12,22 @@ public sealed class DuplicateCheckLimiter : IDisposable
     public const int ChecksPerHour = 30;
     public const int ChecksPerDay = 100;
 
-    private readonly PartitionedRateLimiter<Guid> _limiter = PartitionedRateLimiter.CreateChained(
-        PerUser(ChecksPerHour, TimeSpan.FromHours(1)), PerUser(ChecksPerDay, TimeSpan.FromDays(1)));
+    // The chained limiter doesn't own the two it chains, so each is kept here and disposed with it.
+    private readonly PartitionedRateLimiter<Guid> _hourly = PerUser(ChecksPerHour, TimeSpan.FromHours(1));
+    private readonly PartitionedRateLimiter<Guid> _daily = PerUser(ChecksPerDay, TimeSpan.FromDays(1));
+    private readonly PartitionedRateLimiter<Guid> _limiter;
+
+    public DuplicateCheckLimiter() => _limiter = PartitionedRateLimiter.CreateChained(_hourly, _daily);
 
     /// <summary>A lease for one check by the user; not acquired once either window is used up.</summary>
     public RateLimitLease Acquire(Guid userId) => _limiter.AttemptAcquire(userId);
 
-    public void Dispose() => _limiter.Dispose();
+    public void Dispose()
+    {
+        _limiter.Dispose();
+        _hourly.Dispose();
+        _daily.Dispose();
+    }
 
     private static PartitionedRateLimiter<Guid> PerUser(int permits, TimeSpan window) =>
         PartitionedRateLimiter.Create<Guid, Guid>(userId => RateLimitPartition.GetFixedWindowLimiter(userId,

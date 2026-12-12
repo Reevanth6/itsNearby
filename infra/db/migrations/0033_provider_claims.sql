@@ -46,8 +46,12 @@ CREATE TRIGGER trg_claims_touch BEFORE UPDATE ON provider.claims
 CREATE TABLE provider.claim_status_history (   -- append-only
   id uuid PRIMARY KEY,
   claim_id uuid NOT NULL REFERENCES provider.claims(id),
-  from_status text,
-  to_status text NOT NULL,
+  from_status text CHECK (from_status IN
+    ('DRAFT','SUBMITTED','IN_REVIEW','INFO_REQUESTED','APPROVED','REJECTED','WITHDRAWN','APPEALED','REVOKED',
+     'EXPIRED')),
+  to_status text NOT NULL CHECK (to_status IN
+    ('DRAFT','SUBMITTED','IN_REVIEW','INFO_REQUESTED','APPROVED','REJECTED','WITHDRAWN','APPEALED','REVOKED',
+     'EXPIRED')),
   actor_user_id uuid,
   reason_code text,
   occurred_at timestamptz NOT NULL DEFAULT now());

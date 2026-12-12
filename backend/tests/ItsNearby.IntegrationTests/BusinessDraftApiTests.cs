@@ -192,6 +192,24 @@ public sealed class BusinessDraftApiTests(PostgresFixture database) : IAsyncLife
     }
 
     [Fact]
+    public async Task A_new_primary_category_replaces_the_old_one_when_no_list_is_sent()
+    {
+        await using var host = new ProviderApiTestHost(database);
+        var creator = await host.SignInAsync();
+        var id = await host.CreateDraftAsync(creator);
+        var categories = await ProviderApiTestHost.JsonAsync(await host.Auth.Client.GetAsync("/v1/categories"));
+        var other = categories.GetProperty("items").EnumerateArray().Select(category => category.GetProperty("id").GetString())
+            .First(categoryId => categoryId != Plumbing);
+
+        var changed = await host.SendAsync(HttpMethod.Patch, $"/v1/provider/businesses/{id}", creator,
+            new { primaryCategoryId = other }, IfMatch("1"));
+
+        var draft = await ProviderApiTestHost.JsonAsync(changed);
+        Assert.Equal(other, draft.GetProperty("primaryCategoryId").GetString());
+        Assert.Equal([other], draft.GetProperty("categoryIds").EnumerateArray().Select(item => item.GetString()));
+    }
+
+    [Fact]
     public async Task The_duplicate_check_is_limited_per_user()
     {
         await using var host = new ProviderApiTestHost(database);

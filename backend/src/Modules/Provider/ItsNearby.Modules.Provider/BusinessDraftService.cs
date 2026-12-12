@@ -47,8 +47,8 @@ public sealed class BusinessDraftService(IDbConnectionFactory database, ISearchV
         var query = DuplicateQueryOf(caller, request);
         if (!query.IsSuccess) return Result<IReadOnlyList<DuplicateCandidate>>.Fail(query.Error);
 
-        await using var connection = await database.OpenAsync(ct);
         var vocabulary = await vocabularySource.GetAsync(ct);
+        await using var connection = await database.OpenAsync(ct);
         return Result<IReadOnlyList<DuplicateCandidate>>.Ok(
             await DuplicateFinder.FindAsync(connection, query.Value, vocabulary, ct));
     }
@@ -176,7 +176,7 @@ public sealed class BusinessDraftService(IDbConnectionFactory database, ISearchV
             return Result<DuplicateQuery>.Fail(ProviderErrors.Validation("name must be 2 to 120 characters."));
         if (request.Lat.HasValue != request.Lon.HasValue
             || request.Lat is < -90 or > 90 || request.Lon is < -180 or > 180)
-            return Result<DuplicateQuery>.Fail(ProviderErrors.Validation("lat and lon must be given together."));
+            return Result<DuplicateQuery>.Fail(ProviderErrors.Validation("lat and lon must be given together and in range."));
         var phone = IndianPhone.ToE164(request.Phone);
         if (request.Phone is not null && phone is null)
             return Result<DuplicateQuery>.Fail(ProviderErrors.Validation("phone must be an Indian phone number."));
@@ -199,12 +199,15 @@ public sealed class BusinessDraftService(IDbConnectionFactory database, ISearchV
             categoryIds = write.Fields.CategoryIds.ToArray()
         }, write.Transaction, cancellationToken: ct));
 
+    // A new primary without a new list replaces the old primary in the list, rather than keeping it as a secondary
+    // category the user never chose.
     private static BusinessFields Merge(BusinessDto current, UpdateBusinessRequest request) => new(
         request.DisplayName ?? current.DisplayName,
         request.DisplayNameKn ?? current.DisplayNameKn,
         request.LegalName ?? current.LegalName,
         request.PrimaryCategoryId ?? current.PrimaryCategoryId,
-        request.CategoryIds ?? current.CategoryIds,
+        request.CategoryIds ?? current.CategoryIds
+            .Where(id => request.PrimaryCategoryId is null || id != current.PrimaryCategoryId).ToList(),
         request.Description ?? current.Description,
         request.Website ?? current.Website);
 

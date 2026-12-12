@@ -114,13 +114,16 @@ internal static class ProfileSeed
           (@BranchOfClosed::uuid, 'AVAILABLE', gen_random_uuid(), @setAt, @expiresAt, NULL);
         """;
 
-    // ST-050 tests claim the seeded businesses; claim history is append-only, so the claims go with triggers off.
-    private const string DeleteSql = """
-        SET session_replication_role = replica;
+    // ST-050 tests claim the seeded businesses; claim history is append-only, so the claims go with triggers off,
+    // for this transaction only (SET LOCAL): a failure can't hand a pooled connection back with them still off.
+    private const string DeleteClaimsSql = """
+        SET LOCAL session_replication_role = replica;
         DELETE FROM provider.claim_status_history WHERE claim_id IN (
           SELECT id FROM provider.claims WHERE business_id::text LIKE '0194c040-%');
         DELETE FROM provider.claims WHERE business_id::text LIKE '0194c040-%';
-        SET session_replication_role = DEFAULT;
+        """;
+
+    private const string DeleteSql = """
         DELETE FROM provider.branch_live_status WHERE branch_id::text LIKE '0194c040-%';
         DELETE FROM provider.branch_special_hours WHERE branch_id::text LIKE '0194c040-%';
         DELETE FROM provider.branch_hours WHERE branch_id::text LIKE '0194c040-%';
@@ -134,6 +137,7 @@ internal static class ProfileSeed
     public static async Task WriteAsync(NpgsqlDataSource dataSource)
     {
         await using var connection = await dataSource.OpenConnectionAsync();
+        await DeleteClaimsAsync(connection);
         await connection.ExecuteAsync(DeleteSql);
         await connection.ExecuteAsync(SeedSql, new
         {
@@ -163,7 +167,15 @@ internal static class ProfileSeed
     public static async Task DeleteAsync(NpgsqlDataSource dataSource)
     {
         await using var connection = await dataSource.OpenConnectionAsync();
+        await DeleteClaimsAsync(connection);
         await connection.ExecuteAsync(DeleteSql);
+    }
+
+    private static async Task DeleteClaimsAsync(NpgsqlConnection connection)
+    {
+        await using var transaction = await connection.BeginTransactionAsync();
+        await connection.ExecuteAsync(DeleteClaimsSql, transaction: transaction);
+        await transaction.CommitAsync();
     }
 
     /// <summary>The API with its clock at <see cref="Now"/>.</summary>
