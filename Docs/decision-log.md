@@ -2,8 +2,26 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
-## DEC-028 The brand is spelled as the logo: "itsNearBy", "Your Neighborhood, Connected."   (2026-12-12)
+## DEC-029 The logo is the steps, in saffron and forest green   (2026-12-12)
 Status: APPROVED (by owner)
+Question: DEC-028 made logo concept 1 (the teal pin with a shopping bag) the logo. The owner then compared the
+"steps" logo in three colourings (saffron with maroon, with forest green, with coffee) and gave the SVG of the
+second. Which logo and colours does the brand use?
+Decision: the steps logo in saffron and forest green (`Docs/marketing/brand/logo-steps.svg`): a dotted path of
+steps to a ring with a filled centre. App icon: white steps and a forest-green ring on saffron `#F97316`. Wordmark:
+"its" in `#EA580C`, "NearBy" in forest green `#166534`; tagline grey `#57534E`. It replaces concept 1 and
+DEC-028's colours (teal, royal blue); DEC-028's spelling of the name and the tagline stand.
+- Given the app on a phone, then its launcher icon is the steps icon (Android adaptive and legacy, iOS).
+- Given any new logo use (web header, favicon, store listing, print), then it is made from the masters in
+  `Docs/marketing/brand/`.
+Rationale / citations: owner decision, 2026-12-12 ("Saffron, white and green echo the tricolour: proudly Indian,
+local and positive"). Brand rules in `Docs/marketing/brand/README.md`.
+Affects: the Android and iOS app icons, the brand README, ST-087 (store listing icon), the web's future favicon and
+header. Still open: clear space and the dark-background version; the trademark search (now for this mark).
+Revisit when: the trademark search reports.
+
+## DEC-028 The brand is spelled as the logo: "itsNearBy", "Your Neighborhood, Connected."   (2026-12-12)
+Status: APPROVED (by owner); its logo and colours SUPERSEDED by DEC-029, the spelling stands
 Question: logo concept 1 (`Docs/marketing/brand/`) writes the name "itsNearBy" with a capital B and the tagline in US
 spelling, "Your Neighborhood, Connected."; the requirements, the repository and the app write "itsNearby", and most
 docs write "neighbourhood". Which spelling does the brand use?
