@@ -740,6 +740,8 @@ Remove a story's section once its items are done.
 - **The filter sheet fills a test's 800×600 screen**, so there is no barrier to tap: close it with
   `tester.binding.handlePopRoute()` (Android's Back), and `ensureVisible` before tapping Apply. A Material 3
   `InputChip`'s delete icon is `Icons.clear`, not `Icons.cancel` (ST-036, 2026-12-12).
+- Unfixed review NIT (slice 2, optional): the filter sheet's price fields call `setState` on every keystroke even when no
+  message shows; `if (_isPriceInvalid) setState(...)` would save the rebuild (`filter_sheet.dart`, 2026-12-12).
 - **The approximate area is now sent as a point** (`originPoint`): the API doesn't resolve the caller's IP itself, so
   the phone sends the area's centroid rounded to 3 decimals, never its locality id (as the web, DEC-026 item 3).
 - The Kannada drafts of the results screen (`results*`, `card*`, `trust*` in `lib/l10n/app_kn.arb`, most copied from
