@@ -2,6 +2,24 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-028 The brand is spelled as the logo: "itsNearBy", "Your Neighborhood, Connected."   (2026-12-12)
+Status: APPROVED (by owner)
+Question: logo concept 1 (`Docs/marketing/brand/`) writes the name "itsNearBy" with a capital B and the tagline in US
+spelling, "Your Neighborhood, Connected."; the requirements, the repository and the app write "itsNearby", and most
+docs write "neighbourhood". Which spelling does the brand use?
+Options: A. the logo's spelling (the owner's choice); B. the requirements' spelling, and the logo redrawn.
+Decision: A. The brand name is **itsNearBy**: "its" in teal, "NearBy" in royal blue, never "Its Nearby" or
+"ITSNEARBY". The tagline is **"Your Neighborhood, Connected."** as the logo writes it. Logo concept 1 is the logo;
+its brand rules are in `Docs/marketing/brand/README.md`.
+- Given any customer-facing name (app name, store listing, page titles, emails, print), then it reads "itsNearBy".
+- Given the tagline in English, then it reads "Your Neighborhood, Connected." Other copy keeps Indian English
+  ("neighbourhood") unless it quotes the tagline.
+Rationale / citations: owner decision, 2026-12-12. Marketing strategy §12 decision 5 (the name final, 2026-12-11).
+Affects: the app's display name (Android `android:label`, iOS `CFBundleDisplayName`), the web's titles and metadata,
+the EN/KN strings that name the product, ST-087 (store listing), `README.md §13`, `ReqSec/00 §7`. Code identifiers,
+the repository, package names and URLs keep "itsnearby": only what a person reads changes. The Kannada name and a
+Kannada tagline are still to write (ux-localization, NFR-11.4).
+
 ## DEC-027 Suggestions where a search starts: the home's shortcuts on the empty search page, then "Most searched near you"   (2026-12-11)
 Status: APPROVED (by owner); the values of item 7 PROVISIONAL
 Question: the owner asked for more than an empty start: "Show some suggestions on service or product which attracts
