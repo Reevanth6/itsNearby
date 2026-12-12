@@ -28,7 +28,8 @@ internal sealed class DailyAddressCheck(int maxAddressesPerDay)
     /// <summary>
     /// True when this address hasn't counted this name in this locality on <paramref name="day"/>, and marks it. Past
     /// the day's cap, or for a day older than today's (a search that began before midnight), every search counts.
-    /// A search with no address counts too. The mark stays even if the count then fails (finding 5).
+    /// A search with no address counts too. The mark stays even if the count then fails (finding 5). The cap is
+    /// approximate: searches checking it at the same moment can pass it by as many as are running (CS-42).
     /// </summary>
     public bool IsFirstToday(DateOnly day, IPAddress? address, string nameKey)
     {

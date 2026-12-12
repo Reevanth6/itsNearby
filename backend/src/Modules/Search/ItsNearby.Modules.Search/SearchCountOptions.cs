@@ -44,11 +44,11 @@ public sealed class SearchZeroResultOptions
 /// <summary>
 /// ST-037 (DEC-027 item 2, design note option B): counting the catalog names people search for. An address counts once
 /// a day per name and locality, checked in each replica's memory: at most <see cref="MaxAddressesPerDay"/> of them a
-/// day (about 50 bytes each), after which every search counts.
+/// day (50 to 70 bytes each), after which every search counts.
 /// </summary>
 public sealed class SearchedNameOptions
 {
-    /// <summary>PROVISIONAL (architect review, finding 3): about 25 MB per replica at the cap.</summary>
+    /// <summary>PROVISIONAL (architect review, finding 3): about 25 to 35 MB per replica at the cap.</summary>
     public int MaxAddressesPerDay { get; set; } = 500_000;
 
     internal void EnsureValid() =>
