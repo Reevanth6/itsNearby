@@ -3,7 +3,7 @@
 # checkout shares one database.
 compose=(docker compose -f "$repo_root/infra/docker-compose.yml" -f "$repo_root/perf/compose.perf.yml" --profile app)
 source "$repo_root/infra/scripts/api-port-owner.sh"
-api_base_url_on_host="http://localhost:5080"
+api_base_url_on_host="http://localhost:$api_host_port"
 ready_timeout_seconds=180
 
 # Waits until the API answers ready (its migrations ran and its startup preparation is done), at most

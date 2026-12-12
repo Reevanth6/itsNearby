@@ -47,7 +47,7 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 | BUG-007 | A typo finds nothing when no title resembles it: similarity covers titles, not category names or aliases | S3 | NEW | ST-032 | NFR-05, 07 SD-5 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-006 | On a fresh database the worker logs two errors at start-up: it polls before the API has applied the migrations | S4 | NEW | ST-002 | ARC-09 (an error log should mean something is wrong) | 2026-12-01, local compose (tester session) | | | |
 | BUG-005 | API and worker log every SQL statement at Information level (`Npgsql.Command`), about 2.5 lines a second while idle | S3 | NEW | ST-001 | ARC-09.1, 05 §4 (application logs 30 d hot / 90 d archive; log volume and cost) | 2026-12-01, local compose (tester session) | | | |
-| BUG-004 | Local smoke and perf scripts can silently test a non-compose process on `localhost:5080` | S3 | IN_PROGRESS | ST-002 | ARC-08.1 (test harness) | 2026-11-29, local (tester session) | fix/bug-004-port-5080-owner | `infra/scripts/api-port-owner.sh` (checked by hand: refuses a Python listener, allows Docker's); `perf/test/run-rates-sh.test.mjs` | |
+| BUG-004 | Local smoke and perf scripts can silently test a non-compose process on `localhost:5080` | S3 | IN_PROGRESS | ST-002 | ARC-08.1 (test harness) | 2026-11-29, local (tester session) | fix/bug-004-port-5080-owner | `perf/test/api-port-owner-sh.test.mjs` | |
 
 ## Closed bugs
 
@@ -384,8 +384,9 @@ Fix: `infra/scripts/api-port-owner.sh` lists the processes listening on 5080 (Ge
   wslrelay listens on the loopback addresses too, so the address alone can't tell them apart. The smoke script checks
   before starting the stack, and `perf/lib/stack.sh`'s `wait_for_ready_api` before each perf or relevance run.
   Branch fix/bug-004-port-5080-owner.
-Regression test: by hand, a Python listener on a spare port is refused naming "python" and Docker's listeners on 5080
-  pass; `perf/test/run-rates-sh.test.mjs` runs run.sh with the check.
+  A listener whose owner `ss` can't read (another user's) passes with a warning.
+Regression test: `perf/test/api-port-owner-sh.test.mjs` (a stand-in `ss`: a dotnet listener is refused, Docker's four
+  processes pass, an unreadable owner warns); by hand on Windows, a Python listener on a spare port is refused.
 
 ### BUG-003: Health endpoints share the guest rate limit, so load-balancer probes can get 429
 Severity: S3        Status: VERIFIED → CLOSED 2026-12-01        Story: ST-002
