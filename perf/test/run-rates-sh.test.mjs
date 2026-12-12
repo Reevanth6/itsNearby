@@ -36,11 +36,12 @@ const copiedPaths = [
 
 // Stands in for docker where a measured run needs more than a silent success, and passes every
 // other call on to stack-shims.mjs's. K6_DIRECTORY holds <profile>.json, the summary k6 writes for
-// a profile (none: k6 fails to start), and <profile>.fallbacks, how many probe fallbacks the API
-// logs meanwhile. A measured run uses 90 ms of Postgres's CPU and 20 ms of the API's for each of
-// 450 requests, which the containers' cpu.stat then shows. Records are named by the second, so a
-// measured run takes one. WARMUP makes a warm-up fail after writing a summary, or leave a directory
-// where the summary goes, which rm -f can't remove.
+// a profile (none: k6 fails to start), as the summary of the scenario the call names, and
+// <profile>.fallbacks, how many probe fallbacks the API logs meanwhile. A measured run uses 90 ms
+// of Postgres's CPU and 20 ms of the API's for each of 450 requests, which the containers'
+// cpu.stat then shows. Records are named by the second, so a measured run takes one. WARMUP makes a
+// warm-up fail after writing a summary, or leave a directory where the summary goes, which rm -f
+// can't remove.
 const dockerShim = `#!/usr/bin/env bash
 api_log="$K6_DIRECTORY/api.log"
 call="$*"
@@ -62,7 +63,8 @@ case "$call" in
     for ((index = 0; index < $(<"$K6_DIRECTORY/$profile.fallbacks"); index++)); do
       echo "warn: Search probe passed its timeout" >>"$api_log"
     done
-    cp "$K6_DIRECTORY/$profile.json" "$CHECKOUT/perf/out/search.json" ;;
+    scenario="\${call##*/perf/k6/}"
+    cp "$K6_DIRECTORY/$profile.json" "$CHECKOUT/perf/out/\${scenario%.js}.json" ;;
   *" exec -T "*" sh -c cat /sys/fs/cgroup/cpu.stat")
     if [[ "\${CPU_STAT:-}" == unreadable ]]; then exit 1; fi
     service="\${call#* exec -T }"
@@ -134,17 +136,33 @@ function runPerfScript({ checkout, environment }, runArguments, extraEnvironment
   });
 }
 
-/** Has the stand-in k6 write a summary of 450 requests with this p95 for a steady profile. */
-async function letK6Measure({ k6Directory }, profile, { p95, probeFallbacks = 0 }) {
+/**
+ * Has the stand-in k6 write a summary of 450 requests with this p95 for a steady profile, with
+ * search-filters.js's submetrics for each of `filterSets`.
+ */
+async function letK6Measure(
+  { k6Directory },
+  profile,
+  { p95, probeFallbacks = 0, filterSets = [] },
+) {
   const summary = k6Summary({ p95 });
   summary.metrics["http_reqs{scenario:default}"].values.count = 450;
+  for (const filterSet of filterSets) {
+    const trend = (p50, setP95) => ({ type: "trend", values: { "p(50)": p50, "p(95)": setP95 } });
+    summary.metrics[`http_req_duration{filterSet:${filterSet}}`] = trend(80, p95);
+    summary.metrics[`search_no_results{filterSet:${filterSet}}`] = {
+      type: "rate",
+      values: { rate: 0.5 },
+    };
+    summary.metrics[`search_radius_km{filterSet:${filterSet}}`] = trend(20, 50);
+  }
   await writeFile(path.join(k6Directory, `${profile}.json`), JSON.stringify(summary));
   await writeFile(path.join(k6Directory, `${profile}.fallbacks`), `${probeFallbacks}\n`);
 }
 
-/** The checkout's search records, oldest first. */
-async function readSearchRecords({ checkout }) {
-  const directory = path.join(checkout, "perf", "history", "search");
+/** The checkout's records of a scenario (search by default), oldest first. */
+async function readSearchRecords({ checkout }, scenario = "search") {
+  const directory = path.join(checkout, "perf", "history", scenario);
   const fileNames = (await readdir(directory)).sort();
   return Promise.all(
     fileNames.map(async (fileName) =>
@@ -245,6 +263,53 @@ describe("perf/run.sh --rates", { concurrency: true }, () => {
     );
     const [record] = await readSearchRecords(run);
     assert.equal("cpuMsPerRequest" in record, false);
+  });
+
+  it("counts the API log for the scenarios gate.json lists, and reports the filter sets (DEC-026 item 5)", async (context) => {
+    const run = await createCheckout(context);
+    await letK6Measure(run, "steady-10", { p95: 240, probeFallbacks: 9, filterSets: ["stock"] });
+
+    const result = await runPerfScript(run, ["search-filters", "--rates", "10"]);
+
+    assert.equal(result.status, 0, result.stderr);
+    const [record] = await readSearchRecords(run, "search-filters");
+    assert.equal(record.probeFallbackRate, 0.02);
+    assert.equal(record.skippedWorkRate, 0);
+    assert.deepEqual(record.byFilterSet, {
+      stock: { p95: 240, noResultRate: 0.5, radiusKm: { p50: 20, p95: 50 } },
+    });
+    assert.match(result.stdout, /\| 10 req\/s \| stock \| 240 ms \| 50 % \| 20 km \| 50 km \|/);
+  });
+
+  it("makes every offer's stock stale after the load with PERF_STALE_STOCK=1, as a dataset apart", async (context) => {
+    const run = await createCheckout(context);
+    await letK6Measure(run, "steady-10", { p95: 240 });
+
+    const result = await runPerfScript(run, ["search", "--rates", "10"], { PERF_STALE_STOCK: "1" });
+
+    assert.equal(result.status, 0, result.stderr);
+    const [record] = await readSearchRecords(run);
+    assert.match(record.dataset.version, /^\d+-stale-stock$/);
+    const dockerCalls = await readFile(run.dockerCallsFile, "utf8");
+    const loadAt = dockerCalls.indexOf("document_count=500000");
+    const ageAt = dockerCalls.indexOf("SET stock_confirmed_at = now() - interval '8 days'");
+    assert.ok(loadAt !== -1 && ageAt > loadAt, "the stock is aged after the load");
+    assert.match(
+      dockerCalls.slice(ageAt),
+      /WHERE doc_kind = 'OFFER' AND id BETWEEN '00000000-0000-7000-9000-/,
+    );
+  });
+
+  it("refuses PERF_STALE_STOCK other than 1, before touching the stack", async (context) => {
+    const run = await createCheckout(context);
+    for (const value of ["yes", "0", "true"]) {
+      const result = await runPerfScript(run, ["search", "--rates", "10"], {
+        PERF_STALE_STOCK: value,
+      });
+      assert.equal(result.status, 2, value);
+      assert.match(result.stderr, /PERF_STALE_STOCK is 1 or unset/, value);
+    }
+    assert.equal(existsSync(run.dockerCallsFile), false);
   });
 
   it("refuses rates that aren't whole numbers rising from 1, before touching the stack", async (context) => {

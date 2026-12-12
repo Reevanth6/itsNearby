@@ -82,6 +82,10 @@ Decision:
 
 Approved by the owner on 2026-12-11 (items 5, 6, 8 and 9 were built so before that):
 5. In stock only and Verified only stay off the page until they are measured under load (DEC-024 item 6).
+   Measured on 2026-12-12 (design note, section 4d; developer notes, "The filters under load"): with fresh stock both
+   hold 50 req/s, as search does; with every offer's stock 8 days old, In stock only fails at 10 req/s (p95 512 ms,
+   5.8 % of searches fall back) and Verified only stays under 500 ms. The turn-on rule is not met: both stay off until
+   the owner decides between tuning In stock only and leaving it off for R0, and whether Verified only goes on alone.
 6. Crawlers get the frame of `/search` only, as 02 §4.2's `noindex,follow` says.
 7. A link to results doesn't carry a personal point: option (b) of the security review's S-1. The point of a saved
    place or of a GPS fix stays out of the URL and is kept with the history entry; an area chosen by name stays in the
@@ -422,6 +426,12 @@ steps above. At 30 req/s the p95 of all searches still passes; Kannada queries a
   them do.
 
 DEC-023 item 1 revisits the OpenSearch shadow in this case. DEC-025: one more tuning round comes first.
+
+**The filters under load (2026-12-12, DEC-026 item 5).** After the tuning round, search holds 50 req/s (p95 73-148
+ms, 6b34537). With every offer's stock 8 days old, item 6's `inStockOnly` without fresh stock is the expensive path
+it was in the single-request rounds: p95 512 ms at 10 req/s and 984 ms at 50, every answer empty, 5.8-17.6 % of
+searches falling back (fd6a6ee). With fresh stock it holds 50 req/s (p95 183-266 ms). Verified only stays under 500
+ms in both. Developer notes ("The filters under load") have the tables.
 Rationale / citations: NFR-01, 01 §3.5, 07 SR-2, SR-3, SR-7, SD-2, SD-3, SD-7, SQ-2, DEC-023, ADR-05 (the shadow
 stays the next step if tuned search misses NFR-01), ADR-14 (cells are per city's documents; nothing reads across
 regions; a read that ends at its radius stays in its city).
