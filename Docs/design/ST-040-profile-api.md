@@ -29,11 +29,13 @@ has it), `claims` and the rest of §3.2 (ST-050, ST-052).
 - **`provider.v_public_branches`** (03 §3.15), the cross-module contract for branches: branch id, business id,
   names (en, kn), the business slug, `location_type`, `public_point` and `public_address_text` (null for
   `SERVICE_AREA_ONLY`), `locality_id`, the generalized coverage, public contacts, verification, operational and
-  management status, `data_stale_since`, and the visibility columns. No private address column. The profile reads
-  its branch row through it, so the location rule lives in SQL once; slice 2's search hydration reads it too
+  management status, `data_stale_since`, `published_at` and the branch's and business's `updated_at`. No private
+  address column. It holds **public branches only** (section 3), so the visibility rule and the location rule live
+  in SQL once; the profile reads its branch row through it, and slice 2's search hydration reads it too
   (ARC-02.3). Locality names come from Taxonomy's contract, not a join. A test asserts its column list.
 - `day_of_week` is ISO (1 = Monday). A day open all day (01 §4.6 `OPEN_24H`) is one row `00:00`-`24:00`: Postgres
-  `time` holds `24:00:00`, and `opens_at <> closes_at` holds. `time` columns are read as `TimeSpan` (`TimeOnly` can't hold `24:00`), which is the end of the day.
+  `time` holds `24:00:00`, and `opens_at <> closes_at` holds. Npgsql 10 reads `time` as `TimeOnly`, which can't
+  hold `24:00`, so the store reads `opens_at::interval` into `TimeSpan`; `24:00` is the end of the day.
   `CLOSED` is a day with no row. A branch with no `OPENING` and no `SERVICE` rows has "hours not provided".
 - An integration test runs the migration on the PostGIS container and checks the tables against 03 §3.2 (columns,
   checks, indexes) as earlier schema stories did.
@@ -103,9 +105,9 @@ openNow }], isVerifiedProvider }`, at most 50 branches (PROV-04.2), ordered by n
 
 ## 7. Reading, caching and limits
 
-- One Dapper query per table group (branch + business, hours, special hours, live status, service areas): 5
-  round trips at most, by primary key or `ix_*` indexes; no N+1. The business endpoint reads its branches' hours in
-  one query (`branch_id = ANY(@ids)`).
+- One round trip per answer: a Dapper multi-statement batch (branch + business through the view, categories,
+  hours, special hours, live status, service areas), each by primary key or an `ix_*` index; no N+1. The business
+  endpoint reads its listed branches' hours in the same batch (`branch_id IN (the same 50 branches)`).
 - **No server cache in slice 1.** Open now and live status change with time; a guest-variant cache keyed by branch
   and minute is slice 2's question, measured with search (07 SR-6). Responses send `Cache-Control: no-store` until
   then, so a CDN never holds a phone once ST-041 adds them.
@@ -113,6 +115,9 @@ openNow }], isVerifiedProvider }`, at most 50 branches (PROV-04.2), ordered by n
   burst 20), stricter than 03 §4.3's 120 for profiles. No second policy: it would never be reached. Limits per
   endpoint group come with ADR-08's Valkey limiter.
 - `branchId` and `businessId` must be uuids, else `404` (not `400`: an id is an opaque path segment).
+- `lang=kn` gives locality names (`serviceArea`, `localityName`) in Kannada, falling back to English. Category and
+  branch names carry both languages. `serviceArea.summary` is the first three locality names joined by ", ", then
+  "…": no copy words, so the client adds "Covers".
 
 ## 8. Tests
 

@@ -108,6 +108,13 @@ start a task, read the entries for the areas and the story you touch (`Skill/dev
   shorter wait than the API's 5 s statement limit, at least for a table on every request's path such as
   `identity.sessions` (`SET LOCAL lock_timeout` in the file).
 
+**Npgsql 10 reads `time` as `TimeOnly` and `date` as `DateOnly`; Dapper can't send a `DateOnly`** (ST-040, 2026-12-12)
+- A `time` of `24:00` (a day open all day, 01 §4.6) doesn't fit `TimeOnly`, and a Dapper row typed `TimeSpan` or
+  `DateTime` fails to read ("Unable to cast", "Object must implement IConvertible"). Read hours as
+  `opens_at::interval` into `TimeSpan`, and `date` columns into `DateOnly` (`ProfileStore`, `ProfileRows`).
+- A `DateOnly` parameter fails with "cannot be used as a parameter value". Send a `DateTime` and cast it in SQL
+  (`@firstDate::date`, `ProfileStore.DayStart`).
+
 **Migration 0013 changed on 2026-12-04 (ST-020); it is now on `main` and frozen**
 - Commits `e8106cb` and `670901f` named every column CHECK in `taxonomy.category_profiles` and made its three array
   columns one-dimensional. A local database that ran 0013 from commit `4bafc76` keeps the old, unnamed checks.
@@ -729,6 +736,19 @@ A lower number means the API didn't apply the newest files; check that it found 
 ## 5. Open items by story
 
 Remove a story's section once its items are done.
+
+### ST-040 profile API (in progress, 2026-12-12)
+
+- DEC-030: slice 1 (`st-040-profile-api`) builds the provider read tables (0032), `provider.v_public_branches` and
+  `GET /v1/branches/{id}`, `GET /v1/businesses/{id}`. Nothing in the product writes the tables until ST-050..ST-053;
+  the tests seed their own rows (`IntegrationTests/ProfileSeed`, ids starting `0194c040-`, deleted after each test).
+- **The view holds public branches only**: a branch is public when it and its business are `PUBLISHED`, neither is
+  archived and the business isn't `SUSPENDED`. The business endpoint states the same rule for businesses in its own
+  SQL (`ProfileStore.BusinessSql`): change both together. Slice 2's search hydration reads the view (ARC-02.3).
+- Slice 2 (designed after slice 1 merges): search cards hydrated from the view, `openNow` and `liveStatus` filters
+  in `GET /v1/search` (400 until then), with perf runs. Open now there must use `OpeningHours`, not a second rule.
+- `serviceArea.summary` is locality names only ("Indiranagar, HAL, Domlur…"); the client adds the words ("Covers"),
+  in its language (ST-042, ST-043).
 
 ### ST-036 Android results (in progress, 2026-12-12)
 

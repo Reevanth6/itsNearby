@@ -1,0 +1,149 @@
+namespace ItsNearby.Modules.Provider;
+
+/// <summary>
+/// A weekly <c>provider.branch_hours</c> row (03 §3.2): ISO day (1 = Monday) and times in Asia/Kolkata. A closing
+/// time before the opening time crosses midnight; <c>24:00</c> is the end of the day (01 §4.6 <c>OPEN_24H</c>).
+/// </summary>
+public sealed record WeeklyInterval(string ScheduleKind, int DayOfWeek, TimeSpan OpensAt, TimeSpan ClosesAt);
+
+/// <summary>
+/// A <c>provider.branch_special_hours</c> row: a holiday, a closure or special opening hours (01 §4.6).
+/// </summary>
+public sealed record SpecialDay(
+    DateOnly DateFrom, DateOnly DateTo, string Kind, TimeSpan? OpensAt, TimeSpan? ClosesAt);
+
+/// <summary>
+/// Whether a branch is open now (null: hours not provided) and the next moment that flips (null: nothing changes
+/// within <see cref="OpeningHours.LookAheadDays"/> days, or hours are unknown).
+/// </summary>
+public sealed record OpenState(bool? IsOpenNow, HoursChange? NextChange);
+
+/// <summary>The next moment open now flips, and whether the branch is open after it.</summary>
+public sealed record HoursChange(DateTimeOffset At, bool IsOpenAfter);
+
+/// <summary>
+/// Open now and the next change from a branch's hours (01 §4.6, PROV-05), in Asia/Kolkata. A date's effective
+/// intervals are its special-hours rows if any cover it, else its weekly <c>OPENING</c> rows, or its <c>SERVICE</c>
+/// rows when it has no <c>OPENING</c> rows (a service-area provider may give only those). <c>EMERGENCY</c> rows
+/// never decide open now: the emergency schedule is for an "Emergency" filter, which isn't built.
+/// </summary>
+public sealed class OpeningHours
+{
+    /// <summary>How far ahead the next change is looked for: a holiday as long as the year 01 §4.6 allows.</summary>
+    public const int LookAheadDays = 366;
+
+    /// <summary>India has one time zone and no daylight saving, so Asia/Kolkata is a fixed UTC+05:30.</summary>
+    public static readonly TimeSpan IndiaOffset = new(5, 30, 0);
+
+    private static readonly TimeSpan OneDay = TimeSpan.FromDays(1);
+
+    private readonly IReadOnlyList<WeeklyInterval> _decidingWeekly;
+    private readonly IReadOnlyList<SpecialDay> _special;
+
+    public OpeningHours(IReadOnlyList<WeeklyInterval> weekly, IReadOnlyList<SpecialDay> special)
+    {
+        var opening = weekly.Where(row => row.ScheduleKind == ScheduleKinds.Opening).ToList();
+        _decidingWeekly = opening.Count > 0
+            ? opening
+            : weekly.Where(row => row.ScheduleKind == ScheduleKinds.Service).ToList();
+        _special = special;
+    }
+
+    /// <summary>The date in Asia/Kolkata at a moment.</summary>
+    public static DateOnly LocalDate(DateTimeOffset moment) =>
+        DateOnly.FromDateTime(moment.ToOffset(IndiaOffset).DateTime);
+
+    /// <summary>
+    /// 01 §4.6's priority: a temporarily or permanently closed business is closed; a branch without weekly hours
+    /// has "hours not provided"; otherwise the effective intervals decide.
+    /// </summary>
+    public OpenState StateAt(DateTimeOffset now, bool isBusinessClosed)
+    {
+        if (isBusinessClosed) return new OpenState(false, null);
+        if (_decidingWeekly.Count == 0) return new OpenState(null, null);
+
+        var today = LocalDate(now);
+        var periods = OpenPeriods(today.AddDays(-1), today.AddDays(LookAheadDays));
+        var horizon = now.AddDays(LookAheadDays);
+        var current = periods.Find(period => period.Start <= now && now < period.End);
+        if (current is not null)
+            return new OpenState(true, current.End <= horizon ? new HoursChange(current.End, false) : null);
+
+        var next = periods.Find(period => period.Start > now);
+        var opening = next is not null && next.Start <= horizon ? new HoursChange(next.Start, true) : null;
+        return new OpenState(false, opening);
+    }
+
+    /// <summary>
+    /// The open periods of every date from <paramref name="firstDate"/> to <paramref name="lastDate"/>, in order,
+    /// with touching or overlapping ones merged: a day open until 24:00 and the next open from 00:00 is one period.
+    /// </summary>
+    private List<OpenPeriod> OpenPeriods(DateOnly firstDate, DateOnly lastDate)
+    {
+        var periods = new List<OpenPeriod>();
+        for (var date = firstDate; date <= lastDate; date = date.AddDays(1))
+        {
+            var midnight = new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue), IndiaOffset);
+            foreach (var (opensAt, closesAt) in EffectiveIntervals(date))
+            {
+                // A closing time before the opening time crosses midnight into the next date.
+                var end = closesAt > opensAt ? midnight + closesAt : midnight + OneDay + closesAt;
+                periods.Add(new OpenPeriod(midnight + opensAt, end));
+            }
+        }
+
+        return Merged(periods.OrderBy(period => period.Start));
+    }
+
+    /// <summary>
+    /// A date's special rows if any cover it (a <c>CLOSED</c> one wins; <c>EMERGENCY_ONLY</c> adds nothing; each
+    /// <c>SPECIAL_HOURS</c> row adds its interval), else the weekly rows of its day.
+    /// </summary>
+    private IEnumerable<(TimeSpan OpensAt, TimeSpan ClosesAt)> EffectiveIntervals(DateOnly date)
+    {
+        var covering = _special.Where(day => day.DateFrom <= date && date <= day.DateTo).ToList();
+        if (covering.Count > 0)
+        {
+            return covering.Any(day => day.Kind == SpecialDayKinds.Closed)
+                ? []
+                : covering.Where(day => day.Kind == SpecialDayKinds.SpecialHours)
+                    .Select(day => (day.OpensAt!.Value, day.ClosesAt!.Value));   // ck_special_times: both set
+        }
+
+        var isoDay = date.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)date.DayOfWeek;
+        return _decidingWeekly.Where(row => row.DayOfWeek == isoDay).Select(row => (row.OpensAt, row.ClosesAt));
+    }
+
+    private static List<OpenPeriod> Merged(IEnumerable<OpenPeriod> orderedPeriods)
+    {
+        var merged = new List<OpenPeriod>();
+        foreach (var period in orderedPeriods)
+        {
+            if (merged.Count > 0 && period.Start <= merged[^1].End)
+            {
+                if (period.End > merged[^1].End) merged[^1] = merged[^1] with { End = period.End };
+                continue;
+            }
+
+            merged.Add(period);
+        }
+
+        return merged;
+    }
+
+    private sealed record OpenPeriod(DateTimeOffset Start, DateTimeOffset End);
+}
+
+/// <summary>The <c>branch_hours.schedule_kind</c> values that decide open now (03 §3.2).</summary>
+public static class ScheduleKinds
+{
+    public const string Opening = "OPENING";
+    public const string Service = "SERVICE";
+}
+
+/// <summary>The <c>branch_special_hours.kind</c> values that change a date's hours (03 §3.2).</summary>
+public static class SpecialDayKinds
+{
+    public const string Closed = "CLOSED";
+    public const string SpecialHours = "SPECIAL_HOURS";
+}
