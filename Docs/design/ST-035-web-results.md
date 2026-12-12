@@ -453,7 +453,8 @@ function of its inputs. `SearchService.OriginOf` and `SearchPlanner.KeywordsOf` 
   - `eh-054` (also `typo`): "ceiling fan whitfield" from Koramangala with Whitefield's id. Volt's fan is 3, and the
     fans near Koramangala are 0: a place not taken leaves the search at Koramangala, or "whitfield" finds nothing.
 
-  Fans, because nothing city-wide sells them. The first pair, plumbers (`hs-057`, `hs-058`), passed before the code:
+  Fans, because nothing city-wide sells them (a city-wide fan-installation service still comes up, graded 1 as in
+  the other 15 "ceiling fan" queries; run of 53fcb4a). The first pair, plumbers (`hs-057`, `hs-058`), passed before the code:
   a city-wide plumber covering both areas comes first from either (run of 07ccd04). `filters` already passes any
   parameter. Before the code both fans fail. After it both pass, the other 217 give identical results, and the
   `filter` and `location` segments show them. NFR-05's metric doesn't change.
