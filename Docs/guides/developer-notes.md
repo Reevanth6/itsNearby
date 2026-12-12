@@ -244,6 +244,11 @@ A lower number means the API didn't apply the newest files; check that it found 
   Locally, with coverage on, it went from 1 s to 4 s, and the racing test itself from about 0.2 s to 2–6 s, because
   its own waiter couldn't run. If timing tests turn flaky again (a private repo's runners may have 2 vCPU), give the
   racing test its own `DisableParallelization` collection rather than raising timeouts (devops).
+- **Seen flaky on CI (2026-12-12, PR #65, passed on re-run):**
+  `CandidateFinderTests.A_count_that_goes_on_after_it_was_abandoned_ends_with_the_search_refused`. It expects a
+  read limit of 100 ms to refuse the search before a count held for 300 ms ends, but got the 50 km ring. On a busy
+  runner the fallback read can apparently finish inside the limit. It passed in the same PR's earlier run and
+  locally. If it fails again, look at what the test assumes about timing before re-running (BUG candidate; ST-034).
 - Update the coverage figure in the backlog row **after** the last fix; a figure measured before review fixes is
   wrong (it happened on ST-020).
 - CI measures coverage on Linux; locally it is Windows. Code whose path depends on the system (file moves,
