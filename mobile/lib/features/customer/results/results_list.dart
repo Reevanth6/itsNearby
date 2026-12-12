@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/search/results_query.dart';
 import '../../../core/search/search_page.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import 'kept_results_banner.dart';
 import 'result_card_view.dart';
 import 'result_skeletons.dart';
 import 'results_controller.dart';
@@ -45,6 +46,13 @@ sealed class ResultsItem {
   const ResultsItem();
 }
 
+/// Over a page kept from earlier, shown offline.
+final class KeptItem extends ResultsItem {
+  const KeptItem(this.keptAt);
+
+  final DateTime keptAt;
+}
+
 final class NoticesItem extends ResultsItem {
   const NoticesItem(this.summary);
 
@@ -79,6 +87,7 @@ List<ResultsItem> resultsItems(ResultsState state) {
   final isOnlyPotential = cards.every((card) => card.kind == ResultKind.potentialSeller);
   ResultKind? previousKind;
   return [
+    if (state.keptAt case final keptAt?) KeptItem(keptAt),
     if (summary != null) NoticesItem(summary),
     for (final (index, card) in cards.indexed) ...[
       if (card.kind != previousKind)
@@ -112,6 +121,11 @@ class ResultsList extends StatelessWidget {
       controller: controller,
       itemCount: items.length,
       itemBuilder: (context, position) => switch (items[position]) {
+        KeptItem(:final keptAt) => KeptResultsBanner(
+          keptAt: keptAt,
+          now: now,
+          onRetry: actions.onRetry,
+        ),
         NoticesItem(:final summary) => Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: SearchNotices(
@@ -207,6 +221,8 @@ class _End extends StatelessWidget {
         OutlinedButton(onPressed: actions.onRetry, child: Text(strings.resultsMore)),
       ),
       ResultsStatus.shown => padded(_complete(strings)),
+      // Offline nothing more can be asked, nor known to be all there is.
+      ResultsStatus.offlineKept => const SizedBox.shrink(),
       _ => ResultsProblem(state: state, onRetry: actions.onRetry),
     };
   }

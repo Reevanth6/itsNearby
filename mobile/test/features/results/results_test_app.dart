@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:itsnearby/core/search/last_results.dart';
 import 'package:itsnearby/core/session.dart';
 import 'package:itsnearby/core/session_store.dart';
 import 'package:itsnearby/features/customer/location/locality_search.dart';
@@ -87,8 +88,10 @@ class ResultsApp {
     SessionStore? sessionStore,
     FutureOr<Object?> approximate = const {'locality': null, 'attribution': null},
     Locale locale = const Locale('en'),
+    LastResultsStore? lastResultsStore,
+    DateTime Function()? clock,
   }) async {
-    DateTime now() => locationNow;
+    final now = clock ?? () => locationNow;
     final identity = FakeIdentityApi(now);
     // Typing asks for suggestions (ST-033): none here.
     identity.answers['/v1/search/suggestions'] = (_) => {
@@ -102,6 +105,7 @@ class ResultsApp {
       adapter,
       store: sessionStore ?? FakeSessionStore(refreshToken: signedInAs),
       locationStore: FakeLocationStore(kept: hasArea ? keptLocation(lastUsed: koramangala) : null),
+      lastResultsStore: lastResultsStore,
       clock: now,
     );
     addTearDown(container.dispose);

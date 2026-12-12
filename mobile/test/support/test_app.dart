@@ -9,12 +9,14 @@ import 'package:itsnearby/core/api_client.dart';
 import 'package:itsnearby/core/app_mode.dart';
 import 'package:itsnearby/core/clock.dart';
 import 'package:itsnearby/core/location/location_store.dart';
+import 'package:itsnearby/core/search/last_results.dart';
 import 'package:itsnearby/core/search/recent_searches.dart';
 import 'package:itsnearby/core/session_store.dart';
 import 'package:itsnearby/features/customer/results/results_controller.dart';
 import 'package:itsnearby/main.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'last_results.dart';
 import 'location.dart';
 import 'recent_searches.dart';
 
@@ -178,6 +180,7 @@ ProviderContainer testContainer(
   SessionStore? store,
   LocationStore? locationStore,
   RecentSearchStore? recentSearchStore,
+  LastResultsStore? lastResultsStore,
   DateTime Function()? clock,
 }) => ProviderContainer(
   overrides: [
@@ -185,6 +188,7 @@ ProviderContainer testContainer(
     sessionStoreProvider.overrideWithValue(store ?? FakeSessionStore()),
     locationStoreProvider.overrideWithValue(locationStore ?? FakeLocationStore()),
     recentSearchStoreProvider.overrideWithValue(recentSearchStore ?? FakeRecentSearchStore()),
+    lastResultsStoreProvider.overrideWithValue(lastResultsStore ?? FakeLastResultsStore()),
     if (clock != null) clockProvider.overrideWithValue(clock),
     if (hasProviderAccess) hasProviderAccessProvider.overrideWithValue(true),
     // A 503's wait without its random part, so tests know when Try again comes back.

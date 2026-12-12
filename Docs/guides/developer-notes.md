@@ -736,7 +736,19 @@ Remove a story's section once its items are done.
   the list (slice 1), filters and the query's place (slice 2), offline results and coming back after Android ended
   the app (slice 3). Slice 1 is built on `st-036-android-results`: search, suggestion, recent search and category
   all open `ResultsScreen` through `openResults`, which asks for an area first when there is none and nothing was
-  typed. Slice 1 merged (PR #67). Slice 2 (design §11) adds the filter sheet, the chips and `queryPlace`.
+  typed. Slice 1 merged (PR #67), slice 2 (filters, chips, `queryPlace`; design §11) merged (PR #69). Slice 3 comes
+  as two PRs: 3a the offline results (design §12, `st-036-offline-results`), 3b coming back after Android ended the
+  app.
+- **The last results kept for offline are removed by the session, not by the results screen**
+  (`SessionNotifier._forgetLocked` and `_adoptLocked`, `LastResults.forgetAccountResults`). Anything new that ends a
+  session must go through `_forgetLocked`; account deletion on Android, when it comes, must too (security review
+  ST-036 S-7). `testContainer` gives every test an empty `FakeLastResultsStore`, so a test that searches also keeps
+  its first page; pass `lastResultsStore:` to look at it (ST-036, 2026-12-12).
+- **24 hours is provisional** (`keptResultsFor` in `last_results.dart`, design §7): it waits for the product owner's
+  confirmation with OD-13. Not taken from the architect's review (slice 3a, optional): `SearchAnswered.answer` could
+  be null for a next page, which is never kept; it holds only the map Dio already decoded (2026-12-12).
+- **`tester.pageBack()` fails in a Kannada app**: it looks for the tooltip "Back". Use
+  `tester.binding.handlePopRoute()` (ST-036, 2026-12-12).
 - **The filter sheet fills a test's 800×600 screen**, so there is no barrier to tap: close it with
   `tester.binding.handlePopRoute()` (Android's Back), and `ensureVisible` before tapping Apply. A Material 3
   `InputChip`'s delete icon is `Icons.clear`, not `Icons.cancel` (ST-036, 2026-12-12).
@@ -746,7 +758,7 @@ Remove a story's section once its items are done.
   the phone sends the area's centroid rounded to 3 decimals, never its locality id (as the web, DEC-026 item 3).
 - The Kannada drafts of the results screen (`results*`, `card*`, `trust*` in `lib/l10n/app_kn.arb`, most copied from
   the web's) wait for the ux-localization review, as the web's do; new on the phone: "ಪ್ರದೇಶ ಬದಲಾಯಿಸಿ", the offline
-  line and the "confirmed … ago" forms.
+  line, the offline banner ("ನೀವು ಆಫ್‌ಲೈನ್‌ನಲ್ಲಿದ್ದೀರಿ. {time} ರ ಫಲಿತಾಂಶಗಳನ್ನು …") and the "confirmed … ago" forms.
 - Not on the phone yet, as on the web: Call, Directions and a card that opens a profile (ST-040, ST-051); analytics
   events (no pipeline); the deep link `/s` (no deep links yet).
 
