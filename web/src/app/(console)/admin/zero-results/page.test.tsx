@@ -34,6 +34,7 @@ const report: ZeroResultReport = {
       normalizedQuery: "solar inverter",
       localityId: "0193a000-0000-7000-8000-000000000002",
       localityName: "Koramangala",
+      localityHidden: false,
       filters: [],
       searchCount: 9,
       lastSearchedAt: "2026-12-07T04:30:00Z",
@@ -42,14 +43,25 @@ const report: ZeroResultReport = {
       normalizedQuery: "plumber",
       localityId: "0193a000-0000-7000-8000-000000000002",
       localityName: "Koramangala",
+      localityHidden: false,
       filters: ["MAX_PRICE", "VERIFIED", "OPEN_NOW"],
       searchCount: 4,
       lastSearchedAt: "2026-12-07T03:30:00Z",
     },
     {
+      normalizedQuery: "tank cleaning",
+      localityId: null,
+      localityName: null,
+      localityHidden: true,
+      filters: [],
+      searchCount: 3,
+      lastSearchedAt: "2026-12-06T05:30:00Z",
+    },
+    {
       normalizedQuery: "call +#",
       localityId: null,
       localityName: null,
+      localityHidden: false,
       filters: [],
       searchCount: 2,
       lastSearchedAt: "2026-12-06T04:30:00Z",
@@ -58,6 +70,7 @@ const report: ZeroResultReport = {
       normalizedQuery: "kite",
       localityId: "0193a000-0000-7000-8000-000000000099",
       localityName: null,
+      localityHidden: false,
       filters: [
         "RADIUS",
         "NO_AUTO_EXPAND",
@@ -112,6 +125,8 @@ describe("the zero-result report (DEC-020 part 4)", () => {
       ["solar inverter", "Koramangala", "None", "9"],
       // DEC-020 item 7: named, never valued; a name the page doesn't know yet is shown as sent.
       ["plumber", "Koramangala", "Max price, Verified only, OPEN_NOW", "4"],
+      // DEC-026 item 11, ST-037: too few searches (or too short a range) to name their locality.
+      ["tank cleaning", "Hidden (too few searches)", "None", "3"],
       ["call +#", "None nearby", "None", "2"],
       [
         "kite",

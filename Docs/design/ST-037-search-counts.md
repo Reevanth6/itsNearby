@@ -69,9 +69,12 @@ CREATE TABLE search.searched_names (
   again to write; a failure is a warning and the answer stands. Search comes first.
 - **One upsert per name**, `ON CONFLICT ... DO UPDATE SET search_count = search_count + 1`: two replicas counting the
   same row meet on the unique key and both counts are kept (as `zero_result_searches`).
-- **One connection, not two.** A first page that found nothing would now make two best-effort writes (this and the
-  zero-result count). Both go on the same connection, in one round trip, so the pool use per search doesn't double.
-  When one of them doesn't apply, only the other is sent.
+- **A write of its own (as built).** The count is its own best-effort write, beside the zero-result count and the
+  history entry in the search's `Task.WhenAll`, rather than one batch with the zero-result count: sharing the batch
+  would have meant rewriting `ZeroResultLog` and its tests. A first page that found nothing and named a category or
+  brand takes one more pooled connection, for at most `RecordTimeoutMs`; a failure of one write no longer loses the
+  other (review finding 6 no longer applies). A category and a brand of one search go in one statement, in a fixed
+  order (finding 1).
 - **Start-up and reload:** the count uses the interpretation of the answered search, so a vocabulary reload never
   splits a search between two snapshots.
 - **Cancel:** a request cancelled before the write adds nothing; after it, the count stands. Neither is logged as a
@@ -81,16 +84,20 @@ CREATE TABLE search.searched_names (
 
 ## 5. Settings (DEC-027 item 7, PROVISIONAL)
 
-`Search:SearchedNames`: `MinimumCount` 10 (ANA-01.2's k), `PeriodDays` 14, `ListLength` 8. Only `MinimumCount` is used
-in this story (by the zero-result report); the others are kept for step 2b so the counts are collected to fit them.
-`Search:Retention:SearchedNameDays` 90. Each is checked at start-up: a missing, zero or negative value stops the API.
+As built: `Search:ZeroResults:ReportMinimumCount` 10 (ANA-01.2's k) and `ReportMinimumDaysForLocalities` 7 (security
+review S-1), both for the report; `Search:SearchedNames:MaxAddressesPerDay` 500,000 (the once-a-day check's cap, past
+which every search counts); `Search:Retention:SearchedNameDays` 90. The list's `PeriodDays` 14 and `ListLength` 8 come
+with step 2b, which reads them. Each is checked at start-up: a zero or negative value stops the API.
 
 ## 6. The zero-result report's minimum count (DEC-026 item 11)
 
 The admin report (`GET /v1/admin/search/zero-results`) already sums each (query, locality, filters) over the range.
-A row whose sum is below `MinimumCount` comes back with `localityId: null` and `localityHidden: true`, so a single
-person's search can't be tied to their area. Rows are not merged: two hidden rows of the same query stay two rows.
-The admin web page shows "Area hidden (fewer than 10 searches)" in English and Kannada.
+A row whose sum is below `ReportMinimumCount`, or any row of a range shorter than `ReportMinimumDaysForLocalities`
+days (S-1), comes back with `localityId: null` and `localityHidden: true`, so a single person's search can't be tied to
+their area. As built, hidden rows of one query and filters are added up into one row: two rows saying the same thing
+with the same blank locality would read as a fault, and their split could hint at the localities. A report for one
+locality (`localityId`) over a range shorter than 7 days is refused (400 `validation_failed`). The admin web page shows
+"Hidden (too few searches)" and says the rule above the table (the admin console is English only today).
 
 ## 7. Questions for the reviews
 

@@ -24,7 +24,8 @@ public sealed record SearchResponse(
 /// What <c>GET /v1/search</c> works with, bound from DI as one parameter so the handler keeps few (CS-13).
 /// </summary>
 internal sealed record SearchEndpointServices(
-    ISearchService Search, SearchRequestReader Reader, SearchHistoryRecorder History, ZeroResultLog ZeroResults);
+    ISearchService Search, SearchRequestReader Reader, SearchHistoryRecorder History, ZeroResultLog ZeroResults,
+    SearchedNameCounter SearchedNames);
 
 /// <summary>
 /// API-20.1 <c>GET /v1/search</c> (ST-032) and API-20.2 <c>GET /v1/search/suggestions</c> (ST-033), open to guests
@@ -73,7 +74,9 @@ public static class SearchEndpoints
 
     /// <summary>
     /// An answered first page goes to a signed-in user's history (<see cref="SearchHistoryRecorder"/>) and, when it
-    /// found nothing, to the anonymous zero-result counts (<see cref="ZeroResultLog"/>); both are best effort.
+    /// found nothing, to the anonymous zero-result counts (<see cref="ZeroResultLog"/>), and, when it was understood
+    /// as a catalog name, to the anonymous counts of searched names (<see cref="SearchedNameCounter"/>); all best
+    /// effort.
     /// </summary>
     private static async Task<IResult> SearchAsync([AsParameters] SearchParameters parameters, HttpContext context,
         [AsParameters] SearchEndpointServices services)
@@ -89,7 +92,10 @@ public static class SearchEndpoints
         // Each is bounded (BestEffortWriter); at the same time, so the answer waits for the slower one, not for both.
         await Task.WhenAll(
             services.History.RecordAsync(context, parameters, request.Value),
-            services.ZeroResults.RecordAsync(parameters, request.Value, result, context.RequestAborted));
+            services.ZeroResults.RecordAsync(parameters, request.Value, result, context.RequestAborted),
+            // The client's address as the rate limiter sees it: forwarded only by a trusted proxy (03 §1.4 step 1).
+            services.SearchedNames.RecordAsync(context.Connection.RemoteIpAddress, parameters, request.Value, result,
+                context.RequestAborted));
         return Results.Ok(new SearchResponse(result.Query, result.Location, result.Results, result.NextCursor,
             services.Reader.StateOf(request.Value), result.Meta, result.Notices));
     }
