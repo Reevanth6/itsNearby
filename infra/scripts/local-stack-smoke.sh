@@ -12,8 +12,11 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+source "$repo_root/infra/scripts/api-port-owner.sh"
 compose=(docker compose -f "$repo_root/infra/docker-compose.yml" --profile app)
-api_base_url="${API_BASE_URL:-http://localhost:5080}"
+# The port the BUG-004 check reads comes from the address the checks call, so the two can't disagree.
+api_base_url="${API_BASE_URL:-http://localhost:$api_host_port}"
+api_host_port="$(port_of_url "$api_base_url")"
 # Dev-only credentials from infra/seaweedfs/s3.json (same as .env.example Storage__*).
 object_storage_url="${OBJECT_STORAGE_URL:-http://localhost:9000}"
 object_storage_credentials="itsnearby:itsnearby-dev-secret"
@@ -97,6 +100,8 @@ expected_migration_count="$(find "$repo_root/infra/db/migrations" -name '*.sql' 
 
 echo "Starting the stack from an empty database (expecting $expected_migration_count migrations)..."
 "${compose[@]}" down -v >/dev/null 2>&1 || true
+# BUG-004: a process on the host listening on 5080 would answer every check below instead of the stack.
+if ! ensure_docker_owns_api_port; then fail "ARC-08.1 port $api_host_port belongs to the compose API"; exit 1; fi
 "${compose[@]}" up -d --build --quiet-pull
 
 if wait_for_status /health/ready 200; then pass "ARC-09.3 /health/ready is 200 after a cold start"

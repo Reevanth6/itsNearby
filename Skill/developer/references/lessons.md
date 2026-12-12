@@ -64,3 +64,6 @@ developer got wrong, and the check that would have caught it.
 - **A service that reads tables starts after the service that creates them is ready.** Check: in compose, a
   dependant of the API waits for `service_healthy` (the API's healthcheck is `/health/ready`, which covers the
   migrations), and the smoke test reads its log for errors after a cold start. *(BUG-006, 2026-12-12)*
+- **A script that tests "the stack" proves it reached the stack.** Check: a script that calls a published port first
+  checks who owns it (or calls inside the compose network); `localhost` reaches whichever process listens first.
+  *(BUG-004, 2026-12-12)*

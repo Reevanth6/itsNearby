@@ -47,7 +47,7 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 | BUG-007 | A typo finds nothing when no title resembles it: similarity covers titles, not category names or aliases | S3 | NEW | ST-032 | NFR-05, 07 SD-5 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-006 | On a fresh database the worker logs two errors at start-up: it polls before the API has applied the migrations | S4 | IN_PROGRESS | ST-002 | ARC-09 (an error log should mean something is wrong) | 2026-12-01, local compose (tester session) | fix/bug-006-worker-waits-for-api | `infra/scripts/local-stack-smoke.sh` ("the worker started without an error") | |
 | BUG-005 | API and worker log every SQL statement at Information level (`Npgsql.Command`), about 2.5 lines a second while idle | S3 | IN_PROGRESS | ST-001 | ARC-09.1, 05 §4 (application logs 30 d hot / 90 d archive; log volume and cost) | 2026-12-01, local compose (tester session) | fix/bug-005-npgsql-log-level | `IntegrationTests/ShippedLogLevelTests` | |
-| BUG-004 | Local smoke and perf scripts can silently test a non-compose process on `localhost:5080` | S3 | NEW | ST-002 | ARC-08.1 (test harness) | 2026-11-29, local (tester session) | | | |
+| BUG-004 | Local smoke and perf scripts can silently test a non-compose process on `localhost:5080` | S3 | IN_PROGRESS | ST-002 | ARC-08.1 (test harness) | 2026-11-29, local (tester session) | fix/bug-004-port-5080-owner | `perf/test/api-port-owner-sh.test.mjs` | |
 
 ## Closed bugs
 
@@ -374,7 +374,7 @@ fix/bug-005-npgsql-log-level.
 Regression test: `IntegrationTests/ShippedLogLevelTests` (both hosts' shipped settings; failed for both before the fix).
 
 ### BUG-004: Local smoke and perf scripts can silently test a non-compose process on `localhost:5080`
-Severity: S3        Status: NEW        Story: ST-002
+Severity: S3        Status: IN_PROGRESS        Story: ST-002
 IDs violated: ARC-08.1 (the local stack check must check the stack)
 Client / version: local harness, main @ 23cbd54 (Windows, Docker Desktop)
 Role / language / location: n/a
@@ -385,7 +385,14 @@ Expected: the scripts check the compose API container (or stop with "port 5080 i
 Actual: `localhost` resolves to the loopback listener of the host process, which wins over Docker's 0.0.0.0 mapping. Health, data and storage checks run against the wrong API, so they can pass or fail for reasons unrelated to the stack. In this session a host process started at 22:33 IST served the requests; its type cache was stale after the compose database was recreated, so it returned 500 for categories while the container was correct.
 Evidence: `Get-NetTCPConnection -LocalPort 5080` → `ItsNearby.Api` (pid 4784) on 127.0.0.1/::1 and `com.docker.backend` on `::`; the container logs had no request lines for the calls.
 Suggested fix: before starting, fail if anything other than Docker already listens on 5080, or address the API through the compose network / container port rather than `localhost`. CI is not affected (clean runners).
-Regression test: pending.
+Fix: `infra/scripts/api-port-owner.sh` lists the processes listening on 5080 (Get-NetTCPConnection on Windows, `ss`
+  on Linux) and refuses any but Docker's (com.docker.backend, wslrelay, vpnkit, docker-proxy): Docker Desktop's
+  wslrelay listens on the loopback addresses too, so the address alone can't tell them apart. The smoke script checks
+  before starting the stack, and `perf/lib/stack.sh`'s `wait_for_ready_api` before each perf or relevance run.
+  Branch fix/bug-004-port-5080-owner.
+  A listener whose owner `ss` can't read (another user's) passes with a warning.
+Regression test: `perf/test/api-port-owner-sh.test.mjs` (a stand-in `ss`: a dotnet listener is refused, Docker's four
+  processes pass, an unreadable owner warns); by hand on Windows, a Python listener on a spare port is refused.
 
 ### BUG-003: Health endpoints share the guest rate limit, so load-balancer probes can get 429
 Severity: S3        Status: VERIFIED → CLOSED 2026-12-01        Story: ST-002

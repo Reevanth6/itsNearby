@@ -85,6 +85,8 @@ async function writeCommand(directory, name, script) {
   await chmod(path.join(directory, name), 0o755);
 }
 
+const portOwnerScript = path.join("infra", "scripts", "api-port-owner.sh");
+
 /** Copies what run.sh reads of perf/ into a new checkout and puts the stand-ins around it. */
 async function createCheckout(context) {
   const workDirectory = await mkdtemp(path.join(tmpdir(), "perf-rates-"));
@@ -96,6 +98,8 @@ async function createCheckout(context) {
     await cp(path.join(perfDirectory, copiedPath), path.join(checkout, "perf", copiedPath), {
       recursive: true,
     });
+  // run.sh's stack helper checks who owns the API's port through infra/scripts (BUG-004).
+  await cp(path.join(perfDirectory, "..", portOwnerScript), path.join(checkout, portOwnerScript));
   await mkdir(k6Directory);
   for (const service of ["postgres", "api"])
     await writeFile(path.join(k6Directory, `${service}.cpu`), "7000000\n");
@@ -117,6 +121,8 @@ async function createCheckout(context) {
     STACK_DOCKER: toShellPath(path.join(stackDirectory, "docker")),
     K6_DIRECTORY: toShellPath(k6Directory),
     CHECKOUT: toShellPath(checkout),
+    // A port nothing listens on, so the check passes whatever this machine runs on 5080.
+    API_HOST_PORT: "1",
   };
   return { checkout, k6Directory, dockerCallsFile, environment };
 }
