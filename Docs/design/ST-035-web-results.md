@@ -448,14 +448,15 @@ function of its inputs. `SearchService.OriginOf` and `SearchPlanner.KeywordsOf` 
   misspelt place with its offered id is `QUERY_TEXT`, and the misspelt word is no longer required.
 - **Relevance corpus:** two judged queries, added before the code (search-relevance's rule), DRAFT, tagged
   `location` and `filter` (the corpus's own tags; `queryPlace` goes as a filter):
-  - `hs-057`: "plumber in Whitefield" from Koramangala with `OFF`. `koramangala-durga-plumbing` is 3 and
-    `whitefield-plumbing-solutions` is 0. The 0 is the guard: if OFF is ignored, Whitefield's plumber comes first.
-  - `hs-058` (also `typo`): "plumber whitfield" from Koramangala with Whitefield's id.
-    `whitefield-plumbing-solutions` is 3 and `koramangala-durga-plumbing` is 0: a place not taken leaves the search
-    at Koramangala.
+  - `eh-053`: "ceiling fan in Whitefield" from Koramangala with `OFF`. The fans in Jayanagar and Indiranagar are 3,
+    and Whitefield's Volt Electricals is 0. The 0 is the guard: if OFF is ignored, Volt comes first.
+  - `eh-054` (also `typo`): "ceiling fan whitfield" from Koramangala with Whitefield's id. Volt's fan is 3, and the
+    fans near Koramangala are 0: a place not taken leaves the search at Koramangala, or "whitfield" finds nothing.
 
-  `filters` already passes any parameter. Before the code `hs-057` fails. After it both pass, the other 217 give
-  identical results, and the `filter` and `location` segments show them. NFR-05's metric doesn't change.
+  Fans, because nothing city-wide sells them. The first pair, plumbers (`hs-057`, `hs-058`), passed before the code:
+  a city-wide plumber covering both areas comes first from either (run of 07ccd04). `filters` already passes any
+  parameter. Before the code both fans fail. After it both pass, the other 217 give identical results, and the
+  `filter` and `location` segments show them. NFR-05's metric doesn't change.
 - **Perf:** `perf/run.sh search` once, as for any Search module change: the interpreter compares one more id.
 - **Web:**
   - unit tests for the URL (read, write, drop, keep), the two actions and the notices, the "another place"
