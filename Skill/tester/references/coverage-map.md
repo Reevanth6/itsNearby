@@ -1,6 +1,6 @@
 # Coverage map (living)
 
-**Last synced:** 2026-12-11 (ST-034 search tuning round; ST-035 web results page; BUG-014, BUG-015 and BUG-016 verified)
+**Last synced:** 2026-12-12 (IN_TEST sweep; test cases in `test-cases/in-test-2026-12-12.md`)
 **Rule:** every built behaviour has a row. Developers add or modify rows in the same PR as the feature. Testers sync at the start of each session. When you add or change a row, keep each cell to two sentences: what is built, and the test that proves it. Detail belongs in the PR. Older rows are shortened when they are next changed.
 
 **Build status:** `NOT_BUILT` · `PARTIAL` · `BUILT` · `FLAGGED_OFF`
