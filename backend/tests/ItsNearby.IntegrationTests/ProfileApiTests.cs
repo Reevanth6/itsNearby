@@ -1,6 +1,6 @@
 using System.Net;
-using Dapper;
 using System.Text.Json;
+using Dapper;
 using static ItsNearby.IntegrationTests.JsonResponses;
 using static ItsNearby.IntegrationTests.ProfileSeed;
 
