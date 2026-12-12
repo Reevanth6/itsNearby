@@ -161,3 +161,10 @@ synonym, never typed text; brand ids, when the taxonomy has them, arrive by expa
 
 Follow-ups: security-privacy reviews the in-memory hash of the address and the approximate area. Carrier NAT
 (many phones on one address) undercounts dense areas; accepted.
+
+## 10. Security review (2026-12-12): APPROVE WITH CHANGES
+
+[`Docs/security/reviews/ST-037.md`](../security/reviews/ST-037.md). Built with the story: S-1, the zero-result report
+shows localities only for ranges of 7 days or more. Normalise the address before hashing (IPv4-mapped IPv6 as IPv4).
+S-2 (privacy notice) goes with the launch's legal sign-off; S-3 (sensitive categories, hiding, pushing) with step 2b.
+Question 2 answered: the approximate area's locality may be counted.
