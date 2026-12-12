@@ -77,7 +77,8 @@ Decision:
    the browser's history or its storage. This replaces the plan noted at ST-024.
 4. **A second slice** adds one API parameter, `queryPlace` (`OFF`, or an offered `localityId`), so a place taken from
    the query can be removed (SRCH-03.1) and a place's "Did you mean" applied (SRCH-03.2). Its own PR, with a
-   search-relevance review. Until then a place's "Did you mean" is text; a category's opens its results (item 12).
+   search-relevance review. Built on 2026-12-12 (PR #56; design note, section 4c): "Use my location instead" on the
+   place line sends `OFF` from the visitor's own place, and a place's "Did you mean" is a link that takes it.
 
 Approved by the owner on 2026-12-11 (items 5, 6, 8 and 9 were built so before that):
 5. In stock only and Verified only stay off the page until they are measured under load (DEC-024 item 6).

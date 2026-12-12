@@ -706,13 +706,13 @@ Remove a story's section once its items are done.
 
 ### ST-035 web results page (PR #47 merged 2026-12-11; follow-up open)
 
-- `queryPlace` (DEC-026 item 4, design note section 4c) is built on `st-035-query-place`: "Use my location instead"
+- `queryPlace` (DEC-026 item 4, design note section 4c) is merged (PR #56, 2026-12-12): "Use my location instead"
   takes a place the words name off, and a place's "Did you mean" is a link that takes it. While a place from the words
   applies, "These results are for another place" isn't said: the words chose it. Pressed before the visitor's own
   place is known, the search waits for it, as any search without a place does. The relevance corpus pair eh-053 and
-  eh-054 (the Sarjapura fan) fails without the choice; a corpus change starts a new baseline for the gate. Still to
-  do: the "Built on…" line under DEC-026 item 4 once the PR merges.
-- The owner approved DEC-026 items 5-12 on 2026-12-11. Items 7 and 12 are built: a saved place's or a fix's point is
+  eh-054 (the Sarjapura fan) fails without the choice; a corpus change starts a new baseline for the gate (513ebdc:
+  89.5 %).
+- The owner approved DEC-026 items 5-12 on 2026-12-11. Items 4, 7 and 12 are built: a saved place's or a fix's point is
   kept with the history entry, not in the URL, and a category "Did you mean" offers is searched from the same place.
   Still to build: the minimum count in the zero-result report (item 11, with ST-037: a row under 10 is shown without
   its area, not hidden).
