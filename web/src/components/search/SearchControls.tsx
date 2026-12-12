@@ -24,7 +24,7 @@ type ControlsProps = {
 
 /**
  * Radius, sort and filters (LOC-03, SRCH-08): each change is another search, in the URL. Open now,
- * live status, in stock and verified only are not offered yet (DEC-026, the design note).
+ * live status and in stock only are not offered yet (DEC-026, the design note).
  */
 export function SearchControls({ locale, state, categoryName, onChange }: ControlsProps) {
   return (
@@ -177,12 +177,24 @@ function FilterForm({ locale, state, onChange }: FilterProps) {
           </label>
         ))}
       </fieldset>
+      <label>
+        <input
+          type="checkbox"
+          name="verifiedOnly"
+          value="true"
+          defaultChecked={state.verifiedOnly}
+        />
+        {t(locale, "results.verifiedOnly")}
+      </label>
       <button type="submit">{t(locale, "results.applyFilters")}</button>
     </form>
   );
 }
 
-type Filters = Pick<SearchState, "priceTypes" | "minPriceInr" | "maxPriceInr" | "minRating">;
+type Filters = Pick<
+  SearchState,
+  "priceTypes" | "minPriceInr" | "maxPriceInr" | "minRating" | "verifiedOnly"
+>;
 
 /** The form's filters, read by the URL's own rules; null when a price can't be used. */
 function filtersOf(form: FormData): Filters | null {
@@ -191,12 +203,15 @@ function filtersOf(form: FormData): Filters | null {
     if (value !== "") params.set(name, value);
   };
   set("priceType", form.getAll("priceType").join(","));
-  for (const name of ["minPrice", "maxPrice", "minRating"]) {
-    set(name, String(form.get(name)).trim());
+  for (const name of ["minPrice", "maxPrice", "minRating", "verifiedOnly"]) {
+    // An unticked checkbox isn't in the form at all.
+    set(name, String(form.get(name) ?? "").trim());
   }
   const { state, invalid } = readSearchState(params);
-  const { priceTypes, minPriceInr, maxPriceInr, minRating } = state;
-  return invalid.length > 0 ? null : { priceTypes, minPriceInr, maxPriceInr, minRating };
+  const { priceTypes, minPriceInr, maxPriceInr, minRating, verifiedOnly } = state;
+  return invalid.length > 0
+    ? null
+    : { priceTypes, minPriceInr, maxPriceInr, minRating, verifiedOnly };
 }
 
 /** Each active filter with one tap to remove it (01 §3.5). */
@@ -221,6 +236,9 @@ function ActiveFilters({ locale, state, categoryName, onChange }: ControlsProps)
             without: { ...state, minRating: null },
           },
         ]),
+    ...(state.verifiedOnly
+      ? [{ text: t(locale, "results.verifiedOnly"), without: { ...state, verifiedOnly: false } }]
+      : []),
   ];
   if (active.length === 0) return null;
   return (

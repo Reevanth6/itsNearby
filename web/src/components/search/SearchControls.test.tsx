@@ -55,6 +55,7 @@ describe("the filters", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "From" }), { target: { value: " 500 " } });
     fireEvent.change(screen.getByRole("textbox", { name: "To" }), { target: { value: "2500" } });
     fireEvent.click(screen.getByRole("radio", { name: "4 stars and up" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Verified businesses only" }));
     apply();
 
     expect(onChange).toHaveBeenCalledWith({
@@ -63,20 +64,35 @@ describe("the filters", () => {
       minPriceInr: 500,
       maxPriceInr: 2500,
       minRating: 4,
+      verifiedOnly: true,
     });
     expect(container.querySelector("details")!.open).toBe(false);
     expect(container.querySelector("summary")).toHaveFocus();
   });
 
   it("show what the URL says, also after Back", () => {
-    const { rerender } = render(controls({ ...fan, priceTypes: ["QUOTE"], minPriceInr: 100 }));
+    const { rerender } = render(
+      controls({ ...fan, priceTypes: ["QUOTE"], minPriceInr: 100, verifiedOnly: true }),
+    );
+    const verifiedOnly = () => screen.getByRole("checkbox", { name: "Verified businesses only" });
     expect(screen.getByRole("checkbox", { name: "Price on enquiry" })).toBeChecked();
     expect(screen.getByRole("textbox", { name: "From" })).toHaveValue("100");
+    expect(verifiedOnly()).toBeChecked();
 
     rerender(controls(fan));
 
     expect(screen.getByRole("checkbox", { name: "Price on enquiry" })).not.toBeChecked();
     expect(screen.getByRole("textbox", { name: "From" })).toHaveValue("");
+    expect(verifiedOnly()).not.toBeChecked();
+  });
+
+  it("turn Verified only off when it is unticked (DEC-026 item 5)", () => {
+    render(controls({ ...fan, verifiedOnly: true }));
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Verified businesses only" }));
+    apply();
+
+    expect(onChange).toHaveBeenCalledWith({ ...fan, verifiedOnly: false });
   });
 
   it.each([
@@ -98,7 +114,14 @@ describe("the filters", () => {
   it("offers none the API or the load tests aren't ready for (DEC-026 items 5 and 8)", () => {
     const { container } = render(controls(fan));
 
-    expect(container).not.toHaveTextContent(/open now|in stock|verified|available/i);
+    // Verified only is offered since its measurement (DEC-026 item 5); In stock only isn't.
+    expect(container).not.toHaveTextContent(/open now|in stock|available/i);
+  });
+
+  it("offer Verified only in Kannada too", () => {
+    render(<SearchControls locale="kn" state={fan} categoryName={null} onChange={onChange} />);
+
+    expect(screen.getByRole("checkbox", { name: "ಪರಿಶೀಲಿತ ವ್ಯಾಪಾರಗಳು ಮಾತ್ರ" })).not.toBeChecked();
   });
 });
 
@@ -110,6 +133,7 @@ describe("active filters, each removed with one tap (01 §3.5)", () => {
     minPriceInr: 500,
     maxPriceInr: 2500,
     minRating: 3,
+    verifiedOnly: true,
   };
 
   it.each<[string, Partial<SearchState>]>([
@@ -117,6 +141,7 @@ describe("active filters, each removed with one tap (01 §3.5)", () => {
     ["Hourly", { priceTypes: ["FIXED"] }],
     ["₹500 to ₹2,500", { minPriceInr: null, maxPriceInr: null }],
     ["3 stars and up", { minRating: null }],
+    ["Verified businesses only", { verifiedOnly: false }],
   ])("%s", (name, without) => {
     render(controls(filtered, "Plumbing"));
 

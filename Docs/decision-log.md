@@ -85,6 +85,8 @@ Approved by the owner on 2026-12-11 (items 5, 6, 8 and 9 were built so before th
    hold 50 req/s, as search does; with every offer's stock 8 days old, In stock only fails at 10 req/s (p95 512 ms,
    5.8 % of searches fall back) and Verified only stays under 500 ms. The turn-on rule is not met: both stay off until
    the owner decides between tuning In stock only and leaving it off for R0, and whether Verified only goes on alone.
+   **Owner, 2026-12-12:** In stock only stays off for R0, to be tuned after launch; Verified only goes on alone (web:
+   design note, section 4e; Android with ST-036, on the same terms).
 6. Crawlers get the frame of `/search` only, as 02 §4.2's `noindex,follow` says.
 7. A link to results doesn't carry a personal point: option (b) of the security review's S-1. The point of a saved
    place or of a GPS fix stays out of the URL and is kept with the history entry; an area chosen by name stays in the

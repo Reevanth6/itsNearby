@@ -51,6 +51,8 @@ export type SearchState = {
   minPriceInr: number | null;
   maxPriceInr: number | null;
   minRating: MinRating | null;
+  /** Only verified businesses (API-20.1, DEC-026 item 5); false is any. */
+  verifiedOnly: boolean;
   sort: SearchSort;
 };
 
@@ -64,6 +66,7 @@ export const EMPTY_SEARCH: SearchState = {
   minPriceInr: null,
   maxPriceInr: null,
   minRating: null,
+  verifiedOnly: false,
   sort: "RELEVANCE",
 };
 
@@ -79,6 +82,7 @@ const PARAMETERS = [
   "minPrice",
   "maxPrice",
   "minRating",
+  "verifiedOnly",
   "sort",
 ] as const;
 type Parameter = (typeof PARAMETERS)[number];
@@ -119,6 +123,8 @@ export function readSearchState(params: URLSearchParams): {
     minPriceInr: price.min,
     maxPriceInr: price.max,
     minRating: memberOf(MIN_RATINGS, numberOf(single("minRating")), "minRating", invalid),
+    // Only "true": off is the parameter left out, so a search has one URL.
+    verifiedOnly: memberOf(["true"], single("verifiedOnly"), "verifiedOnly", invalid) !== null,
     sort: memberOf(SORTS, single("sort"), "sort", invalid) ?? "RELEVANCE",
   };
   return { state, invalid: [...invalid].sort() };
@@ -137,6 +143,7 @@ export function writeSearchState(state: SearchState): string {
     minPrice: state.minPriceInr === null ? null : String(state.minPriceInr),
     maxPrice: state.maxPriceInr === null ? null : String(state.maxPriceInr),
     minRating: state.minRating === null ? null : String(state.minRating),
+    verifiedOnly: state.verifiedOnly ? "true" : null,
     sort: state.sort === "RELEVANCE" ? null : state.sort,
   };
   const params = new URLSearchParams();
