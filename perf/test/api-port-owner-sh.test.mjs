@@ -82,7 +82,10 @@ test("a URL's port is its own, else its scheme's", () => {
     "http://localhost:6080/v1",
     "https://api.example/x",
     "http://localhost",
+    "http://[::1]",
+    "http://[::1]:6080",
+    "http://user:secret@localhost",
   ];
 
-  assert.deepEqual(urls.map(portOf), ["6080", "6080", "443", "80"]);
+  assert.deepEqual(urls.map(portOf), ["6080", "6080", "443", "80", "80", "6080", "80"]);
 });

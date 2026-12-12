@@ -8,11 +8,13 @@ api_host_port="${API_HOST_PORT:-5080}"
 docker_port_owners_pattern='^(com\.docker\.backend|wslrelay|vpnkit|docker-proxy|dockerd)$'
 unknown_port_owner="?"
 
-# The port a URL reaches: its explicit port, else its scheme's (443 for https, 80 otherwise).
+# The port a URL reaches: its explicit port, else its scheme's (443 for https, 80 otherwise). A login (user:pass@)
+# and an IPv6 address in brackets are not ports.
 port_of_url() {
   local authority="${1#*://}"
   authority="${authority%%/*}"
-  if [[ "$authority" == *:* ]]; then echo "${authority##*:}"
+  authority="${authority##*@}"
+  if [[ "$authority" =~ :([0-9]+)$ ]]; then echo "${BASH_REMATCH[1]}"
   elif [[ "$1" == https://* ]]; then echo 443
   else echo 80; fi
 }
