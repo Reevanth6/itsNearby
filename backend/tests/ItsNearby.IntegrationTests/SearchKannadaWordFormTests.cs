@@ -19,6 +19,7 @@ public sealed class SearchKannadaWordFormTests(PostgresFixture database) : Searc
     [InlineData("ಹೂವಿನ", "ಹೂವು")] // of flower → flower
     [InlineData("ಟ್ಯಾಂಕ್ಗಳನ್ನು", "ಟ್ಯಾಂಕ್ ಸ್ವಚ್ಛತೆ")] // tanks (object) → tank cleaning
     [InlineData("ಹೂವು‌ಗಳನ್ನು", "ಹೂವಿನ ಅಂಗಡಿ")] // flowers (object, with a zero-width non-joiner) → flower shop
+    // (the tokenizer keeps the joiner, so this row fails unless the stem rule accepts and drops it)
     public async Task A_kannada_word_finds_its_other_forms(string query, string title)
     {
         var match = OfferAt(1, title, Kirana);
