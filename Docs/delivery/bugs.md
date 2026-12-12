@@ -13,7 +13,7 @@ Last updated: 2026-12-10
 | S1 blocker | 0 | 0 | 0 |
 | S2 major | 0 | 0 | 1 |
 | S3 minor | 9 | 0 | 5 |
-| S4 cosmetic | 1 | 0 | 0 |
+| S4 cosmetic | 2 | 0 | 0 |
 
 ## Lifecycle
 
@@ -37,6 +37,7 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-017 | The e2e journey "the home offers All categories last" fails whenever a local API answers on port 5080 | S4 | NEW | ST-022 | ARC-08.1 (test harness) | 2026-12-12, web main e92dc27 (tester session) | | | |
 | BUG-013 | A search from within about 10 km of the 180° line or a pole answers 500 | S3 | IN_PROGRESS | ST-034 | LOC-01.6, API-20.1 | 2026-12-10, API 21a4941, while tuning search (developer) | st-034-search-tuning, PR #39 | `IntegrationTests/SearchLocationCellTests::A_search_from_the_edge_of_the_map_is_answered`, `UnitTests/LocationCellsTests` | |
 | BUG-012 | "electrical shop" misses shops named "… Electricals": a name's word form doesn't match, and "shop" is required | S3 | NEW | ST-032 | NFR-05, SRCH-01 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-011 | A category query from a sparse area ranks offers 20 km away above the store 0.4 km away | S3 | NEW | ST-032 | NFR-05, 01 §3.6 (tiers, then geo), D002 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
@@ -77,6 +78,27 @@ Verification: <date, client, result>
 ```
 
 ## Bug details
+
+### BUG-017: The e2e journey "the home offers All categories last" fails whenever a local API answers on port 5080
+Severity: S4        Status: NEW        Story: ST-022
+IDs violated: ARC-08.1 (test harness: a local run should give the same answer as CI)
+Client / version: web main e92dc27, production build, Playwright desktop and Pixel 7 projects
+Role / language / location: guest / en / none
+Steps to reproduce:
+  1. Have the compose stack up, so the API answers on `localhost:5080`.
+  2. In `web/`: `pnpm build && pnpm exec playwright test e2e/categories.spec.ts`.
+Expected (cite doc §): the journey passes locally as it does in CI, where no API runs.
+Actual: both projects fail at the last step: `getByText("We couldn't load categories. Try again shortly.")` isn't
+  found, because the categories loaded. The spec's comment says "The API is not running here", which holds in CI
+  only. Built with `NEXT_PUBLIC_API_BASE_URL=http://localhost:5999` (nothing listens), all 6 tests of the file pass.
+Why it matters: a developer or tester with the stack up sees a red journey that isn't a product bug, and learns to
+  ignore e2e failures.
+Note for the fix: `page.route` can't stub this answer, as the page fetches categories on the Next.js server. Either
+  give the e2e server an API address nothing listens on (`webServer` in `playwright.config.ts`), or stop asserting
+  the error message in this journey.
+Evidence: `Skill/tester/references/test-cases/in-test-2026-12-12.md`, "Results".
+Fix:                           Regression test:
+Verification:
 
 <!-- Add BUG-nnn sections here, newest first. -->
 
