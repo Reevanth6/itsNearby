@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" role="img" aria-label="itsNearBy Android adaptive icon foreground">
+<!-- The mark, 40 of 108 units, centred: inside the 66-unit safe zone whatever shape a launcher crops to. -->
+<g transform="translate(27.02 28.67) scale(0.254)">
+<path d="M36 170C58 124 118 150 130 98" fill="none" stroke="#FFFFFF" stroke-width="17" stroke-linecap="round" stroke-dasharray="0 30"/>
+<circle cx="146" cy="60" r="34" fill="none" stroke="#166534" stroke-width="10"/>
+<circle cx="146" cy="60" r="18" fill="#166534"/>
+</g>
+</svg>
