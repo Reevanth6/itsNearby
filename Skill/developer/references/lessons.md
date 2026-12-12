@@ -45,3 +45,6 @@ developer got wrong, and the check that would have caught it.
   nothing was kept. *(architect review, ST-036 slice 3a, 2026-12-12)*
 - **A state's `copyWith` can clear every nullable field it carries.** Check: each nullable field takes the
   `_unchanged` sentinel, and the state test clears it with null. *(architect review, ST-036 slice 3a, 2026-12-12)*
+- **An e2e test that needs a service to be absent makes it absent itself.** Check: a journey that asserts an "API
+  unreachable" state starts its server with an address nothing listens on (`playwright.config.ts`), and passes with
+  the compose stack up. *(BUG-017, 2026-12-12)*

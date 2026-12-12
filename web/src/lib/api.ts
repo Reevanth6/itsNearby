@@ -72,8 +72,13 @@ export type CategoryFilter = {
 export type Lookup<T> =
   { status: "found"; value: T } | { status: "notFound" } | { status: "unavailable" };
 
+/**
+ * The API's address. On the server `API_BASE_URL` comes first: it is read when the server starts,
+ * while `NEXT_PUBLIC_API_BASE_URL` is fixed into the build, so a built app can be pointed at
+ * another API (the e2e tests point it at one that isn't there, BUG-017). Browsers never see it.
+ */
 export function apiBaseUrl(): string {
-  return process.env.NEXT_PUBLIC_API_BASE_URL ?? DEFAULT_API_BASE_URL;
+  return process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? DEFAULT_API_BASE_URL;
 }
 
 /**

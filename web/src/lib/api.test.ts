@@ -68,8 +68,16 @@ describe("api client", () => {
     expect(apiBaseUrl()).toBe("https://api.itsnearby.example");
   });
 
+  it("prefers the server's own API address when one is set (BUG-017)", () => {
+    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "https://api.itsnearby.example");
+    vi.stubEnv("API_BASE_URL", "http://localhost:5999");
+
+    expect(apiBaseUrl()).toBe("http://localhost:5999");
+  });
+
   it("falls back to the local API when no base URL is configured", () => {
     vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", undefined);
+    vi.stubEnv("API_BASE_URL", undefined);
 
     expect(apiBaseUrl()).toBe(DEFAULT_API_BASE_URL);
   });

@@ -37,7 +37,7 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-017 | The e2e journey "the home offers All categories last" fails whenever a local API answers on port 5080 | S4 | NEW | ST-022 | ARC-08.1 (test harness) | 2026-12-12, web main e92dc27 (tester session) | | | |
+| BUG-017 | The e2e journey "the home offers All categories last" fails whenever a local API answers on port 5080 | S4 | IN_PROGRESS | ST-022 | ARC-08.1 (test harness) | 2026-12-12, web main e92dc27 (tester session) | fix/bug-017-e2e-api-port | web `lib/api.test.ts`, `e2e/categories.spec.ts` | |
 | BUG-013 | A search from within about 10 km of the 180° line or a pole answers 500 | S3 | IN_PROGRESS | ST-034 | LOC-01.6, API-20.1 | 2026-12-10, API 21a4941, while tuning search (developer) | st-034-search-tuning, PR #39 | `IntegrationTests/SearchLocationCellTests::A_search_from_the_edge_of_the_map_is_answered`, `UnitTests/LocationCellsTests` | |
 | BUG-012 | "electrical shop" misses shops named "… Electricals": a name's word form doesn't match, and "shop" is required | S3 | NEW | ST-032 | NFR-05, SRCH-01 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-011 | A category query from a sparse area ranks offers 20 km away above the store 0.4 km away | S3 | NEW | ST-032 | NFR-05, 01 §3.6 (tiers, then geo), D002 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
@@ -80,7 +80,7 @@ Verification: <date, client, result>
 ## Bug details
 
 ### BUG-017: The e2e journey "the home offers All categories last" fails whenever a local API answers on port 5080
-Severity: S4        Status: NEW        Story: ST-022
+Severity: S4        Status: IN_PROGRESS        Story: ST-022
 IDs violated: ARC-08.1 (test harness: a local run should give the same answer as CI)
 Client / version: web main e92dc27, production build, Playwright desktop and Pixel 7 projects
 Role / language / location: guest / en / none
@@ -97,7 +97,11 @@ Note for the fix: `page.route` can't stub this answer, as the page fetches categ
   give the e2e server an API address nothing listens on (`webServer` in `playwright.config.ts`), or stop asserting
   the error message in this journey.
 Evidence: `Skill/tester/references/test-cases/in-test-2026-12-12.md`, "Results".
-Fix:                           Regression test:
+Fix: the web server reads `API_BASE_URL` before `NEXT_PUBLIC_API_BASE_URL` (fixed into the build), and
+  `playwright.config.ts` starts the e2e server with `API_BASE_URL=http://127.0.0.1:5999`, where nothing listens.
+  Branch fix/bug-017-e2e-api-port.
+Regression test: web `lib/api.test.ts` ("prefers the server's own API address"); `e2e/categories.spec.ts`, run with
+  the compose API up on 5080: all 98 e2e tests pass (the journey failed there before).
 Verification:
 
 <!-- Add BUG-nnn sections here, newest first. -->
