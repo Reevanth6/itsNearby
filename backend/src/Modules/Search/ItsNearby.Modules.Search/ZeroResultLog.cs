@@ -2,7 +2,6 @@ using System.Data;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Dapper;
-using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Search.Contracts;
 using ItsNearby.Modules.Taxonomy.Contracts;
 using ItsNearby.SharedKernel;
@@ -16,12 +15,11 @@ namespace ItsNearby.Modules.Search;
 /// narrowed it (<see cref="FiltersOf"/>; DEC-020 item 7), so admins can see what people look for and don't find, such
 /// as verified plumbers or something cheaper in a locality. Anonymous by design: no user, session, device,
 /// coordinates, raw text or filter values, and runs of 7 or more digits (phone numbers) are masked. A search holding
-/// an email address is not counted. Counting is best effort and bounded by <see cref="SearchOptions.RecordTimeoutMs"/>:
-/// the search has been answered, so a failure is logged and the answer stands. Two replicas counting the same row
-/// meet on its unique key and both counts are kept.
+/// an email address is not counted. Counting is best effort (<see cref="BestEffortWriter"/>). Two replicas counting the
+/// same row meet on its unique key and both counts are kept.
 /// </summary>
 internal sealed partial class ZeroResultLog(
-    IDbConnectionFactory database, IIdGenerator ids, IClock clock, QueryVocabularyCache vocabularies,
+    BestEffortWriter writer, IIdGenerator ids, IClock clock, QueryVocabularyCache vocabularies,
     SearchOptions options, ILogger<ZeroResultLog> logger)
 {
     /// <summary>India Standard Time has no daylight saving, so a fixed offset gives the calendar day.</summary>
@@ -29,6 +27,18 @@ internal sealed partial class ZeroResultLog(
 
     /// <summary>The longest query the table keeps (0023's CHECK).</summary>
     internal const int MaxStoredQueryLength = 200;
+
+    /// <summary>perf/lib/log-readers.sh counts "Could not count a search": too many fail a perf run.</summary>
+    private const string NotCounted = "Could not count a search that found nothing";
+
+    private const string CountSql = """
+        INSERT INTO search.zero_result_searches
+          (id, day, normalized_query, locality_id, filters, search_count, last_searched_at)
+        VALUES (@id, @day, @normalizedQuery, @localityId, @filters, 1, @searchedAt)
+        ON CONFLICT (day, normalized_query, locality_id, filters) DO UPDATE
+          SET search_count = zero_result_searches.search_count + 1,
+              last_searched_at = greatest(zero_result_searches.last_searched_at, EXCLUDED.last_searched_at)
+        """;
 
     private const string MaskedNumber = "#";
 
@@ -66,19 +76,9 @@ internal sealed partial class ZeroResultLog(
         if (EmailAddress().IsMatch(query.Q)) return;
         var normalizedQuery = CutToStoredLength(Masked(result.Query.Normalized));
         if (normalizedQuery.Length == 0) return;
-        using var writeTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        writeTimeout.CancelAfter(options.RecordTimeoutMs);
-        try
-        {
-            var vocabulary = await vocabularies.GetAsync(writeTimeout.Token);
-            await CountAsync(normalizedQuery, LocalityOf(query, result, vocabulary), FiltersOf(query),
-                writeTimeout.Token);
-        }
-        catch (Exception exception) when (!ct.IsCancellationRequested)
-        {
-            // perf/run.sh counts "Could not count a search" to fail a perf run that skipped counting.
-            logger.LogWarning(exception, "Could not count a search that found nothing");
-        }
+        var row = RowOf(normalizedQuery, LocalityOf(query, result, vocabularies.Latest), FiltersOf(query));
+        await writer.WriteAsync(NotCounted, logger, (connection, limit) =>
+            connection.ExecuteAsync(new CommandDefinition(CountSql, row, cancellationToken: limit)), ct);
     }
 
     /// <summary>
@@ -144,22 +144,13 @@ internal sealed partial class ZeroResultLog(
         return Math.Sqrt(northKm * northKm + eastKm * eastKm);
     }
 
-    private async Task CountAsync(string normalizedQuery, Guid? localityId, string[] filters, CancellationToken ct)
+    private DynamicParameters RowOf(string normalizedQuery, Guid? localityId, string[] filters)
     {
         var searchedAt = clock.UtcNow;
-        var parameters = new DynamicParameters(
-            new { id = ids.NewId(), normalizedQuery, localityId, filters, searchedAt });
+        var row = new DynamicParameters(new { id = ids.NewId(), normalizedQuery, localityId, filters, searchedAt });
         // Dapper has no mapping for DateOnly; Npgsql writes it as a date once the type is given.
-        parameters.Add("day", IndianDayOf(searchedAt), DbType.Date);
-        await using var connection = await database.OpenAsync(ct);
-        await connection.ExecuteAsync(new CommandDefinition("""
-            INSERT INTO search.zero_result_searches
-              (id, day, normalized_query, locality_id, filters, search_count, last_searched_at)
-            VALUES (@id, @day, @normalizedQuery, @localityId, @filters, 1, @searchedAt)
-            ON CONFLICT (day, normalized_query, locality_id, filters) DO UPDATE
-              SET search_count = zero_result_searches.search_count + 1,
-                  last_searched_at = greatest(zero_result_searches.last_searched_at, EXCLUDED.last_searched_at)
-            """, parameters, cancellationToken: ct));
+        row.Add("day", IndianDayOf(searchedAt), DbType.Date);
+        return row;
     }
 
     /// <summary>7 or more digits, single spaces or <c>- . /</c> allowed between them ("98450 12345").</summary>

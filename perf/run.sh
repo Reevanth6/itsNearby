@@ -147,7 +147,7 @@ start_stack_from() {
 # unique marker line written into it just before the measured run, so no clock is involved. A log that no longer
 # holds the marker (the log driver rotated it away, or the container was recreated) or can't be read fails the
 # scenario: a short count would pass the gate.
-# - ST-032: a probe slower than Search:ProbeTimeoutMs makes the search fall back to 10 km (07 SR-7; SearchService's
+# - ST-032: a search still counting rings after Search:ProbeTimeoutMs falls back to 10 km (07 SR-7; CandidateFinder's
 #   "Search probe passed" warning; probeFallbackRateFail).
 # - ST-033: best-effort work that failed or was cut off by its timeout: recents left out of suggestions
 #   (SearchSuggestions), a search not kept in the history (SearchHistoryRecorder) or not counted as a zero-result

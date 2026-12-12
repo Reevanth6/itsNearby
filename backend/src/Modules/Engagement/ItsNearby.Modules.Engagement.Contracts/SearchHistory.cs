@@ -1,3 +1,5 @@
+using System.Data.Common;
+
 namespace ItsNearby.Modules.Engagement.Contracts;
 
 /// <summary>
@@ -33,6 +35,7 @@ public interface ISearchHistory
     /// <summary>
     /// Keeps <paramref name="search"/> as the user's newest, unless they turned recording off. The same query
     /// searched again moves to the top rather than repeating; the oldest beyond the history's size are removed.
+    /// Written over the caller's open <paramref name="connection"/>, in a transaction of its own.
     /// </summary>
-    Task RememberAsync(SearchToRemember search, CancellationToken ct);
+    Task RememberAsync(SearchToRemember search, DbConnection connection, CancellationToken ct);
 }

@@ -32,6 +32,8 @@ internal sealed class DatabaseApiFactory(
         builder.UseEnvironment("Staging");
         builder.UseSetting("ConnectionStrings:Postgres", connectionString);
         builder.UseSetting("Database:MigrateOnStartup", "false");
+        // Long enough for a slow CI machine, and for statements that wait for a lock a test holds.
+        builder.UseSetting("Database:CommandTimeoutSeconds", "30");
         builder.UseSetting("Security:OtpPepper", TestOtpPepper);
         builder.UseSetting("Identity:Sessions:SigningKey", TestSigningKey);
         builder.UseSetting("Search:StateSigningKey", TestSearchStateKey);

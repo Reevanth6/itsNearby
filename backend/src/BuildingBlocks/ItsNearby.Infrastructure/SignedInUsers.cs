@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace ItsNearby.Infrastructure;
 
@@ -24,13 +25,19 @@ public static class SignedInUsers
     /// search history (ENG-02): the endpoint allows anonymous callers, so the gate has not run for it. The policy's
     /// database checks stop when <paramref name="ct"/> does, so a caller can bound them.
     /// </summary>
-    public static async Task<Guid?> ConsentedIdOfAsync(HttpContext context, CancellationToken ct)
+    public static Task<Guid?> ConsentedIdOfAsync(HttpContext context, CancellationToken ct) =>
+        ConsentedIdOfAsync(context, new CancellableAuthorization(ct));
+
+    /// <summary>
+    /// The same check, bounded by <paramref name="authorization"/> and over its connection if it has one.
+    /// </summary>
+    public static async Task<Guid?> ConsentedIdOfAsync(HttpContext context, CancellableAuthorization authorization)
     {
         if (IdOf(context.User) is not { } userId) return null;
         var services = context.RequestServices;
         var policy = await services.GetRequiredService<IAuthorizationPolicyProvider>().GetDefaultPolicyAsync();
         var result = await services.GetRequiredService<IAuthorizationService>()
-            .AuthorizeAsync(context.User, new CancellableAuthorization(ct), policy);
+            .AuthorizeAsync(context.User, authorization, policy);
         return result.Succeeded ? userId : null;
     }
 
@@ -41,9 +48,11 @@ public static class SignedInUsers
 
 /// <summary>
 /// An authorization resource for a check made outside the authorization middleware: the handlers stop their database
-/// work when <see cref="Cancellation"/> does, as they stop with the request's <c>RequestAborted</c> otherwise.
+/// work when <see cref="Cancellation"/> does, as they stop with the request's <c>RequestAborted</c> otherwise. With a
+/// <see cref="Connection"/> they read over it, one after another as authorization runs them, so a caller that holds one
+/// never waits for another (CS-45).
 /// </summary>
-public sealed record CancellableAuthorization(CancellationToken Cancellation)
+public sealed record CancellableAuthorization(CancellationToken Cancellation, NpgsqlConnection? Connection = null)
 {
     /// <summary>The token a handler's work stops with: the request's, this resource's, or none.</summary>
     public static CancellationToken Of(object? resource) => resource switch
@@ -52,4 +61,14 @@ public sealed record CancellableAuthorization(CancellationToken Cancellation)
         CancellableAuthorization bounded => bounded.Cancellation,
         _ => CancellationToken.None
     };
+
+    /// <summary>Runs a handler's database check over this resource's connection, or else over one of its own.</summary>
+    public static async Task<T> CheckAsync<T>(object? resource, IDbConnectionFactory database,
+        Func<NpgsqlConnection, CancellationToken, Task<T>> check)
+    {
+        var ct = Of(resource);
+        if (resource is CancellableAuthorization { Connection: { } shared }) return await check(shared, ct);
+        await using var connection = await database.OpenAsync(ct);
+        return await check(connection, ct);
+    }
 }

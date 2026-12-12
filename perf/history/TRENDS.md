@@ -4,6 +4,51 @@ One row per recorded run, newest first. Written by `perf/record.mjs`; see `perf/
 
 | Date | Git sha | Scenario | Profile @ environment | Engine | p95 ms (baseline median, change) | Verdict | Note |
 |---|---|---|---|---|---|---|---|
+| 2026-12-11 | 5241301 | search | steady-50 @ local | postgres | p95 107.2 (median 138.2, -22.4%) | ok | DEC-025 item 2, once more |
+| 2026-12-11 | 5241301 | search | steady-40 @ local | postgres | p95 145.2 (median 104.4, +39.1%) | ok | DEC-025 item 2, once more |
+| 2026-12-11 | 5241301 | search | steady-30 @ local | postgres | p95 99.5 (median 133.3, -25.4%) | ok | DEC-025 item 2, once more |
+| 2026-12-11 | 5241301 | search | steady-20 @ local | postgres | p95 114.1 (median 96.7, +18.0%) | ok | DEC-025 item 2, once more |
+| 2026-12-11 | 5241301 | search | steady-10 @ local | postgres | p95 101.6 (median 91.8, +10.7%) | ok | DEC-025 item 2, once more |
+| 2026-12-11 | 5241301 | search-signed-in | steady-50 @ local | postgres | p95 196.6 (no baseline) | ok | DEC-025 item 2, signed in |
+| 2026-12-11 | 5241301 | search-signed-in | steady-40 @ local | postgres | p95 122.3 (no baseline) | ok | DEC-025 item 2, signed in |
+| 2026-12-11 | 5241301 | search-signed-in | steady-30 @ local | postgres | p95 115.3 (median 228.6, -49.6%) | ok | DEC-025 item 2, signed in |
+| 2026-12-11 | 5241301 | search-signed-in | steady-20 @ local | postgres | p95 136.8 (median 224.55, -39.1%) | ok | DEC-025 item 2, signed in |
+| 2026-12-11 | 5241301 | search-signed-in | steady-10 @ local | postgres | p95 89.7 (median 208.05, -56.9%) | ok | DEC-025 item 2, signed in |
+| 2026-12-11 | 5241301 | search | steady-50 @ local | postgres | p95 165.9 (median 129.3, +28.3%) | ok | DEC-025 item 2: limits on the API's connections and a search's time |
+| 2026-12-11 | 5241301 | search | steady-40 @ local | postgres | p95 98.8 (median 134.7, -26.7%) | ok | DEC-025 item 2: limits on the API's connections and a search's time |
+| 2026-12-11 | 5241301 | search | steady-30 @ local | postgres | p95 109.7 (median 152.3, -28.0%) | ok | DEC-025 item 2: limits on the API's connections and a search's time |
+| 2026-12-11 | 5241301 | search | steady-20 @ local | postgres | p95 78 (median 139.6, -44.1%) | ok | DEC-025 item 2: limits on the API's connections and a search's time |
+| 2026-12-11 | 5241301 | search | steady-10 @ local | postgres | p95 80.8 (median 108, -25.2%) | ok | DEC-025 item 2: limits on the API's connections and a search's time |
+| 2026-12-11 | 5569aa8 | search | steady-50 @ local | postgres | p95 120.4 (median 138.2, -12.9%) | ok | DEC-025 step 4: a ring's location cells sent as values |
+| 2026-12-11 | 5569aa8 | search | steady-40 @ local | postgres | p95 104.4 (median 165, -36.7%) | ok | DEC-025 step 4: a ring's location cells sent as values |
+| 2026-12-11 | 5569aa8 | search | steady-30 @ local | postgres | p95 133.3 (median 156.45, -14.8%) | ok | DEC-025 step 4: a ring's location cells sent as values |
+| 2026-12-11 | 5569aa8 | search | steady-20 @ local | postgres | p95 89.7 (median 152.8, -41.3%) | ok | DEC-025 step 4: a ring's location cells sent as values |
+| 2026-12-11 | 5569aa8 | search | steady-10 @ local | postgres | p95 91.8 (median 135.9, -32.5%) | ok | DEC-025 step 4: a ring's location cells sent as values |
+| 2026-12-11 | 3f9df1b | search | steady-50 @ local | postgres | p95 138.2 (no baseline) | ok | DEC-025 step 3: a ring up to 10 km is read once |
+| 2026-12-11 | 3f9df1b | search | steady-40 @ local | postgres | p95 98.8 (median 196.9, -49.8%) | ok | DEC-025 step 3: a ring up to 10 km is read once |
+| 2026-12-11 | 3f9df1b | search | steady-30 @ local | postgres | p95 102.6 (median 160.6, -36.1%) | ok | DEC-025 step 3: a ring up to 10 km is read once |
+| 2026-12-11 | 3f9df1b | search | steady-20 @ local | postgres | p95 96.7 (median 173.05, -44.1%) | ok | DEC-025 step 3: a ring up to 10 km is read once |
+| 2026-12-11 | 3f9df1b | search | steady-10 @ local | postgres | p95 76.3 (median 155.95, -51.1%) | ok | DEC-025 step 3: a ring up to 10 km is read once |
+| 2026-12-11 | 2751ca3 | search | steady-50 @ local | postgres | p95 456.3 (no baseline) | fail: p95 is over the 500 ms target for some query kinds: place 899 ms, typo 670.8 ms; 4.13% of requests fell back after a slow probe (over 1%) | DEC-025 step 2: fewer title statistics (migration 0027) |
+| 2026-12-11 | 2751ca3 | search | steady-40 @ local | postgres | p95 165 (median 228.8, -27.9%) | ok | DEC-025 step 2: fewer title statistics (migration 0027) |
+| 2026-12-11 | 2751ca3 | search | steady-30 @ local | postgres | p95 160.6 (median 178.65, -10.1%) | ok | DEC-025 step 2: fewer title statistics (migration 0027) |
+| 2026-12-11 | 2751ca3 | search | steady-20 @ local | postgres | p95 152.8 (median 193.3, -21.0%) | ok | DEC-025 step 2: fewer title statistics (migration 0027) |
+| 2026-12-11 | 2751ca3 | search | steady-10 @ local | postgres | p95 135.9 (median 176, -22.8%) | ok | DEC-025 step 2: fewer title statistics (migration 0027) |
+| 2026-12-11 | 0e854a0 | search | steady-50 @ local | postgres | p95 356.8 (no baseline) | fail: 2.84% of requests fell back after a slow probe (over 1%) | DEC-025 step 1: no title comparison where the category already scores as much |
+| 2026-12-11 | 0e854a0 | search | steady-40 @ local | postgres | p95 228.8 (no baseline) | ok | DEC-025 step 1: no title comparison where the category already scores as much |
+| 2026-12-11 | 0e854a0 | search | steady-30 @ local | postgres | p95 152.3 (median 205, -25.7%) | ok | DEC-025 step 1: no title comparison where the category already scores as much |
+| 2026-12-11 | 0e854a0 | search | steady-20 @ local | postgres | p95 139.6 (median 212.10000000000002, -34.2%) | ok | DEC-025 step 1: no title comparison where the category already scores as much |
+| 2026-12-11 | 0e854a0 | search | steady-10 @ local | postgres | p95 108 (median 191, -43.5%) | ok | DEC-025 step 1: no title comparison where the category already scores as much |
+| 2026-12-11 | d1d3c7c | search-signed-in | steady-50 @ local | postgres | p95 3656 (no baseline) | fail: p95 3656 ms is over the 500 ms target; 9.20% of the profile's iterations were dropped (over 1%): k6 ran out of virtual users, so the run sent less than its rate; 44.03% of requests fell back after a slow probe (over 1%); 59.49% of requests skipped best-effort work (over 1%) | DEC-025 tuning round: the base, signed in |
+| 2026-12-11 | d1d3c7c | search-signed-in | steady-40 @ local | postgres | p95 293.2 (no baseline) | fail: 1.11% of requests fell back after a slow probe (over 1%) | DEC-025 tuning round: the base, signed in |
+| 2026-12-11 | d1d3c7c | search-signed-in | steady-30 @ local | postgres | p95 228.6 (no baseline) | ok | DEC-025 tuning round: the base, signed in |
+| 2026-12-11 | d1d3c7c | search-signed-in | steady-20 @ local | postgres | p95 206.8 (median 242.3, -14.7%) | ok | DEC-025 tuning round: the base, signed in |
+| 2026-12-11 | d1d3c7c | search-signed-in | steady-10 @ local | postgres | p95 193.2 (median 222.9, -13.3%) | ok | DEC-025 tuning round: the base, signed in |
+| 2026-12-11 | d1d3c7c | search | steady-50 @ local | postgres | p95 3692.9 (no baseline) | fail: p95 3692.9 ms is over the 500 ms target; 3.91% of the profile's iterations were dropped (over 1%): k6 ran out of virtual users, so the run sent less than its rate; 44.52% of requests fell back after a slow probe (over 1%) | DEC-025 tuning round: the base |
+| 2026-12-11 | d1d3c7c | search | steady-40 @ local | postgres | p95 270.3 (no baseline) | fail: 1.78% of requests fell back after a slow probe (over 1%) | DEC-025 tuning round: the base |
+| 2026-12-11 | d1d3c7c | search | steady-30 @ local | postgres | p95 205 (no baseline) | ok | DEC-025 tuning round: the base |
+| 2026-12-11 | d1d3c7c | search | steady-20 @ local | postgres | p95 193.3 (median 230.9, -16.3%) | ok | DEC-025 tuning round: the base |
+| 2026-12-11 | d1d3c7c | search | steady-10 @ local | postgres | p95 176 (median 206, -14.6%) | ok | DEC-025 tuning round: the base |
 | 2026-12-09 | 9e33eca | search-signed-in | steady-50 @ local | postgres | p95 4946.4 (no baseline) | fail: p95 4946.4 ms is over the 500 ms target; 26.03% of the profile's iterations were dropped (over 1%): k6 ran out of virtual users, so the run sent less than its rate; 52.85% of requests fell back after a slow probe (over 1%); 83.84% of requests skipped best-effort work (over 1%) | ST-034 DEC-025: how much load the tuned search SQL holds on 5 lakh documents |
 | 2026-12-09 | 9e33eca | search | steady-50 @ local | postgres | p95 6318 (no baseline) | fail: p95 6318 ms is over the 500 ms target; 29.23% of the profile's iterations were dropped (over 1%): k6 ran out of virtual users, so the run sent less than its rate; 71.06% of requests fell back after a slow probe (over 1%) | ST-034 DEC-025: how much load the tuned search SQL holds on 5 lakh documents |
 | 2026-12-09 | 9e33eca | search-signed-in | steady-40 @ local | postgres | p95 4826.8 (no baseline) | fail: p95 4826.8 ms is over the 500 ms target; 10.94% of the profile's iterations were dropped (over 1%): k6 ran out of virtual users, so the run sent less than its rate; 52.93% of requests fell back after a slow probe (over 1%); 72.44% of requests skipped best-effort work (over 1%) | ST-034 DEC-025: how much load the tuned search SQL holds on 5 lakh documents |

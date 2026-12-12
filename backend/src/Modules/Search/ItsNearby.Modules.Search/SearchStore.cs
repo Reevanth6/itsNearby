@@ -63,11 +63,20 @@ internal sealed record SearchPlan
 }
 
 /// <summary>
-/// One ring of the probe (07 SR-2): its radius and its counts of relevant first-party matches and exact offers,
-/// capped at <c>MinCount</c> and <c>MinExact</c>. A ring is enough when either count reaches its minimum
-/// (<see cref="SearchExpansion.IsEnough"/>); its other count may then be less than the ring holds.
+/// One ring of the ladder (07 SR-2): its radius and its counts of relevant first-party matches and exact offers. A
+/// ring is enough when either count reaches its minimum (<see cref="SearchExpansion.IsEnough"/>); its other count may
+/// then be less than the ring holds.
 /// </summary>
-internal sealed record RingCount(int RadiusKm, int FirstPartyCount, int ExactCount);
+internal sealed record RingCount(int RadiusKm, int FirstPartyCount, int ExactCount)
+{
+    /// <summary>The counts among the candidates read: the ring's own unless they were cut.</summary>
+    public static RingCount Of(SearchRing ring, double minRelevance)
+    {
+        var relevant = ring.Candidates.Where(candidate => candidate.MatchScore >= minRelevance).ToList();
+        return new RingCount(ring.RadiusKm, relevant.Count,
+            relevant.Count(candidate => candidate.DocKind == DocKinds.Offer));
+    }
+}
 
 /// <summary>
 /// A document within the radius that matches the query: what ranking and the card need (07 SD-1). Timestamps are read
@@ -113,17 +122,23 @@ internal sealed record SearchCandidate
     public bool MatchesTitle { get; init; }
 }
 
-/// <summary>Search documents for the probe and for ranking (07 SR-2); a fake in unit tests.</summary>
+/// <summary>The search documents (07 SD-1); a fake in unit tests.</summary>
 internal interface ISearchDocumentStore
 {
-    /// <summary>
-    /// The rings of <paramref name="radiiKm"/>, smallest first, up to the first that is enough
-    /// (<see cref="SearchExpansion.IsEnough"/>), or all of them when none is: a store may stop counting there.
-    /// </summary>
-    Task<IReadOnlyList<RingCount>> ProbeAsync(SearchPlan plan, IReadOnlyList<int> radiiKm, CancellationToken ct);
+    /// <summary>A reader for one search, on a connection of its own until it is disposed.</summary>
+    Task<ISearchDocumentReader> OpenAsync(SearchPlan plan, CancellationToken ct);
+}
 
+/// <summary>One search's reads (07 SR-2), one after another.</summary>
+internal interface ISearchDocumentReader : IAsyncDisposable
+{
     /// <summary>The best <see cref="SearchOptions.RankCandidateLimit"/> matches within the radius, by match.</summary>
-    Task<IReadOnlyList<SearchCandidate>> FindCandidatesAsync(SearchPlan plan, int radiusKm, CancellationToken ct);
+    Task<IReadOnlyList<SearchCandidate>> FindCandidatesAsync(int radiusKm, CancellationToken ct);
+
+    /// <summary>
+    /// The probe: the counts of these rings, smallest first, capped at <c>MinCount</c> and <c>MinExact</c>.
+    /// </summary>
+    Task<IReadOnlyList<RingCount>> CountRingsAsync(IReadOnlyList<int> radiiKm, CancellationToken ct);
 }
 
 /// <summary>
@@ -140,38 +155,25 @@ internal interface ISearchDocumentStore
 internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database, SearchOptions options)
     : ISearchDocumentStore
 {
+    public async Task<ISearchDocumentReader> OpenAsync(SearchPlan plan, CancellationToken ct) =>
+        new PostgresSearchDocumentReader(await database.OpenAsync(ct), plan, options);
+}
+
+/// <summary>One search's reads of <see cref="PostgresSearchDocumentStore"/>.</summary>
+internal sealed class PostgresSearchDocumentReader(
+    NpgsqlConnection connection, SearchPlan plan, SearchOptions options) : ISearchDocumentReader
+{
     private static readonly JsonSerializerOptions KeywordJson = new(JsonSerializerDefaults.Web);
 
-    public async Task<IReadOnlyList<RingCount>> ProbeAsync(SearchPlan plan, IReadOnlyList<int> radiiKm,
-        CancellationToken ct)
+    public ValueTask DisposeAsync() => connection.DisposeAsync();
+
+    public async Task<IReadOnlyList<SearchCandidate>> FindCandidatesAsync(int radiusKm, CancellationToken ct)
     {
-        await using var connection = await database.OpenAsync(ct);
-        if (plan.IsPlaceBrowse) return await CountRingsAsync(connection, plan, radiiKm, ct);
-
-        // DEC-024: a ring that is enough saves counting the wider ones, which read more of the city.
-        var expansion = options.Expansion;
-        var rings = new List<RingCount>();
-        foreach (var radiusKm in radiiKm.Where(radiusKm => radiusKm <= expansion.CellBoundMaxKm))
-        {
-            var ring = (await CountRingsAsync(connection, plan, [radiusKm], ct))[0];
-            rings.Add(ring);
-            if (expansion.IsEnough(ring)) return rings;
-        }
-
-        var widerRadiiKm = radiiKm.Where(radiusKm => radiusKm > expansion.CellBoundMaxKm).ToList();
-        if (widerRadiiKm.Count > 0) rings.AddRange(await CountRingsAsync(connection, plan, widerRadiiKm, ct));
-        return rings;
-    }
-
-    public async Task<IReadOnlyList<SearchCandidate>> FindCandidatesAsync(SearchPlan plan, int radiusKm,
-        CancellationToken ct)
-    {
-        await using var connection = await database.OpenAsync(ct);
-        var parameters = ParametersOf(plan);
+        var parameters = ParametersOfPlan();
         parameters.AddDynamicParams(new
         {
             radiusMeters = radiusKm * 1000.0,
-            cellRadiusMeters = CellRadiusMetersOf(radiusKm),
+            ringCells = RingCellsOf(radiusKm),
             candidateLimit = options.RankCandidateLimit
         });
         var candidatesSql = plan.IsPlaceBrowse ? PlaceSearchSql.PlaceCandidatesSql : SearchSql.CandidatesSql;
@@ -181,18 +183,16 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
     }
 
     /// <summary>
-    /// The counts of these rings: through the largest one's cells when it has them (<see cref="CellRadiusMetersOf"/>),
-    /// else city-wide.
+    /// Read through the largest ring's cells when it has them (<see cref="RingCellsOf"/>), else city-wide.
     /// </summary>
-    private async Task<IReadOnlyList<RingCount>> CountRingsAsync(NpgsqlConnection connection, SearchPlan plan,
-        IReadOnlyList<int> radiiKm, CancellationToken ct)
+    public async Task<IReadOnlyList<RingCount>> CountRingsAsync(IReadOnlyList<int> radiiKm, CancellationToken ct)
     {
-        var parameters = ParametersOf(plan);
+        var parameters = ParametersOfPlan();
         parameters.AddDynamicParams(new
         {
             radiiKm = radiiKm.ToArray(),
             radiusMeters = radiiKm.Max() * 1000.0,
-            cellRadiusMeters = CellRadiusMetersOf(radiiKm.Max()),
+            ringCells = RingCellsOf(radiiKm.Max()),
             minRelevance = options.Expansion.MinRelevance,
             minCount = options.Expansion.MinCount,
             minExact = options.Expansion.MinExact,
@@ -204,11 +204,12 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
         return rings.ToList();
     }
 
-    /// <summary>The radius whose cells bound the read (DEC-024), or null for a ring too wide for cells.</summary>
-    private double? CellRadiusMetersOf(int radiusKm) =>
-        radiusKm <= options.Expansion.CellBoundMaxKm ? radiusKm * 1000.0 : null;
+    /// <summary>The cells that bound the read (DEC-024), or null for a ring too wide for cells.</summary>
+    private string[]? RingCellsOf(int radiusKm) => radiusKm <= options.Expansion.CellBoundMaxKm
+        ? LocationCells.OfRing(plan.OriginLat, plan.OriginLon, radiusKm * 1000.0)
+        : null;
 
-    private DynamicParameters ParametersOf(SearchPlan plan)
+    private DynamicParameters ParametersOfPlan()
     {
         var match = options.Match;
         var filters = plan.Filters;
@@ -216,12 +217,18 @@ internal sealed class PostgresSearchDocumentStore(IDbConnectionFactory database,
         {
             originLat = plan.OriginLat,
             originLon = plan.OriginLon,
+            offerCoveringCell = LocationCells.Covering(plan.OriginLat, plan.OriginLon, DocKinds.Offer),
+            branchCoveringCell = LocationCells.Covering(plan.OriginLat, plan.OriginLon, DocKinds.Branch),
             now = plan.Now,
             keywords = JsonSerializer.Serialize(plan.Keywords, KeywordJson),
             typedKeywords = plan.TypedKeywords.ToArray(),
             categoryIds = plan.Categories.Select(category => category.Id).ToArray(),
             categoryConfidences = plan.Categories.Select(category => category.Confidence).ToArray(),
             maxCategoryConfidence = plan.Categories.Select(category => category.Confidence).DefaultIfEmpty(0).Max(),
+            // Being in one of these scores at least what any similar title can (SearchSql.Relevance).
+            outscoringCategoryIds = plan.Categories
+                .Where(category => category.Confidence * match.CategoryScale >= match.SimilarScale)
+                .Select(category => category.Id).ToArray(),
             isBrowse = plan.IsBrowse,
             filterCategoryIds = plan.FilterCategoryIds.ToArray(),
             includesOffers = plan.IncludesOffers,
