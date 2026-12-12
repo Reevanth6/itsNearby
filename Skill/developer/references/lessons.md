@@ -52,3 +52,6 @@ developer got wrong, and the check that would have caught it.
 - **An e2e test that needs a service to be absent makes it absent itself.** Check: a journey that asserts an "API
   unreachable" state starts its server with an address nothing listens on (`playwright.config.ts`), and passes with
   the compose stack up. *(BUG-017, 2026-12-12)*
+- **A service that reads tables starts after the service that creates them is ready.** Check: in compose, a
+  dependant of the API waits for `service_healthy` (the API's healthcheck is `/health/ready`, which covers the
+  migrations), and the smoke test reads its log for errors after a cold start. *(BUG-006, 2026-12-12)*
