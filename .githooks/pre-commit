@@ -58,13 +58,19 @@ verdict=$(grep -Eo 'VERDICT: (APPROVE WITH CHANGES|APPROVE|REJECT)' "$report" | 
 cat "$report" >&2
 echo >&2
 
+# Findings are what the roles learn from (Skill/README.md, "Learning from mistakes"). The next reviewed commit
+# overwrites the report, so the reminder comes now.
+lesson_reminder='architect-review: with the fix, add what these findings teach to Skill/<role>/references/lessons.md.'
+
 case "$verdict" in
   "VERDICT: APPROVE")
     echo "architect-review: APPROVED." >&2 ;;
   "VERDICT: APPROVE WITH CHANGES")
-    echo "architect-review: approved with changes. Address the findings above in a follow-up." >&2 ;;
+    echo "architect-review: approved with changes. Address the findings above in a follow-up." >&2
+    echo "$lesson_reminder" >&2 ;;
   "VERDICT: REJECT")
     echo "architect-review: REJECTED. Fix the blockers above and commit again." >&2
+    echo "$lesson_reminder" >&2
     exit 1 ;;
   *)
     echo "architect-review: no verdict found in $report. Commit blocked." >&2

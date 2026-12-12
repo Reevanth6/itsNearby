@@ -12,7 +12,7 @@ public interface ISearchService
 {
     /// <summary>
     /// One page of results, or the 03 §4.2 error that stops it (<c>invalid_cursor</c>, <c>sign_in_required</c>,
-    /// <c>validation_failed</c>).
+    /// <c>validation_failed</c>, and <c>dependency_unavailable</c> while the search engine is too busy).
     /// </summary>
     Task<SearchOutcome> SearchAsync(SearchQuery query, CancellationToken ct);
 }
@@ -58,8 +58,10 @@ public sealed record SearchOutcome
     }
 }
 
-/// <summary>A refused search: a 03 §4.2 code, its message and HTTP status.</summary>
-public sealed record SearchError(string Code, string Message, int Status);
+/// <summary>
+/// A refused search: a 03 §4.2 code, its message and HTTP status, and when the caller may try again, if waiting helps.
+/// </summary>
+public sealed record SearchError(string Code, string Message, int Status, int? RetryAfterSeconds = null);
 
 /// <summary>What a result is (01 §3.3, D002): its tier, best first.</summary>
 public enum ResultKind
@@ -132,6 +134,24 @@ public sealed record SearchFilters
 }
 
 /// <summary>
+/// DEC-026 item 4: what the visitor chose about a place the words name. <see cref="Off"/> keeps an applied place from
+/// being the origin ("Use my location instead", SRCH-03.1); <see cref="Offered"/> takes the place "Did you mean"
+/// offered for the same words (SRCH-03.2).
+/// </summary>
+public sealed record QueryPlaceChoice
+{
+    public static readonly QueryPlaceChoice Off = new();
+
+    public static QueryPlaceChoice Offered(Guid localityId) => new() { OfferedLocalityId = localityId };
+
+    /// <summary>The offered place's locality; null for <see cref="Off"/>.</summary>
+    public Guid? OfferedLocalityId { get; init; }
+
+    [JsonIgnore]
+    public bool IsOff => OfferedLocalityId is null;
+}
+
+/// <summary>
 /// A search request (API-20.1) after HTTP validation. The origin is <see cref="Lat"/>/<see cref="Lon"/> or a
 /// <see cref="LocalityId"/>; a place in <see cref="Q"/> replaces it (SRCH-03.1). <see cref="IsSignedIn"/> only sets the
 /// depth cap (SRCH-X4); nothing about the caller reaches ranking.
@@ -145,6 +165,13 @@ public sealed record SearchQuery
     public double? Lon { get; init; }
 
     public Guid? LocalityId { get; init; }
+
+    /// <summary>
+    /// DEC-026 item 4; null when the visitor chose nothing, and always without typed text. Left out of the request's
+    /// fingerprint when null, so a cursor written before the parameter existed still pages its search.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public QueryPlaceChoice? QueryPlace { get; init; }
 
     /// <summary>A manual radius: searched exactly, never expanded (LOC-03, 01 §3.4).</summary>
     public int? RadiusKm { get; init; }

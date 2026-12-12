@@ -3,6 +3,7 @@
   "p95TargetMs": {
     "search": 500,
     "search-signed-in": 500,
+    "search-filters": 500,
     "suggestions": 150,
     "suggestions-signed-in": 150,
     "default": 300
@@ -14,8 +15,8 @@
   "errorRateFail": 0.01,
   "droppedIterationRateFail": 0.01,
   "probeFallbackRateFail": 0.01,
-  "probeFallbackScenarios": ["search", "search-signed-in"],
+  "probeFallbackScenarios": ["search", "search-signed-in", "search-filters"],
   "skippedWorkRateFail": 0.01,
-  "skippedWorkScenarios": ["search", "search-signed-in", "suggestions-signed-in"],
+  "skippedWorkScenarios": ["search", "search-signed-in", "search-filters", "suggestions-signed-in"],
   "comparableRunCount": 5
 }

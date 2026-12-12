@@ -87,6 +87,7 @@ describe("what the API is asked (API-20.1)", () => {
     const query = searchApiQuery({
       state: {
         q: "fan",
+        queryPlace: "OFF",
         origin: { lat: 1, lon: 2 },
         radiusKm: 10,
         categoryId: "0193b000-0000-7000-8000-000000000200",
@@ -104,10 +105,16 @@ describe("what the API is asked (API-20.1)", () => {
     });
 
     expect(query).toBe(
-      "q=fan&lat=12.972&lon=77.595&radiusKm=10&lang=kn" +
+      "q=fan&queryPlace=OFF&lat=12.972&lon=77.595&radiusKm=10&lang=kn" +
         "&categoryId=0193b000-0000-7000-8000-000000000200&priceType=FIXED%2CSTARTING_AT" +
         "&minPrice=500&maxPrice=2500&minRating=4&sort=DISTANCE&cursor=cursor-2&limit=50",
     );
+  });
+
+  it("sends no choice about the words' place without words (DEC-026 item 4)", () => {
+    const browse = { ...guestSearch, state: { ...EMPTY_SEARCH, queryPlace: "OFF" as const } };
+
+    expect(searchApiQuery(browse)).toBe("lat=12.935&lon=77.624&lang=en&limit=20");
   });
 
   it("sends the origin given, not the URL's: an approximate area is a point (LOC-01.7)", () => {

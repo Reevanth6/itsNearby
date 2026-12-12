@@ -19,7 +19,8 @@ Make build and deployment **boring, fast and reversible**. Keep production healt
 | edge | Cloudflare | DNS, TLS, WAF, DDoS, bot rules against scraping |
 | observability | OpenTelemetry → Grafana Cloud (free tier at launch) | |
 
-IaC lives in `infra/terraform/digitalocean/`. CI lives in `.github/workflows/`: `ci.yml` on every push and PR, `nightly.yml` for the relevance corpus, `weekly-perf.yml` for the perf baseline. Images are built by `backend/Dockerfile` (`PROJECT` build arg).
+IaC lives in `infra/terraform/digitalocean/`. CI lives in `.github/workflows/`: `ci.yml` on every push and PR (a PR runs only the jobs its files need: read
+[references/ci-paths.md](references/ci-paths.md) before adding a job or a top-level folder), `nightly.yml` for the relevance corpus, `weekly-perf.yml` for the perf baseline. Images are built by `backend/Dockerfile` (`PROJECT` build arg).
 
 **Portability rules:** S3-compatible APIs only, no vendor queues, everything in Terraform. Moving to AWS Mumbai or Azure Central India = a new Terraform target + logical replication + a DNS cutover.
 
@@ -102,6 +103,18 @@ Production promotion also requires all of:
 2. Mitigate first: flag off, roll back, scale.
 3. Communicate status.
 4. Write a blameless post-mortem in `Docs/ops/incidents/<date>-<slug>.md` within 5 business days, with action items.
+
+## Learning from mistakes
+
+[references/lessons.md](references/lessons.md) lists this role's mistakes on this project, each as a rule and a
+check (owner rule, 2026-12-11). Read it before you change a pipeline, an environment or a deploy, and go through it
+before you hand over.
+
+Add a lesson, by the rules in [Skill/README.md](../README.md#learning-from-mistakes), when:
+- a pipeline, a deploy or a script fails because of your change, or for want of a safeguard;
+- an incident happens: the cause in its post-mortem becomes a lesson;
+- a change has to be rolled back, or a cost or a load turns out far from what you planned;
+- the owner corrects you.
 
 ## Project-specific rules (owner refinements)
 

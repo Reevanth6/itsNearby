@@ -6,16 +6,19 @@ import {
   readSearchState,
   withArea,
   withNewQuery,
+  withOfferedCategory,
   writeSearchState,
   type SearchState,
 } from "./search-url";
 
 const CATEGORY_ID = "0193b000-0000-7000-8000-000000000011";
+const LOCALITY_ID = "0193a000-0000-7000-8000-000000000001";
 
 const read = (query: string) => readSearchState(new URLSearchParams(query));
 
 const everything: SearchState = {
   q: "ceiling fan",
+  queryPlace: "OFF",
   origin: { lat: 12.935, lon: 77.624 },
   radiusKm: 10,
   categoryId: CATEGORY_ID,
@@ -29,7 +32,7 @@ const everything: SearchState = {
 describe("the results URL is the search (SCR-WC-02, SRCH-06, DEC-026)", () => {
   it("writes every part in one order, under the API's names and r for the radius", () => {
     expect(writeSearchState(everything)).toBe(
-      "q=ceiling+fan&lat=12.935&lon=77.624&r=10" +
+      "q=ceiling+fan&queryPlace=OFF&lat=12.935&lon=77.624&r=10" +
         `&categoryId=${CATEGORY_ID}&priceType=FIXED%2CHOURLY` +
         "&minPrice=500&maxPrice=2500&minRating=4&sort=PRICE_LOW",
     );
@@ -54,6 +57,23 @@ describe("the results URL is the search (SCR-WC-02, SRCH-06, DEC-026)", () => {
     expect(writeSearchState(state)).toBe(
       "q=fan&lat=12.935&lon=77.624&r=5&priceType=FIXED%2CHOURLY",
     );
+  });
+
+  it("keeps the choice about the place in the words: OFF or an offered id (DEC-026 item 4)", () => {
+    expect(read(`q=fan&queryPlace=${LOCALITY_ID.toUpperCase()}`)).toEqual({
+      state: { ...EMPTY_SEARCH, q: "fan", queryPlace: LOCALITY_ID },
+      invalid: [],
+    });
+    expect(read("q=fan&queryPlace=near")).toEqual({
+      state: { ...EMPTY_SEARCH, q: "fan" },
+      invalid: ["queryPlace"],
+    });
+  });
+
+  it("writes the choice about the place in the words only with words", () => {
+    const browse: SearchState = { ...EMPTY_SEARCH, categoryId: CATEGORY_ID, queryPlace: "OFF" };
+
+    expect(writeSearchState(browse)).toBe(`categoryId=${CATEGORY_ID}`);
   });
 
   it("writes a category id in lower case", () => {
@@ -152,6 +172,16 @@ describe("what a change keeps", () => {
     expect(withNewQuery(everything, " silk saree ")).toEqual({
       ...EMPTY_SEARCH,
       q: "silk saree",
+      origin: everything.origin,
+      radiusKm: 10,
+    });
+  });
+
+  it("an offered category keeps the origin and the radius, in place of the words", () => {
+    // DEC-026 item 12: "Did you mean" a category is another search from the same place.
+    expect(withOfferedCategory({ ...everything, categoryId: null }, CATEGORY_ID)).toEqual({
+      ...EMPTY_SEARCH,
+      categoryId: CATEGORY_ID,
       origin: everything.origin,
       radiusKm: 10,
     });

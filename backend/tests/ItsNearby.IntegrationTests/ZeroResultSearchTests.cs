@@ -260,21 +260,9 @@ public sealed class ZeroResultSearchTests(PostgresFixture database)
         Assert.Empty(await CountsOfAsync(purged));
     }
 
-    /// <summary>
-    /// The probe and the count get 10 s, so a slow CI machine never falls back or skips the count; guests may search
-    /// in bursts.
-    /// </summary>
-    private AuthTestHost Host(params (string Key, string Value)[] settings)
-    {
-        var values = new Dictionary<string, string?>
-        {
-            ["Search:ProbeTimeoutMs"] = "10000",
-            ["Search:RecordTimeoutMs"] = "10000",
-            ["RateLimiting:Guest:BurstRequests"] = "500"
-        };
-        foreach (var (key, value) in settings) values[key] = value;
-        return new AuthTestHost(database, settings: values);
-    }
+    /// <summary>With time for every search and its count, and guests who may search in bursts.</summary>
+    private AuthTestHost Host(params (string Key, string Value)[] settings) =>
+        new(database, settings: UnhurriedSearch.Settings([("RateLimiting:Guest:BurstRequests", "500"), .. settings]));
 
     private async Task<string> ModeratorTokenAsync(AuthTestHost host)
     {

@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { LinkGrid } from "@/components/LinkGrid";
+import { CategoryShortcuts } from "@/components/CategoryShortcuts";
 import { LocationChip } from "@/components/location/LocationChip";
 import { SearchBox } from "@/components/search/SearchBox";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -13,16 +13,7 @@ const SEARCH_FORM_ID = "site-search";
 export default async function Home({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
-  // Admin-chosen, in their order, only clusters that have categories (08 G-4).
   const shortcuts = await getClusters(locale, { shortcuts: true });
-  const shortcutTiles =
-    shortcuts.status === "found"
-      ? shortcuts.value.map((cluster) => ({
-          key: cluster.code,
-          href: `/${locale}/categories?cluster=${encodeURIComponent(cluster.code)}`,
-          label: cluster.name,
-        }))
-      : [];
 
   return (
     <main>
@@ -40,21 +31,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
         <LocationChip locale={locale} formId={SEARCH_FORM_ID} />
       </SearchBox>
 
-      <h2>{t(locale, "home.categories")}</h2>
-      {shortcuts.status !== "found" && (
-        <p className="muted">{t(locale, "categories.unavailable")}</p>
-      )}
-      {/* "All categories" is always last, so every category stays reachable (SCR-MC-03). */}
-      <LinkGrid
-        tiles={[
-          ...shortcutTiles,
-          {
-            key: "all",
-            href: `/${locale}/categories`,
-            label: t(locale, "home.allCategories"),
-          },
-        ]}
-      />
+      <CategoryShortcuts locale={locale} clusters={shortcuts} />
     </main>
   );
 }

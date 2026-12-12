@@ -14,6 +14,7 @@ public sealed class SearchRequestReaderTests
     private const string LatLonRange = "lat must be between -90 and 90 and lon between -180 and 180.";
     private const string Unavailable = "The openNow and liveStatus filters are not available yet.";
     private const string PriceRange = "minPrice and maxPrice must be whole rupees from 0 to 10000000.";
+    private const string QueryPlaceRule = "queryPlace must be OFF or a locality id.";
 
     private readonly SettableClock clock = new();
     private readonly SearchRequestReader reader;
@@ -81,6 +82,18 @@ public sealed class SearchRequestReaderTests
             query.Filters.VerifiedOnly));
     }
 
+    [Fact]
+    public void The_choice_about_the_words_place_is_read_only_with_words() // DEC-026 item 4
+    {
+        var whitefield = TestVocabulary.Whitefield.ToString();
+
+        Assert.Equal(QueryPlaceChoice.Off, Read(new SearchParameters { Q = "fan", QueryPlace = "OFF" }).QueryPlace);
+        Assert.Equal(QueryPlaceChoice.Offered(TestVocabulary.Whitefield),
+            Read(new SearchParameters { Q = "fan", QueryPlace = whitefield.ToUpperInvariant() }).QueryPlace);
+        Assert.Null(Read(new SearchParameters { CategoryId = TestVocabulary.Fans, QueryPlace = "OFF" }).QueryPlace);
+        Assert.Null(Read(new SearchParameters { Q = "fan" }).QueryPlace);
+    }
+
     [Theory]
     [InlineData("en", "en")]
     [InlineData("kn", "kn")]
@@ -107,6 +120,8 @@ public sealed class SearchRequestReaderTests
             new SearchParameters { Q = "fan", SavedLocationId = Guid.CreateVersion7() },
             "savedLocationId is not supported yet: send lat and lon, or localityId."
         },
+        { new SearchParameters { Q = "fan", QueryPlace = "off" }, QueryPlaceRule },
+        { new SearchParameters { QueryPlace = "near" }, QueryPlaceRule }, // refused without words too
         { new SearchParameters { Q = "fan", Lat = 12.9 }, "lat and lon must be sent together." },
         { new SearchParameters { Q = "fan", Lon = 77.6 }, "lat and lon must be sent together." },
         {

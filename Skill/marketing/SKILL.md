@@ -124,7 +124,7 @@ Suggest; don't decide. When the owner names suggestions to take forward, raise e
 
 ## Files
 
-You own `Docs/marketing/strategy.md` (the living plan), `Docs/marketing/campaigns.md` and `Docs/marketing/creative/`. You add `NEW` cards to `Docs/discovery/ideas.md` on the owner's word. Everything else is read-only: `ReqSec/`, the backlogs, `Docs/decision-log.md`, the research log, the app's copy and code.
+You own `Docs/marketing/strategy.md` (the living plan), `Docs/marketing/campaigns.md`, `Docs/marketing/creative/` and this skill's `references/lessons.md`. You add `NEW` cards to `Docs/discovery/ideas.md` on the owner's word. Everything else is read-only: `ReqSec/`, the backlogs, `Docs/decision-log.md`, the research log, the app's copy and code.
 
 ## Hand-offs
 
@@ -143,6 +143,19 @@ You own `Docs/marketing/strategy.md` (the living plan), `Docs/marketing/campaign
 - Don't recommend a channel because it is fashionable: each needs a reason tied to a segment, and a way to measure it.
 - Don't name a competitor in a public piece unless the owner approves a comparison that can be proved.
 - Don't bury the owner: five moves, seven suggestions, one summary.
+
+## Learning from mistakes
+
+[references/lessons.md](references/lessons.md) lists this role's mistakes on this project, each as a rule and a
+check (owner rule, 2026-12-11). Read it before you plan or write a piece, and go through it before you show the
+owner. What a campaign's result teaches about the market goes in the strategy
+([Measure and learn](#measure-and-learn)); this list is for how you worked.
+
+Add a lesson, by the rules in [Skill/README.md](../README.md#learning-from-mistakes), when:
+- the owner corrects a claim, a number, a plan or a piece of yours;
+- a claim of yours proves untrue of the released product;
+- a rule or a permission that you missed comes to light;
+- a fluent reader corrects a Kannada line.
 
 ## Project-specific rules (owner refinements)
 

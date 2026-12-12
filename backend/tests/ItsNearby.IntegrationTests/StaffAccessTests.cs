@@ -1,6 +1,11 @@
 using System.Net;
 using System.Text.Json;
 using Dapper;
+using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Identity.Contracts;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace ItsNearby.IntegrationTests;
 
@@ -83,6 +88,26 @@ public sealed class StaffAccessTests(PostgresFixture database)
         Assert.Equal("unauthenticated", await AuthTestHost.ErrorCodeOf(history));
         Assert.Equal(HttpStatusCode.Unauthorized, report.StatusCode);
         Assert.Equal("unauthenticated", await AuthTestHost.ErrorCodeOf(report));
+    }
+
+    [Fact]
+    public async Task The_staff_policy_is_checked_over_the_connection_its_caller_holds()
+    {
+        // DEC-025 item 2, CS-45: here the caller holds the pool's only connection, so a check that asked for one of its
+        // own would never get it.
+        await using var host = new AuthTestHost(database,
+            settings: new Dictionary<string, string?> { ["Database:MaxPoolSize"] = "1" });
+        var signedIn = await host.SignInWithConsentsAsync(AuthTestHost.NewPhone());
+        await GrantAsync(UserIdOf(signedIn), "MODERATOR");
+        var policy = await host.Services.GetRequiredService<IAuthorizationPolicyProvider>()
+            .GetPolicyAsync(StaffAccess.ModeratorOrPlatformAdmin);
+        await using var held = await host.Services.GetRequiredService<NpgsqlDataSource>().OpenConnectionAsync();
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+
+        var result = await host.Services.GetRequiredService<IAuthorizationService>().AuthorizeAsync(
+            AuthTestHost.PrincipalOf(signedIn), new CancellableAuthorization(limit.Token, held), policy!);
+
+        Assert.True(result.Succeeded);
     }
 
     [Fact]

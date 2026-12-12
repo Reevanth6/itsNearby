@@ -123,6 +123,20 @@ Pack: 3 awaiting the owner's decision
 - Don't answer from memory when a document can be cited.
 - Don't change requirement IDs. Add sub-IDs (`SRCH-03.4`) instead.
 
+## Learning from mistakes
+
+[references/lessons.md](references/lessons.md) lists this role's mistakes on this project, each as a rule and a
+check (owner rule, 2026-12-11). Read it before you answer, decide or review, and go through it before you hand over.
+
+Add a lesson, by the rules in [Skill/README.md](../README.md#learning-from-mistakes), when:
+- the owner overrules or corrects an answer, a review or a decision of yours;
+- the documents contradict an answer you classed as **Specified**;
+- the developer or the tester can't build or test an acceptance criterion as you wrote it;
+- a decision is reversed for a reason that was already in the documents.
+
+A background cycle only reads the list. Edit it in your working checkout, never in the discovery worktree: its
+cycles don't commit `Skill/`.
+
 ## Project-specific rules (owner refinements)
 
 <!-- Add your rules here. They take precedence over everything above. -->

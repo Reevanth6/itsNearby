@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   apiBaseUrl,
   DEFAULT_API_BASE_URL,
@@ -36,7 +36,16 @@ const plumbingDetail: CategoryDetail = {
   ancestors: [{ id: homeServicesId, slug: "home-services", name: "Home services" }],
 };
 
-const cached = { next: { revalidate: 300 } };
+// Each request has the limit's signal: here one the tests end themselves.
+const limit = vi.hoisted(() => ({ controller: new AbortController(), ms: 0 }));
+vi.mock("./timeout", () => ({
+  timeoutSignal: (ms: number) => {
+    limit.ms = ms;
+    return limit.controller.signal;
+  },
+}));
+
+const cached = { next: { revalidate: 300 }, signal: expect.any(AbortSignal) };
 
 function answer(response: Response) {
   const fetchMock = vi.fn().mockResolvedValue(response);
@@ -45,6 +54,9 @@ function answer(response: Response) {
 }
 
 describe("api client", () => {
+  beforeEach(() => {
+    limit.controller = new AbortController();
+  });
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
@@ -168,6 +180,22 @@ describe("api client", () => {
       `${apiBaseUrl()}/v1/categories/..%2Fadmin%3Fx%3D1?lang=en`,
       cached,
     );
+  });
+
+  it("gives a request up after 5 s, and the page then says it couldn't load", async () => {
+    const neverAnswers = (_url: string, init: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+      });
+    vi.stubGlobal("fetch", vi.fn(neverAnswers));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const lookup = getClusters("en", { shortcuts: true });
+    limit.controller.abort(new DOMException("The request took too long", "TimeoutError"));
+
+    expect(await lookup).toEqual({ status: "unavailable" });
+    expect(limit.ms).toBe(5_000);
+    expect(warn).toHaveBeenCalledWith("Cluster request failed", expect.any(DOMException));
   });
 
   it("reports a category unavailable when the API fails", async () => {

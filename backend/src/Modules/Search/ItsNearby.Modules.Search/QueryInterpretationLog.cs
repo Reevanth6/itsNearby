@@ -1,10 +1,8 @@
 using System.Text.Json;
 using Dapper;
-using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Search.Contracts;
 using ItsNearby.SharedKernel;
 using Microsoft.Extensions.Logging;
-using Npgsql;
 
 namespace ItsNearby.Modules.Search;
 
@@ -12,10 +10,11 @@ namespace ItsNearby.Modules.Search;
 /// 03 §3.13 <c>search.query_interpretations</c>: a sample (<see cref="SearchOptions.InterpretationSampleRate"/>, at
 /// most 5 %) of first pages, with what the query was understood as and how many results of each kind it found, for
 /// search-relevance's tuning (ST-034). No user, session, device or origin is kept; rows go after 30 days
-/// (<see cref="SearchRetentionCleanup"/>). Writing is best effort: a failed write is logged and the search answers.
+/// (<see cref="SearchRetentionCleanup"/>). Writing is best effort (<see cref="BestEffortWriter"/>): a sample is for
+/// tuning only.
 /// </summary>
 internal sealed class QueryInterpretationLog(
-    IDbConnectionFactory database, IIdGenerator ids, SearchOptions options, ILogger<QueryInterpretationLog> logger)
+    BestEffortWriter writer, IIdGenerator ids, SearchOptions options, ILogger<QueryInterpretationLog> logger)
 {
     private static readonly JsonSerializerOptions RowJson = new(JsonSerializerDefaults.Web);
 
@@ -26,30 +25,23 @@ internal sealed class QueryInterpretationLog(
         int radiusKm, CancellationToken ct)
     {
         if (NextSample() >= options.InterpretationSampleRate) return;
-        try
+        var sample = new
         {
-            await using var connection = await database.OpenAsync(ct);
-            await connection.ExecuteAsync(new CommandDefinition("""
+            id = ids.NewId(),
+            rawQuery = interpretation.Raw,
+            normalized = interpretation.Normalized,
+            detectedLocale = interpretation.DetectedLocale,
+            interpreted = JsonSerializer.Serialize(InterpretedOf(interpretation), RowJson),
+            confidence = (float)interpretation.IntentConfidence,
+            resultCounts = JsonSerializer.Serialize(ResultCountsOf(results, radiusKm), RowJson)
+        };
+        await writer.WriteAsync("Could not keep a query interpretation sample", logger, (connection, limit) =>
+            connection.ExecuteAsync(new CommandDefinition("""
                 INSERT INTO search.query_interpretations
                   (id, raw_query, normalized, detected_locale, interpreted, confidence, result_counts)
                 VALUES (@id, @rawQuery, @normalized, @detectedLocale, @interpreted::jsonb, @confidence,
                         @resultCounts::jsonb)
-                """, new
-            {
-                id = ids.NewId(),
-                rawQuery = interpretation.Raw,
-                normalized = interpretation.Normalized,
-                detectedLocale = interpretation.DetectedLocale,
-                interpreted = JsonSerializer.Serialize(InterpretedOf(interpretation), RowJson),
-                confidence = (float)interpretation.IntentConfidence,
-                resultCounts = JsonSerializer.Serialize(ResultCountsOf(results, radiusKm), RowJson)
-            }, cancellationToken: ct));
-        }
-        catch (NpgsqlException exception)
-        {
-            // A sample is for tuning only: losing one must not fail the search that has already been answered.
-            logger.LogWarning(exception, "Could not keep a query interpretation sample");
-        }
+                """, sample, cancellationToken: limit)), ct);
     }
 
     /// <summary>The interpretation's components with their exact confidences (SRCH-03.3).</summary>
@@ -65,7 +57,19 @@ internal sealed class QueryInterpretationLog(
         locationSuggestion = interpretation.LocationSuggestion is { } offered
             ? new { offered.LocalityId, offered.Confidence }
             : null,
-        brand = interpretation.Brand is { } brand ? new { brand.Name, brand.Confidence } : null
+        brand = interpretation.Brand is { } brand ? new { brand.Name, brand.Confidence } : null,
+        queryPlace = ChoiceNameOf(interpretation.PlaceChoice)
+    };
+
+    /// <summary>
+    /// DEC-026 item 4: a place the visitor took or turned off isn't the interpreter's doing, and the thresholds are
+    /// tuned from both (A-09). Null when the choice changed nothing.
+    /// </summary>
+    internal static string? ChoiceNameOf(PlaceChoiceEffect? effect) => effect switch
+    {
+        PlaceChoiceEffect.TurnedOff => SearchRequestReader.QueryPlaceOff,
+        PlaceChoiceEffect.OfferTaken => "OFFERED",
+        _ => null
     };
 
     private static object ResultCountsOf(IReadOnlyList<RankedResult> results, int radiusKm) => new

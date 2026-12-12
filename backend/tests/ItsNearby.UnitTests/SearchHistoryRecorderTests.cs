@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Security.Claims;
 using ItsNearby.Modules.Engagement.Contracts;
 using ItsNearby.Modules.Search;
@@ -16,7 +17,11 @@ public sealed class SearchHistoryRecorderTests : IDisposable
     private static readonly Guid User = Guid.Parse("00000000-0000-0000-0000-00000000c002");
     private static readonly Guid Jayanagar = Guid.Parse("00000000-0000-0000-0000-00000000c003");
 
+    /// <summary>perf/lib/log-readers.sh counts "Could not keep a search" in the API log: keep it in step.</summary>
+    private const string TookTooLong = "Could not keep a search in the user's history: Writing took more than 50 ms.";
+
     private readonly FakeHistory history = new();
+    private readonly FakeConnections connections = new();
     private readonly MessageLogger<SearchHistoryRecorder> logger = new();
     private readonly ConsentedCallers callers = new();
 
@@ -28,6 +33,7 @@ public sealed class SearchHistoryRecorderTests : IDisposable
         var parameters = new SearchParameters
         {
             Q = "  fan  ",
+            QueryPlace = "OFF",
             Lat = 12.9,
             Lon = 77.6,
             LocalityId = Jayanagar,
@@ -53,6 +59,7 @@ public sealed class SearchHistoryRecorderTests : IDisposable
             kept.LocalityId));
         Assert.Equal(new Dictionary<string, string>
         {
+            ["queryPlace"] = "OFF", // DEC-026 item 4: run again, the same search
             ["radiusKm"] = "10",
             ["autoExpand"] = "false",
             ["categoryId"] = TestVocabulary.Fans.ToString(),
@@ -78,6 +85,19 @@ public sealed class SearchHistoryRecorderTests : IDisposable
     }
 
     [Fact]
+    public async Task The_consent_check_and_the_write_share_one_connection()
+    {
+        // DEC-025 item 2: each connection is a wait behind other searches, and waiting for a second one while holding
+        // the first could leave every search waiting (CS-45).
+        await RecordAsync(new SearchParameters { Q = "fan" }, new SearchQuery { Q = "fan" });
+
+        Assert.Equal(1, connections.OpenCount);
+        Assert.NotNull(connections.Latest);
+        Assert.Same(connections.Latest, callers.Check.Connection);
+        Assert.Same(connections.Latest, history.WrittenOver);
+    }
+
+    [Fact]
     public async Task Later_pages_replays_and_category_browses_are_not_kept_again()
     {
         await RecordAsync(new SearchParameters { Q = "fan", Cursor = "next" }, new SearchQuery { Q = "fan" });
@@ -85,6 +105,7 @@ public sealed class SearchHistoryRecorderTests : IDisposable
         await RecordAsync(new SearchParameters { CategoryId = TestVocabulary.Fans }, new SearchQuery());
 
         Assert.Empty(history.Remembered);
+        Assert.Equal(0, connections.OpenCount);
     }
 
     [Fact]
@@ -105,7 +126,7 @@ public sealed class SearchHistoryRecorderTests : IDisposable
 
         await RecordAsync(new SearchParameters { Q = "fan" }, new SearchQuery { Q = "fan" });
 
-        Assert.Equal(["Could not keep a search in the user's history"], logger.Messages);
+        Assert.Equal([TookTooLong], logger.Messages);
     }
 
     [Fact]
@@ -150,7 +171,7 @@ public sealed class SearchHistoryRecorderTests : IDisposable
         await RecordAsync(new SearchParameters { Q = "fan" }, new SearchQuery { Q = "fan" });
 
         Assert.Empty(history.Remembered);
-        Assert.Equal(["Could not keep a search in the user's history"], logger.Messages);
+        Assert.Equal([TookTooLong], logger.Messages);
     }
 
     [Fact]
@@ -158,9 +179,8 @@ public sealed class SearchHistoryRecorderTests : IDisposable
     {
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();
-        history.Failure = new OperationCanceledException(cancelled.Token);
 
-        await Assert.ThrowsAsync<OperationCanceledException>(() =>
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             RecordAsync(new SearchParameters { Q = "fan" }, new SearchQuery { Q = "fan" }, cancelled.Token));
         Assert.Empty(logger.Messages);
     }
@@ -169,8 +189,8 @@ public sealed class SearchHistoryRecorderTests : IDisposable
         Claim[]? caller = null)
     {
         var request = callers.Request(caller ?? ConsentedCallers.Consented(User), ct);
-        return new SearchHistoryRecorder(history, new SearchOptions { RecordTimeoutMs = 50 }, logger)
-            .RecordAsync(request, parameters, query);
+        var writer = new BestEffortWriter(connections, new SearchOptions { RecordTimeoutMs = 50 });
+        return new SearchHistoryRecorder(history, writer, logger).RecordAsync(request, parameters, query);
     }
 
     private sealed class FakeHistory : ISearchHistory
@@ -181,12 +201,15 @@ public sealed class SearchHistoryRecorderTests : IDisposable
 
         public bool IsHanging { get; set; }
 
+        public DbConnection? WrittenOver { get; private set; }
+
         public Task<IReadOnlyList<RecentSearch>> RecentAsync(Guid userId, CancellationToken ct) =>
             throw new InvalidOperationException("Recording never reads the history.");
 
-        public Task RememberAsync(SearchToRemember search, CancellationToken ct)
+        public Task RememberAsync(SearchToRemember search, DbConnection connection, CancellationToken ct)
         {
-            if (IsHanging) return Task.Delay(Timeout.Infinite, ct);
+            WrittenOver = connection;
+            if (IsHanging) return EndlessWork.UntilCancelledAsync(ct);
             if (Failure is not null) return Task.FromException(Failure);
             Remembered.Add(search);
             return Task.CompletedTask;

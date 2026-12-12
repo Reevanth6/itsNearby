@@ -1,5 +1,6 @@
 import { render } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { offeredCategoryName, rememberOfferedCategory } from "@/lib/offered-categories";
 import {
   clearSearches,
   keepSearch,
@@ -78,6 +79,21 @@ describe("when the user changes", () => {
     becomes({ id: "user-1" });
 
     expect(isKept()).toBe(true);
+  });
+
+  it.each([
+    ["signs out", null],
+    ["is replaced by another", { id: "user-2" }],
+  ])("a user %s: the names of offered categories stay (DEC-026 item 12)", (_case, next) => {
+    // Catalog names, read only for an id the URL holds: forgetting them would rename the page.
+    const plumbingId = "0193b000-0000-7000-8000-000000000011";
+    rememberOfferedCategory("en", plumbingId, "Plumbing");
+    auth.user = { id: "user-1" };
+    render(<ForgetSearches />);
+
+    becomes(next);
+
+    expect(offeredCategoryName("en", plumbingId)).toBe("Plumbing");
   });
 
   it("stops listening when the layout goes", () => {

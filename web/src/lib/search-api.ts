@@ -81,6 +81,7 @@ export async function fetchSearchPage(
 export function searchApiQuery({ state, origin, lang, cursor, limit }: SearchRequest): string {
   const values: Record<string, string | null> = {
     q: state.q === "" ? null : state.q,
+    queryPlace: state.q === "" ? null : state.queryPlace,
     // 3 decimals, as everywhere a point leaves the page (LOC-01.4).
     lat: origin === null ? null : String(roundedPoint(origin).lat),
     lon: origin === null ? null : String(roundedPoint(origin).lon),

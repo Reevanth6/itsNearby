@@ -1,22 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { OriginChip } from "@/components/location/LocationChip";
 import { useOrigin } from "@/components/location/use-origin";
 import { SiteHeader } from "@/components/SiteHeader";
 import { useSession } from "@/lib/auth";
 import { format, t, type Locale } from "@/lib/i18n";
-import { originPoint, type Origin } from "@/lib/location";
-import { correctSearchUrl, pushSearch, searchAgain } from "@/lib/results-history";
+import type { Origin } from "@/lib/location";
+import { offeredCategoryName } from "@/lib/offered-categories";
+import { correctSearchUrl, keepSearchOrigin } from "@/lib/results-history";
 import { signInHref } from "@/lib/returnTo";
 import { isAnotherPlace, planSearch } from "@/lib/search-plan";
 import type { ResultsView } from "@/lib/search-run";
 import type { StoredSearch } from "@/lib/search-store";
 import {
   readSearchState,
-  withArea,
   withNewQuery,
   writeSearchState,
   type SearchState,
@@ -27,6 +27,8 @@ import { SearchBox } from "./SearchBox";
 import { SearchControls } from "./SearchControls";
 import { SearchNotices } from "./SearchNotices";
 import { SearchProblemNotice } from "./SearchProblemNotice";
+import { useKeptPoint } from "./use-kept-point";
+import { useSearchActions } from "./use-search-actions";
 import { useSearchResults } from "./use-search-results";
 
 const SEARCH_FORM_ID = "site-search";
@@ -34,37 +36,54 @@ const SEARCH_FORM_ID = "site-search";
 /** UX-ST-01: a first page that takes longer says so, and offers to ask again. */
 const SLOW_AFTER_MS = 8_000;
 
+/** The visitor's origin while it isn't known yet: a search from it asks for an area. */
+const NO_ORIGIN: Origin = { kind: "NONE" };
+
+/** The answer on screen applied a place named in the words (SRCH-03.1). */
+function isPlaceFromQuery(view: ResultsView): boolean {
+  return view.status === "listed" && view.search.placeFromQuery !== null;
+}
+
 /** A category browse from nowhere: the area is asked for before the API is (DEC-016). */
 const NEEDS_AREA: ResultsView = { status: "needsArea" };
 
 /** The URL's `categoryId` as the server found it: `name` is null when the API couldn't say. */
 export type SearchedCategory = { id: string; isKnown: boolean; name: string | null };
 
-type ResultsProps = { locale: Locale; category: SearchedCategory | null };
+type ResultsProps = {
+  locale: Locale;
+  category: SearchedCategory | null;
+  /** What the page offers while nothing is typed: the home page's shortcuts (DEC-027 step 1). */
+  startSuggestions: React.ReactNode;
+};
 
 /**
  * The results page (SCR-WC-02, DEC-026): the search is the URL, this component runs it and shows
  * it, and every control changes the URL. List only, no map (ADR-13).
  */
-export function SearchResults({ locale, category }: ResultsProps) {
+export function SearchResults({ locale, category, startSuggestions }: ResultsProps) {
   const { raw, state, query } = useUrlSearch(category);
   const visitor = useOrigin(locale);
   const session = useSession();
-  const [searchCount, setSearchCount] = useState(0);
-  const plan = planSearch({ locale, state, origin: visitor.origin, session });
+  const keptPoint = useKeptPoint(usePathname(), raw);
+  const plan = planSearch({ locale, state, keptPoint, origin: visitor.origin, session });
   const hasSearch = plan.kind !== "nothing";
   useAdoptedOrigin(raw, state, plan.kind === "adoptOrigin" ? plan.point : null);
+  const pointToKeep = plan.kind === "keepOrigin" ? plan.point : null;
+  useKeptOrigin(raw, pointToKeep?.lat ?? null, pointToKeep?.lon ?? null);
+  /** Where the search on screen starts from, when its URL or its history entry says. */
+  const searchOrigin = state.origin ?? keptPoint ?? null;
+  const actions = useSearchActions({ locale, state, query, keptPoint });
+  const { searchCount, search, searchFrom, searchFromOwn } = actions;
   const results = useSearchResults({ plan: plan.kind === "search" ? plan : null, searchCount });
   const view = plan.kind === "needsArea" ? NEEDS_AREA : results.view;
+  // While the words' place is applied, it wins over any other (LOC-01.9): its own line moves it.
+  const isAnotherPlaceShown =
+    hasSearch &&
+    visitor.origin !== null &&
+    !isPlaceFromQuery(view) &&
+    isAnotherPlace(searchOrigin, visitor.origin);
   const path = query === "" ? "/search" : `/search?${query}`;
-
-  /** Another search, or the same one again: either asks anew and starts at the top. */
-  function search(next: SearchState) {
-    const nextQuery = writeSearchState(next);
-    if (nextQuery !== query) return pushSearch(nextQuery);
-    searchAgain(nextQuery);
-    setSearchCount((count) => count + 1);
-  }
 
   return (
     <main>
@@ -75,24 +94,24 @@ export function SearchResults({ locale, category }: ResultsProps) {
         action={`/${locale}/search`}
         defaultValue={state.q}
         onSearch={(text) => search(withNewQuery(state, text))}
+        showRecentSearches={!hasSearch}
       >
         <OriginChip
           locale={locale}
           visitor={visitor}
           isAreaNeeded={view.status === "needsArea"}
           onChosen={(choice) => {
-            // With nothing typed, a place left in the URL would still be the next search's.
-            if (hasSearch || state.origin !== null) search(withArea(state, choice.point));
+            // With nothing typed, a place left with the entry would still be the next search's.
+            if (hasSearch || searchOrigin !== null) searchFrom(choice);
           }}
         />
+        {/* Before the recent searches, which follow these: the headings stay in order. */}
+        <h1>{headingOf(locale, state, category)}</h1>
+        {!hasSearch && <p>{t(locale, "results.nothing")}</p>}
       </SearchBox>
-      <h1>{headingOf(locale, state, category)}</h1>
-      {hasSearch && visitor.origin !== null && isAnotherPlace(state, visitor.origin) && (
-        <AnotherPlaceNotice
-          locale={locale}
-          origin={visitor.origin}
-          onSearchFrom={(origin) => search(withOwnOrigin(state, origin))}
-        />
+      {!hasSearch && startSuggestions}
+      {isAnotherPlaceShown && visitor.origin !== null && (
+        <AnotherPlaceNotice locale={locale} origin={visitor.origin} onSearchFrom={searchFromOwn} />
       )}
       {hasSearch && (
         <SearchControls
@@ -104,9 +123,7 @@ export function SearchResults({ locale, category }: ResultsProps) {
           onChange={search}
         />
       )}
-      {!hasSearch ? (
-        <p>{t(locale, "results.nothing")}</p>
-      ) : (
+      {hasSearch && (
         <Results
           locale={locale}
           searchId={`${searchCount}:${query}`}
@@ -115,6 +132,11 @@ export function SearchResults({ locale, category }: ResultsProps) {
           onLoadMore={results.loadMore}
           onRetry={results.retry}
           onWiden={(radiusKm) => search({ ...state, radiusKm })}
+          offeredHref={(offered) =>
+            `/${locale}/search?${writeSearchState(actions.offeredSearch(offered))}`
+          }
+          onSearchOffered={actions.searchOffered}
+          onSearchWithoutPlace={() => actions.searchWithoutQueryPlace(visitor.origin ?? NO_ORIGIN)}
         />
       )}
     </main>
@@ -127,9 +149,15 @@ type ResultsViewProps = {
   searchId: string;
   view: ResultsView;
   onRetry: () => void;
-} & Pick<React.ComponentProps<typeof ResultList>, "signInHref" | "onLoadMore" | "onWiden">;
+} & Pick<React.ComponentProps<typeof ResultList>, "signInHref" | "onLoadMore" | "onWiden"> &
+  Pick<
+    React.ComponentProps<typeof SearchNotices>,
+    "offeredHref" | "onSearchOffered" | "onSearchWithoutPlace"
+  >;
 
-function Results({ locale, searchId, view, onRetry, onWiden, ...listProps }: ResultsViewProps) {
+function Results(props: ResultsViewProps) {
+  const { locale, searchId, view, onRetry, onWiden, ...rest } = props;
+  const { offeredHref, onSearchOffered, onSearchWithoutPlace, ...listProps } = rest;
   if (view.status === "needsArea") return <p role="status">{t(locale, "results.needsArea")}</p>;
   if (view.status === "loading") {
     return <LoadingResults key={searchId} locale={locale} onRetry={onRetry} />;
@@ -141,7 +169,13 @@ function Results({ locale, searchId, view, onRetry, onWiden, ...listProps }: Res
   return (
     <>
       <p role="status">{summaryOf(locale, search)}</p>
-      <SearchNotices locale={locale} search={search} />
+      <SearchNotices
+        locale={locale}
+        search={search}
+        offeredHref={offeredHref}
+        onSearchOffered={onSearchOffered}
+        onSearchWithoutPlace={onSearchWithoutPlace}
+      />
       {search.cards.length === 0 ? (
         <>
           <p>{t(locale, "results.emptyHelp")}</p>
@@ -243,10 +277,11 @@ function useAdoptedOrigin(raw: string, state: SearchState, point: SearchState["o
   }, [raw, adopted]);
 }
 
-/** The search from the visitor's own place; an approximate area never goes into the URL. */
-function withOwnOrigin(state: SearchState, origin: Origin): SearchState {
-  const point = originPoint(origin);
-  return point === null ? { ...state, origin: null, radiusKm: null } : withArea(state, point);
+/** A saved place's or a fix's point goes with the history entry, which the search then reads. */
+function useKeptOrigin(raw: string, lat: number | null, lon: number | null): void {
+  useEffect(() => {
+    if (lat !== null && lon !== null) keepSearchOrigin(raw, { lat, lon });
+  }, [raw, lat, lon]);
 }
 
 function headingOf(locale: Locale, state: SearchState, category: SearchedCategory | null): string {
@@ -256,14 +291,17 @@ function headingOf(locale: Locale, state: SearchState, category: SearchedCategor
     : categoryNameOf(locale, category, state.categoryId);
 }
 
-/** The category's name as the API gave it (UX-I18N-03), or "Category" when it couldn't say. */
+/**
+ * The category's name as the API gave it (UX-I18N-03): the server's for the URL's category, or the
+ * offer's for one the page searched itself (DEC-026 item 12); "Category" when neither can say.
+ */
 function categoryNameOf(
   locale: Locale,
   category: SearchedCategory | null,
   categoryId: string,
 ): string {
   const name = category?.id === categoryId ? category.name : null;
-  return name ?? t(locale, "results.category");
+  return name ?? offeredCategoryName(locale, categoryId) ?? t(locale, "results.category");
 }
 
 function summaryOf(locale: Locale, { cards, nextCursor, radiusKm }: StoredSearch): string {

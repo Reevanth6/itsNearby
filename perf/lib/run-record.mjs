@@ -11,6 +11,8 @@
 export const ownRequestsTag = "{scenario:default}";
 
 const queryKindSubmetricPattern = /^http_req_duration\{kind:([a-z_]+)\}$/;
+const filterSetSubmetricPattern =
+  /^(http_req_duration|search_no_results|search_radius_km)\{filterSet:([a-z_]+)\}$/;
 
 export function roundToTenth(value) {
   return Math.round(value * 10) / 10;
@@ -53,9 +55,36 @@ export function latencyByQueryKind(summary) {
     const match = queryKindSubmetricPattern.exec(metricName);
     if (match) kindP95Entries.push([match[1], { p95: roundToTenth(metric.values["p(95)"]) }]);
   }
-  const kindOrder = ([firstKind], [secondKind]) =>
-    Number(firstKind > secondKind) - Number(firstKind < secondKind);
-  return Object.fromEntries(kindP95Entries.sort(kindOrder));
+  return Object.fromEntries(kindP95Entries.sort(byName));
+}
+
+/** Orders [name, value] entries by name, by code unit, so every machine writes the same order. */
+function byName([firstName], [secondName]) {
+  return Number(firstName > secondName) - Number(firstName < secondName);
+}
+
+/** What each of a filter set's three submetrics gives its record entry. */
+const filterSetFields = {
+  http_req_duration: (values) => ({ p95: roundToTenth(values["p(95)"]) }),
+  search_no_results: (values) => ({ noResultRate: values.rate }),
+  search_radius_km: (values) => ({
+    radiusKm: { p50: roundToTenth(values["p(50)"]), p95: roundToTenth(values["p(95)"]) },
+  }),
+};
+
+/**
+ * Per filter set of search-filters.js (DEC-026 item 5): its p95, its share of answers with no
+ * results and the radius the answers used, in set order; empty for a scenario without the tag.
+ */
+export function measuresByFilterSet(summary) {
+  const measures = {};
+  for (const [metricName, metric] of Object.entries(summary.metrics)) {
+    const match = filterSetSubmetricPattern.exec(metricName);
+    if (!match) continue;
+    const [, baseMetric, filterSet] = match;
+    measures[filterSet] = { ...measures[filterSet], ...filterSetFields[baseMetric](metric.values) };
+  }
+  return Object.fromEntries(Object.entries(measures).sort(byName));
 }
 
 /**
@@ -121,6 +150,8 @@ export function toRunRecord(summary, metadata) {
       .filter((field) => metadata[field] !== undefined)
       .map((field) => [field, metadata[field]]),
   );
+  const filterSets = measuresByFilterSet(summary);
+  const byFilterSet = Object.keys(filterSets).length === 0 ? {} : { byFilterSet: filterSets };
   return {
     scenario: metadata.scenario,
     profile: metadata.profile,
@@ -138,6 +169,7 @@ export function toRunRecord(summary, metadata) {
     ...cpuTime,
     ...optionalFields,
     byQueryKind: latencyByQueryKind(summary),
+    ...byFilterSet,
   };
 }
 

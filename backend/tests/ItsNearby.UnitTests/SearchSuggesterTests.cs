@@ -1,3 +1,4 @@
+using System.Data.Common;
 using ItsNearby.Modules.Engagement.Contracts;
 using ItsNearby.Modules.Search;
 using ItsNearby.Modules.Search.Contracts;
@@ -328,13 +329,13 @@ public sealed class SearchSuggesterTests : IDisposable
         {
             ReadCount++;
             ReadFor = userId;
-            if (IsHanging) await Task.Delay(Timeout.Infinite, ct);
+            if (IsHanging) await EndlessWork.UntilCancelledAsync(ct);
             return await (Failure is null
                 ? Task.FromResult<IReadOnlyList<RecentSearch>>(Recent)
                 : Task.FromException<IReadOnlyList<RecentSearch>>(Failure));
         }
 
-        public Task RememberAsync(SearchToRemember search, CancellationToken ct) =>
+        public Task RememberAsync(SearchToRemember search, DbConnection connection, CancellationToken ct) =>
             throw new InvalidOperationException("Suggestions never record a search.");
     }
 }

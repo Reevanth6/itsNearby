@@ -1,4 +1,5 @@
 import { queryString } from "@/lib/query";
+import { timeoutSignal } from "@/lib/timeout";
 
 // Thin API client. Replaced by a client generated from /openapi/v1.json in CI (ARC-07.4).
 export const DEFAULT_API_BASE_URL = "http://localhost:5080";
@@ -6,6 +7,14 @@ export const DEFAULT_API_BASE_URL = "http://localhost:5080";
 // The taxonomy changes rarely and the API caches it for 5 minutes (DEC-010); reuse answers as long
 // here (API-20.6).
 const TAXONOMY_REVALIDATE_SECONDS = 300;
+
+/**
+ * A page doesn't wait longer than this for the taxonomy: it then says it couldn't load it. A fetch
+ * with a signal isn't shared within one render (Next.js 15.5 dedupes only fetches without one); the
+ * data cache still keeps the answer. No page asks for one taxonomy URL twice in a render today: one
+ * that does, such as a page and its `generateMetadata`, sends two requests (developer notes).
+ */
+const TAXONOMY_TIMEOUT_MS = 5_000;
 
 /** DEC-010: a search within categories is 1–60 UTF-16 code units; the API refuses a longer one. */
 export const MAX_CATEGORY_QUERY_LENGTH = 60;
@@ -123,6 +132,7 @@ async function getTaxonomy<T>(
   try {
     const response = await fetch(`${apiBaseUrl()}${path}${queryString(params)}`, {
       next: { revalidate: TAXONOMY_REVALIDATE_SECONDS },
+      signal: timeoutSignal(TAXONOMY_TIMEOUT_MS),
     });
     if (isNotFoundAnAnswer && response.status === 404) return { status: "notFound" };
     if (!response.ok) {
@@ -131,7 +141,8 @@ async function getTaxonomy<T>(
     }
     return { status: "found", value: (await response.json()) as T };
   } catch (error) {
-    // API unreachable: render the unavailable state instead of failing the page, but leave a trace.
+    // API unreachable or too slow: render the unavailable state instead of failing the page, but
+    // leave a trace.
     console.warn(`${logSubject} request failed`, error);
     return { status: "unavailable" };
   }

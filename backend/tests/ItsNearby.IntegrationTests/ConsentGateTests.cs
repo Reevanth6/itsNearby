@@ -1,6 +1,7 @@
 using System.Net;
 using System.Security.Claims;
 using System.Text.Json;
+using Dapper;
 using ItsNearby.Modules.Identity;
 using ItsNearby.Modules.Identity.Contracts;
 using Microsoft.AspNetCore.Authorization;
@@ -8,7 +9,7 @@ using Microsoft.AspNetCore.Authorization.Policy;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.IdentityModel.JsonWebTokens;
+using Npgsql;
 
 namespace ItsNearby.IntegrationTests;
 
@@ -28,7 +29,7 @@ public sealed class ConsentGateTests(PostgresFixture database)
     {
         await using var host = new AuthTestHost(database);
         var signedIn = await host.SignInAsync(AuthTestHost.NewPhone());
-        var user = PrincipalOf(signedIn);
+        var user = AuthTestHost.PrincipalOf(signedIn);
 
         var withNone = await AuthorizeAsync(host, user);
         await RecordAsync(host, signedIn, Version, ("TERMS", true), ("PRIVACY", true), ("AGE_18_PLUS", false));
@@ -57,9 +58,9 @@ public sealed class ConsentGateTests(PostgresFixture database)
             settings: new Dictionary<string, string?> { ["Identity:Privacy:TermsVersion"] = NewTermsVersion });
         var signedInAgain = await after.SignInAsync(phone);
 
-        var beforeReconsent = await AuthorizeAsync(after, PrincipalOf(signedInAgain));
+        var beforeReconsent = await AuthorizeAsync(after, AuthTestHost.PrincipalOf(signedInAgain));
         await RecordAsync(after, signedInAgain, NewTermsVersion, ("TERMS", true), ("AGE_18_PLUS", true));
-        var afterReconsent = await AuthorizeAsync(after, PrincipalOf(signedInAgain));
+        var afterReconsent = await AuthorizeAsync(after, AuthTestHost.PrincipalOf(signedInAgain));
 
         Assert.False(beforeReconsent.Succeeded);
         Assert.True(afterReconsent.Succeeded);
@@ -76,7 +77,7 @@ public sealed class ConsentGateTests(PostgresFixture database)
         var request = new DefaultHttpContext { RequestAborted = abandoned.Token };
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            AuthorizeAsync(host, PrincipalOf(signedIn), request));
+            AuthorizeAsync(host, AuthTestHost.PrincipalOf(signedIn), request));
     }
 
     [Fact]
@@ -131,7 +132,7 @@ public sealed class ConsentGateTests(PostgresFixture database)
         // ID-05.1: the access token outlives logout by up to 15 minutes; the gate re-reads the session.
         await using var host = new AuthTestHost(database);
         var signedIn = await host.SignInWithConsentsAsync(AuthTestHost.NewPhone());
-        var user = PrincipalOf(signedIn);
+        var user = AuthTestHost.PrincipalOf(signedIn);
         var before = await AuthorizeAsync(host, user);
 
         await host.LogoutAsync(AuthTestHost.AccessTokenOf(signedIn), null);
@@ -139,6 +140,26 @@ public sealed class ConsentGateTests(PostgresFixture database)
 
         Assert.True(before.Succeeded);
         Assert.Contains(after.Failure!.FailedRequirements, requirement => requirement is LiveSessionRequirement);
+    }
+
+    [Theory]
+    [InlineData("identity.sessions")]
+    [InlineData("identity.consents")]
+    public async Task A_gate_that_cannot_read_one_of_its_checks_lets_no_one_in(string unreadableTable)
+    {
+        // A busy or broken database is never taken for a live session or a given consent: the request ends in an error.
+        await using var host = new AuthTestHost(database, settings: new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:Postgres"] = $"{database.ConnectionString};Options=-c lock_timeout=500"
+        });
+        var user = AuthTestHost.PrincipalOf(await host.SignInWithConsentsAsync(AuthTestHost.NewPhone()));
+        await using var blocker = await database.DataSource.OpenConnectionAsync();
+        await using var transaction = await blocker.BeginTransactionAsync();
+        await blocker.ExecuteAsync($"LOCK TABLE {unreadableTable} IN ACCESS EXCLUSIVE MODE", transaction: transaction);
+
+        var failure = await Assert.ThrowsAsync<PostgresException>(() => AuthorizeAsync(host, user));
+
+        Assert.Equal(PostgresErrorCodes.LockNotAvailable, failure.SqlState);
     }
 
     [Fact]
@@ -266,17 +287,6 @@ public sealed class ConsentGateTests(PostgresFixture database)
     {
         var policy = await PolicyProvider(host).GetDefaultPolicyAsync();
         return await host.Services.GetRequiredService<IAuthorizationService>().AuthorizeAsync(user, resource, policy);
-    }
-
-    /// <summary>The caller as the bearer handler builds it: authenticated, with the user and session claims.</summary>
-    private static ClaimsPrincipal PrincipalOf(JsonElement signedIn)
-    {
-        var token = new JsonWebToken(AuthTestHost.AccessTokenOf(signedIn));
-        return new ClaimsPrincipal(new ClaimsIdentity(
-        [
-            new Claim(IdentityClaims.UserId, token.Subject),
-            new Claim(IdentityClaims.SessionId, token.GetClaim(IdentityClaims.SessionId).Value)
-        ], authenticationType: "Bearer"));
     }
 
     private static async Task RecordAsync(AuthTestHost host, JsonElement signedIn, string policyVersion,

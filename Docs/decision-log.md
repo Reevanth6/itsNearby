@@ -2,8 +2,59 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-027 Suggestions where a search starts: the home's shortcuts on the empty search page, then "Most searched near you"   (2026-12-11)
+Status: APPROVED (by owner); the values of item 7 PROVISIONAL
+Question: the owner asked for more than an empty start: "Show some suggestions on service or product which attracts
+user to dive in. Show most searched things in their area." Today the home page shows 8 shortcuts the admin chose
+(08 G-4, DEC-011) and the visitor's own recent searches (ENG-02); the search page with nothing typed shows one line,
+"Type what you are looking for." ReqSec has no popular searches for customers: 03 §3.9's `analytics.demand_daily` and
+ANA-01 are aggregates for providers (ST-205, R2). (1) When is it built? (2) What may it show?
+Options: (1) A. all of it before launch; B. the empty search page now, the counting before launch, the section right
+after launch (recommended: on launch day there are no searches to show, and counting from that day means there are
+some when the section is built); C. all of it after launch. (2) A. only names from our own catalog (recommended);
+B. the words people typed (they can hold names and phone numbers, and a shop could search its own name to be listed).
+Decision: (1) B and (2) A. Steps 1 and 2a move into R0, which is the owner's to do (ADR-01).
+1. **Step 1, R0, with ST-035's follow-up.** The search page with nothing typed and no category shows what the home
+   page shows: the admin's category shortcuts and the visitor's recent searches, with Clear.
+   - Given `/en/search` with nothing typed, then the shortcuts and, if there are any, "Your recent searches" show
+     under the search box. Choosing a recent search runs it; a shortcut opens its categories, as on the home page.
+   - Given the shortcuts can't be loaded, then the page says so as the home page does, and the search box, the
+     location chip and the recent searches still work.
+   - Given `/kn/search`, then the headings and the category names are in Kannada (UX-I18N-03).
+   - The page stays `noindex,follow` (DEC-026 item 6), and the shortcuts are links a crawler can follow.
+2. **Step 2a, R0, new story ST-037.** Searches are counted by area and catalog name from launch day.
+   - Given a typed first page that the API answered and understood as a catalog name, then one is added to that
+     name's count for the Indian day and the search's locality, picked as the zero-result count picks it (DEC-020).
+   - Nothing else is kept: no user, session, device, address, coordinates or typed text (ANA-01.1). A search
+     understood as no catalog name adds nothing.
+   - A later page, a list restored on Back, a category opened without typing, and a refused or failed search add
+     nothing.
+   - Given the count can't be written in time, then the search is answered as if it had been (best effort, as
+     DEC-025 item 2: search comes first).
+   - Rows older than the retention period are deleted (ARC-04.8).
+3. **Step 2b, R1, future backlog.** The section "Most searched near you" on the home page, on the empty search page
+   and under the empty search box, on the web and Android. Its draft story is in `Docs/delivery/future-backlog.md`.
+4. **What may appear, on every surface:** only names from our own catalog (categories, brands, items), in the page's
+   language. Never typed words, a provider's name or a locality.
+5. **A minimum count.** A name shows for an area only once it has been searched there the minimum number of times
+   in the period (AC-ANA-01). An area with too few names shows the city's list, and a city with too few shows the
+   admin's shortcuts, so nothing looks empty on launch day.
+6. **Never for sale.** The list comes from the counts alone: no plan, payment or entitlement decides it, and nobody
+   is placed in it (D010, D023). An admin may hide a name.
+7. PROVISIONAL, configurable, to be set in the design: the minimum count (10, ANA-01.2's k), the period (14 days),
+   the list's length (8), the retention (90 days, as the zero-result count), and whether one address counts once a
+   day for a name.
+Rationale / citations: the owner, 2026-12-11. ANA-01.1, ANA-01.2, AC-ANA-01, 03 §3.9, ENG-02, SRCH-01.2, 08 G-4,
+DEC-011, DEC-020 parts 3 and 4, DEC-025 item 2, DEC-026 items 6 and 11, LOC-01.4, LOC-01.7, D010, D023, ADR-01.
+Affects: ST-035 (step 1), ST-037 (new, R0), the future backlog (step 2b, R1), SCR-MC-03, SCR-MC-04, SCR-WC-01,
+SCR-WC-02. A design note and a security-privacy review come before ST-037 is built: the counted area can come from
+an IP's approximate area. The architect names the table and the API (03 has none; `analytics.demand_daily` is the
+nearest), listed for ST-086.
+Revisit when: the first month of counts is in (are the minimum count and the period right?), or the owner wants
+typed words shown.
+
 ## DEC-026 Web results: the browser calls the search, the tab keeps the cursor, the approximate area goes as a point   (2026-12-10)
-Status: items 1-4 APPROVED (architect, design review of ST-035); items 5-9 PROPOSED, for the product owner or the owner
+Status: items 1-4 APPROVED (architect, design review of ST-035); items 5-12 APPROVED (by owner, 2026-12-11)
 Question: how does the web results page (SCR-WC-02) call the search and keep its state? 02 §4.2 and ARC-07.1 say
 `/search` is server-rendered, and 01 §3.7 puts the cursor and the scroll position in the URL. But the access token
 lives only in the browser (DEC-009), the API limits guests by address, a cursor dies after 30 minutes, and a search
@@ -26,26 +77,52 @@ Decision:
    the browser's history or its storage. This replaces the plan noted at ST-024.
 4. **A second slice** adds one API parameter, `queryPlace` (`OFF`, or an offered `localityId`), so a place taken from
    the query can be removed (SRCH-03.1) and a place's "Did you mean" applied (SRCH-03.2). Its own PR, with a
-   search-relevance review. Until then a place's "Did you mean" is text; a category's opens `?categoryId=`.
+   search-relevance review. Until then a place's "Did you mean" is text; a category's opens its results (item 12).
 
-Proposed, and built so until decided:
+Approved by the owner on 2026-12-11 (items 5, 6, 8 and 9 were built so before that):
 5. In stock only and Verified only stay off the page until they are measured under load (DEC-024 item 6).
+   Measured on 2026-12-12 (design note, section 4d; developer notes, "The filters under load"): with fresh stock both
+   hold 50 req/s, as search does; with every offer's stock 8 days old, In stock only fails at 10 req/s (p95 512 ms,
+   5.8 % of searches fall back) and Verified only stays under 500 ms. The turn-on rule is not met: both stay off until
+   the owner decides between tuning In stock only and leaving it off for R0, and whether Verified only goes on alone.
 6. Crawlers get the frame of `/search` only, as 02 §4.2's `noindex,follow` says.
-7. A link to results carries the searcher's point to 3 decimals (about 100 m), as 02 §4.2 and ST-024's form already
-   do: the owner accepts it or asks for a change, after the story's security review.
+7. A link to results doesn't carry a personal point: option (b) of the security review's S-1. The point of a saved
+   place or of a GPS fix stays out of the URL and is kept with the history entry; an area chosen by name stays in the
+   URL, as its centre isn't personal. Built on 2026-12-11 (branch `st-035-personal-point`; design note, section 4a).
+   It departs from 02 §4.2's `lat` and `lon` for those two origins.
+   - Given a search from a saved place or a fix, started on any page, then the address holds no `lat` or `lon`.
+   - Given Back, forward or a reload on that entry, then the same results from the same place.
+   - Given that address opened in another browser, then the search starts from that visitor's own origin, or asks
+     for an area (DEC-016).
 8. No Result type filter for now: 01 §3.5's Products, Services and Businesses don't map to the API's result kinds, and
    the groups already show the kinds.
 9. The price range follows 01 §3.5 and the API (fixed and "starting from" prices), not 02 SRCH-08.1's "fixed only".
 10. The "Revisit when" below is met for a cold load on a slow phone: with the CPU slowed 4x the first card comes
    after 4.0 s (2.1 s at 2x, 2.0 s for a search from the home page; design note, section 8). UX-WEB-10's own measure,
-   the largest contentful paint, is 1.1-1.2 s. Proposed: keep item 1 for now, measure on a real mid-range phone before
+   the largest contentful paint, is 1.1-1.2 s. Approved: keep item 1, measure on a real mid-range phone before
    launch, and render a guest's first page on the server (option 1B) only if that also misses.
+11. The zero-result count (DEC-020 part 4) can hold the locality of an approximate area, which comes from an IP
+   (security review S-2). Accepted: a row holds no point, user, session or address. LOC-01.7's "for that request only"
+   is reworded with ST-086. The report gets a minimum count, which answers the question left open on ST-033's row,
+   and it is built with ST-037. A row under the minimum is shown without its area rather than hidden, as a single
+   search is the signal (DEC-020), and the minimum is 10 (ANA-01.2's k): the owner agreed to this the same day.
+12. A category offered by "Did you mean" (SRCH-03.2) is another search from the place of the results it was offered
+   on, as new words typed there are: the origin and the radius stay; the words, filters and sort go. Its link holds a
+   named area, and a saved place's or a fix's point goes with its history entry (item 7). Before, it opened the
+   category alone, from the visitor's own place. A place the API took from the words (SRCH-03.1) goes with the words,
+   as it would with new words, until `queryPlace` (item 4) can carry it. Built on 2026-12-11 (branch
+   `st-035-did-you-mean-place`).
+   - Given results from a saved place, and the visitor's own place changed since, when the offered category is
+     clicked, then its results start from the saved place, are headed with the category's name, and its address
+     holds no `lat` or `lon`.
+   - Given results from an area chosen by name, then the offered category's link holds that area and the radius.
+   - Given that link opened in a new tab, then it starts from the link's area, or else from the reader's own origin.
 Rationale / citations: architect's design review, 2026-12-10 (the note is Docs/design/ST-035-web-results.md).
 DEC-009, DEC-016, DEC-019, DEC-020, DEC-024 item 6, DEC-025 item 2, LOC-01.7, LOC-01.8, LOC-01.9, SRCH-03, SRCH-06,
 SRCH-X3, SRCH-X4, ENG-02, UX-WEB-10, the per-address limit of 03 §4.3.
 Affects: ST-035, ST-036 (the approximate area as a point, a query's place with no origin, sign-in at 200 results,
-repeated cards); wording of 02 §4.2, ARC-07.1, 01 §3.7, SCR-WC-02 and 03 SRCH-06.1 (ST-086); the ST-024 items in the
-developer notes.
+repeated cards); wording of 02 §4.2, ARC-07.1, 01 §3.7, SCR-WC-02, 03 SRCH-06.1 and LOC-01.7 (ST-086); the ST-024
+items in the developer notes; ST-035's follow-up (item 7) and ST-037 (item 11's minimum count).
 Revisit when: a cold load's first result misses UX-WEB-10's 2.5 s in ST-035's measurement, or the API gains a way to
 search for a signed-in user from the server.
 
@@ -124,14 +201,52 @@ Decision:
    round. The time limits of the probe and the history write start once each has its connection.
 3. **(3) A.** The page-one cache leaves ST-034 (DEC-019 item 2). It comes at ADR-14's stage 2, or sooner if production
    shows enough repeats, which ST-084 counts.
+4. Implementation note (architect, ST-034 review, 2026-12-10): item 2's timeout covers every statement of the API, not
+   only search's: `Database:CommandTimeoutSeconds`, 5 s, provisional. Npgsql ignores a cancel until a reused connection
+   has answered its reset, so over a connection that has stopped answering, search's own 2 s limit ended nothing and
+   the search took Npgsql's 30 s. Any other request whose statement passes the 5 s answers 500. Migrations have no
+   time limit, and wait at most 30 s for a lock. Confirmed by the owner, 2026-12-10: search has to be fast, and other
+   requests may be compromised for it.
 
 `perf/gate.json` stays as it is (DEC-023 item 2), so the weekly baseline keeps failing until search passes it.
+
+**Measured (2026-12-12, 01:09-03:42; records in 048eb21).** On the 4-core laptop, quiet (about 8 % for the five
+minutes before the first run), `perf/run.sh search --rates 10,20,30,40,50` over 5 lakh documents, each step in turn:
+
+| Step | Commit | Postgres CPU a search, 10 / 20 req/s | Postgres + API, 50 req/s | Holds |
+|---|---|---|---|---|
+| Base | d1d3c7c | 69.5 / 71.1 ms | 144 ms | 30 req/s; at 40, 1.8 % of probes fall back |
+| 1. no title comparison | 0e854a0 | 61.3 / 62.1 ms | 101 ms | 40 req/s; at 50, 2.8 % fall back |
+| 2. fewer statistics | 2751ca3 | 59.0 / 62.0 ms | 97 ms | 40 req/s; at 50, `place` p95 899 ms |
+| 3. a ring read once | 3f9df1b | 40.6 / 39.3 ms | 59 ms | every rate measured, up to 50 |
+| 4. cells as values | 5569aa8 | 40.5 / 39.2 ms | 56 ms | up to 50 |
+| Item 2, the limits | 5241301 | 39.4 / 37.0 ms | 56 ms | up to 50 (p95 78-166 ms) |
+
+- 43 % less Postgres time a search at 10 req/s and 48 % at 20, about as estimated (58 to 32 ms, 45 %); step 3
+  brought most of it. Step 4 saved
+  little more CPU; it also fixed BUG-013. Signed in, the base held 30 req/s and 5241301 every rate up to 50 (p95
+  90-197 ms). 5241301 run again at the end used about 5 % more CPU (the night's drift); its p95 at one rate moved up to
+  47 % at the same CPU, so a step's p95 is noise and the steps compare by CPU.
+- The same answers: the mix's 817 searches (1,516 pages, 58,528 results) gave the same results in the same order on
+  5241301's build as on `main`'s, and the relevance corpus gave 89.4 %, nDCG@10 0.702 before and after.
+- Item 2's sizes, measured by hand on 5241301 (not recorded): pools of 10, 16, 20 and 30 at 40, 50 and 75 req/s,
+  guest and signed in. Every size answered every rate in full, with no search refused, no statement past 5 s and
+  `/health/ready` always 200 (0.30 s at most). With a reload every 5 s, no taxonomy reload failed its 2 s. Up to 50
+  req/s at most one best-effort write a step went unkept; signed in at 75, 187 of about 3,375 at 10 connections
+  (5.5 %), 23 at 16, 1 at 20, 4 at 30. Search's p95 at 75 req/s: 198 ms at 10, 248 at 16, 253 at 20, 383 at 30.
+  **`Database:MaxPoolSize` is 10** (was 20): the smallest pool that answers as many searches as the larger ones, with
+  the best p95 past the limit, and one that leaves a managed plan room (a 4 GiB plan has 97 connections: three API
+  servers and one more during a deploy take 40, each worker 12). Past the limit, signed-in searches keep fewer of their
+  history and count writes: search comes first (item 4). The other limits stay.
+- Not measured here: the weekly baseline's own profile, and production-like hardware with k6 on another machine
+  (ST-084). `place` queries are now the slowest kind at every rate (p95 about 190-250 ms, the others 30-110).
+
 Rationale / citations: owner decision, 2026-12-10. NFR-01, NFR-13, 05 §8, 07 SR-2, SR-6, SR-7, SQ-6, ADR-02 (scale on
 measured load), ADR-05, ADR-10, ADR-14, DEC-019 (to be revisited with ST-034's runs), DEC-023, DEC-024, the architect
 skill's scaling table (tune, then a read replica, then the shadow).
 Affects: ST-034 (a fourth PR); 07 SR-2 and SR-7 wording (ST-086); DEC-019 item 2; ST-084 (the production-like baseline,
 the pool's size on the managed plan, counting repeated first pages).
-Revisit when: the tuning round is measured, or search is measured on production-like hardware.
+Revisit when: search is measured on production-like hardware (ST-084); the tuning round was measured on 2026-12-12.
 
 ## DEC-024 Search SQL for 5 lakh documents: location cells, ring-by-ring probe, nearest-first place reads   (2026-12-09)
 Status: APPROVED (architect, under DEC-023 item 1: the owner chose this approach)
@@ -310,6 +425,12 @@ steps above. At 30 req/s the p95 of all searches still passes; Kannada queries a
   them do.
 
 DEC-023 item 1 revisits the OpenSearch shadow in this case. DEC-025: one more tuning round comes first.
+
+**The filters under load (2026-12-12, DEC-026 item 5).** After the tuning round, search holds 50 req/s (p95 73-148
+ms, 6b34537). With every offer's stock 8 days old, item 6's `inStockOnly` without fresh stock is the expensive path
+it was in the single-request rounds: p95 512 ms at 10 req/s and 984 ms at 50, every answer empty, 5.8-17.6 % of
+searches falling back (fd6a6ee). With fresh stock it holds 50 req/s (p95 183-266 ms). Verified only stays under 500
+ms in both. Developer notes ("The filters under load") have the tables.
 Rationale / citations: NFR-01, 01 §3.5, 07 SR-2, SR-3, SR-7, SD-2, SD-3, SD-7, SQ-2, DEC-023, ADR-05 (the shadow
 stays the next step if tuned search misses NFR-01), ADR-14 (cells are per city's documents; nothing reads across
 regions; a read that ends at its radius stays in its city).

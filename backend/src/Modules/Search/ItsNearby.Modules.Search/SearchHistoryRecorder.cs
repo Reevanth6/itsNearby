@@ -12,31 +12,26 @@ namespace ItsNearby.Modules.Search;
 /// Engagement, with the locality and filters as sent (API-20.1 names), so a client can run it again; never the
 /// coordinates (03 §3.7). Later pages, replays and category browses are the same search or no typed search, and are
 /// skipped before anything is read. The endpoint is open to guests, so the caller must meet the default policy (a live
-/// session and the required consents, DEC-006, LEG-02) before anything is kept. Recording is best effort: the search
-/// has been answered, so a failure, or a check and write slower than <see cref="SearchOptions.RecordTimeoutMs"/>, is
-/// logged and the answer stands.
+/// session and the required consents, DEC-006, LEG-02) before anything is kept. The check and the write share one
+/// connection and one time limit, and are best effort (<see cref="BestEffortWriter"/>).
 /// </summary>
 internal sealed class SearchHistoryRecorder(
-    ISearchHistory history, SearchOptions options, ILogger<SearchHistoryRecorder> logger)
+    ISearchHistory history, BestEffortWriter writer, ILogger<SearchHistoryRecorder> logger)
 {
+    /// <summary>perf/lib/log-readers.sh counts "Could not keep a search": too many fail a perf run.</summary>
+    private const string NotKept = "Could not keep a search in the user's history";
+
     public async Task RecordAsync(HttpContext context, SearchParameters parameters, SearchQuery query)
     {
         if (query.Q.Length == 0 || parameters.Cursor is not null || parameters.SearchStateId is not null) return;
         if (SignedInUsers.IdOf(context.User) is null) return;
-        var ct = context.RequestAborted;
-        using var recordTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        recordTimeout.CancelAfter(options.RecordTimeoutMs);
-        try
+        await writer.WriteAsync(NotKept, logger, async (connection, limit) =>
         {
-            if (await SignedInUsers.ConsentedIdOfAsync(context, recordTimeout.Token) is not { } userId) return;
+            var authorization = new CancellableAuthorization(limit, connection);
+            if (await SignedInUsers.ConsentedIdOfAsync(context, authorization) is not { } userId) return;
             await history.RememberAsync(new SearchToRemember(userId, SingleSpaced(query.Q), query.Lang,
-                query.LocalityId, FiltersOf(parameters)), recordTimeout.Token);
-        }
-        catch (Exception exception) when (!ct.IsCancellationRequested)
-        {
-            // perf/run.sh counts "Could not keep a search" to fail a perf run that skipped recording.
-            logger.LogWarning(exception, "Could not keep a search in the user's history");
-        }
+                query.LocalityId, FiltersOf(parameters)), connection, limit);
+        }, context.RequestAborted);
     }
 
     /// <summary>"plumber  in HSR" and "plumber in HSR" are one entry, as they are one search (ENG-02).</summary>
@@ -49,6 +44,7 @@ internal sealed class SearchHistoryRecorder(
         var invariant = CultureInfo.InvariantCulture;
         (string Name, string? Value)[] sent =
         [
+            ("queryPlace", parameters.QueryPlace),
             ("radiusKm", parameters.RadiusKm?.ToString(invariant)),
             ("autoExpand", parameters.AutoExpand?.ToString().ToLowerInvariant()),
             ("categoryId", parameters.CategoryId?.ToString()),

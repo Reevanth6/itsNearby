@@ -1,7 +1,6 @@
 using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Search.Contracts;
 using ItsNearby.SharedKernel;
-using Microsoft.Extensions.Logging;
 
 namespace ItsNearby.Modules.Search;
 
@@ -9,12 +8,12 @@ namespace ItsNearby.Modules.Search;
 internal sealed record SearchScope(SearchPoint Origin, OriginSource OriginSource, int RadiusKm, bool IsManual);
 
 /// <summary>
-/// The Postgres search (ADR-05; 01 §3.2 steps 9–12, 07 SR-2): understand the query, settle the origin and the radius
-/// (probe, then rank), rank the candidates, and answer one page with a signed cursor. Branch details come with ST-040
-/// and ST-051, and the page-one cache with ST-034 (DEC-019).
+/// The Postgres search (ADR-05; 01 §3.2 steps 9–12, 07 SR-2): understand the query, settle the origin, find the radius
+/// and its candidates (<see cref="CandidateFinder"/>), rank them, and answer one page with a signed cursor. Branch
+/// details come with ST-040 and ST-051 (DEC-019); the page-one cache comes later (DEC-025).
 /// </summary>
 internal sealed class SearchService(
-    QueryVocabularyCache vocabularies, SearchQueryOptions queryOptions, ISearchDocumentStore store,
+    QueryVocabularyCache vocabularies, SearchQueryOptions queryOptions, CandidateFinder candidates,
     SearchCollaborators collaborators) : ISearchService
 {
     public async Task<SearchOutcome> SearchAsync(SearchQuery query, CancellationToken ct)
@@ -23,17 +22,20 @@ internal sealed class SearchService(
         var cursor = query.Cursor is { } token ? collaborators.Tokens.ReadCursor(token) : null;
         if (RefusalOf(query, cursor, vocabulary) is { } refusal) return SearchOutcome.Refused(refusal);
 
-        var interpretation = query.Q.Length > 0 ? QueryInterpreter.Interpret(query.Q, vocabulary, queryOptions) : null;
+        var interpretation = query.Q.Length > 0
+            ? QueryInterpreter.Interpret(query.Q, vocabulary, queryOptions, query.QueryPlace)
+            : null;
         if (OriginOf(query, interpretation, vocabulary) is not { } originAndSource)
             return SearchOutcome.Refused(SearchErrors.OriginRequired);
 
         var (origin, originSource) = originAndSource;
         var rankedAt = cursor?.RankedAt ?? collaborators.Clock.UtcNow;
         var plan = SearchPlanner.PlanOf(interpretation, query, origin, vocabulary, collaborators.Clock.UtcNow);
-        var radiusKm = cursor?.RadiusKm ?? await RadiusOfAsync(query, plan, ct);
-        var scope = new SearchScope(origin, originSource, radiusKm, query.RadiusKm.HasValue);
-        var candidates = await store.FindCandidatesAsync(plan, scope.RadiusKm, ct);
-        var ranked = collaborators.Ranker.Rank(candidates, new RankingContext(scope.RadiusKm, rankedAt,
+        if (await candidates.FindAsync(plan, cursor?.RadiusKm ?? FixedRadiusOf(query), ct) is not { } ring)
+            return SearchOutcome.Refused(SearchErrors.TooBusy(collaborators.Options.BusyRetryAfterSeconds));
+
+        var scope = new SearchScope(origin, originSource, ring.RadiusKm, query.RadiusKm.HasValue);
+        var ranked = collaborators.Ranker.Rank(ring.Candidates, new RankingContext(scope.RadiusKm, rankedAt,
             SearchPlanner.IsProductSearch(interpretation, query, vocabulary), query.Filters.ResultKinds, query.Sort,
             vocabulary));
 
@@ -68,8 +70,9 @@ internal sealed class SearchService(
     }
 
     /// <summary>
-    /// LOC-01.9, SRCH-03.1: a place applied from the query wins; else the locality sent, else the point sent. With
-    /// none there is no origin (DEC-016: the client asks for an area first).
+    /// LOC-01.9, SRCH-03.1: a place applied from the query wins, unless the visitor turned it off (DEC-026 item 4);
+    /// else the locality sent, else the point sent. With none there is no origin (DEC-016: the client asks for an
+    /// area first).
     /// </summary>
     private static (SearchPoint, OriginSource)? OriginOf(SearchQuery query, QueryInterpretation? interpretation,
         QueryVocabulary vocabulary)
@@ -85,30 +88,13 @@ internal sealed class SearchService(
     }
 
     /// <summary>
-    /// LOC-03, 01 §3.4, 07 SR-2: a manual radius exactly; with auto-expansion off, the first ring; else the first ring
-    /// of the ladder with enough results, or the last. A probe slower than <see cref="SearchOptions.ProbeTimeoutMs"/>
-    /// is abandoned and the search runs at <see cref="SearchExpansion.ProbeFallbackKm"/> (07 SR-7).
+    /// LOC-03, 01 §3.4: a manual radius exactly; with auto-expansion off, the first ring; else none, and the ladder
+    /// decides.
     /// </summary>
-    private async Task<int> RadiusOfAsync(SearchQuery query, SearchPlan plan, CancellationToken ct)
+    private int? FixedRadiusOf(SearchQuery query)
     {
-        var expansion = collaborators.Options.Expansion;
         if (query.RadiusKm is { } manualRadiusKm) return manualRadiusKm;
-        if (!query.AutoExpand) return expansion.Ladder[0];
-
-        using var probeTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        probeTimeout.CancelAfter(collaborators.Options.ProbeTimeoutMs);
-        try
-        {
-            var rings = await store.ProbeAsync(plan, expansion.Ladder, probeTimeout.Token);
-            return rings.FirstOrDefault(expansion.IsEnough)?.RadiusKm ?? expansion.Ladder[^1];
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-        {
-            // perf/run.sh counts this message's "Search probe passed" to fail a search perf run that fell back.
-            collaborators.Logger.LogWarning("Search probe passed {ProbeTimeoutMs} ms; searching at {RadiusKm} km",
-                collaborators.Options.ProbeTimeoutMs, expansion.ProbeFallbackKm);
-            return expansion.ProbeFallbackKm;
-        }
+        return query.AutoExpand ? null : collaborators.Options.Expansion.Ladder[0];
     }
 
     /// <summary>
@@ -137,7 +123,7 @@ internal sealed class SearchService(
 /// <summary>What the search service uses besides the vocabulary and the documents.</summary>
 internal sealed record SearchCollaborators(
     SearchOptions Options, SearchTokens Tokens, SearchRanker Ranker, SearchResults Results,
-    QueryInterpretationLog InterpretationLog, IClock Clock, ILogger<SearchService> Logger);
+    QueryInterpretationLog InterpretationLog, IClock Clock);
 
 /// <summary>Search's refusals (03 §4.2 codes).</summary>
 internal static class SearchErrors
@@ -152,11 +138,15 @@ internal static class SearchErrors
         "q or categoryId is required.", 400);
 
     public static readonly SearchError OriginRequired = new(ErrorCodes.ValidationFailed,
-        "lat and lon, or localityId, are required unless the query names a place.", 400);
+        "lat and lon, or localityId, are required unless the query names a place and queryPlace isn't OFF.", 400);
 
     public static readonly SearchError UnknownLocality = new(ErrorCodes.ValidationFailed,
         "localityId is not a known locality.", 400);
 
     public static readonly SearchError UnknownCategory = new(ErrorCodes.ValidationFailed,
         "categoryId is not a known category.", 400);
+
+    /// <summary>DEC-025 item 2: the database can't answer in time now, and may after a pause.</summary>
+    public static SearchError TooBusy(int retryAfterSeconds) => new(ErrorCodes.DependencyUnavailable,
+        "Search is busy right now. Try again in a moment.", 503, retryAfterSeconds);
 }

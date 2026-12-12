@@ -1,0 +1,69 @@
+{
+  "scenario": "search",
+  "profile": "steady-40",
+  "date": "2026-12-11T19:49:41.000Z",
+  "gitSha": "d1d3c7c",
+  "environment": "local",
+  "searchEngine": "postgres",
+  "dataset": {
+    "version": 3,
+    "searchDocuments": 500000,
+    "offers": 0,
+    "categories": 379,
+    "localities": 1632
+  },
+  "latencyMs": {
+    "p50": 79.2,
+    "p95": 270.3,
+    "p99": 587.7
+  },
+  "rps": 39.9,
+  "errorRate": 0,
+  "droppedIterationRate": 0,
+  "probeFallbackRate": 0.01776790671848973,
+  "skippedWorkRate": 0,
+  "cpuMsPerRequest": {
+    "postgres": 88.6,
+    "api": 14.7
+  },
+  "role": "step",
+  "session": "steady-d1d3c7c-20261211T194501Z",
+  "byQueryKind": {
+    "browse": {
+      "p95": 163.4
+    },
+    "en": {
+      "p95": 173.9
+    },
+    "kn": {
+      "p95": 305.9
+    },
+    "location": {
+      "p95": 190.6
+    },
+    "place": {
+      "p95": 319.8
+    },
+    "sparse": {
+      "p95": 206.2
+    },
+    "transliterated": {
+      "p95": 171.9
+    },
+    "typo": {
+      "p95": 229
+    },
+    "zero": {
+      "p95": 128.1
+    }
+  },
+  "verdict": "fail",
+  "baseline": {
+    "medianP95Ms": null,
+    "changePercent": null,
+    "runs": []
+  },
+  "reasons": [
+    "1.78% of requests fell back after a slow probe (over 1%)"
+  ]
+}
