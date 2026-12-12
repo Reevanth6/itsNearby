@@ -1035,6 +1035,9 @@ Remove a story's section once its items are done.
   - Still failing, all ranking: "grocery store" and "ದಿನಸಿ ಅಂಗಡಿ" (offers first, D002's tiers), "ಹಣ್ಣಿನ ಅಂಗಡಿ" (a
     supermarket ungraded above the fruit shop) and "electrical shop" (English "shop" is still required; it is in
     category aliases such as "medical shop", so it isn't a filler).
+  - Recorded on 4377407 (`perf/relevance/history`). Search speed unchanged: `search` smoke p95 72.7 ms against 73.6
+    ms for main (16f5b4b) in the same session, with the rows and the migration's journal row deleted for main's run
+    (`--control` swaps only the code, and the rows were already in the local database).
 
 ### ST-033 suggestions, search history, zero-result report (in progress, 2026-12-08)
 
