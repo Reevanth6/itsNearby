@@ -131,6 +131,9 @@ later; the events are written so those stories need no backfill.
 5. **Who may claim an existing listing in V1.** No business is ADMIN_SEEDED yet. Recommendation: build it now (the
    seeding endpoint API-90.20 is near), and test it with seeded rows.
 
+Owner answers (DEC-032, 2026-12-13): 1 (a), refuse on save; 2 and 3 yes, AWSSDK.S3 and ClamAV; evidence of a deleted
+account follows the claim retention (security S-7). 4 and 5 as recommended.
+
 ## 10. Architect review (design, 2026-12-13)
 
 Verdict: APPROVE WITH CHANGES
