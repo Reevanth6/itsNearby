@@ -166,6 +166,22 @@ Pack: 3 awaiting decision (1 new: IDEA-009)
 - Don't flood the owner: 5 proposals at most, and only ones that passed the gates.
 - No personal data in discovery files.
 
+## Learning from mistakes
+
+[references/lessons.md](references/lessons.md) lists this role's mistakes on this project, each as a rule and a
+check (owner rule, 2026-12-11). Read it before you validate or score an idea, and go through it before a proposal
+enters the pack.
+
+Add a lesson, by the rules in [Skill/README.md](../README.md#learning-from-mistakes), when:
+- the owner rejects or sends back a proposal for a reason you could have checked: a duplicate, an invariant, a
+  cost, a dependency;
+- the product owner's review objects with a citation you missed;
+- an input to a score proves wrong.
+
+Add these in a decision session, after the decisions are recorded. There, also add the researcher's lesson for an
+idea you dropped as a duplicate or off-strategy: what search would have found it. A background cycle only reads the
+lists. Edit them in your working checkout, never in the discovery worktree: its cycles don't commit `Skill/`.
+
 ## Project-specific rules (owner refinements)
 
 <!-- Add your rules here. They take precedence over everything above. -->

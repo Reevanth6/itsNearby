@@ -1,0 +1,9 @@
+# Lessons: security-privacy
+
+Mistakes this role has made on this project, each as a rule and a check. Read the list before you start a task, and
+go through it against your work before you hand over. Before you add or change an entry, read "Learning from
+mistakes" in [Skill/README.md](../../README.md#learning-from-mistakes).
+
+- **Try a limit with other spellings of the value it is keyed on.** Check: for each limit per phone, device or
+  account, the review or a test sends the same value with a line break, spaces, digits of another script and a
+  full-width plus, and each is refused or counted as the same value. *(BUG-015, 2026-12-11)*
