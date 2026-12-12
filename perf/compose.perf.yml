@@ -5,10 +5,7 @@
 # baseline's 100 users, more verifications than a minute allows. Later runs reuse phones from
 # earlier ones, so the per-phone limits are raised too. Tokens are not refreshed during a run, so
 # they last 30 minutes here: setup (at most 5) plus the longest profile (baseline, 12) with room to
-# spare. Npgsql logs every SQL command at Information (BUG-005, open): about 15 lines per signed-in
-# keystroke, which makes the log driver rotate away the lines run.sh counts, and measures logging
-# BUG-005 would turn off in production too, so it logs at Warning here: drop that line when BUG-005
-# is fixed. Never used outside perf runs.
+# spare. Never used outside perf runs.
 services:
   api:
     environment:
@@ -19,7 +16,6 @@ services:
       Identity__Otp__SendsPerPhonePerHour: "1000000"
       Identity__Otp__SendsPerPhonePerDay: "1000000"
       Identity__Sessions__AccessTokenMinutes: "30"
-      Logging__LogLevel__Npgsql: "Warning"
   # 07 SR-3: plans saved with each perf run. auto_explain is loaded into every session but logs
   # nothing (its log_min_duration defaults to -1) until run.sh's plan pass switches it on with ALTER
   # SYSTEM after the measured run, so measured runs pay nothing for it. Its settings stay off this
