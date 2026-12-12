@@ -227,6 +227,7 @@ public sealed class ConsentGateTests(PostgresFixture database)
         Assert.Equal(
         [
             "* {*path:nonfile}", "GET /health/live", "GET /health/ready", "GET /openapi/{documentName}.json",
+            "GET /v1/branches/{branchId}", "GET /v1/businesses/{businessId}", // ST-040: API-21.1, API-21.4 (G)
             "GET /v1/categories", "GET /v1/categories/{id:guid}", // DEC-010
             "GET /v1/category-clusters",
             "GET /v1/geocode/approximate-area", "GET /v1/geocode/reverse", "GET /v1/localities", // ST-021
