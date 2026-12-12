@@ -744,6 +744,9 @@ Remove a story's section once its items are done.
   session must go through `_forgetLocked`; account deletion on Android, when it comes, must too (security review
   ST-036 S-7). `testContainer` gives every test an empty `FakeLastResultsStore`, so a test that searches also keeps
   its first page; pass `lastResultsStore:` to look at it (ST-036, 2026-12-12).
+- **24 hours is provisional** (`keptResultsFor` in `last_results.dart`, design §7): it waits for the product owner's
+  confirmation with OD-13. Not taken from the architect's review (slice 3a, optional): `SearchAnswered.answer` could
+  be null for a next page, which is never kept; it holds only the map Dio already decoded (2026-12-12).
 - **`tester.pageBack()` fails in a Kannada app**: it looks for the tooltip "Back". Use
   `tester.binding.handlePopRoute()` (ST-036, 2026-12-12).
 - **The filter sheet fills a test's 800×600 screen**, so there is no barrier to tap: close it with

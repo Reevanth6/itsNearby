@@ -132,6 +132,7 @@ class ResultsState {
     bool? canRetry,
     Object? secondsUntilRetry = _unchanged,
     Object? correlationId = _unchanged,
+    Object? keptAt = _unchanged,
   }) => ResultsState(
     status: status ?? this.status,
     cards: cards ?? this.cards,
@@ -145,7 +146,7 @@ class ResultsState {
     correlationId: identical(correlationId, _unchanged)
         ? this.correlationId
         : correlationId as String?,
-    keptAt: keptAt,
+    keptAt: identical(keptAt, _unchanged) ? this.keptAt : keptAt as DateTime?,
   );
 }
 
@@ -257,7 +258,7 @@ class ResultsController extends Notifier<ResultsState> {
       case SearchAnswered(:final page, :final answer):
         _show(page, isFirstPage: cursor == null);
         // Kept for when this search finds no connection (OD-13); an empty page is not.
-        if (cursor == null && page.cards.isNotEmpty) {
+        if (cursor == null && page.cards.isNotEmpty && _isAskersSession()) {
           unawaited(ref.read(lastResultsProvider).keep(key, answer));
         }
       case SearchBusy(:final retryAfter):
@@ -301,6 +302,14 @@ class ResultsController extends Notifier<ResultsState> {
       nextCursor: page.nextCursor,
     );
   }
+
+  /// Whether the session that asked is still the app's. A signed-in user's answer that comes after
+  /// they signed out, before this list is closed, is not kept: it would land after the session's
+  /// removal of their kept results and show under the next session (ST-036 S-4).
+  bool _isAskersSession() => switch (ref.read(sessionProvider)) {
+    SignedInSession(:final user) => user.id == key.userId,
+    _ => key.userId == null,
+  };
 
   /// The page kept from earlier, with when it was answered; nothing more can be asked offline.
   void _showKept(KeptResults kept) {

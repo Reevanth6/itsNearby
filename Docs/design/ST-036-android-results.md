@@ -289,7 +289,9 @@ as today.
 - A sixth search pushes out the oldest.
 - The `user` entries when the session is forgotten (sign-out, a dead refresh token, a start with no stored
   session: `SessionNotifier._forgetLocked`) and when another user signs in over a session
-  (`_adoptLocked` with another id, which waits for the removal before it stores the new token: S-4). Queued on the
+  (`_adoptLocked` with another id, which waits for the removal before it stores the new token: S-4). A signed-in
+  user's page is kept only while their session is still the app's, so an answer that comes after the sign-out,
+  before the list is closed, isn't written after the removal (architect review of the code). Queued on the
   store's one chain before anything after it, so a search answered
   just before a sign-out can't be written after the removal, and a new user's look-up runs after it. A start
   without a stored session runs it again, so an app ended in the middle of a sign-out still loses them.
