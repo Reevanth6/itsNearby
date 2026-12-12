@@ -70,6 +70,8 @@ void main() {
       await _fetch(adapter);
 
       expect(adapter.requests.first.headers['Authorization'], 'Bearer access-1');
+      // Only in the header: never in the URL, which proxies and server logs keep (ST-036 S-1).
+      expect(adapter.requests.first.uri.toString(), isNot(contains('access-1')));
       expect(adapter.requests.last.headers.containsKey('Authorization'), isFalse);
       expect(adapter.requests.first.path, '/v1/search');
       expect(adapter.requests.first.receiveTimeout, searchTimeout);
