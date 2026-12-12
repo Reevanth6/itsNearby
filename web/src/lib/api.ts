@@ -8,7 +8,12 @@ export const DEFAULT_API_BASE_URL = "http://localhost:5080";
 // here (API-20.6).
 const TAXONOMY_REVALIDATE_SECONDS = 300;
 
-/** A page doesn't wait longer than this for the taxonomy: it then says it couldn't load it. */
+/**
+ * A page doesn't wait longer than this for the taxonomy: it then says it couldn't load it. A fetch
+ * with a signal isn't shared within one render (Next.js 15.5 dedupes only fetches without one); the
+ * data cache still keeps the answer. No page asks for one taxonomy URL twice in a render today: one
+ * that does, such as a page and its `generateMetadata`, sends two requests (developer notes).
+ */
 const TAXONOMY_TIMEOUT_MS = 5_000;
 
 /** DEC-010: a search within categories is 1–60 UTF-16 code units; the API refuses a longer one. */

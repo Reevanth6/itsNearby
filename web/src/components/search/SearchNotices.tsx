@@ -48,7 +48,7 @@ type DidYouMeanProps = { locale: Locale; offered: DidYouMean } & CategoryLinkPro
  */
 function DidYouMeanLine({ locale, offered, categoryHref, onSearchCategory }: DidYouMeanProps) {
   const [before, after] = t(locale, "search.didYouMean").split("{text}");
-  const follow = (event: React.MouseEvent<HTMLAnchorElement>) => {
+  const searchHereOnPlainClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
     // A click that opens a new tab or window is the browser's: the tab opens the link itself, with
     // a named area but without a kept point.
     if (isPlainClick(event)) {
@@ -61,7 +61,7 @@ function DidYouMeanLine({ locale, offered, categoryHref, onSearchCategory }: Did
       {before}
       {offered.kind === "CATEGORY" ? (
         // No prefetch: a plain click never opens this URL, the page searches it itself.
-        <Link href={categoryHref(offered.id)} prefetch={false} onClick={follow}>
+        <Link href={categoryHref(offered.id)} prefetch={false} onClick={searchHereOnPlainClick}>
           {offered.name}
         </Link>
       ) : (

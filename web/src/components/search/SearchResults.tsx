@@ -8,17 +8,15 @@ import { useOrigin } from "@/components/location/use-origin";
 import { SiteHeader } from "@/components/SiteHeader";
 import { useSession } from "@/lib/auth";
 import { format, t, type Locale } from "@/lib/i18n";
-import { isPersonal, roundedPoint, type Choice, type Origin, type Point } from "@/lib/location";
-import { offeredCategoryName, rememberOfferedCategory } from "@/lib/offered-categories";
-import { correctSearchUrl, keepSearchOrigin, pushSearch, searchAgain } from "@/lib/results-history";
+import type { Origin } from "@/lib/location";
+import { offeredCategoryName } from "@/lib/offered-categories";
+import { correctSearchUrl, keepSearchOrigin } from "@/lib/results-history";
 import { signInHref } from "@/lib/returnTo";
 import { isAnotherPlace, planSearch } from "@/lib/search-plan";
-import type { DidYouMean } from "@/lib/search-answer";
 import type { ResultsView } from "@/lib/search-run";
 import type { StoredSearch } from "@/lib/search-store";
 import {
   readSearchState,
-  withArea,
   withNewQuery,
   withOfferedCategory,
   writeSearchState,
@@ -30,7 +28,8 @@ import { SearchBox } from "./SearchBox";
 import { SearchControls } from "./SearchControls";
 import { SearchNotices } from "./SearchNotices";
 import { SearchProblemNotice } from "./SearchProblemNotice";
-import { isSamePoint, useKeptPoint } from "./use-kept-point";
+import { useKeptPoint } from "./use-kept-point";
+import { useSearchActions } from "./use-search-actions";
 import { useSearchResults } from "./use-search-results";
 
 const SEARCH_FORM_ID = "site-search";
@@ -59,7 +58,6 @@ export function SearchResults({ locale, category, startSuggestions }: ResultsPro
   const { raw, state, query } = useUrlSearch(category);
   const visitor = useOrigin(locale);
   const session = useSession();
-  const [searchCount, setSearchCount] = useState(0);
   const keptPoint = useKeptPoint(usePathname(), raw);
   const plan = planSearch({ locale, state, keptPoint, origin: visitor.origin, session });
   const hasSearch = plan.kind !== "nothing";
@@ -68,38 +66,11 @@ export function SearchResults({ locale, category, startSuggestions }: ResultsPro
   useKeptOrigin(raw, pointToKeep?.lat ?? null, pointToKeep?.lon ?? null);
   /** Where the search on screen starts from, when its URL or its history entry says. */
   const searchOrigin = state.origin ?? keptPoint ?? null;
+  const { searchCount, search, searchFrom, searchFromOwn, searchOfferedCategory } =
+    useSearchActions({ locale, state, query, keptPoint });
   const results = useSearchResults({ plan: plan.kind === "search" ? plan : null, searchCount });
   const view = plan.kind === "needsArea" ? NEEDS_AREA : results.view;
   const path = query === "" ? "/search" : `/search?${query}`;
-
-  /**
-   * Another search, or the same one again: either asks anew and starts at the top. `kept` is the
-   * saved place's or the fix's point it starts from, which stays out of its URL (DEC-026 item 7);
-   * a search goes on from the one its entry has unless its URL names a place.
-   */
-  function search(next: SearchState, kept: Point | null = keptPoint ?? null) {
-    const nextQuery = writeSearchState(next);
-    const nextKept = next.origin === null ? kept : null;
-    const isSameSearch = nextQuery === query && isSamePoint(nextKept, keptPoint ?? null);
-    if (!isSameSearch) return pushSearch(nextQuery, nextKept);
-    searchAgain(nextQuery, nextKept);
-    setSearchCount((count) => count + 1);
-  }
-
-  /** The search from a place the visitor chose: a named area in the URL, any other kept. */
-  function searchFrom(choice: Choice) {
-    if (!isPersonal(choice)) return search(withArea(state, choice.point), null);
-    search(withoutArea(state), roundedPoint(choice.point));
-  }
-
-  /**
-   * "Did you mean" a category: another search from the same place (DEC-026 item 12). The page
-   * pushes it itself, which the server never hears of, so the offer's name is kept to name it.
-   */
-  function searchOfferedCategory(offered: DidYouMean) {
-    rememberOfferedCategory(locale, offered.id, offered.name);
-    search(withOfferedCategory(state, offered.id));
-  }
 
   return (
     <main>
@@ -127,15 +98,7 @@ export function SearchResults({ locale, category, startSuggestions }: ResultsPro
       </SearchBox>
       {!hasSearch && startSuggestions}
       {hasSearch && visitor.origin !== null && isAnotherPlace(searchOrigin, visitor.origin) && (
-        <AnotherPlaceNotice
-          locale={locale}
-          origin={visitor.origin}
-          onSearchFrom={(origin) => {
-            // An approximate area of their own is neither written nor kept (LOC-01.7).
-            if (origin.kind === "CHOSEN") return searchFrom(origin.choice);
-            search(withoutArea(state), null);
-          }}
-        />
+        <AnotherPlaceNotice locale={locale} origin={visitor.origin} onSearchFrom={searchFromOwn} />
       )}
       {hasSearch && (
         <SearchControls
@@ -301,14 +264,6 @@ function useKeptOrigin(raw: string, lat: number | null, lon: number | null): voi
   useEffect(() => {
     if (lat !== null && lon !== null) keepSearchOrigin(raw, { lat, lon });
   }, [raw, lat, lon]);
-}
-
-/**
- * The search with no place in its URL: from a kept point, or from the visitor's own origin. A
- * radius the visitor chose goes with the place it was chosen for (SRCH-LOC-03.2).
- */
-function withoutArea(state: SearchState): SearchState {
-  return { ...state, origin: null, radiusKm: null };
 }
 
 function headingOf(locale: Locale, state: SearchState, category: SearchedCategory | null): string {
