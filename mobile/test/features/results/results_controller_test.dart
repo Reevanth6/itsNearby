@@ -3,10 +3,14 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/location/location.dart';
+import 'package:itsnearby/core/search/last_results.dart';
 import 'package:itsnearby/core/search/results_query.dart';
 import 'package:itsnearby/core/search/search_page.dart';
+import 'package:itsnearby/core/session.dart';
 import 'package:itsnearby/features/customer/results/results_controller.dart';
 
+import '../../support/identity_api.dart';
+import '../../support/last_results.dart';
 import '../../support/test_app.dart';
 import 'results_test_app.dart';
 
@@ -33,6 +37,8 @@ const _key = SearchKey(
     adapter: adapter,
   );
 }
+
+final _keptAt = DateTime.utc(2026, 12, 12, 10);
 
 ResultsState _state(ProviderContainer container) => container.read(resultsProvider(_key));
 
@@ -143,15 +149,18 @@ void main() {
   });
 
   test('the state keeps what a change leaves out', () {
-    const state = ResultsState(
+    final state = ResultsState(
       status: ResultsStatus.failed,
       nextCursor: 'c',
       secondsUntilRetry: 3,
       correlationId: 'corr',
+      keptAt: _keptAt,
     );
 
     final changed = state.copyWith(isSlow: true);
 
+    expect(changed.keptAt, _keptAt);
+    expect(state.copyWith(keptAt: null).keptAt, isNull);
     expect(changed.nextCursor, 'c');
     expect(changed.secondsUntilRetry, 3);
     expect(changed.correlationId, 'corr');
@@ -167,4 +176,46 @@ void main() {
 
     expect(_state(list.container).isComplete, isTrue);
   });
+
+  test(
+    "a signed-in answer that comes after sign-out is not kept for the next user (S-4)",
+    () async {
+      const signedInKey = SearchKey(
+        query: ResultsQuery(text: 'bulb', origin: GeoPoint(12.935, 77.624)),
+        languageCode: 'en',
+        userId: 'user-1',
+      );
+      final held = Completer<Object?>();
+      final identity = FakeIdentityApi(() => _keptAt);
+      final adapter = identity.adapter..searchAnswer = (_) => held.future;
+      final kept = FakeLastResultsStore();
+      final container = testContainer(
+        adapter,
+        store: FakeSessionStore(refreshToken: 'refresh-0'),
+        lastResultsStore: kept,
+        clock: () => _keptAt,
+      );
+      addTearDown(container.dispose);
+      final session = container.read(sessionProvider.notifier);
+      await session.restore();
+      // Still open, as a screen is until the frame after the sign-out.
+      final shown = Completer<void>();
+      container.listen(resultsProvider(signedInKey), (_, list) {
+        if (list.status == ResultsStatus.shown) shown.complete();
+      });
+      container.read(resultsProvider(signedInKey).notifier).start();
+      await pumpEventQueue();
+
+      await session.signOut();
+      held.complete(resultsPage([resultCard(1)]));
+      await shown.future;
+      identity.userId = 'user-2';
+      await session.verifyCode('challenge-1', '123456');
+
+      expect(container.read(resultsProvider(signedInKey)).cards, hasLength(1));
+      final userTwo = SearchKey(query: signedInKey.query, languageCode: 'en', userId: 'user-2');
+      expect(await container.read(lastResultsProvider).keptFor(userTwo), isNull);
+      expect(kept.searches, isEmpty);
+    },
+  );
 }
