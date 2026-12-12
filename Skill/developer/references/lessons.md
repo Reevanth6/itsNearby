@@ -52,3 +52,6 @@ developer got wrong, and the check that would have caught it.
 - **An e2e test that needs a service to be absent makes it absent itself.** Check: a journey that asserts an "API
   unreachable" state starts its server with an address nothing listens on (`playwright.config.ts`), and passes with
   the compose stack up. *(BUG-017, 2026-12-12)*
+- **A script that tests "the stack" proves it reached the stack.** Check: a script that calls a published port first
+  checks who owns it (or calls inside the compose network); `localhost` reaches whichever process listens first.
+  *(BUG-004, 2026-12-12)*
