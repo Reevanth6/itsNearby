@@ -11,6 +11,7 @@ import 'package:itsnearby/core/clock.dart';
 import 'package:itsnearby/core/location/location_store.dart';
 import 'package:itsnearby/core/search/recent_searches.dart';
 import 'package:itsnearby/core/session_store.dart';
+import 'package:itsnearby/features/customer/results/results_controller.dart';
 import 'package:itsnearby/main.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -33,8 +34,9 @@ class FakeResponse {
 
 /// Answers every request with a fixed status and JSON body, or with what [respond] picks for the
 /// request (a body, a [FakeResponse], or a future of either to hold the answer back), and records
-/// the requests it saw. The location chip's approximate-area lookup is the exception: it always
-/// gets [approximateAreaAnswer], never [respond] or [body], though [statusCode] still applies.
+/// the requests it saw. Two lookups are the exception, though [statusCode] still applies: the
+/// location chip's approximate area always gets [approximateAreaAnswer], and a search (API-20.1)
+/// what [searchAnswer] picks; neither gets [respond] or [body].
 class FakeHttpAdapter implements HttpClientAdapter {
   FakeHttpAdapter({this.statusCode = 200, this.body = const {'items': <Object>[]}, this.respond});
 
@@ -47,6 +49,9 @@ class FakeHttpAdapter implements HttpClientAdapter {
   /// while nothing is chosen: an IP whose area isn't known, unless a test says otherwise.
   FutureOr<Object?> approximateAreaAnswer = const {'locality': null, 'attribution': null};
 
+  /// The answer to a search (ST-036): no results within 5 km, unless a test says otherwise.
+  FutureOr<Object?> Function(RequestOptions request) searchAnswer = (_) => emptySearchAnswer;
+
   @override
   Future<ResponseBody> fetch(
     RequestOptions options,
@@ -54,9 +59,11 @@ class FakeHttpAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     requests.add(options);
-    final answer = options.path == '/v1/geocode/approximate-area'
-        ? await approximateAreaAnswer
-        : await respond?.call(options) ?? body;
+    final answer = switch (options.path) {
+      '/v1/geocode/approximate-area' => await approximateAreaAnswer,
+      '/v1/search' => await searchAnswer(options),
+      _ => await respond?.call(options) ?? body,
+    };
     if (answer is FakeResponse) return _responseOf(answer);
     return ResponseBody.fromString(
       jsonEncode(answer),
@@ -95,6 +102,15 @@ class FakeHttpAdapter implements HttpClientAdapter {
   @override
   void close({bool force = false}) {}
 }
+
+/// API-20.1's answer with no results, from 5 km.
+const emptySearchAnswer = {
+  'query': {'raw': '', 'normalized': ''},
+  'location': {'radiusKm': 5},
+  'results': <Object>[],
+  'nextCursor': null,
+  'notices': <Object>[],
+};
 
 /// An API problem answer (03 §4.2).
 FakeResponse problem(int status, String code, {int? retryAfterSeconds}) => FakeResponse(
@@ -171,9 +187,18 @@ ProviderContainer testContainer(
     recentSearchStoreProvider.overrideWithValue(recentSearchStore ?? FakeRecentSearchStore()),
     if (clock != null) clockProvider.overrideWithValue(clock),
     if (hasProviderAccess) hasProviderAccessProvider.overrideWithValue(true),
+    // A 503's wait without its random part, so tests know when Try again comes back.
+    busyJitterProvider.overrideWithValue(() => Duration.zero),
   ],
   retry: appRetryPolicy,
 );
+
+/// A search opened the results for [text] (ST-036); goes back to the screen it came from.
+Future<void> leaveResultsFor(WidgetTester tester, String text) async {
+  expect(find.text('Results for “$text”'), findsOneWidget);
+  await tester.pageBack();
+  await tester.pumpAndSettle();
+}
 
 /// Pumps the real app with the given container and language and waits for the first frame to settle.
 Future<void> pumpApp(

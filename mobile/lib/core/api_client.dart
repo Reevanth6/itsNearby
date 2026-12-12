@@ -20,6 +20,7 @@ const _receiveTimeout = Duration(seconds: 10);
 const _maxAutomaticRetries = 2;
 const _retryBackoffStep = Duration(seconds: 1);
 const _serverErrorStatus = 500;
+const _unavailableStatus = 503;
 
 /// Release builds must use an HTTPS API and web site; otherwise they would silently call a
 /// developer machine or send traffic in clear text (architect review ST-005, CS-17, NFR-08 TLS
@@ -52,7 +53,11 @@ bool _isTransient(Object error) {
     DioExceptionType.sendTimeout ||
     DioExceptionType.receiveTimeout ||
     DioExceptionType.connectionError => true,
-    DioExceptionType.badResponse => (error.response?.statusCode ?? 0) >= _serverErrorStatus,
+    // A 503 is a refusal that names its wait (DEC-025 item 2): never asked again on its own.
+    DioExceptionType.badResponse => switch (error.response?.statusCode ?? 0) {
+      _unavailableStatus => false,
+      final status => status >= _serverErrorStatus,
+    },
     _ => false,
   };
 }

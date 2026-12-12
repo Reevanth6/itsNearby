@@ -109,12 +109,16 @@ Origin activeOrigin(StoredLocation stored, ApproximateArea? approximate, DateTim
 /// choice overrides it (DEC-016). Kept next to [activeOrigin], whose precedence it follows.
 bool needsApproximateArea(StoredLocation stored) => stored.lastUsed == null;
 
-/// The search origin's point, or null to let the search decide. The approximate area's centroid
-/// comes from the IP, so it is never sent back: the search resolves the IP again (LOC-01.7,
-/// ST-036).
+/// The search origin's point, or null when nothing is known (DEC-016). The approximate area is sent
+/// as its centroid's point, never as its locality id, so nothing names the IP's area in a search
+/// history (LOC-01.7, as the web: DEC-026 item 3; the API doesn't resolve the IP itself).
 GeoPoint? originPoint(Origin origin) => switch (origin) {
   ChosenOrigin(:final choice) => choice.point,
-  ApproximateOrigin() || NoOrigin() => null,
+  ApproximateOrigin(:final area) => GeoPoint.rounded(
+    area.locality.centroid.lat,
+    area.locality.centroid.lon,
+  ),
+  NoOrigin() => null,
 };
 
 /// The origin the picker offers to save (LOC-02): a fix inside Bengaluru (LOC-02.1) or a

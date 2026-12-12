@@ -1,6 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/features/customer/category_list_screen.dart';
+import 'package:itsnearby/features/customer/location/location_picker_screen.dart';
+import 'package:itsnearby/features/customer/results/results_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/test_app.dart';
@@ -118,16 +120,18 @@ void main() {
     expect(_tileNames(tester), ['Plumbing', 'Electrician']);
   });
 
-  testWidgets('choosing a category without sub-categories says Results are coming (ST-035)', (
-    tester,
-  ) async {
+  testWidgets('choosing a category without sub-categories asks for an area first when none is '
+      'known; leaving without one stays (DEC-016, ST-036)', (tester) async {
     await _openAllCategories(tester);
     await _tapTile(tester, 'Home services');
 
     await _tapTile(tester, 'Plumbing');
+    expect(find.byType(LocationPickerScreen), findsOneWidget);
 
-    expect(find.text('Search results are coming soon.'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     expect(find.byType(CategoryListScreen), findsOneWidget);
+    expect(find.byType(ResultsScreen), findsNothing);
   });
 
   testWidgets('a search from All categories looks in every cluster', (tester) async {
