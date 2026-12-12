@@ -4,6 +4,7 @@ One row per recorded run, newest first. Written by `perf/record.mjs`; see `perf/
 
 | Date | Git sha | Scenario | Profile @ environment | Engine | p95 ms (baseline median, change) | Verdict | Note |
 |---|---|---|---|---|---|---|---|
+| 2026-12-12 | 7534bb8 | search | smoke @ local | postgres | p95 72.7 (median 97.35, -25.3%) | improved | ST-034 migration 0030: query vocabulary (perf check against main 16f5b4b, same session) |
 | 2026-12-12 | fd6a6ee | search-filters | steady-50 @ local | postgres | p95 681.8 (no baseline) | fail: p95 681.8 ms is over the 500 ms target; 17.64% of requests fell back after a slow probe (over 1%); 5.60% of requests skipped best-effort work (over 1%) | ST-035 design 4d: the filters under load, all stock 8 days old (DEC-026 item 5) |
 | 2026-12-12 | fd6a6ee | search-filters | steady-40 @ local | postgres | p95 441 (no baseline) | fail: p95 is over the 500 ms target for some query kinds: place 895.7 ms; p95 is over the 500 ms target for some filter sets: both 550.3 ms, stock 745.6 ms; 13.60% of requests fell back after a slow probe (over 1%) | ST-035 design 4d: the filters under load, all stock 8 days old (DEC-026 item 5) |
 | 2026-12-12 | fd6a6ee | search-filters | steady-30 @ local | postgres | p95 389.9 (no baseline) | fail: p95 is over the 500 ms target for some query kinds: place 739.6 ms; p95 is over the 500 ms target for some filter sets: stock 646.6 ms; 6.81% of requests fell back after a slow probe (over 1%) | ST-035 design 4d: the filters under load, all stock 8 days old (DEC-026 item 5) |
