@@ -19,7 +19,8 @@ Make build and deployment **boring, fast and reversible**. Keep production healt
 | edge | Cloudflare | DNS, TLS, WAF, DDoS, bot rules against scraping |
 | observability | OpenTelemetry → Grafana Cloud (free tier at launch) | |
 
-IaC lives in `infra/terraform/digitalocean/`. CI lives in `.github/workflows/`: `ci.yml` on every push and PR, `nightly.yml` for the relevance corpus, `weekly-perf.yml` for the perf baseline. Images are built by `backend/Dockerfile` (`PROJECT` build arg).
+IaC lives in `infra/terraform/digitalocean/`. CI lives in `.github/workflows/`: `ci.yml` on every push and PR (a PR runs only the jobs its files need: read
+[references/ci-paths.md](references/ci-paths.md) before adding a job or a top-level folder), `nightly.yml` for the relevance corpus, `weekly-perf.yml` for the perf baseline. Images are built by `backend/Dockerfile` (`PROJECT` build arg).
 
 **Portability rules:** S3-compatible APIs only, no vendor queues, everything in Terraform. Moving to AWS Mumbai or Azure Central India = a new Terraform target + logical replication + a DNS cutover.
 

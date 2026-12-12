@@ -35,11 +35,14 @@ type Script = {
   localities?: unknown[];
   /** What the API offers for a query (SRCH-03.2). */
   didYouMean?: (url: URL) => unknown;
+  /** The place the API took from the words (SRCH-03.1). */
+  interpretedLocation?: (url: URL) => unknown;
 };
 
 /** Answers searches with numbered offers, page by page, and records what was asked. */
 export async function scriptApi(page: Page, script: Script = {}) {
-  const { total = 60, refuse, area = null, localities = [], didYouMean = () => null } = script;
+  const { total = 60, refuse, area = null, localities = [] } = script;
+  const { didYouMean = () => null, interpretedLocation = () => null } = script;
   const asked: URL[] = [];
   await page.route(`${API}/**`, async (route) => {
     const url = new URL(route.request().url());
@@ -66,7 +69,7 @@ export async function scriptApi(page: Page, script: Script = {}) {
     return route.fulfill({
       headers,
       json: {
-        query: { interpretedLocation: null, didYouMean: didYouMean(url) },
+        query: { interpretedLocation: interpretedLocation(url), didYouMean: didYouMean(url) },
         location: { radiusKm: Number(url.searchParams.get("radiusKm") ?? 5) },
         results: Array.from({ length: to - from }, (_, index) => offer(q, from + index + 1)),
         nextCursor: to < total ? String(to) : null,

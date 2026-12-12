@@ -175,6 +175,61 @@ test("Did you mean a category opens from the results' named area, in the link", 
   });
 });
 
+// DEC-026 item 4: the place the words name can be taken off, and a place offered can be taken.
+const WHITEFIELD = {
+  kind: "LOCATION",
+  id: "0193a000-0000-7000-8000-000000000001",
+  name: "Whitefield",
+};
+const choiceOf = (url: URL) => url.searchParams.get("queryPlace");
+const tookWhitefield = (url: URL) =>
+  /whitefield/.test(url.searchParams.get("q") ?? "") && choiceOf(url) !== "OFF"
+    ? { name: "Whitefield" }
+    : null;
+
+test("'Use my location instead' searches the same words from the visitor's own place", async ({
+  page,
+}) => {
+  const asked = await scriptApi(page, { interpretedLocation: tookWhitefield });
+  await chooseSavedHome(page, KORAMANGALA);
+  await page.goto("/en/search?q=fan+near+whitefield");
+  await expect(page.getByText("Near Whitefield, from your search")).toBeVisible();
+
+  await page.getByRole("button", { name: "Use my location instead" }).click();
+
+  await expect(page).toHaveURL("/en/search?q=fan+near+whitefield&queryPlace=OFF");
+  await expect(page.getByText("Near Whitefield, from your search")).toBeHidden();
+  expect(choiceOf(asked.at(-1)!)).toBe("OFF");
+  expect(pointOf(asked.at(-1))).toEqual(["12.935", "77.624"]);
+  await expect.poll(() => keptOrigin(page)).toEqual(KORAMANGALA);
+
+  await page.goBack();
+  await expect(page).toHaveURL("/en/search?q=fan+near+whitefield");
+  await expect(page.getByText("Near Whitefield, from your search")).toBeVisible();
+});
+
+test("Did you mean a place searches the same words with that place, in the link", async ({
+  page,
+}) => {
+  const asked = await scriptApi(page, {
+    didYouMean: (url) => (choiceOf(url) === null ? WHITEFIELD : null),
+    interpretedLocation: (url) => (choiceOf(url) === WHITEFIELD.id ? { name: "Whitefield" } : null),
+  });
+  await chooseSavedHome(page, KORAMANGALA);
+  await page.goto("/en/search?q=fan+near+whitefeild");
+  const offered = page.getByRole("link", { name: "Whitefield", exact: true });
+  const there = `/en/search?q=fan+near+whitefeild&queryPlace=${WHITEFIELD.id}`;
+  await expect(offered).toHaveAttribute("href", there);
+
+  await offered.click();
+
+  await expect(page).toHaveURL(there);
+  await expect(page.getByText("Near Whitefield, from your search")).toBeVisible();
+  await expect(offered).toBeHidden();
+  expect(choiceOf(asked.at(-1)!)).toBe(WHITEFIELD.id);
+  expect(asked.at(-1)!.searchParams.get("q")).toBe("fan near whitefeild");
+});
+
 test("Back to an older entry after a reload still searches from the place it keeps", async ({
   page,
 }) => {

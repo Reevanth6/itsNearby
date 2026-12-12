@@ -33,6 +33,7 @@ public sealed class SearchHistoryRecorderTests : IDisposable
         var parameters = new SearchParameters
         {
             Q = "  fan  ",
+            QueryPlace = "OFF",
             Lat = 12.9,
             Lon = 77.6,
             LocalityId = Jayanagar,
@@ -58,6 +59,7 @@ public sealed class SearchHistoryRecorderTests : IDisposable
             kept.LocalityId));
         Assert.Equal(new Dictionary<string, string>
         {
+            ["queryPlace"] = "OFF", // DEC-026 item 4: run again, the same search
             ["radiusKm"] = "10",
             ["autoExpand"] = "false",
             ["categoryId"] = TestVocabulary.Fans.ToString(),

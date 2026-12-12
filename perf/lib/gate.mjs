@@ -3,15 +3,18 @@
 // Also imported by k6 (perf/k6/lib/profiles.js): plain ECMAScript only, so no node: imports and
 // no process, fs or other Node-only APIs. Only k6 would break, and unit tests would not notice.
 
-/** @typedef {Record<string, number>} Dataset row counts by table (perf/run.sh: searchDocuments,
- *   offers, categories, localities), and `version`: the shape of perf/data/search-documents.sql */
+/** @typedef {Record<string, number | string>} Dataset row counts by table (perf/run.sh:
+ *   searchDocuments, offers, categories, localities), and `version`: the shape of
+ *   perf/data/search-documents.sql, with "-stale-stock" after it for PERF_STALE_STOCK's variant */
 /** @typedef {{ scenario: string, profile: string, environment: string, searchEngine: string,
  *   date: string, gitSha: string, dataset: Dataset,
  *   latencyMs: { p50: number, p95: number, p99: number },
  *   rps: number, errorRate: number, droppedIterationRate?: number, probeFallbackRate?: number,
  *   skippedWorkRate?: number, cpuMsPerRequest?: Record<string, number>, role?: string,
  *   session?: string, acceptedRegression?: string,
- *   byQueryKind: Record<string, { p95: number }> }} RunRecord
+ *   byQueryKind: Record<string, { p95: number }>,
+ *   byFilterSet?: Record<string, { p95: number, noResultRate: number,
+ *     radiusKm: { p50: number, p95: number } }> }} RunRecord
  *   droppedIterationRate: the share of the profile's iterations k6 dropped for want of virtual
  *   users (ST-034; records from before it was kept carry none).
  *   probeFallbackRate: search only (perf/run.sh), the share of requests that fell back to 10 km
@@ -262,19 +265,27 @@ export function evaluateRun(run, history, gate) {
 
 /**
  * Fails a run whose p95 is over the NFR target. When the run is within it, fails it for the query
- * kinds that aren't, as the rest of the mix can hide one slow kind. k6 fails such a run too (the
- * thresholds of profiles.js), but only the gate's reasons stay in the record, and a step of --rates
- * is judged by its record alone (ST-034).
+ * kinds, and the filter sets of search-filters (DEC-026 item 5), that aren't, as the rest of the mix
+ * can hide one slow part. k6 fails such a run too (the thresholds of profiles.js), but only the
+ * gate's reasons stay in the record, and a step of --rates is judged by its record alone (ST-034).
  * @returns {string[]}
  */
 function judgeTarget(run, p95TargetMs) {
   if (run.latencyMs.p95 > p95TargetMs)
     return [`p95 ${run.latencyMs.p95} ms is over the ${p95TargetMs} ms target`];
-  const slowKinds = Object.entries(run.byQueryKind)
+  return [
+    ...slowPartsReason("query kinds", run.byQueryKind, p95TargetMs),
+    ...slowPartsReason("filter sets", run.byFilterSet ?? {}, p95TargetMs),
+  ];
+}
+
+/** The reason naming the parts of the mix (`partName`) whose p95 is over the target, if any. */
+function slowPartsReason(partName, latencyByPart, p95TargetMs) {
+  const slowParts = Object.entries(latencyByPart)
     .filter(([, latency]) => latency.p95 > p95TargetMs)
-    .map(([kind, latency]) => `${kind} ${latency.p95} ms`);
-  if (slowKinds.length === 0) return [];
-  return [`p95 is over the ${p95TargetMs} ms target for some query kinds: ${slowKinds.join(", ")}`];
+    .map(([part, latency]) => `${part} ${latency.p95} ms`);
+  if (slowParts.length === 0) return [];
+  return [`p95 is over the ${p95TargetMs} ms target for some ${partName}: ${slowParts.join(", ")}`];
 }
 
 /**

@@ -4,6 +4,22 @@ One row per recorded run, newest first. Written by `perf/record.mjs`; see `perf/
 
 | Date | Git sha | Scenario | Profile @ environment | Engine | p95 ms (baseline median, change) | Verdict | Note |
 |---|---|---|---|---|---|---|---|
+| 2026-12-12 | fd6a6ee | search-filters | steady-50 @ local | postgres | p95 681.8 (no baseline) | fail: p95 681.8 ms is over the 500 ms target; 17.64% of requests fell back after a slow probe (over 1%); 5.60% of requests skipped best-effort work (over 1%) | ST-035 design 4d: the filters under load, all stock 8 days old (DEC-026 item 5) |
+| 2026-12-12 | fd6a6ee | search-filters | steady-40 @ local | postgres | p95 441 (no baseline) | fail: p95 is over the 500 ms target for some query kinds: place 895.7 ms; p95 is over the 500 ms target for some filter sets: both 550.3 ms, stock 745.6 ms; 13.60% of requests fell back after a slow probe (over 1%) | ST-035 design 4d: the filters under load, all stock 8 days old (DEC-026 item 5) |
+| 2026-12-12 | fd6a6ee | search-filters | steady-30 @ local | postgres | p95 389.9 (no baseline) | fail: p95 is over the 500 ms target for some query kinds: place 739.6 ms; p95 is over the 500 ms target for some filter sets: stock 646.6 ms; 6.81% of requests fell back after a slow probe (over 1%) | ST-035 design 4d: the filters under load, all stock 8 days old (DEC-026 item 5) |
+| 2026-12-12 | fd6a6ee | search-filters | steady-20 @ local | postgres | p95 467.7 (no baseline) | fail: p95 is over the 500 ms target for some query kinds: place 704.4 ms; p95 is over the 500 ms target for some filter sets: stock 630.4 ms; 7.33% of requests fell back after a slow probe (over 1%) | ST-035 design 4d: the filters under load, all stock 8 days old (DEC-026 item 5) |
+| 2026-12-12 | fd6a6ee | search-filters | steady-10 @ local | postgres | p95 407.1 (no baseline) | fail: p95 is over the 500 ms target for some query kinds: place 522.5 ms; p95 is over the 500 ms target for some filter sets: stock 512.3 ms; 5.76% of requests fell back after a slow probe (over 1%) | ST-035 design 4d: the filters under load, all stock 8 days old (DEC-026 item 5) |
+| 2026-12-12 | 6b34537 | search-filters | steady-50 @ local | postgres | p95 241.7 (no baseline) | ok | ST-035 design 4d: the filters under load beside search, fresh stock (DEC-026 item 5) |
+| 2026-12-12 | 6b34537 | search | steady-50 @ local | postgres | p95 147.5 (median 129.3, +14.1%) | ok | ST-035 design 4d: the filters under load beside search, fresh stock (DEC-026 item 5) |
+| 2026-12-12 | 6b34537 | search-filters | steady-40 @ local | postgres | p95 212 (no baseline) | ok | ST-035 design 4d: the filters under load beside search, fresh stock (DEC-026 item 5) |
+| 2026-12-12 | 6b34537 | search | steady-40 @ local | postgres | p95 109.7 (median 104.4, +5.1%) | ok | ST-035 design 4d: the filters under load beside search, fresh stock (DEC-026 item 5) |
+| 2026-12-12 | 6b34537 | search-filters | steady-30 @ local | postgres | p95 191.3 (no baseline) | ok | ST-035 design 4d: the filters under load beside search, fresh stock (DEC-026 item 5) |
+| 2026-12-12 | 6b34537 | search | steady-30 @ local | postgres | p95 106.2 (median 109.7, -3.2%) | ok | ST-035 design 4d: the filters under load beside search, fresh stock (DEC-026 item 5) |
+| 2026-12-12 | 6b34537 | search-filters | steady-20 @ local | postgres | p95 170.1 (no baseline) | ok | ST-035 design 4d: the filters under load beside search, fresh stock (DEC-026 item 5) |
+| 2026-12-12 | 6b34537 | search | steady-20 @ local | postgres | p95 92.4 (median 96.7, -4.4%) | ok | ST-035 design 4d: the filters under load beside search, fresh stock (DEC-026 item 5) |
+| 2026-12-12 | 6b34537 | search-filters | steady-10 @ local | postgres | p95 164.4 (no baseline) | ok | ST-035 design 4d: the filters under load beside search, fresh stock (DEC-026 item 5) |
+| 2026-12-12 | 6b34537 | search | steady-10 @ local | postgres | p95 73.3 (median 91.8, -20.2%) | ok | ST-035 design 4d: the filters under load beside search, fresh stock (DEC-026 item 5) |
+| 2026-12-12 | 8977ae8 | search | smoke @ local | postgres | p95 73 (median 121.7, -40.0%) | improved |  |
 | 2026-12-11 | 5241301 | search | steady-50 @ local | postgres | p95 107.2 (median 138.2, -22.4%) | ok | DEC-025 item 2, once more |
 | 2026-12-11 | 5241301 | search | steady-40 @ local | postgres | p95 145.2 (median 104.4, +39.1%) | ok | DEC-025 item 2, once more |
 | 2026-12-11 | 5241301 | search | steady-30 @ local | postgres | p95 99.5 (median 133.3, -25.4%) | ok | DEC-025 item 2, once more |

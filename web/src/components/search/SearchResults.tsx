@@ -18,7 +18,6 @@ import type { StoredSearch } from "@/lib/search-store";
 import {
   readSearchState,
   withNewQuery,
-  withOfferedCategory,
   writeSearchState,
   type SearchState,
 } from "@/lib/search-url";
@@ -36,6 +35,14 @@ const SEARCH_FORM_ID = "site-search";
 
 /** UX-ST-01: a first page that takes longer says so, and offers to ask again. */
 const SLOW_AFTER_MS = 8_000;
+
+/** The visitor's origin while it isn't known yet: a search from it asks for an area. */
+const NO_ORIGIN: Origin = { kind: "NONE" };
+
+/** The answer on screen applied a place named in the words (SRCH-03.1). */
+function isPlaceFromQuery(view: ResultsView): boolean {
+  return view.status === "listed" && view.search.placeFromQuery !== null;
+}
 
 /** A category browse from nowhere: the area is asked for before the API is (DEC-016). */
 const NEEDS_AREA: ResultsView = { status: "needsArea" };
@@ -66,10 +73,16 @@ export function SearchResults({ locale, category, startSuggestions }: ResultsPro
   useKeptOrigin(raw, pointToKeep?.lat ?? null, pointToKeep?.lon ?? null);
   /** Where the search on screen starts from, when its URL or its history entry says. */
   const searchOrigin = state.origin ?? keptPoint ?? null;
-  const { searchCount, search, searchFrom, searchFromOwn, searchOfferedCategory } =
-    useSearchActions({ locale, state, query, keptPoint });
+  const actions = useSearchActions({ locale, state, query, keptPoint });
+  const { searchCount, search, searchFrom, searchFromOwn } = actions;
   const results = useSearchResults({ plan: plan.kind === "search" ? plan : null, searchCount });
   const view = plan.kind === "needsArea" ? NEEDS_AREA : results.view;
+  // While the words' place is applied, it wins over any other (LOC-01.9): its own line moves it.
+  const isAnotherPlaceShown =
+    hasSearch &&
+    visitor.origin !== null &&
+    !isPlaceFromQuery(view) &&
+    isAnotherPlace(searchOrigin, visitor.origin);
   const path = query === "" ? "/search" : `/search?${query}`;
 
   return (
@@ -97,7 +110,7 @@ export function SearchResults({ locale, category, startSuggestions }: ResultsPro
         {!hasSearch && <p>{t(locale, "results.nothing")}</p>}
       </SearchBox>
       {!hasSearch && startSuggestions}
-      {hasSearch && visitor.origin !== null && isAnotherPlace(searchOrigin, visitor.origin) && (
+      {isAnotherPlaceShown && visitor.origin !== null && (
         <AnotherPlaceNotice locale={locale} origin={visitor.origin} onSearchFrom={searchFromOwn} />
       )}
       {hasSearch && (
@@ -119,10 +132,11 @@ export function SearchResults({ locale, category, startSuggestions }: ResultsPro
           onLoadMore={results.loadMore}
           onRetry={results.retry}
           onWiden={(radiusKm) => search({ ...state, radiusKm })}
-          categoryHref={(categoryId) =>
-            `/${locale}/search?${writeSearchState(withOfferedCategory(state, categoryId))}`
+          offeredHref={(offered) =>
+            `/${locale}/search?${writeSearchState(actions.offeredSearch(offered))}`
           }
-          onSearchCategory={searchOfferedCategory}
+          onSearchOffered={actions.searchOffered}
+          onSearchWithoutPlace={() => actions.searchWithoutQueryPlace(visitor.origin ?? NO_ORIGIN)}
         />
       )}
     </main>
@@ -136,11 +150,14 @@ type ResultsViewProps = {
   view: ResultsView;
   onRetry: () => void;
 } & Pick<React.ComponentProps<typeof ResultList>, "signInHref" | "onLoadMore" | "onWiden"> &
-  Pick<React.ComponentProps<typeof SearchNotices>, "categoryHref" | "onSearchCategory">;
+  Pick<
+    React.ComponentProps<typeof SearchNotices>,
+    "offeredHref" | "onSearchOffered" | "onSearchWithoutPlace"
+  >;
 
 function Results(props: ResultsViewProps) {
-  const { locale, searchId, view, onRetry, onWiden, categoryHref, onSearchCategory, ...listProps } =
-    props;
+  const { locale, searchId, view, onRetry, onWiden, ...rest } = props;
+  const { offeredHref, onSearchOffered, onSearchWithoutPlace, ...listProps } = rest;
   if (view.status === "needsArea") return <p role="status">{t(locale, "results.needsArea")}</p>;
   if (view.status === "loading") {
     return <LoadingResults key={searchId} locale={locale} onRetry={onRetry} />;
@@ -155,8 +172,9 @@ function Results(props: ResultsViewProps) {
       <SearchNotices
         locale={locale}
         search={search}
-        categoryHref={categoryHref}
-        onSearchCategory={onSearchCategory}
+        offeredHref={offeredHref}
+        onSearchOffered={onSearchOffered}
+        onSearchWithoutPlace={onSearchWithoutPlace}
       />
       {search.cards.length === 0 ? (
         <>

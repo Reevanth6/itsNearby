@@ -22,7 +22,9 @@ internal sealed class SearchService(
         var cursor = query.Cursor is { } token ? collaborators.Tokens.ReadCursor(token) : null;
         if (RefusalOf(query, cursor, vocabulary) is { } refusal) return SearchOutcome.Refused(refusal);
 
-        var interpretation = query.Q.Length > 0 ? QueryInterpreter.Interpret(query.Q, vocabulary, queryOptions) : null;
+        var interpretation = query.Q.Length > 0
+            ? QueryInterpreter.Interpret(query.Q, vocabulary, queryOptions, query.QueryPlace)
+            : null;
         if (OriginOf(query, interpretation, vocabulary) is not { } originAndSource)
             return SearchOutcome.Refused(SearchErrors.OriginRequired);
 
@@ -68,8 +70,9 @@ internal sealed class SearchService(
     }
 
     /// <summary>
-    /// LOC-01.9, SRCH-03.1: a place applied from the query wins; else the locality sent, else the point sent. With
-    /// none there is no origin (DEC-016: the client asks for an area first).
+    /// LOC-01.9, SRCH-03.1: a place applied from the query wins, unless the visitor turned it off (DEC-026 item 4);
+    /// else the locality sent, else the point sent. With none there is no origin (DEC-016: the client asks for an
+    /// area first).
     /// </summary>
     private static (SearchPoint, OriginSource)? OriginOf(SearchQuery query, QueryInterpretation? interpretation,
         QueryVocabulary vocabulary)
@@ -135,7 +138,7 @@ internal static class SearchErrors
         "q or categoryId is required.", 400);
 
     public static readonly SearchError OriginRequired = new(ErrorCodes.ValidationFailed,
-        "lat and lon, or localityId, are required unless the query names a place.", 400);
+        "lat and lon, or localityId, are required unless the query names a place and queryPlace isn't OFF.", 400);
 
     public static readonly SearchError UnknownLocality = new(ErrorCodes.ValidationFailed,
         "localityId is not a known locality.", 400);

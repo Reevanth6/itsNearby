@@ -1420,6 +1420,12 @@ Acceptance (ID-02.1): Given a challenge verified once, When the same code is re-
 | API-20.7 | `GET /v1/localities` | G | `q`, `lang` | `{ items: [{ id, name, centroid }] }` | Manual location (LOC-01) |
 | API-20.8 | `GET /v1/geocode/reverse` | G | `lat`,`lon` | `{ localityId, localityName }` | No raw point echoed beyond request |
 
+> **API-20.1 `queryPlace?` (DEC-026 item 4, added 2026-12-12).** Read only with `q`. `OFF` turns off a place the words
+> name that would be applied (confidence ≥ 0.7): the search starts from the origin sent (`lat`,`lon` or `localityId`,
+> else `400 validation_failed`), and the place's words still leave the keywords. A `localityId` equal to
+> `query.didYouMean`'s for the same words applies that offered place (SRCH-03.1: taken, never silently applied); any
+> other id changes nothing. Any other value is `400 validation_failed`.
+
 **SearchResponse**
 ```json
 { "query": { "raw":"tap repair near Whitefield", "normalized":"tap repair", "detectedLocale":"en",

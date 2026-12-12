@@ -329,6 +329,235 @@ Built on 2026-12-11: races 12-15 and the forgetting in `results-history.arrival.
 `e2e/results.spec.ts`. Race 13's journey counts Next.js's write without the mark after the return and sees the mark
 back afterwards, so the page does render after Next.js's answer for an entry with its area in the URL.
 
+## 4c. A query's place can be taken off, or an offered one taken (DEC-026 item 4; designed 2026-12-12)
+
+Reviewed on 2026-12-12 by the architect and by search-relevance (both APPROVE WITH CHANGES; the changes are in this
+text).
+
+Section 4's "second slice". SRCH-03.1 wants the place a query names to be removable ("Showing near Whitefield ×";
+02 SRCH-03.1: "In {place} · Use my location instead", which "reruns with the device or chip origin"), and SRCH-03.2
+wants a place's "Did you mean" to be something the visitor can take. Neither can be done today: the API applies a
+confident place whatever the client sends (`SearchService.OriginOf`), and sending an offered place's `localityId`
+keeps the misspelt word as a required keyword (`SearchPlanner.KeywordsOf`). Sections 3 to 5 hold for everything not
+said here.
+
+### The API: one parameter, `queryPlace`
+
+`GET /v1/search` gains `queryPlace`, with one of two values. Anything else is a 400 `validation_failed`: "queryPlace
+must be OFF or a locality id." The value is checked whether or not `q` is sent. With no `q` (a category browse)
+`SearchRequestReader` sets it to "no choice", so a stray value changes neither the fingerprint, nor the state token,
+nor the history.
+
+| `queryPlace` | The query's place is applied (confidence ≥ 0.7) | It is only offered (≥ 0.4, < 0.7; `Search:Query`) | No place |
+|---|---|---|---|
+| absent | as now: the place's centroid is the origin (`QUERY_TEXT`), and its words and marker leave the keywords | as now: offered as "Did you mean", the words stay keywords, the marker goes | as now |
+| `OFF` | **not applied**: the origin is the one sent, but the place's words and marker still leave the keywords, so "tap repair near Whitefield" is "tap repair" from the sent origin | no change: still offered | no change |
+| a `localityId` | no change (it is applied already) | **applied if it is the place offered for this text**: as if it were confident, with its own confidence reported | ignored |
+
+- **The same text with the place removed.** OFF takes the place's words out exactly as applying it does, so the
+  search is the rest of the text from the visitor's place. Keeping them as keywords would make "whitefield" a word
+  every result must contain, and nearly every result would miss.
+- **A query that is only a place** ("Whitefield") with OFF has no keywords left. It lists what is near the sent
+  origin, as "Whitefield" alone lists what is near Whitefield (a place browse, `SearchPlan.IsPlaceBrowse`).
+- **OFF with no origin sent** is the existing 400 (`OriginRequired`): the client asks for an area first (DEC-016).
+  The rule "an origin is needed unless the query names a place" becomes "…names a place that is applied".
+- **An offered place is applied only for this text.** The id must equal `LocationSuggestion.LocalityId` for the same
+  `q`: a stale or edited link can't make any locality the origin through this parameter (`localityId` already does
+  that, as `MANUAL`). An unknown or unrelated id is ignored, not refused, so an old link still searches.
+- **A place taken is a place applied.** Its words leave `Normalized`, as an applied place's do, so the zero-result
+  count merges it with the same search named confidently. `IsUncertain` loses its location part. If the category is
+  only offered too, the answer stays uncertain (search-relevance, 2026-12-12).
+- **The response** says what was applied, as now: `location.originSource` (`QUERY_TEXT`, or the sent origin's
+  source with OFF), `query.interpretedLocation` (absent with OFF), and `didYouMean` (absent once the offered place is
+  applied). Nothing echoes `queryPlace`, because the client has it in its URL.
+
+**Where it is applied.** `QueryInterpreter.Interpret` takes the choice (`QueryPlaceChoice`: none, off, or a locality
+id), and `TakePlace` decides there, because that is where the words leave the scan. The interpretation stays a pure
+function of its inputs. `SearchService.OriginOf` and `SearchPlanner.KeywordsOf` need no change: they read
+`Location` and `LocationSuggestion`, which now reflect the choice.
+
+**Everything that reads the request.**
+- **The cursor and `searchStateId`:** `SearchQuery.QueryPlace` is in the request fingerprint
+  (`SearchTokens.RequestHashOf` hashes the whole query) and in the state token, with no change to either. A cursor
+  from the search with the place doesn't page the search without it.
+- **The history (ENG-02):** `SearchHistoryRecorder.FiltersOf` keeps `queryPlace` with the other API-20.1 names, so
+  running an entry again gives the same search. It holds `OFF` or a locality id taken from the typed text, never a
+  point (03 §3.7).
+- **The 5 % interpretation sample** records a choice beside the interpretation, but only one that changed the
+  outcome. `OFF` means an applied place was turned off; `OFFERED` means an offer was taken. A choice that was ignored
+  (another id, no place, or OFF on an offer) records nothing. Without this, a place the visitor took at 0.55 would
+  read as one the interpreter applied under A-09's threshold, and the tuning data would be wrong. With it, taken
+  offers against offers shown, and OFF counts on confident places, are the signals the thresholds are tuned from
+  (architect and search-relevance, 2026-12-12).
+- **The zero-result count** keeps what it keeps now: with OFF, the sent origin's area, as for any search without a
+  place.
+- **Contract:** the OpenAPI document gains the parameter on its own, as it is generated from `SearchParameters`
+  (`[AsParameters]`; there is no snapshot file), and 03 §4.7 (API-20.1) gets a note naming it, with DEC-026 item 4.
+
+### The web: two actions, and one more URL key
+
+- **The URL** carries `queryPlace` under its API name, after `q`. `readSearchState` keeps `OFF` or a UUID and takes
+  anything else out (section 4's correction). New words (`withNewQuery`) and an offered category drop it, as it
+  belongs to the text. A radius, filters, sort and another area keep it.
+- **"Use my location instead"** sits on the "Near {place}, from your search" line. It runs the same search with
+  `queryPlace=OFF` from the visitor's own origin, like the "search from mine" notice (`searchFromOwn`): a named area
+  goes into the URL, a saved place's or a fix's point goes with the entry (section 4a), and an approximate area goes
+  nowhere. With no origin at all, the API's 400 brings up the area picker, as for any search without one.
+- **A place's "Did you mean"** becomes a link, like a category's: a plain click runs the same search with
+  `queryPlace=<localityId>`, and its `href` holds that URL for a new tab. The origin stays, so taking the place off
+  again ("Use my location instead") searches from where the visitor started.
+- **The "another place" notice** (section 4) doesn't show while the answer applied a query's place. Its action keeps
+  the query's place, which still wins (LOC-01.9), so a click would change nothing on screen. The place line's action
+  is the one that moves the search.
+- **Store and progress:** keyed by the URL's query, so each value is its own search. No change.
+- **The language switch** keeps `queryPlace` with the rest of the query. The id is the same in both languages, and
+  the API names the place in the new one. **A recent search** keeps the typed text, not `queryPlace`, so running it
+  again applies the place, as typing the text would.
+- **Copy (EN, KN draft):** `results.useMyLocation` "Use my location instead". The place's "Did you mean" reuses
+  `search.didYouMean`. ux-localization reviews it with ST-035's other drafts.
+
+### Races and cases
+
+16. **A click while the entry's point isn't known** pushes nothing (section 4a, `useSearchActions`). Both actions go
+    through the same `search`, so this holds for them.
+17. **A cursor across the change.** Each value has its own request fingerprint, so a stale cursor answers
+    `invalid_cursor`, and the page starts that search from the top (as for any edited URL).
+18. **Two tabs.** The value is in each tab's URL, so nothing is shared.
+19. **A history entry run again** sends `queryPlace` back with the other names it keeps. A client that doesn't know
+    the name yet (Android, ST-036) leaves it out and gets the search as typed.
+
+**Accepted.**
+- After "Use my location instead" the answer names no place, so the page shows nothing to put it back with. Back
+  does: each action is its own history entry. The API could offer the switched-off place as a "Did you mean" later
+  (follow-up).
+- Choosing another area while the query's place is applied still searches from the query's place, as now (LOC-01.9:
+  the text wins). The visitor removes the place first. The chip shows the area they chose.
+- The search box's chip *before* submission (02 SRCH-03.1, "In {place} · Use my location instead" while typing)
+  belongs to the search box and the suggestions (ST-033's client), not to this slice.
+
+### Tests and measures
+
+- **Unit (backend):**
+  - `QueryInterpreter` with each choice: OFF with an applied place, OFF with an offered one, the offered id, another
+    id, and an id when the place is already applied;
+  - `SearchRequestReader`: OFF, a UUID, anything else, and no `q`;
+  - `SearchService`: OFF with no origin is a 400;
+  - `RequestHashOf` differs by `queryPlace`;
+  - the history keeps it, and the interpretation sample records the choice.
+- **API tests:** "tap repair near Whitefield" from Koramangala with OFF is `DEVICE`, Koramangala's plumbers. A
+  misspelt place with its offered id is `QUERY_TEXT`, and the misspelt word is no longer required.
+- **Relevance corpus:** two judged queries, added before the code (search-relevance's rule), DRAFT, tagged
+  `location` and `filter` (the corpus's own tags; `queryPlace` goes as a filter):
+  - `eh-053`: "ceiling fan in Whitefield" from Koramangala with `OFF`. The fans in Jayanagar and Indiranagar are 3,
+    and Whitefield's Volt Electricals is 0. The 0 is the guard: if OFF is ignored, Volt comes first.
+  - `eh-054` (also `typo`): "ceiling fan whitfield" from Koramangala with Whitefield's id. Volt's fan is 3, and the
+    fans near Koramangala are 0: a place not taken leaves the search at Koramangala, or "whitfield" finds nothing.
+
+  Fans, because nothing city-wide sells them (a city-wide fan-installation service still comes up, graded 1 as in
+  the other 15 "ceiling fan" queries; run of 53fcb4a). The first pair, plumbers (`hs-057`, `hs-058`), passed before the code:
+  a city-wide plumber covering both areas comes first from either (run of 07ccd04). `filters` already passes any
+  parameter. Before the code both fans fail. After it both pass, the other 217 give identical results, and the
+  `filter` and `location` segments show them. NFR-05's metric doesn't change.
+- **Perf:** `perf/run.sh search` once, as for any Search module change: the interpreter compares one more id.
+- **Web:**
+  - unit tests for the URL (read, write, drop, keep), the two actions and the notices, the "another place"
+    notice hidden while a query's place applies;
+  - two journeys in `e2e/results.spec.ts` with the scripted API, on desktop and Pixel 7.
+- **Reviews:** the architect and search-relevance on this section before code; security-privacy confirms that
+  nothing personal is added (a locality id from typed text, or OFF); ux-localization the copy.
+
+## 4d. In stock only and Verified only, measured under load (DEC-026 item 5; designed 2026-12-12)
+
+DEC-026 item 5 keeps the two filters off this page until they are measured under load, and DEC-024 item 6 asks for
+it before ST-035 or ST-036 offers them. The API takes both today (`inStockOnly`, `verifiedOnly`); the page shows
+neither. This section measures them and states what turns them on. Nothing in the API or the page changes until
+the measurement says so; then the page gains two toggles in a PR of their own, with ux-localization's review.
+
+### What is measured
+
+- **A new scenario, `search-filters`** (`perf/k6/search-filters.js`): guests, the same queries and origins as
+  `search` (`lib/search-mix.js`), each sent with one of three filter sets: `inStockOnly=true`,
+  `verifiedOnly=true`, or both. That is what a visitor who turns them on sends. Measured runs pick the set at
+  random; the plan pass takes each query once, with the set turning with the iteration, so every query and every
+  set has plans (`planPassIterations` stays 24: it is shared). A filter the query already sends is not sent
+  again: the place query with `minRating=5&verifiedOnly=true` would otherwise carry `verifiedOnly` twice, which
+  the API refuses with a 400. A test builds every URL of the mix and checks it. A scenario of its own, so
+  `search`'s history, gate and dataset version stay as they are; `search.js` sends what it sends now.
+  `resultKinds=PROVIDER` with `inStockOnly` passes nothing (in stock is for offers only): a zero result every
+  time, kept on purpose, as it is the uncapped read DEC-024 worried about.
+- **What each request reports:** a `filterSet` tag (`stock`, `verified`, `both`) beside the query kind, with a
+  p95 threshold per set (the decision is per toggle; a kind's p95 mixes the sets), and two k6 metrics per set: the
+  share of answers with no results (a `Rate`) and the radius the answer used (`location.radiusKm`, a `Trend`).
+  Only offers can be in stock, so under `inStockOnly` every service query of the mix ("plumber", "electrician",
+  "ಕೊಳಾಯಿ", "nalli repair", "ac repair") passes nothing: it reads the whole ladder to 50 km and writes a zero-result
+  count. That is the expensive path and a realistic one, as the toggle is on the page for every search; on the
+  stale-stock dataset every query takes it.
+- **The harness treats it as a search scenario:** `perf/gate.json` gets `"search-filters": 500` (NFR-01; without it
+  the target would be the default 300 ms) and lists it in `probeFallbackScenarios` and `skippedWorkScenarios`.
+  `perf/run.sh` reads those two lists from `gate.json` instead of naming the scenarios itself, so the API log's
+  counts can't miss a search scenario again. `perf/test/run-sh.test.mjs` covers both.
+- **Two datasets, the second one launch-like:**
+  - *Fresh stock*, the baseline's 5 lakh documents as they are. The default stock window is 72 hours and the
+    synthetic confirmations are 0-72 hours old, so every confirmation is fresh outside the groceries' 2-day
+    window. With 80 % MANAGED and 3 offers in 5 in or low in stock, about half the offers pass `inStockOnly`.
+    This is the easy case.
+  - *Stale stock*, the same documents with every offer's `stock_confirmed_at` set to 8 days ago, past every
+    window: nothing passes `inStockOnly`. This is the case DEC-024 item 6 asks to measure under load, and the
+    likely one at launch, when few providers have confirmed stock yet. `perf/run.sh` takes it as
+    `PERF_STALE_STOCK=1`: after loading the documents it runs that `UPDATE` and `VACUUM (ANALYZE)`, and it
+    records the dataset version as `<n>-stale-stock`, so these runs are never compared with the others.
+- **Under load, beside the plain search:** `bash perf/run.sh search search-filters --rates 10,20,30,40,50` over the
+  fresh dataset, then `PERF_STALE_STOCK=1 bash perf/run.sh search-filters --rates 10,20,30,40,50`, in one session,
+  so each rate has both scenarios on the same stack and day (local runs drift about 30 % between days, DEC-022).
+  The query kinds' p95, the probe fallbacks and the CPU a request costs come from each run's own table.
+- **Left for later:** `verifiedOnly` beside large unverified shops, and `NearestLookLimit` at 5,000 (DEC-024 item 6).
+  30 % of the synthetic providers are verified, spread evenly, so that case needs a dataset of its own; it is 07
+  SR-7's accepted fallback (10 km after a 200 ms probe), and the developer notes keep it open.
+
+### What turns them on
+
+- **On:** every step of `search-filters`, on both datasets, passes the gate's own limits at each rate `search`
+  holds: p95 ≤ 500 ms for the run and each query kind (NFR-01), errors, dropped iterations, probe fallbacks and
+  skipped work each under 1 %. `search`'s figures at the same rate are shown beside them, for information. Then
+  the page offers both, and the backlog's ST-035 row and DEC-026 item 5 say so.
+- **Off, for now:** any rate `search` holds where a step of `search-filters` fails. The records and the kinds that
+  gave out go to the developer notes and DEC-024's "Under load", and the owner decides between tuning (the in-stock
+  read has no index, on purpose: 07 SD-7's HOT updates) and leaving the filters off for R0.
+- The result applies to ST-036 too: Android offers them on the same terms.
+
+### Not changed
+
+- No index, no SQL and no API setting changes in this round: it measures what is there. `NearestLookLimit` stays
+  2,000 (raising it costs every filter that passes few documents, DEC-024 item 6).
+- `search`'s mix, gate and history. `search-filters` starts its own history.
+- Relevance: the filters only remove documents before ranking and the ranker gets no new input, so the corpus
+  doesn't change and needs no run in this round. CI's `perf` job keeps running `search`
+  only; a nightly `search-filters` run, if the filters go on, is for devops.
+
+### Reviews
+
+- Architect, 2026-12-12: APPROVE WITH CHANGES, all taken above (the gate's target and lists for the new scenario,
+  run.sh reading them, the stale-stock dataset, no duplicate parameter, one fallback rule, the plan pass, the
+  dataset's share of fresh stock).
+- search-relevance, 2026-12-12: APPROVE WITH CHANGES, taken above (the `filterSet` tag and thresholds, the
+  zero-result share and the radius per set, the service queries' zero results). Before the toggles go on, the
+  seed gains a nearer "led bulb" offer from an UNMANAGED shop and one with stale stock, graded 0 in eh-052
+  (`inStockOnly`) and 1 in a twin of eh-052 without the filter: no seed offer is either today, so nothing in the
+  corpus shows a filtered page keeping them out of its top. A corpus change, with its own baseline; the toggle PR's
+  prerequisite, not this round's.
+- devops for the run's time: three runs at five
+  rates over 5 lakh documents, about 25 minutes after the loads.
+
+### Measured (2026-12-12)
+
+| Dataset | search | search-filters | In stock only p95 | Verified only p95 | Probe fallbacks |
+|---|---|---|---|---|---|
+| Fresh stock (6b34537) | holds 50 req/s (p95 73-148 ms) | holds 50 req/s (p95 164-242 ms) | 183-266 ms | 92-148 ms | 0.1-0.9 % |
+| Stock 8 days old (fd6a6ee) | not run | fails at 10 req/s | 512-984 ms | 133-355 ms | 5.8-17.6 % |
+
+The turn-on rule isn't met, so both toggles stay off. The owner decides between tuning In stock only and leaving it
+off for R0, and whether Verified only goes on alone (developer notes, "The filters under load").
+
 ## 5. What the tab keeps (the shared state)
 
 | Kept | Where | Limit | Dropped |
