@@ -12,9 +12,6 @@ namespace ItsNearby.Modules.Provider;
 /// </summary>
 public sealed class BranchAvailabilityReader : IBranchAvailabilitySource
 {
-    /// <summary>The live status the <c>liveStatus</c> filter accepts (API-20.1, 01 §3.5).</summary>
-    public const string Available = "AVAILABLE";
-
     private const string ListSql = """
         SELECT branch_id FROM provider.v_public_branches WHERE branch_id > @afterId ORDER BY branch_id LIMIT @limit
         """;
@@ -42,7 +39,7 @@ public sealed class BranchAvailabilityReader : IBranchAvailabilitySource
             ? null
             : ProfileBuilder.LiveStatus(batch.LiveStatusOf(branch.BranchId), branch.ManagementStatus, from);
         DateTimeOffset? liveAvailableUntil =
-            liveStatus is { Status: Available, IsCurrent: true } ? liveStatus.ExpiresAt : null;
+            liveStatus is { Status: LiveStatuses.Available, IsCurrent: true } ? liveStatus.ExpiresAt : null;
         return new BranchAvailability(branch.BranchId, periods, liveAvailableUntil);
     }
 

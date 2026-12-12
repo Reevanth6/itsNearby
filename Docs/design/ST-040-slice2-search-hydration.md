@@ -268,3 +268,13 @@ Where the code differs from the sections above, and why:
   50 have the dataset version `3-open-<percent>`. `perf/data/provider-branches.sql` puts a business and a branch
   behind every synthetic and relevance document, else hydration would drop every card. The `branch-profile`
   scenario is left for later (perf README "Still to come"); this slice doesn't change the profile.
+- **Card and filter can disagree until ST-050..053 (architect review of the code, 2026-12-13):** the card's
+  `openNow` and live status are read live; the filters read rows the daily job writes. An hours, holiday or
+  live-status edit can therefore show a card with `openNow: false` in an `openNow=true` answer, or leave out a
+  branch that just opened, for up to a day. Clients show the card's values; the filter only chooses which cards
+  come. The ST-053 backlog row carries the fix (each write rewrites the row).
+- **Pages:** each page filters at its own request's moment, as `inStockOnly` does, so a branch that opens or closes
+  between two pages joins or leaves the later one. A page can also be short, even empty, while `nextCursor` is set
+  (cards dropped, S-6): clients keep paging until `nextCursor` is null, never stopping at a short page. A first page
+  emptied that way with more pages to come is not a zero-result search; one with nothing to follow is (no public
+  provider answers it).

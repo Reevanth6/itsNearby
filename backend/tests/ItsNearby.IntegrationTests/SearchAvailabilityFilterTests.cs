@@ -111,9 +111,11 @@ public sealed class SearchAvailabilityFilterTests(PostgresFixture database) : Se
     }
 
     [Fact]
-    public async Task Every_page_of_a_filtered_search_sees_the_same_branches()
+    public async Task The_next_page_of_a_filtered_search_continues_the_same_set_when_no_hours_changed_between()
     {
-        // 07 SR-5: the filter is part of the cursor's search, so page 2 continues page 1's set.
+        // 07 SR-5: the filter is part of the cursor's search, so page 2 continues page 1's set. Each page filters at
+        // its own request's moment (as inStockOnly does), so a branch that closes between the two pages leaves page
+        // 2: the pages agree only while nothing has opened or closed in between (architect review).
         var offers = Enumerable.Range(1, 6).Select(index => OfferAt(index * 0.5)).ToList();
         await SeedAsync(offers);
         foreach (var (offer, index) in offers.Select((offer, index) => (offer, index)))

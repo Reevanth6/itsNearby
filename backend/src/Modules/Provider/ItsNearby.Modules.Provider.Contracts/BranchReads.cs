@@ -2,6 +2,13 @@ using System.Data.Common;
 
 namespace ItsNearby.Modules.Provider.Contracts;
 
+/// <summary>Live statuses (03 §3.2 <c>provider.branch_live_status.status</c>).</summary>
+public static class LiveStatuses
+{
+    /// <summary>The one the <c>liveStatus</c> filter of <c>GET /v1/search</c> accepts (API-20.1, 01 §3.5).</summary>
+    public const string Available = "AVAILABLE";
+}
+
 /// <summary>A span of time, start included, end excluded.</summary>
 public sealed record TimeRange(DateTimeOffset Start, DateTimeOffset End);
 

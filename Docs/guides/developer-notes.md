@@ -763,6 +763,8 @@ Remove a story's section once its items are done.
   reaches the filters up to a day later, though the card (read live) already shows it. A live status set after the
   refresh isn't in the `liveStatus` filter until the next one. The job rewrites every public branch each day,
   where the design said "only those due": simpler, and about 1 lakh rows a day is cheap; revisit with ST-050.
+  So a card (read live) can disagree with the filter for up to a day: clients show the card's values. A page can
+  be short, even empty, with `nextCursor` set (cards dropped): clients page until `nextCursor` is null.
 - **A branch with no row is filtered out (fails closed)**: a branch published after the last refresh doesn't pass
   `openNow` until the next one. Tests that seed branches write the rows themselves (`WriteAvailabilityAsync`).
 - There is no metrics pipeline yet, so "rows run out within `WarnWithinDays`" is a log warning from the job's first

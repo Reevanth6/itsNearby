@@ -152,8 +152,8 @@ public sealed class BranchAvailabilityRefreshJob(
             job.Transaction, cancellationToken: ct));
         if (runningOut > 0)
             dependencies.Logger.LogWarning(
-                "{Count} branches' open hours for the open-now filter run out within {Days} days: the daily refresh "
-                + "has not run for a while. Past then they read as closed", runningOut,
+                "As this refresh starts, {Count} branches' open hours for the open-now filter run out within {Days} "
+                + "days: the refresh has not run for a while. Past then they read as closed", runningOut,
                 dependencies.Options.WarnWithinDays);
     }
 }

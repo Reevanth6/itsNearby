@@ -1,3 +1,4 @@
+using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.Modules.Search.Contracts;
 using ItsNearby.SharedKernel;
 
@@ -48,9 +49,6 @@ internal sealed class SearchRequestReader(SearchOptions options, SearchTokens to
 {
     /// <summary>01 §3.5: price filters are whole rupees from 0 to 1 crore.</summary>
     private const decimal MaxPriceInr = 10_000_000;
-
-    /// <summary>API-20.1: the one live status the filter takes.</summary>
-    private const string AvailableLiveStatus = "AVAILABLE";
 
     /// <summary>
     /// DEC-026 item 4: the <c>queryPlace</c> value that keeps an applied place from being the origin.
@@ -149,7 +147,7 @@ internal sealed class SearchRequestReader(SearchOptions options, SearchTokens to
     /// <summary>01 §3.5; API-20.1: <c>liveStatus</c> takes AVAILABLE only.</summary>
     private static string? FilterError(SearchParameters parameters)
     {
-        if (parameters.LiveStatus is { } liveStatus && liveStatus != AvailableLiveStatus)
+        if (parameters.LiveStatus is { } liveStatus && liveStatus != LiveStatuses.Available)
             return "liveStatus must be AVAILABLE.";
         if (ValuesOf(parameters.ResultKinds).Any(kind => !ResultKindsByName.ContainsKey(kind)))
             return "resultKinds must be EXACT_OFFER, PROVIDER or POTENTIAL_SELLER.";
@@ -181,7 +179,7 @@ internal sealed class SearchRequestReader(SearchOptions options, SearchTokens to
         InStockOnly = parameters.InStockOnly ?? false,
         VerifiedOnly = parameters.VerifiedOnly ?? false,
         OpenNow = parameters.OpenNow ?? false,
-        LiveStatusAvailable = parameters.LiveStatus == AvailableLiveStatus
+        LiveStatusAvailable = parameters.LiveStatus == LiveStatuses.Available
     };
 
     private static IEnumerable<string> ValuesOf(string[]? raw) =>

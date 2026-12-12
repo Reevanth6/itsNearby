@@ -72,7 +72,9 @@ internal sealed partial class ZeroResultLog(
         CancellationToken ct)
     {
         if (query.Q.Length == 0 || parameters.Cursor is not null || parameters.SearchStateId is not null) return;
-        if (result.Results.Count > 0) return;
+        // A page whose cards were all dropped (their branches stopped being public, ST-040 S-6) still found something
+        // when another page follows; with none to follow, no public provider answers it, which is a gap to count.
+        if (result.Results.Count > 0 || result.NextCursor is not null) return;
         // An email address names someone, and normalising has already taken its "@" apart, so a search holding one
         // is not counted at all (05 §4 data minimisation; ST-033 security review).
         if (EmailAddress().IsMatch(query.Q)) return;

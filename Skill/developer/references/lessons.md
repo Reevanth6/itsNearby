@@ -61,3 +61,14 @@ developer got wrong, and the check that would have caught it.
 - **A library that logs per call starts at Warning in the shipped settings.** Check: when a host gains a library that
   logs each request, query or poll (Npgsql, HttpClient, EF), its category is set in both hosts' `Logging:LogLevel`,
   and an idle stack's log is read for a minute before the change is handed over. *(BUG-005, 2026-12-12)*
+- **A filter's test gives the rows it must drop the state the filter reads, not no row at all.** Check: for each
+  filter over a joined row, the excluded cases include one that has the row with a failing value (closed hours, an
+  expired status) as well as one with no row; break the condition and see the first case fail. *(guard breaks,
+  ST-040 slice 2, 2026-12-13)*
+- **A step that removes results after ranking says what a short page means, everywhere a page is counted.** Check:
+  when results can be dropped after the page is cut (no longer public, filtered late), the design says a short or
+  empty page with a cursor is not the end, and every reader of "no results" (the zero-result count, clients) is
+  checked against that page. *(architect review, ST-040 slice 2, 2026-12-13)*
+- **A test name claims only what holds between requests.** Check: a test spanning two requests (pages, retries)
+  names the condition under which they agree (the same moment, nothing changed between), unless the code pins the
+  moment. *(architect review, ST-040 slice 2, 2026-12-13)*
