@@ -105,9 +105,9 @@ perf/
 ├─ steady-rates.mjs     entry point: the table of a --rates run, from its records
 ├─ load-lock-check.sh   two loads against Postgres: the lock the search-document loads share (CI)
 ├─ gate.json            gate thresholds (provisional)
-├─ compose.perf.yml     perf-only compose override (rate and OTP limits, 30-minute tokens, Npgsql at
-│                       Warning until BUG-005, auto_explain loaded for the plan pass, 512 MB of
-│                       /dev/shm for Postgres's parallel VACUUM on 5 lakh documents)
+├─ compose.perf.yml     perf-only compose override (rate and OTP limits, 30-minute tokens,
+│                       auto_explain loaded for the plan pass, 512 MB of /dev/shm for Postgres's
+│                       parallel VACUUM on 5 lakh documents)
 ├─ data/                synthetic search documents run.sh loads for every run (ST-032)
 ├─ k6/                  scenarios and shared profiles/summary writer
 ├─ lib/                 record, gate, history, plan-summary, steady-rate and relevance logic (100 %
