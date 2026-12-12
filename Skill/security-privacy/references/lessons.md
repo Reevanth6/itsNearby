@@ -10,3 +10,6 @@ mistakes" in [Skill/README.md](../../README.md#learning-from-mistakes).
 - **Trace a removal tied to a session against the work still running when it ends.** Check: for each "removed at
   sign-out" control, the review names what is in flight then (requests, timers, queued writes) and the test that
   lets each finish after the removal. *(architect review of ST-036 slice 3a, 2026-12-12)*
+- **Read a requirement table's mark by its column header.** Check: for each control a finding takes from a table in
+  ReqSec (a ✓, a letter), the review names the column it is in and the requirement that defines that column; a
+  control the requirements don't ask for goes to the owner as a choice. *(ST-050 design review, 2026-12-13)*

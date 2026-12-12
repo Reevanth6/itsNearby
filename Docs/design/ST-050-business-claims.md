@@ -56,7 +56,9 @@ Pending claimants never change a public listing (INV-04, PROV-02.1): a patch by 
 business only, and a claim on an existing listing gives no edit right at all in this story (the private draft
 revision of PROV-02.1 comes with ST-053, which is the first screen that edits a claimed listing).
 
-Step-up OTP (API-10.6, 5-minute grant) is required on create claim, submit and appeal (API-40.18/20/23 mark them ✓).
+Create claim, submit and appeal take an `Idempotency-Key` (the ✓ in the Idem column of API-40.18/20/23). They need no
+step-up OTP: 01 §1.3 lists step-up for ownership transfer, owner removal, owner grants, account deletion and admin
+decisions only, and an approval still needs a moderator (corrected 2026-12-13; an earlier draft misread the column).
 
 ## 4. Duplicate check (PROV-01.1)
 
