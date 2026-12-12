@@ -8,8 +8,8 @@ namespace ItsNearby.IntegrationTests;
 [Collection(PostgresCollection.Name)]
 public sealed class SearchKannadaWordFormTests(PostgresFixture database) : SearchApiTestBase(database)
 {
-    // The report's own examples (the first three). Since ST-034 a similar title finds those (word similarity), so the
-    // rows from "ನೀರಿನ" on are the ones only the stem prefix finds: each fails without it.
+    // The report's own examples (the first three) are regression rows only: since ST-034 a similar title finds those
+    // (word similarity). The rows from "ನೀರಿನ" on are the ones only the stem prefix finds: each fails without it.
     [Theory]
     [InlineData("ವೈರ್", "ವೈರ್‌ಗಳು")] // wire → wires (written with a zero-width non-joiner)
     [InlineData("ಹಣ್ಣಿನ", "ಹಣ್ಣು")] // of fruit → fruit
@@ -18,6 +18,7 @@ public sealed class SearchKannadaWordFormTests(PostgresFixture database) : Searc
     [InlineData("ಹಾಲಿನ", "ಹಾಲು")] // of milk → milk
     [InlineData("ಹೂವಿನ", "ಹೂವು")] // of flower → flower
     [InlineData("ಟ್ಯಾಂಕ್ಗಳನ್ನು", "ಟ್ಯಾಂಕ್ ಸ್ವಚ್ಛತೆ")] // tanks (object) → tank cleaning
+    [InlineData("ಹೂವು‌ಗಳನ್ನು", "ಹೂವಿನ ಅಂಗಡಿ")] // flowers (object, with a zero-width non-joiner) → flower shop
     public async Task A_kannada_word_finds_its_other_forms(string query, string title)
     {
         var match = OfferAt(1, title, Kirana);
