@@ -329,6 +329,140 @@ Built on 2026-12-11: races 12-15 and the forgetting in `results-history.arrival.
 `e2e/results.spec.ts`. Race 13's journey counts Next.js's write without the mark after the return and sees the mark
 back afterwards, so the page does render after Next.js's answer for an entry with its area in the URL.
 
+## 4c. A query's place can be taken off, or an offered one taken (DEC-026 item 4; designed 2026-12-12)
+
+Reviewed on 2026-12-12 by the architect and by search-relevance (both APPROVE WITH CHANGES; the changes are in this
+text).
+
+Section 4's "second slice". SRCH-03.1 wants the place a query names to be removable ("Showing near Whitefield ×";
+02 SRCH-03.1: "In {place} · Use my location instead", which "reruns with the device or chip origin"), and SRCH-03.2
+wants a place's "Did you mean" to be something the visitor can take. Neither can be done today: the API applies a
+confident place whatever the client sends (`SearchService.OriginOf`), and sending an offered place's `localityId`
+keeps the misspelt word as a required keyword (`SearchPlanner.KeywordsOf`). Sections 3 to 5 hold for everything not
+said here.
+
+### The API: one parameter, `queryPlace`
+
+`GET /v1/search` gains `queryPlace`, with one of two values. Anything else is a 400 `validation_failed`: "queryPlace
+must be OFF or a locality id." The value is checked whether or not `q` is sent. With no `q` (a category browse)
+`SearchRequestReader` sets it to "no choice", so a stray value changes neither the fingerprint, nor the state token,
+nor the history.
+
+| `queryPlace` | The query's place is applied (confidence ≥ 0.7) | It is only offered (≥ 0.4, < 0.7; `Search:Query`) | No place |
+|---|---|---|---|
+| absent | as now: the place's centroid is the origin (`QUERY_TEXT`), and its words and marker leave the keywords | as now: offered as "Did you mean", the words stay keywords, the marker goes | as now |
+| `OFF` | **not applied**: the origin is the one sent, but the place's words and marker still leave the keywords, so "tap repair near Whitefield" is "tap repair" from the sent origin | no change: still offered | no change |
+| a `localityId` | no change (it is applied already) | **applied if it is the place offered for this text**: as if it were confident, with its own confidence reported | ignored |
+
+- **The same text with the place removed.** OFF takes the place's words out exactly as applying it does, so the
+  search is the rest of the text from the visitor's place. Keeping them as keywords would make "whitefield" a word
+  every result must contain, and nearly every result would miss.
+- **A query that is only a place** ("Whitefield") with OFF has no keywords left. It lists what is near the sent
+  origin, as "Whitefield" alone lists what is near Whitefield (a place browse, `SearchPlan.IsPlaceBrowse`).
+- **OFF with no origin sent** is the existing 400 (`OriginRequired`): the client asks for an area first (DEC-016).
+  The rule "an origin is needed unless the query names a place" becomes "…names a place that is applied".
+- **An offered place is applied only for this text.** The id must equal `LocationSuggestion.LocalityId` for the same
+  `q`: a stale or edited link can't make any locality the origin through this parameter (`localityId` already does
+  that, as `MANUAL`). An unknown or unrelated id is ignored, not refused, so an old link still searches.
+- **A place taken is a place applied.** Its words leave `Normalized`, as an applied place's do, so the zero-result
+  count merges it with the same search named confidently. `IsUncertain` loses its location part. If the category is
+  only offered too, the answer stays uncertain (search-relevance, 2026-12-12).
+- **The response** says what was applied, as now: `location.originSource` (`QUERY_TEXT`, or the sent origin's
+  source with OFF), `query.interpretedLocation` (absent with OFF), and `didYouMean` (absent once the offered place is
+  applied). Nothing echoes `queryPlace`, because the client has it in its URL.
+
+**Where it is applied.** `QueryInterpreter.Interpret` takes the choice (`QueryPlaceChoice`: none, off, or a locality
+id), and `TakePlace` decides there, because that is where the words leave the scan. The interpretation stays a pure
+function of its inputs. `SearchService.OriginOf` and `SearchPlanner.KeywordsOf` need no change: they read
+`Location` and `LocationSuggestion`, which now reflect the choice.
+
+**Everything that reads the request.**
+- **The cursor and `searchStateId`:** `SearchQuery.QueryPlace` is in the request fingerprint
+  (`SearchTokens.RequestHashOf` hashes the whole query) and in the state token, with no change to either. A cursor
+  from the search with the place doesn't page the search without it.
+- **The history (ENG-02):** `SearchHistoryRecorder.FiltersOf` keeps `queryPlace` with the other API-20.1 names, so
+  running an entry again gives the same search. It holds `OFF` or a locality id taken from the typed text, never a
+  point (03 §3.7).
+- **The 5 % interpretation sample** records a choice beside the interpretation, but only one that changed the
+  outcome. `OFF` means an applied place was turned off; `OFFERED` means an offer was taken. A choice that was ignored
+  (another id, no place, or OFF on an offer) records nothing. Without this, a place the visitor took at 0.55 would
+  read as one the interpreter applied under A-09's threshold, and the tuning data would be wrong. With it, taken
+  offers against offers shown, and OFF counts on confident places, are the signals the thresholds are tuned from
+  (architect and search-relevance, 2026-12-12).
+- **The zero-result count** keeps what it keeps now: with OFF, the sent origin's area, as for any search without a
+  place.
+- **Contract:** the OpenAPI snapshot gains the parameter, and 03 §4.7 (API-20.1) gets a note naming it, with DEC-026
+  item 4.
+
+### The web: two actions, and one more URL key
+
+- **The URL** carries `queryPlace` under its API name, after `q`. `readSearchState` keeps `OFF` or a UUID and takes
+  anything else out (section 4's correction). New words (`withNewQuery`) and an offered category drop it, as it
+  belongs to the text. A radius, filters, sort and another area keep it.
+- **"Use my location instead"** sits on the "Near {place}, from your search" line. It runs the same search with
+  `queryPlace=OFF` from the visitor's own origin, like the "search from mine" notice (`searchFromOwn`): a named area
+  goes into the URL, a saved place's or a fix's point goes with the entry (section 4a), and an approximate area goes
+  nowhere. With no origin at all, the API's 400 brings up the area picker, as for any search without one.
+- **A place's "Did you mean"** becomes a link, like a category's: a plain click runs the same search with
+  `queryPlace=<localityId>`, and its `href` holds that URL for a new tab. The origin stays, so taking the place off
+  again ("Use my location instead") searches from where the visitor started.
+- **The "another place" notice** (section 4) doesn't show while the answer applied a query's place. Its action keeps
+  the query's place, which still wins (LOC-01.9), so a click would change nothing on screen. The place line's action
+  is the one that moves the search.
+- **Store and progress:** keyed by the URL's query, so each value is its own search. No change.
+- **The language switch** keeps `queryPlace` with the rest of the query. The id is the same in both languages, and
+  the API names the place in the new one. **A recent search** keeps the typed text, not `queryPlace`, so running it
+  again applies the place, as typing the text would.
+- **Copy (EN, KN draft):** `results.useMyLocation` "Use my location instead". The place's "Did you mean" reuses
+  `search.didYouMean`. ux-localization reviews it with ST-035's other drafts.
+
+### Races and cases
+
+16. **A click while the entry's point isn't known** pushes nothing (section 4a, `useSearchActions`). Both actions go
+    through the same `search`, so this holds for them.
+17. **A cursor across the change.** Each value has its own request fingerprint, so a stale cursor answers
+    `invalid_cursor`, and the page starts that search from the top (as for any edited URL).
+18. **Two tabs.** The value is in each tab's URL, so nothing is shared.
+19. **A history entry run again** sends `queryPlace` back with the other names it keeps. A client that doesn't know
+    the name yet (Android, ST-036) leaves it out and gets the search as typed.
+
+**Accepted.**
+- After "Use my location instead" the answer names no place, so the page shows nothing to put it back with. Back
+  does: each action is its own history entry. The API could offer the switched-off place as a "Did you mean" later
+  (follow-up).
+- Choosing another area while the query's place is applied still searches from the query's place, as now (LOC-01.9:
+  the text wins). The visitor removes the place first. The chip shows the area they chose.
+- The search box's chip *before* submission (02 SRCH-03.1, "In {place} · Use my location instead" while typing)
+  belongs to the search box and the suggestions (ST-033's client), not to this slice.
+
+### Tests and measures
+
+- **Unit (backend):**
+  - `QueryInterpreter` with each choice: OFF with an applied place, OFF with an offered one, the offered id, another
+    id, and an id when the place is already applied;
+  - `SearchRequestReader`: OFF, a UUID, anything else, and no `q`;
+  - `SearchService`: OFF with no origin is a 400;
+  - `RequestHashOf` differs by `queryPlace`;
+  - the history keeps it, and the interpretation sample records the choice.
+- **API tests:** "tap repair near Whitefield" from Koramangala with OFF is `DEVICE`, Koramangala's plumbers. A
+  misspelt place with its offered id is `QUERY_TEXT`, and the misspelt word is no longer required.
+- **Relevance corpus:** two judged queries, added before the code (search-relevance's rule), DRAFT, tagged
+  `location` and `query-place`:
+  - `hs-qp-off`: "plumber in Whitefield" from Koramangala with `OFF`. `koramangala-durga-plumbing` is 3 and
+    `whitefield-plumbing-solutions` is 0. The 0 is the guard: if OFF is ignored, Whitefield's plumber comes first.
+  - `hs-qp-offered`: "plumber whitfield" from Koramangala with Whitefield's id. `whitefield-plumbing-solutions` is 3
+    and `koramangala-durga-plumbing` is 0: a place not taken leaves the search at Koramangala.
+
+  `filters` already passes any parameter. Before the code `hs-qp-off` fails. After it both pass, the other 217 give
+  identical results, and `query-place` is reported as its own segment. NFR-05's metric doesn't change.
+- **Perf:** `perf/run.sh search` once, as for any Search module change: the interpreter compares one more id.
+- **Web:**
+  - unit tests for the URL (read, write, drop, keep), the two actions and the notices, the "another place"
+    notice hidden while a query's place applies;
+  - two journeys in `e2e/results.spec.ts` with the scripted API, on desktop and Pixel 7.
+- **Reviews:** the architect and search-relevance on this section before code; security-privacy confirms that
+  nothing personal is added (a locality id from typed text, or OFF); ux-localization the copy.
+
 ## 5. What the tab keeps (the shared state)
 
 | Kept | Where | Limit | Dropped |
