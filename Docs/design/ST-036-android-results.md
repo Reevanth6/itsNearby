@@ -318,3 +318,55 @@ answer that no longer reads, Try again from the kept list, an offline next page 
 guest's entry not shown to a user and the other way round, keeping only first pages with cards. The screen: the
 banner today and yesterday in English and Kannada, its live region, no paging and no end line. The session: forget
 on sign-out, on a dead token and on another user's sign-in; not on a refresh of the same user.
+
+## 13. Slice 3b in detail: coming back after Android ended the app (designed 2026-12-12, before its code)
+
+SRCH-06.1 on Android: Back to the results, or the app brought back, restores the list and its place for up to 30
+minutes, also when Android ended the backgrounded app to free memory. While the process lives nothing is new: the
+route and its controller stay. This slice covers the process ending.
+
+**Which routes are restored.** `MaterialApp.restorationScopeId`. Flutter restores a restorable route only when every
+route under it is restored too, so each way to the results is pushed with `Navigator.restorablePush` and a static
+route builder that takes plain arguments:
+- the search screen (no arguments); all categories (none); a category list (`{name, scope, parentId, isSearch}`;
+  arguments that don't read open the root categories); the results (the query as JSON, below; arguments that don't
+  read open an empty search), from `openResults`, and all categories from the empty results.
+- The engine looks a route builder up through its class, so the class and its static `route` both carry
+  `@pragma('vm:entry-point')` (without it a release build can't restore the route).
+- Not restored, and nothing is ever pushed above them: the area picker (from the chip, from `openResults` before a
+  category's results, from the results), sign-in, the filter sheet. Ended while one is open, the app comes back to
+  the screen under it. `openResults` still awaits the picker with a plain `push`: its answer decides whether the
+  results open.
+- The home is the app's `home`; customer or provider mode is not part of this story.
+
+**What the results screen keeps** (`RestorationMixin`, nothing personal beyond the query):
+- the search as it is now (`ResultsQuery` as JSON: words, category id and name, radius, filters, sort, the query's
+  place, the origin to 3 decimals), changed by a radius, a filter, an offer or an area chosen on the screen;
+- how many cards were loaded, the scroll offset where the last scroll ended, and when the list was last used: the
+  time of its last page or scroll, and the moment the app leaves the front, in milliseconds since the epoch. That
+  moment is taken at `AppLifecycleState.inactive` with a frame asked for: saved state is sent to the engine after a
+  frame, and Flutter stops frames once the app is hidden or paused, so a time written then would not be saved.
+- A query that doesn't read (another app version) falls back to the route's own; a time missing, in the future or
+  more than **30 minutes** old starts the list from the top.
+
+**Within 30 minutes** the list searches again (a cursor is not kept: it would be over 30 minutes old by then, 07
+SR-5) and loads as many cards as it had, at most 100: `limit=50`, then a second `limit=50` page when it had more than
+50 and there is a next page; then normal pages of 20 go on from the cursor. The scroll offset is set once the cards
+are in, after the frame. A lazily built list measures only what it has built and corrects its offset when it builds
+the cards it estimated, so the jump (clamped to the extent) repeats a frame apart until the place holds, at most 10
+frames; with fewer cards back it stops at the end. A failed
+second page leaves the 50 with the error under them, as any failed next page. The page of 50 is a first page: the
+signed-in user's history records it as any first page, and the offline store keeps its first 20 cards (section 12's
+size holds).
+
+**Tests.** `tester.restartAndRestore()` from each way in (search, a cluster's category, a sub-category, a category
+search, all categories from the empty results); within 30 minutes with 45 cards (one request of 50) and with 70 (two),
+the offset restored; after 30 minutes and with no time, from the top with one request of 20; a radius and a filter
+chosen before the restart kept; the second page failing; a query that doesn't read; the offline store given 20 cards
+of the 50. `tester.restartAndRestore` keeps the ProviderContainer and its live providers, so the old list would
+answer without a request; the tests use `restartFromSavedState` (test/support/test_app.dart), which empties the app
+inside the same provider scope first (Riverpod disposes on the scope's frames), then restores into a new tree. The
+stores stand for the phone's, so the session and location are as they were.
+
+**Reviews.** The architect in the commit hook; security-privacy on what Android keeps in the saved state (the words,
+the filters and a rounded point, in the system's saved instance state of this app) before the PR merges.

@@ -7,6 +7,7 @@ import '../../../core/location/location_api.dart';
 import '../../../core/location/location_store.dart';
 import '../../../core/location/stored_location.dart';
 import '../../../core/search/results_query.dart';
+import '../../../core/search/results_query_json.dart';
 import '../location/location_picker_screen.dart';
 import 'results_screen.dart';
 
@@ -28,12 +29,10 @@ Future<void> openResults(
     origin = await searchOrigin(ref, languageCode);
     if (origin == null) return;
   }
-  await navigator.push(
-    MaterialPageRoute<void>(
-      builder: (_) => ResultsScreen(
-        query: ResultsQuery(text: text, category: category, origin: origin),
-      ),
-    ),
+  // Restorable: Android brings the results back after ending the app (SRCH-06.1, design §13).
+  navigator.restorablePush(
+    ResultsScreen.route,
+    arguments: resultsQueryToJson(ResultsQuery(text: text, category: category, origin: origin)),
   );
 }
 

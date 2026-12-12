@@ -55,9 +55,7 @@ class EmptyResults extends StatelessWidget {
                 child: Text(strings.resultsChangeArea),
               ),
               OutlinedButton(
-                onPressed: () =>
-                    Navigator.of(context)
-                        .push(MaterialPageRoute<void>(builder: (_) => const AllCategoriesScreen())),
+                onPressed: () => Navigator.restorablePush(context, AllCategoriesScreen.route),
                 child: Text(strings.browseCategories),
               ),
             ],

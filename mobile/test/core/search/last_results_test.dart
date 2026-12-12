@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/location/location.dart';
 import 'package:itsnearby/core/search/last_results.dart';
 import 'package:itsnearby/core/search/results_query.dart';
+import 'package:itsnearby/core/search/search_api.dart';
 
 import '../../features/results/results_test_app.dart';
 import '../../support/last_results.dart';
@@ -61,6 +62,29 @@ void main() {
       expect(store.kept, contains('"keptAt":"2026-12-12T10:00:00.000Z"'));
       expect(store.kept, contains('"who":"guest"'));
       expect(store.kept, startsWith('{"version":1,'));
+    });
+
+    test(
+      "a restored list's longer first page keeps a page's worth of cards (design §13)",
+      () async {
+        await lastResults.keep(
+          _bulb,
+          _answer([for (var number = 1; number <= 50; number++) number]),
+        );
+
+        final kept = await lastResults.keptFor(_bulb);
+
+        expect(titlesOf(kept), [
+          for (var number = 1; number <= searchPageSize; number++) 'Bulb $number',
+        ]);
+      },
+    );
+
+    test('an answer without a list of results is not kept', () async {
+      await lastResults.keep(_bulb, _answer([1])..remove('results'));
+
+      expect(store.writes, isEmpty);
+      expect(await lastResults.keptFor(_bulb), isNull);
     });
 
     test('the key is the search as the API is asked it: rounded, sorted, without the page size '
@@ -167,8 +191,18 @@ void main() {
 
     test('an answer that no longer reads is not shown', () async {
       collectReportedErrors();
-      final answer = _answer([1])..remove('results');
-      await lastResults.keep(_bulb, answer);
+      await lastResults.keep(_bulb, _answer([1]));
+      final search = store.searches.single;
+      store.kept = encodeKeptSearches([
+        KeptSearch(
+          key: search.key,
+          isAccounts: search.isAccounts,
+          keptAt: search.keptAt,
+          answer: search.answer..remove('results'),
+        ),
+      ]);
+      // Read again, as when the app next starts after an update.
+      lastResults = LastResults(store, () => now);
 
       expect(await lastResults.keptFor(_bulb), isNull);
     });

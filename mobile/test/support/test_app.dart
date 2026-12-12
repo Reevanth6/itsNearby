@@ -204,6 +204,24 @@ Future<void> leaveResultsFor(WidgetTester tester, String text) async {
   await tester.pumpAndSettle();
 }
 
+/// Android ending the app in the background and starting it again from its saved state
+/// (SRCH-06.1). Unlike `tester.restartAndRestore`, the providers no one listens to are dropped
+/// first, as a new process has none; the container's kept stores stand for the phone's.
+Future<void> restartFromSavedState(
+  WidgetTester tester,
+  ProviderContainer container, {
+  Locale locale = const Locale('en'),
+}) async {
+  final saved = tester.binding.restorationManager.restorationData;
+  // The scope stays: Riverpod disposes providers on its frames.
+  await tester.pumpWidget(
+    UncontrolledProviderScope(container: container, child: const SizedBox.shrink()),
+  );
+  await tester.pump();
+  tester.binding.restorationManager.restoreFrom(saved);
+  await pumpApp(tester, container, locale: locale);
+}
+
 /// Pumps the real app with the given container and language and waits for the first frame to settle.
 Future<void> pumpApp(
   WidgetTester tester,
