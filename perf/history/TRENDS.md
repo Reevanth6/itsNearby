@@ -4,6 +4,16 @@ One row per recorded run, newest first. Written by `perf/record.mjs`; see `perf/
 
 | Date | Git sha | Scenario | Profile @ environment | Engine | p95 ms (baseline median, change) | Verdict | Note |
 |---|---|---|---|---|---|---|---|
+| 2026-12-12 | 6b34537 | search-filters | steady-50 @ local | postgres | p95 241.7 (no baseline) | ok | ST-035 design 4d: the filters under load beside search, fresh stock (DEC-026 item 5) |
+| 2026-12-12 | 6b34537 | search | steady-50 @ local | postgres | p95 147.5 (median 129.3, +14.1%) | ok | ST-035 design 4d: the filters under load beside search, fresh stock (DEC-026 item 5) |
+| 2026-12-12 | 6b34537 | search-filters | steady-40 @ local | postgres | p95 212 (no baseline) | ok | ST-035 design 4d: the filters under load beside search, fresh stock (DEC-026 item 5) |
+| 2026-12-12 | 6b34537 | search | steady-40 @ local | postgres | p95 109.7 (median 104.4, +5.1%) | ok | ST-035 design 4d: the filters under load beside search, fresh stock (DEC-026 item 5) |
+| 2026-12-12 | 6b34537 | search-filters | steady-30 @ local | postgres | p95 191.3 (no baseline) | ok | ST-035 design 4d: the filters under load beside search, fresh stock (DEC-026 item 5) |
+| 2026-12-12 | 6b34537 | search | steady-30 @ local | postgres | p95 106.2 (median 109.7, -3.2%) | ok | ST-035 design 4d: the filters under load beside search, fresh stock (DEC-026 item 5) |
+| 2026-12-12 | 6b34537 | search-filters | steady-20 @ local | postgres | p95 170.1 (no baseline) | ok | ST-035 design 4d: the filters under load beside search, fresh stock (DEC-026 item 5) |
+| 2026-12-12 | 6b34537 | search | steady-20 @ local | postgres | p95 92.4 (median 96.7, -4.4%) | ok | ST-035 design 4d: the filters under load beside search, fresh stock (DEC-026 item 5) |
+| 2026-12-12 | 6b34537 | search-filters | steady-10 @ local | postgres | p95 164.4 (no baseline) | ok | ST-035 design 4d: the filters under load beside search, fresh stock (DEC-026 item 5) |
+| 2026-12-12 | 6b34537 | search | steady-10 @ local | postgres | p95 73.3 (median 91.8, -20.2%) | ok | ST-035 design 4d: the filters under load beside search, fresh stock (DEC-026 item 5) |
 | 2026-12-12 | 8977ae8 | search | smoke @ local | postgres | p95 73 (median 121.7, -40.0%) | improved |  |
 | 2026-12-11 | 5241301 | search | steady-50 @ local | postgres | p95 107.2 (median 138.2, -22.4%) | ok | DEC-025 item 2, once more |
 | 2026-12-11 | 5241301 | search | steady-40 @ local | postgres | p95 145.2 (median 104.4, +39.1%) | ok | DEC-025 item 2, once more |
