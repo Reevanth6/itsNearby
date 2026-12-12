@@ -210,3 +210,52 @@ path named; one process, so nothing is exclusive across processes.
 
 Next: security-privacy on the offline store (search text and a rounded point kept on the phone) before slice 3;
 ux-localization on the Kannada copy of each slice.
+
+## 11. Slice 2 in detail: filters, sort and the query's place (designed 2026-12-12, before its code)
+
+Section 1's second slice, built as the web's (ST-035 design sections 4c and 4e; `SearchControls.tsx`,
+`SearchNotices.tsx`). Sections 2 to 6 hold for everything not said here.
+
+**What a search is.** `ResultsQuery` gains three values, all part of its equality, so each choice is its own list
+from the top (section 3):
+- `filters` (`SearchFilters`): the price types (in the API's order; none means any), a price range in whole rupees
+  (0 to 1 crore, the lower first), a minimum rating (3 or 4 stars, or none) and Verified only. In stock only, Open
+  now, Live status and Result type are not offered (DEC-026 items 5 and 8; the API refuses Open now and Live status
+  until ST-040).
+- `sort`: Relevance (the default, not sent), Distance or Price, low to high.
+- `queryPlace`: `OFF` or a locality id "Did you mean" offered, sent only with words (the API ignores it for a
+  category browse). It belongs to the words, so new words start without it.
+
+The parameters are sent under their API-20.1 names, as the web sends them: `priceType` comma-separated,
+`minPrice`, `maxPrice`, `minRating`, `verifiedOnly=true`, `sort`, `queryPlace`. Nothing personal is added: a
+locality id taken from the typed text, or `OFF`.
+
+**The screen.**
+- Under the radius chips, a row: a "Filters" button, then one chip for each active filter and for a sort other
+  than Relevance, each with one tap to remove it (01 §3.5; read as "Remove filter: …"). The row scrolls sideways
+  as the radius chips do.
+- "Filters" opens a bottom sheet: sort, price type (chips), price from and to (number fields), rating (Any, 3 and
+  4 stars and up), Verified businesses only (a switch), and "Apply filters". The sheet edits a draft; only Apply
+  makes a new search, and closing it without Apply changes nothing. A price that isn't whole rupees up to 1 crore,
+  or a lower price above the higher, keeps the sheet open with "Enter whole rupees up to 1 crore, the lower price
+  first." and nothing is searched.
+- **"Near {place}, from your search"** gains "Use my location instead": the same words with `queryPlace=OFF`,
+  from the origin on screen. With no origin, the API's 400 opens "Choose your area" as for any search without
+  one (section 2).
+- **"Did you mean"** can be tapped (SRCH-03.2). A place runs the same words with `queryPlace=<id>` from the same
+  origin. A category opens that category's results from the same origin and radius, with no words and no filters,
+  as the web does (DEC-026 item 12): the title is the category's name, as when it is opened from the categories.
+- The language and another user keep the query with its filters, as the key already holds them. A recent search
+  keeps only the typed text, so running it again applies the place, as typing it would (as the web).
+
+**Not offered as a chip:** the category of a category's results. Its results have no words, so taking the category
+away would leave nothing to search; the title names it.
+
+**Tests.** Unit: the parameters for each filter, sort and `queryPlace` (and none of them by default, and
+`queryPlace` left out without words); `SearchFilters` equality and its price check. Widget: the sheet applies, keeps
+a draft until Apply, refuses a bad price; each chip removes its filter; "Use my location instead" and each kind of
+"Did you mean" search what they say; each change is a new list from the top. Each guard is seen failing when
+broken. EN and KN strings from the web's (the Kannada waits for ux-localization).
+
+**Reviews.** The architect reviews the code in the commit hook. security-privacy: nothing personal is added
+(section above). ux-localization with slice 1's strings.

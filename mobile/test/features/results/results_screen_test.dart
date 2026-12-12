@@ -265,11 +265,18 @@ void main() {
     expect(app.searches.last.queryParameters['radiusKm'], '10');
   });
 
-  testWidgets('no results at 50 km offers no wider radius', (tester) async {
-    final app = await ResultsApp.open(tester, answer: (_) => resultsPage([], radiusKm: 50));
+  testWidgets('no results at 50 km offers no wider radius, and no "showing results" line', (
+    tester,
+  ) async {
+    final app = await ResultsApp.open(
+      tester,
+      answer: (_) => resultsPage([], radiusKm: 50, expandedFromKm: 5),
+    );
     await app.search('zzz');
 
     expect(find.text('No matches within 50 km'), findsOneWidget);
+    // "Showing results within 50 km" says nothing when there are none (as the web).
+    expect(find.textContaining('Showing results within'), findsNothing);
     expect(find.textContaining('Widen'), findsNothing);
   });
 

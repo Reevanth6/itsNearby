@@ -111,13 +111,24 @@ Map<String, String> searchParametersOf(SearchRequest request) {
   final query = request.query;
   final origin = query.origin;
   final rounded = origin == null ? null : GeoPoint.rounded(origin.lat, origin.lon);
+  final filters = query.filters;
+  final hasWords = query.text.isNotEmpty;
   return {
-    if (query.text.isNotEmpty) 'q': query.text,
+    if (hasWords) 'q': query.text,
+    // It belongs to the words: the API ignores it for a category's results (DEC-026 item 4).
+    if (hasWords && query.queryPlace != null) 'queryPlace': query.queryPlace!,
     if (rounded != null) 'lat': '${rounded.lat}',
     if (rounded != null) 'lon': '${rounded.lon}',
     if (query.radiusKm != null) 'radiusKm': '${query.radiusKm}',
     'lang': request.languageCode,
     if (query.category != null) 'categoryId': query.category!.id,
+    if (filters.priceTypes.isNotEmpty)
+      'priceType': filters.priceTypes.map((type) => type.apiName).join(','),
+    if (filters.minPriceInr != null) 'minPrice': '${filters.minPriceInr}',
+    if (filters.maxPriceInr != null) 'maxPrice': '${filters.maxPriceInr}',
+    if (filters.minRating != null) 'minRating': '${filters.minRating}',
+    if (filters.isVerifiedOnly) 'verifiedOnly': 'true',
+    if (query.sort != SearchSort.relevance) 'sort': query.sort.apiName,
     if (request.cursor != null) 'cursor': request.cursor!,
     'limit': '${request.limit}',
   };

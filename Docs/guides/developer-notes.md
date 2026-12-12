@@ -736,7 +736,10 @@ Remove a story's section once its items are done.
   the list (slice 1), filters and the query's place (slice 2), offline results and coming back after Android ended
   the app (slice 3). Slice 1 is built on `st-036-android-results`: search, suggestion, recent search and category
   all open `ResultsScreen` through `openResults`, which asks for an area first when there is none and nothing was
-  typed.
+  typed. Slice 1 merged (PR #67). Slice 2 (design §11) adds the filter sheet, the chips and `queryPlace`.
+- **The filter sheet fills a test's 800×600 screen**, so there is no barrier to tap: close it with
+  `tester.binding.handlePopRoute()` (Android's Back), and `ensureVisible` before tapping Apply. A Material 3
+  `InputChip`'s delete icon is `Icons.clear`, not `Icons.cancel` (ST-036, 2026-12-12).
 - **The approximate area is now sent as a point** (`originPoint`): the API doesn't resolve the caller's IP itself, so
   the phone sends the area's centroid rounded to 3 decimals, never its locality id (as the web, DEC-026 item 3).
 - The Kannada drafts of the results screen (`results*`, `card*`, `trust*` in `lib/l10n/app_kn.arb`, most copied from

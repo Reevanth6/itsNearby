@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/location/location.dart';
 import 'package:itsnearby/core/search/results_query.dart';
 import 'package:itsnearby/core/search/search_api.dart';
+import 'package:itsnearby/core/search/search_values.dart';
 
 import '../../support/test_app.dart';
 
@@ -53,6 +54,48 @@ void main() {
         'cursor': 'next',
         'limit': '20',
       });
+    });
+
+    test('filters, sort and the choice about the place go under their API names (01 §3.5)', () {
+      const query = ResultsQuery(
+        text: 'tap repair',
+        filters: SearchFilters(
+          priceTypes: [PriceType.fixed, PriceType.startingAt],
+          minPriceInr: 100,
+          maxPriceInr: 2500,
+          minRating: 4,
+          isVerifiedOnly: true,
+        ),
+        sort: SearchSort.priceLow,
+        queryPlace: queryPlaceOff,
+        origin: _koramangala,
+      );
+
+      expect(searchParametersOf(_request(query: query)), {
+        'q': 'tap repair',
+        'queryPlace': 'OFF',
+        'lat': '12.935',
+        'lon': '77.624',
+        'lang': 'kn',
+        'priceType': 'FIXED,STARTING_AT',
+        'minPrice': '100',
+        'maxPrice': '2500',
+        'minRating': '4',
+        'verifiedOnly': 'true',
+        'sort': 'PRICE_LOW',
+        'limit': '20',
+      });
+    });
+
+    test("a category's results never send the words' place choice (DEC-026 item 4)", () {
+      const query = ResultsQuery(
+        text: '',
+        category: SearchCategory(id: 'cat-1', name: 'Plumbing'),
+        queryPlace: queryPlaceOff,
+        origin: _koramangala,
+      );
+
+      expect(searchParametersOf(_request(query: query)).containsKey('queryPlace'), isFalse);
     });
 
     test('no origin when none is known: the text may name a place (SRCH-03.1)', () {

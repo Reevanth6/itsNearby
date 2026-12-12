@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/notice_text.dart';
 import '../../../core/search/results_query.dart';
 import '../../../core/search/search_page.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -8,6 +7,7 @@ import 'result_card_view.dart';
 import 'result_skeletons.dart';
 import 'results_controller.dart';
 import 'results_problem.dart';
+import 'search_notices.dart';
 
 /// SCR-MC-05: the next page is asked for when the card this far from the end is built.
 const prefetchDistance = 5;
@@ -20,6 +20,8 @@ class ResultsActions {
     required this.onWiden,
     required this.onSignIn,
     required this.onChangeArea,
+    required this.onSearchWithoutPlace,
+    required this.onTakeOffer,
   });
 
   /// A card near the end was built: ask for the next page (after the frame).
@@ -30,6 +32,12 @@ class ResultsActions {
   final void Function(int radiusKm) onWiden;
   final VoidCallback onSignIn;
   final VoidCallback onChangeArea;
+
+  /// "Use my location instead" (SRCH-03.1).
+  final VoidCallback onSearchWithoutPlace;
+
+  /// "Did you mean" taken (SRCH-03.2).
+  final void Function(DidYouMean offered) onTakeOffer;
 }
 
 /// One row of the list: the notices, a group's heading, a card, or the end.
@@ -104,7 +112,15 @@ class ResultsList extends StatelessWidget {
       controller: controller,
       itemCount: items.length,
       itemBuilder: (context, position) => switch (items[position]) {
-        NoticesItem(:final summary) => _Notices(summary: summary),
+        NoticesItem(:final summary) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: SearchNotices(
+            summary: summary,
+            hasCards: true,
+            onSearchWithoutPlace: actions.onSearchWithoutPlace,
+            onTakeOffer: actions.onTakeOffer,
+          ),
+        ),
         GroupHeadingItem(:final kind, :final isNoneConfirmed) => _GroupHeading(
           kind: kind,
           isNoneConfirmed: isNoneConfirmed,
@@ -118,37 +134,6 @@ class ResultsList extends StatelessWidget {
         }(),
         EndItem() => _End(state: state, actions: actions),
       },
-    );
-  }
-}
-
-class _Notices extends StatelessWidget {
-  const _Notices({required this.summary});
-
-  final SearchSummary summary;
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = AppLocalizations.of(context);
-    final notices = summary.notices;
-    final isExpanded =
-        summary.radiusExpandedFromKm != null || notices.contains(SearchNotice.radiusExpanded);
-    final lines = [
-      if (summary.placeFromQuery case final place?) strings.resultsPlaceFromQuery(place),
-      // LOC-03.1: trust.expanded_radius.
-      if (isExpanded) strings.resultsExpanded('${summary.radiusKm}'),
-      if (notices.contains(SearchNotice.outsideCoverage)) strings.locationOutside,
-      // UX-ST-10.
-      if (notices.contains(SearchNotice.thirdPartyUnavailable)) strings.resultsThirdParty,
-      if (summary.didYouMean case final offered?) strings.searchDidYouMean(offered.name),
-    ];
-    if (lines.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [for (final line in lines) NoticeText(line, isError: false)],
-      ),
     );
   }
 }
