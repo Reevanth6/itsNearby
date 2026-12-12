@@ -466,6 +466,88 @@ function of its inputs. `SearchService.OriginOf` and `SearchPlanner.KeywordsOf` 
 - **Reviews:** the architect and search-relevance on this section before code; security-privacy confirms that
   nothing personal is added (a locality id from typed text, or OFF); ux-localization the copy.
 
+## 4d. In stock only and Verified only, measured under load (DEC-026 item 5; designed 2026-12-12)
+
+DEC-026 item 5 keeps the two filters off this page until they are measured under load, and DEC-024 item 6 asks for
+it before ST-035 or ST-036 offers them. The API takes both today (`inStockOnly`, `verifiedOnly`); the page shows
+neither. This section measures them and states what turns them on. Nothing in the API or the page changes until
+the measurement says so; then the page gains two toggles in a PR of their own, with ux-localization's review.
+
+### What is measured
+
+- **A new scenario, `search-filters`** (`perf/k6/search-filters.js`): guests, the same queries and origins as
+  `search` (`lib/search-mix.js`), each sent with one of three filter sets: `inStockOnly=true`,
+  `verifiedOnly=true`, or both. That is what a visitor who turns them on sends. Measured runs pick the set at
+  random; the plan pass takes each query once, with the set turning with the iteration, so every query and every
+  set has plans (`planPassIterations` stays 24: it is shared). A filter the query already sends is not sent
+  again: the place query with `minRating=5&verifiedOnly=true` would otherwise carry `verifiedOnly` twice, which
+  the API refuses with a 400. A test builds every URL of the mix and checks it. A scenario of its own, so
+  `search`'s history, gate and dataset version stay as they are; `search.js` sends what it sends now.
+  `resultKinds=PROVIDER` with `inStockOnly` passes nothing (in stock is for offers only): a zero result every
+  time, kept on purpose, as it is the uncapped read DEC-024 worried about.
+- **What each request reports:** a `filterSet` tag (`stock`, `verified`, `both`) beside the query kind, with a
+  p95 threshold per set (the decision is per toggle; a kind's p95 mixes the sets), and two k6 metrics per set: the
+  share of answers with no results (a `Rate`) and the radius the answer used (`location.radiusKm`, a `Trend`).
+  Only offers can be in stock, so under `inStockOnly` every service query of the mix ("plumber", "electrician",
+  "ಕೊಳಾಯಿ", "nalli repair", "ac repair") passes nothing: it reads the whole ladder to 50 km and writes a zero-result
+  count. That is the expensive path and a realistic one, as the toggle is on the page for every search; on the
+  stale-stock dataset every query takes it.
+- **The harness treats it as a search scenario:** `perf/gate.json` gets `"search-filters": 500` (NFR-01; without it
+  the target would be the default 300 ms) and lists it in `probeFallbackScenarios` and `skippedWorkScenarios`.
+  `perf/run.sh` reads those two lists from `gate.json` instead of naming the scenarios itself, so the API log's
+  counts can't miss a search scenario again. `perf/test/run-sh.test.mjs` covers both.
+- **Two datasets, the second one launch-like:**
+  - *Fresh stock*, the baseline's 5 lakh documents as they are. The default stock window is 72 hours and the
+    synthetic confirmations are 0-72 hours old, so every confirmation is fresh outside the groceries' 2-day
+    window. With 80 % MANAGED and 3 offers in 5 in or low in stock, about half the offers pass `inStockOnly`.
+    This is the easy case.
+  - *Stale stock*, the same documents with every offer's `stock_confirmed_at` set to 8 days ago, past every
+    window: nothing passes `inStockOnly`. This is the case DEC-024 item 6 asks to measure under load, and the
+    likely one at launch, when few providers have confirmed stock yet. `perf/run.sh` takes it as
+    `PERF_STALE_STOCK=1`: after loading the documents it runs that `UPDATE` and `VACUUM (ANALYZE)`, and it
+    records the dataset version as `<n>-stale-stock`, so these runs are never compared with the others.
+- **Under load, beside the plain search:** `bash perf/run.sh search search-filters --rates 10,20,30,40,50` over the
+  fresh dataset, then `PERF_STALE_STOCK=1 bash perf/run.sh search-filters --rates 10,20,30,40,50`, in one session,
+  so each rate has both scenarios on the same stack and day (local runs drift about 30 % between days, DEC-022).
+  The query kinds' p95, the probe fallbacks and the CPU a request costs come from each run's own table.
+- **Left for later:** `verifiedOnly` beside large unverified shops, and `NearestLookLimit` at 5,000 (DEC-024 item 6).
+  30 % of the synthetic providers are verified, spread evenly, so that case needs a dataset of its own; it is 07
+  SR-7's accepted fallback (10 km after a 200 ms probe), and the developer notes keep it open.
+
+### What turns them on
+
+- **On:** every step of `search-filters`, on both datasets, passes the gate's own limits at each rate `search`
+  holds: p95 ≤ 500 ms for the run and each query kind (NFR-01), errors, dropped iterations, probe fallbacks and
+  skipped work each under 1 %. `search`'s figures at the same rate are shown beside them, for information. Then
+  the page offers both, and the backlog's ST-035 row and DEC-026 item 5 say so.
+- **Off, for now:** any rate `search` holds where a step of `search-filters` fails. The records and the kinds that
+  gave out go to the developer notes and DEC-024's "Under load", and the owner decides between tuning (the in-stock
+  read has no index, on purpose: 07 SD-7's HOT updates) and leaving the filters off for R0.
+- The result applies to ST-036 too: Android offers them on the same terms.
+
+### Not changed
+
+- No index, no SQL and no API setting changes in this round: it measures what is there. `NearestLookLimit` stays
+  2,000 (raising it costs every filter that passes few documents, DEC-024 item 6).
+- `search`'s mix, gate and history. `search-filters` starts its own history.
+- Relevance: the filters only remove documents before ranking and the ranker gets no new input, so the corpus
+  doesn't change and needs no run in this round. CI's `perf` job keeps running `search`
+  only; a nightly `search-filters` run, if the filters go on, is for devops.
+
+### Reviews
+
+- Architect, 2026-12-12: APPROVE WITH CHANGES, all taken above (the gate's target and lists for the new scenario,
+  run.sh reading them, the stale-stock dataset, no duplicate parameter, one fallback rule, the plan pass, the
+  dataset's share of fresh stock).
+- search-relevance, 2026-12-12: APPROVE WITH CHANGES, taken above (the `filterSet` tag and thresholds, the
+  zero-result share and the radius per set, the service queries' zero results). Before the toggles go on, the
+  seed gains a nearer "led bulb" offer from an UNMANAGED shop and one with stale stock, graded 0 in eh-052
+  (`inStockOnly`) and 1 in a twin of eh-052 without the filter: no seed offer is either today, so nothing in the
+  corpus shows a filtered page keeping them out of its top. A corpus change, with its own baseline; the toggle PR's
+  prerequisite, not this round's.
+- devops for the run's time: three runs at five
+  rates over 5 lakh documents, about 25 minutes after the loads.
+
 ## 5. What the tab keeps (the shared state)
 
 | Kept | Where | Limit | Dropped |
