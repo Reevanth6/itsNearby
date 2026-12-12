@@ -171,7 +171,11 @@ public sealed class ClaimApiTests(PostgresFixture database) : IAsyncLifetime
         new { claimType = "RECLAIM_UNMANAGED", relationship = "OWNER" },
         new { claimType = "RECLAIM_UNMANAGED", businessId = ClosedBusiness },
         new { claimType = "RECLAIM_UNMANAGED", businessId = ClosedBusiness, relationship = "FRIEND" },
-        new { claimType = "RECLAIM_UNMANAGED", businessId = ClosedBusiness, relationship = "OWNER", note = new string('x', 1001) }
+        new
+        {
+            claimType = "RECLAIM_UNMANAGED", businessId = ClosedBusiness, relationship = "OWNER",
+            note = new string('x', 1001)
+        }
     };
 
     [Theory]
