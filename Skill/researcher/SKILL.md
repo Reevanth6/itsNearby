@@ -116,6 +116,21 @@ Findings: FND-014..FND-018   New ideas: IDEA-009, IDEA-010   Evidence added to: 
 - Don't repeat a finding that is already logged. Add a new source to the existing finding instead.
 - Don't record anything from memory as fact. If you can't find a source, either leave it out or log it as Low and label it "unverified background knowledge".
 
+## Learning from mistakes
+
+[references/lessons.md](references/lessons.md) lists this role's mistakes on this project, each as a rule and a
+check (owner rule, 2026-12-11). Read it before you search, and go through it before you record a finding or an idea.
+What the market teaches goes in the research log; this list is for how you worked.
+
+Add a lesson, by the rules in [Skill/README.md](../README.md#learning-from-mistakes), when:
+- the business analyst drops an idea of yours as a duplicate or off-strategy: write what search would have found it;
+- a source of yours proves wrong, outdated or misread;
+- a research request is answered with something other than what was asked;
+- the owner corrects you.
+
+A background cycle only reads the list. Lessons are added in a session with the owner, in the working checkout,
+never in the discovery worktree: its cycles don't commit `Skill/`.
+
 ## Project-specific rules (owner refinements)
 
 <!-- Add your rules here. They take precedence over everything above. -->

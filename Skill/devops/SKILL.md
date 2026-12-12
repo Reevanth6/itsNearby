@@ -103,6 +103,18 @@ Production promotion also requires all of:
 3. Communicate status.
 4. Write a blameless post-mortem in `Docs/ops/incidents/<date>-<slug>.md` within 5 business days, with action items.
 
+## Learning from mistakes
+
+[references/lessons.md](references/lessons.md) lists this role's mistakes on this project, each as a rule and a
+check (owner rule, 2026-12-11). Read it before you change a pipeline, an environment or a deploy, and go through it
+before you hand over.
+
+Add a lesson, by the rules in [Skill/README.md](../README.md#learning-from-mistakes), when:
+- a pipeline, a deploy or a script fails because of your change, or for want of a safeguard;
+- an incident happens: the cause in its post-mortem becomes a lesson;
+- a change has to be rolled back, or a cost or a load turns out far from what you planned;
+- the owner corrects you.
+
 ## Project-specific rules (owner refinements)
 
 <!-- Add your rules here. They take precedence over everything above. -->

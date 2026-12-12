@@ -62,6 +62,19 @@ Cold start ≤ 3 s p95 on low/mid Android. Keep the home first frame minimal, sh
 - Screen spec or review: screen id, states, components, copy keys (EN + KN), analytics events (`ReqSec/02 §3`), a11y notes.
 - Findings: `[BLOCKER|MAJOR|MINOR] screen/component: issue → fix (ID)`. Trust or privacy mislabelling is a BLOCKER.
 
+## Learning from mistakes
+
+[references/lessons.md](references/lessons.md) lists this role's mistakes on this project, each as a rule and a
+check (owner rule, 2026-12-11). Read it before you design or review a screen or write copy, and go through it before
+you hand over.
+
+Add a lesson, by the rules in [Skill/README.md](../README.md#learning-from-mistakes), when:
+- a fluent reader corrects Kannada copy of yours;
+- the tester, an accessibility check or a user finds a problem with a state, a label or accessibility on a screen
+  you reviewed;
+- a label of yours misleads about trust, freshness or privacy;
+- the owner corrects you.
+
 ## Project-specific rules (owner refinements)
 
 <!-- Add your rules here. They take precedence over everything above. -->

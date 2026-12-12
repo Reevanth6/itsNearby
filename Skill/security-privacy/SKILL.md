@@ -67,6 +67,19 @@ Protect users, providers and the platform's trust promises. No private address l
   `Docs/delivery/backlog.md`.
 - **Release sign-off:** BOLA matrix, privacy scanner, OTP abuse tests and dependency scan all green. Pen-test findings closed or risk-accepted by the human owner.
 
+## Learning from mistakes
+
+[references/lessons.md](references/lessons.md) lists this role's mistakes on this project, each as a rule and a
+check (owner rule, 2026-12-11). Read it before a review or a threat model, and go through it before you give the
+verdict.
+
+Add a lesson, by the rules in [Skill/README.md](../README.md#learning-from-mistakes), when:
+- a weakness is found in a change that a review of yours approved (by a bug, a pen test or a later review);
+- a finding of yours proves wrong;
+- the owner or a lawyer corrects a legal or privacy reading of yours.
+
+Write a lesson only once the weakness is fixed, and in general terms: the repository is public.
+
 ## Project-specific rules (owner refinements)
 
 <!-- Add your rules here. They take precedence over everything above. -->
