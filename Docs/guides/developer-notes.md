@@ -773,6 +773,21 @@ Remove a story's section once its items are done.
 - `offered-categories.ts` keeps its names in a module-level map that no test resets: `use-search-actions.test.ts`
   is the only reader so far. A second test there that uses an offered category needs another category id, or a
   test-only reset (architect, f3fa66c).
+- From the architect's review of `queryPlace` (53fcb4a, 2026-12-12):
+  - Not a defect: "the history keeps a stray `queryPlace` on a category browse". `SearchHistoryRecorder.RecordAsync`
+    keeps only searches with words (it returns first when `q` is empty), the reader's own rule. It keeps the value
+    as sent, so an id in capitals stays in capitals; `search-url.ts` lowercases it when the search runs again.
+  - A place "Did you mean" offered and the visitor took is applied with its own confidence, under 0.7: the
+    response's `interpretedLocation.confidence` and the interpretation sample show it. Nothing ranks on it, and no
+    tool reads the samples yet. When the place thresholds are tuned from the samples (A-09), leave out or count
+    apart the rows whose `queryPlace` is set (`OFF` or `OFFERED`): the visitor decided those, not the interpreter.
+  - Nits for the next change to those files: `"OFFERED"` in `QueryInterpretationLog.ChoiceNameOf` wants a constant
+    beside `SearchRequestReader.QueryPlaceOff` (CS-14), and `QueryPlaceOf`'s comment should say `OFF` is matched in
+    capitals only while an id may be in any case, as `SearchRequestReaderTests` shows (CS-20).
+  - ux-localization to review "ಬದಲಿಗೆ ನನ್ನ ಸ್ಥಳವನ್ನು ಬಳಸಿ" with the page's other Kannada drafts.
+  - eh-053 failed on 53fcb4a only because it never graded a city-wide fan installer that OFF brings to the top;
+    e7efe36 grades it 1 in both fan queries, as the other 15 fan queries do. Compare the queryPlace runs only from
+    that corpus version on: the a56ef70 and 53fcb4a records judge the pair without it.
 - From the architect's review of `main`'s merge into ST-034 (d9bca0a, 2026-12-12), still open:
   - `StartSuggestions` asks for the clusters on every `/search` render, typed searches too, so while the API is slow
     each results page's document stays open up to 5 s and asks it again. Check it with UX-WEB-10's measurement; if
