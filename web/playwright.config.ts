@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 // End-to-end tests against a production build (tester skill: web desktop and mobile widths).
 // No API: pages render their empty or "couldn't load" states. The server is pointed at a port
-// nothing listens on, so a local API on 5080 (the compose stack) can't change the answers (BUG-017).
+// nothing listens on, so a local API on 5080 (the compose stack) can't change them (BUG-017).
 const port = 3100;
 const unreachableApi = "http://127.0.0.1:5999";
 
@@ -22,7 +22,7 @@ export default defineConfig({
   ],
   webServer: {
     command: `pnpm exec next start -p ${port}`,
-    env: { API_BASE_URL: unreachableApi },
+    env: { WEB_SERVER_API_BASE_URL: unreachableApi },
     url: `http://localhost:${port}/en`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

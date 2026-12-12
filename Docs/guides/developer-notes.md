@@ -685,6 +685,8 @@ A lower number means the API didn't apply the newest files; check that it found 
 
 **Web builds need `NEXT_PUBLIC_API_BASE_URL`** (ST-013)
 - Without it the browser calls `http://localhost:5080`. Every build outside local development must set it (ST-084).
+- It is fixed into the build, on the server too. `WEB_SERVER_API_BASE_URL`, read when `next start` runs and never sent
+  to the browser, comes first on the server: the e2e tests set it to an address with no API (BUG-017).
 
 **Mobile builds need `API_BASE_URL` and `WEB_BASE_URL`** (ST-005, ST-014)
 - `--dart-define=WEB_BASE_URL=…` is where the sign-in screen opens the Terms and Privacy Notice

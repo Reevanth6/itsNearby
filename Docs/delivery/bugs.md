@@ -97,8 +97,8 @@ Note for the fix: `page.route` can't stub this answer, as the page fetches categ
   give the e2e server an API address nothing listens on (`webServer` in `playwright.config.ts`), or stop asserting
   the error message in this journey.
 Evidence: `Skill/tester/references/test-cases/in-test-2026-12-12.md`, "Results".
-Fix: the web server reads `API_BASE_URL` before `NEXT_PUBLIC_API_BASE_URL` (fixed into the build), and
-  `playwright.config.ts` starts the e2e server with `API_BASE_URL=http://127.0.0.1:5999`, where nothing listens.
+Fix: the web server reads `WEB_SERVER_API_BASE_URL` before `NEXT_PUBLIC_API_BASE_URL` (fixed into the build), and
+  `playwright.config.ts` starts the e2e server with `WEB_SERVER_API_BASE_URL=http://127.0.0.1:5999`, where nothing listens.
   Branch fix/bug-017-e2e-api-port.
 Regression test: web `lib/api.test.ts` ("prefers the server's own API address"); `e2e/categories.spec.ts`, run with
   the compose API up on 5080: all 98 e2e tests pass (the journey failed there before).
