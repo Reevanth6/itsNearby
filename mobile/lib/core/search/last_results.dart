@@ -161,13 +161,18 @@ class LastResults {
       key: keptKeyOf(searchKey),
       isAccounts: searchKey.userId != null,
       keptAt: now,
-      // Offline there is no next page to ask for.
-      answer: {...answer, 'nextCursor': null},
+      // Offline there is no next page to ask for. A restored list's first page asks for more
+      // cards than a page holds (design §13); only a page's worth is kept.
+      answer: {...answer, 'results': _firstPageOf(answer), 'nextCursor': null},
     );
     final others = (await _freshAt(now))
         .where((search) => search.key != kept.key || search.isAccounts != kept.isAccounts);
     await _save([kept, ...others].take(keptSearchesMax).toList());
   });
+
+  /// [answer] has been read as a page, so its results are a list.
+  static List<dynamic> _firstPageOf(Map<String, dynamic> answer) =>
+      (answer['results'] as List<dynamic>).take(searchPageSize).toList();
 
   /// [searchKey]'s kept first page, read again as a fresh answer is (SRCH-05.1, LOC-05.1); none
   /// when it isn't kept, is too old, or no longer reads.

@@ -9,8 +9,16 @@ import 'loaded_tiles.dart';
 
 /// SCR-MC-12 All categories (DEC-011): the clusters that have categories, and a search within
 /// categories. Names come from the API in the app language (UX-I18N-03).
+// The engine finds the static route builder through its class, so both are marked.
+@pragma('vm:entry-point')
 class AllCategoriesScreen extends ConsumerWidget {
   const AllCategoriesScreen({super.key});
+
+  /// Pushed with `Navigator.restorablePush`, so Android can bring it back after ending the app
+  /// (SRCH-06.1, ST-036 design §13).
+  @pragma('vm:entry-point')
+  static Route<void> route(BuildContext context, Object? arguments) =>
+      MaterialPageRoute(builder: (_) => const AllCategoriesScreen());
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

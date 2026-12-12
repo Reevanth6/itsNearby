@@ -737,8 +737,8 @@ Remove a story's section once its items are done.
   the app (slice 3). Slice 1 is built on `st-036-android-results`: search, suggestion, recent search and category
   all open `ResultsScreen` through `openResults`, which asks for an area first when there is none and nothing was
   typed. Slice 1 merged (PR #67), slice 2 (filters, chips, `queryPlace`; design §11) merged (PR #69). Slice 3 comes
-  as two PRs: 3a the offline results (design §12, `st-036-offline-results`), 3b coming back after Android ended the
-  app.
+  as two PRs: 3a the offline results (design §12, merged in PR #70), 3b coming back after Android ended the app
+  (design §13, `st-036-results-restoration`).
 - **The last results kept for offline are removed by the session, not by the results screen**
   (`SessionNotifier._forgetLocked` and `_adoptLocked`, `LastResults.forgetAccountResults`). Anything new that ends a
   session must go through `_forgetLocked`; account deletion on Android, when it comes, must too (security review
@@ -747,6 +747,18 @@ Remove a story's section once its items are done.
 - **24 hours is provisional** (`keptResultsFor` in `last_results.dart`, design §7): it waits for the product owner's
   confirmation with OD-13. Not taken from the architect's review (slice 3a, optional): `SearchAnswered.answer` could
   be null for a next page, which is never kept; it holds only the map Dio already decoded (2026-12-12).
+- **A screen on the way to the results must be pushed with `Navigator.restorablePush`** and a static `route`
+  builder, the class and the builder both marked `@pragma('vm:entry-point')`. Flutter restores a route only when
+  every route under it is restored, so one plain `push` on the way drops the results' restoration. The picker,
+  sign-in and the filter sheet stay plain pushes (nothing restorable goes above them) (ST-036 slice 3b, 2026-12-12).
+- **`tester.restartAndRestore()` keeps the live providers**, so a restored screen finds its old controller and makes
+  no request. Use `restartFromSavedState` (test/support/test_app.dart). Removing the `UncontrolledProviderScope` also
+  stops autoDispose (Riverpod disposes on the scope's frames): keep the scope and empty what is inside it
+  (ST-036 slice 3b, 2026-12-12).
+- **Saved state is sent to the engine only after a frame**, and Flutter stops frames once the app is hidden or
+  paused: write restorable values at `inactive` and ask for a frame (`ResultsScreen.didChangeAppLifecycleState`).
+  Checked in tests only; check on a device with "Don't keep activities" before launch (ST-036 slice 3b,
+  2026-12-12).
 - **`tester.pageBack()` fails in a Kannada app**: it looks for the tooltip "Back". Use
   `tester.binding.handlePopRoute()` (ST-036, 2026-12-12).
 - **The filter sheet fills a test's 800×600 screen**, so there is no barrier to tap: close it with

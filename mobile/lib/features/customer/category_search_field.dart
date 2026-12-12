@@ -30,9 +30,7 @@ class CategorySearchField extends StatelessWidget {
         onFieldSubmitted: (text) {
           final query = text.trim();
           if (query.isEmpty) return;
-          Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => CategoryListScreen.search(query, scope: scope)),
-          );
+          CategoryListScreen.open(context, CategoryListScreen.search(query, scope: scope));
         },
       ),
     );
