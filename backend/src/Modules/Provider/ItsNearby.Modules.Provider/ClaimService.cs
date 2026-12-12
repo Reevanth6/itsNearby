@@ -205,7 +205,7 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
 
         // Appeals come with slice 3; until then no claim is appealable.
         return new ClaimDto(claim.Id, claim.Status, claim.ClaimType, claim.Relationship,
-            new ClaimTargetDto(claim.BusinessId, claim.BusinessName), EvidenceRules.Required, [],
+            new ClaimTargetDto(claim.BusinessId, claim.BusinessName), EvidenceRules.Required,
             claim.DecisionReasonCode, null, false, history, Utc(claim.CreatedAt));
     }
 

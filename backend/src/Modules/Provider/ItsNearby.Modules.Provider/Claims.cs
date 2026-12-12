@@ -87,8 +87,8 @@ public sealed record ClaimHistoryDto(string Status, DateTimeOffset At);
 public sealed record RequiredEvidenceDto(string Kind, IReadOnlyList<string> AnyOf);
 
 /// <summary>
-/// API-40.21 ClaimDto, as the claimant sees it. Evidence and an information request come with slices 2 and 3;
-/// until then the lists are empty and <c>infoRequested</c> is null.
+/// API-40.21 ClaimDto, as the claimant sees it. <c>evidence[]</c> joins with slice 2 (an allowlist only grows);
+/// an information request comes with slice 3, and until then <c>infoRequested</c> is null.
 /// </summary>
 public sealed record ClaimDto(
     Guid Id,
@@ -97,15 +97,11 @@ public sealed record ClaimDto(
     string Relationship,
     ClaimTargetDto Target,
     IReadOnlyList<RequiredEvidenceDto> RequiredEvidence,
-    IReadOnlyList<ClaimEvidenceDto> Evidence,
     string? DecisionReasonCode,
     string? InfoRequested,
     bool Appealable,
     IReadOnlyList<ClaimHistoryDto> History,
     DateTimeOffset CreatedAt);
-
-/// <summary>One piece of evidence: its type and review status, never its content (slice 2).</summary>
-public sealed record ClaimEvidenceDto(Guid Id, string Type, string Status);
 
 /// <summary>A claim in the claimant's list (API-40.21).</summary>
 public sealed record ClaimSummaryDto(Guid Id, string Status, string ClaimType, ClaimTargetDto Target,

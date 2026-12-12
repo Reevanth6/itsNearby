@@ -82,6 +82,24 @@ public sealed class BusinessClaimRulesTests
         Assert.False(BusinessFieldRules.Check(Fields(name), Vocabulary).IsSuccess);
 
     [Fact]
+    public void Each_field_has_its_limit()
+    {
+        var tooLong = new string('a', 121);
+        BusinessFields[] refused =
+        [
+            Fields(tooLong),
+            Fields("Meera Tailors") with { DisplayNameKn = "ಮೀರಾ\nಟೈಲರ್ಸ್" },
+            Fields("Meera Tailors") with { LegalName = "Meera\nDevi" },
+            Fields("Meera Tailors") with { DisplayNameKn = tooLong },
+            Fields("Meera Tailors") with { LegalName = new string('a', 201) },
+            Fields("Meera Tailors") with { Description = new string('a', 2001) },
+            Fields("Meera Tailors") with { CategoryIds = Enumerable.Range(0, 10).Select(_ => Guid.NewGuid()).ToList() }
+        ];
+
+        Assert.All(refused, fields => Assert.False(BusinessFieldRules.Check(fields, Vocabulary).IsSuccess));
+    }
+
+    [Fact]
     public void An_unknown_category_is_refused()
     {
         var fields = Fields("Meera Tailors") with { PrimaryCategoryId = Guid.NewGuid() };

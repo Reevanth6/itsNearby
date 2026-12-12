@@ -211,6 +211,84 @@ public sealed class BusinessDraftApiTests(PostgresFixture database) : IAsyncLife
             draft.GetProperty("categoryIds").EnumerateArray().Select(item => item.GetString()));
     }
 
+    public static TheoryData<object> BadDuplicateChecks => new()
+    {
+        new { name = "M" },
+        new { name = (string?)null },
+        new { name = new string('a', 121) },
+        new { name = "Meera Tailoring Works", lat = 12.9 },
+        new { name = "Meera Tailoring Works", lon = 77.6 },
+        new { name = "Meera Tailoring Works", lat = -100.0, lon = 77.6 },
+        new { name = "Meera Tailoring Works", lat = 12.9, lon = 200.0 },
+        new { name = "Meera Tailoring Works", lat = 12.9, lon = -200.0 },
+        new { name = "Meera Tailoring Works", lat = 120.0, lon = 77.6 },
+        new { name = "Meera Tailoring Works", phone = "12345" }
+    };
+
+    [Theory]
+    [MemberData(nameof(BadDuplicateChecks))]
+    public async Task A_bad_duplicate_check_is_refused(object body)
+    {
+        await using var host = new ProviderApiTestHost(database);
+
+        var response = await host.SendAsync(HttpMethod.Post, "/v1/provider/businesses/duplicate-check",
+            await host.SignInAsync(), body);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(null, Plumbing)]
+    [InlineData("Meera Tailoring Works", null)]
+    public async Task A_business_needs_a_name_and_a_primary_category(string? displayName, string? primaryCategoryId)
+    {
+        await using var host = new ProviderApiTestHost(database);
+
+        var response = await host.PostAsync("/v1/provider/businesses", await host.SignInAsync(),
+            new { displayName, primaryCategoryId });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_name_in_kannada_only_gets_a_slug_and_a_draft()
+    {
+        await using var host = new ProviderApiTestHost(database);
+
+        var id = await host.CreateDraftAsync(await host.SignInAsync(), "ಮೀರಾ ಟೈಲರ್ಸ್");
+
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        var slug = await Dapper.SqlMapper.ExecuteScalarAsync<string>(connection,
+            "SELECT slug::text FROM provider.businesses WHERE id = @id", new { id = Guid.Parse(id) });
+        Assert.StartsWith("business-", slug);
+    }
+
+    [Fact]
+    public async Task Every_field_of_a_draft_can_be_changed_at_once()
+    {
+        await using var host = new ProviderApiTestHost(database);
+        var creator = await host.SignInAsync();
+        var id = await host.CreateDraftAsync(creator);
+
+        var changed = await host.SendAsync(HttpMethod.Patch, $"/v1/provider/businesses/{id}", creator, new
+        {
+            displayName = "Meera Tailors", displayNameKn = "ಮೀರಾ ಟೈಲರ್ಸ್", legalName = "Meera Devi",
+            primaryCategoryId = Plumbing, categoryIds = new[] { Plumbing }, description = "Blouses.",
+            website = "https://meera.example"
+        }, IfMatch("1"));
+        var refused = await host.SendAsync(HttpMethod.Patch, $"/v1/provider/businesses/{id}", creator,
+            new { displayName = "M" }, IfMatch("2"));
+        var badVersion = await host.SendAsync(HttpMethod.Patch, $"/v1/provider/businesses/{id}", creator,
+            new { displayName = "Meera" }, IfMatch("0"));
+
+        var draft = await ProviderApiTestHost.JsonAsync(changed);
+        Assert.Equal("ಮೀರಾ ಟೈಲರ್ಸ್", draft.GetProperty("displayNameKn").GetString());
+        Assert.Equal("Meera Devi", draft.GetProperty("legalName").GetString());
+        Assert.Equal("https://meera.example", draft.GetProperty("website").GetString());
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Equal(HttpStatusCode.PreconditionRequired, badVersion.StatusCode);
+    }
+
     [Fact]
     public async Task The_duplicate_check_is_limited_per_user()
     {

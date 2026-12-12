@@ -165,6 +165,60 @@ public sealed class ClaimApiTests(PostgresFixture database) : IAsyncLifetime
         Assert.Single(answers, answer => answer.StatusCode == HttpStatusCode.Conflict);
     }
 
+    public static TheoryData<object> BadClaims => new()
+    {
+        new { claimType = "CLAIM_EXISTING", externalPlaceId = Guid.NewGuid(), relationship = "OWNER" },
+        new { claimType = "RECLAIM_UNMANAGED", relationship = "OWNER" },
+        new { claimType = "RECLAIM_UNMANAGED", businessId = ClosedBusiness },
+        new { claimType = "RECLAIM_UNMANAGED", businessId = ClosedBusiness, relationship = "FRIEND" },
+        new { claimType = "RECLAIM_UNMANAGED", businessId = ClosedBusiness, relationship = "OWNER", note = new string('x', 1001) }
+    };
+
+    [Theory]
+    [MemberData(nameof(BadClaims))]
+    public async Task A_bad_claim_is_refused(object body)
+    {
+        await using var host = new ProviderApiTestHost(database);
+
+        var response = await host.PostAsync("/v1/provider/claims", await host.SignInAsync(), body);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_managed_unverified_listing_is_claimed_as_existing_and_read_back_with_its_note()
+    {
+        await using var host = new ProviderApiTestHost(database);
+        var claimant = await host.SignInAsync();
+        await using (var connection = await database.DataSource.OpenConnectionAsync())
+            await connection.ExecuteAsync("""
+                INSERT INTO provider.businesses (id, display_name, slug, source, publication_status,
+                  management_status, primary_category_id)
+                VALUES (@id::uuid, 'Managed Plumbing', 'st050-managed', 'FIRST_PARTY', 'PUBLISHED', 'MANAGED',
+                  @Plumbing::uuid)
+                """, new { id = ManagedBusiness, Plumbing });
+
+        var created = await host.PostAsync("/v1/provider/claims", claimant, new
+        {
+            claimType = "CLAIM_EXISTING", businessId = ManagedBusiness, relationship = "AUTHORIZED_REPRESENTATIVE",
+            note = "  I run the shop for my father.  "
+        });
+        var id = (await ProviderApiTestHost.JsonAsync(created)).GetProperty("id").GetString();
+        var read = await host.SendAsync(HttpMethod.Get, $"/v1/provider/claims/{id}", claimant);
+        var unknown = await host.SendAsync(HttpMethod.Get, $"/v1/provider/claims/{Guid.NewGuid()}", claimant);
+        var badCursor = await host.SendAsync(HttpMethod.Get, "/v1/provider/claims?cursor=nope", claimant);
+
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        Assert.Equal("AUTHORIZED_REPRESENTATIVE",
+            (await ProviderApiTestHost.JsonAsync(read)).GetProperty("relationship").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, badCursor.StatusCode);
+        Assert.Equal("invalid_cursor", await AuthTestHost.ErrorCodeOf(badCursor));
+    }
+
+    // Seeded by the test above; its id is in ProfileSeed's range, so ProfileSeed deletes it.
+    private const string ManagedBusiness = "0194c040-0000-7000-8000-000000000050";
+
     [Fact]
     public async Task The_claim_list_pages_newest_first()
     {
