@@ -1,4 +1,3 @@
-using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Search;
 using ItsNearby.Modules.Search.Contracts;
 
@@ -95,22 +94,9 @@ public sealed class SearchPlaceProbeTests(PostgresFixture database) : SearchApiT
 
     private async Task<IReadOnlyList<RingCount>> ProbeAsync(SearchFilters filters, SearchExpansion expansion)
     {
-        var store = new PostgresSearchDocumentStore(new NpgsqlConnectionFactory(Database.DataSource),
+        await using var reader = await OpenReaderAsync(PlanOfOnlyAPlace() with { Filters = filters },
             new SearchOptions { Expansion = expansion });
-        var plan = new SearchPlan
-        {
-            OriginLat = Origin.Lat,
-            OriginLon = Origin.Lon,
-            Keywords = [],
-            TypedKeywords = [],
-            Categories = [],
-            FilterCategoryIds = [],
-            Filters = filters,
-            StockWindows = new Dictionary<Guid, TimeSpan>(),
-            DefaultStockWindow = TimeSpan.FromHours(72),
-            Now = DateTimeOffset.UtcNow
-        };
-        return await store.ProbeAsync(plan, Ladder, CancellationToken.None);
+        return await reader.CountRingsAsync(Ladder, CancellationToken.None);
     }
 
     /// <summary>Every ring's counts, from reading all of these documents, capped as the probe caps them.</summary>

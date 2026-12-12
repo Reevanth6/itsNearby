@@ -12,7 +12,7 @@ public interface ISearchService
 {
     /// <summary>
     /// One page of results, or the 03 §4.2 error that stops it (<c>invalid_cursor</c>, <c>sign_in_required</c>,
-    /// <c>validation_failed</c>).
+    /// <c>validation_failed</c>, and <c>dependency_unavailable</c> while the search engine is too busy).
     /// </summary>
     Task<SearchOutcome> SearchAsync(SearchQuery query, CancellationToken ct);
 }
@@ -58,8 +58,10 @@ public sealed record SearchOutcome
     }
 }
 
-/// <summary>A refused search: a 03 §4.2 code, its message and HTTP status.</summary>
-public sealed record SearchError(string Code, string Message, int Status);
+/// <summary>
+/// A refused search: a 03 §4.2 code, its message and HTTP status, and when the caller may try again, if waiting helps.
+/// </summary>
+public sealed record SearchError(string Code, string Message, int Status, int? RetryAfterSeconds = null);
 
 /// <summary>What a result is (01 §3.3, D002): its tier, best first.</summary>
 public enum ResultKind

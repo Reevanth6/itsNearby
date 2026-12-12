@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Dapper;
 using ItsNearby.SharedKernel;
@@ -19,11 +20,34 @@ public sealed class NpgsqlConnectionFactory(NpgsqlDataSource dataSource) : IDbCo
 
 /// <summary>
 /// Applies ordered, forward-only SQL files from infra/db/migrations (ARC-08.4: additive, expand/contract).
-/// Each file runs once in its own transaction and is recorded in platform.schema_migrations.
+/// Each file runs once in its own transaction and is recorded in platform.schema_migrations. A file may take as long
+/// as it needs (0025 rewrites the search documents), but waits only <see cref="LockWait"/> for a lock.
 /// Per-module EF Core migrations can take over once module entities exist.
 /// </summary>
 public sealed class SqlMigrator(NpgsqlDataSource dataSource, ILogger<SqlMigrator> logger)
 {
+    private static readonly TimeSpan ShortestLockWait = TimeSpan.FromMilliseconds(1);
+    private static readonly TimeSpan LongestLockWait = TimeSpan.FromMilliseconds(int.MaxValue);
+    private readonly TimeSpan _lockWait = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// How long a file's statement waits for a lock before the file fails, to be applied by the next run. While it
+    /// waits, every later query of that table waits behind it (CS-44). A file may set its own with
+    /// <c>SET LOCAL lock_timeout</c>.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// Under 1 ms, which Postgres would read as no limit, or over 2147483647 ms (about 24.8 days), the most Postgres
+    /// accepts.
+    /// </exception>
+    public TimeSpan LockWait
+    {
+        get => _lockWait;
+        init => _lockWait = value >= ShortestLockWait && value <= LongestLockWait
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(value), value,
+                $"A lock wait is from 1 ms to {int.MaxValue} ms.");
+    }
+
     public async Task MigrateAsync(string migrationsDirectory, CancellationToken ct = default)
     {
         var appliedNowCount = await ApplyPendingMigrationsAsync(migrationsDirectory, ct);
@@ -42,12 +66,12 @@ public sealed class SqlMigrator(NpgsqlDataSource dataSource, ILogger<SqlMigrator
     {
         // Returned to the pool before MigrateAsync reloads types and clears the pool, which then closes it too.
         await using var connection = await dataSource.OpenConnectionAsync(ct);
-        await connection.ExecuteAsync(
+        await connection.ExecuteAsync(new CommandDefinition(
             "CREATE SCHEMA IF NOT EXISTS platform; " +
             "CREATE TABLE IF NOT EXISTS platform.schema_migrations (" +
-            "name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now());");
-        var applied =
-            (await connection.QueryAsync<string>("SELECT name FROM platform.schema_migrations")).ToHashSet();
+            "name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now());", cancellationToken: ct));
+        var applied = (await connection.QueryAsync<string>(new CommandDefinition(
+            "SELECT name FROM platform.schema_migrations", cancellationToken: ct))).ToHashSet();
         var appliedNowCount = 0;
 
         foreach (var file in Directory.GetFiles(migrationsDirectory, "*.sql").Order(StringComparer.Ordinal))
@@ -55,15 +79,30 @@ public sealed class SqlMigrator(NpgsqlDataSource dataSource, ILogger<SqlMigrator
             var name = Path.GetFileName(file);
             if (applied.Contains(name)) continue;
             logger.LogInformation("Applying migration {Migration}", name);
-            await using var transaction = await connection.BeginTransactionAsync(ct);
-            await connection.ExecuteAsync(await File.ReadAllTextAsync(file, ct), transaction: transaction);
-            await connection.ExecuteAsync(
-                "INSERT INTO platform.schema_migrations(name) VALUES (@name)", new { name }, transaction);
-            await transaction.CommitAsync(ct);
+            await ApplyAsync(connection, file, name, ct);
             appliedNowCount++;
         }
 
         return appliedNowCount;
+    }
+
+    /// <summary>One file and its record, in one transaction.</summary>
+    private async Task ApplyAsync(NpgsqlConnection connection, string file, string name, CancellationToken ct)
+    {
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        // For this transaction only (the third argument), as SET LOCAL, which takes no parameter.
+        var lockWaitMs = ((long)LockWait.TotalMilliseconds).ToString(CultureInfo.InvariantCulture);
+        await connection.ExecuteAsync(new CommandDefinition(
+            "SELECT set_config('lock_timeout', @lockWaitMs, true)", new { lockWaitMs }, transaction,
+            cancellationToken: ct));
+        // No time limit (0), whatever the data source's: a file may rewrite a large table or build its indexes.
+        // NoCache: Dapper would keep each file's text, hundreds of kB, for the life of the process (CS-42).
+        await connection.ExecuteAsync(new CommandDefinition(await File.ReadAllTextAsync(file, ct),
+            transaction: transaction, commandTimeout: 0, flags: CommandFlags.NoCache, cancellationToken: ct));
+        await connection.ExecuteAsync(new CommandDefinition(
+            "INSERT INTO platform.schema_migrations(name) VALUES (@name)", new { name }, transaction,
+            cancellationToken: ct));
+        await transaction.CommitAsync(ct);
     }
 }
 

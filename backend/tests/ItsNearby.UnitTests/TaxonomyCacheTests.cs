@@ -116,13 +116,52 @@ public sealed class TaxonomyCacheTests
     [Fact]
     public async Task A_cancellation_the_caller_did_not_ask_for_is_an_outage_and_the_last_good_snapshot_is_served()
     {
-        // Nobody cancelled the request: a cancellation from inside the load (a reload timeout, say) is an outage.
+        // Nobody cancelled the request, so a cancellation from inside the load is an outage like any other.
         var cache = CacheWith(new TaxonomyOptions { CacheSeconds = 300 });
         var good = await cache.GetAsync(CancellationToken.None);
         clock.Advance(TimeSpan.FromSeconds(300));
-        source.Failure = new TaskCanceledException("reload timeout");
+        source.Failure = new TaskCanceledException("cancelled inside the load");
 
         Assert.Same(good, await cache.GetAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task A_reload_that_takes_too_long_is_stopped_and_the_last_good_snapshot_is_served()
+    {
+        // DEC-025 item 2: the request that reloads, such as a search, doesn't wait for a busy database to recover.
+        var cache = CacheWith(
+            new TaxonomyOptions { CacheSeconds = 300, ReloadRetrySeconds = 30, ReloadTimeoutMs = 50 });
+        var good = await cache.GetAsync(CancellationToken.None);
+        clock.Advance(TimeSpan.FromSeconds(300));
+        source.Gate = new TaskCompletionSource(); // never opened
+
+        var served = await cache.GetAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(20));
+        source.Gate = null; // the database answers again
+        clock.Advance(TimeSpan.FromSeconds(29));
+        var beforeRetry = await cache.GetAsync(CancellationToken.None);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        var afterRetry = await cache.GetAsync(CancellationToken.None);
+
+        Assert.Same(good, served);
+        Assert.Same(good, beforeRetry); // no new try before ReloadRetrySeconds
+        Assert.NotSame(good, afterRetry); // the stopped reload released its lock (CS-48)
+        Assert.Equal(3, source.Loads);
+    }
+
+    [Fact]
+    public async Task The_first_load_may_take_longer_than_a_reload()
+    {
+        // There is no snapshot to serve in its place.
+        var cache = CacheWith(new TaxonomyOptions { ReloadTimeoutMs = 1 });
+        source.Gate = new TaskCompletionSource();
+
+        var loading = cache.GetAsync(CancellationToken.None);
+        await Task.Delay(TimeSpan.FromMilliseconds(100));
+        source.Gate.SetResult();
+        var loaded = await loading;
+
+        Assert.Same(loaded, await cache.GetAsync(CancellationToken.None));
+        Assert.Equal(1, source.Loads);
     }
 
     [Fact]
@@ -138,16 +177,19 @@ public sealed class TaxonomyCacheTests
     }
 
     [Theory]
-    [InlineData(0, 30, 0.3)]
-    [InlineData(300, 0, 0.3)]
-    [InlineData(300, 30, 0)]
-    [InlineData(300, 30, 1.5)]
-    public void Unusable_settings_stop_startup(int cacheSeconds, int reloadRetrySeconds, double misspellingThreshold)
+    [InlineData(0, 30, 2000, 0.3)]
+    [InlineData(300, 0, 2000, 0.3)]
+    [InlineData(300, 30, 0, 0.3)]
+    [InlineData(300, 30, 2000, 0)]
+    [InlineData(300, 30, 2000, 1.5)]
+    public void Unusable_settings_stop_startup(int cacheSeconds, int reloadRetrySeconds, int reloadTimeoutMs,
+        double misspellingThreshold)
     {
         var options = new TaxonomyOptions
         {
             CacheSeconds = cacheSeconds,
             ReloadRetrySeconds = reloadRetrySeconds,
+            ReloadTimeoutMs = reloadTimeoutMs,
             MisspellingThreshold = misspellingThreshold
         };
 

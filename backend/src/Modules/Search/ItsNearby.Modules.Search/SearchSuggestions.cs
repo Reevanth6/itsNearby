@@ -188,8 +188,8 @@ internal sealed class RecentSearchSuggestions(
         catch (OperationCanceledException) when (!context.RequestAborted.IsCancellationRequested)
         {
             // Expected while the database is slow: no stack trace on the hottest signed-in path. Warning, as the
-            // probe fallback, because perf/run.sh counts "suggestions answer without" to fail a run that skipped
-            // recents, and a quieter log level must not hide them.
+            // probe fallback, because perf/lib/log-readers.sh counts "suggestions answer without" to fail a run that
+            // skipped recents, and a quieter log level must not hide them.
             logger.LogWarning("Checking the caller's consents timed out; suggestions answer without recents");
             return null;
         }
@@ -212,7 +212,7 @@ internal sealed class RecentSearchSuggestions(
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            // As above: Warning without the stack trace, counted by perf/run.sh.
+            // As above: Warning without the stack trace, counted by perf/lib/log-readers.sh.
             logger.LogWarning("Reading recent searches timed out; suggestions answer without them");
             return [];
         }

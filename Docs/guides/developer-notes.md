@@ -54,6 +54,21 @@ start a task, read the entries for the areas and the story you touch (`Skill/dev
   (`dotnet format backend/ItsNearby.slnx` on LF files, then review the diff) before CI gains the check; until
   then, `--include` your own files as above.
 
+**A new security advisory stops every fresh restore** (2026-12-10, ST-034)
+- NuGet checks each package against the published advisories while it restores, and our warnings are errors. So when
+  an advisory comes out, unchanged code stops building with `NU1903` wherever packages are restored afresh: Docker
+  images, `dotnet restore --force` and CI. A laptop whose restore is up to date still builds, and CI may notice later
+  (on 2026-12-10 it still passed when a restore here failed).
+- Find the package: `dotnet list ItsNearby.slnx package --vulnerable --include-transitive`, in `backend/`.
+- Fix it, don't suppress the warning: raise the version in `Directory.Packages.props`. If only another package asks
+  for it, add a line there with the fixed version, the advisory and when the line can go. Versions in that file hold
+  for those packages too (`CentralPackageTransitivePinningEnabled`).
+- On 2026-12-10 it was `Microsoft.Bcl.Cryptography`, which comes with JwtBearer (GHSA-jhxf-6qff-p2jg). That advisory
+  also covers the .NET 10 runtime before 10.0.16. An image built on a base image you already have can keep the old
+  runtime: build with `docker build --pull` (ST-084: do so for every image that is deployed).
+- Follow-up for **devops**: Dependabot only watches the GitHub Actions. Let it watch our packages too, so that a fix
+  arrives as a PR.
+
 **Windows PowerShell 5.1 reads UTF-8 files as ANSI** (2026-12-04)
 - `Get-Content` and `Select-String` without `-Encoding UTF8` show `§` as `Â§` and garble Kannada. The file is fine;
   the display is wrong. Use `-Encoding UTF8` (and `-Encoding utf8` on `Set-Content`/`Out-File`), or Git Bash.
@@ -87,8 +102,11 @@ start a task, read the entries for the areas and the story you touch (`Skill/dev
 - Integration tests are not affected: Testcontainers starts a fresh database for every run.
 - Follow-up for **devops**, before ST-084 brings the first shared environment: store a checksum per migration and
   fail startup on a mismatch, so "never edit an applied file" is enforced by code.
-- Also for **devops**, before ST-084: give `SqlMigrator` a short `lock_timeout` and a retry. An `ALTER TABLE` that waits
-  for a long transaction makes every later request on that table wait behind it (architect, BUG-014, 2026-12-10).
+- Also for **devops**, before ST-084: an `ALTER TABLE` that waits for a long transaction makes every later request on
+  that table wait behind it (architect, BUG-014, 2026-12-10). `SqlMigrator` now ends that wait after 30 s
+  (`LockWait`, ST-034), and the file is applied by the next run. Still open: the deploy step that runs it again, and a
+  shorter wait than the API's 5 s statement limit, at least for a table on every request's path such as
+  `identity.sessions` (`SET LOCAL lock_timeout` in the file).
 
 **Migration 0013 changed on 2026-12-04 (ST-020); it is now on `main` and frozen**
 - Commits `e8106cb` and `670901f` named every column CHECK in `taxonomy.category_profiles` and made its three array
@@ -134,17 +152,19 @@ A lower number means the API didn't apply the newest files; check that it found 
   or `business_id` yet: ST-051 (a branch's update rewrites its offers' documents) and the stories that consume
   `ReviewPublished`, `ProviderVerified` and `BusinessManagementChanged` add them with their queries.
 
-**Migrations 0025 and 0026 tune search for 5 lakh documents** (ST-034, DEC-024; unmerged, 2026-12-09)
+**Migrations 0025 and 0026 tune search for 5 lakh documents** (ST-034, DEC-024; on `main` and frozen since PR #33,
+2026-12-10)
 - 0025 adds the generated column `location_cells`, swaps the text, trigram and category GIN indexes for two-column
   ones with it and drops `gx_sd_coverage`; 0026 adds `search.reach_box`, a point index per kind and three partial
   filter indexes. On 5 lakh documents 0025 takes 128 s (83 s rewriting the table, 42 s building indexes), all under an
   exclusive lock that stops search and the indexer; 0026 takes 11 s (`CREATE INDEX` blocks writes, not reads).
-- That is acceptable only before launch. After launch (ST-084 on), replacing an index takes two releases: create the
-  new one `CONCURRENTLY` in one, drop the old one in the next, so the previous release's SQL keeps its indexes during
-  a rolling deploy (ARC-08.4). `CREATE INDEX CONCURRENTLY` can't run inside a transaction and `SqlMigrator` runs
-  each file in one, so the migrator first needs a kind of file it runs outside a transaction (devops, before
-  ST-084). A column like `location_cells` then goes in as a plain column backfilled in batches, not a stored
-  generated column that rewrites the table in one statement.
+- That is acceptable only before launch. After launch (ST-084 on), replacing an index takes two releases: create the new
+  one `CONCURRENTLY` in one, drop the old one in the next, so the previous release's SQL keeps its indexes during a
+  rolling deploy (ARC-08.4). `CREATE INDEX CONCURRENTLY` can't run inside a transaction and `SqlMigrator` runs each file
+  in one, so the migrator first needs a kind of file it runs outside a transaction (devops, before ST-084). Such a file
+  needs its lock wait set for the session and reset afterwards: the migrator's `set_config(…, true)` does nothing
+  outside a transaction. A column like `location_cells` then goes in as a plain column backfilled in batches, not a
+  stored generated column that rewrites the table in one statement.
 - `search.reach_box` calls `_ST_Expand`, a private PostGIS function (there is no public one for geography; PostGIS's
   own `ST_DWithin` uses it). Before any PostGIS upgrade, check that it still exists and run
   `SearchLocationCellTests.Every_point_within_a_radius_is_in_its_reach_box` on the new version: the function's body
@@ -155,8 +175,25 @@ A lower number means the API didn't apply the newest files; check that it found 
   3.5 s and 53 MB of WAL with it, 0.3 s and 2 MB without. HOT also needs room on the row's page: `fillfactor` 90
   leaves 819 bytes and a document takes 800-900, so about one change a page until it is pruned (3,076 of 5,000 stock
   changes in one transaction stayed HOT). ST-060 should check the fillfactor against its real update rate.
-- A local database that ran 0026 before its last change (unmerged, 2026-12-09) must be recreated as above, or fixed by
-  hand: `DROP INDEX IF EXISTS search.ix_sd_in_stock`, then the file's two `gx_sd_*_point` indexes.
+- A local database that ran 0026 before its last change (2026-12-09, before the merge) must be recreated as above, or
+  fixed by hand: `DROP INDEX IF EXISTS search.ix_sd_in_stock`, then the file's two `gx_sd_*_point` indexes.
+
+**Migration 0027 keeps fewer statistics of the search titles** (ST-034, DEC-025)
+- The planner works out a word similarity for every value it keeps of `search_documents.trigram_text`. With a statistics
+  target of 10 instead of the default 100, planning takes 4.3 ms a search statement instead of 6.9 on 5 lakh documents
+  (5 or 1 save no more). Neither searches nor writes wait for the migration.
+- The estimate of how many titles resemble a word gets coarser for it: 11 histogram values have about a tenth of the
+  weight, and the rest is Postgres's default of 1 %. A rare or misspelt word looks commoner than it is: about 4,450 of
+  5 lakh titles, where it was 50. No plan of the perf mix changed, but the perf documents have only about 360 different
+  titles. **Check the plans of rare and misspelt words once there are real titles (ST-084).** If one goes wrong over
+  this estimate, raise the target and measure the planning again.
+
+**Give a hot statement values, not functions of its parameters** (ST-034, DEC-025)
+- Postgres runs an immutable function of constants while it plans the statement, every time. The body of an SQL function
+  it can't inline is planned again each time too: `search.ring_cells` took 2 ms of each search statement's planning. A
+  PL/pgSQL function keeps its plans only until Npgsql's pool resets the connection: it sends `DISCARD ALL` before each
+  use, which drops them, so the first call took 1.3 ms and later ones 0.3. Worked out in the API and sent as a value it
+  takes 0.02 ms. `search.reach_box` (0.2 ms, only in a query of only a place) stays SQL: its value has no simple form.
 
 **Migration 0028 stores when a session signed in** (BUG-014, 2026-12-10)
 - The 90-day limit (ID-X1) was counted from the oldest row of a session's family, which the hourly purge deletes after
@@ -167,8 +204,6 @@ A lower number means the API didn't apply the newest files; check that it found 
   family's `min(coalesce(family_started_at, created_at))`, as `SessionService` reads it. A row's own `created_at` is
   wrong: an older release may have added that row to a family that signed in earlier, and its 90 days would start
   again. `SessionService` can then read the session's own row; today every refresh reads all rows of the family.
-- 0027 is on the ST-034 branch and may merge after 0028 and 0029. That is safe: the migrator runs every file a database
-  hasn't recorded, in name order, and they touch different tables. Delete this line once ST-034 has merged.
 
 **Migration 0029 checks the phone of a sign-in code** (BUG-015, 2026-12-10)
 - `ck_otp_phone_e164` is `NOT VALID`: it checks a row when it is written or changed, but not the rows already there. The
@@ -188,7 +223,15 @@ A lower number means the API didn't apply the newest files; check that it found 
   Report: `backend/artifacts/coverage/report/index.html`.
 - Don't edit `.cs` files while the gate runs: each test project builds in turn, so projects run different line
   layouts of the same file and the merged report shows covered lines as missed (ST-031 lost a 9-minute run to a
-  comment rewrap). Rerun on a settled tree. The full gate now takes about 9 minutes (453 integration tests).
+  comment rewrap). Rerun on a settled tree. The full gate took 9 minutes then, with 453 integration tests, and 19 and
+  26 minutes on a busy laptop on 2026-12-10, with 597.
+- An `await using` followed by a `return`, both inside a `try` block, leaves the block's closing brace uncovered
+  whatever the tests do: coverage expects a step there that only a path without a `return` would take. Move that part
+  into its own method, as `CandidateFinder.FindWithinLimitsAsync` does (ST-034, 2026-12-10: 4,934 of 4,935 lines).
+- A pull request that conflicts with `main` gets no CI run at all: no check appears, and nothing says why. Its
+  `mergeable_state` is then `dirty` (`gh api repos/<owner>/<repo>/pulls/<number> --jq .mergeable_state`). Merge `main`
+  and push. Other sessions merge into `main` several times a day, so fetch it just before pushing (ST-034, 2026-12-10:
+  PR #39 had no checks until then).
 - Fast loop for one area: `dotnet test backend/tests/ItsNearby.UnitTests --filter "FullyQualifiedName~Taxonomy"`
   (the same filter works for `ItsNearby.IntegrationTests`).
 - Proving a test fails without a line? Toggle the line in place (an edit, or `sed -i`). MSBuild compares
@@ -440,9 +483,11 @@ A lower number means the API didn't apply the newest files; check that it found 
   (300 s). Responses also carry `Cache-Control: public, max-age=300`, so the browser keeps them too.
 - A category edited straight in the database (seed, psql) can take the TTL plus the max-age to appear. To see it
   at once, restart the API and hard-refresh the browser.
-- A failed reload keeps serving the last good snapshot and retries every `Taxonomy:ReloadRetrySeconds` (30 s); the
-  only sign is the warning log "Taxonomy reload failed". A fresh API with a broken taxonomy answers 500.
-- Localities are queried on every request, but their responses carry the same cache header.
+- A reload that fails, or takes longer than `Taxonomy:ReloadTimeoutMs` (2 s; ST-034), keeps serving the last good
+  snapshot and retries every `Taxonomy:ReloadRetrySeconds` (30 s); the only sign is the warning log "Taxonomy reload
+  failed". A fresh API with a broken taxonomy answers 500.
+- Locality search answers from the same snapshot (ST-024); reverse geocoding and the approximate area query the
+  database.
 
 **Location answers are never cached, and the approximate area depends on who asks** (ST-021, DEC-014)
 - `/v1/geocode/*` sends `Cache-Control: no-store`: the answer depends on the caller's point or IP address. Don't
@@ -511,6 +556,8 @@ A lower number means the API didn't apply the newest files; check that it found 
   phone. End a pattern that checks input with `\z`.
 - JavaScript, Dart and Postgres don't do this: their `$` matches only at the very end unless multiline is on. So the
   web, the app or a CHECK can refuse a value that the API accepts.
+- `SearchPlanner.NumberWithUnit` still ends in `$`, which is harmless there: it reads one keyword of a query, and
+  `SearchRequestReader` has taken the control characters out (checked 2026-12-10).
 
 **Categories are reached through their cluster** (ST-022, DEC-011)
 - The All-categories screens (web `/{locale}/categories`, Android) start from the clusters. A root category with no
@@ -706,12 +753,28 @@ Remove a story's section once its items are done.
   the shortcuts arrive after the frame, under the recent searches, with nothing in their place before. The heading
   and "All categories" need no API and could stand there meanwhile (architect, 2026-12-11).
 - Cards aren't links and have no Call or Directions until the branch pages exist (ST-040, ST-051, DEC-019).
-- The API's 503 for a busy search is on ST-034's branch (PR #39): the page's handling is tested against a stub only.
+- The API's 503 for a busy search is on `main` since PR #39 (DEC-025 item 2): the page's handling is still tested
+  against a stub only.
 - The new Kannada texts are drafts (NFR-11, ST-106).
 - Review nit not taken (architect, 89a5cd4): `rupees()` in `result-text.ts` lost its comment on why Kannada pages
   group digits with `en-IN`; the comment is on `RUPEES` above it. Move it back with the next change to that file.
 - Locally, `e2e/categories.spec.ts` "the home offers All categories last" fails while the compose API runs on port
   5080: the test expects no API there, as in CI.
+- While the entry's kept point isn't known (between two pushes), a radius or sort click does nothing and says
+  nothing (`useSearchActions`, PR #54). If the e2e race tests ever show that window lasting, disable the controls or
+  queue the search until the point is known (architect, 0c4aeae).
+- `offered-categories.ts` keeps its names in a module-level map that no test resets: `use-search-actions.test.ts`
+  is the only reader so far. A second test there that uses an offered category needs another category id, or a
+  test-only reset (architect, f3fa66c).
+- From the architect's review of `main`'s merge into ST-034 (d9bca0a, 2026-12-12), still open:
+  - `StartSuggestions` asks for the clusters on every `/search` render, typed searches too, so while the API is slow
+    each results page's document stays open up to 5 s and asks it again. Check it with UX-WEB-10's measurement; if
+    it shows, send the shortcuts only when nothing is typed.
+  - Development only: the `popstate` listener is added again on each hot reload (a guard on `window` would stop it).
+  - With scripts off the shortcuts stay in the hidden streamed `<div>`: crawlers follow them (DEC-027 item 1),
+    visitors don't see them. ux-localization to confirm.
+  - LOC-01.8's clearing on shared devices must remove kept points through `results-history.ts`, or the page writes
+    them back (design note, section 4a): put it in that story's acceptance criteria.
 
 ### ST-034 relevance corpus (in progress, 2026-12-09)
 
@@ -768,34 +831,52 @@ Remove a story's section once its items are done.
   CPU time in `perf/run.sh search --rates` (below), and run Postgres with `pg_stat_statements` and `track_planning` to
   see which statement it goes to. A place query with a filter almost nothing passes took up to 9 s, until its reads
   ended at the radius, the filters and kinds got indexes (migration 0026) and the probe looked through a capped number
-  of documents: now its probe takes 2-45 ms, 92 ms in the slowest plan pass (DEC-024 item 6 has each filter). Next, in
-  ST-034's tuning round (DEC-025 item 2): a short config-driven timeout on search statements (07 SR-7 spirit) and a
-  limit on the API pool against `max_connections`. Since then a record keeps the share of iterations k6 dropped, and the
-  gate fails a run over 1 %: that run sent less than its rate.
+  of documents: now its probe takes 2-45 ms, 92 ms in the slowest plan pass (DEC-024 item 6 has each filter). Since then
+  a record keeps the share of iterations k6 dropped, and the gate fails a run over 1 %: that run sent less than its
+  rate. The API's pool and a search's time have limits since the tuning round (DEC-025 item 2; under ST-032 below).
 - **How much load a scenario holds (2026-12-10):** `bash perf/run.sh search --rates 10,20,30,40,50` holds each rate for
   45 s over 5 lakh documents, records each and prints what it cost with the highest rate held (`perf/README.md`). Run it
   on the commit before a tuning step and on the step, the same day, and compare the CPU time per search at the rates
   both hold: it moved about 2-4 % between steps at 10 and 20 req/s, while near the limit a step passes or collapses by
   chance (DEC-024). Repeat a step there before you conclude anything: without one slow query the first step at 40 req/s
-  held, and then two of four more collapsed. A failed step doesn't fail the run. One kind of query over the p95 target
+  held, and then two of four more collapsed. When the tuning step has a migration, run the earlier commit first: the
+  migration stays in the local database (the `pgdata` volume), and `--control` swaps only the API and the worker. To run
+  the earlier commit later, undo the migration by hand (0027: `ALTER TABLE search.search_documents ALTER COLUMN
+  trigram_text SET STATISTICS -1`, and 10 again afterwards; the load's `VACUUM (ANALYZE)` applies either). A failed step
+  doesn't fail the run. One kind of query over the p95 target
   fails a step, as it fails any run; at 10 req/s most kinds have only about 40 requests, so check whether that kind is
   also the slowest at the other rates. **First run (9e33eca): guests and signed-in users hold 20 req/s and fail at 30.**
   Kannada queries fail first, and only because of one of the three, "ಸೀರೆ ಅಂಗಡಿ" (206 ms alone, the others about 40): it
   also causes the fallbacks at 30 req/s (DEC-024).
-- **Three cheaper steps for search, worked out but not built (2026-12-10; ST-034's fourth PR, DEC-025 item 1):**
-  estimated to take the mix's database time from 58 ms a search to 52, then 47, then 32 on 5 lakh documents.
-  1. In `SearchSql.Matches`, test `category_ids` before the similar title. In `SearchSql.Relevance`, skip the word
-     similarity of a document in one of the query's categories when no similarity can score more: `CategoryScale` times
-     the query's lowest category confidence is at least `SimilarScale`. All 90 searches of the mix returned the same
-     results.
-  2. A migration that sets the statistics target of `search_documents.trigram_text` to 10 (default 100) and analyses the
-     column: the planner works out a word similarity for every value it keeps. No plan changed.
-  3. For a ring read through its cells, read the candidates at once and count the relevant ones, without a probe first.
-     Count them before the `LIMIT` cuts any. The probe's 200 ms (07 SR-7) then no longer covers these searches: decide
-     what a slow read falls back to.
+- **ST-034's tuning round (DEC-025 item 1, 2026-12-10):** three steps, estimated to take the mix's database time from 58
+  ms a search to 52, then 47, then 32 on 5 lakh documents.
+  1. Built: `SearchSql.Matches` tests `category_ids` before the similar title, and `SearchSql.Relevance` skips the word
+     similarity (about 9 µs a row) of a document in a category that no similarity can outscore: `CategoryScale` times
+     the category's confidence is at least `SimilarScale`. With the defaults that takes a category understood for sure
+     (confidence 1): raise `SimilarScale` above `CategoryScale` and every category match is compared with the words
+     again.
+  2. Built: migration 0027 keeps fewer statistics of the titles, so planning a statement takes 4.3 ms instead of 6.9
+     (section 2). No plan of the mix changed.
+  3. Built: `CandidateFinder` reads a ring up to 10 km at once and counts the candidates it read, so a search whose
+     first ring is enough, as most are, reads its matches once, not twice (how a search finds its radius, under ST-032
+     below).
+  4. Built: the API works out a ring's cells (`LocationCells`) and sends them as values, about 2 ms less planning a
+     statement (section 2). It also fixes BUG-013.
+  5. Built (DEC-025 item 2): an API process opens at most 10 database connections (measured, below), and a search it
+     can't answer in time is refused (both under ST-032 below).
 
-  Measure each with `--rates`, compare the ordered results of the whole mix before and after, and run the relevance
-  corpus.
+  **Measured on 2026-12-12, 01:09-03:42** (the records of 048eb21; DEC-025 has the table). A run counts only once the
+  laptop has stayed under 12 % of its CPU for five minutes: it did, at about 8 %, once the owner had RAV Endpoint
+  Protection removed (2026-12-11; its engine had held one of the 8 logical cores the night before, and by day up to
+  1.8). Defender is the antivirus now, with Docker's WSL disks excluded; its daily scan runs at 02:00, so move it for a
+  night run (only the owner changes its settings). The base (d1d3c7c) used 69.5 and 71.1 ms of Postgres CPU a search at
+  10 and 20 req/s, under the reference's 79 and 88 (9e33eca), and held 30 req/s; 5241301 used 39.4 and 37.0 and held
+  every rate up to 50, guest and signed in. Step 3 brought most of it. The same searches gave the same answers as
+  `main`'s build (817 searches, 58,528 results) and the corpus the same 89.4 %. Run again at the end, 5241301 used about
+  5 % more CPU (the night's drift), and a step's p95 differed by up to 47 % (145.2 against 98.8 ms at 40 req/s):
+  run-to-run noise at the same CPU, not a regression, though that record's note ("once more") doesn't say so. Records
+  are never edited; read p95 at one step with that in mind, and compare steps by CPU. `place` is now the slowest kind at
+  every rate (p95 about 190-250 ms, the others 30-110): the next target, if search must get faster still.
 - **Finding which query is slow, and why (2026-12-10):** a kind's p95 can be one query of it. Load the documents as
   `run.sh` does (`perf/data/search-documents.sql` with `document_count`, then `VACUUM (ANALYZE)`) on the perf stack and
   time each query of the mix alone. For its plans, switch `auto_explain` on with `ALTER SYSTEM` as `run.sh`'s plan pass
@@ -818,12 +899,50 @@ Remove a story's section once its items are done.
   two jobs came to about 2,700 runner minutes a month, over the 2,000 free minutes of a private repository on the Free
   plan, so the 5-lakh baseline runs weekly (DEC-023); ST-084's staging can still take it. The 2,000 minutes also cover
   `ci.yml` (7 Linux jobs a push): check the actual use once the repository is private again (architect, DEC-023 review).
+  Counted on 2026-12-11: 4,161 billable minutes from 2026-11-27, about 300 a day in December, nearly all `ci.yml` at
+  about 28 a run (Android 7, perf 7, emulator 6, backend 4); a private repository on the Free plan would run out in
+  about a week. The owner is weighing it: running the Android, emulator and perf jobs only when their files change
+  would take a web-only push to about 5-8 minutes.
   The baseline's relative change (DEC-022: reported, not gated) isn't computed on runners: their records aren't
   committed, so no run has a baseline; it needs history kept between runs on a stable environment.
 - **The run lock covers one shell environment** (its temp folder): Git Bash and WSL on one Docker engine don't see
-  each other's lock, for relevance runs as for perf runs (the ST-034 harness review follow-up in the backlog). The
-  scripts refuse rather than delete each other's documents, so a run from the other shell can't empty the read model
-  under a measured run; it can still restart the stack under it.
+  each other's lock, for relevance runs as for perf runs. The scripts refuse rather than delete each other's documents,
+  so a run from the other shell can't empty the read model under a measured run; it can still restart the stack under
+  it. A lock on the engine itself, such as a named container, would cover both.
+- **Still open from ST-034's reviews** (2026-12-10; they were in its backlog row):
+  - **Plan gate (07 SR-3):** nothing fails when a search statement stops using the combined index. Since DEC-024 that
+    is one GIN scan of the text and the location cells, not SR-3's BitmapAnd. A failed plan pass only warns, and
+    TRENDS.md doesn't show that a record has no plans. Give the statements stable names first (an SQL comment such as
+    `/* search.probe */`): a statement's id changes with every edit of its text.
+  - **No signed-in scenario in the PR's `perf` job** (devops): a broken k6 `setup()` shows only when someone runs one
+    by hand or in the weekly run. One more smoke scenario costs about 2 runner minutes a push.
+  - **`--control` with a signed-in scenario** needs a control from 62d4963 or later: the `compose.perf.yml` of an older
+    one stops the sign-ins.
+  - **The 5 % interpretation sample** is written before the answer goes out, and before the history and the count: one
+    first page in 20 waits for it, up to 200 ms on a slow database. Write it after the response.
+  - **`Search:ReadTimeoutMs` must stay under `Database:CommandTimeoutSeconds`**, and `ConnectionWaitMs` under the
+    connection string's `Timeout`, or a slow search answers 500 instead of 503. Only comments say so: check it at
+    startup, as `ProbeTimeoutMs` is checked against `ReadTimeoutMs`.
+  - **An `Idempotency-Key` can be freed after its action committed:** if storing the answer fails or passes the 5 s
+    (`IdempotencyFilter.TryStoreAsync`), the key is released and a retry runs the action again. Its one endpoint
+    (`POST /v1/me/deletion-requests`) is safe by its own `ON CONFLICT`. Fix it before another endpoint uses the filter.
+  - **The document id prefixes** (`...-9000`, `...-9100`) are spelled out in `perf/lib/stack.sh`, both load files and
+    `perf/lib/relevance.mjs`: pass them with `psql -v`.
+  - **The worker during runs:** once ST-051 and ST-060 make it write `search_documents`, look again at how perf and
+    relevance runs are kept apart from it.
+  - **`perf/record.mjs` doesn't round the median it compares with** (review of 048eb21, 2026-12-12): a TRENDS row can
+    say "median 212.10000000000002", and so can the record (`2026-12-11T201323Z_0e854a0.json`). Round
+    `medianP95Ms` and `changePercent` to a tenth before they are written, as the other figures are; the records
+    already written stay as they are.
+  - **The pool's default is written twice** (review of 8eed2bf, CS-15): `ApiDatabaseLimits.DefaultMaxPoolSize` and
+    `Database:MaxPoolSize` in `appsettings.json`. Change both, or keep one, or add a test that they agree. If the
+    signed-in writes lost past the limit (5.5 % at 75 req/s with 10 connections) come to matter for product metrics,
+    raise it with the product owner once there is real traffic.
+  - **For search-relevance, on the corpus:** units as admin-managed UNIT synonyms (now `QueryText.Units`); the intent
+    confidences (`QueryInterpreter`), `PlaceFinder.MinNameLength` and `QueryScan.MinSimilarKeyLength` in config once
+    tuned; places or categories tie only on exactly equal scores, so a longer name doesn't win over one scored a
+    thousandth higher; a HYBRID shop that declares city-wide coverage (geo 0.8 wherever it serves) must not push nearby
+    storefronts down; and the candidate cut (under ST-032 below).
 - **The judgments are drafts** (`status: DRAFT`), made by the build with the distance rules in the README; launch item
   A6 needs 500 judged by a person. Edit `corpus.jsonl` by hand from now on; every edit is a new corpus version, so
   record a run on the new version before comparing.
@@ -870,21 +989,23 @@ Remove a story's section once its items are done.
   without the exception (expected when the database is slow, so no stack trace), any other failure at Warning with
   it. **Devops:** a slow database therefore logs a Warning on every signed-in keystroke; an alert on the Warning rate
   should expect it. The architect asked for a metric counting these timeouts (ARC-06): the backend has no metrics
-  yet, so it comes with ST-082's OTel wiring (a `search.best_effort_skipped{work}` counter for recents, history and
-  zero-result counts); until then the perf gate counts the log lines (below). Known quirk: the search depth cap
-  (`SearchQuery.IsSignedIn`, SRCH-X4) counts any authenticated caller, so a signed-in user without consents still
-  pages to 1,000 results.
+  yet, so it comes with ST-082's OTel wiring (a `search.best_effort_skipped{work}` counter for recents, history,
+  zero-result counts and interpretation samples); until then the perf gate counts the log lines (below; not those of the
+  samples). Known quirk: the search depth cap (`SearchQuery.IsSignedIn`, SRCH-X4) counts any authenticated caller, so a
+  signed-in user without consents still pages to 1,000 results.
 - Recording a search (`SearchHistoryStore.RememberAsync`) takes the user's advisory lock for its transaction, so
   two replicas recording for one user take turns (the trim never deletes an entry just searched again, and two
   trims can't deadlock). Clearing the history and the account-deletion purge take the same lock. The hourly purge
   (`SearchHistoryCleanup`) takes no lock and deletes with `FOR UPDATE SKIP LOCKED`, so it never waits on (or
-  deadlocks with) any of them; skipped rows go with that delete or the next hour. Recording and the zero-result
-  count are best effort, each bounded by `Search:RecordTimeoutMs` (100 ms; was `HistoryRecordTimeoutMs`), consent
-  check included, and they run together, so a search waits for one bound, not two; a slower one is logged and the
-  search answers. Tests that check them set it to 10 s. So do the zero-result unit tests, except the one about the
-  bound, which prepares the vocabulary first: the count waits for the vocabulary inside the bound, and a fresh
-  `QueryVocabularyCache` prepares in the background, so at 50 ms a slow CI runner timed out before the database was
-  asked (PR #31).
+  deadlocks with) any of them; skipped rows go with that delete or the next hour.
+- **What an answered search writes is best effort** (`BestEffortWriter`, DEC-025 item 2): the history, the zero-result
+  count and the 5 % interpretation sample. Each waits at most `Search:RecordTimeoutMs` (100 ms) for a connection and may
+  then take as long again, for the history with its session and consent checks. One that fails or takes longer is logged
+  and the search answers. The history and the count run together, so a search waits for the slower one; a sample (5 % of
+  first pages) is written before them, so such a page can wait for both. A write uses only the connection it is given:
+  if it held one and waited for a second, enough such searches would hold the whole pool while they all wait (CS-45). So
+  the two checks and the history's insert share one (`CancellableAuthorization.Connection`,
+  `ISearchHistory.RememberAsync`), and the count reads `QueryVocabularyCache.Latest`, which never loads the taxonomy.
 - EVT-04 (`SearchHistoryPurge`) deletes the user's history and sets `is_recording_enabled = false` for good, so a
   search still recording under a token that outlives the request isn't kept. If an account deletion can ever be
   withdrawn, the user must turn recording back on (or the withdrawal must). Known gaps for the security-privacy
@@ -1043,29 +1164,34 @@ Remove a story's section once its items are done.
   next run carries `--accept-regression "DEC-nnn: ..."`. Even the controls are noisy on small numbers: with the
   same API code, localities (p95 about 14 ms) came out +11.9 % against its controls, and search's probe fallbacks
   were 0.56 %, 1.02 % and 0.11 % (ST-034 harness check, 2026-12-09). Architect, ST-033 and ST-034.
-  The backend comments that name the counted log lines (SearchService.cs, SearchSuggestions.cs,
-  SearchHistoryRecorder.cs, ZeroResultLog.cs, SearchServiceTests.cs) still say "perf/run.sh counts"; the patterns
-  are in `perf/lib/log-readers.sh` since 2026-12-09: repoint them the next time those files change.
   Open NITs from the architect review of a02face (ST-034): the `mark_api_log` comment could map exit codes to their
   cause (127: no `sh`; 2: can't open the output), and the counting step still prints one message for both "the
   marker is gone" (awk exits 3) and "`docker compose logs` failed": capture its exit code as the marker step does.
-- **Npgsql cancellation is soft:** the 50 ms and 100 ms bounds cancel a running query by opening a new server
-  connection for the cancel request, then waiting up to the connection string's `Cancellation Timeout` (2 s by
-  default; not set anywhere in the repo). A stalled database can still hold a keystroke for about 2 s, and every
-  timeout adds a short-lived server connection on every replica. Decide `Cancellation Timeout` from the signed-in
-  runs' skipped-work rates (devops, ST-034/ST-084). **Pool sizing:** recording and the zero-result count run
-  together, so a signed-in first page that finds nothing holds 2 pooled connections at once instead of 1;
-  size `Maximum Pool Size` with that in mind.
+- **Npgsql cancellation is soft:** every time limit on a query (50 ms for a keystroke's recents, `RecordTimeoutMs`, a
+  search's probe and reads, a taxonomy reload) cancels it by opening a new server connection for the cancel request,
+  then waits up to the connection string's `Cancellation Timeout` (2 s by default; not set anywhere in the repo) for
+  Postgres to confirm. So a stalled database can still hold a keystroke for about 2 s, and every timeout adds a
+  short-lived server connection, on top of the pool's limit, on every replica. Without a confirmation in that time the
+  query still ends as cancelled, but its connection is broken: the pool drops it, and the next query on the same
+  `NpgsqlConnection` opens another by itself.
+- **A pooled connection that has stopped answering doesn't keep to those limits** (found 2026-12-10). With a reused
+  connection's first statement Npgsql sends a reset, and until that is answered it ignores a cancel. The statement then
+  runs until the command timeout: 5 s in the API (`Database:CommandTimeoutSeconds`; Npgsql's own is 30 s), plus the
+  `Cancellation Timeout` (`SearchOverloadTests.A_connection_that_stops_answering_costs_one_search`). When the whole
+  server has stopped answering (tried with `docker pause`), the cancel request also takes the connection string's
+  `Timeout` (15 s by default), and so does opening a connection, which `ConnectionWaitMs` doesn't stop then: one search
+  took 20 s (503), the next ones 15 s (500). Searches worked again as soon as the server did. **Devops (ST-084):** try a
+  failover on staging, and set `Timeout` and `Cancellation Timeout` by it.
 
 ### ST-032 search API (PR #30, merged 2026-12-08; in test)
 
 - `GET /v1/search` (API-20.1, guests allowed, `Cache-Control: no-store`) runs: `SearchRequestReader` (01 §3.2
   step 1: parameters, control characters stripped, `q` at most `MaxQueryLength` 200) → `QueryInterpreter` (ST-031)
   → `SearchPlanner` (each keyword with its forms, the named categories with every category below them, the filters)
-  → one probe statement over the ladder (07 SR-2) → at most `RankCandidateLimit` (1,000) candidates at the radius
-  used → `SearchRanker` (tiers, then 0.40 match + 0.20 geo + 0.15 freshness + 0.15 trust + 0.10 quality) →
-  `SearchResults` (cards, the `query` block with rounded confidences, the location, the notices). Every setting is
-  under `Search` in the API appsettings (provisional, A-09).
+  → `CandidateFinder` (07 SR-2: the radius, and at most `RankCandidateLimit` (1,000) candidates within it) →
+  `SearchRanker` (tiers, then 0.40 match + 0.20 geo + 0.15 freshness + 0.15 trust + 0.10 quality) → `SearchResults`
+  (cards, the `query` block with rounded confidences, the location, the notices). Every setting is under `Search` in
+  the API appsettings (provisional, A-09).
 - DEC-019: a card carries only what `search_documents` holds. No branch name, hours or live status yet (hydration with
   ST-040 and ST-051), so `openNow` and `liveStatus` answer 400 `validation_failed`; `savedLocationId` answers 400 until
   saved places are on the server (ST-072). No Valkey page-one cache (later, DEC-025 item 3); the unused `Search:Cache`
@@ -1085,40 +1211,87 @@ Remove a story's section once its items are done.
   replica out of rotation. Follow-ups: alert when readiness stays
   `starting` for more than a few minutes (ST-084); the admin taxonomy tools must not delete the platform-default
   freshness rows (ST-081).
-- A probe slower than `ProbeTimeoutMs` (200) stops and the search runs at `ProbeFallbackKm` (10 km, SR-7), with a
-  warning in the log. Since DEC-024 (ST-034) the probe has three forms (`SearchSql`, `PlaceSearchSql`). A query with
-  something to match, or a category browse, counts each ring up to `Search:Expansion:CellBoundMaxKm` (10 km) on its
-  own, through the ring's location cells (`search.ring_cells`, migration 0025), and stops at the first ring that is
-  enough; the wider rings are counted together city-wide, from the relevant matches within the largest (as ST-032
-  counted every ring). Don't give a ring count a `LIMIT`: with one the planner started from the location index and
-  tested the match on every document in the ring (1.3 s for "plumber" on 40,000 documents). A query of only a place
-  (`SearchPlan.IsPlaceBrowse`), where everything matches, looks through a capped number of the nearest documents with
-  a storefront (KNN on the point index) until `MinCount` pass the filters, and reads as many service areas covering
-  the origin from its cells; only when that isn't enough does it read everything the filters pass in the largest ring,
-  unordered. The candidates follow the same split. On 5 lakh documents the slowest statement without a filter
-  takes 88-192 ms with no load (three plan passes); DEC-024 has the filters (item 6) and the cost under load. The 200 ms
-  cover every ring of the probe and the wait for a connection, so a small API pool turns queueing into fallbacks. The
-  wider-ring pass still grows with the matches across the city: when search p95 passes 400 ms, that is the ADR-05
-  trigger for the OpenSearch shadow. The perf gate fails a `search` run above 1 % fallbacks (`probeFallbackRateFail`; a
-  `search` run without the count is refused), and `perf/run.sh` counts them from the API log's "Search probe passed"
-  (keep that text). EXPLAIN any new probe or candidate SQL on the perf data, for a keyword query, a category browse and
-  a query of only a place, with and without a selective filter. Follow-up: count fallbacks as an OTel metric so
-  production alerts on them (ST-084).
+- **How a search finds its radius** (`CandidateFinder`, over one connection; ST-034, DEC-024 and DEC-025). A query with
+  something to match, or a category browse, reads each ring up to `Search:Expansion:CellBoundMaxKm` (10 km) at once,
+  through the ring's location cells (`LocationCells`), counts the relevant candidates it read, and stops at the first
+  ring that is enough. The wider rings are counted together city-wide (the probe), from the relevant matches within the
+  largest (as ST-032 counted every ring), and the one that is enough is read, else the last. When a ring's candidates
+  were cut at `RankCandidateLimit`, relevant ones may be missing (the cut takes offers first), so the probe's SQL counts
+  the ring before the search passes it. Don't give a ring count a `LIMIT`: with one the planner started from the
+  location index and tested the match on every document in the ring (1.3 s for "plumber" on 40,000 documents). A query
+  of only a place (`SearchPlan.IsPlaceBrowse`), where everything matches, reads its first ring at once and counts the
+  others in one probe. That looks through a capped number of the nearest documents with a storefront (KNN on the point
+  index) until `MinCount` pass the filters, and reads as many service areas covering the origin from its cells; only
+  when that isn't enough does it read everything the filters pass in the largest ring, unordered. On 5 lakh documents
+  the slowest statement without a filter takes 88-192 ms with no load (three plan passes); DEC-024 has the filters (item
+  6) and the cost under load. EXPLAIN any new probe or candidate SQL on the perf data, for a keyword query, a category
+  browse and a query of only a place, with and without a selective filter.
+- **A search that counts for too long falls back** (07 SR-7). It may count rings until `ProbeTimeoutMs` (200) after it
+  got its connection, the time its reads took included. Past that it answers with the widest ring it has read, or at
+  `ProbeFallbackKm` (10 km) if that is wider, with a warning in the log. A ring being read isn't abandoned for it: the
+  ring is the answer, or what the search falls back to. So only a search that needs more than 10 km falls back, or a
+  query of only a place that needs more than its first ring. The wider count still grows with the matches across the
+  city: when search p95 passes 400 ms, that is the ADR-05 trigger for the OpenSearch shadow. The perf gate fails a
+  `search` run above 1 % fallbacks (`probeFallbackRateFail`; a `search` run without the count is refused), counted from
+  the API log's "Search probe passed" (`perf/lib/log-readers.sh`; keep that text). Follow-up: count fallbacks as an OTel
+  metric so production alerts on them (ST-084).
+- **A search the database can't answer in time is refused** (DEC-025 item 2): 503 `dependency_unavailable` with
+  `Retry-After` (`Search:BusyRetryAfterSeconds`, 5). It waits at most `ConnectionWaitMs` (1 s) for a connection. All its
+  reads and counts together may then take `ReadTimeoutMs` (2 s), which must be more than `ProbeTimeoutMs`, or the API
+  doesn't start. One request in every 300 s (30 s while reloads fail) also reloads the taxonomy first, for about 2 s at
+  most (section 4). A connection that has stopped answering holds its search, or that reload, for about 7 s, and a
+  server for up to 20 s ("A pooled connection that has stopped answering", under ST-033). A narrower ring it has already
+  read is no answer: that ring wasn't enough, and a page with little on it would say that little is near. The limits are
+  there for an overloaded database: without them searches queued until Npgsql's own (15 s for a connection, 30 s for a
+  statement), long after their users had gone. A database that refuses the connection (down, or 53300) still answers
+  500. k6 counts a refused search as an error, so an overloaded run fails on errors and p95, and can have few fallbacks.
+  ST-035 and ST-036 show it as "busy, try again", never as "no results". **Measured on 2026-12-12** (5241301, 5 lakh
+  documents, pools of 10, 16, 20 and 30 at 40, 50 and 75 req/s, guest and signed in; DEC-025): no search was refused,
+  no statement reached its 5 s, and with a reload every 5 s none failed its 2 s (`Taxonomy:ReloadTimeoutMs`). The
+  writes' 100 ms kept all but at most one a step up to 50 req/s; signed in at 75, a pool of 10 left 187 of about 3,375
+  unkept (5.5 %), 16 left 23. These limits stay as they are.
+- **The API's connection pool** holds at most `Database:MaxPoolSize` connections (10) for each API process
+  (`ApiDatabaseLimits`, DEC-025 item 2), whatever the connection string says; everything the process does shares them,
+  the readiness check too. It was 20 until the round was measured (2026-12-12): 10 answered as many searches a second as
+  16, 20 and 30, with the lowest p95 at 75 req/s (198 ms, against 248-383), and leaves more of a managed plan's
+  connections free (DEC-025). Measure again before raising it. Postgres refuses connections past `max_connections` (100
+  locally), which all API servers and the worker share, and with many more statements running than it has cores, each
+  takes longer and none finish sooner. Past the limit a request waits its turn, first come first served. A search gives
+  up after `ConnectionWaitMs`, so other requests queue behind waiting searches for at most that long, then get the next
+  free connection. A request must never hold one connection while it waits for another (CS-45): a pool full of such
+  requests waits until they time out. A signed-in first page that finds nothing holds two at once, for two writes that
+  don't wait for each other. Nor may it hold one during an external call (`OtpDispatch` sends the SMS after its
+  transaction). A statement may take `Database:CommandTimeoutSeconds` (5 s), then it is stopped and the request answers
+  500. Npgsql counts that time for each read from the server, so a statement that keeps sending rows may take longer. A
+  migration file has no time limit, but waits at most 30 s for a lock (`SqlMigrator.LockWait`; its own `SET LOCAL
+  lock_timeout` changes that), then fails, and the next run applies it: locally the API stops and compose starts it
+  again, and in production the deploy's migration step has to run again (ST-084). While a file waits, the table's
+  queries wait behind it until they pass their own limit. As many slow ones as the pool has connections stop the process
+  for that long, so a query that can get heavy needs a shorter limit (`TimeLimit`), as search, suggestions' recents and
+  the taxonomy reload have (security review ST-034, S-3). The worker keeps Npgsql's default (100): `JobRunner` holds a
+  connection for as long as a handler runs, and the handler opens others, so a limit could leave every job waiting for
+  one. With today's queues it uses at most 12 (5 job slots with two each, the dispatcher and the scheduler). **Devops
+  (ST-084):** the managed plan's connections must be at least API servers × `MaxPoolSize` (with one server more during a
+  rolling deploy) + 12 for each worker + some for cancel requests and people's own sessions. The readiness check waits
+  in the same queue, up to about 5 s at worst, and takes about 7 s over a connection that has stopped answering (then it
+  answers 503). So the load balancer's probe must allow more than that, and one failed probe mustn't take a server out:
+  a busy server that leaves the rotation overloads the others.
 - **Location cells (migration 0025, DEC-024).** `search_documents.location_cells` is a generated column: writers never
   set it, and an update that moves a point or coverage regenerates it. Cells are geohash5 (about 4.8 km square): 'p' +
-  the storefront's cell, 'co' or 'cb' (offer or branch) + each cell the service area touches. Only migration 0025's
-  functions spell the prefixes (`search.location_cells`, `search.covering_cell`, `search.ring_cells`); `SearchSql` and
-  `PlaceSearchSql` call them. The text, trigram and category GIN indexes include the cells as a second column, so one
-  index scan finds a ring's matches. A ring's cells cover its circle's bounding box, so they are a superset: the
-  radius check (`ST_Distance`, planar `ST_Covers`) still decides. Changing the cell size or the prefixes is a new
-  migration that rewrites the table. An indexer rewrite stays HOT (07 SD-7) while the row's cells are stored
-  uncompressed: storefronts and service areas up to about 10 km radius (measured: every one of 4,500). From about 70
-  cells (an area some 40 km across) Postgres compresses the array, so every rewrite of that row enters its cells in
-  the three GIN indexes again (none of 500 areas of 30 km radius stayed HOT). Before 0025 a large coverage polygon did
-  the same through `gx_sd_coverage`. If large service areas make those writes matter, write coarser cells for them or
-  keep the array uncompressed (DEC-024 revisit). The array's size is bounded only by 07 SD-3 clipping coverage to the
-  service region, and the writer trusts its input: ST-051 should clip the polygon or cap its cells, so a bad polygon
-  can't write thousands.
+  the storefront's cell, 'co' or 'cb' (offer or branch) + each cell the service area touches. Migration 0025's functions
+  name the documents' cells and `LocationCells` the cells a search sends (section 2 says why), so a change of the cell
+  size or a prefix changes both. `SearchLocationCellTests.The_api_names_a_rings_cells_as_the_database_does` compares
+  them through 0025's `search.ring_cells` and `search.covering_cell`, which only tests call now. The text,
+  trigram and category GIN indexes include the cells as a second column, so one index scan finds a ring's matches. A
+  ring's cells cover its circle's bounding box, so they are a superset: the radius check (`ST_Distance`, planar
+  `ST_Covers`) still decides. Changing the cell size or the prefixes is a new migration that rewrites the table. An
+  indexer rewrite stays HOT (07 SD-7) while the row's cells are stored uncompressed: storefronts and service areas up to
+  about 10 km radius (measured: every one of 4,500). From about 70 cells (an area some 40 km across) Postgres compresses
+  the array, so every rewrite of that row enters its cells in the three GIN indexes again (none of 500 areas of 30 km
+  radius stayed HOT). Before 0025 a large coverage polygon did the same through `gx_sd_coverage`. If large service areas
+  make those writes matter, write coarser cells for them or keep the array uncompressed (DEC-024 revisit). The array's
+  size is bounded only by 07 SD-3 clipping coverage to the service region, and the writer trusts its input: ST-051
+  should clip the polygon or cap its cells, so a bad polygon can't write thousands.
 - **Nearest-first reads (DEC-024).** The place reads order by `public_point <-> origin` alone, end at the box around
   their radius (`search.reach_box`, an index condition the point index stops at, migration 0026) and check the
   radius after their `LIMIT`. Adding a second sort key (such as `id`) or an `ST_DWithin` beside them makes Postgres
@@ -1154,7 +1327,7 @@ Remove a story's section once its items are done.
   hold (`constraint_exclusion` is `partition`), so it reads and tests every row. A read for one kind starts with its
   switch (`@includesOffers AND …`), which folds to false, and `PassesFilters` starts with "some kind is searched for".
 - The search statements, like the reindex query below, are planned with their values only because Npgsql doesn't
-  prepare them: `@isBrowse OR …`, `@cellRadiusMeters IS NULL OR …`, the kind switches and the filters fold away, and
+  prepare them: `@isBrowse OR …`, `@ringCells IS NULL OR …`, the kind switches and the filters fold away, and
   the place reads' boxes become constants the point index can use. If auto-prepare is ever turned on, set
   `plan_cache_mode = force_custom_plan` for search (or write each case as its own statement), and EXPLAIN again.
 - Service areas are checked with planar `ST_Covers` on the generalised polygon (DEC-024): about 1 µs a row against
@@ -1169,8 +1342,9 @@ Remove a story's section once its items are done.
   match neither way; spelling suggestions (ST-033) and the corpus (ST-034) decide whether that needs more. The
   similar-title score compares the least similarity with `current_setting('pg_trgm.word_similarity_threshold')`
   (DEC-024), the setting `<%` itself reads, so a value set per role or per database applies to both.
-  The integration tests set 10,000 ms (`SearchApiTestBase.Api`) so a slow CI container never
-  takes the fallback; any new factory that searches must do the same.
+- A test that searches but isn't about search's time limits starts its API with `UnhurriedSearch.Settings(...)`
+  (integration tests): limits so long that a slow CI container never takes the 10 km fallback, refuses a search or skips
+  what it records.
 - Depth caps (SRCH-X4): a guest still gets a cursor at 200 results, and using it answers 401 `sign_in_required`
   (the client asks to sign in); signed-in users stop at 1,000 with `nextCursor` null. The cursor holds the last
   position (tier, sort value, score, distance, branch, id) and a hash of the request without `cursor`, `limit`,
@@ -1195,12 +1369,14 @@ Remove a story's section once its items are done.
   the larger of its storefront geo and its coverage geo. Both depart from the 07 text (§3.3, §4.5, SR-2 step 3);
   they are architect calls from the ST-032 review that search-relevance confirms on the corpus (ST-034) before
   ST-086 rewords 07.
-- The probe for a keyword query or a category browse is the option 07 SR-2 rejects ("one 50 km query with ring
-  bucketing"): it matches everything within 50 km once and counts the rings from that set, so SR-2's "each ring
-  count stops after 10 rows" holds only for a query of only a place. Measured on 40,000 documents, the per-ring
-  `LIMIT` form took 1.3 s ("plumber") and 240 ms (the largest category tree), the one-pass form 10–70 ms. An
-  architect call for R0 (review of a93b39f), with search-relevance and devops informed through this note and the
-  backlog; ST-086 rewords SR-2 and its "Rejected" line. Revisit when search p95 passes 400 ms, or when the ST-034
+- For a keyword query or a category browse, a search does both things 07 SR-2 rejects. Past 10 km it is "one 50 km
+  query with ring bucketing": the probe matches everything within 50 km once and counts the rings from that set, so
+  SR-2's "each ring count stops after 10 rows" holds only for a query of only a place. Measured on 40,000 documents, the
+  per-ring `LIMIT` form took 1.3 s ("plumber") and 240 ms (the largest category tree), the one-pass form 10–70 ms. Up
+  to 10 km it is "the full search at each radius in turn", for at most two rings, because a count would read the same
+  matches (DEC-025). The first is an architect call for R0 (review of a93b39f), with search-relevance and devops
+  informed through this note and the backlog, the second the owner's; ST-086 rewords SR-2, its "Rejected" line and
+  SR-7. Revisit when search p95 passes 400 ms, or when the ST-034
   EXPLAIN on 5 lakh offers shows the probe over 200 ms for a broad word or the largest category tree: either means
   starting the OpenSearch shadow (ADR-05). **Fired 2026-12-09** (ST-034 section below).
 - When the query only offers a place ("plumber near whitfield", SRCH-03.2), its words stay keywords but the marker
@@ -1591,9 +1767,12 @@ Remove a story's section once its items are done.
 - Product owner, with security-privacy for child safety: is an individual running a home crèche a "centre" (Q7,
   listed at R0) or an individual carer (Q6, from R1 with ID checks)? Day care is not restricted, so the future
   listing gate would not hold such a person back at R0, while the 3.21 note says "R0: registered agencies only".
-- devops (ST-084): `SqlMigrator` takes no advisory lock. Two API replicas starting on an unmigrated database both
-  run the same file, and the second fails on `schema_migrations`. Run migrations as one deploy step, or take
-  `pg_advisory_xact_lock` in the migrator (CS-46).
+- devops (ST-084): `SqlMigrator` takes no advisory lock. Two API replicas starting on an unmigrated database both run
+  the same file, and the second fails on `schema_migrations`, or, while the first is inside a long file (0025: 128 s),
+  on its lock wait (55P03) at every restart until the first commits. Run migrations as one deploy step, or take
+  `pg_advisory_xact_lock` in the migrator (CS-46). `MigrateAsync` reloads the types and clears the pool only when every
+  file went through: fine while a failure stops the process, but a step that retries inside one process must do both
+  once any file was applied (BUG-002, ADR-16).
 - No category has an icon (`icon_key` is NULL everywhere; there are no icon assets yet).
 - Optional nits from the last perf-harness review (14efb00), not done: rename `kindOrder` in
   `perf/lib/run-record.mjs` to `compareKindsByCodeUnit` (CS-05); name its test for the behaviour ("lists the kinds
