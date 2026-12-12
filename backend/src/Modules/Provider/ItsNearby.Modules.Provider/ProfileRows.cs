@@ -8,6 +8,7 @@ public sealed record PublicBranchRow
     public required string Name { get; init; }
     public string? NameKn { get; init; }
     public required string BusinessName { get; init; }
+    public string? BusinessNameKn { get; init; }
     public string? Description { get; init; }
     public required string Slug { get; init; }
     public required string LocationType { get; init; }
@@ -30,6 +31,7 @@ public sealed record PublicBusinessRow
 {
     public Guid Id { get; init; }
     public required string Name { get; init; }
+    public string? NameKn { get; init; }
     public required string VerificationStatus { get; init; }
     public required string OperationalStatus { get; init; }
 }

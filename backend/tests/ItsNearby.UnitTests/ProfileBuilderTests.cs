@@ -64,6 +64,21 @@ public sealed class ProfileBuilderTests
     }
 
     [Fact]
+    public void A_closed_business_shows_no_live_status()
+    {
+        // 01 §4.6: closed comes first, so "Available" never stands beside "Temporarily closed" (architect review).
+        var closed = Branch("STOREFRONT") with { OperationalStatus = "TEMPORARILY_CLOSED" };
+        var rows = Rows(closed) with
+        {
+            LiveStatus = new LiveStatusRow { Status = "AVAILABLE", SetAt = Utc(-10), ExpiresAt = Utc(+60) },
+        };
+
+        Assert.Null(ProfileBuilder.Branch(rows, Vocabulary, "en", Now).LiveStatus);
+        Assert.NotNull(ProfileBuilder.Branch(rows with { Branch = Branch("STOREFRONT") }, Vocabulary, "en", Now)
+            .LiveStatus);
+    }
+
+    [Fact]
     public void A_branch_without_a_status_shows_none()
     {
         Assert.Null(ProfileBuilder.LiveStatus(null, "MANAGED", Now));

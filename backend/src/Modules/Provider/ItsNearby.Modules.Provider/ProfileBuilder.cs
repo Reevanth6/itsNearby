@@ -23,12 +23,13 @@ public static class ProfileBuilder
         var hasServiceArea = branch.LocationType != LocationTypes.Storefront;
         // ck_point_by_type: a published STOREFRONT or HYBRID branch has a point; the view lists published ones only.
         return new PublicBranchDto(branch.BranchId, branch.BusinessId, branch.Slug, branch.Name, branch.NameKn,
-            branch.BusinessName, branch.Description, Categories(rows.Categories, vocabulary), branch.LocationType,
+            branch.BusinessName, branch.BusinessNameKn, branch.Description, Categories(rows.Categories, vocabulary),
+            branch.LocationType,
             isStorefront ? new PublicLocation(branch.Lat!.Value, branch.Lon!.Value, branch.PublicAddressText) : null,
             hasServiceArea ? ServiceArea(branch, rows.ServiceAreas, vocabulary, locale) : null,
             [], ContactAccess.SignInRequired, DirectionsAvailable: false,
             Hours(rows.WeeklyHours, rows.SpecialHours, branch.OperationalStatus, now),
-            LiveStatus(rows.LiveStatus, branch.ManagementStatus, now),
+            IsClosed(branch.OperationalStatus) ? null : LiveStatus(rows.LiveStatus, branch.ManagementStatus, now),
             branch.VerificationStatus == VerificationStatuses.Verified, Utc(branch.VerifiedAt),
             branch.ManagementStatus, branch.OperationalStatus,
             branch.ManagementStatus == ManagementStatuses.Unmanaged
@@ -49,7 +50,8 @@ public static class ProfileBuilder
                 new OpeningHours(weeklyByBranch[branch.Id].ToList(), specialByBranch[branch.Id].ToList())
                     .StateAt(now, isClosed).IsOpenNow))
             .ToList();
-        return new PublicBusinessDto(business.Id, business.Name, Categories(rows.Categories, vocabulary), branches,
+        return new PublicBusinessDto(business.Id, business.Name, business.NameKn,
+            Categories(rows.Categories, vocabulary), branches,
             business.VerificationStatus == VerificationStatuses.Verified);
     }
 
@@ -116,7 +118,7 @@ public static class ProfileBuilder
 
     /// <summary>
     /// 01 §4.7, D037: the provider's last status, current until it expires; never shown for a listing nobody
-    /// manages.
+    /// manages, nor for a closed business (01 §4.6: closed comes first; the caller leaves it out).
     /// </summary>
     public static PublicLiveStatus? LiveStatus(LiveStatusRow? row, string managementStatus, DateTimeOffset now)
     {

@@ -85,12 +85,14 @@ has it), `claims` and the rest of §3.2 (ST-050, ST-052).
 - Absent when there is no row (never set, or cleared) and always absent for an `UNMANAGED` or `NEVER_MANAGED`
   business (D037).
 - `note` is not public (03 lists it only in the table, not in `PublicBranchDto`).
+- Absent while the business is `TEMPORARILY_CLOSED` or `PERMANENTLY_CLOSED`: closed comes first (01 §4.6), so
+  "Available" never stands beside "Temporarily closed" (architect review of the code).
 
 ## 6. The rest of `PublicBranchDto`
 
 | Field | Source in slice 1 |
 |---|---|
-| `id`, `businessId`, `slug`, `name`, `nameKn`, `businessName`, `description` | branch and business rows; `slug` is the business slug (03 has none on branches; the web URL is `/b/[slug]-[branchId]`) |
+| `id`, `businessId`, `slug`, `name`, `nameKn`, `businessName`, `businessNameKn`, `description` | branch and business rows; `slug` is the business slug (03 has none on branches; the web URL is `/b/[slug]-[branchId]`) |
 | `categories[]` | `business_categories` ids with names (en, kn) from Taxonomy's contract; primary first; a category no longer visible is left out |
 | `locationType`, `publicLocation?`, `serviceArea?` | section 3 |
 | `isVerifiedProvider`, `verifiedAt` | business `verification_status = VERIFIED` |
@@ -100,8 +102,10 @@ has it), `claims` and the rest of §3.2 (ST-050, ST-052).
 | `thirdPartyRating?`, `media`, `offersPreview` | absent, `[]`, `[]` |
 | `lastUpdatedAt` | the latest of the business's and the branch's `updated_at`, its hours' and special hours' `updated_at`, and its live status's `set_at` (that table has no `updated_at`) |
 
-`GET /v1/businesses/{businessId}`: `{ id, name, categories[], branches: [{ id, name, locationType, localityName?,
-openNow }], isVerifiedProvider }`, at most 50 branches (PROV-04.2), ordered by name.
+`GET /v1/businesses/{businessId}`: `{ id, name, nameKn, categories[], branches: [{ id, name, locationType,
+localityName?, openNow }], isVerifiedProvider }`, at most 50 branches (PROV-04.2), ordered by name. `businessNameKn`
+and the business's `nameKn` are additions to 03's DTOs, so a Kannada page has a business name (architect review;
+listed for the 03 update in ST-086).
 
 ## 7. Reading, caching and limits
 

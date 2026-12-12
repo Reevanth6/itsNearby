@@ -107,12 +107,16 @@ public sealed class OpeningHours
             return covering.Any(day => day.Kind == SpecialDayKinds.Closed)
                 ? []
                 : covering.Where(day => day.Kind == SpecialDayKinds.SpecialHours)
-                    .Select(day => (day.OpensAt!.Value, day.ClosesAt!.Value));   // ck_special_times: both set
+                    .SelectMany(SpecialInterval);
         }
 
         var isoDay = date.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)date.DayOfWeek;
         return _decidingWeekly.Where(row => row.DayOfWeek == isoDay).Select(row => (row.OpensAt, row.ClosesAt));
     }
+
+    /// <summary>A special row's interval; ck_special_times sets both times, and a row without them adds none.</summary>
+    private static IEnumerable<(TimeSpan OpensAt, TimeSpan ClosesAt)> SpecialInterval(SpecialDay day) =>
+        day is { OpensAt: { } opensAt, ClosesAt: { } closesAt } ? [(opensAt, closesAt)] : [];
 
     private static List<OpenPeriod> Merged(IEnumerable<OpenPeriod> orderedPeriods)
     {

@@ -17,7 +17,8 @@ public sealed class ProfileStore(IDbConnectionFactory database)
 
     private const string BranchSql = """
         SELECT branch_id AS branchId, business_id AS businessId, name, name_kn AS nameKn,
-               business_name AS businessName, description, slug::text AS slug, location_type AS locationType,
+               business_name AS businessName, business_name_kn AS businessNameKn, description, slug::text AS slug,
+               location_type AS locationType,
                ST_Y(public_point::geometry) AS lat, ST_X(public_point::geometry) AS lon,
                public_address_text AS publicAddressText, locality_id AS localityId,
                verification_status AS verificationStatus, verified_at AS verifiedAt,
@@ -26,7 +27,7 @@ public sealed class ProfileStore(IDbConnectionFactory database)
         FROM provider.v_public_branches WHERE branch_id = @branchId;
 
         SELECT category_id AS categoryId, is_primary AS isPrimary FROM provider.business_categories
-        WHERE business_id = (SELECT business_id FROM provider.branches WHERE id = @branchId);
+        WHERE business_id = (SELECT business_id FROM provider.v_public_branches WHERE branch_id = @branchId);
 
         SELECT branch_id AS branchId, schedule_kind AS scheduleKind, day_of_week::int AS dayOfWeek,
                opens_at::interval AS opensAt, closes_at::interval AS closesAt, updated_at AS updatedAt
@@ -46,9 +47,15 @@ public sealed class ProfileStore(IDbConnectionFactory database)
         FROM provider.service_areas WHERE branch_id = @branchId ORDER BY created_at, id;
         """;
 
+    // The branches a business lists (PROV-04.2): read once for the list, and for their hours and special hours.
+    private const string ListedBranchIds = """
+        SELECT branch_id FROM provider.v_public_branches WHERE business_id = @businessId
+        ORDER BY name, branch_id LIMIT @branchListLimit
+        """;
+
     // The business's own visibility rule, beside the view's for branches (03 §3.15 has no business view).
-    private const string BusinessSql = """
-        SELECT id, display_name AS name, verification_status AS verificationStatus,
+    private const string BusinessSql = $"""
+        SELECT id, display_name AS name, display_name_kn AS nameKn, verification_status AS verificationStatus,
                operational_status AS operationalStatus
         FROM provider.businesses
         WHERE id = @businessId AND publication_status = 'PUBLISHED' AND archived_at IS NULL
@@ -58,20 +65,17 @@ public sealed class ProfileStore(IDbConnectionFactory database)
         WHERE business_id = @businessId;
 
         SELECT branch_id AS id, name, location_type AS locationType, locality_id AS localityId
-        FROM provider.v_public_branches WHERE business_id = @businessId
-        ORDER BY name, branch_id LIMIT @branchListLimit;
+        FROM provider.v_public_branches WHERE branch_id IN ({ListedBranchIds})
+        ORDER BY name, branch_id;
 
         SELECT branch_id AS branchId, schedule_kind AS scheduleKind, day_of_week::int AS dayOfWeek,
                opens_at::interval AS opensAt, closes_at::interval AS closesAt, updated_at AS updatedAt
-        FROM provider.branch_hours WHERE branch_id IN (SELECT branch_id FROM provider.v_public_branches
-          WHERE business_id = @businessId ORDER BY name, branch_id LIMIT @branchListLimit);
+        FROM provider.branch_hours WHERE branch_id IN ({ListedBranchIds});
 
         SELECT branch_id AS branchId, date_from AS dateFrom, date_to AS dateTo, kind, opens_at::interval AS opensAt,
                closes_at::interval AS closesAt, note, updated_at AS updatedAt
         FROM provider.branch_special_hours
-        WHERE branch_id IN (SELECT branch_id FROM provider.v_public_branches
-            WHERE business_id = @businessId ORDER BY name, branch_id LIMIT @branchListLimit)
-          AND date_to >= @firstDate::date AND date_from <= @lastDate::date;
+        WHERE branch_id IN ({ListedBranchIds}) AND date_to >= @firstDate::date AND date_from <= @lastDate::date;
         """;
 
     public async Task<BranchProfileRows?> ReadBranchAsync(Guid branchId, DateOnly today, CancellationToken ct)

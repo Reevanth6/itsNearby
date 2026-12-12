@@ -1,4 +1,5 @@
 using System.Net;
+using Dapper;
 using System.Text.Json;
 using static ItsNearby.IntegrationTests.JsonResponses;
 using static ItsNearby.IntegrationTests.ProfileSeed;
@@ -31,6 +32,7 @@ public sealed class ProfileApiTests(PostgresFixture database) : IAsyncLifetime
         Assert.Equal("st040-sharma-plumbing", profile.GetProperty("slug").GetString());
         Assert.Equal("ಶರ್ಮಾ ಪ್ಲಂಬಿಂಗ್ ಕೋರಮಂಗಲ", profile.GetProperty("nameKn").GetString());
         Assert.Equal("Sharma Plumbing", profile.GetProperty("businessName").GetString());
+        Assert.Equal("ಶರ್ಮಾ ಪ್ಲಂಬಿಂಗ್", profile.GetProperty("businessNameKn").GetString());
         var location = profile.GetProperty("publicLocation");
         Assert.Equal(12.9352, location.GetProperty("lat").GetDouble(), 6);
         Assert.Equal(77.6245, location.GetProperty("lon").GetDouble(), 6);
@@ -147,6 +149,7 @@ public sealed class ProfileApiTests(PostgresFixture database) : IAsyncLifetime
         var business = await JsonOfAsync(response);
         Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
         Assert.Equal("Sharma Plumbing", business.GetProperty("name").GetString());
+        Assert.Equal("ಶರ್ಮಾ ಪ್ಲಂಬಿಂಗ್", business.GetProperty("nameKn").GetString());
         Assert.True(business.GetProperty("isVerifiedProvider").GetBoolean());
         Assert.Equal(Plumbing, business.GetProperty("categories")[0].GetProperty("id").GetString());
         var branches = business.GetProperty("branches").EnumerateArray().ToList();
@@ -154,6 +157,30 @@ public sealed class ProfileApiTests(PostgresFixture database) : IAsyncLifetime
         Assert.Equal("SERVICE_AREA_ONLY", branches[0].GetProperty("locationType").GetString());
         Assert.Equal("Koramangala", branches[1].GetProperty("localityName").GetString());
         Assert.All(branches, branch => Assert.True(branch.GetProperty("openNow").GetBoolean()));
+    }
+
+    [Fact]
+    public async Task A_business_lists_at_most_50_branches()
+    {
+        // PROV-04.2: 50 more branches named "Branch 01".."Branch 50" sort before the seeded two and fill the list.
+        await using (var connection = await database.DataSource.OpenConnectionAsync())
+        {
+            await connection.ExecuteAsync("""
+                INSERT INTO provider.branches (id, business_id, name, location_type, public_point, status)
+                SELECT ('0194c040-0000-7000-8001-' || lpad(n::text, 12, '0'))::uuid, @MainBusiness::uuid,
+                       'Branch ' || lpad(n::text, 2, '0'), 'STOREFRONT', ST_GeogFromText('POINT(77.6 12.9)'),
+                       'PUBLISHED'
+                FROM generate_series(1, 50) AS n
+                """, new { MainBusiness });
+        }
+
+        await using var factory = CreateFactory(database);
+
+        var business = await JsonOfAsync(await factory.CreateClient().GetAsync($"/v1/businesses/{MainBusiness}"));
+
+        var names = business.GetProperty("branches").EnumerateArray()
+            .Select(branch => branch.GetProperty("name").GetString()).ToList();
+        Assert.Equal(Enumerable.Range(1, 50).Select(number => $"Branch {number:D2}"), names);
     }
 
     [Fact]

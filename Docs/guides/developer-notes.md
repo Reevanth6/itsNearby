@@ -749,6 +749,11 @@ Remove a story's section once its items are done.
   in `GET /v1/search` (400 until then), with perf runs. Open now there must use `OpeningHours`, not a second rule.
 - `serviceArea.summary` is locality names only ("Indiranagar, HAL, Domlur…"); the client adds the words ("Covers"),
   in its language (ST-042, ST-043).
+- Review items left open (architect, code review of slice 1): the branch DTO's `slug` is the business's slug (the
+  design's answer 1; the web URL carries the branch id), not renamed; `OpeningHours` builds about 368 days of
+  periods per branch (a 50-branch business is about 18,000 dates a request): stop at the first change, or cache
+  hot profiles in Valkey, if the profile's p95 rises; `business_categories.category_id` and
+  `primary_category_id` have no foreign key across the module boundary, so ST-050's writes check them.
 
 ### ST-036 Android results (in progress, 2026-12-12)
 

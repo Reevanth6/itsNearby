@@ -66,7 +66,8 @@ public sealed partial class ProfilePrivacyTests(PostgresFixture database) : IAsy
 
         string[] always =
         [
-            "id", "businessId", "slug", "name", "nameKn", "businessName", "description", "categories", "locationType",
+            "id", "businessId", "slug", "name", "nameKn", "businessName", "businessNameKn", "description", "categories",
+            "locationType",
             "contacts", "contactAccess", "directionsAvailable", "hours", "isVerifiedProvider", "verifiedAt",
             "managementStatus", "operationalStatus", "ratingSummary", "media", "offersPreview", "lastUpdatedAt",
         ];
@@ -94,7 +95,7 @@ public sealed partial class ProfilePrivacyTests(PostgresFixture database) : IAsy
         // API-21.4.
         var business = await GetJsonAsync($"/v1/businesses/{MainBusiness}");
 
-        Assert.Equal(["branches", "categories", "id", "isVerifiedProvider", "name"], NamesOf(business));
+        Assert.Equal(["branches", "categories", "id", "isVerifiedProvider", "name", "nameKn"], NamesOf(business));
         var branches = business.GetProperty("branches");
         Assert.Equal(["id", "localityName", "locationType", "name", "openNow"], NamesOf(branches[0]));
         Assert.Equal(["id", "localityName", "locationType", "name", "openNow"], NamesOf(branches[1]));

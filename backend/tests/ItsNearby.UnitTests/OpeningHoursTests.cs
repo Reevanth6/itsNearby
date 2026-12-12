@@ -118,6 +118,16 @@ public sealed class OpeningHoursTests
     }
 
     [Fact]
+    public void Special_hours_without_times_add_no_opening()
+    {
+        // ck_special_times forbids the row; if one ever came, it must not open the day or fail the profile.
+        var hours = new OpeningHours(EveryDay.Select(day => Opening(day, "09:00", "18:00")).ToList(),
+            [new SpecialDay(Date("2026-12-14"), Date("2026-12-14"), "SPECIAL_HOURS", Time("10:00"), null)]);
+
+        Assert.False(hours.StateAt(At("2026-12-14T11:00"), isBusinessClosed: false).IsOpenNow);
+    }
+
+    [Fact]
     public void An_emergency_only_day_is_closed_for_open_now()
     {
         var hours = new OpeningHours(EveryDay.Select(day => Opening(day, "09:00", "18:00")).ToList(),

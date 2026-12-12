@@ -49,3 +49,9 @@ developer got wrong, and the check that would have caught it.
   changes what later calls ask (a page size, a target, a retry flag), list the outcomes that end the operation
   (shown, failed, offline, cancelled) and where each resets it; a test fails the operation, tries again, and asserts
   what the next request asks. Reset related saved values together. *(architect review, ST-036 slice 3b, 2026-12-12)*
+- **A status that outranks others hides every field that would contradict it.** Check: for each status with a
+  priority rule (closed before open now), list every field of the answer that it should silence (open now, live
+  status, next change) and give each a test with that status set. *(architect review, ST-040 slice 1, 2026-12-12)*
+- **Every statement of a read batch applies the same visibility rule, written once.** Check: a subquery or id list
+  used by more than one statement is one constant, and each statement reaches the rows through the public view, not
+  the base table. *(architect review, ST-040 slice 1, 2026-12-12)*

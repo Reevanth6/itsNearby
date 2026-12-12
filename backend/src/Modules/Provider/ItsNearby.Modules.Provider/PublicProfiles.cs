@@ -16,6 +16,7 @@ public sealed record PublicBranchDto(
     string Name,
     string? NameKn,
     string BusinessName,
+    string? BusinessNameKn,
     string? Description,
     IReadOnlyList<PublicCategory> Categories,
     string LocationType,
@@ -85,6 +86,7 @@ public sealed record RatingSummary(double? Avg, int Count, IReadOnlyList<int> Hi
 public sealed record PublicBusinessDto(
     Guid Id,
     string Name,
+    string? NameKn,
     IReadOnlyList<PublicCategory> Categories,
     IReadOnlyList<PublicBranchSummary> Branches,
     bool IsVerifiedProvider);
