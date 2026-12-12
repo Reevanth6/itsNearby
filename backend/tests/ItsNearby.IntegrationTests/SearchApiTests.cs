@@ -372,7 +372,7 @@ public sealed class SearchApiTests(PostgresFixture database) : SearchApiTestBase
     [InlineData("/v1/search?q=fan&lat=12.93", "validation_failed", "lat and lon must be sent together.")]
     [InlineData("/v1/search?q=fan&lat=north&lon=77.62", "validation_failed", null)]
     [InlineData("/v1/search?q=fan&lat=12.93&lon=77.62&radiusKm=7", "validation_failed", null)]
-    [InlineData("/v1/search?q=fan&lat=12.93&lon=77.62&openNow=true", "validation_failed", null)]
+    [InlineData("/v1/search?q=fan&lat=12.93&lon=77.62&liveStatus=BUSY", "validation_failed", null)]
     [InlineData("/v1/search?q=fan&localityId=0193a000-0000-7000-8fff-0000000000ff", "validation_failed",
         "localityId is not a known locality.")]
     [InlineData("/v1/search?q=fan&lat=12.93&lon=77.62&cursor=forged", "invalid_cursor", null)]

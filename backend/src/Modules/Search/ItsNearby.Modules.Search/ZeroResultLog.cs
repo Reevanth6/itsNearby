@@ -59,7 +59,9 @@ internal sealed partial class ZeroResultLog(
         ("MAX_PRICE", query => query.Filters.MaxPrice is not null),
         ("MIN_RATING", query => query.Filters.MinRating is not null),
         ("IN_STOCK", query => query.Filters.InStockOnly),
-        ("VERIFIED", query => query.Filters.VerifiedOnly)
+        ("VERIFIED", query => query.Filters.VerifiedOnly),
+        ("OPEN_NOW", query => query.Filters.OpenNow),
+        ("LIVE_STATUS", query => query.Filters.LiveStatusAvailable)
     ];
 
     /// <summary>Every name <see cref="FiltersOf"/> can write, in order; the table's CHECK must allow each.</summary>

@@ -1,4 +1,5 @@
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.Modules.Search.Contracts;
 using ItsNearby.SharedKernel;
 
@@ -9,8 +10,9 @@ internal sealed record SearchScope(SearchPoint Origin, OriginSource OriginSource
 
 /// <summary>
 /// The Postgres search (ADR-05; 01 §3.2 steps 9–12, 07 SR-2): understand the query, settle the origin, find the radius
-/// and its candidates (<see cref="CandidateFinder"/>), rank them, and answer one page with a signed cursor. Branch
-/// details come with ST-040 and ST-051 (DEC-019); the page-one cache comes later (DEC-025).
+/// and its candidates (<see cref="CandidateFinder"/>), rank them, give the page its branch details from the Provider
+/// module (07 SR-2 step 4, ST-040 slice 2), and answer it with a signed cursor. The page-one cache comes later
+/// (DEC-025).
 /// </summary>
 internal sealed class SearchService(
     QueryVocabularyCache vocabularies, SearchQueryOptions queryOptions, CandidateFinder candidates,
@@ -29,8 +31,10 @@ internal sealed class SearchService(
             return SearchOutcome.Refused(SearchErrors.OriginRequired);
 
         var (origin, originSource) = originAndSource;
-        var rankedAt = cursor?.RankedAt ?? collaborators.Clock.UtcNow;
-        var plan = SearchPlanner.PlanOf(interpretation, query, origin, vocabulary, collaborators.Clock.UtcNow);
+        // One moment for the filters and the cards, so every card a filter let through shows what it passed.
+        var now = collaborators.Clock.UtcNow;
+        var rankedAt = cursor?.RankedAt ?? now;
+        var plan = SearchPlanner.PlanOf(interpretation, query, origin, vocabulary, now);
         if (await candidates.FindAsync(plan, cursor?.RadiusKm ?? FixedRadiusOf(query), ct) is not { } ring)
             return SearchOutcome.Refused(SearchErrors.TooBusy(collaborators.Options.BusyRetryAfterSeconds));
 
@@ -40,7 +44,10 @@ internal sealed class SearchService(
             vocabulary));
 
         var page = PageOf(ranked, query, cursor);
-        var result = collaborators.Results.ResultOf(new SearchAnswer(query, interpretation, scope, page.Results,
+        var branches = await collaborators.BranchCards.ReadAsync(
+            page.Results.Select(result => result.Candidate.BranchId).Distinct().ToList(), query.Lang, now, ct);
+        var result = collaborators.Results.ResultOf(new SearchAnswer(query, interpretation, scope,
+            ShownResults(page.Results, branches), branches,
             page.NextCursor is null ? null : collaborators.Tokens.WriteCursor(SearchTokens.RequestHashOf(query),
                 scope.RadiusKm, rankedAt, page.NextCursor, page.ReturnedCount)), vocabulary, rankedAt);
         if (cursor is null && interpretation is not null)
@@ -116,6 +123,15 @@ internal sealed class SearchService(
         return new ResultPage(results, hasMore && !isPastCap ? results[^1].Position : null, returnedCount);
     }
 
+    /// <summary>
+    /// The page's results whose branch is still public: one the Provider module no longer finds was unpublished,
+    /// suspended or archived since it was indexed, and its profile answers 404, so its card isn't shown (security
+    /// review ST-040 S-6). The cursor still continues after the last ranked result, so no page repeats or skips one.
+    /// </summary>
+    private static List<RankedResult> ShownResults(IReadOnlyList<RankedResult> results,
+        IReadOnlyDictionary<Guid, BranchCard> branches) =>
+        results.Where(result => branches.ContainsKey(result.Candidate.BranchId)).ToList();
+
     private sealed record ResultPage(
         IReadOnlyList<RankedResult> Results, ResultPosition? NextCursor, int ReturnedCount);
 }
@@ -123,7 +139,7 @@ internal sealed class SearchService(
 /// <summary>What the search service uses besides the vocabulary and the documents.</summary>
 internal sealed record SearchCollaborators(
     SearchOptions Options, SearchTokens Tokens, SearchRanker Ranker, SearchResults Results,
-    QueryInterpretationLog InterpretationLog, IClock Clock);
+    QueryInterpretationLog InterpretationLog, IClock Clock, IBranchCardSource BranchCards);
 
 /// <summary>Search's refusals (03 §4.2 codes).</summary>
 internal static class SearchErrors

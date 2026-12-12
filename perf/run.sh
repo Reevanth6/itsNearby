@@ -2,9 +2,9 @@
 # Runs k6 scenarios against the local compose stack and records each run in perf/history (ST-003).
 # Usage: perf/run.sh <scenario>... [--profile smoke|baseline | --rates <req/s>,<req/s>...] [--note "text"]
 #          [--control <git ref>] [--accept-regression "DEC-nnn: reason"]
-#   scenarios: localities, categories, category-search, reverse-geocode, search, search-signed-in,
-#   suggestions, suggestions-signed-in (branch-profile arrives with ST-040); a name is lowercase words joined by
-#   hyphens and has a perf/k6/<name>.js
+#   scenarios: localities, categories, category-search, reverse-geocode, search, search-signed-in, search-filters,
+#   search-availability, suggestions, suggestions-signed-in (branch-profile is still to come); a name is lowercase
+#   words joined by hyphens and has a perf/k6/<name>.js
 #   --rates 10,20,30: find the rate a scenario gives out at (ST-034, DEC-024 "Under load"). Holds each rate for 45 s,
 #     lowest first, over the baseline's documents, records each as the profile steady-<rate>, and prints what each
 #     cost (p95, errors, fallbacks, CPU per request) with the highest rate held. Each is judged on the limits alone,
@@ -26,6 +26,9 @@
 #      PERF_STALE_STOCK=1 makes every synthetic offer's stock confirmation 8 days old after the load, past every
 #      category's window, so nothing passes inStockOnly: the launch-like case of DEC-024 item 6 (design note ST-035
 #      section 4d). Its runs carry the dataset version "<n>-stale-stock" and are never compared with the others.
+#      PERF_OPEN_PERCENT (0 to 100, default 50) is the share of the synthetic documents' branches open now and live
+#      AVAILABLE (perf/data/provider-branches.sql), which search-availability's filters keep. Runs with another share
+#      carry the dataset version "<n>-open-<percent>" and are compared only with runs at that share.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -123,6 +126,12 @@ fi
 is_stock_stale="${PERF_STALE_STOCK:-}"
 if [[ -n "$is_stock_stale" && "$is_stock_stale" != 1 ]]; then
   echo "PERF_STALE_STOCK is 1 or unset, not \"$is_stock_stale\"." >&2
+  exit 2
+fi
+default_open_percent=50
+open_percent="${PERF_OPEN_PERCENT:-$default_open_percent}"
+if [[ ! "$open_percent" =~ ^([0-9]|[1-9][0-9]|100)$ ]]; then
+  echo "PERF_OPEN_PERCENT must be a whole number from 0 to 100, not \"$open_percent\"." >&2
   exit 2
 fi
 
@@ -255,7 +264,10 @@ are_documents_loaded=false
 clean_up() {
   # Plan logging left on would log every statement of every later session.
   if [[ "$is_plan_pass_running" == true ]]; then end_plan_pass || true; fi
-  if [[ "$are_documents_loaded" == true ]]; then remove_search_documents "$synthetic_document_id_prefix"; fi
+  if [[ "$are_documents_loaded" == true ]]; then
+    remove_provider_branches "$synthetic_business_slug_prefix"
+    remove_search_documents "$synthetic_document_id_prefix"
+  fi
   if [[ -n "$control_worktree" ]]; then
     # Leave the stack running this checkout's code, as a run without --control does.
     if [[ "$stack_source" == "$control_worktree" ]]; then start_stack_from "$repo_root" || true; fi
@@ -308,15 +320,26 @@ if [[ "$relevance_seed_count" != 0 ]]; then
 fi
 # A run killed before its clean-up left its documents; remove them, and their dead rows, before loading.
 are_documents_loaded=true
+remove_provider_branches "$synthetic_business_slug_prefix"
 remove_search_documents "$synthetic_document_id_prefix"
 echo "Loading $document_count synthetic search documents (perf/data/search-documents.sql)..."
 psql_in_stack -v document_count="$document_count" < "$search_documents_sql"
+# ST-040 slice 2: a search drops a card whose branch isn't public (07 SR-2 step 4), so the documents need branches.
+echo "Loading their businesses and branches, $open_percent % open now (perf/data/provider-branches.sql)..."
+load_provider_branches "$synthetic_document_id_prefix" "$synthetic_business_slug_prefix" "$open_percent"
+if [[ "$open_percent" != "$default_open_percent" ]]; then
+  search_documents_version="$search_documents_version-open-$open_percent"
+fi
 if [[ "$is_stock_stale" == 1 ]]; then
   echo "Making every synthetic offer's stock confirmation 8 days old (PERF_STALE_STOCK)..."
   psql_in_stack -c "UPDATE search.search_documents SET stock_confirmed_at = now() - interval '8 days'
     WHERE doc_kind = 'OFFER' AND $(id_prefix_condition "$synthetic_document_id_prefix")"
   psql_in_stack -c "VACUUM (ANALYZE) search.search_documents"
-  search_documents_version="\"$search_documents_version-stale-stock\""
+  search_documents_version="$search_documents_version-stale-stock"
+fi
+# A version with a suffix is a JSON string; the plain shape version stays a number, as in the history.
+if [[ ! "$search_documents_version" =~ ^[0-9]+$ ]]; then
+  search_documents_version="\"$search_documents_version\""
 fi
 dataset="$(dataset_json)"
 mkdir -p "$repo_root/perf/out"

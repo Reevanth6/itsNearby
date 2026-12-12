@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.Modules.Search;
 using ItsNearby.Modules.Search.Contracts;
 using ItsNearby.Modules.Taxonomy.Contracts;
@@ -109,6 +110,7 @@ public sealed class SearchHostingTests
             .AddSingleton<IDbConnectionFactory>(new NpgsqlConnectionFactory(null!))
             .AddSingleton<IIdGenerator, UuidV7Generator>().AddSingleton<IClock>(new SettableClock())
             .AddSingleton<IFeatureFlags>(new TestFlags())
+            .AddSingleton<IBranchCardSource>(new TestBranchCards())
             .AddSingleton<IHostEnvironment>(new TestHostEnvironment("Development"));
 
         new SearchModule().RegisterServices(services, Configuration(("Search:StateSigningKey", TestStateKey),

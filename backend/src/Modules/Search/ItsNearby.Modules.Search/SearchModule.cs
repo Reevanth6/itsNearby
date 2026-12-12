@@ -64,6 +64,21 @@ public sealed class SearchModule : IModule
     }
 
     /// <summary>
+    /// ST-040 slice 2: the worker's daily refresh of <c>search.branch_availability</c>, the open-now and live-status
+    /// filters' rows. The worker registers Provider's <c>IBranchAvailabilitySource</c> beside it.
+    /// </summary>
+    public static void RegisterAvailability(IServiceCollection services, IConfiguration configuration)
+    {
+        var options = new BranchAvailabilityOptions();
+        configuration.GetSection(BranchAvailabilityOptions.Section).Bind(options);
+        options.EnsureValid();
+        services.AddSingleton(options).AddSingleton<BranchAvailabilityWriter>()
+            .AddSingleton<BranchAvailabilityDependencies>()
+            .AddSingleton<IJobHandler, BranchAvailabilityRefreshJob>()
+            .AddSingleton(BranchAvailabilityRefreshJob.Schedule);
+    }
+
+    /// <summary>
     /// ARC-04.8: the worker's hourly purge of interpretation samples (ST-032) and zero-result counts (ST-033) past
     /// their retention.
     /// </summary>

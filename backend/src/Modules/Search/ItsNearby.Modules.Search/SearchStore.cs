@@ -239,6 +239,8 @@ internal sealed class PostgresSearchDocumentReader(
             minRating = (decimal?)filters.MinRating,
             verifiedOnly = filters.VerifiedOnly,
             inStockOnly = filters.InStockOnly,
+            openNow = filters.OpenNow,
+            liveStatusAvailable = filters.LiveStatusAvailable,
             defaultStockSeconds = plan.DefaultStockWindow.TotalSeconds,
             // The windows are only read by the in-stock filter; other searches don't send them.
             stockCategoryIds = filters.InStockOnly ? plan.StockWindows.Keys.ToArray() : Array.Empty<Guid>(),

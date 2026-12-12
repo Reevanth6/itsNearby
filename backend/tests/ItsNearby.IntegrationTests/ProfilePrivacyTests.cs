@@ -1,6 +1,6 @@
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using static ItsNearby.IntegrationTests.JsonResponses;
+using static ItsNearby.IntegrationTests.JsonScan;
 using static ItsNearby.IntegrationTests.ProfileSeed;
 
 namespace ItsNearby.IntegrationTests;
@@ -11,7 +11,7 @@ namespace ItsNearby.IntegrationTests;
 /// guests (API-21.0, ARC-02.5). The answers are allowlists: any other field name fails (design §3).
 /// </summary>
 [Collection(PostgresCollection.Name)]
-public sealed partial class ProfilePrivacyTests(PostgresFixture database) : IAsyncLifetime
+public sealed class ProfilePrivacyTests(PostgresFixture database) : IAsyncLifetime
 {
     private static readonly string[] LocationKeys =
         ["lat", "lon", "addressText", "distance", "distanceKm", "pincode", "coverage", "centerGeneralized"];
@@ -111,26 +111,4 @@ public sealed partial class ProfilePrivacyTests(PostgresFixture database) : IAsy
         Sorted(element.EnumerateObject().Select(property => property.Name));
 
     private static List<string> Sorted(IEnumerable<string> names) => names.Order(StringComparer.Ordinal).ToList();
-
-    /// <summary>Every property name at any depth.</summary>
-    private static IEnumerable<string> KeysOf(JsonElement element) => element.ValueKind switch
-    {
-        JsonValueKind.Object => element.EnumerateObject()
-            .SelectMany(property => KeysOf(property.Value).Prepend(property.Name)),
-        JsonValueKind.Array => element.EnumerateArray().SelectMany(KeysOf),
-        _ => [],
-    };
-
-    /// <summary>Every string value at any depth.</summary>
-    private static IEnumerable<string> StringValuesOf(JsonElement element) => element.ValueKind switch
-    {
-        JsonValueKind.Object => element.EnumerateObject().SelectMany(property => StringValuesOf(property.Value)),
-        JsonValueKind.Array => element.EnumerateArray().SelectMany(StringValuesOf),
-        JsonValueKind.String => [element.GetString()!],
-        _ => [],
-    };
-
-    /// <summary>An Indian mobile or Bengaluru landline, with or without +91 (ck_contact_value's shapes).</summary>
-    [GeneratedRegex(@"(\+?91)?[6-9][0-9]{9}|(\+?91)?80[0-9]{8}")]
-    private static partial Regex PhoneShape();
 }

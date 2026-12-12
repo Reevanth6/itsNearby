@@ -56,6 +56,13 @@ internal static class SearchSql
                FROM unnest(d.category_ids) AS document_category(id)
                LEFT JOIN unnest(@stockCategoryIds::uuid[], @stockWindowSeconds::float8[])
                  AS stock_window(id, seconds) ON stock_window.id = document_category.id), @defaultStockSeconds))))
+        -- ST-040 slice 2: an offer and a branch document both filter on their branch's row, which the Provider
+        -- module's rule (OpeningHours) wrote. No row, or one past periods_until, is closed: it fails closed.
+        AND (NOT (@openNow OR @liveStatusAvailable) OR EXISTS (
+          SELECT 1 FROM search.branch_availability AS availability
+          WHERE availability.branch_id = d.branch_id
+            AND (NOT @openNow OR availability.open_periods @> @now::timestamptz)
+            AND (NOT @liveStatusAvailable OR availability.live_available_until > @now)))
         """;
 
     /// <summary>

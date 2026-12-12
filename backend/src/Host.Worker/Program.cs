@@ -1,6 +1,7 @@
 using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Engagement;
 using ItsNearby.Modules.Identity;
+using ItsNearby.Modules.Provider;
 using ItsNearby.Modules.Search;
 using ItsNearby.SharedKernel;
 using ItsNearby.Worker;
@@ -19,6 +20,10 @@ builder.Services.AddSingleton<JobScheduler>();
 builder.Services.AddHostedService<OutboxDispatcher>();
 // ST-030: the search indexer and its category reindex and rebuild jobs, on the search-index queue (DEC-018).
 SearchModule.RegisterIndexing(builder.Services, builder.Configuration);
+// ST-040 slice 2: the open-now and live-status filters' rows, refreshed daily from Provider's read contract (the
+// worker registers only that read, no endpoints).
+ProviderModule.RegisterBranchAvailability(builder.Services);
+SearchModule.RegisterAvailability(builder.Services, builder.Configuration);
 // ARC-04.8 hourly purge of the query interpretation samples (ST-032, 30 days).
 SearchModule.RegisterRetention(builder.Services, builder.Configuration);
 // ST-033: the hourly purge of search history older than 90 days (ARC-04.8), and a user's history on EVT-04.

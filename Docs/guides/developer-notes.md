@@ -222,6 +222,12 @@ A lower number means the API didn't apply the newest files; check that it found 
 
 ## 3. Testing and coverage
 
+**Both sides of a branch must be hit in one test project** (ST-040, 2026-12-13). `coverage.ps1` merges each
+project's Cobertura with ReportGenerator, and coverlet's Cobertura says only what share of a line's branches ran, not
+which: the merge keeps the best share, so a `?? throw` whose null side a unit test hits and whose other side an
+integration test hits stays at 1 of 2. Put the test of the rare side in the project that runs the common one (a
+test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTransactionTests` does).
+
 **Run what CI runs**
 - Full gate, the same as CI: `powershell -NoProfile -ExecutionPolicy Bypass -File backend/scripts/coverage.ps1`.
   It needs Docker running, builds and tests **Release**, and fails below 100 % line or branch
@@ -747,8 +753,25 @@ Remove a story's section once its items are done.
 - **The view holds public branches only**: a branch is public when it and its business are `PUBLISHED`, neither is
   archived and the business isn't `SUSPENDED`. The business endpoint states the same rule for businesses in its own
   SQL (`ProfileStore.BusinessSql`): change both together. Slice 2's search hydration reads the view (ARC-02.3).
-- Slice 2 (designed after slice 1 merges): search cards hydrated from the view, `openNow` and `liveStatus` filters
-  in `GET /v1/search` (400 until then), with perf runs. Open now there must use `OpeningHours`, not a second rule.
+- Slice 2 (`st-040-search-hydration`, design `Docs/design/ST-040-slice2-search-hydration.md`): search cards are
+  hydrated from the view (`IBranchCardSource`, one batch per page), and `openNow`/`liveStatus=AVAILABLE` filter
+  through `search.branch_availability` (0033), whose open periods come from `OpeningHours`, so there is one rule.
+  A card whose branch the view no longer holds is dropped; the page can then be short, and the cursor still goes on
+  from the last ranked result (security review S-6).
+- **Until ST-050..053 publish provider events, the daily job is the only writer of `search.branch_availability`**
+  (`search.branch-availability-refresh`, worker, `Search:Availability`): an hours, live-status or business change
+  reaches the filters up to a day later, though the card (read live) already shows it. A live status set after the
+  refresh isn't in the `liveStatus` filter until the next one. The job rewrites every public branch each day,
+  where the design said "only those due": simpler, and about 1 lakh rows a day is cheap; revisit with ST-050.
+- **A branch with no row is filtered out (fails closed)**: a branch published after the last refresh doesn't pass
+  `openNow` until the next one. Tests that seed branches write the rows themselves (`WriteAvailabilityAsync`).
+- There is no metrics pipeline yet, so "rows run out within `WarnWithinDays`" is a log warning from the job's first
+  batch, not an alert. Wire it to the alerting with the OTel work (ST-034 devops items).
+- The worker registers only the availability reader (`ProviderModule.RegisterBranchAvailability`): the card reader
+  needs the search vocabulary, which the worker doesn't load.
+- Perf: `perf/data/provider-branches.sql` puts a business and a branch behind every synthetic and relevance
+  document; without them hydration drops every card. `PERF_OPEN_PERCENT` sets the share open (`search-availability`
+  scenario; runs at another share than 50 are versioned `<n>-open-<percent>`).
 - `serviceArea.summary` is locality names only ("Indiranagar, HAL, Domlur…"); the client adds the words ("Covers"),
   in its language (ST-042, ST-043).
 - Review items left open (architect, code review of slice 1): the branch DTO's `slug` is the business's slug (the
@@ -1199,7 +1222,7 @@ Remove a story's section once its items are done.
   `{}` for none. The owner chose this on 2026-12-09 over skipping narrowed searches (the first build): "verified
   plumbers" or "something cheaper" nobody offers guides which providers to recruit or verify. The names are written
   in that list's fixed order, so one set of filters makes one row; the key is (day, query, locality, filters). A sort
-  narrows nothing. A new filter (open now, live status with ST-040) needs a name in `NarrowingFilters` **and** in
+  narrows nothing. A new filter (as OPEN_NOW and LIVE_STATUS, ST-040: 0033 and 0034) needs a name in `NarrowingFilters` **and** in
   0024's CHECK (a new migration): a unit test fails when a `SearchFilters` property has none, and
   `Every_filter_name_the_log_can_write_is_allowed_by_the_table` fails when the CHECK refuses one of
   `ZeroResultLog.FilterNames`. Widen the CHECK in two migration files, because `SqlMigrator` runs each file in one
@@ -1369,8 +1392,8 @@ Remove a story's section once its items are done.
   `SearchRanker` (tiers, then 0.40 match + 0.20 geo + 0.15 freshness + 0.15 trust + 0.10 quality) → `SearchResults`
   (cards, the `query` block with rounded confidences, the location, the notices). Every setting is under `Search` in
   the API appsettings (provisional, A-09).
-- DEC-019: a card carries only what `search_documents` holds. No branch name, hours or live status yet (hydration with
-  ST-040 and ST-051), so `openNow` and `liveStatus` answer 400 `validation_failed`; `savedLocationId` answers 400 until
+- DEC-019: a card carried only what `search_documents` holds until ST-040 slice 2, which hydrates the branch's name,
+  locality, hours, open now and live status and turns on `openNow` and `liveStatus`; `savedLocationId` answers 400 until
   saved places are on the server (ST-072). No Valkey page-one cache (later, DEC-025 item 3); the unused `Search:Cache`
   settings are gone.
 - `Search:StateSigningKey` (at least 32 bytes) signs cursors and `searchStateId`s (HMAC-SHA256 over purpose and body,

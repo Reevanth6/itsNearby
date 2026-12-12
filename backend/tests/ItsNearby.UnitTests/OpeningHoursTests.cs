@@ -226,6 +226,75 @@ public sealed class OpeningHoursTests
         Assert.Equal(new DateOnly(2026, 12, 14), OpeningHours.LocalDate(now));
     }
 
+    [Fact]
+    public void A_card_is_open_from_todays_and_yesterdays_hours()
+    {
+        // ST-040 slice 2: a card's openNow; Friday's 18:00–02:00 is still open early on Saturday.
+        var hours = Weekly([Opening(Monday, "09:00", "18:00"), Opening(Friday, "18:00", "02:00")]);
+
+        Assert.True(hours.IsOpenAt(At("2026-12-14T10:00"), isBusinessClosed: false));
+        Assert.False(hours.IsOpenAt(At("2026-12-14T18:00"), isBusinessClosed: false));
+        Assert.True(hours.IsOpenAt(At("2026-12-19T01:00"), isBusinessClosed: false));
+        Assert.False(hours.IsOpenAt(At("2026-12-19T02:00"), isBusinessClosed: false));
+    }
+
+    [Fact]
+    public void A_card_is_closed_on_a_holiday_for_a_closed_business_and_unknown_without_hours()
+    {
+        // AC-PROV-05 and 01 §4.6, as StateAt.
+        var holiday = new OpeningHours([Opening(Monday, "09:00", "18:00")], [Closed("2026-12-14", "2026-12-14")]);
+        var open = Weekly([Opening(Monday, "09:00", "18:00")]);
+
+        Assert.False(holiday.IsOpenAt(At("2026-12-14T10:00"), isBusinessClosed: false));
+        Assert.False(open.IsOpenAt(At("2026-12-14T10:00"), isBusinessClosed: true));
+        Assert.Null(Weekly([]).IsOpenAt(At("2026-12-14T10:00"), isBusinessClosed: false));
+    }
+
+    [Fact]
+    public void The_filters_periods_are_cut_to_the_window_and_skip_a_holiday()
+    {
+        // ST-040 slice 2: what search.branch_availability stores. Sunday's 22:00–02:00 runs into the window; Tuesday
+        // is a holiday; Wednesday's hours run past the window's end.
+        var hours = new OpeningHours(
+            [Opening(7, "22:00", "02:00"), Opening(Monday, "09:00", "18:00"), Opening(3, "09:00", "18:00")],
+            [Closed("2026-12-15", "2026-12-15")]);
+
+        var periods = hours.PeriodsBetween(At("2026-12-14T01:00"), At("2026-12-16T12:00"), isBusinessClosed: false);
+
+        Assert.Equal(
+            [
+                (At("2026-12-14T01:00"), At("2026-12-14T02:00")),
+                (At("2026-12-14T09:00"), At("2026-12-14T18:00")),
+                (At("2026-12-16T09:00"), At("2026-12-16T12:00"))
+            ],
+            periods);
+    }
+
+    [Fact]
+    public void A_closed_business_or_one_without_hours_has_no_periods()
+    {
+        // 01 §4.6: neither is ever "open now", so the filter leaves both out.
+        var hours = Weekly(EveryDay.Select(day => Opening(day, "00:00", "24:00")));
+
+        Assert.Empty(hours.PeriodsBetween(At("2026-12-14T00:00"), At("2026-12-22T00:00"), isBusinessClosed: true));
+        Assert.Empty(Weekly([]).PeriodsBetween(At("2026-12-14T00:00"), At("2026-12-22T00:00"), false));
+    }
+
+    [Fact]
+    public void A_cards_today_hours_are_the_dates_effective_intervals_in_order()
+    {
+        // 03 §4.7 todayHours: weekly hours in order of opening; a special day's own hours; none on a holiday.
+        var hours = new OpeningHours([Opening(Monday, "16:00", "20:00"), Opening(Monday, "09:00", "13:00")],
+            [Special("2026-12-21", "10:00", "14:00"), Closed("2026-12-28", "2026-12-28")]);
+
+        Assert.Equal([(Time("09:00"), Time("13:00")), (Time("16:00"), Time("20:00"))],
+            hours.IntervalsOn(Date("2026-12-14"), isBusinessClosed: false));
+        Assert.Equal([(Time("10:00"), Time("14:00"))], hours.IntervalsOn(Date("2026-12-21"), false));
+        Assert.Empty(hours.IntervalsOn(Date("2026-12-28"), isBusinessClosed: false));
+        Assert.Empty(hours.IntervalsOn(Date("2026-12-14"), isBusinessClosed: true));
+        Assert.Empty(Weekly([]).IntervalsOn(Date("2026-12-14"), isBusinessClosed: false));
+    }
+
     private static OpeningHours Weekly(IEnumerable<WeeklyInterval> rows) => new(rows.ToList(), []);
 
     private static WeeklyInterval Opening(int day, string opensAt, string closesAt) =>

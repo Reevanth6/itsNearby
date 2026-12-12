@@ -67,6 +67,18 @@ export const filterSets = [
 export const filterSetNames = filterSets.map((filterSet) => filterSet.name);
 
 /**
+ * What a visitor who turns on Open now, Available now or both sends (ST-040 slice 2; design note
+ * ST-040-slice2-search-hydration section 6), each named for the `filterSet` tag. Which share of
+ * branches passes is run.sh's PERF_OPEN_PERCENT.
+ */
+export const availabilityFilterSets = [
+  { name: "open", parameters: { openNow: "true" } },
+  { name: "live", parameters: { liveStatus: "AVAILABLE" } },
+  { name: "both", parameters: { openNow: "true", liveStatus: "AVAILABLE" } },
+];
+export const availabilityFilterSetNames = availabilityFilterSets.map((filterSet) => filterSet.name);
+
+/**
  * The search's URL: the words or the category, the origin, the query's own parameters, then the
  * filters it doesn't already send (a parameter sent twice is refused with a 400, which would count
  * as an error of the load).

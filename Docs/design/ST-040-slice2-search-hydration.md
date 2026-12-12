@@ -243,3 +243,28 @@ payment or entitlement input, D010).
    - the probe's `EXPLAIN (ANALYZE, BUFFERS)` for a broad word at 10 % open (the architect's follow-up).
    If the 10 % case fails the gate, the first fix to try is reading the open branch ids once per request (a small
    set at night) and filtering by `branch_id = ANY(...)`, before any change to the ranking.
+
+## 10. As built (2026-12-13)
+
+Where the code differs from the sections above, and why:
+
+- **§2.3, the job:** `BranchAvailabilityRefreshJob` (`search.branch-availability-refresh`), not "roll". Each batch
+  rewrites **every** public branch in it, not only rows missing or due: it is the only writer until ST-050..053,
+  so it must also catch hours, live-status and business changes; about 1 lakh rows a day costs little. Revisit
+  with the event consumers (developer notes). The "rows run out within `WarnWithinDays`" alert is a log warning from
+  the first batch: there is no metrics pipeline yet.
+- **§2.3, the contracts:** the source is split in two. `IBranchAvailabilitySource` (`BranchAvailabilityReader`) has
+  no dependencies, so the worker registers it alone; `IBranchCardSource` (`BranchCardReader`) needs the search
+  vocabulary for locality names and is registered in the API only. Both read one `BranchBatch` (four statements, one
+  round trip). The transaction parameter is `System.Data.Common.DbTransaction`, so Provider.Contracts doesn't depend
+  on Npgsql.
+- **§2.1, the zero-result CHECK:** widened in two files, 0033 (`NOT VALID`) and 0034 (`VALIDATE`, drop the old
+  CHECK), each with a 5 s lock timeout, as the developer notes ask since ST-033.
+- **§3:** the card record is `BranchCard`; hydrated name, management and operational status win over the
+  document's; a potential seller's card gets no hours, open now or live status. One `now` serves the filters and
+  the cards, so a card can't say "closed" on a page filtered to open branches.
+- **§6:** the filtered runs are a new scenario, `search-availability` (sets `open`, `live`, `both`), so
+  `search-filters` keeps its mix and its history. The share open is `PERF_OPEN_PERCENT`; runs at another share than
+  50 have the dataset version `3-open-<percent>`. `perf/data/provider-branches.sql` puts a business and a branch
+  behind every synthetic and relevance document, else hydration would drop every card. The `branch-profile`
+  scenario is left for later (perf README "Still to come"); this slice doesn't change the profile.

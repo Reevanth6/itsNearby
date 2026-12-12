@@ -1,4 +1,5 @@
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Provider.Contracts;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,8 +15,22 @@ public sealed class ProviderModule : IModule
 {
     public string Schema => "provider";
 
-    public void RegisterServices(IServiceCollection services, IConfiguration configuration) =>
+    public void RegisterServices(IServiceCollection services, IConfiguration configuration)
+    {
         services.AddSingleton<ProfileStore>();
+        RegisterBranchAvailability(services);
+        RegisterBranchCards(services);
+    }
+
+    /// <summary>
+    /// The branch reads search uses (ST-040 slice 2): the API's cards (<see cref="RegisterBranchCards"/>) and the
+    /// availability the worker's writers store, which the worker registers alone, with no endpoints.
+    /// </summary>
+    public static void RegisterBranchAvailability(IServiceCollection services) =>
+        services.AddSingleton<IBranchAvailabilitySource, BranchAvailabilityReader>();
+
+    private static void RegisterBranchCards(IServiceCollection services) =>
+        services.AddSingleton<IBranchCardSource, BranchCardReader>();
 
     public void MapEndpoints(IEndpointRouteBuilder app) => ProfileEndpoints.Map(app);
 }

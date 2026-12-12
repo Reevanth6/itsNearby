@@ -86,6 +86,7 @@ public sealed record SpecialHoursRow
 /// <summary>A <c>provider.branch_live_status</c> row, without <c>set_by</c> and <c>note</c> (not public).</summary>
 public sealed record LiveStatusRow
 {
+    public Guid BranchId { get; init; }
     public required string Status { get; init; }
     public DateTime SetAt { get; init; }
     public DateTime ExpiresAt { get; init; }

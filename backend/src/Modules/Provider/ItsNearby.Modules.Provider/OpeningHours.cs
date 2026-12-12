@@ -75,6 +75,51 @@ public sealed class OpeningHours
     }
 
     /// <summary>
+    /// Whether the branch is open at <paramref name="now"/>, from yesterday's and today's hours only (yesterday's
+    /// overnight hours may still be open): a search card's <c>openNow</c> (03 §4.7), without
+    /// <see cref="StateAt"/>'s year-long walk for the next change. Null when hours are not provided.
+    /// </summary>
+    public bool? IsOpenAt(DateTimeOffset now, bool isBusinessClosed)
+    {
+        if (isBusinessClosed) return false;
+        if (_decidingWeekly.Count == 0) return null;
+
+        var today = LocalDate(now);
+        return OpenPeriods(today.AddDays(-1), today).Exists(period => period.Start <= now && now < period.End);
+    }
+
+    /// <summary>
+    /// The open periods between <paramref name="from"/> and <paramref name="until"/>, cut to that window: what the
+    /// search's open-now filter stores (ST-040 slice 2). None for a closed business or hours not provided, so
+    /// either is never open (01 §4.6).
+    /// </summary>
+    public IReadOnlyList<(DateTimeOffset Start, DateTimeOffset End)> PeriodsBetween(DateTimeOffset from,
+        DateTimeOffset until, bool isBusinessClosed)
+    {
+        if (isBusinessClosed || _decidingWeekly.Count == 0) return [];
+
+        return OpenPeriods(LocalDate(from).AddDays(-1), LocalDate(until))
+            .Where(period => period.End > from && period.Start < until)
+            .Select(period => (Max(period.Start, from), Min(period.End, until)))
+            .ToList();
+    }
+
+    /// <summary>
+    /// A date's effective intervals in Asia/Kolkata (a search card's <c>todayHours</c>): none for a closed business
+    /// or hours not provided.
+    /// </summary>
+    public IReadOnlyList<(TimeSpan OpensAt, TimeSpan ClosesAt)> IntervalsOn(DateOnly date, bool isBusinessClosed) =>
+        isBusinessClosed || _decidingWeekly.Count == 0
+            ? []
+            : EffectiveIntervals(date).OrderBy(interval => interval.OpensAt).ToList();
+
+    private static DateTimeOffset Max(DateTimeOffset first, DateTimeOffset second) =>
+        first > second ? first : second;
+
+    private static DateTimeOffset Min(DateTimeOffset first, DateTimeOffset second) =>
+        first < second ? first : second;
+
+    /// <summary>
     /// The open periods of every date from <paramref name="firstDate"/> to <paramref name="lastDate"/>, in order,
     /// with touching or overlapping ones merged: a day open until 24:00 and the next open from 00:00 is one period.
     /// </summary>

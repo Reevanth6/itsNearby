@@ -44,6 +44,33 @@ remove_search_documents() {
   psql_in_stack -c "VACUUM search.search_documents" >/dev/null || true
 }
 
+# The slug prefixes of the businesses each script writes behind its documents (perf/data/provider-branches.sql).
+synthetic_business_slug_prefix="perf-synthetic-"
+relevance_business_slug_prefix="perf-relevance-"
+provider_branches_sql="$repo_root/perf/data/provider-branches.sql"
+
+# Puts public businesses and branches behind the search documents whose ids start with the prefix $1, their slugs
+# starting $2, with $3 percent of the branches open now and live AVAILABLE (perf/data/provider-branches.sql).
+load_provider_branches() {
+  psql_in_stack -v document_prefix="$1" -v slug_prefix="$2" -v open_percent="$3" < "$provider_branches_sql"
+}
+
+# Deletes the provider rows load_provider_branches wrote with the slug prefix $1, and their availability rows. Never
+# fails, as it also runs on exit.
+remove_provider_branches() {
+  local branch_ids="SELECT branch.id FROM provider.branches branch JOIN provider.businesses business
+    ON business.id = branch.business_id WHERE business.slug LIKE '$1%'"
+  psql_in_stack >/dev/null <<SQL || true
+BEGIN;
+DELETE FROM search.branch_availability WHERE branch_id IN ($branch_ids);
+DELETE FROM provider.branch_live_status WHERE branch_id IN ($branch_ids);
+DELETE FROM provider.branch_hours WHERE branch_id IN ($branch_ids);
+DELETE FROM provider.branches WHERE id IN ($branch_ids);
+DELETE FROM provider.businesses WHERE slug LIKE '$1%';
+COMMIT;
+SQL
+}
+
 # Prints how many search documents have ids starting with the prefix $1.
 count_search_documents() {
   psql_in_stack -tA -c "SELECT count(*) FROM search.search_documents WHERE $(id_prefix_condition "$1")"
