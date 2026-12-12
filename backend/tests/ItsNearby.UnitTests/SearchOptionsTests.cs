@@ -28,6 +28,9 @@ public sealed class SearchOptionsTests
             options.Paging.GuestMaxResults, options.Paging.SignedInMaxResults));
         Assert.Equal((1000, 200, 0.05, 100), (options.RankCandidateLimit, options.ProbeTimeoutMs,
             options.InterpretationSampleRate, options.RecordTimeoutMs));
+        // DEC-025 item 2: a search waits up to 1 s for a connection, then reads for up to 2 s, or is refused.
+        Assert.Equal((1000, 2000, 5), (options.ConnectionWaitMs, options.ReadTimeoutMs,
+            options.BusyRetryAfterSeconds));
         // SRCH-01.2, 07 §6, DEC-020: 8 suggestions, 3 of them recent searches, from 2 characters or 1 Kannada
         // grapheme cluster, guest answers cached 5 minutes; recents wait at most 50 ms (NFR-13).
         Assert.Equal((8, 3, 2, 1, 300, 50), (options.Suggestions.MaxItems, options.Suggestions.MaxRecent,
@@ -72,7 +75,10 @@ public sealed class SearchOptionsTests
     public static TheoryData<Action<SearchOptions>, string> UnusableSettings => new()
     {
         { options => options.RankCandidateLimit = 0, "Search:RankCandidateLimit must be greater than 0." },
+        { options => options.ConnectionWaitMs = 0, "Search:ConnectionWaitMs must be greater than 0." },
         { options => options.ProbeTimeoutMs = 0, "Search:ProbeTimeoutMs must be greater than 0." },
+        { options => options.ReadTimeoutMs = 200, "Search:ReadTimeoutMs must be greater than ProbeTimeoutMs." },
+        { options => options.BusyRetryAfterSeconds = 0, "Search:BusyRetryAfterSeconds must be greater than 0." },
         { options => options.MaxQueryLength = 0, "Search:MaxQueryLength must be greater than 0." },
         { options => options.WarmupRetrySeconds = 0, "Search:WarmupRetrySeconds must be greater than 0." },
         { options => options.RecordTimeoutMs = 0, "Search:RecordTimeoutMs must be greater than 0." },

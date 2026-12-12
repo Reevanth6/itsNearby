@@ -17,6 +17,8 @@ Requirements: 01 §3.3-3.7 (SRCH-01, -03, -05, -06, -08, SRCH-X3, -X4, LOC-01.7,
 - Notices: radius expanded, outside Bengaluru, a place taken from the query, "Did you mean".
 - States: loading, slow, empty, error, busy (503), too many requests (429), sign in for more (401 at 200 results).
 - Infinite scroll by cursor. English and Kannada.
+- Added on 2026-12-11 (DEC-027 step 1): with nothing typed, the page shows the visitor's recent searches and the
+  home page's category shortcuts. The server sends the shortcuts after the frame, which never waits for them.
 
 **Second slice, its own PR:** undoing a place taken from the query, and applying a place's "Did you mean" (section 4).
 
@@ -85,7 +87,8 @@ holds the user's token: against DEC-009.
   (`cutToCodeUnits`). Cleaning a clean URL changes nothing, so the clean-up can't loop (tested).
 - `categoryId`: the server frame asks the existing `getCategory` (cached 300 s). Found: the chip has its name. Not
   found: the parameter is removed. Unavailable: the chip says "Category" and the search still runs.
-- No `q` and no `categoryId`: nothing to search. The page shows the search box and "Type what you are looking for".
+- No `q` and no `categoryId`: nothing to search. The page shows the search box, "Type what you are looking for",
+  the visitor's recent searches and the home page's shortcuts (DEC-027 step 1).
 - **What a change keeps:** choosing an area removes `r` (SRCH-LOC-03.2: a manual radius lasts until a new location is
   chosen) and keeps the rest. A new query from the search box keeps `r` and the origin, and starts without the
   category, the filters and the sort, which belonged to the previous results.
@@ -98,7 +101,7 @@ a search without one starts. Points are rounded to 3 decimals before they are co
 | URL | Visitor's origin | The page |
 |---|---|---|
 | `lat`, `lon` | any | searches from that point |
-| none | chosen (a fix, a locality, a saved place) | writes its point into the URL (`replaceState`), then searches |
+| none | chosen (a fix, a locality, a saved place) | writes its point into the URL (`replaceState`), then searches. Section 4a changes this for a saved place and a fix |
 | none | approximate area (IP) | sends the area's centre as `lat` and `lon` **in the API request only**. Nothing derived from the area goes into the URL, the history or either storage (LOC-01.7) |
 | none | not known yet (storage not read, or the area lookup still running) | skeleton |
 | none | none, with a `q` | sends the search **without an origin**: a place named in the query comes first (LOC-01.9), and the API answers it. If the API refuses (400), the page asks for an area |
@@ -119,12 +122,207 @@ a search without one starts. Points are rounded to 3 decimals before they are co
   notice says so, with one action when the visitor has an origin: "These results are for another place. Search from
   {my area}". A link's place never becomes the visitor's stored origin (LOC-01.8: only what they chose).
 - **A place named in the query** wins in the API (SRCH-03.1). The header then says "Near {name}, from your search".
-- **"Did you mean" for a category** opens `?categoryId=`. **For a place** it is text in the first slice: sending its
-  `localityId` would still require the misspelt word in every result (`SearchPlanner.KeywordsOf`).
+- **"Did you mean" for a category** searches it from the same place, as new words do (DEC-026 item 12; section 4a).
+  **For a place** it is text in the first slice: sending its `localityId` would still require the misspelt word in
+  every result (`SearchPlanner.KeywordsOf`).
 - **Second slice:** one API parameter, `queryPlace`, with the value `OFF` (search the same text from the sent origin,
   without the query's place) or the offered `localityId` (applied only if the interpreter offers that place for this
   text; otherwise ignored). It is part of the cursor's hash. `OFF` for a query of only a place, and `OFF` with no
   origin, are defined there. Its own PR, with a search-relevance review and the note for 03 §4.7.
+
+## 4a. A personal origin stays out of the URL (DEC-026 item 7; designed 2026-12-11, before its code)
+
+Reviewed by the architect on 2026-12-11 (APPROVE WITH CHANGES; the changes are in this text), and built the same
+day.
+
+Until this is built, every chosen origin is written into the URL (section 4). The owner decided that a link must not
+say where the searcher is: the point of a **saved place** or of a **GPS fix** is personal, an **area chosen by name**
+is not (its point is the area's centre). Sections 3 to 5 hold for everything not said here.
+
+**Where a search's origin is, in this order:**
+
+| The entry | The page |
+|---|---|
+| `lat`, `lon` in its URL | searches from that point (a named area, or an older link) |
+| no point in the URL, one kept with the history entry | searches from the kept point |
+| neither, the visitor's own origin is a named area | writes its point into the URL (`replaceState`), as today |
+| neither, the visitor's own origin is a saved place or a fix | keeps its point with the entry (`replaceState`, same URL), then searches |
+| neither, an approximate area, or none | as section 4: sent with the request only, or the area is asked for |
+
+- **Kept with the entry** means in `history.state`, beside the mark of section 5 and Next.js's own fields:
+  `itsnearbyOrigin: { lat, lon }`, rounded to 3 decimals and checked when read (two numbers on Earth, else ignored).
+  The browser keeps it across back, forward and a reload. It is in no URL, no storage of ours and no request but the
+  search's own.
+- **A link opened elsewhere** has no point and no kept one, so it starts from its reader's own origin (rows 3 to 5).
+- **Another search from the same place** (a filter, the radius, the sort, new words) carries the kept point to its
+  new entry. **Choosing a place on the page** makes a new entry: a named area with its point in the URL, a saved place
+  or a fix with the point kept and none in the URL. That is a push also when the URL's query stays the same: the same
+  words from another place are another search. Only the same query from the same point is "the same search again".
+  With nothing typed, a place chosen replaces a point left in the URL or kept with the entry, as section 4 does today.
+- **A category "Did you mean" offers** (DEC-026 item 12) is such a search: the origin and the radius stay; the words,
+  filters and sort go (`withOfferedCategory`). Its link, for a new tab or a copied address, holds a named area and
+  no kept point. A plain click is the page's own search, so the kept point goes to the new entry; a Next.js push
+  would carry none. A click with a modifier key is the browser's. The server, which names the URL's category, never
+  hears of the page's own push, so the page keeps the offer's name for the tab's life (`offered-categories.ts`,
+  section 5) and names the URL's category by it when the server didn't.
+- **The home page's form** sends `lat` and `lon` only for a named area. For a saved place or a fix it sends none, and
+  the results page keeps the point itself (row 4). Taking the point out on the results page would be too late: the
+  request for the page, and so the web server's log, would already hold it.
+- **One function says what may go into a URL** (a named area's point) and another what a search starts from (any
+  chosen point), so a caller can't write a personal point into a URL by taking the wrong one.
+- **What drops a kept point, and what puts it back:** Next.js writes an entry's state anew with its own fields only
+  whenever its router state comes from the server (`preserveCustomHistoryState` false): `router.refresh()`, a server
+  action, a Next.js navigation to the same URL, and, after a reload, Back or Forward to an entry with another query or
+  to a results entry from another page of the site. While the entry is on screen the page writes the point back
+  (below), and so it does for an entry Back or Forward comes to from any page of the site: the store that hears Back
+  is loaded on every page (`HistoryWatch` in the locale layout) and keeps the point the browser gave the entry until
+  the site shows another URL. The mark goes the same way; it is put back only for an entry Back or Forward came to
+  (section 4b). So a deliberate removal of a kept point (LOC-01.8's clearing on shared devices) must be a write
+  through `results-history.ts`, or the page puts the point back. A kept point outlives a sign-out in the tab's older
+  entries, until the tab closes: it goes with LOC-01.8's clearing, which has no story yet.
+- **The notice "These results are for another place"** compares the search's origin, from the URL or the entry, with
+  the visitor's own, as before.
+- **The keys of section 5 don't change.** The search key already holds the point sent. The `sessionStorage` record
+  already leaves it out, so two searches of the same words from two kept places share one record of how far the
+  visitor was, as two approximate areas do today. Accepted.
+- **Sign-in at 200 results** returns to the URL, which has no point: the search starts from the visitor's own origin
+  again, the same place unless the entry's point was another.
+
+**Reading the kept point (the shared state).** The URL comes from Next.js's `useSearchParams`, which follows a push
+or Back in a transition; `history.state` changes at once. Read apart, a render could pair the new entry's point with
+the old URL and start a search nobody asked for (as in section 5's race 9). So the page reads one value, the entry's
+path, query and point together (`useSyncExternalStore` over `popstate` and the page's own history writes, as one
+string, so it is the same value until it changes), and takes a new point only once that path and query are the ones
+Next.js gives.
+Until they agree the page goes on with the point it had: `useSearchParams` still gives the search on screen, so that
+search stays as it is, without a skeleton between two lists on Back. On the first render there is none yet, and the
+page waits as it does for the session. The queries are compared as `URLSearchParams` writes them.
+
+Next.js's own history writes keep what the page put there: its patch passes a state with its own fields through
+untouched, copies those fields into a state without them and then tells the router, and the router's write after a
+push or Back spreads the entry's state (`preserveCustomHistoryState`, read in the installed 15.5.29). So a push with
+the same URL and another kept point is a new entry the router leaves alone. The one write that drops the point is the
+server patch above. The page counts its own writes and back and forward with the value it reads; a point gone without
+such a change was dropped by someone else, so the page goes on with the point it had and, after the commit, writes it
+back beside Next.js's fields (`restoreEntryState`), only while the URL and the count are still the same and the entry
+keeps no point.
+
+**Writing it.** Every write of the page's history goes through `results-history.ts`: a push or a replace carries the
+kept point it is given, and a URL correction keeps the entry's own (with the mark). The write that keeps a point
+(row 4) follows `correctSearchUrl`'s rules: in a microtask, and only if the address bar still holds the query its
+effect read. It also writes only while the entry keeps no point: the same query from another point is another entry.
+
+Races, each with a test that fails without its guard:
+1. **Back to an entry with another kept point:** no search runs for the new point with the old URL.
+2. **A place chosen while a search is in flight:** the run is stopped and the new entry's search starts (race 1 of
+   section 5, with the point in the key).
+3. **An effect that keeps a point after the visitor moved on:** dropped, as a URL correction is.
+4. **A URL correction on an entry with a kept point** (an unknown parameter taken out): the point and the mark stay.
+5. **A state someone else wrote** (not an object, numbers out of range): ignored, and the search starts from the
+   visitor's own origin.
+6. **A URL correction and a point to keep, both due on one entry** (an unknown parameter beside a saved place): the
+   correction goes first, the keeping finds another query and is dropped, and the next render queues it again.
+7. **Back to the other language's entry of the same query** (the language switch keeps the query): the entry is
+   named by its path too, so the page that is leaving doesn't take that entry's point.
+8. **A keep queued for an entry, then a newer entry of the same query with its own point:** the keep leaves that
+   point alone.
+9. **Next.js drops the point in the commit that first shows the entry,** after the page's render read it: the page's
+   effect reads the entry as it is after that commit and writes the point back, also when the page mounts in that
+   commit. Not after the page's own search again from no point, back or forward, another URL, or a point that is
+   there.
+10. **A Next.js link to another results URL** (the header's language switch is the one left): Next.js hands on the
+    URL first and pushes the new entry in that commit, telling nobody, so the render reads the old entry. The page's
+    effect reads the entry again and renders once more when it moved; without that the page waited on "Searching…"
+    (seen in a browser with a saved place while "Did you mean" was such a link, before DEC-026 item 12;
+    `use-kept-point.test.ts` holds it).
+11. **Back to a results entry from another page of the site, after a reload there:** Next.js drops the point about
+    250 ms after Back and the results page mounts about 300 ms later, with nothing left to read (seen in a browser;
+    it then searched from the visitor's own place). The store, loaded on every page, keeps the point Back came to;
+    the page reads it there and writes it back. The store forgets it once the site shows another URL (`HistoryWatch`
+    tells it each one), so a later Next.js link to the same URL (a recent search on the home page) has no point, also
+    when the visitor left before the results page was there. Not after a write of the page's, or on another path or
+    query.
+
+Checked in a browser, as Next.js's handling can't be shown in jsdom: the visitor chooses another place and reloads;
+Back to the older entry searches once, from the point that entry keeps, shows "These results are for another place",
+and the entry has its point again after Next.js dropped it (`e2e/results-place.spec.ts`; it failed before the
+write-back). The same from the home page after a reload there, for a search of words and of a category (race 11; they
+failed before the store was loaded on every page).
+
+Acceptance: DEC-026 item 7's three criteria, in unit tests and in browser journeys (a real history, a reload, a
+second browser context for the shared link).
+
+## 4b. The mark of a searched entry is put back as its point is (designed 2026-12-11, before its code)
+
+Reviewed by the architect on 2026-12-11 (APPROVE WITH CHANGES; the changes are in this text).
+
+Next.js drops the mark of section 5 with the kept point (section 4a, "What drops a kept point"). Before this design
+the page put back only the point, so the visitor lost their place in the list:
+- **Back from another page of the site, after a reload there** (race 11): Next.js writes the entry's state anew before
+  the results page mounts, so even the first return found no mark. The search ran again from the top.
+- **Back or Forward to an entry with another query, after a reload:** the page usually reads the mark before Next.js's
+  answer arrives, about 250 ms later, so the first return was a return. Then the entry had no mark, and the next
+  return to it (Forward and Back) searched again from the top.
+
+Seen in a browser on 2026-12-11, before this change, for a search with its area in the URL and the visitor 25 cards
+down (4,474 px): Back after a reload elsewhere came back at 4,474 px, and the entry had lost its mark 1.5 s later;
+Forward and Back then came back at the top, searched again. From the home page after a reload there, Back came back
+at the top on the first return.
+
+**What the store keeps of the entry Back or Forward came to** (`cameBackTo` in `results-history.ts`): its revision,
+path and query, the point and whether it was marked, as the browser gave them at `popstate`. Kept for every entry
+now, not only one with a point. As today, it is forgotten once the site shows another URL (`urlShown`) and ignored
+once the page writes the entry (the revision moves on).
+
+**Arriving** (`arriveAtSearch`, which moves from `search-arrival.ts` to `results-history.ts`, as it writes the
+entry's state): a return if the entry has the mark, or if it is the entry Back came to and that one had it. Otherwise
+it is new, and the mark is written. In both cases the remembered entry counts as searched from then on, so a mark the
+page wrote itself, and Next.js dropped after that, is put back too. `search-arrival.ts` keeps reading and writing the
+fields; `search-run.ts` asks `results-history.ts`.
+
+**Putting back** (`restoreEntryState`, which `restoreSearchOrigin` becomes; in `useKeptPoint`'s effect, after the
+commit, as now): the mark is written back when the entry on screen is the one Back came to (the same revision, path and
+query), that one was searched, and the entry's state has lost the mark. It is one `replaceState` with what is there
+(Next.js's fields), the point and the mark. The listeners are told only for a point: what the page shows doesn't depend
+on the mark, only the next arrival does. So the mark stays out of the snapshot the page reads (section 4a).
+
+The arrival runs in a layout effect (`useSearchResults` starts the run), the putting back in a passive one, and either
+can come first: the arrival asks the store as well as the entry, and the putting back looks at the entry as it is.
+**The putting back needs the page to render after Next.js's answer**, so that its effect runs after the drop. For an
+entry with a kept point the journeys of section 4a show it does. For an entry with its area in the URL nothing the page
+reads changes when the mark goes, so race 13's journey uses such an entry; if it fails, this design changes.
+
+Looked at and unaffected: React's double start in development (the second start finds the mark the first wrote); the
+return from sign-in (no Back: it is resumed, section 5); the language switch (a Next.js link makes a new entry); two
+tabs (each has its own history and its own copy of the store).
+
+Not put back after one of the page's own writes (a push, or the same search again, which drops the mark on purpose:
+the revision moves on), on another path or query, or when the mark is there. Accepted:
+- Next.js's answer can still arrive after the visitor asked for the same search again within those 250 ms; that entry
+  then loses its new mark, and a later return to it searches again from the top.
+- The page's other writes also move the revision: keeping the visitor's own point with an entry that had none
+  (`keepSearchOrigin`), or a URL correction (`correctSearchUrl`). On an entry Back came to, the cases known write
+  only when its search now starts from another place than before (the visitor's chosen point, or their named area
+  added to the URL), so its list is another one and is asked for anyway; a later return to it after Next.js's
+  answer then searches again from the top too (read in the code, architect review of 2026-12-11; not seen in a
+  browser).
+
+Races, each with a test that fails without its guard:
+12. **Back from another page after a reload:** the first return restores the list and the place, and the entry has its
+    mark again once Next.js has dropped it.
+13. **Back to an entry with another query after a reload, then Forward and Back:** the second return asks nothing, as
+    the store still has the search, and keeps the place.
+14. **The mark of an entry the page arrived at as new** (one that had lost it before), dropped by Next.js after that:
+    put back.
+15. **The page's own write between Back and Next.js's answer** (another search, the same search again): no mark is put
+    on the newer entry's state from the entry Back came to.
+
+Acceptance: races 12 and 13 in browser journeys (desktop and Pixel 7), the rest in unit tests. Security and privacy:
+the mark is a `true` beside Next.js's fields; the point is kept and put back as section 4a says, in the same places.
+
+Built on 2026-12-11: races 12-15 and the forgetting in `results-history.arrival.test.ts`, races 12 and 13 in
+`e2e/results.spec.ts`. Race 13's journey counts Next.js's write without the mark after the return and sees the mark
+back afterwards, so the page does render after Next.js's answer for an entry with its area in the URL.
 
 ## 5. What the tab keeps (the shared state)
 
@@ -132,6 +330,7 @@ a search without one starts. Points are rounded to 3 decimals before they are co
 |---|---|---|---|
 | Loaded pages of a search: cards, `nextCursor`, notices, location, when it was answered | one module-level store, keyed by the search key | the 5 searches shown most recently; a search stops at the API's cap (200 guest, 1,000 signed in) | 30 minutes after its latest page (that page's cursor's life), on sign-out or a change of user, or when a sixth search is kept (the one shown longest ago goes) |
 | How far the visitor was: cards loaded and `scrollY`, per search | `sessionStorage`, schema-versioned, try/catch as the location store | 5 searches | with the tab; on sign-out or a change of user |
+| The name of a category "Did you mean" offered and the page searched itself (DEC-026 item 12) | one module-level map (`offered-categories.ts`), keyed by locale and category id, written only by the click | 50 names | with the tab, or when a 51st is kept (the one kept longest ago goes). Kept across a sign-out: catalog names, read only for an id the URL holds, and forgetting them would rename the page on screen "Category" |
 
 - The **search key**: the locale, the canonical URL query, the origin sent, and who asks: "guest" or the user's id.
   The locale, because names and disclaimers come in the answer's language. The user's id, because another tab can
@@ -272,14 +471,16 @@ each, medians; on the development laptop while its antivirus took about 80 % of 
 4. The second slice with `queryPlace` is approved in principle and belongs in R0 (SRCH-03.1 requires a removable
    place).
 
-**For the product owner or the owner.** The build follows the recommendation until they say otherwise:
+**Approved by the owner on 2026-12-11** (DEC-026 items 5-12; they were built as recommended, except item 7; item 12
+is section 4a's "Did you mean" bullet):
 5. In stock only and Verified only stay off the page until they are measured under load (DEC-024 item 6).
    Recommended: yes.
 6. What crawlers see on `/search`: the frame only, `noindex,follow`, as 02 §4.2 says. Recommended: yes. Category
    landing pages are SCR-WC-03, another story.
 7. A link to results carries the searcher's point to 3 decimals (about 100 m), a saved Home included, as 02 §4.2's URL
    and ST-024's form already do. Sharing a link shares that. Security-privacy looks at it in the story's review, and
-   the owner accepts it or asks for a change.
+   the owner accepts it or asks for a change. **Decided: the point of a saved place or of a GPS fix is to stay out
+   of the URL and go with the history entry (DEC-026 item 7); sections 3 and 4 change when that is built.**
 8. The Result type filter: which labels, or none? Recommended: none for now; the groups show the kinds.
 9. The price range: 01 §3.5 and the API apply it to fixed and "starting from" prices; 02 SRCH-08.1 says fixed only,
    labelled "Fixed prices between…". Recommended: follow the API, with the label "Price between … and …, fixed or

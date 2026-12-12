@@ -1,4 +1,3 @@
-using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Search;
 using ItsNearby.Modules.Search.Contracts;
 using ItsNearby.Modules.Taxonomy.Contracts;
@@ -15,16 +14,8 @@ namespace ItsNearby.UnitTests;
 /// </summary>
 public sealed class ZeroResultLogTests
 {
+    /// <summary>perf/lib/log-readers.sh counts "Could not count a search" in the API log: keep it in step.</summary>
     private const string CountFailed = "Could not count a search that found nothing";
-
-    /// <summary>
-    /// Counting waits for the vocabulary inside the bound, and each test prepares a fresh vocabulary in the background:
-    /// at 50 ms a slow CI runner timed out the preparation before the database was asked. Only the test about the bound
-    /// uses a short bound, after preparing the vocabulary first, as a search has by the time it counts.
-    /// </summary>
-    private const int UnhurriedRecordTimeoutMs = 10_000;
-
-    private const int ShortRecordTimeoutMs = 50;
 
     /// <summary>Mysuru: more than 5 km from every locality in the test vocabulary.</summary>
     private static readonly SearchPoint FarFromEveryLocality = new(12.2958, 76.6394);
@@ -40,7 +31,7 @@ public sealed class ZeroResultLogTests
         [typeof(bool)] = true
     };
 
-    private readonly FakeDatabase database = new();
+    private readonly FakeConnections connections = new() { Failure = new NpgsqlException("connection refused") };
     private readonly MessageLogger<ZeroResultLog> logger = new();
     private readonly QueryVocabularyCache vocabularies =
         new(new FixedVocabularySource(), NullLogger<QueryVocabularyCache>.Instance);
@@ -160,7 +151,7 @@ public sealed class ZeroResultLogTests
         await RecordAsync(new SearchParameters { Q = "near me" }, "near me",
             Nothing(SearchTestKit.Origin, normalized: ""));
 
-        Assert.Equal(0, database.Opened);
+        Assert.Equal(0, connections.OpenCount);
         Assert.Empty(logger.Messages);
     }
 
@@ -185,9 +176,9 @@ public sealed class ZeroResultLogTests
         ];
 
         foreach (var (query, _) in narrowed)
-            await Log().RecordAsync(new SearchParameters { Q = "fan" }, query, Nothing(SearchTestKit.Origin), default);
+            await RecordAsync(new SearchParameters { Q = "fan" }, query, Nothing(SearchTestKit.Origin));
 
-        Assert.Equal(narrowed.Length, database.Opened);
+        Assert.Equal(narrowed.Length, connections.OpenCount);
         Assert.All(narrowed, pair => Assert.Equal([pair.Name], ZeroResultLog.FiltersOf(pair.Query)));
     }
 
@@ -225,11 +216,9 @@ public sealed class ZeroResultLogTests
     [Fact]
     public async Task A_failure_to_count_is_logged_and_the_search_stands()
     {
-        database.Failure = new NpgsqlException("connection refused");
-
         await RecordAsync(new SearchParameters { Q = "fan" }, "fan", Nothing(SearchTestKit.Origin));
 
-        Assert.Equal(1, database.Opened);
+        Assert.Equal(1, connections.OpenCount);
         Assert.Equal([CountFailed], logger.Messages);
     }
 
@@ -237,15 +226,12 @@ public sealed class ZeroResultLogTests
     public async Task A_count_slower_than_the_timeout_is_abandoned_and_logged()
     {
         // NFR-01: counting must not slow the search.
-        database.IsHanging = true;
-        await vocabularies.GetAsync(CancellationToken.None);
+        connections.Hang();
 
-        await Log(recordTimeoutMs: ShortRecordTimeoutMs).RecordAsync(
-            new SearchParameters { Q = "fan" }, new SearchQuery { Q = "fan" }, Nothing(SearchTestKit.Origin),
-            CancellationToken.None);
+        await RecordAsync(new SearchParameters { Q = "fan" }, "fan", Nothing(SearchTestKit.Origin));
 
-        Assert.Equal(1, database.Opened);
-        Assert.Equal([CountFailed], logger.Messages);
+        Assert.Equal(1, connections.OpenCount);
+        Assert.Equal([$"{CountFailed}: Waiting for a database connection took more than 50 ms."], logger.Messages);
     }
 
     [Fact]
@@ -253,23 +239,29 @@ public sealed class ZeroResultLogTests
     {
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();
-        database.Failure = new OperationCanceledException(cancelled.Token);
-
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             RecordAsync(new SearchParameters { Q = "fan" }, "fan", Nothing(SearchTestKit.Origin), cancelled.Token));
         Assert.Empty(logger.Messages);
     }
 
-    private ZeroResultLog Log(double maxLocalityDistanceKm = 5, int recordTimeoutMs = UnhurriedRecordTimeoutMs)
+    private ZeroResultLog Log(double maxLocalityDistanceKm = 5)
     {
-        var options = new SearchOptions { RecordTimeoutMs = recordTimeoutMs };
+        var options = new SearchOptions { RecordTimeoutMs = 50 };
         options.ZeroResults.MaxLocalityDistanceKm = maxLocalityDistanceKm;
-        return new ZeroResultLog(database, new UuidV7Generator(), new SettableClock(), vocabularies, options, logger);
+        return new ZeroResultLog(new BestEffortWriter(connections, options), new UuidV7Generator(),
+            new SettableClock(), vocabularies, options, logger);
     }
 
     private Task RecordAsync(SearchParameters parameters, string q, SearchResult result,
-        CancellationToken ct = default) =>
-        Log().RecordAsync(parameters, new SearchQuery { Q = q }, result, ct);
+        CancellationToken ct = default) => RecordAsync(parameters, new SearchQuery { Q = q }, result, ct);
+
+    /// <summary>The vocabulary is ready, as it is once a search has been answered.</summary>
+    private async Task RecordAsync(SearchParameters parameters, SearchQuery query, SearchResult result,
+        CancellationToken ct = default)
+    {
+        await vocabularies.GetAsync(CancellationToken.None);
+        await Log().RecordAsync(parameters, query, result, ct);
+    }
 
     private static SearchPoint Origin(Guid localityId)
     {
@@ -284,22 +276,6 @@ public sealed class ZeroResultLogTests
             null, null, null, false),
         new SearchLocation(origin, "DEVICE", 50, 5, true, "AUTO"),
         [], null, new SearchMeta("DISABLED", []), []);
-
-    private sealed class FakeDatabase : IDbConnectionFactory
-    {
-        public int Opened { get; private set; }
-
-        public Exception? Failure { get; set; }
-
-        public bool IsHanging { get; set; }
-
-        public async Task<NpgsqlConnection> OpenAsync(CancellationToken ct = default)
-        {
-            Opened++;
-            if (IsHanging) await Task.Delay(Timeout.Infinite, ct);
-            throw Failure ?? new InvalidOperationException("Only failures are tested here.");
-        }
-    }
 
     private sealed class FixedVocabularySource : ISearchVocabularySource
     {

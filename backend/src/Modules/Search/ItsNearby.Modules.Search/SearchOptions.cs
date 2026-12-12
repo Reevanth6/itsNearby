@@ -16,7 +16,26 @@ public sealed class SearchOptions
     public int RankCandidateLimit { get; set; } = 1000;
 
     /// <summary>
-    /// 07 SR-7: a slower probe is abandoned and the search runs at <see cref="SearchExpansion.ProbeFallbackKm"/>.
+    /// DEC-025 item 2: how long a search waits for a database connection before it is refused (503). The API's
+    /// connections are limited (<c>Database:MaxPoolSize</c>) and given out in the order they were asked for, so this
+    /// also bounds how long other requests queue behind waiting searches. Keep it under the connection string's
+    /// <c>Timeout</c> (15 s by default), which would end the wait first, and then as an error (500).
+    /// </summary>
+    public int ConnectionWaitMs { get; set; } = 1000;
+
+    /// <summary>
+    /// DEC-025 item 2: how long a search may then read, all its rings and counts together, before it is stopped and
+    /// refused (503). Keep it under <c>Database:CommandTimeoutSeconds</c>, which would end a statement first, and then
+    /// as an error (500).
+    /// </summary>
+    public int ReadTimeoutMs { get; set; } = 2000;
+
+    /// <summary>How long a search refused for either reason asks its client to wait (<c>Retry-After</c>).</summary>
+    public int BusyRetryAfterSeconds { get; set; } = 5;
+
+    /// <summary>
+    /// 07 SR-7: how long after it got its connection a search may still count rings. Past that it answers with the
+    /// widest ring it has read, or at <see cref="SearchExpansion.ProbeFallbackKm"/> if that is wider (DEC-025).
     /// </summary>
     public int ProbeTimeoutMs { get; set; } = 200;
 
@@ -30,9 +49,10 @@ public sealed class SearchOptions
     public int WarmupRetrySeconds { get; set; } = 5;
 
     /// <summary>
-    /// ST-033: how long an answered search waits for what it records (the user's history, ENG-02, with its consent
-    /// check; a zero-result count, DEC-020) before it answers without it. Best effort, never slowing the search
-    /// (NFR-01).
+    /// ST-033, DEC-025 item 2: how long an answered search waits for a connection to record what it leaves behind
+    /// (<see cref="BestEffortWriter"/>), and then for the write, before it answers without it. Best effort, never
+    /// slowing the search much (NFR-01): by about twice this, or four times for a first page whose interpretation is
+    /// sampled (<see cref="InterpretationSampleRate"/>), as the sample is written before the rest.
     /// </summary>
     public int RecordTimeoutMs { get; set; } = 100;
 
@@ -66,7 +86,10 @@ public sealed class SearchOptions
     {
         SecretRules.EnsureStrong($"{Section}:{nameof(StateSigningKey)}", StateSigningKey);
         Require(RankCandidateLimit > 0, nameof(RankCandidateLimit), "must be greater than 0");
+        Require(ConnectionWaitMs > 0, nameof(ConnectionWaitMs), "must be greater than 0");
         Require(ProbeTimeoutMs > 0, nameof(ProbeTimeoutMs), "must be greater than 0");
+        Require(ReadTimeoutMs > ProbeTimeoutMs, nameof(ReadTimeoutMs), "must be greater than ProbeTimeoutMs");
+        Require(BusyRetryAfterSeconds > 0, nameof(BusyRetryAfterSeconds), "must be greater than 0");
         Require(MaxQueryLength > 0, nameof(MaxQueryLength), "must be greater than 0");
         Require(WarmupRetrySeconds > 0, nameof(WarmupRetrySeconds), "must be greater than 0");
         Require(RecordTimeoutMs > 0, nameof(RecordTimeoutMs), "must be greater than 0");
@@ -133,12 +156,13 @@ public sealed class SearchExpansion
 
     public double MinRelevance { get; set; } = 0.5;
 
-    /// <summary>07 SR-7: the radius searched when the probe times out.</summary>
+    /// <summary>07 SR-7: the radius searched, at least, when counting the rings takes too long.</summary>
     public int ProbeFallbackKm { get; set; } = 10;
 
     /// <summary>
-    /// DEC-024: a ring up to this radius is read through its location cells (migration 0025), one ring at a time;
-    /// wider rings, whose cells reach most of the city, are read city-wide together.
+    /// DEC-024: a ring up to this radius is read through its location cells (migration 0025), and without being counted
+    /// first (DEC-025). Wider rings, whose cells reach most of the city, are read city-wide, after one count of them
+    /// all.
     /// </summary>
     public int CellBoundMaxKm { get; set; } = 10;
 

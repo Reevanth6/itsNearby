@@ -69,6 +69,20 @@ public sealed class QueryVocabularyCacheTests : IDisposable
     }
 
     [Fact]
+    public async Task The_latest_vocabulary_is_the_newest_ready_one_and_never_reads_the_taxonomy()
+    {
+        // DEC-025 item 2: what a search records needs it, and must not wait for a taxonomy reload.
+        var cache = NewCache();
+        Assert.Throws<InvalidOperationException>(() => cache.Latest);
+        var previous = await cache.GetAsync(CancellationToken.None);
+        source.Current = nextTaxonomy;
+
+        Assert.Same(previous, cache.Latest);
+        Assert.Equal(0, preparations.Count(nextTaxonomy));
+        Assert.Same(await PreparedFromAsync(cache, nextTaxonomy), cache.Latest);
+    }
+
+    [Fact]
     public async Task A_query_holding_an_older_snapshot_never_brings_the_older_vocabulary_back()
     {
         var cache = NewCache();

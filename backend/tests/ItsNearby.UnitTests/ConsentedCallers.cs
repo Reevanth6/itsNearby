@@ -3,6 +3,7 @@ using ItsNearby.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace ItsNearby.UnitTests;
 
@@ -45,9 +46,13 @@ internal sealed class ConsentedCallers : IDisposable
 
         public bool IsHanging { get; set; }
 
+        /// <summary>The connection the last check was given to read over, if any.</summary>
+        public NpgsqlConnection? Connection { get; private set; }
+
         public async Task HandleAsync(AuthorizationHandlerContext context)
         {
-            if (IsHanging) await Task.Delay(Timeout.Infinite, CancellableAuthorization.Of(context.Resource));
+            Connection = (context.Resource as CancellableAuthorization)?.Connection;
+            if (IsHanging) await EndlessWork.UntilCancelledAsync(CancellableAuthorization.Of(context.Resource));
             if (Failure is not null) throw Failure;
             if (context.User.HasClaim(ConsentedClaim, "true")) context.Succeed(this);
         }

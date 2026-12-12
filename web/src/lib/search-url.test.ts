@@ -6,6 +6,7 @@ import {
   readSearchState,
   withArea,
   withNewQuery,
+  withOfferedCategory,
   writeSearchState,
   type SearchState,
 } from "./search-url";
@@ -152,6 +153,16 @@ describe("what a change keeps", () => {
     expect(withNewQuery(everything, " silk saree ")).toEqual({
       ...EMPTY_SEARCH,
       q: "silk saree",
+      origin: everything.origin,
+      radiusKm: 10,
+    });
+  });
+
+  it("an offered category keeps the origin and the radius, in place of the words", () => {
+    // DEC-026 item 12: "Did you mean" a category is another search from the same place.
+    expect(withOfferedCategory({ ...everything, categoryId: null }, CATEGORY_ID)).toEqual({
+      ...EMPTY_SEARCH,
+      categoryId: CATEGORY_ID,
       origin: everything.origin,
       radiusKm: 10,
     });

@@ -1,0 +1,65 @@
+{
+  "scenario": "search-signed-in",
+  "profile": "steady-40",
+  "date": "2026-12-11T20:01:31.000Z",
+  "gitSha": "d1d3c7c",
+  "environment": "local",
+  "searchEngine": "postgres",
+  "dataset": {
+    "version": 3,
+    "searchDocuments": 500000,
+    "offers": 0,
+    "categories": 379,
+    "localities": 1632
+  },
+  "latencyMs": {
+    "p50": 96.7,
+    "p95": 293.2,
+    "p99": 498.5
+  },
+  "rps": 40,
+  "errorRate": 0,
+  "droppedIterationRate": 0,
+  "probeFallbackRate": 0.01110494169905608,
+  "skippedWorkRate": 0,
+  "role": "step",
+  "session": "steady-d1d3c7c-20261211T195646Z",
+  "byQueryKind": {
+    "browse": {
+      "p95": 171.6
+    },
+    "en": {
+      "p95": 262.7
+    },
+    "kn": {
+      "p95": 393
+    },
+    "location": {
+      "p95": 171.4
+    },
+    "place": {
+      "p95": 304.2
+    },
+    "sparse": {
+      "p95": 205.6
+    },
+    "transliterated": {
+      "p95": 182.2
+    },
+    "typo": {
+      "p95": 212
+    },
+    "zero": {
+      "p95": 138.5
+    }
+  },
+  "verdict": "fail",
+  "baseline": {
+    "medianP95Ms": null,
+    "changePercent": null,
+    "runs": []
+  },
+  "reasons": [
+    "1.11% of requests fell back after a slow probe (over 1%)"
+  ]
+}

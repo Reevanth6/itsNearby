@@ -35,6 +35,13 @@ public sealed class PostgresFixture : IAsyncLifetime
         await _container.DisposeAsync();
     }
 
+    /// <summary>Runs a shell command beside Postgres, for what SQL can't do: stopping one of its processes.</summary>
+    public async Task RunInContainerAsync(string command)
+    {
+        var result = await _container.ExecAsync(["bash", "-c", command]);
+        Assert.True(result.ExitCode == 0, $"{command}: {result.Stderr}");
+    }
+
     private static string FindMigrationsDirectory()
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)

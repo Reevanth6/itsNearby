@@ -2,7 +2,9 @@ using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Dapper;
+using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Search;
+using ItsNearby.Modules.Search.Contracts;
 using ItsNearby.SharedKernel;
 
 namespace ItsNearby.IntegrationTests;
@@ -33,16 +35,9 @@ public abstract class SearchApiTestBase(PostgresFixture database)
 
     protected PostgresFixture Database => database;
 
-    /// <summary>
-    /// The API over the test database. The probe gets 10 s instead of 200 ms, so a slow CI machine never sends a
-    /// test to the 10 km fallback (07 SR-7 is covered by the unit tests).
-    /// </summary>
-    private protected DatabaseApiFactory Api(params (string Key, string Value)[] settings)
-    {
-        var all = new Dictionary<string, string?> { ["Search:ProbeTimeoutMs"] = "10000" };
-        foreach (var (key, value) in settings) all[key] = value;
-        return new DatabaseApiFactory(database.ConnectionString, all);
-    }
+    /// <summary>The API over the test database, with time for every search (<see cref="UnhurriedSearch"/>).</summary>
+    private protected DatabaseApiFactory Api(params (string Key, string Value)[] settings) =>
+        new(database.ConnectionString, UnhurriedSearch.Settings(settings));
 
     /// <summary>A point this far east of <paramref name="from"/> (default the origin), on PostGIS's sphere.</summary>
     protected static GeoPoint East(double kilometres, GeoPoint? from = null)
@@ -50,6 +45,19 @@ public abstract class SearchApiTestBase(PostgresFixture database)
         var start = from ?? Origin;
         var kilometresPerDegreeLongitude = KilometresPerDegreeLatitude * Math.Cos(start.Lat * Math.PI / 180);
         return new GeoPoint(start.Lat, start.Lon + (kilometres / kilometresPerDegreeLongitude));
+    }
+
+    /// <summary>
+    /// A point this far from <paramref name="from"/> (default the origin) at this bearing (degrees clockwise from
+    /// north), nearly flat.
+    /// </summary>
+    protected static GeoPoint Towards(double bearingDegrees, double kilometres, GeoPoint? from = null)
+    {
+        var start = from ?? Origin;
+        var bearing = bearingDegrees * Math.PI / 180;
+        var kilometresPerDegreeLongitude = KilometresPerDegreeLatitude * Math.Cos(start.Lat * Math.PI / 180);
+        return new GeoPoint(start.Lat + (kilometres * Math.Cos(bearing) / KilometresPerDegreeLatitude),
+            start.Lon + (kilometres * Math.Sin(bearing) / kilometresPerDegreeLongitude));
     }
 
     /// <summary>A square coverage polygon (GeoJSON) of this side centred on a point.</summary>
@@ -105,6 +113,25 @@ public abstract class SearchApiTestBase(PostgresFixture database)
             CancellationToken.None);
         await transaction.CommitAsync();
     }
+
+    /// <summary>A plan from the origin with nothing to match: every document in reach does.</summary>
+    private protected static SearchPlan PlanOfOnlyAPlace() => new()
+    {
+        OriginLat = Origin.Lat,
+        OriginLon = Origin.Lon,
+        Keywords = [],
+        TypedKeywords = [],
+        Categories = [],
+        FilterCategoryIds = [],
+        Filters = new SearchFilters(),
+        StockWindows = new Dictionary<Guid, TimeSpan>(),
+        DefaultStockWindow = TimeSpan.FromHours(72),
+        Now = DateTimeOffset.UtcNow
+    };
+
+    private protected Task<ISearchDocumentReader> OpenReaderAsync(SearchPlan plan, SearchOptions options) =>
+        new PostgresSearchDocumentStore(new NpgsqlConnectionFactory(database.DataSource), options)
+            .OpenAsync(plan, CancellationToken.None);
 
     /// <summary>Whitefield's centre in the migrated gazetteer.</summary>
     protected async Task<GeoPoint> WhitefieldCentreAsync()
