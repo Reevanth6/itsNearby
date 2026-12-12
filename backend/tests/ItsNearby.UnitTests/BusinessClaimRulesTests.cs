@@ -1,0 +1,123 @@
+using ItsNearby.Modules.Provider;
+using ItsNearby.Modules.Taxonomy.Contracts;
+
+namespace ItsNearby.UnitTests;
+
+/// <summary>
+/// ST-050 rules: contact text in public fields (DEC-032, security review ST-050 S-4), the duplicate check's phone
+/// spellings (S-3), business fields (API-40.3) and the claim state machine (SM-02).
+/// </summary>
+public sealed class BusinessClaimRulesTests
+{
+    private static readonly Guid Plumbing = Guid.Parse("0193b000-0000-7000-8000-000000000011");
+
+    private static readonly SearchVocabulary Vocabulary = new(
+        [new VocabularyCategory(Plumbing, "SERVICE", "Plumbing", null, [], null,
+            new CategoryFreshness(TimeSpan.FromDays(1), TimeSpan.FromDays(1), TimeSpan.FromDays(1)))],
+        [], [], new CategoryFreshness(TimeSpan.FromDays(1), TimeSpan.FromDays(1), TimeSpan.FromDays(1)));
+
+    [Theory]
+    [InlineData("Call 9845012345")]
+    [InlineData("Call 98450 12345")]
+    [InlineData("Call 98450-12345")]
+    [InlineData("Call 98.450.123.45")]
+    [InlineData("Call ೯೮೪೫೦೧೨೩೪೫")]
+    [InlineData("Call ９８４５０１２３４５")]
+    [InlineData("Landline 080-2345-6789")]
+    [InlineData("Line\n9845012345\n")]
+    [InlineData("meera.tailors@gmail.com")]
+    [InlineData("meera＠gmail．com")]
+    [InlineData("meera at gmail dot com")]
+    [InlineData("meera (at) gmail (dot) com")]
+    [InlineData("meera[at]gmail[dot]com")]
+    public void Contact_details_are_found_in_any_spelling(string text) =>
+        Assert.True(ContactText.HasContactDetails(text));
+
+    [Theory]
+    [InlineData("Sharma Plumbing since 1998")]
+    [InlineData("Open 9 to 9, 7 days")]
+    [InlineData("Pincode 560034")]
+    [InlineData("Taps at home, done right")]
+    [InlineData("ಶರ್ಮಾ ಪ್ಲಂಬಿಂಗ್ ೧೯೯೮")]
+    [InlineData(null)]
+    [InlineData("")]
+    public void Ordinary_text_is_not_contact_details(string? text) =>
+        Assert.False(ContactText.HasContactDetails(text));
+
+    [Theory]
+    [InlineData("9876543210")]
+    [InlineData("+91 98765 43210")]
+    [InlineData("91-98765-43210")]
+    [InlineData("09876543210")]
+    [InlineData("೯೮೭೬೫೪೩೨೧೦")]
+    [InlineData("９８７６５４３２１０")]
+    [InlineData(" 98765 43210\n")]
+    public void Every_spelling_of_a_phone_is_one_value(string text) =>
+        Assert.Equal("+919876543210", IndianPhone.ToE164(text));
+
+    [Theory]
+    [InlineData("12345")]
+    [InlineData("0123456789")]
+    [InlineData("+1 415 555 0100 22")]
+    [InlineData("")]
+    public void Something_that_is_not_an_indian_phone_has_no_value(string text) =>
+        Assert.Null(IndianPhone.ToE164(text));
+
+    [Fact]
+    public void A_business_is_trimmed_and_its_primary_category_counted_once()
+    {
+        var result = BusinessFieldRules.Check(Fields(" Meera Tailors ", website: " https://meera.example "),
+            Vocabulary);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("Meera Tailors", result.Value.DisplayName);
+        Assert.Equal("https://meera.example", result.Value.Website);
+        Assert.Equal([Plumbing], result.Value.CategoryIds);
+    }
+
+    [Theory]
+    [InlineData("M")]
+    [InlineData("Meera\nTailors")]
+    public void A_bad_name_is_refused(string name) =>
+        Assert.False(BusinessFieldRules.Check(Fields(name), Vocabulary).IsSuccess);
+
+    [Fact]
+    public void An_unknown_category_is_refused()
+    {
+        var fields = Fields("Meera Tailors") with { PrimaryCategoryId = Guid.NewGuid() };
+
+        Assert.False(BusinessFieldRules.Check(fields, Vocabulary).IsSuccess);
+    }
+
+    [Theory]
+    [InlineData("http://meera.example")]
+    [InlineData("https://wa.me/919845012345")]
+    [InlineData("https://chat.whatsapp.com/abc")]
+    [InlineData("not a url")]
+    public void A_website_must_be_https_and_not_a_chat_link(string website) =>
+        Assert.False(BusinessFieldRules.Check(Fields("Meera Tailors", website: website), Vocabulary).IsSuccess);
+
+    [Theory]
+    [InlineData("DRAFT", "SUBMITTED", ClaimActor.Claimant)]
+    [InlineData("DRAFT", "WITHDRAWN", ClaimActor.Claimant)]
+    [InlineData("INFO_REQUESTED", "IN_REVIEW", ClaimActor.Claimant)]
+    [InlineData("REJECTED", "APPEALED", ClaimActor.Claimant)]
+    [InlineData("IN_REVIEW", "APPROVED", ClaimActor.Moderator)]
+    [InlineData("APPROVED", "REVOKED", ClaimActor.Moderator)]
+    [InlineData("INFO_REQUESTED", "EXPIRED", ClaimActor.System)]
+    public void Allowed_claim_moves(string from, string to, ClaimActor actor) =>
+        Assert.True(ClaimStateMachine.CanMove(from, to, actor));
+
+    [Theory]
+    [InlineData("DRAFT", "APPROVED", ClaimActor.Claimant)] // INV-04: a claimant never approves
+    [InlineData("SUBMITTED", "APPROVED", ClaimActor.Moderator)] // review comes first
+    [InlineData("WITHDRAWN", "WITHDRAWN", ClaimActor.Claimant)]
+    [InlineData("APPROVED", "WITHDRAWN", ClaimActor.Claimant)]
+    [InlineData("REJECTED", "SUBMITTED", ClaimActor.Claimant)]
+    [InlineData("IN_REVIEW", "APPROVED", ClaimActor.System)] // no claim is approved automatically (PROV-03.3)
+    public void Refused_claim_moves(string from, string to, ClaimActor actor) =>
+        Assert.False(ClaimStateMachine.CanMove(from, to, actor));
+
+    private static BusinessFields Fields(string name, string? website = null) =>
+        new(name, null, null, Plumbing, [Plumbing], null, website);
+}

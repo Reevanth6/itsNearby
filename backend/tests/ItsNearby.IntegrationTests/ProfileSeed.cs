@@ -114,7 +114,13 @@ internal static class ProfileSeed
           (@BranchOfClosed::uuid, 'AVAILABLE', gen_random_uuid(), @setAt, @expiresAt, NULL);
         """;
 
+    // ST-050 tests claim the seeded businesses; claim history is append-only, so the claims go with triggers off.
     private const string DeleteSql = """
+        SET session_replication_role = replica;
+        DELETE FROM provider.claim_status_history WHERE claim_id IN (
+          SELECT id FROM provider.claims WHERE business_id::text LIKE '0194c040-%');
+        DELETE FROM provider.claims WHERE business_id::text LIKE '0194c040-%';
+        SET session_replication_role = DEFAULT;
         DELETE FROM provider.branch_live_status WHERE branch_id::text LIKE '0194c040-%';
         DELETE FROM provider.branch_special_hours WHERE branch_id::text LIKE '0194c040-%';
         DELETE FROM provider.branch_hours WHERE branch_id::text LIKE '0194c040-%';
