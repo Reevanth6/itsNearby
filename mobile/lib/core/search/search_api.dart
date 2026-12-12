@@ -55,9 +55,12 @@ sealed class SearchOutcome {
 }
 
 final class SearchAnswered extends SearchOutcome {
-  const SearchAnswered(this.page);
+  const SearchAnswered(this.page, this.answer);
 
   final SearchPage page;
+
+  /// The answer as the API sent it, which the first page keeps for offline (ST-036 design §12).
+  final Map<String, dynamic> answer;
 }
 
 /// 503 (DEC-025 item 2): the search was refused, not empty.
@@ -156,10 +159,12 @@ Future<SearchOutcome> fetchSearchPage(
   } on DioException catch (error) {
     return _outcomeOfFailure(error, hasOrigin: request.query.origin != null);
   }
-  final page = searchPageOf(response.data);
+  final answer = response.data;
+  final page = searchPageOf(answer);
+  // A page is read only from a JSON object.
   return page == null
       ? SearchFailed(response.headers.value(_correlationHeader))
-      : SearchAnswered(page);
+      : SearchAnswered(page, answer! as Map<String, dynamic>);
 }
 
 SearchOutcome _outcomeOfFailure(DioException error, {required bool hasOrigin}) {

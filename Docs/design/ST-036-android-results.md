@@ -259,3 +259,60 @@ broken. EN and KN strings from the web's (the Kannada waits for ux-localization)
 
 **Reviews.** The architect reviews the code in the commit hook. security-privacy: nothing personal is added
 (section above). ux-localization with slice 1's strings.
+
+## 12. Slice 3a in detail: the last results kept for offline (designed 2026-12-12, before its code)
+
+Slice 3 comes as two PRs: 3a the offline results (this section), 3b coming back after Android ended the app.
+
+**What is kept** (`mobile/lib/core/search/last_results.dart`, OD-13, SCR-MC-05):
+- A first page that has at least one card: the answer as the API sent it, with its `nextCursor` taken out, and when
+  it came. It is read again with `searchPageOf` when shown, so SRCH-05.1, LOC-05.1 and every card check apply to it
+  as to a fresh answer; an answer that no longer reads is not shown. No conversion code to keep in step with the
+  cards, and "data that doesn't fit this version" is the version number or a failed read.
+- The key: the search's own parameters (`searchParametersOf` without `limit`: the words, category, radius, filters,
+  sort, `queryPlace`, language and the origin already rounded to 3 decimals), sorted, with `who` set to `guest` or
+  `user`. Nothing else about the user. Two origins that round alike are the same search to the API, so they share
+  an entry.
+- `{"version": 1, "items": [{"key": …, "keptAt": …, "answer": {…}}]}`, newest first, at most **5**; the same key
+  again replaces its entry and moves it first.
+
+**When it is shown.** A first page that fails with a connection error (`SearchOffline`) looks up its key. Found and
+kept less than **24 hours** ago (and not "in the future", a clock moved back): the cards with their notices and a
+banner at the top, "You're offline. Showing results from 3:05 PM." (or "from yesterday, 3:05 PM.") with Try again,
+a live region. A new state, `offlineKept`: no paging, no end-of-list line (it would say "that is everything",
+which offline it can't know). Try again asks the first page again from an empty list. Not found: the offline state
+as today.
+
+**Dropped.**
+- After 24 hours: never shown; the first read drops it and writes the store back (S-5), so the first search,
+  look-up or sign-out after that removes it.
+- A sixth search pushes out the oldest.
+- The `user` entries when the session is forgotten (sign-out, a dead refresh token, a start with no stored
+  session: `SessionNotifier._forgetLocked`) and when another user signs in over a session
+  (`_adoptLocked` with another id, which waits for the removal before it stores the new token: S-4). Queued on the
+  store's one chain before anything after it, so a search answered
+  just before a sign-out can't be written after the removal, and a new user's look-up runs after it. A start
+  without a stored session runs it again, so an app ended in the middle of a sign-out still loses them.
+- A store that can't be read (the Keystore key was reset) starts afresh and is reported, as recent searches; one
+  that can't be decoded is reported with a fixed text, never the decoder's exception, which quotes the stored words
+  (S-3).
+
+**One writer** (CS-45): `LastResults`, an app-wide object, runs every operation (keep, look up, forget) one after
+another on a chained `Future`; it reads the store once and then holds the entries in memory (at most 5 answers,
+about 100 KB). The store and the clock are read when it is made, so nothing queued touches `ref` after it is gone.
+A failure is reported and the chain goes on. Not a Riverpod notifier: nothing watches it, and the session calls it
+without waiting (a guest's start must not wait for a Keystore read).
+
+**Privacy.** As recent searches, which already keep a guest's words on the phone: the words, the filters, the
+area's point to 3 decimals and public cards; in the Keystore-encrypted store. Android's backup may copy the
+encrypted file, but its key stays in this phone's Keystore, so a restore elsewhere can't read it (the store then
+starts afresh), as for the session token. A signed-in user's are kept like a guest's and go when the session does. Reviewed by security-privacy before the code: APPROVE WITH CHANGES, S-3 to S-7 in
+`Docs/security/reviews/ST-036.md`, built in here.
+
+**Tests.** The store: the version, a wrong shape, the order and the sixth entry, the same key replacing, 24 hours
+either side, a time in the future, the forget and its order against a keep queued before it, an unreadable store
+and a failing write, the key's parts. The controller: an offline first page with and without an entry, a kept
+answer that no longer reads, Try again from the kept list, an offline next page (the cards stay, no look-up), a
+guest's entry not shown to a user and the other way round, keeping only first pages with cards. The screen: the
+banner today and yesterday in English and Kannada, its live region, no paging and no end line. The session: forget
+on sign-out, on a dead token and on another user's sign-in; not on a refresh of the same user.

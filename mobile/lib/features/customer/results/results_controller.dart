@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api_client.dart';
 import '../../../core/error_reporting.dart';
+import '../../../core/search/last_results.dart';
 import '../../../core/search/results_query.dart';
 import '../../../core/search/search_api.dart';
 import '../../../core/search/search_page.dart';
@@ -56,6 +57,10 @@ enum ResultsStatus {
   /// No connection.
   offline,
 
+  /// No connection, and this search's first page kept from earlier is shown: no paging
+  /// (ST-036 design §12).
+  offlineKept,
+
   /// Anything else (UX-ST-03).
   failed,
 }
@@ -88,6 +93,7 @@ class ResultsState {
     this.canRetry = true,
     this.secondsUntilRetry,
     this.correlationId,
+    this.keptAt,
   });
 
   final ResultsStatus status;
@@ -108,6 +114,9 @@ class ResultsState {
 
   /// The failed request's, shown under "Details" (UX-ST-03).
   final String? correlationId;
+
+  /// When the kept page shown offline was answered.
+  final DateTime? keptAt;
 
   bool get isWaiting => status == ResultsStatus.loading || status == ResultsStatus.loadingMore;
 
@@ -136,6 +145,7 @@ class ResultsState {
     correlationId: identical(correlationId, _unchanged)
         ? this.correlationId
         : correlationId as String?,
+    keptAt: keptAt,
   );
 }
 
@@ -190,20 +200,30 @@ class ResultsController extends Notifier<ResultsState> {
     _stop();
     final request = CancelToken();
     _request = request;
-    state = state.copyWith(
-      status: cursor == null ? ResultsStatus.loading : ResultsStatus.loadingMore,
-      isSlow: false,
-      canRetry: true,
-      secondsUntilRetry: null,
-      correlationId: null,
-    );
+    // A first page starts from an empty list, a kept one shown offline included.
+    state = cursor == null
+        ? const ResultsState(status: ResultsStatus.loading)
+        : state.copyWith(
+            status: ResultsStatus.loadingMore,
+            isSlow: false,
+            canRetry: true,
+            secondsUntilRetry: null,
+            correlationId: null,
+          );
     _slowTimer = Timer(slowSearchAfter, () => state = state.copyWith(isSlow: true));
     final outcome = await _fetch(cursor, request);
+    final kept = outcome is SearchOffline && cursor == null && !request.isCancelled
+        ? await ref.read(lastResultsProvider).keptFor(key)
+        : null;
     // A newer request, or the screen closed: this answer is not shown.
     if (request.isCancelled) return;
     _slowTimer?.cancel();
     _request = null;
-    _apply(outcome, cursor: cursor);
+    if (kept == null) {
+      _apply(outcome, cursor: cursor);
+    } else {
+      _showKept(kept);
+    }
   }
 
   /// A signed-in user's search carries their token, refreshed once if the API answered it as a
@@ -234,8 +254,12 @@ class ResultsController extends Notifier<ResultsState> {
 
   void _apply(SearchOutcome outcome, {required String? cursor}) {
     switch (outcome) {
-      case SearchAnswered(:final page):
+      case SearchAnswered(:final page, :final answer):
         _show(page, isFirstPage: cursor == null);
+        // Kept for when this search finds no connection (OD-13); an empty page is not.
+        if (cursor == null && page.cards.isNotEmpty) {
+          unawaited(ref.read(lastResultsProvider).keep(key, answer));
+        }
       case SearchBusy(:final retryAfter):
         state = state.copyWith(status: ResultsStatus.busy, canRetry: false);
         _waitTimer = Timer(retryAfter + ref.read(busyJitterProvider)(), () {
@@ -275,6 +299,16 @@ class ResultsController extends Notifier<ResultsState> {
       cards: [...listed, ...added],
       summary: isFirstPage ? SearchSummary.of(page) : null,
       nextCursor: page.nextCursor,
+    );
+  }
+
+  /// The page kept from earlier, with when it was answered; nothing more can be asked offline.
+  void _showKept(KeptResults kept) {
+    state = ResultsState(
+      status: ResultsStatus.offlineKept,
+      cards: kept.page.cards,
+      summary: SearchSummary.of(kept.page),
+      keptAt: kept.keptAt,
     );
   }
 
