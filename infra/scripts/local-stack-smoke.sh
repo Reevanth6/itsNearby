@@ -15,8 +15,7 @@ source "$repo_root/infra/scripts/api-port-owner.sh"
 compose=(docker compose -f "$repo_root/infra/docker-compose.yml" --profile app)
 # The port the BUG-004 check reads comes from the address the checks call, so the two can't disagree.
 api_base_url="${API_BASE_URL:-http://localhost:$api_host_port}"
-api_host_port="${api_base_url##*:}"
-api_host_port="${api_host_port%%/*}"
+api_host_port="$(port_of_url "$api_base_url")"
 # Dev-only credentials from infra/seaweedfs/s3.json (same as .env.example Storage__*).
 object_storage_url="${OBJECT_STORAGE_URL:-http://localhost:9000}"
 object_storage_credentials="itsnearby:itsnearby-dev-secret"

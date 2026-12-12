@@ -15,7 +15,7 @@ const portOwnerScript = toShellPath(
 );
 
 /** Runs the check with an `ss` that prints `listenerLine`; resolves to its status and stderr. */
-async function checkWithListener(context, listenerLine) {
+async function checkWithListener(context, listenerLine, port = "5080") {
   const binDirectory = await mkdtemp(path.join(tmpdir(), "api-port-owner-"));
   context.after(() => rm(binDirectory, { recursive: true, force: true }));
   const standIn = path.join(binDirectory, "ss");
@@ -29,6 +29,8 @@ async function checkWithListener(context, listenerLine) {
       env: {
         ...process.env,
         PATH: `${toShellPath(binDirectory)}${path.delimiter}${process.env.PATH}`,
+        API_HOST_PORT: port,
+        API_PORT_LISTENER_TOOL: "ss",
       },
     },
   );
@@ -61,4 +63,26 @@ test("a listener whose owner can't be read is let through with a warning", async
 
   assert.equal(run.status, 0);
   assert.match(run.stderr, /couldn't read who listens on port 5080/);
+});
+
+test("a port that isn't a number stops the run instead of checking nothing", async (context) => {
+  const run = await checkWithListener(context, "", "//api.example");
+
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /isn't a number/);
+});
+
+test("a URL's port is its own, else its scheme's", () => {
+  const portOf = (url) =>
+    spawnSync("bash", ["-c", `source '${portOwnerScript}' && port_of_url '${url}'`], {
+      encoding: "utf8",
+    }).stdout.trim();
+  const urls = [
+    "http://localhost:6080",
+    "http://localhost:6080/v1",
+    "https://api.example/x",
+    "http://localhost",
+  ];
+
+  assert.deepEqual(urls.map(portOf), ["6080", "6080", "443", "80"]);
 });

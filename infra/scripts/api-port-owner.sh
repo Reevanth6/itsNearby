@@ -8,15 +8,36 @@ api_host_port="${API_HOST_PORT:-5080}"
 docker_port_owners_pattern='^(com\.docker\.backend|wslrelay|vpnkit|docker-proxy|dockerd)$'
 unknown_port_owner="?"
 
+# The port a URL reaches: its explicit port, else its scheme's (443 for https, 80 otherwise).
+port_of_url() {
+  local authority="${1#*://}"
+  authority="${authority%%/*}"
+  if [[ "$authority" == *:* ]]; then echo "${authority##*:}"
+  elif [[ "$1" == https://* ]]; then echo 443
+  else echo 80; fi
+}
+
+# The tool that lists the port's listeners: PowerShell wherever Windows is reachable (Git Bash, and WSL, whose own
+# `ss` can't see a process on the Windows host), else `ss`. API_PORT_LISTENER_TOOL picks one (the tests do).
+api_port_listener_tool() {
+  if [[ -n "${API_PORT_LISTENER_TOOL:-}" ]]; then echo "$API_PORT_LISTENER_TOOL"
+  elif command -v powershell.exe >/dev/null 2>&1; then echo powershell
+  elif command -v ss >/dev/null 2>&1; then echo ss
+  fi
+}
+
 # Prints the name of each process listening on the API's host port, one per line, or "?" for a listener whose owner
 # can't be read (ss without the rights to see another user's process, such as root's docker-proxy).
 api_port_listener_names() {
-  if command -v ss >/dev/null 2>&1; then
+  local tool
+  tool="$(api_port_listener_tool)"
+  if [[ "$tool" == ss ]]; then
     ss -Hltnp "sport = :$api_host_port" 2>/dev/null | while IFS= read -r listener; do
+      [[ -n "$listener" ]] || continue
       if [[ "$listener" =~ users:\(\(\"([^\"]+)\" ]]; then echo "${BASH_REMATCH[1]}"
       else echo "$unknown_port_owner"; fi
     done | sort -u
-  elif command -v powershell.exe >/dev/null 2>&1; then
+  elif [[ "$tool" == powershell ]]; then
     powershell.exe -NoProfile -Command "Get-NetTCPConnection -LocalPort $api_host_port -State Listen \
       -ErrorAction SilentlyContinue | ForEach-Object { (Get-Process -Id \$_.OwningProcess).ProcessName }" \
       | tr -d '\r' | sort -u
@@ -24,9 +45,14 @@ api_port_listener_names() {
 }
 
 # Returns non-zero, naming the process, when anything but Docker listens on the API's host port. A listener whose
-# owner can't be read is let through with a warning: it may be Docker's.
+# owner can't be read is let through with a warning: it may be Docker's. A port that isn't a number stops it, as
+# nothing could be checked.
 ensure_docker_owns_api_port() {
   local owners foreign_owners
+  if [[ ! "$api_host_port" =~ ^[0-9]+$ ]]; then
+    echo "The API's port \"$api_host_port\" isn't a number, so who owns it can't be checked (BUG-004)." >&2
+    return 1
+  fi
   owners="$(api_port_listener_names)"
   if grep -qxF "$unknown_port_owner" <<<"$owners"; then
     echo "Warning: couldn't read who listens on port $api_host_port; if it isn't Docker, the checks may reach" \
