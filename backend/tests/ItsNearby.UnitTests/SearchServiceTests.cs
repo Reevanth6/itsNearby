@@ -49,6 +49,21 @@ public sealed class SearchServiceTests
     }
 
     [Fact]
+    public async Task A_place_in_the_query_turned_off_needs_an_origin_and_searches_from_it() // DEC-026 item 4
+    {
+        var placeOff = new SearchQuery { Q = "plumber in whitefield", QueryPlace = QueryPlaceChoice.Off };
+
+        var withoutOrigin = await SearchAsync(placeOff);
+        var fromOrigin = await SearchAsync(placeOff with { Lat = Origin.Lat, Lon = Origin.Lon });
+
+        Assert.Equal(
+            (400, "lat and lon, or localityId, are required unless the query names a place and queryPlace isn't OFF."),
+            (ErrorOf(withoutOrigin).Status, ErrorOf(withoutOrigin).Message));
+        Assert.Equal("DEVICE", fromOrigin.Result!.Location.OriginSource);
+        Assert.Null(fromOrigin.Result.Query.InterpretedLocation);
+    }
+
+    [Fact]
     public async Task Unknown_localities_and_categories_are_refused()
     {
         var unknownLocality = await SearchAsync(new SearchQuery { Q = "fan", LocalityId = Guid.CreateVersion7() });

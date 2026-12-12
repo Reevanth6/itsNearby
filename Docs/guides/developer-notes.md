@@ -706,8 +706,12 @@ Remove a story's section once its items are done.
 
 ### ST-035 web results page (PR #47 merged 2026-12-11; follow-up open)
 
-- Second slice, its own PR: `queryPlace` on `GET /v1/search` (DEC-026 item 4). Until then a place taken from the query
-  can't be removed, and a place's "Did you mean" is text.
+- `queryPlace` (DEC-026 item 4, design note section 4c) is built on `st-035-query-place`: "Use my location instead"
+  takes a place the words name off, and a place's "Did you mean" is a link that takes it. While a place from the words
+  applies, "These results are for another place" isn't said: the words chose it. Pressed before the visitor's own
+  place is known, the search waits for it, as any search without a place does. The relevance corpus pair eh-053 and
+  eh-054 (the Sarjapura fan) fails without the choice; a corpus change starts a new baseline for the gate. Still to
+  do: the "Built on…" line under DEC-026 item 4 once the PR merges.
 - The owner approved DEC-026 items 5-12 on 2026-12-11. Items 7 and 12 are built: a saved place's or a fix's point is
   kept with the history entry, not in the URL, and a category "Did you mean" offers is searched from the same place.
   Still to build: the minimum count in the zero-result report (item 11, with ST-037: a row under 10 is shown without
@@ -744,8 +748,8 @@ Remove a story's section once its items are done.
   - The shortcuts don't hold a search back: with the taxonomy call failing after 3 s and nothing kept, the search
     left the browser at 2.8 s and the first card showed at 3.1 s, while the document stayed open until 3.0 s. With a
     fast call it was 2.7 s and 3.1 s.
-- Security review (`Docs/security/reviews/ST-035.md`): S-1 is decided and still to be built (above); S-2 is
-  accepted; S-5 has the owner's go-ahead. Its raise (`cross-spawn` 7.1.1 and `minimatch` 11.0.10, in the lockfile
+- Security review (`Docs/security/reviews/ST-035.md`): S-1 is built, with addenda for items 12, 4b and 4 (above);
+  S-2 is accepted; S-5 has the owner's go-ahead. Its raise (`cross-spawn` 7.1.1 and `minimatch` 11.0.10, in the lockfile
   only) is a PR of its own, to merge from 2026-12-15: the repository adopts a release only once it is 14 days old
   (`.github/dependabot.yml`; `pnpm view <package> time` shows when a version was published).
 - ux-localization: the page, its Kannada drafts, the card's accessible name, and with a screen reader that a refused
@@ -755,7 +759,10 @@ Remove a story's section once its items are done.
 - Cards aren't links and have no Call or Directions until the branch pages exist (ST-040, ST-051, DEC-019).
 - The API's 503 for a busy search is on `main` since PR #39 (DEC-025 item 2): the page's handling is still tested
   against a stub only.
-- The new Kannada texts are drafts (NFR-11, ST-106).
+- The new Kannada texts are drafts (NFR-11, ST-106), "ಬದಲಿಗೆ ನನ್ನ ಸ್ಥಳವನ್ನು ಬಳಸಿ" ("Use my location instead") too.
+- To see an e2e test fail on a broken guard, build the broken code into a clean `.next` (`rm -rf web/.next` first)
+  and rebuild clean after: a build that failed half way (lint stops it) leaves `next start` crashing on a missing
+  chunk ("Cannot find module './367.js'"), which Playwright reports only as its web server timing out after 120 s.
 - Review nit not taken (architect, 89a5cd4): `rupees()` in `result-text.ts` lost its comment on why Kannada pages
   group digits with `en-IN`; the comment is on `RUPEES` above it. Move it back with the next change to that file.
 - Locally, `e2e/categories.spec.ts` "the home offers All categories last" fails while the compose API runs on port

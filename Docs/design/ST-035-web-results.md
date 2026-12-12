@@ -391,8 +391,8 @@ function of its inputs. `SearchService.OriginOf` and `SearchPlanner.KeywordsOf` 
   (architect and search-relevance, 2026-12-12).
 - **The zero-result count** keeps what it keeps now: with OFF, the sent origin's area, as for any search without a
   place.
-- **Contract:** the OpenAPI snapshot gains the parameter, and 03 §4.7 (API-20.1) gets a note naming it, with DEC-026
-  item 4.
+- **Contract:** the OpenAPI document gains the parameter on its own, as it is generated from `SearchParameters`
+  (`[AsParameters]`; there is no snapshot file), and 03 §4.7 (API-20.1) gets a note naming it, with DEC-026 item 4.
 
 ### The web: two actions, and one more URL key
 

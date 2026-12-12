@@ -14,6 +14,7 @@ import { useSearchActions } from "./use-search-actions";
 const fanHere: SearchState = { ...EMPTY_SEARCH, q: "fan" };
 const QUERY = "q=fan";
 const CATEGORY_ID = "0193a9c2-7d4e-7000-8000-000000000042";
+const LOCALITY_ID = "0193a000-0000-7000-8000-000000000001";
 
 const savedHome: Choice = {
   source: "SAVED",
@@ -84,10 +85,34 @@ describe("a search asked for from the results page", () => {
     const actions = actionsWith(HOME);
     const offered: DidYouMean = { kind: "CATEGORY", id: CATEGORY_ID, name: "Ceiling fans" };
 
-    act(() => actions.current.searchOfferedCategory(offered));
+    act(() => actions.current.searchOffered(offered));
 
     expect(shownQuery()).toBe(`categoryId=${CATEGORY_ID}`);
     expect(keptPoint()).toEqual(HOME);
     expect(offeredCategoryName("en", CATEGORY_ID)).toBe("Ceiling fans");
+  });
+
+  it("for a place offered runs the same words with that place taken (DEC-026 item 4)", () => {
+    const actions = actionsWith(HOME);
+    const offered: DidYouMean = { kind: "LOCATION", id: LOCALITY_ID, name: "Whitefield" };
+
+    act(() => actions.current.searchOffered(offered));
+
+    expect(shownQuery()).toBe(`q=fan&queryPlace=${LOCALITY_ID}`);
+    expect(keptPoint()).toEqual(HOME);
+    expect(offeredCategoryName("en", LOCALITY_ID)).toBeNull();
+  });
+
+  it("without the place in the words goes from the visitor's own origin (SRCH-03.1)", () => {
+    const fanInWhitefield: SearchState = { ...fanHere, origin: KORAMANGALA, radiusKm: 10 };
+    const actions = renderHook(() =>
+      useSearchActions({ locale: "en", state: fanInWhitefield, query: QUERY, keptPoint: null }),
+    ).result;
+    const own: Origin = { kind: "CHOSEN", choice: savedHome, isLastUsed: false, isStale: false };
+
+    act(() => actions.current.searchWithoutQueryPlace(own));
+
+    expect(shownQuery()).toBe("q=fan&queryPlace=OFF");
+    expect(keptPoint()).toEqual({ lat: 12.912, lon: 77.638 });
   });
 });

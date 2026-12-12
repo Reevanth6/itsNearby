@@ -188,3 +188,42 @@ describe("a category offered by 'Did you mean' (DEC-026 item 12)", () => {
     expect(lastOrigin()).toEqual(WORK);
   });
 });
+
+describe("a place the words name (SRCH-03.1, DEC-026 item 4)", () => {
+  it("leaves another place said when the answer took no place from the words", async () => {
+    await open("q=fan+near+whitefield", WORK);
+
+    await act(async () => api.asked[0].answer(answered(pageOfFans(1, 3))));
+
+    expect(screen.getByText("These results are for another place.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Use my location instead" })).toBeNull();
+  });
+
+  it("wins over another place, and 'Use my location instead' takes it off", async () => {
+    await open("q=fan+near+whitefield", WORK);
+    expect(screen.getByText("These results are for another place.")).toBeVisible();
+
+    const fromWhitefield = { ...pageOfFans(1, 3), placeFromQuery: "Whitefield" };
+    await act(async () => api.asked[0].answer(answered(fromWhitefield)));
+
+    expect(screen.queryByText("These results are for another place.")).toBeNull();
+    await click("Use my location instead");
+    expect(query()).toBe("q=fan+near+whitefield&queryPlace=OFF");
+    expect(keptPoint()).toEqual(HOME);
+    expect(lastOrigin()).toEqual(HOME);
+  });
+
+  it("taken off before the visitor's own place is known, waits for it", async () => {
+    visitor.origin = null;
+    await open("q=fan+near+whitefield&lat=12.963&lon=77.605");
+    const fromWhitefield = { ...pageOfFans(1, 3), placeFromQuery: "Whitefield" };
+    await act(async () => api.asked[0].answer(answered(fromWhitefield)));
+
+    await click("Use my location instead");
+
+    // Not the URL's area: the search goes once the visitor's own place is known.
+    expect(query()).toBe("q=fan+near+whitefield&queryPlace=OFF");
+    expect(keptPoint()).toBeNull();
+    expect(api.asked).toHaveLength(1);
+  });
+});

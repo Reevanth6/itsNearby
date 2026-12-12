@@ -44,6 +44,7 @@ internal sealed class SearchHistoryRecorder(
         var invariant = CultureInfo.InvariantCulture;
         (string Name, string? Value)[] sent =
         [
+            ("queryPlace", parameters.QueryPlace),
             ("radiusKm", parameters.RadiusKm?.ToString(invariant)),
             ("autoExpand", parameters.AutoExpand?.ToString().ToLowerInvariant()),
             ("categoryId", parameters.CategoryId?.ToString()),

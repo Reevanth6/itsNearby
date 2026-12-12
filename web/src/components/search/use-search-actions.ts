@@ -7,6 +7,7 @@ import { rememberOfferedCategory } from "@/lib/offered-categories";
 import { pushSearch, searchAgain } from "@/lib/results-history";
 import type { DidYouMean } from "@/lib/search-answer";
 import {
+  QUERY_PLACE_OFF,
   withArea,
   withOfferedCategory,
   writeSearchState,
@@ -29,7 +30,11 @@ export type SearchActions = {
   search: (next: SearchState) => void;
   searchFrom: (choice: Choice) => void;
   searchFromOwn: (origin: Origin) => void;
-  searchOfferedCategory: (offered: DidYouMean) => void;
+  /** "Use my location instead" (SRCH-03.1): the same words, without the place they name. */
+  searchWithoutQueryPlace: (origin: Origin) => void;
+  searchOffered: (offered: DidYouMean) => void;
+  /** The search "Did you mean" offers, for its link. */
+  offeredSearch: (offered: DidYouMean) => SearchState;
 };
 
 /**
@@ -58,34 +63,46 @@ export function useSearchActions(input: SearchActionsInput): SearchActions {
   }
 
   /** The search from a place the visitor chose: a named area in the URL, any other kept. */
-  function searchFrom(choice: Choice) {
-    if (!isPersonal(choice)) return search(withArea(state, choice.point), null);
-    search(withoutArea(state), roundedPoint(choice.point));
+  function searchFrom(choice: Choice, from: SearchState = state) {
+    if (!isPersonal(choice)) return search(withArea(from, choice.point), null);
+    search(withoutArea(from), roundedPoint(choice.point));
   }
 
   /** The search from the visitor's own origin, in place of the URL's or the entry's place. */
-  function searchFromOwn(origin: Origin) {
-    if (origin.kind === "CHOSEN") return searchFrom(origin.choice);
+  function searchFromOwn(origin: Origin, from: SearchState = state) {
+    if (origin.kind === "CHOSEN") return searchFrom(origin.choice, from);
     // An approximate area of their own is neither written nor kept (LOC-01.7).
-    search(withoutArea(state), null);
+    search(withoutArea(from), null);
   }
 
   /**
-   * "Did you mean" a category: another search from the same place (DEC-026 item 12). The page
-   * pushes it itself, which the server never hears of, so the offer's name is kept to name it.
+   * "Did you mean" (SRCH-03.2): a category is another search from the same place (DEC-026 item 12),
+   * a place is the same search with that place taken (item 4).
    */
-  function searchOfferedCategory(offered: DidYouMean) {
-    rememberOfferedCategory(locale, offered.id, offered.name);
-    search(withOfferedCategory(state, offered.id));
+  function offeredSearch(offered: DidYouMean): SearchState {
+    if (offered.kind === "CATEGORY") return withOfferedCategory(state, offered.id);
+    return { ...state, queryPlace: offered.id };
+  }
+
+  /**
+   * The page pushes an offered category's search itself, which the server never hears of, so the
+   * offer's name is kept to name it. The API names a place it took.
+   */
+  function searchOffered(offered: DidYouMean) {
+    if (offered.kind === "CATEGORY") rememberOfferedCategory(locale, offered.id, offered.name);
+    search(offeredSearch(offered));
   }
 
   return {
     searchCount,
     // Not `search` itself: a control may not pass a kept point, only this hook's actions may.
     search: (next) => search(next),
-    searchFrom,
-    searchFromOwn,
-    searchOfferedCategory,
+    searchFrom: (choice) => searchFrom(choice),
+    searchFromOwn: (origin) => searchFromOwn(origin),
+    searchWithoutQueryPlace: (origin) =>
+      searchFromOwn(origin, { ...state, queryPlace: QUERY_PLACE_OFF }),
+    searchOffered,
+    offeredSearch,
   };
 }
 
