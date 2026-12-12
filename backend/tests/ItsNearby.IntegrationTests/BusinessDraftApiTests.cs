@@ -198,7 +198,8 @@ public sealed class BusinessDraftApiTests(PostgresFixture database) : IAsyncLife
         var creator = await host.SignInAsync();
         var id = await host.CreateDraftAsync(creator);
         var categories = await ProviderApiTestHost.JsonAsync(await host.Auth.Client.GetAsync("/v1/categories"));
-        var other = categories.GetProperty("items").EnumerateArray().Select(category => category.GetProperty("id").GetString())
+        var other = categories.GetProperty("items").EnumerateArray()
+            .Select(category => category.GetProperty("id").GetString())
             .First(categoryId => categoryId != Plumbing);
 
         var changed = await host.SendAsync(HttpMethod.Patch, $"/v1/provider/businesses/{id}", creator,
