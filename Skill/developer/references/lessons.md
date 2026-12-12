@@ -19,3 +19,10 @@ developer got wrong, and the check that would have caught it.
 - **A test starts the code the way production does.** Check: when the real host does two things with one object (it
   migrates, then serves with the same data source), a test or the stack's smoke test takes that same path.
   *(BUG-002, 2026-12-11)*
+- **A load script checks the shape of an answer before it reads a measure from it.** Check: every field a k6 script
+  reads from a response body goes through a function in `perf/k6/lib/` that returns null for a body that isn't JSON
+  or lacks the field, with a test for each, and the script counts the null as a failed check. *(architect review,
+  ST-035 search-filters, 2026-12-12)*
+- **When an order is part of the output, the test asserts the order.** Check: `assert.deepEqual` on objects ignores
+  key order, so a test of a sorted record or table also compares `Object.keys(...)` (or the printed lines) with the
+  expected order. *(survived mutant, ST-035 search-filters, 2026-12-12)*

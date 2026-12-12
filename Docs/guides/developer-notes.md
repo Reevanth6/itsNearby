@@ -879,6 +879,8 @@ Remove a story's section once its items are done.
   ladder, and records the dataset version as `<n>-stale-stock`, which keeps those runs out of the others' baselines.
   The aged documents go with the run's clean-up, as every run's documents do. The scenarios
   that count probe fallbacks and skipped work are listed in `perf/gate.json` (`run.sh` reads them there).
+  Not changed after the architect's review (MINOR): `noResultRate` is stored unrounded, as `errorRate`,
+  `probeFallbackRate` and the other shares already are; round them all together if the history diffs get noisy.
 - **ST-034's tuning round (DEC-025 item 1, 2026-12-10):** three steps, estimated to take the mix's database time from 58
   ms a search to 52, then 47, then 32 on 5 lakh documents.
   1. Built: `SearchSql.Matches` tests `category_ids` before the similar title, and `SearchSql.Relevance` skips the word

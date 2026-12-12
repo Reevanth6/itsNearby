@@ -9,6 +9,7 @@ import exec from "k6/execution";
 import { check } from "k6";
 import { Rate, Trend } from "k6/metrics";
 import { optionsFor, planPassProfileName } from "./lib/profiles.js";
+import { searchAnswerOf } from "./lib/search-answer.js";
 import { nextSearch } from "./lib/search-mix.js";
 import { filterSetNames, filterSets, queryKinds, searchUrlOf } from "./lib/search-queries.js";
 import { summaryWriter } from "./lib/summary.js";
@@ -45,7 +46,13 @@ export default function () {
   const response = http.get(searchUrlOf(baseUrl, query, origin, filterSet.parameters), { tags });
   const isAnswered = check(response, { "status is 200": (result) => result.status === 200 });
   if (!isAnswered) return;
-  const answer = response.json();
+  const answer = searchAnswerOf(response);
+  const hasSearchAnswer = check(
+    answer,
+    { "answer has results and a radius": (body) => body !== null },
+    tags,
+  );
+  if (!hasSearchAnswer) return;
   const metricTags = { filterSet: filterSet.name };
   noResults.add(answer.results.length === 0, metricTags);
   radiusKm.add(answer.location.radiusKm, metricTags);
