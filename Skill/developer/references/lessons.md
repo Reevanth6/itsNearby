@@ -61,3 +61,6 @@ developer got wrong, and the check that would have caught it.
 - **A library that logs per call starts at Warning in the shipped settings.** Check: when a host gains a library that
   logs each request, query or poll (Npgsql, HttpClient, EF), its category is set in both hosts' `Logging:LogLevel`,
   and an idle stack's log is read for a minute before the change is handed over. *(BUG-005, 2026-12-12)*
+- **A service that reads tables starts after the service that creates them is ready.** Check: in compose, a
+  dependant of the API waits for `service_healthy` (the API's healthcheck is `/health/ready`, which covers the
+  migrations), and the smoke test reads its log for errors after a cold start. *(BUG-006, 2026-12-12)*
