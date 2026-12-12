@@ -28,22 +28,23 @@ class FilterBar extends StatelessWidget {
             label: Text(strings.resultsFilters),
             onPressed: () => unawaited(_openSheet(context)),
           ),
-          for (final active in activeFilters(strings, query))
-            Padding(
-              padding: const EdgeInsets.only(left: 8),
-              child: Semantics(
-                label: strings.resultsRemoveFilter(active.label),
-                button: true,
-                onTap: () => onChanged(active.without),
-                excludeSemantics: true,
-                child: InputChip(
-                  label: Text(active.label),
-                  onPressed: () => onChanged(active.without),
-                  onDeleted: () => onChanged(active.without),
-                ),
-              ),
-            ),
+          for (final active in activeFilters(strings, query)) _chip(strings, active),
         ],
+      ),
+    );
+  }
+
+  /// One tap, the delete icon or a screen reader's double tap removes the filter.
+  Widget _chip(AppLocalizations strings, ActiveFilter active) {
+    void remove() => onChanged(active.without);
+    return Padding(
+      padding: const EdgeInsets.only(left: 8),
+      child: Semantics(
+        label: strings.resultsRemoveFilter(active.label),
+        button: true,
+        onTap: remove,
+        excludeSemantics: true,
+        child: InputChip(label: Text(active.label), onPressed: remove, onDeleted: remove),
       ),
     );
   }

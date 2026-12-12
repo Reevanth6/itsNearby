@@ -87,6 +87,7 @@ class _FilterSheetState extends State<FilterSheet> {
               Expanded(child: _priceField(_maxPrice, strings.resultsMaxPrice)),
             ],
           ),
+          // A live region: read out as soon as Apply finds the price wrong (WCAG 4.1.3).
           if (_isPriceInvalid) NoticeText(strings.resultsPriceInvalid),
           _Heading(strings.resultsRating),
           _choices([
@@ -123,6 +124,8 @@ class _FilterSheetState extends State<FilterSheet> {
 
   Widget _priceField(TextEditingController controller, String label) => TextField(
     controller: controller,
+    // The message is about the price as it was applied: a change makes it out of date.
+    onChanged: (_) => setState(() => _isPriceInvalid = false),
     keyboardType: TextInputType.number,
     inputFormatters: [
       FilteringTextInputFormatter.digitsOnly,

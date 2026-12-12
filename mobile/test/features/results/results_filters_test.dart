@@ -133,6 +133,10 @@ void main() {
       expect(app.searches, hasLength(1));
     }
 
+    await tester.enterText(find.widgetWithText(TextField, 'From'), '1');
+    await tester.pump();
+    expect(find.text('Enter whole rupees up to 1 crore, the lower price first.'), findsNothing);
+
     await _enterPrices(tester, from: '', to: '10000000');
     await _apply(tester, app);
     expect(_asked(app)['maxPrice'], '10000000');
