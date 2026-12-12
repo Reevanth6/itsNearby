@@ -113,7 +113,7 @@ void main() {
   testWidgets('a dead API shows the error after 2 automatic retries, and All categories stays', (
     tester,
   ) async {
-    final adapter = FakeHttpAdapter(statusCode: 503);
+    final adapter = FakeHttpAdapter(statusCode: 500);
     final container = testContainer(adapter);
     addTearDown(container.dispose);
 
@@ -126,7 +126,7 @@ void main() {
   });
 
   testWidgets('"Try again" recovers with one tap (WCAG 2.1 AA 2.5.1)', (tester) async {
-    final adapter = FakeHttpAdapter(statusCode: 503);
+    final adapter = FakeHttpAdapter(statusCode: 500);
     final container = testContainer(adapter);
     addTearDown(container.dispose);
     await pumpApp(tester, container);
@@ -139,7 +139,7 @@ void main() {
   });
 
   testWidgets('pull-to-refresh also recovers', (tester) async {
-    final adapter = FakeHttpAdapter(statusCode: 503);
+    final adapter = FakeHttpAdapter(statusCode: 500);
     final container = testContainer(adapter);
     addTearDown(container.dispose);
     await pumpApp(tester, container);

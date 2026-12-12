@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api_client.dart';
+import '../../core/search/results_query.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'category_search_field.dart';
 import 'loaded_tiles.dart';
+import 'results/open_results.dart';
 
 /// A cluster's categories, a category's sub-categories, or a search within categories (SCR-MC-12).
 /// A category with sub-categories opens their list; any other opens Results (DEC-011).
@@ -63,7 +67,7 @@ class CategoryListScreen extends ConsumerWidget {
               tileOf: (category) => ListTile(
                 title: Text(category.name),
                 trailing: category.hasChildren ? const Icon(Icons.chevron_right) : null,
-                onTap: () => openCategory(context, category),
+                onTap: () => openCategory(context, ref, category),
               ),
             ),
           ],
@@ -79,14 +83,19 @@ void openCluster(BuildContext context, Cluster cluster) {
       .push(MaterialPageRoute<void>(builder: (_) => CategoryListScreen.cluster(cluster)));
 }
 
-/// A category with sub-categories opens their list; any other opens Results for it (DEC-011).
-void openCategory(BuildContext context, Category category) {
+/// A category with sub-categories opens their list; any other opens Results for it (DEC-011,
+/// API-20.1 `categoryId`).
+void openCategory(BuildContext context, WidgetRef ref, Category category) {
   if (category.hasChildren) {
     Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => CategoryListScreen.children(category)));
     return;
   }
-  // TODO(R0, ST-036): open Results filtered to category.id (API-20.1 categoryId).
-  ScaffoldMessenger.of(context)
-      .showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).resultsComingSoon)));
+  unawaited(
+    openResults(
+      context,
+      ref,
+      category: SearchCategory(id: category.id, name: category.name),
+    ),
+  );
 }
