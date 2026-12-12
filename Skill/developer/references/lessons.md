@@ -35,3 +35,8 @@ developer got wrong, and the check that would have caught it.
 - **A switch arm that can't be reached is a wrong statement about the code.** Check: when an early return already
   handles a value, the switch has no arm for it; better, the switch handles it first in its own arm, so every arm is
   reached by a test. *(architect review, ST-036 slice 1, 2026-12-12)*
+- **A message about an input goes once the input changes.** Check: for each validation message, a test changes the
+  field after the message shows and asserts the message is gone. *(architect review, ST-036 slice 2, 2026-12-12)*
+- **Sibling methods that build the same value list every field the same way.** Check: when a class gets a group of
+  `without…`/`with…` methods, each passes every field explicitly, so a field added later shows in all of them.
+  *(architect review, ST-036 slice 2, 2026-12-12)*

@@ -6,6 +6,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../all_categories_screen.dart';
 import 'results_controller.dart';
 import 'results_list.dart';
+import 'search_notices.dart';
 
 /// No exact offer, provider or potential seller (SCR-MC-05 empty state): what can help, "Did you
 /// mean", a wider radius, another area, the categories.
@@ -20,7 +21,6 @@ class EmptyResults extends StatelessWidget {
     final strings = AppLocalizations.of(context);
     final radiusKm = summary.radiusKm;
     final wider = searchRadiiKm.where((km) => km > radiusKm).firstOrNull;
-    final didYouMean = summary.didYouMean;
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -33,8 +33,12 @@ class EmptyResults extends StatelessWidget {
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ),
-          if (didYouMean != null)
-            NoticeText(strings.searchDidYouMean(didYouMean.name), isError: false),
+          SearchNotices(
+            summary: summary,
+            hasCards: false,
+            onSearchWithoutPlace: actions.onSearchWithoutPlace,
+            onTakeOffer: actions.onTakeOffer,
+          ),
           Text(strings.resultsEmptyHelp),
           const SizedBox(height: 12),
           Wrap(

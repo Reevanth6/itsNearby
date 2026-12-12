@@ -7,12 +7,14 @@ import '../../../core/clock.dart';
 import '../../../core/location/location_store.dart';
 import '../../../core/location/stored_location.dart';
 import '../../../core/search/results_query.dart';
+import '../../../core/search/search_page.dart';
 import '../../../core/session.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../account/sign_in_screen.dart';
 import '../location/location_chip.dart';
 import '../location/location_picker_screen.dart';
 import 'empty_results.dart';
+import 'filter_bar.dart';
 import 'radius_chips.dart';
 import 'result_skeletons.dart';
 import 'results_controller.dart';
@@ -64,8 +66,9 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
           const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: LocationChip()),
           RadiusChips(
             radiusKm: _query.radiusKm,
-            onChanged: (radiusKm) => setState(() => _query = _query.withRadius(radiusKm)),
+            onChanged: (radiusKm) => _searchInstead(_query.withRadius(radiusKm)),
           ),
+          FilterBar(query: _query, onChanged: _searchInstead),
           Expanded(
             // Until the stored session is known a signed-in search can't be told from a guest's.
             // In a list, as the skeletons are taller than a small screen.
@@ -89,9 +92,11 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
     final actions = ResultsActions(
       onNearEnd: () => _loadMoreAfterFrame(key),
       onRetry: () => ref.read(resultsProvider(key).notifier).retry(),
-      onWiden: (radiusKm) => setState(() => _query = _query.withRadius(radiusKm)),
+      onWiden: (radiusKm) => _searchInstead(_query.withRadius(radiusKm)),
       onSignIn: () => _signInForMore(state),
       onChangeArea: _openPicker,
+      onSearchWithoutPlace: () => _searchInstead(_query.withQueryPlace(queryPlaceOff)),
+      onTakeOffer: _takeOffer,
     );
     if (state.cards.isNotEmpty) {
       return ResultsList(
@@ -146,6 +151,17 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
     final isSignedIn = await ensureSignedIn(context, ref);
     if (!isSignedIn) _handOver = null;
   }
+
+  /// Another search in place of this one: a new list from the top (design §3).
+  void _searchInstead(ResultsQuery query) => setState(() => _query = query);
+
+  /// SRCH-03.2: a place runs the same words from it; a category opens its results from here.
+  void _takeOffer(DidYouMean offered) => _searchInstead(switch (offered.kind) {
+    DidYouMeanKind.location => _query.withQueryPlace(offered.id),
+    DidYouMeanKind.category => _query.forOfferedCategory(
+      SearchCategory(id: offered.id, name: offered.name),
+    ),
+  });
 
   void _openPicker() => unawaited(
     Navigator.of(context)
