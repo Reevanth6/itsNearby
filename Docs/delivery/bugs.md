@@ -45,9 +45,9 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 | BUG-009 | One keyword that matches nothing empties the answer: every keyword is required | S3 | NEW | ST-032 | NFR-05, SRCH-02.1 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-008 | Kannada typed in Latin letters finds nothing unless it is a curated alias ("friju ripeari", "fyaan angadi") | S3 | NEW | ST-031 | NFR-05, SRCH-02.1 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-007 | A typo finds nothing when no title resembles it: similarity covers titles, not category names or aliases | S3 | NEW | ST-032 | NFR-05, 07 SD-5 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
-| BUG-006 | On a fresh database the worker logs two errors at start-up: it polls before the API has applied the migrations | S4 | IN_PROGRESS | ST-002 | ARC-09 (an error log should mean something is wrong) | 2026-12-01, local compose (tester session) | fix/bug-006-worker-waits-for-api | `infra/scripts/local-stack-smoke.sh` ("the worker started without an error") | |
-| BUG-005 | API and worker log every SQL statement at Information level (`Npgsql.Command`), about 2.5 lines a second while idle | S3 | IN_PROGRESS | ST-001 | ARC-09.1, 05 §4 (application logs 30 d hot / 90 d archive; log volume and cost) | 2026-12-01, local compose (tester session) | fix/bug-005-npgsql-log-level | `IntegrationTests/ShippedLogLevelTests` | |
-| BUG-004 | Local smoke and perf scripts can silently test a non-compose process on `localhost:5080` | S3 | IN_PROGRESS | ST-002 | ARC-08.1 (test harness) | 2026-11-29, local (tester session) | fix/bug-004-port-5080-owner | `perf/test/api-port-owner-sh.test.mjs` | |
+| BUG-006 | On a fresh database the worker logs two errors at start-up: it polls before the API has applied the migrations | S4 | FIXED | ST-002 | ARC-09 (an error log should mean something is wrong) | 2026-12-01, local compose (tester session) | PR #77 (62627ec) | `infra/scripts/local-stack-smoke.sh` ("the worker started without an error") | |
+| BUG-005 | API and worker log every SQL statement at Information level (`Npgsql.Command`), about 2.5 lines a second while idle | S3 | FIXED | ST-001 | ARC-09.1, 05 §4 (application logs 30 d hot / 90 d archive; log volume and cost) | 2026-12-01, local compose (tester session) | PR #76 (f397a80) | `IntegrationTests/ShippedLogLevelTests` | |
+| BUG-004 | Local smoke and perf scripts can silently test a non-compose process on `localhost:5080` | S3 | FIXED | ST-002 | ARC-08.1 (test harness) | 2026-11-29, local (tester session) | PR #78 (36404a4) | `perf/test/api-port-owner-sh.test.mjs` | |
 
 ## Closed bugs
 
@@ -329,7 +329,7 @@ Fix:          Regression test:
 Verification:
 
 ### BUG-006: On a fresh database the worker logs two errors at start-up
-Severity: S4        Status: IN_PROGRESS        Story: ST-002
+Severity: S4        Status: FIXED        Story: ST-002
 IDs violated: ARC-09 (an error-level log should mean something needs attention)
 Client / version: local compose stack, main @ 4e6f03a (Windows, Docker Desktop)
 Role / language / location: n/a
@@ -346,12 +346,12 @@ Evidence: worker log lines 9 and 46 of the session.
 Suggested fix: give the API a compose healthcheck on `/health/ready` and make the worker wait for `service_healthy`.
 In deployed environments the migrations run as a deploy step before the worker (ARC-08), so this is local only.
 Fix: the compose API has a healthcheck on `/health/ready` (bash's `/dev/tcp`: the image has no curl or wget), and
-  the worker waits for `service_healthy`. Branch fix/bug-006-worker-waits-for-api.
+  the worker waits for `service_healthy`. PR #77 (62627ec)
 Regression test: `infra/scripts/local-stack-smoke.sh` fails on any `fail:` line in the worker's log after a cold start
   (CI job `local-stack`).
 
 ### BUG-005: API and worker log every SQL statement at Information level
-Severity: S3        Status: IN_PROGRESS        Story: ST-001
+Severity: S3        Status: FIXED        Story: ST-001
 IDs violated: ARC-09.1 (structured, redacted logs), 05 §4 application logs (30 d hot, 90 d archive): volume and cost
 Client / version: API and worker containers, main @ 4e6f03a
 Role / language / location: n/a
@@ -369,12 +369,11 @@ visibility through OpenTelemetry (ST-082).
 Regression test: a unit test that the configured log level for `Npgsql` is Warning or higher in both hosts.
 Note (ST-033, 2026-12-08): `perf/compose.perf.yml` sets `Logging__LogLevel__Npgsql: "Warning"` meanwhile, because this
 logging rotated away the lines the perf gate counts. Remove that override with the fix.
-Fix: `"Npgsql": "Warning"` in both hosts' `Logging:LogLevel`; the `compose.perf.yml` override removed. Branch
-fix/bug-005-npgsql-log-level.
+Fix: `"Npgsql": "Warning"` in both hosts' `Logging:LogLevel`; the `compose.perf.yml` override removed. PR #76 (f397a80)
 Regression test: `IntegrationTests/ShippedLogLevelTests` (both hosts' shipped settings; failed for both before the fix).
 
 ### BUG-004: Local smoke and perf scripts can silently test a non-compose process on `localhost:5080`
-Severity: S3        Status: IN_PROGRESS        Story: ST-002
+Severity: S3        Status: FIXED        Story: ST-002
 IDs violated: ARC-08.1 (the local stack check must check the stack)
 Client / version: local harness, main @ 23cbd54 (Windows, Docker Desktop)
 Role / language / location: n/a
@@ -389,7 +388,7 @@ Fix: `infra/scripts/api-port-owner.sh` lists the processes listening on 5080 (Ge
   on Linux) and refuses any but Docker's (com.docker.backend, wslrelay, vpnkit, docker-proxy): Docker Desktop's
   wslrelay listens on the loopback addresses too, so the address alone can't tell them apart. The smoke script checks
   before starting the stack, and `perf/lib/stack.sh`'s `wait_for_ready_api` before each perf or relevance run.
-  Branch fix/bug-004-port-5080-owner.
+  PR #78 (36404a4)
   A listener whose owner `ss` can't read (another user's) passes with a warning.
 Regression test: `perf/test/api-port-owner-sh.test.mjs` (a stand-in `ss`: a dotnet listener is refused, Docker's four
   processes pass, an unreadable owner warns); by hand on Windows, a Python listener on a spare port is refused.
