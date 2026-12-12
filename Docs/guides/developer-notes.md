@@ -870,6 +870,31 @@ Remove a story's section once its items are done.
   also the slowest at the other rates. **First run (9e33eca): guests and signed-in users hold 20 req/s and fail at 30.**
   Kannada queries fail first, and only because of one of the three, "ಸೀರೆ ಅಂಗಡಿ" (206 ms alone, the others about 40): it
   also causes the fallbacks at 30 req/s (DEC-024).
+- **The filters under load (DEC-026 item 5, 2026-12-12; design note ST-035 section 4d):** the scenario `search-filters`
+  sends the search mix with `inStockOnly`, `verifiedOnly` or both in turn (tag `filterSet`) and records each set's p95,
+  its share of answers with no results and its radius (`byFilterSet`); a set over the p95 target fails the run, as a
+  query kind does. Run it beside `search`, the same day: `bash perf/run.sh search search-filters --rates 10,20,30,40,50`.
+  The synthetic stock confirmations are all fresh, so about half the offers pass `inStockOnly`; `PERF_STALE_STOCK=1`
+  ages every offer's confirmation to 8 days after the load, so none passes and every filtered search reads the whole
+  ladder, and records the dataset version as `<n>-stale-stock`, which keeps those runs out of the others' baselines.
+  The aged documents go with the run's clean-up, as every run's documents do. The scenarios
+  that count probe fallbacks and skipped work are listed in `perf/gate.json` (`run.sh` reads them there).
+  Not changed after the architect's review (MINOR): `noResultRate` is stored unrounded, as `errorRate`,
+  `probeFallbackRate` and the other shares already are; round them all together if the history diffs get noisy.
+  Nor the later NIT: in `search-filters.js` the answer check passes the request's tags and the status check doesn't.
+  **First runs (2026-12-12, 5 lakh documents, local laptop):**
+  - Fresh stock (6b34537): `search` and `search-filters` both hold 50 req/s. `search` p95 73-148 ms;
+    `search-filters` 164-242 ms, with In stock only 183-266 ms, both 162-251 ms and Verified only 92-148 ms; probe
+    fallbacks 0.1-0.9 % (0.9 % at 50, close to the 1 % limit); Postgres CPU 56-74 ms a request against search's 38-44.
+    Under In stock only about 70 % of answers are empty and the median radius is 50 km, even with fresh stock: most of
+    the mix is service, place and zero queries, which no offer answers, so they read the whole ladder.
+  - All stock 8 days old (fd6a6ee, `PERF_STALE_STOCK=1`): **fails at 10 req/s**, the lowest rate. In stock only has
+    p95 512 ms at 10 req/s and 984 ms at 50, every answer empty; 5.8 % of searches fall back at 10 and 17.6 % at 50,
+    and the place kind goes over 500 ms (523-896 ms). Verified only stays under the target at every rate (133-201 ms
+    up to 40 req/s, 355 ms at 50), but a step is judged as a whole and fallbacks aren't counted per set.
+  - So the turn-on rule of design 4d is not met. At launch few providers will have confirmed stock in the last few
+    days, so the stale case is the likely one. Whether to tune In stock only, or leave it off for R0, and whether
+    Verified only goes on alone, is the owner's decision (DEC-026 item 5).
 - **ST-034's tuning round (DEC-025 item 1, 2026-12-10):** three steps, estimated to take the mix's database time from 58
   ms a search to 52, then 47, then 32 on 5 lakh documents.
   1. Built: `SearchSql.Matches` tests `category_ids` before the similar title, and `SearchSql.Relevance` skips the word

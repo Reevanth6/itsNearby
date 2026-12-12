@@ -1,7 +1,12 @@
 // k6 summary → run record (developer performance-testing reference: Run record).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { latencyByQueryKind, recordFileName, toRunRecord } from "../lib/run-record.mjs";
+import {
+  latencyByQueryKind,
+  measuresByFilterSet,
+  recordFileName,
+  toRunRecord,
+} from "../lib/run-record.mjs";
 import { k6Summary, k6SummaryOfFailedSetup, runRecord } from "./fixtures.mjs";
 
 const metadata = {
@@ -114,6 +119,46 @@ describe("latencyByQueryKind", () => {
     };
 
     assert.deepEqual(Object.keys(latencyByQueryKind(summary)), ["en", "kn", "kn_typo", "typo"]);
+  });
+});
+
+describe("measuresByFilterSet", () => {
+  /** k6Summary with search-filters.js's submetrics for each set, as k6 writes them. */
+  function summaryWithFilterSets(...filterSets) {
+    const summary = k6Summary();
+    for (const filterSet of filterSets) {
+      summary.metrics[`http_req_duration{filterSet:${filterSet}}`] = {
+        type: "trend",
+        values: { "p(50)": 40, "p(95)": 212.46, "p(99)": 300 },
+      };
+      summary.metrics[`search_no_results{filterSet:${filterSet}}`] = {
+        type: "rate",
+        values: { rate: 0.25, passes: 30, fails: 90 },
+      };
+      summary.metrics[`search_radius_km{filterSet:${filterSet}}`] = {
+        type: "trend",
+        values: { "p(50)": 10, "p(95)": 50, "p(99)": 50 },
+      };
+    }
+    return summary;
+  }
+
+  it("gives each set its p95, its share of answers with no results and its radius (DEC-026 item 5)", () => {
+    const measures = measuresByFilterSet(summaryWithFilterSets("verified", "both", "stock"));
+
+    // deepEqual ignores key order; a record whose sets keep one order diffs cleanly from run to run.
+    assert.deepEqual(Object.keys(measures), ["both", "stock", "verified"]);
+    assert.deepEqual(measures, {
+      both: { p95: 212.5, noResultRate: 0.25, radiusKm: { p50: 10, p95: 50 } },
+      stock: { p95: 212.5, noResultRate: 0.25, radiusKm: { p50: 10, p95: 50 } },
+      verified: { p95: 212.5, noResultRate: 0.25, radiusKm: { p50: 10, p95: 50 } },
+    });
+  });
+
+  it("puts them in the record of a scenario that has them, and nothing in any other", () => {
+    const record = toRunRecord(summaryWithFilterSets("stock"), metadata);
+    assert.deepEqual(Object.keys(record.byFilterSet), ["stock"]);
+    assert.equal("byFilterSet" in toRunRecord(k6Summary(), metadata), false);
   });
 });
 

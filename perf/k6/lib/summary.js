@@ -30,7 +30,8 @@ function line(name, values) {
 function isReported(metricName) {
   return (
     metricName === `http_req_duration${ownRequestsTag}` ||
-    metricName.startsWith("http_req_duration{kind:")
+    metricName.startsWith("http_req_duration{kind:") ||
+    metricName.startsWith("http_req_duration{filterSet:")
   );
 }
 
