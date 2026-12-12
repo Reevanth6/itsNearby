@@ -1021,6 +1021,20 @@ Remove a story's section once its items are done.
     0.4 km away (EXACT_OFFER is the first tier even for a category query); "electrical shop" finds only shops whose
     description says "electrical shop", since "electricals" in a name doesn't match "electrical" and "shop" is
     required.
+- **The vocabulary round (migration 0030, 2026-12-12): 89.5 % → 98.2 %, nDCG@10 0.703 → 0.784** (corpus 2552b1153e21,
+  219 queries; no query got worse). 22 `taxonomy.search_synonyms` rows, no code: "ಅಂಗಡಿ", "angadi" and "maadtare" are
+  fillers; Kannada in Latin letters ("ripeari", "friju", "tivi", "fyaan", "simentu", "neerina", "eletrishiyan"),
+  English words in Kannada script ("ವೈರ್", "ಬಲ್ಬ್", "ಬ್ಯಾಟರಿ", "ಟ್ಯಾಂಕ್") and Kannada words ("ನೀರಿನ", "ಬಣ್ಣ",
+  "ಬದಲಾವಣೆ", "ಹಣ್ಣಿನ") expand to the English a document holds; four misspellings ("blub", "bakary", "grocry",
+  "refrigirator") to their word. By language kn-Latn and mixed went to 100 %, kn 96.3 %, en 97.1 %; typo 53.8 % to
+  100 %. Read the typo figure with care: those rows are the corpus's own misspellings, so the corpus no longer
+  measures typo tolerance; new typo queries the rows don't name would. The Kannada forms are drafts for the fluent
+  reader (launch item A6).
+  - A query of only "ಅಂಗಡಿ" or "angadi" is now empty and finds nothing, as "near me" alone does; before, it found
+    the documents whose Kannada name holds "ಅಂಗಡಿ".
+  - Still failing, all ranking: "grocery store" and "ದಿನಸಿ ಅಂಗಡಿ" (offers first, D002's tiers), "ಹಣ್ಣಿನ ಅಂಗಡಿ" (a
+    supermarket ungraded above the fruit shop) and "electrical shop" (English "shop" is still required; it is in
+    category aliases such as "medical shop", so it isn't a filler).
 
 ### ST-033 suggestions, search history, zero-result report (in progress, 2026-12-08)
 

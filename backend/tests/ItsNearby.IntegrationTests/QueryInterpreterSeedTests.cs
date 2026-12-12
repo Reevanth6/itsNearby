@@ -86,6 +86,9 @@ public sealed class QueryInterpreterSeedTests(PostgresFixture database) : IAsync
     [InlineData("plumber hatra", "plumber")]
     [InlineData("plumber pakka", "plumber")] // migration 0018
     [InlineData("ಕೊಳಾಯಿ ಹತ್ತಿರ", "ಕೊಳಾಯಿ")]
+    [InlineData("paint angadi", "paint")] // migration 0030: "shop" says nothing about what is wanted
+    [InlineData("chicken ಅಂಗಡಿ", "chicken")]
+    [InlineData("laptop repair maadtare", "laptop repair")]
     public async Task Filler_phrases_are_removed_and_never_become_a_place(string query, string keywords)
     {
         var interpretation = await InterpretAsync(query);
@@ -93,6 +96,22 @@ public sealed class QueryInterpreterSeedTests(PostgresFixture database) : IAsync
         Assert.Equal(keywords, interpretation.Normalized);
         Assert.Null(interpretation.Location);
         Assert.Null(interpretation.LocationSuggestion);
+    }
+
+    [Theory] // migration 0030 (ST-034, NFR-05): each word must be in a document, so each needs a form one holds
+    [InlineData("friju ripeari", "ripeari", "repair")] // Kannada in Latin letters
+    [InlineData("friju ripeari", "friju", "refrigerator")]
+    [InlineData("ವೈರ್", "ವೈರ್", "wire")] // an English word in Kannada script
+    [InlineData("LED ಬಲ್ಬ್", "ಬಲ್ಬ್", "bulb")]
+    [InlineData("Asian Paints ಬಣ್ಣ", "ಬಣ್ಣ", "paints")] // a Kannada word
+    [InlineData("led blub", "blub", "bulb")] // a misspelling
+    public async Task A_word_no_document_holds_is_searched_with_one_that_does(
+        string query, string typedWord, string otherForm)
+    {
+        var interpretation = await InterpretAsync(query);
+
+        var keyword = Assert.Single(interpretation.Keywords, keyword => keyword.Text == typedWord);
+        Assert.Contains(otherForm, keyword.Alternatives);
     }
 
     [Fact]
