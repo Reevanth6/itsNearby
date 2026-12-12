@@ -548,6 +548,16 @@ the measurement says so; then the page gains two toggles in a PR of their own, w
 - devops for the run's time: three runs at five
   rates over 5 lakh documents, about 25 minutes after the loads.
 
+### Measured (2026-12-12)
+
+| Dataset | search | search-filters | In stock only p95 | Verified only p95 | Probe fallbacks |
+|---|---|---|---|---|---|
+| Fresh stock (6b34537) | holds 50 req/s (p95 73-148 ms) | holds 50 req/s (p95 164-242 ms) | 183-266 ms | 92-148 ms | 0.1-0.9 % |
+| Stock 8 days old (fd6a6ee) | not run | fails at 10 req/s | 512-984 ms | 133-355 ms | 5.8-17.6 % |
+
+The turn-on rule isn't met, so both toggles stay off. The owner decides between tuning In stock only and leaving it
+off for R0, and whether Verified only goes on alone (developer notes, "The filters under load").
+
 ## 5. What the tab keeps (the shared state)
 
 | Kept | Where | Limit | Dropped |
