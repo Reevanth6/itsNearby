@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:dio/dio.dart';
 
 import '../api_problem.dart';
@@ -16,6 +18,10 @@ const searchTimeout = Duration(seconds: 15);
 
 /// The wait when a 503 or 429 names none (DEC-025 item 2: `Search:BusyRetryAfterSeconds`).
 const defaultRetryAfter = Duration(seconds: 5);
+
+/// The longest wait a refusal may name. Every limit in 03 §4.3 counts per minute; a longer
+/// `Retry-After` (a proxy set up wrongly) would keep Try again off for hours, so it is cut to this.
+const maxRetryAfter = Duration(minutes: 10);
 
 const _searchPath = '/v1/search';
 const _correlationHeader = 'x-correlation-id';
@@ -151,9 +157,10 @@ SearchOutcome _outcomeOfFailure(DioException error, {required bool hasOrigin}) {
   final response = error.response;
   if (response == null) return const SearchFailed();
   final problem = ApiProblem.fromDio(error);
-  final retryAfter = problem.retryAfterSeconds == null || problem.retryAfterSeconds! < 0
+  final retryAfterSeconds = problem.retryAfterSeconds;
+  final retryAfter = retryAfterSeconds == null || retryAfterSeconds < 0
       ? defaultRetryAfter
-      : Duration(seconds: problem.retryAfterSeconds!);
+      : Duration(seconds: min(retryAfterSeconds, maxRetryAfter.inSeconds));
   return switch ((problem.status, problem.code)) {
     (_unavailableStatus, _) => SearchBusy(retryAfter),
     (_tooManyRequestsStatus, _) => SearchRateLimited(retryAfter),

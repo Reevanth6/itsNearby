@@ -110,6 +110,9 @@ class ResultsList extends StatelessWidget {
           isNoneConfirmed: isNoneConfirmed,
         ),
         CardItem(:final card, :final index) => () {
+          // A lazy list builds a card only as it nears the screen, so building one of the last
+          // [prefetchDistance] is the moment to ask for the next page. The screen asks after the
+          // frame (design §10), as a provider can't change while widgets build.
           if (index >= cardCount - prefetchDistance) actions.onNearEnd();
           return ResultCardView(card: card, now: now);
         }(),

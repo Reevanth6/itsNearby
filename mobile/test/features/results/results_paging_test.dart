@@ -1,4 +1,3 @@
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/search/search_api.dart';
 import 'package:itsnearby/features/customer/results/results_controller.dart';

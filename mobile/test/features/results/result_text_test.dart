@@ -75,6 +75,7 @@ void main() {
       'Stock not recently confirmed',
     );
     expect(stockText(_en, _stock(StockStatus.unknown)), isNull);
+    expect(stockText(_en, _stock(StockStatus.unknown, freshness: Freshness.stale)), isNull);
   });
 
   test('when it was confirmed: days, hours, just now; stale says so; unknown says nothing '

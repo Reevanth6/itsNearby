@@ -107,14 +107,17 @@ void main() {
       expect(outcome, isA<SearchBusy>().having((b) => b.retryAfter.inSeconds, 'wait', 7));
     });
 
-    test('429 is rate limited; a missing or negative wait is 5 s (UX-ST-07)', () async {
+    test('429 is rate limited; a missing or negative wait is 5 s, one over 10 minutes is cut '
+        'to 10 (UX-ST-07)', () async {
       final named = await _fetch(_answering(problem(429, 'rate_limited', retryAfterSeconds: 65)));
       final missing = await _fetch(_answering(problem(429, 'rate_limited')));
       final negative = await _fetch(_answering(problem(503, 'busy', retryAfterSeconds: -3)));
+      final hours = await _fetch(_answering(problem(503, 'busy', retryAfterSeconds: 7200)));
 
       expect((named as SearchRateLimited).retryAfter, const Duration(seconds: 65));
       expect((missing as SearchRateLimited).retryAfter, defaultRetryAfter);
       expect((negative as SearchBusy).retryAfter, defaultRetryAfter);
+      expect((hours as SearchBusy).retryAfter, maxRetryAfter);
     });
 
     test('401 sign_in_required asks for sign-in (SRCH-X4)', () async {

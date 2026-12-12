@@ -13,11 +13,12 @@ class SearchCategory {
   final String id;
   final String name;
 
+  /// By id only: the name is for the header, and the same category is the same search.
   @override
-  bool operator ==(Object other) => other is SearchCategory && other.id == id && other.name == name;
+  bool operator ==(Object other) => other is SearchCategory && other.id == id;
 
   @override
-  int get hashCode => Object.hash(id, name);
+  int get hashCode => id.hashCode;
 }
 
 /// A search: its text (empty for a category's results), its category, the radius chosen (null for

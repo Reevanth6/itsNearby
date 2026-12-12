@@ -399,6 +399,13 @@ A lower number means the API didn't apply the newest files; check that it found 
 
 ## 4. Runtime behaviour that surprises people
 
+**On Android a 503 is never asked again on its own** (`appRetryPolicy`, ST-036, DEC-025 item 2, 2026-12-12)
+- Riverpod's app-wide retry asks a failed provider again twice for other 5xx answers and dropped connections, but not
+  for a 503: the API sends 503 with `Retry-After` to say "busy, come back then". This holds for every endpoint, not
+  only search; the categories and home tests use 500 for "a failure that is retried".
+- So an endpoint that can answer 503 shows a busy state with Try again after the named wait, as the results screen
+  does (`SearchBusy`), rather than relying on the retry. A named wait is cut to 10 minutes (`maxRetryAfter`).
+
 **An outbox event reaches its consumers through jobs, one per consumer** (ST-030, ARC-04.5)
 - The dispatcher doesn't call consumers. For each consumer of an event's type it queues a job
   (`event.<consumer name>`, payload `{eventId}`) on the consumer's queue, and marks the event published in the same
@@ -730,9 +737,6 @@ Remove a story's section once its items are done.
   the app (slice 3). Slice 1 is built on `st-036-android-results`: search, suggestion, recent search and category
   all open `ResultsScreen` through `openResults`, which asks for an area first when there is none and nothing was
   typed.
-- **Riverpod's app-wide retry no longer repeats a 503** (`appRetryPolicy`, ST-036): a 503 is a refusal that names its
-  wait (DEC-025 item 2). Other 5xx are still asked again twice. The search itself never runs in a provider's
-  `build`, so the retry can't reach it either; a test checks a 503 is asked exactly once.
 - **The approximate area is now sent as a point** (`originPoint`): the API doesn't resolve the caller's IP itself, so
   the phone sends the area's centroid rounded to 3 decimals, never its locality id (as the web, DEC-026 item 3).
 - The Kannada drafts of the results screen (`results*`, `card*`, `trust*` in `lib/l10n/app_kn.arb`, most copied from

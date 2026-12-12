@@ -37,13 +37,13 @@ String priceText(AppLocalizations strings, CardPrice price) => switch (price.typ
 
 /// 01 §3.3: stale stock is never shown as in stock; an unknown status says nothing.
 String? stockText(AppLocalizations strings, CardStock stock) {
-  if (stock.status == StockStatus.unknown) return null;
-  if (stock.freshness == Freshness.stale) return strings.cardStockStale;
   return switch (stock.status) {
+    StockStatus.unknown => null,
+    _ when stock.freshness == Freshness.stale => strings.cardStockStale,
     StockStatus.inStock => strings.cardStockInStock,
     StockStatus.lowStock => strings.cardStockLowStock,
     StockStatus.outOfStock => strings.cardStockOutOfStock,
-    StockStatus.onOrder || StockStatus.unknown => strings.cardStockOnOrder,
+    StockStatus.onOrder => strings.cardStockOnOrder,
   };
 }
 
