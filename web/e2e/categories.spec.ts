@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-// ST-022 (SCR-MC-12, DEC-011). The API is not running here, so the category pages show that they
-// couldn't load; the unit tests cover the lists themselves.
+// ST-022 (SCR-MC-12, DEC-011). The e2e server has no API (playwright.config.ts), so the category
+// pages show that they couldn't load; the unit tests cover the lists themselves.
 
 test("the home offers All categories last, opening the category page", async ({ page }) => {
   await page.goto("/en");
