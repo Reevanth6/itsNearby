@@ -4,6 +4,7 @@ One row per corpus run, newest first. Written by `perf/relevance/evaluate.mjs`; 
 
 | Date | Git sha | Corpus | Queries (judged by a person) | Pass rate (reference) | nDCG@10 | Verdict | Note |
 |---|---|---|---|---|---|---|---|
+| 2026-12-12 | 4377407 | 2552b1153e21 | 219 (0) | 98.2 % (89.5 %) | 0.784 | ok | ST-034 migration 0030: query vocabulary for words no document holds |
 | 2026-12-12 | 513ebdc | 2552b1153e21 | 219 (0) | 89.5 % (none) | 0.703 | warn: first run of corpus version 2552b1153e21: nothing to compare with; pass rate 89.5 % is under the NFR-05 90 % | ST-035 queryPlace: after the code, with eh-053/eh-054 grading the city-wide fan installer (e7efe36) |
 | 2026-12-12 | 53fcb4a | c7a44f8c2fae | 219 (0) | 89 % (88.6 %) | 0.702 | warn: pass rate 89 % is under the NFR-05 90 % |  |
 | 2026-12-12 | a56ef70 | c7a44f8c2fae | 219 (0) | 88.6 % (none) | 0.7 | warn: first run of corpus version c7a44f8c2fae: nothing to compare with; pass rate 88.6 % is under the NFR-05 90 % | ST-035 queryPlace: before the code; eh-053 and eh-054 should fail |
