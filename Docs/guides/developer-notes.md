@@ -938,6 +938,17 @@ Remove a story's section once its items are done.
     `Database:MaxPoolSize` in `appsettings.json`. Change both, or keep one, or add a test that they agree. If the
     signed-in writes lost past the limit (5.5 % at 75 req/s with 10 connections) come to matter for product metrics,
     raise it with the product owner once there is real traffic.
+  - **From the review of `main`'s merge into ST-035 (adfc83e, 2026-12-12):**
+    - `ZeroResultLog.cs` reads `vocabularies.Latest` outside `BestEffortWriter`'s try. If it ever threw, an answered
+      search would end in a 500. It can't throw today: the same singleton has just served `GetAsync`. Read it inside
+      the write lambda, or catch the throw and skip the count (CS-15).
+    - The 5 s `CommandTimeout` (`ApiDatabaseLimits`) holds for every API statement, admin reports such as
+      `ZeroResultReport` too: they had 30 s. Time them on the 5-lakh dataset, or give them their own
+      `commandTimeout`, and record it in DEC-025.
+    - NIT: `CandidateFinder.cs:72` packs the lookup, the fallback and the read into one line. Name the chosen radius
+      (`enoughRadiusKm`, CS-11).
+    - A `pg_advisory_lock` around `ApplyPendingMigrationsAsync` would serialise two API replicas migrating at once,
+      which only the `schema_migrations` key does now, after a file's DDL has run (CS-46; older than ST-034).
   - **For search-relevance, on the corpus:** units as admin-managed UNIT synonyms (now `QueryText.Units`); the intent
     confidences (`QueryInterpreter`), `PlaceFinder.MinNameLength` and `QueryScan.MinSimilarKeyLength` in config once
     tuned; places or categories tie only on exactly equal scores, so a longer name doesn't win over one scored a
