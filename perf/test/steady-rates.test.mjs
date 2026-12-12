@@ -121,7 +121,10 @@ describe("steadyRatesReport", () => {
       "| 10 req/s | both | 260 ms | 62 % | 50 km | 50 km |",
       "| 10 req/s | stock | 251.5 ms | 41 % | 20 km | 50 km |",
     ]);
-    assert.equal(steadyRatesReport("search", [10], [searchStep(10)]).text.includes("Filter set"), false);
+    assert.equal(
+      steadyRatesReport("search", [10], [searchStep(10)]).text.includes("Filter set"),
+      false,
+    );
   });
 
   it("names the rates without a record instead of judging the rest", () => {

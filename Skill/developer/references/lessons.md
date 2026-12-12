@@ -26,3 +26,6 @@ developer got wrong, and the check that would have caught it.
 - **When an order is part of the output, the test asserts the order.** Check: `assert.deepEqual` on objects ignores
   key order, so a test of a sorted record or table also compares `Object.keys(...)` (or the printed lines) with the
   expected order. *(survived mutant, ST-035 search-filters, 2026-12-12)*
+- **Run each CI format check on the files you touched, not only the tests.** Check: before pushing perf changes, run
+  `npx --yes prettier@3.10.1 --check --end-of-line auto <your perf files>` (CI's `perf` job runs it with LF; the
+  Windows checkout's CRLF makes the plain check flag every file). *(PR #58's perf job, 2026-12-12)*

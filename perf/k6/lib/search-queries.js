@@ -74,7 +74,9 @@ export const filterSetNames = filterSets.map((filterSet) => filterSet.name);
 export function searchUrlOf(baseUrl, query, origin, filterParameters = {}) {
   const what = query.q ? { q: query.q } : { categoryId: query.categoryId };
   const ownParameters = query.extraParameters || {};
-  const addedFilters = Object.entries(filterParameters).filter(([name]) => !(name in ownParameters));
+  const addedFilters = Object.entries(filterParameters).filter(
+    ([name]) => !(name in ownParameters),
+  );
   const parameters = [
     ...Object.entries(what),
     ["lat", String(origin.lat)],

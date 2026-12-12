@@ -140,13 +140,20 @@ function runPerfScript({ checkout, environment }, runArguments, extraEnvironment
  * Has the stand-in k6 write a summary of 450 requests with this p95 for a steady profile, with
  * search-filters.js's submetrics for each of `filterSets`.
  */
-async function letK6Measure({ k6Directory }, profile, { p95, probeFallbacks = 0, filterSets = [] }) {
+async function letK6Measure(
+  { k6Directory },
+  profile,
+  { p95, probeFallbacks = 0, filterSets = [] },
+) {
   const summary = k6Summary({ p95 });
   summary.metrics["http_reqs{scenario:default}"].values.count = 450;
   for (const filterSet of filterSets) {
     const trend = (p50, setP95) => ({ type: "trend", values: { "p(50)": p50, "p(95)": setP95 } });
     summary.metrics[`http_req_duration{filterSet:${filterSet}}`] = trend(80, p95);
-    summary.metrics[`search_no_results{filterSet:${filterSet}}`] = { type: "rate", values: { rate: 0.5 } };
+    summary.metrics[`search_no_results{filterSet:${filterSet}}`] = {
+      type: "rate",
+      values: { rate: 0.5 },
+    };
     summary.metrics[`search_radius_km{filterSet:${filterSet}}`] = trend(20, 50);
   }
   await writeFile(path.join(k6Directory, `${profile}.json`), JSON.stringify(summary));
@@ -287,13 +294,18 @@ describe("perf/run.sh --rates", { concurrency: true }, () => {
     const loadAt = dockerCalls.indexOf("document_count=500000");
     const ageAt = dockerCalls.indexOf("SET stock_confirmed_at = now() - interval '8 days'");
     assert.ok(loadAt !== -1 && ageAt > loadAt, "the stock is aged after the load");
-    assert.match(dockerCalls.slice(ageAt), /WHERE doc_kind = 'OFFER' AND id BETWEEN '00000000-0000-7000-9000-/);
+    assert.match(
+      dockerCalls.slice(ageAt),
+      /WHERE doc_kind = 'OFFER' AND id BETWEEN '00000000-0000-7000-9000-/,
+    );
   });
 
   it("refuses PERF_STALE_STOCK other than 1, before touching the stack", async (context) => {
     const run = await createCheckout(context);
     for (const value of ["yes", "0", "true"]) {
-      const result = await runPerfScript(run, ["search", "--rates", "10"], { PERF_STALE_STOCK: value });
+      const result = await runPerfScript(run, ["search", "--rates", "10"], {
+        PERF_STALE_STOCK: value,
+      });
       assert.equal(result.status, 2, value);
       assert.match(result.stderr, /PERF_STALE_STOCK is 1 or unset/, value);
     }
