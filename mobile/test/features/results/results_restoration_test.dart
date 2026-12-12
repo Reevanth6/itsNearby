@@ -18,9 +18,8 @@ import 'results_test_app.dart';
 // on the phone anyway.
 
 /// [total] cards, paged as the API pages them: the cursor is the number of cards already sent.
-Object? Function(RequestOptions) _catalog(int total, {bool failsAfter50 = false}) => (request) {
+Object? Function(RequestOptions) _catalog(int total) => (request) {
   final from = int.parse(request.queryParameters['cursor'] as String? ?? '0');
-  if (failsAfter50 && from == restoredPageLimit) return const FakeResponse(500);
   final to = min(from + int.parse(request.queryParameters['limit'] as String), total);
   return resultsPage(resultCards(from + 1, to), next: to < total ? '$to' : null);
 };
@@ -118,9 +117,17 @@ void main() {
       expect(_askedAfter(app, asked), ['null/50']);
     });
 
-    testWidgets('a second page that fails leaves the 50 with the error under them', (tester) async {
+    testWidgets('a second page that fails leaves the 50 with the error under them; Try again then '
+        'asks a page of 20', (tester) async {
       collectReportedErrors();
-      final app = await searchBulb(tester, _catalog(200, failsAfter50: true));
+      var isFailing = true;
+      final catalog = _catalog(200);
+      final app = await searchBulb(
+        tester,
+        (request) => isFailing && request.queryParameters['cursor'] == '$restoredPageLimit'
+            ? const FakeResponse(500)
+            : catalog(request),
+      );
       await scrollResultsTo(tester, find.text('Bulb 30'), 300);
       // Reached in pages of 20, the list holds 60 cards before the restart.
       await scrollResultsTo(tester, find.text('Bulb 55'), 300);
@@ -132,6 +139,11 @@ void main() {
       await scrollResultsTo(tester, find.text("We couldn't load the results."), 300);
       expect(find.text('Bulb 50'), findsOneWidget);
       expect(find.text('Bulb 51'), findsNothing);
+
+      isFailing = false;
+      await tester.tap(find.text('Try again').last);
+      await app.settle();
+      expect(_askedAfter(app, asked).skip(2).first, '50/$searchPageSize');
     });
 
     testWidgets('a radius and a filter chosen on the screen come back with it, from the top', (

@@ -268,6 +268,9 @@ class ResultsController extends Notifier<ResultsState> {
   }
 
   void _apply(SearchOutcome outcome, {required String? cursor}) {
+    // A restore ends at its first page that isn't shown: Try again and later pages ask 20, as
+    // any list's do (design §13).
+    if (outcome is! SearchAnswered) _restoreUpTo = null;
     switch (outcome) {
       case SearchAnswered(:final page, :final answer):
         _show(page, isFirstPage: cursor == null);

@@ -80,6 +80,13 @@ void main() {
       },
     );
 
+    test('an answer without a list of results is not kept', () async {
+      await lastResults.keep(_bulb, _answer([1])..remove('results'));
+
+      expect(store.writes, isEmpty);
+      expect(await lastResults.keptFor(_bulb), isNull);
+    });
+
     test('the key is the search as the API is asked it: rounded, sorted, without the page size '
         "or anyone's id", () {
       const query = ResultsQuery(text: 'bulb', radiusKm: 5, origin: GeoPoint(12.93456, 77.62449));

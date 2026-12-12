@@ -94,7 +94,10 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen>
     if (sinceUsed != null && !sinceUsed.isNegative && sinceUsed <= restoredListFor) {
       _restoring = (cardCount: _cardsLoaded.value, offset: _scrollOffset.value);
     } else {
+      // From the top: the saved state says so too, all of it.
+      _cardsLoaded.value = 0;
       _scrollOffset.value = 0;
+      _lastUsedMs.value = null;
     }
   }
 

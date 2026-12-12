@@ -156,6 +156,9 @@ class LastResults {
 
   /// Keeps [answer], the first page of [searchKey] as the API sent it, as the newest.
   Future<void> keep(SearchKey searchKey, Map<String, dynamic> answer) => _inTurn(() async {
+    // An answer without a list of results can't be shown offline; it is not kept.
+    final results = answer['results'];
+    if (results is! List<dynamic>) return;
     final now = _clock();
     final kept = KeptSearch(
       key: keptKeyOf(searchKey),
@@ -163,16 +166,12 @@ class LastResults {
       keptAt: now,
       // Offline there is no next page to ask for. A restored list's first page asks for more
       // cards than a page holds (design §13); only a page's worth is kept.
-      answer: {...answer, 'results': _firstPageOf(answer), 'nextCursor': null},
+      answer: {...answer, 'results': results.take(searchPageSize).toList(), 'nextCursor': null},
     );
     final others = (await _freshAt(now))
         .where((search) => search.key != kept.key || search.isAccounts != kept.isAccounts);
     await _save([kept, ...others].take(keptSearchesMax).toList());
   });
-
-  /// [answer] has been read as a page, so its results are a list.
-  static List<dynamic> _firstPageOf(Map<String, dynamic> answer) =>
-      (answer['results'] as List<dynamic>).take(searchPageSize).toList();
 
   /// [searchKey]'s kept first page, read again as a fresh answer is (SRCH-05.1, LOC-05.1); none
   /// when it isn't kept, is too old, or no longer reads.
