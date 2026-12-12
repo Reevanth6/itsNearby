@@ -2,6 +2,29 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-030 ST-040 builds the provider read tables and the public profile; search gets the branch details next   (2026-12-12)
+Status: APPROVED (by owner)
+Question: ST-040 (the public business and branch profile, API-21.1 and API-21.4) is next in the backlog, but the
+tables it reads (businesses, branches, service areas, contacts, hours, special hours, live status) were to come
+with ST-050, ST-051 and ST-053, which follow it. What does ST-040 build?
+Options: A. the read tables from 03 §3.2 and the profile API, tested with seeded rows; then a slice that gives
+search cards their branch details and turns on `openNow` and `liveStatus` (recommended); B. move ST-050, ST-051 and
+ST-060 before ST-040; C. as A, with no change to search.
+Decision: **A.**
+1. ST-040 creates the `provider` tables the public profile reads, exactly as 03 §3.2 defines them, and builds
+   `GET /v1/branches/{branchId}` and `GET /v1/businesses/{businessId}`: hours, holidays and special hours, open now
+   and the next change (01 §4.6, Asia/Kolkata), live status with its expiry (01 §4.7, INV-06), and the public
+   location rules (LOC-05). Nothing writes the tables yet but seeds and tests; ST-050, ST-051 and ST-053 add the
+   writes, the events and the search documents they feed (DEC-018).
+2. A second slice hydrates search cards with their branch details (07 SR-2 step 4, DEC-019) and turns on the
+   `openNow` and `liveStatus` filters, with a perf run before and after (search speed first, owner 2026-12-10).
+3. Offers (`catalog.offers`, API-21.2, API-21.3, `offersPreview` and the offer freshness labels of 01 §5.4) come
+   with ST-060; the profile shows an empty `offersPreview` until then. Reviews (API-21.5) come with ST-070, and
+   phones with ST-041 (API-21.0): until then the profile returns no phone to anyone.
+Rationale / citations: owner decision, 2026-12-12. DEC-018, DEC-019, 03 §3.2, API-21.1, API-21.4, 01 §4.6-4.7.
+Affects: ST-040's scope and slices; backlog notes on ST-041, ST-051, ST-053 and ST-060.
+Revisit when: ST-051 builds the branch writes (it takes these tables as they are).
+
 ## DEC-029 The logo is the steps, in saffron and forest green   (2026-12-12)
 Status: APPROVED (by owner)
 Question: DEC-028 made logo concept 1 (the teal pin with a shopping bag) the logo. The owner then compared the
