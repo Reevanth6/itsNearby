@@ -45,3 +45,7 @@ developer got wrong, and the check that would have caught it.
   nothing was kept. *(architect review, ST-036 slice 3a, 2026-12-12)*
 - **A state's `copyWith` can clear every nullable field it carries.** Check: each nullable field takes the
   `_unchanged` sentinel, and the state test clears it with null. *(architect review, ST-036 slice 3a, 2026-12-12)*
+- **A mode that changes later requests ends on every way out, not only on success.** Check: for each field that
+  changes what later calls ask (a page size, a target, a retry flag), list the outcomes that end the operation
+  (shown, failed, offline, cancelled) and where each resets it; a test fails the operation, tries again, and asserts
+  what the next request asks. Reset related saved values together. *(architect review, ST-036 slice 3b, 2026-12-12)*

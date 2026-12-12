@@ -22,6 +22,12 @@ const slowSearchAfter = Duration(seconds: 8);
 /// SRCH-X4: a signed-in user's list stops here; a guest's at 200, where the API asks for sign-in.
 const signedInResultCap = 1000;
 
+/// A list brought back after Android closed the app asks pages this long (API-01.4's most)…
+const restoredPageLimit = 50;
+
+/// …until it has this many cards again, or as many as it had (ST-036 design §13).
+const restoredCardsMax = 100;
+
 /// DEC-025 item 2: Try again after a 503 waits its `Retry-After` plus up to this much at random,
 /// so phones refused together don't come back together.
 const busyJitterMaxMilliseconds = 2000;
@@ -164,6 +170,9 @@ class ResultsController extends Notifier<ResultsState> {
   bool _hasStarted = false;
   bool _hasRestartedForCursor = false;
 
+  /// While a restored list is loading again: the number of cards it is to have.
+  int? _restoreUpTo;
+
   @override
   ResultsState build() {
     ref.onDispose(_stop);
@@ -171,11 +180,15 @@ class ResultsController extends Notifier<ResultsState> {
   }
 
   /// Starts the list, once: from the first page, or from [handOver], a guest's list that sign-in
-  /// at 200 results continues (design §4).
-  void start({ResultsState? handOver}) {
+  /// at 200 results continues (design §4). [restoreCount] is the number of cards a list brought
+  /// back after Android closed the app had; it loads that many again in long pages (design §13).
+  void start({ResultsState? handOver, int? restoreCount}) {
     if (_hasStarted) return;
     _hasStarted = true;
     if (handOver == null) {
+      if (restoreCount != null && restoreCount > searchPageSize) {
+        _restoreUpTo = min(restoreCount, restoredCardsMax);
+      }
       unawaited(_load(cursor: null));
       return;
     }
@@ -236,6 +249,7 @@ class ResultsController extends Notifier<ResultsState> {
       query: key.query,
       languageCode: key.languageCode,
       cursor: cursor,
+      limit: _restoreUpTo == null ? searchPageSize : restoredPageLimit,
       accessToken: token,
     );
     try {
@@ -254,6 +268,9 @@ class ResultsController extends Notifier<ResultsState> {
   }
 
   void _apply(SearchOutcome outcome, {required String? cursor}) {
+    // A restore ends at its first page that isn't shown: Try again and later pages ask 20, as
+    // any list's do (design §13).
+    if (outcome is! SearchAnswered) _restoreUpTo = null;
     switch (outcome) {
       case SearchAnswered(:final page, :final answer):
         _show(page, isFirstPage: cursor == null);
@@ -295,12 +312,19 @@ class ResultsController extends Notifier<ResultsState> {
         if (listedKeys.add(card.key)) card,
     ];
     if (!isFirstPage) _hasRestartedForCursor = false;
+    final cards = [...listed, ...added];
+    final restoreUpTo = _restoreUpTo;
+    final isRestoring =
+        restoreUpTo != null && page.nextCursor != null && cards.length < restoreUpTo;
+    if (!isRestoring) _restoreUpTo = null;
     state = state.copyWith(
-      status: ResultsStatus.shown,
-      cards: [...listed, ...added],
+      // A list being restored stays waiting until it has its cards, so its place is set once.
+      status: isRestoring ? ResultsStatus.loadingMore : ResultsStatus.shown,
+      cards: cards,
       summary: isFirstPage ? SearchSummary.of(page) : null,
       nextCursor: page.nextCursor,
     );
+    if (isRestoring) unawaited(_load(cursor: page.nextCursor));
   }
 
   /// Whether the session that asked is still the app's. A signed-in user's answer that comes after

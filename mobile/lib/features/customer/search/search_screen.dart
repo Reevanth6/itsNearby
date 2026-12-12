@@ -11,8 +11,16 @@ import 'suggestion_list.dart';
 
 /// SCR-MC-04 search input: suggestions as the user types (API-20.2, SRCH-01.2), grouped, with "Did
 /// you mean" when nothing completes the text, and the recent searches while it is empty (ENG-02).
+// The engine finds the static route builder through its class, so both are marked.
+@pragma('vm:entry-point')
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
+
+  /// Pushed with `Navigator.restorablePush`, so Android can bring it back after ending the app
+  /// (SRCH-06.1, ST-036 design §13).
+  @pragma('vm:entry-point')
+  static Route<void> route(BuildContext context, Object? arguments) =>
+      MaterialPageRoute(builder: (_) => const SearchScreen());
 
   @override
   ConsumerState<SearchScreen> createState() => _SearchScreenState();

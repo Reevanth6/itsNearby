@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -72,9 +70,8 @@ class CustomerHomeScreen extends ConsumerWidget {
     );
   }
 
-  static void _openSearch(BuildContext context) => unawaited(
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SearchScreen())),
-  );
+  static void _openSearch(BuildContext context) =>
+      Navigator.restorablePush(context, SearchScreen.route);
 }
 
 /// The cluster shortcuts with "All categories" last. "All categories" stays reachable while the
@@ -89,9 +86,7 @@ class _Shortcuts extends ConsumerWidget {
     final strings = AppLocalizations.of(context);
     final allCategories = (
       label: strings.allCategories,
-      onPressed: () =>
-          Navigator.of(context)
-              .push(MaterialPageRoute<void>(builder: (_) => const AllCategoriesScreen())),
+      onPressed: () => Navigator.restorablePush(context, AllCategoriesScreen.route),
     );
 
     return ref
