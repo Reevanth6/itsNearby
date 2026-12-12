@@ -759,6 +759,10 @@ Remove a story's section once its items are done.
   paused: write restorable values at `inactive` and ask for a frame (`ResultsScreen.didChangeAppLifecycleState`).
   Checked in tests only; check on a device with "Don't keep activities" before launch (ST-036 slice 3b,
   2026-12-12).
+- Unfixed review NITs (slice 3b, optional, 2026-12-12): the comment on `_restoreUpTo`'s reset in
+  `ResultsController._apply` could read more plainly (the suggested "or comes back empty" is wrong: an empty answer
+  is a shown page); `results_restoration_test.dart` takes the retry's request with `.skip(2).first`, `.last` would
+  say what is meant.
 - **`tester.pageBack()` fails in a Kannada app**: it looks for the tooltip "Back". Use
   `tester.binding.handlePopRoute()` (ST-036, 2026-12-12).
 - **The filter sheet fills a test's 800×600 screen**, so there is no barrier to tap: close it with
