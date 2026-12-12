@@ -94,6 +94,9 @@ The admin web page shows "Area hidden (fewer than 10 searches)" in English and K
 
 ## 7. Questions for the reviews
 
+**Owner's answers (2026-12-12):** question 1 **B** (an address counts once a day per name and locality, in memory
+only); question 3 **yes** (searches that found nothing count). Questions 2 and 4 are for the reviews.
+
 1. **Searches or people (security-privacy, product owner).** ANA-01.2 counts *distinct sessions* in a cell; this
    design counts *searches*, as DEC-027 item 5 words it, because nothing here may know who searched. One person
    searching "plumber" ten times in one area pushes it past the minimum. DEC-027 item 7 asks whether "one address
@@ -125,3 +128,36 @@ The admin web page shows "Area hidden (fewer than 10 searches)" in English and K
   the failed-write count in the API log under the gate (the new warning starts "Could not count a search", which
   `perf/lib/log-readers.sh` already counts).
 - **Each new test seen failing** with the guarded line removed, and said so in the commit.
+
+## 9. Architect review (2026-12-12): APPROVE WITH CHANGES
+
+The design follows the zero-result count (Search-owned table, best effort, upsert on a unique key). Traced: one new
+singleton (option B's set), one connection per search shared with the zero-result write, one implicit transaction per
+batch; no lock, no outbox, no cross-module write.
+
+Findings, each to be built as stated:
+1. **[MAJOR] Upsert order (CS-45).** A batch is one implicit transaction, so two replicas upserting the same rows in
+   opposite orders can deadlock. Rows are written sorted by (name_kind, category_id, brand_name); a race test with two
+   connections (CS-48).
+2. **[MAJOR] The address (CS-46, 03 §1.4 step 1).** The client address is resolved as the rate limiter resolves it:
+   a forwarded address only from a configured trusted proxy. Until trusted proxies are configured (before staging,
+   as the rate limiter needs), everyone behind the proxy is one address and a name counts once a day per replica:
+   counting goes live with that setting. IPv6 counts by its /64. A test sends a forwarded address from a trusted and
+   an untrusted peer.
+3. **[MINOR] Bounded set (CS-42).** 8-byte truncated keyed hashes (HMAC-SHA256), at most
+   `Search:SearchedNames:MaxAddressesPerDay` (PROVISIONAL 500,000, about 25 MB per replica); past the cap a search
+   counts as option A. Tested at the cap.
+4. **[MINOR] The day boundary (CS-43).** One immutable holder of (Indian day, key, set), swapped atomically when the
+   day changes; the key is random, made fresh each day, never logged or written. The row's day and the holder's day
+   come from one `IndianDayOf` instant. Tested across midnight.
+5. **[MINOR] Marked before writing (CS-47).** An address is marked before its count is written; a write that fails
+   loses that count for the day (best effort). The mark is not removed on failure, so a retry can't double count.
+6. **[NIT]** One batch for both writes: a failure loses both the zero-result count and this one. Accepted.
+7. **[NIT]** Step 2b reads by (locality, day range): its index comes with 2b.
+
+Question 4: the table stays in Search as `search.searched_names` (writing `analytics.demand_daily` would cross the
+Analytics module's boundary, ARC-02.3; mapping listed for ST-086). `brand_name` is the canonical name of the BRAND
+synonym, never typed text; brand ids, when the taxonomy has them, arrive by expand-contract.
+
+Follow-ups: security-privacy reviews the in-memory hash of the address and the approximate area. Carrier NAT
+(many phones on one address) undercounts dense areas; accepted.
