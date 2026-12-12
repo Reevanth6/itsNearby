@@ -26,6 +26,7 @@ const everything: SearchState = {
   minPriceInr: 500,
   maxPriceInr: 2500,
   minRating: 4,
+  verifiedOnly: true,
   sort: "PRICE_LOW",
 };
 
@@ -34,8 +35,20 @@ describe("the results URL is the search (SCR-WC-02, SRCH-06, DEC-026)", () => {
     expect(writeSearchState(everything)).toBe(
       "q=ceiling+fan&queryPlace=OFF&lat=12.935&lon=77.624&r=10" +
         `&categoryId=${CATEGORY_ID}&priceType=FIXED%2CHOURLY` +
-        "&minPrice=500&maxPrice=2500&minRating=4&sort=PRICE_LOW",
+        "&minPrice=500&maxPrice=2500&minRating=4&verifiedOnly=true&sort=PRICE_LOW",
     );
+  });
+
+  it("reads Verified only from true alone; off is the parameter left out (DEC-026 item 5)", () => {
+    expect(read("q=fan&verifiedOnly=true").state.verifiedOnly).toBe(true);
+    for (const sent of ["false", "1", "TRUE", ""]) {
+      expect(read(`q=fan&verifiedOnly=${sent}`), sent).toEqual({
+        state: { ...EMPTY_SEARCH, q: "fan" },
+        invalid: ["verifiedOnly"],
+      });
+    }
+    expect(read("q=fan&verifiedOnly=true&verifiedOnly=true").invalid).toEqual(["verifiedOnly"]);
+    expect(writeSearchState({ ...EMPTY_SEARCH, q: "fan", verifiedOnly: false })).toBe("q=fan");
   });
 
   it("reads back what it wrote, with nothing to complain about", () => {

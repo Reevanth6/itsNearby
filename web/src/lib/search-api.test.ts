@@ -95,6 +95,7 @@ describe("what the API is asked (API-20.1)", () => {
         minPriceInr: 500,
         maxPriceInr: 2500,
         minRating: 4,
+        verifiedOnly: true,
         sort: "DISTANCE",
       },
       origin: { lat: 12.972, lon: 77.595 },
@@ -107,7 +108,8 @@ describe("what the API is asked (API-20.1)", () => {
     expect(query).toBe(
       "q=fan&queryPlace=OFF&lat=12.972&lon=77.595&radiusKm=10&lang=kn" +
         "&categoryId=0193b000-0000-7000-8000-000000000200&priceType=FIXED%2CSTARTING_AT" +
-        "&minPrice=500&maxPrice=2500&minRating=4&sort=DISTANCE&cursor=cursor-2&limit=50",
+        "&minPrice=500&maxPrice=2500&minRating=4&verifiedOnly=true&sort=DISTANCE" +
+        "&cursor=cursor-2&limit=50",
     );
   });
 

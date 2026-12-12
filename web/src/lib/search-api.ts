@@ -92,6 +92,7 @@ export function searchApiQuery({ state, origin, lang, cursor, limit }: SearchReq
     minPrice: state.minPriceInr === null ? null : String(state.minPriceInr),
     maxPrice: state.maxPriceInr === null ? null : String(state.maxPriceInr),
     minRating: state.minRating === null ? null : String(state.minRating),
+    verifiedOnly: state.verifiedOnly ? "true" : null,
     sort: state.sort === "RELEVANCE" ? null : state.sort,
     cursor,
     limit: String(limit),

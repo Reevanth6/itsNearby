@@ -558,6 +558,24 @@ the measurement says so; then the page gains two toggles in a PR of their own, w
 The turn-on rule isn't met, so both toggles stay off. The owner decides between tuning In stock only and leaving it
 off for R0, and whether Verified only goes on alone (developer notes, "The filters under load").
 
+**Decided by the owner, 2026-12-12:** In stock only stays off for R0 and is tuned after launch; Verified only goes
+on alone. On the fresh dataset every step passed with all three sets mixed, and Verified only reads no stock, so
+the stale dataset changes nothing it reads (its p95 there, 133-355 ms, is the same requests beside slower ones).
+
+## 4e. Verified only on the page (DEC-026 item 5; designed 2026-12-12)
+
+- **The URL:** `SearchState` gains `verifiedOnly: boolean` (false by default), written as `verifiedOnly=true` after
+  `minRating` and left out when off, so a search without it keeps its URL. Only `true` is read; any other value,
+  or the parameter twice, is invalid and taken out of the URL, as the other filters are.
+- **The API:** `searchApiQuery` sends `verifiedOnly=true` when it is on (API-20.1), and nothing when off.
+- **The page:** the filter form gains one checkbox, "Verified businesses only", after the rating, applied with the
+  others; an active filter shows as a chip with one tap to remove it (01 §3.5). A new query starts without it, as
+  without the other filters. The empty state's help already says to remove a filter.
+- **Copy (ux-localization):** `results.verifiedOnly`, EN "Verified businesses only", KN "ಪರಿಶೀಲಿತ ವ್ಯಾಪಾರಗಳು ಮಾತ್ರ"
+  (the trust badge's "ಪರಿಶೀಲಿತ ವ್ಯಾಪಾರ", plural, with "ಮಾತ್ರ").
+- **Not changed:** the API, the ranking and the corpus (hs-013 and ar-014 already judge `verifiedOnly`). Android
+  offers it on the same terms with ST-036. In stock only stays off.
+
 ## 5. What the tab keeps (the shared state)
 
 | Kept | Where | Limit | Dropped |

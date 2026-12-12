@@ -893,8 +893,9 @@ Remove a story's section once its items are done.
     and the place kind goes over 500 ms (523-896 ms). Verified only stays under the target at every rate (133-201 ms
     up to 40 req/s, 355 ms at 50), but a step is judged as a whole and fallbacks aren't counted per set.
   - So the turn-on rule of design 4d is not met. At launch few providers will have confirmed stock in the last few
-    days, so the stale case is the likely one. Whether to tune In stock only, or leave it off for R0, and whether
-    Verified only goes on alone, is the owner's decision (DEC-026 item 5).
+    days, so the stale case is the likely one. **Owner, 2026-12-12:** In stock only stays off for R0 and is tuned
+    after launch; Verified only is on alone (design note, section 4e). Its Kannada label, "ಪರಿಶೀಲಿತ ವ್ಯಾಪಾರಗಳು ಮಾತ್ರ",
+    is a draft, like the page's other copy, for the fluent reader's review.
 - **ST-034's tuning round (DEC-025 item 1, 2026-12-10):** three steps, estimated to take the mix's database time from 58
   ms a search to 52, then 47, then 32 on 5 lakh documents.
   1. Built: `SearchSql.Matches` tests `category_ids` before the similar title, and `SearchSql.Relevance` skips the word
