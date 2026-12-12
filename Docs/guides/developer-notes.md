@@ -1279,9 +1279,9 @@ Remove a story's section once its items are done.
   `run.sh` writes a unique marker line into the API log (`/proc/1/fd/1` of the container) just before the measured
   run and counts only after it, in one `awk` pass; a log that no longer holds the marker (rotated, or the container
   was recreated) fails the scenario. The first smoke run on 9f23024 met exactly that: Npgsql's command logging
-  (BUG-005, open) filled the `local` log driver's 100 MB and the old before/after counts went down, so the gate
-  refused to record `suggestions-signed-in`. `compose.perf.yml` now sets `Logging__LogLevel__Npgsql` to Warning;
-  drop that line once BUG-005 sets it in appsettings (bugs.md says so too). On smoke runs the change showed no gain
+  (BUG-005) filled the `local` log driver's 100 MB and the old before/after counts went down, so the gate
+  refused to record `suggestions-signed-in`. Both hosts' appsettings now log Npgsql at Warning (BUG-005's fix, which
+  removed the same setting from `compose.perf.yml`). On smoke runs the change showed no gain
   beyond the host's noise: on ca28793 the same binary as 9f23024 first failed the gate (search p95 299 ms, +12.6 %;
   every query kind slower, guest suggestions too) and passed on the rerun minutes later (240 ms, -9.5 %). A run
   that does show `improved` after it should name Npgsql command logging as the cause in TRENDS.md.

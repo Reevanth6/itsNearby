@@ -52,3 +52,6 @@ developer got wrong, and the check that would have caught it.
 - **An e2e test that needs a service to be absent makes it absent itself.** Check: a journey that asserts an "API
   unreachable" state starts its server with an address nothing listens on (`playwright.config.ts`), and passes with
   the compose stack up. *(BUG-017, 2026-12-12)*
+- **A library that logs per call starts at Warning in the shipped settings.** Check: when a host gains a library that
+  logs each request, query or poll (Npgsql, HttpClient, EF), its category is set in both hosts' `Logging:LogLevel`,
+  and an idle stack's log is read for a minute before the change is handed over. *(BUG-005, 2026-12-12)*
