@@ -447,14 +447,15 @@ function of its inputs. `SearchService.OriginOf` and `SearchPlanner.KeywordsOf` 
 - **API tests:** "tap repair near Whitefield" from Koramangala with OFF is `DEVICE`, Koramangala's plumbers. A
   misspelt place with its offered id is `QUERY_TEXT`, and the misspelt word is no longer required.
 - **Relevance corpus:** two judged queries, added before the code (search-relevance's rule), DRAFT, tagged
-  `location` and `query-place`:
-  - `hs-qp-off`: "plumber in Whitefield" from Koramangala with `OFF`. `koramangala-durga-plumbing` is 3 and
+  `location` and `filter` (the corpus's own tags; `queryPlace` goes as a filter):
+  - `hs-057`: "plumber in Whitefield" from Koramangala with `OFF`. `koramangala-durga-plumbing` is 3 and
     `whitefield-plumbing-solutions` is 0. The 0 is the guard: if OFF is ignored, Whitefield's plumber comes first.
-  - `hs-qp-offered`: "plumber whitfield" from Koramangala with Whitefield's id. `whitefield-plumbing-solutions` is 3
-    and `koramangala-durga-plumbing` is 0: a place not taken leaves the search at Koramangala.
+  - `hs-058` (also `typo`): "plumber whitfield" from Koramangala with Whitefield's id.
+    `whitefield-plumbing-solutions` is 3 and `koramangala-durga-plumbing` is 0: a place not taken leaves the search
+    at Koramangala.
 
-  `filters` already passes any parameter. Before the code `hs-qp-off` fails. After it both pass, the other 217 give
-  identical results, and `query-place` is reported as its own segment. NFR-05's metric doesn't change.
+  `filters` already passes any parameter. Before the code `hs-057` fails. After it both pass, the other 217 give
+  identical results, and the `filter` and `location` segments show them. NFR-05's metric doesn't change.
 - **Perf:** `perf/run.sh search` once, as for any Search module change: the interpreter compares one more id.
 - **Web:**
   - unit tests for the URL (read, write, drop, keep), the two actions and the notices, the "another place"
