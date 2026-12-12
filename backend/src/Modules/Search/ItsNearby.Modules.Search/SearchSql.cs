@@ -13,13 +13,17 @@ internal static class SearchSql
     internal const string OriginPoint = "ST_SetSRID(ST_MakePoint(@originLon, @originLat), 4326)";
 
     /// <summary>
-    /// Each keyword's forms OR-ed, the keywords AND-ed (aggregates from migration 0019). Null when there are none.
+    /// Each keyword's forms OR-ed, the keywords AND-ed (aggregates from migration 0019). Null when there are none. A
+    /// one-word Kannada form also matches words that start with its stem (BUG-010, migration 0033): "ವೈರ್" finds
+    /// "ವೈರ್‌ಗಳು", "ಹಣ್ಣಿನ" finds "ಹಣ್ಣು". The stem is null for any other form, and the aggregate skips it.
     /// </summary>
     private const string Keywords = """
         (SELECT search.tsquery_all(keyword.forms)
-         FROM (SELECT search.tsquery_any(phraseto_tsquery('public.itsnearby_simple', form.text)) AS forms
+         FROM (SELECT search.tsquery_any(variant.query) AS forms
                FROM jsonb_array_elements(@keywords::jsonb) WITH ORDINALITY AS keyword(forms, position)
                CROSS JOIN LATERAL jsonb_array_elements_text(keyword.forms) AS form(text)
+               CROSS JOIN LATERAL (VALUES (phraseto_tsquery('public.itsnearby_simple', form.text)),
+                 (search.kannada_stem_prefix(form.text))) AS variant(query)
                GROUP BY keyword.position) AS keyword)
         """;
 

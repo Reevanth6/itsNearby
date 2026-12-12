@@ -4,4 +4,6 @@ Mistakes this role has made on this project, each as a rule and a check. Read th
 go through it against your work before you hand over. Before you add or change an entry, read "Learning from
 mistakes" in [Skill/README.md](../../README.md#learning-from-mistakes).
 
-No lessons yet.
+- **A query in one language is tested with that language's word forms, not just its dictionary words.** Check: for
+  each Kannada case in a change or in the corpus, add a plural ("…ಗಳು") and a case form ("…ಿನ", "…ನ್ನು") of the
+  same word, and assert that each one finds the same entry. *(BUG-010, 2026-12-13)*

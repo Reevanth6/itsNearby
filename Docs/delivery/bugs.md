@@ -41,7 +41,7 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 | BUG-013 | A search from within about 10 km of the 180° line or a pole answers 500 | S3 | IN_PROGRESS | ST-034 | LOC-01.6, API-20.1 | 2026-12-10, API 21a4941, while tuning search (developer) | st-034-search-tuning, PR #39 | `IntegrationTests/SearchLocationCellTests::A_search_from_the_edge_of_the_map_is_answered`, `UnitTests/LocationCellsTests` | |
 | BUG-012 | "electrical shop" misses shops named "… Electricals": a name's word form doesn't match, and "shop" is required | S3 | NEW | ST-032 | NFR-05, SRCH-01 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-011 | A category query from a sparse area ranks offers 20 km away above the store 0.4 km away | S3 | NEW | ST-032 | NFR-05, 01 §3.6 (tiers, then geo), D002 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
-| BUG-010 | Kannada word forms don't match: "ವೈರ್" misses "ವೈರ್‌ಗಳು", "ಹಣ್ಣಿನ" misses "ಹಣ್ಣು" | S3 | NEW | ST-031 | NFR-05, SRCH-02 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
+| BUG-010 | Kannada word forms don't match: "ವೈರ್" misses "ವೈರ್‌ಗಳು", "ಹಣ್ಣಿನ" misses "ಹಣ್ಣು" | S3 | IN_PROGRESS | ST-031 | NFR-05, SRCH-02 | 2026-12-09, relevance corpus run e05e37e (developer) | fix/bug-010-kannada-word-forms | `IntegrationTests/SearchKannadaWordFormTests` | |
 | BUG-009 | One keyword that matches nothing empties the answer: every keyword is required | S3 | NEW | ST-032 | NFR-05, SRCH-02.1 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-008 | Kannada typed in Latin letters finds nothing unless it is a curated alias ("friju ripeari", "fyaan angadi") | S3 | NEW | ST-031 | NFR-05, SRCH-02.1 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-007 | A typo finds nothing when no title resembles it: similarity covers titles, not category names or aliases | S3 | NEW | ST-032 | NFR-05, 07 SD-5 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
@@ -263,7 +263,7 @@ Fix:          Regression test:
 Verification:
 
 ### BUG-010: Kannada word forms don't match their stem
-Severity: S3        Status: NEW        Story: ST-031
+Severity: S3        Status: IN_PROGRESS        Story: ST-031
 IDs violated: NFR-05, SRCH-02
 Client / version: API e05e37e
 Role / language / location: guest / kn / the query's origin
@@ -275,7 +275,12 @@ Expected (cite doc §): "ವೈರ್" finds "ವೈರ್‌ಗಳು" (wires),
 Actual: eh-029 and er-033 find nothing; eh-027 finds only tank cleaning (citywide-sparkle). Kannada plural and case
   suffixes are separate words to `itsnearby_simple`.
 Evidence: `perf/relevance/history/2026-12-09T102658Z_e05e37e.json`.
-Fix:          Regression test:
+Fix: a search also looks for the stem of each one-word Kannada form as a prefix (`search.kannada_stem_prefix`,
+  migration 0033; `SearchSql.Keywords`): one known plural or case ending off, then a final vowel sign, at least 3
+  characters. Query side only, no reindex. Since ST-034 a similar title (word similarity) already found the report's
+  three examples; "ಹಣ್ಣಿನ" → "ಹಣ್ಣು" and the case forms in the regression test were still missed. Branch
+  fix/bug-010-kannada-word-forms.
+Regression test: `IntegrationTests/SearchKannadaWordFormTests` (5 of its 8 cases fail without the fix).
 Verification:
 
 ### BUG-009: One keyword that matches nothing empties the answer

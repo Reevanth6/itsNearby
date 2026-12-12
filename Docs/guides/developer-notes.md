@@ -497,6 +497,11 @@ A lower number means the API didn't apply the newest files; check that it found 
   lower case, single spaces), then `itsnearby_simple` (unaccent). Query understanding (ST-031) must prepare query
   text the same way. A model number such as "HS-1200" becomes the words `hs` and `-1200` in `tsv`; the exact-model
   path is `identity_key` and `trigram_text` (search-relevance, ST-031/032).
+- Kannada word forms (BUG-010): `tsv` keeps each Kannada word whole ("ವೈರ್ಗಳು", "ಹಣ್ಣಿನ"), so a search also looks for
+  the stem of each one-word Kannada form as a prefix: `search.kannada_stem_prefix` (migration 0033) takes off one
+  known ending and a final vowel sign ("ಹಣ್ಣಿನ" and "ಹಣ್ಣು" both read "ಹಣ್ಣ:*"); stems under 3 characters are left out.
+  The query side only, so nothing is reindexed. Not covered: a bare "ದ" ending ("ಮರದ", of wood), which too many
+  words end in; extend the list in a new migration with a fluent reader (05 §9, A6).
 - A document's B-weight text is the names and aliases of its own categories, active ones only; parent categories
   are not added (search-relevance decides with ST-031, which may expand a query to sub-categories instead).
 - Every write also updates the document's `search_index_state` row: two row versions per document write. Watch
