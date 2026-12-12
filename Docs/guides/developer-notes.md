@@ -244,6 +244,11 @@ A lower number means the API didn't apply the newest files; check that it found 
   Locally, with coverage on, it went from 1 s to 4 s, and the racing test itself from about 0.2 s to 2–6 s, because
   its own waiter couldn't run. If timing tests turn flaky again (a private repo's runners may have 2 vCPU), give the
   racing test its own `DisableParallelization` collection rather than raising timeouts (devops).
+- **Seen flaky on CI (2026-12-12, PR #65, passed on re-run):**
+  `CandidateFinderTests.A_count_that_goes_on_after_it_was_abandoned_ends_with_the_search_refused`. It expects a
+  read limit of 100 ms to refuse the search before a count held for 300 ms ends, but got the 50 km ring. On a busy
+  runner the fallback read can apparently finish inside the limit. It passed in the same PR's earlier run and
+  locally. If it fails again, look at what the test assumes about timing before re-running (BUG candidate; ST-034).
 - Update the coverage figure in the backlog row **after** the last fix; a figure measured before review fixes is
   wrong (it happened on ST-020).
 - CI measures coverage on Linux; locally it is Windows. Code whose path depends on the system (file moves,
@@ -282,6 +287,20 @@ A lower number means the API didn't apply the newest files; check that it found 
   alive while it loads (`container.listen`), or the provider is dropped before it answers; `readKeptAlive` in
   `test/core/api_client_test.dart` does this. `clustersProvider` is not disposed (two keys per language).
 - `FakeHttpAdapter(respond: …)` answers per request (path and query), for tests that navigate between screens.
+- Two paths never reach `respond`: the approximate area (`approximateAreaAnswer`) and, since ST-036, a search
+  (`searchAnswer`, a function of the request; by default no results within 5 km, `emptySearchAnswer`). A test that
+  types into the search screen and submits now opens Results; `leaveResultsFor(tester, text)` checks the title and
+  goes back (ST-036, 2026-12-12).
+- **Await nothing that makes a request in a `testWidgets` body** (for example `sessionProvider.notifier`'s
+  `verifyCode` or `signOut`): Dio's timers are fake there and the future never completes, so the test hangs until
+  the runner's timeout. Start it, pump (`pumpAndSettle`), then await it. `tester.runAsync` doesn't help: the
+  session's lock chain was started on the fake clock and waits on it (ST-036, 2026-12-12).
+- **Two lists on one screen:** `scrollUntilVisible` refuses a screen with two `Scrollable`s (Results has the radius
+  chips beside the list): pass `scrollable:`. For a lazy list of hundreds of cards, jump its controller to
+  `maxScrollExtent` until the end is built (`results_screen_test.dart`, the 1,000 cap).
+- **Keep a fake answer under 50 KB in widget tests.** Dio decodes a larger JSON body in a background isolate, which
+  never finishes under the test's fake clock: the screen stays on its skeletons. Serve many cards as pages (the
+  1,000-cap test sends 50 pages of 20) (ST-036, 2026-12-12).
 
 **Mobile sign-in tests** (ST-014)
 - `testContainer` gives every test an in-memory `FakeSessionStore` (no plugin), so the app's start-up session check
@@ -379,6 +398,13 @@ A lower number means the API didn't apply the newest files; check that it found 
   the test is there to catch.
 
 ## 4. Runtime behaviour that surprises people
+
+**On Android a 503 is never asked again on its own** (`appRetryPolicy`, ST-036, DEC-025 item 2, 2026-12-12)
+- Riverpod's app-wide retry asks a failed provider again twice for other 5xx answers and dropped connections, but not
+  for a 503: the API sends 503 with `Retry-After` to say "busy, come back then". This holds for every endpoint, not
+  only search; the categories and home tests use 500 for "a failure that is retried".
+- So an endpoint that can answer 503 shows a busy state with Try again after the named wait, as the results screen
+  does (`SearchBusy`), rather than relying on the retry. A named wait is cut to 10 minutes (`maxRetryAfter`).
 
 **An outbox event reaches its consumers through jobs, one per consumer** (ST-030, ARC-04.5)
 - The dispatcher doesn't call consumers. For each consumer of an event's type it queues a job
@@ -566,7 +592,7 @@ A lower number means the API didn't apply the newest files; check that it found 
 - `GET /v1/categories` with no parameter lists **every** root category of every cluster (263 since ST-023), in
   catalog order. Clients go through `cluster=` instead.
 - Choosing a category without sub-categories opens its results on the web (`/{locale}/search?categoryId=…`);
-  Android shows "Search results are coming soon." until ST-036. The home shortcuts come from
+  Android opens its results screen with the category (ST-036). The home shortcuts come from
   `taxonomy.clusters.home_shortcut_rank` (migration 0014): change them there, not in code.
 
 **The web results page and the browser's history** (ST-035, DEC-026)
@@ -703,6 +729,21 @@ A lower number means the API didn't apply the newest files; check that it found 
 ## 5. Open items by story
 
 Remove a story's section once its items are done.
+
+### ST-036 Android results (in progress, 2026-12-12)
+
+- Design note `Docs/design/ST-036-android-results.md`, reviewed by the architect (APPROVE WITH CHANGES). Three PRs:
+  the list (slice 1), filters and the query's place (slice 2), offline results and coming back after Android ended
+  the app (slice 3). Slice 1 is built on `st-036-android-results`: search, suggestion, recent search and category
+  all open `ResultsScreen` through `openResults`, which asks for an area first when there is none and nothing was
+  typed.
+- **The approximate area is now sent as a point** (`originPoint`): the API doesn't resolve the caller's IP itself, so
+  the phone sends the area's centroid rounded to 3 decimals, never its locality id (as the web, DEC-026 item 3).
+- The Kannada drafts of the results screen (`results*`, `card*`, `trust*` in `lib/l10n/app_kn.arb`, most copied from
+  the web's) wait for the ux-localization review, as the web's do; new on the phone: "ಪ್ರದೇಶ ಬದಲಾಯಿಸಿ", the offline
+  line and the "confirmed … ago" forms.
+- Not on the phone yet, as on the web: Call, Directions and a card that opens a profile (ST-040, ST-051); analytics
+  events (no pipeline); the deep link `/s` (no deep links yet).
 
 ### ST-035 web results page (PR #47 merged 2026-12-11; IN_TEST since 2026-12-12)
 
@@ -1179,8 +1220,6 @@ Remove a story's section once its items are done.
   re-reads on every refresh, and a request that refreshes its own token then loops (the recents and suggestions
   tests with a zero-lifetime token catch it). The home's read-only box is a button to screen readers
   (`Semantics(button: true, excludeSemantics: true)`): nothing is typed there.
-- **Android doesn't call `GET /v1/search` yet** (ST-036): choosing a suggestion or a recent search says "coming
-  soon", and a signed-in user's searches on the phone don't reach the server history until then.
 - **Perf:** the signed-in scenarios sign in one user per virtual user (the profile's most: 5 smoke, 100 baseline)
   with test-range phones `+9199999xxxxx`; one shared user would queue every history write on one lock. Signing in
   100 users sends and verifies 100 codes from one IP, so `compose.perf.yml` raises the OTP limits (sends per phone and

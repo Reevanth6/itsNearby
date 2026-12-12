@@ -29,3 +29,9 @@ developer got wrong, and the check that would have caught it.
 - **Run each CI format check on the files you touched, not only the tests.** Check: before pushing perf changes, run
   `npx --yes prettier@3.10.1 --check --end-of-line auto <your perf files>` (CI's `perf` job runs it with LF; the
   Windows checkout's CRLF makes the plain check flag every file). *(PR #58's perf job, 2026-12-12)*
+- **A wait or a size the server names is bounded on the client.** Check: every `Retry-After`, expiry or count read
+  from an answer is clamped to a named limit, with a test that sends a value far above it. *(architect review,
+  ST-036 slice 1, 2026-12-12)*
+- **A switch arm that can't be reached is a wrong statement about the code.** Check: when an early return already
+  handles a value, the switch has no arm for it; better, the switch handles it first in its own arm, so every arm is
+  reached by a test. *(architect review, ST-036 slice 1, 2026-12-12)*
