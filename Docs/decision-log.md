@@ -2,6 +2,14 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-031 Kannada support is put aside; it is to be removed once the app has a few users   (2026-12-13)
+Status: APPROVED (by owner)
+Question: BUG-010 (Kannada word forms) and BUG-008 (Kannada typed in Latin letters) were next in line. Should Kannada search quality be worked on now?
+Decision: No. Kannada work is ignored for now. The owner plans to remove Kannada support once the app has spread one level and a few people use it. BUG-010 and BUG-008 are DEFERRED; PR #80 (BUG-010's fix) was closed unmerged and its branch `fix/bug-010-kannada-word-forms` kept. Existing Kannada code stays until the removal is decided and planned.
+Rationale / citations: owner decision. This departs from the bilingual requirements (NFR-05 bilingual corpus, SRCH-02, ux-localization EN + KN copy), which need updating when the removal is planned.
+Affects: BUG-010, BUG-008, any new Kannada relevance or copy work.
+Revisit when: the removal is planned (a story for it, and ReqSec updated), or the owner brings Kannada back.
+
 ## DEC-030 ST-040 builds the provider read tables and the public profile; search gets the branch details next   (2026-12-12)
 Status: APPROVED (by owner)
 Question: ST-040 (the public business and branch profile, API-21.1 and API-21.4) is next in the backlog, but the

@@ -41,9 +41,9 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 | BUG-013 | A search from within about 10 km of the 180° line or a pole answers 500 | S3 | IN_PROGRESS | ST-034 | LOC-01.6, API-20.1 | 2026-12-10, API 21a4941, while tuning search (developer) | st-034-search-tuning, PR #39 | `IntegrationTests/SearchLocationCellTests::A_search_from_the_edge_of_the_map_is_answered`, `UnitTests/LocationCellsTests` | |
 | BUG-012 | "electrical shop" misses shops named "… Electricals": a name's word form doesn't match, and "shop" is required | S3 | NEW | ST-032 | NFR-05, SRCH-01 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-011 | A category query from a sparse area ranks offers 20 km away above the store 0.4 km away | S3 | NEW | ST-032 | NFR-05, 01 §3.6 (tiers, then geo), D002 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
-| BUG-010 | Kannada word forms don't match: "ವೈರ್" misses "ವೈರ್‌ಗಳು", "ಹಣ್ಣಿನ" misses "ಹಣ್ಣು" | S3 | NEW | ST-031 | NFR-05, SRCH-02 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
+| BUG-010 | Kannada word forms don't match: "ವೈರ್" misses "ವೈರ್‌ಗಳು", "ಹಣ್ಣಿನ" misses "ಹಣ್ಣು" | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-009 | One keyword that matches nothing empties the answer: every keyword is required | S3 | NEW | ST-032 | NFR-05, SRCH-02.1 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
-| BUG-008 | Kannada typed in Latin letters finds nothing unless it is a curated alias ("friju ripeari", "fyaan angadi") | S3 | NEW | ST-031 | NFR-05, SRCH-02.1 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
+| BUG-008 | Kannada typed in Latin letters finds nothing unless it is a curated alias ("friju ripeari", "fyaan angadi") | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02.1 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-007 | A typo finds nothing when no title resembles it: similarity covers titles, not category names or aliases | S3 | NEW | ST-032 | NFR-05, 07 SD-5 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-006 | On a fresh database the worker logs two errors at start-up: it polls before the API has applied the migrations | S4 | FIXED | ST-002 | ARC-09 (an error log should mean something is wrong) | 2026-12-01, local compose (tester session) | PR #77 (62627ec) | `infra/scripts/local-stack-smoke.sh` ("the worker started without an error") | |
 | BUG-005 | API and worker log every SQL statement at Information level (`Npgsql.Command`), about 2.5 lines a second while idle | S3 | FIXED | ST-001 | ARC-09.1, 05 §4 (application logs 30 d hot / 90 d archive; log volume and cost) | 2026-12-01, local compose (tester session) | PR #76 (f397a80) | `IntegrationTests/ShippedLogLevelTests` | |
@@ -263,7 +263,7 @@ Fix:          Regression test:
 Verification:
 
 ### BUG-010: Kannada word forms don't match their stem
-Severity: S3        Status: NEW        Story: ST-031
+Severity: S3        Status: DEFERRED (DEC-031)        Story: ST-031
 IDs violated: NFR-05, SRCH-02
 Client / version: API e05e37e
 Role / language / location: guest / kn / the query's origin
@@ -296,7 +296,7 @@ Fix:          Regression test:
 Verification:
 
 ### BUG-008: Kannada typed in Latin letters finds nothing unless it is a curated alias
-Severity: S3        Status: NEW        Story: ST-031
+Severity: S3        Status: DEFERRED (DEC-031)        Story: ST-031
 IDs violated: NFR-05, SRCH-02.1
 Client / version: API e05e37e
 Role / language / location: guest / kn-Latn / the query's origin
