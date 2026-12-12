@@ -81,6 +81,8 @@ public sealed class SearchOptions
 
     public SearchZeroResultOptions ZeroResults { get; set; } = new();
 
+    public SearchedNameOptions SearchedNames { get; set; } = new();
+
     /// <summary>Fails at API start, not on the first search.</summary>
     public void EnsureValid()
     {
@@ -102,6 +104,7 @@ public sealed class SearchOptions
         Paging.EnsureValid(RankCandidateLimit);
         Suggestions.EnsureValid();
         ZeroResults.EnsureValid();
+        SearchedNames.EnsureValid();
     }
 
     internal static void Require(bool isValid, string setting, string rule)
@@ -354,32 +357,6 @@ public sealed class SearchSuggestionOptions
             "MinCharacters and MinKannadaGraphemes must be greater than 0");
         SearchOptions.Require(CacheSeconds >= 0, $"{group}:{nameof(CacheSeconds)}", "must not be negative");
         SearchOptions.Require(RecentsTimeoutMs > 0, $"{group}:{nameof(RecentsTimeoutMs)}", "must be greater than 0");
-    }
-}
-
-/// <summary>
-/// The zero-result log and its admin report (DEC-020 part 4; build defaults, provisional): a search from a device
-/// origin is counted in the nearest locality within <see cref="MaxLocalityDistanceKm"/>; the report covers the last
-/// <see cref="ReportDefaultDays"/> days unless asked, at most <see cref="ReportMaxDays"/> (the log keeps 90), and
-/// lists <see cref="ReportDefaultLimit"/> queries unless asked, at most <see cref="ReportMaxLimit"/>.
-/// </summary>
-public sealed class SearchZeroResultOptions
-{
-    public double MaxLocalityDistanceKm { get; set; } = 5;
-    public int ReportDefaultDays { get; set; } = 7;
-    public int ReportMaxDays { get; set; } = 90;
-    public int ReportDefaultLimit { get; set; } = 50;
-    public int ReportMaxLimit { get; set; } = 200;
-
-    internal void EnsureValid()
-    {
-        const string group = nameof(SearchOptions.ZeroResults);
-        SearchOptions.Require(MaxLocalityDistanceKm > 0, $"{group}:{nameof(MaxLocalityDistanceKm)}",
-            "must be greater than 0");
-        SearchOptions.Require(ReportDefaultDays > 0 && ReportDefaultDays <= ReportMaxDays,
-            $"{group}:{nameof(ReportDefaultDays)}", "must be from 1 to ReportMaxDays");
-        SearchOptions.Require(ReportDefaultLimit > 0 && ReportDefaultLimit <= ReportMaxLimit,
-            $"{group}:{nameof(ReportDefaultLimit)}", "must be from 1 to ReportMaxLimit");
     }
 }
 

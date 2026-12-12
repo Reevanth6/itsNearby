@@ -206,6 +206,22 @@ public sealed class SearchOptionsTests
         {
             options => options.ZeroResults.ReportMaxLimit = 49,
             "Search:ZeroResults:ReportDefaultLimit must be from 1 to ReportMaxLimit."
+        },
+        {
+            options => options.ZeroResults.ReportMinimumCount = 0,
+            "Search:ZeroResults:ReportMinimumCount must be greater than 0."
+        },
+        {
+            options => options.ZeroResults.ReportMinimumDaysForLocalities = 0,
+            "Search:ZeroResults:ReportMinimumDaysForLocalities must be from 1 to ReportMaxDays."
+        },
+        {
+            options => options.ZeroResults.ReportMinimumDaysForLocalities = 91,
+            "Search:ZeroResults:ReportMinimumDaysForLocalities must be from 1 to ReportMaxDays."
+        },
+        {
+            options => options.SearchedNames.MaxAddressesPerDay = 0,
+            "Search:SearchedNames:MaxAddressesPerDay must be greater than 0."
         }
     };
 
@@ -250,17 +266,21 @@ public sealed class SearchOptionsTests
     [Fact]
     public void Search_retention_defaults_to_30_and_90_days_and_must_be_positive()
     {
-        // 03 §3.13: query interpretation samples are kept 30 days; DEC-020 part 4: zero-result counts 90.
+        // 03 §3.13: query interpretation samples are kept 30 days; DEC-020 part 4: zero-result counts 90; ST-037:
+        // searched-name counts 90.
         new SearchRetentionOptions().EnsureValid();
-        Assert.Equal((30, 90), (new SearchRetentionOptions().QueryInterpretationDays,
-            new SearchRetentionOptions().ZeroResultDays));
+        Assert.Equal((30, 90, 90), (new SearchRetentionOptions().QueryInterpretationDays,
+            new SearchRetentionOptions().ZeroResultDays, new SearchRetentionOptions().SearchedNameDays));
 
         var interpretations = Assert.Throws<InvalidOperationException>(
             new SearchRetentionOptions { QueryInterpretationDays = 0 }.EnsureValid);
         var zeroResults = Assert.Throws<InvalidOperationException>(
             new SearchRetentionOptions { ZeroResultDays = 0 }.EnsureValid);
+        var searchedNames = Assert.Throws<InvalidOperationException>(
+            new SearchRetentionOptions { SearchedNameDays = 0 }.EnsureValid);
 
         Assert.Equal("Search:Retention:QueryInterpretationDays must be greater than 0.", interpretations.Message);
         Assert.Equal("Search:Retention:ZeroResultDays must be greater than 0.", zeroResults.Message);
+        Assert.Equal("Search:Retention:SearchedNameDays must be greater than 0.", searchedNames.Message);
     }
 }

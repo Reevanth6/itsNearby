@@ -6,12 +6,14 @@ import { ApiError, getWithSession } from "@/lib/auth";
 /**
  * A query that found nothing, in one locality (or none) and with one set of filters, over the
  * report's days. Filters are named, never valued, as the API's ZeroResultLog.FilterNames lists
- * them (DEC-020 item 7); empty for a search without them.
+ * them (DEC-020 item 7); empty for a search without them. `localityHidden`: the searches had
+ * localities, left out because they were too few or the range too short (DEC-026 item 11, ST-037).
  */
 export type ZeroResultQuery = {
   normalizedQuery: string;
   localityId: string | null;
   localityName: string | null;
+  localityHidden: boolean;
   filters: string[];
   searchCount: number;
   lastSearchedAt: string;
@@ -71,6 +73,7 @@ function isZeroResultQuery(value: unknown): value is ZeroResultQuery {
     typeof item.normalizedQuery === "string" &&
     (item.localityId === null || typeof item.localityId === "string") &&
     (item.localityName === null || typeof item.localityName === "string") &&
+    typeof item.localityHidden === "boolean" &&
     Array.isArray(item.filters) &&
     item.filters.every((name) => typeof name === "string") &&
     typeof item.searchCount === "number" &&

@@ -260,9 +260,14 @@ public sealed class ZeroResultSearchTests(PostgresFixture database)
         Assert.Empty(await CountsOfAsync(purged));
     }
 
-    /// <summary>With time for every search and its count, and guests who may search in bursts.</summary>
+    /// <summary>
+    /// With time for every search and its count, guests who may search in bursts, and every locality shown however few
+    /// its searches or days (<see cref="ZeroResultReportHidingTests"/> test the hiding rule at its real settings).
+    /// </summary>
     private AuthTestHost Host(params (string Key, string Value)[] settings) =>
-        new(database, settings: UnhurriedSearch.Settings([("RateLimiting:Guest:BurstRequests", "500"), .. settings]));
+        new(database, settings: UnhurriedSearch.Settings([("RateLimiting:Guest:BurstRequests", "500"),
+            ("Search:ZeroResults:ReportMinimumCount", "1"), ("Search:ZeroResults:ReportMinimumDaysForLocalities", "1"),
+            .. settings]));
 
     private async Task<string> ModeratorTokenAsync(AuthTestHost host)
     {
