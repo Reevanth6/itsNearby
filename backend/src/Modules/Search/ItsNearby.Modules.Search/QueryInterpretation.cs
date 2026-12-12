@@ -37,6 +37,16 @@ public sealed record InterpretedBrand(string Name, string MatchedText, double Co
 public sealed record InterpretedLocation(
     Guid LocalityId, string NameEn, string? NameKn, double Lat, double Lon, string MatchedText, double Confidence);
 
+/// <summary>DEC-026 item 4: how the visitor's choice changed the place the words name.</summary>
+public enum PlaceChoiceEffect
+{
+    /// <summary>An applied place was kept from being the origin; its words still left the keywords.</summary>
+    TurnedOff,
+
+    /// <summary>The place only offered was applied.</summary>
+    OfferTaken
+}
+
 /// <summary>
 /// The understanding of one query (01 §3.2 steps 1–6 and 8, 07 SR-1, SRCH-02/03), for retrieval and the response's
 /// <c>query</c> block (ST-032). <see cref="Normalized"/> is the keywords' text: the query without the place and the
@@ -72,6 +82,12 @@ public sealed record QueryInterpretation
     /// origin and the literal words (SRCH-03.1, SRCH-03.2).
     /// </summary>
     public InterpretedLocation? LocationSuggestion { get; init; }
+
+    /// <summary>
+    /// What the visitor's choice about the place changed (DEC-026 item 4); null when it changed nothing, as for no
+    /// choice, OFF on a place only offered, or an id other than the one offered.
+    /// </summary>
+    public PlaceChoiceEffect? PlaceChoice { get; init; }
 
     /// <summary>A brand the query names through a BRAND synonym (the catalog's brands come with ST-060).</summary>
     public InterpretedBrand? Brand { get; init; }

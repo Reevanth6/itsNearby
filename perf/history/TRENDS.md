@@ -4,6 +4,7 @@ One row per recorded run, newest first. Written by `perf/record.mjs`; see `perf/
 
 | Date | Git sha | Scenario | Profile @ environment | Engine | p95 ms (baseline median, change) | Verdict | Note |
 |---|---|---|---|---|---|---|---|
+| 2026-12-12 | 8977ae8 | search | smoke @ local | postgres | p95 73 (median 121.7, -40.0%) | improved |  |
 | 2026-12-11 | 5241301 | search | steady-50 @ local | postgres | p95 107.2 (median 138.2, -22.4%) | ok | DEC-025 item 2, once more |
 | 2026-12-11 | 5241301 | search | steady-40 @ local | postgres | p95 145.2 (median 104.4, +39.1%) | ok | DEC-025 item 2, once more |
 | 2026-12-11 | 5241301 | search | steady-30 @ local | postgres | p95 99.5 (median 133.3, -25.4%) | ok | DEC-025 item 2, once more |

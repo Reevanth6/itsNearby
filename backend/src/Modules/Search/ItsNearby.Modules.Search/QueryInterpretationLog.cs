@@ -57,7 +57,19 @@ internal sealed class QueryInterpretationLog(
         locationSuggestion = interpretation.LocationSuggestion is { } offered
             ? new { offered.LocalityId, offered.Confidence }
             : null,
-        brand = interpretation.Brand is { } brand ? new { brand.Name, brand.Confidence } : null
+        brand = interpretation.Brand is { } brand ? new { brand.Name, brand.Confidence } : null,
+        queryPlace = ChoiceNameOf(interpretation.PlaceChoice)
+    };
+
+    /// <summary>
+    /// DEC-026 item 4: a place the visitor took or turned off isn't the interpreter's doing, and the thresholds are
+    /// tuned from both (A-09). Null when the choice changed nothing.
+    /// </summary>
+    internal static string? ChoiceNameOf(PlaceChoiceEffect? effect) => effect switch
+    {
+        PlaceChoiceEffect.TurnedOff => SearchRequestReader.QueryPlaceOff,
+        PlaceChoiceEffect.OfferTaken => "OFFERED",
+        _ => null
     };
 
     private static object ResultCountsOf(IReadOnlyList<RankedResult> results, int radiusKm) => new
