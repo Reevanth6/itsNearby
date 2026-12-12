@@ -46,7 +46,7 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 | BUG-008 | Kannada typed in Latin letters finds nothing unless it is a curated alias ("friju ripeari", "fyaan angadi") | S3 | NEW | ST-031 | NFR-05, SRCH-02.1 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-007 | A typo finds nothing when no title resembles it: similarity covers titles, not category names or aliases | S3 | NEW | ST-032 | NFR-05, 07 SD-5 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-006 | On a fresh database the worker logs two errors at start-up: it polls before the API has applied the migrations | S4 | NEW | ST-002 | ARC-09 (an error log should mean something is wrong) | 2026-12-01, local compose (tester session) | | | |
-| BUG-005 | API and worker log every SQL statement at Information level (`Npgsql.Command`), about 2.5 lines a second while idle | S3 | NEW | ST-001 | ARC-09.1, 05 §4 (application logs 30 d hot / 90 d archive; log volume and cost) | 2026-12-01, local compose (tester session) | | | |
+| BUG-005 | API and worker log every SQL statement at Information level (`Npgsql.Command`), about 2.5 lines a second while idle | S3 | IN_PROGRESS | ST-001 | ARC-09.1, 05 §4 (application logs 30 d hot / 90 d archive; log volume and cost) | 2026-12-01, local compose (tester session) | fix/bug-005-npgsql-log-level | `IntegrationTests/ShippedLogLevelTests` | |
 | BUG-004 | Local smoke and perf scripts can silently test a non-compose process on `localhost:5080` | S3 | NEW | ST-002 | ARC-08.1 (test harness) | 2026-11-29, local (tester session) | | | |
 
 ## Closed bugs
@@ -348,7 +348,7 @@ In deployed environments the migrations run as a deploy step before the worker (
 Regression test: the compose smoke test could fail on any `fail:` line in the worker log.
 
 ### BUG-005: API and worker log every SQL statement at Information level
-Severity: S3        Status: NEW        Story: ST-001
+Severity: S3        Status: IN_PROGRESS        Story: ST-001
 IDs violated: ARC-09.1 (structured, redacted logs), 05 §4 application logs (30 d hot, 90 d archive): volume and cost
 Client / version: API and worker containers, main @ 4e6f03a
 Role / language / location: n/a
@@ -366,6 +366,9 @@ visibility through OpenTelemetry (ST-082).
 Regression test: a unit test that the configured log level for `Npgsql` is Warning or higher in both hosts.
 Note (ST-033, 2026-12-08): `perf/compose.perf.yml` sets `Logging__LogLevel__Npgsql: "Warning"` meanwhile, because this
 logging rotated away the lines the perf gate counts. Remove that override with the fix.
+Fix: `"Npgsql": "Warning"` in both hosts' `Logging:LogLevel`; the `compose.perf.yml` override removed. Branch
+fix/bug-005-npgsql-log-level.
+Regression test: `IntegrationTests/ShippedLogLevelTests` (both hosts' shipped settings; failed for both before the fix).
 
 ### BUG-004: Local smoke and perf scripts can silently test a non-compose process on `localhost:5080`
 Severity: S3        Status: NEW        Story: ST-002

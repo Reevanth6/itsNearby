@@ -9,8 +9,11 @@
     <ProjectReference Include="..\..\src\Host.Worker\ItsNearby.Worker.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <!-- JobQueuesTests checks the worker's shipped settings pass its own start-up checks. -->
+    <!-- JobQueuesTests checks the worker's shipped settings pass its own start-up checks;
+         ShippedLogLevelTests reads both hosts' log levels (BUG-005). -->
     <None Include="..\..\src\Host.Worker\appsettings.json" Link="worker-appsettings.json"
+          CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\Host.Api\appsettings.json" Link="api-appsettings.json"
           CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

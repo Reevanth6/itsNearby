@@ -58,3 +58,6 @@ developer got wrong, and the check that would have caught it.
 - **Every statement of a read batch applies the same visibility rule, written once.** Check: a subquery or id list
   used by more than one statement is one constant, and each statement reaches the rows through the public view, not
   the base table. *(architect review, ST-040 slice 1, 2026-12-12)*
+- **A library that logs per call starts at Warning in the shipped settings.** Check: when a host gains a library that
+  logs each request, query or poll (Npgsql, HttpClient, EF), its category is set in both hosts' `Logging:LogLevel`,
+  and an idle stack's log is read for a minute before the change is handed over. *(BUG-005, 2026-12-12)*
