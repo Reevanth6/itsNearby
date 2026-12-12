@@ -107,6 +107,23 @@ describe("steadyRatesReport", () => {
     assert.equal(row, "| 10 req/s | 10 req/s | 240 ms | 0 % | - | - | - | - | - | ok |");
   });
 
+  it("adds a table per filter set when the steps have them (search-filters, DEC-026 item 5)", () => {
+    const byFilterSet = {
+      both: { p95: 260, noResultRate: 0.62, radiusKm: { p50: 50, p95: 50 } },
+      stock: { p95: 251.5, noResultRate: 0.41, radiusKm: { p50: 20, p95: 50 } },
+    };
+    const step = searchStep(10, { scenario: "search-filters", byFilterSet });
+    const lines = steadyRatesReport("search-filters", [10], [step]).text.split("\n");
+    assert.deepEqual(lines.slice(3, 8), [
+      "",
+      "| Rate | Filter set | p95 | No results | Radius p50 | Radius p95 |",
+      "|---|---|---|---|---|---|",
+      "| 10 req/s | both | 260 ms | 62 % | 50 km | 50 km |",
+      "| 10 req/s | stock | 251.5 ms | 41 % | 20 km | 50 km |",
+    ]);
+    assert.equal(steadyRatesReport("search", [10], [searchStep(10)]).text.includes("Filter set"), false);
+  });
+
   it("names the rates without a record instead of judging the rest", () => {
     const { text, missingRates } = steadyRatesReport("search", [10, 20, 30], [searchStep(10)]);
 

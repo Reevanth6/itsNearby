@@ -46,6 +46,34 @@ const columns = [
   ["Verdict", verdictText],
 ];
 
+/** The filter sets' columns (search-filters, DEC-026 item 5): the heading and how each reads. */
+const filterSetColumns = [
+  ["p95", (measures) => `${measures.p95} ms`],
+  ["No results", (measures) => percentText(measures.noResultRate)],
+  ["Radius p50", (measures) => `${measures.radiusKm.p50} km`],
+  ["Radius p95", (measures) => `${measures.radiusKm.p95} km`],
+];
+
+/**
+ * A second table for a scenario whose steps carry filter sets: a row per rate and set, as the
+ * decision is per toggle and the first table mixes the sets. None for any other scenario.
+ */
+function filterSetLines(stepsByRate) {
+  const stepsWithSets = stepsByRate.filter((step) => step.byFilterSet !== undefined);
+  if (stepsWithSets.length === 0) return [];
+  const headings = ["Rate", "Filter set", ...filterSetColumns.map(([heading]) => heading)];
+  const rows = stepsWithSets.flatMap((step) =>
+    Object.entries(step.byFilterSet).map(([filterSet, measures]) =>
+      tableRow([
+        `${steadyRateOf(step.profile)} req/s`,
+        filterSet,
+        ...filterSetColumns.map(([, cellOf]) => cellOf(measures)),
+      ]),
+    ),
+  );
+  return ["", tableRow(headings), `|${headings.map(() => "---").join("|")}|`, ...rows];
+}
+
 /**
  * The highest rate the scenario holds: the one before the first that failed, as a pass above a
  * failed rate is chance (DEC-024: at 30 req/s search passed or collapsed from step to step).
@@ -62,8 +90,9 @@ function highestHeldRateText(scenario, steps) {
 }
 
 /**
- * The steps of a --rates session as a Markdown table, lowest rate first, and the highest rate held;
- * with a rate missing from the records, the missing rates instead.
+ * The steps of a --rates session as a Markdown table, lowest rate first (with a second one per
+ * filter set when the steps have them), and the highest rate held; with a rate missing from the
+ * records, the missing rates instead.
  * @param {string} scenario
  * @param {number[]} rates the requests a second the run was to hold
  * @param {import("./gate.mjs").RunRecord[]} steps the session's records of the scenario
@@ -84,6 +113,7 @@ export function steadyRatesReport(scenario, rates, steps) {
     tableRow(columns.map(([heading]) => heading)),
     `|${columns.map(() => "---").join("|")}|`,
     ...stepsByRate.map((step) => tableRow(columns.map(([, cellOf]) => cellOf(step)))),
+    ...filterSetLines(stepsByRate),
     "",
     conclusion,
   ];

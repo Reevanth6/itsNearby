@@ -15,6 +15,14 @@ describe("optionsFor", () => {
       "http_req_duration{kind:kn}": ["p(95)<500"],
     }));
 
+  it("judges each filter set's p95 and reports its two metrics without judging them (DEC-026 item 5)", () => {
+    const { thresholds } = optionsFor("smoke", gate, "search", [], ["stock"]);
+    assert.deepEqual(thresholds["http_req_duration{filterSet:stock}"], ["p(95)<500"]);
+    // k6 writes a submetric only for a threshold: these always hold.
+    assert.deepEqual(thresholds["search_no_results{filterSet:stock}"], ["rate>=0"]);
+    assert.deepEqual(thresholds["search_radius_km{filterSet:stock}"], ["p(95)>=0"]);
+  });
+
   it("names every profile's k6 scenario default, which those metrics are read by", () => {
     for (const profile of ["baseline", "steady-30"])
       assert.deepEqual(

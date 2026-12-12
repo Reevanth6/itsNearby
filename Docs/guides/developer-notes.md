@@ -870,6 +870,15 @@ Remove a story's section once its items are done.
   also the slowest at the other rates. **First run (9e33eca): guests and signed-in users hold 20 req/s and fail at 30.**
   Kannada queries fail first, and only because of one of the three, "ಸೀರೆ ಅಂಗಡಿ" (206 ms alone, the others about 40): it
   also causes the fallbacks at 30 req/s (DEC-024).
+- **The filters under load (DEC-026 item 5, 2026-12-12; design note ST-035 section 4d):** the scenario `search-filters`
+  sends the search mix with `inStockOnly`, `verifiedOnly` or both in turn (tag `filterSet`) and records each set's p95,
+  its share of answers with no results and its radius (`byFilterSet`); a set over the p95 target fails the run, as a
+  query kind does. Run it beside `search`, the same day: `bash perf/run.sh search search-filters --rates 10,20,30,40,50`.
+  The synthetic stock confirmations are all fresh, so about half the offers pass `inStockOnly`; `PERF_STALE_STOCK=1`
+  ages every offer's confirmation to 8 days after the load, so none passes and every filtered search reads the whole
+  ladder, and records the dataset version as `<n>-stale-stock`, which keeps those runs out of the others' baselines.
+  The aged documents go with the run's clean-up, as every run's documents do. The scenarios
+  that count probe fallbacks and skipped work are listed in `perf/gate.json` (`run.sh` reads them there).
 - **ST-034's tuning round (DEC-025 item 1, 2026-12-10):** three steps, estimated to take the mix's database time from 58
   ms a search to 52, then 47, then 32 on 5 lakh documents.
   1. Built: `SearchSql.Matches` tests `category_ids` before the similar title, and `SearchSql.Relevance` skips the word
