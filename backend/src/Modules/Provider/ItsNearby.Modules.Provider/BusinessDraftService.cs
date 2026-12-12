@@ -176,7 +176,8 @@ public sealed class BusinessDraftService(IDbConnectionFactory database, ISearchV
             return Result<DuplicateQuery>.Fail(ProviderErrors.Validation("name must be 2 to 120 characters."));
         if (request.Lat.HasValue != request.Lon.HasValue
             || request.Lat is < -90 or > 90 || request.Lon is < -180 or > 180)
-            return Result<DuplicateQuery>.Fail(ProviderErrors.Validation("lat and lon must be given together and in range."));
+            return Result<DuplicateQuery>.Fail(
+                ProviderErrors.Validation("lat and lon must be given together and in range."));
         var phone = IndianPhone.ToE164(request.Phone);
         if (request.Phone is not null && phone is null)
             return Result<DuplicateQuery>.Fail(ProviderErrors.Validation("phone must be an Indian phone number."));

@@ -206,7 +206,8 @@ public sealed class BusinessDraftApiTests(PostgresFixture database) : IAsyncLife
 
         var draft = await ProviderApiTestHost.JsonAsync(changed);
         Assert.Equal(other, draft.GetProperty("primaryCategoryId").GetString());
-        Assert.Equal([other], draft.GetProperty("categoryIds").EnumerateArray().Select(item => item.GetString()));
+        Assert.Equal([other],
+            draft.GetProperty("categoryIds").EnumerateArray().Select(item => item.GetString()));
     }
 
     [Fact]
