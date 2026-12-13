@@ -4,6 +4,15 @@ One row per recorded run, newest first. Written by `perf/record.mjs`; see `perf/
 
 | Date | Git sha | Scenario | Profile @ environment | Engine | p95 ms (baseline median, change) | Verdict | Note |
 |---|---|---|---|---|---|---|---|
+| 2026-12-13 | d32389d | search-signed-in | steady-50 @ local | postgres | p95 162 (no baseline) | ok | ST-041 signed-in under load (architect review of 1d1eba1) |
+| 2026-12-13 | d32389d | search-signed-in | steady-40 @ local | postgres | p95 141.1 (no baseline) | ok | ST-041 signed-in under load (architect review of 1d1eba1) |
+| 2026-12-13 | d32389d | search-signed-in | steady-30 @ local | postgres | p95 133.1 (no baseline) | ok | ST-041 signed-in under load (architect review of 1d1eba1) |
+| 2026-12-13 | d32389d | search-signed-in | smoke @ local | postgres | p95 93.7 (control median 93.65, +0.1%) | ok | ST-041 contact gating, control against the PR's base on a quiet machine |
+| 2026-12-13 | d32389d | search | smoke @ local | postgres | p95 83 (control median 82, +1.2%) | ok | ST-041 contact gating, control against the PR's base on a quiet machine |
+| 2026-12-13 | baabb98 | search-signed-in | smoke @ local | postgres | p95 93.1 (control) | control | ST-041 contact gating, control against the PR's base on a quiet machine |
+| 2026-12-13 | baabb98 | search | smoke @ local | postgres | p95 81.9 (control) | control | ST-041 contact gating, control against the PR's base on a quiet machine |
+| 2026-12-13 | baabb98 | search-signed-in | smoke @ local | postgres | p95 94.2 (control) | control | ST-041 contact gating, control against the PR's base on a quiet machine |
+| 2026-12-13 | baabb98 | search | smoke @ local | postgres | p95 82.1 (control) | control | ST-041 contact gating, control against the PR's base on a quiet machine |
 | 2026-12-13 | 864ae47 | search-filters | smoke @ local | postgres | p95 73.1 (control median 69.95, +4.5%) | ok | after planning the view once a page |
 | 2026-12-13 | 864ae47 | search | smoke @ local | postgres | p95 82.2 (control median 74.8, +9.9%) | warn: p95 is +9.9% worse than the median of 2 control runs | after planning the view once a page |
 | 2026-12-13 | 68a4c01 | search-filters | smoke @ local | postgres | p95 70.4 (control) | control | after planning the view once a page |

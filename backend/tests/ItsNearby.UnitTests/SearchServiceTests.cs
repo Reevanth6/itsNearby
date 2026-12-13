@@ -218,6 +218,32 @@ public sealed class SearchServiceTests
     }
 
     [Fact]
+    public async Task A_guests_page_reads_no_phones_and_asks_for_sign_in()
+    {
+        // ADR-12, API-21.0 (ST-041): the cards' read is asked for no phone.
+        store.Documents = Offers(2);
+
+        var page = (await SearchAsync(Near())).Result!;
+
+        Assert.Equal([false], branchCards.PhoneRequests);
+        Assert.All(page.Results, card => Assert.Equal(("SIGN_IN_REQUIRED", null),
+            (card.ContactAccess, card.PrimaryPhone)));
+    }
+
+    [Fact]
+    public async Task A_signed_in_callers_page_reads_phones_in_the_cards_own_request()
+    {
+        // Architect review ST-041: in the hydration round trip, not a read of its own.
+        store.Documents = Offers(2);
+
+        var page = (await SearchAsync(Near(), contactViewer: Guid.CreateVersion7())).Result!;
+
+        Assert.Equal([true], branchCards.PhoneRequests);
+        Assert.All(page.Results, card => Assert.Equal(("AVAILABLE", branchCards.PrimaryPhone),
+            (card.ContactAccess, card.PrimaryPhone)));
+    }
+
+    [Fact]
     public async Task A_page_that_ends_the_results_has_no_next_cursor()
     {
         store.Documents = Offers(3);
@@ -337,10 +363,11 @@ public sealed class SearchServiceTests
         (outcome.Error!.Code, outcome.Error.Message, outcome.Error.Status);
 
     private Task<SearchOutcome> SearchAsync(SearchQuery query, SearchOptions? options = null,
-        bool sampleEverything = false, bool emptyStore = false)
+        bool sampleEverything = false, bool emptyStore = false, Guid? contactViewer = null)
     {
         if (emptyStore) store.Documents = [];
-        return Service(options, sampleEverything).SearchAsync(query, CancellationToken.None);
+        return Service(options, sampleEverything).SearchAsync(query, Task.FromResult(contactViewer),
+            CancellationToken.None);
     }
 
     private SearchService Service(SearchOptions? options = null, bool sampleEverything = false)
