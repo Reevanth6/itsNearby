@@ -1,4 +1,5 @@
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Media.Contracts;
 using ItsNearby.SharedKernel;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -14,7 +15,8 @@ public sealed class MediaModule : IModule
     public string Schema => "media";
 
     public void RegisterServices(IServiceCollection services, IConfiguration configuration) =>
-        services.AddSingleton(MediaOptions.From(configuration)).AddSingleton<MediaUploadService>();
+        services.AddSingleton(MediaOptions.From(configuration)).AddSingleton<MediaUploadService>()
+            .AddSingleton<IMediaAssetLookup, MediaAssetLookup>();
 
     /// <summary>
     /// API-60.1–60.3. The fallback policy requires a signed-in user with current consents; each handler checks the

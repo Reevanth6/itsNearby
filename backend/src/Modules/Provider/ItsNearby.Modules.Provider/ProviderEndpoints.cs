@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Routing;
 namespace ItsNearby.Modules.Provider;
 
 /// <summary>
-/// The signed-in provider endpoints of ST-050 slice 1 (API-40.1–40.4, 40.18, 40.20 withdraw, 40.21). The fallback
+/// The signed-in provider endpoints of ST-050 (API-40.1–40.4, 40.18, 40.19, 40.20, 40.21). The fallback
 /// policy requires a signed-in user with current consents; each handler then checks the specific business or claim
 /// (API-04.2). Every answer holds the caller's own data, so none is stored by a browser or proxy.
 /// </summary>
@@ -18,6 +18,7 @@ public static class ProviderEndpoints
         var provider = app.MapGroup("/v1/provider").WithTags("Provider").AddEndpointFilter(AddNoStoreAsync);
         MapBusinesses(provider);
         MapClaims(provider);
+        MapClaimEvidence(provider);
     }
 
     private static void MapBusinesses(RouteGroupBuilder provider)
@@ -68,6 +69,24 @@ public static class ProviderEndpoints
                 Respond(context, await claims.WithdrawAsync(Caller(context), claimId, context.RequestAborted),
                     Results.Ok))
             .WithName("WithdrawClaim").RequireIdempotencyKey().Produces<ClaimDto>()
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+    }
+
+    private static void MapClaimEvidence(RouteGroupBuilder provider)
+    {
+        provider.MapPost("/claims/{claimId:guid}/evidence", async (Guid claimId, AttachEvidenceRequest request,
+                HttpContext context, ClaimEvidenceService evidence) =>
+                Respond(context, await evidence.AttachAsync(Caller(context), claimId, request, context.RequestAborted),
+                    attached => Results.Created($"/v1/provider/claims/{claimId}", attached)))
+            .WithName("AttachClaimEvidence").Produces<ClaimEvidenceDto>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
+        provider.MapPost("/claims/{claimId:guid}/submit", async (Guid claimId, HttpContext context,
+                ClaimEvidenceService evidence) =>
+                Respond(context, await evidence.SubmitAsync(Caller(context), claimId, context.CorrelationId(),
+                    context.RequestAborted), Results.Ok))
+            .WithName("SubmitClaim").RequireIdempotencyKey().Produces<ClaimDto>()
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status422UnprocessableEntity);
     }
 

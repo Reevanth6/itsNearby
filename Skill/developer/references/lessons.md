@@ -110,6 +110,18 @@ developer got wrong, and the check that would have caught it.
 - **A deadline set by another system is passed only with a margin.** Check: a job that acts once something has
   expired (a URL, a lease, a token) waits past the expiry by a margin that covers signing delay and clock skew, or
   compares against the expiry the other system was given. *(ST-050 slice 2a architect review, 2026-12-13)*
+- **A secret is checked when the host starts, not when it is first used.** Check: each new key or secret is read
+  and validated while services are registered, and every test host supplies a test value. *(ST-050 slice 2b
+  architect review, 2026-12-13)*
+- **A value marked PROVISIONAL lives in configuration.** Check: grep the diff for PROVISIONAL, OD- and A- next to a
+  `const`; each one becomes an option with its default and a validation test. *(ST-050 slice 2b architect review,
+  2026-12-13)*
+- **A write to someone else's row bumps its version too.** Check: every UPDATE of a versioned table sets
+  `version = version + 1` and `updated_at`, including side effects on rows the caller doesn't own. *(ST-050 slice
+  2b architect review, 2026-12-13)*
+- **A race test proves both sides waited.** Check: hold the lock from the test, count the waiters (a second
+  row-lock waiter waits behind the first, so follow the chain), then release; `Task.WhenAll` alone doesn't overlap
+  anything. *(ST-050 slice 2b architect review, 2026-12-13)*
 - **No storage or network call while a lock is held, unless it must be.** Check: in each transaction that takes an
   advisory or row lock, list the calls that leave the process; move each one after the commit, or bound the batch
   so the lock lasts a few calls. *(ST-050 slice 2a architect review, 2026-12-13)*

@@ -18,7 +18,10 @@ public sealed class ProviderModule : IModule
     public void RegisterServices(IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton<ProfileStore>().AddSingleton<BusinessDraftService>().AddSingleton<ClaimService>()
-            .AddSingleton<DuplicateCheckLimiter>();
+            .AddSingleton<DuplicateCheckLimiter>().AddSingleton<ClaimEvidenceService>()
+            // Checked at startup, like the other secrets (ARC-08.2): a host with a missing or bad key doesn't start.
+            .AddSingleton(new FieldEncryptor(FieldEncryptionOptions.From(configuration)))
+            .AddSingleton(ClaimReviewOptions.From(configuration)).AddSingleton<ClaimEvidenceDependencies>();
         ContactViewers.Register(services, configuration);
         RegisterBranchAvailability(services);
         RegisterBranchCards(services);
