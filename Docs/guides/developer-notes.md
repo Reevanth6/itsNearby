@@ -840,10 +840,10 @@ Remove a story's section once its items are done.
 - **Open follow-up (architect, cef46ac):** the refresh's leaving-branch test covers a single batch. Still to add: a
   test with a leaving id after the last public id of a full batch, to cover the `batchEnd` bound of
   `LeavingBranchIdsSql`.
-- **One unexplained failure (2026-12-13):** one integration test failed once under `coverage.ps1`, which keeps no
-  test log, before cef46ac. The plain run (720 tests), the next coverage run, and 15 runs of the availability and
-  refresh tests all passed. If it comes back, run `coverage.ps1 *>&1 | Out-File …` to keep the test's name, and
-  suspect the race tests' `WaitForALockWaitAsync`: it counts any lock wait in the database.
+- **The privacy scan's phone check skips ids (2026-12-13).** `SearchCardPrivacyTests` failed CI on 351b225 because
+  a random UUIDv7 offer id (`…-674227146296`) holds ten digits that start with 6-9. That was likely also the one
+  unexplained coverage-run failure seen before cef46ac. `JsonScan.HoldsAPhone` now skips values that parse as a
+  GUID; a scan that adds other random values needs the same care.
 - Tests write availability through the real `BranchAvailabilityWriter` with a fixed source
   (`SearchAvailabilityFilterTests.WriteAvailabilityAsync`).
 - There is no metrics pipeline yet, so "rows run out within `WarnWithinDays`" is a log warning from the job's first

@@ -27,7 +27,13 @@ internal static partial class JsonScan
         _ => [],
     };
 
+    /// <summary>
+    /// Whether a string value holds a phone's shape. An id never does: a random UUIDv7 can hold ten digits that
+    /// start with 6-9 (…-674227146296), which failed a privacy scan now and then (ST-040 slice 2, 2026-12-13).
+    /// </summary>
+    public static bool HoldsAPhone(string value) => !Guid.TryParse(value, out _) && PhoneShape().IsMatch(value);
+
     /// <summary>An Indian mobile or Bengaluru landline, with or without +91 (ck_contact_value's shapes).</summary>
     [GeneratedRegex(@"(\+?91)?[6-9][0-9]{9}|(\+?91)?80[0-9]{8}")]
-    public static partial Regex PhoneShape();
+    private static partial Regex PhoneShape();
 }

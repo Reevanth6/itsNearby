@@ -51,7 +51,7 @@ public sealed class ProfilePrivacyTests(PostgresFixture database) : IAsyncLifeti
 
         Assert.Empty(KeysOf(answer).Intersect(PrivateKeys));
         var values = StringValuesOf(answer).ToList();
-        Assert.DoesNotContain(values, value => PhoneShape().IsMatch(value) || value.Contains('@'));
+        Assert.DoesNotContain(values, value => HoldsAPhone(value) || value.Contains('@'));
         Assert.DoesNotContain(values, value => ContactValues.Any(value.Contains));
         Assert.DoesNotContain(values, value => PrivateValues.Any(value.Contains));
     }
