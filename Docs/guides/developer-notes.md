@@ -796,6 +796,19 @@ Remove a story's section once its items are done.
   `profile.metaDescription`, `hours.allDay`, `hours.emergencyOnly`, `hours.opensToday`. Ask ux-localization to
   review them with the rest of ST-042's copy before the native-speaker pass (ST-106).
 - **The claim link goes to `/provider`:** the design named `/provider/onboarding`, which doesn't exist yet.
+- **Profile contacts are read only in the browser** (`web/src/components/profile/use-branch-contacts.ts`, security
+  review S-1/S-4): the server page never holds a phone. The answer is kept with the user id it was read for, so a
+  sign-out or another user never sees it; a newer read wins over an older one finishing late (an `isCurrent` flag in
+  the effect's cleanup, since `getWithSession` takes no `AbortSignal`).
+- **`?action=call|directions` runs once** after sign-in (`ContactActions.tsx`, a ref against React's double effect),
+  then leaves the URL by `history.replaceState`, so reload or Back doesn't dial again. A guest's `?action` stays
+  until they sign in. Call with no usable phone says "This business hasn't shared a phone number" instead.
+- **Testing the contact actions:** a mocked `Response` body can be read once, and StrictMode reads twice: mock with
+  `mockImplementation(async () => new Response(...))`, not `mockResolvedValue(response)`. A link can show before
+  React flushes the effect that runs the pending action: wait on the effect's result (`waitFor`), not on the link.
+- **The contact bar is fixed to the bottom on screens up to 640 px** (`profile.css`, above
+  `env(safe-area-inset-bottom)`), and the profile keeps 96 px of room under it. Check on a real phone with large
+  text and Kannada before launch (manual row in the coverage map).
 - **`web/src/lib/auth.test.ts` is past 400 lines:** new auth tests go in their own `auth.<topic>.test.ts`
   (`auth.current-token.test.ts`).
 - **Running Prettier on a glob rewrites every file's line endings** in a Windows checkout with `core.autocrlf`

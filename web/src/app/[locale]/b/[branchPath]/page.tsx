@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
+import { ContactActions } from "@/components/profile/ContactActions";
 import { ProfileView } from "@/components/profile/ProfileView";
 import { SiteHeader } from "@/components/SiteHeader";
 import type { Lookup } from "@/lib/api";
 import { branchSegment, parseBranchSegment, profilePath } from "@/lib/branch-path";
 import { format, isLocale, t, type Locale } from "@/lib/i18n";
 import { jsonLdText } from "@/lib/json-ld";
+import { profileActionOf } from "@/lib/profile-action";
 import { categoryName, getPublicBranch, namesOf, type PublicBranch } from "@/lib/profile-api";
 import { localBusinessJsonLd } from "@/lib/profile-json-ld";
 import { isProfileIndexable } from "@/lib/profile-robots";
@@ -17,13 +19,6 @@ type ProfilePageProps = {
   params: Promise<{ locale: string; branchPath: string }>;
   searchParams: Promise<{ action?: SearchParam }>;
 };
-
-/**
- * The only actions a profile URL may ask to run after sign-in (security review S-3: a choice, never
- * a value).
- */
-const ACTIONS = ["call", "directions"] as const;
-export type ProfileAction = (typeof ACTIONS)[number];
 
 /** Google's description limit (02 §4.2: the first 155 characters). */
 const DESCRIPTION_LENGTH = 155;
@@ -38,7 +33,7 @@ export default async function BranchProfile({ params, searchParams }: ProfilePag
     return <Unavailable locale={lookup.locale} path={`/b/${branchPath}`} />;
   const { branch } = lookup;
   const canonicalSegment = branchSegment(branch.id, branch.slug);
-  const action = actionOf((await searchParams).action);
+  const action = profileActionOf((await searchParams).action);
   if (branchPath !== canonicalSegment) {
     // 308, which search engines treat as a 301; a pending action after sign-in survives it.
     permanentRedirect(
@@ -55,7 +50,21 @@ export default async function BranchProfile({ params, searchParams }: ProfilePag
   return (
     <main>
       <SiteHeader locale={lookup.locale} path={canonicalPath} />
-      <ProfileView locale={lookup.locale} branch={branch} />
+      <ProfileView
+        locale={lookup.locale}
+        branch={branch}
+        actions={
+          <ContactActions
+            locale={lookup.locale}
+            branchId={branch.id}
+            name={namesOf(branch, lookup.locale).name}
+            profilePath={`/${lookup.locale}${canonicalPath}`}
+            locationType={branch.locationType}
+            isPermanentlyClosed={branch.operationalStatus === "PERMANENTLY_CLOSED"}
+            pendingAction={action}
+          />
+        }
+      />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(jsonLd) }} />
     </main>
   );
@@ -113,11 +122,6 @@ function descriptionOf(branch: PublicBranch, locale: Locale, name: string): stri
   return description.length <= DESCRIPTION_LENGTH
     ? description
     : `${description.slice(0, DESCRIPTION_LENGTH - 1).trimEnd()}…`;
-}
-
-function actionOf(value: SearchParam): ProfileAction | null {
-  const first = Array.isArray(value) ? value[0] : value;
-  return ACTIONS.find((action) => action === first) ?? null;
 }
 
 function Unavailable({ locale, path }: { locale: Locale; path: string }) {

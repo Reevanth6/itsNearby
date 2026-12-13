@@ -1,0 +1,140 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef } from "react";
+import { sendContactClick, type ContactKind } from "@/lib/contact-click";
+import type { ContactLinks } from "@/lib/contact-links";
+import { format, t, type Locale } from "@/lib/i18n";
+import { openExternal } from "@/lib/navigate";
+import { displayPhone, spokenPhone } from "@/lib/phone";
+import type { ProfileAction } from "@/lib/profile-action";
+import type { LocationType } from "@/lib/profile-api";
+import { signInHref } from "@/lib/returnTo";
+import { useBranchContacts } from "./use-branch-contacts";
+
+export type ContactActionsProps = {
+  locale: Locale;
+  branchId: string;
+  /** The business name, for the actions' accessible names ("Call Sharma Hardware"). */
+  name: string;
+  /** The profile's canonical path, e.g. "/en/b/sharma-hardware-…": sign-in comes back here. */
+  profilePath: string;
+  locationType: LocationType;
+  isPermanentlyClosed: boolean;
+  /** The action a guest chose before signing in (`?action=`), run once when the contacts arrive. */
+  pendingAction: ProfileAction | null;
+};
+
+/**
+ * Call, WhatsApp and Directions on the profile (ST-042 design §4, ADR-12, ID-01.1, DEC-033). Guests
+ * get sign-in links that come back with the action; signed-in users get the phone and links from
+ * their own read. Actions are links, not buttons, since they navigate (UX review §13); each tap is
+ * counted (ENG-04).
+ */
+export function ContactActions(props: ContactActionsProps) {
+  const contacts = useBranchContacts(props.branchId);
+  usePendingAction(props, contacts.status === "ready" ? contacts.links : null);
+  // The banner says calls and directions are off (SCR-MC-07; DEC-034 keeps the data, the page hides
+  // the buttons).
+  if (props.isPermanentlyClosed) return null;
+
+  const label = format(t(props.locale, "a11y.contactBar"), { name: props.name });
+  return (
+    <div className="contact-bar" role="group" aria-label={label}>
+      {contacts.status === "sign-in" && <GuestActions {...props} />}
+      {contacts.status === "ready" && <SignedInActions {...props} links={contacts.links} />}
+    </div>
+  );
+}
+
+function GuestActions({ locale, name, profilePath, locationType }: ContactActionsProps) {
+  return (
+    <>
+      <Link className="action" href={signInHref(locale, `${profilePath}?action=call`)}>
+        {t(locale, "profile.signInToCall")} <span className="visually-hidden">{name}</span>
+      </Link>
+      {/* A service area has no Directions at all, not even behind sign-in (UX review §13). */}
+      {locationType !== "SERVICE_AREA_ONLY" && (
+        <Link className="action" href={signInHref(locale, `${profilePath}?action=directions`)}>
+          {t(locale, "profile.signInForDirections")} <span className="visually-hidden">{name}</span>
+        </Link>
+      )}
+    </>
+  );
+}
+
+function SignedInActions({
+  locale,
+  branchId,
+  name,
+  pendingAction,
+  links,
+}: ContactActionsProps & { links: ContactLinks }) {
+  const tap = (kind: ContactKind) => () => sendContactClick(branchId, kind);
+  return (
+    <>
+      {links.call !== null && (
+        <>
+          <a className="action" href={links.call.href} onClick={tap("CALL")}>
+            {t(locale, "common.action.call")} <span className="visually-hidden">{name}</span>
+          </a>
+          {/* Shown in full so it can be copied on a desktop; read digit by digit
+              (SCR-WC-05, UX review §13). */}
+          <p className="phone">
+            <span aria-hidden="true">{displayPhone(links.call.phone)}</span>
+            <span className="visually-hidden">
+              {format(t(locale, "a11y.phone"), { digits: spokenPhone(links.call.phone) })}
+            </span>
+          </p>
+        </>
+      )}
+      {links.call === null && pendingAction === "call" && <p>{t(locale, "profile.noPhone")}</p>}
+      {links.whatsAppHref !== null && (
+        <a
+          className="action"
+          href={links.whatsAppHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={tap("WHATSAPP")}
+        >
+          {t(locale, "common.action.whatsapp")} <span className="visually-hidden">{name}</span>
+        </a>
+      )}
+      {links.directionsHref !== null && (
+        <a
+          className="action"
+          href={links.directionsHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={tap("DIRECTIONS")}
+        >
+          {t(locale, "common.action.directions")} <span className="visually-hidden">{name}</span>
+        </a>
+      )}
+    </>
+  );
+}
+
+/**
+ * Runs the action a guest chose before signing in, once (a ref, so React's strict-mode double
+ * effect can't run it twice), then takes `action` out of the URL so a reload or Back doesn't call
+ * again (design §4, §8).
+ */
+function usePendingAction(
+  { branchId, pendingAction }: ContactActionsProps,
+  links: ContactLinks | null,
+): void {
+  const hasRun = useRef(false);
+
+  useEffect(() => {
+    if (pendingAction === null || links === null || hasRun.current) return;
+    hasRun.current = true;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("action");
+    window.history.replaceState(window.history.state, "", url);
+    const target = pendingAction === "call" ? (links.call?.href ?? null) : links.directionsHref;
+    if (target === null) return;
+    sendContactClick(branchId, pendingAction === "call" ? "CALL" : "DIRECTIONS");
+    openExternal(target);
+  }, [branchId, pendingAction, links]);
+}

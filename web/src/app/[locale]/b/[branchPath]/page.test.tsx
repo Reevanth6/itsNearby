@@ -16,6 +16,17 @@ vi.mock("@/lib/profile-api", async (importOriginal) => ({
   getPublicBranch,
 }));
 
+// The actions read contacts in the browser; their own tests cover them. Here: what the page passes.
+vi.mock("@/components/profile/ContactActions", () => ({
+  ContactActions: (props: object) => (
+    <div data-testid="contact-actions" data-props={JSON.stringify(props)} />
+  ),
+}));
+
+function contactActionsProps(): unknown {
+  return JSON.parse(screen.getByTestId("contact-actions").dataset.props ?? "null");
+}
+
 const canonical = `sharma-hardware-${branchId}`;
 
 function pageProps(locale: string, branchPath: string, action?: string | string[]) {
@@ -84,6 +95,30 @@ describe("branch profile page", () => {
   ])("is not found for %s, without asking the API", async (_label, locale, path) => {
     await expectNotFound(BranchProfile(pageProps(locale, path)));
     expect(getPublicBranch).not.toHaveBeenCalled();
+  });
+
+  it("gives the contact actions the branch, its path and the pending action", async () => {
+    render(await BranchProfile(pageProps("kn", canonical, "directions")));
+
+    expect(contactActionsProps()).toEqual({
+      locale: "kn",
+      branchId,
+      name: "ಶರ್ಮಾ ಹಾರ್ಡ್‌ವೇರ್",
+      profilePath: `/kn/b/${canonical}`,
+      locationType: "STOREFRONT",
+      isPermanentlyClosed: false,
+      pendingAction: "directions",
+    });
+  });
+
+  it("tells the contact actions a branch is permanently closed (SCR-MC-07)", async () => {
+    getPublicBranch.mockResolvedValue({
+      status: "found",
+      value: storefront({ operationalStatus: "PERMANENTLY_CLOSED" }),
+    });
+    await renderProfile("en");
+
+    expect(contactActionsProps()).toMatchObject({ isPermanentlyClosed: true, pendingAction: null });
   });
 
   it("is not found for a branch that isn't public (SCR-MC-07)", async () => {
