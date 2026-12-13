@@ -73,6 +73,11 @@ public interface IObjectStorage
     Task<SignedUpload> CreateSignedUploadAsync(string key, string contentType, TimeSpan validFor,
         CancellationToken ct);
 
+    /// <summary>
+    /// Copies an object inside storage, to a key no client was given a URL for, so what was checked can't be replaced.
+    /// </summary>
+    Task CopyAsync(string sourceKey, string destinationKey, CancellationToken ct);
+
     /// <summary>The object's size and type, or null when nothing is stored at the key.</summary>
     Task<StoredObject?> GetInfoAsync(string key, CancellationToken ct);
 

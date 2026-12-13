@@ -83,13 +83,14 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
             Verb = HttpVerb.PUT,
             ContentType = contentType,
             Expires = expiresAt.UtcDateTime,
-            Protocol = _options.ServiceUrl.StartsWith("https", StringComparison.OrdinalIgnoreCase)
-                ? Protocol.HTTPS
-                : Protocol.HTTP
+            Protocol = new Uri(_options.ServiceUrl).Scheme == Uri.UriSchemeHttps ? Protocol.HTTPS : Protocol.HTTP
         });
         return new SignedUpload(key, new Uri(url), new Dictionary<string, string> { ["Content-Type"] = contentType },
             expiresAt);
     }
+
+    public async Task CopyAsync(string sourceKey, string destinationKey, CancellationToken ct) =>
+        await _client.CopyObjectAsync(_options.Bucket, sourceKey, _options.Bucket, destinationKey, ct);
 
     public async Task<StoredObject?> GetInfoAsync(string key, CancellationToken ct)
     {

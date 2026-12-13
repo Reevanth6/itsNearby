@@ -90,6 +90,12 @@ public sealed class FakeObjectStorage : IObjectStorage
         Task.FromResult(new SignedUpload(key, new Uri($"http://localhost:9000/uploads/{key}"),
             new Dictionary<string, string> { ["Content-Type"] = contentType }, DateTimeOffset.UtcNow.Add(validFor)));
 
+    public Task CopyAsync(string sourceKey, string destinationKey, CancellationToken ct)
+    {
+        _objects[destinationKey] = _objects[sourceKey];
+        return Task.CompletedTask;
+    }
+
     /// <summary>What a client's upload would store.</summary>
     public void Put(string key, byte[] bytes, string contentType) => _objects[key] = (bytes, contentType);
 

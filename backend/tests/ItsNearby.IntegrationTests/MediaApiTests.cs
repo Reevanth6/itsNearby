@@ -95,6 +95,58 @@ public sealed class MediaApiTests(PostgresFixture database) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_upload_without_the_rights_attestation_is_refused()
+    {
+        await using var host = new ProviderApiTestHost(database);
+        var uploader = await host.SignInAsync();
+
+        var response = await host.PostAsync("/v1/media/uploads", uploader,
+            new { purpose = "CLAIM_EVIDENCE", mimeType = "image/png", sizeBytes = 8, rightsAttestation = false });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_file_replaced_after_complete_is_scanned_as_copied_and_kept_apart()
+    {
+        await using var host = new ProviderApiTestHost(database);
+        var uploader = await host.SignInAsync();
+        var mediaId = await UploadAsync(host, uploader, Pdf, "application/pdf");
+        var uploadKey = await ObjectKeyOfAsync(mediaId);
+
+        await ScanAsync(host, mediaId);
+        // The upload URL is still valid: a later PUT must not change what was scanned (architect review 2a).
+        Storage(host).Put(uploadKey, Encoding.ASCII.GetBytes(FakeMalwareScanner.EicarTestString), "application/pdf");
+
+        var scannedKey = await ObjectKeyOfAsync(mediaId);
+        Assert.Equal("READY", await StatusOfAsync(mediaId));
+        Assert.Equal("scanned/" + uploadKey, scannedKey);
+        await using var scanned = await Storage(host).OpenReadAsync(scannedKey, CancellationToken.None);
+        using var copy = new MemoryStream();
+        await scanned.CopyToAsync(copy);
+        Assert.Equal(Pdf, copy.ToArray());
+    }
+
+    [Theory]
+    [InlineData("larger")]
+    [InlineData("missing")]
+    public async Task A_file_replaced_or_removed_before_the_scan_is_blocked(string change)
+    {
+        await using var host = new ProviderApiTestHost(database);
+        var uploader = await host.SignInAsync();
+        var mediaId = await UploadAsync(host, uploader, Pdf, "application/pdf");
+        var uploadKey = await ObjectKeyOfAsync(mediaId);
+        if (change == "larger") Storage(host).Put(uploadKey, [.. Pdf, .. new byte[1024]], "application/pdf");
+        else await Storage(host).DeleteAsync(uploadKey, CancellationToken.None);
+
+        await ScanAsync(host, mediaId);
+
+        Assert.Equal("BLOCKED", await StatusOfAsync(mediaId));
+        Assert.False(Storage(host).Contains(uploadKey));
+        Assert.False(Storage(host).Contains("scanned/" + uploadKey));
+    }
+
+    [Fact]
     public async Task A_scanner_error_leaves_the_file_for_a_retry()
     {
         await using var host = new ProviderApiTestHost(database);
@@ -122,6 +174,7 @@ public sealed class MediaApiTests(PostgresFixture database) : IAsyncLifetime
 
     [Theory]
     [InlineData("OFFER_IMAGE", "application/pdf", 100, HttpStatusCode.BadRequest)]
+    [InlineData("CLAIM_EVIDENCE", "application/pdf", -1, HttpStatusCode.BadRequest)]
     [InlineData("CLAIM_EVIDENCE", "image/gif", 100, HttpStatusCode.UnsupportedMediaType)]
     [InlineData("CLAIM_EVIDENCE", null, 100, HttpStatusCode.UnsupportedMediaType)]
     [InlineData("CLAIM_EVIDENCE", "image/jpeg", 0, HttpStatusCode.BadRequest)]

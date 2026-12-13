@@ -46,9 +46,11 @@ public sealed class MediaUploadService(IDbConnectionFactory database, IObjectSto
             mediaId, caller, purpose = MediaPurposes.ClaimEvidence, objectKey, mimeType = request.MimeType,
             sizeBytes = request.SizeBytes, now = now.UtcDateTime
         }, transaction, cancellationToken: ct));
+        await transaction.CommitAsync(ct);
+        // Signed after the commit, so no storage call holds the user's lock. Should it fail, the row stays
+        // PENDING_UPLOAD and the hourly purge removes it.
         var upload = await storage.CreateSignedUploadAsync(objectKey, request.MimeType!,
             TimeSpan.FromMinutes(options.UploadUrlMinutes), ct);
-        await transaction.CommitAsync(ct);
         return Result<CreatedUploadDto>.Ok(new CreatedUploadDto(mediaId,
             new UploadTarget(upload.UploadUrl, "PUT", upload.Headers, upload.ExpiresAt)));
     }
@@ -97,6 +99,9 @@ public sealed class MediaUploadService(IDbConnectionFactory database, IObjectSto
             return MediaErrors.Validation("purpose must be CLAIM_EVIDENCE.");
         if (request.MimeType is not { } mimeType || !FileSignatures.IsEvidenceType(mimeType))
             return MediaErrors.UnsupportedType;
+        // The row records the uploader's attestation (rights OWNER_ATTESTED), so it must have been given.
+        if (!request.RightsAttestation)
+            return MediaErrors.Validation("rightsAttestation must be true: confirm the file is yours to share.");
         if (request.SizeBytes <= 0) return MediaErrors.Validation("sizeBytes must be greater than 0.");
         return request.SizeBytes > options.EvidenceMaxBytes ? MediaErrors.TooLarge(options.EvidenceMaxBytes) : null;
     }

@@ -8,12 +8,13 @@ namespace ItsNearby.Modules.Media;
 /// <summary>
 /// ARC-04.8 hourly purge of uploads never completed (design §6): after UnfinishedUploadHours the object, if any, is
 /// deleted and the asset marked FAILED and deleted. Deleting an object is idempotent, so a retried batch is safe.
-/// At most BatchSize assets go per run; the next hour takes the rest.
+/// At most BatchSize assets go per run, so the rows are locked for a few storage calls only (CS-45); the next hour
+/// takes the rest.
 /// </summary>
 public sealed class UnfinishedUploadCleanup(IObjectStorage storage, IClock clock, MediaOptions options) : IJobHandler
 {
     public const string JobTypeName = "media.unfinished-upload-cleanup";
-    public const int BatchSize = 500;
+    public const int BatchSize = 50;
 
     public static readonly RecurringJob Schedule = new(JobTypeName, TimeSpan.FromHours(1));
 
