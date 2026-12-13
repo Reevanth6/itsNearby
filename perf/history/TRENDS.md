@@ -4,6 +4,12 @@ One row per recorded run, newest first. Written by `perf/record.mjs`; see `perf/
 
 | Date | Git sha | Scenario | Profile @ environment | Engine | p95 ms (baseline median, change) | Verdict | Note |
 |---|---|---|---|---|---|---|---|
+| 2026-12-13 | 864ae47 | search-filters | smoke @ local | postgres | p95 73.1 (control median 69.95, +4.5%) | ok | after planning the view once a page |
+| 2026-12-13 | 864ae47 | search | smoke @ local | postgres | p95 82.2 (control median 74.8, +9.9%) | warn: p95 is +9.9% worse than the median of 2 control runs | after planning the view once a page |
+| 2026-12-13 | 68a4c01 | search-filters | smoke @ local | postgres | p95 70.4 (control) | control | after planning the view once a page |
+| 2026-12-13 | 68a4c01 | search | smoke @ local | postgres | p95 74.3 (control) | control | after planning the view once a page |
+| 2026-12-13 | 68a4c01 | search-filters | smoke @ local | postgres | p95 69.5 (control) | control | after planning the view once a page |
+| 2026-12-13 | 68a4c01 | search | smoke @ local | postgres | p95 75.3 (control) | control | after planning the view once a page |
 | 2026-12-13 | 0c85678 | search-filters | smoke @ local | postgres | p95 78.4 (control median 71, +10.4%) | fail: p95 regressed +10.4% against the median of 2 control runs | control on a quiet machine, against the PR's base |
 | 2026-12-13 | 0c85678 | search | smoke @ local | postgres | p95 84.4 (control median 74.9, +12.7%) | fail: p95 regressed +12.7% against the median of 2 control runs | control on a quiet machine, against the PR's base |
 | 2026-12-13 | 68a4c01 | search-filters | smoke @ local | postgres | p95 70 (control) | control | control on a quiet machine, against the PR's base |
