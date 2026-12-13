@@ -18,7 +18,12 @@
   "probeFallbackRateFail": 0.01,
   "probeFallbackScenarios": ["search", "search-signed-in", "search-filters", "search-availability"],
   "skippedWorkRateFail": 0.01,
-  "skippedWorkScenarios": ["search", "search-signed-in", "search-filters", "search-availability",
-    "suggestions-signed-in"],
+  "skippedWorkScenarios": [
+    "search",
+    "search-signed-in",
+    "search-filters",
+    "search-availability",
+    "suggestions-signed-in"
+  ],
   "comparableRunCount": 5
 }
