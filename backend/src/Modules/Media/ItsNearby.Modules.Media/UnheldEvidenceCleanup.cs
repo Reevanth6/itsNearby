@@ -69,7 +69,7 @@ public sealed class UnheldEvidenceCleanup(JobScheduler jobs, IClock clock, Media
             var owners = (await job.Connection.QueryAsync<Guid>(new CommandDefinition("""
                 SELECT DISTINCT owner_user_id FROM media.media_assets
                 WHERE purpose = 'CLAIM_EVIDENCE' AND deleted_at IS NULL AND created_at < @createdBefore
-                  AND owner_user_id > @after
+                  AND owner_user_id > @after -- also leaves out files with no owner (NULL)
                 ORDER BY owner_user_id LIMIT @ownersPerPage
                 """, new { createdBefore = createdBefore.UtcDateTime, after, ownersPerPage },
                 job.Transaction, cancellationToken: ct))).ToList();
@@ -85,7 +85,11 @@ public sealed class UnheldEvidenceCleanup(JobScheduler jobs, IClock clock, Media
 
 public sealed record UnheldEvidenceOwnerPayload(Guid OwnerUserId, DateTimeOffset CreatedBefore);
 
-/// <summary>One owner's unheld evidence files past their age, in the job's own short transaction (CS-45).</summary>
+/// <summary>
+/// One owner's unheld evidence files past their age, in the job's own short transaction (CS-45). Its dedup key has
+/// no date on purpose: while yesterday's job for the owner is still queued or retrying, today's is skipped, so two
+/// never overlap for one owner; the next sweep catches up a day later.
+/// </summary>
 public sealed class UnheldEvidenceOwnerJob(UnheldEvidence unheld) : IJobHandler
 {
     public const string JobTypeName = "media.unheld-evidence-owner";
