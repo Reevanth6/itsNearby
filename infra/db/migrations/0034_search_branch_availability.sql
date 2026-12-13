@@ -56,7 +56,7 @@ CREATE INDEX ix_sd_branch ON search.search_documents (branch_id);
 
 -- The zero-result report names the two filters too (ZeroResultLog.NarrowingFilters). The wider CHECK goes in two files
 -- (developer notes, ST-033): this one adds it NOT VALID, which checks only new rows, so the ALTER holds its lock for
--- a moment; 0034 validates it under a weaker lock and drops the old CHECK, which until then still refuses the two
+-- a moment; 0035 validates it under a weaker lock and drops the old CHECK, which until then still refuses the two
 -- names. Both deploy before the API that writes them.
 ALTER TABLE search.zero_result_searches
   ADD CONSTRAINT ck_zero_result_filter_names CHECK (filters <@ ARRAY[

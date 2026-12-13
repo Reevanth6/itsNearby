@@ -8,8 +8,8 @@ namespace ItsNearby.Modules.Provider;
 
 /// <summary>
 /// Provider registry: businesses, branches, claims, verification, hours, live status, service areas (PROV-01..07,
-/// 03 §3.2, API-40.x). So far the public profiles (ST-040, API-21.1, API-21.4), with category and locality names
-/// from Taxonomy's contract (ARC-02.1).
+/// 03 §3.2, API-40.x): the public profiles (ST-040, API-21.1, API-21.4), with category and locality names from
+/// Taxonomy's contract (ARC-02.1), and business drafts and claims (ST-050).
 /// </summary>
 public sealed class ProviderModule : IModule
 {
@@ -17,7 +17,8 @@ public sealed class ProviderModule : IModule
 
     public void RegisterServices(IServiceCollection services, IConfiguration configuration)
     {
-        services.AddSingleton<ProfileStore>();
+        services.AddSingleton<ProfileStore>().AddSingleton<BusinessDraftService>().AddSingleton<ClaimService>()
+            .AddSingleton<DuplicateCheckLimiter>();
         RegisterBranchAvailability(services);
         RegisterBranchCards(services);
     }
@@ -32,5 +33,9 @@ public sealed class ProviderModule : IModule
     private static void RegisterBranchCards(IServiceCollection services) =>
         services.AddSingleton<IBranchCardSource, BranchCardReader>();
 
-    public void MapEndpoints(IEndpointRouteBuilder app) => ProfileEndpoints.Map(app);
+    public void MapEndpoints(IEndpointRouteBuilder app)
+    {
+        ProfileEndpoints.Map(app);
+        ProviderEndpoints.Map(app);
+    }
 }

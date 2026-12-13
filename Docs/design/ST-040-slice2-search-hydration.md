@@ -40,7 +40,7 @@ in the SQL before ranking, for every candidate in the probe and the rank query.
 **Recommendation: A.** B makes hours a write amplifier over offers; C breaks "one rule" and puts provider joins in
 every probe. A keeps the rule in one place and the extra cost to a key lookup that only filtered searches pay.
 
-### 2.1 The table (migration 0033, Search schema)
+### 2.1 The table (migration 0034, Search schema; numbered 0033 until main took 0033 for ST-050)
 
 ```sql
 CREATE TABLE search.branch_availability (
@@ -259,7 +259,7 @@ Where the code differs from the sections above, and why:
   vocabulary for locality names and is registered in the API only. Both read one `BranchBatch` (four statements, one
   round trip). The transaction parameter is `System.Data.Common.DbTransaction`, so Provider.Contracts doesn't depend
   on Npgsql.
-- **§2.1, the zero-result CHECK:** widened in two files, 0033 (`NOT VALID`) and 0034 (`VALIDATE`, drop the old
+- **§2.1, the zero-result CHECK:** widened in two files, 0034 (`NOT VALID`) and 0035 (`VALIDATE`, drop the old
   CHECK), each with a 5 s lock timeout, as the developer notes ask since ST-033.
 - **§3:** the card record is `BranchCard`; hydrated name, management and operational status win over the
   document's; a potential seller's card gets no hours, open now or live status. One `now` serves the filters and
@@ -362,8 +362,8 @@ What the filter needs from a document changes only when a provider changes somet
   checks the offer gets the new values (CS-48).
 - **Rollout.** Existing documents get their values on the job's first run after deploy; until then `openNow` fails
   closed. Nothing is in production yet.
-- **0033 is edited** (unmerged, only on this branch) rather than adding 0035: developer notes say to reset a local
-  database that applied the old 0033.
+- **0033 is edited** (unmerged, only on this branch) rather than adding a new file: developer notes say to reset a
+  local database that applied the old 0033. (Renumbered 0034 when ST-050 merged its own 0033.)
 
 ### 11.3 Perf to repeat
 

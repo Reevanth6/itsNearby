@@ -1337,7 +1337,7 @@ V2 rules: wallet balance mutations MUST lock `credit_wallets` row (`SELECT ... F
 | 403 | `ownership_not_verified` | Provider action before claim approval (PROV-02) |
 | 404 | `not_found` | Also returned instead of 403 for cross-tenant resource ids (BOLA hardening) |
 | 404 | `feature_disabled` | Flag off |
-| 409 | `conflict` / `duplicate_business_suspected` / `claim_already_open` / `review_exists` / `import_already_committed` / `transfer_already_open` / `invitation_pending` | State conflicts |
+| 409 | `conflict` / `duplicate_business_suspected` / `claim_already_open` / `review_exists` / `import_already_committed` / `transfer_already_open` / `invitation_pending` / `ownership_transfer_required` (a claim on a VERIFIED listing, PROV-01.2, D038; ST-050) | State conflicts |
 | 409 | `idempotency_key_reused` | Same key, different body |
 | 409 | `idempotency_in_progress` | Concurrent duplicate request |
 | 412 | `version_conflict` | `If-Match` mismatch |
@@ -1345,7 +1345,7 @@ V2 rules: wallet balance mutations MUST lock `credit_wallets` row (`SELECT ... F
 | 415 | `unsupported_media_type` | Bad MIME |
 | 422 | `invalid_state_transition` | E.g. commit import not in AWAITING_CONFIRMATION |
 | 422 | `insufficient_credits` / `credit_limit_exceeded` / `premium_restricted` / `quote_expired` | V2 |
-| 422 | `coverage_outside_service_region`, `self_review_forbidden`, `preview_mismatch` | Domain rules |
+| 422 | `coverage_outside_service_region`, `self_review_forbidden`, `preview_mismatch`, `contact_details_not_allowed` (phone, email or chat-link text in a business's public text, DEC-032; ST-050) | Domain rules |
 | 429 | `rate_limited` | `Retry-After` header set |
 | 503 | `dependency_unavailable` | External failure with no fallback (e.g. OTP vendor) |
 | 500 | `internal_error` | Unhandled |

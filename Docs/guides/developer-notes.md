@@ -783,10 +783,13 @@ Remove a story's section once its items are done.
   pass `openNow` until the next one; the indexer's placeholder row for it holds no pattern. The refresh's "rows run
   out" warning counts rows by `computed_at`, so those placeholders don't trigger it. `hours_patterns` rows are never
   deleted: revisit when there are 10 000 (each query scans them; 2000 cost 1.2 ms).
-- **Reset a local database that applied the old 0033** (edited 2026-12-13 on this unmerged branch: the patterns table,
-  three document columns and `ix_sd_branch` were added): `docker compose -f infra/docker-compose.yml down -v`, or
-  drop the `search` tables 0033 made and its `platform.schema_migrations` row. CI builds fresh databases.
-- **0033 builds `ix_sd_branch` without `CONCURRENTLY`** (architect review of 8ca0439): its `lock_timeout` bounds only
+- **Reset a local database that applied ST-040 slice 2's migrations before 2026-12-13** (they were edited on the
+  unmerged branch, then renumbered 0034 and 0035 when ST-050 merged its own 0033): a database that recorded the
+  search migration as 0033 skips ST-050's `0033_provider_claims`. Run `docker compose -f infra/docker-compose.yml
+  down -v`, or drop what they made (`search.branch_availability`, `search.hours_patterns`, the three
+  `search_documents` columns, `ix_sd_branch`, `ck_zero_result_filter_names`) and their `platform.schema_migrations`
+  rows. CI builds fresh databases.
+- **0034 builds `ix_sd_branch` without `CONCURRENTLY`** (architect review of 8ca0439): its `lock_timeout` bounds only
   the wait for the lock, not the build, which blocks the indexer's writes while it runs. That is fine before launch,
   with no production data. Once `search_documents` is production-sized, an index on it goes in its own migration with
   `CREATE INDEX CONCURRENTLY` (outside a transaction), like the CHECK split above.
@@ -1280,7 +1283,7 @@ Remove a story's section once its items are done.
   `{}` for none. The owner chose this on 2026-12-09 over skipping narrowed searches (the first build): "verified
   plumbers" or "something cheaper" nobody offers guides which providers to recruit or verify. The names are written
   in that list's fixed order, so one set of filters makes one row; the key is (day, query, locality, filters). A sort
-  narrows nothing. A new filter (as OPEN_NOW and LIVE_STATUS, ST-040: 0033 and 0034) needs a name in `NarrowingFilters` **and** in
+  narrows nothing. A new filter (as OPEN_NOW and LIVE_STATUS, ST-040: 0034 and 0035) needs a name in `NarrowingFilters` **and** in
   0024's CHECK (a new migration): a unit test fails when a `SearchFilters` property has none, and
   `Every_filter_name_the_log_can_write_is_allowed_by_the_table` fails when the CHECK refuses one of
   `ZeroResultLog.FilterNames`. Widen the CHECK in two migration files, because `SqlMigrator` runs each file in one

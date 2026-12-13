@@ -91,3 +91,12 @@ developer got wrong, and the check that would have caught it.
 - **A script that tests "the stack" proves it reached the stack.** Check: a script that calls a published port first
   checks who owns it (or calls inside the compose network); `localhost` reaches whichever process listens first.
   *(BUG-004, 2026-12-12)*
+- **A wrapper may not dispose what it wraps.** Check: for each object built from others (a chained limiter, a
+  composite, a decorator), read whether it owns them; if not, keep each part in a field and dispose it too.
+  *(ST-050 slice 1 architect review, 2026-12-13)*
+- **A test that turns off a database safeguard turns it off for one transaction only.** Check: a `SET` that relaxes
+  triggers, constraints or roles in test code is `SET LOCAL` inside an explicit transaction, so a failure can't
+  return a pooled connection without it. *(ST-050 slice 1 architect review, 2026-12-13)*
+- **A partial update recomputes the fields that depend on the one it changes.** Check: for each PATCH field that
+  another stored field is derived from or contains (a primary inside a list), a test changes it alone and asserts
+  the dependent field. *(ST-050 slice 1 architect review, 2026-12-13)*
