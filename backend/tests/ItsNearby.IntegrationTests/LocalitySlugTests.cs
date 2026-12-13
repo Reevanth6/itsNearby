@@ -56,4 +56,21 @@ public sealed class LocalitySlugTests(PostgresFixture database)
 
         Assert.Equal(slug, actual);
     }
+
+    [Theory]
+    [InlineData("Beguru-X")]   // citext would let a case-blind check pass this
+    [InlineData("beguru x")]
+    [InlineData("-beguru")]
+    public async Task A_slug_given_with_capitals_or_other_characters_is_refused(string slug)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+
+        var refusal = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => connection.ExecuteAsync("""
+            INSERT INTO taxonomy.localities (id, name_en, centroid, slug)
+            VALUES (gen_random_uuid(), 'Beguru X', ST_GeogFromText('POINT(77.6 12.97)'), @slug)
+            """, new { slug }, transaction));
+
+        Assert.Equal("ck_localities_slug", refusal.ConstraintName);
+    }
 }

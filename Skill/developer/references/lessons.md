@@ -108,3 +108,9 @@ developer got wrong, and the check that would have caught it.
   from a copy, touch it (or rebuild) before the next test run; a restored file older than the build output leaves
   the break compiled in, and the next break's result is wrong. *(ST-041, 2026-12-13: a stale Search build hid a
   break of the location-type read)*
+- **A pattern check on a `citext` column casts to `text`.** Check: every `CHECK (… ~ …)` or `LIKE` on a citext
+  column reads `column::text`, and a test inserts a value in the wrong case and expects the constraint's name.
+  *(architect review of ST-042, 2026-12-13: the slug check let capitals through)*
+- **A backfill that numbers duplicates probes for a free value, as the insert trigger does.** Check: when a
+  migration builds unique keys as `base-n`, it skips a key another row already has as its plain value, and a dry run
+  with a planted clash ("Beguru 2") shows the unique index still builds. *(architect review of ST-042, 2026-12-13)*

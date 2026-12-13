@@ -66,12 +66,15 @@ public sealed class TaxonomySnapshotTests
     public void A_visible_category_is_found_by_its_slug_in_any_case_and_a_hidden_one_is_not()
     {
         // ST-042: the web's category pages; a hidden category has no page.
-        var taxonomy = Build(
+        var visibleTaxonomy = Build();
+        var withPlumbingHidden = Build(
             categories: [.. Categories().Select(row => row.Id == Plumbing ? row with { IsActive = false } : row)]);
+        var homeServicesSlug = visibleTaxonomy.Find(HomeServices)!.Row.Slug;
+        var plumbingSlug = visibleTaxonomy.Find(Plumbing)!.Row.Slug;
 
-        Assert.Equal(HomeServices, Build().FindBySlug(Build().Find(HomeServices)!.Row.Slug.ToUpperInvariant())!.Id);
-        Assert.Null(taxonomy.FindBySlug(Build().Find(Plumbing)!.Row.Slug));
-        Assert.Null(taxonomy.FindBySlug("no-such-category"));
+        Assert.Equal(HomeServices, visibleTaxonomy.FindBySlug(homeServicesSlug.ToUpperInvariant())?.Id);
+        Assert.Null(withPlumbingHidden.FindBySlug(plumbingSlug));
+        Assert.Null(withPlumbingHidden.FindBySlug("no-such-category"));
     }
 
     [Fact]

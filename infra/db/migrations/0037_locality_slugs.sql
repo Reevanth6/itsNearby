@@ -9,42 +9,64 @@
 
 ALTER TABLE taxonomy.localities ADD COLUMN slug citext;
 
+-- IMMUTABLE holds because unaccent is given its dictionary by name, not found through the search path.
 CREATE FUNCTION taxonomy.slug_of(name text) RETURNS text
 LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
-  SELECT coalesce(nullif(trim(BOTH '-' FROM regexp_replace(lower(public.unaccent(name)), '[^a-z0-9]+', '-', 'g')),
-                         ''),
+  SELECT coalesce(nullif(trim(BOTH '-' FROM regexp_replace(
+                    lower(public.unaccent('public.unaccent'::regdictionary, name)), '[^a-z0-9]+', '-', 'g')), ''),
                   'locality')
 $$;
 
 ALTER TABLE taxonomy.localities DISABLE TRIGGER trg_localities_touch;
 
-WITH named AS (
+-- First the plain slugs, one for the broadest place of each name; then the others in the same order, each with the
+-- first free number, so a numbered slug never takes the plain slug of another name ("Beguru 2" keeps beguru-2).
+CREATE TEMPORARY TABLE locality_slug_order ON COMMIT DROP AS
+SELECT id, base_slug,
+       row_number() OVER (PARTITION BY base_slug ORDER BY breadth, id) AS place_in_name
+FROM (
   SELECT id, taxonomy.slug_of(name_en) AS base_slug,
          CASE kind
            WHEN 'SUBURB' THEN 1 WHEN 'TOWN' THEN 2 WHEN 'QUARTER' THEN 3 WHEN 'NEIGHBOURHOOD' THEN 4
            WHEN 'LOCALITY' THEN 5 WHEN 'VILLAGE' THEN 6 ELSE 7
          END AS breadth
   FROM taxonomy.localities
-),
-numbered AS (
-  SELECT id, base_slug,
-         row_number() OVER (PARTITION BY base_slug ORDER BY breadth, id) AS place_in_name
-  FROM named
-)
+) named;
+
 UPDATE taxonomy.localities locality
-SET slug = CASE WHEN numbered.place_in_name = 1 THEN numbered.base_slug
-                ELSE numbered.base_slug || '-' || numbered.place_in_name END
-FROM numbered
-WHERE numbered.id = locality.id;
+SET slug = ordered.base_slug
+FROM locality_slug_order ordered
+WHERE ordered.id = locality.id AND ordered.place_in_name = 1;
+
+DO $$
+DECLARE
+  later record;
+  number_in_name integer;
+  candidate text;
+BEGIN
+  FOR later IN SELECT id, base_slug FROM locality_slug_order WHERE place_in_name > 1
+               ORDER BY base_slug, place_in_name LOOP
+    number_in_name := 2;
+    candidate := later.base_slug || '-2';
+    WHILE EXISTS (SELECT 1 FROM taxonomy.localities WHERE slug = candidate) LOOP
+      number_in_name := number_in_name + 1;
+      candidate := later.base_slug || '-' || number_in_name;
+    END LOOP;
+    UPDATE taxonomy.localities SET slug = candidate WHERE id = later.id;
+  END LOOP;
+END
+$$;
 
 ALTER TABLE taxonomy.localities ENABLE TRIGGER trg_localities_touch;
 
 ALTER TABLE taxonomy.localities
   ALTER COLUMN slug SET NOT NULL,
-  ADD CONSTRAINT ck_localities_slug CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$');
+  -- Cast to text: on citext `~` ignores case, and a slug is lowercase.
+  ADD CONSTRAINT ck_localities_slug CHECK (slug::text ~ '^[a-z0-9]+(-[a-z0-9]+)*$');
 CREATE UNIQUE INDEX ux_localities_slug ON taxonomy.localities (slug);
 COMMENT ON COLUMN taxonomy.localities.slug IS
-  'URL key of the category × locality pages (ST-042). Never reused for another locality.';
+  'URL key of the category × locality pages (ST-042). Never reused for another locality, and kept when the '
+  'locality is renamed.';
 
 -- A new locality without a slug gets the first free one. Two inserts of the same name at once may pick the same
 -- slug; the unique index then refuses the second, which the admin retries (LOC-01.5 edits are rare and manual).

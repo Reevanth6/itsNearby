@@ -749,8 +749,9 @@ Remove a story's section once its items are done.
 
 - **Locality slugs (migration 0037):** `taxonomy.localities.slug` (citext, unique) is filled from `name_en` by
   `taxonomy.slug_of`. Of places with one name, the broadest kind keeps the plain slug and the rest are numbered
-  (`beguru`, `beguru-2`); the order is fixed by the backfill, so a slug never changes once given. An insert with no
-  slug gets the next free number from the `trg_localities_fill_slug` trigger. The backfill ran with
+  (`beguru`, `beguru-2`), skipping a number another name already has as its plain slug; the order is fixed by the
+  backfill. An insert with no slug gets the next free number from the `trg_localities_fill_slug` trigger, which
+  fires on insert only: a renamed locality keeps its slug and URL, by design. The backfill ran with
   `trg_localities_touch` disabled, so `version` didn't move. A slug is a URL: don't rename one by hand; if an admin
   edit ever needs to, keep a redirect (not built).
 - **`TaxonomySnapshotTests.cs` is 453 lines** (436 before ST-042; limit 400): its fixture rows gained the required

@@ -71,7 +71,10 @@ public sealed class LocalityDirectory(IDbConnectionFactory database)
         return new NearestLocality(row.IsInServiceRegion, row.ToItem());
     }
 
-    /// <summary>The locality columns are all null when there is no locality (outside the region).</summary>
+    /// <summary>
+    /// The locality columns are all null when there is no locality (outside the region), and all set when there is
+    /// one: they are NOT NULL in <c>taxonomy.localities</c> (the slug since 0037), so the <c>!</c>s hold.
+    /// </summary>
     private sealed record NearestRow(bool IsInServiceRegion, Guid? Id, string? Name, double? Lat, double? Lon,
         string? Slug, string? Area)
     {
