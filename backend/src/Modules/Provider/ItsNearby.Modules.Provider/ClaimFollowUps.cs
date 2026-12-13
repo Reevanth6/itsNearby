@@ -43,9 +43,11 @@ public sealed class ClaimFollowUpService(IDbConnectionFactory database, ClaimEvi
         var note = request.Note?.Trim() ?? "";
         var evidenceIds = (request.EvidenceIds ?? []).Distinct().ToArray();
         if (note.Length is 0 or > MaximumNoteLength)
-            return Result<ClaimDto>.Fail(ProviderErrors.Validation("note must be 1 to 1000 characters."));
+            return Result<ClaimDto>.Fail(
+                ProviderErrors.Validation($"note must be 1 to {MaximumNoteLength} characters."));
         if (evidenceIds.Length > EvidenceRules.MaximumPerClaim)
-            return Result<ClaimDto>.Fail(ProviderErrors.Validation("evidenceIds names at most 5 items."));
+            return Result<ClaimDto>.Fail(ProviderErrors.Validation(
+                $"evidenceIds names at most {EvidenceRules.MaximumPerClaim} items."));
 
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
@@ -77,7 +79,9 @@ public sealed class ClaimFollowUpService(IDbConnectionFactory database, ClaimEvi
     {
         var reason = request.Reason?.Trim() ?? "";
         if (reason.Length is < ClaimAppeals.MinimumReasonLength or > ClaimAppeals.MaximumReasonLength)
-            return Result<ClaimDto>.Fail(ProviderErrors.Validation("reason must be 20 to 2000 characters."));
+            return Result<ClaimDto>.Fail(ProviderErrors.Validation(
+                $"reason must be {ClaimAppeals.MinimumReasonLength} to "
+                + $"{ClaimAppeals.MaximumReasonLength} characters."));
 
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
@@ -123,6 +127,7 @@ public sealed class ClaimFollowUpService(IDbConnectionFactory database, ClaimEvi
             new { claimId, caller }, transaction, cancellationToken: ct));
 
     /// <summary>The status, its version and its history row, in the caller's transaction.</summary>
+    // TODO(R0, ST-082): write the claim's audit event in this transaction once admin.audit_events exists.
     private Task MoveAsync(ClaimMoveScope scope, string from, string to, CancellationToken ct) =>
         scope.Connection.ExecuteAsync(new CommandDefinition("""
             UPDATE provider.claims SET status = @to, updated_at = now(), version = version + 1 WHERE id = @claimId;

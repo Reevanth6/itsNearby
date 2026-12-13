@@ -217,7 +217,7 @@ public sealed class ClaimFollowUpApiTests(PostgresFixture database) : IAsyncLife
 
     private async Task RunExpiryAsync()
     {
-        var job = new ClaimExpiryJob(new UuidV7Generator(), new SystemClock(), new ClaimReviewOptions());
+        var job = new ClaimExpiryJob(new UuidV7Generator(), new ClaimReviewOptions());
         await using var connection = await database.DataSource.OpenConnectionAsync();
         await using var transaction = await connection.BeginTransactionAsync();
         await job.HandleAsync(new JobExecution(Guid.CreateVersion7(), job.JobType, "{}", 1, null, connection,

@@ -10,7 +10,7 @@ namespace ItsNearby.Modules.Provider;
 /// trigger moves it on any change to the claim, such as joining a conflict group.
 /// At most BatchSize claims per run, skipping any a claimant is answering.
 /// </summary>
-public sealed class ClaimExpiryJob(IIdGenerator ids, IClock clock, ClaimReviewOptions review) : IJobHandler
+public sealed class ClaimExpiryJob(IIdGenerator ids, ClaimReviewOptions review) : IJobHandler
 {
     public const string JobTypeName = "provider.claim-expiry";
     public const int BatchSize = 100;
@@ -26,11 +26,17 @@ public sealed class ClaimExpiryJob(IIdGenerator ids, IClock clock, ClaimReviewOp
             SELECT claim.id FROM provider.claims claim
             WHERE claim.status = 'INFO_REQUESTED'
               AND (SELECT max(history.occurred_at) FROM provider.claim_status_history history
-                   WHERE history.claim_id = claim.id AND history.to_status = 'INFO_REQUESTED') < @before
+                   WHERE history.claim_id = claim.id AND history.to_status = 'INFO_REQUESTED')
+                  < now() - make_interval(days => @infoRequestDays)
             ORDER BY claim.id LIMIT @batchSize
             FOR UPDATE OF claim SKIP LOCKED
-            """, new { before = clock.UtcNow.AddDays(-review.InfoRequestDays).UtcDateTime, batchSize = BatchSize },
+            """, new { infoRequestDays = review.InfoRequestDays, batchSize = BatchSize },
             job.Transaction, cancellationToken: ct))).ToList();
+        // The window is read on the database clock, as the appeal window is (ClaimAppeals.IsAppealableSql).
+        // One claim at a time: each history row takes an app-generated UUIDv7, and a run holds at most BatchSize.
+        // The claims trigger (DB-00.14) sets updated_at and bumps version, so If-Match sees the expiry.
+        // TODO(R0, ST-082): write the claim's audit event in this transaction once admin.audit_events exists.
+        // TODO(R0, ST-053): tell the claimant the claim expired, through the outbox, once notifications exist.
         foreach (var claimId in expired)
             await job.Connection.ExecuteAsync(new CommandDefinition("""
                 UPDATE provider.claims SET status = 'EXPIRED' WHERE id = @claimId;
