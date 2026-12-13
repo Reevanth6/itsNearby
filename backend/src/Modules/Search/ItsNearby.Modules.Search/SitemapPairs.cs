@@ -53,7 +53,9 @@ public sealed class SitemapPairRefreshJob(IClock clock, SitemapPairOptions optio
 
     public static readonly RecurringJob Schedule = new(JobTypeName, TimeSpan.FromDays(1));
 
-    // The coverage join is a lookup per locality in gx_sd_coverage (partial on is_searchable, which the join has).
+    // The coverage join scans the searchable service-area documents once per locality: there is no coverage index
+    // since 0025 (location cells replaced it), and one would cost every document write (search speed first). It runs
+    // once a day under the statement timeout; measure it at Bengaluru scale before ST-084 (developer notes).
     // Only searchable documents of public branches count, as a search shows them (hydration drops a branch that is no
     // longer public, ST-040); the branch's own locality comes from Provider's public view.
     private const string RefreshSql = """

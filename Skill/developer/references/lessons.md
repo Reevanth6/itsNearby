@@ -118,3 +118,6 @@ developer got wrong, and the check that would have caught it.
   (categories, areas) for something a reader filters, it walks the same visible subtree the reader's filter uses,
   and a test deactivates a node in the middle and expects nothing above it counted. *(architect review of ST-042,
   2026-12-13: inactive categories counted for their parents)*
+- **A comment that names an index, a table or a setting is checked against the migrations.** Check: before writing
+  "uses <index>", grep `infra/db/migrations` for its CREATE and any later DROP. *(architect review of ST-042,
+  2026-12-13: a comment named an index dropped in 0025)*

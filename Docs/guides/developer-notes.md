@@ -758,7 +758,11 @@ Remove a story's section once its items are done.
   the sitemap and its pair page loses `noindex` up to a day late. The gazetteer has no locality boundaries, so a
   branch is in its own `locality_id` and in each locality whose centre its service area covers; when boundaries are
   loaded, revisit the job's SQL. Tests that write search documents must delete them: the job counts the whole table.
-  The count walks the category tree through active categories only, as the search's category filter does.
+  The count walks the category tree through active categories only, as the search's category filter does. Its
+  coverage join is a scan (no coverage index since 0025): **measure the job's run time on Bengaluru-scale data
+  before ST-084** and set `Search:Sitemap:RefreshTimeoutSeconds` from it.
+- **0037 and 0038 were edited on this branch before merge.** Only test containers applied the earlier versions; a
+  local database that applied either must be reset (`infra/scripts` reset, as for ST-040 slice 2).
 - **Unfixed review finding (architect, ae7e8a6, MINOR):** `VocabularyCategory.Slug` and `VocabularyLocality.Slug`
   default to `""` so the many test vocabularies need not set them; Taxonomy always sets them from NOT NULL, checked
   columns, so the sitemap can't get an empty slug in production. If a vocabulary is ever built elsewhere, make
