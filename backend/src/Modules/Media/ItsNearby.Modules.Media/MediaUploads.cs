@@ -55,12 +55,17 @@ public sealed class MediaOptions
     public int UploadUrlMinutes { get; set; } = 10;
     public int UnfinishedUploadHours { get; set; } = 24;
 
+    /// <summary>
+    /// Security review ST-050 S-11 (DEC-036): an evidence file no claim holds is deleted after 30 days.
+    /// </summary>
+    public int UnheldEvidenceDays { get; set; } = 30;
+
     public static MediaOptions From(IConfiguration configuration)
     {
         var options = new MediaOptions();
         configuration.GetSection(Section).Bind(options);
         if (options.EvidenceMaxBytes <= 0 || options.DailyUploadsPerUser <= 0 || options.UploadUrlMinutes <= 0
-            || options.UnfinishedUploadHours <= 0)
+            || options.UnfinishedUploadHours <= 0 || options.UnheldEvidenceDays <= 0)
             throw new InvalidOperationException($"Every {Section} setting must be greater than 0.");
         return options;
     }

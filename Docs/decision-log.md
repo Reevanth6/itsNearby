@@ -2,6 +2,15 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-036 ST-050: a claim evidence file no claim holds is deleted after 30 days   (2026-12-13)
+Status: APPROVED (by owner)
+Question: Security review ST-050 S-11: an evidence file uploaded but never attached to a claim was never deleted,
+even after its owner's account was deleted. At what age should such a file be deleted? Recommended: 30 days.
+Decision: **30 days** (`Media:UnheldEvidenceDays`), and at once when the owner's account is closed.
+Rationale / citations: owner decision. DPDP minimisation, OD-11, security review ST-050 S-11.
+Affects: ST-050 (Media's daily sweep and its AccountClosed consumer), LEG-04 (the privacy notice states it).
+Revisit when: the privacy notice is drafted (LEG-04).
+
 ## DEC-035 ST-050: evidence of a claim withdrawn or expired without a decision is kept 1 year   (2026-12-13)
 Status: APPROVED (by owner)
 Question: OD-11 keeps claim evidence 1 year after a rejection and 3 years after an approval, but names no time for a

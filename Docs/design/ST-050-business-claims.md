@@ -54,6 +54,11 @@ Each slice is its own PR, green and reviewed on its own.
    `provider.claimant-deletion` consumes AccountDeletionRequested (EVT-04, security S-7): the user's open claims are
    WITHDRAWN (reason ACCOUNT_DELETED) and their cases closed, and their DRAFT businesses no claim verified are
    ARCHIVED; evidence keeps the claim retention. A claimant's withdraw now closes a submitted claim's case too.
+   After the security review (S-10, S-11): Provider withdraws again on AccountClosed, which Identity publishes with
+   the anonymisation; Media deletes claim evidence files no claim holds after `Media:UnheldEvidenceDays` (30,
+   DEC-036) and at once on AccountClosed, under the claimant lock, asking Provider through `IClaimEvidenceHolds`;
+   attach checks the file only once it holds that lock, on its own connection. The daily sweep queues one job per
+   owner (keyset pages of owners), each in its own transaction, so owners whose files are all held never stop it.
 
 ## 2. Schema
 

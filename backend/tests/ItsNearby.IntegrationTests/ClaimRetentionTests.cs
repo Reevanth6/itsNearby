@@ -242,7 +242,8 @@ public sealed class ClaimRetentionTests(PostgresFixture database) : IAsyncLifeti
 
         var provider = services.BuildServiceProvider();
         var media = new ServiceCollection().AddSingleton<JobScheduler>().AddSingleton<IIdGenerator, UuidV7Generator>()
-            .AddSingleton<IClock, SystemClock>().AddSingleton<IObjectStorage>(new FakeObjectStorage());
+            .AddSingleton<IClock, SystemClock>().AddSingleton<IObjectStorage>(new FakeObjectStorage())
+            .AddSingleton<IClaimEvidenceHolds, ClaimEvidenceHolds>();
         MediaModule.RegisterJobs(media, new ConfigurationBuilder().Build());
 
         Assert.Contains(provider.GetServices<RecurringJob>(), job => job == ClaimEvidenceRetentionJob.Schedule);

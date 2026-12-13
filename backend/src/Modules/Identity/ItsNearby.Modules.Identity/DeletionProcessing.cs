@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Dapper;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Identity.Contracts;
 using ItsNearby.SharedKernel;
 
 namespace ItsNearby.Modules.Identity;
@@ -12,9 +13,11 @@ public sealed record DeletionRequestJobPayload(Guid RequestId);
 /// ST-015 (DEC-008): carries out one deletion or export request right away, in the job's transaction, so the
 /// request is COMPLETED exactly when its effects commit (ID-05.1, ID-05.3, DB-01.4, AC-ID-05.a).
 /// </summary>
-public sealed class DeletionRequestProcessor(IClock clock, DataExportOptions exportOptions, JobScheduler jobs)
-    : IJobHandler
+public sealed class DeletionRequestProcessor(IClock clock, DataExportOptions exportOptions, JobScheduler jobs,
+    OutboxWriter outbox) : IJobHandler
 {
+    private const string UserAggregate = "User";
+
     public const string JobTypeName = "identity.process-deletion-request";
 
     public string JobType => JobTypeName;
@@ -41,7 +44,13 @@ public sealed class DeletionRequestProcessor(IClock clock, DataExportOptions exp
 
         var now = clock.UtcNow;
         if (request.Kind == DeletionKinds.AccountDeletion)
+        {
             await AnonymiseAsync(job, request, now, ct);
+            // EVT-04: published with the anonymisation, once the sessions are gone (security review ST-050 S-10).
+            await outbox.WriteAsync(connection, job.Transaction, IdentityEvents.AccountClosed, UserAggregate,
+                request.UserId, new AccountClosedPayload(request.UserId, request.Id),
+                job.CorrelationId.GetValueOrDefault(job.Id));
+        }
         else
             await ExportAsync(job, request, now, ct);
         // TODO(R0, ST-070/ST-072): stay PROCESSING until every EVT-04 consumer confirms its purge (ID-05.1). Today

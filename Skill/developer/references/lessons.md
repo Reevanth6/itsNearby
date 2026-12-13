@@ -143,3 +143,17 @@ developer got wrong, and the check that would have caught it.
   fail-closed claim, a test makes the input stale or missing (the refresh stopped, the row gone) and sees the
   closed answer on every path of the filter, not only the first. *(architect review of ST-050 slice 2a,
   2026-12-13: the open-now pattern path kept matching after the refresh's window ran out)*
+- **A deletion consumer also runs when the deletion is done, not only when it is asked for.** Check: for each
+  EVT-04 consumer, a test makes the user act between the request and the account's closing, and sees the consumer
+  of AccountClosed undo it. *(security review ST-050 S-10, 2026-12-13: a claim made in that window stayed open)*
+- **Every file a user can upload has a way to be deleted, whether or not it is ever used.** Check: for each upload
+  purpose, name the job that deletes a file nothing uses, and the age; and what happens to it when the account
+  closes. *(security review ST-050 S-11, 2026-12-13: unattached evidence files were kept for good)*
+- **A batched sweep moves past rows it chose to keep.** Check: when a sweep takes the first N of something and may
+  leave some of them as they are, a test fills a page with rows that stay and sees a row after them handled (keyset
+  cursor, or one job per item). *(architect review of ST-050 S-11, 2026-12-14: owners whose old files were all held
+  filled every daily batch of 50, so later owners were never swept)*
+- **Under a lock, a call into another module uses the caller's connection.** Check: in a transaction that holds a
+  lock, every contract call takes the caller's connection and transaction; none opens a pooled connection of its
+  own. *(architect review of ST-050 S-11, 2026-12-14: attach held the claimant lock while Media's lookup waited for
+  a second pooled connection)*

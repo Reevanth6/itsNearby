@@ -46,7 +46,8 @@ public sealed class ProviderModule : IModule
         services.AddSingleton(ClaimReviewOptions.From(configuration))
             .AddSingleton<IJobHandler, ClaimExpiryJob>().AddSingleton(ClaimExpiryJob.Schedule)
             .AddSingleton<IJobHandler, ClaimEvidenceRetentionJob>().AddSingleton(ClaimEvidenceRetentionJob.Schedule)
-            .AddEventConsumer<ClaimantDeletion>();
+            .AddEventConsumer<ClaimantDeletion>()
+            .AddSingleton<IClaimEvidenceHolds, ClaimEvidenceHolds>();
 
     public void MapEndpoints(IEndpointRouteBuilder app)
     {
