@@ -76,6 +76,29 @@ public sealed class SitemapPairRefreshTests(PostgresFixture database) : IAsyncLi
         Assert.Contains((Kuchipudi, await LocalityIdAsync("koramangala"), 1), pairs);
     }
 
+    [Theory]
+    [InlineData(Bharatanatyam)] // the document's own category
+    [InlineData(DanceClasses)]  // the category above it
+    public async Task An_inactive_category_stops_the_count_going_up_the_tree(string inactiveCategoryId)
+    {
+        // The search's category filter takes only the visible subtree: Dance classes in Jayanagar has only the service
+        // area's Bharatanatyam document, which no longer counts for it.
+        await ExecuteAsync("UPDATE taxonomy.categories SET is_active = false WHERE id = @inactiveCategoryId::uuid",
+            new { inactiveCategoryId });
+        try
+        {
+            await RunAsync(new SitemapPairOptions { MinimumFirstPartyCount = 1 });
+        }
+        finally
+        {
+            await ExecuteAsync("UPDATE taxonomy.categories SET is_active = true WHERE id = @inactiveCategoryId::uuid",
+                new { inactiveCategoryId });
+        }
+
+        var jayanagar = await LocalityIdAsync(JayanagarSlug);
+        Assert.DoesNotContain((DanceClasses, jayanagar, 1), await PairsAsync());
+    }
+
     [Fact]
     public async Task A_rerun_replaces_the_pairs_and_keeps_their_new_time()
     {
@@ -116,7 +139,7 @@ public sealed class SitemapPairRefreshTests(PostgresFixture database) : IAsyncLi
     }
 
     [Fact]
-    public async Task Before_the_first_count_the_answer_is_empty()
+    public async Task With_no_pairs_the_answer_is_empty_and_has_no_time()
     {
         await using var factory = CreateFactory(database);
 

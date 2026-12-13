@@ -6,16 +6,20 @@
 -- (the gazetteer has no boundaries yet). A branch is in a category when one of its documents has that category or a
 -- category below it, as the search's category filter finds it.
 
--- ARC-02.3: Taxonomy's contract for the category tree; each category with itself and every category above it.
--- Visibility is not decided here: the API drops pairs of a category it doesn't show.
+-- ARC-02.3: Taxonomy's contract for the category tree; each active category with itself and every category above
+-- it, up to the first inactive one. The search's category filter takes a category's visible subtree, so a document
+-- under an inactive category never counts for the categories above it. The rest of visibility (the cluster) is the
+-- API's: it drops pairs of a category it doesn't show.
 CREATE VIEW taxonomy.v_public_category_ancestors AS
 WITH RECURSIVE chain AS (
   SELECT category.id AS category_id, category.id AS ancestor_id, category.parent_id
   FROM taxonomy.categories category
+  WHERE category.is_active
   UNION ALL
   SELECT chain.category_id, parent.id, parent.parent_id
   FROM chain
   JOIN taxonomy.categories parent ON parent.id = chain.parent_id
+  WHERE parent.is_active
 )
 SELECT category_id, ancestor_id FROM chain;
 

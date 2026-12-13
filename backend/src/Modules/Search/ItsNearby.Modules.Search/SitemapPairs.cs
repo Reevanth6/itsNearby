@@ -53,6 +53,7 @@ public sealed class SitemapPairRefreshJob(IClock clock, SitemapPairOptions optio
 
     public static readonly RecurringJob Schedule = new(JobTypeName, TimeSpan.FromDays(1));
 
+    // The coverage join is a lookup per locality in gx_sd_coverage (partial on is_searchable, which the join has).
     // Only searchable documents of public branches count, as a search shows them (hydration drops a branch that is no
     // longer public, ST-040); the branch's own locality comes from Provider's public view.
     private const string RefreshSql = """
@@ -101,8 +102,8 @@ public sealed class SitemapPairRefreshJob(IClock clock, SitemapPairOptions optio
 public sealed record SitemapPair(string CategorySlug, string LocalitySlug, int FirstPartyCount);
 
 /// <summary>
-/// <c>GET /v1/sitemap/category-localities</c>: the pairs ordered by slug, and when they were counted (null before the
-/// first count).
+/// <c>GET /v1/sitemap/category-localities</c>: the pairs ordered by slug, and when they were counted (null when there
+/// are no pairs).
 /// </summary>
 public sealed record SitemapPairsResponse(IReadOnlyList<SitemapPair> Items, DateTimeOffset? RefreshedAt);
 

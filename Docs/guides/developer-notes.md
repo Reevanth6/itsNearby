@@ -758,6 +758,11 @@ Remove a story's section once its items are done.
   the sitemap and its pair page loses `noindex` up to a day late. The gazetteer has no locality boundaries, so a
   branch is in its own `locality_id` and in each locality whose centre its service area covers; when boundaries are
   loaded, revisit the job's SQL. Tests that write search documents must delete them: the job counts the whole table.
+  The count walks the category tree through active categories only, as the search's category filter does.
+- **Unfixed review finding (architect, ae7e8a6, MINOR):** `VocabularyCategory.Slug` and `VocabularyLocality.Slug`
+  default to `""` so the many test vocabularies need not set them; Taxonomy always sets them from NOT NULL, checked
+  columns, so the sitemap can't get an empty slug in production. If a vocabulary is ever built elsewhere, make
+  `Slug` required.
 - **`Base64Url.TryDecodeFromChars` throws** on a character outside base64url instead of returning false; use the
   `OperationStatus` overload (`DecodeFromChars(..., out consumed, out written)`) for user input (ST-042 cursor).
 - **`TaxonomySnapshotTests.cs` is 453 lines** (436 before ST-042; limit 400): its fixture rows gained the required
