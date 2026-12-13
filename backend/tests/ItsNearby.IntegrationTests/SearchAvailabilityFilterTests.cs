@@ -269,8 +269,11 @@ public sealed class SearchAvailabilityFilterTests(PostgresFixture database) : Se
         await using var api = Api();
 
         var openNow = await SearchAsync(api.CreateClient(), Near("ceiling fan", "&openNow=true"));
+        await WriteAvailabilityAsync(stale.BranchId, OpenNow); // the refresh runs again
+        var refreshed = await SearchAsync(api.CreateClient(), Near("ceiling fan", "&openNow=true"));
 
         Assert.Equal([fresh.Id], IdsOf(openNow));
+        Assert.Equal(new[] { stale.Id, fresh.Id }.Order(), IdsOf(refreshed).Order());
     }
 
     [Fact]

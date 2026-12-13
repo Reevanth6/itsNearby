@@ -63,9 +63,9 @@ internal static class SearchSql
         -- written from the Provider module's rule (OpeningHours). The open patterns are hashed once per query; only a
         -- document whose special hours touch yesterday or today reads its branch's open periods. No pattern or no row
         -- is closed. The pattern holds only inside the window the refresh computed (its override dates end there), so
-        -- it is used only while every patterned branch's window covers the request: one index probe, run once per query. Once
-        -- any window has run out (the refresh stopped), each branch is read from its own open periods, which end with
-        -- its window, so the filter fails closed.
+        -- it is used only while every patterned branch's window covers the request: one index probe, run once per
+        -- query. Once any window has run out (the refresh stopped), each branch is read from its own open periods,
+        -- which end with its window, so the filter fails closed.
         AND (NOT @openNow OR CASE
           WHEN d.hours_override_dates && @overrideCheckDates::datemultirange
             OR NOT coalesce((SELECT min(window_end.periods_until) > @now::timestamptz
