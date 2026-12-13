@@ -19,8 +19,8 @@ public sealed class BranchAvailabilityReader : IBranchAvailabilitySource
     public async Task<IReadOnlyList<BranchAvailability>> ReadAsync(IReadOnlyCollection<Guid> branchIds,
         DateTimeOffset from, DateTimeOffset until, DbTransaction transaction, CancellationToken ct)
     {
-        var batch = await BranchBatch.ReadAsync(ConnectionOf(transaction), transaction, branchIds,
-            OpeningHours.LocalDate(from).AddDays(-1), OpeningHours.LocalDate(until), ct);
+        var batch = await BranchBatch.ReadAsync(ConnectionOf(transaction), transaction, new BranchBatchQuery(branchIds,
+            OpeningHours.LocalDate(from).AddDays(-1), OpeningHours.LocalDate(until)), ct);
         return batch.Branches.Select(branch => AvailabilityOf(branch, batch, from, until)).ToList();
     }
 
@@ -55,18 +55,19 @@ public sealed class BranchAvailabilityReader : IBranchAvailabilitySource
 public sealed class BranchCardReader(IDbConnectionFactory database, ISearchVocabularySource vocabularySource)
     : IBranchCardSource
 {
-    public async Task<IReadOnlyDictionary<Guid, BranchCard>> ReadAsync(IReadOnlyCollection<Guid> branchIds,
-        string locale, DateTimeOffset now, CancellationToken ct)
+    public async Task<IReadOnlyDictionary<Guid, BranchCard>> ReadAsync(BranchCardRequest request,
+        CancellationToken ct)
     {
-        if (branchIds.Count == 0) return new Dictionary<Guid, BranchCard>();
+        if (request.BranchIds.Count == 0) return new Dictionary<Guid, BranchCard>();
 
-        var today = OpeningHours.LocalDate(now);
+        var today = OpeningHours.LocalDate(request.Now);
         BranchBatch batch;
         await using (var connection = await database.OpenAsync(ct))
-            batch = await BranchBatch.ReadAsync(connection, null, branchIds, today.AddDays(-1), today, ct);
+            batch = await BranchBatch.ReadAsync(connection, null, new BranchBatchQuery(request.BranchIds,
+                today.AddDays(-1), today, request.IncludePrimaryPhones), ct);
         var vocabulary = await vocabularySource.GetAsync(ct);
         return batch.Branches.ToDictionary(branch => branch.BranchId,
-            branch => CardOf(branch, batch, vocabulary, locale, now));
+            branch => CardOf(branch, batch, vocabulary, request.Locale, request.Now));
     }
 
     /// <summary>
@@ -92,9 +93,17 @@ public sealed class BranchCardReader(IDbConnectionFactory database, ISearchVocab
             liveStatus is null
                 ? null
                 : new CardLiveStatus(liveStatus.Status, liveStatus.SetAt, liveStatus.ExpiresAt, liveStatus.IsCurrent),
-            branch.ManagementStatus, branch.OperationalStatus);
+            branch.ManagementStatus, branch.OperationalStatus, branch.LocationType,
+            batch.PrimaryPhones.GetValueOrDefault(branch.BranchId));
     }
 }
+
+/// <summary>
+/// What a <see cref="BranchBatch"/> reads: special hours from <see cref="FirstDate"/> to <see cref="LastDate"/>, and
+/// the public primary phones only when <see cref="IncludePrimaryPhones"/> (ST-041, API-21.0).
+/// </summary>
+internal sealed record BranchBatchQuery(
+    IReadOnlyCollection<Guid> BranchIds, DateOnly FirstDate, DateOnly LastDate, bool IncludePrimaryPhones = false);
 
 /// <summary>
 /// Many public branches at once: one batch, one round trip. The first statement reads the branches through
@@ -105,11 +114,13 @@ public sealed class BranchCardReader(IDbConnectionFactory database, ISearchVocab
 /// </summary>
 internal sealed record BranchBatch(
     IReadOnlyList<BranchStatusRow> Branches, ILookup<Guid, WeeklyHoursRow> WeeklyHours,
-    ILookup<Guid, SpecialHoursRow> SpecialHours, IReadOnlyDictionary<Guid, LiveStatusRow> LiveStatuses)
+    ILookup<Guid, SpecialHoursRow> SpecialHours, IReadOnlyDictionary<Guid, LiveStatusRow> LiveStatuses,
+    IReadOnlyDictionary<Guid, string> PrimaryPhones)
 {
     private const string BranchesSql = """
         SELECT branch_id AS branchId, name, name_kn AS nameKn, locality_id AS localityId,
-               operational_status AS operationalStatus, management_status AS managementStatus
+               operational_status AS operationalStatus, management_status AS managementStatus,
+               location_type AS locationType
         FROM provider.v_public_branches WHERE branch_id = ANY(@branchIds);
 
         SELECT branch_id AS branchId, schedule_kind AS scheduleKind, day_of_week::int AS dayOfWeek,
@@ -125,14 +136,25 @@ internal sealed record BranchBatch(
         FROM provider.branch_live_status WHERE branch_id = ANY(@branchIds);
         """;
 
-    /// <summary>
-    /// The branches' rows, with special hours from <paramref name="firstDate"/> to <paramref name="lastDate"/>.
-    /// </summary>
+    // ux_branch_primary_contact serves it: at most one primary phone a branch.
+    private const string PrimaryPhonesSql = """
+
+        SELECT branch_id AS branchId, value FROM provider.branch_contacts
+        WHERE branch_id = ANY(@branchIds) AND kind = 'PHONE' AND is_primary AND is_public;
+        """;
+
+    /// <summary>The query's branches that are public, with their rows.</summary>
     public static async Task<BranchBatch> ReadAsync(DbConnection connection, DbTransaction? transaction,
-        IReadOnlyCollection<Guid> branchIds, DateOnly firstDate, DateOnly lastDate, CancellationToken ct)
+        BranchBatchQuery query, CancellationToken ct)
     {
-        await using var results = await connection.QueryMultipleAsync(new CommandDefinition(BranchesSql,
-            new { branchIds = branchIds.ToArray(), firstDate = DayStart(firstDate), lastDate = DayStart(lastDate) },
+        await using var results = await connection.QueryMultipleAsync(new CommandDefinition(
+            query.IncludePrimaryPhones ? BranchesSql + PrimaryPhonesSql : BranchesSql,
+            new
+            {
+                branchIds = query.BranchIds.ToArray(),
+                firstDate = DayStart(query.FirstDate),
+                lastDate = DayStart(query.LastDate)
+            },
             transaction, cancellationToken: ct));
         var branches = (await results.ReadAsync<BranchStatusRow>()).ToList();
         var publicIds = branches.Select(branch => branch.BranchId).ToHashSet();
@@ -142,7 +164,11 @@ internal sealed record BranchBatch(
             (await results.ReadAsync<SpecialHoursRow>()).Where(row => publicIds.Contains(row.BranchId))
                 .ToLookup(row => row.BranchId),
             (await results.ReadAsync<LiveStatusRow>()).Where(row => publicIds.Contains(row.BranchId))
-                .ToDictionary(row => row.BranchId));
+                .ToDictionary(row => row.BranchId),
+            query.IncludePrimaryPhones
+                ? (await results.ReadAsync<PrimaryPhoneRow>()).Where(row => publicIds.Contains(row.BranchId))
+                    .ToDictionary(row => row.BranchId, row => row.Value)
+                : new Dictionary<Guid, string>());
     }
 
     public OpeningHours HoursOf(Guid branchId) => new(
@@ -164,4 +190,8 @@ public sealed record BranchStatusRow
     public Guid? LocalityId { get; init; }
     public required string OperationalStatus { get; init; }
     public required string ManagementStatus { get; init; }
+    public required string LocationType { get; init; }
 }
+
+/// <summary>A branch's public primary phone (ST-041).</summary>
+internal sealed record PrimaryPhoneRow(Guid BranchId, string Value);

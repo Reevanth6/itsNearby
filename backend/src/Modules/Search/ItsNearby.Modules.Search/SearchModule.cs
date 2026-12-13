@@ -21,6 +21,7 @@ public sealed class SearchModule : IModule
     /// </summary>
     public void RegisterServices(IServiceCollection services, IConfiguration configuration)
     {
+        ContactViewers.Register(services, configuration);
         var queryOptions = new SearchQueryOptions();
         configuration.GetSection(SearchQueryOptions.Section).Bind(queryOptions);
         queryOptions.EnsureValid();

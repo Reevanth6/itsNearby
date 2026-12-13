@@ -28,13 +28,14 @@ public sealed class SearchCardPrivacyTests(PostgresFixture database) : SearchApi
     private static readonly string[] PrivateValues =
         ["560034", "560095", "Ramesh Kumar Sharma", "Fraud check", "https://sharma.example", "Call "];
 
-    /// <summary>The card fields 03 §4.7 and slice 2 allow; any other name fails.</summary>
+    /// <summary>The card fields 03 §4.7, slice 2 and ST-041 allow; any other name fails.</summary>
     private static readonly string[] CardFields =
     [
-        "availabilityConfirmed", "branchId", "brand", "businessId", "catalogItemId", "categories", "coversYourArea",
-        "disclaimer", "distanceKm", "isSponsored", "isVerifiedProvider", "liveStatus", "localityName",
-        "locationType", "managementStatus", "model", "name", "offerId", "openNow", "operationalStatus", "price",
-        "rating", "resultKind", "source", "stock", "title", "todayHours",
+        "availabilityConfirmed", "branchId", "brand", "businessId", "catalogItemId", "categories", "contactAccess",
+        "coversYourArea", "directionsAvailable", "disclaimer", "distanceKm", "isSponsored", "isVerifiedProvider",
+        "liveStatus", "localityName", "locationType", "managementStatus", "model", "name", "offerId", "openNow",
+        "operationalStatus", "price", "primaryPhone", "rating", "resultKind", "source", "stock", "title",
+        "todayHours",
     ];
 
     public async Task InitializeAsync()
@@ -96,10 +97,62 @@ public sealed class SearchCardPrivacyTests(PostgresFixture database) : SearchApi
     [Fact]
     public async Task A_cards_fields_are_the_allowlisted_ones()
     {
-        var names = (await CardsAsync()).SelectMany(card => card.EnumerateObject().Select(field => field.Name))
-            .Distinct().ToList();
+        await using var host = new AuthTestHost(Database, settings: UnhurriedSearch.Settings());
+        var token = AuthTestHost.AccessTokenOf(await host.SignInWithConsentsAsync(AuthTestHost.NewPhone()));
+        var guestCards = await CardsAsync();
+        var signedInCards = ResultsOf(await SignedInAnswerAsync(host, token));
+
+        var names = guestCards.Concat(signedInCards)
+            .SelectMany(card => card.EnumerateObject().Select(field => field.Name)).Distinct().ToList();
 
         Assert.Empty(names.Except(CardFields));
+    }
+
+    [Fact]
+    public async Task A_guests_cards_ask_for_sign_in_and_offer_no_directions()
+    {
+        // ADR-12, API-21.0 (ST-041).
+        var cards = await CardsAsync();
+
+        Assert.All(cards, card => Assert.Equal(("SIGN_IN_REQUIRED", false),
+            (card.GetProperty("contactAccess").GetString(), card.GetProperty("directionsAvailable").GetBoolean())));
+        Assert.All(cards, card => Assert.False(card.TryGetProperty("primaryPhone", out _)));
+    }
+
+    [Fact]
+    public async Task A_signed_in_callers_cards_carry_the_public_primary_phone_and_directions_to_a_storefront()
+    {
+        // ADR-12, API-21.0, LOC-05 (ST-041): the storefront's public primary phone; the service-area provider's only
+        // contact is WhatsApp, so no phone, and no Directions; the private phone nowhere.
+        await using var host = new AuthTestHost(Database, settings: UnhurriedSearch.Settings());
+        var token = AuthTestHost.AccessTokenOf(await host.SignInWithConsentsAsync(AuthTestHost.NewPhone()));
+
+        var answer = await SignedInAnswerAsync(host, token);
+        var cards = ResultsOf(answer);
+        JsonElement CardOf(string branchId) =>
+            cards.Single(card => card.GetProperty("branchId").GetGuid() == Guid.Parse(branchId));
+
+        Assert.Equal(("AVAILABLE", "+919876543210", true), (CardOf(Storefront).GetProperty("contactAccess").GetString(),
+            CardOf(Storefront).GetProperty("primaryPhone").GetString(),
+            CardOf(Storefront).GetProperty("directionsAvailable").GetBoolean()));
+        Assert.Equal(("AVAILABLE", false), (CardOf(ServiceAreaOnly).GetProperty("contactAccess").GetString(),
+            CardOf(ServiceAreaOnly).GetProperty("directionsAvailable").GetBoolean()));
+        Assert.False(CardOf(ServiceAreaOnly).TryGetProperty("primaryPhone", out _));
+        Assert.DoesNotContain(StringValuesOf(answer), value => value.Contains("+919812345678"));
+    }
+
+    [Fact]
+    public async Task A_signed_in_user_without_the_required_consents_gets_the_guests_cards()
+    {
+        // DEC-006: search is open to guests, so the gate is checked before any phone is read.
+        await using var host = new AuthTestHost(Database, settings: UnhurriedSearch.Settings());
+        var token = AuthTestHost.AccessTokenOf(await host.SignInAsync(AuthTestHost.NewPhone()));
+
+        var answer = await SignedInAnswerAsync(host, token);
+
+        Assert.DoesNotContain(StringValuesOf(answer), value => ContactValues.Any(value.Contains));
+        Assert.All(ResultsOf(answer), card => Assert.Equal("SIGN_IN_REQUIRED",
+            card.GetProperty("contactAccess").GetString()));
     }
 
     [Fact]
@@ -153,4 +206,11 @@ public sealed class SearchCardPrivacyTests(PostgresFixture database) : SearchApi
     }
 
     private async Task<List<JsonElement>> CardsAsync() => ResultsOf(await AnswerAsync());
+
+    private static async Task<JsonElement> SignedInAnswerAsync(AuthTestHost host, string token)
+    {
+        var response = await host.SendSignedInAsync(HttpMethod.Get, Near("tap repair"), token);
+        Assert.Equal(System.Net.HttpStatusCode.OK, response.StatusCode);
+        return await AuthTestHost.ReadJsonAsync(response);
+    }
 }

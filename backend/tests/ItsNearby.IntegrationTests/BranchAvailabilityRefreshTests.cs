@@ -119,8 +119,8 @@ public sealed class BranchAvailabilityRefreshTests(PostgresFixture database) : I
     [Fact]
     public async Task The_branch_batch_keeps_no_row_of_a_branch_that_is_not_public()
     {
-        // LOC-05, ARC-02.3: only the first statement reads provider.v_public_branches; the hours, special hours and
-        // live status of a hidden branch are read by id and must not stay in the batch the cards and refresh use.
+        // LOC-05, ARC-02.3: only the first statement reads provider.v_public_branches; the hours, special hours,
+        // live status and primary phone (ST-041) of a hidden branch are read by id and must not stay in the batch.
         await ExecuteAsync("""
             INSERT INTO provider.branch_hours (id, branch_id, schedule_kind, day_of_week, opens_at, closes_at,
               updated_at)
@@ -129,6 +129,8 @@ public sealed class BranchAvailabilityRefreshTests(PostgresFixture database) : I
             VALUES (gen_random_uuid(), @hidden::uuid, '2026-12-14', '2026-12-14', 'CLOSED', now());
             INSERT INTO provider.branch_live_status (branch_id, status, set_by, set_at, expires_at)
             VALUES (@hidden::uuid, 'AVAILABLE', gen_random_uuid(), now(), now() + interval '1 hour');
+            INSERT INTO provider.branch_contacts (id, branch_id, kind, value, is_primary, is_public, source)
+            VALUES (gen_random_uuid(), @hidden::uuid, 'PHONE', '+919800000001', true, true, 'PROVIDER');
             """, new { hidden = HiddenBranch });
         var storefront = Guid.Parse(Storefront);
         var hidden = Guid.Parse(HiddenBranch);
@@ -136,14 +138,14 @@ public sealed class BranchAvailabilityRefreshTests(PostgresFixture database) : I
         var christmas = new DateOnly(2026, 12, 25); // the storefront's special day (ProfileSeed)
 
         await using var connection = await database.DataSource.OpenConnectionAsync();
-        var batch = await BranchBatch.ReadAsync(connection, null, [storefront, hidden], day, christmas,
-            CancellationToken.None);
+        var query = new BranchBatchQuery([storefront, hidden], day, christmas, IncludePrimaryPhones: true);
+        var batch = await BranchBatch.ReadAsync(connection, null, query, CancellationToken.None);
 
         Assert.Equal([storefront], batch.Branches.Select(branch => branch.BranchId));
-        Assert.Equal((false, false, false), (batch.WeeklyHours.Contains(hidden), batch.SpecialHours.Contains(hidden),
-            batch.LiveStatuses.ContainsKey(hidden)));
-        Assert.Equal((true, true, true), (batch.WeeklyHours.Contains(storefront),
-            batch.SpecialHours.Contains(storefront), batch.LiveStatuses.ContainsKey(storefront)));
+        bool[] RowsHeldFor(Guid id) => [batch.WeeklyHours.Contains(id), batch.SpecialHours.Contains(id),
+            batch.LiveStatuses.ContainsKey(id), batch.PrimaryPhones.ContainsKey(id)];
+        Assert.Equal([false, false, false, false], RowsHeldFor(hidden));
+        Assert.Equal([true, true, true, true], RowsHeldFor(storefront));
     }
 
     [Fact]
