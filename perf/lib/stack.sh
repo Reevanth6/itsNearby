@@ -2,13 +2,15 @@
 # repo_root, and perf/lib/log-readers.sh after it. The compose project name is fixed (itsnearby), so every
 # checkout shares one database.
 compose=(docker compose -f "$repo_root/infra/docker-compose.yml" -f "$repo_root/perf/compose.perf.yml" --profile app)
-api_base_url_on_host="http://localhost:5080"
+source "$repo_root/infra/scripts/api-port-owner.sh"
+api_base_url_on_host="http://localhost:$api_host_port"
 ready_timeout_seconds=180
 
 # Waits until the API answers ready (its migrations ran and its startup preparation is done), at most
-# ready_timeout_seconds.
+# ready_timeout_seconds. First makes sure the answer will come from the compose API (BUG-004).
 wait_for_ready_api() {
   local waited_seconds=0
+  ensure_docker_owns_api_port || return 1
   until [[ "$(curl -s "$api_base_url_on_host/health/ready" || true)" == *'"ready"'* ]]; do
     if [[ "$waited_seconds" -ge "$ready_timeout_seconds" ]]; then
       echo "API not ready after ${ready_timeout_seconds}s" >&2

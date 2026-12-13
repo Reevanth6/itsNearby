@@ -85,3 +85,9 @@ developer got wrong, and the check that would have caught it.
   enough (the first ring, a cache, a fast path), the test's data makes the earlier step fall short, and a guard break
   in the later step fails the test. *(ST-040 slice 2, 2026-12-13: with 3 open offers in the first ring, the place
   probe never ran and a broken probe went unseen)*
+- **A service that reads tables starts after the service that creates them is ready.** Check: in compose, a
+  dependant of the API waits for `service_healthy` (the API's healthcheck is `/health/ready`, which covers the
+  migrations), and the smoke test reads its log for errors after a cold start. *(BUG-006, 2026-12-12)*
+- **A script that tests "the stack" proves it reached the stack.** Check: a script that calls a published port first
+  checks who owns it (or calls inside the compose network); `localhost` reaches whichever process listens first.
+  *(BUG-004, 2026-12-12)*
