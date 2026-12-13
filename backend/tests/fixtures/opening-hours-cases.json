@@ -167,6 +167,15 @@
       "nextChange": null
     },
     {
+      "name": "equal opening and closing times are a whole day into the next",
+      "weekly": "1 OPENING 09:00-09:00",
+      "special": [],
+      "isBusinessClosed": false,
+      "now": "2026-12-15T08:00:00+05:30",
+      "openNow": true,
+      "nextChange": { "at": "2026-12-15T09:00:00+05:30", "isOpenAfter": false }
+    },
+    {
       "name": "the day is the day in Bengaluru, not in UTC",
       "weekly": "2 OPENING 00:00-06:00",
       "special": [],

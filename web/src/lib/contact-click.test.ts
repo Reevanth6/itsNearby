@@ -83,6 +83,13 @@ describe("contact clicks", () => {
     expect(() => clicks.sendContactClick(branchId, "CALL")).not.toThrow();
   });
 
+  it("sends nothing and doesn't throw when the browser has no crypto", () => {
+    vi.stubGlobal("crypto", undefined);
+
+    expect(() => clicks.sendContactClick(branchId, "CALL")).not.toThrow();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("stores no phone and nothing but the session id (S-7)", () => {
     clicks.sendContactClick(branchId, "CALL");
 

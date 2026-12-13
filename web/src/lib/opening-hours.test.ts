@@ -47,8 +47,8 @@ function weeklyRows(weekly: string): WeeklyHours[] {
 
 describe("open now (ST-042, 01 §4.6)", () => {
   it("reads every shared case", () => {
-    // 19 cases at ST-042; a smaller file means a case was lost, not that a rule went away.
-    expect(cases.length).toBeGreaterThanOrEqual(19);
+    // 20 cases at ST-042; a smaller file means a case was lost, not that a rule went away.
+    expect(cases.length).toBeGreaterThanOrEqual(20);
   });
 
   it.each(cases.map((shared) => [shared.name, shared] as const))("%s", (_name, shared) => {

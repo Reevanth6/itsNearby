@@ -774,7 +774,7 @@ Remove a story's section once its items are done.
 - **Open now exists twice:** the API's `OpeningHours` and the web's `web/src/lib/opening-hours.ts` (the profile
   works open now out in the browser, DEC-035). Both test against `backend/tests/fixtures/opening-hours-cases.json`
   (xUnit `SharedOpeningHoursCasesTests`, Vitest `opening-hours.test.ts`). A rule change goes into the JSON first,
-  then into both ports in the same PR.
+  then into both ports in the same PR, and both tests' minimum case count goes up by hand.
 - **`WEB_CLIENT_IP_HEADER` (web server):** the header the trusted edge writes with the visitor's address (for
   example `cf-connecting-ip`). Unset, the web forwards no address, so the API counts every guest read from the web
   server's own address and the guest limit falls on the web server. Set it in ST-084 only where the edge

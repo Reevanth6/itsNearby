@@ -34,8 +34,8 @@ public sealed class SharedOpeningHoursCasesTests
     [Fact]
     public void The_shared_cases_cover_every_rule_the_port_carries()
     {
-        // 19 cases at ST-042; a smaller file means a case was lost, not that a rule went away.
-        Assert.True(Cases.Value.Count >= 19, $"only {Cases.Value.Count} shared cases");
+        // 20 cases at ST-042; a smaller file means a case was lost, not that a rule went away.
+        Assert.True(Cases.Value.Count >= 20, $"only {Cases.Value.Count} shared cases");
     }
 
     private static Dictionary<string, JsonElement> LoadCases()

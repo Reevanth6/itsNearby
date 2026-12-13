@@ -31,8 +31,8 @@ export function sendContactClick(
   const token = currentAccessToken();
   // Guests and expired tokens send nothing; the tap after sign-in is counted.
   if (token === null) return;
-  const body = { branchId, kind, anonSessionId: anonSessionId(), ...placement };
   try {
+    const body = { branchId, kind, anonSessionId: anonSessionId(), ...placement };
     fetch(`${apiBaseUrl()}/v1/events/contact-click`, {
       method: "POST",
       keepalive: true,
@@ -40,7 +40,8 @@ export function sendContactClick(
       body: JSON.stringify(body),
     }).catch(() => undefined);
   } catch {
-    // A fetch that throws at once (a browser refusing keepalive) must not stop the call either.
+    // A fetch that throws at once (a browser refusing keepalive) or a browser without crypto for
+    // the session id must not stop the call either.
   }
 }
 
