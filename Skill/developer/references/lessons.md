@@ -76,3 +76,12 @@ developer got wrong, and the check that would have caught it.
   change to `SearchSql`, a search index or a filter, run `perf/run.sh <scenario> --rates 10,20,40` on 5 lakh documents
   next to the scenario it extends, and compare Postgres CPU per request; a gap that grows with the candidates
   means per-row work. *(ST-040 slice 2, 2026-12-13: smoke passed at 104–154 ms while 5 lakh failed at 10 req/s)*
+- **Every path that removes a row also clears what was copied from it.** Check: for a column copied from another
+  table (a denormalised value), list every statement that deletes or empties the source row, including a job's
+  range sweep, and show a test where each one leaves the copies cleared. A test that calls the writer directly
+  does not cover the job that bypasses it. *(architect review, ST-040 slice 2, 2026-12-13: the refresh deleted a
+  leaving branch's row, but its documents kept passing the filters)*
+- **A test of a probe or fallback path makes that path run.** Check: when the code skips a step if an earlier one is
+  enough (the first ring, a cache, a fast path), the test's data makes the earlier step fall short, and a guard break
+  in the later step fails the test. *(ST-040 slice 2, 2026-12-13: with 3 open offers in the first ring, the place
+  probe never ran and a broken probe went unseen)*

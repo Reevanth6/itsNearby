@@ -163,8 +163,13 @@ public sealed class BranchAvailabilityRefreshJob(
 
     public static readonly RecurringJob Schedule = new(JobTypeName, TimeSpan.FromDays(1));
 
-    private const string DeleteNotPublicSql = """
-        DELETE FROM search.branch_availability
+    /// <summary>
+    /// The batch's rows of branches no longer public. The writer gets them with the public ones, so it deletes them
+    /// and clears their documents' copies under the same row locks: otherwise those documents would keep passing the
+    /// filters, and the probe would count cards that hydration drops (architect review of 8ca0439).
+    /// </summary>
+    private const string LeavingBranchIdsSql = """
+        SELECT branch_id FROM search.branch_availability
         WHERE branch_id > @afterId AND (@batchEnd::uuid IS NULL OR branch_id <= @batchEnd::uuid)
           AND NOT branch_id = ANY(@publicIds)
         """;
@@ -180,9 +185,9 @@ public sealed class BranchAvailabilityRefreshJob(
         var options = dependencies.Options;
         var publicIds = await source.ListPublicBranchIdsAsync(batch.AfterId, options.BatchSize, job.Transaction, ct);
         Guid? batchEnd = publicIds.Count == options.BatchSize ? publicIds[^1] : null;
-        await job.Connection.ExecuteAsync(new CommandDefinition(DeleteNotPublicSql,
+        var leavingIds = await job.Connection.QueryAsync<Guid>(new CommandDefinition(LeavingBranchIdsSql,
             new { batch.AfterId, batchEnd, publicIds = publicIds.ToArray() }, job.Transaction, cancellationToken: ct));
-        await writer.WriteAsync(publicIds, now, job.Transaction, ct);
+        await writer.WriteAsync([.. publicIds, .. leavingIds], now, job.Transaction, ct);
 
         if (batchEnd is null) return;
         await jobs.EnqueueAsync(job.Connection, job.Transaction,

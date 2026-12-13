@@ -93,6 +93,8 @@ public sealed class SearchDocumentWriter
     /// without one, in branch id order (ST-040 slice 2, design §12). The availability writer locks them for update
     /// before it writes their documents, so the values the upsert copies from them can't change before this
     /// transaction ends, and a branch's first availability write either waits for these documents or comes first.
+    /// A placeholder is written for any branch of the batch, public or not: one of a branch that isn't public has no
+    /// pattern, so its documents fail closed, and the next daily refresh deletes it.
     /// </summary>
     private static Task LockBranchAvailabilityAsync(IEnumerable<Guid> branchIds, IndexingTransaction transaction,
         CancellationToken ct) =>

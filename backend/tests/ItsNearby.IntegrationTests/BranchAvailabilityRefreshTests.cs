@@ -38,6 +38,8 @@ public sealed class BranchAvailabilityRefreshTests(PostgresFixture database) : I
 
     public async Task DisposeAsync()
     {
+        await ExecuteAsync("DELETE FROM search.search_documents WHERE branch_id = @hidden::uuid",
+            new { hidden = HiddenBranch });
         await ExecuteAsync("DELETE FROM search.branch_availability");
         await DeleteAsync(database.DataSource);
     }
@@ -80,6 +82,38 @@ public sealed class BranchAvailabilityRefreshTests(PostgresFixture database) : I
         Assert.True(await PatternHoldsAsync(ServiceAreaOnly, Now.AddHours(13)));
         Assert.Null(rows[Guid.Parse(BranchOfClosed)].HoursPatternId);
         Assert.Null(rows[Guid.Parse(Storefront)].HoursOverrideDates);
+    }
+
+    [Fact]
+    public async Task The_refresh_clears_the_copies_of_a_branch_no_longer_public()
+    {
+        // Design §11 (architect review of 8ca0439): the refresh finds a row of a hidden branch, deletes it and takes
+        // its documents out of the filters, so the probe doesn't count cards that hydration drops.
+        await WriteRowAsync(Guid.Parse(HiddenBranch));
+        await ExecuteAsync("""
+            INSERT INTO search.search_documents (id, doc_kind, branch_id, business_id, category_ids, location_type,
+              public_point, title, tsv, trigram_text, is_verified_provider, management_status, operational_status,
+              is_searchable, source_version, hours_override_dates, live_available_until)
+            VALUES (@id, 'BRANCH', @hidden::uuid, @business::uuid, '{}', 'STOREFRONT',
+              ST_MakePoint(77.6, 12.9)::geography, 'Hidden branch', ''::tsvector, 'hidden branch', false, 'MANAGED',
+              'ACTIVE', true, 1, '{[2026-12-14,2026-12-15)}', @until)
+            """,
+            new
+            {
+                id = Guid.CreateVersion7(),
+                hidden = HiddenBranch,
+                business = MainBusiness,
+                until = Now.AddHours(1)
+            });
+
+        await RunAsync(Guid.Empty);
+
+        var copies = (await QueryAsync<(string? OverrideDates, DateTimeOffset? LiveAvailableUntil)>("""
+            SELECT hours_override_dates::text, live_available_until FROM search.search_documents
+            WHERE branch_id = @hidden::uuid
+            """, new { hidden = HiddenBranch })).Single();
+        Assert.Equal((null, null), copies);
+        Assert.DoesNotContain(Guid.Parse(HiddenBranch), (await RowsAsync()).Keys);
     }
 
     [Fact]

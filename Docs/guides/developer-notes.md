@@ -786,6 +786,15 @@ Remove a story's section once its items are done.
 - **Reset a local database that applied the old 0033** (edited 2026-12-13 on this unmerged branch: the patterns table,
   three document columns and `ix_sd_branch` were added): `docker compose -f infra/docker-compose.yml down -v`, or
   drop the `search` tables 0033 made and its `platform.schema_migrations` row. CI builds fresh databases.
+- **0033 builds `ix_sd_branch` without `CONCURRENTLY`** (architect review of 8ca0439): its `lock_timeout` bounds only
+  the wait for the lock, not the build, which blocks the indexer's writes while it runs. That is fine before launch,
+  with no production data. Once `search_documents` is production-sized, an index on it goes in its own migration with
+  `CREATE INDEX CONCURRENTLY` (outside a transaction), like the CHECK split above.
+- **The refresh clears a leaving branch's copies.** For each batch it hands the writer the rows of branches no
+  longer public, with the public ones, so the writer deletes those rows and nulls their documents' copies under the
+  same row locks. Before that fix the probe counted cards that hydration then dropped.
+- The indexer writes a placeholder for any branch in its batch, public or not. A non-public branch's placeholder
+  has no pattern and is deleted by the next refresh.
 - Tests write availability through the real `BranchAvailabilityWriter` with a fixed source
   (`SearchAvailabilityFilterTests.WriteAvailabilityAsync`).
 - There is no metrics pipeline yet, so "rows run out within `WarnWithinDays`" is a log warning from the job's first

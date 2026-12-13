@@ -494,9 +494,9 @@ Where the code of §11–§13 differs from them, and why:
   in one sorted step, then writes. Locking per kind could deadlock with the writer's sorted lock. Its upsert copies
   the three values on update too, not only on insert: under the `FOR SHARE` lock they are the branch's latest.
 - **A branch no longer public:** the writer's document update takes every branch of the batch (`LEFT JOIN`), so its
-  documents' copies go back to null and fail closed. Rows deleted by the job's range check, for branches outside
-  the batch's list, keep their documents' copies. That is harmless, because hydration drops those cards (§12
-  lesson check).
+  documents' copies go back to null and fail closed. The daily refresh hands the writer the rows of its id range
+  whose branches are no longer public, along with the public ones, so their documents are cleared too. Otherwise the
+  probe would count cards that hydration drops (architect review of 8ca0439, MAJOR).
 - **The "rows run out" warning counts rows by `computed_at`** (older than `PeriodDays − WarnWithinDays` days). For a
   refreshed row this is the same rule, since `periods_until = computed_at + PeriodDays`. It leaves out the indexer's
   placeholders, which are written now and end now. The index is `ix_branch_availability_computed`.

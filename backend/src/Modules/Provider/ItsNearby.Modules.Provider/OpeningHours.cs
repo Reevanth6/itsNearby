@@ -37,9 +37,6 @@ public sealed class OpeningHours
     /// <summary>India has one time zone and no daylight saving, so Asia/Kolkata is a fixed UTC+05:30.</summary>
     public static readonly TimeSpan IndiaOffset = IndiaWeek.Offset;
 
-    private const int MinutesPerDay = IndiaWeek.MinutesPerDay;
-    private const int MinutesPerWeek = IndiaWeek.MinutesPerWeek;
-
     private static readonly TimeSpan OneDay = TimeSpan.FromDays(1);
 
     private readonly IReadOnlyList<WeeklyInterval> _decidingWeekly;
@@ -122,18 +119,19 @@ public sealed class OpeningHours
         var ranges = new List<(int Start, int End)>();
         foreach (var row in _decidingWeekly)
         {
-            var dayStart = (row.DayOfWeek - 1) * MinutesPerDay;
+            var dayStart = (row.DayOfWeek - 1) * IndiaWeek.MinutesPerDay;
             // Whole minutes are exact; a time with seconds rounds inwards, so the filter fails closed (01 §4.6).
             var start = dayStart + (int)Math.Ceiling(row.OpensAt.TotalMinutes);
-            var end = dayStart + (int)row.ClosesAt.TotalMinutes + (row.ClosesAt > row.OpensAt ? 0 : MinutesPerDay);
-            if (end <= MinutesPerWeek)
+            var end = dayStart + (int)row.ClosesAt.TotalMinutes
+                + (row.ClosesAt > row.OpensAt ? 0 : IndiaWeek.MinutesPerDay);
+            if (end <= IndiaWeek.MinutesPerWeek)
             {
                 ranges.Add((start, end));
                 continue;
             }
 
-            ranges.Add((start, MinutesPerWeek));
-            ranges.Add((0, end - MinutesPerWeek));
+            ranges.Add((start, IndiaWeek.MinutesPerWeek));
+            ranges.Add((0, end - IndiaWeek.MinutesPerWeek));
         }
 
         return MergedMinutes(ranges.Where(range => range.End > range.Start).OrderBy(range => range.Start));
