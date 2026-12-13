@@ -72,3 +72,7 @@ developer got wrong, and the check that would have caught it.
 - **A test name claims only what holds between requests.** Check: a test spanning two requests (pages, retries)
   names the condition under which they agree (the same moment, nothing changed between), unless the code pins the
   moment. *(architect review, ST-040 slice 2, 2026-12-13)*
+- **A change to the search path is measured on the baseline's data before its PR, not only on smoke.** Check: for a
+  change to `SearchSql`, a search index or a filter, run `perf/run.sh <scenario> --rates 10,20,40` on 5 lakh documents
+  next to the scenario it extends, and compare Postgres CPU per request; a gap that grows with the candidates
+  means per-row work. *(ST-040 slice 2, 2026-12-13: smoke passed at 104–154 ms while 5 lakh failed at 10 req/s)*

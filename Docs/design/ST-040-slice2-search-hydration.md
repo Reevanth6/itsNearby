@@ -1,7 +1,8 @@
 # ST-040 slice 2: search cards from the profile, `openNow` and `liveStatus` filters: design
 
 Status: architect APPROVE WITH CHANGES (applied, §8); search-relevance APPROVE (§9); security APPROVE WITH CHANGES
-(`Docs/security/reviews/ST-040.md`, slice 2: S-5 and S-6 built with the code, §5).
+(`Docs/security/reviews/ST-040.md`, slice 2: S-5 and S-6 built with the code, §5). Redesign of the filters after
+the 5 lakh measurement (§11): architect APPROVE WITH CHANGES (§12, applied, §14), search-relevance APPROVE (§13).
 Scope: DEC-030 item 2, DEC-019.
 Owner rule (2026-12-10): search must be fast; other requests may give way to it.
 
@@ -278,3 +279,240 @@ Where the code differs from the sections above, and why:
   (cards dropped, S-6): clients keep paging until `nextCursor` is null, never stopping at a short page. A first page
   emptied that way with more pages to come is not a zero-result search; one with nothing to follow is (no public
   provider answers it).
+
+## 11. Redesign after the 5 lakh measurement (2026-12-13)
+
+### 11.1 What the measurement found
+
+§6's runs passed on the smoke dataset (40 000 documents): `search-availability` p95 104 / 132 / 154 ms at 10 / 50 /
+90 % open. On the baseline's 5 lakh documents (4.4 lakh branches, a 73 MB `branch_availability`) the filters do not
+hold, on the same stack and dataset (`--rates`, 2026-12-12):
+
+| Rate | `search` p95 (CPU/req, 2026-12-12 04:33) | `search-filters` p95 (CPU/req) | `search-availability` p95 (CPU/req) |
+|---|---|---|---|
+| 10 req/s | 73 ms (38 ms) | 188 ms (69 ms) | 391 ms (95 ms), fails: `place` 572 ms |
+| 20 req/s | 92 ms (38 ms) | 185 ms (65 ms) | 426 ms (98 ms), fails: `both` 505 ms |
+| 40 req/s | 110 ms (40 ms) | 247 ms (81 ms) | 655 ms (123 ms), fails |
+
+The plans say why. §2.2's `EXISTS` sits inside `NOT … OR`, so Postgres can't make it a semi-join: it runs as a
+correlated SubPlan, one primary-key probe per candidate row, and the planner orders it **before** `ST_DWithin`. The
+slowest statement of the baseline's plan pass (318 ms) probed 12 897 times for about 51 000 of its 81 000 buffers.
+In a lab on the same data, a browse of every branch within 20 km:
+
+| Variant | Time | Note |
+|---|---|---|
+| No filter | 0.53–0.78 s | the bitmap heap scan alone |
+| §2.2 probe, primary key | 2.4–3.6 s | 270 543 probes, all rows of the GiST bitmap, before the radius check |
+| Probe on a covering index (index-only) | 2.2 s | the probe count is the cost, not the index |
+| Probe on a hash index | 2.0 s | same |
+| Availability as columns on the document | 0.68–0.78 s | no cost, but the daily roll rewrites every document: 2 min for 5 lakh and the heap doubled (51 k → 95 k pages), which slowed the unfiltered scan too |
+| Pattern id on the document, hashed `IN` over 2000 patterns (below) | 0.61 s | one 1.2 ms scan of the patterns per query |
+
+A per-candidate probe costs about 5 µs whatever the index, and its count grows with the candidates, so the probe has
+to go. Copying today's `open_periods` onto every document fails §2's own test: the window rolls daily, so every
+document is rewritten every day.
+
+### 11.2 The design
+
+What the filter needs from a document changes only when a provider changes something, not with the date:
+
+- **A weekly pattern, shared.** New table `search.hours_patterns (id integer identity PK, weekly_open_minutes
+  int4multirange NOT NULL UNIQUE)`: the minutes of an IST week (Monday 00:00 = 0, Sunday 24:00 = 10 080) a branch
+  is open by its regular hours, overnight hours running into the next day and Sunday's wrapping to Monday. Branches
+  with the same hours share a row; patterns are never deleted (they are few and small; revisit if they pass 1 lakh).
+- **On every document** (migration, nullable, no default, so instant): `hours_pattern_id integer` (NULL: hours not
+  provided, or the business closed, or no row yet: never open, fails closed), `hours_override_dates datemultirange`
+  (the dates its branch's special-hours rows cover; NULL for nearly all), `live_available_until timestamptz` (as
+  `branch_availability`'s). Together about 4 bytes on a typical row, against 917 bytes today; a weekly multirange
+  on each row would have been 100–190 bytes.
+- **The filter** (`SearchSql.PassesFilters`, request values computed once in C#: `@minuteOfWeek` from `@now` in IST,
+  `@overrideCheckDates` the IST dates of yesterday and today, since `IsOpenAt` reads both):
+
+  ```sql
+  AND (NOT @openNow OR CASE
+        WHEN d.hours_override_dates && @overrideCheckDates::datemultirange THEN EXISTS (
+          SELECT 1 FROM search.branch_availability AS availability
+          WHERE availability.branch_id = d.branch_id AND availability.open_periods @> @now::timestamptz)
+        ELSE d.hours_pattern_id IN (
+          SELECT pattern.id FROM search.hours_patterns AS pattern
+          WHERE pattern.weekly_open_minutes @> @minuteOfWeek) END)
+  AND (NOT @liveStatusAvailable OR d.live_available_until > @now)
+  ```
+
+  The `IN` is uncorrelated, so Postgres hashes the open patterns once per query (checked in the lab and to be
+  checked in the plan pass). The probe of §2.2 stays only for a branch whose special hours touch yesterday or today:
+  `open_periods` (still `OpeningHours.OpenPeriods`, still rolled daily in its own table) answers those exactly.
+- **One rule.** The pattern comes from `OpeningHours` too: a new `WeeklyOpenMinutes()` returns the effective weekly
+  intervals (OPENING, else SERVICE; none for a closed business, null for hours not provided) as minute ranges. A unit
+  test checks, minute by minute over a week, for hours with overnight, `24:00`, SERVICE-only and split days, that
+  `IsOpenAt` and "the pattern contains the minute" agree on every date without special hours.
+- **Who writes.** `IBranchAvailabilitySource.ReadAsync` also returns the pattern's minute ranges and the override
+  dates. The availability writer (the daily job until ST-050..053, then the event consumers), in its transaction and
+  after its row locks (§2.3): upserts the pattern (`ON CONFLICT DO NOTHING`, then reads the id), writes
+  `branch_availability` (which keeps the pattern id and override dates too), then
+  `UPDATE search.search_documents … WHERE branch_id = ANY(@batch) AND (… IS DISTINCT FROM …)`, so a day with no
+  provider change writes no document. An hours or live-status change rewrites every document of that branch: a
+  write cost the owner's rule accepts (search first).
+- **The indexer** (`SearchDocumentWriter`) copies the three values from `branch_availability` when it inserts a
+  document and never overwrites them on conflict, so a new offer of an open branch passes the filter at once. Lock
+  order (CS-45): the indexer, after its `search_index_state` locks, takes `FOR SHARE` on the batch's
+  `branch_availability` rows in id order before it writes documents; the availability writer holds them `FOR UPDATE`
+  before it updates documents. Both lock a branch's row before any of its documents, so neither waits on the other
+  while holding a document: no cycle. A race test holds the availability lock while the indexer inserts an offer and
+  checks the offer gets the new values (CS-48).
+- **Rollout.** Existing documents get their values on the job's first run after deploy; until then `openNow` fails
+  closed. Nothing is in production yet.
+- **0033 is edited** (unmerged, only on this branch) rather than adding 0035: developer notes say to reset a local
+  database that applied the old 0033.
+
+### 11.3 Perf to repeat
+
+The smoke runs of §6 (10 / 50 / 90 % open), the 5 lakh `--rates` comparison above, `search` and `search-filters`
+with `--control` on main, and the plan pass showing `hashed SubPlan` on `hours_patterns` and no per-row probe. The
+perf seed gives each synthetic branch one of a set of weekly patterns and writes the document columns at load,
+without an `UPDATE` of the documents (that doubles the heap, §11.1).
+
+### 11.4 Questions for the reviews
+
+1. Architect: the lock order of §11.2 (indexer and availability writer), patterns never deleted, and editing the
+   unmerged 0033.
+2. Search-relevance: does anything about ranking or the radius ladder change? (The filter still runs in the probe.)
+
+## 12. Architect review of §11 (design, 2026-12-13)
+
+**Verdict: APPROVE WITH CHANGES.**
+
+Summary: the measurement shows that the per-candidate probe, not the index, is the cost. The redesign removes it for
+every branch without special hours today or yesterday. The values on each document change only when a provider
+changes something, so the daily roll stays in the narrow `branch_availability` table and the hot table isn't
+rewritten. The rule stays in `OpeningHours`, and a minute-by-minute equivalence test guards it.
+
+Traced:
+- 2 writers of `search.search_documents` (the indexer and the availability writer), 3 lock kinds (`search_index_state`,
+  `branch_availability` rows, `hours_patterns` unique inserts) and 1 transaction per batch;
+- no caches or in-process locks;
+- one per-query hash of the open patterns, bounded by the pattern count.
+
+The lock order of §11.2 has no cycle: the availability writer never takes `search_index_state`, and both writers lock
+a branch's availability row before any of its documents. Two gaps remain (MAJOR 2 and MINOR 1). The unique insert
+of a pattern waits on another transaction, so it is a lock too.
+
+Findings:
+- **[MAJOR] Performance: the documents have no index on `branch_id`.** As written,
+  `UPDATE search.search_documents … WHERE branch_id = ANY(@batch)` would scan the whole table for every batch of
+  200 branches, about 2 200 scans of 5 lakh rows a day. The indexer's insert has the same problem in reverse.
+  Fix: add `ix_sd_branch` on `search.search_documents (branch_id)` in the same migration, and check the job's
+  update plan in an integration test or the plan pass. (CS-42; 07 §1 budget)
+- **[MAJOR] Concurrency: `FOR SHARE` locks nothing when the branch has no `branch_availability` row yet.** This
+  happens to a new branch, or after a branch was deleted and published again. The indexer then inserts a document
+  with NULL values while the first availability write is under way. That write's `UPDATE` can't see the uncommitted
+  document, so the document keeps NULL, failing closed, until the next daily run.
+  Fix: give the indexer the writer's protocol. Insert placeholder rows (`ON CONFLICT DO NOTHING`, ordered by branch
+  id), then `SELECT … FOR SHARE` ordered by branch id, then read the values and insert the documents. The insert of
+  the placeholder waits on the writer's uncommitted row, and the reverse wait holds too.
+  Test: a race test (two connections) for the indexer that inserts an offer of a branch with no row while the
+  writer writes that branch's first row. (CS-46, CS-48)
+- **[MINOR] Concurrency: pattern upserts in the writer's transaction can deadlock.** Two writers inserting the same
+  two new patterns in opposite orders wait on each other's uncommitted unique keys.
+  Fix: upsert the patterns in their own short transaction before taking the availability locks. Use one statement,
+  ordered by the multirange, with `ON CONFLICT DO NOTHING`, then `SELECT` the ids. Never use `DO UPDATE … RETURNING`,
+  which locks the rows. A committed pattern nobody uses is harmless, since patterns are immutable and never
+  deleted. (CS-45)
+- **[MINOR] Performance: the pattern scan grows linearly with the pattern count.** The lab measured 1.2 ms for
+  2 000 patterns, so 1 lakh would cost about 60 ms per query. Fix: the job logs the count, and the revisit trigger
+  is 10 000 patterns (about 6 ms per query). Above it, add a GiST index on `weekly_open_minutes` or prune patterns
+  nothing references. (CS-42)
+- **[MINOR] Migration: the edited 0033.** It's acceptable: the file is unmerged, `SqlMigrator` keeps no checksums,
+  and CI builds fresh databases. Put the new `ALTER TABLE search.search_documents` statements (columns and index)
+  after its `SET LOCAL lock_timeout`. Build the index plainly: the table is empty in production, and the migration
+  runs in a transaction, so `CONCURRENTLY` isn't possible there. Add a developer note to reset local databases that
+  applied the old 0033. (ARC-08.4)
+
+§11.4 question 1:
+- **Lock order:** sound once MAJOR 2 is fixed. Every lock on a document comes after its branch's availability row,
+  and pattern inserts leave the graph (MINOR 1).
+- **Patterns never deleted:** accepted with the 10 000 trigger.
+- **0033:** may be edited (MINOR 2).
+- **One rule:** `WeeklyOpenMinutes` is computed by `OpeningHours` from the same effective intervals. The
+  equivalence test must also cover a closed business (no pattern) and hours not provided (NULL).
+
+Lesson check ("For a rule that is computed from stored rows, find what deletes those rows"):
+- a branch that stops being public loses its availability row, but its documents keep their values. That is
+  harmless, because hydration drops their cards (S-6);
+- when the branch becomes public again, the indexer's insert and the job's `IS DISTINCT FROM` update put the values
+  right.
+
+Follow-ups (non-blocking):
+- ADR-05 parity: an OpenSearch mapping can't join `hours_patterns`. It will need the minute ranges on the document
+  (an `integer_range` field) or a terms query with the open pattern ids. Note this in the OpenSearch story.
+- The plan pass should show `hashed SubPlan` in the probe and in the rank statement, with no per-row index scan on
+  `branch_availability` for a document whose override dates don't match.
+
+## 13. Search-relevance review of §11 (design, 2026-12-13)
+
+**Verdict: APPROVE.**
+
+Ranking, the radius ladder and the corpus are unchanged.
+
+- **Ranking (01 §3.6, D010):** the redesign changes how the filter is evaluated, not what it keeps.
+  - It still only removes rows, and nothing enters the score.
+  - The documents' new columns are read only by `PassesFilters`.
+  - No plan or payment input appears (SRCH-04.1).
+- **Radius ladder (07 SR-2/SR-7, LOC-03):** the fragment stays in `PassesFilters`, so the probe still counts only
+  branches open now (or live AVAILABLE). §9's answer stands: a night search widens the ring, and `noAutoExpand`
+  still holds it.
+- **The same rows as §2:**
+  - The minute-by-minute equivalence test (§11.2, extended by §12) guarantees that the pattern and
+    `OpeningHours.IsOpenAt` agree on every date without special hours.
+  - On days with special hours, the probe of `open_periods` gives the answer, as §2 did.
+  - A document whose values haven't been written yet fails closed, as a branch with no row did in §2.
+  - So for the same data, the result sets of the filtered searches are identical to §2's.
+- **Corpus:** no change. No judged query sets `openNow` or `liveStatus`, and `perf/relevance/run.sh` only needs the
+  documents' branches to be public for hydration. Run the corpus once as a regression: the migration touches
+  `search_documents`, and the indexer's insert changes.
+- **Perf runs should report** (in addition to §11.3):
+  - for each filter set and each share open, p50/p95/p99, the empty-page rate and the used radius p50/p95;
+  - how many probes still ran: zero in the synthetic seed, which has no special hours.
+  - Add one run where about 5 % of branches have special hours today. That share is high for a normal day and
+    plausible on a festival day, and it shows what the fallback costs. Its dataset version should be suffixed like
+    the others (`-special-5`).
+  - The unfiltered `search` with `--control` on main, to show that the three new columns and the `branch_id` index
+    cost the unfiltered path nothing measurable.
+
+## 14. As built: the redesign (2026-12-13)
+
+Where the code of §11–§13 differs from them, and why:
+
+- **Pattern inserts run in the writer's transaction (§12 MINOR 1).** The review asked for a separate short
+  transaction, but the refresh runs in the platform job's transaction.
+  - Every writer now takes the same global order: branch rows `FOR UPDATE` in id order, then the new patterns in
+    one insert ordered like the unique index, then the documents.
+  - No writer waits on a pattern while holding a pattern another needs, so there is no cycle.
+  - The indexer takes no pattern locks.
+  - Recorded in the developer notes.
+- **The indexer locks once per reindex.** It loads every kind's facts first, then takes all of the batch's branches
+  in one sorted step, then writes. Locking per kind could deadlock with the writer's sorted lock. Its upsert copies
+  the three values on update too, not only on insert: under the `FOR SHARE` lock they are the branch's latest.
+- **A branch no longer public:** the writer's document update takes every branch of the batch (`LEFT JOIN`), so its
+  documents' copies go back to null and fail closed. Rows deleted by the job's range check, for branches outside
+  the batch's list, keep their documents' copies. That is harmless, because hydration drops those cards (§12
+  lesson check).
+- **The "rows run out" warning counts rows by `computed_at`** (older than `PeriodDays − WarnWithinDays` days). For a
+  refreshed row this is the same rule, since `periods_until = computed_at + PeriodDays`. It leaves out the indexer's
+  placeholders, which are written now and end now. The index is `ix_branch_availability_computed`.
+- **Closed business:** `WeeklyOpenMinutes` returns no minutes, and the writer stores no pattern for an empty week,
+  the same as hours not provided. Both are never open.
+- **Times with seconds** round inwards: the opening time up to the next minute, the closing time down. Whole minutes
+  are exact, and the equivalence test covers them.
+- **The race is tested both ways.** In one test the indexer waits for an availability write under way, with and
+  without a row: there the placeholder insert is what waits. In the other the writer waits for an indexer under way.
+  The second test is the only one that sees `FOR SHARE`: when the writer comes first, the indexer's placeholder
+  insert waits on the updated row anyway.
+- **The place probe** (`PlaceSearchSql`) carries the three columns in its own column list. Its test makes the probe
+  run, with too few open offers in the first ring, because a first ring that is already enough skips the probe.
+  When the probe's nearest read misses the filter's values, the result is still right, only slower: its fallback
+  reads the largest ring. So only the perf run sees that case.
+- **The week's encoding** (`IndiaWeek`: minute of the week, the local date) is in `Provider.Contracts`, because Search
+  computes the request's minute and Provider builds the pattern.
+- **Perf seed:** about 2000 patterns (closed branches' windows vary), `PERF_SPECIAL_PERCENT` for the probe fallback,
+  and the documents' copies written by one `UPDATE` followed by `VACUUM FULL`. Dataset shape version 4.

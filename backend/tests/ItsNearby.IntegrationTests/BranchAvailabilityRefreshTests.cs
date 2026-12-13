@@ -2,6 +2,7 @@ using System.Text.Json;
 using Dapper;
 using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Provider;
+using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.Modules.Search;
 using ItsNearby.SharedKernel;
 using Microsoft.Extensions.Logging;
@@ -66,6 +67,33 @@ public sealed class BranchAvailabilityRefreshTests(PostgresFixture database) : I
         Assert.Equal(Now.AddDays(8), rows[Guid.Parse(Storefront)].PeriodsUntil);
     }
 
+    [Fact]
+    public async Task The_refresh_gives_each_branch_its_weekly_pattern_by_the_same_rule()
+    {
+        // Design §11: the pattern holds the request's minute exactly when OpeningHours says open on a day without
+        // special hours (Monday 12:00 and 21:30); a closed business has no pattern, so it is never open (01 §4.6).
+        await RunAsync(Guid.Empty);
+
+        var rows = await RowsAsync();
+        Assert.True(await PatternHoldsAsync(Storefront, Now));
+        Assert.False(await PatternHoldsAsync(Storefront, Now.AddHours(10)));
+        Assert.True(await PatternHoldsAsync(ServiceAreaOnly, Now.AddHours(13)));
+        Assert.Null(rows[Guid.Parse(BranchOfClosed)].HoursPatternId);
+        Assert.Null(rows[Guid.Parse(Storefront)].HoursOverrideDates);
+    }
+
+    [Fact]
+    public async Task A_branch_without_weekly_hours_gets_no_pattern()
+    {
+        // 01 §4.6: hours not provided are never open now, so the branch fails closed (design §11).
+        await ExecuteAsync("DELETE FROM provider.branch_hours WHERE branch_id = @branchId::uuid",
+            new { branchId = ServiceAreaOnly });
+
+        await RunAsync(Guid.Empty);
+
+        Assert.Null((await RowsAsync())[Guid.Parse(ServiceAreaOnly)].HoursPatternId);
+    }
+
     [Theory]
     [InlineData("BUSY", 3)]
     [InlineData("AVAILABLE", -1)]
@@ -98,6 +126,7 @@ public sealed class BranchAvailabilityRefreshTests(PostgresFixture database) : I
 
         Assert.True(await IsOpenAtAsync(Storefront, Now.AddDays(10)));
         Assert.False(await IsOpenAtAsync(Storefront, Now.AddDays(11)));
+        Assert.Equal("{[2026-12-25,2026-12-26)}", (await RowsAsync())[Guid.Parse(Storefront)].HoursOverrideDates);
     }
 
     [Fact]
@@ -128,6 +157,21 @@ public sealed class BranchAvailabilityRefreshTests(PostgresFixture database) : I
 
         Assert.Contains("1 branches' open hours", Assert.Single(warnings).Message, StringComparison.Ordinal);
         Assert.Single(logger.Entries, entry => entry.Level == LogLevel.Warning);
+    }
+
+    [Fact]
+    public async Task A_placeholder_for_a_new_branch_is_not_warned_about()
+    {
+        // The indexer's placeholder for a branch the refresh hasn't reached yet (design §12) ends at once, but it was
+        // written now: no refresh has been missed.
+        await ExecuteAsync("""
+            INSERT INTO search.branch_availability (branch_id, open_periods, periods_until, computed_at)
+            VALUES (@branchId, '{}', @now, @now - interval '1 millisecond')
+            """, new { branchId = Guid.CreateVersion7(), now = Now });
+
+        await RunAsync(Guid.Empty);
+
+        Assert.DoesNotContain(logger.Entries, entry => entry.Level == LogLevel.Warning);
     }
 
     [Fact]
@@ -219,10 +263,25 @@ public sealed class BranchAvailabilityRefreshTests(PostgresFixture database) : I
         throw new TimeoutException("The second writer never waited for the row lock.");
     }
 
-    private Task WriteRowAsync(Guid branchId, DateTimeOffset? periodsUntil = null) => ExecuteAsync("""
-        INSERT INTO search.branch_availability (branch_id, open_periods, periods_until, computed_at)
-        VALUES (@branchId, '{}', @periodsUntil, @computedAt)
-        """, new { branchId, periodsUntil = periodsUntil ?? Now.AddDays(5), computedAt = Now.AddDays(-3) });
+    /// <summary>
+    /// A row the refresh wrote <see cref="BranchAvailabilityOptions.PeriodDays"/> before it runs out.
+    /// </summary>
+    private Task WriteRowAsync(Guid branchId, DateTimeOffset? periodsUntil = null)
+    {
+        var until = periodsUntil ?? Now.AddDays(5);
+        return ExecuteAsync("""
+            INSERT INTO search.branch_availability (branch_id, open_periods, periods_until, computed_at)
+            VALUES (@branchId, '{}', @until, @computedAt)
+            """, new { branchId, until, computedAt = until.AddDays(-new BranchAvailabilityOptions().PeriodDays) });
+    }
+
+    private async Task<bool> PatternHoldsAsync(string branchId, DateTimeOffset moment) =>
+        (await QueryAsync<bool>("""
+            SELECT coalesce(pattern.weekly_open_minutes @> @minute, false)
+            FROM search.branch_availability availability
+            LEFT JOIN search.hours_patterns pattern ON pattern.id = availability.hours_pattern_id
+            WHERE availability.branch_id = @branchId::uuid
+            """, new { branchId, minute = IndiaWeek.MinuteOfWeek(moment) })).Single();
 
     private async Task<bool> IsOpenAtAsync(string branchId, DateTimeOffset moment) =>
         (await QueryAsync<bool>("""
@@ -231,7 +290,8 @@ public sealed class BranchAvailabilityRefreshTests(PostgresFixture database) : I
 
     private async Task<Dictionary<Guid, AvailabilityRow>> RowsAsync() =>
         (await QueryAsync<AvailabilityRow>("""
-            SELECT branch_id AS branchId, periods_until AS periodsUntil, live_available_until AS liveAvailableUntil
+            SELECT branch_id AS branchId, periods_until AS periodsUntil, live_available_until AS liveAvailableUntil,
+                   hours_pattern_id AS hoursPatternId, hours_override_dates::text AS hoursOverrideDates
             FROM search.branch_availability
             """)).ToDictionary(row => row.BranchId);
 
@@ -268,5 +328,7 @@ public sealed class BranchAvailabilityRefreshTests(PostgresFixture database) : I
         public Guid BranchId { get; init; }
         public DateTimeOffset PeriodsUntil { get; init; }
         public DateTimeOffset? LiveAvailableUntil { get; init; }
+        public int? HoursPatternId { get; init; }
+        public string? HoursOverrideDates { get; init; }
     }
 }

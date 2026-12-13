@@ -47,16 +47,27 @@ public sealed class SearchDocumentWriter
         if (indexedDocuments.Count == 0) return;
 
         await LockIndexStatesAsync(indexedDocuments, transaction, ct);
-        var writtenVersions = new List<(SearchDocumentKey Document, long SourceVersion)>();
+        var loaded =
+            new List<(ISearchDocumentSource Source, List<Guid> Ids, IReadOnlyList<SearchDocumentFacts> Facts)>();
         foreach (var documentsOfKind in indexedDocuments.GroupBy(document => document.DocKind))
         {
+            var source = _sourcesByKind[documentsOfKind.Key];
             var ids = documentsOfKind.Select(document => document.Id).ToList();
-            writtenVersions.AddRange(await RewriteAsync(_sourcesByKind[documentsOfKind.Key], ids, transaction, ct));
+            loaded.Add((source, ids, await LoadAsync(source, ids, transaction, ct)));
+        }
+
+        // All of the batch's branches in one sorted step, as the availability writer locks them (CS-45, design §12).
+        await LockBranchAvailabilityAsync(loaded.SelectMany(kind => kind.Facts).Select(fact => fact.BranchId),
+            transaction, ct);
+        var writtenVersions = new List<(SearchDocumentKey Document, long SourceVersion)>();
+        foreach (var (source, ids, facts) in loaded)
+        {
+            writtenVersions.AddRange(await WriteAsync(source.DocKind, ids, facts, transaction, ct));
         }
         await RecordIndexStatesAsync(writtenVersions, eventId, transaction, ct);
     }
 
-    private static async Task<IEnumerable<(SearchDocumentKey, long)>> RewriteAsync(ISearchDocumentSource source,
+    private static async Task<IReadOnlyList<SearchDocumentFacts>> LoadAsync(ISearchDocumentSource source,
         List<Guid> ids, IndexingTransaction transaction, CancellationToken ct)
     {
         var facts = await source.LoadAsync(ids, transaction, ct);
@@ -64,13 +75,36 @@ public sealed class SearchDocumentWriter
         if (unaskedId is not null)
             throw new InvalidOperationException(
                 $"The '{source.DocKind}' source returned document {unaskedId}, which wasn't asked for.");
-
-        var removedIds = ids.Except(facts.Select(fact => fact.Id)).ToArray();
-        if (facts.Count > 0) await UpsertAsync(source.DocKind, facts, transaction, ct);
-        if (removedIds.Length > 0) await DeleteAsync(source.DocKind, removedIds, transaction, ct);
-        return facts.Select(fact => (new SearchDocumentKey(source.DocKind, fact.Id), fact.SourceVersion))
-            .Concat(removedIds.Select(id => (new SearchDocumentKey(source.DocKind, id), 0L)));
+        return facts;
     }
+
+    private static async Task<IEnumerable<(SearchDocumentKey, long)>> WriteAsync(string docKind, List<Guid> ids,
+        IReadOnlyList<SearchDocumentFacts> facts, IndexingTransaction transaction, CancellationToken ct)
+    {
+        var removedIds = ids.Except(facts.Select(fact => fact.Id)).ToArray();
+        if (facts.Count > 0) await UpsertAsync(docKind, facts, transaction, ct);
+        if (removedIds.Length > 0) await DeleteAsync(docKind, removedIds, transaction, ct);
+        return facts.Select(fact => (new SearchDocumentKey(docKind, fact.Id), fact.SourceVersion))
+            .Concat(removedIds.Select(id => (new SearchDocumentKey(docKind, id), 0L)));
+    }
+
+    /// <summary>
+    /// Shares the lock on the branches' <c>search.branch_availability</c> rows, inserting a placeholder for a branch
+    /// without one, in branch id order (ST-040 slice 2, design §12). The availability writer locks them for update
+    /// before it writes their documents, so the values the upsert copies from them can't change before this
+    /// transaction ends, and a branch's first availability write either waits for these documents or comes first.
+    /// </summary>
+    private static Task LockBranchAvailabilityAsync(IEnumerable<Guid> branchIds, IndexingTransaction transaction,
+        CancellationToken ct) =>
+        transaction.Connection.ExecuteAsync(new CommandDefinition("""
+            INSERT INTO search.branch_availability (branch_id, open_periods, periods_until, computed_at)
+            SELECT branch_id, '{}', now(), now() - interval '1 millisecond'
+            FROM unnest(@branchIds::uuid[]) AS ids(branch_id) ORDER BY branch_id
+            ON CONFLICT (branch_id) DO NOTHING;
+
+            SELECT branch_id FROM search.branch_availability WHERE branch_id = ANY(@branchIds::uuid[])
+            ORDER BY branch_id FOR SHARE;
+            """, new { branchIds = branchIds.Distinct().ToArray() }, transaction.Transaction, cancellationToken: ct));
 
     /// <summary>
     /// Inserts missing state rows and locks existing ones, in key order so concurrent writers can't deadlock (CS-45).
@@ -131,7 +165,8 @@ public sealed class SearchDocumentWriter
           public_point, coverage, coverage_area_km2, geohash6, geohash7, title, title_kn, brand, model, identity_key,
           tsv, trigram_text, search_text_translit, price_type, price_amount, price_confirmed_at, stock_status,
           stock_confirmed_at, service_confirmed_at, valid_until, is_verified_provider, rating_avg, review_count,
-          management_status, operational_status, quality_score, is_searchable, source_version)
+          management_status, operational_status, quality_score, is_searchable, source_version, hours_pattern_id,
+          hours_override_dates, live_available_until)
         SELECT facts.id, @docKind, facts.branch_id, facts.business_id, facts.catalog_item_id, facts.category_ids,
           facts.region_code, facts.location_type, place.public_point, place.coverage,
           ST_Area(place.coverage) / 1e6, left(cell.geohash7, 6), cell.geohash7, facts.title, facts.title_kn,
@@ -145,7 +180,8 @@ public sealed class SearchDocumentWriter
           facts.management_status, facts.operational_status, facts.quality_score,
           facts.is_published AND facts.operational_status <> 'SUSPENDED'
             AND (facts.valid_until IS NULL OR facts.valid_until > now()),
-          facts.source_version
+          facts.source_version, availability.hours_pattern_id, availability.hours_override_dates,
+          availability.live_available_until
         FROM jsonb_to_recordset(@facts::jsonb) AS facts(
           id uuid, branch_id uuid, business_id uuid, catalog_item_id uuid, category_ids uuid[], region_code text,
           location_type text, public_point jsonb, coverage_geo_json text, title text, title_kn text,
@@ -170,6 +206,8 @@ public sealed class SearchDocumentWriter
               WHERE term.category_id = ANY(facts.category_ids))), '') AS category_text,
             search.normalize_search_text(concat_ws(' ', facts.description, facts.attributes_text))
               AS detail_text) AS searchable
+        -- Locked FOR SHARE by LockBranchAvailabilityAsync, so these are the branch's latest values (design §12).
+        LEFT JOIN search.branch_availability AS availability ON availability.branch_id = facts.branch_id
         ORDER BY facts.id
         ON CONFLICT (id) DO UPDATE SET
           doc_kind = EXCLUDED.doc_kind, branch_id = EXCLUDED.branch_id, business_id = EXCLUDED.business_id,
@@ -187,7 +225,9 @@ public sealed class SearchDocumentWriter
           is_verified_provider = EXCLUDED.is_verified_provider, rating_avg = EXCLUDED.rating_avg,
           review_count = EXCLUDED.review_count, management_status = EXCLUDED.management_status,
           operational_status = EXCLUDED.operational_status, quality_score = EXCLUDED.quality_score,
-          is_searchable = EXCLUDED.is_searchable, source_version = EXCLUDED.source_version, indexed_at = now(),
+          is_searchable = EXCLUDED.is_searchable, source_version = EXCLUDED.source_version,
+          hours_pattern_id = EXCLUDED.hours_pattern_id, hours_override_dates = EXCLUDED.hours_override_dates,
+          live_available_until = EXCLUDED.live_available_until, indexed_at = now(),
           doc_version = document.doc_version + 1
         WHERE document.source_version <= EXCLUDED.source_version
         """;

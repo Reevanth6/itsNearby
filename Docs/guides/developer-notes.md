@@ -754,26 +754,50 @@ Remove a story's section once its items are done.
   archived and the business isn't `SUSPENDED`. The business endpoint states the same rule for businesses in its own
   SQL (`ProfileStore.BusinessSql`): change both together. Slice 2's search hydration reads the view (ARC-02.3).
 - Slice 2 (`st-040-search-hydration`, design `Docs/design/ST-040-slice2-search-hydration.md`): search cards are
-  hydrated from the view (`IBranchCardSource`, one batch per page), and `openNow`/`liveStatus=AVAILABLE` filter
-  through `search.branch_availability` (0033), whose open periods come from `OpeningHours`, so there is one rule.
-  A card whose branch the view no longer holds is dropped; the page can then be short, and the cursor still goes on
-  from the last ranked result (security review S-6).
-- **Until ST-050..053 publish provider events, the daily job is the only writer of `search.branch_availability`**
+  hydrated from the view (`IBranchCardSource`, one batch per page). A card whose branch the view no longer holds is
+  dropped; the page can then be short, and the cursor still goes on from the last ranked result (security review
+  S-6).
+- **How `openNow`/`liveStatus=AVAILABLE` filter (design §11, after the 5 lakh measurement).** Each search document
+  carries its branch's `hours_pattern_id` (a shared row in `search.hours_patterns`: the minutes of an IST week the
+  weekly hours keep open, from `OpeningHours.WeeklyOpenMinutes`), `hours_override_dates` (the special-hours dates
+  in the 8-day window; null for nearly every branch) and `live_available_until`. The filter hashes the open patterns
+  once per query; only a document whose special hours touch yesterday or today reads its branch's `open_periods`
+  in `search.branch_availability`. A per-document probe of that table cost 95–123 ms of Postgres CPU per filtered
+  search at 5 lakh documents and failed the 500 ms target at 10 req/s, so **don't put a correlated subquery per
+  candidate back into `SearchSql.PassesFilters`**: carry what a filter needs on the document.
+- **Write order (CS-45, architect review §12):** every writer locks a branch's `branch_availability` row before any of
+  its documents. The availability writer: rows `FOR UPDATE` in branch id order, then patterns (one sorted insert),
+  then the row, then the documents whose values changed (`IS DISTINCT FROM`, so a day without changes writes none).
+  The indexer (`SearchDocumentWriter`): after its `search_index_state` locks, placeholder rows and `FOR SHARE` for
+  every branch of the batch in one sorted step, then it copies the three values onto the documents it writes. A new
+  writer of either table must keep that order. The pattern insert runs in the writer's transaction, not in one of
+  its own as the review suggested: the job runs in the platform job's transaction, and one global order (row, then
+  patterns) leaves no cycle.
+- **Until ST-050..053 publish provider events, the daily job is the only writer of availability**
   (`search.branch-availability-refresh`, worker, `Search:Availability`): an hours, live-status or business change
-  reaches the filters up to a day later, though the card (read live) already shows it. A live status set after the
-  refresh isn't in the `liveStatus` filter until the next one. The job rewrites every public branch each day,
-  where the design said "only those due": simpler, and about 1 lakh rows a day is cheap; revisit with ST-050.
-  So a card (read live) can disagree with the filter for up to a day: clients show the card's values. A page can
-  be short, even empty, with `nextCursor` set (cards dropped): clients page until `nextCursor` is null.
-- **A branch with no row is filtered out (fails closed)**: a branch published after the last refresh doesn't pass
-  `openNow` until the next one. Tests that seed branches write the rows themselves (`WriteAvailabilityAsync`).
+  reaches the filters up to a day later, though the card (read live) already shows it. So a card can disagree with
+  the filter for up to a day: clients show the card's values. A page can be short, even empty, with `nextCursor` set
+  (cards dropped): clients page until `nextCursor` is null. An hours or live-status change rewrites every document
+  of the branch: a write cost the owner's rule accepts (search first).
+- **A document with no pattern is filtered out (fails closed)**: a branch published after the last refresh doesn't
+  pass `openNow` until the next one; the indexer's placeholder row for it holds no pattern. The refresh's "rows run
+  out" warning counts rows by `computed_at`, so those placeholders don't trigger it. `hours_patterns` rows are never
+  deleted: revisit when there are 10 000 (each query scans them; 2000 cost 1.2 ms).
+- **Reset a local database that applied the old 0033** (edited 2026-12-13 on this unmerged branch: the patterns table,
+  three document columns and `ix_sd_branch` were added): `docker compose -f infra/docker-compose.yml down -v`, or
+  drop the `search` tables 0033 made and its `platform.schema_migrations` row. CI builds fresh databases.
+- Tests write availability through the real `BranchAvailabilityWriter` with a fixed source
+  (`SearchAvailabilityFilterTests.WriteAvailabilityAsync`).
 - There is no metrics pipeline yet, so "rows run out within `WarnWithinDays`" is a log warning from the job's first
   batch, not an alert. Wire it to the alerting with the OTel work (ST-034 devops items).
 - The worker registers only the availability reader (`ProviderModule.RegisterBranchAvailability`): the card reader
   needs the search vocabulary, which the worker doesn't load.
 - Perf: `perf/data/provider-branches.sql` puts a business and a branch behind every synthetic and relevance
-  document; without them hydration drops every card. `PERF_OPEN_PERCENT` sets the share open (`search-availability`
-  scenario; runs at another share than 50 are versioned `<n>-open-<percent>`).
+  document (without them hydration drops every card), about 2000 weekly patterns, and the documents' copies; its one
+  `UPDATE` of the documents is followed by `VACUUM FULL`, since an update of every row doubles the table and slowed
+  even unfiltered search by about 40 % in the lab. `PERF_OPEN_PERCENT` sets the share open and `PERF_SPECIAL_PERCENT`
+  the share with special hours today (`search-availability`; versions `<n>-open-<p>`, `<n>-special-<p>`). The dataset
+  shape is version 4 from this slice, so earlier history isn't compared: judge with `--control`.
 - `serviceArea.summary` is locality names only ("Indiranagar, HAL, Domlur…"); the client adds the words ("Covers"),
   in its language (ST-042, ST-043).
 - Review items left open (architect, code review of slice 1): the branch DTO's `slug` is the business's slug (the

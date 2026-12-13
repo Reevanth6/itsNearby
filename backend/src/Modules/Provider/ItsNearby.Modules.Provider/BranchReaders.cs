@@ -33,14 +33,18 @@ public sealed class BranchAvailabilityReader : IBranchAvailabilitySource
         DateTimeOffset from, DateTimeOffset until)
     {
         var isClosed = ProfileBuilder.IsClosed(branch.OperationalStatus);
-        var periods = batch.HoursOf(branch.BranchId).PeriodsBetween(from, until, isClosed)
+        var hours = batch.HoursOf(branch.BranchId);
+        var periods = hours.PeriodsBetween(from, until, isClosed)
             .Select(period => new TimeRange(period.Start, period.End)).ToList();
+        var weeklyOpenMinutes = hours.WeeklyOpenMinutes(isClosed)
+            ?.Select(range => new WeekMinutes(range.Start, range.End)).ToList();
+        var specialDates = hours.SpecialDates().Select(span => new DateSpan(span.From, span.To)).ToList();
         var liveStatus = isClosed
             ? null
             : ProfileBuilder.LiveStatus(batch.LiveStatusOf(branch.BranchId), branch.ManagementStatus, from);
         DateTimeOffset? liveAvailableUntil =
             liveStatus is { Status: LiveStatuses.Available, IsCurrent: true } ? liveStatus.ExpiresAt : null;
-        return new BranchAvailability(branch.BranchId, periods, liveAvailableUntil);
+        return new BranchAvailability(branch.BranchId, periods, weeklyOpenMinutes, specialDates, liveAvailableUntil);
     }
 
     private static DbConnection ConnectionOf(DbTransaction transaction) =>

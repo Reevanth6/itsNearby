@@ -52,17 +52,41 @@ public sealed class BranchAvailabilityWriter(IBranchAvailabilitySource source, B
         ORDER BY branch_id FOR UPDATE;
         """;
 
+    // Patterns first, in their own order (the unique index's), so two writers adding the same new patterns can't
+    // wait on each other's in opposite orders (CS-45); every writer takes the branch rows, then patterns, then
+    // documents. A pattern nobody uses is harmless: patterns never change and are never deleted (design §12).
     private const string WriteSql = """
+        INSERT INTO search.hours_patterns (weekly_open_minutes)
+        SELECT DISTINCT minutes::int4multirange FROM unnest(@weeklyOpenMinutes) AS patterns(minutes)
+        WHERE minutes IS NOT NULL ORDER BY 1
+        ON CONFLICT (weekly_open_minutes) DO NOTHING;
+
         DELETE FROM search.branch_availability
         WHERE branch_id = ANY(@branchIds) AND NOT branch_id = ANY(@publicIds);
 
-        INSERT INTO search.branch_availability
-          (branch_id, open_periods, periods_until, live_available_until, computed_at)
-        SELECT branch_id, periods::tstzmultirange, @until, live_available_until, @now
-        FROM unnest(@publicIds, @periods, @liveAvailableUntil) AS rows(branch_id, periods, live_available_until)
+        INSERT INTO search.branch_availability (branch_id, open_periods, periods_until, hours_pattern_id,
+          hours_override_dates, live_available_until, computed_at)
+        SELECT rows.branch_id, rows.periods::tstzmultirange, @until, pattern.id, rows.override_dates::datemultirange,
+               rows.live_available_until, @now
+        FROM unnest(@publicIds, @periods, @weeklyOpenMinutes, @overrideDates, @liveAvailableUntil)
+          AS rows(branch_id, periods, minutes, override_dates, live_available_until)
+        LEFT JOIN search.hours_patterns AS pattern ON pattern.weekly_open_minutes = rows.minutes::int4multirange
         ON CONFLICT (branch_id) DO UPDATE SET
           open_periods = excluded.open_periods, periods_until = excluded.periods_until,
+          hours_pattern_id = excluded.hours_pattern_id, hours_override_dates = excluded.hours_override_dates,
           live_available_until = excluded.live_available_until, computed_at = excluded.computed_at;
+
+        -- Only documents whose values changed: a day without a provider change writes none (design §11).
+        UPDATE search.search_documents AS document SET
+          hours_pattern_id = source.hours_pattern_id, hours_override_dates = source.hours_override_dates,
+          live_available_until = source.live_available_until
+        FROM (SELECT ids.branch_id, availability.hours_pattern_id, availability.hours_override_dates,
+                     availability.live_available_until
+              FROM unnest(@branchIds) AS ids(branch_id)
+              LEFT JOIN search.branch_availability AS availability ON availability.branch_id = ids.branch_id) AS source
+        WHERE document.branch_id = source.branch_id
+          AND (document.hours_pattern_id, document.hours_override_dates, document.live_available_until)
+            IS DISTINCT FROM (source.hours_pattern_id, source.hours_override_dates, source.live_available_until);
         """;
 
     /// <summary>Rewrites these branches' rows as of <paramref name="now"/>, in the caller's transaction.</summary>
@@ -82,11 +106,33 @@ public sealed class BranchAvailabilityWriter(IBranchAvailabilitySource source, B
             branchIds = ids,
             publicIds = availability.Select(branch => branch.BranchId).ToArray(),
             periods = availability.Select(branch => MultirangeText(branch.OpenPeriods)).ToArray(),
+            weeklyOpenMinutes = availability.Select(branch => WeekMinutesText(branch.WeeklyOpenMinutes)).ToArray(),
+            overrideDates = availability.Select(branch => DatesText(branch.SpecialDates)).ToArray(),
             liveAvailableUntil = availability.Select(branch => branch.LiveAvailableUntil).ToArray(),
             now,
             until
         }, transaction, cancellationToken: ct));
     }
+
+    /// <summary>
+    /// An <c>int4multirange</c> literal of a week's open minutes, <c>{[start,end),…}</c>; null for none (hours not
+    /// provided or a closed business): such a branch has no pattern and is never open.
+    /// </summary>
+    internal static string? WeekMinutesText(IReadOnlyList<WeekMinutes>? minutes) =>
+        minutes is null || minutes.Count == 0
+            ? null
+            : "{" + string.Join(",", minutes.Select(range => string.Create(CultureInfo.InvariantCulture,
+                $"[{range.Start},{range.End})"))) + "}";
+
+    /// <summary>
+    /// A <c>datemultirange</c> literal of special-hours dates, each span's last date included; null for none, as on
+    /// nearly every branch.
+    /// </summary>
+    internal static string? DatesText(IReadOnlyList<DateSpan> dates) =>
+        dates.Count == 0
+            ? null
+            : "{" + string.Join(",", dates.Select(span => string.Create(CultureInfo.InvariantCulture,
+                $"[{span.From:yyyy-MM-dd},{span.To.AddDays(1):yyyy-MM-dd})"))) + "}";
 
     /// <summary>
     /// A <c>tstzmultirange</c> literal: <c>{["start","end"),…}</c>, each start included and end excluded.
@@ -146,15 +192,18 @@ public sealed class BranchAvailabilityRefreshJob(
 
     private async Task WarnOfRowsRunningOutAsync(JobExecution job, DateTimeOffset now, CancellationToken ct)
     {
-        var soon = now.AddDays(dependencies.Options.WarnWithinDays);
+        // A row written with PeriodDays runs out within WarnWithinDays once it is this old. Counting by age leaves out
+        // the indexer's placeholders for new branches (written now, never open), which no refresh has missed.
+        var options = dependencies.Options;
+        var computedBefore = now.AddDays(options.WarnWithinDays - options.PeriodDays);
         var runningOut = await job.Connection.ExecuteScalarAsync<int>(new CommandDefinition(
-            "SELECT count(*) FROM search.branch_availability WHERE periods_until < @soon", new { soon },
-            job.Transaction, cancellationToken: ct));
+            "SELECT count(*) FROM search.branch_availability WHERE computed_at < @computedBefore",
+            new { computedBefore }, job.Transaction, cancellationToken: ct));
         if (runningOut > 0)
             dependencies.Logger.LogWarning(
                 "As this refresh starts, {Count} branches' open hours for the open-now filter run out within {Days} "
                 + "days: the refresh has not run for a while. Past then they read as closed", runningOut,
-                dependencies.Options.WarnWithinDays);
+                options.WarnWithinDays);
     }
 }
 

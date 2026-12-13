@@ -1,3 +1,5 @@
+using ItsNearby.Modules.Provider.Contracts;
+
 namespace ItsNearby.Modules.Provider;
 
 /// <summary>
@@ -33,7 +35,10 @@ public sealed class OpeningHours
     public const int LookAheadDays = 366;
 
     /// <summary>India has one time zone and no daylight saving, so Asia/Kolkata is a fixed UTC+05:30.</summary>
-    public static readonly TimeSpan IndiaOffset = new(5, 30, 0);
+    public static readonly TimeSpan IndiaOffset = IndiaWeek.Offset;
+
+    private const int MinutesPerDay = IndiaWeek.MinutesPerDay;
+    private const int MinutesPerWeek = IndiaWeek.MinutesPerWeek;
 
     private static readonly TimeSpan OneDay = TimeSpan.FromDays(1);
 
@@ -50,8 +55,7 @@ public sealed class OpeningHours
     }
 
     /// <summary>The date in Asia/Kolkata at a moment.</summary>
-    public static DateOnly LocalDate(DateTimeOffset moment) =>
-        DateOnly.FromDateTime(moment.ToOffset(IndiaOffset).DateTime);
+    public static DateOnly LocalDate(DateTimeOffset moment) => IndiaWeek.LocalDate(moment);
 
     /// <summary>
     /// 01 §4.6's priority: a temporarily or permanently closed business is closed; a branch without weekly hours
@@ -103,6 +107,44 @@ public sealed class OpeningHours
             .Select(period => (Max(period.Start, from), Min(period.End, until)))
             .ToList();
     }
+
+    /// <summary>
+    /// The minutes of a week in Asia/Kolkata (<see cref="IndiaWeek"/>) the weekly hours
+    /// keep open, merged and in order: what the search's open-now filter matches the request's minute against on a
+    /// date without special hours (ST-040 slice 2, design §11). An overnight interval runs into the next day, and
+    /// Sunday's into Monday. None for a closed business; null for hours not provided (never open, 01 §4.6).
+    /// </summary>
+    public IReadOnlyList<(int Start, int End)>? WeeklyOpenMinutes(bool isBusinessClosed)
+    {
+        if (isBusinessClosed) return [];
+        if (_decidingWeekly.Count == 0) return null;
+
+        var ranges = new List<(int Start, int End)>();
+        foreach (var row in _decidingWeekly)
+        {
+            var dayStart = (row.DayOfWeek - 1) * MinutesPerDay;
+            // Whole minutes are exact; a time with seconds rounds inwards, so the filter fails closed (01 §4.6).
+            var start = dayStart + (int)Math.Ceiling(row.OpensAt.TotalMinutes);
+            var end = dayStart + (int)row.ClosesAt.TotalMinutes + (row.ClosesAt > row.OpensAt ? 0 : MinutesPerDay);
+            if (end <= MinutesPerWeek)
+            {
+                ranges.Add((start, end));
+                continue;
+            }
+
+            ranges.Add((start, MinutesPerWeek));
+            ranges.Add((0, end - MinutesPerWeek));
+        }
+
+        return MergedMinutes(ranges.Where(range => range.End > range.Start).OrderBy(range => range.Start));
+    }
+
+    /// <summary>
+    /// The date spans of special-hours rows (holidays, closures, special hours) this instance holds: on those dates
+    /// the weekly minutes don't decide (<see cref="EffectiveIntervals"/>).
+    /// </summary>
+    public IReadOnlyList<(DateOnly From, DateOnly To)> SpecialDates() =>
+        _special.Select(day => (day.DateFrom, day.DateTo)).ToList();
 
     /// <summary>
     /// A date's effective intervals in Asia/Kolkata (a search card's <c>todayHours</c>): none for a closed business
@@ -175,6 +217,23 @@ public sealed class OpeningHours
             }
 
             merged.Add(period);
+        }
+
+        return merged;
+    }
+
+    private static List<(int Start, int End)> MergedMinutes(IEnumerable<(int Start, int End)> orderedRanges)
+    {
+        var merged = new List<(int Start, int End)>();
+        foreach (var range in orderedRanges)
+        {
+            if (merged.Count > 0 && range.Start <= merged[^1].End)
+            {
+                if (range.End > merged[^1].End) merged[^1] = (merged[^1].Start, range.End);
+                continue;
+            }
+
+            merged.Add(range);
         }
 
         return merged;

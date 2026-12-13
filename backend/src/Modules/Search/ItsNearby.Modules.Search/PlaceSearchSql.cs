@@ -66,6 +66,7 @@ internal static class PlaceSearchSql
           (SELECT d.id, d.doc_kind, d.reach_meters
            FROM (SELECT d.id, d.doc_kind, d.branch_id, d.valid_until, d.category_ids, d.price_type, d.price_amount,
                    d.rating_avg, d.is_verified_provider, d.management_status, d.stock_status, d.stock_confirmed_at,
+                   d.hours_pattern_id, d.hours_override_dates, d.live_available_until,
                    d.public_point <-> {Origin} AS reach_meters
                  FROM search.search_documents d
                  WHERE d.is_searchable AND {OfSearchedKind} AND {InReachBox}

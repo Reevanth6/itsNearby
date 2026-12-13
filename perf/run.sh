@@ -29,6 +29,9 @@
 #      PERF_OPEN_PERCENT (0 to 100, default 50) is the share of the synthetic documents' branches open now and live
 #      AVAILABLE (perf/data/provider-branches.sql), which search-availability's filters keep. Runs with another share
 #      carry the dataset version "<n>-open-<percent>" and are compared only with runs at that share.
+#      PERF_SPECIAL_PERCENT (0 to 100, default 0) is the share of those branches with special hours today, whose
+#      open-now filter reads their open periods instead of their weekly pattern (design note ST-040 slice 2 §11).
+#      Runs with a share carry the dataset version "<n>-special-<percent>" after any open share.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -132,6 +135,11 @@ default_open_percent=50
 open_percent="${PERF_OPEN_PERCENT:-$default_open_percent}"
 if [[ ! "$open_percent" =~ ^([0-9]|[1-9][0-9]|100)$ ]]; then
   echo "PERF_OPEN_PERCENT must be a whole number from 0 to 100, not \"$open_percent\"." >&2
+  exit 2
+fi
+special_percent="${PERF_SPECIAL_PERCENT:-0}"
+if [[ ! "$special_percent" =~ ^([0-9]|[1-9][0-9]|100)$ ]]; then
+  echo "PERF_SPECIAL_PERCENT must be a whole number from 0 to 100, not \"$special_percent\"." >&2
   exit 2
 fi
 
@@ -325,10 +333,15 @@ remove_search_documents "$synthetic_document_id_prefix"
 echo "Loading $document_count synthetic search documents (perf/data/search-documents.sql)..."
 psql_in_stack -v document_count="$document_count" < "$search_documents_sql"
 # ST-040 slice 2: a search drops a card whose branch isn't public (07 SR-2 step 4), so the documents need branches.
-echo "Loading their businesses and branches, $open_percent % open now (perf/data/provider-branches.sql)..."
-load_provider_branches "$synthetic_document_id_prefix" "$synthetic_business_slug_prefix" "$open_percent"
+echo "Loading their businesses and branches, $open_percent % open now and $special_percent % with special hours" \
+  "today (perf/data/provider-branches.sql)..."
+load_provider_branches "$synthetic_document_id_prefix" "$synthetic_business_slug_prefix" "$open_percent" \
+  "$special_percent"
 if [[ "$open_percent" != "$default_open_percent" ]]; then
   search_documents_version="$search_documents_version-open-$open_percent"
+fi
+if [[ "$special_percent" != 0 ]]; then
+  search_documents_version="$search_documents_version-special-$special_percent"
 fi
 if [[ "$is_stock_stale" == 1 ]]; then
   echo "Making every synthetic offer's stock confirmation 8 days old (PERF_STALE_STOCK)..."

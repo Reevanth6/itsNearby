@@ -1,3 +1,6 @@
+using System.Globalization;
+using ItsNearby.Modules.Provider.Contracts;
+
 namespace ItsNearby.Modules.Search;
 
 /// <summary>
@@ -56,13 +59,18 @@ internal static class SearchSql
                FROM unnest(d.category_ids) AS document_category(id)
                LEFT JOIN unnest(@stockCategoryIds::uuid[], @stockWindowSeconds::float8[])
                  AS stock_window(id, seconds) ON stock_window.id = document_category.id), @defaultStockSeconds))))
-        -- ST-040 slice 2: an offer and a branch document both filter on their branch's row, which the Provider
-        -- module's rule (OpeningHours) wrote. No row, or one past periods_until, is closed: it fails closed.
-        AND (NOT (@openNow OR @liveStatusAvailable) OR EXISTS (
-          SELECT 1 FROM search.branch_availability AS availability
-          WHERE availability.branch_id = d.branch_id
-            AND (NOT @openNow OR availability.open_periods @> @now::timestamptz)
-            AND (NOT @liveStatusAvailable OR availability.live_available_until > @now)))
+        -- ST-040 slice 2 (design §11): a document carries its branch's weekly pattern, override dates and live expiry,
+        -- written from the Provider module's rule (OpeningHours). The open patterns are hashed once per query; only a
+        -- document whose special hours touch yesterday or today reads its branch's open periods. No pattern, no row,
+        -- or a row past periods_until is closed: the filter fails closed.
+        AND (NOT @openNow OR CASE
+          WHEN d.hours_override_dates && @overrideCheckDates::datemultirange THEN EXISTS (
+            SELECT 1 FROM search.branch_availability AS availability
+            WHERE availability.branch_id = d.branch_id AND availability.open_periods @> @now::timestamptz)
+          ELSE d.hours_pattern_id IN (
+            SELECT pattern.id FROM search.hours_patterns AS pattern
+            WHERE pattern.weekly_open_minutes @> @minuteOfWeek::integer) END)
+        AND (NOT @liveStatusAvailable OR d.live_available_until > @now)
         """;
 
     /// <summary>
@@ -203,4 +211,16 @@ internal static class SearchSql
             ? "false"
             : "(" + string.Join(" AND ", plan.TypedKeywords.Select((_, position) =>
                 $"@{TypedKeywordParameter}{position} <% d.trigram_text")) + ")", StringComparison.Ordinal);
+
+    /// <summary>
+    /// The <c>@overrideCheckDates</c> of the open-now filter: yesterday and today in Asia/Kolkata, as a
+    /// <c>datemultirange</c> literal. Open now reads both days' hours (yesterday's overnight hours may still be open),
+    /// so special hours on either send the document to its branch's open periods (design §11).
+    /// </summary>
+    internal static string OverrideCheckDates(DateTimeOffset now)
+    {
+        var today = IndiaWeek.LocalDate(now);
+        return string.Create(CultureInfo.InvariantCulture,
+            $"{{[{today.AddDays(-1):yyyy-MM-dd},{today.AddDays(1):yyyy-MM-dd})}}");
+    }
 }

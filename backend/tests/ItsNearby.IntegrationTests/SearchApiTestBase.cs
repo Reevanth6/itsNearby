@@ -123,6 +123,24 @@ public abstract class SearchApiTestBase(PostgresFixture database)
         await transaction.CommitAsync();
     }
 
+    /// <summary>Reindexes these offers in a transaction of their own, as an event's delivery does.</summary>
+    protected async Task ReindexOffersAsync(IReadOnlyList<SearchDocumentFacts> offerFacts)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        await ReindexOffersAsync(offerFacts, new IndexingTransaction(connection, transaction));
+        await transaction.CommitAsync();
+    }
+
+    /// <summary>Indexes these offers in the caller's transaction, which the caller commits.</summary>
+    protected Task ReindexOffersAsync(IReadOnlyList<SearchDocumentFacts> offerFacts, IndexingTransaction transaction)
+    {
+        foreach (var facts in offerFacts) offers.Put(facts);
+        var writer = new SearchDocumentWriter([offers, branches]);
+        return writer.ReindexAsync(offerFacts.Select(facts => new SearchDocumentKey(DocKinds.Offer, facts.Id)),
+            eventId: null, transaction, CancellationToken.None);
+    }
+
     /// <summary>
     /// Replaces the provider rows earlier seeds wrote (their slugs start <see cref="SeededSlugPrefix"/>) and the
     /// availability rows with public businesses and branches for these documents.
