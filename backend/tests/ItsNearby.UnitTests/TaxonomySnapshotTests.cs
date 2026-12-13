@@ -63,6 +63,18 @@ public sealed class TaxonomySnapshotTests
     }
 
     [Fact]
+    public void A_visible_category_is_found_by_its_slug_in_any_case_and_a_hidden_one_is_not()
+    {
+        // ST-042: the web's category pages; a hidden category has no page.
+        var taxonomy = Build(
+            categories: [.. Categories().Select(row => row.Id == Plumbing ? row with { IsActive = false } : row)]);
+
+        Assert.Equal(HomeServices, Build().FindBySlug(Build().Find(HomeServices)!.Row.Slug.ToUpperInvariant())!.Id);
+        Assert.Null(taxonomy.FindBySlug(Build().Find(Plumbing)!.Row.Slug));
+        Assert.Null(taxonomy.FindBySlug("no-such-category"));
+    }
+
+    [Fact]
     public void A_category_whose_parent_was_not_loaded_is_hidden()
     {
         // TaxonomyStore leaves out a category with no English name; its children must not float to the top.
@@ -317,9 +329,14 @@ public sealed class TaxonomySnapshotTests
             new()
             {
                 Id = Guid.Parse("00000000-0000-0000-0000-0000000007a1"), NameEn = "Whitefield", NameKn = "ವೈಟ್ಫೀಲ್ಡ್",
+                Slug = "whitefield",
                 Aliases = ["vaitfild"], Lat = 12.97, Lon = 77.75, Kind = "SUBURB", IsPriorityNeighborhood = true
             },
-            new() { Id = Guid.Parse("00000000-0000-0000-0000-0000000007a2"), NameEn = "Kannalli", Kind = "VILLAGE" }
+            new()
+            {
+                Id = Guid.Parse("00000000-0000-0000-0000-0000000007a2"), NameEn = "Kannalli", Slug = "kannalli",
+                Kind = "VILLAGE"
+            }
         ];
         SynonymRow[] synonyms =
             [new() { Locale = "en", TermNormalized = "tooth brush", ExpandsTo = ["toothbrush"], Kind = "COMPOUND" }];

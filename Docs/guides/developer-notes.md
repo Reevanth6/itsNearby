@@ -745,6 +745,17 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
+### ST-042 web profiles (in progress, 2026-12-13)
+
+- **Locality slugs (migration 0037):** `taxonomy.localities.slug` (citext, unique) is filled from `name_en` by
+  `taxonomy.slug_of`. Of places with one name, the broadest kind keeps the plain slug and the rest are numbered
+  (`beguru`, `beguru-2`); the order is fixed by the backfill, so a slug never changes once given. An insert with no
+  slug gets the next free number from the `trg_localities_fill_slug` trigger. The backfill ran with
+  `trg_localities_touch` disabled, so `version` didn't move. A slug is a URL: don't rename one by hand; if an admin
+  edit ever needs to, keep a redirect (not built).
+- **`TaxonomySnapshotTests.cs` is 453 lines** (436 before ST-042; limit 400): its fixture rows gained the required
+  `Slug`. Split it by responsibility when it next grows.
+
 ### ST-041 contact gating (PR #85 merged 2026-12-13; in test)
 
 - **Scope is the API side only (DEC-033):** phones and Directions for signed-in users with consents on profiles and

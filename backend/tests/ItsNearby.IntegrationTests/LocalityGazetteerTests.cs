@@ -184,6 +184,7 @@ public sealed class LocalityGazetteerTests(PostgresFixture database)
     /// because not every load error names it.
     /// </summary>
     private static string? LoadFailureOf(string kind) => Record.Exception(() => new LocalityIndex(
-            [new LocalityRow { Id = Guid.NewGuid(), NameEn = kind, Kind = kind }], misspellingThreshold: 0.3))
+            [new LocalityRow { Id = Guid.NewGuid(), NameEn = kind, Slug = kind.ToLowerInvariant(), Kind = kind }],
+            misspellingThreshold: 0.3))
         is { } failure ? $"{kind}: {failure.Message}" : null;
 }

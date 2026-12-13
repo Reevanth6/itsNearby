@@ -23,6 +23,7 @@ public sealed class LocalityIndex
         ["SUBURB", "TOWN", "QUARTER", "NEIGHBOURHOOD", "LOCALITY", "VILLAGE", "HAMLET"];
 
     private readonly IReadOnlyList<Entry> entries;
+    private readonly IReadOnlyDictionary<string, Entry> entriesBySlug;
     private readonly double misspellingThreshold;
 
     /// <summary>Fails the load, not each search, when a row is inconsistent (CS-17).</summary>
@@ -31,7 +32,15 @@ public sealed class LocalityIndex
         this.misspellingThreshold = misspellingThreshold;
         var rowsById = rows.ToDictionary(row => row.Id);
         entries = rows.Select(row => EntryOf(row, rowsById)).ToList();
+        // Slugs are citext in the table (migration 0037), so a lookup ignores case as the database would.
+        entriesBySlug = entries.ToDictionary(entry => entry.Row.Slug, StringComparer.OrdinalIgnoreCase);
     }
+
+    /// <summary>
+    /// The locality with <paramref name="slug"/> in any case, named in <paramref name="lang"/>; else null (ST-042).
+    /// </summary>
+    public LocalityItem? FindBySlug(string slug, string lang) =>
+        entriesBySlug.TryGetValue(slug, out var entry) ? ItemOf(entry, lang) : null;
 
     /// <summary>
     /// Up to <paramref name="limit"/> localities matching <paramref name="query"/>, named in
@@ -72,7 +81,7 @@ public sealed class LocalityIndex
     private static LocalityItem ItemOf(Entry entry, string lang) =>
         new(entry.Row.Id, NameOf(entry.Row.NameEn, entry.Row.NameKn, lang),
             new Coordinates(entry.Row.Lat, entry.Row.Lon),
-            entry.Area is { } area ? NameOf(area.NameEn, area.NameKn, lang) : null);
+            entry.Area is { } area ? NameOf(area.NameEn, area.NameKn, lang) : null, entry.Row.Slug);
 
     private static string NameOf(string nameEn, string? nameKn, string lang) =>
         lang == "kn" && nameKn is not null ? nameKn : nameEn;
