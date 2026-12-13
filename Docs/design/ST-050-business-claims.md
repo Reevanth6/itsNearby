@@ -34,6 +34,15 @@ Each slice is its own PR, green and reviewed on its own.
 3. **After a decision.** Respond to an info request (API-40.22), appeal (API-40.23, `provider.claim_appeals`), the
    14-day expiry of INFO_REQUESTED (worker job), evidence retention (OD-11). Each can be tested by writing the
    decision a moderator would make straight to the table, until ST-052 gives the endpoint.
+   Split in two PRs. 3a (built): respond, appeal and the expiry (migration 0039: `provider.claim_appeals` and the
+   append-only `provider.claim_responses`). Respond locks the claim row, records the note and the evidence ids it
+   points to (only evidence on this claim), moves the claim to IN_REVIEW and its case from WAITING_ON_CLAIMANT to
+   OPEN. An appeal locks the claimant, then the claim row; a REJECTED claim may be appealed once per rejection
+   within `Provider:Claims:AppealWindowDays` (30) of its decision (`appealable` on the claim read, else 422
+   `appeal_not_allowed`), counts toward the open-claim limits, and moves the case to the APPEAL queue with a new
+   due date. The hourly `provider.claim-expiry` job expires claims waiting `InfoRequestDays` (14) since their
+   INFO_REQUESTED history row (`updated_at` can't date it: the DB-00.14 trigger moves it on every change), 100 a
+   run with SKIP LOCKED, and closes their cases. 3b: evidence retention and the AccountDeleted consumer.
 
 ## 2. Schema
 

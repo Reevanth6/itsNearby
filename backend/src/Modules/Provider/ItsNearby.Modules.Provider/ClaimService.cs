@@ -11,7 +11,7 @@ namespace ItsNearby.Modules.Provider;
 /// claimant in the same statement that finds or locks the row, so another user's claim is simply not found
 /// (security review ST-050 S-1).
 /// </summary>
-public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids)
+public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids, ClaimReviewOptions review)
 {
     /// <summary>PROV-01.3: open claims a user may hold at once.</summary>
     public const int MaximumOpenClaims = 3;
@@ -71,14 +71,14 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
         // TODO(R0, ST-082): write the CLAIM_CREATED audit event in this transaction once admin.audit_events exists.
         await transaction.CommitAsync(ct);
 
-        return Result<ClaimDto>.Ok((await ReadAsync(connection, caller, claimId, ct))!);
+        return Result<ClaimDto>.Ok((await ReadAsync(connection, caller, claimId, review, ct))!);
     }
 
     /// <summary>API-40.21: one of the caller's claims, else 404.</summary>
     public async Task<Result<ClaimDto>> GetAsync(Guid caller, Guid claimId, CancellationToken ct)
     {
         await using var connection = await database.OpenAsync(ct);
-        return await ReadAsync(connection, caller, claimId, ct) is { } claim
+        return await ReadAsync(connection, caller, claimId, review, ct) is { } claim
             ? Result<ClaimDto>.Ok(claim)
             : Result<ClaimDto>.Fail(ProviderErrors.NotFound);
     }
@@ -140,7 +140,7 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
         // TODO(R0, ST-082): write the claim's audit event in this transaction once admin.audit_events exists.
         await transaction.CommitAsync(ct);
 
-        return Result<ClaimDto>.Ok((await ReadAsync(connection, caller, move.ClaimId, ct))!);
+        return Result<ClaimDto>.Ok((await ReadAsync(connection, caller, move.ClaimId, review, ct))!);
     }
 
     private static Error? RequestProblem(CreateClaimRequest request)
@@ -159,13 +159,17 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
         : business.ManagementStatus == BusinessStatuses.Unmanaged ? ClaimTypes.ReclaimUnmanaged
         : ClaimTypes.ClaimExisting;
 
-    private static async Task<Error?> OpenClaimProblemAsync(ClaimantScope scope, Guid businessId,
-        CancellationToken ct)
+    private static Task<Error?> OpenClaimProblemAsync(ClaimantScope scope, Guid businessId, CancellationToken ct) =>
+        OpenClaimProblemAsync(scope.Connection, scope.Transaction, scope.Caller, businessId, ct);
+
+    /// <summary>PROV-01.3: one open claim per business and three in all. The caller holds the claimant lock.</summary>
+    internal static async Task<Error?> OpenClaimProblemAsync(NpgsqlConnection connection,
+        NpgsqlTransaction transaction, Guid caller, Guid businessId, CancellationToken ct)
     {
-        var open = (await scope.Connection.QueryAsync<Guid>(new CommandDefinition("""
+        var open = (await connection.QueryAsync<Guid>(new CommandDefinition("""
             SELECT business_id FROM provider.claims
             WHERE claimant_user_id = @caller AND status = ANY(@openStatuses)
-            """, new { caller = scope.Caller, openStatuses = ClaimStatuses.Open.ToArray() }, scope.Transaction,
+            """, new { caller, openStatuses = ClaimStatuses.Open.ToArray() }, transaction,
             cancellationToken: ct))).ToList();
         if (open.Contains(businessId)) return ProviderErrors.ClaimOpen;
         return open.Count >= MaximumOpenClaims ? ProviderErrors.TooManyOpenClaims : null;
@@ -182,12 +186,14 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
             scope.Transaction, cancellationToken: ct));
 
     internal static async Task<ClaimDto?> ReadAsync(NpgsqlConnection connection, Guid caller, Guid claimId,
-        CancellationToken ct)
+        ClaimReviewOptions review, CancellationToken ct)
     {
-        using var reader = await connection.QueryMultipleAsync(new CommandDefinition("""
+        using var reader = await connection.QueryMultipleAsync(new CommandDefinition($"""
             SELECT claim.id, claim.status, claim.claim_type AS claimType, claim.relationship,
                    claim.business_id AS businessId, business.display_name AS businessName,
-                   claim.decision_reason_code AS decisionReasonCode, claim.created_at AS createdAt
+                   claim.decision_reason_code AS decisionReasonCode, claim.created_at AS createdAt,
+                   CASE WHEN claim.status = 'INFO_REQUESTED' THEN claim.decision_note END AS infoRequested,
+                   {ClaimAppeals.IsAppealableSql} AS appealable
             FROM provider.claims claim
             JOIN provider.businesses business ON business.id = claim.business_id
             WHERE claim.id = @claimId AND claim.claimant_user_id = @caller;
@@ -204,7 +210,7 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
             JOIN provider.claims claim ON claim.id = evidence.claim_id
             WHERE evidence.claim_id = @claimId AND claim.claimant_user_id = @caller
             ORDER BY evidence.created_at, evidence.id;
-            """, new { claimId, caller }, cancellationToken: ct));
+            """, new { claimId, caller, appealWindowDays = review.AppealWindowDays }, cancellationToken: ct));
         var claim = await reader.ReadSingleOrDefaultAsync<ClaimRow>();
         var history = (await reader.ReadAsync<HistoryRow>())
             .Select(row => new ClaimHistoryDto(row.Status, Utc(row.At))).ToList();
@@ -213,17 +219,16 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
                 Utc(row.CreatedAt))).ToList();
         if (claim is null) return null;
 
-        // Appeals come with slice 3; until then no claim is appealable.
         return new ClaimDto(claim.Id, claim.Status, claim.ClaimType, claim.Relationship,
             new ClaimTargetDto(claim.BusinessId, claim.BusinessName), EvidenceRules.Required, evidence,
-            claim.DecisionReasonCode, null, false, history, Utc(claim.CreatedAt));
+            claim.DecisionReasonCode, claim.InfoRequested, claim.Appealable, history, Utc(claim.CreatedAt));
     }
 
     private sealed record ClaimableBusiness(Guid Id, string Name, string VerificationStatus, string ManagementStatus,
         bool IsOwnDraft);
 
     private sealed record ClaimRow(Guid Id, string Status, string ClaimType, string Relationship, Guid BusinessId,
-        string BusinessName, string? DecisionReasonCode, DateTime CreatedAt);
+        string BusinessName, string? DecisionReasonCode, DateTime CreatedAt, string? InfoRequested, bool Appealable);
 
     private sealed record SummaryRow(Guid Id, string Status, string ClaimType, Guid BusinessId, string BusinessName,
         DateTime CreatedAt);
