@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace ItsNearby.Modules.Provider;
 
 /// <summary>Claim statuses (03 §3.2 <c>provider.claims.status</c>, SM-02).</summary>
@@ -157,8 +159,8 @@ public sealed record ClaimEvidenceDto(Guid Id, string EvidenceType, string Statu
 /// <summary>The GSTIN pattern of API-40.19.</summary>
 public static partial class Gstin
 {
-    [System.Text.RegularExpressions.GeneratedRegex("^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$")]
-    private static partial System.Text.RegularExpressions.Regex Pattern();
+    [GeneratedRegex("^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$")]
+    private static partial Regex Pattern();
 
     public static bool IsValid(string value) => Pattern().IsMatch(value);
 }

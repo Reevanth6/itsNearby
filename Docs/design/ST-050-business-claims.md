@@ -21,10 +21,13 @@ Each slice is its own PR, green and reviewed on its own.
 2. **Evidence and submit**, in two PRs. 2a (built, #84): `media.media_assets`, uploads (API-60.1–60.3) and the
    scan; 2b (built): attach, the encrypted reference, submit and conflict groups (migration 0038). Provider reads
    files only through Media's `IMediaAssetLookup` contract. A GSTIN is AES-256-GCM with the evidence id and column
-   as associated data and a `key_version` (`Security:FieldEncryption`, keys from the secret store, read when evidence
-   is first used). Submit locks the claimant, then the business, then the claim rows; a claim joins the conflict
-   group of any pending claim on the business, and every case in it moves to the CONFLICT queue. The case is due 3
-   business days later (weekends skipped, holidays not yet). Migration: `media.media_assets`, `provider.claim_evidence`, `provider.verification_cases`.
+   as associated data and a `key_version` (`Security:FieldEncryption`, keys from the secret store, checked at
+   startup). Submit locks the claimant, then the business, then the claim rows; a claim joins the conflict group of
+   any pending claim on the business, and every claim it joins gets a new `version` and its case moves to the
+   CONFLICT queue. The case is due `Provider:Claims:DecisionBusinessDays` (3) business days later (weekends skipped,
+   holidays not yet). Attach checks the file before its transaction: safe while a READY file is never deleted;
+   evidence retention (slice 3) must keep a file a claim holds. For security-privacy with slice 3: key rotation and
+   re-encrypting old rows, and what `retention_until` holds. Migration: `media.media_assets`, `provider.claim_evidence`, `provider.verification_cases`.
    Upload for purpose `CLAIM_EVIDENCE` only (API-60.1) to private storage, malware scan in the worker, an encrypted
    reference (GSTIN), attach (API-40.19), submit (API-40.20) with the evidence rule, `ClaimSubmitted` through the
    outbox, a verification case and conflict grouping (PROV-03.3).

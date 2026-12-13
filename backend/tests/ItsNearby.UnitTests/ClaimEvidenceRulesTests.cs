@@ -83,6 +83,25 @@ public sealed class ClaimEvidenceRulesTests
             }).Build()));
 
     [Fact]
+    public void A_value_too_short_or_from_an_unknown_key_is_a_cryptographic_error()
+    {
+        var encryptor = new FieldEncryptor(OptionsOf(("1", KeyOne)));
+        var value = encryptor.Encrypt("secret", "row");
+
+        Assert.Throws<CryptographicException>(() => encryptor.Decrypt(new EncryptedValue([1, 2, 3], 1), "row"));
+        Assert.Throws<CryptographicException>(() => encryptor.Decrypt(value with { KeyVersion = 9 }, "row"));
+    }
+
+    [Fact]
+    public void The_review_deadline_is_three_business_days_unless_configured()
+    {
+        Assert.Equal(3, ClaimReviewOptions.From(new ConfigurationBuilder().Build()).DecisionBusinessDays);
+        Assert.Throws<InvalidOperationException>(() => ClaimReviewOptions.From(new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Provider:Claims:DecisionBusinessDays"] = "0" })
+            .Build()));
+    }
+
+    [Fact]
     public void The_current_key_must_be_one_of_the_keys() =>
         Assert.Throws<InvalidOperationException>(() =>
             OptionsOf(("1", KeyOne), ("CurrentKeyVersion", "2")));

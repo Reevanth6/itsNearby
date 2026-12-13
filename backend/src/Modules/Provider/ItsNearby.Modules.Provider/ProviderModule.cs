@@ -19,8 +19,9 @@ public sealed class ProviderModule : IModule
     {
         services.AddSingleton<ProfileStore>().AddSingleton<BusinessDraftService>().AddSingleton<ClaimService>()
             .AddSingleton<DuplicateCheckLimiter>().AddSingleton<ClaimEvidenceService>()
-            // Keys are read when evidence is first used, so hosts and tests that never touch claims need none.
-            .AddSingleton(_ => new FieldEncryptor(FieldEncryptionOptions.From(configuration)));
+            // Checked at startup, like the other secrets (ARC-08.2): a host with a missing or bad key doesn't start.
+            .AddSingleton(new FieldEncryptor(FieldEncryptionOptions.From(configuration)))
+            .AddSingleton(ClaimReviewOptions.From(configuration)).AddSingleton<ClaimEvidenceDependencies>();
         ContactViewers.Register(services, configuration);
         RegisterBranchAvailability(services);
         RegisterBranchCards(services);

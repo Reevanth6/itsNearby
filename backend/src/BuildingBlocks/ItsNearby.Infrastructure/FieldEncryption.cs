@@ -74,8 +74,12 @@ public sealed class FieldEncryptor(FieldEncryptionOptions options)
     public string Decrypt(EncryptedValue value, string associatedData)
     {
         var sealedValue = value.Ciphertext.AsSpan();
+        if (sealedValue.Length < NonceBytes + TagBytes)
+            throw new CryptographicException("The value is too short to be an encrypted value.");
+        if (!options.Keys.TryGetValue(value.KeyVersion, out var key))
+            throw new CryptographicException($"Key version {value.KeyVersion} is not configured.");
         var plain = new byte[sealedValue.Length - NonceBytes - TagBytes];
-        using var aes = new AesGcm(options.Keys[value.KeyVersion], TagBytes);
+        using var aes = new AesGcm(key, TagBytes);
         aes.Decrypt(sealedValue[..NonceBytes], sealedValue.Slice(NonceBytes, plain.Length),
             sealedValue[^TagBytes..], plain, Encoding.UTF8.GetBytes(associatedData));
         return Encoding.UTF8.GetString(plain);

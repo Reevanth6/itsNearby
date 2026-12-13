@@ -108,6 +108,7 @@ public sealed class ClaimEvidenceApiTests(PostgresFixture database) : IAsyncLife
         }
 
         var groups = await Task.WhenAll(claims.Select(GroupOfAsync));
+        Assert.Equal(4, await VersionOfAsync(claims[0])); // submitted, then joined twice: If-Match sees each change
         var cases = await Task.WhenAll(claims.Select(CaseOfAsync));
         Assert.NotNull(groups[0]);
         Assert.All(groups, group => Assert.Equal(groups[0], group)); // PROV-03.3
@@ -122,10 +123,18 @@ public sealed class ClaimEvidenceApiTests(PostgresFixture database) : IAsyncLife
         var second = await host.SignInAsync();
         var firstClaim = await ReadyClaimAsync(host, first, ClosedBusiness);
         var secondClaim = await ReadyClaimAsync(host, second, ClosedBusiness);
+        await using var gate = await database.DataSource.OpenConnectionAsync();
+        await using var held = await gate.BeginTransactionAsync();
+        await gate.ExecuteAsync("SELECT pg_advisory_xact_lock(@lockKind, hashtext(@business))",
+            new { lockKind = ProviderLocks.BusinessClaims, business = ClosedBusiness }, held);
 
-        var answers = await Task.WhenAll( // CS-48: the business lock orders the two submits
+        // CS-48: both submits wait on the business lock, so they really overlap; then it orders them.
+        var submits = Task.WhenAll(
             host.PostAsync($"/v1/provider/claims/{firstClaim}/submit", first),
             host.PostAsync($"/v1/provider/claims/{secondClaim}/submit", second));
+        Assert.True(await BlockedByAsync(gate.ProcessID, waiting: 2));
+        await held.RollbackAsync();
+        var answers = await submits;
 
         Assert.All(answers, answer => Assert.Equal(HttpStatusCode.OK, answer.StatusCode));
         Assert.NotNull(await GroupOfAsync(firstClaim));
@@ -231,6 +240,58 @@ public sealed class ClaimEvidenceApiTests(PostgresFixture database) : IAsyncLife
         Assert.Equal(HttpStatusCode.Conflict, sixth.StatusCode);
     }
 
+    [Fact]
+    public async Task Two_attaches_at_once_still_stop_at_five()
+    {
+        await using var host = new ProviderApiTestHost(database);
+        var claimant = await host.SignInAsync();
+        var claimId = await ClaimIdAsync(host, claimant, ClosedBusiness);
+        for (var file = 0; file < 4; file++)
+            await AttachAsync(host, claimant, claimId, "UTILITY_BILL", "application/pdf");
+        var fifth = await EvidenceFiles.UploadAsync(host, database, claimant, "application/pdf");
+        var sixth = await EvidenceFiles.UploadAsync(host, database, claimant, "application/pdf");
+        await using var gate = await database.DataSource.OpenConnectionAsync();
+        await using var held = await gate.BeginTransactionAsync();
+        await gate.ExecuteAsync("SELECT 1 FROM provider.claims WHERE id = @id FOR UPDATE",
+            new { id = Guid.Parse(claimId) }, held);
+
+        // CS-48: both attaches wait on the claim row, so they really overlap; then the count holds.
+        var attaches = Task.WhenAll(
+            AttachRawAsync(host, claimant, claimId, "UTILITY_BILL", fifth),
+            AttachRawAsync(host, claimant, claimId, "UTILITY_BILL", sixth));
+        Assert.True(await BlockedByAsync(gate.ProcessID, waiting: 2));
+        await held.RollbackAsync();
+        var answers = await attaches;
+
+        Assert.Equal([HttpStatusCode.Created, HttpStatusCode.Conflict],
+            answers.Select(answer => answer.StatusCode).Order());
+    }
+
+    /// <summary>
+    /// True once this many backends wait behind the given one, directly or behind another waiter (a second row-lock
+    /// waiter is blocked by the first); false after 20 s.
+    /// </summary>
+    private async Task<bool> BlockedByAsync(int blockerProcessId, int waiting)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        for (var deadline = DateTime.UtcNow.AddSeconds(20); DateTime.UtcNow < deadline;)
+        {
+            if (await connection.ExecuteScalarAsync<int>(
+                    """
+                    WITH RECURSIVE waiters(pid) AS (
+                      SELECT pid FROM pg_stat_activity WHERE @blockerProcessId = ANY(pg_blocking_pids(pid))
+                      UNION
+                      SELECT activity.pid FROM pg_stat_activity activity
+                      JOIN waiters ON waiters.pid = ANY(pg_blocking_pids(activity.pid)))
+                    SELECT count(*) FROM waiters
+                    """,
+                    new { blockerProcessId }) >= waiting)
+                return true;
+            await Task.Delay(TimeSpan.FromMilliseconds(50));
+        }
+        return false;
+    }
+
     private async Task<string> ReadyClaimAsync(ProviderApiTestHost host, string claimant, string businessId)
     {
         var claimId = await ClaimIdAsync(host, claimant, businessId);
@@ -265,6 +326,13 @@ public sealed class ClaimEvidenceApiTests(PostgresFixture database) : IAsyncLife
         await using var connection = await database.DataSource.OpenConnectionAsync();
         return await connection.ExecuteScalarAsync<Guid?>(
             "SELECT conflict_group_id FROM provider.claims WHERE id = @id", new { id = Guid.Parse(claimId) });
+    }
+
+    private async Task<int> VersionOfAsync(string claimId)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        return await connection.ExecuteScalarAsync<int>(
+            "SELECT version FROM provider.claims WHERE id = @id", new { id = Guid.Parse(claimId) });
     }
 
     private async Task<(string Queue, DateTime SlaDueAt)> CaseOfAsync(string claimId)

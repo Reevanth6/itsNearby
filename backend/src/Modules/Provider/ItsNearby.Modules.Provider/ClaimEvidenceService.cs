@@ -3,6 +3,7 @@ using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Media.Contracts;
 using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.SharedKernel;
+using Microsoft.Extensions.Configuration;
 using Npgsql;
 
 namespace ItsNearby.Modules.Provider;
@@ -13,14 +14,11 @@ namespace ItsNearby.Modules.Provider;
 /// stored encrypted, bound to its row and column, and never returned.
 /// </summary>
 public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAssetLookup media,
-    FieldEncryptor encryptor, OutboxWriter outbox, IIdGenerator ids, IClock clock)
+    FieldEncryptor encryptor, OutboxWriter outbox, ClaimEvidenceDependencies dependencies)
 {
     private const string ClaimAggregate = "Claim";
     private const string ClaimEvidencePurpose = "CLAIM_EVIDENCE";
     private const string ReadyStatus = "READY";
-
-    /// <summary>PROV-03.5 PROVISIONAL (OD-09): a first decision within 3 business days.</summary>
-    public const int DecisionBusinessDays = 3;
 
     /// <summary>
     /// Claims a claimant may still add evidence to: before submit, and when asked for more (slice 3).
@@ -31,6 +29,14 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
     private static readonly string[] PendingStatuses =
         [ClaimStatuses.Submitted, ClaimStatuses.InReview, ClaimStatuses.InfoRequested, ClaimStatuses.Appealed];
 
+    private readonly IIdGenerator ids = dependencies.Ids;
+    private readonly IClock clock = dependencies.Clock;
+
+    /// <summary>
+    /// API-40.19. The file is checked before the transaction, through Media's contract. That is safe because a READY
+    /// file is never deleted today (the purge takes only uploads never completed); evidence retention (slice 3, OD-11)
+    /// must keep a file while a claim holds it.
+    /// </summary>
     public async Task<Result<ClaimEvidenceDto>> AttachAsync(Guid caller, Guid claimId, AttachEvidenceRequest request,
         CancellationToken ct)
     {
@@ -124,7 +130,9 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
         var groupId = pending.Select(claim => claim.ConflictGroupId).FirstOrDefault(id => id is not null)
                       ?? ids.NewId();
         await scope.Connection.ExecuteAsync(new CommandDefinition("""
-            UPDATE provider.claims SET conflict_group_id = @groupId WHERE id = ANY(@claimIds);
+            UPDATE provider.claims
+            SET conflict_group_id = @groupId, updated_at = now(), version = version + 1
+            WHERE id = ANY(@claimIds);
             UPDATE provider.verification_cases
             SET queue = 'CONFLICT', updated_at = now(), version = version + 1
             WHERE claim_id = ANY(@claimIds) AND status NOT IN ('DECIDED','CLOSED') AND queue <> 'CONFLICT';
@@ -151,7 +159,7 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
             scope.ClaimId, scope.Caller, fromStatus, conflictGroupId, now = now.UtcDateTime,
             historyId = ids.NewId(), caseId = ids.NewId(),
             queue = conflictGroupId is null ? "STANDARD" : "CONFLICT",
-            slaDueAt = AddBusinessDays(now, DecisionBusinessDays).UtcDateTime
+            slaDueAt = AddBusinessDays(now, dependencies.Review.DecisionBusinessDays).UtcDateTime
         }, scope.Transaction, cancellationToken: ct));
     }
 
@@ -205,3 +213,26 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
 
     private sealed record AttachedCount(long Total, long SameFile);
 }
+
+/// <summary>The claim review settings ("Provider:Claims").</summary>
+public sealed class ClaimReviewOptions
+{
+    public const string Section = "Provider:Claims";
+
+    /// <summary>PROV-03.5 PROVISIONAL (OD-09): a first decision within 3 business days.</summary>
+    public int DecisionBusinessDays { get; set; } = 3;
+
+    public static ClaimReviewOptions From(IConfiguration configuration)
+    {
+        var options = new ClaimReviewOptions();
+        configuration.GetSection(Section).Bind(options);
+        if (options.DecisionBusinessDays <= 0)
+            throw new InvalidOperationException($"{Section}:DecisionBusinessDays must be greater than 0.");
+        return options;
+    }
+}
+
+/// <summary>
+/// What <see cref="ClaimEvidenceService"/> needs besides its stores (CS-13: four parameters at most).
+/// </summary>
+public sealed record ClaimEvidenceDependencies(IIdGenerator Ids, IClock Clock, ClaimReviewOptions Review);
