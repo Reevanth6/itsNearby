@@ -102,8 +102,9 @@ describe("the pair page (SCR-WC-04)", () => {
       "Plumbing near Jayanagar, Bengaluru",
     );
     expect(screen.getByRole("link", { name: "Crompton ceiling fan 1200 mm" })).toBeInTheDocument();
+    // Counted, but only 2 places on the page now (02 §4.2).
     expect(await pairMetadata(pairParams())).toMatchObject({
-      robots: { index: true, follow: true },
+      robots: { index: false, follow: true },
     });
   });
 

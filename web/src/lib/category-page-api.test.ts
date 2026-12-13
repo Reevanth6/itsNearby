@@ -55,10 +55,22 @@ describe("a pair's count", () => {
     });
   });
 
-  it("is unavailable when the pairs can't be read", async () => {
+  it("is unavailable when the pairs can't be read or have another shape (CS-17)", async () => {
     guestRead.mockResolvedValue({ status: "unavailable" });
-
     expect(await pairCount("plumbing", "jayanagar")).toEqual({ status: "unavailable" });
+
+    guestRead.mockResolvedValue({ status: "found", value: { items: "no" } });
+    expect(await pairCount("plumbing", "jayanagar")).toEqual({ status: "unavailable" });
+  });
+
+  it("skips odd items and takes a count only when it is a number", async () => {
+    const odd = [
+      null,
+      { categorySlug: "plumbing", localitySlug: "jayanagar", firstPartyCount: "7" },
+    ];
+    guestRead.mockResolvedValue({ status: "found", value: { items: odd } });
+
+    expect(await pairCount("plumbing", "jayanagar")).toEqual({ status: "found", value: null });
   });
 });
 

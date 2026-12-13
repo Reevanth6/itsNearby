@@ -818,11 +818,19 @@ Remove a story's section once its items are done.
   `web/src/lib/category-page.ts`, `category-page-api.ts`):** the city page searches from `WEB_CITY_CENTRE`
   (LOC-01.3's provisional point by default) at 50 km; a pair page searches from the locality **only when the pair is
   in the daily table** (`/v1/sitemap/category-localities`), else it shows "No places listed here yet", runs no search
-  and is `noindex` (architect §11: about 1.2 million pair URLs). Indexing follows the table for pairs and the 3-place
-  rule for the city page. First page only (20), first-party only, one card per branch; an offer card keeps its
+  and is `noindex` (architect §11: about 1.2 million pair URLs). A page is indexed only with at least 3 places on
+  it, and a pair page also only when counted (the table may be a day old). First page only (20), first-party only, one card per branch; an offer card keeps its
   offer's title. The cards have no Call or Directions here: the page is the cached guest render, so a signed-in
   visitor would otherwise see "Sign in to call"; actions are on the profile. Every read goes through `guestRead`
   (5 minutes), so the pairs list (the whole table) is read once per 5 minutes per web server.
+- **The pairs list has a size limit on the web (architect, bcf91c0):** a pair page reads the whole
+  `/v1/sitemap/category-localities` answer through Next's data cache, which refuses entries over 2 MB (about
+  28 000 pairs at ~70 bytes each). Past that, every pair page fetches the whole list uncached. **Trigger:** when the
+  table passes 20 000 pairs, add a lookup of one pair (`GET /v1/sitemap/category-localities/{category}/{locality}`)
+  or split the list by category. Check the count in the sitemap job's logs.
+- **Follow-ups for the category pages (architect, bcf91c0):** search-relevance to check that a no-query category
+  search from the city centre at 50 km gives a fair first 20; `generateMetadata` and the page both call
+  `categoryPageOf` and rely on `guestRead`'s cache to read once (a React `cache()` would make that explicit).
 - **Server pages must not import the results page's modules that use hooks.** `search-url.ts` imports `location.ts`
   and `auth.ts`, which call `useSyncExternalStore`; a server component importing them fails `next build` only (Vitest
   doesn't notice). `PRICE_TYPES` now lives in `web/src/lib/price-types.ts` so `search-answer.ts` stays server-safe.

@@ -94,6 +94,15 @@ describe("the pair page", () => {
     });
   });
 
+  it("isn't indexed when a counted pair's page shows under 3 places (02 §4.2)", async () => {
+    api.getCategoryListing.mockResolvedValue({ status: "found", value: three.slice(0, 2) });
+
+    expect(await categoryPageOf("en", "plumbing", "jayanagar")).toMatchObject({
+      places: three.slice(0, 2),
+      isIndexable: false,
+    });
+  });
+
   it("runs no search for an uncounted pair: empty and noindex (architect §11)", async () => {
     api.pairCount.mockResolvedValue({ status: "found", value: null });
 

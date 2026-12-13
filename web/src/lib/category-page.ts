@@ -67,12 +67,15 @@ export async function categoryPageOf(
   // A pair the daily table hasn't counted runs no search (architect review §11: 1.2 million URLs).
   const counted = await pairCount(categorySlug, locality.value.slug);
   if (counted.status !== "found") return unavailable;
-  if (counted.value === null)
+  if (counted.value === null) {
     return { ...found, locality: locality.value, places: [], isIndexable: false };
+  }
   const origin: ListingOrigin = { kind: "locality", localityId: locality.value.id };
   const places = await getCategoryListing(category.value.id, locale, origin);
   if (places.status !== "found") return unavailable;
-  return { ...found, locality: locality.value, places: places.value, isIndexable: true };
+  // Counted, and still 3 places on the page: the table may be a day old (02 §4.2).
+  const isIndexable = places.value.length >= MIN_INDEXED_PLACES;
+  return { ...found, locality: locality.value, places: places.value, isIndexable };
 }
 
 /** "Plumbing in Bengaluru", or "Plumbing near Jayanagar, Bengaluru". */

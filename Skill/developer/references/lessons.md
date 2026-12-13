@@ -134,3 +134,7 @@ developer got wrong, and the check that would have caught it.
   `filter` or `includes` on the same list; compute what each item needs once before the loop (pair each item with
   its index, or build a `Map`). *(architect review of ST-042, 2026-12-14: the card's rank came from `cards.indexOf`
   inside the per-group loop)*
+- **A gate decided from a precomputed table also checks the live data the page shows.** Check: when a page's
+  indexing, visibility or a promise rests on a daily or cached count, the page still applies the rule to what it
+  renders now (for example at least 3 places), and a test has the table say yes while the live read says no.
+  *(architect review of ST-042, 2026-12-14: a counted pair page with 2 places would have been indexed)*
