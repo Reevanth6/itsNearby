@@ -23,6 +23,13 @@ public static class ProviderErrors
         "That file can't be used yet: wait for its check to finish, or upload another.",
         StatusCodes.Status422UnprocessableEntity);
 
+    public const string AppealNotAllowedCode = "appeal_not_allowed";
+
+    /// <summary>PROV-03.2: once per rejection, within the appeal window.</summary>
+    public static readonly Error AppealNotAllowed = new(AppealNotAllowedCode,
+        "This decision can't be appealed: its appeal window has passed, or it was appealed already.",
+        StatusCodes.Status422UnprocessableEntity);
+
     public static readonly Error EvidenceLimit = new(ErrorCodes.Conflict,
         "A claim holds at most 5 evidence items.", StatusCodes.Status409Conflict);
 

@@ -112,7 +112,8 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
             new ClaimSubmittedPayload(claimId, businessId, claim.ClaimType, conflictGroupId), correlationId,
             actorUserId: caller);
         await transaction.CommitAsync(ct);
-        return Result<ClaimDto>.Ok((await ClaimService.ReadAsync(connection, caller, claimId, ct))!);
+        return Result<ClaimDto>.Ok(
+            (await ClaimService.ReadAsync(connection, caller, claimId, dependencies.Review, ct))!);
     }
 
     /// <summary>The conflict group this claim joins, or null when no other claim on the business is pending.</summary>
@@ -222,12 +223,19 @@ public sealed class ClaimReviewOptions
     /// <summary>PROV-03.5 PROVISIONAL (OD-09): a first decision within 3 business days.</summary>
     public int DecisionBusinessDays { get; set; } = 3;
 
+    /// <summary>PROV-03.2 PROVISIONAL: an appeal within 30 days of the rejection.</summary>
+    public int AppealWindowDays { get; set; } = 30;
+
+    /// <summary>SM-02 PROVISIONAL: an information request unanswered for 14 days expires the claim.</summary>
+    public int InfoRequestDays { get; set; } = 14;
+
     public static ClaimReviewOptions From(IConfiguration configuration)
     {
         var options = new ClaimReviewOptions();
         configuration.GetSection(Section).Bind(options);
-        if (options.DecisionBusinessDays <= 0)
-            throw new InvalidOperationException($"{Section}:DecisionBusinessDays must be greater than 0.");
+        if (options.DecisionBusinessDays <= 0 || options.AppealWindowDays <= 0 || options.InfoRequestDays <= 0)
+            throw new InvalidOperationException(
+                $"{Section}:DecisionBusinessDays, AppealWindowDays and InfoRequestDays must be greater than 0.");
         return options;
     }
 }

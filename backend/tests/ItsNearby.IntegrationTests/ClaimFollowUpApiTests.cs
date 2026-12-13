@@ -1,0 +1,274 @@
+using System.Net;
+using System.Text.Json;
+using Dapper;
+using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Provider;
+using ItsNearby.SharedKernel;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using static ItsNearby.IntegrationTests.ProfileSeed;
+
+namespace ItsNearby.IntegrationTests;
+
+/// <summary>
+/// ST-050 slice 3a: after a decision, the claimant answers an information request (API-40.22), appeals a rejection
+/// (API-40.23, PROV-03.2, AC-PROV-03), or the request expires unanswered (SM-02). The moderator's side is ST-052, so
+/// these tests set a decision directly.
+/// </summary>
+[Collection(PostgresCollection.Name)]
+public sealed class ClaimFollowUpApiTests(PostgresFixture database) : IAsyncLifetime
+{
+    private const string Reason = "My shop has traded here since 2019; the licence shows it.";
+
+    public async Task InitializeAsync()
+    {
+        await WriteAsync(database.DataSource);
+        await EvidenceFiles.DeleteAllAsync(database);
+    }
+
+    public async Task DisposeAsync()
+    {
+        await DeleteAsync(database.DataSource);
+        await EvidenceFiles.DeleteAllAsync(database);
+    }
+
+    [Fact]
+    public async Task An_answered_information_request_goes_back_to_review()
+    {
+        await using var host = new ProviderApiTestHost(database);
+        var claimant = await host.SignInAsync();
+        var (claimId, evidenceId) = await SubmittedClaimAsync(host, claimant);
+        await DecideAsync(claimId, "INFO_REQUESTED", "Please send a clearer licence.",
+            caseStatus: "WAITING_ON_CLAIMANT");
+        var asked = await ReadAsync(host, claimant, claimId);
+
+        var response = await host.PostAsync($"/v1/provider/claims/{claimId}/respond", claimant,
+            new { note = "  Clearer copy attached.  ", evidenceIds = new[] { evidenceId } });
+
+        Assert.Equal("Please send a clearer licence.", asked.GetProperty("infoRequested").GetString());
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var claim = await ProviderApiTestHost.JsonAsync(response);
+        Assert.Equal("IN_REVIEW", claim.GetProperty("status").GetString());
+        Assert.Equal(JsonValueKind.Null, claim.GetProperty("infoRequested").ValueKind);
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        Assert.Equal("Clearer copy attached.", await connection.ExecuteScalarAsync<string>(
+            "SELECT note FROM provider.claim_responses WHERE claim_id = @id", new { id = Guid.Parse(claimId) }));
+        Assert.Equal("OPEN", await connection.ExecuteScalarAsync<string>(
+            "SELECT status FROM provider.verification_cases WHERE claim_id = @id", new { id = Guid.Parse(claimId) }));
+    }
+
+    [Fact]
+    public async Task A_response_is_refused_when_it_does_not_fit()
+    {
+        await using var host = new ProviderApiTestHost(database);
+        var claimant = await host.SignInAsync();
+        var stranger = await host.SignInAsync();
+        var (claimId, evidenceId) = await SubmittedClaimAsync(host, claimant);
+        var path = $"/v1/provider/claims/{claimId}/respond";
+
+        var notAsked = await host.PostAsync(path, claimant, new { note = "Here it is." });
+        await DecideAsync(claimId, "INFO_REQUESTED", "More, please.");
+        var empty = await host.PostAsync(path, claimant, new { note = "   " });
+        var missing = await host.PostAsync(path, claimant, new { });
+        var tooLong = await host.PostAsync(path, claimant, new { note = new string('a', 1001) });
+        var tooMany = await host.PostAsync(path, claimant,
+            new { note = "Here.", evidenceIds = Enumerable.Range(0, 6).Select(_ => Guid.NewGuid()) });
+        var foreign = await host.PostAsync(path, claimant,
+            new { note = "Here.", evidenceIds = new[] { Guid.NewGuid() } });
+        var otherUser = await host.PostAsync(path, stranger,
+            new { note = "Here.", evidenceIds = new[] { evidenceId } });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, notAsked.StatusCode);
+        Assert.All([empty, missing, tooLong, tooMany, foreign],
+            answer => Assert.Equal(HttpStatusCode.BadRequest, answer.StatusCode));
+        Assert.Equal(HttpStatusCode.NotFound, otherUser.StatusCode); // API-04.2: not the claimant's claim
+    }
+
+    [Fact]
+    public async Task A_rejected_claim_is_appealed_once_into_the_appeal_queue()
+    {
+        await using var host = new ProviderApiTestHost(database);
+        var claimant = await host.SignInAsync();
+        var (claimId, _) = await SubmittedClaimAsync(host, claimant);
+        await DecideAsync(claimId, "REJECTED", "The licence names another shop.");
+        var rejected = await ReadAsync(host, claimant, claimId);
+
+        var appeal = await host.PostAsync($"/v1/provider/claims/{claimId}/appeals", claimant, new { reason = Reason });
+        var again = await host.PostAsync($"/v1/provider/claims/{claimId}/appeals", claimant, new { reason = Reason });
+        await DecideAsync(claimId, "REJECTED", "Still another shop.", decidedAgo: TimeSpan.FromMinutes(5));
+        var afterAppeal = await host.PostAsync($"/v1/provider/claims/{claimId}/appeals", claimant,
+            new { reason = Reason });
+
+        Assert.True(rejected.GetProperty("appealable").GetBoolean());
+        Assert.Equal(HttpStatusCode.Created, appeal.StatusCode);
+        var claim = await ProviderApiTestHost.JsonAsync(appeal);
+        Assert.Equal("APPEALED", claim.GetProperty("status").GetString());
+        Assert.False(claim.GetProperty("appealable").GetBoolean());
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, again.StatusCode);
+        Assert.Equal("appeal_not_allowed", await AuthTestHost.ErrorCodeOf(afterAppeal)); // PROV-03.2: once
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        Assert.Equal(("APPEAL", "OPEN"), await connection.QuerySingleAsync<(string, string)>(
+            "SELECT queue, status FROM provider.verification_cases WHERE claim_id = @id",
+            new { id = Guid.Parse(claimId) }));
+    }
+
+    [Fact]
+    public async Task An_appeal_is_refused_outside_its_rules()
+    {
+        await using var host = new ProviderApiTestHost(database);
+        var claimant = await host.SignInAsync();
+        var (claimId, _) = await SubmittedClaimAsync(host, claimant);
+        var path = $"/v1/provider/claims/{claimId}/appeals";
+
+        var notRejected = await host.PostAsync(path, claimant, new { reason = Reason });
+        await DecideAsync(claimId, "REJECTED", "No.", decidedAgo: TimeSpan.FromDays(31));
+        var late = await host.PostAsync(path, claimant, new { reason = Reason });
+        var shortReason = await host.PostAsync(path, claimant, new { reason = "too short" });
+        var noReason = await host.PostAsync(path, claimant, new { });
+        var stranger = await host.PostAsync(path, await host.SignInAsync(), new { reason = Reason });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, notRejected.StatusCode);
+        Assert.Equal("appeal_not_allowed", await AuthTestHost.ErrorCodeOf(late));
+        Assert.Equal(HttpStatusCode.BadRequest, shortReason.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, noReason.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, stranger.StatusCode);
+    }
+
+    [Fact]
+    public async Task An_appeal_counts_toward_the_open_claim_limit()
+    {
+        await using var host = new ProviderApiTestHost(database);
+        var claimant = await host.SignInAsync();
+        var (claimId, _) = await SubmittedClaimAsync(host, claimant);
+        await DecideAsync(claimId, "REJECTED", "No.");
+        Assert.Equal(HttpStatusCode.Created, (await host.ClaimAsync(claimant, ClosedBusiness, "RECLAIM_UNMANAGED"))
+            .StatusCode);
+
+        var appeal = await host.PostAsync($"/v1/provider/claims/{claimId}/appeals", claimant, new { reason = Reason });
+
+        Assert.Equal(HttpStatusCode.Conflict, appeal.StatusCode);
+        Assert.Equal("claim_already_open", await AuthTestHost.ErrorCodeOf(appeal)); // PROV-01.3
+    }
+
+    [Fact]
+    public async Task Two_appeals_at_once_make_one_appeal()
+    {
+        await using var host = new ProviderApiTestHost(database);
+        var claimant = await host.SignInAsync();
+        var (claimId, _) = await SubmittedClaimAsync(host, claimant);
+        await DecideAsync(claimId, "REJECTED", "No.");
+        await using var gate = await database.DataSource.OpenConnectionAsync();
+        await using var held = await gate.BeginTransactionAsync();
+        await gate.ExecuteAsync("SELECT 1 FROM provider.claims WHERE id = @id FOR UPDATE",
+            new { id = Guid.Parse(claimId) }, held);
+
+        // CS-48: both appeals wait (on the claim row, or on the claimant lock behind it); then the first wins.
+        var appeals = Task.WhenAll(Enumerable.Range(0, 2).Select(_ =>
+            host.PostAsync($"/v1/provider/claims/{claimId}/appeals", claimant, new { reason = Reason })));
+        Assert.True(await DatabaseLocks.WaitUntilWaitingAsync(database.DataSource, gate.ProcessID, waiting: 2));
+        await held.RollbackAsync();
+        var answers = await appeals;
+
+        Assert.Equal([HttpStatusCode.Created, HttpStatusCode.UnprocessableEntity],
+            answers.Select(answer => answer.StatusCode).Order());
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        Assert.Equal(1, await connection.ExecuteScalarAsync<int>(
+            "SELECT count(*) FROM provider.claim_appeals WHERE claim_id = @id", new { id = Guid.Parse(claimId) }));
+    }
+
+    [Fact]
+    public async Task An_unanswered_information_request_expires_after_its_window()
+    {
+        await using var host = new ProviderApiTestHost(database);
+        var claimant = await host.SignInAsync();
+        var (staleClaim, _) = await SubmittedClaimAsync(host, claimant);
+        var (freshClaim, _) = await SubmittedClaimAsync(host, await host.SignInAsync());
+        await DecideAsync(staleClaim, "INFO_REQUESTED", "More.", decidedAgo: TimeSpan.FromDays(15),
+            caseStatus: "WAITING_ON_CLAIMANT");
+        await DecideAsync(freshClaim, "INFO_REQUESTED", "More.", decidedAgo: TimeSpan.FromDays(13));
+
+        await RunExpiryAsync();
+
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        Assert.Equal("EXPIRED", await StatusOfAsync(connection, staleClaim));
+        Assert.Equal("INFO_REQUESTED", await StatusOfAsync(connection, freshClaim));
+        Assert.Equal("NO_RESPONSE", await connection.ExecuteScalarAsync<string>(
+            "SELECT reason_code FROM provider.claim_status_history WHERE claim_id = @id AND to_status = 'EXPIRED'",
+            new { id = Guid.Parse(staleClaim) }));
+        Assert.Equal("CLOSED", await connection.ExecuteScalarAsync<string>(
+            "SELECT status FROM provider.verification_cases WHERE claim_id = @id",
+            new { id = Guid.Parse(staleClaim) }));
+    }
+
+    [Fact]
+    public void The_worker_runs_the_expiry_hourly_and_refuses_a_bad_window()
+    {
+        var services = new ServiceCollection();
+        ProviderModule.RegisterJobs(services, new ConfigurationBuilder().Build());
+        var provider = services.BuildServiceProvider();
+        static IConfiguration Bad(string setting) => new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { [$"Provider:Claims:{setting}"] = "0" }).Build();
+
+        Assert.Contains(provider.GetServices<RecurringJob>(), job => job == ClaimExpiryJob.Schedule);
+        Assert.Contains(services, service => service.ImplementationType == typeof(ClaimExpiryJob));
+        Assert.All(["DecisionBusinessDays", "AppealWindowDays", "InfoRequestDays"], setting =>
+            Assert.Throws<InvalidOperationException>(() => ClaimReviewOptions.From(Bad(setting))));
+    }
+
+    private async Task RunExpiryAsync()
+    {
+        var job = new ClaimExpiryJob(new UuidV7Generator(), new SystemClock(), new ClaimReviewOptions());
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        await job.HandleAsync(new JobExecution(Guid.CreateVersion7(), job.JobType, "{}", 1, null, connection,
+            transaction), CancellationToken.None);
+        await transaction.CommitAsync();
+    }
+
+    /// <summary>Stands in for the moderator (ST-052): the decision, its note and time, and the case's state.</summary>
+    private async Task DecideAsync(string claimId, string status, string note, TimeSpan? decidedAgo = null,
+        string caseStatus = "OPEN")
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await connection.ExecuteAsync("""
+            UPDATE provider.claims
+            SET status = @status, decision_note = @note, decided_at = now() - @ago, updated_at = now() - @ago
+            WHERE id = @id;
+            UPDATE provider.verification_cases SET status = @caseStatus WHERE claim_id = @id;
+            INSERT INTO provider.claim_status_history (id, claim_id, from_status, to_status, occurred_at)
+            VALUES (@historyId, @id, 'IN_REVIEW', @status, now() - @ago);
+            """, new { id = Guid.Parse(claimId), status, note, ago = decidedAgo ?? TimeSpan.Zero, caseStatus,
+                historyId = Guid.CreateVersion7() });
+    }
+
+    private static Task<string?> StatusOfAsync(Npgsql.NpgsqlConnection connection, string claimId) =>
+        connection.ExecuteScalarAsync<string>("SELECT status FROM provider.claims WHERE id = @id",
+            new { id = Guid.Parse(claimId) });
+
+    private static async Task<JsonElement> ReadAsync(ProviderApiTestHost host, string claimant, string claimId) =>
+        await ProviderApiTestHost.JsonAsync(
+            await host.SendAsync(HttpMethod.Get, $"/v1/provider/claims/{claimId}", claimant));
+
+    /// <summary>A submitted claim on "Closed Plumbing", and the id of its licence evidence.</summary>
+    private async Task<(string ClaimId, string EvidenceId)> SubmittedClaimAsync(ProviderApiTestHost host,
+        string claimant)
+    {
+        var created = await host.ClaimAsync(claimant, ClosedBusiness, "RECLAIM_UNMANAGED");
+        var claimId = (await ProviderApiTestHost.JsonAsync(created)).GetProperty("id").GetString()!;
+        var evidenceId = await AttachAsync(host, claimant, claimId, "TRADE_LICENSE", "application/pdf");
+        await AttachAsync(host, claimant, claimId, "STOREFRONT_PHOTO", "image/png");
+        Assert.Equal(HttpStatusCode.OK,
+            (await host.PostAsync($"/v1/provider/claims/{claimId}/submit", claimant)).StatusCode);
+        return (claimId, evidenceId);
+    }
+
+    private async Task<string> AttachAsync(ProviderApiTestHost host, string claimant, string claimId,
+        string evidenceType, string mimeType)
+    {
+        var mediaId = await EvidenceFiles.UploadAsync(host, database, claimant, mimeType);
+        var response = await host.SendAsync(HttpMethod.Post, $"/v1/provider/claims/{claimId}/evidence", claimant,
+            new { evidenceType, mediaAssetId = mediaId, reference = (string?)null });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await ProviderApiTestHost.JsonAsync(response)).GetProperty("id").GetString()!;
+    }
+}

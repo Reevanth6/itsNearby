@@ -26,6 +26,8 @@ SearchModule.RegisterIndexing(builder.Services, builder.Configuration);
 // ST-040 slice 2: the open-now and live-status filters' rows, refreshed daily from Provider's read contract (the
 // worker registers only that read, no endpoints).
 ProviderModule.RegisterBranchAvailability(builder.Services);
+// ST-050: the hourly expiry of claims whose information request went unanswered (SM-02).
+ProviderModule.RegisterJobs(builder.Services, builder.Configuration);
 SearchModule.RegisterAvailability(builder.Services, builder.Configuration);
 // ARC-04.8 hourly purge of the query interpretation samples (ST-032, 30 days).
 SearchModule.RegisterRetention(builder.Services, builder.Configuration);

@@ -19,6 +19,7 @@ public static class ProviderEndpoints
         MapBusinesses(provider);
         MapClaims(provider);
         MapClaimEvidence(provider);
+        MapClaimFollowUps(provider);
     }
 
     private static void MapBusinesses(RouteGroupBuilder provider)
@@ -88,6 +89,25 @@ public static class ProviderEndpoints
                     context.RequestAborted), Results.Ok))
             .WithName("SubmitClaim").RequireIdempotencyKey().Produces<ClaimDto>()
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+    }
+
+    private static void MapClaimFollowUps(RouteGroupBuilder provider)
+    {
+        provider.MapPost("/claims/{claimId:guid}/respond", async (Guid claimId, RespondToClaimRequest request,
+                HttpContext context, ClaimFollowUpService followUps) =>
+                Respond(context, await followUps.RespondAsync(Caller(context), claimId, request,
+                    context.RequestAborted), Results.Ok))
+            .WithName("RespondToClaim").Produces<ClaimDto>()
+            .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
+        provider.MapPost("/claims/{claimId:guid}/appeals", async (Guid claimId, AppealClaimRequest request,
+                HttpContext context, ClaimFollowUpService followUps) =>
+                Respond(context, await followUps.AppealAsync(Caller(context), claimId, request,
+                    context.RequestAborted), claim => Results.Created($"/v1/provider/claims/{claimId}", claim)))
+            .WithName("AppealClaim").RequireIdempotencyKey().Produces<ClaimDto>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status422UnprocessableEntity);
     }
 
     // The limit is per user, so it is taken here, after sign-in is known: UseRateLimiter runs before authentication.

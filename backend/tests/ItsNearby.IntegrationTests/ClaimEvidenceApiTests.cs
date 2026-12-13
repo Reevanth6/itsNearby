@@ -132,7 +132,7 @@ public sealed class ClaimEvidenceApiTests(PostgresFixture database) : IAsyncLife
         var submits = Task.WhenAll(
             host.PostAsync($"/v1/provider/claims/{firstClaim}/submit", first),
             host.PostAsync($"/v1/provider/claims/{secondClaim}/submit", second));
-        Assert.True(await BlockedByAsync(gate.ProcessID, waiting: 2));
+        Assert.True(await DatabaseLocks.WaitUntilWaitingAsync(database.DataSource, gate.ProcessID, waiting: 2));
         await held.RollbackAsync();
         var answers = await submits;
 
@@ -259,37 +259,12 @@ public sealed class ClaimEvidenceApiTests(PostgresFixture database) : IAsyncLife
         var attaches = Task.WhenAll(
             AttachRawAsync(host, claimant, claimId, "UTILITY_BILL", fifth),
             AttachRawAsync(host, claimant, claimId, "UTILITY_BILL", sixth));
-        Assert.True(await BlockedByAsync(gate.ProcessID, waiting: 2));
+        Assert.True(await DatabaseLocks.WaitUntilWaitingAsync(database.DataSource, gate.ProcessID, waiting: 2));
         await held.RollbackAsync();
         var answers = await attaches;
 
         Assert.Equal([HttpStatusCode.Created, HttpStatusCode.Conflict],
             answers.Select(answer => answer.StatusCode).Order());
-    }
-
-    /// <summary>
-    /// True once this many backends wait behind the given one, directly or behind another waiter (a second row-lock
-    /// waiter is blocked by the first); false after 20 s.
-    /// </summary>
-    private async Task<bool> BlockedByAsync(int blockerProcessId, int waiting)
-    {
-        await using var connection = await database.DataSource.OpenConnectionAsync();
-        for (var deadline = DateTime.UtcNow.AddSeconds(20); DateTime.UtcNow < deadline;)
-        {
-            if (await connection.ExecuteScalarAsync<int>(
-                    """
-                    WITH RECURSIVE waiters(pid) AS (
-                      SELECT pid FROM pg_stat_activity WHERE @blockerProcessId = ANY(pg_blocking_pids(pid))
-                      UNION
-                      SELECT activity.pid FROM pg_stat_activity activity
-                      JOIN waiters ON waiters.pid = ANY(pg_blocking_pids(activity.pid)))
-                    SELECT count(*) FROM waiters
-                    """,
-                    new { blockerProcessId }) >= waiting)
-                return true;
-            await Task.Delay(TimeSpan.FromMilliseconds(50));
-        }
-        return false;
     }
 
     private async Task<string> ReadyClaimAsync(ProviderApiTestHost host, string claimant, string businessId)

@@ -1345,7 +1345,7 @@ V2 rules: wallet balance mutations MUST lock `credit_wallets` row (`SELECT ... F
 | 415 | `unsupported_media_type` | Bad MIME |
 | 422 | `invalid_state_transition` | E.g. commit import not in AWAITING_CONFIRMATION |
 | 422 | `insufficient_credits` / `credit_limit_exceeded` / `premium_restricted` / `quote_expired` | V2 |
-| 422 | `coverage_outside_service_region`, `self_review_forbidden`, `preview_mismatch`, `contact_details_not_allowed` (phone, email or chat-link text in a business's public text, DEC-032; ST-050), `evidence_required` (a claim submitted without the evidence API-40.20 needs; ST-050), `evidence_not_ready` (a file not scanned clean, or not claim evidence, attached to a claim; ST-050) | Domain rules |
+| 422 | `coverage_outside_service_region`, `self_review_forbidden`, `preview_mismatch`, `contact_details_not_allowed` (phone, email or chat-link text in a business's public text, DEC-032; ST-050), `evidence_required` (a claim submitted without the evidence API-40.20 needs; ST-050), `evidence_not_ready` (a file not scanned clean, or not claim evidence, attached to a claim; ST-050), `appeal_not_allowed` (a rejection already appealed, or past its appeal window; ST-050) | Domain rules |
 | 429 | `rate_limited` | `Retry-After` header set |
 | 503 | `dependency_unavailable` | External failure with no fallback (e.g. OTP vendor) |
 | 500 | `internal_error` | Unhandled |

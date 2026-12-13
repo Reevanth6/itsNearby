@@ -21,7 +21,8 @@ public sealed class ProviderModule : IModule
             .AddSingleton<DuplicateCheckLimiter>().AddSingleton<ClaimEvidenceService>()
             // Checked at startup, like the other secrets (ARC-08.2): a host with a missing or bad key doesn't start.
             .AddSingleton(new FieldEncryptor(FieldEncryptionOptions.From(configuration)))
-            .AddSingleton(ClaimReviewOptions.From(configuration)).AddSingleton<ClaimEvidenceDependencies>();
+            .AddSingleton(ClaimReviewOptions.From(configuration)).AddSingleton<ClaimEvidenceDependencies>()
+            .AddSingleton<ClaimFollowUpService>();
         ContactViewers.Register(services, configuration);
         RegisterBranchAvailability(services);
         RegisterBranchCards(services);
@@ -36,6 +37,11 @@ public sealed class ProviderModule : IModule
 
     private static void RegisterBranchCards(IServiceCollection services) =>
         services.AddSingleton<IBranchCardSource, BranchCardReader>();
+
+    /// <summary>The worker's claim jobs: the hourly expiry of unanswered information requests (ST-050).</summary>
+    public static void RegisterJobs(IServiceCollection services, IConfiguration configuration) =>
+        services.AddSingleton(ClaimReviewOptions.From(configuration))
+            .AddSingleton<IJobHandler, ClaimExpiryJob>().AddSingleton(ClaimExpiryJob.Schedule);
 
     public void MapEndpoints(IEndpointRouteBuilder app)
     {

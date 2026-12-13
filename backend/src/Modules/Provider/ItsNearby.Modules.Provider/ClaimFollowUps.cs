@@ -1,0 +1,142 @@
+using Dapper;
+using ItsNearby.Infrastructure;
+using ItsNearby.SharedKernel;
+using Npgsql;
+
+namespace ItsNearby.Modules.Provider;
+
+/// <summary>API-40.22 request: the claimant's answer, and the evidence on the claim it points to.</summary>
+public sealed record RespondToClaimRequest(string? Note, IReadOnlyList<Guid>? EvidenceIds);
+
+/// <summary>API-40.23 request.</summary>
+public sealed record AppealClaimRequest(string? Reason);
+
+/// <summary>Appeal rules shared by the claim read and the appeal itself (PROV-03.2).</summary>
+public static class ClaimAppeals
+{
+    public const int MinimumReasonLength = 20;
+    public const int MaximumReasonLength = 2000;
+
+    /// <summary>
+    /// A REJECTED claim may be appealed once per rejection, within the window after its decision. Reads the alias
+    /// <c>claim</c> and the parameter <c>@appealWindowDays</c>; both checks use the database clock.
+    /// </summary>
+    public const string IsAppealableSql = """
+        (claim.status = 'REJECTED' AND claim.decided_at > now() - make_interval(days => @appealWindowDays)
+         AND NOT EXISTS (SELECT 1 FROM provider.claim_appeals appeal
+                         WHERE appeal.claim_id = claim.id AND appeal.created_at >= claim.decided_at))
+        """;
+}
+
+/// <summary>
+/// ST-050 slice 3a: what a claimant does after a moderator's decision. Responding to an information request moves the
+/// claim back to IN_REVIEW and its case off WAITING_ON_CLAIMANT (API-40.22); an appeal reopens a rejected claim in
+/// the APPEAL queue (API-40.23, PROV-03.2, AC-PROV-03). The listing is untouched either way (INV-04).
+/// </summary>
+public sealed class ClaimFollowUpService(IDbConnectionFactory database, ClaimEvidenceDependencies dependencies)
+{
+    private const int MaximumNoteLength = 1000;
+
+    public async Task<Result<ClaimDto>> RespondAsync(Guid caller, Guid claimId, RespondToClaimRequest request,
+        CancellationToken ct)
+    {
+        var note = request.Note?.Trim() ?? "";
+        var evidenceIds = (request.EvidenceIds ?? []).Distinct().ToArray();
+        if (note.Length is 0 or > MaximumNoteLength)
+            return Result<ClaimDto>.Fail(ProviderErrors.Validation("note must be 1 to 1000 characters."));
+        if (evidenceIds.Length > EvidenceRules.MaximumPerClaim)
+            return Result<ClaimDto>.Fail(ProviderErrors.Validation("evidenceIds names at most 5 items."));
+
+        await using var connection = await database.OpenAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        var status = await LockClaimAsync(connection, transaction, caller, claimId, ct);
+        if (status is null) return Result<ClaimDto>.Fail(ProviderErrors.NotFound);
+        if (!ClaimStateMachine.CanMove(status, ClaimStatuses.InReview, ClaimActor.Claimant))
+            return Result<ClaimDto>.Fail(ProviderErrors.InvalidTransition);
+        var onClaim = await connection.ExecuteScalarAsync<int>(new CommandDefinition(
+            "SELECT count(*) FROM provider.claim_evidence WHERE claim_id = @claimId AND id = ANY(@evidenceIds)",
+            new { claimId, evidenceIds }, transaction, cancellationToken: ct));
+        if (onClaim != evidenceIds.Length)
+            return Result<ClaimDto>.Fail(ProviderErrors.Validation("evidenceIds must be evidence on this claim."));
+
+        await connection.ExecuteAsync(new CommandDefinition("""
+            INSERT INTO provider.claim_responses (id, claim_id, responder_user_id, note, evidence_ids)
+            VALUES (@responseId, @claimId, @caller, @note, @evidenceIds);
+            UPDATE provider.verification_cases SET status = 'OPEN', updated_at = now(), version = version + 1
+            WHERE claim_id = @claimId AND status = 'WAITING_ON_CLAIMANT';
+            """, new { responseId = dependencies.Ids.NewId(), claimId, caller, note, evidenceIds }, transaction,
+            cancellationToken: ct));
+        await MoveAsync(new ClaimMoveScope(connection, transaction, caller, claimId), status, ClaimStatuses.InReview,
+            ct);
+        await transaction.CommitAsync(ct);
+        return await ReadAsync(connection, caller, claimId, ct);
+    }
+
+    public async Task<Result<ClaimDto>> AppealAsync(Guid caller, Guid claimId, AppealClaimRequest request,
+        CancellationToken ct)
+    {
+        var reason = request.Reason?.Trim() ?? "";
+        if (reason.Length is < ClaimAppeals.MinimumReasonLength or > ClaimAppeals.MaximumReasonLength)
+            return Result<ClaimDto>.Fail(ProviderErrors.Validation("reason must be 20 to 2000 characters."));
+
+        await using var connection = await database.OpenAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        // An appeal reopens the claim, so it counts toward the open-claim limits like a new claim (PROV-01.3).
+        await ProviderLocks.LockClaimantAsync(connection, transaction, caller, ct);
+        var claim = await connection.QuerySingleOrDefaultAsync<AppealedClaim>(new CommandDefinition($"""
+            SELECT claim.status, claim.business_id AS businessId, {ClaimAppeals.IsAppealableSql} AS isAppealable
+            FROM provider.claims claim
+            WHERE claim.id = @claimId AND claim.claimant_user_id = @caller
+            FOR UPDATE
+            """, new { claimId, caller, appealWindowDays = dependencies.Review.AppealWindowDays }, transaction,
+            cancellationToken: ct));
+        if (claim is null) return Result<ClaimDto>.Fail(ProviderErrors.NotFound);
+        if (!ClaimStateMachine.CanMove(claim.Status, ClaimStatuses.Appealed, ClaimActor.Claimant))
+            return Result<ClaimDto>.Fail(ProviderErrors.InvalidTransition);
+        if (!claim.IsAppealable) return Result<ClaimDto>.Fail(ProviderErrors.AppealNotAllowed);
+        if (await ClaimService.OpenClaimProblemAsync(connection, transaction, caller, claim.BusinessId, ct) is { } open)
+            return Result<ClaimDto>.Fail(open);
+
+        await connection.ExecuteAsync(new CommandDefinition("""
+            INSERT INTO provider.claim_appeals (id, claim_id, appellant_user_id, reason)
+            VALUES (@appealId, @claimId, @caller, @reason);
+            UPDATE provider.verification_cases
+            SET queue = 'APPEAL', status = 'OPEN', assigned_to = NULL, sla_due_at = @slaDueAt,
+                updated_at = now(), version = version + 1
+            WHERE claim_id = @claimId;
+            """, new
+        {
+            appealId = dependencies.Ids.NewId(), claimId, caller, reason,
+            slaDueAt = ClaimEvidenceService.AddBusinessDays(dependencies.Clock.UtcNow,
+                dependencies.Review.DecisionBusinessDays).UtcDateTime
+        }, transaction, cancellationToken: ct));
+        await MoveAsync(new ClaimMoveScope(connection, transaction, caller, claimId), claim.Status,
+            ClaimStatuses.Appealed, ct);
+        await transaction.CommitAsync(ct);
+        return await ReadAsync(connection, caller, claimId, ct);
+    }
+
+    private static Task<string?> LockClaimAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        Guid caller, Guid claimId, CancellationToken ct) =>
+        connection.QuerySingleOrDefaultAsync<string>(new CommandDefinition(
+            "SELECT status FROM provider.claims WHERE id = @claimId AND claimant_user_id = @caller FOR UPDATE",
+            new { claimId, caller }, transaction, cancellationToken: ct));
+
+    /// <summary>The status, its version and its history row, in the caller's transaction.</summary>
+    private Task MoveAsync(ClaimMoveScope scope, string from, string to, CancellationToken ct) =>
+        scope.Connection.ExecuteAsync(new CommandDefinition("""
+            UPDATE provider.claims SET status = @to, updated_at = now(), version = version + 1 WHERE id = @claimId;
+            INSERT INTO provider.claim_status_history (id, claim_id, from_status, to_status, actor_user_id)
+            VALUES (@historyId, @claimId, @from, @to, @caller);
+            """, new { scope.ClaimId, scope.Caller, from, to, historyId = dependencies.Ids.NewId() },
+            scope.Transaction, cancellationToken: ct));
+
+    private async Task<Result<ClaimDto>> ReadAsync(NpgsqlConnection connection, Guid caller, Guid claimId,
+        CancellationToken ct) =>
+        Result<ClaimDto>.Ok((await ClaimService.ReadAsync(connection, caller, claimId, dependencies.Review, ct))!);
+
+    private sealed record ClaimMoveScope(NpgsqlConnection Connection, NpgsqlTransaction Transaction, Guid Caller,
+        Guid ClaimId);
+
+    private sealed record AppealedClaim(string Status, Guid BusinessId, bool IsAppealable);
+}
