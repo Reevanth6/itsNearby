@@ -20,6 +20,11 @@ describe("i18n (D013)", () => {
     expect(t("kn", "search.button")).toBe("ಹುಡುಕಿ");
   });
 
+  it("carries the profile copy in both languages (ST-042)", () => {
+    expect(t("en", "common.action.call")).toBe("Call");
+    expect(t("kn", "common.action.call")).toBe("ಕರೆ ಮಾಡಿ");
+  });
+
   it("labels the language switch in the language it switches to", () => {
     expect(t("en", "nav.otherLanguage")).toBe("ಕನ್ನಡ");
     expect(t("kn", "nav.otherLanguage")).toBe("English");

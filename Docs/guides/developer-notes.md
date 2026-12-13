@@ -769,8 +769,25 @@ Remove a story's section once its items are done.
   `Slug` required.
 - **`Base64Url.TryDecodeFromChars` throws** on a character outside base64url instead of returning false; use the
   `OperationStatus` overload (`DecodeFromChars(..., out consumed, out written)`) for user input (ST-042 cursor).
-- **`TaxonomySnapshotTests.cs` is 453 lines** (436 before ST-042; limit 400): its fixture rows gained the required
+- **`TaxonomySnapshotTests.cs` is 456 lines** (436 before ST-042; limit 400): its fixture rows gained the required
   `Slug`. Split it by responsibility when it next grows.
+- **Open now exists twice:** the API's `OpeningHours` and the web's `web/src/lib/opening-hours.ts` (the profile
+  works open now out in the browser, DEC-035). Both test against `backend/tests/fixtures/opening-hours-cases.json`
+  (xUnit `SharedOpeningHoursCasesTests`, Vitest `opening-hours.test.ts`). A rule change goes into the JSON first,
+  then into both ports in the same PR.
+- **`WEB_CLIENT_IP_HEADER` (web server):** the header the trusted edge writes with the visitor's address (for
+  example `cf-connecting-ip`). Unset, the web forwards no address, so the API counts every guest read from the web
+  server's own address and the guest limit falls on the web server. Set it in ST-084 only where the edge
+  overwrites that header and the firewall lets only the edge reach the web (security review ST-042 S-2); add the
+  web server's network to the API's `TrustedProxies` at the same time.
+- **Server reads use `guestRead` (`web/src/lib/server-api.ts`), not `fetch` with `next.revalidate`:** a fetch that
+  sets a per-visitor header is cached per visitor. `guestRead` caches per URL for 300 s (`unstable_cache`) and
+  throws inside on a failed answer, so an unavailable API isn't cached.
+- **`web/src/lib/auth.test.ts` is past 400 lines:** new auth tests go in their own `auth.<topic>.test.ts`
+  (`auth.current-token.test.ts`).
+- **Running Prettier on a glob rewrites every file's line endings** in a Windows checkout with `core.autocrlf`
+  (CRLF in the working copy, LF from Prettier): git then lists them as modified with no content change. Format
+  only your files by name; `git checkout -- <file>` undoes the others.
 
 ### ST-041 contact gating (PR #85 merged 2026-12-13; in test)
 
