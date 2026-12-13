@@ -100,8 +100,8 @@ public sealed class BranchCardReader(IDbConnectionFactory database, ISearchVocab
 /// Many public branches at once: one batch, one round trip. The first statement reads the branches through
 /// <c>provider.v_public_branches</c>; the others read their tables by id alone, and only the rows of branches the
 /// first one returned are kept, so a branch that isn't public is simply absent and both readers see the same
-/// branches. Reading those tables through the view as well planned the view four times a page: about 1.6 ms of a
-/// search's Postgres time (ST-040 slice 2, quiet control of 2026-12-13).
+/// branches. The other statements don't read the view, so it is planned once a page, not four times (ST-040 slice 2,
+/// developer notes).
 /// </summary>
 internal sealed record BranchBatch(
     IReadOnlyList<BranchStatusRow> Branches, ILookup<Guid, WeeklyHoursRow> WeeklyHours,

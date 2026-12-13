@@ -811,11 +811,15 @@ Remove a story's section once its items are done.
   the API's healthcheck (`service_healthy`), and an older control's API has none. After the control phase, the swap
   back fails with "container itsnearby-api-1 has no healthcheck configured", and the run ends having measured only
   the control. Use a control at or after 62627ec (BUG-006), or teach the swap to start the worker `--no-deps`.
-- **ST-040 slice 2 costs plain search about 10 % (quiet control, 2026-12-13).** 0c85678 against its base 68a4c01:
-  `search` p95 84.4 ms against 75.0 / 74.8 (+12.7 %, p50 20.7 → 29.9 ms), `search-filters` 78.4 against 72.0 / 70.0
-  (+10.4 %). Postgres CPU per request went from 25.8 to 32.6 ms. The cause is the card hydration: one more pooled
-  connection and four statements after ranking, in series. The gate fails; it waits on the owner's decision (fix
-  or accept).
+- **ST-040 slice 2 costs plain search about 10 % (quiet controls, 2026-12-13).** Against its base 68a4c01:
+  - At 0c85678: `search` p95 84.4 ms against 75.0 / 74.8 (+12.7 %, gate fail); `search-filters` +10.4 %. The cause
+    is the card hydration after ranking: a second pooled connection and four statements, each of which planned
+    `provider.v_public_branches` (about 2.4 ms of planning warm, 0.3 ms of execution).
+  - At 864ae47, where only the first statement reads the view: `search` p95 82.2 ms against 75.3 / 74.3 (+9.8 %,
+    warn; p50 19.7 to 25.5 ms; Postgres CPU 25.3 to 29.1 ms a request), `search-filters` +4.4 % (ok). The gate
+    passes.
+  - The next step, if the owner wants more: read the cards on the search's own connection (no second checkout
+    and reset).
 - **Open review items on BUG-004 and BUG-006** (architect hook on the merge of main into ST-040 slice 2, a5540aa,
   2026-12-13; the code is main's):
   - `infra/scripts/api-port-owner.sh`: when neither `powershell.exe` nor `ss` exists (macOS, a slim Linux), the

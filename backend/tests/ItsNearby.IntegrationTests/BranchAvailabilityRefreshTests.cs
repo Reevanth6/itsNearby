@@ -117,6 +117,35 @@ public sealed class BranchAvailabilityRefreshTests(PostgresFixture database) : I
     }
 
     [Fact]
+    public async Task The_branch_batch_keeps_no_row_of_a_branch_that_is_not_public()
+    {
+        // LOC-05, ARC-02.3: only the first statement reads provider.v_public_branches; the hours, special hours and
+        // live status of a hidden branch are read by id and must not stay in the batch the cards and refresh use.
+        await ExecuteAsync("""
+            INSERT INTO provider.branch_hours (id, branch_id, schedule_kind, day_of_week, opens_at, closes_at,
+              updated_at)
+            VALUES (gen_random_uuid(), @hidden::uuid, 'OPENING', 1, '09:00', '21:00', now());
+            INSERT INTO provider.branch_special_hours (id, branch_id, date_from, date_to, kind, updated_at)
+            VALUES (gen_random_uuid(), @hidden::uuid, '2026-12-14', '2026-12-14', 'CLOSED', now());
+            INSERT INTO provider.branch_live_status (branch_id, status, set_by, set_at, expires_at)
+            VALUES (@hidden::uuid, 'AVAILABLE', gen_random_uuid(), now(), now() + interval '1 hour');
+            """, new { hidden = HiddenBranch });
+        var storefront = Guid.Parse(Storefront);
+        var hidden = Guid.Parse(HiddenBranch);
+        var day = new DateOnly(2026, 12, 14);
+
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        var batch = await BranchBatch.ReadAsync(connection, null, [storefront, hidden], day, day,
+            CancellationToken.None);
+
+        Assert.Equal([storefront], batch.Branches.Select(branch => branch.BranchId));
+        Assert.Equal((false, false, false), (batch.WeeklyHours.Contains(hidden), batch.SpecialHours.Contains(hidden),
+            batch.LiveStatuses.ContainsKey(hidden)));
+        Assert.Equal((true, true),
+            (batch.WeeklyHours.Contains(storefront), batch.LiveStatuses.ContainsKey(storefront)));
+    }
+
+    [Fact]
     public async Task A_branch_without_weekly_hours_gets_no_pattern()
     {
         // 01 §4.6: hours not provided are never open now, so the branch fails closed (design §11).
