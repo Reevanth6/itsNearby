@@ -814,6 +814,15 @@ Remove a story's section once its items are done.
   - `infra/scripts/local-stack-smoke.sh`: the fixed `sleep 5` before reading the worker's log can pass vacuously on
     a slow machine. Wait, within `status_wait_timeout_seconds`, for the worker's first poll.
   - `infra/docker-compose.yml`: `start_interval` needs Docker Engine 25+ (Compose 2.20.2+); say so in the comment.
+- **Open review items on ST-050 slice 1** (architect hook on the merge of main into ST-040 slice 2, c4f4c61,
+  2026-12-13; the code is main's):
+  - `BusinessDraftService.UpdateAsync` fetches the vocabulary while holding the draft's row lock and a pooled
+    connection. Fetch it before the transaction.
+  - `ClaimService.ListAsync` builds its 400 inline; add `ProviderErrors.InvalidCursor`.
+  - `0033_provider_claims.sql` creates indexes without `SET LOCAL lock_timeout`. Harmless before launch, but it isn't
+    the pattern to copy.
+  - NITs: the 428 for a missing If-Match carries `validation_failed`, and `BusinessStatuses` should move out of
+    `DuplicateFinder.cs`.
 - **Open follow-up (architect, cef46ac):** the refresh's leaving-branch test covers a single batch. Still to add: a
   test with a leaving id after the last public id of a full batch, to cover the `batchEnd` bound of
   `LeavingBranchIdsSql`.
