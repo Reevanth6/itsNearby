@@ -745,7 +745,7 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
-### ST-041 contact gating (in progress, 2026-12-13)
+### ST-041 contact gating (PR #85 merged 2026-12-13; in test)
 
 - **Scope is the API side only (DEC-033):** phones and Directions for signed-in users with consents on profiles and
   search cards, and `POST /v1/events/contact-click`. The buttons, the sign-in on a guest's tap and the click events
