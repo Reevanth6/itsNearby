@@ -97,33 +97,32 @@ public sealed class BranchCardReader(IDbConnectionFactory database, ISearchVocab
 }
 
 /// <summary>
-/// Many public branches at once: one batch, one round trip. Every statement reaches its rows through
-/// <c>provider.v_public_branches</c> (the id list is written once), so a branch that isn't public is simply absent
-/// and both readers see the same branches.
+/// Many public branches at once: one batch, one round trip. The first statement reads the branches through
+/// <c>provider.v_public_branches</c>; the others read their tables by id alone, and only the rows of branches the
+/// first one returned are kept, so a branch that isn't public is simply absent and both readers see the same
+/// branches. Reading those tables through the view as well planned the view four times a page: about 1.6 ms of a
+/// search's Postgres time (ST-040 slice 2, quiet control of 2026-12-13).
 /// </summary>
 internal sealed record BranchBatch(
     IReadOnlyList<BranchStatusRow> Branches, ILookup<Guid, WeeklyHoursRow> WeeklyHours,
     ILookup<Guid, SpecialHoursRow> SpecialHours, IReadOnlyDictionary<Guid, LiveStatusRow> LiveStatuses)
 {
-    private const string PublicBranchIds =
-        "SELECT branch_id FROM provider.v_public_branches WHERE branch_id = ANY(@branchIds)";
-
-    private const string BranchesSql = $"""
+    private const string BranchesSql = """
         SELECT branch_id AS branchId, name, name_kn AS nameKn, locality_id AS localityId,
                operational_status AS operationalStatus, management_status AS managementStatus
         FROM provider.v_public_branches WHERE branch_id = ANY(@branchIds);
 
         SELECT branch_id AS branchId, schedule_kind AS scheduleKind, day_of_week::int AS dayOfWeek,
                opens_at::interval AS opensAt, closes_at::interval AS closesAt, updated_at AS updatedAt
-        FROM provider.branch_hours WHERE branch_id IN ({PublicBranchIds});
+        FROM provider.branch_hours WHERE branch_id = ANY(@branchIds);
 
         SELECT branch_id AS branchId, date_from AS dateFrom, date_to AS dateTo, kind, opens_at::interval AS opensAt,
                closes_at::interval AS closesAt, updated_at AS updatedAt
         FROM provider.branch_special_hours
-        WHERE branch_id IN ({PublicBranchIds}) AND date_to >= @firstDate::date AND date_from <= @lastDate::date;
+        WHERE branch_id = ANY(@branchIds) AND date_to >= @firstDate::date AND date_from <= @lastDate::date;
 
         SELECT branch_id AS branchId, status, set_at AS setAt, expires_at AS expiresAt
-        FROM provider.branch_live_status WHERE branch_id IN ({PublicBranchIds});
+        FROM provider.branch_live_status WHERE branch_id = ANY(@branchIds);
         """;
 
     /// <summary>
@@ -135,11 +134,15 @@ internal sealed record BranchBatch(
         await using var results = await connection.QueryMultipleAsync(new CommandDefinition(BranchesSql,
             new { branchIds = branchIds.ToArray(), firstDate = DayStart(firstDate), lastDate = DayStart(lastDate) },
             transaction, cancellationToken: ct));
-        return new BranchBatch(
-            (await results.ReadAsync<BranchStatusRow>()).ToList(),
-            (await results.ReadAsync<WeeklyHoursRow>()).ToLookup(row => row.BranchId),
-            (await results.ReadAsync<SpecialHoursRow>()).ToLookup(row => row.BranchId),
-            (await results.ReadAsync<LiveStatusRow>()).ToDictionary(row => row.BranchId));
+        var branches = (await results.ReadAsync<BranchStatusRow>()).ToList();
+        var publicIds = branches.Select(branch => branch.BranchId).ToHashSet();
+        return new BranchBatch(branches,
+            (await results.ReadAsync<WeeklyHoursRow>()).Where(row => publicIds.Contains(row.BranchId))
+                .ToLookup(row => row.BranchId),
+            (await results.ReadAsync<SpecialHoursRow>()).Where(row => publicIds.Contains(row.BranchId))
+                .ToLookup(row => row.BranchId),
+            (await results.ReadAsync<LiveStatusRow>()).Where(row => publicIds.Contains(row.BranchId))
+                .ToDictionary(row => row.BranchId));
     }
 
     public OpeningHours HoursOf(Guid branchId) => new(
