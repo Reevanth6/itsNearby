@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Dapper;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.Modules.Search.Contracts;
 using Npgsql;
 
@@ -239,6 +240,10 @@ internal sealed class PostgresSearchDocumentReader(
             minRating = (decimal?)filters.MinRating,
             verifiedOnly = filters.VerifiedOnly,
             inStockOnly = filters.InStockOnly,
+            openNow = filters.OpenNow,
+            liveStatusAvailable = filters.LiveStatusAvailable,
+            minuteOfWeek = IndiaWeek.MinuteOfWeek(plan.Now),
+            overrideCheckDates = SearchSql.OverrideCheckDates(plan.Now),
             defaultStockSeconds = plan.DefaultStockWindow.TotalSeconds,
             // The windows are only read by the in-stock filter; other searches don't send them.
             stockCategoryIds = filters.InStockOnly ? plan.StockWindows.Keys.ToArray() : Array.Empty<Guid>(),

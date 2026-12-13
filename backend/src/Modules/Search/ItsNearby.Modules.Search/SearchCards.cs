@@ -1,3 +1,4 @@
+using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.Modules.Search.Contracts;
 using ItsNearby.Modules.Taxonomy.Contracts;
 
@@ -53,6 +54,32 @@ internal static class SearchCards
                 Disclaimer = AvailabilityDisclaimer[context.Lang]
             },
             _ => card
+        };
+    }
+
+    /// <summary>
+    /// 07 SR-2 step 4, 03 §4.7: the branch's details as the profile has them now, which win over the document's (its
+    /// name, management status). An offer card's name is its branch's. A potential seller's card shows no hours or
+    /// live status (03 §4.7). Nothing here is a point, an address or a phone (LOC-05.1, ST-041).
+    /// </summary>
+    public static ResultCard WithBranch(ResultCard card, ResultKind kind, BranchCard branch)
+    {
+        var named = card with
+        {
+            Name = branch.Name,
+            LocalityName = branch.LocalityName,
+            ManagementStatus = branch.ManagementStatus,
+            OperationalStatus = branch.OperationalStatus
+        };
+        if (kind == ResultKind.PotentialSeller) return named;
+
+        return named with
+        {
+            OpenNow = branch.OpenNow,
+            TodayHours = branch.TodayHours.Select(hours => new ResultCardHours(hours.OpensAt, hours.ClosesAt)).ToList(),
+            LiveStatus = branch.LiveStatus is { } live
+                ? new ResultCardLiveStatus(live.Status, live.SetAt, live.ExpiresAt, live.IsCurrent)
+                : null
         };
     }
 

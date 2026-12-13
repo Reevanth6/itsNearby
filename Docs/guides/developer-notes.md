@@ -222,6 +222,12 @@ A lower number means the API didn't apply the newest files; check that it found 
 
 ## 3. Testing and coverage
 
+**Both sides of a branch must be hit in one test project** (ST-040, 2026-12-13). `coverage.ps1` merges each
+project's Cobertura with ReportGenerator, and coverlet's Cobertura says only what share of a line's branches ran, not
+which: the merge keeps the best share, so a `?? throw` whose null side a unit test hits and whose other side an
+integration test hits stays at 1 of 2. Put the test of the rare side in the project that runs the common one (a
+test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTransactionTests` does).
+
 **Run what CI runs**
 - Full gate, the same as CI: `powershell -NoProfile -ExecutionPolicy Bypass -File backend/scripts/coverage.ps1`.
   It needs Docker running, builds and tests **Release**, and fails below 100 % line or branch
@@ -747,8 +753,109 @@ Remove a story's section once its items are done.
 - **The view holds public branches only**: a branch is public when it and its business are `PUBLISHED`, neither is
   archived and the business isn't `SUSPENDED`. The business endpoint states the same rule for businesses in its own
   SQL (`ProfileStore.BusinessSql`): change both together. Slice 2's search hydration reads the view (ARC-02.3).
-- Slice 2 (designed after slice 1 merges): search cards hydrated from the view, `openNow` and `liveStatus` filters
-  in `GET /v1/search` (400 until then), with perf runs. Open now there must use `OpeningHours`, not a second rule.
+- Slice 2 (`st-040-search-hydration`, design `Docs/design/ST-040-slice2-search-hydration.md`): search cards are
+  hydrated from the view (`IBranchCardSource`, one batch per page). A card whose branch the view no longer holds is
+  dropped; the page can then be short, and the cursor still goes on from the last ranked result (security review
+  S-6).
+- **How `openNow`/`liveStatus=AVAILABLE` filter (design §11, after the 5 lakh measurement).** Each search document
+  carries its branch's `hours_pattern_id` (a shared row in `search.hours_patterns`: the minutes of an IST week the
+  weekly hours keep open, from `OpeningHours.WeeklyOpenMinutes`), `hours_override_dates` (the special-hours dates
+  in the 8-day window; null for nearly every branch) and `live_available_until`. The filter hashes the open patterns
+  once per query; only a document whose special hours touch yesterday or today reads its branch's `open_periods`
+  in `search.branch_availability`. A per-document probe of that table cost 95–123 ms of Postgres CPU per filtered
+  search at 5 lakh documents and failed the 500 ms target at 10 req/s, so **don't put a correlated subquery per
+  candidate back into `SearchSql.PassesFilters`**: carry what a filter needs on the document.
+- **Write order (CS-45, architect review §12):** every writer locks a branch's `branch_availability` row before any of
+  its documents. The availability writer: rows `FOR UPDATE` in branch id order, then patterns (one sorted insert),
+  then the row, then the documents whose values changed (`IS DISTINCT FROM`, so a day without changes writes none).
+  The indexer (`SearchDocumentWriter`): after its `search_index_state` locks, placeholder rows and `FOR SHARE` for
+  every branch of the batch in one sorted step, then it copies the three values onto the documents it writes. A new
+  writer of either table must keep that order. The pattern insert runs in the writer's transaction, not in one of
+  its own as the review suggested: the job runs in the platform job's transaction, and one global order (row, then
+  patterns) leaves no cycle.
+- **Until ST-050..053 publish provider events, the daily job is the only writer of availability**
+  (`search.branch-availability-refresh`, worker, `Search:Availability`): an hours, live-status or business change
+  reaches the filters up to a day later, though the card (read live) already shows it. So a card can disagree with
+  the filter for up to a day: clients show the card's values. A page can be short, even empty, with `nextCursor` set
+  (cards dropped): clients page until `nextCursor` is null. An hours or live-status change rewrites every document
+  of the branch: a write cost the owner's rule accepts (search first).
+- **A document with no pattern is filtered out (fails closed)**: a branch published after the last refresh doesn't
+  pass `openNow` until the next one; the indexer's placeholder row for it holds no pattern. The refresh's "rows run
+  out" warning counts rows by `computed_at`, so those placeholders don't trigger it. `hours_patterns` rows are never
+  deleted: revisit when there are 10 000 (each query scans them; 2000 cost 1.2 ms).
+- **Reset a local database that applied ST-040 slice 2's migrations before 2026-12-13** (they were edited on the
+  unmerged branch, then renumbered 0034 and 0035 when ST-050 merged its own 0033): a database that recorded the
+  search migration as 0033 skips ST-050's `0033_provider_claims`. Run `docker compose -f infra/docker-compose.yml
+  down -v`, or drop what they made (`search.branch_availability`, `search.hours_patterns`, the three
+  `search_documents` columns, `ix_sd_branch`, `ck_zero_result_filter_names`) and their `platform.schema_migrations`
+  rows. CI builds fresh databases.
+- **0034 builds `ix_sd_branch` without `CONCURRENTLY`** (architect review of 8ca0439): its `lock_timeout` bounds only
+  the wait for the lock, not the build, which blocks the indexer's writes while it runs. That is fine before launch,
+  with no production data. Once `search_documents` is production-sized, an index on it goes in its own migration with
+  `CREATE INDEX CONCURRENTLY` (outside a transaction), like the CHECK split above.
+- **The refresh clears a leaving branch's copies.** For each batch it hands the writer the rows of branches no
+  longer public, with the public ones, so the writer deletes those rows and nulls their documents' copies under the
+  same row locks. Before that fix the probe counted cards that hydration then dropped.
+- The indexer writes a placeholder for any branch in its batch, public or not. A non-public branch's placeholder
+  has no pattern and is deleted by the next refresh. That holds only while the refresh hands leaving ids to the
+  writer, so keep the two in step if the batching changes (architect follow-up on cef46ac).
+- **Perf runs need a quiet laptop (2026-12-13).** Other sessions' worktrees (for example `itsNearby-6-st050`) run
+  test suites and Flutter tests on the same machine. A run that overlaps them slows every query kind together, and
+  the API's CPU per request rises with Postgres's: on cef46ac, `search` came in at 185 and 345.7 ms against about
+  90 ms when quiet. Before a perf run, check for `testhost.exe`, `flutter test` and Testcontainers' `postgis`
+  containers, and repeat any control run that overlapped them.
+- Open NIT (architect hook on 234b456, 2026-12-13): the comment in the test
+  `The_branch_batch_keeps_no_row_of_a_branch_that_is_not_public` points at `ProfileSeed` for the storefront's
+  25 December special day. Say what the seed holds there, so a reader sees why the read window ends on that date
+  without opening the seed.
+- **`perf/run.sh --control` can't use a ref older than BUG-006 (2026-12-13).** This checkout's worker waits for
+  the API's healthcheck (`service_healthy`), and an older control's API has none. After the control phase, the swap
+  back fails with "container itsnearby-api-1 has no healthcheck configured", and the run ends having measured only
+  the control. Use a control at or after 62627ec (BUG-006), or teach the swap to start the worker `--no-deps`.
+- **ST-040 slice 2 costs plain search about 10 % (quiet controls, 2026-12-13).** Against its base 68a4c01:
+  - At 0c85678: `search` p95 84.4 ms against 75.0 / 74.8 (+12.7 %, gate fail); `search-filters` +10.4 %. The cause
+    is the card hydration after ranking: a second pooled connection and four statements, each of which planned
+    `provider.v_public_branches` (about 2.4 ms of planning warm, 0.3 ms of execution).
+  - At 864ae47, where only the first statement reads the view: `search` p95 82.2 ms against 75.3 / 74.3 (+9.8 %,
+    warn; p50 19.7 to 25.5 ms; Postgres CPU 25.3 to 29.1 ms a request), `search-filters` +4.4 % (ok). The gate
+    passes.
+  - The next step, if the owner wants more: read the cards on the search's own connection (no second checkout
+    and reset).
+- **Open review items on BUG-004 and BUG-006** (architect hook on the merge of main into ST-040 slice 2, a5540aa,
+  2026-12-13; the code is main's):
+  - `infra/scripts/api-port-owner.sh`: when neither `powershell.exe` nor `ss` exists (macOS, a slim Linux), the
+    check finds no listener and passes silently. It should refuse, as it does for a non-numeric port.
+  - `infra/scripts/local-stack-smoke.sh`: the fixed `sleep 5` before reading the worker's log can pass vacuously on
+    a slow machine. Wait, within `status_wait_timeout_seconds`, for the worker's first poll.
+  - `infra/docker-compose.yml`: `start_interval` needs Docker Engine 25+ (Compose 2.20.2+); say so in the comment.
+- **Open review items on ST-050 slice 1** (architect hook on the merge of main into ST-040 slice 2, c4f4c61,
+  2026-12-13; the code is main's):
+  - `BusinessDraftService.UpdateAsync` fetches the vocabulary while holding the draft's row lock and a pooled
+    connection. Fetch it before the transaction.
+  - `ClaimService.ListAsync` builds its 400 inline; add `ProviderErrors.InvalidCursor`.
+  - `0033_provider_claims.sql` creates indexes without `SET LOCAL lock_timeout`. Harmless before launch, but it isn't
+    the pattern to copy.
+  - NITs: the 428 for a missing If-Match carries `validation_failed`, and `BusinessStatuses` should move out of
+    `DuplicateFinder.cs`.
+- **Open follow-up (architect, cef46ac):** the refresh's leaving-branch test covers a single batch. Still to add: a
+  test with a leaving id after the last public id of a full batch, to cover the `batchEnd` bound of
+  `LeavingBranchIdsSql`.
+- **The privacy scan's phone check skips ids (2026-12-13).** `SearchCardPrivacyTests` failed CI on 351b225 because
+  a random UUIDv7 offer id (`…-674227146296`) holds ten digits that start with 6-9. That was likely also the one
+  unexplained coverage-run failure seen before cef46ac. `JsonScan.HoldsAPhone` now skips values that parse as a
+  GUID; a scan that adds other random values needs the same care.
+- Tests write availability through the real `BranchAvailabilityWriter` with a fixed source
+  (`SearchAvailabilityFilterTests.WriteAvailabilityAsync`).
+- There is no metrics pipeline yet, so "rows run out within `WarnWithinDays`" is a log warning from the job's first
+  batch, not an alert. Wire it to the alerting with the OTel work (ST-034 devops items).
+- The worker registers only the availability reader (`ProviderModule.RegisterBranchAvailability`): the card reader
+  needs the search vocabulary, which the worker doesn't load.
+- Perf: `perf/data/provider-branches.sql` puts a business and a branch behind every synthetic and relevance
+  document (without them hydration drops every card), about 2000 weekly patterns, and the documents' copies; its one
+  `UPDATE` of the documents is followed by `VACUUM FULL`, since an update of every row doubles the table and slowed
+  even unfiltered search by about 40 % in the lab. `PERF_OPEN_PERCENT` sets the share open and `PERF_SPECIAL_PERCENT`
+  the share with special hours today (`search-availability`; versions `<n>-open-<p>`, `<n>-special-<p>`). The dataset
+  shape is version 4 from this slice, so earlier history isn't compared: judge with `--control`.
 - `serviceArea.summary` is locality names only ("Indiranagar, HAL, Domlur…"); the client adds the words ("Covers"),
   in its language (ST-042, ST-043).
 - Review items left open (architect, code review of slice 1): the branch DTO's `slug` is the business's slug (the
@@ -1199,7 +1306,7 @@ Remove a story's section once its items are done.
   `{}` for none. The owner chose this on 2026-12-09 over skipping narrowed searches (the first build): "verified
   plumbers" or "something cheaper" nobody offers guides which providers to recruit or verify. The names are written
   in that list's fixed order, so one set of filters makes one row; the key is (day, query, locality, filters). A sort
-  narrows nothing. A new filter (open now, live status with ST-040) needs a name in `NarrowingFilters` **and** in
+  narrows nothing. A new filter (as OPEN_NOW and LIVE_STATUS, ST-040: 0034 and 0035) needs a name in `NarrowingFilters` **and** in
   0024's CHECK (a new migration): a unit test fails when a `SearchFilters` property has none, and
   `Every_filter_name_the_log_can_write_is_allowed_by_the_table` fails when the CHECK refuses one of
   `ZeroResultLog.FilterNames`. Widen the CHECK in two migration files, because `SqlMigrator` runs each file in one
@@ -1369,8 +1476,8 @@ Remove a story's section once its items are done.
   `SearchRanker` (tiers, then 0.40 match + 0.20 geo + 0.15 freshness + 0.15 trust + 0.10 quality) → `SearchResults`
   (cards, the `query` block with rounded confidences, the location, the notices). Every setting is under `Search` in
   the API appsettings (provisional, A-09).
-- DEC-019: a card carries only what `search_documents` holds. No branch name, hours or live status yet (hydration with
-  ST-040 and ST-051), so `openNow` and `liveStatus` answer 400 `validation_failed`; `savedLocationId` answers 400 until
+- DEC-019: a card carried only what `search_documents` holds until ST-040 slice 2, which hydrates the branch's name,
+  locality, hours, open now and live status and turns on `openNow` and `liveStatus`; `savedLocationId` answers 400 until
   saved places are on the server (ST-072). No Valkey page-one cache (later, DEC-025 item 3); the unused `Search:Cache`
   settings are gone.
 - `Search:StateSigningKey` (at least 32 bytes) signs cursors and `searchStateId`s (HMAC-SHA256 over purpose and body,

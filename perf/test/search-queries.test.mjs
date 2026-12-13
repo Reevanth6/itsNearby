@@ -3,7 +3,12 @@
 // ST-035 section 4d).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { filterSets, queries, searchUrlOf } from "../k6/lib/search-queries.js";
+import {
+  availabilityFilterSets,
+  filterSets,
+  queries,
+  searchUrlOf,
+} from "../k6/lib/search-queries.js";
 
 const baseUrl = "http://api:8080";
 const koramangala = { lat: 12.9352, lon: 77.6245 };
@@ -34,14 +39,22 @@ describe("searchUrlOf", () => {
     );
   });
 
+  it("adds Open now and Available now as the API reads them (ST-040 slice 2)", () => {
+    const both = availabilityFilterSets.find((filterSet) => filterSet.name === "both");
+    assert.equal(
+      searchUrlOf(baseUrl, { q: "plumber" }, koramangala, both.parameters),
+      `${baseUrl}/v1/search?q=plumber&lat=12.9352&lon=77.6245&openNow=true&liveStatus=AVAILABLE`,
+    );
+  });
+
   it("never sends a parameter twice, which the API refuses with a 400, for any query and set", () => {
     for (const query of queries)
-      for (const filterSet of [{ parameters: {} }, ...filterSets]) {
+      for (const filterSet of [{ parameters: {} }, ...filterSets, ...availabilityFilterSets]) {
         const url = new URL(searchUrlOf(baseUrl, query, koramangala, filterSet.parameters));
         const names = [...url.searchParams.keys()];
         assert.deepEqual(names, [...new Set(names)], url.href);
-        for (const name of Object.keys(filterSet.parameters))
-          assert.equal(url.searchParams.get(name), "true", url.href);
+        for (const [name, value] of Object.entries(filterSet.parameters))
+          assert.equal(url.searchParams.get(name), value, url.href);
       }
   });
 });

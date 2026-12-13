@@ -61,6 +61,30 @@ developer got wrong, and the check that would have caught it.
 - **A library that logs per call starts at Warning in the shipped settings.** Check: when a host gains a library that
   logs each request, query or poll (Npgsql, HttpClient, EF), its category is set in both hosts' `Logging:LogLevel`,
   and an idle stack's log is read for a minute before the change is handed over. *(BUG-005, 2026-12-12)*
+- **A filter's test gives the rows it must drop the state the filter reads, not no row at all.** Check: for each
+  filter over a joined row, the excluded cases include one that has the row with a failing value (closed hours, an
+  expired status) as well as one with no row; break the condition and see the first case fail. *(guard breaks,
+  ST-040 slice 2, 2026-12-13)*
+- **A step that removes results after ranking says what a short page means, everywhere a page is counted.** Check:
+  when results can be dropped after the page is cut (no longer public, filtered late), the design says a short or
+  empty page with a cursor is not the end, and every reader of "no results" (the zero-result count, clients) is
+  checked against that page. *(architect review, ST-040 slice 2, 2026-12-13)*
+- **A test name claims only what holds between requests.** Check: a test spanning two requests (pages, retries)
+  names the condition under which they agree (the same moment, nothing changed between), unless the code pins the
+  moment. *(architect review, ST-040 slice 2, 2026-12-13)*
+- **A change to the search path is measured on the baseline's data before its PR, not only on smoke.** Check: for a
+  change to `SearchSql`, a search index or a filter, run `perf/run.sh <scenario> --rates 10,20,40` on 5 lakh documents
+  next to the scenario it extends, and compare Postgres CPU per request; a gap that grows with the candidates
+  means per-row work. *(ST-040 slice 2, 2026-12-13: smoke passed at 104–154 ms while 5 lakh failed at 10 req/s)*
+- **Every path that removes a row also clears what was copied from it.** Check: for a column copied from another
+  table (a denormalised value), list every statement that deletes or empties the source row, including a job's
+  range sweep, and show a test where each one leaves the copies cleared. A test that calls the writer directly
+  does not cover the job that bypasses it. *(architect review, ST-040 slice 2, 2026-12-13: the refresh deleted a
+  leaving branch's row, but its documents kept passing the filters)*
+- **A test of a probe or fallback path makes that path run.** Check: when the code skips a step if an earlier one is
+  enough (the first ring, a cache, a fast path), the test's data makes the earlier step fall short, and a guard break
+  in the later step fails the test. *(ST-040 slice 2, 2026-12-13: with 3 open offers in the first ring, the place
+  probe never ran and a broken probe went unseen)*
 - **A service that reads tables starts after the service that creates them is ready.** Check: in compose, a
   dependant of the API waits for `service_healthy` (the API's healthcheck is `/health/ready`, which covers the
   migrations), and the smoke test reads its log for errors after a cold start. *(BUG-006, 2026-12-12)*

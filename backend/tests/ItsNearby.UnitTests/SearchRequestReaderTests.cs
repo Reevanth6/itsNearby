@@ -12,7 +12,7 @@ namespace ItsNearby.UnitTests;
 public sealed class SearchRequestReaderTests
 {
     private const string LatLonRange = "lat must be between -90 and 90 and lon between -180 and 180.";
-    private const string Unavailable = "The openNow and liveStatus filters are not available yet.";
+    private const string OnlyAvailable = "liveStatus must be AVAILABLE.";
     private const string PriceRange = "minPrice and maxPrice must be whole rupees from 0 to 10000000.";
     private const string QueryPlaceRule = "queryPlace must be OFF or a locality id.";
 
@@ -60,7 +60,8 @@ public sealed class SearchRequestReaderTests
             MinPrice = 500,
             MaxPrice = 5000,
             MinRating = 3.5,
-            OpenNow = false,
+            OpenNow = true,
+            LiveStatus = "AVAILABLE",
             InStockOnly = true,
             VerifiedOnly = true,
             Sort = "PRICE_LOW",
@@ -80,6 +81,15 @@ public sealed class SearchRequestReaderTests
         Assert.Equal((TestVocabulary.Fans, 500m, 5000m, 3.5, true, true), (query.Filters.CategoryId,
             query.Filters.MinPrice, query.Filters.MaxPrice, query.Filters.MinRating, query.Filters.InStockOnly,
             query.Filters.VerifiedOnly));
+        Assert.Equal((true, true), (query.Filters.OpenNow, query.Filters.LiveStatusAvailable));
+    }
+
+    [Fact]
+    public void Without_the_two_filters_a_search_is_not_narrowed_by_hours_or_live_status() // 01 §3.5
+    {
+        var query = Read(new SearchParameters { Q = "fan", OpenNow = false });
+
+        Assert.Equal((false, false), (query.Filters.OpenNow, query.Filters.LiveStatusAvailable));
     }
 
     [Fact]
@@ -133,8 +143,10 @@ public sealed class SearchRequestReaderTests
         { new SearchParameters { Q = "fan", Lat = 12.9, Lon = 181 }, LatLonRange },
         { new SearchParameters { Q = "fan", Lat = 12.9, Lon = -181 }, LatLonRange },
         { new SearchParameters { Q = "fan", RadiusKm = 7 }, "radiusKm must be one of 1, 2, 5, 10, 20, 50." },
-        { new SearchParameters { Q = "fan", OpenNow = true }, Unavailable },
-        { new SearchParameters { Q = "fan", LiveStatus = "OPEN_NOW" }, Unavailable },
+        // API-20.1: AVAILABLE is the only live status the filter takes (ST-040 slice 2).
+        { new SearchParameters { Q = "fan", LiveStatus = "BUSY" }, OnlyAvailable },
+        { new SearchParameters { Q = "fan", LiveStatus = "available" }, OnlyAvailable },
+        { new SearchParameters { Q = "fan", LiveStatus = "" }, OnlyAvailable },
         {
             new SearchParameters { Q = "fan", ResultKinds = ["EXACT_OFFER,SPONSORED"] },
             "resultKinds must be EXACT_OFFER, PROVIDER or POTENTIAL_SELLER."
