@@ -783,6 +783,16 @@ Remove a story's section once its items are done.
 - **Server reads use `guestRead` (`web/src/lib/server-api.ts`), not `fetch` with `next.revalidate`:** a fetch that
   sets a per-visitor header is cached per visitor. `guestRead` caches per URL for 300 s (`unstable_cache`) and
   throws inside on a failed answer, so an unavailable API isn't cached.
+- **The profile's open now trusts the API until `hours.nextChange`** (`web/src/lib/profile-state.ts`) and only
+  then recounts with the port: the profile lists special hours from today, so a holiday that ended yesterday (whose
+  overnight hours the API closed) isn't in the answer. Don't switch the page to recount from the start.
+- **Web settings added (`.env.example`):** `WEB_SITE_URL` (canonical, hreflang and sitemap URLs; production must
+  set its https address, or every canonical points at `http://localhost:3000`) and `WEB_CLOSED_NOINDEX_DAYS`
+  (DEC-036, default 90).
+- **Profile title gap:** 02 §4.2 wants `{Business} – {Primary category} in {Locality}, Bengaluru`, but API-21.1 has
+  no locality name for a storefront, so the title is `{name} – {category}, Bengaluru`. Adding the branch's locality
+  name to the DTO would complete it (product owner to decide).
+- **The claim link goes to `/provider`:** the design named `/provider/onboarding`, which doesn't exist yet.
 - **`web/src/lib/auth.test.ts` is past 400 lines:** new auth tests go in their own `auth.<topic>.test.ts`
   (`auth.current-token.test.ts`).
 - **Running Prettier on a glob rewrites every file's line endings** in a Windows checkout with `core.autocrlf`
