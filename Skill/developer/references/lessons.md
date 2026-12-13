@@ -121,3 +121,7 @@ developer got wrong, and the check that would have caught it.
 - **A comment that names an index, a table or a setting is checked against the migrations.** Check: before writing
   "uses <index>", grep `infra/db/migrations` for its CREATE and any later DROP. *(architect review of ST-042,
   2026-12-13: a comment named an index dropped in 0025)*
+- **Appending to a file starts with a look at its last byte.** Check: before `cat >>` or a script's append, see that
+  the file ends with a newline (`tail -c1 file | od -c`); if not, add one first, and read the joined lines back after
+  writing. *(architect review of ST-042, 2026-12-13: `.env.example` had no final newline, so a new comment joined
+  `# WEB_SERVER_API_BASE_URL=`)*

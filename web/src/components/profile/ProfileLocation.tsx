@@ -15,20 +15,14 @@ export function ProfileLocation({ locale, branch }: ProfileLocationProps) {
   const address =
     branch.locationType === "SERVICE_AREA_ONLY" ? null : branch.publicLocation?.addressText;
   const area = branch.serviceArea;
+  const servesKey = branch.locationType === "HYBRID" ? "profile.alsoServes" : "profile.serves";
   if (!address && !area) return null;
 
   return (
     <section className="profile-location">
       {address && <p>{address}</p>}
       {area && area.localityNames.length > 0 && (
-        <p>
-          {format(
-            t(locale, branch.locationType === "HYBRID" ? "profile.alsoServes" : "profile.serves"),
-            {
-              localities: area.localityNames.join(", "),
-            },
-          )}
-        </p>
+        <p>{format(t(locale, servesKey), { localities: area.localityNames.join(", ") })}</p>
       )}
       {area?.approxRadiusKm !== undefined && (
         <p className="muted">

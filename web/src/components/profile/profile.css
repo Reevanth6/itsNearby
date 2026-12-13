@@ -1,4 +1,7 @@
 /* ST-042: the branch profile (SCR-MC-07 on the web). Colours from globals.css's variables. */
+.profile {
+  overflow-wrap: anywhere;
+}
 .profile header h1 {
   margin-bottom: 4px;
 }
@@ -40,7 +43,4 @@
 }
 .profile .special-hours {
   padding-left: 20px;
-}
-.profile {
-  overflow-wrap: anywhere;
 }

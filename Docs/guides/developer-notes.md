@@ -792,6 +792,9 @@ Remove a story's section once its items are done.
 - **Profile title gap:** 02 §4.2 wants `{Business} – {Primary category} in {Locality}, Bengaluru`, but API-21.1 has
   no locality name for a storefront, so the title is `{name} – {category}, Bengaluru`. Adding the branch's locality
   name to the DTO would complete it (product owner to decide).
+- **Copy added after the UX review (draft, both languages):** `profile.unavailable`, `profile.metaTitle`,
+  `profile.metaDescription`, `hours.allDay`, `hours.emergencyOnly`, `hours.opensToday`. Ask ux-localization to
+  review them with the rest of ST-042's copy before the native-speaker pass (ST-106).
 - **The claim link goes to `/provider`:** the design named `/provider/onboarding`, which doesn't exist yet.
 - **`web/src/lib/auth.test.ts` is past 400 lines:** new auth tests go in their own `auth.<topic>.test.ts`
   (`auth.current-token.test.ts`).
