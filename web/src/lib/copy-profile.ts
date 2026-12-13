@@ -45,6 +45,10 @@ export const englishProfile = {
   "category.summaryOther": "{count} places · updated {when}",
   "category.empty": "No places listed here yet",
   "category.searchCity": "Search all of Bengaluru",
+  "category.countOne": "1 place",
+  "category.countOther": "{count} places",
+  "category.metaDescription": "{title}: places, opening hours and prices on itsNearby.",
+  "category.unavailable": "We couldn't load this page. Try again shortly.",
   "a11y.phone": "Phone {digits}",
   "a11y.contactBar": "Contact {name}",
 } as const;
@@ -93,6 +97,10 @@ export const kannadaProfile: Record<ProfileCopyKey, string> = {
   "category.summaryOther": "{count} ಸ್ಥಳಗಳು · {when} ನವೀಕರಿಸಲಾಗಿದೆ",
   "category.empty": "ಇಲ್ಲಿ ಇನ್ನೂ ಯಾವುದೇ ಸ್ಥಳ ಪಟ್ಟಿಯಾಗಿಲ್ಲ",
   "category.searchCity": "ಇಡೀ ಬೆಂಗಳೂರಿನಲ್ಲಿ ಹುಡುಕಿ",
+  "category.countOne": "1 ಸ್ಥಳ",
+  "category.countOther": "{count} ಸ್ಥಳಗಳು",
+  "category.metaDescription": "{title}: ಸ್ಥಳಗಳು, ತೆರೆಯುವ ಸಮಯ ಮತ್ತು ಬೆಲೆಗಳು itsNearby ನಲ್ಲಿ.",
+  "category.unavailable": "ಈ ಪುಟವನ್ನು ತರಲಾಗಲಿಲ್ಲ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   "a11y.phone": "ಫೋನ್ {digits}",
   "a11y.contactBar": "{name} ಸಂಪರ್ಕಿಸಿ",
 };

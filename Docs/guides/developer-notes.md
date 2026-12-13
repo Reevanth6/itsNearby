@@ -814,6 +814,21 @@ Remove a story's section once its items are done.
   that tap is counted by the profile, without a rank. A guest's taps go to sign-in, back to the profile with the
   action. The card shows no phone number (the profile does). A potential seller or a permanently closed business has
   no actions; a temporarily closed one keeps them.
+- **Category pages (`/{locale}/c/{category}`, `/{locale}/c/{category}/{locality}`;
+  `web/src/lib/category-page.ts`, `category-page-api.ts`):** the city page searches from `WEB_CITY_CENTRE`
+  (LOC-01.3's provisional point by default) at 50 km; a pair page searches from the locality **only when the pair is
+  in the daily table** (`/v1/sitemap/category-localities`), else it shows "No places listed here yet", runs no search
+  and is `noindex` (architect §11: about 1.2 million pair URLs). Indexing follows the table for pairs and the 3-place
+  rule for the city page. First page only (20), first-party only, one card per branch; an offer card keeps its
+  offer's title. The cards have no Call or Directions here: the page is the cached guest render, so a signed-in
+  visitor would otherwise see "Sign in to call"; actions are on the profile. Every read goes through `guestRead`
+  (5 minutes), so the pairs list (the whole table) is read once per 5 minutes per web server.
+- **Server pages must not import the results page's modules that use hooks.** `search-url.ts` imports `location.ts`
+  and `auth.ts`, which call `useSyncExternalStore`; a server component importing them fails `next build` only (Vitest
+  doesn't notice). `PRICE_TYPES` now lives in `web/src/lib/price-types.ts` so `search-answer.ts` stays server-safe.
+  After adding a server page, run `npx next build`.
+- **Copy added for the category pages (draft, both languages):** `category.countOne`, `category.countOther`,
+  `category.metaDescription`, `category.unavailable`. Review with the rest of ST-042's copy (ux-localization).
 - **To check with ux-localization (architect, 0decaf9):** the actions' accessible names put the business name after
   the action ("Sign in for directions Sharma Hardware", "ಕರೆ ಮಾಡಿ ಶರ್ಮಾ ಹಾರ್ಡ್‌ವೇರ್"); Kannada word order may want
   the name first, which needs a `{name}` in the copy instead of the hidden suffix. Also check on a narrow phone that

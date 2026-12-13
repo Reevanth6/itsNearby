@@ -1,5 +1,5 @@
 import { cardContactOf, cardSlugOf, type CardContact } from "@/lib/card-contact";
-import { PRICE_TYPES, type PriceType } from "@/lib/search-url";
+import { PRICE_TYPES, type PriceType } from "@/lib/price-types";
 
 // What the results page shows of an API-20.1 answer (03 §4.7), checked field by field before
 // anything is rendered (CS-17): an answer of another shape is refused, one odd card is left out.

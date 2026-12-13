@@ -1,4 +1,5 @@
 import { telHref } from "@/lib/phone";
+import { isSlug } from "@/lib/slug";
 
 // What a first-party result card offers to reach its branch (ST-042 design §4, ADR-12, DEC-033,
 // API-21.0, LOC-05.1), from the card's own fields in the search answer. A potential seller and a
@@ -32,9 +33,7 @@ export function cardContactOf(card: CardFields): CardContact | null {
   };
 }
 
-const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-
 /** The business's slug for the card's profile link; null when absent or not a slug (UX-WEB-02). */
 export function cardSlugOf(card: CardFields): string | null {
-  return typeof card.slug === "string" && SLUG.test(card.slug) ? card.slug : null;
+  return isSlug(card.slug) ? card.slug : null;
 }
