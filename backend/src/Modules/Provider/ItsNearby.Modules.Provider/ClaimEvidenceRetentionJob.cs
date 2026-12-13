@@ -39,6 +39,11 @@ public sealed class ClaimEvidenceRetentionJob(OutboxWriter outbox, ClaimReviewOp
                            WHERE media_asset_id = @mediaAssetId AND purged_at IS NOT NULL)
             """, new { mediaAssetId }, transaction, cancellationToken: ct));
 
+    /// <remarks>
+    /// The stamp's row locks are held through the purges below, which wait on claimant locks. That is safe while no
+    /// path updates claim_evidence under a claimant lock (attach only inserts). A future detach or replace that
+    /// does must not run under it, or this job and that path can deadlock (CS-45).
+    /// </remarks>
     public async Task HandleAsync(JobExecution job, CancellationToken ct)
     {
         await StampAsync(job, ct);
@@ -55,15 +60,18 @@ public sealed class ClaimEvidenceRetentionJob(OutboxWriter outbox, ClaimReviewOp
 
     /// <summary>
     /// Dates every closed claim's unpurged evidence, and undates a claim an appeal reopened. A row whose date is
-    /// already right isn't written. Evidence is a few rows per claim, so this reads every unpurged row once a day.
+    /// already right isn't written. A closed claim with no history row for its status (none should exist) falls
+    /// back to its decision or last change, so it is never kept for good. Evidence is a few rows per claim, so
+    /// this reads every unpurged row once a day (bound it, or date at the move, before growth volume; ADR-02).
     /// </summary>
     private Task StampAsync(JobExecution job, CancellationToken ct) =>
         job.Connection.ExecuteAsync(new CommandDefinition("""
             WITH dated AS (
               SELECT evidence.id,
                      CASE WHEN claim.status = ANY(@closedStatuses) THEN
-                       (SELECT max(history.occurred_at) FROM provider.claim_status_history history
-                        WHERE history.claim_id = claim.id AND history.to_status = claim.status)
+                       coalesce((SELECT max(history.occurred_at) FROM provider.claim_status_history history
+                                 WHERE history.claim_id = claim.id AND history.to_status = claim.status),
+                                claim.decided_at, claim.updated_at)
                        + make_interval(days => CASE claim.status
                            WHEN 'REJECTED' THEN @rejectedDays
                            WHEN 'APPROVED' THEN @approvedDays
@@ -109,6 +117,7 @@ public sealed class ClaimEvidenceRetentionJob(OutboxWriter outbox, ClaimReviewOp
         // TODO(R0, ST-082): write the EVIDENCE_PURGED audit event in this transaction once admin.audit_events exists.
         if (released.Count == 0) return;
         await outbox.WriteAsync(job.Connection, job.Transaction, ProviderEvents.ClaimEvidencePurged, ClaimAggregate,
-            claimant, new ClaimEvidencePurgedPayload(claimant, released), job.Id); // a scheduled run: the job is the cause
+            // A scheduled run has no correlation id: the job itself is the cause.
+            claimant, new ClaimEvidencePurgedPayload(claimant, released), job.Id);
     }
 }

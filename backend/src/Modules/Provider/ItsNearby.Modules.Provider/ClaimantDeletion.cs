@@ -50,7 +50,8 @@ public sealed class ClaimantDeletion(IIdGenerator ids) : IEventConsumer
                 """, new { claimId = claim.Id, from = claim.Status, historyId = ids.NewId(),
                     reason = AccountDeletedReason },
                 delivery.Transaction, cancellationToken: ct));
-        // A draft is never public (PROV-01); one that no claim verified has no owner but its creator.
+        // A draft is never public (PROV-01); one that no claim verified has no owner but its creator. The businesses
+        // trigger (DB-00.14) sets updated_at and bumps version, so an open If-Match editor sees the change.
         await connection.ExecuteAsync(new CommandDefinition("""
             UPDATE provider.businesses SET publication_status = 'ARCHIVED', archived_at = now()
             WHERE created_by = @userId AND publication_status = 'DRAFT' AND verification_status <> 'VERIFIED'
