@@ -17,6 +17,8 @@ builder.Services.AddNpgsqlDataSource(connectionString);
 builder.Services.AddSingleton<IIdGenerator, UuidV7Generator>();
 builder.Services.AddSingleton<IClock, SystemClock>();
 builder.Services.AddSingleton<JobScheduler>();
+// ST-050: jobs that publish events (claim evidence retention) write them to the outbox.
+builder.Services.AddSingleton<OutboxWriter>();
 
 // ARC-04.5: each module's event consumers (IEventConsumer) are registered here with AddEventConsumer; the dispatcher
 // queues one delivery job per consumer and event.

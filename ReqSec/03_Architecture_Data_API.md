@@ -1689,7 +1689,7 @@ Envelope (all events): `{ id, type, version, occurredAt, correlationId, causatio
 | EVT-01 | `UserRegistered` | Identity | userId, locale | Notifications (welcome in-app), Analytics |
 | EVT-02 | `RoleGranted` / `RoleRevoked` | Identity | roleAssignmentId, userId, role, businessId?, branchId?, permissions[], reason | Provider (last-owner check), Notifications, Audit |
 | EVT-03 | `InvitationAccepted` | Identity | invitationId, businessId, branchId?, userId, role | Notifications |
-| EVT-04 | `AccountDeletionRequested` / `AccountClosed` | Identity | userId, requestId | Engagement (purge), Trust (anonymise author), Provider (V2 last owner) |
+| EVT-04 | `AccountDeletionRequested` / `AccountClosed` | Identity | userId, requestId | Engagement (purge), Trust (anonymise author), Provider (withdraw open claims, archive unverified drafts: ST-050, security S-7; V2 last owner) |
 | EVT-05 | `BusinessCreated` | Provider | businessId, source, primaryCategoryId | Search (no-op until published) |
 | EVT-06 | `ClaimSubmitted` | Provider | claimId, businessId?, externalPlaceId?, claimType, conflictGroupId? | Admin queue, Notifications (claimant receipt) |
 | EVT-07 | `ClaimApproved` / `ClaimRejected` | Provider | claimId, businessId, claimantUserId, reasonCode | Identity (grant OWNER on approve), Notifications |
@@ -1716,6 +1716,7 @@ Envelope (all events): `{ id, type, version, occurredAt, correlationId, causatio
 | EVT-28 | `EntitlementChanged` / `FeatureFlagChanged` | Entitlements | businessId?, featureKey, status | API caches (NOT Search ranking) |
 | EVT-29 | `SearchIndexUpdated` | Search | aggregateType, aggregateId, sourceVersion | Ops metrics |
 | EVT-30 | `MetricsAggregated` | Analytics | date, rowsWritten | Ops |
+| EVT-31 | `ClaimEvidencePurged` | Provider | claimantUserId, mediaAssetIds[] (files no claim holds once its evidence passed the OD-11 retention; ST-050) | Media (delete the files) |
 | EVT-V2-01 | `WalletToppedUp` | Billing | billingAccountId, paymentTransactionId, credits, lotId | Notifications, Audit |
 | EVT-V2-02 | `OperationReserved` / `OperationSettled` / `OperationReleased` / `OperationReversed` | Billing | reservationId, operationId, businessId, featureCode, credits, lots[] | owning feature module, Notifications (low balance) |
 | EVT-V2-03 | `PromotionalCreditsExpiring` / `PromotionalCreditsExpired` | Billing | lotId, credits, expiresAt | Notifications |

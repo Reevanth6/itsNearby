@@ -58,7 +58,8 @@ public sealed class MediaModule : IModule
     public static void RegisterJobs(IServiceCollection services, IConfiguration configuration) =>
         services.AddSingleton(MediaOptions.From(configuration))
             .AddSingleton<IJobHandler, MediaScanJob>()
-            .AddSingleton<IJobHandler, UnfinishedUploadCleanup>().AddSingleton(UnfinishedUploadCleanup.Schedule);
+            .AddSingleton<IJobHandler, UnfinishedUploadCleanup>().AddSingleton(UnfinishedUploadCleanup.Schedule)
+            .AddSingleton<IJobHandler, MediaObjectDeletionJob>().AddEventConsumer<EvidenceDeletion>();
 
     private static Guid Caller(HttpContext context) => SignedInUsers.RequiredIdOf(context.User);
 

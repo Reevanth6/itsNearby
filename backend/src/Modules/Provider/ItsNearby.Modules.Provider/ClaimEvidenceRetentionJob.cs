@@ -1,0 +1,114 @@
+using Dapper;
+using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Provider.Contracts;
+using ItsNearby.SharedKernel;
+using Npgsql;
+
+namespace ItsNearby.Modules.Provider;
+
+/// <summary>
+/// OD-11, PROV-02.3: claim evidence is kept for a time after its claim closes, then purged, daily (ARC-04.8).
+/// First each closed claim's evidence is given its <c>retention_until</c>, dated by the history row of the claim's
+/// last move (a rejection 1 year, an approval or a revocation 3 years, a withdrawal or an expiry 1 year), and a
+/// claim reopened by an appeal has it cleared. Then up to BatchSize due rows are purged, one claimant at a time
+/// under the claimant lock that attach takes: the encrypted reference is removed and <c>purged_at</c> set, and the
+/// files no unpurged row holds go to Media in one ClaimEvidencePurged per claimant (Media deletes the objects).
+/// </summary>
+public sealed class ClaimEvidenceRetentionJob(OutboxWriter outbox, ClaimReviewOptions review) : IJobHandler
+{
+    public const string JobTypeName = "provider.claim-evidence-retention";
+    public const int BatchSize = 100;
+    private const string ClaimAggregate = "Claim";
+
+    public static readonly RecurringJob Schedule = new(JobTypeName, TimeSpan.FromDays(1));
+
+    /// <summary>Claims whose evidence has a retention time (SM-02 end states).</summary>
+    private static readonly string[] ClosedStatuses =
+    [
+        ClaimStatuses.Approved, ClaimStatuses.Rejected, ClaimStatuses.Withdrawn, ClaimStatuses.Revoked,
+        ClaimStatuses.Expired
+    ];
+
+    public string JobType => JobTypeName;
+
+    /// <summary>True when an evidence row of this file was purged: Media may be deleting it.</summary>
+    public static async Task<bool> IsPurgedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        Guid mediaAssetId, CancellationToken ct) =>
+        await connection.ExecuteScalarAsync<bool>(new CommandDefinition("""
+            SELECT EXISTS (SELECT 1 FROM provider.claim_evidence
+                           WHERE media_asset_id = @mediaAssetId AND purged_at IS NOT NULL)
+            """, new { mediaAssetId }, transaction, cancellationToken: ct));
+
+    public async Task HandleAsync(JobExecution job, CancellationToken ct)
+    {
+        await StampAsync(job, ct);
+        var claimants = (await job.Connection.QueryAsync<Guid>(new CommandDefinition("""
+            SELECT DISTINCT claim.claimant_user_id
+            FROM (SELECT claim_id FROM provider.claim_evidence
+                  WHERE purged_at IS NULL AND retention_until < now()
+                  ORDER BY retention_until LIMIT @batchSize) due
+            JOIN provider.claims claim ON claim.id = due.claim_id
+            ORDER BY claim.claimant_user_id
+            """, new { batchSize = BatchSize }, job.Transaction, cancellationToken: ct))).ToList();
+        foreach (var claimant in claimants) await PurgeAsync(job, claimant, ct);
+    }
+
+    /// <summary>
+    /// Dates every closed claim's unpurged evidence, and undates a claim an appeal reopened. A row whose date is
+    /// already right isn't written. Evidence is a few rows per claim, so this reads every unpurged row once a day.
+    /// </summary>
+    private Task StampAsync(JobExecution job, CancellationToken ct) =>
+        job.Connection.ExecuteAsync(new CommandDefinition("""
+            WITH dated AS (
+              SELECT evidence.id,
+                     CASE WHEN claim.status = ANY(@closedStatuses) THEN
+                       (SELECT max(history.occurred_at) FROM provider.claim_status_history history
+                        WHERE history.claim_id = claim.id AND history.to_status = claim.status)
+                       + make_interval(days => CASE claim.status
+                           WHEN 'REJECTED' THEN @rejectedDays
+                           WHEN 'APPROVED' THEN @approvedDays
+                           WHEN 'REVOKED' THEN @approvedDays
+                           ELSE @closedDays END)
+                     END AS retention_until
+              FROM provider.claim_evidence evidence
+              JOIN provider.claims claim ON claim.id = evidence.claim_id
+              WHERE evidence.purged_at IS NULL)
+            UPDATE provider.claim_evidence evidence SET retention_until = dated.retention_until
+            FROM dated
+            WHERE evidence.id = dated.id AND evidence.retention_until IS DISTINCT FROM dated.retention_until
+            """, new
+        {
+            closedStatuses = ClosedStatuses, rejectedDays = review.RejectedRetentionDays,
+            approvedDays = review.ApprovedRetentionDays, closedDays = review.ClosedRetentionDays
+        }, job.Transaction, cancellationToken: ct));
+
+    /// <summary>
+    /// One claimant's due evidence. The claimant lock first (the order of attach), then the rows, checked again
+    /// under it: a claim reopened since the stamp keeps its evidence.
+    /// </summary>
+    private async Task PurgeAsync(JobExecution job, Guid claimant, CancellationToken ct)
+    {
+        await ProviderLocks.LockClaimantAsync(job.Connection, job.Transaction, claimant, ct);
+        var released = (await job.Connection.QueryAsync<Guid>(new CommandDefinition("""
+            WITH purged AS (
+              UPDATE provider.claim_evidence evidence
+              SET purged_at = now(), reference_ciphertext = NULL, key_version = NULL
+              FROM provider.claims claim
+              WHERE claim.id = evidence.claim_id AND claim.claimant_user_id = @claimant
+                AND claim.status = ANY(@closedStatuses)
+                AND evidence.purged_at IS NULL AND evidence.retention_until < now()
+              RETURNING evidence.id, evidence.media_asset_id)
+            SELECT DISTINCT purged.media_asset_id FROM purged
+            WHERE purged.media_asset_id IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM provider.claim_evidence kept
+                              WHERE kept.media_asset_id = purged.media_asset_id AND kept.purged_at IS NULL
+                                AND kept.id <> ALL(SELECT id FROM purged))
+            ORDER BY 1
+            """, new { claimant, closedStatuses = ClosedStatuses }, job.Transaction, cancellationToken: ct)))
+            .ToList();
+        // TODO(R0, ST-082): write the EVIDENCE_PURGED audit event in this transaction once admin.audit_events exists.
+        if (released.Count == 0) return;
+        await outbox.WriteAsync(job.Connection, job.Transaction, ProviderEvents.ClaimEvidencePurged, ClaimAggregate,
+            claimant, new ClaimEvidencePurgedPayload(claimant, released), job.Id); // a scheduled run: the job is the cause
+    }
+}
