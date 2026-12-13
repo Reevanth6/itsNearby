@@ -87,8 +87,8 @@ public sealed record ClaimHistoryDto(string Status, DateTimeOffset At);
 public sealed record RequiredEvidenceDto(string Kind, IReadOnlyList<string> AnyOf);
 
 /// <summary>
-/// API-40.21 ClaimDto, as the claimant sees it. <c>evidence[]</c> joins with slice 2 (an allowlist only grows);
-/// an information request comes with slice 3, and until then <c>infoRequested</c> is null.
+/// API-40.21 ClaimDto, as the claimant sees it: each evidence's type and status, never its file or reference
+/// (design §6). An information request comes with slice 3, and until then <c>infoRequested</c> is null.
 /// </summary>
 public sealed record ClaimDto(
     Guid Id,
@@ -97,6 +97,7 @@ public sealed record ClaimDto(
     string Relationship,
     ClaimTargetDto Target,
     IReadOnlyList<RequiredEvidenceDto> RequiredEvidence,
+    IReadOnlyList<ClaimEvidenceDto> Evidence,
     string? DecisionReasonCode,
     string? InfoRequested,
     bool Appealable,
@@ -119,4 +120,45 @@ public static class EvidenceRules
             ["GST_CERTIFICATE", "SHOP_ESTABLISHMENT_LICENSE", "UTILITY_BILL", "TRADE_LICENSE", "UDYAM_REGISTRATION"]),
         new("PRESENCE", ["STOREFRONT_PHOTO"])
     ];
+
+    /// <summary>At most this many evidence items on one claim (design §6).</summary>
+    public const int MaximumPerClaim = 5;
+
+    /// <summary>True when the attached types hold one of each required group (API-40.20).</summary>
+    public static bool AreMetBy(IReadOnlyCollection<string> attachedTypes) =>
+        Required.All(group => group.AnyOf.Any(attachedTypes.Contains));
+}
+
+/// <summary>Evidence types a claimant attaches today (03 §3.2 <c>claim_evidence.evidence_type</c>).</summary>
+public static class EvidenceTypes
+{
+    public const string GstCertificate = "GST_CERTIFICATE";
+    public const string StorefrontPhoto = "STOREFRONT_PHOTO";
+
+    /// <summary>
+    /// Each one is a file. BUSINESS_PHONE_OTP waits for branch phones (ST-051) and OTHER for the moderator's request
+    /// (slice 3), so neither is accepted yet.
+    /// </summary>
+    public static readonly IReadOnlySet<string> Attachable = new HashSet<string>(
+        EvidenceRules.Required.SelectMany(group => group.AnyOf));
+
+    /// <summary>A storefront photo must be a photo; documents may also be PDFs.</summary>
+    public static bool AcceptsMimeType(string evidenceType, string mimeType) =>
+        evidenceType != StorefrontPhoto || mimeType.StartsWith("image/", StringComparison.Ordinal);
+}
+
+/// <summary>API-40.19 request. A reference is a GSTIN, given only with a GST certificate.</summary>
+public sealed record AttachEvidenceRequest(string? EvidenceType, Guid? MediaAssetId, string? Reference);
+
+/// <summary>One evidence item as the claimant sees it: never the file, its key or the reference.</summary>
+public sealed record ClaimEvidenceDto(Guid Id, string EvidenceType, string Status, bool HasReference,
+    DateTimeOffset CreatedAt);
+
+/// <summary>The GSTIN pattern of API-40.19.</summary>
+public static partial class Gstin
+{
+    [System.Text.RegularExpressions.GeneratedRegex("^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$")]
+    private static partial System.Text.RegularExpressions.Regex Pattern();
+
+    public static bool IsValid(string value) => Pattern().IsMatch(value);
 }

@@ -181,7 +181,7 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
             },
             scope.Transaction, cancellationToken: ct));
 
-    private static async Task<ClaimDto?> ReadAsync(NpgsqlConnection connection, Guid caller, Guid claimId,
+    internal static async Task<ClaimDto?> ReadAsync(NpgsqlConnection connection, Guid caller, Guid claimId,
         CancellationToken ct)
     {
         using var reader = await connection.QueryMultipleAsync(new CommandDefinition("""
@@ -197,15 +197,25 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
             JOIN provider.claims claim ON claim.id = history.claim_id
             WHERE history.claim_id = @claimId AND claim.claimant_user_id = @caller
             ORDER BY history.occurred_at, history.id;
+
+            SELECT evidence.id, evidence.evidence_type AS evidenceType, evidence.status,
+                   evidence.reference_ciphertext IS NOT NULL AS hasReference, evidence.created_at AS createdAt
+            FROM provider.claim_evidence evidence
+            JOIN provider.claims claim ON claim.id = evidence.claim_id
+            WHERE evidence.claim_id = @claimId AND claim.claimant_user_id = @caller
+            ORDER BY evidence.created_at, evidence.id;
             """, new { claimId, caller }, cancellationToken: ct));
         var claim = await reader.ReadSingleOrDefaultAsync<ClaimRow>();
         var history = (await reader.ReadAsync<HistoryRow>())
             .Select(row => new ClaimHistoryDto(row.Status, Utc(row.At))).ToList();
+        var evidence = (await reader.ReadAsync<EvidenceRow>())
+            .Select(row => new ClaimEvidenceDto(row.Id, row.EvidenceType, row.Status, row.HasReference,
+                Utc(row.CreatedAt))).ToList();
         if (claim is null) return null;
 
         // Appeals come with slice 3; until then no claim is appealable.
         return new ClaimDto(claim.Id, claim.Status, claim.ClaimType, claim.Relationship,
-            new ClaimTargetDto(claim.BusinessId, claim.BusinessName), EvidenceRules.Required,
+            new ClaimTargetDto(claim.BusinessId, claim.BusinessName), EvidenceRules.Required, evidence,
             claim.DecisionReasonCode, null, false, history, Utc(claim.CreatedAt));
     }
 
@@ -219,6 +229,9 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
         DateTime CreatedAt);
 
     private sealed record HistoryRow(string Status, DateTime At);
+
+    private sealed record EvidenceRow(Guid Id, string EvidenceType, string Status, bool HasReference,
+        DateTime CreatedAt);
 
     // Npgsql reads timestamptz as a UTC DateTime.
     private static DateTimeOffset Utc(DateTime value) => new(DateTime.SpecifyKind(value, DateTimeKind.Utc));
@@ -238,9 +251,18 @@ public static class ProviderLocks
     /// <summary>The claims of one claimant: serialises the count of open claims.</summary>
     public const int ClaimantClaims = 50_001;
 
+    /// <summary>The open claims on one business: serialises conflict grouping (PROV-03.3).</summary>
+    public const int BusinessClaims = 50_002;
+
     public static Task LockClaimantAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid claimant,
+        CancellationToken ct) => LockAsync(connection, transaction, ClaimantClaims, claimant, ct);
+
+    public static Task LockBusinessAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid business,
+        CancellationToken ct) => LockAsync(connection, transaction, BusinessClaims, business, ct);
+
+    private static Task LockAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, int lockKind, Guid id,
         CancellationToken ct) =>
         connection.ExecuteAsync(new CommandDefinition(
-            "SELECT pg_advisory_xact_lock(@lockKind, hashtext(@claimant::text))",
-            new { lockKind = ClaimantClaims, claimant }, transaction, cancellationToken: ct));
+            "SELECT pg_advisory_xact_lock(@lockKind, hashtext(@id::text))",
+            new { lockKind, id }, transaction, cancellationToken: ct));
 }

@@ -18,7 +18,9 @@ public sealed class ProviderModule : IModule
     public void RegisterServices(IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton<ProfileStore>().AddSingleton<BusinessDraftService>().AddSingleton<ClaimService>()
-            .AddSingleton<DuplicateCheckLimiter>();
+            .AddSingleton<DuplicateCheckLimiter>().AddSingleton<ClaimEvidenceService>()
+            // Keys are read when evidence is first used, so hosts and tests that never touch claims need none.
+            .AddSingleton(_ => new FieldEncryptor(FieldEncryptionOptions.From(configuration)));
         ContactViewers.Register(services, configuration);
         RegisterBranchAvailability(services);
         RegisterBranchCards(services);

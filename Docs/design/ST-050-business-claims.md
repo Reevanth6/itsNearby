@@ -18,8 +18,13 @@ Each slice is its own PR, green and reviewed on its own.
    (append-only, the `history[]` of API-40.21). Endpoints: duplicate check (API-40.2), create draft business
    (API-40.3), list mine (API-40.1), get and patch a draft (API-40.4, draft creator only), create claim
    (API-40.18), list and get claims (API-40.21), withdraw (API-40.20).
-2. **Evidence and submit**, in two PRs. 2a (built): `media.media_assets`, uploads (API-60.1–60.3) and the scan;
-   2b: attach, the encrypted reference, submit and conflict groups. Migration: `media.media_assets`, `provider.claim_evidence`, `provider.verification_cases`.
+2. **Evidence and submit**, in two PRs. 2a (built, #84): `media.media_assets`, uploads (API-60.1–60.3) and the
+   scan; 2b (built): attach, the encrypted reference, submit and conflict groups (migration 0038). Provider reads
+   files only through Media's `IMediaAssetLookup` contract. A GSTIN is AES-256-GCM with the evidence id and column
+   as associated data and a `key_version` (`Security:FieldEncryption`, keys from the secret store, read when evidence
+   is first used). Submit locks the claimant, then the business, then the claim rows; a claim joins the conflict
+   group of any pending claim on the business, and every case in it moves to the CONFLICT queue. The case is due 3
+   business days later (weekends skipped, holidays not yet). Migration: `media.media_assets`, `provider.claim_evidence`, `provider.verification_cases`.
    Upload for purpose `CLAIM_EVIDENCE` only (API-60.1) to private storage, malware scan in the worker, an encrypted
    reference (GSTIN), attach (API-40.19), submit (API-40.20) with the evidence rule, `ClaimSubmitted` through the
    outbox, a verification case and conflict grouping (PROV-03.3).

@@ -1,0 +1,83 @@
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.Extensions.Configuration;
+
+namespace ItsNearby.Infrastructure;
+
+/// <summary>
+/// Keys for sensitive columns ("Security:FieldEncryption", DB-00.9): 256-bit keys by version, base64, from the secret
+/// store (ARC-08.2), and the version new values use. Old versions stay listed so older rows can still be read.
+/// </summary>
+public sealed class FieldEncryptionOptions
+{
+    public const string Section = "Security:FieldEncryption";
+    private const int KeyBytes = 32;
+
+    public short CurrentKeyVersion { get; init; }
+    public IReadOnlyDictionary<short, byte[]> Keys { get; init; } = new Dictionary<short, byte[]>();
+
+    public static FieldEncryptionOptions From(IConfiguration configuration)
+    {
+        var section = configuration.GetSection(Section);
+        var keys = new Dictionary<short, byte[]>();
+        foreach (var key in section.GetSection("Keys").GetChildren())
+        {
+            if (!short.TryParse(key.Key, out var version) || version <= 0 || !TryDecode(key.Value, out var bytes))
+                throw new InvalidOperationException(
+                    $"{Section}:Keys:{key.Key} must be a positive version with a base64 {KeyBytes}-byte key.");
+            keys[version] = bytes;
+        }
+        var current = section.GetValue<short>("CurrentKeyVersion");
+        if (!keys.ContainsKey(current))
+            throw new InvalidOperationException($"{Section}:CurrentKeyVersion must name one of {Section}:Keys.");
+        return new FieldEncryptionOptions { CurrentKeyVersion = current, Keys = keys };
+    }
+
+    private static bool TryDecode(string? value, out byte[] bytes)
+    {
+        bytes = [];
+        var buffer = new byte[KeyBytes + 3];
+        if (value is null || !Convert.TryFromBase64String(value, buffer, out var written) || written != KeyBytes)
+            return false;
+        bytes = buffer[..KeyBytes];
+        return true;
+    }
+}
+
+/// <summary>A value encrypted for a column: nonce, ciphertext and tag together, and the key version used.</summary>
+public sealed record EncryptedValue(byte[] Ciphertext, short KeyVersion);
+
+/// <summary>
+/// AES-256-GCM for sensitive columns (DB-00.9). The associated data binds a value to its row and column, so a
+/// ciphertext copied to another row or column fails to decrypt. Each value has a fresh random 96-bit nonce.
+/// </summary>
+public sealed class FieldEncryptor(FieldEncryptionOptions options)
+{
+    private const int NonceBytes = 12;
+    private const int TagBytes = 16;
+
+    public EncryptedValue Encrypt(string plaintext, string associatedData)
+    {
+        var plain = Encoding.UTF8.GetBytes(plaintext);
+        var sealedValue = new byte[NonceBytes + plain.Length + TagBytes];
+        var nonce = sealedValue.AsSpan(0, NonceBytes);
+        RandomNumberGenerator.Fill(nonce);
+        using var aes = new AesGcm(options.Keys[options.CurrentKeyVersion], TagBytes);
+        aes.Encrypt(nonce, plain, sealedValue.AsSpan(NonceBytes, plain.Length),
+            sealedValue.AsSpan(NonceBytes + plain.Length), Encoding.UTF8.GetBytes(associatedData));
+        return new EncryptedValue(sealedValue, options.CurrentKeyVersion);
+    }
+
+    /// <summary>
+    /// The plaintext; throws CryptographicException when the value or its associated data was changed.
+    /// </summary>
+    public string Decrypt(EncryptedValue value, string associatedData)
+    {
+        var sealedValue = value.Ciphertext.AsSpan();
+        var plain = new byte[sealedValue.Length - NonceBytes - TagBytes];
+        using var aes = new AesGcm(options.Keys[value.KeyVersion], TagBytes);
+        aes.Decrypt(sealedValue[..NonceBytes], sealedValue.Slice(NonceBytes, plain.Length),
+            sealedValue[^TagBytes..], plain, Encoding.UTF8.GetBytes(associatedData));
+        return Encoding.UTF8.GetString(plain);
+    }
+}

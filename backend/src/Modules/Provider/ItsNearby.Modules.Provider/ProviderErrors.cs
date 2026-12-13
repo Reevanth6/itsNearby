@@ -11,6 +11,24 @@ public static class ProviderErrors
     public const string OwnershipTransferRequired = "ownership_transfer_required";
     public const string ContactDetailsNotAllowed = "contact_details_not_allowed";
 
+    public const string EvidenceRequiredCode = "evidence_required";
+    public const string EvidenceNotReadyCode = "evidence_not_ready";
+
+    /// <summary>API-40.20: one document and one storefront photo before a claim is submitted.</summary>
+    public static readonly Error EvidenceRequired = new(EvidenceRequiredCode,
+        "Add a business document and a storefront photo before you submit.", StatusCodes.Status422UnprocessableEntity);
+
+    /// <summary>The file was not scanned clean yet, was blocked, or isn't claim evidence of the right kind.</summary>
+    public static readonly Error EvidenceNotReady = new(EvidenceNotReadyCode,
+        "That file can't be used yet: wait for its check to finish, or upload another.",
+        StatusCodes.Status422UnprocessableEntity);
+
+    public static readonly Error EvidenceLimit = new(ErrorCodes.Conflict,
+        "A claim holds at most 5 evidence items.", StatusCodes.Status409Conflict);
+
+    public static readonly Error EvidenceAttached = new(ErrorCodes.Conflict,
+        "That file is already attached to this claim.", StatusCodes.Status409Conflict);
+
     public static readonly Error NotFound = new(ErrorCodes.NotFound, "No such business or claim.",
         StatusCodes.Status404NotFound);
 
