@@ -278,6 +278,35 @@ public sealed class MediaApiTests(PostgresFixture database) : IAsyncLifetime
             (await host.SendAsync(HttpMethod.Get, $"/v1/media/{staleId}", uploader)).StatusCode);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_put_after_the_scan_is_deleted_once_the_url_expired(bool isBlocked)
+    {
+        await using var host = new ProviderApiTestHost(database);
+        var uploader = await host.SignInAsync();
+        var content = isBlocked ? Encoding.ASCII.GetBytes("MZ not a pdf") : Pdf;
+        var mediaId = await UploadAsync(host, uploader, content, "application/pdf");
+        var uploadKey = await ObjectKeyOfAsync(mediaId);
+        await ScanAsync(host, mediaId);
+        Storage(host).Put(uploadKey, content, "application/pdf"); // the URL was still valid (architect review 2a)
+        await using (var connection = await database.DataSource.OpenConnectionAsync())
+            await connection.ExecuteAsync(
+                "UPDATE media.media_assets SET created_at = now() - interval '11 minutes' WHERE id = @id",
+                new { id = Guid.Parse(mediaId) });
+
+        await RunAsync(new UnfinishedUploadCleanup(Storage(host), new SystemClock(), new MediaOptions()), "{}");
+        await RunAsync(new UnfinishedUploadCleanup(Storage(host), new SystemClock(), new MediaOptions()), "{}");
+
+        Assert.False(Storage(host).Contains(uploadKey));
+        Assert.Equal(isBlocked ? "BLOCKED" : "READY", await StatusOfAsync(mediaId));
+        Assert.Equal(!isBlocked, Storage(host).Contains("scanned/" + uploadKey));
+        await using var check = await database.DataSource.OpenConnectionAsync();
+        Assert.True(await check.ExecuteScalarAsync<bool>(
+            "SELECT upload_key_swept_at IS NOT NULL FROM media.media_assets WHERE id = @id",
+            new { id = Guid.Parse(mediaId) }));
+    }
+
     private static async Task<JsonElement> CreateUploadAsync(ProviderApiTestHost host, string accessToken,
         string mimeType, long sizeBytes)
     {

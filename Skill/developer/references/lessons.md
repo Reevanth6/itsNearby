@@ -80,6 +80,9 @@ developer got wrong, and the check that would have caught it.
   after a client wrote it with a credential that is still valid (a presigned URL, a token), the check runs on a copy
   the client can't reach, and reads at most the size it expects plus one byte. *(ST-050 slice 2a architect review,
   2026-12-13)*
+- **Whatever a live credential can still create has an owner that removes it.** Check: for each upload or write
+  credential, list what it can still create after the flow is done with it, and name the job or rule that deletes
+  that, with a test. *(ST-050 slice 2a architect review, 2026-12-13)*
 - **No storage or network call while a lock is held, unless it must be.** Check: in each transaction that takes an
   advisory or row lock, list the calls that leave the process; move each one after the commit, or bound the batch
   so the lock lasts a few calls. *(ST-050 slice 2a architect review, 2026-12-13)*

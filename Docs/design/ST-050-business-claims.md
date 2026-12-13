@@ -101,8 +101,9 @@ Rate limit: 30 checks per user per hour, so the check can't list the city's busi
    The upload URL is still valid after complete, so the scan first copies the object server-side to `scanned/…`,
    a key no client has a URL for, checks only that copy (reading at most the declared size plus one byte) and
    points the asset at it; the upload key is deleted either way. A missing object is BLOCKED, so a retry after a
-   lost commit ends (architect review of 2a). A PUT to the upload key after the scan leaves an unreferenced object;
-   a bucket lifecycle rule on `evidence/` (staging and production, devops) removes it.
+   lost commit ends (architect review of 2a). A PUT to the upload key after the scan would leave an object nothing
+   references: the hourly purge deletes each scanned file's upload key once more after its URL expired
+   (`upload_key_swept_at`).
    Uploads never completed are purged hourly after 24 hours (`media.unfinished-upload-cleanup`). Adapters
    (DEC-032): S3 (SeaweedFS locally, Spaces later) and clamd over TCP; compose runs ClamAV under `--profile scan`.
 3. `POST /v1/provider/claims/{id}/evidence` accepts only a CLEAN asset of the same claimant and business; at most

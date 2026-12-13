@@ -35,6 +35,7 @@ CREATE TABLE media.media_assets (
   block_reason text CHECK (block_reason IN
     ('malware_detected','decode_failed','dimensions_out_of_range','content_policy')),
   approved_variant_id uuid, deleted_at timestamptz,
+  upload_key_swept_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   version    integer     NOT NULL DEFAULT 1);
@@ -44,5 +45,9 @@ CREATE INDEX ix_media_hash ON media.media_assets(content_sha256);
 -- and the purge of uploads never completed (design §6).
 CREATE INDEX ix_media_owner_user_created ON media.media_assets(owner_user_id, created_at)
   WHERE owner_user_id IS NOT NULL;
+-- upload_key_swept_at: when the purge deleted the upload key once its URL had expired, so a PUT made after the scan
+-- leaves nothing behind (architect review of 2a). Listed for ST-086.
+CREATE INDEX ix_media_upload_key_unswept ON media.media_assets(created_at)
+  WHERE upload_key_swept_at IS NULL AND processing_status IN ('READY','BLOCKED');
 CREATE INDEX ix_media_pending_upload ON media.media_assets(created_at)
   WHERE processing_status = 'PENDING_UPLOAD' AND deleted_at IS NULL;
