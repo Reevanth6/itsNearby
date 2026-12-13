@@ -48,7 +48,7 @@ public sealed class DeletionRequestProcessor(IClock clock, DataExportOptions exp
             await AnonymiseAsync(job, request, now, ct);
             // EVT-04: published with the anonymisation, once the sessions are gone (security review ST-050 S-10).
             await outbox.WriteAsync(connection, job.Transaction, IdentityEvents.AccountClosed, UserAggregate,
-                request.UserId, new AccountDeletionRequestedPayload(request.UserId, request.Id),
+                request.UserId, new AccountClosedPayload(request.UserId, request.Id),
                 job.CorrelationId.GetValueOrDefault(job.Id));
         }
         else

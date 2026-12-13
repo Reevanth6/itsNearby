@@ -47,7 +47,7 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
         // Claimant, then claim row (the order of every claim path). The claimant lock orders this attach against
         // Media's deletions of the same file; the claim row, against another attach's count and duplicate check.
         await ProviderLocks.LockClaimantAsync(connection, transaction, caller, ct);
-        var asset = await media.FindOwnedAsync(caller, request.MediaAssetId!.Value, ct);
+        var asset = await media.FindOwnedAsync(connection, transaction, caller, request.MediaAssetId!.Value, ct);
         if (asset is null) return Result<ClaimEvidenceDto>.Fail(ProviderErrors.NotFound);
         if (asset.Purpose != ClaimEvidencePurpose || asset.ProcessingStatus != ReadyStatus
             || !EvidenceTypes.AcceptsMimeType(request.EvidenceType!, asset.MimeType))

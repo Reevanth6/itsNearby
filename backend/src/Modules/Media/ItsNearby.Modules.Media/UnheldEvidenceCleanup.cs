@@ -5,21 +5,21 @@ using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Identity.Contracts;
 using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.SharedKernel;
+using Npgsql;
 
 namespace ItsNearby.Modules.Media;
 
 /// <summary>
 /// Security review ST-050 S-11 (DPDP minimisation): a claim evidence file no claim holds is deleted once it is
 /// UnheldEvidenceDays (30, DEC-036) old, and at once when its owner's account is closed (EVT-04). A file a claim
-/// holds is left to the claim's retention (OD-11). One owner at a time: the owner's claimant lock first (the lock
-/// attach takes), then the files, then which of them a claim holds; the rest are marked deleted and a
-/// <see cref="MediaObjectDeletionJob"/> deletes each object (no storage call under the lock).
+/// holds is left to the claim's retention (OD-11). One owner at a time, each in its own transaction: the owner's
+/// claimant lock first (the lock attach takes), then the files, then which of them a claim holds; the rest are
+/// marked deleted and a <see cref="MediaObjectDeletionJob"/> deletes each object (no storage call under the lock).
 /// </summary>
 public sealed class UnheldEvidence(IClaimEvidenceHolds holds, JobScheduler jobs)
 {
-    public async Task DeleteAsync(System.Data.Common.DbConnection connection,
-        System.Data.Common.DbTransaction transaction, Guid ownerUserId, DateTimeOffset createdBefore,
-        Guid? correlationId, CancellationToken ct)
+    public async Task DeleteAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid ownerUserId,
+        DateTimeOffset createdBefore, Guid? correlationId, CancellationToken ct)
     {
         await holds.LockOwnerAsync(connection, transaction, ownerUserId, ct);
         var candidates = (await connection.QueryAsync<Guid>(new CommandDefinition("""
@@ -38,7 +38,7 @@ public sealed class UnheldEvidence(IClaimEvidenceHolds holds, JobScheduler jobs)
             WHERE id = ANY(@unheld)
             """, new { unheld }, transaction, cancellationToken: ct));
         foreach (var mediaAssetId in unheld)
-            await jobs.EnqueueAsync((Npgsql.NpgsqlConnection)connection, (Npgsql.NpgsqlTransaction)transaction,
+            await jobs.EnqueueAsync(connection, transaction,
                 new NewJob(MediaObjectDeletionJob.JobTypeName, new MediaObjectDeletionPayload(mediaAssetId),
                     DedupKey: $"{MediaObjectDeletionJob.JobTypeName}:{mediaAssetId}", CorrelationId: correlationId),
                 ct);
@@ -46,12 +46,15 @@ public sealed class UnheldEvidence(IClaimEvidenceHolds holds, JobScheduler jobs)
 }
 
 /// <summary>
-/// The daily sweep of unheld evidence files past their age (ARC-04.8), up to BatchOwners owners a run.
+/// The daily sweep (ARC-04.8): one <see cref="UnheldEvidenceOwnerJob"/> for every owner with an evidence file past
+/// its age. It only enqueues, a page of owners at a time, so every owner is reached each day, however many of them
+/// hold only files a claim holds, and no claimant lock is taken here.
 /// </summary>
-public sealed class UnheldEvidenceCleanup(UnheldEvidence unheld, IClock clock, MediaOptions options) : IJobHandler
+public sealed class UnheldEvidenceCleanup(JobScheduler jobs, IClock clock, MediaOptions options,
+    int ownersPerPage = UnheldEvidenceCleanup.OwnersPerPage) : IJobHandler
 {
     public const string JobTypeName = "media.unheld-evidence-cleanup";
-    public const int BatchOwners = 50;
+    public const int OwnersPerPage = 500;
 
     public static readonly RecurringJob Schedule = new(JobTypeName, TimeSpan.FromDays(1));
 
@@ -60,15 +63,40 @@ public sealed class UnheldEvidenceCleanup(UnheldEvidence unheld, IClock clock, M
     public async Task HandleAsync(JobExecution job, CancellationToken ct)
     {
         var createdBefore = clock.UtcNow.AddDays(-options.UnheldEvidenceDays);
-        var owners = await job.Connection.QueryAsync<Guid>(new CommandDefinition("""
-            SELECT DISTINCT owner_user_id FROM media.media_assets
-            WHERE purpose = 'CLAIM_EVIDENCE' AND deleted_at IS NULL AND created_at < @createdBefore
-              AND owner_user_id IS NOT NULL
-            ORDER BY owner_user_id LIMIT @batchOwners
-            """, new { createdBefore = createdBefore.UtcDateTime, batchOwners = BatchOwners }, job.Transaction,
-            cancellationToken: ct));
-        foreach (var owner in owners)
-            await unheld.DeleteAsync(job.Connection, job.Transaction, owner, createdBefore, job.CorrelationId, ct);
+        var after = Guid.Empty;
+        while (true)
+        {
+            var owners = (await job.Connection.QueryAsync<Guid>(new CommandDefinition("""
+                SELECT DISTINCT owner_user_id FROM media.media_assets
+                WHERE purpose = 'CLAIM_EVIDENCE' AND deleted_at IS NULL AND created_at < @createdBefore
+                  AND owner_user_id > @after
+                ORDER BY owner_user_id LIMIT @ownersPerPage
+                """, new { createdBefore = createdBefore.UtcDateTime, after, ownersPerPage },
+                job.Transaction, cancellationToken: ct))).ToList();
+            foreach (var owner in owners)
+                await jobs.EnqueueAsync(job.Connection, job.Transaction, new NewJob(UnheldEvidenceOwnerJob.JobTypeName,
+                    new UnheldEvidenceOwnerPayload(owner, createdBefore),
+                    DedupKey: $"{UnheldEvidenceOwnerJob.JobTypeName}:{owner}", CorrelationId: job.CorrelationId), ct);
+            if (owners.Count < ownersPerPage) return;
+            after = owners[^1];
+        }
+    }
+}
+
+public sealed record UnheldEvidenceOwnerPayload(Guid OwnerUserId, DateTimeOffset CreatedBefore);
+
+/// <summary>One owner's unheld evidence files past their age, in the job's own short transaction (CS-45).</summary>
+public sealed class UnheldEvidenceOwnerJob(UnheldEvidence unheld) : IJobHandler
+{
+    public const string JobTypeName = "media.unheld-evidence-owner";
+
+    public string JobType => JobTypeName;
+
+    public Task HandleAsync(JobExecution job, CancellationToken ct)
+    {
+        var payload = job.PayloadAs<UnheldEvidenceOwnerPayload>();
+        return unheld.DeleteAsync(job.Connection, job.Transaction, payload.OwnerUserId, payload.CreatedBefore,
+            job.CorrelationId, ct);
     }
 }
 
@@ -92,6 +120,6 @@ public sealed class ClosedAccountEvidence(UnheldEvidence unheld) : IEventConsume
 
     /// <summary>Refused at delivery, so a malformed event is retried and then dead-lettered, never skipped.</summary>
     private static Guid UserIdOf(IntegrationEvent closedEvent) =>
-        JsonSerializer.Deserialize<AccountDeletionRequestedPayload>(closedEvent.PayloadJson, PayloadJson)?.UserId
+        JsonSerializer.Deserialize<AccountClosedPayload>(closedEvent.PayloadJson, PayloadJson)?.UserId
         ?? throw new InvalidOperationException($"Event {closedEvent.Id} names no userId.");
 }

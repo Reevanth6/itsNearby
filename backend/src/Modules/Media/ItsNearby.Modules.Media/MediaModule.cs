@@ -62,6 +62,7 @@ public sealed class MediaModule : IModule
             .AddSingleton<IJobHandler, MediaObjectDeletionJob>().AddEventConsumer<EvidenceDeletion>()
             .AddSingleton<UnheldEvidence>()
             .AddSingleton<IJobHandler, UnheldEvidenceCleanup>().AddSingleton(UnheldEvidenceCleanup.Schedule)
+            .AddSingleton<IJobHandler, UnheldEvidenceOwnerJob>()
             .AddEventConsumer<ClosedAccountEvidence>();
 
     private static Guid Caller(HttpContext context) => SignedInUsers.RequiredIdOf(context.User);

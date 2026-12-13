@@ -68,7 +68,7 @@ public sealed class DeletionGapTests(PostgresFixture database) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Created, (await AttachAsync(host, claimant, claimId, held)).StatusCode);
         await AgeAsync([held, unheld], TimeSpan.FromDays(31));
 
-        await RunCleanupAsync(host);
+        await RunCleanupAsync();
 
         Assert.Equal([unheld], await DeletedAsync([held, unheld, young]));
         Assert.Equal([unheld], await QueuedDeletionsAsync());
@@ -86,11 +86,27 @@ public sealed class DeletionGapTests(PostgresFixture database) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Created, (await AttachAsync(host, claimant, claimId, held)).StatusCode);
         var closed = UserEvent(IdentityEvents.AccountClosed, await ClaimantOfAsync(claimId));
 
-        await DeliverAsync(new ClosedAccountEvidence(Unheld(host)), closed);
-        await DeliverAsync(new ClosedAccountEvidence(Unheld(host)), closed);
+        await DeliverAsync(new ClosedAccountEvidence(Unheld()), closed);
+        await DeliverAsync(new ClosedAccountEvidence(Unheld()), closed);
 
         Assert.Equal([unheld], await DeletedAsync([held, unheld, someoneElses]));
         Assert.Equal([unheld], await QueuedDeletionsAsync());
+    }
+
+    [Fact]
+    public async Task The_sweep_reaches_every_owner_past_a_page_of_owners_whose_files_are_all_held()
+    {
+        await using var host = new ProviderApiTestHost(database);
+        var holder = await host.SignInAsync();
+        var held = await UploadAsync(host, holder);
+        Assert.Equal(HttpStatusCode.Created,
+            (await AttachAsync(host, holder, await ClaimOfAsync(host, holder), held)).StatusCode);
+        var unheld = await UploadAsync(host, await host.SignInAsync());
+        await AgeAsync([held, unheld], TimeSpan.FromDays(31));
+
+        await RunCleanupAsync(ownersPerPage: 1);
+
+        Assert.Equal([unheld], await DeletedAsync([held, unheld]));
     }
 
     [Fact]
@@ -99,7 +115,7 @@ public sealed class DeletionGapTests(PostgresFixture database) : IAsyncLifetime
         await using var host = new ProviderApiTestHost(database);
         var claimId = await ClaimOfAsync(host, await host.SignInAsync());
 
-        await DeliverAsync(new ClosedAccountEvidence(Unheld(host)),
+        await DeliverAsync(new ClosedAccountEvidence(Unheld()),
             UserEvent(IdentityEvents.AccountClosed, await ClaimantOfAsync(claimId)));
 
         Assert.Empty(await QueuedDeletionsAsync());
@@ -113,7 +129,7 @@ public sealed class DeletionGapTests(PostgresFixture database) : IAsyncLifetime
             Guid.NewGuid(), DateTimeOffset.UtcNow, Guid.CreateVersion7(), null, null, "null");
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            DeliverAsync(new ClosedAccountEvidence(Unheld(host)), empty));
+            DeliverAsync(new ClosedAccountEvidence(Unheld()), empty));
     }
 
     [Fact]
@@ -132,7 +148,7 @@ public sealed class DeletionGapTests(PostgresFixture database) : IAsyncLifetime
 
         // CS-48: both wait on the claimant lock, so they really overlap; then one goes first.
         var attach = AttachAsync(host, claimant, claimId, file);
-        var cleanup = RunCleanupAsync(host);
+        var cleanup = RunCleanupAsync();
         Assert.True(await DatabaseLocks.WaitUntilWaitingAsync(database.DataSource, gate.ProcessID, waiting: 2));
         await held.RollbackAsync();
         var attached = (await attach).StatusCode == HttpStatusCode.Created;
@@ -161,16 +177,30 @@ public sealed class DeletionGapTests(PostgresFixture database) : IAsyncLifetime
         Assert.Throws<InvalidOperationException>(() => MediaOptions.From(zero));
     }
 
-    private static UnheldEvidence Unheld(ProviderApiTestHost host) =>
-        new(new ClaimEvidenceHolds(), new JobScheduler(new UuidV7Generator(), new SystemClock()));
+    private static readonly JobScheduler Scheduler = new(new UuidV7Generator(), new SystemClock());
 
-    private async Task RunCleanupAsync(ProviderApiTestHost host)
+    private static UnheldEvidence Unheld() => new(new ClaimEvidenceHolds(), Scheduler);
+
+    /// <summary>The daily sweep, then each owner job it queued, each in its own transaction, as the worker runs them.
+    /// </summary>
+    private async Task RunCleanupAsync(int ownersPerPage = UnheldEvidenceCleanup.OwnersPerPage)
     {
-        var job = new UnheldEvidenceCleanup(Unheld(host), new SystemClock(), new MediaOptions());
+        await RunJobAsync(new UnheldEvidenceCleanup(Scheduler, new SystemClock(), new MediaOptions(), ownersPerPage),
+            "{}");
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        var queued = (await connection.QueryAsync<(Guid Id, string Payload)>(
+            "DELETE FROM platform.jobs WHERE type = @type RETURNING id, payload::text",
+            new { type = UnheldEvidenceOwnerJob.JobTypeName })).ToList();
+        foreach (var ownerJob in queued)
+            await RunJobAsync(new UnheldEvidenceOwnerJob(Unheld()), ownerJob.Payload);
+    }
+
+    private async Task RunJobAsync(IJobHandler handler, string payload)
+    {
         await using var connection = await database.DataSource.OpenConnectionAsync();
         await using var transaction = await connection.BeginTransactionAsync();
-        await job.HandleAsync(new JobExecution(Guid.CreateVersion7(), job.JobType, "{}", 1, null, connection,
-            transaction), CancellationToken.None);
+        await handler.HandleAsync(new JobExecution(Guid.CreateVersion7(), handler.JobType, payload, 1, null,
+            connection, transaction), CancellationToken.None);
         await transaction.CommitAsync();
     }
 
@@ -184,7 +214,7 @@ public sealed class DeletionGapTests(PostgresFixture database) : IAsyncLifetime
 
     private static IntegrationEvent UserEvent(string type, Guid userId) => new(Guid.CreateVersion7(), type, 1, "User",
         userId, DateTimeOffset.UtcNow, Guid.CreateVersion7(), null, userId,
-        JsonSerializer.Serialize(new AccountDeletionRequestedPayload(userId, Guid.CreateVersion7()), OutboxJson));
+        JsonSerializer.Serialize(new AccountClosedPayload(userId, Guid.CreateVersion7()), OutboxJson));
 
     private async Task<Guid> UploadAsync(ProviderApiTestHost host, string accessToken) =>
         Guid.Parse(await EvidenceFiles.UploadAsync(host, database, accessToken, "application/pdf"));

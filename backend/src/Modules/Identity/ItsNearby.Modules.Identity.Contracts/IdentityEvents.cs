@@ -21,5 +21,8 @@ public static class IdentityEvents
 /// <summary>EVT-01 payload: ids and locale only, never the phone (ARC-09.1).</summary>
 public sealed record UserRegisteredPayload(Guid UserId, string Locale);
 
-/// <summary>EVT-04 payload (03 §5: userId, requestId), for both AccountDeletionRequested and AccountClosed.</summary>
+/// <summary>EVT-04 AccountDeletionRequested payload (03 §5: userId, requestId).</summary>
 public sealed record AccountDeletionRequestedPayload(Guid UserId, Guid RequestId);
+
+/// <summary>EVT-04 AccountClosed payload (03 §5: userId, requestId).</summary>
+public sealed record AccountClosedPayload(Guid UserId, Guid RequestId);

@@ -12,9 +12,9 @@ namespace ItsNearby.Modules.Provider;
 /// open claims are withdrawn (reason ACCOUNT_DELETED) and their cases closed, and the drafts they created that no
 /// one verified are archived. Evidence is kept by the claim retention of OD-11, not the account's 30 days: a decided
 /// claim records why ownership was given. It runs again on AccountClosed, published once the user's sessions are
-/// deleted, to catch a claim made in between (security review ST-050 S-10). Under the claimant lock, so no claim is
-/// created or attached meanwhile;
-/// claim rows are locked in id order (CS-45). A redelivery finds nothing open and changes nothing.
+/// deleted, to catch a claim made in between (security review ST-050 S-10). Both events carry userId and requestId
+/// (03 §5), read here alike. Under the claimant lock, so no claim is created or attached meanwhile; claim rows are
+/// locked in id order (CS-45). A redelivery finds nothing open and changes nothing.
 /// </summary>
 public sealed class ClaimantDeletion(IIdGenerator ids) : IEventConsumer
 {
