@@ -10,6 +10,7 @@
     <ProjectReference Include="..\BuildingBlocks\ItsNearby.Infrastructure\ItsNearby.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\Engagement\ItsNearby.Modules.Engagement\ItsNearby.Modules.Engagement.csproj" />
     <ProjectReference Include="..\Modules\Identity\ItsNearby.Modules.Identity\ItsNearby.Modules.Identity.csproj" />
+    <ProjectReference Include="..\Modules\Media\ItsNearby.Modules.Media\ItsNearby.Modules.Media.csproj" />
     <ProjectReference Include="..\Modules\Search\ItsNearby.Modules.Search\ItsNearby.Modules.Search.csproj" />
   </ItemGroup>
   <ItemGroup>
