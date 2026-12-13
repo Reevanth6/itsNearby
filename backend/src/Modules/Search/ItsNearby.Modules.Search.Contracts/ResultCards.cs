@@ -39,6 +39,13 @@ public sealed record ResultCard
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Name { get; init; }
 
+    /// <summary>
+    /// The business's slug from the profile, so the card links to <c>/b/{slug}-{branchId}</c> directly (ST-042,
+    /// DEC-035). Every hydrated card has one.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Slug { get; init; }
+
     /// <summary>STOREFRONT, SERVICE_AREA_ONLY or HYBRID.</summary>
     public required string LocationType { get; init; }
 

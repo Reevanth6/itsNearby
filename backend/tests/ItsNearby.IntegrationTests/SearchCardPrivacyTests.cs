@@ -28,13 +28,13 @@ public sealed class SearchCardPrivacyTests(PostgresFixture database) : SearchApi
     private static readonly string[] PrivateValues =
         ["560034", "560095", "Ramesh Kumar Sharma", "Fraud check", "https://sharma.example", "Call "];
 
-    /// <summary>The card fields 03 §4.7, slice 2 and ST-041 allow; any other name fails.</summary>
+    /// <summary>The card fields 03 §4.7, slice 2, ST-041 and ST-042 (slug) allow; any other name fails.</summary>
     private static readonly string[] CardFields =
     [
         "availabilityConfirmed", "branchId", "brand", "businessId", "catalogItemId", "categories", "contactAccess",
         "coversYourArea", "directionsAvailable", "disclaimer", "distanceKm", "isSponsored", "isVerifiedProvider",
         "liveStatus", "localityName", "locationType", "managementStatus", "model", "name", "offerId", "openNow",
-        "operationalStatus", "price", "primaryPhone", "rating", "resultKind", "source", "stock", "title",
+        "operationalStatus", "price", "primaryPhone", "rating", "resultKind", "slug", "source", "stock", "title",
         "todayHours",
     ];
 
@@ -179,6 +179,9 @@ public sealed class SearchCardPrivacyTests(PostgresFixture database) : SearchApi
 
         Assert.Equal(("Sharma Plumbing Koramangala", "Koramangala"),
             (storefront.GetProperty("name").GetString(), storefront.GetProperty("localityName").GetString()));
+        // ST-042: the profile's slug, so the card links to /b/{slug}-{branchId} without a redirect.
+        Assert.Equal(("st040-sharma-plumbing", "st040-closed"),
+            (storefront.GetProperty("slug").GetString(), closed.GetProperty("slug").GetString()));
         Assert.Equal("09:00", storefront.GetProperty("todayHours")[0].GetProperty("opensAt").GetString());
         Assert.Equal("AVAILABLE", storefront.GetProperty("liveStatus").GetProperty("status").GetString());
         Assert.Equal(("TEMPORARILY_CLOSED", false), (closed.GetProperty("operationalStatus").GetString(),
