@@ -2,6 +2,19 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-033 ST-041 builds the API side of contact gating; the buttons come with the profile pages   (2026-12-13)
+Status: APPROVED (by owner)
+Question: ST-041 (ADR-12, API-21.0, API-21.6). Search cards on the web and Android have no Call or Directions
+buttons yet. Options: A. ST-041 builds the API side only (phones, `contactAccess` and `directionsAvailable` for
+signed-in callers on profiles and search cards; `POST /v1/events/contact-click` and `analytics.analytics_events`),
+and the buttons, the guest's sign-in on tap and the click events come with the profile pages (recommended);
+B. ST-041 also adds Call and Directions to the result cards on the web and Android.
+Decision: **A.** The web's buttons come with ST-042 and Android's with ST-043, on profiles and result cards.
+Rationale / citations: owner decision. ADR-12, API-21.0, API-21.6, ID-01.1, ENG-04.
+Affects: ST-041, ST-042, ST-043; the Android open items "before ST-041's first signed-in endpoint" (consent gap,
+clock skew) move with the buttons to ST-043.
+Revisit when: ST-042 or ST-043 starts.
+
 ## DEC-032 ST-050: contact text refused in business text, real storage and virus scan, evidence kept with the claim   (2026-12-13)
 Status: APPROVED (by owner)
 Question: The three questions of `Docs/design/ST-050-business-claims.md` §9 and `Docs/security/reviews/ST-050.md` (S-4, S-7) that needed the owner.
