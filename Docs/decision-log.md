@@ -2,6 +2,17 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-032 ST-050: contact text refused in business text, real storage and virus scan, evidence kept with the claim   (2026-12-13)
+Status: APPROVED (by owner)
+Question: The three questions of `Docs/design/ST-050-business-claims.md` §9 and `Docs/security/reviews/ST-050.md` (S-4, S-7) that needed the owner.
+Decision:
+1. **A business name, Kannada name, legal name or description that holds phone- or email-shaped text is refused on save** (`422 contact_details_not_allowed`), in any digit script or spacing; the website refuses `tel:`, `mailto:` and WhatsApp links. Guests otherwise see contacts only after signing in (ADR-12).
+2. **Evidence goes to real S3-compatible storage** (AWSSDK.S3: SeaweedFS locally, DigitalOcean Spaces later, ADR-04/15) **and is scanned by ClamAV** (a container in compose profile `scan` and in CI for the EICAR test). The fakes stay the local default and are refused in Production (ARC-06.3). Cost: about $6–12 a month for the scanner in production.
+3. **When a claimant deletes their account, open claims are withdrawn, and decided claims keep their evidence for the claim retention** (OD-11: 1 year after rejection, 3 years after approval), not the 30 days of the account. The privacy notice says so (LEG-04).
+Rationale / citations: ST-040 security S-3, ST-050 security S-4/S-7, PROV-02.3, 05 §2 (malicious uploads), NFR-08, OD-11.
+Affects: ST-050, ST-015 (deletion consumer), ST-052, LEG-04, infra (compose, CI).
+Revisit when: the privacy notice is drafted (LEG-04), or the scanner's cost or load is measured in staging.
+
 ## DEC-031 Kannada support is put aside; it is to be removed once the app has a few users   (2026-12-13)
 Status: APPROVED (by owner)
 Question: BUG-010 (Kannada word forms) and BUG-008 (Kannada typed in Latin letters) were next in line. Should Kannada search quality be worked on now?

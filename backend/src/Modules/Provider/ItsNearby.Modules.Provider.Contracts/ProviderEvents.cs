@@ -4,4 +4,10 @@ namespace ItsNearby.Modules.Provider.Contracts;
 public static class ProviderEvents
 {
     public const string Module = "Provider";
+
+    /// <summary>A business was created, as a draft (03 §2 Provider events).</summary>
+    public const string BusinessCreated = "BusinessCreated";
 }
+
+/// <summary>BusinessCreated: ids only (ARC-09.1).</summary>
+public sealed record BusinessCreatedPayload(Guid BusinessId, Guid CreatedByUserId);
