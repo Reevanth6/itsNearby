@@ -45,7 +45,7 @@ Each slice is its own PR, green and reviewed on its own.
    run with SKIP LOCKED, and closes their cases. 3b (built, migration 0040): the daily
    `provider.claim-evidence-retention` job dates each closed claim's evidence by the history row of its last move
    (`Provider:Claims` RejectedRetentionDays 365, ApprovedRetentionDays 1095 also for REVOKED, ClosedRetentionDays
-   365 for WITHDRAWN and EXPIRED: OD-11 names no time for those, owner to confirm), clears it when an appeal reopens
+   365 for WITHDRAWN and EXPIRED: OD-11 names no time for those, DEC-035), clears it when an appeal reopens
    the claim, and purges up to 100 due rows a run, one claimant at a time under the claimant lock: the encrypted
    reference is removed and `purged_at` set, the media id kept. Files no unpurged row holds go to Media in
    `ClaimEvidencePurged` (EVT-31); Media marks the claimant's own CLAIM_EVIDENCE files deleted and a

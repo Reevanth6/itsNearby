@@ -241,7 +241,7 @@ public sealed class ClaimReviewOptions
 
     /// <summary>
     /// PROV-02.3 PROVISIONAL, 1 year after a decision: OD-11 names no time for a claim withdrawn or expired with no
-    /// decision, so it takes a rejection's year (owner to confirm).
+    /// decision, so it takes a rejection's year (DEC-035).
     /// </summary>
     public int ClosedRetentionDays { get; set; } = 365;
 

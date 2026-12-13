@@ -2,6 +2,16 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-035 ST-050: evidence of a claim withdrawn or expired without a decision is kept 1 year   (2026-12-13)
+Status: APPROVED (by owner)
+Question: OD-11 keeps claim evidence 1 year after a rejection and 3 years after an approval, but names no time for a
+claim withdrawn or expired with no decision. ST-050 slice 3b (PR #88) used 1 year (`Provider:Claims:
+ClosedRetentionDays`, PROVISIONAL) pending the owner. Is 1 year right?
+Decision: **Yes, 1 year**, as for a rejection.
+Rationale / citations: owner decision. OD-11, PROV-02.3 ("1 year after decision"), security review ST-050 S-7.
+Affects: ST-050 (`ClosedRetentionDays` = 365), LEG-04 (the privacy notice states it).
+Revisit when: the privacy notice is drafted (LEG-04), or a lawyer reads OD-11 otherwise.
+
 ## DEC-034 ST-041: a closed business keeps its contacts; phones shown are counted, not capped, at launch   (2026-12-13)
 Status: APPROVED (by owner)
 Question: Two questions of `Docs/design/ST-041-contact-gating.md` §9. (1) A `PERMANENTLY_CLOSED` business stays
