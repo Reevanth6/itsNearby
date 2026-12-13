@@ -129,3 +129,8 @@ developer got wrong, and the check that would have caught it.
   ("closed", "hidden"), every hook above that return that reads, writes, navigates or counts takes the same flag and
   does nothing, and a test renders that state with every trigger present (signed in, a pending action) and expects
   no call. *(architect review of ST-042, 2026-12-13: a closed branch still read contacts and ran `?action=call`)*
+- **A list renders in linear time: no search of the list inside its own render loop.** Check: in a component that
+  maps over a list that can grow (results pages hold up to 1 000 cards), grep the loop body for `indexOf`, `find`,
+  `filter` or `includes` on the same list; compute what each item needs once before the loop (pair each item with
+  its index, or build a `Map`). *(architect review of ST-042, 2026-12-14: the card's rank came from `cards.indexOf`
+  inside the per-group loop)*

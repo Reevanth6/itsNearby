@@ -814,6 +814,10 @@ Remove a story's section once its items are done.
   that tap is counted by the profile, without a rank. A guest's taps go to sign-in, back to the profile with the
   action. The card shows no phone number (the profile does). A potential seller or a permanently closed business has
   no actions; a temporarily closed one keeps them.
+- **To check with ux-localization (architect, 0decaf9):** the actions' accessible names put the business name after
+  the action ("Sign in for directions Sharma Hardware", "ಕರೆ ಮಾಡಿ ಶರ್ಮಾ ಹಾರ್ಡ್‌ವೇರ್"); Kannada word order may want
+  the name first, which needs a `{name}` in the copy instead of the hidden suffix. Also check on a narrow phone that
+  the card title's 48 px link (`margin: -12px 0` in `globals.css`) doesn't overlap the line under it.
 - **Architect NIT not fixed (48c06c8):** `useBranchContacts` answers `waiting` when reading is off (a closed
   branch); the only caller hides the bar then. If another caller appears, give it an `off` status.
 - **The contact bar is fixed to the bottom on screens up to 640 px** (`profile.css`, above

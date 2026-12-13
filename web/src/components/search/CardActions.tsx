@@ -19,7 +19,9 @@ type CardActionsProps = {
  * Call and Directions on a first-party card (ST-042 design §4, ADR-12, DEC-033), outside the
  * title's link so no control sits inside another (UX review §13). A guest signs in and comes back
  * to the profile, which runs the action. A signed-in user calls from the card, with the tap
- * counted; Directions opens the profile, where the point is read (cards carry none).
+ * counted; Directions opens the profile, where the point is read (cards carry none). The profile
+ * builds the maps link only from its own read (`directionsHrefOf`: the right, a public point, never
+ * a service area), never from the query string, so `?action=directions` can't open more.
  */
 export function CardActions({ locale, card, profileHref, rankPosition }: CardActionsProps) {
   const { contact } = card;

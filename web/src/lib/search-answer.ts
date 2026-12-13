@@ -51,7 +51,10 @@ export type ResultCard = {
   kind: ResultKind;
   /** An offer's title, or the branch's name. */
   title: string;
-  /** The branch's name, for the card's actions ("Call Sharma Hardware"); the title when absent. */
+  /**
+   * The branch's name, for the card's actions ("Call Sharma Hardware"). Every card carries it once
+   * hydrated from the profile (ST-040 slice 2); a card that wasn't falls back to its title.
+   */
   name: string;
   /** The business's slug for the profile link `/b/{slug}-{branchId}`; null links by the id. */
   slug: string | null;
