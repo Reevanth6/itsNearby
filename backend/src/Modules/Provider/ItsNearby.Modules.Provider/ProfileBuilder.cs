@@ -27,7 +27,8 @@ public static class ProfileBuilder
             branch.LocationType,
             isStorefront ? new PublicLocation(branch.Lat!.Value, branch.Lon!.Value, branch.PublicAddressText) : null,
             hasServiceArea ? ServiceArea(branch, rows.ServiceAreas, vocabulary, locale) : null,
-            [], ContactAccess.SignInRequired, DirectionsAvailable: false,
+            Contacts(rows.Contacts), rows.Contacts is null ? ContactAccess.SignInRequired : ContactAccess.Available,
+            DirectionsAvailable: rows.Contacts is not null && isStorefront,
             Hours(rows.WeeklyHours, rows.SpecialHours, branch.OperationalStatus, now),
             IsClosed(branch.OperationalStatus) ? null : LiveStatus(rows.LiveStatus, branch.ManagementStatus, now),
             branch.VerificationStatus == VerificationStatuses.Verified, Utc(branch.VerifiedAt),
@@ -37,6 +38,12 @@ public static class ProfileBuilder
                 : null,
             new RatingSummary(null, 0, NoRatings), [], [], LastUpdatedAt(rows));
     }
+
+    /// <summary>
+    /// API-21.0: none for the guest variant. For a signed-in caller, whatever the operational status (DEC-034).
+    /// </summary>
+    private static IReadOnlyList<PublicContact> Contacts(IReadOnlyList<ContactRow>? contacts) =>
+        contacts?.Select(contact => new PublicContact(contact.Kind, contact.Value, contact.IsPrimary)).ToList() ?? [];
 
     public static PublicBusinessDto Business(BusinessProfileRows rows, SearchVocabulary vocabulary, string locale,
         DateTimeOffset now)

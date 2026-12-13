@@ -19,6 +19,7 @@ public sealed class ProviderModule : IModule
     {
         services.AddSingleton<ProfileStore>().AddSingleton<BusinessDraftService>().AddSingleton<ClaimService>()
             .AddSingleton<DuplicateCheckLimiter>();
+        ContactViewers.Register(services, configuration);
         RegisterBranchAvailability(services);
         RegisterBranchCards(services);
     }

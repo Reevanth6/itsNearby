@@ -47,6 +47,14 @@ public sealed class ProfileStore(IDbConnectionFactory database)
         FROM provider.service_areas WHERE branch_id = @branchId ORDER BY created_at, id;
         """;
 
+    // API-21.0: only for a caller who passed the default policy. Read only when the first statement found the branch
+    // public, as every statement here is; ordered as the view's public_contacts.
+    private const string ContactsSql = """
+
+        SELECT kind, value, is_primary AS isPrimary FROM provider.branch_contacts
+        WHERE branch_id = @branchId AND is_public ORDER BY kind, is_primary DESC, id;
+        """;
+
     // The branches a business lists (PROV-04.2): read once for the list, and for their hours and special hours.
     private const string ListedBranchIds = """
         SELECT branch_id FROM provider.v_public_branches WHERE business_id = @businessId
@@ -78,10 +86,16 @@ public sealed class ProfileStore(IDbConnectionFactory database)
         WHERE branch_id IN ({ListedBranchIds}) AND date_to >= @firstDate::date AND date_from <= @lastDate::date;
         """;
 
-    public async Task<BranchProfileRows?> ReadBranchAsync(Guid branchId, DateOnly today, CancellationToken ct)
+    /// <summary>
+    /// The branch's rows, or null when it isn't public. Its public contacts are read only when
+    /// <paramref name="includeContacts"/> (a caller who passed the default policy, API-21.0); else they are null.
+    /// </summary>
+    public async Task<BranchProfileRows?> ReadBranchAsync(Guid branchId, DateOnly today, bool includeContacts,
+        CancellationToken ct)
     {
         await using var connection = await database.OpenAsync(ct);
-        await using var results = await connection.QueryMultipleAsync(new CommandDefinition(BranchSql,
+        await using var results = await connection.QueryMultipleAsync(new CommandDefinition(
+            includeContacts ? BranchSql + ContactsSql : BranchSql,
             new { branchId, firstDate = DayStart(today.AddDays(-1)), lastDate = DayStart(LastDate(today)) },
             cancellationToken: ct));
 
@@ -93,7 +107,8 @@ public sealed class ProfileStore(IDbConnectionFactory database)
             (await results.ReadAsync<WeeklyHoursRow>()).ToList(),
             (await results.ReadAsync<SpecialHoursRow>()).ToList(),
             await results.ReadSingleOrDefaultAsync<LiveStatusRow>(),
-            (await results.ReadAsync<ServiceAreaRow>()).ToList());
+            (await results.ReadAsync<ServiceAreaRow>()).ToList(),
+            includeContacts ? (await results.ReadAsync<ContactRow>()).ToList() : null);
     }
 
     public async Task<BusinessProfileRows?> ReadBusinessAsync(Guid businessId, DateOnly today, CancellationToken ct)

@@ -5,12 +5,29 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace ItsNearby.Modules.Analytics;
 
-/// <summary>Analytics: privacy-preserving event ingest and daily aggregates (ANA-01..02, 03 §3.9).</summary>
+/// <summary>
+/// Analytics: privacy-preserving event ingest and daily aggregates (ANA-01..02, 03 §3.9). Contact clicks (API-21.6,
+/// ST-041) are its first events; the worker keeps the raw events' months (<see cref="EventPartitionMaintenance"/>).
+/// </summary>
 public sealed class AnalyticsModule : IModule
 {
     public string Schema => "analytics";
 
-    public void RegisterServices(IServiceCollection services, IConfiguration configuration) { }
+    public void RegisterServices(IServiceCollection services, IConfiguration configuration) =>
+        services.AddSingleton(OptionsOf(configuration)).AddSingleton<ContactClickLimiter>();
 
-    public void MapEndpoints(IEndpointRouteBuilder app) { }
+    public void MapEndpoints(IEndpointRouteBuilder app) => ContactClickEndpoints.Map(app);
+
+    /// <summary>The worker's part: the raw events' monthly partitions.</summary>
+    public static void RegisterJobs(IServiceCollection services, IConfiguration configuration) =>
+        services.AddSingleton(OptionsOf(configuration))
+            .AddSingleton<IJobHandler, EventPartitionMaintenance>().AddSingleton(EventPartitionMaintenance.Schedule);
+
+    private static AnalyticsOptions OptionsOf(IConfiguration configuration)
+    {
+        var options = new AnalyticsOptions();
+        configuration.GetSection(AnalyticsOptions.Section).Bind(options);
+        options.EnsureValid();
+        return options;
+    }
 }

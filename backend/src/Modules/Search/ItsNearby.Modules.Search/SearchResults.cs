@@ -10,7 +10,7 @@ namespace ItsNearby.Modules.Search;
 /// </summary>
 internal sealed record SearchAnswer(
     SearchQuery Query, QueryInterpretation? Interpretation, SearchScope Scope, IReadOnlyList<RankedResult> Results,
-    IReadOnlyDictionary<Guid, BranchCard> Branches, string? NextCursor);
+    IReadOnlyDictionary<Guid, BranchCard> Branches, string? NextCursor, bool MayViewContacts = false);
 
 /// <summary>
 /// The response (03 §4.7) from a page's answer: the query summary (SRCH-03.3), where results were looked for
@@ -40,7 +40,7 @@ internal sealed class SearchResults(SearchOptions options, IFeatureFlags flags)
             SummaryOf(answer, vocabulary),
             location,
             answer.Results.Select(result => SearchCards.WithBranch(SearchCards.CardOf(result, cardContext),
-                result.Kind, answer.Branches[result.Candidate.BranchId])).ToList(),
+                result.Kind, answer.Branches[result.Candidate.BranchId], answer.MayViewContacts)).ToList(),
             answer.NextCursor,
             new SearchMeta(isThirdPartyOn ? "UNAVAILABLE" : "DISABLED", []),
             notices);

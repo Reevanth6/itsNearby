@@ -100,14 +100,26 @@ public sealed record ServiceAreaRow
     public Guid[]? LocalityIds { get; init; }
 }
 
-/// <summary>Everything the branch profile is built from, read in one round trip.</summary>
+/// <summary>A public <c>provider.branch_contacts</c> row (API-21.0).</summary>
+public sealed record ContactRow
+{
+    public required string Kind { get; init; }
+    public required string Value { get; init; }
+    public bool IsPrimary { get; init; }
+}
+
+/// <summary>
+/// Everything the branch profile is built from, read in one round trip. <see cref="Contacts"/> is null for the guest
+/// variant (API-21.0): the contacts weren't read.
+/// </summary>
 public sealed record BranchProfileRows(
     PublicBranchRow Branch,
     IReadOnlyList<BusinessCategoryRow> Categories,
     IReadOnlyList<WeeklyHoursRow> WeeklyHours,
     IReadOnlyList<SpecialHoursRow> SpecialHours,
     LiveStatusRow? LiveStatus,
-    IReadOnlyList<ServiceAreaRow> ServiceAreas);
+    IReadOnlyList<ServiceAreaRow> ServiceAreas,
+    IReadOnlyList<ContactRow>? Contacts = null);
 
 /// <summary>Everything the business profile is built from, read in one round trip.</summary>
 public sealed record BusinessProfileRows(

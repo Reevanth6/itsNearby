@@ -25,7 +25,7 @@ public sealed record SearchResponse(
 /// </summary>
 internal sealed record SearchEndpointServices(
     ISearchService Search, SearchRequestReader Reader, SearchHistoryRecorder History, ZeroResultLog ZeroResults,
-    SearchedNameCounter SearchedNames);
+    SearchedNameCounter SearchedNames, ContactViewers Viewers);
 
 /// <summary>
 /// API-20.1 <c>GET /v1/search</c> (ST-032) and API-20.2 <c>GET /v1/search/suggestions</c> (ST-033), open to guests
@@ -86,18 +86,36 @@ public static class SearchEndpoints
         var request = services.Reader.Read(parameters, isSignedIn);
         if (!request.IsSuccess) return Problems.ToResult(context, request.Error);
 
-        var outcome = await services.Search.SearchAsync(request.Value, context.RequestAborted);
+        // ST-041: the caller check runs beside ranking; it never throws but when the request is aborted, and every
+        // path awaits it, so its connection never outlives the request (architect review ST-041, CS-41).
+        var contactViewer = services.Viewers.ViewerOfAsync(context);
+        try
+        {
+            return await AnswerAsync(parameters, context, services, request.Value, contactViewer);
+        }
+        finally
+        {
+            await ((Task)contactViewer).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+    }
+
+    private static async Task<IResult> AnswerAsync(SearchParameters parameters, HttpContext context,
+        SearchEndpointServices services, SearchQuery query, Task<Guid?> contactViewer)
+    {
+        var outcome = await services.Search.SearchAsync(query, contactViewer, context.RequestAborted);
         if (!outcome.IsAnswered) return RefusalOf(context, outcome.Error);
         var result = outcome.Result;
+        var viewer = await contactViewer;
+        services.Viewers.RecordPhonesShown(viewer, result.Results.Count(card => card.PrimaryPhone is not null));
         // Each is bounded (BestEffortWriter); at the same time, so the answer waits for the slower one, not for both.
         await Task.WhenAll(
-            services.History.RecordAsync(context, parameters, request.Value),
-            services.ZeroResults.RecordAsync(parameters, request.Value, result, context.RequestAborted),
+            services.History.RecordAsync(viewer, parameters, query, context.RequestAborted),
+            services.ZeroResults.RecordAsync(parameters, query, result, context.RequestAborted),
             // The client's address as the rate limiter sees it: forwarded only by a trusted proxy (03 §1.4 step 1).
-            services.SearchedNames.RecordAsync(context.Connection.RemoteIpAddress, parameters, request.Value, result,
+            services.SearchedNames.RecordAsync(context.Connection.RemoteIpAddress, parameters, query, result,
                 context.RequestAborted));
         return Results.Ok(new SearchResponse(result.Query, result.Location, result.Results, result.NextCursor,
-            services.Reader.StateOf(request.Value), result.Meta, result.Notices));
+            services.Reader.StateOf(query), result.Meta, result.Notices));
     }
 
     private static IResult RefusalOf(HttpContext context, SearchError error)

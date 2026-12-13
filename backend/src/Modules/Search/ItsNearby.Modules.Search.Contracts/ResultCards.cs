@@ -1,0 +1,151 @@
+using System.Text.Json.Serialization;
+
+namespace ItsNearby.Modules.Search.Contracts;
+
+/// <summary>
+/// One result (03 §4.7 ResultCard), discriminated by <see cref="ResultKind"/>. Fields a kind doesn't carry are left
+/// out of the JSON: POTENTIAL_SELLER cards never have a price, stock or model (SRCH-05.1), and service-area-only
+/// providers never have a distance (LOC-05.1, they have <see cref="CoversYourArea"/>). Display details from the branch
+/// (its name on an offer card, locality, hours, live status, phone, photo) come with ST-040 and ST-051 (DEC-019).
+/// </summary>
+public sealed record ResultCard
+{
+    /// <summary>EXACT_OFFER, PROVIDER or POTENTIAL_SELLER.</summary>
+    public required string ResultKind { get; init; }
+
+    /// <summary>FIRST_PARTY (THIRD_PARTY comes with the third-party adapter, OD-04).</summary>
+    public required string Source { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? OfferId { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? CatalogItemId { get; init; }
+
+    /// <summary>The offer's title on an offer card; the branch's name on a branch card is <see cref="Name"/>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Title { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Brand { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Model { get; init; }
+
+    public required Guid BranchId { get; init; }
+
+    public required Guid BusinessId { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Name { get; init; }
+
+    /// <summary>STOREFRONT, SERVICE_AREA_ONLY or HYBRID.</summary>
+    public required string LocationType { get; init; }
+
+    /// <summary>
+    /// Straight-line, to 2 decimal places so clients can show "850 m" or "1.2 km" (UX-DS-16); storefront and hybrid
+    /// only (07 SQ-2, LOC-05.1).
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? DistanceKm { get; init; }
+
+    /// <summary>True when a service area covers the origin and no distance is shown ("Serves your area").</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? CoversYourArea { get; init; }
+
+    public required IReadOnlyList<CardCategory> Categories { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CardPrice? Price { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CardStock? Stock { get; init; }
+
+    /// <summary>True only when stock is fresh and IN_STOCK or LOW_STOCK; always false for a potential seller.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? AvailabilityConfirmed { get; init; }
+
+    /// <summary>A potential seller's "Product availability not confirmed", in the request's language.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Disclaimer { get; init; }
+
+    public required bool IsVerifiedProvider { get; init; }
+
+    /// <summary>MANAGED, UNMANAGED or NEVER_MANAGED: clients show a stale-data notice for the last two.</summary>
+    public required string ManagementStatus { get; init; }
+
+    /// <summary>The branch's locality, in the request's language (ST-040 slice 2, from the profile).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LocalityName { get; init; }
+
+    /// <summary>ACTIVE, TEMPORARILY_CLOSED or PERMANENTLY_CLOSED (01 §4.6: "Temporarily closed" on the card).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? OperationalStatus { get; init; }
+
+    /// <summary>
+    /// Open now by the branch's hours, holidays and special hours (01 §4.6); absent on a potential seller's card and
+    /// when hours are not provided.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? OpenNow { get; init; }
+
+    /// <summary>Today's hours in Asia/Kolkata, in order; empty on a day it doesn't open.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<ResultCardHours>? TodayHours { get; init; }
+
+    /// <summary>The provider's live status (01 §4.7), never for a closed or unmanaged business.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ResultCardLiveStatus? LiveStatus { get; init; }
+
+    /// <summary>The platform rating; never merged with a third-party rating (REV-03).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CardRating? Rating { get; init; }
+
+    /// <summary>
+    /// API-21.0: SIGN_IN_REQUIRED for a guest, AVAILABLE for a caller who passed the default policy; absent on a
+    /// potential seller's card (03 §4.7: only if licensed; nothing is).
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ContactAccess { get; init; }
+
+    /// <summary>The branch's public primary phone, for a caller who passed the default policy only (ADR-12).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? PrimaryPhone { get; init; }
+
+    /// <summary>
+    /// True for a caller who passed the default policy on a storefront or hybrid card; false for a guest and for a
+    /// service-area provider (LOC-05); absent on a potential seller's card.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? DirectionsAvailable { get; init; }
+
+    /// <summary>Always false in V1: sponsored cards are a separate list behind a flag that is off (03 §4.7).</summary>
+    public bool IsSponsored { get; init; }
+}
+
+public sealed record CardCategory(Guid Id, string Name);
+
+/// <summary>"HH:mm"; a whole day closes at "24:00" (01 §4.6).</summary>
+public sealed record ResultCardHours(string OpensAt, string ClosesAt);
+
+/// <summary>AVAILABLE, BUSY or UNAVAILABLE, current until it expires (01 §4.7, PROV-06.1).</summary>
+public sealed record ResultCardLiveStatus(
+    string Status, DateTimeOffset SetAt, DateTimeOffset ExpiresAt, bool IsCurrent);
+
+/// <summary>
+/// A price (01 §5.2): FIXED, STARTING_AT ("from"), HOURLY or QUOTE (no amount, "Price on request"), in INR, with when
+/// it was last confirmed and its freshness: FRESH, AGING or STALE (01 §5.4).
+/// </summary>
+public sealed record CardPrice(
+    string Type,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? Amount,
+    string Currency,
+    DateTimeOffset? ConfirmedAt,
+    string Freshness);
+
+/// <summary>Stock of a product offer and its freshness: a STALE stock is never shown as "In stock" (01 §3.3).</summary>
+public sealed record CardStock(string Status, DateTimeOffset? ConfirmedAt, string Freshness);
+
+public sealed record CardRating(CardPlatformRating Platform);
+
+public sealed record CardPlatformRating(double Avg, int Count);

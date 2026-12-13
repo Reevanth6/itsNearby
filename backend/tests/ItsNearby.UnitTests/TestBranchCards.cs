@@ -16,13 +16,22 @@ internal sealed class TestBranchCards : IBranchCardSource
 
     public List<DateTimeOffset> Moments { get; } = [];
 
-    public Task<IReadOnlyDictionary<Guid, BranchCard>> ReadAsync(IReadOnlyCollection<Guid> branchIds, string locale,
-        DateTimeOffset now, CancellationToken ct)
+    /// <summary>Whether each request asked for primary phones (ST-041).</summary>
+    public List<bool> PhoneRequests { get; } = [];
+
+    /// <summary>The primary phone each card has when phones are asked for.</summary>
+    public string? PrimaryPhone { get; set; } = "+919876543210";
+
+    public Task<IReadOnlyDictionary<Guid, BranchCard>> ReadAsync(BranchCardRequest request, CancellationToken ct)
     {
-        Requests.Add(branchIds);
-        Moments.Add(now);
-        IReadOnlyDictionary<Guid, BranchCard> cards = branchIds.Where(id => !NotPublic.Contains(id))
-            .ToDictionary(id => id, id => CardOf(id));
+        Requests.Add(request.BranchIds);
+        Moments.Add(request.Now);
+        PhoneRequests.Add(request.IncludePrimaryPhones);
+        IReadOnlyDictionary<Guid, BranchCard> cards = request.BranchIds.Where(id => !NotPublic.Contains(id))
+            .ToDictionary(id => id, id => CardOf(id) with
+            {
+                PrimaryPhone = request.IncludePrimaryPhones ? PrimaryPhone : null
+            });
         return Task.FromResult(cards);
     }
 

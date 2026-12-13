@@ -82,20 +82,27 @@ public sealed record CardHours(string OpensAt, string ClosesAt);
 public sealed record CardLiveStatus(string Status, DateTimeOffset SetAt, DateTimeOffset ExpiresAt, bool IsCurrent);
 
 /// <summary>
-/// The branch details a search card shows (07 SR-2 step 4, 03 §4.7): a subset of the guest profile (API-21.1), with
-/// no point, address or phone (LOC-05.1, ST-041). <see cref="OpenNow"/> is null when hours are not provided.
+/// The branch details a search card shows (07 SR-2 step 4, 03 §4.7): a subset of the profile (API-21.1), with no
+/// point or address (LOC-05.1). <see cref="OpenNow"/> is null when hours are not provided. <see cref="PrimaryPhone"/>
+/// is the branch's public primary phone, read only when <see cref="BranchCardRequest.IncludePrimaryPhones"/> (ST-041,
+/// API-21.0), and null otherwise or when it has none.
 /// </summary>
 public sealed record BranchCard(
     Guid BranchId, string Name, string? LocalityName, bool? OpenNow, IReadOnlyList<CardHours> TodayHours,
-    CardLiveStatus? LiveStatus, string ManagementStatus, string OperationalStatus);
+    CardLiveStatus? LiveStatus, string ManagementStatus, string OperationalStatus, string? PrimaryPhone = null);
+
+/// <summary>
+/// A page's branches, the names' locale (<c>en</c> or <c>kn</c>) and the moment the cards show. Primary phones only for
+/// a caller who passed the default policy (API-21.0, ST-041).
+/// </summary>
+public sealed record BranchCardRequest(
+    IReadOnlyCollection<Guid> BranchIds, string Locale, DateTimeOffset Now, bool IncludePrimaryPhones = false);
 
 /// <summary>The branch details of a page of search cards, in one round trip (ARC-02.1).</summary>
 public interface IBranchCardSource
 {
     /// <summary>
-    /// Cards for the branches among <paramref name="branchIds"/> that are public, by branch id, with names in
-    /// <paramref name="locale"/> (<c>en</c> or <c>kn</c>). A branch that isn't public has none.
+    /// Cards for the request's branches that are public, by branch id. A branch that isn't public has none.
     /// </summary>
-    Task<IReadOnlyDictionary<Guid, BranchCard>> ReadAsync(IReadOnlyCollection<Guid> branchIds, string locale,
-        DateTimeOffset now, CancellationToken ct);
+    Task<IReadOnlyDictionary<Guid, BranchCard>> ReadAsync(BranchCardRequest request, CancellationToken ct);
 }

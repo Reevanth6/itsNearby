@@ -9,8 +9,8 @@ namespace ItsNearby.Modules.Provider;
 
 /// <summary>
 /// Guest profile endpoints (ST-040): a branch (API-21.1) and a business (API-21.4). Open now and live status change
-/// with time and ST-041 adds phones for signed-in readers, so answers are never cached (<c>Cache-Control:
-/// no-store</c>). The global guest limiter covers them (security review ST-040 S-4).
+/// with time, and a branch's contacts are shown to signed-in readers only (ST-041, API-21.0), so answers are never
+/// cached (<c>Cache-Control: no-store</c>). The global guest limiter covers them (security review ST-040 S-4).
 /// </summary>
 public static class ProfileEndpoints
 {
@@ -33,16 +33,21 @@ public static class ProfileEndpoints
     }
 
     // The id is an opaque path segment, so a malformed one is not found rather than invalid (design ST-040 §7).
+    // The caller is checked before the read, so a guest's read and a signed-in one each take one connection at a time.
     private static async Task<IResult> GetBranchAsync(string branchId, string? lang, HttpContext context,
-        ProfileStore store, ISearchVocabularySource vocabularySource, IClock clock)
+        [AsParameters] BranchProfileServices services)
     {
         if (!Guid.TryParse(branchId, out var id)) return Problems.ToResult(context, NotFound);
 
-        var now = clock.UtcNow;
-        var rows = await store.ReadBranchAsync(id, OpeningHours.LocalDate(now), context.RequestAborted);
+        var viewer = await services.Viewers.ViewerOfAsync(context);
+        var now = services.Clock.UtcNow;
+        var rows = await services.Store.ReadBranchAsync(id, OpeningHours.LocalDate(now), viewer is not null,
+            context.RequestAborted);
         if (rows is null) return Problems.ToResult(context, NotFound);
 
-        var vocabulary = await vocabularySource.GetAsync(context.RequestAborted);
+        services.Viewers.RecordPhonesShown(viewer,
+            rows.Contacts?.Count(contact => contact.Kind != ContactKinds.Email) ?? 0);
+        var vocabulary = await services.VocabularySource.GetAsync(context.RequestAborted);
         return Results.Ok(ProfileBuilder.Branch(rows, vocabulary, Locale(lang), now));
     }
 
@@ -67,4 +72,14 @@ public static class ProfileEndpoints
         invocation.HttpContext.Response.Headers.CacheControl = "no-store";
         return await next(invocation);
     }
+}
+
+/// <summary>What the branch profile endpoint reads with (CS-12: one parameter for them).</summary>
+internal sealed record BranchProfileServices(
+    ProfileStore Store, ISearchVocabularySource VocabularySource, IClock Clock, ContactViewers Viewers);
+
+/// <summary><c>provider.branch_contacts.kind</c> values: a phone and a WhatsApp number are both phones.</summary>
+internal static class ContactKinds
+{
+    public const string Email = "EMAIL";
 }

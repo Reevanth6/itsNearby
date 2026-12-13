@@ -18,7 +18,7 @@ internal sealed class SearchService(
     QueryVocabularyCache vocabularies, SearchQueryOptions queryOptions, CandidateFinder candidates,
     SearchCollaborators collaborators) : ISearchService
 {
-    public async Task<SearchOutcome> SearchAsync(SearchQuery query, CancellationToken ct)
+    public async Task<SearchOutcome> SearchAsync(SearchQuery query, Task<Guid?> contactViewer, CancellationToken ct)
     {
         var vocabulary = await vocabularies.GetAsync(ct);
         var cursor = query.Cursor is { } token ? collaborators.Tokens.ReadCursor(token) : null;
@@ -44,12 +44,16 @@ internal sealed class SearchService(
             vocabulary));
 
         var page = PageOf(ranked, query, cursor);
-        var branches = await collaborators.BranchCards.ReadAsync(
-            page.Results.Select(result => result.Candidate.BranchId).Distinct().ToList(), query.Lang, now, ct);
+        // The caller check ran beside ranking; phones come in the cards' own round trip (architect review ST-041).
+        var mayViewContacts = await contactViewer is not null;
+        var branches = await collaborators.BranchCards.ReadAsync(new BranchCardRequest(
+            page.Results.Select(result => result.Candidate.BranchId).Distinct().ToList(), query.Lang, now,
+            mayViewContacts), ct);
         var result = collaborators.Results.ResultOf(new SearchAnswer(query, interpretation, scope,
             ShownResults(page.Results, branches), branches,
             page.NextCursor is null ? null : collaborators.Tokens.WriteCursor(SearchTokens.RequestHashOf(query),
-                scope.RadiusKm, rankedAt, page.NextCursor, page.ReturnedCount)), vocabulary, rankedAt);
+                scope.RadiusKm, rankedAt, page.NextCursor, page.ReturnedCount), mayViewContacts), vocabulary,
+            rankedAt);
         if (cursor is null && interpretation is not null)
             await collaborators.InterpretationLog.MaybeRecordAsync(interpretation, ranked, scope.RadiusKm, ct);
         return SearchOutcome.Of(result);

@@ -720,7 +720,7 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 - The sign-in screen's back button is ignored while a request is in flight, so a sign-in can't be left half done.
   If the code worked but saving the consents failed, leaving or "Change number" signs that session out (Android
   differs from the web here, which keeps the session; ID-02.0).
-- `ensureSignedIn(context, ref)` (`features/account/sign_in_screen.dart`) is ADR-12's return-to-action: ST-041's Call
+- `ensureSignedIn(context, ref)` (`features/account/sign_in_screen.dart`) is ADR-12's return-to-action: ST-043's Call
   and Directions await it and go on only when it is true.
 - Every answer is read through `SessionNotifier._read`: a success body of another shape (a proxy's web page, a field
   missing or of another type, a time that doesn't parse) becomes `ApiProblem(status, 'unknown')`. New calls must
@@ -744,6 +744,30 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 ## 5. Open items by story
 
 Remove a story's section once its items are done.
+
+### ST-041 contact gating (in progress, 2026-12-13)
+
+- **Scope is the API side only (DEC-033):** phones and Directions for signed-in users with consents on profiles and
+  search cards, and `POST /v1/events/contact-click`. The buttons, the sign-in on a guest's tap and the click events
+  the clients send come with ST-042 (web) and ST-043 (Android); the Android open items "before the first signed-in
+  endpoint" (consent gap, clock skew; ST-014 below) are to be fixed in ST-043 before its buttons ship.
+- **Who sees contacts is one check, `ContactViewers` (Infrastructure).** A guest costs no query. Anyone else runs the
+  default policy under `ContactGate:CheckTimeoutMs`; a failure or timeout is logged and answers the guest variant. A
+  new endpoint open to guests that shows a contact must use it, never its own check.
+- **Search starts the check beside ranking** and passes the task into `ISearchService.SearchAsync`; the service awaits
+  it before the cards' read, which reads the phones in the same round trip. The endpoint awaits the task in a
+  `finally`. The history recorder takes the check's user id: a failed or slow check also skips the history write.
+  The guest path is unchanged (no check, no phone statement).
+- **"Showed {n} phones to user {id}"** (Information) is the count DEC-034 asks for, so harvesting can be seen before a
+  cap is added; it never holds a number. A profile counts PHONE and WHATSAPP contacts.
+- **`analytics.analytics_events` is partitioned by month (0036).** There is no default partition: an insert outside
+  the attached months fails (the click answers 500). The worker's daily `analytics.partition-maintenance` keeps three
+  months ahead, so a worker down for over two months would break clicks. Its drop waits at most 1 s for its lock and
+  then fails the job (tried again the next day). Tests that run the job do it in a transaction they roll back, so the
+  migration's months stay for the other tests.
+- The per-user click limit is per API replica (30 a minute each), until the limits move to Valkey (ADR-08).
+- Security review S-4 is on ST-042's row: server-rendered and cached profile pages must never fetch with the visitor's
+  token.
 
 ### ST-040 profile API (PR #75 and #83 merged 2026-12-13; in test)
 
@@ -1942,11 +1966,11 @@ Remove a story's section once its items are done.
 - Review nit not taken (optional, 2026-12-06): two tests in `sign_in_flow_test.dart` write out the same tear-down
   (dispose the flow, then `pumpEventQueue()` for the sign-out `dispose()` starts); a `closeAfterTest(flow)` helper
   would say why once.
-- Consent gap, before ST-041's first signed-in endpoint: a `SignedInSession` can lack the ID-02.0 consents (the app
+- Consent gap, before ST-043's Call and Directions (DEC-033): a `SignedInSession` can lack the ID-02.0 consents (the app
   killed between the code and the consents, or the sign-out on leaving refused by the Keystore). It comes back at
   the next start, and `ensureSignedIn` returns true for it. `restore()` or `ensureSignedIn` should check
   `GET /v1/me/consents` and reopen the consent step when some are missing (DEC-006).
-- Device clock skew, before the first signed-in endpoint (ST-041): `_isFresh` compares the API's
+- Device clock skew, before ST-043's Call and Directions (DEC-033): `_isFresh` compares the API's
   `accessExpiresAt` with the phone's clock. A clock more than about 14.5 min fast rotates the refresh token on every
   `accessToken()` call; a slow one sends expired tokens. Base the expiry on the local time the answer arrived (or
   the response `Date`), and on a 401 from a signed-in endpoint refresh once and retry. Until then a session revoked

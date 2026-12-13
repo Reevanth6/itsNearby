@@ -12,8 +12,9 @@ namespace ItsNearby.Modules.Search;
 /// Engagement, with the locality and filters as sent (API-20.1 names), so a client can run it again; never the
 /// coordinates (03 §3.7). Later pages, replays and category browses are the same search or no typed search, and are
 /// skipped before anything is read. The endpoint is open to guests, so the caller must meet the default policy (a live
-/// session and the required consents, DEC-006, LEG-02) before anything is kept. The check and the write share one
-/// connection and one time limit, and are best effort (<see cref="BestEffortWriter"/>).
+/// session and the required consents, DEC-006, LEG-02) before anything is kept: the endpoint's caller check
+/// (<see cref="ContactViewers"/>, ST-041), which ran beside the search, says so. The write is best effort
+/// (<see cref="BestEffortWriter"/>).
 /// </summary>
 internal sealed class SearchHistoryRecorder(
     ISearchHistory history, BestEffortWriter writer, ILogger<SearchHistoryRecorder> logger)
@@ -21,17 +22,19 @@ internal sealed class SearchHistoryRecorder(
     /// <summary>perf/lib/log-readers.sh counts "Could not keep a search": too many fail a perf run.</summary>
     private const string NotKept = "Could not keep a search in the user's history";
 
-    public async Task RecordAsync(HttpContext context, SearchParameters parameters, SearchQuery query)
+    /// <param name="userId">
+    /// The caller when they passed the default policy, else null (a guest, or a failed check).
+    /// </param>
+    /// <param name="parameters">The request as sent.</param>
+    /// <param name="query">The search it was read as.</param>
+    /// <param name="ct">The request's cancellation.</param>
+    public async Task RecordAsync(Guid? userId, SearchParameters parameters, SearchQuery query, CancellationToken ct)
     {
         if (query.Q.Length == 0 || parameters.Cursor is not null || parameters.SearchStateId is not null) return;
-        if (SignedInUsers.IdOf(context.User) is null) return;
-        await writer.WriteAsync(NotKept, logger, async (connection, limit) =>
-        {
-            var authorization = new CancellableAuthorization(limit, connection);
-            if (await SignedInUsers.ConsentedIdOfAsync(context, authorization) is not { } userId) return;
-            await history.RememberAsync(new SearchToRemember(userId, SingleSpaced(query.Q), query.Lang,
-                query.LocalityId, FiltersOf(parameters)), connection, limit);
-        }, context.RequestAborted);
+        if (userId is not { } user) return;
+        await writer.WriteAsync(NotKept, logger, (connection, limit) => history.RememberAsync(
+            new SearchToRemember(user, SingleSpaced(query.Q), query.Lang, query.LocalityId, FiltersOf(parameters)),
+            connection, limit), ct);
     }
 
     /// <summary>"plumber  in HSR" and "plumber in HSR" are one entry, as they are one search (ENG-02).</summary>

@@ -5,9 +5,9 @@ namespace ItsNearby.Modules.Provider;
 /// <summary>
 /// API-21.1 <c>PublicBranchDto</c>: an allowlist of named fields (ARC-02.5). Never a private address, a pincode,
 /// who set a status, the legal name or a moderation reason (security review ST-040). A <c>SERVICE_AREA_ONLY</c>
-/// branch has no <see cref="PublicLocation"/> and never a distance (LOC-05). Contacts are the guest variant for
-/// everyone until ST-041 (API-21.0, ADR-12), which gives them their type; media and offers are empty until their
-/// stories (ST-060 and the media story) do the same.
+/// branch has no <see cref="PublicLocation"/> and never a distance (LOC-05). Contacts are for a caller who passed
+/// the default policy only (API-21.0, ADR-12, ST-041); media and offers are empty until their stories (ST-060 and the
+/// media story) give them their types.
 /// </summary>
 public sealed record PublicBranchDto(
     Guid Id,
@@ -22,7 +22,7 @@ public sealed record PublicBranchDto(
     string LocationType,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PublicLocation? PublicLocation,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PublicServiceArea? ServiceArea,
-    IReadOnlyList<object> Contacts,
+    IReadOnlyList<PublicContact> Contacts,
     string ContactAccess,
     bool DirectionsAvailable,
     PublicHours Hours,
@@ -36,6 +36,9 @@ public sealed record PublicBranchDto(
     IReadOnlyList<object> Media,
     IReadOnlyList<object> OffersPreview,
     DateTimeOffset LastUpdatedAt);
+
+/// <summary>A public contact (API-21.1): <c>PHONE</c>, <c>WHATSAPP</c> or <c>EMAIL</c>.</summary>
+public sealed record PublicContact(string Kind, string Value, bool IsPrimary);
 
 /// <summary>A business category with its names (Taxonomy's contract); the primary category comes first.</summary>
 public sealed record PublicCategory(Guid Id, string Name, string? NameKn);
@@ -103,4 +106,5 @@ public sealed record PublicBranchSummary(
 public static class ContactAccess
 {
     public const string SignInRequired = "SIGN_IN_REQUIRED";
+    public const string Available = "AVAILABLE";
 }

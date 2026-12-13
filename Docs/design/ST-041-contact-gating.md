@@ -146,7 +146,8 @@ CREATE INDEX ix_ae_branch_time ON analytics.analytics_events(branch_id, occurred
 ## 9. Questions for the reviews
 
 0. Product owner (architect review §10): a `PERMANENTLY_CLOSED` business stays public (UX-WEB-03). Proposed: no
-   phone and no Directions for its branches; a `TEMPORARILY_CLOSED` one keeps both. **PROPOSED, needs the owner.**
+   phone and no Directions for its branches; a `TEMPORARILY_CLOSED` one keeps both. **Owner (DEC-034): no; both
+   show whatever the status.** A test pins that a closed branch keeps them.
 
 1. Architect: the early caller check beside ranking (§4), the history recorder taking its result, and the partition
    job (§6). Is a monthly partitioned table worth it now, or a plain table with a daily delete until volume says?
@@ -215,6 +216,28 @@ Follow-ups (non-blocking): ST-042/043 should send `client` in the click body (03
 
 `Docs/security/reviews/ST-041.md`: **APPROVE WITH CHANGES.** Built here: S-1 (the ST-040 scanner over every
 public answer for each guest kind, and allowlists for the signed-in variant) and S-2 (strict click body; a
-`branchId` that isn't a uuid answers 404, as the profile does). S-3 (a cap on phones revealed per user) is the
-owner's choice, asked with §9 question 0. S-4 goes to ST-042 (server rendering never uses the visitor's token), S-5
+`branchId` that isn't a uuid answers 404, as the profile does). S-3: the owner chose (a) (DEC-034): no cap at
+launch; each signed-in answer that shows phones logs the user id and how many it showed, never the numbers. S-4 goes to ST-042 (server rendering never uses the visitor's token), S-5
 to ST-053 (email public only by choice), and S-6 is accepted.
+
+## 12. As built (2026-12-13)
+
+- **One check, `ContactViewers` (Infrastructure).** `ViewerOfAsync` answers a guest without a query, and otherwise
+  runs `SignedInUsers.ConsentedIdOfAsync` under `ContactGate:CheckTimeoutMs` (300 ms, provisional); a failure or a
+  timeout is logged and answers the guest variant. Provider and Search register it once (`TryAddSingleton`).
+- **Profiles:** the check runs **before** the read, not beside it: each request then holds one connection at a time,
+  and a profile is not the search path. `ProfileStore.ReadBranchAsync` adds the contacts statement only for a
+  viewer. `PublicContact(kind, value, isPrimary)`.
+- **Search:** the endpoint starts the check after the request is read and passes the task to
+  `ISearchService.SearchAsync(query, contactViewer, ct)`; the service awaits it just before the cards' read, which
+  takes a `BranchCardRequest` (`IncludePrimaryPhones`). `BranchBatch` reads phones in the same round trip and keeps
+  only those of branches the view returned. The endpoint awaits the check in a `finally` (exceptions suppressed),
+  so a refused or failing search never leaves it running. The history recorder now takes the user id the check
+  gave; a failed or slow check therefore also skips the history write.
+- **Counts (DEC-034):** `ContactViewers.RecordPhonesShown` logs "Showed {n} phones to user {id}" for each answer that
+  showed phones (a profile counts PHONE and WHATSAPP contacts), never the numbers.
+- **Clicks:** `ContactClickEndpoints` (Analytics). A `branchId` that isn't a uuid is a 404 before the other checks
+  (S-2). The per-user limiter is `ContactClickLimiter`. `client` stays null.
+- **Months:** migration 0036 and `EventPartitionMaintenance` share the rule `EventPartitions.MonthsFrom`. The job
+  reads the attached months and their upper bounds from the catalog. Two runs at once rely on the recurring job's
+  dedup key (one job a day), as every recurring job does.
