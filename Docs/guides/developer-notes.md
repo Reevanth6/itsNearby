@@ -807,6 +807,15 @@ Remove a story's section once its items are done.
   `perf/run.sh search search-filters --control 413c75b`. The two runs this morning read +17.6 % and +10 % (warn) for
   `search`, which is plausible for the card hydration's four Provider reads per page, but neither run was known to
   be quiet.
+- **`perf/run.sh --control` can't use a ref older than BUG-006 (2026-12-13).** This checkout's worker waits for
+  the API's healthcheck (`service_healthy`), and an older control's API has none. After the control phase, the swap
+  back fails with "container itsnearby-api-1 has no healthcheck configured", and the run ends having measured only
+  the control. Use a control at or after 62627ec (BUG-006), or teach the swap to start the worker `--no-deps`.
+- **ST-040 slice 2 costs plain search about 10 % (quiet control, 2026-12-13).** 0c85678 against its base 68a4c01:
+  `search` p95 84.4 ms against 75.0 / 74.8 (+12.7 %, p50 20.7 → 29.9 ms), `search-filters` 78.4 against 72.0 / 70.0
+  (+10.4 %). Postgres CPU per request went from 25.8 to 32.6 ms. The cause is the card hydration: one more pooled
+  connection and four statements after ranking, in series. The gate fails; it waits on the owner's decision (fix
+  or accept).
 - **Open review items on BUG-004 and BUG-006** (architect hook on the merge of main into ST-040 slice 2, a5540aa,
   2026-12-13; the code is main's):
   - `infra/scripts/api-port-owner.sh`: when neither `powershell.exe` nor `ss` exists (macOS, a slim Linux), the
