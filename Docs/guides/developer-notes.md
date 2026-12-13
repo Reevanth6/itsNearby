@@ -804,6 +804,13 @@ Remove a story's section once its items are done.
   `perf/run.sh search search-filters --control 413c75b`. The two runs this morning read +17.6 % and +10 % (warn) for
   `search`, which is plausible for the card hydration's four Provider reads per page, but neither run was known to
   be quiet.
+- **Open review items on BUG-004 and BUG-006** (architect hook on the merge of main into ST-040 slice 2, a5540aa,
+  2026-12-13; the code is main's):
+  - `infra/scripts/api-port-owner.sh`: when neither `powershell.exe` nor `ss` exists (macOS, a slim Linux), the
+    check finds no listener and passes silently. It should refuse, as it does for a non-numeric port.
+  - `infra/scripts/local-stack-smoke.sh`: the fixed `sleep 5` before reading the worker's log can pass vacuously on
+    a slow machine. Wait, within `status_wait_timeout_seconds`, for the worker's first poll.
+  - `infra/docker-compose.yml`: `start_interval` needs Docker Engine 25+ (Compose 2.20.2+); say so in the comment.
 - **Open follow-up (architect, cef46ac):** the refresh's leaving-branch test covers a single batch. Still to add: a
   test with a leaving id after the last public id of a full batch, to cover the `batchEnd` bound of
   `LeavingBranchIdsSql`.
