@@ -516,3 +516,15 @@ Where the code of §11–§13 differs from them, and why:
   computes the request's minute and Provider builds the pattern.
 - **Perf seed:** about 2000 patterns (closed branches' windows vary), `PERF_SPECIAL_PERCENT` for the probe fallback,
   and the documents' copies written by one `UPDATE` followed by `VACUUM FULL`. Dataset shape version 4.
+
+## 13. Follow-up: the weekly-pattern shortcut fails closed (2026-12-13)
+
+An architect review (ST-050 slice 2a, MAJOR) found that §11's filter didn't fail closed on its pattern path. A
+document's override dates cover only the window the refresh computed, so once the refresh stops, a later holiday
+is unknown and the weekly pattern still says open. The pattern is now used only while every patterned branch's
+window covers the request: `min(periods_until) > now`, an uncorrelated subquery that Postgres runs once per query
+(an InitPlan), served by the partial index `ix_branch_availability_until` (0041). The indexer's placeholders have
+no pattern, so they aren't counted. Otherwise every candidate reads its own `open_periods`, which end with its
+window. That is the special-day path's per-candidate cost, paid only while the refresh is late, when
+`search_branch_availability_expiring` is already alerting. The test is
+`When_the_refresh_stops_a_branch_past_its_window_reads_as_closed`.

@@ -139,3 +139,7 @@ developer got wrong, and the check that would have caught it.
 - **A move that ends a claim also ends what hangs on it.** Check: for each new status change, list the rows that
   follow the claim (its verification case, its evidence's retention) and name the test that sees each one change.
   *(ST-050 slice 3b, 2026-12-13: a withdrawn submitted claim left its case OPEN in the moderators' queue)*
+- **A comment that says "fails closed" names the test that stops what it depends on.** Check: for each
+  fail-closed claim, a test makes the input stale or missing (the refresh stopped, the row gone) and sees the
+  closed answer on every path of the filter, not only the first. *(architect review of ST-050 slice 2a,
+  2026-12-13: the open-now pattern path kept matching after the refresh's window ran out)*
