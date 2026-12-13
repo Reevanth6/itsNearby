@@ -745,7 +745,7 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
-### ST-040 profile API (in progress, 2026-12-12)
+### ST-040 profile API (PR #75 and #83 merged 2026-12-13; in test)
 
 - DEC-030: slice 1 (`st-040-profile-api`) builds the provider read tables (0032), `provider.v_public_branches` and
   `GET /v1/branches/{id}`, `GET /v1/businesses/{id}`. Nothing in the product writes the tables until ST-050..ST-053;
@@ -819,8 +819,8 @@ Remove a story's section once its items are done.
   - At 864ae47, where only the first statement reads the view: `search` p95 82.2 ms against 75.3 / 74.3 (+9.8 %,
     warn; p50 19.7 to 25.5 ms; Postgres CPU 25.3 to 29.1 ms a request), `search-filters` +4.4 % (ok). The gate
     passes.
-  - The next step, if the owner wants more: read the cards on the search's own connection (no second checkout
-    and reset).
+  - The owner accepted that cost on 2026-12-13 (PR #83). If search needs it back later: read the cards on the
+    search's own connection (no second checkout and reset), which changes the `IBranchCardSource` contract.
 - **Open review items on BUG-004 and BUG-006** (architect hook on the merge of main into ST-040 slice 2, a5540aa,
   2026-12-13; the code is main's):
   - `infra/scripts/api-port-owner.sh`: when neither `powershell.exe` nor `ss` exists (macOS, a slim Linux), the
