@@ -794,7 +794,23 @@ Remove a story's section once its items are done.
   longer public, with the public ones, so the writer deletes those rows and nulls their documents' copies under the
   same row locks. Before that fix the probe counted cards that hydration then dropped.
 - The indexer writes a placeholder for any branch in its batch, public or not. A non-public branch's placeholder
-  has no pattern and is deleted by the next refresh.
+  has no pattern and is deleted by the next refresh. That holds only while the refresh hands leaving ids to the
+  writer, so keep the two in step if the batching changes (architect follow-up on cef46ac).
+- **Perf runs need a quiet laptop (2026-12-13).** Other sessions' worktrees (for example `itsNearby-6-st050`) run
+  test suites and Flutter tests on the same machine. A run that overlaps them slows every query kind together, and
+  the API's CPU per request rises with Postgres's: on cef46ac, `search` came in at 185 and 345.7 ms against about
+  90 ms when quiet. Before a perf run, check for `testhost.exe`, `flutter test` and Testcontainers' `postgis`
+  containers, and repeat any control run that overlapped them. Still open for ST-040 slice 2: a clean
+  `perf/run.sh search search-filters --control 413c75b`. The two runs this morning read +17.6 % and +10 % (warn) for
+  `search`, which is plausible for the card hydration's four Provider reads per page, but neither run was known to
+  be quiet.
+- **Open follow-up (architect, cef46ac):** the refresh's leaving-branch test covers a single batch. Still to add: a
+  test with a leaving id after the last public id of a full batch, to cover the `batchEnd` bound of
+  `LeavingBranchIdsSql`.
+- **One unexplained failure (2026-12-13):** one integration test failed once under `coverage.ps1`, which keeps no
+  test log, before cef46ac. The plain run (720 tests), the next coverage run, and 15 runs of the availability and
+  refresh tests all passed. If it comes back, run `coverage.ps1 *>&1 | Out-File …` to keep the test's name, and
+  suspect the race tests' `WaitForALockWaitAsync`: it counts any lock wait in the database.
 - Tests write availability through the real `BranchAvailabilityWriter` with a fixed source
   (`SearchAvailabilityFilterTests.WriteAvailabilityAsync`).
 - There is no metrics pipeline yet, so "rows run out within `WarnWithinDays`" is a log warning from the job's first

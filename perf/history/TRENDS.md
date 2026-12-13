@@ -4,6 +4,56 @@ One row per recorded run, newest first. Written by `perf/record.mjs`; see `perf/
 
 | Date | Git sha | Scenario | Profile @ environment | Engine | p95 ms (baseline median, change) | Verdict | Note |
 |---|---|---|---|---|---|---|---|
+| 2026-12-13 | cef46ac | search | smoke @ local | postgres | p95 345.7 (control median 118.45, +191.9%) | fail: p95 regressed +191.9% against the median of 2 control runs; 1.30% of requests fell back after a slow probe (over 1%) | attribution: the redesign against the slice's previous commit |
+| 2026-12-13 | b84f0af | search | smoke @ local | postgres | p95 130.4 (control) | control | attribution: the redesign against the slice's previous commit |
+| 2026-12-13 | b84f0af | search | smoke @ local | postgres | p95 106.5 (control) | control | attribution: the redesign against the slice's previous commit |
+| 2026-12-13 | cef46ac | search-filters | smoke @ local | postgres | p95 82.2 (control median 88, -6.6%) | ok | rerun: the previous control's second phase overlapped local test runs |
+| 2026-12-13 | cef46ac | search | smoke @ local | postgres | p95 185 (control median 90.6, +104.2%) | fail: p95 regressed +104.2% against the median of 2 control runs | rerun: the previous control's second phase overlapped local test runs |
+| 2026-12-13 | 413c75b | search-filters | smoke @ local | postgres | p95 101.7 (control) | control | rerun: the previous control's second phase overlapped local test runs |
+| 2026-12-13 | 413c75b | search | smoke @ local | postgres | p95 98.5 (control) | control | rerun: the previous control's second phase overlapped local test runs |
+| 2026-12-13 | 413c75b | search-filters | smoke @ local | postgres | p95 74.3 (control) | control | rerun: the previous control's second phase overlapped local test runs |
+| 2026-12-13 | 413c75b | search | smoke @ local | postgres | p95 82.7 (control) | control | rerun: the previous control's second phase overlapped local test runs |
+| 2026-12-13 | cef46ac | search-filters | smoke @ local | postgres | p95 78.2 (control median 149.2, -47.6%) | improved |  |
+| 2026-12-13 | cef46ac | search | smoke @ local | postgres | p95 85.5 (control median 77.80000000000001, +9.9%) | warn: p95 is +9.9% worse than the median of 2 control runs |  |
+| 2026-12-13 | 413c75b | search-filters | smoke @ local | postgres | p95 222.8 (control) | control |  |
+| 2026-12-13 | 413c75b | search | smoke @ local | postgres | p95 80.9 (control) | control |  |
+| 2026-12-13 | 413c75b | search-filters | smoke @ local | postgres | p95 75.6 (control) | control |  |
+| 2026-12-13 | 413c75b | search | smoke @ local | postgres | p95 74.7 (control) | control |  |
+| 2026-12-13 | cef46ac | search-availability | steady-40 @ local | postgres | p95 136.5 (no baseline) | ok |  |
+| 2026-12-13 | cef46ac | search-filters | steady-40 @ local | postgres | p95 244.9 (no baseline) | fail: 1.44% of requests fell back after a slow probe (over 1%) |  |
+| 2026-12-13 | cef46ac | search | steady-40 @ local | postgres | p95 115.7 (no baseline) | ok |  |
+| 2026-12-13 | cef46ac | search-availability | steady-20 @ local | postgres | p95 129.1 (no baseline) | ok |  |
+| 2026-12-13 | cef46ac | search-filters | steady-20 @ local | postgres | p95 205 (no baseline) | ok |  |
+| 2026-12-13 | cef46ac | search | steady-20 @ local | postgres | p95 111.4 (no baseline) | ok |  |
+| 2026-12-13 | cef46ac | search-availability | steady-10 @ local | postgres | p95 129.9 (no baseline) | ok |  |
+| 2026-12-13 | cef46ac | search-filters | steady-10 @ local | postgres | p95 193 (no baseline) | ok |  |
+| 2026-12-13 | cef46ac | search | steady-10 @ local | postgres | p95 96.3 (no baseline) | ok |  |
+| 2026-12-13 | cef46ac | search-filters | smoke @ local | postgres | p95 88.4 (control median 79.3, +11.5%) | fail: p95 regressed +11.5% against the median of 2 control runs |  |
+| 2026-12-13 | cef46ac | search | smoke @ local | postgres | p95 93.1 (control median 79.2, +17.6%) | fail: p95 regressed +17.6% against the median of 2 control runs |  |
+| 2026-12-13 | 413c75b | search-filters | smoke @ local | postgres | p95 84.8 (control) | control |  |
+| 2026-12-13 | 413c75b | search | smoke @ local | postgres | p95 83.4 (control) | control |  |
+| 2026-12-13 | 413c75b | search-filters | smoke @ local | postgres | p95 73.8 (control) | control |  |
+| 2026-12-13 | 413c75b | search | smoke @ local | postgres | p95 75 (control) | control |  |
+| 2026-12-13 | cef46ac | search-availability | smoke @ local | postgres | p95 142.1 (no baseline) | ok |  |
+| 2026-12-13 | cef46ac | search-availability | smoke @ local | postgres | p95 94.1 (no baseline) | ok |  |
+| 2026-12-13 | cef46ac | search-availability | smoke @ local | postgres | p95 76.7 (no baseline) | ok |  |
+| 2026-12-13 | cef46ac | search-availability | smoke @ local | postgres | p95 99.1 (no baseline) | ok |  |
+| 2026-12-12 | b84f0af | search-availability | steady-40 @ local | postgres | p95 654.8 (no baseline) | fail: p95 654.8 ms is over the 500 ms target | ST-040 slice 2: filters with and without openNow/liveStatus over 5 lakh documents |
+| 2026-12-12 | b84f0af | search-filters | steady-40 @ local | postgres | p95 246.5 (median 212, +16.3%) | fail: 1.06% of requests fell back after a slow probe (over 1%) | ST-040 slice 2: filters with and without openNow/liveStatus over 5 lakh documents |
+| 2026-12-12 | b84f0af | search-availability | steady-20 @ local | postgres | p95 426.3 (no baseline) | fail: p95 is over the 500 ms target for some query kinds: place 571.6 ms; p95 is over the 500 ms target for some filter sets: both 504.5 ms | ST-040 slice 2: filters with and without openNow/liveStatus over 5 lakh documents |
+| 2026-12-12 | b84f0af | search-filters | steady-20 @ local | postgres | p95 184.8 (median 170.1, +8.6%) | ok | ST-040 slice 2: filters with and without openNow/liveStatus over 5 lakh documents |
+| 2026-12-12 | b84f0af | search-availability | steady-10 @ local | postgres | p95 390.5 (no baseline) | fail: p95 is over the 500 ms target for some query kinds: place 571.7 ms | ST-040 slice 2: filters with and without openNow/liveStatus over 5 lakh documents |
+| 2026-12-12 | b84f0af | search-filters | steady-10 @ local | postgres | p95 188.1 (median 164.4, +14.4%) | ok | ST-040 slice 2: filters with and without openNow/liveStatus over 5 lakh documents |
+| 2026-12-12 | b84f0af | search-availability | baseline @ local | postgres | p95 1442.8 (no baseline) | fail: p95 1442.8 ms is over the 500 ms target; 3.58% of requests skipped best-effort work (over 1%) | ST-040 slice 2: openNow/liveStatus filters at 5 lakh documents, 50 % open |
+| 2026-12-12 | b84f0af | search-availability | smoke @ local | postgres | p95 154.1 (no baseline) | ok | ST-040 slice 2: openNow/liveStatus filters at 90 % of branches open |
+| 2026-12-12 | b84f0af | search-availability | smoke @ local | postgres | p95 132 (no baseline) | ok | ST-040 slice 2: openNow/liveStatus filters at 50 % of branches open |
+| 2026-12-12 | b84f0af | search-availability | smoke @ local | postgres | p95 103.9 (no baseline) | ok | ST-040 slice 2: openNow/liveStatus filters at 10 % of branches open |
+| 2026-12-12 | b84f0af | search-filters | smoke @ local | postgres | p95 94 (control median 113.69999999999999, -17.3%) | improved | ST-040 slice 2 after: hydration and filters off, against main in one session |
+| 2026-12-12 | b84f0af | search | smoke @ local | postgres | p95 107.9 (control median 108, -0.1%) | ok | ST-040 slice 2 after: hydration and filters off, against main in one session |
+| 2026-12-12 | 413c75b | search-filters | smoke @ local | postgres | p95 142.7 (control) | control | ST-040 slice 2 after: hydration and filters off, against main in one session |
+| 2026-12-12 | 413c75b | search | smoke @ local | postgres | p95 121.8 (control) | control | ST-040 slice 2 after: hydration and filters off, against main in one session |
+| 2026-12-12 | 413c75b | search-filters | smoke @ local | postgres | p95 84.7 (control) | control | ST-040 slice 2 after: hydration and filters off, against main in one session |
+| 2026-12-12 | 413c75b | search | smoke @ local | postgres | p95 94.2 (control) | control | ST-040 slice 2 after: hydration and filters off, against main in one session |
 | 2026-12-12 | 887a821 | search-filters | smoke @ local | postgres | p95 77 (no baseline) | ok | ST-040 slice 2 before (887a821 = main 413c75b + docs) |
 | 2026-12-12 | 887a821 | search | smoke @ local | postgres | p95 75.7 (median 73, +3.7%) | ok | ST-040 slice 2 before (887a821 = main 413c75b + docs) |
 | 2026-12-12 | 7534bb8 | search | smoke @ local | postgres | p95 72.7 (median 97.35, -25.3%) | improved | ST-034 migration 0030: query vocabulary (perf check against main 16f5b4b, same session) |
