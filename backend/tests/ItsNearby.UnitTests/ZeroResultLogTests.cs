@@ -150,6 +150,11 @@ public sealed class ZeroResultLogTests
         });
         await RecordAsync(new SearchParameters { Q = "near me" }, "near me",
             Nothing(SearchTestKit.Origin, normalized: ""));
+        // ST-040 slice 2: a first page whose every card was dropped, with more pages to come (security review S-6).
+        await RecordAsync(new SearchParameters { Q = "fan" }, "fan", Nothing(SearchTestKit.Origin) with
+        {
+            NextCursor = "next"
+        });
 
         Assert.Equal(0, connections.OpenCount);
         Assert.Empty(logger.Messages);

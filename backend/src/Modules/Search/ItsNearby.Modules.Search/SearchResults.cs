@@ -1,13 +1,16 @@
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.Modules.Search.Contracts;
 using ItsNearby.SharedKernel;
 
 namespace ItsNearby.Modules.Search;
 
-/// <summary>One page's answer, before it becomes the response.</summary>
+/// <summary>
+/// One page's answer, before it becomes the response: the results shown, each with its branch's details.
+/// </summary>
 internal sealed record SearchAnswer(
     SearchQuery Query, QueryInterpretation? Interpretation, SearchScope Scope, IReadOnlyList<RankedResult> Results,
-    string? NextCursor);
+    IReadOnlyDictionary<Guid, BranchCard> Branches, string? NextCursor);
 
 /// <summary>
 /// The response (03 §4.7) from a page's answer: the query summary (SRCH-03.3), where results were looked for
@@ -36,7 +39,8 @@ internal sealed class SearchResults(SearchOptions options, IFeatureFlags flags)
         return new SearchResult(
             SummaryOf(answer, vocabulary),
             location,
-            answer.Results.Select(result => SearchCards.CardOf(result, cardContext)).ToList(),
+            answer.Results.Select(result => SearchCards.WithBranch(SearchCards.CardOf(result, cardContext),
+                result.Kind, answer.Branches[result.Candidate.BranchId])).ToList(),
             answer.NextCursor,
             new SearchMeta(isThirdPartyOn ? "UNAVAILABLE" : "DISABLED", []),
             notices);

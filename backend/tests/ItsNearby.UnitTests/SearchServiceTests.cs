@@ -17,6 +17,7 @@ public sealed class SearchServiceTests
 {
     private readonly FakeDocumentStore store = new();
     private readonly SettableClock clock = new();
+    private readonly TestBranchCards branchCards = new();
     private readonly FakeConnections connections = new() { Failure = new NpgsqlException("The database is down.") };
     private readonly MessageLogger<QueryInterpretationLog> logger = new();
 
@@ -185,6 +186,38 @@ public sealed class SearchServiceTests
     }
 
     [Fact]
+    public async Task A_result_whose_branch_is_no_longer_public_is_left_out_and_the_next_page_follows_it()
+    {
+        // 07 SR-2 step 4, security review ST-040 S-6: a branch unpublished since it was indexed has no card, and the
+        // cursor continues after the last ranked result (here the hidden 4th), so nothing repeats or is skipped.
+        store.Documents = Offers(6);
+        branchCards.NotPublic.UnionWith([store.Documents[2].BranchId, store.Documents[3].BranchId]);
+
+        var firstPage = (await SearchAsync(Near() with { Limit = 4 })).Result!;
+        var secondPage = (await SearchAsync(Near() with { Limit = 4, Cursor = firstPage.NextCursor })).Result!;
+
+        Assert.Equal([store.Documents[0].Id, store.Documents[1].Id], firstPage.Results.Select(card => card.OfferId));
+        Assert.Equal([store.Documents[4].Id, store.Documents[5].Id], secondPage.Results.Select(card => card.OfferId));
+        Assert.DoesNotContain(firstPage.Results.Concat(secondPage.Results),
+            card => branchCards.NotPublic.Contains(card.BranchId));
+    }
+
+    [Fact]
+    public async Task A_page_asks_for_its_branch_details_once_at_the_moment_its_filters_used()
+    {
+        // ST-040 slice 2: one request per page, each branch once; the cards' open now is read at the filters' moment.
+        var offers = Offers(3);
+        store.Documents = [.. offers, offers[0] with { Id = Guid.CreateVersion7(), DistanceKm = 0.05 }];
+
+        var page = (await SearchAsync(Near())).Result!;
+
+        var request = Assert.Single(branchCards.Requests);
+        Assert.Equal(offers.Select(offer => offer.BranchId).Order(), request.Order());
+        Assert.Equal([Now], branchCards.Moments);
+        Assert.All(page.Results, card => Assert.Equal(TestBranchCards.Name, card.Name));
+    }
+
+    [Fact]
     public async Task A_page_that_ends_the_results_has_no_next_cursor()
     {
         store.Documents = Offers(3);
@@ -320,7 +353,7 @@ public sealed class SearchServiceTests
             NextSample = () => sampleEverything ? 0 : 1
         };
         var collaborators = new SearchCollaborators(options, Tokens(clock, options), new SearchRanker(options),
-            new SearchResults(options, new TestFlags()), interpretationLog, clock);
+            new SearchResults(options, new TestFlags()), interpretationLog, clock, branchCards);
         return new SearchService(Vocabularies, new SearchQueryOptions(),
             new CandidateFinder(store, options, NullLogger<CandidateFinder>.Instance), collaborators);
     }

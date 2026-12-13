@@ -90,7 +90,7 @@ public static class ProfileBuilder
         return new PublicServiceArea(summary, names, radiusKm);
     }
 
-    private static string? LocalityName(Guid? localityId, SearchVocabulary vocabulary, string locale)
+    internal static string? LocalityName(Guid? localityId, SearchVocabulary vocabulary, string locale)
     {
         if (localityId is not { } id) return null;
         var locality = vocabulary.Localities.FirstOrDefault(candidate => candidate.Id == id);
@@ -137,16 +137,16 @@ public static class ProfileBuilder
         return Utc(changes.Max());
     }
 
-    private static bool IsClosed(string operationalStatus) =>
+    internal static bool IsClosed(string operationalStatus) =>
         operationalStatus is OperationalStatuses.TemporarilyClosed or OperationalStatuses.PermanentlyClosed;
 
     /// <summary>"HH:mm"; a whole day reads "24:00", the end of the day (01 §4.6).</summary>
-    private static string HoursText(TimeSpan time) =>
+    internal static string HoursText(TimeSpan time) =>
         string.Create(CultureInfo.InvariantCulture, $"{(int)time.TotalHours:D2}:{time.Minutes:D2}");
 
     private static string? OptionalHoursText(TimeSpan? time) => time is { } value ? HoursText(value) : null;
 
-    private static DateTimeOffset Utc(DateTime timestamp) =>
+    internal static DateTimeOffset Utc(DateTime timestamp) =>
         new(DateTime.SpecifyKind(timestamp, DateTimeKind.Utc), TimeSpan.Zero);
 
     private static DateTimeOffset? Utc(DateTime? timestamp) => timestamp is { } value ? Utc(value) : null;

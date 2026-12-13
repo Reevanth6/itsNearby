@@ -1,3 +1,4 @@
+using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.Modules.Search.Contracts;
 using ItsNearby.SharedKernel;
 
@@ -143,11 +144,11 @@ internal sealed class SearchRequestReader(SearchOptions options, SearchTokens to
             ? $"radiusKm must be one of {string.Join(", ", options.Expansion.ManualRadii)}."
             : null;
 
-    /// <summary>01 §3.5. Open now and live status need the branch details (ST-040, DEC-019).</summary>
+    /// <summary>01 §3.5; API-20.1: <c>liveStatus</c> takes AVAILABLE only.</summary>
     private static string? FilterError(SearchParameters parameters)
     {
-        if (parameters.OpenNow == true || !string.IsNullOrEmpty(parameters.LiveStatus))
-            return "The openNow and liveStatus filters are not available yet.";
+        if (parameters.LiveStatus is { } liveStatus && liveStatus != LiveStatuses.Available)
+            return "liveStatus must be AVAILABLE.";
         if (ValuesOf(parameters.ResultKinds).Any(kind => !ResultKindsByName.ContainsKey(kind)))
             return "resultKinds must be EXACT_OFFER, PROVIDER or POTENTIAL_SELLER.";
         if (ValuesOf(parameters.PriceType).Any(type => !SearchDocumentValues.PriceTypes.Contains(type)))
@@ -176,7 +177,9 @@ internal sealed class SearchRequestReader(SearchOptions options, SearchTokens to
         MaxPrice = parameters.MaxPrice,
         MinRating = parameters.MinRating,
         InStockOnly = parameters.InStockOnly ?? false,
-        VerifiedOnly = parameters.VerifiedOnly ?? false
+        VerifiedOnly = parameters.VerifiedOnly ?? false,
+        OpenNow = parameters.OpenNow ?? false,
+        LiveStatusAvailable = parameters.LiveStatus == LiveStatuses.Available
     };
 
     private static IEnumerable<string> ValuesOf(string[]? raw) =>

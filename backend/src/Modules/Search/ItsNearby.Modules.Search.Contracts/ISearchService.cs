@@ -131,6 +131,12 @@ public sealed record SearchFilters
     public bool InStockOnly { get; init; }
 
     public bool VerifiedOnly { get; init; }
+
+    /// <summary>01 §3.5: open now by the branch's hours, holidays and special hours (01 §4.6).</summary>
+    public bool OpenNow { get; init; }
+
+    /// <summary>01 §3.5 "Available now (recently confirmed)": a live status of AVAILABLE that hasn't expired.</summary>
+    public bool LiveStatusAvailable { get; init; }
 }
 
 /// <summary>
@@ -325,6 +331,29 @@ public sealed record ResultCard
     /// <summary>MANAGED, UNMANAGED or NEVER_MANAGED: clients show a stale-data notice for the last two.</summary>
     public required string ManagementStatus { get; init; }
 
+    /// <summary>The branch's locality, in the request's language (ST-040 slice 2, from the profile).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LocalityName { get; init; }
+
+    /// <summary>ACTIVE, TEMPORARILY_CLOSED or PERMANENTLY_CLOSED (01 §4.6: "Temporarily closed" on the card).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? OperationalStatus { get; init; }
+
+    /// <summary>
+    /// Open now by the branch's hours, holidays and special hours (01 §4.6); absent on a potential seller's card and
+    /// when hours are not provided.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? OpenNow { get; init; }
+
+    /// <summary>Today's hours in Asia/Kolkata, in order; empty on a day it doesn't open.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<ResultCardHours>? TodayHours { get; init; }
+
+    /// <summary>The provider's live status (01 §4.7), never for a closed or unmanaged business.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ResultCardLiveStatus? LiveStatus { get; init; }
+
     /// <summary>The platform rating; never merged with a third-party rating (REV-03).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CardRating? Rating { get; init; }
@@ -334,6 +363,13 @@ public sealed record ResultCard
 }
 
 public sealed record CardCategory(Guid Id, string Name);
+
+/// <summary>"HH:mm"; a whole day closes at "24:00" (01 §4.6).</summary>
+public sealed record ResultCardHours(string OpensAt, string ClosesAt);
+
+/// <summary>AVAILABLE, BUSY or UNAVAILABLE, current until it expires (01 §4.7, PROV-06.1).</summary>
+public sealed record ResultCardLiveStatus(
+    string Status, DateTimeOffset SetAt, DateTimeOffset ExpiresAt, bool IsCurrent);
 
 /// <summary>
 /// A price (01 §5.2): FIXED, STARTING_AT ("from"), HOURLY or QUOTE (no amount, "Price on request"), in INR, with when

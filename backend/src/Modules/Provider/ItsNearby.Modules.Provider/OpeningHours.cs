@@ -1,3 +1,5 @@
+using ItsNearby.Modules.Provider.Contracts;
+
 namespace ItsNearby.Modules.Provider;
 
 /// <summary>
@@ -33,7 +35,7 @@ public sealed class OpeningHours
     public const int LookAheadDays = 366;
 
     /// <summary>India has one time zone and no daylight saving, so Asia/Kolkata is a fixed UTC+05:30.</summary>
-    public static readonly TimeSpan IndiaOffset = new(5, 30, 0);
+    public static readonly TimeSpan IndiaOffset = IndiaWeek.Offset;
 
     private static readonly TimeSpan OneDay = TimeSpan.FromDays(1);
 
@@ -50,8 +52,7 @@ public sealed class OpeningHours
     }
 
     /// <summary>The date in Asia/Kolkata at a moment.</summary>
-    public static DateOnly LocalDate(DateTimeOffset moment) =>
-        DateOnly.FromDateTime(moment.ToOffset(IndiaOffset).DateTime);
+    public static DateOnly LocalDate(DateTimeOffset moment) => IndiaWeek.LocalDate(moment);
 
     /// <summary>
     /// 01 §4.6's priority: a temporarily or permanently closed business is closed; a branch without weekly hours
@@ -73,6 +74,90 @@ public sealed class OpeningHours
         var opening = next is not null && next.Start <= horizon ? new HoursChange(next.Start, true) : null;
         return new OpenState(false, opening);
     }
+
+    /// <summary>
+    /// Whether the branch is open at <paramref name="now"/>, from yesterday's and today's hours only (yesterday's
+    /// overnight hours may still be open): a search card's <c>openNow</c> (03 §4.7), without
+    /// <see cref="StateAt"/>'s year-long walk for the next change. Null when hours are not provided.
+    /// </summary>
+    public bool? IsOpenAt(DateTimeOffset now, bool isBusinessClosed)
+    {
+        if (isBusinessClosed) return false;
+        if (_decidingWeekly.Count == 0) return null;
+
+        var today = LocalDate(now);
+        return OpenPeriods(today.AddDays(-1), today).Exists(period => period.Start <= now && now < period.End);
+    }
+
+    /// <summary>
+    /// The open periods between <paramref name="from"/> and <paramref name="until"/>, cut to that window: what the
+    /// search's open-now filter stores (ST-040 slice 2). None for a closed business or hours not provided, so
+    /// either is never open (01 §4.6).
+    /// </summary>
+    public IReadOnlyList<(DateTimeOffset Start, DateTimeOffset End)> PeriodsBetween(DateTimeOffset from,
+        DateTimeOffset until, bool isBusinessClosed)
+    {
+        if (isBusinessClosed || _decidingWeekly.Count == 0) return [];
+
+        return OpenPeriods(LocalDate(from).AddDays(-1), LocalDate(until))
+            .Where(period => period.End > from && period.Start < until)
+            .Select(period => (Max(period.Start, from), Min(period.End, until)))
+            .ToList();
+    }
+
+    /// <summary>
+    /// The minutes of a week in Asia/Kolkata (<see cref="IndiaWeek"/>) the weekly hours
+    /// keep open, merged and in order: what the search's open-now filter matches the request's minute against on a
+    /// date without special hours (ST-040 slice 2, design §11). An overnight interval runs into the next day, and
+    /// Sunday's into Monday. None for a closed business; null for hours not provided (never open, 01 §4.6).
+    /// </summary>
+    public IReadOnlyList<(int Start, int End)>? WeeklyOpenMinutes(bool isBusinessClosed)
+    {
+        if (isBusinessClosed) return [];
+        if (_decidingWeekly.Count == 0) return null;
+
+        var ranges = new List<(int Start, int End)>();
+        foreach (var row in _decidingWeekly)
+        {
+            var dayStart = (row.DayOfWeek - 1) * IndiaWeek.MinutesPerDay;
+            // Whole minutes are exact; a time with seconds rounds inwards, so the filter fails closed (01 §4.6).
+            var start = dayStart + (int)Math.Ceiling(row.OpensAt.TotalMinutes);
+            var end = dayStart + (int)row.ClosesAt.TotalMinutes
+                + (row.ClosesAt > row.OpensAt ? 0 : IndiaWeek.MinutesPerDay);
+            if (end <= IndiaWeek.MinutesPerWeek)
+            {
+                ranges.Add((start, end));
+                continue;
+            }
+
+            ranges.Add((start, IndiaWeek.MinutesPerWeek));
+            ranges.Add((0, end - IndiaWeek.MinutesPerWeek));
+        }
+
+        return MergedMinutes(ranges.Where(range => range.End > range.Start).OrderBy(range => range.Start));
+    }
+
+    /// <summary>
+    /// The date spans of special-hours rows (holidays, closures, special hours) this instance holds: on those dates
+    /// the weekly minutes don't decide (<see cref="EffectiveIntervals"/>).
+    /// </summary>
+    public IReadOnlyList<(DateOnly From, DateOnly To)> SpecialDates() =>
+        _special.Select(day => (day.DateFrom, day.DateTo)).ToList();
+
+    /// <summary>
+    /// A date's effective intervals in Asia/Kolkata (a search card's <c>todayHours</c>): none for a closed business
+    /// or hours not provided.
+    /// </summary>
+    public IReadOnlyList<(TimeSpan OpensAt, TimeSpan ClosesAt)> IntervalsOn(DateOnly date, bool isBusinessClosed) =>
+        isBusinessClosed || _decidingWeekly.Count == 0
+            ? []
+            : EffectiveIntervals(date).OrderBy(interval => interval.OpensAt).ToList();
+
+    private static DateTimeOffset Max(DateTimeOffset first, DateTimeOffset second) =>
+        first > second ? first : second;
+
+    private static DateTimeOffset Min(DateTimeOffset first, DateTimeOffset second) =>
+        first < second ? first : second;
 
     /// <summary>
     /// The open periods of every date from <paramref name="firstDate"/> to <paramref name="lastDate"/>, in order,
@@ -130,6 +215,23 @@ public sealed class OpeningHours
             }
 
             merged.Add(period);
+        }
+
+        return merged;
+    }
+
+    private static List<(int Start, int End)> MergedMinutes(IEnumerable<(int Start, int End)> orderedRanges)
+    {
+        var merged = new List<(int Start, int End)>();
+        foreach (var range in orderedRanges)
+        {
+            if (merged.Count > 0 && range.Start <= merged[^1].End)
+            {
+                if (range.End > merged[^1].End) merged[^1] = (merged[^1].Start, range.End);
+                continue;
+            }
+
+            merged.Add(range);
         }
 
         return merged;

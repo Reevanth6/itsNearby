@@ -13,3 +13,8 @@ mistakes" in [Skill/README.md](../../README.md#learning-from-mistakes).
 - **For a loop that polls or retries, ask what it does while what it depends on is down.** Check: the review states
   the loop's pace and what it logs through a long outage, and names the test that shows both.
   *(BUG-016, 2026-12-11)*
+- **A filter or join on the search path is costed per candidate row, at the baseline's size, before it is approved.**
+  Check: for each subquery, lookup or function the design runs per candidate, the review names how many candidates
+  a broad query has at 5 lakh documents and what one evaluation costs, and asks for the `--rates` run on the baseline
+  data, not only smoke. *(ST-040 slice 2, 2026-12-13: an approved per-candidate probe doubled Postgres CPU at 5 lakh
+  and failed the 500 ms target at 10 req/s; redesigned in design §11)*

@@ -59,7 +59,9 @@ internal sealed partial class ZeroResultLog(
         ("MAX_PRICE", query => query.Filters.MaxPrice is not null),
         ("MIN_RATING", query => query.Filters.MinRating is not null),
         ("IN_STOCK", query => query.Filters.InStockOnly),
-        ("VERIFIED", query => query.Filters.VerifiedOnly)
+        ("VERIFIED", query => query.Filters.VerifiedOnly),
+        ("OPEN_NOW", query => query.Filters.OpenNow),
+        ("LIVE_STATUS", query => query.Filters.LiveStatusAvailable)
     ];
 
     /// <summary>Every name <see cref="FiltersOf"/> can write, in order; the table's CHECK must allow each.</summary>
@@ -70,7 +72,9 @@ internal sealed partial class ZeroResultLog(
         CancellationToken ct)
     {
         if (query.Q.Length == 0 || parameters.Cursor is not null || parameters.SearchStateId is not null) return;
-        if (result.Results.Count > 0) return;
+        // A page whose cards were all dropped (their branches stopped being public, ST-040 S-6) still found something
+        // when another page follows; with none to follow, no public provider answers it, which is a gap to count.
+        if (result.Results.Count > 0 || result.NextCursor is not null) return;
         // An email address names someone, and normalising has already taken its "@" apart, so a search holding one
         // is not counted at all (05 §4 data minimisation; ST-033 security review).
         if (EmailAddress().IsMatch(query.Q)) return;
