@@ -803,10 +803,11 @@ Remove a story's section once its items are done.
   test suites and Flutter tests on the same machine. A run that overlaps them slows every query kind together, and
   the API's CPU per request rises with Postgres's: on cef46ac, `search` came in at 185 and 345.7 ms against about
   90 ms when quiet. Before a perf run, check for `testhost.exe`, `flutter test` and Testcontainers' `postgis`
-  containers, and repeat any control run that overlapped them. Still open for ST-040 slice 2: a clean
-  `perf/run.sh search search-filters --control 413c75b`. The two runs this morning read +17.6 % and +10 % (warn) for
-  `search`, which is plausible for the card hydration's four Provider reads per page, but neither run was known to
-  be quiet.
+  containers, and repeat any control run that overlapped them.
+- Open NIT (architect hook on 234b456, 2026-12-13): the comment in the test
+  `The_branch_batch_keeps_no_row_of_a_branch_that_is_not_public` points at `ProfileSeed` for the storefront's
+  25 December special day. Say what the seed holds there, so a reader sees why the read window ends on that date
+  without opening the seed.
 - **`perf/run.sh --control` can't use a ref older than BUG-006 (2026-12-13).** This checkout's worker waits for
   the API's healthcheck (`service_healthy`), and an older control's API has none. After the control phase, the swap
   back fails with "container itsnearby-api-1 has no healthcheck configured", and the run ends having measured only
