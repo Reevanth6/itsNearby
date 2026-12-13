@@ -18,7 +18,7 @@ public sealed class ProviderModule : IModule
     public void RegisterServices(IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton<ProfileStore>().AddSingleton<BusinessDraftService>().AddSingleton<ClaimService>()
-            .AddSingleton<DuplicateCheckLimiter>();
+            .AddSingleton<DuplicateCheckLimiter>().AddSingleton<SitemapBranchStore>();
         ContactViewers.Register(services, configuration);
         RegisterBranchAvailability(services);
         RegisterBranchCards(services);
@@ -38,5 +38,6 @@ public sealed class ProviderModule : IModule
     {
         ProfileEndpoints.Map(app);
         ProviderEndpoints.Map(app);
+        SitemapBranchEndpoints.Map(app);
     }
 }

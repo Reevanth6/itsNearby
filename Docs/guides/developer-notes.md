@@ -754,6 +754,12 @@ Remove a story's section once its items are done.
   fires on insert only: a renamed locality keeps its slug and URL, by design. The backfill ran with
   `trg_localities_touch` disabled, so `version` didn't move. A slug is a URL: don't rename one by hand; if an admin
   edit ever needs to, keep a redirect (not built).
+- **Sitemap pairs (migration 0038, `search.sitemap-pairs-refresh`):** counted once a day, so a new branch reaches
+  the sitemap and its pair page loses `noindex` up to a day late. The gazetteer has no locality boundaries, so a
+  branch is in its own `locality_id` and in each locality whose centre its service area covers; when boundaries are
+  loaded, revisit the job's SQL. Tests that write search documents must delete them: the job counts the whole table.
+- **`Base64Url.TryDecodeFromChars` throws** on a character outside base64url instead of returning false; use the
+  `OperationStatus` overload (`DecodeFromChars(..., out consumed, out written)`) for user input (ST-042 cursor).
 - **`TaxonomySnapshotTests.cs` is 453 lines** (436 before ST-042; limit 400): its fixture rows gained the required
   `Slug`. Split it by responsibility when it next grows.
 

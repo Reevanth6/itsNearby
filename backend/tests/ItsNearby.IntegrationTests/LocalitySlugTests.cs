@@ -4,7 +4,8 @@ namespace ItsNearby.IntegrationTests;
 
 /// <summary>
 /// ST-042 (architect review §11 q1, DEC-035): migration 0037 gives every locality a URL slug for
-/// <c>/{locale}/c/{category}/{locality}</c>, and a new locality gets one when it is inserted.
+/// <c>/{locale}/c/{category}/{locality}</c>, and a new locality gets one when it is inserted; 0038 makes the category
+/// slug check refuse capitals too.
 /// </summary>
 [Collection(PostgresCollection.Name)]
 public sealed class LocalitySlugTests(PostgresFixture database)
@@ -72,5 +73,18 @@ public sealed class LocalitySlugTests(PostgresFixture database)
             """, new { slug }, transaction));
 
         Assert.Equal("ck_localities_slug", refusal.ConstraintName);
+    }
+
+    [Fact]
+    public async Task A_category_slug_with_capitals_is_refused()
+    {
+        // Migration 0038: the category check had the same case-blind match on citext as 0037 first did.
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+
+        var refusal = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => connection.ExecuteAsync(
+            "UPDATE taxonomy.categories SET slug = 'Plumbing' WHERE slug = 'plumbing'", transaction: transaction));
+
+        Assert.Equal("ck_categories_slug", refusal.ConstraintName);
     }
 }
