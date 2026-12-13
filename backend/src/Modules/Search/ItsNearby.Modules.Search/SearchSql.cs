@@ -61,10 +61,16 @@ internal static class SearchSql
                  AS stock_window(id, seconds) ON stock_window.id = document_category.id), @defaultStockSeconds))))
         -- ST-040 slice 2 (design §11): a document carries its branch's weekly pattern, override dates and live expiry,
         -- written from the Provider module's rule (OpeningHours). The open patterns are hashed once per query; only a
-        -- document whose special hours touch yesterday or today reads its branch's open periods. No pattern, no row,
-        -- or a row past periods_until is closed: the filter fails closed.
+        -- document whose special hours touch yesterday or today reads its branch's open periods. No pattern or no row
+        -- is closed. The pattern holds only inside the window the refresh computed (its override dates end there), so
+        -- it is used only while every patterned branch's window covers the request: one index probe, run once per query. Once
+        -- any window has run out (the refresh stopped), each branch is read from its own open periods, which end with
+        -- its window, so the filter fails closed.
         AND (NOT @openNow OR CASE
-          WHEN d.hours_override_dates && @overrideCheckDates::datemultirange THEN EXISTS (
+          WHEN d.hours_override_dates && @overrideCheckDates::datemultirange
+            OR NOT coalesce((SELECT min(window_end.periods_until) > @now::timestamptz
+                             FROM search.branch_availability AS window_end
+                             WHERE window_end.hours_pattern_id IS NOT NULL), false) THEN EXISTS (
             SELECT 1 FROM search.branch_availability AS availability
             WHERE availability.branch_id = d.branch_id AND availability.open_periods @> @now::timestamptz)
           ELSE d.hours_pattern_id IN (
