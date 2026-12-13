@@ -136,3 +136,6 @@ developer got wrong, and the check that would have caught it.
   from a copy, touch it (or rebuild) before the next test run; a restored file older than the build output leaves
   the break compiled in, and the next break's result is wrong. *(ST-041, 2026-12-13: a stale Search build hid a
   break of the location-type read)*
+- **A move that ends a claim also ends what hangs on it.** Check: for each new status change, list the rows that
+  follow the claim (its verification case, its evidence's retention) and name the test that sees each one change.
+  *(ST-050 slice 3b, 2026-12-13: a withdrawn submitted claim left its case OPEN in the moderators' queue)*

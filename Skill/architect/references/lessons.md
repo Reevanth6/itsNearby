@@ -22,3 +22,7 @@ mistakes" in [Skill/README.md](../../README.md#learning-from-mistakes).
   greps the migrations for triggers on the table (the DB-00.14 touch trigger sets both) before calling an update
   incomplete. *(ST-050 slice 3a, 2026-12-13: a MAJOR finding asked for a version bump the claims trigger already
   made)*
+- **The lessons above are checked on every table a finding names, not only the first.** Check: before a finding
+  about a missing `updated_at` or `version`, the review names the table's trigger, or says it has none.
+  *(ST-050 slice 3b, 2026-12-13: the same wrong finding, on provider.businesses, one commit after the lesson on
+  claims)*

@@ -133,9 +133,12 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
         if (!ClaimStateMachine.CanMove(status, move.To, ClaimActor.Claimant))
             return Result<ClaimDto>.Fail(ProviderErrors.InvalidTransition);
 
-        await connection.ExecuteAsync(new CommandDefinition(
-            "UPDATE provider.claims SET status = @to WHERE id = @claimId",
-            new { to = move.To, claimId = move.ClaimId }, transaction, cancellationToken: ct));
+        // A withdrawn claim leaves the moderators' queue: its case, if it was submitted, closes with it.
+        await connection.ExecuteAsync(new CommandDefinition("""
+            UPDATE provider.claims SET status = @to WHERE id = @claimId;
+            UPDATE provider.verification_cases SET status = 'CLOSED', updated_at = now(), version = version + 1
+            WHERE claim_id = @claimId AND status <> 'CLOSED';
+            """, new { to = move.To, claimId = move.ClaimId }, transaction, cancellationToken: ct));
         await WriteHistoryAsync(new ClaimantScope(connection, transaction, caller), move with { From = status }, ct);
         // TODO(R0, ST-082): write the claim's audit event in this transaction once admin.audit_events exists.
         await transaction.CommitAsync(ct);

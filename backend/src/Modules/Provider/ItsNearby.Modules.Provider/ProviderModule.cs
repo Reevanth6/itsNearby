@@ -38,10 +38,15 @@ public sealed class ProviderModule : IModule
     private static void RegisterBranchCards(IServiceCollection services) =>
         services.AddSingleton<IBranchCardSource, BranchCardReader>();
 
-    /// <summary>The worker's claim jobs: the hourly expiry of unanswered information requests (ST-050).</summary>
+    /// <summary>
+    /// The worker's claim jobs (ST-050): the hourly expiry of unanswered information requests, the daily evidence
+    /// retention (OD-11), and a deleted account's claims and drafts (EVT-04).
+    /// </summary>
     public static void RegisterJobs(IServiceCollection services, IConfiguration configuration) =>
         services.AddSingleton(ClaimReviewOptions.From(configuration))
-            .AddSingleton<IJobHandler, ClaimExpiryJob>().AddSingleton(ClaimExpiryJob.Schedule);
+            .AddSingleton<IJobHandler, ClaimExpiryJob>().AddSingleton(ClaimExpiryJob.Schedule)
+            .AddSingleton<IJobHandler, ClaimEvidenceRetentionJob>().AddSingleton(ClaimEvidenceRetentionJob.Schedule)
+            .AddEventConsumer<ClaimantDeletion>();
 
     public void MapEndpoints(IEndpointRouteBuilder app)
     {

@@ -42,7 +42,18 @@ Each slice is its own PR, green and reviewed on its own.
    `appeal_not_allowed`), counts toward the open-claim limits, and moves the case to the APPEAL queue with a new
    due date. The hourly `provider.claim-expiry` job expires claims waiting `InfoRequestDays` (14) since their
    INFO_REQUESTED history row (`updated_at` can't date it: the DB-00.14 trigger moves it on every change), 100 a
-   run with SKIP LOCKED, and closes their cases. 3b: evidence retention and the AccountDeleted consumer.
+   run with SKIP LOCKED, and closes their cases. 3b (built, migration 0040): the daily
+   `provider.claim-evidence-retention` job dates each closed claim's evidence by the history row of its last move
+   (`Provider:Claims` RejectedRetentionDays 365, ApprovedRetentionDays 1095 also for REVOKED, ClosedRetentionDays
+   365 for WITHDRAWN and EXPIRED: OD-11 names no time for those, owner to confirm), clears it when an appeal reopens
+   the claim, and purges up to 100 due rows a run, one claimant at a time under the claimant lock: the encrypted
+   reference is removed and `purged_at` set, the media id kept. Files no unpurged row holds go to Media in
+   `ClaimEvidencePurged` (EVT-31); Media marks the claimant's own CLAIM_EVIDENCE files deleted and a
+   `media.delete-object` job deletes each object. Attach now takes the claimant lock too, and refuses a file with a
+   purged row (422 `evidence_not_ready`), so a file is never deleted while a claim holds it (raced in a test).
+   `provider.claimant-deletion` consumes AccountDeletionRequested (EVT-04, security S-7): the user's open claims are
+   WITHDRAWN (reason ACCOUNT_DELETED) and their cases closed, and their DRAFT businesses no claim verified are
+   ARCHIVED; evidence keeps the claim retention. A claimant's withdraw now closes a submitted claim's case too.
 
 ## 2. Schema
 

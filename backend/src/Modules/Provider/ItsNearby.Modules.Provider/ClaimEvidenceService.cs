@@ -33,9 +33,9 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
     private readonly IClock clock = dependencies.Clock;
 
     /// <summary>
-    /// API-40.19. The file is checked before the transaction, through Media's contract. That is safe because a READY
-    /// file is never deleted today (the purge takes only uploads never completed); evidence retention (slice 3, OD-11)
-    /// must keep a file while a claim holds it.
+    /// API-40.19. The file is checked before the transaction, through Media's contract. Media deletes a READY file
+    /// only after the retention job purged every evidence row that held it (OD-11), and that job takes the claimant
+    /// lock this attach takes: so under the lock, a file with a purged row is refused, as Media may be deleting it.
     /// </summary>
     public async Task<Result<ClaimEvidenceDto>> AttachAsync(Guid caller, Guid claimId, AttachEvidenceRequest request,
         CancellationToken ct)
@@ -49,12 +49,16 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
 
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
-        // The claim row is locked, so the count and the duplicate check below can't race another attach.
+        // Claimant, then claim row (the order of every claim path). The claimant lock orders this attach against the
+        // retention purge of the same file; the claim row, against another attach's count and duplicate check.
+        await ProviderLocks.LockClaimantAsync(connection, transaction, caller, ct);
         var status = await connection.QuerySingleOrDefaultAsync<string>(new CommandDefinition("""
             SELECT status FROM provider.claims WHERE id = @claimId AND claimant_user_id = @caller FOR UPDATE
             """, new { claimId, caller }, transaction, cancellationToken: ct));
         if (status is null) return Result<ClaimEvidenceDto>.Fail(ProviderErrors.NotFound);
         if (!EditableStatuses.Contains(status)) return Result<ClaimEvidenceDto>.Fail(ProviderErrors.InvalidTransition);
+        if (await ClaimEvidenceRetentionJob.IsPurgedAsync(connection, transaction, asset.Id, ct))
+            return Result<ClaimEvidenceDto>.Fail(ProviderErrors.EvidenceNotReady);
         if (await AttachProblemAsync(connection, transaction, claimId, asset.Id, ct) is { } conflict)
             return Result<ClaimEvidenceDto>.Fail(conflict);
 
@@ -229,13 +233,30 @@ public sealed class ClaimReviewOptions
     /// <summary>SM-02 PROVISIONAL: an information request unanswered for 14 days expires the claim.</summary>
     public int InfoRequestDays { get; set; } = 14;
 
+    /// <summary>OD-11 PROVISIONAL: evidence is kept 1 year after a rejection.</summary>
+    public int RejectedRetentionDays { get; set; } = 365;
+
+    /// <summary>OD-11 PROVISIONAL: 3 years after an approval (also when it is later revoked).</summary>
+    public int ApprovedRetentionDays { get; set; } = 1095;
+
+    /// <summary>
+    /// PROV-02.3 PROVISIONAL, 1 year after a decision: OD-11 names no time for a claim withdrawn or expired with no
+    /// decision, so it takes a rejection's year (owner to confirm).
+    /// </summary>
+    public int ClosedRetentionDays { get; set; } = 365;
+
     public static ClaimReviewOptions From(IConfiguration configuration)
     {
         var options = new ClaimReviewOptions();
         configuration.GetSection(Section).Bind(options);
-        if (options.DecisionBusinessDays <= 0 || options.AppealWindowDays <= 0 || options.InfoRequestDays <= 0)
+        if (options.DecisionBusinessDays <= 0 || options.AppealWindowDays <= 0 || options.InfoRequestDays <= 0
+            || options.ApprovedRetentionDays <= 0 || options.ClosedRetentionDays <= 0)
+            throw new InvalidOperationException($"{Section}:DecisionBusinessDays, AppealWindowDays, InfoRequestDays, "
+                + "ApprovedRetentionDays and ClosedRetentionDays must be greater than 0.");
+        // An appeal reopens a rejected claim: its evidence must outlive the window (PROV-03.2).
+        if (options.RejectedRetentionDays <= options.AppealWindowDays)
             throw new InvalidOperationException(
-                $"{Section}:DecisionBusinessDays, AppealWindowDays and InfoRequestDays must be greater than 0.");
+                $"{Section}:RejectedRetentionDays must be greater than AppealWindowDays.");
         return options;
     }
 }
