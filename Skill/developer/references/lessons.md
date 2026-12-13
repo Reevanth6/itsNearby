@@ -83,6 +83,9 @@ developer got wrong, and the check that would have caught it.
 - **Whatever a live credential can still create has an owner that removes it.** Check: for each upload or write
   credential, list what it can still create after the flow is done with it, and name the job or rule that deletes
   that, with a test. *(ST-050 slice 2a architect review, 2026-12-13)*
+- **A deadline set by another system is passed only with a margin.** Check: a job that acts once something has
+  expired (a URL, a lease, a token) waits past the expiry by a margin that covers signing delay and clock skew, or
+  compares against the expiry the other system was given. *(ST-050 slice 2a architect review, 2026-12-13)*
 - **No storage or network call while a lock is held, unless it must be.** Check: in each transaction that takes an
   advisory or row lock, list the calls that leave the process; move each one after the commit, or bound the batch
   so the lock lasts a few calls. *(ST-050 slice 2a architect review, 2026-12-13)*

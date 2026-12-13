@@ -18,6 +18,12 @@ public sealed class UnfinishedUploadCleanup(IObjectStorage storage, IClock clock
     public const string JobTypeName = "media.unfinished-upload-cleanup";
     public const int BatchSize = 50;
 
+    /// <summary>
+    /// The URL is signed just after its row commits, and storage's clock may differ from ours, so a key is swept only
+    /// this long after the URL's nominal expiry: a PUT can't land after the sweep.
+    /// </summary>
+    public static readonly TimeSpan SweepMargin = TimeSpan.FromHours(1);
+
     public static readonly RecurringJob Schedule = new(JobTypeName, TimeSpan.FromHours(1));
 
     public string JobType => JobTypeName;
@@ -53,7 +59,7 @@ public sealed class UnfinishedUploadCleanup(IObjectStorage storage, IClock clock
             WHERE upload_key_swept_at IS NULL AND processing_status IN ('READY','BLOCKED') AND created_at < @before
             ORDER BY created_at LIMIT @batchSize
             FOR UPDATE SKIP LOCKED
-            """, now.AddMinutes(-options.UploadUrlMinutes), ct);
+            """, now.AddMinutes(-options.UploadUrlMinutes) - SweepMargin, ct);
         foreach (var asset in scanned) await storage.DeleteAsync(UploadKeyOf(asset.ObjectKey), ct);
         await job.Connection.ExecuteAsync(new CommandDefinition("""
             UPDATE media.media_assets SET upload_key_swept_at = @now WHERE id = ANY(@ids)
@@ -61,7 +67,9 @@ public sealed class UnfinishedUploadCleanup(IObjectStorage storage, IClock clock
             job.Transaction, cancellationToken: ct));
     }
 
-    /// <summary>A READY file points at its scanned copy; the key the uploader had is the same without the prefix.</summary>
+    /// <summary>
+    /// A READY file points at its scanned copy; the key the uploader had is the same without the prefix.
+    /// </summary>
     private static string UploadKeyOf(string objectKey) =>
         objectKey.StartsWith(MediaScanJob.ScannedPrefix, StringComparison.Ordinal)
             ? objectKey[MediaScanJob.ScannedPrefix.Length..]

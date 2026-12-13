@@ -292,7 +292,7 @@ public sealed class MediaApiTests(PostgresFixture database) : IAsyncLifetime
         Storage(host).Put(uploadKey, content, "application/pdf"); // the URL was still valid (architect review 2a)
         await using (var connection = await database.DataSource.OpenConnectionAsync())
             await connection.ExecuteAsync(
-                "UPDATE media.media_assets SET created_at = now() - interval '11 minutes' WHERE id = @id",
+                "UPDATE media.media_assets SET created_at = now() - interval '71 minutes' WHERE id = @id",
                 new { id = Guid.Parse(mediaId) });
 
         await RunAsync(new UnfinishedUploadCleanup(Storage(host), new SystemClock(), new MediaOptions()), "{}");
