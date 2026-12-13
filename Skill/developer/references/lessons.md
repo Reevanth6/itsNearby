@@ -125,3 +125,7 @@ developer got wrong, and the check that would have caught it.
   the file ends with a newline (`tail -c1 file | od -c`); if not, add one first, and read the joined lines back after
   writing. *(architect review of ST-042, 2026-12-13: `.env.example` had no final newline, so a new comment joined
   `# WEB_SERVER_API_BASE_URL=`)*
+- **A component's early return doesn't stop its hooks.** Check: when a React component returns null for a state
+  ("closed", "hidden"), every hook above that return that reads, writes, navigates or counts takes the same flag and
+  does nothing, and a test renders that state with every trigger present (signed in, a pending action) and expects
+  no call. *(architect review of ST-042, 2026-12-13: a closed branch still read contacts and ran `?action=call`)*

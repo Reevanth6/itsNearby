@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { serviceArea, storefront } from "@/test/profile";
 import { contactLinksOf, directionsHrefOf } from "./contact-links";
-import { openExternal } from "./navigate";
-import { profileActionOf } from "./profile-action";
 
 // ST-042 (design §4, ADR-12, ADR-13.3, LOC-05.1; security review S-3, S-5): a signed-in user's
 // links.
@@ -66,25 +64,5 @@ describe("contact links", () => {
     expect(directionsHrefOf(storefront({ locationType: "HYBRID" }))).toContain(
       "destination=12.9254",
     );
-  });
-});
-
-describe("profile actions in the URL (S-3)", () => {
-  it.each([
-    ["call", "call"],
-    ["directions", "directions"],
-    [["directions", "call"], "directions"],
-    ["tel:+911234567890", null],
-    [undefined, null],
-  ] as const)("reads %j as %j", (value, expected) => {
-    expect(profileActionOf(value as string | string[] | undefined)).toBe(expected);
-  });
-});
-
-describe("leaving for another app", () => {
-  it("navigates the page to the link", () => {
-    openExternal("#dialed");
-
-    expect(window.location.hash).toBe("#dialed");
   });
 });

@@ -32,7 +32,8 @@ export type ContactActionsProps = {
  * counted (ENG-04).
  */
 export function ContactActions(props: ContactActionsProps) {
-  const contacts = useBranchContacts(props.branchId);
+  // A closed branch reads no contacts and runs no pending action (SCR-MC-07, DEC-034).
+  const contacts = useBranchContacts(props.branchId, !props.isPermanentlyClosed);
   usePendingAction(props, contacts.status === "ready" ? contacts.links : null);
   // The banner says calls and directions are off (SCR-MC-07; DEC-034 keeps the data, the page hides
   // the buttons).

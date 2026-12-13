@@ -801,13 +801,15 @@ Remove a story's section once its items are done.
   sign-out or another user never sees it; a newer read wins over an older one finishing late (an `isCurrent` flag in
   the effect's cleanup, since `getWithSession` takes no `AbortSignal`).
 - **`?action=call|directions` runs once** after sign-in (`ContactActions.tsx`, a ref against React's double effect),
-  then leaves the URL by `history.replaceState`, so reload or Back doesn't dial again. A guest's `?action` stays
-  until they sign in. Call with no usable phone says "This business hasn't shared a phone number" instead.
+  then leaves the URL by `history.replaceState`, so reload or Back doesn't dial again. A guest's `?action` stays until
+  they sign in. A permanently closed branch reads no contacts and runs no action. Call with no usable phone says "This
+  business hasn't shared a phone number" instead.
 - **Testing the contact actions:** a mocked `Response` body can be read once, and StrictMode reads twice: mock with
   `mockImplementation(async () => new Response(...))`, not `mockResolvedValue(response)`. A link can show before
   React flushes the effect that runs the pending action: wait on the effect's result (`waitFor`), not on the link.
 - **The contact bar is fixed to the bottom on screens up to 640 px** (`profile.css`, above
-  `env(safe-area-inset-bottom)`), and the profile keeps 96 px of room under it. Check on a real phone with large
+  `env(safe-area-inset-bottom)`), and the profile keeps 96 px of room under it while the bar shows something
+  (`:has`; a browser without it gets no room and the bar may cover the last lines). Check on a real phone with large
   text and Kannada before launch (manual row in the coverage map).
 - **`web/src/lib/auth.test.ts` is past 400 lines:** new auth tests go in their own `auth.<topic>.test.ts`
   (`auth.current-token.test.ts`).

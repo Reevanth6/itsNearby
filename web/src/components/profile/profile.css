@@ -79,7 +79,8 @@
 /* On a phone the bar stays at the bottom of the screen, above the home indicator; the page
    keeps room so the bar never covers the last lines. */
 @media (max-width: 640px) {
-  .profile {
+  /* Room only while the bar shows something: a closed branch or an empty bar leaves none. */
+  .profile:has(.contact-bar:not(:empty)) {
     padding-bottom: calc(96px + env(safe-area-inset-bottom));
   }
   .contact-bar {

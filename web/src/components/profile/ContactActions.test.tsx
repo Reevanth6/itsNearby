@@ -275,6 +275,18 @@ describe("the action chosen before sign-in (design §4, §8)", () => {
     },
   );
 
+  it("reads and runs nothing for a permanently closed branch (SCR-MC-07, DEC-034)", async () => {
+    window.history.replaceState(null, "", `${profilePath}?action=call`);
+    auth.session = signedIn;
+    renderActions({ pendingAction: "call", isPermanentlyClosed: true });
+
+    await act(async () => {});
+    expect(auth.getWithSession).not.toHaveBeenCalled();
+    expect(openExternal).not.toHaveBeenCalled();
+    expect(sendContactClick).not.toHaveBeenCalled();
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
+  });
+
   it("doesn't run the action again when the contacts are read again", async () => {
     window.history.replaceState(null, "", `${profilePath}?action=call`);
     auth.session = signedIn;
