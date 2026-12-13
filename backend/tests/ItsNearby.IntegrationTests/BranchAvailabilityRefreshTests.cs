@@ -133,16 +133,17 @@ public sealed class BranchAvailabilityRefreshTests(PostgresFixture database) : I
         var storefront = Guid.Parse(Storefront);
         var hidden = Guid.Parse(HiddenBranch);
         var day = new DateOnly(2026, 12, 14);
+        var christmas = new DateOnly(2026, 12, 25); // the storefront's special day (ProfileSeed)
 
         await using var connection = await database.DataSource.OpenConnectionAsync();
-        var batch = await BranchBatch.ReadAsync(connection, null, [storefront, hidden], day, day,
+        var batch = await BranchBatch.ReadAsync(connection, null, [storefront, hidden], day, christmas,
             CancellationToken.None);
 
         Assert.Equal([storefront], batch.Branches.Select(branch => branch.BranchId));
         Assert.Equal((false, false, false), (batch.WeeklyHours.Contains(hidden), batch.SpecialHours.Contains(hidden),
             batch.LiveStatuses.ContainsKey(hidden)));
-        Assert.Equal((true, true),
-            (batch.WeeklyHours.Contains(storefront), batch.LiveStatuses.ContainsKey(storefront)));
+        Assert.Equal((true, true, true), (batch.WeeklyHours.Contains(storefront),
+            batch.SpecialHours.Contains(storefront), batch.LiveStatuses.ContainsKey(storefront)));
     }
 
     [Fact]

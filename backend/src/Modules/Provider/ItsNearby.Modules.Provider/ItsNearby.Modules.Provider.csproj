@@ -6,8 +6,8 @@
     <ProjectReference Include="..\..\Taxonomy\ItsNearby.Modules.Taxonomy.Contracts\ItsNearby.Modules.Taxonomy.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <!-- BranchBatch keeps only the rows of public branches, which no public reader shows (each walks the branches the
-         view returned), so its test reads the batch itself (ST-040 slice 2). -->
+    <!-- BranchBatch drops the rows of branches that aren't public. Every public reader walks only the branches the
+         view returned, so none would show a row the filter missed: its test reads the batch itself (ST-040 slice 2). -->
     <InternalsVisibleTo Include="ItsNearby.IntegrationTests" />
   </ItemGroup>
 </Project>
