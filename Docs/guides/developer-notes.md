@@ -807,6 +807,15 @@ Remove a story's section once its items are done.
 - **Testing the contact actions:** a mocked `Response` body can be read once, and StrictMode reads twice: mock with
   `mockImplementation(async () => new Response(...))`, not `mockResolvedValue(response)`. A link can show before
   React flushes the effect that runs the pending action: wait on the effect's result (`waitFor`), not on the link.
+- **Result cards (`CardActions.tsx`, `card-contact.ts`):** the title links to `/b/{slug}-{branchId}` (by id alone
+  when the answer has no slug or one that isn't a slug), so no redirect. Call dials from the card with the search
+  answer's `primaryPhone` and counts the tap with `resultKind` and the 1-based rank in the answer's order (across
+  pages, not within a group). Directions opens the profile with `?action=directions`, since cards carry no point;
+  that tap is counted by the profile, without a rank. A guest's taps go to sign-in, back to the profile with the
+  action. The card shows no phone number (the profile does). A potential seller or a permanently closed business has
+  no actions; a temporarily closed one keeps them.
+- **Architect NIT not fixed (48c06c8):** `useBranchContacts` answers `waiting` when reading is off (a closed
+  branch); the only caller hides the bar then. If another caller appears, give it an `off` status.
 - **The contact bar is fixed to the bottom on screens up to 640 px** (`profile.css`, above
   `env(safe-area-inset-bottom)`), and the profile keeps 96 px of room under it while the bar shows something
   (`:has`; a browser without it gets no room and the bar may cover the last lines). Check on a real phone with large
@@ -1075,7 +1084,7 @@ Remove a story's section once its items are done.
   search is announced at the start and the end of its wait only. Also the empty search page on a slow connection:
   the shortcuts arrive after the frame, under the recent searches, with nothing in their place before. The heading
   and "All categories" need no API and could stand there meanwhile (architect, 2026-12-11).
-- Cards aren't links and have no Call or Directions until the branch pages exist (ST-040, ST-051, DEC-019).
+- Cards link to their profiles and have Call and Directions since ST-042 (see its section).
 - The API's 503 for a busy search is on `main` since PR #39 (DEC-025 item 2): the page's handling is still tested
   against a stub only.
 - The new Kannada texts are drafts (NFR-11, ST-106), "ಬದಲಿಗೆ ನನ್ನ ಸ್ಥಳವನ್ನು ಬಳಸಿ" ("Use my location instead") too.

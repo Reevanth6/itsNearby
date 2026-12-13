@@ -1,3 +1,4 @@
+import { cardContactOf, cardSlugOf, type CardContact } from "@/lib/card-contact";
 import { PRICE_TYPES, type PriceType } from "@/lib/search-url";
 
 // What the results page shows of an API-20.1 answer (03 §4.7), checked field by field before
@@ -50,6 +51,10 @@ export type ResultCard = {
   kind: ResultKind;
   /** An offer's title, or the branch's name. */
   title: string;
+  /** The branch's name, for the card's actions ("Call Sharma Hardware"); the title when absent. */
+  name: string;
+  /** The business's slug for the profile link `/b/{slug}-{branchId}`; null links by the id. */
+  slug: string | null;
   brand: string | null;
   model: string | null;
   branchId: string;
@@ -66,6 +71,8 @@ export type ResultCard = {
   /** False for a listing its owner doesn't manage: its details may be out of date. */
   isManaged: boolean;
   rating: { average: number; count: number } | null;
+  /** Call and Directions (ST-042): null for a potential seller or a closed business. */
+  contact: CardContact | null;
 };
 
 /** SRCH-03.2: a place or category the API offers and has not applied. */
@@ -158,6 +165,8 @@ function cardOf(value: unknown): ResultCard | null {
     key: `${kind}:${id}`,
     kind,
     title,
+    name: textOrNull(card.name) ?? title,
+    slug: cardSlugOf(card),
     brand: textOrNull(card.brand),
     model: textOrNull(card.model),
     branchId: card.branchId,
@@ -173,6 +182,7 @@ function cardOf(value: unknown): ResultCard | null {
     isVerifiedProvider: card.isVerifiedProvider === true,
     isManaged: card.managementStatus === "MANAGED",
     rating: ratingOf(fieldsOf(fieldsOf(card.rating)?.platform)),
+    contact: cardContactOf(card),
   };
   return kind === "POTENTIAL_SELLER" ? withoutOfferDetails(withOfferDetails) : withOfferDetails;
 }

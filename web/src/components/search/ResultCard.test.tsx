@@ -12,7 +12,12 @@ const NOW = Date.parse("2026-12-10T08:00:00Z");
 function show(card: Record<string, unknown>, locale: Locale = "en"): HTMLElement {
   render(
     <ul>
-      <ResultCard locale={locale} card={searchPageOf(searchAnswer([card]))!.cards[0]} now={NOW} />
+      <ResultCard
+        locale={locale}
+        card={searchPageOf(searchAnswer([card]))!.cards[0]}
+        now={NOW}
+        rankPosition={1}
+      />
     </ul>,
   );
   return screen.getByRole("article");

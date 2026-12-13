@@ -417,6 +417,36 @@ table.report td {
   border: 1px solid var(--muted);
   border-radius: 12px;
 }
+/* The title links to the profile (ST-042); the link fills a 48 px row for touch (NFR-11.1). */
+.result h3 a {
+  display: inline-block;
+  min-height: 48px;
+  padding: 12px 0;
+  margin: -12px 0;
+  color: var(--fg);
+}
+/* Call and Directions, under the card's details and outside its link (UX review §13). */
+.result .card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 0;
+}
+.result .card-actions .action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 8px 16px;
+  border: 1px solid var(--accent);
+  border-radius: 24px;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+.result .card-actions .action:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
 .result.skeleton span {
   display: block;
   height: 16px;

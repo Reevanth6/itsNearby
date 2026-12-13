@@ -64,6 +64,7 @@ export function ResultList({
                   locale={locale}
                   card={card}
                   now={now}
+                  rankPosition={cards.indexOf(card) + 1}
                 />
               ))}
             </ul>

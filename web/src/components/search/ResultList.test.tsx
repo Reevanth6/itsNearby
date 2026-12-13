@@ -9,6 +9,9 @@ import { RadiusEnd, ResultList } from "./ResultList";
 
 // ST-035 (SCR-MC-05, SRCH-01.1, SRCH-X3, SRCH-X4): the groups, and what comes after the last card.
 
+const sendContactClick = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/contact-click", () => ({ sendContactClick }));
+
 const onLoadMore = vi.fn();
 const onWiden = vi.fn();
 
@@ -54,6 +57,18 @@ beforeEach(() => {
 });
 
 describe("the groups", () => {
+  it("counts a Call tap's rank in the answer's order, across the groups (ENG-04, ST-042)", () => {
+    const signedIn = { contactAccess: "AVAILABLE", primaryPhone: "+919876543210" };
+    render(list(searchOf([potentialSellerCard(), providerCard(signedIn)])));
+
+    fireEvent.click(screen.getByRole("link", { name: "Call Sri Lakshmi Plumbing Works" }));
+
+    expect(sendContactClick).toHaveBeenCalledExactlyOnceWith(expect.any(String), "CALL", {
+      resultKind: "PROVIDER",
+      rankPosition: 2,
+    });
+  });
+
   it("confirmed offers come first and shops that may sell it last, whatever the distance", () => {
     const far = offerCard({ distanceKm: 4.9 });
     const near = potentialSellerCard({ distanceKm: 0.1 });
