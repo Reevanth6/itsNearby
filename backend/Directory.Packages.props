@@ -17,6 +17,7 @@
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <!-- ST-021, DEC-013: reads the DB-IP Lite IP-to-city file (MaxMind DB format). Apache-2.0, no dependencies. -->
     <PackageVersion Include="MaxMind.Db" Version="5.3.0" />
+    <PackageVersion Include="AWSSDK.S3" Version="4.1.4.3" />
 
     <!-- Tests and coverage (100 % gate, Docs/delivery/backlog.md Definition of Done). -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />

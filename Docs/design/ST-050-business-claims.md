@@ -18,7 +18,8 @@ Each slice is its own PR, green and reviewed on its own.
    (append-only, the `history[]` of API-40.21). Endpoints: duplicate check (API-40.2), create draft business
    (API-40.3), list mine (API-40.1), get and patch a draft (API-40.4, draft creator only), create claim
    (API-40.18), list and get claims (API-40.21), withdraw (API-40.20).
-2. **Evidence and submit.** Migration: `media.assets`, `provider.claim_evidence`, `provider.verification_cases`.
+2. **Evidence and submit**, in two PRs. 2a (built): `media.media_assets`, uploads (API-60.1–60.3) and the scan;
+   2b: attach, the encrypted reference, submit and conflict groups. Migration: `media.media_assets`, `provider.claim_evidence`, `provider.verification_cases`.
    Upload for purpose `CLAIM_EVIDENCE` only (API-60.1) to private storage, malware scan in the worker, an encrypted
    reference (GSTIN), attach (API-40.19), submit (API-40.20) with the evidence rule, `ClaimSubmitted` through the
    outbox, a verification case and conflict grouping (PROV-03.3).
@@ -89,10 +90,22 @@ Rate limit: 30 checks per user per hour, so the check can't list the city's busi
 ## 6. Evidence upload and scan (slice 2)
 
 1. `POST /v1/media/uploads { purpose: CLAIM_EVIDENCE, businessId, mimeType, sizeBytes }`: PDF, JPEG or PNG, ≤ 10 MB
-   (PROV-02.3, A-13), else 415 or 413. Returns a presigned PUT, valid 10 minutes, with the content type and length
-   fixed in the signature.
-2. The worker job `media.scan` reads the object, checks the magic bytes against the declared type, runs
-   `IMalwareScanner`, and sets CLEAN or INFECTED (an INFECTED object is deleted, the row kept).
+   (PROV-02.3, A-13), else 415 or 413; 20 uploads a day per user (429, security S-5). Returns a presigned PUT,
+   valid 10 minutes, with the content type in the signature. S3 presigned PUTs can't bind the length, so
+   `POST /v1/media/{id}/complete { sha256 }` checks the object exists at the declared size, sets UPLOADED and
+   queues `media.scan` (dedup key per asset). A repeated complete changes nothing.
+2. The worker job `media.scan` reads the object (≤ 10 MB, into memory once), checks its magic bytes against the
+   declared type and its SHA-256 against the one sent, runs `IMalwareScanner`, and sets SM-07 `READY` or `BLOCKED`
+   with `malware_detected` or `decode_failed` (a blocked object is deleted, the row kept). A scanner error throws,
+   so the job runner retries; it is never taken as clean. The row is not locked during the scan (CS-45).
+   The upload URL is still valid after complete, so the scan first copies the object server-side to `scanned/…`,
+   a key no client has a URL for, checks only that copy (reading at most the declared size plus one byte) and
+   points the asset at it; the upload key is deleted either way. A missing object is BLOCKED, so a retry after a
+   lost commit ends (architect review of 2a). A PUT to the upload key after the scan would leave an object nothing
+   references: the hourly purge deletes each scanned file's upload key once more an hour after its URL expired
+   (`upload_key_swept_at`).
+   Uploads never completed are purged hourly after 24 hours (`media.unfinished-upload-cleanup`). Adapters
+   (DEC-032): S3 (SeaweedFS locally, Spaces later) and clamd over TCP; compose runs ClamAV under `--profile scan`.
 3. `POST /v1/provider/claims/{id}/evidence` accepts only a CLEAN asset of the same claimant and business; at most
    5 per submission. A GSTIN is checked against the pattern of API-40.19 and stored encrypted (AES-GCM with
    `key_version`, key from config, DB-00.9); it is never returned.

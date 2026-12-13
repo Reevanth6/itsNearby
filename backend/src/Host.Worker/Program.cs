@@ -1,7 +1,9 @@
+using ItsNearby.Adapters;
 using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Analytics;
 using ItsNearby.Modules.Engagement;
 using ItsNearby.Modules.Identity;
+using ItsNearby.Modules.Media;
 using ItsNearby.Modules.Provider;
 using ItsNearby.Modules.Search;
 using ItsNearby.SharedKernel;
@@ -32,6 +34,10 @@ EngagementModule.RegisterJobs(builder.Services, builder.Configuration);
 // ST-041: the raw analytics events' months.
 AnalyticsModule.RegisterJobs(builder.Services, builder.Configuration);
 
+// ST-050: storage and the malware scanner, for the media jobs (fakes are refused in Production, ARC-06.3).
+builder.Services.AddItsNearbyAdapters(builder.Configuration, builder.Environment);
+// ST-050: the scan of each upload and the hourly purge of uploads never completed (IMG-03, SM-07).
+MediaModule.RegisterJobs(builder.Services, builder.Configuration);
 // ARC-04.6 jobs. Identity carries out deletion and export requests (ST-015, DEC-008) and purges its security records.
 IdentityModule.RegisterJobs(builder.Services, builder.Configuration);
 // ARC-04.8 hourly purge of the platform tables (ST-017).

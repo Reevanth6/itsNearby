@@ -100,6 +100,22 @@ developer got wrong, and the check that would have caught it.
 - **A partial update recomputes the fields that depend on the one it changes.** Check: for each PATCH field that
   another stored field is derived from or contains (a primary inside a list), a test changes it alone and asserts
   the dependent field. *(ST-050 slice 1 architect review, 2026-12-13)*
+- **What a client can still write is never what was checked.** Check: for each file or record that is validated
+  after a client wrote it with a credential that is still valid (a presigned URL, a token), the check runs on a copy
+  the client can't reach, and reads at most the size it expects plus one byte. *(ST-050 slice 2a architect review,
+  2026-12-13)*
+- **Whatever a live credential can still create has an owner that removes it.** Check: for each upload or write
+  credential, list what it can still create after the flow is done with it, and name the job or rule that deletes
+  that, with a test. *(ST-050 slice 2a architect review, 2026-12-13)*
+- **A deadline set by another system is passed only with a margin.** Check: a job that acts once something has
+  expired (a URL, a lease, a token) waits past the expiry by a margin that covers signing delay and clock skew, or
+  compares against the expiry the other system was given. *(ST-050 slice 2a architect review, 2026-12-13)*
+- **No storage or network call while a lock is held, unless it must be.** Check: in each transaction that takes an
+  advisory or row lock, list the calls that leave the process; move each one after the commit, or bound the batch
+  so the lock lasts a few calls. *(ST-050 slice 2a architect review, 2026-12-13)*
+- **A stored attestation is checked before it is stored.** Check: for each column that records that the user
+  confirmed something (rights, consent, age), the request's flag is required and a test sends it false.
+  *(ST-050 slice 2a architect review, 2026-12-13)*
 - **A privacy decision on a hydrated result reads the hydrated source, not the index copy.** Check: for each field
   that hides or allows something (Directions, a location, a contact), name where its input comes from; when the
   profile is read for the page, use the profile's value, and a test gives the two sources different values. *(architect

@@ -11,6 +11,7 @@
     <ProjectReference Include="..\Modules\Analytics\ItsNearby.Modules.Analytics\ItsNearby.Modules.Analytics.csproj" />
     <ProjectReference Include="..\Modules\Engagement\ItsNearby.Modules.Engagement\ItsNearby.Modules.Engagement.csproj" />
     <ProjectReference Include="..\Modules\Identity\ItsNearby.Modules.Identity\ItsNearby.Modules.Identity.csproj" />
+    <ProjectReference Include="..\Modules\Media\ItsNearby.Modules.Media\ItsNearby.Modules.Media.csproj" />
     <ProjectReference Include="..\Modules\Provider\ItsNearby.Modules.Provider\ItsNearby.Modules.Provider.csproj" />
     <ProjectReference Include="..\Modules\Search\ItsNearby.Modules.Search\ItsNearby.Modules.Search.csproj" />
   </ItemGroup>
