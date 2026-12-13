@@ -87,7 +87,10 @@ public static class SearchEndpoints
         if (!request.IsSuccess) return Problems.ToResult(context, request.Error);
 
         // ST-041: the caller check runs beside ranking; it never throws but when the request is aborted, and every
-        // path awaits it, so its connection never outlives the request (architect review ST-041, CS-41).
+        // path awaits it, so its connection never outlives the request (architect review ST-041, CS-41). Two rules
+        // hold while it runs: nothing writes the response before it ends, since it reads the HttpContext from
+        // another task (CS-43); and a signed-in search holds two pooled connections at once, which the pool's size
+        // must allow for (developer notes, ST-041).
         var contactViewer = services.Viewers.ViewerOfAsync(context);
         try
         {

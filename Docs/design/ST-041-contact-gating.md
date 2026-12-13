@@ -241,3 +241,9 @@ to ST-053 (email public only by choice), and S-6 is accepted.
 - **Months:** migration 0036 and `EventPartitionMaintenance` share the rule `EventPartitions.MonthsFrom`. The job
   reads the attached months and their upper bounds from the catalog. Two runs at once rely on the recurring job's
   dedup key (one job a day), as every recurring job does.
+- **After the commit review (architect, 1d1eba1):** a card's `directionsAvailable` follows the profile's
+  `location_type` (`BranchCard.LocationType`), not the search document's, so a branch that became a service area
+  gets no Directions before its document is rebuilt. There is no default partition, so a worker down for more than
+  about two months makes every click a 500: devops is to alert when the newest attached month is less than two
+  months ahead (developer notes). A signed-in search holds two pooled connections while the check runs beside
+  ranking; the pool's sizing is devops' (developer notes).

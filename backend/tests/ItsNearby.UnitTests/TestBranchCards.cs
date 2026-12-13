@@ -38,5 +38,5 @@ internal sealed class TestBranchCards : IBranchCardSource
     public static BranchCard CardOf(Guid branchId, string managementStatus = "MANAGED") =>
         new(branchId, Name, "Koramangala", true, [new CardHours("09:00", "21:00")],
             new CardLiveStatus("AVAILABLE", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddHours(2), false),
-            managementStatus, "ACTIVE");
+            managementStatus, "ACTIVE", "STOREFRONT");
 }

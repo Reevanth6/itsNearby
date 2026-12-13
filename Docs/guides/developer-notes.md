@@ -768,6 +768,19 @@ Remove a story's section once its items are done.
 - The per-user click limit is per API replica (30 a minute each), until the limits move to Valkey (ADR-08).
 - Security review S-4 is on ST-042's row: server-rendered and cached profile pages must never fetch with the visitor's
   token.
+- **Cards take Directions from the profile's `location_type`** (`BranchCard.LocationType`), not the document's, so a
+  branch that became a service area is one before its document is rebuilt (architect review of 1d1eba1).
+- **Open from the architect's review of 1d1eba1** (not fixed in the story):
+  - **devops:** a signed-in search holds two pooled connections at once (the check beside ranking); size the API's
+    pool for it (10 today, DEC-025) or record that it is accepted. Nothing may write the search response before the
+    check ends (it reads the `HttpContext` from another task; comment in `SearchEndpoints.SearchAsync`).
+  - **devops:** alert when the newest attached month of `analytics.analytics_events` is less than two months ahead
+    (no default partition; design §12).
+  - **security-privacy:** confirm S-1..S-3 are closed by the tests, and the retention of the "Showed {n} phones"
+    log line, which holds a user id.
+  - NITs kept: `Task<Guid?> contactViewer` in `ISearchService` shows the endpoint's concurrency (an `IContactViewer`
+    if a second caller appears); the phones log line is Information on every signed-in page (a metric tagged by
+    user, or Debug plus a metric, if the volume hurts).
 
 ### ST-040 profile API (PR #75 and #83 merged 2026-12-13; in test)
 

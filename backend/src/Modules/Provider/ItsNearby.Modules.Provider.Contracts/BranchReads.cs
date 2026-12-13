@@ -89,7 +89,8 @@ public sealed record CardLiveStatus(string Status, DateTimeOffset SetAt, DateTim
 /// </summary>
 public sealed record BranchCard(
     Guid BranchId, string Name, string? LocalityName, bool? OpenNow, IReadOnlyList<CardHours> TodayHours,
-    CardLiveStatus? LiveStatus, string ManagementStatus, string OperationalStatus, string? PrimaryPhone = null);
+    CardLiveStatus? LiveStatus, string ManagementStatus, string OperationalStatus, string LocationType,
+    string? PrimaryPhone = null);
 
 /// <summary>
 /// A page's branches, the names' locale (<c>en</c> or <c>kn</c>) and the moment the cards show. Primary phones only for

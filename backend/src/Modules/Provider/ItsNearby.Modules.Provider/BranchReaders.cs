@@ -93,7 +93,8 @@ public sealed class BranchCardReader(IDbConnectionFactory database, ISearchVocab
             liveStatus is null
                 ? null
                 : new CardLiveStatus(liveStatus.Status, liveStatus.SetAt, liveStatus.ExpiresAt, liveStatus.IsCurrent),
-            branch.ManagementStatus, branch.OperationalStatus, batch.PrimaryPhones.GetValueOrDefault(branch.BranchId));
+            branch.ManagementStatus, branch.OperationalStatus, branch.LocationType,
+            batch.PrimaryPhones.GetValueOrDefault(branch.BranchId));
     }
 }
 
@@ -118,7 +119,8 @@ internal sealed record BranchBatch(
 {
     private const string BranchesSql = """
         SELECT branch_id AS branchId, name, name_kn AS nameKn, locality_id AS localityId,
-               operational_status AS operationalStatus, management_status AS managementStatus
+               operational_status AS operationalStatus, management_status AS managementStatus,
+               location_type AS locationType
         FROM provider.v_public_branches WHERE branch_id = ANY(@branchIds);
 
         SELECT branch_id AS branchId, schedule_kind AS scheduleKind, day_of_week::int AS dayOfWeek,
@@ -188,6 +190,7 @@ public sealed record BranchStatusRow
     public Guid? LocalityId { get; init; }
     public required string OperationalStatus { get; init; }
     public required string ManagementStatus { get; init; }
+    public required string LocationType { get; init; }
 }
 
 /// <summary>A branch's public primary phone (ST-041).</summary>

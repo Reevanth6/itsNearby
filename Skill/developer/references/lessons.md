@@ -100,3 +100,11 @@ developer got wrong, and the check that would have caught it.
 - **A partial update recomputes the fields that depend on the one it changes.** Check: for each PATCH field that
   another stored field is derived from or contains (a primary inside a list), a test changes it alone and asserts
   the dependent field. *(ST-050 slice 1 architect review, 2026-12-13)*
+- **A privacy decision on a hydrated result reads the hydrated source, not the index copy.** Check: for each field
+  that hides or allows something (Directions, a location, a contact), name where its input comes from; when the
+  profile is read for the page, use the profile's value, and a test gives the two sources different values. *(architect
+  review of ST-041, 2026-12-13: Directions followed the search document's location type)*
+- **A guard break is restored with a fresh timestamp and run on a fresh build.** Check: after putting a file back
+  from a copy, touch it (or rebuild) before the next test run; a restored file older than the build output leaves
+  the break compiled in, and the next break's result is wrong. *(ST-041, 2026-12-13: a stale Search build hid a
+  break of the location-type read)*

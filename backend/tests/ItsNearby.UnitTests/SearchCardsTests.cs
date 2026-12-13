@@ -205,7 +205,8 @@ public sealed class SearchCardsTests
         var offer = Offer(distanceKm: 1) with { ManagementStatus = "MANAGED" };
         var branch = new BranchCard(offer.BranchId, "Sri Ganesh Electricals", "Koramangala", false,
             [new CardHours("09:00", "13:00"), new CardHours("16:00", "21:00")],
-            new CardLiveStatus("BUSY", Now.AddHours(-1), Now.AddHours(1), true), "UNMANAGED", "TEMPORARILY_CLOSED");
+            new CardLiveStatus("BUSY", Now.AddHours(-1), Now.AddHours(1), true), "UNMANAGED", "TEMPORARILY_CLOSED",
+            "STOREFRONT");
 
         var card = SearchCards.WithBranch(CardOf(offer), ResultKind.ExactOffer, branch, mayViewContacts: false);
 
@@ -235,7 +236,7 @@ public sealed class SearchCardsTests
     {
         // 01 §4.6 "Hours not provided": openNow is absent, not false.
         var offer = Offer(distanceKm: 1);
-        var branch = new BranchCard(offer.BranchId, "Shop", null, null, [], null, "MANAGED", "ACTIVE");
+        var branch = new BranchCard(offer.BranchId, "Shop", null, null, [], null, "MANAGED", "ACTIVE", "STOREFRONT");
 
         var card = SearchCards.WithBranch(CardOf(offer), ResultKind.ExactOffer, branch, mayViewContacts: false);
 
@@ -272,9 +273,15 @@ public sealed class SearchCardsTests
     [Fact]
     public void A_service_area_providers_card_never_offers_directions()
     {
-        // LOC-05, ADR-12: no Directions to a service-area provider, signed in or not; Call stays.
-        var provider = Branch() with { LocationType = "SERVICE_AREA_ONLY" };
-        var branch = TestBranchCards.CardOf(provider.BranchId) with { PrimaryPhone = "+919876543210" };
+        // LOC-05, ADR-12: no Directions to a service-area provider, signed in or not; Call stays. The profile's
+        // location type decides: a branch that became a service area before its document was rebuilt is one already
+        // (architect review ST-041).
+        var provider = Branch() with { LocationType = "STOREFRONT" };
+        var branch = TestBranchCards.CardOf(provider.BranchId) with
+        {
+            PrimaryPhone = "+919876543210",
+            LocationType = "SERVICE_AREA_ONLY"
+        };
 
         var card = SearchCards.WithBranch(CardOf(provider), ResultKind.Provider, branch, mayViewContacts: true);
 
