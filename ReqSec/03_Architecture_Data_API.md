@@ -1689,7 +1689,7 @@ Envelope (all events): `{ id, type, version, occurredAt, correlationId, causatio
 | EVT-01 | `UserRegistered` | Identity | userId, locale | Notifications (welcome in-app), Analytics |
 | EVT-02 | `RoleGranted` / `RoleRevoked` | Identity | roleAssignmentId, userId, role, businessId?, branchId?, permissions[], reason | Provider (last-owner check), Notifications, Audit |
 | EVT-03 | `InvitationAccepted` | Identity | invitationId, businessId, branchId?, userId, role | Notifications |
-| EVT-04 | `AccountDeletionRequested` / `AccountClosed` | Identity | userId, requestId | Engagement (purge), Trust (anonymise author), Provider (withdraw open claims, archive unverified drafts: ST-050, security S-7; V2 last owner) |
+| EVT-04 | `AccountDeletionRequested` / `AccountClosed` | Identity | userId, requestId | Engagement (purge), Trust (anonymise author), Provider (withdraw open claims, archive unverified drafts, on both events: ST-050, security S-7 and S-10; V2 last owner), Media (on AccountClosed, delete claim evidence files no claim holds: ST-050, S-11) |
 | EVT-05 | `BusinessCreated` | Provider | businessId, source, primaryCategoryId | Search (no-op until published) |
 | EVT-06 | `ClaimSubmitted` | Provider | claimId, businessId?, externalPlaceId?, claimType, conflictGroupId? | Admin queue, Notifications (claimant receipt) |
 | EVT-07 | `ClaimApproved` / `ClaimRejected` | Provider | claimId, businessId, claimantUserId, reasonCode | Identity (grant OWNER on approve), Notifications |

@@ -57,6 +57,9 @@ public sealed class AccountDeletionProcessingTests(PostgresFixture database)
         Assert.Equal("ANONYMISED", user.Status);
         Assert.NotNull(user.ClosedAt);
         Assert.Equal(0, await CountAsync("SELECT count(*) FROM identity.sessions WHERE user_id = @id", userId));
+        // EVT-04: AccountClosed commits with the anonymisation, once no session is left (security review S-10).
+        Assert.Equal(1, await CountAsync(
+            "SELECT count(*) FROM platform.outbox_events WHERE type = 'AccountClosed' AND aggregate_id = @id", userId));
         // Security records for 24 h (05 §4), counted by the SMS limits; the hourly purge removes them (ARC-04.8).
         Assert.True(await CountAsync(
             "SELECT count(*) FROM identity.otp_challenges WHERE phone_e164 = @id", phone) > 0);
@@ -281,7 +284,7 @@ public sealed class AccountDeletionProcessingTests(PostgresFixture database)
         {
             var services = new ServiceCollection();
             services.AddSingleton<IClock>(host.Clock).AddSingleton<IIdGenerator, UuidV7Generator>()
-                .AddSingleton<JobScheduler>();
+                .AddSingleton<JobScheduler>().AddSingleton<OutboxWriter>();
             IdentityModule.RegisterJobs(services, host.Services.GetRequiredService<IConfiguration>());
             _provider = services.BuildServiceProvider();
             ByType = _provider.GetServices<IJobHandler>().ToDictionary(handler => handler.JobType);

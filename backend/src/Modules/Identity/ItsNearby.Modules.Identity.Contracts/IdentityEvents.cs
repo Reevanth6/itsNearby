@@ -10,10 +10,16 @@ public static class IdentityEvents
 
     /// <summary>EVT-04: the user asked for their account to be deleted (ID-05.1); consumers purge or anonymise.</summary>
     public const string AccountDeletionRequested = "AccountDeletionRequested";
+
+    /// <summary>
+    /// EVT-04: the account was anonymised and its sessions deleted (ID-05.1, DB-01.4). Nothing more can be done in
+    /// the user's name, so a consumer that acts again here catches what the user did between the request and this.
+    /// </summary>
+    public const string AccountClosed = "AccountClosed";
 }
 
 /// <summary>EVT-01 payload: ids and locale only, never the phone (ARC-09.1).</summary>
 public sealed record UserRegisteredPayload(Guid UserId, string Locale);
 
-/// <summary>EVT-04 payload (03 §5: userId, requestId).</summary>
+/// <summary>EVT-04 payload (03 §5: userId, requestId), for both AccountDeletionRequested and AccountClosed.</summary>
 public sealed record AccountDeletionRequestedPayload(Guid UserId, Guid RequestId);

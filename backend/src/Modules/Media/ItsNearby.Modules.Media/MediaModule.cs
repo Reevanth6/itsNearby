@@ -59,7 +59,10 @@ public sealed class MediaModule : IModule
         services.AddSingleton(MediaOptions.From(configuration))
             .AddSingleton<IJobHandler, MediaScanJob>()
             .AddSingleton<IJobHandler, UnfinishedUploadCleanup>().AddSingleton(UnfinishedUploadCleanup.Schedule)
-            .AddSingleton<IJobHandler, MediaObjectDeletionJob>().AddEventConsumer<EvidenceDeletion>();
+            .AddSingleton<IJobHandler, MediaObjectDeletionJob>().AddEventConsumer<EvidenceDeletion>()
+            .AddSingleton<UnheldEvidence>()
+            .AddSingleton<IJobHandler, UnheldEvidenceCleanup>().AddSingleton(UnheldEvidenceCleanup.Schedule)
+            .AddEventConsumer<ClosedAccountEvidence>();
 
     private static Guid Caller(HttpContext context) => SignedInUsers.RequiredIdOf(context.User);
 

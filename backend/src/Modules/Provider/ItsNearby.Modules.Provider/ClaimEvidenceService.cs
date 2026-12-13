@@ -33,25 +33,25 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
     private readonly IClock clock = dependencies.Clock;
 
     /// <summary>
-    /// API-40.19. The file is checked before the transaction, through Media's contract. Media deletes a READY file
-    /// only after the retention job purged every evidence row that held it (OD-11), and that job takes the claimant
-    /// lock this attach takes: so under the lock, a file with a purged row is refused, as Media may be deleting it.
+    /// API-40.19. Media deletes a claim evidence file in two cases, each under the claimant lock this attach takes:
+    /// a file no claim holds (security review S-11, Media marks it deleted under the lock), and one whose every
+    /// evidence row the retention job purged (OD-11, Media deletes it later). So the file is checked, through
+    /// Media's contract, only once this transaction holds the lock, and a file with a purged row is refused.
     /// </summary>
     public async Task<Result<ClaimEvidenceDto>> AttachAsync(Guid caller, Guid claimId, AttachEvidenceRequest request,
         CancellationToken ct)
     {
         if (RequestProblem(request) is { } problem) return Result<ClaimEvidenceDto>.Fail(problem);
+        await using var connection = await database.OpenAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        // Claimant, then claim row (the order of every claim path). The claimant lock orders this attach against
+        // Media's deletions of the same file; the claim row, against another attach's count and duplicate check.
+        await ProviderLocks.LockClaimantAsync(connection, transaction, caller, ct);
         var asset = await media.FindOwnedAsync(caller, request.MediaAssetId!.Value, ct);
         if (asset is null) return Result<ClaimEvidenceDto>.Fail(ProviderErrors.NotFound);
         if (asset.Purpose != ClaimEvidencePurpose || asset.ProcessingStatus != ReadyStatus
             || !EvidenceTypes.AcceptsMimeType(request.EvidenceType!, asset.MimeType))
             return Result<ClaimEvidenceDto>.Fail(ProviderErrors.EvidenceNotReady);
-
-        await using var connection = await database.OpenAsync(ct);
-        await using var transaction = await connection.BeginTransactionAsync(ct);
-        // Claimant, then claim row (the order of every claim path). The claimant lock orders this attach against the
-        // retention purge of the same file; the claim row, against another attach's count and duplicate check.
-        await ProviderLocks.LockClaimantAsync(connection, transaction, caller, ct);
         var status = await connection.QuerySingleOrDefaultAsync<string>(new CommandDefinition("""
             SELECT status FROM provider.claims WHERE id = @claimId AND claimant_user_id = @caller FOR UPDATE
             """, new { claimId, caller }, transaction, cancellationToken: ct));
