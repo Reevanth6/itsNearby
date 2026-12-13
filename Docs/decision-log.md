@@ -2,6 +2,34 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-036 ST-042: when a permanently closed branch's page stops being indexed   (2026-12-13)
+Status: PROVISIONAL
+Question: UX-WEB-03 says a permanently closed branch's page is `noindex` "after 90 days" (build default,
+provisional), but the API has no closure date.
+Decision: use the profile's `lastUpdatedAt` as a stand-in: the page is `noindex` once the branch is
+`PERMANENTLY_CLOSED` and `lastUpdatedAt` is more than 90 days old. The 90 days is a web setting.
+Rationale / citations: UX-WEB-03, API-21.1 (`lastUpdatedAt`). A later edit to a closed branch restarts the 90 days,
+which keeps it indexed longer, never shorter.
+Affects: ST-042 (profile metadata).
+Revisit when: the provider tables record when a branch closed (ST-053), or the owner sets another rule.
+
+## DEC-035 ST-042: one PR, the URLs as built, profile pages up to 5 minutes old   (2026-12-13)
+Status: APPROVED (by owner)
+Question: ST-042 (web profile pages, SEO category and locality pages, JSON-LD, sitemap; Call and Directions with
+sign-in on tap and click events, DEC-033). (1) Slicing: A. profile first, SEO pages second (recommended); B. all
+in one PR; C. buttons on results first. (2) URLs: ARC-07.1 and the site as built use `/en` and `/kn`, profiles at
+`/b/{slug}-{branchId}` and categories under `/c/`; 02 §4.2 has English without a prefix, a branch short id and
+`/bengaluru/{category}` pages. A. keep as built (recommended); B. follow 02 §4.2. (3) Freshness: A. profile pages
+cached up to 300 s (ARC-07.1), the on-demand refresh on `BranchUpdated` once something publishes it, live status
+and open now worked out in the browser (recommended); B. build the refresh hook now.
+Decision: (1) **B**, one PR. (2) **A**: 02 §4.2's prefix-free English, short ids and `/bengaluru/...` paths are
+superseded by ARC-07.1 for R0; the profile URL is `/{locale}/b/{business-slug}-{branch uuid}`; a changed slug
+answers 301 to the current one (UX-WEB-02). (3) **A.**
+Rationale / citations: owner decision. ARC-07.1, 02 §4.2 (UX-WEB-01..04), SCR-WC-03..05, ADR-12, DEC-033,
+security review ST-041 S-4.
+Affects: ST-042 (routes, caching, metadata), ST-051 and ST-053 (publish `BranchUpdated` and add the refresh hook).
+Revisit when: SEO measurements after launch favour the 02 §4.2 paths; or providers complain a change takes 5 minutes.
+
 ## DEC-034 ST-041: a closed business keeps its contacts; phones shown are counted, not capped, at launch   (2026-12-13)
 Status: APPROVED (by owner)
 Question: Two questions of `Docs/design/ST-041-contact-gating.md` §9. (1) A `PERMANENTLY_CLOSED` business stays
