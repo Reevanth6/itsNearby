@@ -11,6 +11,8 @@ import { isSlug } from "@/lib/slug";
 
 export type PageLocality = { id: string; name: string; slug: string };
 export type CategoryPair = { categorySlug: string; localitySlug: string; firstPartyCount: number };
+/** A counted area of a category, named in the page language (DEC-037). */
+export type CategoryArea = { localitySlug: string; localityName: string; firstPartyCount: number };
 
 /** The first page only: what crawlers and visitors see first (02 §4.2). */
 export const CATEGORY_PAGE_LIMIT = 20;
@@ -54,20 +56,53 @@ export async function getSitemapPairs(): Promise<Lookup<CategoryPair[]>> {
 }
 
 /**
- * The pair's count from the daily table, or null when the pair isn't in it (fewer than the
- * minimum first-party places, or never counted). The table decides whether a pair page searches
- * at all, and the page is indexed only if its own search still shows 3 places (architect §11).
+ * A category's counted areas from the daily table, most places first, named in the page language
+ * (DEC-037, design §15): one answer per category and language, shared by its city page and its
+ * area pages. notFound for a category the API doesn't show; an item of another shape is left out.
+ */
+export async function getCategoryAreas(
+  categorySlug: string,
+  locale: Locale,
+): Promise<Lookup<CategoryArea[]>> {
+  const answer = await guestRead<{ items?: unknown }>({
+    path: `/v1/sitemap/category-localities/${encodeURIComponent(categorySlug)}`,
+    params: { lang: locale },
+    tags: ["sitemap"],
+    isNotFoundAnAnswer: true,
+  });
+  if (answer.status === "notFound") return answer;
+  if (answer.status !== "found" || !Array.isArray(answer.value.items)) {
+    return { status: "unavailable" };
+  }
+  return { status: "found", value: answer.value.items.filter(isCategoryArea) };
+}
+
+/**
+ * The pair's count from its category's areas, or null when the pair isn't counted (fewer than the
+ * minimum first-party places, never counted, or a category gone since the page read it). The
+ * table decides whether a pair page searches at all, and the page is indexed only if its own
+ * search still shows 3 places (architect §11).
  */
 export async function pairCount(
   categorySlug: string,
   localitySlug: string,
+  locale: Locale,
 ): Promise<Lookup<number | null>> {
-  const pairs = await getSitemapPairs();
-  if (pairs.status !== "found") return { status: "unavailable" };
-  const pair = pairs.value.find(
-    (item) => item.categorySlug === categorySlug && item.localitySlug === localitySlug,
+  const areas = await getCategoryAreas(categorySlug, locale);
+  if (areas.status === "notFound") return { status: "found", value: null };
+  if (areas.status !== "found") return { status: "unavailable" };
+  const area = areas.value.find((item) => item.localitySlug === localitySlug);
+  return { status: "found", value: area?.firstPartyCount ?? null };
+}
+
+function isCategoryArea(value: unknown): value is CategoryArea {
+  const area = value as Partial<CategoryArea> | null;
+  return (
+    isSlug(area?.localitySlug) &&
+    typeof area.localityName === "string" &&
+    area.localityName.trim() !== "" &&
+    Number.isInteger(area.firstPartyCount)
   );
-  return { status: "found", value: pair?.firstPartyCount ?? null };
 }
 
 function isCategoryPair(value: unknown): value is CategoryPair {

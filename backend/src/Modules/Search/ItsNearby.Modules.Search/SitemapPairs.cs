@@ -109,6 +109,15 @@ public sealed record SitemapPair(string CategorySlug, string LocalitySlug, int F
 /// </summary>
 public sealed record SitemapPairsResponse(IReadOnlyList<SitemapPair> Items, DateTimeOffset? RefreshedAt);
 
+/// <summary>One counted area of a category, its name in the asked language (DEC-037, design ST-042 §15).</summary>
+public sealed record CategoryArea(string LocalitySlug, string LocalityName, int FirstPartyCount);
+
+/// <summary>
+/// <c>GET /v1/sitemap/category-localities/{categorySlug}</c>: the category's counted areas, most places first, and
+/// when they were counted (null when there are none).
+/// </summary>
+public sealed record CategoryAreasResponse(IReadOnlyList<CategoryArea> Items, DateTimeOffset? RefreshedAt);
+
 /// <summary>
 /// Reads the counted pairs and names them by slug from the cached taxonomy (ARC-01.4). A pair of a category the
 /// taxonomy doesn't show (inactive, or under an inactive parent or cluster) is left out.
@@ -122,6 +131,13 @@ public sealed class SitemapPairReader(
         FROM search.sitemap_category_localities
         ORDER BY first_party_count DESC, category_id, locality_id
         LIMIT @limit
+        """;
+
+    // At most one row per locality (the primary key starts with category_id), so no limit or paging (design §16).
+    private const string CategoryPairsSql = """
+        SELECT locality_id AS localityId, first_party_count AS firstPartyCount, refreshed_at AS refreshedAt
+        FROM search.sitemap_category_localities
+        WHERE category_id = @categoryId
         """;
 
     public async Task<SitemapPairsResponse> ReadAsync(CancellationToken ct)
@@ -141,13 +157,49 @@ public sealed class SitemapPairReader(
             .OrderBy(pair => pair.CategorySlug, StringComparer.Ordinal)
             .ThenBy(pair => pair.LocalitySlug, StringComparer.Ordinal)
             .ToList();
-        DateTimeOffset? refreshedAt = rows.Count == 0
-            ? null
-            : new DateTimeOffset(DateTime.SpecifyKind(rows.Max(row => row.RefreshedAt), DateTimeKind.Utc));
-        return new SitemapPairsResponse(items, refreshedAt);
+        return new SitemapPairsResponse(items, RefreshedAtOf(rows.Select(row => row.RefreshedAt)));
+    }
+
+    /// <summary>
+    /// The counted areas of the category with this slug (any case, as the taxonomy's slug lookup), named in
+    /// <paramref name="locale"/> with the English name when there is no Kannada one (D013); null, without reading the
+    /// table, when the taxonomy doesn't show such a category. An area the vocabulary doesn't have is left out.
+    /// </summary>
+    public async Task<CategoryAreasResponse?> ReadCategoryAsync(string categorySlug, string locale,
+        CancellationToken ct)
+    {
+        var vocabulary = await vocabularySource.GetAsync(ct);
+        var category = vocabulary.Categories.FirstOrDefault(candidate =>
+            string.Equals(candidate.Slug, categorySlug, StringComparison.OrdinalIgnoreCase));
+        if (category is null) return null;
+
+        var query = new CommandDefinition(CategoryPairsSql, new { categoryId = category.Id }, cancellationToken: ct);
+        List<CategoryPairRow> rows;
+        await using (var connection = await database.OpenAsync(ct))
+            rows = (await connection.QueryAsync<CategoryPairRow>(query)).ToList();
+
+        var localities = vocabulary.Localities.ToDictionary(locality => locality.Id);
+        var items = rows
+            .Where(row => localities.ContainsKey(row.LocalityId))
+            .Select(row => (Count: row.FirstPartyCount, Locality: localities[row.LocalityId]))
+            .OrderByDescending(area => area.Count)
+            .ThenBy(area => area.Locality.Slug, StringComparer.Ordinal)
+            .Select(area => new CategoryArea(
+                area.Locality.Slug, SearchCards.NameIn(locale, area.Locality.NameEn, area.Locality.NameKn), area.Count))
+            .ToList();
+        return new CategoryAreasResponse(items, RefreshedAtOf(rows.Select(row => row.RefreshedAt)));
+    }
+
+    /// <summary>When the pairs were counted (the job writes one time for all), or null when there are none.</summary>
+    private static DateTimeOffset? RefreshedAtOf(IEnumerable<DateTime> refreshedAt)
+    {
+        var latest = refreshedAt.DefaultIfEmpty().Max();
+        return latest == default ? null : new DateTimeOffset(DateTime.SpecifyKind(latest, DateTimeKind.Utc));
     }
 
     private sealed record PairRow(Guid CategoryId, Guid LocalityId, int FirstPartyCount, DateTime RefreshedAt);
+
+    private sealed record CategoryPairRow(Guid LocalityId, int FirstPartyCount, DateTime RefreshedAt);
 }
 
 /// <summary>
@@ -158,14 +210,34 @@ public static class SitemapPairEndpoints
 {
     public const int CacheSeconds = 3600;
 
-    public static void Map(IEndpointRouteBuilder app) =>
+    /// <summary>
+    /// A category slug the taxonomy doesn't show (03 §4.2 <c>not_found</c>), as the slug lookups answer.
+    /// </summary>
+    public static readonly Error CategoryNotFound = new(ErrorCodes.NotFound, "Category not found.", 404);
+
+    public static void Map(IEndpointRouteBuilder app)
+    {
         app.MapGet("/v1/sitemap/category-localities", GetPairsAsync).WithTags("Sitemap")
             .WithName("GetSitemapCategoryLocalities").AllowAnonymous().Produces<SitemapPairsResponse>();
+        // DEC-037: a category's city page lists its counted areas, and each area page reads its count here.
+        app.MapGet("/v1/sitemap/category-localities/{categorySlug}", GetCategoryAreasAsync).WithTags("Sitemap")
+            .WithName("GetSitemapCategoryAreas").AllowAnonymous().Produces<CategoryAreasResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+    }
 
     private static async Task<IResult> GetPairsAsync(HttpContext context, SitemapPairReader reader)
     {
         var pairs = await reader.ReadAsync(context.RequestAborted);
         context.Response.Headers.CacheControl = $"public, max-age={CacheSeconds}";
         return Results.Ok(pairs);
+    }
+
+    private static async Task<IResult> GetCategoryAreasAsync(string categorySlug, string? lang, HttpContext context,
+        SitemapPairReader reader)
+    {
+        var areas = await reader.ReadCategoryAsync(categorySlug, lang == "kn" ? "kn" : "en", context.RequestAborted);
+        if (areas is null) return Problems.ToResult(context, CategoryNotFound);
+        context.Response.Headers.CacheControl = $"public, max-age={CacheSeconds}";
+        return Results.Ok(areas);
     }
 }

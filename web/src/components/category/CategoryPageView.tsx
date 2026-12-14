@@ -7,7 +7,8 @@ import {
   placesSummary,
   type CategoryPage,
 } from "@/lib/category-page";
-import { t } from "@/lib/i18n";
+import type { CategoryArea } from "@/lib/category-page-api";
+import { format, t, type Locale } from "@/lib/i18n";
 import { jsonLdText } from "@/lib/json-ld";
 
 /**
@@ -54,6 +55,7 @@ export function CategoryPageView({ page, now }: { page: CategoryPage; now: numbe
           ))}
         </ul>
       )}
+      <CategoryAreas locale={locale} category={category} areas={page.areas} />
       {places.length > 0 && (
         <script
           type="application/ld+json"
@@ -61,5 +63,38 @@ export function CategoryPageView({ page, now }: { page: CategoryPage; now: numbe
         />
       )}
     </main>
+  );
+}
+
+/**
+ * "{Category} by area": the city page's counted areas as links to their pages, busiest first
+ * (DEC-037, UX review §17: names only, as a count from the daily table could disagree with the
+ * page it leads to). Nothing when there are none.
+ */
+function CategoryAreas({
+  locale,
+  category,
+  areas,
+}: {
+  locale: Locale;
+  category: { slug: string; name: string };
+  areas: CategoryArea[];
+}) {
+  if (areas.length === 0) return null;
+  return (
+    <section className="category-areas" aria-labelledby="category-areas-heading">
+      <h2 id="category-areas-heading">
+        {format(t(locale, "category.byArea"), { category: category.name })}
+      </h2>
+      <ul>
+        {areas.map((area) => (
+          <li key={area.localitySlug}>
+            <Link href={`/${locale}/c/${category.slug}/${area.localitySlug}`}>
+              {area.localityName}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

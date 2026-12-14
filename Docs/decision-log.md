@@ -2,6 +2,21 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-037 ST-042: a category's city page lists its counted areas   (2026-12-14)
+Status: APPROVED (by the owner, 2026-12-14)
+Question: run against the local API, "Plumbing in Bengaluru" showed 2 places and was `noindex`, while one of its
+area pages showed 4: the city page searches from the city centre, and a service-area provider matches only where it
+serves (LOC-05). Accept it, list the category's counted areas on the city page, or add a city-wide search mode?
+Decision: the city page also lists "{Category} by area": the category's counted category × locality pages, most
+places first, each a link. The city page is indexed when it shows at least 3 places or lists at least one area.
+Search and ranking don't change. The API adds `GET /v1/sitemap/category-localities/{categorySlug}?lang=`, one
+category's counted areas with their names; pair pages read their count from it.
+Rationale / citations: SCR-WC-03/04, 02 §4.2, UX-WEB-01, LOC-05; design ST-042 §15. Cheaper than a city-wide search
+mode (no change to search, owner rule "search speed first"), and the sitemap's city pages stop pointing at
+`noindex` pages.
+Affects: ST-042 (API sitemap endpoints, web category pages).
+Revisit when: search gains a city-wide mode for service categories, or the area list needs paging.
+
 ## DEC-036 ST-042: when a permanently closed branch's page stops being indexed   (2026-12-13)
 Status: PROVISIONAL
 Question: UX-WEB-03 says a permanently closed branch's page is `noindex` "after 90 days" (build default,

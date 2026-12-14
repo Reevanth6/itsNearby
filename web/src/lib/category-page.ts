@@ -3,10 +3,12 @@ import { notFound } from "next/navigation";
 import type { CategoryDetail } from "@/lib/api";
 import { profilePath } from "@/lib/branch-path";
 import {
+  getCategoryAreas,
   getCategoryBySlug,
   getCategoryListing,
   getLocalityBySlug,
   pairCount,
+  type CategoryArea,
   type ListingOrigin,
   type PageLocality,
 } from "@/lib/category-page-api";
@@ -23,6 +25,12 @@ import { isSlug } from "@/lib/slug";
 /** 02 §4.2 (provisional): a page with fewer first-party places is `noindex,follow`. */
 export const MIN_INDEXED_PLACES = 3;
 
+/**
+ * The most areas the city page lists (DEC-037, design §15-§16): a list of links a visitor can
+ * scan, busiest first; the sitemap lists every area page.
+ */
+export const CITY_PAGE_AREA_LIMIT = 60;
+
 export type CategoryPage =
   | {
       status: "found";
@@ -30,6 +38,8 @@ export type CategoryPage =
       category: CategoryDetail;
       locality: PageLocality | null;
       places: ResultCard[];
+      /** The city page's counted areas, linking to their pages (DEC-037); none on a pair page. */
+      areas: CategoryArea[];
       isIndexable: boolean;
       /** Below the locale: "/c/plumbing" or "/c/plumbing/jayanagar". */
       path: string;
@@ -59,23 +69,29 @@ export async function categoryPageOf(
 
   const found = { status: "found", locale, category: category.value, path } as const;
   if (locality === null) {
-    const places = await getCategoryListing(category.value.id, locale, { kind: "city" });
+    const [places, areas] = await Promise.all([
+      getCategoryListing(category.value.id, locale, { kind: "city" }),
+      getCategoryAreas(category.value.slug, locale),
+    ]);
     if (places.status !== "found") return unavailable;
-    const isIndexable = places.value.length >= MIN_INDEXED_PLACES;
-    return { ...found, locality: null, places: places.value, isIndexable };
+    // Without its areas the page still shows its places (design §15).
+    const shownAreas = areas.status === "found" ? areas.value.slice(0, CITY_PAGE_AREA_LIMIT) : [];
+    // Indexed with 3 places, or with an area (each counted one has 3), as the sitemap lists it.
+    const isIndexable = places.value.length >= MIN_INDEXED_PLACES || shownAreas.length > 0;
+    return { ...found, locality: null, places: places.value, areas: shownAreas, isIndexable };
   }
   // A pair the daily table hasn't counted runs no search (architect review §11: 1.2 million URLs).
-  const counted = await pairCount(categorySlug, locality.value.slug);
+  const counted = await pairCount(category.value.slug, locality.value.slug, locale);
   if (counted.status !== "found") return unavailable;
   if (counted.value === null) {
-    return { ...found, locality: locality.value, places: [], isIndexable: false };
+    return { ...found, locality: locality.value, places: [], areas: [], isIndexable: false };
   }
   const origin: ListingOrigin = { kind: "locality", localityId: locality.value.id };
   const places = await getCategoryListing(category.value.id, locale, origin);
   if (places.status !== "found") return unavailable;
   // Counted, and still 3 places on the page: the table may be a day old (02 §4.2).
   const isIndexable = places.value.length >= MIN_INDEXED_PLACES;
-  return { ...found, locality: locality.value, places: places.value, isIndexable };
+  return { ...found, locality: locality.value, places: places.value, areas: [], isIndexable };
 }
 
 /** "Plumbing in Bengaluru", or "Plumbing near Jayanagar, Bengaluru". */

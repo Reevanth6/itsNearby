@@ -8,13 +8,20 @@ import { offerCard, providerCard, searchAnswer } from "@/test/search";
 const api = vi.hoisted(() => ({
   getCategoryBySlug: vi.fn(),
   getLocalityBySlug: vi.fn(),
+  getCategoryAreas: vi.fn(),
   pairCount: vi.fn(),
   getCategoryListing: vi.fn(),
 }));
 vi.mock("@/lib/category-page-api", () => api);
 
-const { categoryPageMetadata, categoryPageOf, categoryPageTitle, itemListJsonLd, placesSummary } =
-  await import("./category-page");
+const {
+  CITY_PAGE_AREA_LIMIT,
+  categoryPageMetadata,
+  categoryPageOf,
+  categoryPageTitle,
+  itemListJsonLd,
+  placesSummary,
+} = await import("./category-page");
 
 const plumbing: CategoryDetail = {
   id: "cat-1",
@@ -28,6 +35,10 @@ const plumbing: CategoryDetail = {
 };
 const jayanagar = { id: "loc-1", name: "Jayanagar", slug: "jayanagar" };
 const NOW = Date.parse("2026-12-14T08:00:00Z");
+const areas = [
+  { localitySlug: "jayanagar", localityName: "Jayanagar", firstPartyCount: 9 },
+  { localitySlug: "koramangala", localityName: "Koramangala", firstPartyCount: 4 },
+];
 
 function cardsOf(...cards: Record<string, unknown>[]): ResultCard[] {
   return searchPageOf(searchAnswer(cards))!.cards;
@@ -41,6 +52,7 @@ const three = cardsOf(
 beforeEach(() => {
   api.getCategoryBySlug.mockReset().mockResolvedValue({ status: "found", value: plumbing });
   api.getLocalityBySlug.mockReset().mockResolvedValue({ status: "found", value: jayanagar });
+  api.getCategoryAreas.mockReset().mockResolvedValue({ status: "found", value: areas });
   api.pairCount.mockReset().mockResolvedValue({ status: "found", value: 5 });
   api.getCategoryListing.mockReset().mockResolvedValue({ status: "found", value: three });
   vi.stubEnv("WEB_SITE_URL", "https://www.example.com");
@@ -60,20 +72,57 @@ describe("the city page", () => {
       category: plumbing,
       locality: null,
       places: three,
+      areas,
       isIndexable: true,
       path: "/c/plumbing",
     });
     expect(api.getCategoryBySlug).toHaveBeenCalledWith("plumbing", "kn");
     expect(api.getCategoryListing).toHaveBeenCalledWith("cat-1", "kn", { kind: "city" });
+    expect(api.getCategoryAreas).toHaveBeenCalledWith("plumbing", "kn");
     expect(api.getLocalityBySlug).not.toHaveBeenCalled();
     expect(api.pairCount).not.toHaveBeenCalled();
   });
 
-  it("is noindex,follow with fewer than 3 places (02 §4.2)", async () => {
+  it("is noindex,follow with fewer than 3 places and no area (02 §4.2)", async () => {
     api.getCategoryListing.mockResolvedValue({ status: "found", value: three.slice(0, 2) });
+    api.getCategoryAreas.mockResolvedValue({ status: "found", value: [] });
 
     expect(await categoryPageOf("en", "plumbing")).toMatchObject({ isIndexable: false });
   });
+
+  it("is indexed with an area under 3 places, as the sitemap lists it (DEC-037)", async () => {
+    api.getCategoryListing.mockResolvedValue({ status: "found", value: three.slice(0, 2) });
+    api.getCategoryAreas.mockResolvedValue({ status: "found", value: areas.slice(0, 1) });
+
+    expect(await categoryPageOf("en", "plumbing")).toMatchObject({ isIndexable: true });
+  });
+
+  it(`lists at most ${CITY_PAGE_AREA_LIMIT} areas, busiest first (the API's order)`, async () => {
+    const many = Array.from({ length: CITY_PAGE_AREA_LIMIT + 1 }, (_, index) => ({
+      localitySlug: `area-${index}`,
+      localityName: `Area ${index}`,
+      firstPartyCount: 100 - index,
+    }));
+    api.getCategoryAreas.mockResolvedValue({ status: "found", value: many });
+
+    const page = await categoryPageOf("en", "plumbing");
+
+    expect(page).toMatchObject({ areas: many.slice(0, CITY_PAGE_AREA_LIMIT) });
+  });
+
+  it.each([{ status: "unavailable" }, { status: "notFound" }])(
+    "still shows its places without areas when they can't be read ($status)",
+    async (lookup) => {
+      api.getCategoryAreas.mockResolvedValue(lookup);
+
+      expect(await categoryPageOf("en", "plumbing")).toMatchObject({
+        status: "found",
+        places: three,
+        areas: [],
+        isIndexable: true,
+      });
+    },
+  );
 });
 
 describe("the pair page", () => {
@@ -84,10 +133,12 @@ describe("the pair page", () => {
       status: "found",
       locality: jayanagar,
       places: three,
+      areas: [],
       isIndexable: true,
       path: "/c/plumbing/jayanagar",
     });
-    expect(api.pairCount).toHaveBeenCalledWith("plumbing", "jayanagar");
+    expect(api.pairCount).toHaveBeenCalledWith("plumbing", "jayanagar", "en");
+    expect(api.getCategoryAreas).not.toHaveBeenCalled();
     expect(api.getCategoryListing).toHaveBeenCalledWith("cat-1", "en", {
       kind: "locality",
       localityId: "loc-1",
@@ -108,6 +159,7 @@ describe("the pair page", () => {
 
     expect(await categoryPageOf("en", "plumbing", "jayanagar")).toMatchObject({
       places: [],
+      areas: [],
       isIndexable: false,
     });
     expect(api.getCategoryListing).not.toHaveBeenCalled();

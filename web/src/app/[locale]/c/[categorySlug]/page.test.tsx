@@ -10,6 +10,7 @@ import CategoryCityPage, { generateMetadata as cityMetadata } from "./page";
 const api = vi.hoisted(() => ({
   getCategoryBySlug: vi.fn(),
   getLocalityBySlug: vi.fn(),
+  getCategoryAreas: vi.fn(),
   pairCount: vi.fn(),
   getCategoryListing: vi.fn(),
 }));
@@ -34,6 +35,7 @@ const pairParams = (locale = "en") => ({
 beforeEach(() => {
   api.getCategoryBySlug.mockReset().mockResolvedValue({ status: "found", value: plumbing });
   api.getLocalityBySlug.mockReset().mockResolvedValue({ status: "found", value: jayanagar });
+  api.getCategoryAreas.mockReset().mockResolvedValue({ status: "found", value: [] });
   api.pairCount.mockReset().mockResolvedValue({ status: "found", value: 4 });
   api.getCategoryListing.mockReset().mockResolvedValue({ status: "found", value: places });
   vi.stubEnv("WEB_SITE_URL", "https://www.example.com");
@@ -57,6 +59,37 @@ describe("the city page (SCR-WC-03)", () => {
     ]);
     // Guests' cards here carry no actions: Call and Directions live on the profile.
     expect(container.querySelector(".card-actions")).toBeNull();
+  });
+
+  it("lists the category's areas by name, linking to their pages (DEC-037)", async () => {
+    api.getCategoryAreas.mockResolvedValue({
+      status: "found",
+      value: [
+        { localitySlug: "jayanagar", localityName: "ಜಯನಗರ", firstPartyCount: 9 },
+        { localitySlug: "sidhartha-colony", localityName: "Sidhartha Colony", firstPartyCount: 4 },
+      ],
+    });
+
+    render(await CategoryCityPage(cityParams("kn")));
+
+    const section = screen.getByRole("region", { name: "ಪ್ರದೇಶವಾರು Plumbing" });
+    expect(within(section).getByRole("heading", { level: 2 })).toBeInTheDocument();
+    const links = within(within(section).getByRole("list")).getAllByRole("link");
+    // Names only: a count from the daily table could disagree with the page (UX review §17).
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["ಜಯನಗರ", "/kn/c/plumbing/jayanagar"],
+      ["Sidhartha Colony", "/kn/c/plumbing/sidhartha-colony"],
+    ]);
+    expect(await cityMetadata(cityParams("kn"))).toMatchObject({
+      robots: { index: true, follow: true },
+    });
+  });
+
+  it("has no areas section when the category has none", async () => {
+    render(await CategoryCityPage(cityParams()));
+
+    expect(screen.queryByRole("heading", { level: 2, name: /by area/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region")).not.toBeInTheDocument();
   });
 
   it("writes an ItemList that a provider's name can't close (S-4)", async () => {

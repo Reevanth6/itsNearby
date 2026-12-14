@@ -817,17 +817,24 @@ Remove a story's section once its items are done.
 - **Category pages (`/{locale}/c/{category}`, `/{locale}/c/{category}/{locality}`;
   `web/src/lib/category-page.ts`, `category-page-api.ts`):** the city page searches from `WEB_CITY_CENTRE`
   (LOC-01.3's provisional point by default) at 50 km; a pair page searches from the locality **only when the pair is
-  in the daily table** (`/v1/sitemap/category-localities`), else it shows "No places listed here yet", runs no search
-  and is `noindex` (architect §11: about 1.2 million pair URLs). A page is indexed only with at least 3 places on
-  it, and a pair page also only when counted (the table may be a day old). First page only (20), first-party only, one card per branch; an offer card keeps its
-  offer's title. The cards have no Call or Directions here: the page is the cached guest render, so a signed-in
-  visitor would otherwise see "Sign in to call"; actions are on the profile. Every read goes through `guestRead`
-  (5 minutes), so the pairs list (the whole table) is read once per 5 minutes per web server.
-- **The pairs list has a size limit on the web (architect, bcf91c0):** a pair page reads the whole
+  in the daily table** (its category's list, `/v1/sitemap/category-localities/{category}?lang=`), else it shows "No
+  places listed here yet", runs no search and is `noindex` (architect §11: about 1.2 million pair URLs). A pair page
+  is indexed only when counted and still showing at least 3 places (the table may be a day old); the city page when
+  it shows at least 3 places or lists an area (DEC-037). First page only (20), first-party only, one card per
+  branch; an offer card keeps its offer's title. The cards have no Call or Directions here: the page is the cached
+  guest render, so a signed-in visitor would otherwise see "Sign in to call"; actions are on the profile. Every read
+  goes through `guestRead` (5 minutes): a category's areas once per category and language, the whole pairs list
+  only for the sitemap.
+- **The city page lists its areas (DEC-037, design §15-§17):** "{Category} by area", up to 60 counted areas, busiest
+  first, names only (a count from the daily table could disagree with the area's own page). A city page searches
+  from one point, and a service-area provider matches only where it serves, so for service categories the areas
+  carry most of the page. When the areas read fails the places still show; a page with under 3 places is then
+  `noindex` for up to 5 minutes while the sitemap lists it (accepted, architect §16).
+- **The sitemap's pairs list has a size limit on the web (architect, bcf91c0 and §16):** the sitemap reads the whole
   `/v1/sitemap/category-localities` answer through Next's data cache, which refuses entries over 2 MB (about
-  28 000 pairs at ~70 bytes each). Past that, every pair page fetches the whole list uncached. **Trigger:** when the
-  table passes 20 000 pairs, add a lookup of one pair (`GET /v1/sitemap/category-localities/{category}/{locality}`)
-  or split the list by category. Check the count in the sitemap job's logs.
+  28 000 pairs at ~70 bytes each); past that, every sitemap request fetches it uncached. Pair pages no longer read
+  it (DEC-037: they read their category's list). **Trigger:** when the table passes 20 000 pairs, have the sitemap
+  read the pairs by category or page through them. Check the count in the sitemap job's logs.
 - **Follow-ups for the category pages (architect, bcf91c0):** search-relevance to check that a no-query category
   search from the city centre at 50 km gives a fair first 20; `generateMetadata` and the page both call
   `categoryPageOf` and rely on `guestRead`'s cache to read once (a React `cache()` would make that explicit).
@@ -875,11 +882,6 @@ Remove a story's section once its items are done.
   `search.sitemap-pairs-refresh` job (it ran at the worker's start, before the seed), clear
   `web/.next/cache/fetch-cache` (it may hold the E2E stub's answers for the same URLs), and serve the web on port
   3000: the API's CORS allows only `http://localhost:3000` locally. Remove the seed and re-run the job afterwards.
-- **Open (product owner and architect): a service category's city page is thin.** `/c/{category}` searches from
-  the city centre, and a service-area provider matches only where its coverage includes the origin, so "Plumbing in
-  Bengaluru" showed 2 places (noindex) while one counted pair page showed 4. Options: accept it; list the counted
-  pairs ("Plumbing by area") on the city page; or a city-wide search mode in the API. Raised with the owner on
-  2026-12-14.
 - **A Kannada pair title keeps an English locality name** where the gazetteer has no Kannada name ("ಬೆಂಗಳೂರಿನ
   Sidhartha Colony ಬಳಿ ಕೊಳಾಯಿ"). Expected fallback; check with ux-localization with the rest of ST-042's copy.
 - **Headless Chromium ignores `location.assign("tel:…")`:** the E2E of a guest's Call checks the counted click and

@@ -139,6 +139,24 @@ public sealed class SitemapPairRefreshTests(PostgresFixture database) : IAsyncLi
     }
 
     [Fact]
+    public async Task A_parent_categorys_areas_count_its_childrens_places()
+    {
+        // DEC-037: the city page of Dance classes lists Koramangala, where its places are all Bharatanatyam and
+        // Kuchipudi ones, each branch once.
+        await RunAsync(new SitemapPairOptions());
+        await using var factory = CreateFactory(database);
+
+        var body = await JsonOfAsync(
+            await factory.CreateClient().GetAsync("/v1/sitemap/category-localities/dance-classes"));
+
+        var areas = body.GetProperty("items").EnumerateArray()
+            .Select(area =>
+                (area.GetProperty("localitySlug").GetString(), area.GetProperty("firstPartyCount").GetInt32()))
+            .ToList();
+        Assert.Equal([("koramangala", 3)], areas);
+    }
+
+    [Fact]
     public async Task With_no_pairs_the_answer_is_empty_and_has_no_time()
     {
         await using var factory = CreateFactory(database);

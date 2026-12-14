@@ -344,3 +344,123 @@ replaces the shorter `trust.unmanaged` label on the profile only (V2-LIF-03.1 wo
 
 DEC-036 (provisional): `noindex` once the branch is `PERMANENTLY_CLOSED` and its `lastUpdatedAt` is more than
 90 days old (a web setting), until the tables record a closure date.
+
+## 15. City pages list their areas (DEC-037, 2026-12-14)
+
+**Problem (found against the local API, 2026-12-14):** the city page `/c/{category}` searches from the city centre
+at 50 km. A service-area provider matches only where its coverage includes the origin (LOC-05, 07 SD-3), so for a
+service category the city page shows the few providers that serve the centre: "Plumbing in Bengaluru" had 2 places
+and was `noindex`, while one counted pair page had 4. The sitemap lists the city page of every category with a
+counted pair, so the sitemap pointed at a `noindex` page.
+
+**Decision (owner, DEC-037):** the city page also lists the category's counted areas, "{Category} by area", each a
+link to its pair page. Search and ranking don't change.
+
+**API, additive:** `GET /v1/sitemap/category-localities/{categorySlug}?lang=en|kn` (guest, `public,
+max-age=3600`), answered by `SitemapPairReader` from the same table and the cached vocabulary:
+
+```json
+{ "items": [{ "localitySlug": "jayanagar", "localityName": "Jayanagar", "firstPartyCount": 12 }],
+  "refreshedAt": "2026-12-14T00:00:00Z" }
+```
+
+- Items ordered by `firstPartyCount` descending, then locality slug; the name in `lang` (Kannada when the
+  gazetteer has it, else English, D013); a locality the vocabulary doesn't show is left out.
+- A category slug the taxonomy doesn't show is 404 `not_found` (no cache header, as the slug lookups); a shown
+  category with no counted pairs is `items: []`.
+- Bounded: one category has at most one row per locality (about 1 600 in the gazetteer); the SQL reads by
+  `category_id` (the table's primary key starts with it).
+
+**Web:**
+- The city page reads its category's areas (one `guestRead`, 5 minutes, tag `sitemap`) beside its search, and shows
+  up to `CITY_PAGE_AREA_LIMIT` (60) of them, most places first, as links named by the locality under a heading
+  "{Category} by area" (`category.byArea`; no counts, UX review §17). It shows none when the read fails: the places
+  still show.
+- Indexing: the city page is indexed when it shows at least 3 places **or** lists at least one area (each counted
+  area has at least 3 places), so it matches the sitemap. The pair page's rule is unchanged.
+- The pair page takes its count from its category's list instead of the whole table: a smaller answer per
+  category, which also lifts the 2 MB data-cache limit for pair pages (developer notes, bcf91c0). The sitemap
+  still reads the whole table.
+- `ItemList` JSON-LD stays the places only.
+
+**Tests:** API: the order, the names in both languages, a hidden category's 404, a hidden locality left out, an
+empty list, the cache header. Web: the city page's area links and their limit, the heading in both languages,
+indexing with areas but under 3 places, a failed areas read still showing the places, the pair page's count from
+the category list; E2E: the city page's areas linking to the pair page.
+
+## 16. Architect review of §15 (2026-12-14)
+
+**Verdict: APPROVE WITH CHANGES**
+
+**Summary:** the change adds one guest read to the Search module, which owns `search.sitemap_category_localities`.
+It names the localities from the cached vocabulary (Taxonomy's contract), as `SitemapPairReader` already does, so
+the module boundaries hold (ARC-02.1/02.3). Search and ranking are untouched, and the read is a primary-key range
+(`category_id` leads the key): at most one row per locality, about 1 600, so no paging is needed (owner rule:
+search speed first). Moving the pair pages from the whole table to one category's list also retires the 2 MB
+data-cache trigger recorded for bcf91c0, for pair pages. The indexing rule now matches the sitemap: the sitemap
+lists a category's city page only when the category has a counted pair, and that page now lists the pair, so it is
+indexed. The table is rewritten once a day in one transaction (DELETE then INSERT), so a reader sees the old pairs
+or the new ones, never none in between (architect lesson "find what deletes those rows": the daily job, in its own
+transaction).
+
+Resources and concurrency: one connection per request, opened and disposed with `await using` as in `ReadAsync`;
+`SitemapPairReader` stays a stateless singleton; the vocabulary snapshot is immutable and shared. No locks,
+transactions or writes are added. Two API replicas answer independently from the same table, and the worker's
+daily rewrite is atomic. Nothing new to trace on the web side beyond one more `guestRead` (5 minutes per URL).
+
+**Findings (most severe first):**
+- [MINOR] §15 API: say how the slug is matched and what a bad one answers. Match it as the category's by-slug
+  lookup does (the taxonomy's own slug lookup, case-insensitive), and answer 404 with the shared `not_found` code
+  (03 §4.2) without touching the database when the vocabulary has no such category. A slug that isn't one (a line
+  break, a dot) is simply not found: it is only a dictionary key, never in SQL (architect lesson "read a validation
+  pattern for what it lets through"). (CS-17, API-20.6)
+- [MINOR] §15 Web: the pair page must read its category's list **in the page's language**, so the city and pair
+  pages of one language share one cached answer, and each language costs one read per category per 5 minutes.
+  (DEC-035)
+- [MINOR] §15 Web: when the areas read fails and the page shows under 3 places, the page is `noindex` for up to 5
+  minutes while the sitemap lists it. Accept it and say so in the design: a failed read isn't cached, so the next
+  render corrects it. (UX-WEB-01)
+- [MINOR] §15 Tests: add a test that a parent category's list counts its children's places (the job counts every
+  category above a document's own, through `v_public_category_ancestors`), and one that a hidden locality's row is
+  left out while the others stay in order. (CS-48 n/a; test layering)
+- [NIT] §15: name the limit `CITY_PAGE_AREA_LIMIT` in the web's constants with a comment saying why 60 (a page of
+  links a visitor can scan; the rest are in the sitemap). (CS-16)
+
+**Follow-ups (non-blocking):**
+- The sitemap still reads the whole pairs list through the 5-minute data cache: the 2 MB limit now applies to the
+  sitemap alone. Keep the 20 000-pair trigger in the developer notes, reworded to the sitemap.
+- If areas outgrow one page of links (most of the gazetteer counted for a category), group them by the gazetteer's
+  `area` (e.g. "Koramangala") rather than paging.
+
+## 17. UX and localization review of §15 (2026-12-14)
+
+**Screen:** SCR-WC-03, the category city page, server-rendered. The new section comes after the places (or after
+"No places listed here yet" when there are none), so a visitor sees places first.
+
+**Copy (draft Kannada, for the native-speaker pass, ST-106):**
+
+| Key | English | Kannada (draft) |
+|---|---|---|
+| `category.byArea` | `{category} by area` | `ಪ್ರದೇಶವಾರು {category}` |
+
+**Structure and accessibility:**
+- An `<h2>` with `category.byArea` (the page's `<h1>` is the city title), then a `<ul>` of links, one `<li>` each,
+  in the API's order (most places first). The section is a `<section aria-labelledby>` of its heading.
+- Each link's text is the locality's name alone; its purpose is clear from the heading (WCAG 2.4.4, in context).
+  The link goes to `/{locale}/c/{category}/{locality}`.
+- Targets at least 48 px tall (padding on the link, not the item), wrapping across the width on a phone; at 200 %
+  text the names wrap, never clip.
+- No section when the list is empty or the read failed: no empty heading.
+
+**Findings:**
+- [MINOR] §15 "{Locality} · N places": drop the count from the links. The count comes from the daily table, so it
+  can differ from what the area's page shows the same moment (it counts live), and a number that disagrees with
+  the page it leads to costs trust (D017, freshness). The order already puts the busiest areas first. So no
+  `category.areaCount*` keys.
+- [MINOR] A locality without a Kannada name shows its English name on a Kannada page. Acceptable as the fallback
+  (D013); the list stays in the API's order, not re-sorted by name, so mixed scripts don't scatter. Follow-up: when
+  the API tells which language a name is in, mark English names `lang="en"` for screen readers.
+- [NIT] Keep the section's heading the same on the pair page if pair pages later link to their neighbours (not in
+  this change).
+
+Verdict: approve with the findings above.

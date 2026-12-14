@@ -160,6 +160,13 @@ function answerOf(url) {
     ];
     return [200, { items, refreshedAt: "2026-12-14T00:00:00Z" }];
   }
+  // DEC-037: one category's counted areas, named in the page language.
+  if (url.pathname === `/v1/sitemap/category-localities/${plumbers.slug}`) {
+    const localityName = lang === "kn" ? "ಜಯನಗರ" : "Jayanagar";
+    const items = [{ localitySlug: jayanagar.slug, localityName, firstPartyCount: 3 }];
+    return [200, { items, refreshedAt: "2026-12-14T00:00:00Z" }];
+  }
+  if (url.pathname.startsWith("/v1/sitemap/category-localities/")) return notFound();
   if (url.pathname === "/v1/sitemap/branches") {
     const items = [...branches.values()].map(({ id, slug, lastUpdatedAt }) => ({
       id,

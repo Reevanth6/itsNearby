@@ -22,6 +22,19 @@ test("the city page lists the places, each linking to its profile", async ({ pag
   await expect(serviceArea).not.toContainText("km");
 });
 
+test("the city page leads to its areas' pages (DEC-037)", async ({ page }) => {
+  await page.goto("/en/c/plumbers");
+
+  const areas = page.getByRole("region", { name: "Plumbers by area" });
+  await areas.getByRole("link", { name: "Jayanagar" }).click();
+
+  await expect(page).toHaveURL("/en/c/plumbers/jayanagar");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Plumbers near Jayanagar, Bengaluru",
+  );
+  await expect(page.locator("ul.results > li")).toHaveCount(3);
+});
+
 test("the pair page names the locality, in Kannada too", async ({ page }) => {
   await page.goto("/kn/c/plumbers/jayanagar");
 

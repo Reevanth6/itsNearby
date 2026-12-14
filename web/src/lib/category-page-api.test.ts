@@ -5,8 +5,14 @@ import { offerCard, potentialSellerCard, providerCard, searchAnswer } from "@/te
 const guestRead = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/server-api", () => ({ guestRead }));
 
-const { getCategoryBySlug, getCategoryListing, getLocalityBySlug, getSitemapPairs, pairCount } =
-  await import("./category-page-api");
+const {
+  getCategoryAreas,
+  getCategoryBySlug,
+  getCategoryListing,
+  getLocalityBySlug,
+  getSitemapPairs,
+  pairCount,
+} = await import("./category-page-api");
 
 beforeEach(() => {
   guestRead.mockReset().mockResolvedValue({ status: "notFound" });
@@ -36,31 +42,86 @@ describe("the category and the locality by slug", () => {
   });
 });
 
+describe("a category's areas (DEC-037)", () => {
+  const areas = [
+    { localitySlug: "jayanagar", localityName: "ಜಯನಗರ", firstPartyCount: 9 },
+    { localitySlug: "koramangala", localityName: "Koramangala", firstPartyCount: 4 },
+  ];
+
+  it("read the category's counted areas in the page language, in the API's order", async () => {
+    guestRead.mockResolvedValue({ status: "found", value: { items: areas, refreshedAt: null } });
+
+    expect(await getCategoryAreas("plumbing", "kn")).toEqual({ status: "found", value: areas });
+    expect(guestRead).toHaveBeenCalledWith({
+      path: "/v1/sitemap/category-localities/plumbing",
+      params: { lang: "kn" },
+      tags: ["sitemap"],
+      isNotFoundAnAnswer: true,
+    });
+  });
+
+  it("leave out an area of another shape (CS-17)", async () => {
+    const odd = [
+      null,
+      ...areas,
+      { localitySlug: "Jayanagar", localityName: "Jayanagar", firstPartyCount: 3 },
+      { localitySlug: "hsr", localityName: " ", firstPartyCount: 3 },
+      { localitySlug: "btm", localityName: 7, firstPartyCount: 3 },
+      { localitySlug: "hal", localityName: "HAL", firstPartyCount: 3.5 },
+    ];
+    guestRead.mockResolvedValue({ status: "found", value: { items: odd } });
+
+    expect(await getCategoryAreas("plumbing", "en")).toEqual({ status: "found", value: areas });
+  });
+
+  it("are not found for a category the API doesn't show, else unavailable", async () => {
+    expect(await getCategoryAreas("plumbing", "en")).toEqual({ status: "notFound" });
+
+    guestRead.mockResolvedValue({ status: "unavailable" });
+    expect(await getCategoryAreas("plumbing", "en")).toEqual({ status: "unavailable" });
+
+    guestRead.mockResolvedValue({ status: "found", value: { items: "no" } });
+    expect(await getCategoryAreas("plumbing", "en")).toEqual({ status: "unavailable" });
+  });
+});
+
 describe("a pair's count", () => {
   const items = [
     { categorySlug: "plumbing", localitySlug: "jayanagar", firstPartyCount: 7 },
     { categorySlug: "fans", localitySlug: "jayanagar", firstPartyCount: 3 },
   ];
 
-  it("comes from the counted pairs, null for a pair not counted", async () => {
-    guestRead.mockResolvedValue({ status: "found", value: { items, refreshedAt: null } });
+  it("comes from its category's areas, null for an area not counted", async () => {
+    const areas = [{ localitySlug: "jayanagar", localityName: "Jayanagar", firstPartyCount: 7 }];
+    guestRead.mockResolvedValue({ status: "found", value: { items: areas } });
 
-    expect(await pairCount("plumbing", "jayanagar")).toEqual({ status: "found", value: 7 });
-    expect(await pairCount("fans", "jayanagar")).toEqual({ status: "found", value: 3 });
-    expect(await pairCount("plumbing", "indiranagar")).toEqual({ status: "found", value: null });
-    expect(guestRead).toHaveBeenCalledWith({
-      path: "/v1/sitemap/category-localities",
-      tags: ["sitemap"],
-      isNotFoundAnAnswer: false,
+    expect(await pairCount("plumbing", "jayanagar", "kn")).toEqual({ status: "found", value: 7 });
+    expect(await pairCount("plumbing", "indiranagar", "kn")).toEqual({
+      status: "found",
+      value: null,
+    });
+    // The same answer as the city page of that language (architect §16).
+    expect(guestRead).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: "/v1/sitemap/category-localities/plumbing",
+        params: { lang: "kn" },
+      }),
+    );
+  });
+
+  it("is null for a category gone since the page read it", async () => {
+    expect(await pairCount("plumbing", "jayanagar", "en")).toEqual({
+      status: "found",
+      value: null,
     });
   });
 
-  it("is unavailable when the pairs can't be read or have another shape (CS-17)", async () => {
+  it("is unavailable when the areas can't be read or have another shape (CS-17)", async () => {
     guestRead.mockResolvedValue({ status: "unavailable" });
-    expect(await pairCount("plumbing", "jayanagar")).toEqual({ status: "unavailable" });
+    expect(await pairCount("plumbing", "jayanagar", "en")).toEqual({ status: "unavailable" });
 
     guestRead.mockResolvedValue({ status: "found", value: { items: "no" } });
-    expect(await pairCount("plumbing", "jayanagar")).toEqual({ status: "unavailable" });
+    expect(await pairCount("plumbing", "jayanagar", "en")).toEqual({ status: "unavailable" });
   });
 
   it("lists the counted pairs, leaving out an item of another shape", async () => {
@@ -82,7 +143,20 @@ describe("a pair's count", () => {
     ];
     guestRead.mockResolvedValue({ status: "found", value: { items: odd } });
 
-    expect(await pairCount("plumbing", "jayanagar")).toEqual({ status: "found", value: null });
+    expect(await getSitemapPairs()).toEqual({ status: "found", value: [] });
+    expect(guestRead).toHaveBeenCalledWith({
+      path: "/v1/sitemap/category-localities",
+      tags: ["sitemap"],
+      isNotFoundAnAnswer: false,
+    });
+  });
+
+  it("are unavailable when the list can't be read or has another shape (CS-17)", async () => {
+    guestRead.mockResolvedValue({ status: "unavailable" });
+    expect(await getSitemapPairs()).toEqual({ status: "unavailable" });
+
+    guestRead.mockResolvedValue({ status: "found", value: { items: "no" } });
+    expect(await getSitemapPairs()).toEqual({ status: "unavailable" });
   });
 });
 
