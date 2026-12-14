@@ -138,3 +138,8 @@ developer got wrong, and the check that would have caught it.
   indexing, visibility or a promise rests on a daily or cached count, the page still applies the rule to what it
   renders now (for example at least 3 places), and a test has the table say yes while the live read says no.
   *(architect review of ST-042, 2026-12-14: a counted pair page with 2 places would have been indexed)*
+- **A value cached as one item stays under the cache's item limit at the growth target.** Check: before wrapping a
+  list in `unstable_cache` (or any one-key cache), estimate its size at ADR-02 growth; Next's data cache refuses
+  items over 2 MB and only logs it, so a list that can pass that is cached by page or not at all, and the limit and
+  its trigger go in the developer notes. *(architect reviews of ST-042, 2026-12-14: the pairs list, then the
+  sitemap's entries)*

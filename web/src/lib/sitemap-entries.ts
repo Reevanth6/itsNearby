@@ -1,4 +1,3 @@
-import { unstable_cache } from "next/cache";
 import { branchSegment } from "@/lib/branch-path";
 import { getSitemapPairs } from "@/lib/category-page-api";
 import { isProfileIndexable } from "@/lib/profile-robots";
@@ -21,7 +20,7 @@ type SitemapBranch = {
   isPermanentlyClosed: boolean;
 };
 
-/** The sitemap is regenerated at most hourly (design §7). */
+/** Crawlers and the edge may keep a sitemap answer an hour (design §7). */
 export const SITEMAP_REVALIDATE_SECONDS = 3600;
 /** API page size is 1 000: this bounds the walk at 200 000 branches (CS-42), far past launch. */
 export const MAX_BRANCH_PAGES = 200;
@@ -29,16 +28,12 @@ export const MAX_BRANCH_PAGES = 200;
 class SitemapUnavailableError extends Error {}
 
 /**
- * Every entry, in a stable order, cached for an hour. Throws when the API can't answer, so no
- * partial or empty sitemap is cached or served: a crawler retries later.
+ * Every entry, in a stable order. Throws when the API can't answer, so no partial or empty sitemap
+ * is served: a crawler retries later. Not cached as one item: Next's data cache refuses items over
+ * 2 MB (about 20 000 branches), after which every request would walk the API again. Each read
+ * below is cached on its own by `guestRead` (one page of 1 000 branches, the pairs list).
  */
-export const sitemapEntries: () => Promise<SitemapEntry[]> = unstable_cache(
-  readEntries,
-  ["sitemap-entries"],
-  { revalidate: SITEMAP_REVALIDATE_SECONDS, tags: ["sitemap"] },
-);
-
-async function readEntries(): Promise<SitemapEntry[]> {
+export async function sitemapEntries(): Promise<SitemapEntry[]> {
   const [pairs, branches] = await Promise.all([getSitemapPairs(), readBranches()]);
   if (pairs.status !== "found") throw new SitemapUnavailableError("category pairs");
   const categories = [...new Set(pairs.value.map((pair) => pair.categorySlug))].sort();

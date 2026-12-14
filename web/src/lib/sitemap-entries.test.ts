@@ -3,15 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // ST-042 (design §7, DEC-035, DEC-036, UX-WEB-02): which pages the sitemap lists.
 const guestRead = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/server-api", () => ({ guestRead }));
-const cacheOptions = vi.hoisted(() => ({ keys: [] as unknown[], options: {} as unknown }));
-vi.mock("next/cache", () => ({
-  unstable_cache: (read: () => unknown, keys: unknown[], options: unknown) => {
-    cacheOptions.keys = keys;
-    cacheOptions.options = options;
-    return read;
-  },
-}));
-
 const { MAX_BRANCH_PAGES, sitemapEntries } = await import("./sitemap-entries");
 
 const NOW = new Date("2026-12-14T08:00:00Z");
@@ -73,10 +64,16 @@ describe("the sitemap's pages", () => {
       tags: ["sitemap"],
       isNotFoundAnAnswer: false,
     });
-    expect(cacheOptions).toEqual({
-      keys: ["sitemap-entries"],
-      options: { revalidate: 3600, tags: ["sitemap"] },
-    });
+  });
+
+  it("reads through each page's own cache every time, never one item of all entries", async () => {
+    scriptApi({ "": { items: [branch(1)], nextCursor: null } });
+
+    await sitemapEntries();
+    await sitemapEntries();
+
+    // Twice the pairs and the one branch page: nothing above guestRead keeps the whole list.
+    expect(guestRead).toHaveBeenCalledTimes(4);
   });
 
   it("keeps a closed branch only within its 90 days (DEC-036)", async () => {

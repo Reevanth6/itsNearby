@@ -15,8 +15,9 @@ function origin(): string {
 export async function sitemapIndexResponse(): Promise<Response> {
   const read = await entriesOrFailure();
   if (read instanceof Response) return read;
+  const siteOrigin = origin();
   const parts = Array.from({ length: partCount(read) }, (_, index) => {
-    return `${origin()}/sitemaps/${index}.xml`;
+    return `${siteOrigin}/sitemaps/${index}.xml`;
   });
   return xmlResponse(sitemapIndexXml(parts));
 }
