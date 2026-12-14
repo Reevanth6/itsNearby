@@ -31,7 +31,9 @@ public sealed class SearchIndexerTests(PostgresFixture database) : SearchIndexin
     {
         // 07 SD-2 point, SD-4 geohash cells, SD-5 weighted and normalised text, SD-6 timestamps, SD-7 region.
         var (categoryId, categoryTerm) = await FirstSingleWordCategoryTermAsync();
-        var priceConfirmedAt = DateTimeOffset.UtcNow.AddHours(-2);
+        // Whole milliseconds: Postgres rounds ticks to microseconds, which can carry into the next millisecond.
+        var priceConfirmedAt = DateTimeOffset.FromUnixTimeMilliseconds(
+            DateTimeOffset.UtcNow.AddHours(-2).ToUnixTimeMilliseconds());
         var facts = Offer() with
         {
             CategoryIds = [categoryId],
