@@ -1,0 +1,70 @@
+{
+  "scenario": "category-search",
+  "profile": "smoke",
+  "date": "2026-12-14T18:56:16.000Z",
+  "gitSha": "e957e77",
+  "environment": "local",
+  "searchEngine": "postgres",
+  "dataset": {
+    "version": 4,
+    "searchDocuments": 40000,
+    "offers": 0,
+    "categories": 379,
+    "localities": 1632
+  },
+  "latencyMs": {
+    "p50": 4.1,
+    "p95": 7.7,
+    "p99": 11.5
+  },
+  "rps": 1045.6,
+  "errorRate": 0,
+  "droppedIterationRate": 0,
+  "cpuMsPerRequest": {
+    "postgres": 0.1,
+    "api": 4.1
+  },
+  "role": "control",
+  "session": "control-e957e77-20261214T182421Z",
+  "byQueryKind": {
+    "en": {
+      "p95": 7.6
+    },
+    "kn": {
+      "p95": 6.9
+    },
+    "transliterated": {
+      "p95": 8.9
+    },
+    "typo": {
+      "p95": 7.7
+    }
+  },
+  "verdict": "control",
+  "baseline": {
+    "medianP95Ms": null,
+    "changePercent": null,
+    "runs": []
+  },
+  "reasons": [],
+  "plans": {
+    "unreadablePlans": 0,
+    "statements": [
+      {
+        "statementId": "3b3740f736f5",
+        "sql": "SELECT count(*) FROM platform.schema_migrations",
+        "calls": 1,
+        "maxMs": 0.05,
+        "maxSharedBlocks": 1,
+        "shapes": [
+          {
+            "shape": "Aggregate(Seq Scan on schema_migrations)",
+            "calls": 1,
+            "maxMs": 0.05,
+            "maxSharedBlocks": 1
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "scenario": "reverse-geocode",
+  "profile": "smoke",
+  "date": "2026-12-14T18:50:48.000Z",
+  "gitSha": "62cbf6a",
+  "environment": "local",
+  "searchEngine": "postgres",
+  "dataset": {
+    "version": 4,
+    "searchDocuments": 40000,
+    "offers": 0,
+    "categories": 379,
+    "localities": 1632
+  },
+  "latencyMs": {
+    "p50": 4.5,
+    "p95": 7.9,
+    "p99": 10.1
+  },
+  "rps": 953,
+  "errorRate": 0,
+  "droppedIterationRate": 0,
+  "cpuMsPerRequest": {
+    "postgres": 2.7,
+    "api": 1.7
+  },
+  "role": "change",
+  "session": "control-e957e77-20261214T182421Z",
+  "byQueryKind": {
+    "inside": {
+      "p95": 7.9
+    },
+    "outside": {
+      "p95": 7.7
+    }
+  },
+  "verdict": "ok",
+  "baseline": {
+    "medianP95Ms": 8.65,
+    "changePercent": -8.670520231213873,
+    "runs": [
+      {
+        "gitSha": "e957e77",
+        "date": "2026-12-14T18:39:05.000Z",
+        "p95": 9.4
+      },
+      {
+        "gitSha": "e957e77",
+        "date": "2026-12-14T19:00:25.000Z",
+        "p95": 7.9
+      }
+    ]
+  },
+  "reasons": [],
+  "plans": {
+    "unreadablePlans": 0,
+    "statements": [
+      {
+        "statementId": "2333850a1570",
+        "sql": "WITH origin AS (SELECT ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography AS point), region AS ( SELECT EXISTS (SELECT 1 ",
+        "calls": 24,
+        "maxMs": 0.51,
+        "maxSharedBlocks": 13,
+        "shapes": [
+          {
+            "shape": "Nested Loop(Result(Index Scan on service_regions using service_regions_pkey(CTE Scan CTE origin)), Limit(CTE Scan CTE origin, CTE Scan CTE origin, Sort(Index Scan on localities using gx_localities_boundary)), Limit(CTE Scan CTE origin, Index Scan on localities using gx_localities_centroid), CTE Scan CTE region, Nested Loop(Nested Loop(CTE Scan CTE region, Index Scan on localities using localities_pkey), Index Scan on localities using localities_pkey))",
+            "calls": 24,
+            "maxMs": 0.51,
+            "maxSharedBlocks": 13
+          }
+        ]
+      },
+      {
+        "statementId": "3b3740f736f5",
+        "sql": "SELECT count(*) FROM platform.schema_migrations",
+        "calls": 1,
+        "maxMs": 0.04,
+        "maxSharedBlocks": 1,
+        "shapes": [
+          {
+            "shape": "Aggregate(Seq Scan on schema_migrations)",
+            "calls": 1,
+            "maxMs": 0.04,
+            "maxSharedBlocks": 1
+          }
+        ]
+      }
+    ]
+  }
+}
