@@ -31,10 +31,11 @@ public static partial class ContactText
     /// </summary>
     public static string Mask(string text)
     {
-        var normalised = SeparatorsBetweenDigitsRegex().Replace(
-            AsciiDigits(text.Normalize(NormalizationForm.FormKC)), "");
+        var normalised = AsciiDigits(text.Normalize(NormalizationForm.FormKC));
         var withoutEmails = SpelledEmailRegex().Replace(EmailRegex().Replace(normalised, "[email]"), "[email]");
-        return DigitRunRegex().Replace(withoutEmails, "[phone]");
+        // Only a run that holds ten digits is replaced; the rest of the note, dates and times included, is kept.
+        return SpacedDigitRunRegex().Replace(withoutEmails,
+            run => run.Value.Count(char.IsAsciiDigit) >= PhoneDigits ? "[phone]" : run.Value);
     }
 
     /// <summary>True for a link to a messaging chat, which is a phone number by another name.</summary>
@@ -55,6 +56,12 @@ public static partial class ContactText
 
     [GeneratedRegex(@"(?<=\d)[\s.\-/()\[\]]+(?=[\d(\[])")]
     private static partial Regex SeparatorsBetweenDigitsRegex();
+
+    private const int PhoneDigits = 10;
+
+    // Digits with the separators a phone number is written with; not "/" or ":", so a date or a time stays one.
+    [GeneratedRegex(@"\d(?:[\s.\-()\[\]]*\d)*")]
+    private static partial Regex SpacedDigitRunRegex();
 
     // Ten digits in a row: an Indian mobile, or a landline with its STD code.
     [GeneratedRegex(@"\d{10,}")]

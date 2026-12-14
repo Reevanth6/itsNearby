@@ -1,5 +1,6 @@
 using System.Data.Common;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Dapper;
 using ItsNearby.Modules.Admin.Contracts;
 using ItsNearby.SharedKernel;
@@ -11,7 +12,7 @@ namespace ItsNearby.Modules.Admin;
 /// database's clock, so a row's month is the one the maintenance job keeps; with no month for it the insert fails,
 /// and the caller's action with it (no default partition, design ST-090 §2).
 /// </summary>
-public sealed class AuditLog(IIdGenerator ids) : IAuditLog
+public sealed partial class AuditLog(IIdGenerator ids) : IAuditLog
 {
     public const int MaxUserAgentLength = 256;
     public const int MaxReasonTextLength = 1000;
@@ -25,6 +26,8 @@ public sealed class AuditLog(IIdGenerator ids) : IAuditLog
             throw new ArgumentException($"Unknown audit action {entry.Action}.", nameof(entry));
         if (!AuditCategories.All.Contains(entry.Category))
             throw new ArgumentException($"Unknown audit category {entry.Category}.", nameof(entry));
+        if (!IsCode(entry.TargetType) || (entry.ReasonCode is { } reasonCode && !IsCode(reasonCode)))
+            throw new ArgumentException("A target type or reason code is an upper-case code.", nameof(entry));
         var diff = entry.Diff is null ? null : AuditDiff.Serialise(entry.Diff, DiffJson);
         await connection.ExecuteAsync(new CommandDefinition("""
             INSERT INTO admin.audit_events (id, actor_type, actor_id, actor_role, action, target_type, target_id,
@@ -46,14 +49,26 @@ public sealed class AuditLog(IIdGenerator ids) : IAuditLog
     public static string? ReasonTextOf(string? reasonText) =>
         string.IsNullOrWhiteSpace(reasonText) ? null : Cut(ContactText.Mask(reasonText.Trim()), MaxReasonTextLength);
 
-    private static string? Cut(string? text, int maxLength) =>
-        text is null || text.Length <= maxLength ? text : text[..maxLength];
+    /// <summary>Codes only (OPS-01.1): free text, and so contact details, goes only in the masked note.</summary>
+    public static bool IsCode(string value) => CodeRegex().IsMatch(value);
+
+    /// <summary>Cut to <paramref name="maxLength"/>, never between the halves of a surrogate pair (CS-12).</summary>
+    public static string? Cut(string? text, int maxLength)
+    {
+        if (text is null || text.Length <= maxLength) return text;
+        var end = char.IsHighSurrogate(text[maxLength - 1]) ? maxLength - 1 : maxLength;
+        return text[..end];
+    }
+
+    [GeneratedRegex("^[A-Z][A-Z0-9_]{0,63}$")]
+    private static partial Regex CodeRegex();
 }
 
 /// <summary>
 /// What a diff may name (OPS-01.1 "redacted", ARC-09.1): ids, statuses, reason codes and counts, never a phone, an
 /// OTP, a GSTIN, a name, an address or evidence content. A property outside the list refuses the write, so a new one
-/// is reviewed before it is stored.
+/// is reviewed before it is stored; each value is a scalar or a list of scalars, so nothing nests past the list, and
+/// a text value is a code or an id, never free text.
 /// </summary>
 public static class AuditDiff
 {
@@ -69,8 +84,19 @@ public static class AuditDiff
         if (json.ValueKind != JsonValueKind.Object)
             throw new ArgumentException("An audit diff is an object.", nameof(diff));
         foreach (var property in json.EnumerateObject())
-            if (!AllowedProperties.Contains(property.Name))
+            if (!AllowedProperties.Contains(property.Name) || !IsAllowedValue(property.Value))
                 throw new ArgumentException($"Audit diff property {property.Name} is not allowed.", nameof(diff));
         return json.GetRawText();
     }
+
+    private static bool IsAllowedValue(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.Array => value.EnumerateArray().All(item => item.ValueKind != JsonValueKind.Array
+                                                                  && IsAllowedValue(item)),
+        JsonValueKind.String => IsCodeOrId(value.GetString()!),
+        JsonValueKind.Object => false,
+        _ => true
+    };
+
+    private static bool IsCodeOrId(string text) => AuditLog.IsCode(text) || Guid.TryParse(text, out _);
 }

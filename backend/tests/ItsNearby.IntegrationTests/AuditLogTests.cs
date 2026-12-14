@@ -148,14 +148,22 @@ public sealed class AuditLogTests(PostgresFixture database)
         Assert.Equal([AuditCategories.Ownership, AuditCategories.Security], shown);
     }
 
-    [Fact]
-    public async Task An_unknown_category_writes_nothing()
+    [Theory]
+    [InlineData("OWNERSHIPP", "CLAIM", null)]
+    [InlineData(AuditCategories.Ownership, "claim", null)]
+    [InlineData(AuditCategories.Ownership, "CLAIM", "Call 98450 12345")]
+    public async Task An_unknown_category_or_a_free_text_code_writes_nothing(string category, string targetType,
+        string? reasonCode)
     {
         await using var connection = await database.DataSource.OpenConnectionAsync();
         await using var transaction = await connection.BeginTransactionAsync();
+        var entry = Entry(AuditActor.System) with
+        {
+            Category = category, TargetType = targetType, ReasonCode = reasonCode
+        };
 
-        await Assert.ThrowsAsync<ArgumentException>(() => Log.WriteAsync(connection, transaction,
-            Entry(AuditActor.System) with { Category = "OWNERSHIPP" }, CancellationToken.None));
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            Log.WriteAsync(connection, transaction, entry, CancellationToken.None));
     }
 
     private static AuditEntry Entry(AuditActor actor) => new(AuditActions.ClaimDecided, AuditCategories.Ownership,

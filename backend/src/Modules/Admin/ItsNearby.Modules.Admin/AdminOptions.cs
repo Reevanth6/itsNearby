@@ -1,5 +1,6 @@
 namespace ItsNearby.Modules.Admin;
 
+/// <summary>The Admin module's settings (section <c>Admin</c>).</summary>
 public sealed class AdminOptions
 {
     public const string Section = "Admin";

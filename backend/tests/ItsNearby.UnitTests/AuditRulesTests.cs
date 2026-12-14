@@ -36,7 +36,43 @@ public sealed class AuditRulesTests
             AuditDiff.Serialise(new { status = "OPEN", count = 2 }, WebJson));
     }
 
+    [Fact]
+    public void A_diff_value_that_nests_or_holds_free_text_is_refused()
+    {
+        Assert.Throws<ArgumentException>(() => AuditDiff.Serialise(new { to = new { status = "OPEN" } }, WebJson));
+        Assert.Throws<ArgumentException>(() => AuditDiff.Serialise(new { from = "98450 12345" }, WebJson));
+        Assert.Throws<ArgumentException>(() =>
+            AuditDiff.Serialise(new { evidenceIds = new[] { new[] { 1 } } }, WebJson));
+        var evidenceId = Guid.CreateVersion7();
+        Assert.Equal($$"""{"evidenceIds":["{{evidenceId}}"],"count":1,"status":null}""",
+            AuditDiff.Serialise(new { evidenceIds = new[] { evidenceId }, count = 1, status = (string?)null },
+                WebJson));
+    }
+
     [Theory]
+    [InlineData("claim", null)]
+    [InlineData("CLAIM", "Call 98450 12345")]
+    public async Task A_target_type_or_reason_code_that_is_not_an_upper_case_code_is_refused(string targetType,
+        string? reasonCode)
+    {
+        var entry = new AuditEntry(AuditActions.ClaimDecided, AuditCategories.General, targetType, null,
+            AuditActor.System, Guid.CreateVersion7()) { ReasonCode = reasonCode };
+
+        // No connection is touched: the check comes first.
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            new AuditLog(new UuidV7Generator()).WriteAsync(null!, null!, entry, CancellationToken.None));
+    }
+
+    [Fact]
+    public void A_cut_never_splits_a_surrogate_pair()
+    {
+        Assert.Equal("ab", AuditLog.Cut("ab😀", 3));
+        Assert.Equal("ab😀", AuditLog.Cut("ab😀c", 4));
+        Assert.Null(AuditLog.Cut(null, 3));
+    }
+
+    [Theory]
+    [InlineData("Seen 12/12/2026 10:30, ref 2024-12-14", "Seen 12/12/2026 10:30, ref 2024-12-14")]
     [InlineData("Call ９８４５０-１２３４５ please", "Call [phone] please")]
     [InlineData("mail meera@example.com or meera at gmail dot com", "mail [email] or [email]")]
     [InlineData("  Evidence unclear  ", "Evidence unclear")]
