@@ -793,8 +793,9 @@ Remove a story's section once its items are done.
   no locality name for a storefront, so the title is `{name} – {category}, Bengaluru`. Adding the branch's locality
   name to the DTO would complete it (product owner to decide).
 - **Copy added after the UX review (draft, both languages):** `profile.unavailable`, `profile.metaTitle`,
-  `profile.metaDescription`, `hours.allDay`, `hours.emergencyOnly`, `hours.opensToday`. Ask ux-localization to
-  review them with the rest of ST-042's copy before the native-speaker pass (ST-106).
+  `profile.metaDescription`, `hours.allDay`, `hours.emergencyOnly`, `hours.opensToday`, and `category.byArea`
+  (DEC-037, from the UX review §17; check its Kannada word order with a category that has no Kannada name). Ask
+  ux-localization to review them with the rest of ST-042's copy before the native-speaker pass (ST-106).
 - **The claim link goes to `/provider`:** the design named `/provider/onboarding`, which doesn't exist yet.
 - **Profile contacts are read only in the browser** (`web/src/components/profile/use-branch-contacts.ts`, security
   review S-1/S-4): the server page never holds a phone. The answer is kept with the user id it was read for, so a
@@ -838,8 +839,8 @@ Remove a story's section once its items are done.
     read. After launch, check the data cache's hit rate if crawl bursts raise the origin's load.
   - The 60-area limit lives only in the web (`CITY_PAGE_AREA_LIMIT`, design §15). The API returns every counted
     area; change both together if the API ever pages them.
-  - "ಪ್ರದೇಶವಾರು Plumbing" mixes scripts when a category has no Kannada name (D013 fallback). It's on the copy review
-    list for a fluent reader.
+  - "ಪ್ರದೇಶವಾರು Plumbing" mixes scripts when a category has no Kannada name (D013 fallback). It's in the draft copy
+    entry above, for the fluent reader.
 - **Perf on ST-042 (90e1d34, 2026-12-15):** the gate passed against the merge-base, but the architect noted that
   the first control run was cold (the control image was built just before it). The warm-up per scenario covers the
   first scenario only partly after a fresh build, so read a first control run that is much slower than the rest as

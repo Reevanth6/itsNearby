@@ -236,6 +236,7 @@ public sealed class ConsentGateTests(PostgresFixture database)
             "GET /v1/search", // ST-032: guests search too (ID-01.1); signed-in users only page deeper (SRCH-X4)
             "GET /v1/search/suggestions", // ST-033: guests too (ID-01.1); signed-in users also see their recents
             "GET /v1/sitemap/branches", "GET /v1/sitemap/category-localities", // ST-042: the web's sitemap
+            "GET /v1/sitemap/category-localities/{categorySlug}", // DEC-037: a category's areas for its pages
             "GET /v2/billing/wallet", // V2 placeholder: guests get 404 feature_disabled while V2 is off (API-01.7)
             "POST /v1/auth/otp/challenges", "POST /v1/auth/otp/challenges/{challengeId:guid}/resend",
             "POST /v1/auth/otp/verify", "POST /v1/auth/token/refresh"
