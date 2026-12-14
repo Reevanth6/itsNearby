@@ -25,8 +25,15 @@ public sealed class RequestAuditActors(IHttpContextAccessor requests, AuditPeppe
         requests.HttpContext?.CorrelationId() is { } id && id != Guid.Empty ? id : Guid.CreateVersion7();
 }
 
-/// <summary>The server pepper (<c>Security:OtpPepper</c>, from the secret store), for IP hashes.</summary>
+/// <summary>
+/// The server pepper (<c>Security:OtpPepper</c>, from the secret store), for IP hashes. Refused when weak, in any
+/// host: an empty key would make the hash a plain function of the address (OPS-01.1).
+/// </summary>
 public sealed record AuditPepper(byte[] Key)
 {
-    public static AuditPepper From(string pepper) => new(Encoding.UTF8.GetBytes(pepper));
+    public static AuditPepper From(string name, string pepper)
+    {
+        SecretRules.EnsureStrong(name, pepper);
+        return new(Encoding.UTF8.GetBytes(pepper));
+    }
 }

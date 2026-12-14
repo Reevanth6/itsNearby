@@ -23,7 +23,8 @@ public sealed class IdentityAuditTests(PostgresFixture database)
     [Fact]
     public async Task A_granted_step_up_is_audited_as_a_security_event_of_the_user()
     {
-        await using var host = new AuthTestHost(database, settings: Settings);
+        await using var host = new AuthTestHost(database,
+            new TestHostOverrides(ClientIpAddress: IPAddress.Parse("203.0.113.9")), Settings);
         var phone = AuthTestHost.NewPhone();
         var signedIn = await host.SignInAsync(phone);
 
@@ -33,6 +34,12 @@ public sealed class IdentityAuditTests(PostgresFixture database)
         Assert.Equal(("AUTH_STEPUP", "SECURITY", "SESSION", "USER"),
             (row.Action, row.Category, row.TargetType, row.ActorType));
         Assert.Contains(StepUpPurposes.DataExport, row.Diff);
+        // OPS-01.1: hashed the way Identity hashes the session's IP, so the two can be matched, never the address.
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        var sessionIpHash = await connection.QuerySingleAsync<byte[]>(
+            "SELECT ip_hash FROM identity.sessions WHERE user_id = @userId", new { userId = UserIdOf(signedIn) });
+        Assert.NotNull(row.IpHash);
+        Assert.Equal(sessionIpHash, row.IpHash);
     }
 
     [Fact]
@@ -112,11 +119,11 @@ public sealed class IdentityAuditTests(PostgresFixture database)
         return (await connection.QueryAsync<AuditRow>(
             """
             SELECT action, category, target_type AS targetType, actor_type AS actorType,
-                   reason_code AS reasonCode, diff::text AS diff
+                   reason_code AS reasonCode, diff::text AS diff, ip_hash AS ipHash
             FROM admin.audit_events WHERE actor_id = @actorId ORDER BY occurred_at
             """, new { actorId })).ToList();
     }
 
     private sealed record AuditRow(string Action, string Category, string TargetType, string ActorType,
-        string? ReasonCode, string? Diff);
+        string? ReasonCode, string? Diff, byte[]? IpHash);
 }

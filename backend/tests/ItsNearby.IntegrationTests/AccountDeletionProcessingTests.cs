@@ -364,9 +364,15 @@ public sealed class AccountDeletionProcessingTests(PostgresFixture database)
         host.SendSignedInAsync(HttpMethod.Get, $"/v1/me/data-exports/{exportId}", AuthTestHost.AccessTokenOf(signedIn));
 
     /// <summary>ST-090: the worker's rows name the user it acted for, as a SERVICE actor.</summary>
-    private Task<int> ServiceAuditCountAsync(string action, Guid requestId) => CountAsync(
-        "SELECT count(*)::int FROM admin.audit_events WHERE target_id = @id AND actor_type = 'SERVICE'"
-        + $" AND actor_id IS NOT NULL AND action = '{action}'", requestId);
+    private async Task<int> ServiceAuditCountAsync(string action, Guid requestId)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        return await connection.ExecuteScalarAsync<int>(
+            """
+            SELECT count(*)::int FROM admin.audit_events
+            WHERE target_id = @requestId AND action = @action AND actor_type = 'SERVICE' AND actor_id IS NOT NULL
+            """, new { requestId, action });
+    }
 
     private async Task<int> CountAsync(string sql, object id)
     {

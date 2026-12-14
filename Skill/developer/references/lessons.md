@@ -169,3 +169,7 @@ developer got wrong, and the check that would have caught it.
 - **A clean-up after a cut removes only what the code itself put there.** Check: when a value is cut and a partial
   marker trimmed, a test puts the same character in the writer's own text and sees it kept. *(architect review of
   ST-090 slice 1, 2026-12-14: trimming from the last "[" would have dropped a moderator's note from their own "[")*
+- **A secret is checked where it is used, not only where another module reads it.** Check: a module that reads a
+  secret (a pepper, a key) refuses an empty or weak value itself with `SecretRules.EnsureStrong`, never defaults it
+  to `""`, and a unit test feeds it an empty value; a startup check in another module doesn't run in every host.
+  *(architect review, ST-090 slice 2a, 2026-12-14)*
