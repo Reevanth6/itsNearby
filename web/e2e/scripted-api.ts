@@ -1,0 +1,156 @@
+import type { BrowserContext, Page, Request } from "@playwright/test";
+
+// The API as the browser sees it, for journeys that sign in (ST-013, ST-042): the browser calls the
+// API origin directly with credentials, as in production, and these routes answer in its place
+// (CORS included).
+
+const API = "http://localhost:5080";
+export const SITE = "http://localhost:3100";
+export const GOOD_CODE = "123456";
+
+export type Call = { method: string; path: string; body: unknown; headers: Record<string, string> };
+export type Reply = {
+  status: number;
+  body?: unknown;
+  headers?: Record<string, string>;
+  delayMs?: number;
+};
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": SITE,
+  "Access-Control-Allow-Credentials": "true",
+  "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE",
+  "Access-Control-Allow-Headers": "authorization, content-type, accept-language, x-device-id",
+  "Access-Control-Expose-Headers": "Retry-After",
+};
+
+export function signedIn(accessToken: string) {
+  return {
+    accessToken,
+    accessExpiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
+    refreshToken: null,
+    refreshExpiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+    user: {
+      id: "0193b000-0000-7000-8000-0000000000aa",
+      phoneMasked: "+91******0001",
+      displayName: null,
+      preferredLocale: "en",
+      roles: [],
+      hasProviderAccess: false,
+    },
+    isNewUser: true,
+  };
+}
+
+/**
+ * The sign-in API as the browser sees it; `overrides` replace an endpoint's answer ("POST /v1/…").
+ */
+export class ScriptedApi {
+  readonly calls: Call[] = [];
+  private readonly overrides = new Map<string, (call: Call) => Reply>();
+
+  on(endpoint: string, reply: (call: Call) => Reply): this {
+    this.overrides.set(endpoint, reply);
+    return this;
+  }
+
+  callsTo(method: string, path: string): Call[] {
+    return this.calls.filter((call) => call.method === method && call.path === path);
+  }
+
+  async attach(target: Page | BrowserContext): Promise<void> {
+    await target.route(`${API}/**`, async (route) => {
+      const request = route.request();
+      if (request.method() === "OPTIONS")
+        return route.fulfill({ status: 204, headers: corsHeaders });
+      const call = await this.record(request);
+      const reply = (this.overrides.get(`${call.method} ${call.path}`) ?? defaultReply)(call);
+      if (reply.delayMs) await new Promise((resolve) => setTimeout(resolve, reply.delayMs));
+      await route.fulfill({
+        status: reply.status,
+        headers: { ...corsHeaders, "Content-Type": "application/json", ...reply.headers },
+        body: reply.body === undefined ? "" : JSON.stringify(reply.body),
+      });
+    });
+  }
+
+  private async record(request: Request): Promise<Call> {
+    const call = {
+      method: request.method(),
+      path: new URL(request.url()).pathname,
+      body: request.postData() ? request.postDataJSON() : null,
+      headers: await request.allHeaders(),
+    };
+    this.calls.push(call);
+    return call;
+  }
+}
+
+function defaultReply(call: Call): Reply {
+  switch (`${call.method} ${call.path}`) {
+    case "POST /v1/auth/otp/challenges":
+      return {
+        status: 202,
+        body: {
+          challengeId: "challenge-1",
+          expiresAt: new Date(Date.now() + 300_000).toISOString(),
+          resendAvailableAt: new Date(Date.now() + 30_000).toISOString(),
+          maskedPhone: "+91******0001",
+        },
+      };
+    case "POST /v1/auth/otp/challenges/challenge-1/resend":
+      return {
+        status: 202,
+        body: { resendAvailableAt: new Date(Date.now() + 30_000).toISOString() },
+      };
+    case "POST /v1/auth/otp/verify":
+      return (call.body as { code: string }).code === GOOD_CODE
+        ? { status: 200, body: signedIn("access-1") }
+        : { status: 401, body: { status: 401, code: "otp_invalid" } };
+    case "GET /v1/me/consents":
+      return {
+        status: 200,
+        body: {
+          consents: [],
+          missing: ["TERMS", "PRIVACY", "AGE_18_PLUS"],
+          currentVersions: { TERMS: "2026-11", PRIVACY: "2026-11", AGE_18_PLUS: "2026-11" },
+        },
+      };
+    case "PUT /v1/me/consents":
+      return { status: 200, body: { consents: [], missing: [], currentVersions: {} } };
+    case "POST /v1/auth/logout":
+      return { status: 204 };
+    default: // includes refresh: no cookie, no session
+      return { status: 401, body: { status: 401, code: "unauthenticated" } };
+  }
+}
+
+export async function requestCode(page: Page, mobile: string, labels = english) {
+  await page.getByLabel(labels.mobile).fill(mobile);
+  await page.getByRole("checkbox", { name: labels.legal }).check();
+  await page.getByRole("checkbox", { name: labels.adult }).check();
+  await page.getByRole("button", { name: labels.send }).click();
+}
+
+export async function enterCode(page: Page, code: string, labels = english) {
+  await page.getByLabel(labels.code).fill(code);
+  await page.getByRole("button", { name: labels.verify }).click();
+}
+
+export const english = {
+  mobile: "Mobile number",
+  legal: /Terms of Use/,
+  adult: "I am 18 or older",
+  send: "Send code",
+  code: "6-digit code",
+  verify: "Verify and sign in",
+};
+
+export const kannada = {
+  mobile: "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ",
+  legal: /ಬಳಕೆಯ ನಿಯಮಗಳು/,
+  adult: "ನನಗೆ 18 ಅಥವಾ ಅದಕ್ಕಿಂತ ಹೆಚ್ಚು ವಯಸ್ಸಾಗಿದೆ",
+  send: "ಕೋಡ್ ಕಳುಹಿಸಿ",
+  code: "6 ಅಂಕಿಯ ಕೋಡ್",
+  verify: "ಪರಿಶೀಲಿಸಿ ಮತ್ತು ಸೈನ್ ಇನ್ ಮಾಡಿ",
+};

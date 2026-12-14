@@ -858,6 +858,20 @@ Remove a story's section once its items are done.
   `env(safe-area-inset-bottom)`), and the profile keeps 96 px of room under it while the bar shows something
   (`:has`; a browser without it gets no room and the bar may cover the last lines). Check on a real phone with large
   text and Kannada before launch (manual row in the coverage map).
+- **E2E stub API (`web/e2e/stub-api.mjs`, 127.0.0.1:5999):** Playwright starts it next to `next start` and points
+  `WEB_SERVER_API_BASE_URL` at it. It answers the ST-042 server reads (branches, slugs, `/v1/search`, both sitemap
+  endpoints) from fixtures and 503 for anything else, so the older specs keep their "couldn't load" states. Its
+  service-area answer and card **wrongly carry a point, an address, a phone and a distance on purpose**: the privacy
+  scanner (`web/e2e/privacy.spec.ts`) and the category spec prove the pages drop them; don't "fix" the fixture.
+  **After changing a fixture, delete `web/.next/cache/fetch-cache`**: `guestRead` keeps answers 5 minutes in Next's
+  data cache, which survives a server restart, and a stub left running locally is reused (`reuseExistingServer`).
+  The browser's calls to 5080 are still scripted per test; the sign-in script is shared in `web/e2e/scripted-api.ts`.
+- **Headless Chromium ignores `location.assign("tel:…")`:** the E2E of a guest's Call checks the counted click and
+  the URL without `?action`, not the dialer; the dialer stays a manual check on a phone.
+- **Unfixed review finding (architect, e20e166, MINOR):** each branch page of the sitemap is cached on its own
+  (`guestRead`, 5 minutes), so pages cached at different moments can briefly miss or repeat a branch that moved
+  between them; the next refresh corrects it. **Follow-up:** every part rebuilds the whole entry list, so past about
+  50 000 branches cache one part's entries instead (measure first).
 - **`web/src/lib/auth.test.ts` is past 400 lines:** new auth tests go in their own `auth.<topic>.test.ts`
   (`auth.current-token.test.ts`).
 - **Running Prettier on a glob rewrites every file's line endings** in a Windows checkout with `core.autocrlf`
