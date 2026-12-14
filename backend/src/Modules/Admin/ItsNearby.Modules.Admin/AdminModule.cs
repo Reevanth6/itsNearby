@@ -16,11 +16,8 @@ public sealed class AdminModule : IModule
 
     public void RegisterServices(IServiceCollection services, IConfiguration configuration) =>
         services.AddSingleton<IAuditLog, AuditLog>().AddHttpContextAccessor()
-            .AddSingleton(_ => AuditPepper.From(PepperKey, configuration.GetValue(PepperKey, "")!))
+            .AddSingleton(AuditPepper.From(configuration.GetValue(AuditPepper.ConfigurationKey, "")!))
             .AddSingleton<IAuditActors, RequestAuditActors>();
-
-    // Identity's pepper, so an audit row's ip_hash matches the session's; checked again where it is first used.
-    private const string PepperKey = "Security:OtpPepper";
 
     public void MapEndpoints(IEndpointRouteBuilder app) { }
 

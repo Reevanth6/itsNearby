@@ -9,7 +9,7 @@ namespace ItsNearby.UnitTests;
 public sealed class RequestAuditActorsTests
 {
     private static readonly AuditPepper Pepper =
-        AuditPepper.From("Security:OtpPepper", "unit-test-audit-pepper-not-a-secret-0123456789");
+        AuditPepper.From("unit-test-audit-pepper-not-a-secret-0123456789");
 
     [Fact]
     public void Outside_a_request_the_user_has_no_ip_or_agent_and_a_fresh_correlation_id_is_made()
@@ -60,7 +60,7 @@ public sealed class RequestAuditActorsTests
     [InlineData("too-short")]
     public void A_weak_pepper_is_refused(string pepper)
     {
-        var error = Assert.Throws<InvalidOperationException>(() => AuditPepper.From("Security:OtpPepper", pepper));
+        var error = Assert.Throws<InvalidOperationException>(() => AuditPepper.From(pepper));
 
         Assert.Contains("Security:OtpPepper", error.Message);
     }

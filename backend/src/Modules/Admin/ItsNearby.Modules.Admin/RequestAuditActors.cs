@@ -26,14 +26,17 @@ public sealed class RequestAuditActors(IHttpContextAccessor requests, AuditPeppe
 }
 
 /// <summary>
-/// The server pepper (<c>Security:OtpPepper</c>, from the secret store), for IP hashes. Refused when weak, in any
-/// host: an empty key would make the hash a plain function of the address (OPS-01.1).
+/// The server pepper, for IP hashes: Identity's, so an audit row's ip_hash matches the session's. Checked when the
+/// module registers, so a weak one stops the host at startup: an empty key would make the hash a plain function of
+/// the address (OPS-01.1).
 /// </summary>
 public sealed record AuditPepper(byte[] Key)
 {
-    public static AuditPepper From(string name, string pepper)
+    public const string ConfigurationKey = "Security:OtpPepper";
+
+    public static AuditPepper From(string pepper)
     {
-        SecretRules.EnsureStrong(name, pepper);
+        SecretRules.EnsureStrong(ConfigurationKey, pepper);
         return new(Encoding.UTF8.GetBytes(pepper));
     }
 }
