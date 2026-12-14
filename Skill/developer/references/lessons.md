@@ -173,3 +173,6 @@ developer got wrong, and the check that would have caught it.
   secret (a pepper, a key) refuses an empty or weak value itself with `SecretRules.EnsureStrong`, never defaults it
   to `""`, and a unit test feeds it an empty value; a startup check in another module doesn't run in every host.
   *(architect review, ST-090 slice 2a, 2026-12-14)*
+- **A test reads what a child process leaves behind before the child can end.** Check: a bash `coproc` (or any
+  child) in a test blocks on its input until the test has taken its descriptors and PID; one that exits at once
+  lets bash reap it and unset them first, which fails only on a fast runner. *(perf CI, PR #96, 2026-12-14)*
