@@ -96,18 +96,26 @@ public sealed class AuditRulesTests
     }
 
     [Theory]
-    [InlineData(995)]
-    [InlineData(996)]
-    public void A_number_across_the_cut_is_masked_and_no_token_is_left_half(int lettersBefore)
+    [InlineData(995, " 9845012345 and more text after it", "98")]
+    [InlineData(996, " meera@example.com and more text after it", "meera")]
+    public void A_contact_detail_across_the_cut_is_masked_and_no_token_is_left_half(int lettersBefore, string tail,
+        string leaked)
     {
-        // OPS-01.1: masked before the cut, so no part of the number is stored; a half token is dropped.
-        var note = new string('a', lettersBefore) + " 9845012345 and more text after it";
+        // OPS-01.1: masked before the cut, so no part of it is stored; the half token is dropped, nothing more.
+        var stored = AuditLog.ReasonTextOf(new string('a', lettersBefore) + tail)!;
 
-        var stored = AuditLog.ReasonTextOf(note)!;
+        Assert.DoesNotContain(leaked, stored);
+        Assert.DoesNotContain("[", stored);
+        Assert.Equal(lettersBefore + 1, stored.Length);
+    }
 
-        Assert.DoesNotContain("98", stored);
-        Assert.DoesNotContain("[pho", stored.Replace("[phone]", ""));
-        Assert.InRange(stored.Length, lettersBefore, AuditLog.MaxReasonTextLength);
+    [Fact]
+    public void A_bracket_the_writer_typed_survives_the_cut()
+    {
+        var stored = AuditLog.ReasonTextOf("[urgent " + new string('a', 1200))!;
+
+        Assert.Equal(AuditLog.MaxReasonTextLength, stored.Length);
+        Assert.StartsWith("[urgent", stored);
     }
 
     [Fact]

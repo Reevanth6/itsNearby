@@ -166,3 +166,6 @@ developer got wrong, and the check that would have caught it.
   refuse through the mask and sees each masked. *(architect review of ST-090 slice 1, 2026-12-14: removing separators
   across the whole note turned "12/12/2026 10:30" into a phone number; the fix then stopped masking "98450/12345",
   which the detector still refused)*
+- **A clean-up after a cut removes only what the code itself put there.** Check: when a value is cut and a partial
+  marker trimmed, a test puts the same character in the writer's own text and sees it kept. *(architect review of
+  ST-090 slice 1, 2026-12-14: trimming from the last "[" would have dropped a moderator's note from their own "[")*
