@@ -42,10 +42,11 @@ test("an unknown category is a 404", async ({ page }) => {
 test("the sitemap lists profiles and category pages in both languages", async ({ request }) => {
   const index = await request.get("/sitemap.xml");
   expect(index.status()).toBe(200);
-  const partUrl = /<loc>([^<]+\/sitemaps\/0\.xml)<\/loc>/.exec(await index.text())?.[1];
-  expect(partUrl).toBeDefined();
+  const partUrls = [...(await index.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+  expect(partUrls).toEqual([expect.stringMatching(/\/sitemaps\/0\.xml$/)]);
 
-  const part = await (await request.get("/sitemaps/0.xml")).text();
+  // The part the index names, read from this server.
+  const part = await (await request.get(new URL(partUrls[0]).pathname)).text();
   for (const path of [
     `/en${profileOf("sharma-hardware", "aa")}`,
     `/kn${profileOf("ravi-plumbing", "cc")}`,
