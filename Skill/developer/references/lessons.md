@@ -161,6 +161,8 @@ developer got wrong, and the check that would have caught it.
   puts a nested object and free text under an allowed name and sees both refused. *(architect review of ST-090
   slice 1, 2026-12-14: the audit diff checked only top-level names, so a phone number nested under `to` would have
   been stored)*
-- **A mask changes only what it matches.** Check: a test runs ordinary text through the mask (a date, a time, a
-  reference number) and sees it unchanged. *(architect review of ST-090 slice 1, 2026-12-14: removing separators
-  across the whole note turned "12/12/2026 10:30" into a phone number)*
+- **A mask changes only what it matches, and matches all that its detector does.** Check: a test runs ordinary text
+  through the mask (a date, a reference number) and sees it unchanged, and runs every spelling the detector's tests
+  refuse through the mask and sees each masked. *(architect review of ST-090 slice 1, 2026-12-14: removing separators
+  across the whole note turned "12/12/2026 10:30" into a phone number; the fix then stopped masking "98450/12345",
+  which the detector still refused)*

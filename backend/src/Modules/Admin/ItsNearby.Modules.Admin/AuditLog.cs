@@ -47,7 +47,9 @@ public sealed partial class AuditLog(IIdGenerator ids) : IAuditLog
 
     /// <summary>Contact details masked (security review ST-090 S-1), then cut to its limit.</summary>
     public static string? ReasonTextOf(string? reasonText) =>
-        string.IsNullOrWhiteSpace(reasonText) ? null : Cut(ContactText.Mask(reasonText.Trim()), MaxReasonTextLength);
+        string.IsNullOrWhiteSpace(reasonText)
+            ? null
+            : ContactText.Mask(Cut(reasonText.Trim(), MaxReasonTextLength)!); // cut first: no partial "[pho"
 
     /// <summary>Codes only (OPS-01.1): free text, and so contact details, goes only in the masked note.</summary>
     public static bool IsCode(string value) => CodeRegex().IsMatch(value);
@@ -94,9 +96,13 @@ public static class AuditDiff
         JsonValueKind.Array => value.EnumerateArray().All(item => item.ValueKind != JsonValueKind.Array
                                                                   && IsAllowedValue(item)),
         JsonValueKind.String => IsCodeOrId(value.GetString()!),
+        JsonValueKind.Number => !value.TryGetInt64(out var number) || Math.Abs(number) < LargestCount,
         JsonValueKind.Object => false,
         _ => true
     };
+
+    // A count has fewer than ten digits; a number with ten is shaped like a phone number (OPS-01.1).
+    private const long LargestCount = 1_000_000_000;
 
     private static bool IsCodeOrId(string text) => AuditLog.IsCode(text) || Guid.TryParse(text, out _);
 }

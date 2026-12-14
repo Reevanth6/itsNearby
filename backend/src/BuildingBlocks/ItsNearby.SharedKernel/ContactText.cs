@@ -33,7 +33,9 @@ public static partial class ContactText
     {
         var normalised = AsciiDigits(text.Normalize(NormalizationForm.FormKC));
         var withoutEmails = SpelledEmailRegex().Replace(EmailRegex().Replace(normalised, "[email]"), "[email]");
-        // Only a run that holds ten digits is replaced; the rest of the note, dates and times included, is kept.
+        // Only a run that holds ten digits is replaced, with the separators HasContactDetails ignores, so whatever it
+        // calls a phone number is masked. A date alone keeps its eight digits and stays; a date followed by a time
+        // can reach ten and is masked with it, which errs on the safe side.
         return SpacedDigitRunRegex().Replace(withoutEmails,
             run => run.Value.Count(char.IsAsciiDigit) >= PhoneDigits ? "[phone]" : run.Value);
     }
@@ -59,8 +61,8 @@ public static partial class ContactText
 
     private const int PhoneDigits = 10;
 
-    // Digits with the separators a phone number is written with; not "/" or ":", so a date or a time stays one.
-    [GeneratedRegex(@"\d(?:[\s.\-()\[\]]*\d)*")]
+    // Digits joined by the separators of SeparatorsBetweenDigitsRegex, "/" included.
+    [GeneratedRegex(@"\d(?:[\s.\-/()\[\]]*\d)*")]
     private static partial Regex SpacedDigitRunRegex();
 
     // Ten digits in a row: an Indian mobile, or a landline with its STD code.

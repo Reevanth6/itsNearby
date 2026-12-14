@@ -41,6 +41,8 @@ public sealed class AuditRulesTests
     {
         Assert.Throws<ArgumentException>(() => AuditDiff.Serialise(new { to = new { status = "OPEN" } }, WebJson));
         Assert.Throws<ArgumentException>(() => AuditDiff.Serialise(new { from = "98450 12345" }, WebJson));
+        Assert.Throws<ArgumentException>(() => AuditDiff.Serialise(new { count = 9845012345 }, WebJson));
+        Assert.Equal("""{"count":1.5}""", AuditDiff.Serialise(new { count = 1.5 }, WebJson));
         Assert.Throws<ArgumentException>(() =>
             AuditDiff.Serialise(new { evidenceIds = new[] { new[] { 1 } } }, WebJson));
         var evidenceId = Guid.CreateVersion7();
@@ -72,7 +74,9 @@ public sealed class AuditRulesTests
     }
 
     [Theory]
-    [InlineData("Seen 12/12/2026 10:30, ref 2024-12-14", "Seen 12/12/2026 10:30, ref 2024-12-14")]
+    [InlineData("Seen on 12/12/2026, ref 2024-12-14 at 10:30", "Seen on 12/12/2026, ref 2024-12-14 at 10:30")]
+    [InlineData("Seen 12/12/2026 10:30", "Seen [phone]:30")]
+    [InlineData("Call 98450/12345", "Call [phone]")]
     [InlineData("Call ９８４５０-１２３４５ please", "Call [phone] please")]
     [InlineData("mail meera@example.com or meera at gmail dot com", "mail [email] or [email]")]
     [InlineData("  Evidence unclear  ", "Evidence unclear")]
