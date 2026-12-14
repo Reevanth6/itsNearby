@@ -5,7 +5,7 @@ import { offerCard, potentialSellerCard, providerCard, searchAnswer } from "@/te
 const guestRead = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/server-api", () => ({ guestRead }));
 
-const { getCategoryBySlug, getCategoryListing, getLocalityBySlug, pairCount } =
+const { getCategoryBySlug, getCategoryListing, getLocalityBySlug, getSitemapPairs, pairCount } =
   await import("./category-page-api");
 
 beforeEach(() => {
@@ -61,6 +61,18 @@ describe("a pair's count", () => {
 
     guestRead.mockResolvedValue({ status: "found", value: { items: "no" } });
     expect(await pairCount("plumbing", "jayanagar")).toEqual({ status: "unavailable" });
+  });
+
+  it("lists the counted pairs, leaving out an item of another shape", async () => {
+    const odd = [
+      ...items,
+      { categorySlug: "Plumbing", localitySlug: "jayanagar", firstPartyCount: 3 },
+      { categorySlug: "plumbing", localitySlug: 7, firstPartyCount: 3 },
+      { categorySlug: "plumbing", localitySlug: "hsr", firstPartyCount: 3.5 },
+    ];
+    guestRead.mockResolvedValue({ status: "found", value: { items: odd } });
+
+    expect(await getSitemapPairs()).toEqual({ status: "found", value: items });
   });
 
   it("skips odd items and takes a count only when it is a number", async () => {

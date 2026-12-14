@@ -831,6 +831,14 @@ Remove a story's section once its items are done.
 - **Follow-ups for the category pages (architect, bcf91c0):** search-relevance to check that a no-query category
   search from the city centre at 50 km gives a fair first 20; `generateMetadata` and the page both call
   `categoryPageOf` and rely on `guestRead`'s cache to read once (a React `cache()` would make that explicit).
+- **Sitemap (`/sitemap.xml` index, `/sitemaps/{n}.xml` parts, `/robots.txt`):** route handlers, not Next's
+  `generateSitemaps`, which in production asks for its parts at build time and so would call the API during
+  `next build` (CI has none). Entries are cached an hour (`sitemap-entries.ts`); the API being unavailable answers
+  503 with `Retry-After`, never an empty sitemap. Each page is listed in both languages with hreflang alternates,
+  25 000 pages (50 000 URLs) a part. City pages are listed only for categories with a counted pair (others are under
+  3 places, so noindex); a counted pair stays listed even if its page now shows under 3 places and is noindex (the
+  owner was asked, 2026-12-14). The branch walk stops at 200 pages of 1 000 with a warning. `WEB_SITE_URL` must be
+  the production address, or every URL in it points at localhost.
 - **Server pages must not import the results page's modules that use hooks.** `search-url.ts` imports `location.ts`
   and `auth.ts`, which call `useSyncExternalStore`; a server component importing them fails `next build` only (Vitest
   doesn't notice). `PRICE_TYPES` now lives in `web/src/lib/price-types.ts` so `search-answer.ts` stays server-safe.

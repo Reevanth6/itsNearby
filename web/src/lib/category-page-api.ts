@@ -3,6 +3,7 @@ import { cityCentre } from "@/lib/city-centre";
 import type { Locale } from "@/lib/i18n";
 import { searchPageOf, type ResultCard } from "@/lib/search-answer";
 import { guestRead } from "@/lib/server-api";
+import { isSlug } from "@/lib/slug";
 
 // The guest reads behind the category pages (ST-042 design §5, SCR-WC-03/04, DEC-035), all
 // through the shared 5-minute cache: the category and locality by slug (API-20.6/20.7), the
@@ -37,15 +38,10 @@ export function getLocalityBySlug(slug: string, locale: Locale): Promise<Lookup<
 }
 
 /**
- * The pair's count from the daily table, or null when the pair isn't in it (fewer than the
- * minimum first-party places, or never counted). The table decides whether a pair page searches
- * at all, and the page is indexed only if its own search still shows 3 places (architect §11). An
- * answer of another shape is unavailable (CS-17).
+ * The counted category × locality pairs (the daily table, API side of the sitemap). An answer of
+ * another shape is unavailable, and an item of another shape is left out (CS-17).
  */
-export async function pairCount(
-  categorySlug: string,
-  localitySlug: string,
-): Promise<Lookup<number | null>> {
+export async function getSitemapPairs(): Promise<Lookup<CategoryPair[]>> {
   const answer = await guestRead<{ items?: unknown }>({
     path: "/v1/sitemap/category-localities",
     tags: ["sitemap"],
@@ -54,11 +50,33 @@ export async function pairCount(
   if (answer.status !== "found" || !Array.isArray(answer.value.items)) {
     return { status: "unavailable" };
   }
-  const pair = (answer.value.items as Partial<CategoryPair>[]).find(
-    (item) => item?.categorySlug === categorySlug && item.localitySlug === localitySlug,
+  return { status: "found", value: answer.value.items.filter(isCategoryPair) };
+}
+
+/**
+ * The pair's count from the daily table, or null when the pair isn't in it (fewer than the
+ * minimum first-party places, or never counted). The table decides whether a pair page searches
+ * at all, and the page is indexed only if its own search still shows 3 places (architect §11).
+ */
+export async function pairCount(
+  categorySlug: string,
+  localitySlug: string,
+): Promise<Lookup<number | null>> {
+  const pairs = await getSitemapPairs();
+  if (pairs.status !== "found") return { status: "unavailable" };
+  const pair = pairs.value.find(
+    (item) => item.categorySlug === categorySlug && item.localitySlug === localitySlug,
   );
-  const count = pair?.firstPartyCount;
-  return { status: "found", value: typeof count === "number" ? count : null };
+  return { status: "found", value: pair?.firstPartyCount ?? null };
+}
+
+function isCategoryPair(value: unknown): value is CategoryPair {
+  const pair = value as Partial<CategoryPair> | null;
+  return (
+    isSlug(pair?.categorySlug) &&
+    isSlug(pair.localitySlug) &&
+    Number.isInteger(pair.firstPartyCount)
+  );
 }
 
 export type ListingOrigin = { kind: "city" } | { kind: "locality"; localityId: string };
