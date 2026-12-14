@@ -12,8 +12,10 @@ public sealed record ClaimAuditSubject(string Action, string TargetType, Guid Ta
 
 /// <summary>
 /// ST-090 slice 2b: a claimant's claim move or evidence, audited in the request's transaction (ARC-05.1, OPS-01.1).
-/// Claims decide who controls a listing, so they are OWNERSHIP rows. Work no request started (expiry, purge,
-/// account deletion) writes through <see cref="IAuditLog"/> itself, with its own actor.
+/// Claims, and the evidence attached to prove one, decide who controls a listing, so they are OWNERSHIP rows. The
+/// retention's removal of that evidence is PRIVACY: it records personal data deleted (OD-11), and the admin
+/// console's privacy filter is where it is looked for. Work no request started (expiry, purge, account deletion)
+/// writes through <see cref="IAuditLog"/> itself, with its own actor.
 /// </summary>
 public sealed class ClaimAudit(IAuditLog audit, IAuditActors actors)
 {

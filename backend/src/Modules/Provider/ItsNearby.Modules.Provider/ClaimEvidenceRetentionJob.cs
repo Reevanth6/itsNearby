@@ -119,7 +119,7 @@ public sealed class ClaimEvidenceRetentionJob(OutboxWriter outbox, ClaimReviewOp
             """, new { claimant, closedStatuses = ClosedStatuses }, job.Transaction, cancellationToken: ct)))
             .ToList();
         foreach (var evidence in purged) await AuditPurgedAsync(job, evidence, ct);
-        // In the database's uuid order (its text order), as the query once sorted them.
+        // A fixed order, so a retried run publishes the same payload (the uuid text order, as Postgres sorts it).
         var released = purged.Where(evidence => evidence.IsReleased).Select(evidence => evidence.MediaAssetId!.Value)
             .Distinct().OrderBy(id => id.ToString(), StringComparer.Ordinal).ToList();
         if (released.Count == 0) return;
