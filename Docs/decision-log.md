@@ -2,6 +2,26 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-039 Audit months may be dropped by the DB owner until ST-084's roles exist   (2026-12-14)
+Status: APPROVED (by owner)
+Question: Security review ST-090 S-4: the append-only triggers stop updates, deletes and truncates of audit rows, but
+until ST-084 creates the ADR-08 roles anyone with the database owner credential can drop or detach a month without a
+trace. Accept that until ST-084?
+Decision: **Accepted** until ST-084. It is launch-readiness item D6, a launch blocker; the owner credential stays out
+of developer environments except the ops step.
+Rationale / citations: owner decision. 05 §3 (insider misuse), OPS-01.1, ADR-08.
+Affects: ST-090, ST-084, `Docs/launch-readiness.md` D6.
+Revisit when: ST-084 is built.
+
+## DEC-038 Sign-ins audited: staff and security events only   (2026-12-14)
+Status: APPROVED (by owner)
+Question: 03 §3.11 lists `AUTH_LOGIN`. Write it for every sign-in, or only for staff (ST-091) and security events?
+Decision: **Staff sign-ins and security events only** (refresh-token reuse that revokes a family, step-up, session
+revocation). A customer's ordinary sign-in is not audited; its session row records it for the session's life.
+Rationale / citations: owner decision. DPDP minimisation; design ST-090 §6 Q2; security review ST-090.
+Affects: ST-090 slice 2, ST-091.
+Revisit when: an incident needs customer sign-in history beyond the session rows.
+
 ## DEC-037 Build the audit log and staff TOTP before the verification queue (ST-052)   (2026-12-14)
 Status: APPROVED (by owner)
 Question: ST-052 lets moderators decide claims and view evidence. Every such action must write `admin.audit_events`

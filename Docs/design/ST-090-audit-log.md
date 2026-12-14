@@ -21,7 +21,7 @@ One PR each.
    `CLAIM_WITHDRAWN`, `CLAIM_RESPONDED`, `CLAIM_APPEALED`, `CLAIM_EXPIRED`), `EVIDENCE_ATTACHED`, `EVIDENCE_PURGED`,
    `BUSINESS_ARCHIVED`. Role grants have no endpoint yet (ops SQL step, DEC-020): ST-091 and API-90.15 audit them.
 
-`AUTH_LOGIN` for every sign-in is left out (see §6 Q2).
+`AUTH_LOGIN` only for staff sign-ins (ST-091) and security events, not ordinary customer sign-ins (DEC-038).
 
 ## 2. Schema (slice 1)
 

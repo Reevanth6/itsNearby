@@ -4,7 +4,7 @@
 Source checklist: `ReqSec/05 §11` (V1) plus the legal items in `ReqSec/05 §4.1`. Keep both in sync.
 
 Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` (with evidence link) · `BLOCKED`
-Overall status: **NOT READY** (0 / 23 done). Last reviewed: 2026-12-01 (B4 added, DEC-007); A5 updated 2026-12-12 (ST-034).
+Overall status: **NOT READY** (0 / 24 done). Last reviewed: 2026-12-01 (B4 added, DEC-007); A5 updated 2026-12-12 (ST-034); D6 added 2026-12-14 (DEC-039).
 
 ## A. Product and quality
 
@@ -48,6 +48,7 @@ Overall status: **NOT READY** (0 / 23 done). Last reviewed: 2026-12-01 (B4 added
 | D3 | Availability instrumentation, alerts and cost alarms live | DevOps | NOT_STARTED | |
 | D4 | Runbooks: OTP outage, impersonation, leaked private location, bad import, index drift, cost spike | DevOps | NOT_STARTED | |
 | D5 | Moderation, support, incident response and rollback owners staffed | Product owner | NOT_STARTED | |
+| D6 | Least-privilege DB roles (ADR-08, ST-084): the app role cannot drop, detach or truncate audit months; the owner credential only in the ops step (DEC-039, security review ST-090 S-4) | DevOps | NOT_STARTED | |
 
 ## How "ready" is declared
 
