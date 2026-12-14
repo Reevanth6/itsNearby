@@ -830,6 +830,21 @@ Remove a story's section once its items are done.
   from one point, and a service-area provider matches only where it serves, so for service categories the areas
   carry most of the page. When the areas read fails the places still show; a page with under 3 places is then
   `noindex` for up to 5 minutes while the sitemap lists it (accepted, architect §16).
+- **Unfixed nit and follow-ups from the DEC-037 review (architect, b4e27a7, 2026-12-15):**
+  - `SitemapPairReader.ReadCategoryAsync` builds a dictionary of the whole gazetteer (about 1 600 localities) on
+    every call. That's cheap next to the SQL, and the answer is cached an hour at the edge and 5 minutes in Next.
+    If the endpoint shows up in a profile, look up only the returned ids, or keep a map per vocabulary version.
+  - Pair pages used to share one cached read of the whole pairs list; now each category and language is its own
+    read. After launch, check the data cache's hit rate if crawl bursts raise the origin's load.
+  - The 60-area limit lives only in the web (`CITY_PAGE_AREA_LIMIT`, design §15). The API returns every counted
+    area; change both together if the API ever pages them.
+  - "ಪ್ರದೇಶವಾರು Plumbing" mixes scripts when a category has no Kannada name (D013 fallback). It's on the copy review
+    list for a fluent reader.
+- **Perf on ST-042 (90e1d34, 2026-12-15):** the gate passed against the merge-base, but the architect noted that
+  the first control run was cold (the control image was built just before it). The warm-up per scenario covers the
+  first scenario only partly after a fresh build, so read a first control run that is much slower than the rest as
+  noise, not as a gain. The run measured 62cbf6a, before DEC-037; DEC-037 adds no search work (a separate,
+  cached, non-search endpoint).
 - **The sitemap's pairs list has a size limit on the web (architect, bcf91c0 and §16):** the sitemap reads the whole
   `/v1/sitemap/category-localities` answer through Next's data cache, which refuses entries over 2 MB (about
   28 000 pairs at ~70 bytes each); past that, every sitemap request fetches it uncached. Pair pages no longer read
