@@ -2,6 +2,18 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-037 Build the audit log and staff TOTP before the verification queue (ST-052)   (2026-12-14)
+Status: APPROVED (by owner)
+Question: ST-052 lets moderators decide claims and view evidence. Every such action must write `admin.audit_events`
+in the same transaction (ARC-05.1, OPS-01.1/01.2), which no story has built yet (ST-082), and 01 §1.3 asks staff to
+sign in with OTP plus a TOTP authenticator, while staff today sign in with OTP only. Build these first, inside
+ST-052, or after it?
+Decision: **Both first.** The audit log (pulled forward from ST-082 as ST-090), then staff TOTP (ST-091), then
+ST-052, so the queue is safe for real moderators when it lands.
+Rationale / citations: owner decision. ARC-05.1, OPS-01.1, OPS-01.2, 01 §1.3, 05 §3 (insider misuse).
+Affects: ST-052 (starts after ST-090 and ST-091), ST-082 (keeps observability and alerts), backlog order.
+Revisit when: ST-091 is merged.
+
 ## DEC-036 ST-050: a claim evidence file no claim holds is deleted after 30 days   (2026-12-13)
 Status: APPROVED (by owner)
 Question: Security review ST-050 S-11: an evidence file uploaded but never attached to a claim was never deleted,
