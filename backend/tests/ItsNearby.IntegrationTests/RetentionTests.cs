@@ -187,10 +187,10 @@ public sealed class RetentionTests(PostgresFixture database)
         // ARC-04.8 composition: Identity's and the platform's job registrations, as the worker uses them.
         var services = new ServiceCollection();
         services.AddSingleton(database.DataSource).AddSingleton<IClock>(_clock).AddSingleton<OutboxWriter>()
-            .AddSingleton<IIdGenerator, UuidV7Generator>().AddSingleton<JobScheduler>().AddLogging();
-        var configuration = new ConfigurationBuilder().Build();
-        IdentityModule.RegisterJobs(services, configuration);
-        PlatformJobs.Register(services, configuration);
+            .AddSingleton<IIdGenerator, UuidV7Generator>().AddSingleton<JobScheduler>().AddLogging()
+            .AddSingleton<ItsNearby.Modules.Admin.Contracts.IAuditLog, ItsNearby.Modules.Admin.AuditLog>();
+        IdentityModule.RegisterJobs(services, new ConfigurationBuilder().Build());
+        PlatformJobs.Register(services, new ConfigurationBuilder().Build());
         services.AddSingleton<RecurringJobScheduler>();
         await using var provider = services.BuildServiceProvider();
 

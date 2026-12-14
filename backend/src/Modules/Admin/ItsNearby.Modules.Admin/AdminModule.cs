@@ -15,7 +15,12 @@ public sealed class AdminModule : IModule
     public string Schema => "admin";
 
     public void RegisterServices(IServiceCollection services, IConfiguration configuration) =>
-        services.AddSingleton<IAuditLog, AuditLog>();
+        services.AddSingleton<IAuditLog, AuditLog>().AddHttpContextAccessor()
+            .AddSingleton(AuditPepper.From(configuration.GetValue($"{PepperSection}:OtpPepper", "")!))
+            .AddSingleton<IAuditActors, RequestAuditActors>();
+
+    // Identity's section: Identity checks the pepper's strength at startup (SecretRules).
+    private const string PepperSection = "Security";
 
     public void MapEndpoints(IEndpointRouteBuilder app) { }
 

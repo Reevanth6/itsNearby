@@ -1,5 +1,6 @@
 using Dapper;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Admin.Contracts;
 using ItsNearby.SharedKernel;
 
 namespace ItsNearby.Modules.Identity;
@@ -12,7 +13,7 @@ public sealed record SessionClient(string ClientType, string? DeviceId, byte[]? 
 /// means it was stolen or replayed, so the whole family is revoked (T-02 account takeover).
 /// </summary>
 public sealed class SessionService(IDbConnectionFactory database, IIdGenerator ids, IClock clock,
-    AccessTokens accessTokens, SessionOptions options)
+    AccessTokens accessTokens, SessionOptions options, IAuditLog audit, IAuditActors actors)
 {
     private const string RotatedReason = "ROTATED";
     private const string ReuseReason = "REFRESH_REUSE";
@@ -40,6 +41,9 @@ public sealed class SessionService(IDbConnectionFactory database, IIdGenerator i
         {
             await RevokeAsync(scope, "refresh_family_id = @familyId",
                 new { familyId = session.RefreshFamilyId, now, reason = ReuseReason }, ct);
+            // DEC-038: a reused refresh token is a security event (05 T-02); the actor is the account, the IP the
+            // presenter's.
+            await AuditRevokedAsync(scope, session.UserId, session.RefreshFamilyId, ReuseReason, ct);
             await transaction.CommitAsync(ct);
             return Outcome<SignedIn>.Fail(IdentityErrors.SessionInvalid);
         }
@@ -110,7 +114,7 @@ public sealed class SessionService(IDbConnectionFactory database, IIdGenerator i
             return Outcome<bool>.Fail(IdentityErrors.SessionInvalid);
         var revoked = await RevokeAsync(scope, "refresh_family_id = @refreshFamilyId AND user_id = @userId",
             new { refreshFamilyId, userId = caller.UserId, now = clock.UtcNow, reason = RemoteSignOutReason }, ct);
-        // TODO(R0, ST-082): write the SESSION_REVOKED audit event in this transaction once admin.audit_events exists.
+        if (revoked > 0) await AuditRevokedAsync(scope, caller.UserId, refreshFamilyId, RemoteSignOutReason, ct);
         await transaction.CommitAsync(ct);
         return revoked == 0 ? Outcome<bool>.Fail(IdentityErrors.SessionNotFound) : Outcome<bool>.Ok(true);
     }
@@ -207,4 +211,11 @@ public sealed class SessionService(IDbConnectionFactory database, IIdGenerator i
         public DateTimeOffset RefreshExpiresAt => new(RefreshExpiresAtUtc, TimeSpan.Zero);
         public DateTimeOffset FamilyStartedAt => new(FamilyStartedAtUtc, TimeSpan.Zero);
     }
+
+    /// <summary>ARC-05.1, DEC-038: a session family revoked, audited in the revoking transaction.</summary>
+    private Task AuditRevokedAsync(DbScope scope, Guid userId, Guid refreshFamilyId, string reason,
+        CancellationToken ct) =>
+        audit.WriteAsync(scope.Connection, scope.Transaction, new AuditEntry(AuditActions.SessionRevoked,
+            AuditCategories.Security, AuditTargets.SessionFamily, refreshFamilyId, actors.CurrentUser(userId),
+            actors.CurrentCorrelationId()) { ReasonCode = reason }, ct);
 }

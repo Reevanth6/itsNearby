@@ -48,6 +48,30 @@ public sealed record AuditActor(string Type, Guid? Id, string? Role, byte[]? IpH
     public static AuditActor System { get; } = new(SystemType, null, null, null, null);
 }
 
+/// <summary>
+/// The signed-in person behind the current request, as an audit actor: their id, the request's IP as the server's
+/// HMAC (the same hash Identity's sessions keep) and its user agent. Outside a request it names the user only.
+/// </summary>
+public interface IAuditActors
+{
+    AuditActor CurrentUser(Guid userId);
+
+    /// <summary>The request's correlation id (ARC-03.1), or a new one outside a request.</summary>
+    Guid CurrentCorrelationId();
+}
+
+/// <summary>What an audit row is about (<c>target_type</c>).</summary>
+public static class AuditTargets
+{
+    public const string User = "USER";
+    public const string Session = "SESSION";
+    public const string SessionFamily = "SESSION_FAMILY";
+    public const string DeletionRequest = "DELETION_REQUEST";
+    public const string Claim = "CLAIM";
+    public const string Business = "BUSINESS";
+    public const string Evidence = "EVIDENCE";
+}
+
 /// <summary>03 §1.6 / §3.11 categories; the table's CHECK holds the same list.</summary>
 public static class AuditCategories
 {
@@ -76,10 +100,14 @@ public static class AuditActions
     public const string ClaimAppealDecided = "CLAIM_APPEAL_DECIDED";
     public const string EvidenceViewed = "EVIDENCE_VIEWED";
     public const string AccountDeleted = "ACCOUNT_DELETED";
+    public const string SessionRevoked = "SESSION_REVOKED";
+    public const string AccountDeletionRequested = "ACCOUNT_DELETION_REQUESTED";
+    public const string DataExportRequested = "DATA_EXPORT_REQUESTED";
+    public const string DataExportCreated = "DATA_EXPORT_CREATED";
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
         AuthLogin, AuthStepUp, RoleGranted, RoleRevoked, ClaimDecided, ClaimAppealDecided, EvidenceViewed,
-        AccountDeleted
+        AccountDeleted, SessionRevoked, AccountDeletionRequested, DataExportRequested, DataExportCreated
     };
 }
