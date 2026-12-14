@@ -109,7 +109,7 @@ Wrong codes before the lock aren't audited one by one: the count on the row, and
 - A refresh keeps the verification; a new sign-in doesn't.
 - Each audit row above, with the session's IP hash.
 
-## 8. Questions for the owner
+## 8. Questions for the owner (answered: DEC-040, the recommendations)
 
 1. **Idle timeout.** UX-AD-01 says 30 minutes idle for the admin console; 01 §1.3 says only 12 h. Apply both to
    staff access (recommended), or 12 h only?

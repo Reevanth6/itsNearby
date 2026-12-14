@@ -2,6 +2,24 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-040 Staff second factor: limits, reset, enrolment code, WebAuthn later   (2026-12-14)
+Status: APPROVED (by owner)
+Question: ST-091 design §8 and security review ST-091 S-1: how long staff access lasts, how a lost authenticator is
+recovered, whether enrolment needs an out-of-band code, and whether WebAuthn comes now.
+Decision:
+- **Limits:** staff access ends after **30 minutes idle** (UX-AD-01) and **12 hours** after the authenticator code
+  (01 §1.3). Only staff access ends; the customer session goes on.
+- **Lost authenticator:** **no recovery codes.** A second Platform Admin resets the factor and hands over a new
+  enrolment code.
+- **Enrolment code:** enrolling an authenticator needs a **one-time code**, valid for 24 hours. It is made by the
+  role grant, a reset or the first-admin bootstrap, and handed over in person or on a separate channel, never by SMS
+  to the same phone.
+- **WebAuthn:** later, with the admin web console.
+Rationale / citations: owner decision on the recommendations. 01 §1.3–1.4, 02 UX-AD-01, 05 §3, security review
+ST-091 S-1.
+Affects: ST-091, ST-052, API-90.15.
+Revisit when: the admin web console exists (WebAuthn), or staff report the idle timeout as a burden.
+
 ## DEC-039 Audit months may be dropped by the DB owner until ST-084's roles exist   (2026-12-14)
 Status: APPROVED (by owner)
 Question: Security review ST-090 S-4: the append-only triggers stop updates, deletes and truncates of audit rows, but
