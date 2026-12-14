@@ -866,6 +866,22 @@ Remove a story's section once its items are done.
   **After changing a fixture, delete `web/.next/cache/fetch-cache`**: `guestRead` keeps answers 5 minutes in Next's
   data cache, which survives a server restart, and a stub left running locally is reused (`reuseExistingServer`).
   The browser's calls to 5080 are still scripted per test; the sign-in script is shared in `web/e2e/scripted-api.ts`.
+  Follow-up (architect, 5724148): the fixture ids are written in both `stub-api.mjs` and the specs; move them into
+  one shared module when the next spec needs them. The sitemap spec expects exactly one part; change it when the
+  fixtures grow past one.
+- **Real-API run (2026-12-14, local stack with the relevance seed):** profile, category, pair, sitemap and the
+  signed-in Call all worked; the scanner's patterns found nothing. To repeat it: rebuild the compose `api` and
+  `worker`, load the seed and its branches as `perf/relevance/run.sh` does, queue one more
+  `search.sitemap-pairs-refresh` job (it ran at the worker's start, before the seed), clear
+  `web/.next/cache/fetch-cache` (it may hold the E2E stub's answers for the same URLs), and serve the web on port
+  3000: the API's CORS allows only `http://localhost:3000` locally. Remove the seed and re-run the job afterwards.
+- **Open (product owner and architect): a service category's city page is thin.** `/c/{category}` searches from
+  the city centre, and a service-area provider matches only where its coverage includes the origin, so "Plumbing in
+  Bengaluru" showed 2 places (noindex) while one counted pair page showed 4. Options: accept it; list the counted
+  pairs ("Plumbing by area") on the city page; or a city-wide search mode in the API. Raised with the owner on
+  2026-12-14.
+- **A Kannada pair title keeps an English locality name** where the gazetteer has no Kannada name ("ಬೆಂಗಳೂರಿನ
+  Sidhartha Colony ಬಳಿ ಕೊಳಾಯಿ"). Expected fallback; check with ux-localization with the rest of ST-042's copy.
 - **Headless Chromium ignores `location.assign("tel:…")`:** the E2E of a guest's Call checks the counted click and
   the URL without `?action`, not the dialer; the dialer stays a manual check on a phone.
 - **Unfixed review finding (architect, e20e166, MINOR):** each branch page of the sitemap is cached on its own
