@@ -41,7 +41,12 @@ public sealed class AuditRulesTests
     {
         Assert.Throws<ArgumentException>(() => AuditDiff.Serialise(new { to = new { status = "OPEN" } }, WebJson));
         Assert.Throws<ArgumentException>(() => AuditDiff.Serialise(new { from = "98450 12345" }, WebJson));
+        // OPS-01.1: a number written with ten digits is phone-shaped, whatever its sign, point or size.
         Assert.Throws<ArgumentException>(() => AuditDiff.Serialise(new { count = 9845012345 }, WebJson));
+        Assert.Throws<ArgumentException>(() => AuditDiff.Serialise(new { count = -9845012345 }, WebJson));
+        Assert.Throws<ArgumentException>(() => AuditDiff.Serialise(new { count = 9845012345.0m }, WebJson));
+        Assert.Throws<ArgumentException>(() => AuditDiff.Serialise(new { count = 1_000_000_000 }, WebJson));
+        Assert.Equal("""{"count":999999999}""", AuditDiff.Serialise(new { count = 999_999_999 }, WebJson));
         Assert.Equal("""{"count":1.5}""", AuditDiff.Serialise(new { count = 1.5 }, WebJson));
         Assert.Throws<ArgumentException>(() =>
             AuditDiff.Serialise(new { evidenceIds = new[] { new[] { 1 } } }, WebJson));
@@ -88,6 +93,21 @@ public sealed class AuditRulesTests
     {
         Assert.Null(AuditLog.ReasonTextOf("   "));
         Assert.Equal(AuditLog.MaxReasonTextLength, AuditLog.ReasonTextOf(new string('a', 2000))!.Length);
+    }
+
+    [Theory]
+    [InlineData(995)]
+    [InlineData(996)]
+    public void A_number_across_the_cut_is_masked_and_no_token_is_left_half(int lettersBefore)
+    {
+        // OPS-01.1: masked before the cut, so no part of the number is stored; a half token is dropped.
+        var note = new string('a', lettersBefore) + " 9845012345 and more text after it";
+
+        var stored = AuditLog.ReasonTextOf(note)!;
+
+        Assert.DoesNotContain("98", stored);
+        Assert.DoesNotContain("[pho", stored.Replace("[phone]", ""));
+        Assert.InRange(stored.Length, lettersBefore, AuditLog.MaxReasonTextLength);
     }
 
     [Fact]
