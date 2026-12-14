@@ -21,7 +21,7 @@ One PR each.
    `CLAIM_WITHDRAWN`, `CLAIM_RESPONDED`, `CLAIM_APPEALED`, `CLAIM_EXPIRED`), `EVIDENCE_ATTACHED`, `EVIDENCE_PURGED`,
    `BUSINESS_ARCHIVED`. Role grants have no endpoint yet (ops SQL step, DEC-020): ST-091 and API-90.15 audit them.
 
-`AUTH_LOGIN` for every sign-in is left out (see §6 Q2).
+`AUTH_LOGIN` only for staff sign-ins (ST-091) and security events, not ordinary customer sign-ins (DEC-038).
 
 ## 2. Schema (slice 1)
 
@@ -164,8 +164,9 @@ before the outbox write, so that one test can cover both rolling back together.
   Infrastructure-level `IIpHasher` that Identity also uses), and the user agent cut to 256 characters. Jobs and
   consumers use `AuditActor.System` with the job's or event's correlation id. `IAuditLog.WriteAsync` takes the entry,
   and the actor comes from the context.
-- **Fail closed (MINOR 1):** an `audit_partition_months_ahead` gauge with an alert below 2. A test shows that a write
-  with no month fails and rolls back the caller's transaction.
+- **Fail closed (MINOR 1):** a test shows that a write with no month fails and rolls back the caller's transaction.
+  The repo has no metrics yet (OTel is ST-082), so until then the alert is the maintenance job's dead letter
+  (`dead_letter_count`), with three months made ahead; ST-082 adds the `audit_partition_months_ahead` gauge.
 - **Month logic (MINOR 2):** the first commit of slice 1, analytics tests unchanged.
 - **Reason text (MINOR 3, security S-1):** the writer **masks** phone- and email-shaped runs in `reasonText`
   (`[phone]`, `[email]`, the `ContactText` rules moved to SharedKernel) instead of refusing, so a moderator's

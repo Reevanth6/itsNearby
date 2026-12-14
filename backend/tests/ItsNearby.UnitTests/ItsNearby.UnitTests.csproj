@@ -12,5 +12,6 @@
     <ProjectReference Include="..\..\src\Modules\Search\ItsNearby.Modules.Search\ItsNearby.Modules.Search.csproj" />
     <ProjectReference Include="..\..\src\Modules\Provider\ItsNearby.Modules.Provider\ItsNearby.Modules.Provider.csproj" />
     <ProjectReference Include="..\..\src\Modules\Media\ItsNearby.Modules.Media\ItsNearby.Modules.Media.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Admin\ItsNearby.Modules.Admin\ItsNearby.Modules.Admin.csproj" />
   </ItemGroup>
 </Project>

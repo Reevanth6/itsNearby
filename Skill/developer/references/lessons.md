@@ -157,3 +157,15 @@ developer got wrong, and the check that would have caught it.
   lock, every contract call takes the caller's connection and transaction; none opens a pooled connection of its
   own. *(architect review of ST-050 S-11, 2026-12-14: attach held the claimant lock while Media's lookup waited for
   a second pooled connection)*
+- **An allowlist of names checks the values too.** Check: where a filter keeps PII out by property name, a test
+  puts a nested object and free text under an allowed name and sees both refused. *(architect review of ST-090
+  slice 1, 2026-12-14: the audit diff checked only top-level names, so a phone number nested under `to` would have
+  been stored)*
+- **A mask changes only what it matches, and matches all that its detector does.** Check: a test runs ordinary text
+  through the mask (a date, a reference number) and sees it unchanged, and runs every spelling the detector's tests
+  refuse through the mask and sees each masked. *(architect review of ST-090 slice 1, 2026-12-14: removing separators
+  across the whole note turned "12/12/2026 10:30" into a phone number; the fix then stopped masking "98450/12345",
+  which the detector still refused)*
+- **A clean-up after a cut removes only what the code itself put there.** Check: when a value is cut and a partial
+  marker trimmed, a test puts the same character in the writer's own text and sees it kept. *(architect review of
+  ST-090 slice 1, 2026-12-14: trimming from the last "[" would have dropped a moderator's note from their own "[")*

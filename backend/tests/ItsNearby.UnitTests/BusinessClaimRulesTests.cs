@@ -1,5 +1,6 @@
 using ItsNearby.Modules.Provider;
 using ItsNearby.Modules.Taxonomy.Contracts;
+using ItsNearby.SharedKernel;
 
 namespace ItsNearby.UnitTests;
 
