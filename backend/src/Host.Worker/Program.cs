@@ -1,5 +1,6 @@
 using ItsNearby.Adapters;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Admin;
 using ItsNearby.Modules.Analytics;
 using ItsNearby.Modules.Engagement;
 using ItsNearby.Modules.Identity;
@@ -37,6 +38,8 @@ SearchModule.RegisterRetention(builder.Services, builder.Configuration);
 EngagementModule.RegisterJobs(builder.Services, builder.Configuration);
 // ST-041: the raw analytics events' months.
 AnalyticsModule.RegisterJobs(builder.Services, builder.Configuration);
+// ST-090: the audit writer for jobs and consumers, and the audit log's months.
+AdminModule.RegisterJobs(builder.Services, builder.Configuration);
 
 // ST-050: storage and the malware scanner, for the media jobs (fakes are refused in Production, ARC-06.3).
 builder.Services.AddItsNearbyAdapters(builder.Configuration, builder.Environment);

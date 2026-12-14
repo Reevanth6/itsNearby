@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Dapper;
 using Npgsql;
 
@@ -12,10 +13,30 @@ namespace ItsNearby.Infrastructure;
 /// behind it. A drop takes <c>ACCESS EXCLUSIVE</c> briefly, under a 1 s lock timeout: past it the caller's job fails
 /// and runs again (CS-45). Names and bounds come from the clock and the code, never from input.
 /// </summary>
-public sealed class MonthlyPartitions(string schema, string table)
+public sealed partial class MonthlyPartitions
 {
     /// <summary>How many months, from the current one, always exist.</summary>
     public const int MonthsAhead = 3;
+
+    // Postgres cuts identifiers at 63 bytes; the longest name made is ck_{table}_yYYYYmMM_month.
+    private const int MaxIdentifierLength = 63;
+    private const int LongestSuffixLength = 20;
+
+    private readonly string schema;
+    private readonly string table;
+
+    /// <summary>
+    /// <paramref name="schema"/> and <paramref name="table"/> go into DDL as they are, so they must be plain
+    /// lower-case identifiers, short enough for every name made from them.
+    /// </summary>
+    public MonthlyPartitions(string schema, string table)
+    {
+        if (!IdentifierRegex().IsMatch(schema) || !IdentifierRegex().IsMatch(table)
+            || table.Length + LongestSuffixLength > MaxIdentifierLength)
+            throw new ArgumentException($"{schema}.{table} is not a partitioned table name this class can use.");
+        this.schema = schema;
+        this.table = table;
+    }
 
     // The months attached now, with their upper bounds, read from the catalog.
     private const string MonthsSql = """
@@ -41,7 +62,8 @@ public sealed class MonthlyPartitions(string schema, string table)
 
     /// <summary>
     /// Makes the missing months from <paramref name="now"/>, running <paramref name="afterCreate"/>'s DDL on each new
-    /// one, and drops the months that ended at or before <paramref name="keptSince"/>.
+    /// one, and drops the months that ended at or before <paramref name="keptSince"/>. <paramref name="afterCreate"/>
+    /// runs only on months made here: a migration that makes the first months applies the same DDL to them itself.
     /// </summary>
     public async Task MaintainAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, DateTimeOffset now,
         DateTimeOffset keptSince, Func<string, string>? afterCreate, CancellationToken ct)
@@ -83,6 +105,9 @@ public sealed class MonthlyPartitions(string schema, string table)
     private static Task ExecuteAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string sql,
         CancellationToken ct) =>
         connection.ExecuteAsync(new CommandDefinition(sql, transaction: transaction, cancellationToken: ct));
+
+    [GeneratedRegex("^[a-z_][a-z0-9_]*$")]
+    private static partial Regex IdentifierRegex();
 
     // Npgsql reads timestamptz as a UTC DateTime.
     private sealed record AttachedMonth(string Name, DateTime EndsAt);

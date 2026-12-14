@@ -2,13 +2,14 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace ItsNearby.Modules.Provider;
+namespace ItsNearby.SharedKernel;
 
 /// <summary>
-/// DEC-032 (security review ST-050 S-4, ST-040 S-3): a business's public text may not hold a phone number or an
-/// email, which a guest would otherwise see before signing in (ADR-12). The text is normalised first, so other
-/// spellings of the same number count: full-width and compatibility forms (NFKC), digits of any script, and spaces,
-/// dots, dashes, slashes and brackets between digits ("98450 12345", "೯೮೪೫೦೧೨೩೪೫", "９８４５０１２３４５").
+/// DEC-032 (security review ST-050 S-4, ST-040 S-3; here for the audit log too, ST-090): a business's public text
+/// may not hold a phone number or an email, which a guest would otherwise see before signing in (ADR-12). The
+/// text is normalised first, so other spellings of the same number count: full-width and compatibility forms
+/// (NFKC), digits of any script, and spaces, dots, dashes, slashes and brackets between digits ("98450 12345",
+/// "೯೮೪೫೦೧೨೩೪೫", "９８４５０１２３４５").
 /// </summary>
 public static partial class ContactText
 {
@@ -22,6 +23,18 @@ public static partial class ContactText
         var normalised = AsciiDigits(text.Normalize(NormalizationForm.FormKC));
         return DigitRunRegex().IsMatch(SeparatorsBetweenDigitsRegex().Replace(normalised, ""))
                || EmailRegex().IsMatch(normalised) || SpelledEmailRegex().IsMatch(normalised);
+    }
+
+    /// <summary>
+    /// The text with each phone- or email-shaped run replaced by <c>[phone]</c> or <c>[email]</c>, after the same
+    /// normalisation (security review ST-090 S-1: an audit note keeps its meaning without the contact detail).
+    /// </summary>
+    public static string Mask(string text)
+    {
+        var normalised = SeparatorsBetweenDigitsRegex().Replace(
+            AsciiDigits(text.Normalize(NormalizationForm.FormKC)), "");
+        var withoutEmails = SpelledEmailRegex().Replace(EmailRegex().Replace(normalised, "[email]"), "[email]");
+        return DigitRunRegex().Replace(withoutEmails, "[phone]");
     }
 
     /// <summary>True for a link to a messaging chat, which is a phone number by another name.</summary>
@@ -54,28 +67,4 @@ public static partial class ContactText
     [GeneratedRegex(@"\w+\s*(?:\(at\)|\[at\]|\bat\b)\s*\w+\s*(?:\(dot\)|\[dot\]|\bdot\b)\s*\w{2,}",
         RegexOptions.IgnoreCase)]
     private static partial Regex SpelledEmailRegex();
-}
-
-/// <summary>
-/// A phone typed for the duplicate check (PROV-01.1), as the E.164 form branch contacts store: +91 and ten digits.
-/// Spellings of one number normalise to one value (security review ST-050 S-3; lesson: try a limit with other
-/// spellings): any digit script, full-width forms, spaces, dashes, a leading 0 or 91.
-/// </summary>
-public static class IndianPhone
-{
-    /// <summary>The E.164 form, or null when the text isn't an Indian phone number.</summary>
-    public static string? ToE164(string? text)
-    {
-        if (string.IsNullOrWhiteSpace(text)) return null;
-        var digits = new string(ContactText.AsciiDigits(text.Normalize(NormalizationForm.FormKC))
-            .Where(char.IsAsciiDigit).ToArray());
-        var national = digits.Length switch
-        {
-            12 when digits.StartsWith("91", StringComparison.Ordinal) => digits[2..],
-            11 when digits.StartsWith('0') => digits[1..],
-            10 => digits,
-            _ => null
-        };
-        return national is null || national.StartsWith('0') ? null : "+91" + national;
-    }
 }
