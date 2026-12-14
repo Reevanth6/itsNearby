@@ -1,5 +1,6 @@
 using Dapper;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Admin.Contracts;
 using ItsNearby.Modules.Media.Contracts;
 using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.SharedKernel;
@@ -52,10 +53,12 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
         if (asset.Purpose != ClaimEvidencePurpose || asset.ProcessingStatus != ReadyStatus
             || !EvidenceTypes.AcceptsMimeType(request.EvidenceType!, asset.MimeType))
             return Result<ClaimEvidenceDto>.Fail(ProviderErrors.EvidenceNotReady);
-        var status = await connection.QuerySingleOrDefaultAsync<string>(new CommandDefinition("""
-            SELECT status FROM provider.claims WHERE id = @claimId AND claimant_user_id = @caller FOR UPDATE
+        var claim = await connection.QuerySingleOrDefaultAsync<EditableClaim>(new CommandDefinition("""
+            SELECT status, business_id AS businessId FROM provider.claims
+            WHERE id = @claimId AND claimant_user_id = @caller FOR UPDATE
             """, new { claimId, caller }, transaction, cancellationToken: ct));
-        if (status is null) return Result<ClaimEvidenceDto>.Fail(ProviderErrors.NotFound);
+        if (claim is null) return Result<ClaimEvidenceDto>.Fail(ProviderErrors.NotFound);
+        var (status, businessId) = claim;
         if (!EditableStatuses.Contains(status)) return Result<ClaimEvidenceDto>.Fail(ProviderErrors.InvalidTransition);
         if (await ClaimEvidenceRetentionJob.IsPurgedAsync(connection, transaction, asset.Id, ct))
             return Result<ClaimEvidenceDto>.Fail(ProviderErrors.EvidenceNotReady);
@@ -77,7 +80,11 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
             ciphertext = reference?.Ciphertext, keyVersion = reference?.KeyVersion,
             createdAt = evidence.CreatedAt.UtcDateTime
         }, transaction, cancellationToken: ct));
-        // TODO(R0, ST-082): write the claim's audit event in this transaction once admin.audit_events exists.
+        await dependencies.Audit.WriteAsync(connection, transaction, caller,
+            new ClaimAuditSubject(AuditActions.EvidenceAttached, AuditTargets.Evidence, evidence.Id, businessId)
+            {
+                Diff = new { claimId, kind = evidence.EvidenceType, mediaAssetId = asset.Id }
+            }, ct);
         await transaction.CommitAsync(ct);
         return Result<ClaimEvidenceDto>.Ok(evidence);
     }
@@ -115,6 +122,11 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
         await outbox.WriteAsync(connection, transaction, ProviderEvents.ClaimSubmitted, ClaimAggregate, claimId,
             new ClaimSubmittedPayload(claimId, businessId, claim.ClaimType, conflictGroupId), correlationId,
             actorUserId: caller);
+        await dependencies.Audit.WriteAsync(connection, transaction, caller,
+            new ClaimAuditSubject(AuditActions.ClaimSubmitted, AuditTargets.Claim, claimId, businessId)
+            {
+                Diff = new { from = claim.Status, to = ClaimStatuses.Submitted, claimType = claim.ClaimType }
+            }, ct);
         await transaction.CommitAsync(ct);
         return Result<ClaimDto>.Ok(
             (await ClaimService.ReadAsync(connection, caller, claimId, dependencies.Review, ct))!);
@@ -212,6 +224,8 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
     private sealed record SubmitScope(NpgsqlConnection Connection, NpgsqlTransaction Transaction, Guid Caller,
         Guid ClaimId, Guid BusinessId);
 
+    private sealed record EditableClaim(string Status, Guid BusinessId);
+
     private sealed record SubmittedClaim(string Status, string ClaimType);
 
     private sealed record PendingClaim(Guid Id, Guid? ConflictGroupId);
@@ -264,4 +278,5 @@ public sealed class ClaimReviewOptions
 /// <summary>
 /// What <see cref="ClaimEvidenceService"/> needs besides its stores (CS-13: four parameters at most).
 /// </summary>
-public sealed record ClaimEvidenceDependencies(IIdGenerator Ids, IClock Clock, ClaimReviewOptions Review);
+public sealed record ClaimEvidenceDependencies(IIdGenerator Ids, IClock Clock, ClaimReviewOptions Review,
+    ClaimAudit Audit);

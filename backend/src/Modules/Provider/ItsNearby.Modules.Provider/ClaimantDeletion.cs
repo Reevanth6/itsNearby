@@ -2,6 +2,7 @@ using System.Text.Json;
 using Dapper;
 using ItsNearby.Contracts;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Admin.Contracts;
 using ItsNearby.Modules.Identity.Contracts;
 using ItsNearby.SharedKernel;
 
@@ -16,7 +17,7 @@ namespace ItsNearby.Modules.Provider;
 /// (03 §5), read here alike. Under the claimant lock, so no claim is created or attached meanwhile; claim rows are
 /// locked in id order (CS-45). A redelivery finds nothing open and changes nothing.
 /// </summary>
-public sealed class ClaimantDeletion(IIdGenerator ids) : IEventConsumer
+public sealed class ClaimantDeletion(IIdGenerator ids, IAuditLog audit) : IEventConsumer
 {
     public const string Name = "provider.claimant-deletion";
     public const string AccountDeletedReason = "ACCOUNT_DELETED";
@@ -38,14 +39,16 @@ public sealed class ClaimantDeletion(IIdGenerator ids) : IEventConsumer
         var userId = UserIdOf(delivery.Event);
         var connection = delivery.Connection;
         await ProviderLocks.LockClaimantAsync(connection, delivery.Transaction, userId, ct);
-        var open = await connection.QueryAsync<(Guid Id, string Status)>(new CommandDefinition("""
-            SELECT id, status FROM provider.claims
+        var open = await connection.QueryAsync<(Guid Id, string Status, Guid BusinessId)>(new CommandDefinition("""
+            SELECT id, status, business_id FROM provider.claims
             WHERE claimant_user_id = @userId AND status = ANY(@openStatuses)
             ORDER BY id
             FOR UPDATE
             """, new { userId, openStatuses = ClaimStatuses.Open.ToArray() }, delivery.Transaction,
             cancellationToken: ct));
+        var deletion = new DeletionAudit(delivery, userId);
         foreach (var claim in open)
+        {
             await connection.ExecuteAsync(new CommandDefinition("""
                 UPDATE provider.claims SET status = 'WITHDRAWN' WHERE id = @claimId;
                 INSERT INTO provider.claim_status_history (id, claim_id, from_status, to_status, reason_code)
@@ -55,13 +58,40 @@ public sealed class ClaimantDeletion(IIdGenerator ids) : IEventConsumer
                 """, new { claimId = claim.Id, from = claim.Status, historyId = ids.NewId(),
                     reason = AccountDeletedReason },
                 delivery.Transaction, cancellationToken: ct));
+            await WriteAuditAsync(deletion, new AuditEntry(AuditActions.ClaimWithdrawn, AuditCategories.Ownership,
+                AuditTargets.Claim, claim.Id, deletion.Actor, deletion.CorrelationId)
+            {
+                BusinessId = claim.BusinessId, ReasonCode = AccountDeletedReason,
+                Diff = new { from = claim.Status, to = ClaimStatuses.Withdrawn }
+            }, ct);
+        }
         // A draft is never public (PROV-01); one that no claim verified has no owner but its creator. The businesses
         // trigger (DB-00.14) sets updated_at and bumps version, so an open If-Match editor sees the change.
-        await connection.ExecuteAsync(new CommandDefinition("""
+        var archived = await connection.QueryAsync<Guid>(new CommandDefinition("""
             UPDATE provider.businesses SET publication_status = 'ARCHIVED', archived_at = now()
             WHERE created_by = @userId AND publication_status = 'DRAFT' AND verification_status <> 'VERIFIED'
+            RETURNING id
             """, new { userId }, delivery.Transaction, cancellationToken: ct));
-        // TODO(R0, ST-082): write CLAIM_WITHDRAWN and BUSINESS_ARCHIVED audit events (pseudonymous actor, ARC-05.1).
+        foreach (var businessId in archived)
+            await WriteAuditAsync(deletion, new AuditEntry(AuditActions.BusinessArchived, AuditCategories.Ownership,
+                AuditTargets.Business, businessId, deletion.Actor, deletion.CorrelationId)
+            {
+                BusinessId = businessId, ReasonCode = AccountDeletedReason
+            }, ct);
+    }
+
+    private Task WriteAuditAsync(DeletionAudit deletion, AuditEntry entry, CancellationToken ct) =>
+        audit.WriteAsync(deletion.Delivery.Connection, deletion.Delivery.Transaction, entry, ct);
+
+    /// <summary>
+    /// ARC-05.1: the worker acts for the user who asked (their id, pseudonymous once anonymised), under the
+    /// deletion request's correlation id.
+    /// </summary>
+    private sealed record DeletionAudit(EventDelivery Delivery, Guid UserId)
+    {
+        public AuditActor Actor { get; } = AuditActor.Service(UserId);
+
+        public Guid CorrelationId => Delivery.Event.CorrelationId;
     }
 
     /// <summary>Refused at delivery, so a malformed event is retried and then dead-lettered, never skipped.</summary>

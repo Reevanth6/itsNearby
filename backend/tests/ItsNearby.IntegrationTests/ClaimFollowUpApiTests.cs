@@ -55,6 +55,12 @@ public sealed class ClaimFollowUpApiTests(PostgresFixture database) : IAsyncLife
             "SELECT note FROM provider.claim_responses WHERE claim_id = @id", new { id = Guid.Parse(claimId) }));
         Assert.Equal("OPEN", await connection.ExecuteScalarAsync<string>(
             "SELECT status FROM provider.verification_cases WHERE claim_id = @id", new { id = Guid.Parse(claimId) }));
+        // ST-090: each of the claimant's moves, and the evidence, audited as theirs.
+        Assert.Equal(
+            ["CLAIM_CREATED OWNERSHIP USER", "CLAIM_SUBMITTED OWNERSHIP USER", "CLAIM_RESPONDED OWNERSHIP USER"],
+            await TestAudit.RowsAboutAsync(database.DataSource, claimId));
+        Assert.Equal(["EVIDENCE_ATTACHED OWNERSHIP USER"],
+            await TestAudit.RowsAboutAsync(database.DataSource, evidenceId));
     }
 
     [Fact]
@@ -110,6 +116,8 @@ public sealed class ClaimFollowUpApiTests(PostgresFixture database) : IAsyncLife
         Assert.Equal(("APPEAL", "OPEN"), await connection.QuerySingleAsync<(string, string)>(
             "SELECT queue, status FROM provider.verification_cases WHERE claim_id = @id",
             new { id = Guid.Parse(claimId) }));
+        Assert.Single(await TestAudit.RowsAboutAsync(database.DataSource, claimId),
+            "CLAIM_APPEALED OWNERSHIP USER");
     }
 
     [Fact]
@@ -198,6 +206,10 @@ public sealed class ClaimFollowUpApiTests(PostgresFixture database) : IAsyncLife
         Assert.Equal("CLOSED", await connection.ExecuteScalarAsync<string>(
             "SELECT status FROM provider.verification_cases WHERE claim_id = @id",
             new { id = Guid.Parse(staleClaim) }));
+        Assert.Equal("CLAIM_EXPIRED OWNERSHIP SYSTEM",
+            (await TestAudit.RowsAboutAsync(database.DataSource, staleClaim))[^1]);
+        Assert.DoesNotContain("CLAIM_EXPIRED OWNERSHIP SYSTEM",
+            await TestAudit.RowsAboutAsync(database.DataSource, freshClaim));
     }
 
     [Fact]
@@ -217,7 +229,7 @@ public sealed class ClaimFollowUpApiTests(PostgresFixture database) : IAsyncLife
 
     private async Task RunExpiryAsync()
     {
-        var job = new ClaimExpiryJob(new UuidV7Generator(), new ClaimReviewOptions());
+        var job = new ClaimExpiryJob(new UuidV7Generator(), new ClaimReviewOptions(), TestAudit.Log);
         await using var connection = await database.DataSource.OpenConnectionAsync();
         await using var transaction = await connection.BeginTransactionAsync();
         await job.HandleAsync(new JobExecution(Guid.CreateVersion7(), job.JobType, "{}", 1, null, connection,

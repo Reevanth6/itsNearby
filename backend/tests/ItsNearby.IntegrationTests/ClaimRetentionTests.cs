@@ -59,6 +59,8 @@ public sealed class ClaimRetentionTests(PostgresFixture database) : IAsyncLifeti
         Assert.Null(await connection.ExecuteScalarAsync<byte[]?>(
             "SELECT reference_ciphertext FROM provider.claim_evidence WHERE id = @id",
             new { id = rejected.EvidenceId }));
+        Assert.Contains("EVIDENCE_PURGED PRIVACY SYSTEM", await AuditAboutAsync(rejected.EvidenceId));
+        Assert.DoesNotContain("EVIDENCE_PURGED PRIVACY SYSTEM", await AuditAboutAsync(approved.EvidenceId));
     }
 
     [Fact]
@@ -180,8 +182,8 @@ public sealed class ClaimRetentionTests(PostgresFixture database) : IAsyncLifeti
         await ReadyAndSubmitAsync(host, claimant, submitted);
         var claimantId = await ClaimantOfAsync(submitted);
 
-        await DeliverAsync(new ClaimantDeletion(new UuidV7Generator()), DeletionRequested(claimantId));
-        await DeliverAsync(new ClaimantDeletion(new UuidV7Generator()), DeletionRequested(claimantId));
+        await DeliverAsync(new ClaimantDeletion(new UuidV7Generator(), TestAudit.Log), DeletionRequested(claimantId));
+        await DeliverAsync(new ClaimantDeletion(new UuidV7Generator(), TestAudit.Log), DeletionRequested(claimantId));
 
         await using var connection = await database.DataSource.OpenConnectionAsync();
         Assert.All(await connection.QueryAsync<(string, string?)>("""
@@ -202,6 +204,9 @@ public sealed class ClaimRetentionTests(PostgresFixture database) : IAsyncLifeti
         Assert.Equal("PUBLISHED", await connection.ExecuteScalarAsync<string>(
             "SELECT publication_status FROM provider.businesses WHERE id = @id",
             new { id = Guid.Parse(ClosedBusiness) }));
+        // ST-090: once each, though the event came twice; the worker acted for the user.
+        Assert.Single(await AuditAboutAsync(Guid.Parse(onDraft)), "CLAIM_WITHDRAWN OWNERSHIP SERVICE");
+        Assert.Equal(["BUSINESS_ARCHIVED OWNERSHIP SERVICE"], await AuditAboutAsync(Guid.Parse(draft)));
     }
 
     [Fact]
@@ -211,7 +216,7 @@ public sealed class ClaimRetentionTests(PostgresFixture database) : IAsyncLifeti
             Guid.NewGuid(), DateTimeOffset.UtcNow, Guid.CreateVersion7(), null, null, "null");
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            DeliverAsync(new ClaimantDeletion(new UuidV7Generator()), empty));
+            DeliverAsync(new ClaimantDeletion(new UuidV7Generator(), TestAudit.Log), empty));
     }
 
     [Fact]
@@ -229,12 +234,14 @@ public sealed class ClaimRetentionTests(PostgresFixture database) : IAsyncLifeti
         Assert.Equal("CLOSED", await connection.ExecuteScalarAsync<string>(
             "SELECT status FROM provider.verification_cases WHERE claim_id = @id",
             new { id = Guid.Parse(claimId) }));
+        Assert.Equal("CLAIM_WITHDRAWN OWNERSHIP USER", (await AuditAboutAsync(Guid.Parse(claimId)))[^1]);
     }
 
     [Fact]
     public void The_worker_runs_retention_daily_and_refuses_a_retention_inside_the_appeal_window()
     {
-        var services = new ServiceCollection().AddSingleton<IIdGenerator, UuidV7Generator>();
+        var services = new ServiceCollection().AddSingleton<IIdGenerator, UuidV7Generator>()
+            .AddSingleton(TestAudit.Log);
         ProviderModule.RegisterJobs(services, new ConfigurationBuilder().Build());
         static IConfiguration Settings(params (string Key, string Value)[] settings) => new ConfigurationBuilder()
             .AddInMemoryCollection(settings.Select(setting =>
@@ -317,7 +324,8 @@ public sealed class ClaimRetentionTests(PostgresFixture database) : IAsyncLifeti
 
     private async Task RunRetentionAsync()
     {
-        var job = new ClaimEvidenceRetentionJob(new OutboxWriter(new UuidV7Generator()), new ClaimReviewOptions());
+        var job = new ClaimEvidenceRetentionJob(new OutboxWriter(new UuidV7Generator()), new ClaimReviewOptions(),
+            TestAudit.Log);
         await RunAsync(job, new { });
     }
 
@@ -358,6 +366,9 @@ public sealed class ClaimRetentionTests(PostgresFixture database) : IAsyncLifeti
         return payloads.SelectMany(payload =>
             JsonSerializer.Deserialize<ClaimEvidencePurgedPayload>(payload, OutboxJson)!.MediaAssetIds).ToList();
     }
+
+    private Task<List<string>> AuditAboutAsync(Guid targetId) =>
+        TestAudit.RowsAboutAsync(database.DataSource, targetId.ToString());
 
     private Task<DateTime?> PurgedAtAsync(Guid evidenceId) =>
         ScalarAsync<DateTime?>("SELECT purged_at FROM provider.claim_evidence WHERE id = @id", evidenceId);

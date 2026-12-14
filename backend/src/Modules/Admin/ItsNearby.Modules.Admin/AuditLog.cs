@@ -53,8 +53,8 @@ public sealed partial class AuditLog(IIdGenerator ids) : IAuditLog
         var masked = ContactText.Mask(reasonText.Trim());
         if (masked.Length <= MaxReasonTextLength) return masked;
         var cut = Cut(masked, MaxReasonTextLength)!;
-        // A cut inside "[phone]" or "[email]" drops that partial token only, so no note ends in "[pho"; a "[" the
-        // writer typed stays.
+        // A cut inside a mask token leaves its first characters ("[pho"); those, and only those, are dropped, so a
+        // "[" or "[ph" the writer typed before the cut point stays unless it is exactly a token's start.
         var partialToken = MaskTokens.SelectMany(token => Enumerable.Range(1, token.Length - 1)
                 .Select(length => token[..length]))
             .Where(prefix => cut.EndsWith(prefix, StringComparison.Ordinal))
@@ -62,7 +62,7 @@ public sealed partial class AuditLog(IIdGenerator ids) : IAuditLog
         return partialToken is null ? cut : cut[..^partialToken.Length];
     }
 
-    private static readonly string[] MaskTokens = ["[phone]", "[email]"];
+    private static readonly string[] MaskTokens = [ContactText.PhoneToken, ContactText.EmailToken];
 
     /// <summary>Codes only (OPS-01.1): free text, and so contact details, goes only in the masked note.</summary>
     public static bool IsCode(string value) => CodeRegex().IsMatch(value);

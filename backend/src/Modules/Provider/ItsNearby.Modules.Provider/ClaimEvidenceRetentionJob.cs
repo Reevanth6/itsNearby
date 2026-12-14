@@ -1,5 +1,6 @@
 using Dapper;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Admin.Contracts;
 using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.SharedKernel;
 using Npgsql;
@@ -14,7 +15,8 @@ namespace ItsNearby.Modules.Provider;
 /// under the claimant lock that attach takes: the encrypted reference is removed and <c>purged_at</c> set, and the
 /// files no unpurged row holds go to Media in one ClaimEvidencePurged per claimant (Media deletes the objects).
 /// </summary>
-public sealed class ClaimEvidenceRetentionJob(OutboxWriter outbox, ClaimReviewOptions review) : IJobHandler
+public sealed class ClaimEvidenceRetentionJob(OutboxWriter outbox, ClaimReviewOptions review, IAuditLog audit)
+    : IJobHandler
 {
     public const string JobTypeName = "provider.claim-evidence-retention";
     public const int BatchSize = 100;
@@ -97,7 +99,7 @@ public sealed class ClaimEvidenceRetentionJob(OutboxWriter outbox, ClaimReviewOp
     private async Task PurgeAsync(JobExecution job, Guid claimant, CancellationToken ct)
     {
         await ProviderLocks.LockClaimantAsync(job.Connection, job.Transaction, claimant, ct);
-        var released = (await job.Connection.QueryAsync<Guid>(new CommandDefinition("""
+        var purged = (await job.Connection.QueryAsync<PurgedEvidence>(new CommandDefinition("""
             WITH purged AS (
               UPDATE provider.claim_evidence evidence
               SET purged_at = now(), reference_ciphertext = NULL, key_version = NULL
@@ -105,19 +107,36 @@ public sealed class ClaimEvidenceRetentionJob(OutboxWriter outbox, ClaimReviewOp
               WHERE claim.id = evidence.claim_id AND claim.claimant_user_id = @claimant
                 AND claim.status = ANY(@closedStatuses)
                 AND evidence.purged_at IS NULL AND evidence.retention_until < now()
-              RETURNING evidence.id, evidence.media_asset_id)
-            SELECT DISTINCT purged.media_asset_id FROM purged
-            WHERE purged.media_asset_id IS NOT NULL
-              AND NOT EXISTS (SELECT 1 FROM provider.claim_evidence kept
-                              WHERE kept.media_asset_id = purged.media_asset_id AND kept.purged_at IS NULL
-                                AND kept.id <> ALL(SELECT id FROM purged))
-            ORDER BY 1
+              RETURNING evidence.id, evidence.claim_id, claim.business_id, evidence.media_asset_id)
+            SELECT purged.id, purged.claim_id AS claimId, purged.business_id AS businessId,
+                   purged.media_asset_id AS mediaAssetId,
+                   purged.media_asset_id IS NOT NULL
+                   AND NOT EXISTS (SELECT 1 FROM provider.claim_evidence kept
+                                   WHERE kept.media_asset_id = purged.media_asset_id AND kept.purged_at IS NULL
+                                     AND kept.id <> ALL(SELECT id FROM purged)) AS isReleased
+            FROM purged
+            ORDER BY purged.id
             """, new { claimant, closedStatuses = ClosedStatuses }, job.Transaction, cancellationToken: ct)))
             .ToList();
-        // TODO(R0, ST-082): write the EVIDENCE_PURGED audit event in this transaction once admin.audit_events exists.
+        foreach (var evidence in purged) await AuditPurgedAsync(job, evidence, ct);
+        // In the database's uuid order (its text order), as the query once sorted them.
+        var released = purged.Where(evidence => evidence.IsReleased).Select(evidence => evidence.MediaAssetId!.Value)
+            .Distinct().OrderBy(id => id.ToString(), StringComparer.Ordinal).ToList();
         if (released.Count == 0) return;
         await outbox.WriteAsync(job.Connection, job.Transaction, ProviderEvents.ClaimEvidencePurged, ClaimAggregate,
             // A scheduled run has no correlation id: the job itself is the cause.
             claimant, new ClaimEvidencePurgedPayload(claimant, released), job.Id);
     }
+
+    /// <summary>ARC-05.1 / OD-11: what the retention removed, by no person, in the purge's transaction.</summary>
+    private Task AuditPurgedAsync(JobExecution job, PurgedEvidence evidence, CancellationToken ct) =>
+        audit.WriteAsync(job.Connection, job.Transaction, new AuditEntry(AuditActions.EvidencePurged,
+            AuditCategories.Privacy, AuditTargets.Evidence, evidence.Id, AuditActor.System,
+            job.CorrelationId.GetValueOrDefault(job.Id))
+        {
+            BusinessId = evidence.BusinessId, Diff = new { evidence.ClaimId, evidence.MediaAssetId }
+        }, ct);
+
+    private sealed record PurgedEvidence(Guid Id, Guid ClaimId, Guid BusinessId, Guid? MediaAssetId,
+        bool IsReleased);
 }

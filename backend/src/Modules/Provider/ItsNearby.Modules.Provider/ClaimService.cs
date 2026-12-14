@@ -1,5 +1,6 @@
 using Dapper;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Admin.Contracts;
 using ItsNearby.SharedKernel;
 using Npgsql;
 
@@ -11,7 +12,8 @@ namespace ItsNearby.Modules.Provider;
 /// claimant in the same statement that finds or locks the row, so another user's claim is simply not found
 /// (security review ST-050 S-1).
 /// </summary>
-public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids, ClaimReviewOptions review)
+public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids, ClaimReviewOptions review,
+    ClaimAudit audit)
 {
     /// <summary>PROV-01.3: open claims a user may hold at once.</summary>
     public const int MaximumOpenClaims = 3;
@@ -68,7 +70,11 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
         }, transaction, cancellationToken: ct));
         await WriteHistoryAsync(new ClaimantScope(connection, transaction, caller),
             new ClaimMove(claimId, null, ClaimStatuses.Draft), ct);
-        // TODO(R0, ST-082): write the CLAIM_CREATED audit event in this transaction once admin.audit_events exists.
+        await audit.WriteAsync(connection, transaction, caller,
+            new ClaimAuditSubject(AuditActions.ClaimCreated, AuditTargets.Claim, claimId, business.Id)
+            {
+                Diff = new { to = ClaimStatuses.Draft, claimType }
+            }, ct);
         await transaction.CommitAsync(ct);
 
         return Result<ClaimDto>.Ok((await ReadAsync(connection, caller, claimId, review, ct))!);
@@ -126,10 +132,12 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
     {
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
-        var status = await connection.QuerySingleOrDefaultAsync<string>(new CommandDefinition("""
-            SELECT status FROM provider.claims WHERE id = @claimId AND claimant_user_id = @caller FOR UPDATE
+        var claim = await connection.QuerySingleOrDefaultAsync<MovingClaim>(new CommandDefinition("""
+            SELECT status, business_id AS businessId FROM provider.claims
+            WHERE id = @claimId AND claimant_user_id = @caller FOR UPDATE
             """, new { claimId = move.ClaimId, caller }, transaction, cancellationToken: ct));
-        if (status is null) return Result<ClaimDto>.Fail(ProviderErrors.NotFound);
+        if (claim is null) return Result<ClaimDto>.Fail(ProviderErrors.NotFound);
+        var status = claim.Status;
         if (!ClaimStateMachine.CanMove(status, move.To, ClaimActor.Claimant))
             return Result<ClaimDto>.Fail(ProviderErrors.InvalidTransition);
 
@@ -140,7 +148,12 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
             WHERE claim_id = @claimId AND status <> 'CLOSED';
             """, new { to = move.To, claimId = move.ClaimId }, transaction, cancellationToken: ct));
         await WriteHistoryAsync(new ClaimantScope(connection, transaction, caller), move with { From = status }, ct);
-        // TODO(R0, ST-082): write the claim's audit event in this transaction once admin.audit_events exists.
+        // Withdraw is the only claimant move here (SM-02).
+        await audit.WriteAsync(connection, transaction, caller,
+            new ClaimAuditSubject(AuditActions.ClaimWithdrawn, AuditTargets.Claim, move.ClaimId, claim.BusinessId)
+            {
+                Diff = new { from = status, to = move.To }
+            }, ct);
         await transaction.CommitAsync(ct);
 
         return Result<ClaimDto>.Ok((await ReadAsync(connection, caller, move.ClaimId, review, ct))!);
@@ -247,6 +260,8 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
     private sealed record ClaimantScope(NpgsqlConnection Connection, NpgsqlTransaction Transaction, Guid Caller);
 
     private sealed record ClaimMove(Guid ClaimId, string? From, string To);
+
+    private sealed record MovingClaim(string Status, Guid BusinessId);
 }
 
 /// <summary>

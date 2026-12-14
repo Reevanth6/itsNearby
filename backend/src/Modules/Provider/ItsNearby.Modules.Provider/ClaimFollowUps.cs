@@ -1,5 +1,6 @@
 using Dapper;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Admin.Contracts;
 using ItsNearby.SharedKernel;
 using Npgsql;
 
@@ -51,8 +52,9 @@ public sealed class ClaimFollowUpService(IDbConnectionFactory database, ClaimEvi
 
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
-        var status = await LockClaimAsync(connection, transaction, caller, claimId, ct);
-        if (status is null) return Result<ClaimDto>.Fail(ProviderErrors.NotFound);
+        var claim = await LockClaimAsync(connection, transaction, caller, claimId, ct);
+        if (claim is null) return Result<ClaimDto>.Fail(ProviderErrors.NotFound);
+        var status = claim.Status;
         if (!ClaimStateMachine.CanMove(status, ClaimStatuses.InReview, ClaimActor.Claimant))
             return Result<ClaimDto>.Fail(ProviderErrors.InvalidTransition);
         var onClaim = await connection.ExecuteScalarAsync<int>(new CommandDefinition(
@@ -68,8 +70,8 @@ public sealed class ClaimFollowUpService(IDbConnectionFactory database, ClaimEvi
             WHERE claim_id = @claimId AND status = 'WAITING_ON_CLAIMANT';
             """, new { responseId = dependencies.Ids.NewId(), claimId, caller, note, evidenceIds }, transaction,
             cancellationToken: ct));
-        await MoveAsync(new ClaimMoveScope(connection, transaction, caller, claimId), status, ClaimStatuses.InReview,
-            ct);
+        await MoveAsync(new ClaimMoveScope(connection, transaction, caller, claimId, claim.BusinessId), status,
+            ClaimStatuses.InReview, ct);
         await transaction.CommitAsync(ct);
         return await ReadAsync(connection, caller, claimId, ct);
     }
@@ -114,34 +116,46 @@ public sealed class ClaimFollowUpService(IDbConnectionFactory database, ClaimEvi
             slaDueAt = ClaimEvidenceService.AddBusinessDays(dependencies.Clock.UtcNow,
                 dependencies.Review.DecisionBusinessDays).UtcDateTime
         }, transaction, cancellationToken: ct));
-        await MoveAsync(new ClaimMoveScope(connection, transaction, caller, claimId), claim.Status,
+        await MoveAsync(new ClaimMoveScope(connection, transaction, caller, claimId, claim.BusinessId), claim.Status,
             ClaimStatuses.Appealed, ct);
         await transaction.CommitAsync(ct);
         return await ReadAsync(connection, caller, claimId, ct);
     }
 
-    private static Task<string?> LockClaimAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+    private static Task<LockedClaim?> LockClaimAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         Guid caller, Guid claimId, CancellationToken ct) =>
-        connection.QuerySingleOrDefaultAsync<string>(new CommandDefinition(
-            "SELECT status FROM provider.claims WHERE id = @claimId AND claimant_user_id = @caller FOR UPDATE",
+        connection.QuerySingleOrDefaultAsync<LockedClaim?>(new CommandDefinition("""
+            SELECT status, business_id AS businessId FROM provider.claims
+            WHERE id = @claimId AND claimant_user_id = @caller FOR UPDATE
+            """,
             new { claimId, caller }, transaction, cancellationToken: ct));
 
-    /// <summary>The status, its version and its history row, in the caller's transaction.</summary>
-    // TODO(R0, ST-082): write the claim's audit event in this transaction once admin.audit_events exists.
-    private Task MoveAsync(ClaimMoveScope scope, string from, string to, CancellationToken ct) =>
-        scope.Connection.ExecuteAsync(new CommandDefinition("""
+    /// <summary>The status, its version, its history row and its audit row, in the caller's transaction.</summary>
+    private async Task MoveAsync(ClaimMoveScope scope, string from, string to, CancellationToken ct)
+    {
+        await scope.Connection.ExecuteAsync(new CommandDefinition("""
             UPDATE provider.claims SET status = @to, updated_at = now(), version = version + 1 WHERE id = @claimId;
             INSERT INTO provider.claim_status_history (id, claim_id, from_status, to_status, actor_user_id)
             VALUES (@historyId, @claimId, @from, @to, @caller);
             """, new { scope.ClaimId, scope.Caller, from, to, historyId = dependencies.Ids.NewId() },
             scope.Transaction, cancellationToken: ct));
+        // The claimant's two moves here: an answer puts the claim back in review, an appeal reopens it (SM-02).
+        var action = to == ClaimStatuses.Appealed ? AuditActions.ClaimAppealed : AuditActions.ClaimResponded;
+        await dependencies.Audit.WriteAsync(scope.Connection, scope.Transaction, scope.Caller,
+            new ClaimAuditSubject(action, AuditTargets.Claim, scope.ClaimId, scope.BusinessId)
+            {
+                Diff = new { from, to }
+            }, ct);
+    }
 
     private async Task<Result<ClaimDto>> ReadAsync(NpgsqlConnection connection, Guid caller, Guid claimId,
         CancellationToken ct) =>
         Result<ClaimDto>.Ok((await ClaimService.ReadAsync(connection, caller, claimId, dependencies.Review, ct))!);
 
     private sealed record ClaimMoveScope(NpgsqlConnection Connection, NpgsqlTransaction Transaction, Guid Caller,
-        Guid ClaimId);
+        Guid ClaimId, Guid BusinessId);
+
+    private sealed record LockedClaim(string Status, Guid BusinessId);
 
     private sealed record AppealedClaim(string Status, Guid BusinessId, bool IsAppealable);
 }

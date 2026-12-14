@@ -32,12 +32,12 @@ public static partial class ContactText
     public static string Mask(string text)
     {
         var normalised = AsciiDigits(text.Normalize(NormalizationForm.FormKC));
-        var withoutEmails = SpelledEmailRegex().Replace(EmailRegex().Replace(normalised, "[email]"), "[email]");
+        var withoutEmails = SpelledEmailRegex().Replace(EmailRegex().Replace(normalised, EmailToken), EmailToken);
         // Only a run that holds ten digits is replaced, with the separators HasContactDetails ignores, so whatever it
         // calls a phone number is masked. A date alone keeps its eight digits and stays; a date followed by a time
         // can reach ten and is masked with it, which errs on the safe side.
         return SpacedDigitRunRegex().Replace(withoutEmails,
-            run => run.Value.Count(char.IsAsciiDigit) >= PhoneDigits ? "[phone]" : run.Value);
+            run => run.Value.Count(char.IsAsciiDigit) >= PhoneDigits ? PhoneToken : run.Value);
     }
 
     /// <summary>True for a link to a messaging chat, which is a phone number by another name.</summary>
@@ -58,6 +58,12 @@ public static partial class ContactText
 
     [GeneratedRegex(@"(?<=\d)[\s.\-/()\[\]]+(?=[\d(\[])")]
     private static partial Regex SeparatorsBetweenDigitsRegex();
+
+    /// <summary>What <see cref="Mask"/> puts in place of a phone number.</summary>
+    public const string PhoneToken = "[phone]";
+
+    /// <summary>What <see cref="Mask"/> puts in place of an email address.</summary>
+    public const string EmailToken = "[email]";
 
     private const int PhoneDigits = 10;
 

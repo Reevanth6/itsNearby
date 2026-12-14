@@ -104,10 +104,21 @@ public static class AuditActions
     public const string AccountDeletionRequested = "ACCOUNT_DELETION_REQUESTED";
     public const string DataExportRequested = "DATA_EXPORT_REQUESTED";
     public const string DataExportCreated = "DATA_EXPORT_CREATED";
+    public const string ClaimCreated = "CLAIM_CREATED";
+    public const string ClaimSubmitted = "CLAIM_SUBMITTED";
+    public const string ClaimWithdrawn = "CLAIM_WITHDRAWN";
+    public const string ClaimResponded = "CLAIM_RESPONDED";
+    public const string ClaimAppealed = "CLAIM_APPEALED";
+    public const string ClaimExpired = "CLAIM_EXPIRED";
+    public const string EvidenceAttached = "EVIDENCE_ATTACHED";
+    public const string EvidencePurged = "EVIDENCE_PURGED";
+    public const string BusinessArchived = "BUSINESS_ARCHIVED";
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
         AuthLogin, AuthStepUp, RoleGranted, RoleRevoked, ClaimDecided, ClaimAppealDecided, EvidenceViewed,
-        AccountDeleted, SessionRevoked, AccountDeletionRequested, DataExportRequested, DataExportCreated
+        AccountDeleted, SessionRevoked, AccountDeletionRequested, DataExportRequested, DataExportCreated,
+        ClaimCreated, ClaimSubmitted, ClaimWithdrawn, ClaimResponded, ClaimAppealed, ClaimExpired, EvidenceAttached,
+        EvidencePurged, BusinessArchived
     };
 }

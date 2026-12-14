@@ -45,11 +45,11 @@ public sealed class DeletionGapTests(PostgresFixture database) : IAsyncLifetime
         var claimant = await host.SignInAsync();
         var claimId = await ClaimOfAsync(host, claimant);
         var userId = await ClaimantOfAsync(claimId);
-        await DeliverAsync(new ClaimantDeletion(new UuidV7Generator()),
+        await DeliverAsync(new ClaimantDeletion(new UuidV7Generator(), TestAudit.Log),
             UserEvent(IdentityEvents.AccountDeletionRequested, userId));
         var late = await ClaimOfAsync(host, claimant); // the token still works until the account closes
 
-        await DeliverAsync(new ClaimantDeletion(new UuidV7Generator()),
+        await DeliverAsync(new ClaimantDeletion(new UuidV7Generator(), TestAudit.Log),
             UserEvent(IdentityEvents.AccountClosed, userId));
 
         Assert.Equal("WITHDRAWN", await StatusOfAsync(claimId));
@@ -162,7 +162,7 @@ public sealed class DeletionGapTests(PostgresFixture database) : IAsyncLifetime
     {
         var services = new ServiceCollection().AddSingleton<JobScheduler>()
             .AddSingleton<IIdGenerator, UuidV7Generator>().AddSingleton<IClock, SystemClock>()
-            .AddSingleton<IObjectStorage>(new FakeObjectStorage());
+            .AddSingleton<IObjectStorage>(new FakeObjectStorage()).AddSingleton(TestAudit.Log);
         ProviderModule.RegisterJobs(services, new ConfigurationBuilder().Build());
         MediaModule.RegisterJobs(services, new ConfigurationBuilder().Build());
         var provider = services.BuildServiceProvider();
