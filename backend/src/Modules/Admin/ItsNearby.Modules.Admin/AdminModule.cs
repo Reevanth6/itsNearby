@@ -15,7 +15,9 @@ public sealed class AdminModule : IModule
     public string Schema => "admin";
 
     public void RegisterServices(IServiceCollection services, IConfiguration configuration) =>
-        services.AddSingleton<IAuditLog, AuditLog>();
+        services.AddSingleton<IAuditLog, AuditLog>().AddHttpContextAccessor()
+            .AddSingleton(AuditPepper.From(configuration.GetValue(AuditPepper.ConfigurationKey, "")!))
+            .AddSingleton<IAuditActors, RequestAuditActors>();
 
     public void MapEndpoints(IEndpointRouteBuilder app) { }
 

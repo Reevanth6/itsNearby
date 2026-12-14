@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Dapper;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Admin.Contracts;
 using ItsNearby.Modules.Identity.Contracts;
 using ItsNearby.SharedKernel;
 
@@ -14,7 +15,7 @@ public sealed record DeletionRequestJobPayload(Guid RequestId);
 /// request is COMPLETED exactly when its effects commit (ID-05.1, ID-05.3, DB-01.4, AC-ID-05.a).
 /// </summary>
 public sealed class DeletionRequestProcessor(IClock clock, DataExportOptions exportOptions, JobScheduler jobs,
-    OutboxWriter outbox) : IJobHandler
+    OutboxWriter outbox, IAuditLog audit) : IJobHandler
 {
     private const string UserAggregate = "User";
 
@@ -56,8 +57,14 @@ public sealed class DeletionRequestProcessor(IClock clock, DataExportOptions exp
         // TODO(R0, ST-070/ST-072): stay PROCESSING until every EVT-04 consumer confirms its purge (ID-05.1). Today
         // Identity's own work completes the request; Engagement deletes the search history on the same event
         // (ST-033), within the outbox's delivery time.
-        // TODO(R0, ST-082): ACCOUNT_ANONYMISED / DATA_EXPORT_CREATED audit event in this transaction (ARC-05.1,
-        // pseudonymous actor).
+        // ARC-05.1, security review ST-090 S-2/S-3: the worker acts for the user who asked (their id, now
+        // pseudonymous); the row stays after the anonymisation, as a security record (3 years, LEG-04).
+        var action = request.Kind == DeletionKinds.AccountDeletion
+            ? AuditActions.AccountDeleted
+            : AuditActions.DataExportCreated;
+        await audit.WriteAsync(connection, job.Transaction, new AuditEntry(action,
+            AuditCategories.Privacy, AuditTargets.DeletionRequest, request.Id, AuditActor.Service(request.UserId),
+            job.CorrelationId.GetValueOrDefault(job.Id)), ct);
         await connection.ExecuteAsync(new CommandDefinition(
             "UPDATE identity.deletion_requests SET status = @completed, completed_at = @now WHERE id = @Id",
             new { request.Id, now, completed = DeletionStatuses.Completed }, job.Transaction,
