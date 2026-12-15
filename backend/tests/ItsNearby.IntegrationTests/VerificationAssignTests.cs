@@ -67,6 +67,8 @@ public sealed class VerificationAssignTests(PostgresFixture database) : IAsyncLi
             .GetBoolean());
         Assert.Contains($"\"previousAssigneeId\": \"{moderator.UserId}\"",
             (await steps.AuditAsync("CASE_ASSIGNED", submitted.ClaimId)).Diff);
+        // Taking it, and the reassign; taking it again as its holder wrote nothing.
+        Assert.Equal(2, await steps.AuditCountAsync("CASE_ASSIGNED", submitted.ClaimId));
     }
 
     [Fact]

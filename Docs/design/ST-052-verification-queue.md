@@ -262,7 +262,7 @@ The commit hook reviewed slice 1's code when main was merged into the ST-091 fol
   they then can't open. Now one check, `CaseParticipants.IsPartOfCaseAsync`, serves all three.
 - **[MINOR] §8:** assign was last-wins, without the conditional §8 asked for. Now a case someone else holds moves
   only with `reassign: true` in the API-90.3 body (else 409 `case_assigned_to_other`); its holder may hand it on.
-  The audit diff names `previousAssigneeId`. Two staff taking a case at once: the claim row makes them take turns,
+  The audit diff names `previousAssigneeId`; assigning a case to the person who has it writes nothing. Two staff taking a case at once: the claim row makes them take turns,
   and the second gets 409 (tested gated).
 - **[MINOR]** Migration 0046: `evidence_views.evidence_id` is `ON DELETE CASCADE`, so a later hard delete of
   evidence (DB-01.4) doesn't fail on a one-use view.

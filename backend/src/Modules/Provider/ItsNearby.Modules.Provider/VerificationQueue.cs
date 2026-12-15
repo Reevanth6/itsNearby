@@ -105,7 +105,9 @@ public sealed class VerificationQueue(IDbConnectionFactory database, IIdGenerato
             is { } problem)
             return Result<CaseSummaryDto>.Fail(problem);
 
-        await MoveToAssigneeAsync(new AssignScope(connection, transaction, caller, assignee), target, ct);
+        // Assigning a case to the person who already has it changes nothing, so it writes nothing (no audit row).
+        if (target.AssignedTo != assignee)
+            await MoveToAssigneeAsync(new AssignScope(connection, transaction, caller, assignee), target, ct);
         await transaction.CommitAsync(ct);
         return Result<CaseSummaryDto>.Ok(await ReadOneAsync(connection, caller, caseId, ct));
     }
