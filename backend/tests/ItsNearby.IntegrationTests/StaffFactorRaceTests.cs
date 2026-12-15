@@ -130,6 +130,7 @@ public sealed class StaffFactorRaceTests(PostgresFixture database)
         await StartEnrolmentAsync(host, phone, token, first);
         var second = (await RunCommandAsync(host, StaffFactorVerbs.Issue, userId)).EnrolmentCode!;
         var stepUp = await host.GrantStepUpAsync(phone, token, "ADMIN_ACTION");
+        var firstSetUp = Assert.Single(await LiveFactorIdsAsync(userId));
 
         StaffFactorCommandResult reset;
         HttpResponseMessage enrolled;
@@ -147,7 +148,9 @@ public sealed class StaffFactorRaceTests(PostgresFixture database)
         // The enrolment took its code's row before it waited, so it always gets the set-up. Whether the reset's
         // revoke then sees the new set-up depends on which statement starts first; either way at most one is live.
         Assert.Equal(HttpStatusCode.Created, enrolled.StatusCode);
-        Assert.InRange(await LiveFactorCountAsync(userId), 0, 1);
+        var liveSetUps = await LiveFactorIdsAsync(userId);
+        Assert.InRange(liveSetUps.Count, 0, 1);
+        Assert.DoesNotContain(firstSetUp, liveSetUps);
         Assert.Equal(1, await OpenCodeCountAsync(userId));
     }
 
@@ -161,13 +164,13 @@ public sealed class StaffFactorRaceTests(PostgresFixture database)
         var userId = UserIdOf(signedIn);
 
         var refused = await RunCommandAsync(host, StaffFactorVerbs.Revoke, userId);
+        Assert.False(refused.IsDone);
         await using (var connection = await database.DataSource.OpenConnectionAsync())
             await connection.ExecuteAsync(
                 "INSERT INTO identity.role_assignments (id, user_id, role) VALUES (@id, @userId, 'MODERATOR')",
                 new { id = Guid.CreateVersion7(), userId });
         var issued = await RunCommandAsync(host, StaffFactorVerbs.Issue, userId).WaitAsync(WaitLimit);
 
-        Assert.False(refused.IsDone);
         Assert.True(issued.IsDone, issued.Message);
     }
 
@@ -248,11 +251,13 @@ public sealed class StaffFactorRaceTests(PostgresFixture database)
             new { userId });
     }
 
-    private async Task<int> LiveFactorCountAsync(Guid userId)
+    private async Task<int> LiveFactorCountAsync(Guid userId) => (await LiveFactorIdsAsync(userId)).Count;
+
+    private async Task<List<Guid>> LiveFactorIdsAsync(Guid userId)
     {
         await using var connection = await database.DataSource.OpenConnectionAsync();
-        return await connection.ExecuteScalarAsync<int>("""
-            SELECT count(*) FROM identity.staff_factors WHERE user_id = @userId AND status IN ('PENDING', 'ACTIVE')
-            """, new { userId });
+        return (await connection.QueryAsync<Guid>("""
+            SELECT id FROM identity.staff_factors WHERE user_id = @userId AND status IN ('PENDING', 'ACTIVE')
+            """, new { userId })).ToList();
     }
 }
