@@ -1,0 +1,238 @@
+# ST-052 Admin verification queue: design
+
+**Story:** ST-052. **Requirements:** 01 OPS-01, OPS-01.1–01.3, §4.3 (PROV-02, PROV-03.1–03.5, SM-02), J10;
+02 §10 UX-AD-01..05, AD-01, AD-02/03, AD-08; 03 API-90.1–90.4, §3.11 audit actions, ARC-05.1; 05 §2 (insider
+misuse). **Decisions:** DEC-037 (after ST-090 and ST-091, both in test). **Carried in:** security ST-050 S-6 (what
+the moderator sees), the backlog note on role grants by the ops SQL step.
+
+ST-050 lets a claimant submit a claim with evidence; its case waits in `provider.verification_cases` with a queue
+and an SLA due date, and nobody can act on it. This story gives staff the queue, the case, a restricted evidence
+viewer and the decisions, so a claim can end APPROVED and its claimant becomes the OWNER.
+
+Out of scope, with the story that owns it: re-verification triggered by an admin (PROV-03.4, the REVERIFICATION
+queue: ST-053, which first freezes provider editing); ownership transfer and the support exception (D038, V2);
+other queues on AD-01 (reviews, media, reports: their stories); notifying the claimant by SMS (the events are
+written here; NOTIF templates come with ST-070).
+
+## 1. Slices
+
+1. **Queue and case, read-only (backend).** API-90.1 list, API-90.2 case, API-90.3 assign, and the evidence viewer
+   endpoint (§5). Every read is staff-only (`StaffAccess.ModeratorOrPlatformAdmin`, which since ST-091 needs a
+   verified factor). No state changes except assignment.
+2. **Decisions (backend).** API-90.4: approve, reject, request info, and the appeal decision; the effects of an
+   approval (§6). Migration for the decision columns.
+3. **Admin web.** AD-01 counts for the verification queue, AD-02 the list, AD-03 the case with the viewer and the
+   decision form. ux-localization reviews it.
+4. **Storefront geotag (S-6, third signal).** Read the GPS point from a storefront photo while the worker scans it,
+   keep it encrypted, and show the distance band to the branch. Separate because it touches Media's scan step and
+   adds a privacy question (§9 Q3).
+
+## 2. Who may do what
+
+| Action | Who | Otherwise |
+|---|---|---|
+| List cases, open a case, view evidence | MODERATOR or PLATFORM_ADMIN | 403 (the staff policy) |
+| Assign to me / to someone | M/A; the assignee must hold a staff role | 422 `assignee_not_staff` |
+| Decide a STANDARD case | MODERATOR or PLATFORM_ADMIN | — |
+| Decide a CONFLICT, HIGH_RISK or APPEAL case | PLATFORM_ADMIN (API-90.4); a MODERATOR sees them read-only (A-6); checked in the handler from the session's roles | 403 `forbidden` |
+| Decide any case | not the claimant, not someone holding a role on the business (OPS-01: "cannot decide own-related cases") | 403 `conflict_of_interest` |
+| Decide an appeal | not the staff member who decided the rejection (PROV-03.2) | 403 `conflict_of_interest` |
+| Decide | only the case's assignee; deciding an unassigned case assigns it first in the same transaction | 409 `case_assigned_to_other` |
+
+Role checks on a business and a staff assignee go through an Identity contract (`IRoleQueries`) on the caller's
+connection, not a read of `identity.role_assignments` (A-3).
+
+Opening a case by a staff member who is its claimant returns 403 too: they must not see what the other side of a
+conflict sent.
+
+## 3. Queue (API-90.1)
+
+`GET /v1/admin/verification/cases?queue&status&assignee=me|none|any&cursor&limit` → items
+`{ caseId, claimId, queue, status, priority, slaDueAt, slaState: ON_TRACK|DUE_SOON|BREACHED, businessName,
+claimType, submittedAt, assignee: { id, isMe } | null, evidenceCount, hasConflict }`. Ordered by `sla_due_at`, then
+id (cursor on both). Default: open statuses (OPEN, ASSIGNED). DUE_SOON is the last business day before the due
+date. No claimant phone or name in the list (UX-AD-05: masked by default); the case shows the masked phone.
+
+`GET /v1/admin/verification/summary` → counts per queue and per SLA state (AD-01). One query over
+`ix_vcase_queue`.
+
+## 4. Case (API-90.2)
+
+`GET /v1/admin/verification/cases/{id}`:
+- **claim:** type, relationship, status, note, submitted and decided times, reason code and note, version;
+- **claimant:** user id, masked phone (last 4), account age, the claimant's other claims (open and past, with
+  status and business name) — S-6;
+- **business:** name, locality, category, verification, publication and management status, whether it is the
+  claimant's own draft, `duplicateAcknowledgedAt` and the candidates the creator dismissed (S-6), public phones;
+- **evidence:** id, type, status, content type, size, scan result, uploaded at. A GSTIN reference shows only after
+  "Reveal" (UX-AD-05), through the evidence viewer endpoint, audited. No file URL in the case;
+- **conflicts:** the other claims in the conflict group (claimant masked, status, submitted at);
+- **history:** `claim_status_history`, responses and appeals, oldest first;
+- **risk signals:** computed at read, not stored: draft created less than 24 h before submit; claimant's account
+  under 7 days; phone OTP evidence missing; a dismissed duplicate; the claimant's earlier REJECTED claims. Each is a
+  code, never a score (no `risk_score` written in this story).
+
+## 5. Evidence viewer (UX-AD-04)
+
+`POST /v1/admin/verification/cases/{id}/evidence/{evidenceId}/view` `{ reveal?: "reference" }` writes
+`EVIDENCE_VIEWED` (PRIVACY, target EVIDENCE, diff `{ evidenceType, reveal }`) and returns either the decrypted
+reference or a one-use view id bound to the session, valid 60 s. `GET …/evidence/{evidenceId}/content?view=<id>`
+then streams the object through the API under the staff session (security S-1): `Cache-Control: no-store`,
+`Content-Disposition: inline`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: sandbox`. No storage
+URL leaves the server. A POST opens it, so a prefetch or a log line can't. At most `Admin:EvidenceViewsPerHour`
+(60) views per staff member, then 429 and an Error log (S-3). The web viewer shows the file in an iframe or img with a
+watermark overlay of the staff member's id and the time, and no download button. A watermark drawn by the browser
+is a deterrent, not a control (§9 Q2).
+
+A purged evidence row (retention, ST-050 slice 3) answers 410 `evidence_purged`.
+
+## 6. Decisions (slice 2, API-90.4)
+
+`POST /v1/admin/verification/{caseId}/decision` with `Idempotency-Key` and `If-Match` (the claim's version):
+`{ decision: APPROVE|REJECT|REQUEST_INFO, reasonCode, note, evidenceDecisions: [{ evidenceId, status }] }`.
+`REVOKE` belongs to re-verification (ST-053) and answers 422 here. An appeal case takes `UPHOLD|DENY`
+(`CLAIM_APPEAL_DECIDED`): uphold sends the claim back to IN_REVIEW in the APPEAL queue, deny makes the rejection
+final.
+
+One transaction, in the one order of §8 (architect A-1):
+1. take the business advisory lock (`ProviderLocks.LockBusinessAsync`), then every open claim in the conflict
+   group `FOR UPDATE` by id, then their cases; the business row is updated last;
+2. check the state against SM-02, the rules of §2, and `If-Match`;
+3. **approve:** claim APPROVED; case DECIDED; business `verification_status` VERIFIED, `verified_at`,
+   `management_status` MANAGED (publication is unchanged: publishing is the owner's move, ST-053);
+   `business_status_history` rows; every other open
+   claim in the conflict group REJECTED with `CONFLICT_RESOLVED` (appealable), their cases DECIDED;
+   outbox `ProviderVerified` and `ClaimApproved`. Identity consumes `ProviderVerified` and grants OWNER (03 §1.2's
+   table: "Identity consumes ProviderVerified (grant owner)"). The consumer (architect A-2) inserts with
+   `ON CONFLICT DO NOTHING` on `ux_role_scoped_active`, writes `ROLE_GRANTED` (SERVICE on behalf of the moderator,
+   the decision's correlation id) in its transaction, and grants nothing to a user deleted since, auditing the skip;
+4. **reject:** reason from PROV-03.1; no business change (A-4: a listing never reads "rejected" because one
+   claimant failed); note visible to the claimant, so the form says so; `ClaimRejected`;
+5. **request info:** claim INFO_REQUESTED, case WAITING_ON_CLAIMANT, the expiry clock of ST-050 starts; the note
+   is the question to the claimant;
+6. evidence decisions set `status`, `reviewed_by`, `reviewed_at` on this claim's rows only;
+7. audit `CLAIM_DECIDED` (OWNERSHIP) with `{ from, to, decision, conflictRejected: n }`, one per claim moved, one
+   correlation id.
+
+A note is 10–1000 characters for REJECT and REQUEST_INFO (OPS-01.3), optional for APPROVE. Reason codes are a
+closed list per decision; an unknown one is 422.
+
+## 7. Schema (slice 2)
+
+Migration 0045: `provider.business_status_history` as 03 §2 (A-4); `verification_cases.sla_due_at` NOT NULL
+(A-7; every case gets one at submit). `provider.claims` gains nothing (decision columns exist). `provider.claim_appeals` uses its
+`decided_by`, `decided_at`, `decision_note`. `provider.verification_cases` gains `assigned_at timestamptz` and
+`decided_at timestamptz`. `identity.role_assignments` gets the OWNER row from the consumer, with
+`granted_reason = 'CLAIM_APPROVED'` and `granted_by` the moderator.
+
+## 8. Concurrency and other processes
+
+**One order for every claim path (A-1):** claimant advisory lock → business advisory lock → claim rows by id →
+case rows → business row. Create, attach, appeal, retention and deletion take the claimant lock; submit and the
+decision take the business lock; deletion and the decision update the business row last; the draft patch takes
+the business row alone. Nothing takes a business row before a claim row.
+
+- Two moderators deciding one case: the case row lock and `If-Match` let one through; the other gets 409
+  `version_mismatch`. Tested with two connections.
+- Two claims in one conflict group decided at once: both lock the business first, so they serialise; the second
+  finds its claim already REJECTED (`CONFLICT_RESOLVED`) and gets 409.
+- A claimant withdrawing while a moderator approves: both reach the claim row; the second sees the new status and
+  refuses.
+- Claimant deletion while a moderator approves the claim on the claimant's draft: both take the claim row before
+  the business row; whichever is second sees the claim's new status. Tested gated, both orders, no `40P01`.
+- The expiry job and request-info: the job skips claims whose row it can't lock (`SKIP LOCKED`), as it does today.
+- Assign: `UPDATE … WHERE id = @id AND (assigned_to IS NULL OR @force)`; a race leaves one assignee.
+
+## 9. Questions
+
+1. **The OWNER grant, synchronous or by event?** Recommendation: the outbox event, as 03 §1.2 says; the approval
+   commits with its event, and the role follows within seconds. The provider web shows "Verification approved:
+   setting up your access" until the role arrives.
+2. **Watermark.** A browser overlay can be cropped. A server-side watermark means re-encoding every image and PDF.
+   Recommendation: the overlay now, and every view audited; revisit with the pen test.
+3. **Geotag (slice 4).** Keeping the photo's GPS point is new personal data (DPDP minimisation). Recommendation:
+   store only the distance band to the branch (`<100 m`, `<1 km`, `>1 km`, `none`), computed by the worker at scan,
+   and strip EXIF from the stored file.
+4. **Role grants by the ops SQL step** (backlog note) write no audit. Recommendation: a worker command
+   `staff-role grant|revoke` like `staff-factor`, with `ROLE_GRANTED`/`ROLE_REVOKED`, in slice 2, so the first
+   moderators are granted with an audit row.
+
+## 10. Tests
+
+- Integration: every endpoint × a non-staff user (403), a staff user without a verified factor (403), the
+  claimant as staff (403 `conflict_of_interest`); queue filters, ordering and cursor; summary counts; the viewer
+  writes one `EVIDENCE_VIEWED` per call and the URL expires; purged evidence 410.
+- Decisions: each SM-02 move and each refused move (422 `invalid_state_transition`); the conflict group rejected on
+  approval; the appeal reviewer rule; two moderators at once; withdraw against approve; the OWNER grant by the
+  consumer, once, after a replay.
+- Web: the states of AD-01/02/03 (loading, empty, error, offline), the viewer without a download, the decision
+  form's reason codes and note rules.
+
+## 11. Architect review (design, 2026-12-15)
+
+**Verdict: REJECT as written** (one BLOCKER, a deadlock in the decision's lock order); the rest is sound. With
+A-1 fixed and the MAJORs taken, APPROVE.
+
+Traced: every path that locks a claim, a case or a business (create, attach, submit, respond, appeal, withdraw,
+the expiry job, the retention purge, claimant deletion, the draft patch) against the decision and assign; the
+OWNER grant across the API and the worker. Lessons checked: rows a purge deletes (evidence retention vs the
+viewer), triggers on `provider.claims` and `provider.businesses` (DB-00.14 bumps `version` on both, so no finding
+asks for one).
+
+**What the code does today.** Every claim path takes `pg_advisory_xact_lock` on the claimant (50 001) first;
+submit then the business (50 002); then claim rows `FOR UPDATE` by id; then the case. Claimant deletion
+(`ClaimantDeletion`) locks the claimant, the user's open claims by id, and only then `UPDATE provider.businesses`
+(archiving drafts). The draft patch locks the business row alone. Nothing takes a business row before a claim row.
+
+Findings:
+- **[BLOCKER] A-1 §6 step 1, lock order.** "Lock the business row and every open claim" puts the business *row*
+  before the claim rows. Claimant deletion takes claim rows before business rows: deletion holds claim C (on its
+  draft B) and waits for B's row; the decision holds B's row and waits for C → `40P01`. → The decision takes the
+  business advisory lock (`ProviderLocks.LockBusinessAsync`, as submit does), then the group's claims by id
+  `FOR UPDATE`, then their cases, and updates the business row last. Write the order in §8 as the one order for
+  every claim path, with the deletion and draft-patch rows named. Test: deletion and approval of the same draft's
+  claim on two connections, gated, both orders; no `40P01`, one wins. (CS-45, CS-48)
+- **[MAJOR] A-2 §6 step 3, the OWNER grant consumer.** Not specified enough to be safe across processes:
+  (a) idempotent on the unique scoped-role index (`ON CONFLICT DO NOTHING` on `ux_role_scoped_active`), not on
+  "the claim id" alone; (b) it writes `ROLE_GRANTED` (actor SERVICE on behalf of the moderator, same correlation
+  id as the decision) in its transaction; (c) a claimant deleted between the approval and the delivery gets no role:
+  the consumer checks the user's status and audits the skip. Test each, plus a replay. (ARC-04, ARC-05.1, CS-46)
+- **[MAJOR] A-3 §2, cross-module reads.** "Holds a role on the business" and "the assignee holds a staff role" read
+  `identity.role_assignments` from Provider. → An Identity contract (`IRoleQueries.HoldsAnyRoleOnBusinessAsync`,
+  `IsStaffAsync`) on the caller's connection, like `IAuditLog`. (ARC-02.1, ARC-02.3)
+- **[MAJOR] A-4 §6 step 3 and §7, business statuses.** `provider.business_status_history` has no migration yet, and
+  submit never sets `verification_status = 'PENDING'`, so the reject path's business move is undefined. → Migration
+  0045 creates the history table as 03 §2. Approve: VERIFIED, MANAGED. Reject, info request: no business change
+  (UNVERIFIED stays; a public listing must not read "rejected" because one claimant failed). Drop "publish the
+  draft if its checklist passes": publication is the owner's move in ST-053, and there is no checklist yet.
+- **[MINOR] A-5 §5, viewer vs retention.** Evidence is purged only after a claim closes, and an APPEAL or
+  INFO_REQUESTED claim is open, so the viewer can't race the purge on a live case. A closed case opened later may
+  find the row purged: the 410 covers it. The presign happens after the commit; if it fails, the audit says
+  "viewed" for a view that didn't happen. Accept (over-audit is the safe side) and say so.
+- **[MINOR] A-6 §3, PLATFORM_ADMIN-only queues.** The staff policy admits both roles, so the queue check is in the
+  handler from the session's role claims; say that a MODERATOR still *sees* CONFLICT and APPEAL cases (read) and
+  only the decision is refused, or filter them out. Recommendation: they see them, read-only, with the reason.
+- **[MINOR] A-7 §3, cursor.** `(sla_due_at, id)` is right; `sla_due_at` is nullable in 03 §2. → Order with
+  `NULLS LAST` and encode the null in the cursor, or make it NOT NULL in 0045 (every case today gets one at submit).
+
+Concurrency, traced: decide vs decide (case row + `If-Match`: one wins, tested); decide vs submit of a new claim on
+the same business (both take the business advisory lock: serial); decide vs withdraw, respond, appeal (claim row:
+serial, the loser sees the new status); decide vs expiry (`SKIP LOCKED`: the job skips a claim the decision holds);
+decide vs retention purge (A-5); assign vs assign (conditional UPDATE: one row); assign vs decide (case row). One
+transaction per decision holds state, history, outbox and audit (CS-47).
+
+§9 answers: **Q1** the event, as 03 §1.2, with A-2. **Q2** overlay now; it is security's call. **Q3** distance band
+only, as recommended; security to confirm. **Q4** yes, in slice 2, with the same SYSTEM-actor and `--force` rules
+as `staff-factor`.
+
+## 12. Changes after the architect review
+
+A-1: §6 step 1 and the order in §8. A-2: §6 step 3. A-3: §2. A-4: §6 steps 3–4, §7. A-5: accepted as written
+(over-audit is the safe side). A-6: §2. A-7: §7. Re-checked by the architect: **APPROVE**.
+
+## 13. Changes after the security review
+
+S-1: §5, the file is streamed by the API, no presigned URL. S-2: claims on a published listing without phone-match
+evidence, or with a dismissed duplicate, are routed to HIGH_RISK at submit (slice 2). S-3: §5, the view limit.
+S-4: the PLATFORM_ADMIN check reads the role live through `IRoleQueries` (slice 2). S-5: an internal note beside
+the claimant's note (slices 2–3). S-6: EXIF stripped in slice 4.

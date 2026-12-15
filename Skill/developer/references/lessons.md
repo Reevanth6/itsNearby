@@ -226,3 +226,8 @@ developer got wrong, and the check that would have caught it.
   registers its needs only when it runs. *(PR #100 local-stack CI, 2026-12-15: the worker was made to need the
   OTP pepper on every start; the architect review flagged it, and I wrongly answered that the worker already had
   it)*
+- **A new path that locks rows takes them in the order every existing path uses.** Check: before a design or code
+  locks two kinds of row, list every path that locks either kind (grep `FOR UPDATE`, the advisory locks and the
+  `UPDATE`s inside transactions), write the one order in the design, and add a gated two-connection test against
+  the path most likely to cross it. *(ST-052 design, 2026-12-15: the decision locked the business row before claim
+  rows, while claimant deletion locks claims then businesses; the architect found the deadlock)*
