@@ -1,0 +1,28 @@
+# Lessons: architect
+
+Mistakes this role has made on this project, each as a rule and a check. Read the list before you start a task, and
+go through it against your work before you hand over. Before you add or change an entry, read "Learning from
+mistakes" in [Skill/README.md](../../README.md#learning-from-mistakes).
+
+- **For a rule that is computed from stored rows, find what deletes those rows.** Check: the review names each
+  purge, retention or clean-up job that touches the table, and says whether the rule still holds after it has run.
+  *(BUG-014, 2026-12-11)*
+- **Read a validation pattern for what it lets through.** Check: the review tries the value with a line break or a
+  space at either end and with digits of another script (in .NET, `$` also matches before a final line break), and
+  asks whether a limit keyed on the value can be passed with another spelling of it. *(BUG-015, 2026-12-11)*
+- **For a loop that polls or retries, ask what it does while what it depends on is down.** Check: the review states
+  the loop's pace and what it logs through a long outage, and names the test that shows both.
+  *(BUG-016, 2026-12-11)*
+- **A filter or join on the search path is costed per candidate row, at the baseline's size, before it is approved.**
+  Check: for each subquery, lookup or function the design runs per candidate, the review names how many candidates
+  a broad query has at 5 lakh documents and what one evaluation costs, and asks for the `--rates` run on the baseline
+  data, not only smoke. *(ST-040 slice 2, 2026-12-13: an approved per-candidate probe doubled Postgres CPU at 5 lakh
+  and failed the 500 ms target at 10 req/s; redesigned in design §11)*
+- **Before flagging a missing `updated_at` or `version` change, read the table's triggers.** Check: the review
+  greps the migrations for triggers on the table (the DB-00.14 touch trigger sets both) before calling an update
+  incomplete. *(ST-050 slice 3a, 2026-12-13: a MAJOR finding asked for a version bump the claims trigger already
+  made)*
+- **The lessons above are checked on every table a finding names, not only the first.** Check: before a finding
+  about a missing `updated_at` or `version`, the review names the table's trigger, or says it has none.
+  *(ST-050 slice 3b, 2026-12-13: the same wrong finding, on provider.businesses, one commit after the lesson on
+  claims)*

@@ -2,7 +2,9 @@ using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Dapper;
+using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Search;
+using ItsNearby.Modules.Search.Contracts;
 using ItsNearby.SharedKernel;
 
 namespace ItsNearby.IntegrationTests;
@@ -28,21 +30,17 @@ public abstract class SearchApiTestBase(PostgresFixture database)
 
     private const double KilometresPerDegreeLatitude = 111.195;
 
+    /// <summary>The slugs of the businesses <see cref="SeedAsync"/> writes, so the next seed finds them.</summary>
+    private const string SeededSlugPrefix = "search-seed-";
+
     private readonly TestDocumentSource offers = new(DocKinds.Offer, "Test.OfferChanged");
     private readonly TestDocumentSource branches = new(DocKinds.Branch, "Test.BranchChanged");
 
     protected PostgresFixture Database => database;
 
-    /// <summary>
-    /// The API over the test database. The probe gets 10 s instead of 200 ms, so a slow CI machine never sends a
-    /// test to the 10 km fallback (07 SR-7 is covered by the unit tests).
-    /// </summary>
-    private protected DatabaseApiFactory Api(params (string Key, string Value)[] settings)
-    {
-        var all = new Dictionary<string, string?> { ["Search:ProbeTimeoutMs"] = "10000" };
-        foreach (var (key, value) in settings) all[key] = value;
-        return new DatabaseApiFactory(database.ConnectionString, all);
-    }
+    /// <summary>The API over the test database, with time for every search (<see cref="UnhurriedSearch"/>).</summary>
+    private protected DatabaseApiFactory Api(params (string Key, string Value)[] settings) =>
+        new(database.ConnectionString, UnhurriedSearch.Settings(settings));
 
     /// <summary>A point this far east of <paramref name="from"/> (default the origin), on PostGIS's sphere.</summary>
     protected static GeoPoint East(double kilometres, GeoPoint? from = null)
@@ -50,6 +48,19 @@ public abstract class SearchApiTestBase(PostgresFixture database)
         var start = from ?? Origin;
         var kilometresPerDegreeLongitude = KilometresPerDegreeLatitude * Math.Cos(start.Lat * Math.PI / 180);
         return new GeoPoint(start.Lat, start.Lon + (kilometres / kilometresPerDegreeLongitude));
+    }
+
+    /// <summary>
+    /// A point this far from <paramref name="from"/> (default the origin) at this bearing (degrees clockwise from
+    /// north), nearly flat.
+    /// </summary>
+    protected static GeoPoint Towards(double bearingDegrees, double kilometres, GeoPoint? from = null)
+    {
+        var start = from ?? Origin;
+        var bearing = bearingDegrees * Math.PI / 180;
+        var kilometresPerDegreeLongitude = KilometresPerDegreeLatitude * Math.Cos(start.Lat * Math.PI / 180);
+        return new GeoPoint(start.Lat + (kilometres * Math.Cos(bearing) / KilometresPerDegreeLatitude),
+            start.Lon + (kilometres * Math.Sin(bearing) / kilometresPerDegreeLongitude));
     }
 
     /// <summary>A square coverage polygon (GeoJSON) of this side centred on a point.</summary>
@@ -89,11 +100,17 @@ public abstract class SearchApiTestBase(PostgresFixture database)
         return branch with { Id = branch.BranchId };
     }
 
-    /// <summary>Empties the search tables and writes these documents with the indexer's SQL.</summary>
+    /// <summary>
+    /// Empties the search tables and writes these documents with the indexer's SQL, and a public provider business
+    /// and branch behind each, so the cards find their branch details (ST-040 slice 2). A branch is named after the
+    /// title of its first document. A test that writes its own provider rows (<see cref="ProfileSeed"/>) passes
+    /// <paramref name="seedsBranches"/> false.
+    /// </summary>
     protected async Task SeedAsync(IReadOnlyList<SearchDocumentFacts> offerFacts,
-        IReadOnlyList<SearchDocumentFacts>? branchFacts = null)
+        IReadOnlyList<SearchDocumentFacts>? branchFacts = null, bool seedsBranches = true)
     {
         await ExecuteAsync("DELETE FROM search.search_documents; DELETE FROM search.search_index_state;");
+        if (seedsBranches) await SeedBranchesAsync([.. (branchFacts ?? []), .. offerFacts]);
         foreach (var facts in offerFacts) offers.Put(facts);
         foreach (var facts in branchFacts ?? []) branches.Put(facts);
         var documents = offerFacts.Select(facts => new SearchDocumentKey(DocKinds.Offer, facts.Id))
@@ -105,6 +122,95 @@ public abstract class SearchApiTestBase(PostgresFixture database)
             CancellationToken.None);
         await transaction.CommitAsync();
     }
+
+    /// <summary>Reindexes these offers in a transaction of their own, as an event's delivery does.</summary>
+    protected async Task ReindexOffersAsync(IReadOnlyList<SearchDocumentFacts> offerFacts)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        await ReindexOffersAsync(offerFacts, new IndexingTransaction(connection, transaction));
+        await transaction.CommitAsync();
+    }
+
+    /// <summary>Indexes these offers in the caller's transaction, which the caller commits.</summary>
+    protected Task ReindexOffersAsync(IReadOnlyList<SearchDocumentFacts> offerFacts, IndexingTransaction transaction)
+    {
+        foreach (var facts in offerFacts) offers.Put(facts);
+        var writer = new SearchDocumentWriter([offers, branches]);
+        return writer.ReindexAsync(offerFacts.Select(facts => new SearchDocumentKey(DocKinds.Offer, facts.Id)),
+            eventId: null, transaction, CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Replaces the provider rows earlier seeds wrote (their slugs start <see cref="SeededSlugPrefix"/>) and the
+    /// availability rows with public businesses and branches for these documents.
+    /// </summary>
+    private async Task SeedBranchesAsync(IReadOnlyList<SearchDocumentFacts> documents)
+    {
+        await ExecuteAsync($"""
+            DELETE FROM search.branch_availability;
+            DELETE FROM provider.branches WHERE business_id IN
+              (SELECT id FROM provider.businesses WHERE slug LIKE '{SeededSlugPrefix}%');
+            DELETE FROM provider.businesses WHERE slug LIKE '{SeededSlugPrefix}%';
+            """);
+        foreach (var business in documents.GroupBy(facts => facts.BusinessId))
+        {
+            var first = business.First();
+            await ExecuteAsync("""
+                INSERT INTO provider.businesses (id, display_name, slug, source, publication_status,
+                  operational_status, management_status, primary_category_id)
+                VALUES (@id, @name, @slug, 'FIRST_PARTY', 'PUBLISHED', @operationalStatus, @managementStatus,
+                  @categoryId)
+                """, new
+            {
+                id = business.Key,
+                name = first.Title,
+                slug = SeededSlugPrefix + business.Key,
+                operationalStatus = first.OperationalStatus,
+                managementStatus = first.ManagementStatus,
+                categoryId = first.CategoryIds.DefaultIfEmpty(Guid.Parse(Plumbing)).First()
+            });
+        }
+
+        foreach (var branch in documents.GroupBy(facts => facts.BranchId))
+        {
+            var first = branch.First();
+            await ExecuteAsync("""
+                INSERT INTO provider.branches (id, business_id, name, location_type, public_point, status)
+                VALUES (@id, @businessId, @name, @locationType,
+                  CASE WHEN @lat::float8 IS NULL THEN NULL
+                       ELSE ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), 4326)::geography END,
+                  'PUBLISHED')
+                """, new
+            {
+                id = branch.Key,
+                businessId = first.BusinessId,
+                name = first.Title,
+                locationType = first.LocationType,
+                lat = first.PublicPoint?.Lat,
+                lon = first.PublicPoint?.Lon
+            });
+        }
+    }
+
+    /// <summary>A plan from the origin with nothing to match: every document in reach does.</summary>
+    private protected static SearchPlan PlanOfOnlyAPlace() => new()
+    {
+        OriginLat = Origin.Lat,
+        OriginLon = Origin.Lon,
+        Keywords = [],
+        TypedKeywords = [],
+        Categories = [],
+        FilterCategoryIds = [],
+        Filters = new SearchFilters(),
+        StockWindows = new Dictionary<Guid, TimeSpan>(),
+        DefaultStockWindow = TimeSpan.FromHours(72),
+        Now = DateTimeOffset.UtcNow
+    };
+
+    private protected Task<ISearchDocumentReader> OpenReaderAsync(SearchPlan plan, SearchOptions options) =>
+        new PostgresSearchDocumentStore(new NpgsqlConnectionFactory(database.DataSource), options)
+            .OpenAsync(plan, CancellationToken.None);
 
     /// <summary>Whitefield's centre in the migrated gazetteer.</summary>
     protected async Task<GeoPoint> WhitefieldCentreAsync()

@@ -12,6 +12,7 @@ import {
 } from "@/lib/admin-api";
 import { restoreSession, useSession, type Session } from "@/lib/auth";
 import { signInHref } from "@/lib/returnTo";
+import { authenticatorHref } from "@/lib/staff-factor";
 
 // DEC-020 part 4 (ST-033): the searches that found nothing, for moderators and platform admins, so
 // the catalog and synonyms can fill the gaps. Client-rendered; the API enforces the roles.
@@ -93,7 +94,8 @@ export default function ZeroResultsPage() {
       <p className="muted">
         Counted without who searched, by day, query, nearest locality and the filters used (not
         their values). Long numbers in queries show as #. A search narrowed by filters may find
-        something without them: the gap is in that kind of provider.
+        something without them: the gap is in that kind of provider. A locality shows only for 10 or
+        more searches over a range of at least 7 days.
       </p>
       <form className="report-range" onSubmit={show}>
         <label>
@@ -162,6 +164,16 @@ function ReportView({ sessionStatus, outcome, filtered }: ReportViewProps) {
           <Link href={SIGN_IN}>Sign in again</Link> to accept them.
         </p>
       );
+    case "factor-required":
+      return (
+        <p>
+          <Link href={authenticatorHref(PAGE_PATH)}>
+            Enter the code from your authenticator app
+          </Link>{" "}
+          to see this report. Staff confirm it&apos;s them on each sign-in and after 30 minutes
+          away.
+        </p>
+      );
     case "invalid":
       return (
         <p className="error">
@@ -199,7 +211,14 @@ function ReportTable({ report, listed }: ReportTableProps) {
       </thead>
       <tbody>
         {report.items.map((item) => (
-          <tr key={`${item.normalizedQuery} ${item.localityId} ${item.filters.join(",")}`}>
+          <tr
+            key={[
+              item.normalizedQuery,
+              item.localityId,
+              item.localityHidden,
+              item.filters.join(","),
+            ].join(" ")}
+          >
             <td>{item.normalizedQuery}</td>
             <td>{localityOf(item)}</td>
             <td>{filtersOf(item)}</td>
@@ -218,8 +237,12 @@ function filtersOf(item: ZeroResultQuery): string {
   return item.filters.map((name) => FILTER_LABELS[name] ?? name).join(", ");
 }
 
-/** No locality within reach of the search, or one the gazetteer no longer has. */
+/**
+ * Hidden by the API (too few searches, or a range under 7 days), no locality within reach of the
+ * search, or one the gazetteer no longer has.
+ */
 function localityOf(item: ZeroResultQuery): string {
+  if (item.localityHidden) return "Hidden (too few searches)";
   if (item.localityName !== null) return item.localityName;
   return item.localityId === null ? "None nearby" : "No longer listed";
 }

@@ -21,6 +21,7 @@ public sealed class SearchModule : IModule
     /// </summary>
     public void RegisterServices(IServiceCollection services, IConfiguration configuration)
     {
+        ContactViewers.Register(services, configuration);
         var queryOptions = new SearchQueryOptions();
         configuration.GetSection(SearchQueryOptions.Section).Bind(queryOptions);
         queryOptions.EnsureValid();
@@ -29,21 +30,25 @@ public sealed class SearchModule : IModule
         searchOptions.EnsureValid();
         services.AddSingleton(queryOptions).AddSingleton(searchOptions).AddSingleton<QueryVocabularyCache>()
             .AddSingleton<QueryInterpreter>().AddSingleton<SearchTokens>().AddSingleton<SearchRanker>()
-            .AddSingleton<SearchResults>().AddSingleton<QueryInterpretationLog>().AddSingleton<SearchCollaborators>()
-            .AddSingleton<ISearchDocumentStore, PostgresSearchDocumentStore>()
+            .AddSingleton<SearchResults>().AddSingleton<BestEffortWriter>().AddSingleton<QueryInterpretationLog>()
+            .AddSingleton<SearchCollaborators>()
+            .AddSingleton<ISearchDocumentStore, PostgresSearchDocumentStore>().AddSingleton<CandidateFinder>()
             .AddSingleton<ISearchService, SearchService>().AddSingleton<SearchRequestReader>()
             .AddSingleton<RecentSearchSuggestions>().AddSingleton<SearchSuggester>()
-            .AddSingleton<SearchHistoryRecorder>().AddSingleton<ZeroResultLog>().AddSingleton<ZeroResultReport>()
+            .AddSingleton<SearchHistoryRecorder>().AddSingleton<ZeroResultLog>().AddSingleton<SearchedNameCounter>()
+            .AddSingleton<ZeroResultReport>()
             .AddSingleton<QueryVocabularyWarmup>()
             .AddSingleton<IReadinessCheck>(provider => provider.GetRequiredService<QueryVocabularyWarmup>())
             .AddHostedService(provider => provider.GetRequiredService<QueryVocabularyWarmup>())
             .AddHostedService<SearchSecretsGuard>();
+        services.AddSingleton(SitemapOptionsOf(configuration)).AddSingleton<SitemapPairReader>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder app)
     {
         SearchEndpoints.Map(app);
         SearchAdminEndpoints.Map(app);
+        SitemapPairEndpoints.Map(app);
     }
 
     /// <summary>
@@ -59,6 +64,34 @@ public sealed class SearchModule : IModule
         services.AddSingleton(options).AddSingleton<SearchDocumentWriter>()
             .AddSingleton<IJobHandler, CategoryReindexJob>().AddSingleton<IJobHandler, SearchRebuildJob>()
             .AddEventConsumer<SearchIndexer>();
+    }
+
+    /// <summary>
+    /// ST-040 slice 2: the worker's daily refresh of <c>search.branch_availability</c>, the open-now and live-status
+    /// filters' rows. The worker registers Provider's <c>IBranchAvailabilitySource</c> beside it.
+    /// </summary>
+    public static void RegisterAvailability(IServiceCollection services, IConfiguration configuration)
+    {
+        var options = new BranchAvailabilityOptions();
+        configuration.GetSection(BranchAvailabilityOptions.Section).Bind(options);
+        options.EnsureValid();
+        services.AddSingleton(options).AddSingleton<BranchAvailabilityWriter>()
+            .AddSingleton<BranchAvailabilityDependencies>()
+            .AddSingleton<IJobHandler, BranchAvailabilityRefreshJob>()
+            .AddSingleton(BranchAvailabilityRefreshJob.Schedule);
+    }
+
+    /// <summary>ST-042: the worker's daily count of the sitemap's category × locality pairs.</summary>
+    public static void RegisterSitemap(IServiceCollection services, IConfiguration configuration) =>
+        services.AddSingleton(SitemapOptionsOf(configuration))
+            .AddSingleton<IJobHandler, SitemapPairRefreshJob>().AddSingleton(SitemapPairRefreshJob.Schedule);
+
+    private static SitemapPairOptions SitemapOptionsOf(IConfiguration configuration)
+    {
+        var options = new SitemapPairOptions();
+        configuration.GetSection(SitemapPairOptions.Section).Bind(options);
+        options.EnsureValid();
+        return options;
     }
 
     /// <summary>

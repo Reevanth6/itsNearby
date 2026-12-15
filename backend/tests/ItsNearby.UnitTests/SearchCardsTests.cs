@@ -1,3 +1,4 @@
+using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.Modules.Search;
 using ItsNearby.Modules.Search.Contracts;
 using static ItsNearby.UnitTests.SearchTestKit;
@@ -194,6 +195,101 @@ public sealed class SearchCardsTests
         Assert.Equal(["PRODUCT", "SERVICE", "CATEGORY_BROWSE", "PROVIDER_NAME", "MIXED"],
             new[] { QueryIntent.Product, QueryIntent.Service, QueryIntent.CategoryBrowse, QueryIntent.ProviderName,
                 QueryIntent.Mixed }.Select(SearchCards.IntentName));
+    }
+
+    [Fact]
+    public void A_card_takes_its_branchs_details_from_the_profile_over_the_documents()
+    {
+        // 07 SR-2 step 4, 03 §4.7, ST-040 slice 2: an offer card's name is its branch's; the profile's management
+        // status is newer than the document's.
+        var offer = Offer(distanceKm: 1) with { ManagementStatus = "MANAGED" };
+        var branch = new BranchCard(offer.BranchId, "Sri Ganesh Electricals", "Koramangala", false,
+            [new CardHours("09:00", "13:00"), new CardHours("16:00", "21:00")],
+            new CardLiveStatus("BUSY", Now.AddHours(-1), Now.AddHours(1), true), "UNMANAGED", "TEMPORARILY_CLOSED",
+            "STOREFRONT", "sri-ganesh-electricals");
+
+        var card = SearchCards.WithBranch(CardOf(offer), ResultKind.ExactOffer, branch, mayViewContacts: false);
+
+        Assert.Equal(("Sri Ganesh Electricals", "Koramangala", "UNMANAGED", "TEMPORARILY_CLOSED"),
+            (card.Name, card.LocalityName, card.ManagementStatus, card.OperationalStatus));
+        Assert.Equal("sri-ganesh-electricals", card.Slug); // ST-042: the card links to the profile path
+        Assert.Equal((false, 2), (card.OpenNow, card.TodayHours!.Count));
+        Assert.Equal(new ResultCardHours("16:00", "21:00"), card.TodayHours[1]);
+        Assert.Equal(new ResultCardLiveStatus("BUSY", Now.AddHours(-1), Now.AddHours(1), true), card.LiveStatus);
+    }
+
+    [Fact]
+    public void A_potential_sellers_card_shows_no_hours_or_live_status()
+    {
+        // 03 §4.7: openNow, todayHours and liveStatus are for exact offers and providers only.
+        var candidate = Branch();
+        var card = SearchCards.WithBranch(CardOf(candidate), ResultKind.PotentialSeller,
+            TestBranchCards.CardOf(candidate.BranchId) with { PrimaryPhone = "+919876543210" }, mayViewContacts: true);
+
+        Assert.Equal((TestBranchCards.Name, "Koramangala", "sri-ganesh-electricals"),
+            (card.Name, card.LocalityName, card.Slug));
+        Assert.Equal((null, null, null), ((bool?)card.OpenNow, card.TodayHours, card.LiveStatus));
+        // 03 §4.7: contacts only if licensed, and nothing is (ST-041).
+        Assert.Equal((null, null, null), (card.ContactAccess, card.PrimaryPhone, (bool?)card.DirectionsAvailable));
+    }
+
+    [Fact]
+    public void Hours_not_provided_and_no_live_status_leave_the_cards_fields_out()
+    {
+        // 01 §4.6 "Hours not provided": openNow is absent, not false.
+        var offer = Offer(distanceKm: 1);
+        var branch = new BranchCard(offer.BranchId, "Shop", null, null, [], null, "MANAGED", "ACTIVE", "STOREFRONT",
+            "shop");
+
+        var card = SearchCards.WithBranch(CardOf(offer), ResultKind.ExactOffer, branch, mayViewContacts: false);
+
+        Assert.Equal((null, null), ((bool?)card.OpenNow, card.LiveStatus));
+        Assert.Empty(card.TodayHours!);
+        Assert.Null(card.LocalityName);
+    }
+
+    [Fact]
+    public void A_guests_card_asks_for_sign_in_and_has_no_phone_or_directions()
+    {
+        // ADR-12, API-21.0 (ST-041): the phone is dropped even when the branch read one.
+        var offer = Offer(distanceKm: 1);
+        var branch = TestBranchCards.CardOf(offer.BranchId) with { PrimaryPhone = "+919876543210" };
+
+        var card = SearchCards.WithBranch(CardOf(offer), ResultKind.ExactOffer, branch, mayViewContacts: false);
+
+        Assert.Equal(("SIGN_IN_REQUIRED", null, false),
+            (card.ContactAccess, card.PrimaryPhone, card.DirectionsAvailable));
+    }
+
+    [Fact]
+    public void A_signed_in_callers_card_has_the_phone_and_directions_to_a_storefront()
+    {
+        var offer = Offer(distanceKm: 1);
+        var branch = TestBranchCards.CardOf(offer.BranchId) with { PrimaryPhone = "+919876543210" };
+
+        var card = SearchCards.WithBranch(CardOf(offer), ResultKind.ExactOffer, branch, mayViewContacts: true);
+
+        Assert.Equal(("AVAILABLE", "+919876543210", true),
+            (card.ContactAccess, card.PrimaryPhone, card.DirectionsAvailable));
+    }
+
+    [Fact]
+    public void A_service_area_providers_card_never_offers_directions()
+    {
+        // LOC-05, ADR-12: no Directions to a service-area provider, signed in or not; Call stays. The profile's
+        // location type decides: a branch that became a service area before its document was rebuilt is one already
+        // (architect review ST-041).
+        var provider = Branch() with { LocationType = "STOREFRONT" };
+        var branch = TestBranchCards.CardOf(provider.BranchId) with
+        {
+            PrimaryPhone = "+919876543210",
+            LocationType = "SERVICE_AREA_ONLY"
+        };
+
+        var card = SearchCards.WithBranch(CardOf(provider), ResultKind.Provider, branch, mayViewContacts: true);
+
+        Assert.Equal(("AVAILABLE", "+919876543210", false),
+            (card.ContactAccess, card.PrimaryPhone, card.DirectionsAvailable));
     }
 
     private static ResultCard CardOf(SearchCandidate candidate, CardContext? context = null) =>

@@ -69,8 +69,7 @@ public sealed class SearchHistoryStoreTests(PostgresFixture database)
         var store = Store();
         var otherUser = Guid.CreateVersion7();
         await RememberAsync(store, "old");
-        await store.RememberAsync(new SearchToRemember(otherUser, "old", "en", null, NoFilters),
-            CancellationToken.None);
+        await RememberAsync(store, new SearchToRemember(otherUser, "old", "en", null, NoFilters));
         clock.Advance(TimeSpan.FromDays(90) + TimeSpan.FromMinutes(1));
         await using var clearing = await database.DataSource.OpenConnectionAsync();
         await using var transaction = await clearing.BeginTransactionAsync();
@@ -115,8 +114,7 @@ public sealed class SearchHistoryStoreTests(PostgresFixture database)
         var store = Store();
         var someoneElse = Guid.CreateVersion7();
         await RememberAsync(store, "fan");
-        await store.RememberAsync(new SearchToRemember(someoneElse, "fan", "en", null, NoFilters),
-            CancellationToken.None);
+        await RememberAsync(store, new SearchToRemember(someoneElse, "fan", "en", null, NoFilters));
         var entry = Assert.Single(await store.RecentAsync(user, CancellationToken.None));
 
         Assert.False(await store.RemoveAsync(someoneElse, entry.Id, CancellationToken.None));
@@ -133,8 +131,7 @@ public sealed class SearchHistoryStoreTests(PostgresFixture database)
         var locality = Guid.CreateVersion7();
         var filters = new Dictionary<string, string> { ["radiusKm"] = "10", ["verifiedOnly"] = "true" };
 
-        await store.RememberAsync(new SearchToRemember(user, "ಫ್ಯಾನ್", "kn", locality, filters),
-            CancellationToken.None);
+        await RememberAsync(store, new SearchToRemember(user, "ಫ್ಯಾನ್", "kn", locality, filters));
         await RememberAsync(store, "no filters");
 
         var recent = await store.RecentAsync(user, CancellationToken.None);
@@ -236,7 +233,7 @@ public sealed class SearchHistoryStoreTests(PostgresFixture database)
         await otherReplica.ExecuteAsync(SearchHistoryStore.LockUserHistory, new { userId = user }, transaction);
         using var cancellation = new CancellationTokenSource();
 
-        var remembering = store.RememberAsync(new SearchToRemember(user, "fan", "en", null, NoFilters),
+        var remembering = RememberAsync(store, new SearchToRemember(user, "fan", "en", null, NoFilters),
             cancellation.Token);
         var wasHeld = await DatabaseLocks.WaitUntilBlockedByAsync(database.DataSource, otherReplica.ProcessID);
         await cancellation.CancelAsync();
@@ -258,7 +255,13 @@ public sealed class SearchHistoryStoreTests(PostgresFixture database)
     private Task RememberAsync(SearchHistoryStore store, string query)
     {
         clock.Advance(TimeSpan.FromSeconds(1));
-        return store.RememberAsync(new SearchToRemember(user, query, "en", null, NoFilters), CancellationToken.None);
+        return RememberAsync(store, new SearchToRemember(user, query, "en", null, NoFilters));
+    }
+
+    private async Task RememberAsync(SearchHistoryStore store, SearchToRemember search, CancellationToken ct = default)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync(CancellationToken.None);
+        await store.RememberAsync(search, connection, ct);
     }
 
     private Task<int> CountAsync(Guid userId) =>

@@ -73,6 +73,38 @@ public sealed class SearchHistoryApiTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task With_one_connection_a_signed_in_users_search_is_still_kept()
+    {
+        // DEC-025 item 2, CS-45: the session check, the consent check and the write share a connection. One that asked
+        // for its own would wait here until the time limit, and while the API is busy so would many searches at once.
+        await using var host = Host(("Database:MaxPoolSize", "1"), ("Search:RecordTimeoutMs", "3000"));
+        var token = await SignedInTokenAsync(host);
+
+        await SearchAsync(host, token, $"/v1/search?q=plumber&{Near}");
+
+        Assert.Equal(["plumber"],
+            (await EntriesAsync(host, token)).Select(entry => entry.GetProperty("queryText").GetString()));
+    }
+
+    [Fact]
+    public async Task A_search_with_a_logged_out_access_token_is_answered_but_not_kept()
+    {
+        // ID-05.1: the token outlives its session by up to 15 minutes. Search answers guests too, so it checks the
+        // session itself before keeping anything, over the write's own connection (DEC-025 item 2).
+        await using var host = Host();
+        var phone = AuthTestHost.NewPhone();
+        var token = AuthTestHost.AccessTokenOf(await host.SignInWithConsentsAsync(phone));
+        await SearchAsync(host, token, $"/v1/search?q=plumber&{Near}");
+        await host.LogoutAsync(token, null);
+
+        await SearchAsync(host, token, $"/v1/search?q=ceiling+fan&{Near}");
+
+        var signedInAgain = AuthTestHost.AccessTokenOf(await host.SignInAsync(phone));
+        Assert.Equal(["plumber"],
+            (await EntriesAsync(host, signedInAgain)).Select(entry => entry.GetProperty("queryText").GetString()));
+    }
+
+    [Fact]
     public async Task A_user_removes_one_entry_or_clears_them_all_and_cannot_touch_anyone_elses()
     {
         await using var host = Host();
@@ -163,15 +195,8 @@ public sealed class SearchHistoryApiTests(PostgresFixture database)
         Assert.Equal(("ಕೋರಮಂಗಲ", "LOCALITY", "kn"), SuggestionOf(didYouMean));
     }
 
-    /// <summary>
-    /// The probe and the history write get 10 s, so a slow CI machine never falls back or skips the history
-    /// (SearchApiTestBase).
-    /// </summary>
-    private AuthTestHost Host() => new(database, settings: new Dictionary<string, string?>
-    {
-        ["Search:ProbeTimeoutMs"] = "10000",
-        ["Search:RecordTimeoutMs"] = "10000"
-    });
+    private AuthTestHost Host(params (string Key, string Value)[] settings) =>
+        new(database, settings: UnhurriedSearch.Settings(settings));
 
     private static async Task<string> SignedInTokenAsync(AuthTestHost host) =>
         AuthTestHost.AccessTokenOf(await host.SignInWithConsentsAsync(AuthTestHost.NewPhone()));

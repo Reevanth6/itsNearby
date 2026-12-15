@@ -1,0 +1,165 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// ST-042 (design §2, §6; architect review §11; security review S-1, S-2): guest reads on the
+// server.
+type ServerApi = typeof import("./server-api");
+
+const API = "http://localhost:5080";
+
+/**
+ * A stand-in for Next's data cache: one entry per key, thrown results not kept, like
+ * unstable_cache.
+ */
+const cacheEntries = new Map<string, unknown>();
+const cacheOptions: unknown[] = [];
+let requestHeaders: Headers;
+let serverApi: ServerApi;
+let fetchMock: ReturnType<typeof vi.fn<typeof fetch>>;
+
+vi.mock("next/cache", () => ({
+  unstable_cache:
+    (work: () => Promise<unknown>, keyParts: string[], options: unknown) => async () => {
+      cacheOptions.push(options);
+      const key = keyParts.join("|");
+      if (!cacheEntries.has(key)) cacheEntries.set(key, await work());
+      return cacheEntries.get(key);
+    },
+}));
+vi.mock("next/headers", () => ({ headers: async () => requestHeaders }));
+
+function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+const branchRead = {
+  path: "/v1/branches/0193b000-0000-7000-8000-0000000000aa",
+  params: { lang: "kn" },
+  tags: ["branch:0193b000-0000-7000-8000-0000000000aa"],
+  isNotFoundAnAnswer: true,
+};
+
+function sentHeaders(index = 0): Record<string, string> {
+  return fetchMock.mock.calls[index][1]!.headers as Record<string, string>;
+}
+
+beforeEach(async () => {
+  cacheEntries.clear();
+  cacheOptions.length = 0;
+  requestHeaders = new Headers();
+  vi.stubEnv("WEB_CLIENT_IP_HEADER", "cf-connecting-ip");
+  fetchMock = vi.fn<typeof fetch>();
+  vi.stubGlobal("fetch", fetchMock);
+  vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  serverApi = await import("./server-api");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+describe("guest reads", () => {
+  it("reads once per URL for every visitor, charging the one who missed the cache", async () => {
+    fetchMock.mockResolvedValue(json(200, { id: "b-1" }));
+    requestHeaders = new Headers({ "cf-connecting-ip": "203.0.113.7" });
+    const first = await serverApi.guestRead(branchRead);
+    requestHeaders = new Headers({ "cf-connecting-ip": "198.51.100.9" });
+    const second = await serverApi.guestRead(branchRead);
+
+    expect(first).toEqual({ status: "found", value: { id: "b-1" } });
+    expect(second).toEqual(first);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe(`${API}${branchRead.path}?lang=kn`);
+    expect(sentHeaders()).toEqual({ "X-Forwarded-For": "203.0.113.7" });
+    expect(cacheOptions[0]).toEqual({ revalidate: 300, tags: branchRead.tags });
+  });
+
+  it("never sends a token or a cookie and skips fetch's own cache (S-1)", async () => {
+    fetchMock.mockResolvedValue(json(200, {}));
+
+    await serverApi.guestRead(branchRead);
+
+    const init = fetchMock.mock.calls[0][1]!;
+    expect(init.cache).toBe("no-store");
+    expect(init.credentials).toBeUndefined();
+    expect(Object.keys(sentHeaders())).not.toContain("Authorization");
+  });
+
+  it("answers notFound for a single item's 404", async () => {
+    fetchMock.mockResolvedValue(json(404, { code: "not_found" }));
+
+    expect(await serverApi.guestRead(branchRead)).toEqual({ status: "notFound" });
+  });
+
+  it("treats a list's 404 as a broken API", async () => {
+    fetchMock.mockResolvedValue(json(404, {}));
+
+    const answer = await serverApi.guestRead({
+      path: "/v1/sitemap/category-localities",
+      tags: [],
+      isNotFoundAnAnswer: false,
+    });
+
+    expect(answer).toEqual({ status: "unavailable" });
+    expect(fetchMock.mock.calls[0][0]).toBe(`${API}/v1/sitemap/category-localities`);
+  });
+
+  it("keeps no unavailable answer: the next request asks again", async () => {
+    fetchMock
+      .mockResolvedValueOnce(json(503, {}))
+      .mockRejectedValueOnce(new TypeError("unreachable"));
+    fetchMock.mockResolvedValueOnce(json(200, { id: "b-1" }));
+
+    expect(await serverApi.guestRead(branchRead)).toEqual({ status: "unavailable" });
+    expect(await serverApi.guestRead(branchRead)).toEqual({ status: "unavailable" });
+    expect(await serverApi.guestRead(branchRead)).toEqual({
+      status: "found",
+      value: { id: "b-1" },
+    });
+    expect(console.warn).toHaveBeenCalledWith("Guest read failed", branchRead.path, "status 503");
+  });
+});
+
+describe("the visitor's address (S-2)", () => {
+  it("is never taken from a client's X-Forwarded-For", async () => {
+    requestHeaders = new Headers({ "x-forwarded-for": "10.0.0.1" });
+
+    expect(await serverApi.visitorAddress()).toBeNull();
+  });
+
+  it.each([undefined, "", "  "])(
+    "is not forwarded without the edge header setting (%j)",
+    async (setting) => {
+      vi.stubEnv("WEB_CLIENT_IP_HEADER", setting);
+      requestHeaders = new Headers({
+        "cf-connecting-ip": "203.0.113.7",
+        "x-forwarded-for": "203.0.113.8",
+        "x-real-ip": "203.0.113.9",
+      });
+
+      expect(await serverApi.visitorAddress()).toBeNull();
+    },
+  );
+
+  it.each(["", "not-an-address", "203.0.113.7, 10.0.0.1"])(
+    "is null for an edge value of %j",
+    async (value) => {
+      requestHeaders = new Headers({ "cf-connecting-ip": value });
+
+      expect(await serverApi.visitorAddress()).toBeNull();
+    },
+  );
+
+  it.each(["203.0.113.7", "2001:db8::1"])("is the edge's %s", async (address) => {
+    requestHeaders = new Headers({ "cf-connecting-ip": ` ${address} ` });
+
+    expect(await serverApi.visitorAddress()).toBe(address);
+  });
+
+  it("is null when the request has no edge header", async () => {
+    expect(await serverApi.visitorAddress()).toBeNull();
+  });
+});

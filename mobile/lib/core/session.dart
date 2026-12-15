@@ -8,6 +8,7 @@ import 'api_client.dart';
 import 'api_problem.dart';
 import 'clock.dart';
 import 'error_reporting.dart';
+import 'search/last_results.dart';
 import 'session_store.dart';
 
 /// Who uses the app (SCR-MC-15). Unknown until the stored session has been checked at start, so a
@@ -276,6 +277,11 @@ class SessionNotifier extends Notifier<Session> {
   /// Stores the rotated refresh token before using the session, so a restart never presents the
   /// one the API has already replaced.
   Future<void> _adoptLocked(_SignedIn signedIn) async {
+    // Another user's session replaces this one: the results kept for the last one go first, so an
+    // app ended in between can't show them under the new session (ST-036 S-4).
+    if (state case SignedInSession(:final user) when user.id != signedIn.user.id) {
+      await ref.read(lastResultsProvider).forgetAccountResults();
+    }
     await _store.writeRefreshToken(signedIn.refreshToken);
     _access = signedIn.access;
     state = SignedInSession(signedIn.user);
@@ -286,6 +292,10 @@ class SessionNotifier extends Notifier<Session> {
   Future<void> _forgetLocked() async {
     _access = null;
     await _store.deleteRefreshToken();
+    // The results kept while signed in go with the session (ST-036 design §12). Queued, not
+    // awaited: a guest's start must not wait for a Keystore read, and a start without a session
+    // repeats it.
+    unawaited(ref.read(lastResultsProvider).forgetAccountResults());
     state = const GuestSession();
   }
 

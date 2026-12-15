@@ -217,7 +217,8 @@ public sealed class SearchFilterTests(PostgresFixture database) : SearchApiTestB
             LocationSuggestion = whitefield with { LocalityId = Guid.Parse(KoramangalaId), Confidence = 0.6123 },
             Brand = new InterpretedBrand("Crompton", "crompton", 0.8512),
             Intent = QueryIntent.Product,
-            IntentConfidence = 0.8
+            IntentConfidence = 0.8,
+            PlaceChoice = PlaceChoiceEffect.OfferTaken
         };
 
         await log.MaybeRecordAsync(interpretation, [], radiusKm: 5, CancellationToken.None);
@@ -232,6 +233,7 @@ public sealed class SearchFilterTests(PostgresFixture database) : SearchApiTestB
             root.GetProperty("locationSuggestion").GetProperty("localityId").GetGuid());
         Assert.Equal(("Crompton", 0.8512), (root.GetProperty("brand").GetProperty("name").GetString(),
             root.GetProperty("brand").GetProperty("confidence").GetDouble()));
+        Assert.Equal("OFFERED", root.GetProperty("queryPlace").GetString()); // DEC-026 item 4
     }
 
     [Fact]

@@ -5,20 +5,25 @@
 #   - /health/live is 200, and /health/ready is 200 with the migration count;
 #   - the seeded data endpoints answer 200 from the API process that just migrated (BUG-002);
 #   - /health/ready is 503 while the database is down and recovers when it is back;
-#   - the worker keeps running throughout;
+#   - the worker starts without an error (it waits for the API's migrations, BUG-006) and keeps
+#     running throughout;
 #   - object storage (SeaweedFS, ADR-15) stores and returns an object and rejects unsigned requests.
 # Usage: infra/scripts/local-stack-smoke.sh [--keep]   (--keep leaves the stack running afterwards)
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+source "$repo_root/infra/scripts/api-port-owner.sh"
 compose=(docker compose -f "$repo_root/infra/docker-compose.yml" --profile app)
-api_base_url="${API_BASE_URL:-http://localhost:5080}"
+# The port the BUG-004 check reads comes from the address the checks call, so the two can't disagree.
+api_base_url="${API_BASE_URL:-http://localhost:$api_host_port}"
+api_host_port="$(port_of_url "$api_base_url")"
 # Dev-only credentials from infra/seaweedfs/s3.json (same as .env.example Storage__*).
 object_storage_url="${OBJECT_STORAGE_URL:-http://localhost:9000}"
 object_storage_credentials="itsnearby:itsnearby-dev-secret"
 object_storage_signature="aws:amz:us-east-1:s3"
 status_wait_timeout_seconds=180
 poll_interval_seconds=2
+worker_first_polls_seconds=5
 keep_stack=false
 [[ "${1:-}" == "--keep" ]] && keep_stack=true
 
@@ -95,6 +100,8 @@ expected_migration_count="$(find "$repo_root/infra/db/migrations" -name '*.sql' 
 
 echo "Starting the stack from an empty database (expecting $expected_migration_count migrations)..."
 "${compose[@]}" down -v >/dev/null 2>&1 || true
+# BUG-004: a process on the host listening on 5080 would answer every check below instead of the stack.
+if ! ensure_docker_owns_api_port; then fail "ARC-08.1 port $api_host_port belongs to the compose API"; exit 1; fi
 "${compose[@]}" up -d --build --quiet-pull
 
 if wait_for_status /health/ready 200; then pass "ARC-09.3 /health/ready is 200 after a cold start"
@@ -104,6 +111,13 @@ else fail "ARC-09.3 /health/ready did not become 200 within ${status_wait_timeou
 api_restart_count="$(policy_restart_count api)"
 if [[ "$api_restart_count" == 0 ]]; then pass "ARC-08.1 API started first time, no crash-restart"
 else fail "ARC-08.1 API crashed and was restarted $api_restart_count time(s) during the cold start"; fi
+
+# BUG-006: the worker polled platform tables before the API had created them, logging an error
+# from each loop. It starts once the API is healthy; give its loops a few polls, then read its log.
+sleep "$worker_first_polls_seconds"
+worker_error_lines="$("${compose[@]}" logs --no-log-prefix worker 2>&1 | grep -c '^fail:' || true)"
+if [[ "$worker_error_lines" == 0 ]]; then pass "ARC-09 the worker started without an error (BUG-006)"
+else fail "ARC-09 the worker logged $worker_error_lines error(s) on a normal start (BUG-006)"; fi
 
 ready_body="$(http_body /health/ready)"
 if [[ "$ready_body" == *"\"migrations\":$expected_migration_count"* ]]; then

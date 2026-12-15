@@ -40,7 +40,7 @@ done
 
 # What the run measures: the search code and database, the seed and the corpus. A run with any of them changed and
 # not committed is recorded as -dirty and never becomes a later run's reference.
-dirty_relevant_paths=(backend infra perf/relevance perf/lib perf/compose.perf.yml
+dirty_relevant_paths=(backend infra perf/relevance perf/lib perf/data/provider-branches.sql perf/compose.perf.yml
   ":(exclude)perf/relevance/history" ":(exclude)perf/relevance/*.md")
 git_sha="$(git -C "$repo_root" rev-parse --short HEAD)"
 if [[ -n "$(git -C "$repo_root" status --porcelain -- "${dirty_relevant_paths[@]}")" ]]; then
@@ -54,7 +54,10 @@ source "$repo_root/perf/lib/run-lock.sh"
 # The seed is removed on exit to leave the local database as it was.
 is_stack_started=false
 clean_up() {
-  if [[ "$is_stack_started" == true ]]; then remove_search_documents "$relevance_seed_id_prefix"; fi
+  if [[ "$is_stack_started" == true ]]; then
+    remove_provider_branches "$relevance_business_slug_prefix"
+    remove_search_documents "$relevance_seed_id_prefix"
+  fi
   release_run_lock
 }
 trap clean_up EXIT
@@ -67,6 +70,7 @@ wait_for_ready_api
 
 # A run killed outright (no EXIT trap) left its seed; remove it, and its dead rows, before loading. seed.sql refuses
 # to load next to any other document, such as a perf run's synthetic ones (lib/stack.sh).
+remove_provider_branches "$relevance_business_slug_prefix"
 remove_search_documents "$relevance_seed_id_prefix"
 echo "Loading the relevance seed (perf/relevance/documents.json)..."
 # seed.sql reads the documents from relevance_input, in the same psql session. The JSON goes in a dollar-quoted
@@ -81,6 +85,9 @@ fi
     "$documents_json"
   cat "$relevance_directory/seed.sql"
 } | psql_in_stack
+# ST-040 slice 2: a search drops a card whose branch isn't public (07 SR-2 step 4), so the seed needs branches. The
+# corpus sets no openNow or liveStatus filter, so the open share doesn't change what it judges.
+load_provider_branches "$relevance_seed_id_prefix" "$relevance_business_slug_prefix" 50
 
 evaluate=(node "$repo_root/perf/relevance/evaluate.mjs")
 # A cold API or database is slow on its first searches: a probe slower than Search:ProbeTimeoutMs makes the search

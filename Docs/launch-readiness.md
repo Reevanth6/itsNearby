@@ -4,7 +4,7 @@
 Source checklist: `ReqSec/05 §11` (V1) plus the legal items in `ReqSec/05 §4.1`. Keep both in sync.
 
 Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` (with evidence link) · `BLOCKED`
-Overall status: **NOT READY** (0 / 23 done). Last reviewed: 2026-12-01 (B4 added, DEC-007); A5 updated 2026-12-10 (ST-034).
+Overall status: **NOT READY** (0 / 24 done). Last reviewed: 2026-12-01 (B4 added, DEC-007); A5 updated 2026-12-12 (ST-034); D6 added 2026-12-14 (DEC-039).
 
 ## A. Product and quality
 
@@ -14,8 +14,8 @@ Overall status: **NOT READY** (0 / 23 done). Last reviewed: 2026-12-01 (B4 added
 | A2 | E2E: guest search → profile → sign-in → Call/Directions; claim → verification → catalog publish; on Android, iOS, web | Tester | NOT_STARTED | |
 | A3 | English + Kannada flows, mixed-language search, accessibility pass (WCAG 2.1 AA) | UX & Localization + Tester | NOT_STARTED | |
 | A4 | Import, image and notification failure recovery without catalog corruption | Tester | NOT_STARTED | |
-| A5 | NFR-01/02 load tests pass (search p95 ≤ 500 ms, API ≤ 300 ms) with perf history | Developer | IN_PROGRESS | ST-034: load tests with history in `perf/history`, and a weekly run on 5 lakh documents. Suggestions pass at 50 req/s. **Search doesn't:** on a laptop it holds 20 req/s (DEC-024); one more tuning round is next (DEC-025). A run on production-like hardware comes with staging (ST-084) |
-| A6 | Search relevance ≥ 90 % on the bilingual corpus (NFR-05) | Search Relevance | NOT_STARTED | ST-034 (DEC-022) builds the harness and about 200 draft-judged queries; DONE needs ≥ 500 queries judged by two Kannada-fluent people, disagreements adjudicated (05 §9) |
+| A5 | NFR-01/02 load tests pass (search p95 ≤ 500 ms, API ≤ 300 ms) with perf history | Developer | IN_PROGRESS | ST-034: load tests with history in `perf/history`, and a weekly run on 5 lakh documents. Suggestions pass at 50 req/s. Search, after DEC-025's tuning round (measured 2026-12-12), holds every rate up to 50 req/s on a 4-core laptop over 5 lakh documents, guest and signed in, p95 under 200 ms (20 to 30 before this round, DEC-024). Still to pass: the weekly baseline's own run, and a run on production-like hardware with k6 on another machine, with staging (ST-084) |
+| A6 | Search relevance ≥ 90 % on the bilingual corpus (NFR-05) | Search Relevance | NOT_STARTED | ST-034 (DEC-022) builds the harness and about 200 draft-judged queries; DONE needs ≥ 500 queries judged by two Kannada-fluent people, disagreements adjudicated (05 §9); the same people confirm the draft Kannada query vocabulary (migration 0030, ids …0101-…0128 in `taxonomy.search_synonyms`). 98.2 % on the 219 draft queries (2026-12-12) |
 | A7 | Every seeded launch locality (≥ 60) has a mapped boundary (07 SQ-8) | Product owner + Admin | NOT_STARTED | |
 | A8 | Priority-neighbourhood coverage and freshness thresholds met (OD-02) | Product owner | NOT_STARTED | |
 
@@ -36,7 +36,7 @@ Overall status: **NOT READY** (0 / 23 done). Last reviewed: 2026-12-01 (B4 added
 | C2 | Grievance Officer published; grievance form, queue and SLAs live (LEG-01) | Product owner + Developer | NOT_STARTED | |
 | C3 | 18+ confirmation at sign-up live (LEG-02) | Developer | NOT_STARTED | |
 | C4 | Breach runbook + EN/KN notification templates approved; tabletop done (LEG-03) | DevOps + Legal | NOT_STARTED | |
-| C5 | Privacy Notice and Terms (EN + KN) published with versioned consent (LEG-04) | Legal + Developer | NOT_STARTED | |
+| C5 | Privacy Notice and Terms (EN + KN) published with versioned consent (LEG-04) | Legal + Developer | NOT_STARTED | The notice names the audit log: kept 3 years, with a pseudonymous id, an IP hash and a user agent, and not removed by account deletion (security review ST-090 S-5). |
 | C6 | Licences and templates: OSM attribution, DLT SMS templates, WhatsApp templates (OD-04, OD-05) | Product owner | NOT_STARTED | |
 
 ## D. Operations
@@ -48,6 +48,8 @@ Overall status: **NOT READY** (0 / 23 done). Last reviewed: 2026-12-01 (B4 added
 | D3 | Availability instrumentation, alerts and cost alarms live | DevOps | NOT_STARTED | |
 | D4 | Runbooks: OTP outage, impersonation, leaked private location, bad import, index drift, cost spike | DevOps | NOT_STARTED | |
 | D5 | Moderation, support, incident response and rollback owners staffed | Product owner | NOT_STARTED | |
+| D6 | Least-privilege DB roles (ADR-08, ST-084): the app role cannot drop, detach or truncate audit months; the owner credential only in the ops step (DEC-039, security review ST-090 S-4) | DevOps | NOT_STARTED | |
+| D7 | The daily sitemap job (`search.sitemap-pairs-refresh`) is timed on Bengaluru-scale data and `Search:Sitemap:RefreshTimeoutSeconds` set from it, with headroom | Developer + DevOps | NOT_STARTED | ST-042: the job counts category × locality pairs once a day; its service-area coverage join is a scan (no coverage index since 0025), so its run time grows with the catalog. Owner agreed 2026-12-13. Measure before ST-084 |
 
 ## How "ready" is declared
 

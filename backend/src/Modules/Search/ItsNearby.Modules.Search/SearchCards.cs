@@ -1,3 +1,4 @@
+using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.Modules.Search.Contracts;
 using ItsNearby.Modules.Taxonomy.Contracts;
 
@@ -11,6 +12,10 @@ internal static class SearchCards
 {
     public const string FirstParty = "FIRST_PARTY";
     private const string Currency = "INR";
+
+    // API-21.0 contactAccess values, as the profile's (Provider's ContactAccess).
+    private const string ContactAccessSignInRequired = "SIGN_IN_REQUIRED";
+    private const string ContactAccessAvailable = "AVAILABLE";
     private const int DistanceDecimals = 2;
     private const int ConfidenceDecimals = 2;
 
@@ -53,6 +58,38 @@ internal static class SearchCards
                 Disclaimer = AvailabilityDisclaimer[context.Lang]
             },
             _ => card
+        };
+    }
+
+    /// <summary>
+    /// 07 SR-2 step 4, 03 §4.7: the branch's details as the profile has them now, which win over the document's (its
+    /// name, slug, management status). An offer card's name is its branch's. A potential seller's card shows no hours
+    /// or live status, nor contacts (03 §4.7). Nothing here is a point or an address (LOC-05.1); the primary phone and
+    /// Directions are for a caller who may view contacts only (ADR-12, API-21.0, ST-041), and only to a branch the
+    /// profile says has a public location, which is newer than the document's (LOC-05).
+    /// </summary>
+    public static ResultCard WithBranch(ResultCard card, ResultKind kind, BranchCard branch, bool mayViewContacts)
+    {
+        var named = card with
+        {
+            Name = branch.Name,
+            Slug = branch.Slug,
+            LocalityName = branch.LocalityName,
+            ManagementStatus = branch.ManagementStatus,
+            OperationalStatus = branch.OperationalStatus
+        };
+        if (kind == ResultKind.PotentialSeller) return named;
+
+        return named with
+        {
+            OpenNow = branch.OpenNow,
+            TodayHours = branch.TodayHours.Select(hours => new ResultCardHours(hours.OpensAt, hours.ClosesAt)).ToList(),
+            LiveStatus = branch.LiveStatus is { } live
+                ? new ResultCardLiveStatus(live.Status, live.SetAt, live.ExpiresAt, live.IsCurrent)
+                : null,
+            ContactAccess = mayViewContacts ? ContactAccessAvailable : ContactAccessSignInRequired,
+            PrimaryPhone = mayViewContacts ? branch.PrimaryPhone : null,
+            DirectionsAvailable = mayViewContacts && branch.LocationType != SearchDocumentValues.ServiceAreaOnly
         };
     }
 

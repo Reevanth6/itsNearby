@@ -115,6 +115,7 @@ describe("location API from the browser (ST-024)", () => {
 
   it("asks which locality a rounded fix is in, timing out a stalled answer (API-20.8)", async () => {
     vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "https://api.example.test");
+    vi.stubEnv("WEB_SERVER_API_BASE_URL", undefined);
     const answer = {
       localityId: koramangala.id,
       localityName: "Koramangala",

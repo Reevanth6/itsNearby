@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Dapper;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Admin.Contracts;
+using ItsNearby.Modules.Identity.Contracts;
 using ItsNearby.SharedKernel;
 
 namespace ItsNearby.Modules.Identity;
@@ -12,9 +14,11 @@ public sealed record DeletionRequestJobPayload(Guid RequestId);
 /// ST-015 (DEC-008): carries out one deletion or export request right away, in the job's transaction, so the
 /// request is COMPLETED exactly when its effects commit (ID-05.1, ID-05.3, DB-01.4, AC-ID-05.a).
 /// </summary>
-public sealed class DeletionRequestProcessor(IClock clock, DataExportOptions exportOptions, JobScheduler jobs)
-    : IJobHandler
+public sealed class DeletionRequestProcessor(IClock clock, DataExportOptions exportOptions, JobScheduler jobs,
+    OutboxWriter outbox, IAuditLog audit) : IJobHandler
 {
+    private const string UserAggregate = "User";
+
     public const string JobTypeName = "identity.process-deletion-request";
 
     public string JobType => JobTypeName;
@@ -41,14 +45,26 @@ public sealed class DeletionRequestProcessor(IClock clock, DataExportOptions exp
 
         var now = clock.UtcNow;
         if (request.Kind == DeletionKinds.AccountDeletion)
+        {
             await AnonymiseAsync(job, request, now, ct);
+            // EVT-04: published with the anonymisation, once the sessions are gone (security review ST-050 S-10).
+            await outbox.WriteAsync(connection, job.Transaction, IdentityEvents.AccountClosed, UserAggregate,
+                request.UserId, new AccountClosedPayload(request.UserId, request.Id),
+                job.CorrelationId.GetValueOrDefault(job.Id));
+        }
         else
             await ExportAsync(job, request, now, ct);
         // TODO(R0, ST-070/ST-072): stay PROCESSING until every EVT-04 consumer confirms its purge (ID-05.1). Today
         // Identity's own work completes the request; Engagement deletes the search history on the same event
         // (ST-033), within the outbox's delivery time.
-        // TODO(R0, ST-082): ACCOUNT_ANONYMISED / DATA_EXPORT_CREATED audit event in this transaction (ARC-05.1,
-        // pseudonymous actor).
+        // ARC-05.1, security review ST-090 S-2/S-3: the worker acts for the user who asked (their id, now
+        // pseudonymous); the row stays after the anonymisation, as a security record (3 years, LEG-04).
+        var action = request.Kind == DeletionKinds.AccountDeletion
+            ? AuditActions.AccountDeleted
+            : AuditActions.DataExportCreated;
+        await audit.WriteAsync(connection, job.Transaction, new AuditEntry(action,
+            AuditCategories.Privacy, AuditTargets.DeletionRequest, request.Id, AuditActor.Service(request.UserId),
+            job.CorrelationId.GetValueOrDefault(job.Id)), ct);
         await connection.ExecuteAsync(new CommandDefinition(
             "UPDATE identity.deletion_requests SET status = @completed, completed_at = @now WHERE id = @Id",
             new { request.Id, now, completed = DeletionStatuses.Completed }, job.Transaction,

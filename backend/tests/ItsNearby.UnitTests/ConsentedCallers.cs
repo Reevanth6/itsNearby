@@ -47,7 +47,7 @@ internal sealed class ConsentedCallers : IDisposable
 
         public async Task HandleAsync(AuthorizationHandlerContext context)
         {
-            if (IsHanging) await Task.Delay(Timeout.Infinite, CancellableAuthorization.Of(context.Resource));
+            if (IsHanging) await EndlessWork.UntilCancelledAsync(CancellableAuthorization.Of(context.Resource));
             if (Failure is not null) throw Failure;
             if (context.User.HasClaim(ConsentedClaim, "true")) context.Succeed(this);
         }

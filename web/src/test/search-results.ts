@@ -28,7 +28,7 @@ export function runnablePlan(
     userId === null
       ? ({ status: "guest", user: null } as const)
       : ({ status: "signed-in", user: { id: userId } } as const);
-  return planSearch({ locale, state, origin: null, session }) as RunnableSearch;
+  return planSearch({ locale, state, keptPoint: null, origin: null, session }) as RunnableSearch;
 }
 
 export const offerNumbered = (number: number) =>
@@ -59,6 +59,41 @@ export function waitingSearchApi(asked: AskedPage[]) {
       asked.push({ request, signal, answer: resolve, fail: reject });
       signal.addEventListener("abort", () => reject(signal.reason));
     });
+}
+
+/** Two points a history entry may keep: a saved Home's and a saved Work's. */
+export const HOME = { lat: 12.912, lon: 77.638 };
+export const WORK = { lat: 12.972, lon: 77.595 };
+
+/** Goes back, and waits until the browser is there. */
+export function goBack(): Promise<void> {
+  return traverseHistory(-1);
+}
+
+/** Goes forward, and waits until the browser is there. */
+export function goForward(): Promise<void> {
+  return traverseHistory(1);
+}
+
+function traverseHistory(steps: number): Promise<void> {
+  return new Promise((resolve) => {
+    window.addEventListener("popstate", () => resolve(), { once: true });
+    window.history.go(steps);
+  });
+}
+
+/** As Next.js writes an entry after it had to ask the server for the page: its own fields only. */
+export function dropState(): void {
+  window.history.replaceState({ __NA: true }, "");
+}
+
+/**
+ * A results entry come to by Back, with no point: `results-history.ts` keeps the entry Back came
+ * to until another URL is shown, so without this a test could inherit an earlier test's.
+ */
+export function freshHistoryEntry(): void {
+  newHistoryEntry("/en/search?q=fan");
+  window.dispatchEvent(new PopStateEvent("popstate"));
 }
 
 /** The history entry as the visitor finds it: made by a new search, or come back to. */

@@ -46,6 +46,10 @@ Revisit when: <measurable trigger>
 
 Run on every change: a PR, a staged diff (`git diff --staged`) or a branch (`git diff main...HEAD`). Read the **whole diff** and the requirement it implements.
 
+First read two lists, and check the diff against both: [references/lessons.md](references/lessons.md) (defects that
+earlier reviews here let through) and the [developer's lessons](../developer/references/lessons.md) (what earlier
+reviews and bugs here found).
+
 ### Review checklist
 
 **Architecture & boundaries**
@@ -138,6 +142,10 @@ Follow-ups (non-blocking): …
 commit that fixes one review doesn't start another round over text already reviewed. This limits NITs only: raise a
 BLOCKER, MAJOR or MINOR wherever the change leads you.
 
+**Mark a repeat.** When a finding breaks a lesson in the developer's list, end it with
+`(repeat of lesson: <the lesson's first words>)`, after the rule ID. The developer then gives that lesson a check
+that a machine runs.
+
 A **BLOCKER** (invariant breach, boundary violation, data loss risk, security hole, failing tests, deadlock risk, a lock that can stay held, lost atomicity) means REJECT. No commit to `main` with open blockers.
 
 ## Scaling guidance (when DevOps or metrics ask)
@@ -150,6 +158,19 @@ India-wide growth follows **ADR-14** (proposed): national accounts and businesse
 | DB CPU > 70 % sustained | Query tuning, caching hot profiles in Valkey | Read replicas, then partition analytics/search events |
 | Outbox oldest pending > 5 min | More worker replicas, per-queue concurrency | Split heavy queues to their own worker deployment |
 | API CPU high | Horizontal API replicas (stateless) | Separate route groups per deployment only if needed |
+
+## Learning from mistakes
+
+[references/lessons.md](references/lessons.md) lists this role's mistakes on this project, each as a rule and a
+check (owner rule, 2026-12-11). Read it before a review or a design, and go through it before you give the verdict.
+
+Add a lesson, by the rules in [Skill/README.md](../README.md#learning-from-mistakes), when:
+- a bug, a later review or a security review finds a defect in code that a review of yours approved: write what
+  the review should have traced;
+- a finding of yours proves wrong;
+- a design or an ADR of yours is reversed for a reason that could have been known.
+
+On the commit hook you can't write: there you only read the lists.
 
 ## Project-specific rules (owner refinements)
 

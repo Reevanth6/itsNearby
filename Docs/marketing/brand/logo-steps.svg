@@ -1,0 +1,11 @@
+<svg id="s2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 280" role="img" aria-label="itsNearBy steps logo in Saffron &amp; forest green">
+<defs><g id="m2"><path d="M36 170C58 124 118 150 130 98" fill="none" stroke="#166534" stroke-width="17" stroke-linecap="round" stroke-dasharray="0 30"></path><circle cx="146" cy="60" r="34" fill="none" stroke="#F97316" stroke-width="10"></circle><circle cx="146" cy="60" r="18" fill="#166534"></circle></g><g id="a2"><rect width="512" height="512" rx="116" fill="#F97316"></rect><g transform="translate(90 102) scale(1.6)"><path d="M36 170C58 124 118 150 130 98" fill="none" stroke="#FFFFFF" stroke-width="17" stroke-linecap="round" stroke-dasharray="0 30"></path><circle cx="146" cy="60" r="34" fill="none" stroke="#166534" stroke-width="10"></circle><circle cx="146" cy="60" r="18" fill="#166534"></circle></g></g></defs>
+<rect width="640" height="280" fill="#FFFFFF"></rect>
+<use href="#a2" transform="translate(24 30) scale(.43)"></use>
+<g transform="translate(272 70) scale(.62)"><use href="#m2" transform="translate(0 6) scale(.6)"></use>
+<text x="140" y="90" font-family="Poppins, Inter, sans-serif" font-weight="700" font-size="72" letter-spacing="-1.5"><tspan fill="#EA580C">its</tspan><tspan fill="#166534">NearBy</tspan></text>
+<text x="144" y="128" font-family="'Plus Jakarta Sans', Inter, sans-serif" font-weight="500" font-size="25" fill="#57534E">Your Neighborhood, Connected.</text></g>
+<use href="#a2" transform="translate(276 186) scale(.125)"></use>
+<use href="#a2" transform="translate(354 202) scale(.0625)"></use>
+<text x="400" y="224" font-family="'Plus Jakarta Sans', Inter, sans-serif" font-weight="600" font-size="14" fill="#57534E">64 px · 32 px</text>
+</svg>

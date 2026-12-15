@@ -30,6 +30,8 @@ Ship working, tested, traceable features across **backend, web, Android and iOS*
    it at the same moment, what happens on a failure and at start-up, the `ReqSec` section it follows, how it will
    be measured) and review them with the **architect** skill before any code. ST-031's cache and ST-032's search
    probe were each redesigned during review.
+6. Read [references/lessons.md](references/lessons.md): mistakes that earlier work made here, each with the check
+   that catches it.
 
 ## Pass review the first time
 
@@ -166,7 +168,8 @@ format and gate rules.
         names the test or the recorded run that proves it, or is reworded to what is proven;
       - nothing the change made untrue is left: search the comments, the developer notes, the README, the
         coverage map and the backlog for each name, number and behaviour you changed;
-      - one pass over the review checklist in `Skill/architect/SKILL.md` on your own diff.
+      - one pass over the review checklist in `Skill/architect/SKILL.md` on your own diff;
+      - one pass over `references/lessons.md`: every lesson that applies to this change holds.
 - [ ] **Security review** when the change touches authentication, OTP, sessions, roles or permissions, ownership
       claims, personal data, private addresses, uploads, admin tools, secrets, logging of personal data, or
       retention and deletion: the **security-privacy** review is saved in `Docs/security/reviews/` before the PR
@@ -186,6 +189,13 @@ Every commit that touches code is reviewed again (`.githooks/pre-commit`), so ea
   reporter).
 - **NITs are the author's choice** (coding-standards §7). Take the ones you agree with in that same commit; never
   make a code commit for NITs alone.
+- **Learn from it** (owner rule, 2026-12-11). In that same commit, add what the review teaches to
+  [references/lessons.md](references/lessons.md), by the rules in
+  [Skill/README.md](../README.md#learning-from-mistakes): a lesson for each BLOCKER, MAJOR or MINOR finding whose
+  cause could come back, and for a NIT only when it is the second of its kind. When the reviewer marks a finding as
+  a repeat of a lesson, add the source to that lesson and give it a check that a machine runs. Do the same after a
+  security or UX review, a bug in your story, a CI failure your change caused, a figure of yours that proved wrong,
+  and a correction by the owner.
 
 ## Working order (owner rule, 2026-11-28)
 

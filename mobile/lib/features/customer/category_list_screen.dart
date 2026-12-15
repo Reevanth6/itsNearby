@@ -1,13 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api_client.dart';
+import '../../core/search/results_query.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'category_search_field.dart';
 import 'loaded_tiles.dart';
+import 'results/open_results.dart';
 
 /// A cluster's categories, a category's sub-categories, or a search within categories (SCR-MC-12).
 /// A category with sub-categories opens their list; any other opens Results (DEC-011).
+// The engine finds the static route builder through its class, so both are marked.
+@pragma('vm:entry-point')
 class CategoryListScreen extends ConsumerWidget {
   /// The root categories of [cluster].
   CategoryListScreen.cluster(Cluster cluster, {super.key})
@@ -28,6 +34,41 @@ class CategoryListScreen extends ConsumerWidget {
     : _name = query,
       parentId = null,
       isSearch = true;
+
+  const CategoryListScreen._(
+    this._name, {
+    required this.scope,
+    required this.parentId,
+    required this.isSearch,
+  });
+
+  /// Opens [screen] as a route Android can bring back after ending the app (SRCH-06.1, ST-036
+  /// design §13): its fields are the route's arguments.
+  static void open(BuildContext context, CategoryListScreen screen) => Navigator.restorablePush(
+    context,
+    route,
+    arguments: {
+      'name': screen._name,
+      'scope': screen.scope,
+      'parentId': screen.parentId,
+      'isSearch': screen.isSearch,
+    },
+  );
+
+  /// Arguments another version wrote, that don't read, open the root categories' list.
+  @pragma('vm:entry-point')
+  static Route<void> route(BuildContext context, Object? arguments) => MaterialPageRoute(
+    builder: (_) => switch (arguments) {
+      {
+        'name': final String name,
+        'scope': final String? scope,
+        'parentId': final String? parentId,
+        'isSearch': final bool isSearch,
+      } =>
+        CategoryListScreen._(name, scope: scope, parentId: parentId, isSearch: isSearch),
+      _ => const CategoryListScreen._('', scope: null, parentId: null, isSearch: false),
+    },
+  );
 
   /// The cluster or category name, or the search text.
   final String _name;
@@ -63,7 +104,7 @@ class CategoryListScreen extends ConsumerWidget {
               tileOf: (category) => ListTile(
                 title: Text(category.name),
                 trailing: category.hasChildren ? const Icon(Icons.chevron_right) : null,
-                onTap: () => openCategory(context, category),
+                onTap: () => openCategory(context, ref, category),
               ),
             ),
           ],
@@ -74,19 +115,21 @@ class CategoryListScreen extends ConsumerWidget {
 }
 
 /// Opens a cluster's categories (home shortcut or All categories).
-void openCluster(BuildContext context, Cluster cluster) {
-  Navigator.of(context)
-      .push(MaterialPageRoute<void>(builder: (_) => CategoryListScreen.cluster(cluster)));
-}
+void openCluster(BuildContext context, Cluster cluster) =>
+    CategoryListScreen.open(context, CategoryListScreen.cluster(cluster));
 
-/// A category with sub-categories opens their list; any other opens Results for it (DEC-011).
-void openCategory(BuildContext context, Category category) {
+/// A category with sub-categories opens their list; any other opens Results for it (DEC-011,
+/// API-20.1 `categoryId`).
+void openCategory(BuildContext context, WidgetRef ref, Category category) {
   if (category.hasChildren) {
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => CategoryListScreen.children(category)));
+    CategoryListScreen.open(context, CategoryListScreen.children(category));
     return;
   }
-  // TODO(R0, ST-036): open Results filtered to category.id (API-20.1 categoryId).
-  ScaffoldMessenger.of(context)
-      .showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).resultsComingSoon)));
+  unawaited(
+    openResults(
+      context,
+      ref,
+      category: SearchCategory(id: category.id, name: category.name),
+    ),
+  );
 }

@@ -3,6 +3,7 @@ using ItsNearby.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace ItsNearby.UnitTests;
 
@@ -77,6 +78,28 @@ public sealed class SignedInUsersTests
         Assert.Equal(aborted.Token, CancellableAuthorization.Of(request));
         Assert.Equal(CancellationToken.None, CancellableAuthorization.Of(new object()));
         Assert.Equal(CancellationToken.None, CancellableAuthorization.Of(null));
+    }
+
+    [Fact]
+    public async Task A_handler_reads_over_the_checks_connection_or_else_over_one_of_its_own()
+    {
+        // CS-45: a caller that already holds a connection (the search history, DEC-025 item 2) never waits for another.
+        using var bound = new CancellationTokenSource();
+        await using var shared = new NpgsqlConnection();
+        var connections = new FakeConnections();
+
+        var overShared = await CancellableAuthorization.CheckAsync(new CancellableAuthorization(bound.Token, shared),
+            connections, ConnectionAndCancellation);
+        Assert.Equal(0, connections.OpenCount);
+        var overItsOwn = await CancellableAuthorization.CheckAsync(new CancellableAuthorization(bound.Token),
+            connections, ConnectionAndCancellation);
+
+        Assert.Equal((shared, bound.Token), overShared);
+        Assert.Equal(1, connections.OpenCount);
+        Assert.Equal((connections.Latest!, bound.Token), overItsOwn);
+
+        static Task<(NpgsqlConnection, CancellationToken)> ConnectionAndCancellation(NpgsqlConnection connection,
+            CancellationToken ct) => Task.FromResult((connection, ct));
     }
 
     private sealed class CancellationReader : IAuthorizationRequirement, IAuthorizationHandler

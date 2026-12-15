@@ -1,0 +1,180 @@
+using ItsNearby.Infrastructure;
+using ItsNearby.SharedKernel;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+
+namespace ItsNearby.Modules.Provider;
+
+/// <summary>
+/// The signed-in provider endpoints of ST-050 (API-40.1–40.4, 40.18, 40.19, 40.20, 40.21). The fallback
+/// policy requires a signed-in user with current consents; each handler then checks the specific business or claim
+/// (API-04.2). Every answer holds the caller's own data, so none is stored by a browser or proxy.
+/// </summary>
+public static class ProviderEndpoints
+{
+    public static void Map(IEndpointRouteBuilder app)
+    {
+        var provider = app.MapGroup("/v1/provider").WithTags("Provider").AddEndpointFilter(AddNoStoreAsync);
+        MapBusinesses(provider);
+        MapClaims(provider);
+        MapClaimEvidence(provider);
+        MapClaimFollowUps(provider);
+    }
+
+    private static void MapBusinesses(RouteGroupBuilder provider)
+    {
+        provider.MapGet("/businesses", async (HttpContext context, BusinessDraftService drafts) =>
+                Results.Ok(new { items = await drafts.ListMineAsync(Caller(context), context.RequestAborted) }))
+            .WithName("ListMyBusinesses");
+
+        provider.MapPost("/businesses/duplicate-check", CheckDuplicatesAsync).WithName("CheckDuplicateBusinesses")
+            .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status429TooManyRequests);
+
+        provider.MapPost("/businesses", CreateBusinessAsync).WithName("CreateBusiness").RequireIdempotencyKey()
+            .Produces<BusinessDto>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
+        provider.MapGet("/businesses/{businessId:guid}", async (Guid businessId, HttpContext context,
+                BusinessDraftService drafts) =>
+                Respond(context, await drafts.GetAsync(Caller(context), businessId, context.RequestAborted),
+                    WithVersion(context)))
+            .WithName("GetMyBusiness").Produces<BusinessDto>().ProducesProblem(StatusCodes.Status404NotFound);
+
+        provider.MapPatch("/businesses/{businessId:guid}", UpdateBusinessAsync).WithName("UpdateMyBusiness")
+            .Produces<BusinessDto>().ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status412PreconditionFailed)
+            .ProducesProblem(StatusCodes.Status428PreconditionRequired);
+    }
+
+    private static void MapClaims(RouteGroupBuilder provider)
+    {
+        provider.MapPost("/claims", async (CreateClaimRequest request, HttpContext context, ClaimService claims) =>
+                Respond(context, await claims.CreateAsync(Caller(context), request, context.RequestAborted),
+                    claim => Results.Created($"/v1/provider/claims/{claim.Id}", claim)))
+            .WithName("CreateClaim").RequireIdempotencyKey().Produces<ClaimDto>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+
+        provider.MapGet("/claims", async (string? cursor, int? limit, HttpContext context, ClaimService claims) =>
+                Respond(context, await claims.ListAsync(Caller(context), cursor, limit, context.RequestAborted),
+                    Results.Ok))
+            .WithName("ListMyClaims").Produces<Page<ClaimSummaryDto>>();
+
+        provider.MapGet("/claims/{claimId:guid}", async (Guid claimId, HttpContext context, ClaimService claims) =>
+                Respond(context, await claims.GetAsync(Caller(context), claimId, context.RequestAborted), Results.Ok))
+            .WithName("GetMyClaim").Produces<ClaimDto>().ProducesProblem(StatusCodes.Status404NotFound);
+
+        provider.MapPost("/claims/{claimId:guid}/withdraw", async (Guid claimId, HttpContext context,
+                ClaimService claims) =>
+                Respond(context, await claims.WithdrawAsync(Caller(context), claimId, context.RequestAborted),
+                    Results.Ok))
+            .WithName("WithdrawClaim").RequireIdempotencyKey().Produces<ClaimDto>()
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+    }
+
+    private static void MapClaimEvidence(RouteGroupBuilder provider)
+    {
+        provider.MapPost("/claims/{claimId:guid}/evidence", async (Guid claimId, AttachEvidenceRequest request,
+                HttpContext context, ClaimEvidenceService evidence) =>
+                Respond(context, await evidence.AttachAsync(Caller(context), claimId, request, context.RequestAborted),
+                    attached => Results.Created($"/v1/provider/claims/{claimId}", attached)))
+            .WithName("AttachClaimEvidence").Produces<ClaimEvidenceDto>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
+        provider.MapPost("/claims/{claimId:guid}/submit", async (Guid claimId, HttpContext context,
+                ClaimEvidenceService evidence) =>
+                Respond(context, await evidence.SubmitAsync(Caller(context), claimId, context.CorrelationId(),
+                    context.RequestAborted), Results.Ok))
+            .WithName("SubmitClaim").RequireIdempotencyKey().Produces<ClaimDto>()
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+    }
+
+    private static void MapClaimFollowUps(RouteGroupBuilder provider)
+    {
+        provider.MapPost("/claims/{claimId:guid}/respond", async (Guid claimId, RespondToClaimRequest request,
+                HttpContext context, ClaimFollowUpService followUps) =>
+                Respond(context, await followUps.RespondAsync(Caller(context), claimId, request,
+                    context.RequestAborted), Results.Ok))
+            .WithName("RespondToClaim").Produces<ClaimDto>()
+            .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
+        provider.MapPost("/claims/{claimId:guid}/appeals", async (Guid claimId, AppealClaimRequest request,
+                HttpContext context, ClaimFollowUpService followUps) =>
+                Respond(context, await followUps.AppealAsync(Caller(context), claimId, request,
+                    context.RequestAborted), claim => Results.Created($"/v1/provider/claims/{claimId}", claim)))
+            .WithName("AppealClaim").RequireIdempotencyKey().Produces<ClaimDto>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+    }
+
+    // The limit is per user, so it is taken here, after sign-in is known: UseRateLimiter runs before authentication.
+    private static async Task<IResult> CheckDuplicatesAsync(DuplicateCheckRequest request, HttpContext context,
+        BusinessDraftService drafts, DuplicateCheckLimiter limiter)
+    {
+        var caller = Caller(context);
+        using var lease = limiter.Acquire(caller);
+        if (!lease.IsAcquired)
+            return Problems.ToResult(context, new Error(ErrorCodes.RateLimited,
+                "Too many duplicate checks. Try again later.", StatusCodes.Status429TooManyRequests));
+        return Respond(context, await drafts.CheckDuplicatesAsync(caller, request, context.RequestAborted),
+            candidates => Results.Ok(new { candidates }));
+    }
+
+    private static async Task<IResult> CreateBusinessAsync(CreateBusinessRequest request, HttpContext context,
+        BusinessDraftService drafts)
+    {
+        var outcome = await drafts.CreateAsync(Caller(context), request, context.CorrelationId(),
+            context.RequestAborted);
+        if (outcome.Error is { } error) return Problems.ToResult(context, error);
+        if (outcome.Duplicates is { } candidates)
+            return Results.Json(new
+            {
+                type = $"https://errors.itsnearby.app/{ProviderErrors.DuplicateBusinessSuspected}",
+                title = "duplicate business suspected",
+                status = StatusCodes.Status409Conflict,
+                code = ProviderErrors.DuplicateBusinessSuspected,
+                detail = "This business may already exist. Claim it, or send acknowledgeDuplicates: true.",
+                correlationId = context.CorrelationId(),
+                candidates
+            }, statusCode: StatusCodes.Status409Conflict, contentType: "application/problem+json");
+        context.Response.Headers.ETag = ETagOf(outcome.Created!.Version);
+        return Results.Created($"/v1/provider/businesses/{outcome.Created.Id}", outcome.Created);
+    }
+
+    // API-01.3: a PATCH of a versioned resource names the version read, as If-Match; without one it is 428.
+    private static async Task<IResult> UpdateBusinessAsync(Guid businessId, UpdateBusinessRequest request,
+        HttpContext context, BusinessDraftService drafts)
+    {
+        if (VersionOf(context.Request.Headers.IfMatch.ToString()) is not { } version)
+            return Problems.ToResult(context, new Error(ErrorCodes.ValidationFailed,
+                "Send If-Match with the version you read.", StatusCodes.Status428PreconditionRequired));
+        var update = new DraftUpdate(Caller(context), businessId, version, request);
+        return Respond(context, await drafts.UpdateAsync(update, context.RequestAborted), WithVersion(context));
+    }
+
+    private static Func<BusinessDto, IResult> WithVersion(HttpContext context) => business =>
+    {
+        context.Response.Headers.ETag = ETagOf(business.Version);
+        return Results.Ok(business);
+    };
+
+    private static string ETagOf(int version) => $"\"{version}\"";
+
+    private static int? VersionOf(string ifMatch) =>
+        int.TryParse(ifMatch.Trim().Trim('"'), out var version) && version > 0 ? version : null;
+
+    private static Guid Caller(HttpContext context) => SignedInUsers.RequiredIdOf(context.User);
+
+    private static IResult Respond<T>(HttpContext context, Result<T> result, Func<T, IResult> onSuccess) =>
+        result.IsSuccess ? onSuccess(result.Value) : Problems.ToResult(context, result.Error);
+
+    private static async ValueTask<object?> AddNoStoreAsync(EndpointFilterInvocationContext invocation,
+        EndpointFilterDelegate next)
+    {
+        invocation.HttpContext.Response.Headers.CacheControl = "no-store";
+        return await next(invocation);
+    }
+}

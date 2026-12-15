@@ -81,8 +81,11 @@ export function maxVusOf(profileName) {
  * (the same file the gate uses, so the provisional values live in one place) on the profile's own
  * requests, which also put those metrics in the summary for run-record.mjs.
  * `gate` is read by the scenario script with open(), which k6 allows only in the init context.
+ * `filterSets`: the names of search-filters.js's `filterSet` tag, each with its p95 target and its two
+ * metrics' submetrics (DEC-026 item 5). k6 writes a submetric only for a threshold, so those two get
+ * one that always holds: they are reported, not judged.
  */
-export function optionsFor(profileName, gate, scenario, queryKinds) {
+export function optionsFor(profileName, gate, scenario, queryKinds, filterSets = []) {
   const profile = profileOf(profileName);
   const p95TargetMs = p95TargetFor(scenario, gate);
   const thresholds = {
@@ -92,6 +95,11 @@ export function optionsFor(profileName, gate, scenario, queryKinds) {
   };
   for (const kind of queryKinds)
     thresholds[`http_req_duration{kind:${kind}}`] = [`p(95)<${p95TargetMs}`];
+  for (const filterSet of filterSets) {
+    thresholds[`http_req_duration{filterSet:${filterSet}}`] = [`p(95)<${p95TargetMs}`];
+    thresholds[`search_no_results{filterSet:${filterSet}}`] = ["rate>=0"];
+    thresholds[`search_radius_km{filterSet:${filterSet}}`] = ["p(95)>=0"];
+  }
   return {
     ...profile,
     thresholds,

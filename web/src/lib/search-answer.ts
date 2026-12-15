@@ -1,4 +1,5 @@
-import { PRICE_TYPES, type PriceType } from "@/lib/search-url";
+import { cardContactOf, cardSlugOf, type CardContact } from "@/lib/card-contact";
+import { PRICE_TYPES, type PriceType } from "@/lib/price-types";
 
 // What the results page shows of an API-20.1 answer (03 §4.7), checked field by field before
 // anything is rendered (CS-17): an answer of another shape is refused, one odd card is left out.
@@ -50,6 +51,13 @@ export type ResultCard = {
   kind: ResultKind;
   /** An offer's title, or the branch's name. */
   title: string;
+  /**
+   * The branch's name, for the card's actions ("Call Sharma Hardware"). Every card carries it once
+   * hydrated from the profile (ST-040 slice 2); a card that wasn't falls back to its title.
+   */
+  name: string;
+  /** The business's slug for the profile link `/b/{slug}-{branchId}`; null links by the id. */
+  slug: string | null;
   brand: string | null;
   model: string | null;
   branchId: string;
@@ -66,6 +74,8 @@ export type ResultCard = {
   /** False for a listing its owner doesn't manage: its details may be out of date. */
   isManaged: boolean;
   rating: { average: number; count: number } | null;
+  /** Call and Directions (ST-042): null for a potential seller or a closed business. */
+  contact: CardContact | null;
 };
 
 /** SRCH-03.2: a place or category the API offers and has not applied. */
@@ -158,6 +168,8 @@ function cardOf(value: unknown): ResultCard | null {
     key: `${kind}:${id}`,
     kind,
     title,
+    name: textOrNull(card.name) ?? title,
+    slug: cardSlugOf(card),
     brand: textOrNull(card.brand),
     model: textOrNull(card.model),
     branchId: card.branchId,
@@ -173,6 +185,7 @@ function cardOf(value: unknown): ResultCard | null {
     isVerifiedProvider: card.isVerifiedProvider === true,
     isManaged: card.managementStatus === "MANAGED",
     rating: ratingOf(fieldsOf(fieldsOf(card.rating)?.platform)),
+    contact: cardContactOf(card),
   };
   return kind === "POTENTIAL_SELLER" ? withoutOfferDetails(withOfferDetails) : withOfferDetails;
 }

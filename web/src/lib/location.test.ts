@@ -104,17 +104,35 @@ describe("origin precedence (LOC-01.9)", () => {
 });
 
 describe("the search origin's point", () => {
+  const chosen = (choice: Choice): location.Origin => ({
+    kind: "CHOSEN",
+    choice,
+    isLastUsed: false,
+    isStale: false,
+  });
+  const savedHome: Choice = {
+    source: "SAVED",
+    point: home.point,
+    localityId: null,
+    chosenAt: koramangala.chosenAt,
+    place: { label: "HOME", customName: null },
+  };
+
   it("is the chosen point; none for the approximate area or nothing chosen (LOC-01.7, LOC-01.9)", () => {
-    expect(
-      location.originPoint({
-        kind: "CHOSEN",
-        choice: koramangala,
-        isLastUsed: false,
-        isStale: false,
-      }),
-    ).toEqual(koramangala.point);
-    expect(location.originPoint({ kind: "APPROXIMATE", area: richmondTown })).toBeNull();
-    expect(location.originPoint({ kind: "NONE" })).toBeNull();
+    for (const choice of [koramangala, savedHome, fix(1)]) {
+      expect(location.ownPoint(chosen(choice))).toEqual(choice.point);
+    }
+    expect(location.ownPoint({ kind: "APPROXIMATE", area: richmondTown })).toBeNull();
+    expect(location.ownPoint({ kind: "NONE" })).toBeNull();
+  });
+
+  it("may go into a URL only for an area chosen by name (DEC-026 item 7)", () => {
+    expect(location.urlPoint(chosen(koramangala))).toEqual(koramangala.point);
+    // A saved place and a fix say where the visitor is.
+    expect(location.urlPoint(chosen(savedHome))).toBeNull();
+    expect(location.urlPoint(chosen(fix(1)))).toBeNull();
+    expect(location.urlPoint({ kind: "APPROXIMATE", area: richmondTown })).toBeNull();
+    expect(location.urlPoint({ kind: "NONE" })).toBeNull();
   });
 
   it("is rounded to 3 decimal places before it is kept or sent (LOC-01.8)", () => {

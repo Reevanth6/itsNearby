@@ -1,3 +1,4 @@
+using System.Globalization;
 using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Search.Contracts;
 using Microsoft.AspNetCore.Builder;
@@ -23,13 +24,14 @@ public sealed record SearchResponse(
 /// What <c>GET /v1/search</c> works with, bound from DI as one parameter so the handler keeps few (CS-13).
 /// </summary>
 internal sealed record SearchEndpointServices(
-    ISearchService Search, SearchRequestReader Reader, SearchHistoryRecorder History, ZeroResultLog ZeroResults);
+    ISearchService Search, SearchRequestReader Reader, SearchHistoryRecorder History, ZeroResultLog ZeroResults,
+    SearchedNameCounter SearchedNames, ContactViewers Viewers);
 
 /// <summary>
 /// API-20.1 <c>GET /v1/search</c> (ST-032) and API-20.2 <c>GET /v1/search/suggestions</c> (ST-033), open to guests
 /// (ID-01.1). Search answers depend on the caller's location and on whether they are signed in (the depth cap), so
-/// they are never cached by clients or proxies (<c>Cache-Control: no-store</c>; the page-one cache comes with ST-034,
-/// DEC-019).
+/// they are never cached by clients or proxies (<c>Cache-Control: no-store</c>; the page-one cache comes later,
+/// DEC-025).
 /// </summary>
 public static class SearchEndpoints
 {
@@ -37,7 +39,8 @@ public static class SearchEndpoints
     {
         app.MapGet("/v1/search", SearchAsync).WithTags("Search").WithName("Search").AllowAnonymous()
             .Produces<SearchResponse>().ProducesProblem(StatusCodes.Status400BadRequest)
-            .ProducesProblem(StatusCodes.Status401Unauthorized);
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
         app.MapGet("/v1/search/suggestions", SuggestAsync).WithTags("Search").WithName("SearchSuggestions")
             .AllowAnonymous().Produces<SuggestionsResponse>().ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized);
@@ -71,7 +74,9 @@ public static class SearchEndpoints
 
     /// <summary>
     /// An answered first page goes to a signed-in user's history (<see cref="SearchHistoryRecorder"/>) and, when it
-    /// found nothing, to the anonymous zero-result counts (<see cref="ZeroResultLog"/>); both are best effort.
+    /// found nothing, to the anonymous zero-result counts (<see cref="ZeroResultLog"/>), and, when it was understood
+    /// as a catalog name, to the anonymous counts of searched names (<see cref="SearchedNameCounter"/>); all best
+    /// effort.
     /// </summary>
     private static async Task<IResult> SearchAsync([AsParameters] SearchParameters parameters, HttpContext context,
         [AsParameters] SearchEndpointServices services)
@@ -81,14 +86,45 @@ public static class SearchEndpoints
         var request = services.Reader.Read(parameters, isSignedIn);
         if (!request.IsSuccess) return Problems.ToResult(context, request.Error);
 
-        var outcome = await services.Search.SearchAsync(request.Value, context.RequestAborted);
-        if (!outcome.IsAnswered) return Problems.ToResult(context, SearchRequestReader.ToError(outcome.Error));
+        // ST-041: the caller check runs beside ranking; it never throws but when the request is aborted, and every
+        // path awaits it, so its connection never outlives the request (architect review ST-041, CS-41). Two rules
+        // hold while it runs: nothing writes the response before it ends, since it reads the HttpContext from
+        // another task (CS-43); and a signed-in search holds two pooled connections at once, which the pool's size
+        // must allow for (developer notes, ST-041).
+        var contactViewer = services.Viewers.ViewerOfAsync(context);
+        try
+        {
+            return await AnswerAsync(parameters, context, services, request.Value, contactViewer);
+        }
+        finally
+        {
+            await ((Task)contactViewer).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+    }
+
+    private static async Task<IResult> AnswerAsync(SearchParameters parameters, HttpContext context,
+        SearchEndpointServices services, SearchQuery query, Task<Guid?> contactViewer)
+    {
+        var outcome = await services.Search.SearchAsync(query, contactViewer, context.RequestAborted);
+        if (!outcome.IsAnswered) return RefusalOf(context, outcome.Error);
         var result = outcome.Result;
-        // Each is bounded by Search:RecordTimeoutMs; together, the answer waits for one bound, not two.
+        var viewer = await contactViewer;
+        services.Viewers.RecordPhonesShown(viewer, result.Results.Count(card => card.PrimaryPhone is not null));
+        // Each is bounded (BestEffortWriter); at the same time, so the answer waits for the slower one, not for both.
         await Task.WhenAll(
-            services.History.RecordAsync(context, parameters, request.Value),
-            services.ZeroResults.RecordAsync(parameters, request.Value, result, context.RequestAborted));
+            services.History.RecordAsync(viewer, parameters, query, context.RequestAborted),
+            services.ZeroResults.RecordAsync(parameters, query, result, context.RequestAborted),
+            // The client's address as the rate limiter sees it: forwarded only by a trusted proxy (03 §1.4 step 1).
+            services.SearchedNames.RecordAsync(context.Connection.RemoteIpAddress, parameters, query, result,
+                context.RequestAborted));
         return Results.Ok(new SearchResponse(result.Query, result.Location, result.Results, result.NextCursor,
-            services.Reader.StateOf(request.Value), result.Meta, result.Notices));
+            services.Reader.StateOf(query), result.Meta, result.Notices));
+    }
+
+    private static IResult RefusalOf(HttpContext context, SearchError error)
+    {
+        if (error.RetryAfterSeconds is { } retryAfterSeconds)
+            context.Response.Headers.RetryAfter = retryAfterSeconds.ToString(CultureInfo.InvariantCulture);
+        return Problems.ToResult(context, SearchRequestReader.ToError(error));
     }
 }

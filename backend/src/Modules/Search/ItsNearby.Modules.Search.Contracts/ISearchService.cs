@@ -12,9 +12,15 @@ public interface ISearchService
 {
     /// <summary>
     /// One page of results, or the 03 §4.2 error that stops it (<c>invalid_cursor</c>, <c>sign_in_required</c>,
-    /// <c>validation_failed</c>).
+    /// <c>validation_failed</c>, and <c>dependency_unavailable</c> while the search engine is too busy).
     /// </summary>
-    Task<SearchOutcome> SearchAsync(SearchQuery query, CancellationToken ct);
+    /// <param name="query">The search.</param>
+    /// <param name="contactViewer">
+    /// The caller's user id when they may see contacts (API-21.0, ST-041), or null; started by the caller beside the
+    /// search and awaited before the cards are read, so the check costs no time a guest would pay.
+    /// </param>
+    /// <param name="ct">The request's cancellation.</param>
+    Task<SearchOutcome> SearchAsync(SearchQuery query, Task<Guid?> contactViewer, CancellationToken ct);
 }
 
 /// <summary>
@@ -58,8 +64,10 @@ public sealed record SearchOutcome
     }
 }
 
-/// <summary>A refused search: a 03 §4.2 code, its message and HTTP status.</summary>
-public sealed record SearchError(string Code, string Message, int Status);
+/// <summary>
+/// A refused search: a 03 §4.2 code, its message and HTTP status, and when the caller may try again, if waiting helps.
+/// </summary>
+public sealed record SearchError(string Code, string Message, int Status, int? RetryAfterSeconds = null);
 
 /// <summary>What a result is (01 §3.3, D002): its tier, best first.</summary>
 public enum ResultKind
@@ -129,6 +137,30 @@ public sealed record SearchFilters
     public bool InStockOnly { get; init; }
 
     public bool VerifiedOnly { get; init; }
+
+    /// <summary>01 §3.5: open now by the branch's hours, holidays and special hours (01 §4.6).</summary>
+    public bool OpenNow { get; init; }
+
+    /// <summary>01 §3.5 "Available now (recently confirmed)": a live status of AVAILABLE that hasn't expired.</summary>
+    public bool LiveStatusAvailable { get; init; }
+}
+
+/// <summary>
+/// DEC-026 item 4: what the visitor chose about a place the words name. <see cref="Off"/> keeps an applied place from
+/// being the origin ("Use my location instead", SRCH-03.1); <see cref="Offered"/> takes the place "Did you mean"
+/// offered for the same words (SRCH-03.2).
+/// </summary>
+public sealed record QueryPlaceChoice
+{
+    public static readonly QueryPlaceChoice Off = new();
+
+    public static QueryPlaceChoice Offered(Guid localityId) => new() { OfferedLocalityId = localityId };
+
+    /// <summary>The offered place's locality; null for <see cref="Off"/>.</summary>
+    public Guid? OfferedLocalityId { get; init; }
+
+    [JsonIgnore]
+    public bool IsOff => OfferedLocalityId is null;
 }
 
 /// <summary>
@@ -145,6 +177,13 @@ public sealed record SearchQuery
     public double? Lon { get; init; }
 
     public Guid? LocalityId { get; init; }
+
+    /// <summary>
+    /// DEC-026 item 4; null when the visitor chose nothing, and always without typed text. Left out of the request's
+    /// fingerprint when null, so a cursor written before the parameter existed still pages its search.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public QueryPlaceChoice? QueryPlace { get; init; }
 
     /// <summary>A manual radius: searched exactly, never expanded (LOC-03, 01 §3.4).</summary>
     public int? RadiusKm { get; init; }
@@ -225,103 +264,3 @@ public sealed record SearchPoint(double Lat, double Lon);
 public sealed record SearchMeta(string ThirdPartyStatus, IReadOnlyList<SearchAttribution> Attributions);
 
 public sealed record SearchAttribution(string Source, string Text, string? LogoUrl);
-
-/// <summary>
-/// One result (03 §4.7 ResultCard), discriminated by <see cref="ResultKind"/>. Fields a kind doesn't carry are left
-/// out of the JSON: POTENTIAL_SELLER cards never have a price, stock or model (SRCH-05.1), and service-area-only
-/// providers never have a distance (LOC-05.1, they have <see cref="CoversYourArea"/>). Display details from the branch
-/// (its name on an offer card, locality, hours, live status, phone, photo) come with ST-040 and ST-051 (DEC-019).
-/// </summary>
-public sealed record ResultCard
-{
-    /// <summary>EXACT_OFFER, PROVIDER or POTENTIAL_SELLER.</summary>
-    public required string ResultKind { get; init; }
-
-    /// <summary>FIRST_PARTY (THIRD_PARTY comes with the third-party adapter, OD-04).</summary>
-    public required string Source { get; init; }
-
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Guid? OfferId { get; init; }
-
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Guid? CatalogItemId { get; init; }
-
-    /// <summary>The offer's title on an offer card; the branch's name on a branch card is <see cref="Name"/>.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? Title { get; init; }
-
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? Brand { get; init; }
-
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? Model { get; init; }
-
-    public required Guid BranchId { get; init; }
-
-    public required Guid BusinessId { get; init; }
-
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? Name { get; init; }
-
-    /// <summary>STOREFRONT, SERVICE_AREA_ONLY or HYBRID.</summary>
-    public required string LocationType { get; init; }
-
-    /// <summary>
-    /// Straight-line, to 2 decimal places so clients can show "850 m" or "1.2 km" (UX-DS-16); storefront and hybrid
-    /// only (07 SQ-2, LOC-05.1).
-    /// </summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public double? DistanceKm { get; init; }
-
-    /// <summary>True when a service area covers the origin and no distance is shown ("Serves your area").</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public bool? CoversYourArea { get; init; }
-
-    public required IReadOnlyList<CardCategory> Categories { get; init; }
-
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public CardPrice? Price { get; init; }
-
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public CardStock? Stock { get; init; }
-
-    /// <summary>True only when stock is fresh and IN_STOCK or LOW_STOCK; always false for a potential seller.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public bool? AvailabilityConfirmed { get; init; }
-
-    /// <summary>A potential seller's "Product availability not confirmed", in the request's language.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? Disclaimer { get; init; }
-
-    public required bool IsVerifiedProvider { get; init; }
-
-    /// <summary>MANAGED, UNMANAGED or NEVER_MANAGED: clients show a stale-data notice for the last two.</summary>
-    public required string ManagementStatus { get; init; }
-
-    /// <summary>The platform rating; never merged with a third-party rating (REV-03).</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public CardRating? Rating { get; init; }
-
-    /// <summary>Always false in V1: sponsored cards are a separate list behind a flag that is off (03 §4.7).</summary>
-    public bool IsSponsored { get; init; }
-}
-
-public sealed record CardCategory(Guid Id, string Name);
-
-/// <summary>
-/// A price (01 §5.2): FIXED, STARTING_AT ("from"), HOURLY or QUOTE (no amount, "Price on request"), in INR, with when
-/// it was last confirmed and its freshness: FRESH, AGING or STALE (01 §5.4).
-/// </summary>
-public sealed record CardPrice(
-    string Type,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? Amount,
-    string Currency,
-    DateTimeOffset? ConfirmedAt,
-    string Freshness);
-
-/// <summary>Stock of a product offer and its freshness: a STALE stock is never shown as "In stock" (01 §3.3).</summary>
-public sealed record CardStock(string Status, DateTimeOffset? ConfirmedAt, string Freshness);
-
-public sealed record CardRating(CardPlatformRating Platform);
-
-public sealed record CardPlatformRating(double Avg, int Count);

@@ -1,0 +1,262 @@
+{
+  "scenario": "search",
+  "profile": "smoke",
+  "date": "2026-12-12T03:26:44.000Z",
+  "gitSha": "8977ae8",
+  "environment": "local",
+  "searchEngine": "postgres",
+  "dataset": {
+    "version": 3,
+    "searchDocuments": 40000,
+    "offers": 0,
+    "categories": 379,
+    "localities": 1632
+  },
+  "latencyMs": {
+    "p50": 18.3,
+    "p95": 73,
+    "p99": 90.9
+  },
+  "rps": 159.5,
+  "errorRate": 0,
+  "droppedIterationRate": 0,
+  "probeFallbackRate": 0,
+  "skippedWorkRate": 0,
+  "cpuMsPerRequest": {
+    "postgres": 24.7,
+    "api": 7.9
+  },
+  "byQueryKind": {
+    "browse": {
+      "p95": 18.4
+    },
+    "en": {
+      "p95": 21.3
+    },
+    "kn": {
+      "p95": 28.5
+    },
+    "location": {
+      "p95": 22.9
+    },
+    "place": {
+      "p95": 85.5
+    },
+    "sparse": {
+      "p95": 79.6
+    },
+    "transliterated": {
+      "p95": 30.9
+    },
+    "typo": {
+      "p95": 20.3
+    },
+    "zero": {
+      "p95": 51.9
+    }
+  },
+  "verdict": "improved",
+  "baseline": {
+    "medianP95Ms": 121.7,
+    "changePercent": -40.016433853738704,
+    "runs": [
+      {
+        "gitSha": "458dae1",
+        "date": "2026-12-09T18:45:18.000Z",
+        "p95": 121.7
+      }
+    ]
+  },
+  "reasons": [],
+  "plans": {
+    "unreadablePlans": 0,
+    "statements": [
+      {
+        "statementId": "46892b5451ef",
+        "sql": "WITH offers AS MATERIALIZED ( (SELECT d.id, d.doc_kind, NULL::float8 AS storefront_meters, true AS covers_origin FROM se",
+        "calls": 7,
+        "maxMs": 36.39,
+        "maxSharedBlocks": 6729,
+        "shapes": [
+          {
+            "shape": "Limit(Append(Limit(Sort(Bitmap Heap Scan on search_documents(Bitmap Index Scan using ix_sd_categories_cells))), Subquery Scan(Limit(Result(Sort(Bitmap Heap Scan on search_documents(Bitmap Index Scan using gx_sd_offer_point)))))), Sort(Nested Loop(Append(CTE Scan CTE offers, Subquery Scan(Limit(Aggregate(CTE Scan CTE offers), Sort(Bitmap Heap Scan on search_documents(Bitmap Index Scan using ix_sd_categories_cells)))), Subquery Scan(Subquery Scan(Limit(Aggregate(CTE Scan CTE offers), Index Scan on search_documents using gx_sd_branch_point)))), Index Scan on search_documents using search_documents_pkey)))",
+            "calls": 2,
+            "maxMs": 36.39,
+            "maxSharedBlocks": 6729
+          },
+          {
+            "shape": "Limit(Append(Limit(Sort(Index Scan on search_documents using ix_sd_price)), Subquery Scan(Limit(Result(Sort(Index Scan on search_documents using ix_sd_price))))), Sort(Nested Loop(Append(CTE Scan CTE offers, Subquery Scan(Limit(Aggregate(CTE Scan CTE offers))), Subquery Scan(Subquery Scan(Limit(Aggregate(CTE Scan CTE offers))))), Index Scan on search_documents using search_documents_pkey)))",
+            "calls": 2,
+            "maxMs": 0.05,
+            "maxSharedBlocks": 4
+          },
+          {
+            "shape": "Limit(Append(Limit(Sort(Bitmap Heap Scan on search_documents(BitmapAnd(Bitmap Index Scan using ix_sd_categories_cells, Bitmap Index Scan using ix_sd_rating)))), Subquery Scan(Limit(Result(Sort(Bitmap Heap Scan on search_documents(Bitmap Index Scan using ix_sd_rating)))))), Sort(Nested Loop(Append(CTE Scan CTE offers, Subquery Scan(Limit(Aggregate(CTE Scan CTE offers), Sort(Bitmap Heap Scan on search_documents(BitmapAnd(Bitmap Index Scan using ix_sd_categories_cells, Bitmap Index Scan using ix_sd_rating))))), Subquery Scan(Subquery Scan(Limit(Aggregate(CTE Scan CTE offers), Result(Sort(Bitmap Heap Scan on search_documents(Bitmap Index Scan using ix_sd_rating))))))), Index Scan on search_documents using search_documents_pkey)))",
+            "calls": 2,
+            "maxMs": 1.12,
+            "maxSharedBlocks": 197
+          },
+          {
+            "shape": "Limit(Sort(Nested Loop(Append(CTE Scan CTE offers, Subquery Scan(Limit(Aggregate(CTE Scan CTE offers), Sort(Bitmap Heap Scan on search_documents(Bitmap Index Scan using ix_sd_categories_cells)))), Subquery Scan(Subquery Scan(Limit(Aggregate(CTE Scan CTE offers), Index Scan on search_documents using gx_sd_branch_point)))), Index Scan on search_documents using search_documents_pkey)))",
+            "calls": 1,
+            "maxMs": 26.59,
+            "maxSharedBlocks": 6039
+          }
+        ]
+      },
+      {
+        "statementId": "035b75b0ea05",
+        "sql": "WITH near AS MATERIALIZED ( (SELECT d.id, d.doc_kind, d.reach_meters FROM (SELECT d.id, d.doc_kind, d.valid_until, d.cat",
+        "calls": 2,
+        "maxMs": 13.19,
+        "maxSharedBlocks": 2141,
+        "shapes": [
+          {
+            "shape": "Sort(Append(Limit(Subquery Scan(Limit(Index Scan on search_documents using gx_sd_offer_point))), Subquery Scan(Limit(Index Scan on search_documents using ix_sd_price))), Aggregate(Sort(Result(Append(CTE Scan CTE near, Subquery Scan(Result(Aggregate(Sort(CTE Scan CTE near)), Index Scan on search_documents using ix_sd_price)))))), Function Scan(Aggregate(CTE Scan CTE reached), Aggregate(CTE Scan CTE reached)))",
+            "calls": 1,
+            "maxMs": 11.45,
+            "maxSharedBlocks": 2033
+          },
+          {
+            "shape": "Sort(Append(Limit(Subquery Scan(Limit(Index Scan on search_documents using gx_sd_point))), Subquery Scan(Limit(Bitmap Heap Scan on search_documents(BitmapAnd(Bitmap Index Scan using ix_sd_categories_cells, Bitmap Index Scan using ix_sd_rating))))), Aggregate(Sort(Result(Append(CTE Scan CTE near, Subquery Scan(Result(Aggregate(Sort(CTE Scan CTE near)), Bitmap Heap Scan on search_documents(Bitmap Index Scan using ix_sd_rating))))))), Function Scan(Aggregate(CTE Scan CTE reached), Aggregate(CTE Scan CTE reached)))",
+            "calls": 1,
+            "maxMs": 13.19,
+            "maxSharedBlocks": 2141
+          }
+        ]
+      },
+      {
+        "statementId": "0759f9230541",
+        "sql": "WITH matched AS MATERIALIZED ( SELECT d.doc_kind, CASE WHEN reach.covers_origin THEN 0 ELSE reach.storefront_meters END ",
+        "calls": 2,
+        "maxMs": 10.09,
+        "maxSharedBlocks": 106,
+        "shapes": [
+          {
+            "shape": "Sort(Bitmap Heap Scan on search_documents(BitmapOr(Bitmap Index Scan using gix_sd_tsv_cells, Bitmap Index Scan using ix_sd_categories_cells, Bitmap Index Scan using ix_sd_trgm_cells)), Function Scan(Aggregate(CTE Scan CTE matched), Aggregate(CTE Scan CTE matched)))",
+            "calls": 2,
+            "maxMs": 10.09,
+            "maxSharedBlocks": 106
+          }
+        ]
+      },
+      {
+        "statementId": "5f06c6bd6ff4",
+        "sql": "SELECT d.id, d.doc_kind AS docKind, d.branch_id AS branchId, d.business_id AS businessId, d.catalog_item_id AS catalogIt",
+        "calls": 15,
+        "maxMs": 9.94,
+        "maxSharedBlocks": 341,
+        "shapes": [
+          {
+            "shape": "Limit(Result(Sort(Bitmap Heap Scan on search_documents(BitmapOr(Bitmap Index Scan using gix_sd_tsv_cells, Bitmap Index Scan using ix_sd_categories_cells, Bitmap Index Scan using ix_sd_trgm_cells)))))",
+            "calls": 15,
+            "maxMs": 9.94,
+            "maxSharedBlocks": 341
+          }
+        ]
+      },
+      {
+        "statementId": "dda006fba969",
+        "sql": "SELECT d.id, d.doc_kind AS docKind, d.branch_id AS branchId, d.business_id AS businessId, d.catalog_item_id AS catalogIt",
+        "calls": 11,
+        "maxMs": 3.62,
+        "maxSharedBlocks": 513,
+        "shapes": [
+          {
+            "shape": "Limit(Result(Sort(Bitmap Heap Scan on search_documents(BitmapOr(Bitmap Index Scan using gix_sd_tsv_cells, Bitmap Index Scan using ix_sd_categories_cells, Bitmap Index Scan using ix_sd_trgm_cells)))))",
+            "calls": 8,
+            "maxMs": 3.62,
+            "maxSharedBlocks": 513
+          },
+          {
+            "shape": "Limit(Result(Sort(Index Scan on search_documents using ix_sd_price)))",
+            "calls": 3,
+            "maxMs": 0.04,
+            "maxSharedBlocks": 2
+          }
+        ]
+      },
+      {
+        "statementId": "ab062fea0f26",
+        "sql": "SELECT d.id, d.doc_kind AS docKind, d.branch_id AS branchId, d.business_id AS businessId, d.catalog_item_id AS catalogIt",
+        "calls": 2,
+        "maxMs": 3.55,
+        "maxSharedBlocks": 229,
+        "shapes": [
+          {
+            "shape": "Limit(Result(Sort(Bitmap Heap Scan on search_documents(Bitmap Index Scan using ix_sd_categories_cells))))",
+            "calls": 2,
+            "maxMs": 3.55,
+            "maxSharedBlocks": 229
+          }
+        ]
+      },
+      {
+        "statementId": "d9414fd6e179",
+        "sql": "WITH matched AS MATERIALIZED ( SELECT d.doc_kind, CASE WHEN reach.covers_origin THEN 0 ELSE reach.storefront_meters END ",
+        "calls": 2,
+        "maxMs": 1.41,
+        "maxSharedBlocks": 80,
+        "shapes": [
+          {
+            "shape": "Sort(Bitmap Heap Scan on search_documents(BitmapOr(Bitmap Index Scan using gix_sd_tsv_cells, Bitmap Index Scan using ix_sd_categories_cells, Bitmap Index Scan using ix_sd_trgm_cells)), Function Scan(Aggregate(CTE Scan CTE matched), Aggregate(CTE Scan CTE matched)))",
+            "calls": 1,
+            "maxMs": 1.41,
+            "maxSharedBlocks": 80
+          },
+          {
+            "shape": "Sort(Index Scan on search_documents using ix_sd_price, Function Scan(Aggregate(CTE Scan CTE matched), Aggregate(CTE Scan CTE matched)))",
+            "calls": 1,
+            "maxMs": 0.05,
+            "maxSharedBlocks": 2
+          }
+        ]
+      },
+      {
+        "statementId": "b295ace43d78",
+        "sql": "INSERT INTO search.zero_result_searches (id, day, normalized_query, locality_id, filters, search_count, last_searched_at",
+        "calls": 2,
+        "maxMs": 0.24,
+        "maxSharedBlocks": 5,
+        "shapes": [
+          {
+            "shape": "ModifyTable on zero_result_searches",
+            "calls": 2,
+            "maxMs": 0.24,
+            "maxSharedBlocks": 5
+          }
+        ]
+      },
+      {
+        "statementId": "0740466bc6ea",
+        "sql": "INSERT INTO search.query_interpretations (id, raw_query, normalized, detected_locale, interpreted, confidence, result_co",
+        "calls": 1,
+        "maxMs": 0.09,
+        "maxSharedBlocks": 5,
+        "shapes": [
+          {
+            "shape": "ModifyTable on query_interpretations",
+            "calls": 1,
+            "maxMs": 0.09,
+            "maxSharedBlocks": 5
+          }
+        ]
+      },
+      {
+        "statementId": "e3b0c44298fc",
+        "sql": "(no SQL text: an SQL function's body, run while planning)",
+        "calls": 15,
+        "maxMs": 0.01,
+        "maxSharedBlocks": 0,
+        "shapes": [
+          {
+            "shape": "Result",
+            "calls": 15,
+            "maxMs": 0.01,
+            "maxSharedBlocks": 0
+          }
+        ]
+      }
+    ]
+  }
+}

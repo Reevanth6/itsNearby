@@ -37,6 +37,18 @@ describe("summaryWriter", () => {
     ]);
   });
 
+  it("reports each filter set's latency too, but not its two reported-only metrics (DEC-026 item 5)", () => {
+    const summary = k6Summary();
+    const stockTrend = { type: "trend", values: { "p(50)": 40, "p(95)": 212.46, "p(99)": 300 } };
+    summary.metrics["http_req_duration{filterSet:stock}"] = stockTrend;
+    summary.metrics["search_radius_km{filterSet:stock}"] = stockTrend;
+
+    const { stdout } = summaryWriter("search-filters")(k6Data(summary, { setupMs: 10_000 }));
+
+    assert.match(stdout, /\n {2}http_req_duration\{filterSet:stock\}: p50 40\.0 ms, p95 212\.5 ms/);
+    assert.doesNotMatch(stdout, /search_radius_km/);
+  });
+
   it("takes a run without setup(), or one whose setup() threw, as having taken none", () => {
     for (const summary of [k6Summary(), k6SummaryOfFailedSetup()])
       assert.equal(writtenSummary(summaryWriter("search")(k6Data(summary, undefined))).setupMs, 0);

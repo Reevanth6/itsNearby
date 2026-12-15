@@ -73,7 +73,7 @@ at the start of every session (tester SKILL.md, project rules).
 | ID-04.3 | 1.1 Requirements | Ownership transfer follows D038 revised (Section 4.9): existing verified owner must approve after step-up re-a… | - | NOT TRACKED |
 | ID-04.4 | 1.1 Requirements | Owner cannot remove the last Owner of a verified business except via transfer or account closure (closure → Un… | - | NOT TRACKED |
 | ID-05 | 1.1 Requirements | Account/privacy controls: profile (display name, preferred language), saved locations, notification preference… | PARTIAL | AUTO_PASS |
-| ID-05.1 | 1.1 Requirements | Deletion request: user confirms with fresh OTP; state `Requested → Processing → Completed`. Within PROVISIONAL… | PARTIAL | AUTO_PASS |
+| ID-05.1 | 1.1 Requirements | Deletion request: user confirms with fresh OTP; state `Requested → Processing → Completed`. Within PROVISIONAL… | BUILT | AUTO_PASS |
 | ID-05.2 | 1.1 Requirements | If the user is sole Owner of a verified business, deletion is allowed (D036): roles revoked, business becomes … | NOT_BUILT | NONE |
 | ID-05.3 | 1.1 Requirements | Data export of own data (P1). | PARTIAL | AUTO_PASS |
 | AC-ID-02.a | 1.2 OTP rules | Given a challenge, when the correct code is submitted after 5 min, then `OTP_EXPIRED` and no session. | BUILT | AUTO_PASS |
@@ -105,20 +105,20 @@ at the start of every session (tester SKILL.md, project rules).
 | LOC-05.2 | 2. Location (LOC) | Distance computations for service-area branches MUST NOT allow trilateration: API never returns numeric distan… | - | NOT TRACKED |
 | LOC-05.3 | 2. Location (LOC) | Automated privacy regression tests assert absence of private fields in all public DTOs, map pins, notification… | - | NOT TRACKED |
 | SRCH-01 | 3.1 Requirements | Universal search box covering products, brands/models, categories, providers (by name), and service intent. | BUILT | AUTO_PASS |
-| SRCH-01.1 | 3.1 Requirements | Exact catalog matches rank ahead of potential sellers for precise model queries. | - | NOT TRACKED |
+| SRCH-01.1 | 3.1 Requirements | Exact catalog matches rank ahead of potential sellers for precise model queries. | BUILT | AUTO_PASS |
 | SRCH-01.2 | 3.1 Requirements | Typeahead suggestions `GET /v1/search/suggestions?q=&lang=` return up to 8 items typed `CATEGORY | BUILT | AUTO_PASS |
-| SRCH-02 | 3.1 Requirements | English, Kannada, mixed (code-switching), transliteration (Kannada in Latin script and vice versa), synonyms, … | BUILT | AUTO_PASS |
-| SRCH-03 | 3.1 Requirements | Extract explicit location and service intent; preserve meaning under uncertainty. | BUILT | AUTO_PASS |
+| SRCH-02 | 3.1 Requirements | English, Kannada, mixed (code-switching), transliteration (Kannada in Latin script and vice versa), synonyms, … | - | NOT TRACKED |
+| SRCH-03 | 3.1 Requirements | Extract explicit location and service intent; preserve meaning under uncertainty. | - | NOT TRACKED |
 | SRCH-03.1 | 3.1 Requirements | Text location ("near Whitefield", "Whitefield alli", "ವೈಟ್‌ಫೀಲ್ಡ್") overrides device/saved location for that q… | PARTIAL | AUTO_PASS |
 | SRCH-03.2 | 3.1 Requirements | If interpretation confidence < PROVISIONAL 0.7 (A-09), do not apply silently: show "Did you mean …?" and run w… | PARTIAL | AUTO_PASS |
 | SRCH-03.3 | 3.1 Requirements | Stores `interpretationConfidence` per component (category, item, brand, location). | PARTIAL | AUTO_PASS |
-| SRCH-04 | 3.1 Requirements | Organic ranking by relevance, coverage/proximity, freshness, trust, quality; never subscription (INV-02). | BUILT | AUTO_PASS |
+| SRCH-04 | 3.1 Requirements | Organic ranking by relevance, coverage/proximity, freshness, trust, quality; never subscription (INV-02). | - | NOT TRACKED |
 | SRCH-04.1 | 3.1 Requirements | Ranking function signature MUST NOT accept entitlement/plan inputs; a unit test asserts the ranking feature ve… | BUILT | AUTO_PASS |
-| SRCH-05 | 3.1 Requirements | Result labelling: EXACT_OFFER vs POTENTIAL_SELLER vs PROVIDER vs CATEGORY_PROVIDER (3.3). | BUILT | AUTO_PASS |
+| SRCH-05 | 3.1 Requirements | Result labelling: EXACT_OFFER vs POTENTIAL_SELLER vs PROVIDER vs CATEGORY_PROVIDER (3.3). | - | NOT TRACKED |
 | SRCH-06 | 3.1 Requirements | List only** (ADR-13, no map view). Preserve query, filters, scroll, radius and sort across profile visits (bac… | BUILT | AUTO_PASS |
-| SRCH-07 | 3.1 Requirements | ~~Map pan/zoom and "Search this area"~~ **Removed (ADR-13). | BUILT | AUTO_PASS |
+| SRCH-07 | 3.1 Requirements | ~~Map pan/zoom and "Search this area"~~ **Removed (ADR-13). | - | NOT TRACKED |
 | SRCH-08 | 3.1 Requirements | Filters (3.5). | BUILT | AUTO_PASS |
-| SRCH-X1 | 3.1 Requirements | Public search MUST NOT return unpublished, draft, suspended, archived, or expired offers/branches. Index updat… | - | NOT TRACKED |
+| SRCH-X1 | 3.1 Requirements | Public search MUST NOT return unpublished, draft, suspended, archived, or expired offers/branches. Index updat… | BUILT | AUTO_PASS |
 | SRCH-X2 | 3.1 Requirements | Degradation: parser failure → keyword search; third-party adapter failure/rate limit → first-party only with n… | - | NOT TRACKED |
 | SRCH-X3 | 3.1 Requirements | Pagination: cursor-based, page size default 20, max 50. Clients use **infinite scroll**: the next page is pref… | PARTIAL | AUTO_PASS |
 | SRCH-X4 | 3.1 Requirements | Anti-scraping depth caps (approved 2026-11-27): **guests 10 pages (200 results)**, after which the list shows … | PARTIAL | AUTO_PASS |
@@ -210,7 +210,7 @@ at the start of every session (tester SKILL.md, project rules).
 | UX-INV-12 | 0.2 Non-negotiable UX invariants | No continuous background location tracking. Location is read only during a foreground action the user started. | - | NOT TRACKED |
 | CAT-01.1 | SCR-MP-05 Catalog list (branch) | Edits apply only to the selected branch. Copying to other branches is an explicit action ("Copy to branches…")… | - | NOT TRACKED |
 | SCR-WC-01 | 7. Next.js customer web | MC-03 | BUILT | AUTO_PASS |
-| SCR-WC-02 | 7. Next.js customer web | MC-05 | - | NOT TRACKED |
+| SCR-WC-02 | 7. Next.js customer web | MC-05 | BUILT | AUTO_PASS |
 | SCR-WC-05 | 7. Next.js customer web | MC-07 | - | NOT TRACKED |
 | SCR-WC-06 | 7. Next.js customer web | MC-09 | - | NOT TRACKED |
 | SCR-WC-07 | 7. Next.js customer web | MC-08 | - | NOT TRACKED |
@@ -372,7 +372,7 @@ at the start of every session (tester SKILL.md, project rules).
 | SRCH-02.1 | 4.7 Location & discovery — `/v1/search`, | Given alias "ನಲ್ಲಿ ರಿಪೇರಿ" and transliteration "nalli repair" mapped to Plumbing, When searched with `lang=en`… | PARTIAL | AUTO_PASS |
 | SRCH-05.1 | 4.7 Location & discovery — `/v1/search`, | POTENTIAL_SELLER cards never contain `price`, `stock`, `model`, or `availabilityConfirmed=true`. Contract test… | BUILT | AUTO_PASS |
 | LOC-03.1 | 4.7 Location & discovery — `/v1/search`, | Given fewer than 10 first-party results with relevance ≥ 0.5 and fewer than 3 exact offers within 5 km (Build … | BUILT | AUTO_PASS |
-| SRCH-06.1 | 4.7 Location & discovery — `/v1/search`, | `searchStateId` (signed, 30 min TTL) re-hydrates query, filters, radius, cursor so returning from a profile or… | - | NOT TRACKED |
+| SRCH-06.1 | 4.7 Location & discovery — `/v1/search`, | `searchStateId` (signed, 30 min TTL) re-hydrates query, filters, radius, cursor so returning from a profile or… | BUILT | AUTO_PASS |
 | API-21.1 | 4.8 Public business/branch profiles | `GET /v1/branches/{branchId}` | - | NOT TRACKED |
 | API-21.2 | 4.8 Public business/branch profiles | `GET /v1/branches/{branchId}/offers` | - | NOT TRACKED |
 | API-21.3 | 4.8 Public business/branch profiles | `GET /v1/offers/{offerId}` | - | NOT TRACKED |
@@ -626,7 +626,7 @@ at the start of every session (tester SKILL.md, project rules).
 
 | ID | Section | Requirement | Build | Test |
 |---|---|---|---|---|
-| NFR-01 | 1. Non-functional requirements (expanded | First-party search API p95 ≤ 500 ms | - | NOT TRACKED |
+| NFR-01 | 1. Non-functional requirements (expanded | First-party search API p95 ≤ 500 ms | BUILT | AUTO_PASS |
 | NFR-02 | 1. Non-functional requirements (expanded | Standard API p95 ≤ 300 ms | - | NOT TRACKED |
 | NFR-03 | 1. Non-functional requirements (expanded | 99.9% monthly | - | NOT TRACKED |
 | NFR-04 | 1. Non-functional requirements (expanded | p95 ≤ 3 s | - | NOT TRACKED |

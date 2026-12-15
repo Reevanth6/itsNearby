@@ -1,0 +1,105 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/search/search_page.dart';
+import '../../../l10n/generated/app_localizations.dart';
+import 'result_text.dart';
+
+/// One result (UX `ResultCard.ExactOffer`, `.Business`, `.PotentialSeller`), read as one semantic
+/// node (02 §2.1 `a11y.result_card`): what it is, its price, stock, where, and its labels. It
+/// shows what the API sends and nothing about a plan or payment (SRCH-04.1). Not tappable, with no
+/// Call or Directions, until the branch pages exist (ST-040, ST-051, DEC-019).
+class ResultCardView extends StatelessWidget {
+  const ResultCardView({super.key, required this.card, required this.now});
+
+  final ResultCard card;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall;
+    final price = card.price;
+    final stock = card.stock;
+    final priceLine = price == null ? null : priceText(strings, price);
+    final stockLine = stock == null ? null : stockText(strings, stock);
+    final place = placeText(strings, card);
+    final labels = trustLabels(strings, card);
+    final kind = [card.brand, card.model, ...card.categories.map((category) => category.name)];
+    final rating = card.rating;
+    final ratingLine = rating == null
+        ? null
+        : strings.cardRating(rating.average.toStringAsFixed(1), rating.count);
+
+    return Semantics(
+      container: true,
+      label: [card.title, priceLine, stockLine, place, ...labels].nonNulls.join(', '),
+      child: ExcludeSemantics(
+        child: Card(
+          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(card.title, style: theme.textTheme.titleMedium),
+                if (kind.nonNulls.isNotEmpty) Text(kind.nonNulls.join(' · '), style: muted),
+                // Price and stock each with their own freshness (UX-DS-04, CAT-06).
+                if (priceLine != null)
+                  _Fact(
+                    text: priceLine,
+                    confirmed: _confirmed(strings, price!.confirmedAt, price.freshness),
+                  ),
+                if (stockLine != null)
+                  // Stale stock's own text says so, in place of the status (01 §3.3).
+                  _Fact(
+                    text: stockLine,
+                    confirmed: stock!.freshness == Freshness.stale
+                        ? null
+                        : _confirmed(strings, stock.confirmedAt, stock.freshness),
+                  ),
+                if (place != null) Text(place),
+                if (ratingLine != null) Text(ratingLine),
+                if (card.disclaimer case final disclaimer?) Text(disclaimer, style: muted),
+                if (labels.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [for (final label in labels) Chip(label: Text(label))],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  String? _confirmed(AppLocalizations strings, String? confirmedAt, Freshness freshness) =>
+      confirmedText(strings, confirmedAt: confirmedAt, freshness: freshness, now: now);
+}
+
+/// A price or a stock status, with when the provider last confirmed it.
+class _Fact extends StatelessWidget {
+  const _Fact({required this.text, required this.confirmed});
+
+  final String text;
+  final String? confirmed;
+
+  @override
+  Widget build(BuildContext context) => Text.rich(
+    TextSpan(
+      children: [
+        TextSpan(
+          text: text,
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        if (confirmed != null)
+          TextSpan(text: ' · $confirmed', style: Theme.of(context).textTheme.bodySmall),
+      ],
+    ),
+  );
+}

@@ -42,7 +42,7 @@ public sealed class LocalityDirectory(IDbConnectionFactory database)
           WHERE region.is_in_region)
         SELECT region.is_in_region AS isInServiceRegion, l.id,
                CASE WHEN @lang = 'kn' AND l.name_kn IS NOT NULL THEN l.name_kn ELSE l.name_en END AS name,
-               ST_Y(l.centroid::geometry) AS lat, ST_X(l.centroid::geometry) AS lon,
+               ST_Y(l.centroid::geometry) AS lat, ST_X(l.centroid::geometry) AS lon, l.slug::text AS slug,
                CASE WHEN @lang = 'kn' AND area.name_kn IS NOT NULL THEN area.name_kn ELSE area.name_en END AS area
         FROM region
         LEFT JOIN chosen ON true
@@ -71,11 +71,14 @@ public sealed class LocalityDirectory(IDbConnectionFactory database)
         return new NearestLocality(row.IsInServiceRegion, row.ToItem());
     }
 
-    /// <summary>The locality columns are all null when there is no locality (outside the region).</summary>
+    /// <summary>
+    /// The locality columns are all null when there is no locality (outside the region), and all set when there is
+    /// one: they are NOT NULL in <c>taxonomy.localities</c> (the slug since 0043), so the <c>!</c>s hold.
+    /// </summary>
     private sealed record NearestRow(bool IsInServiceRegion, Guid? Id, string? Name, double? Lat, double? Lon,
-        string? Area)
+        string? Slug, string? Area)
     {
         public LocalityItem? ToItem() =>
-            Id is { } id ? new LocalityItem(id, Name!, new Coordinates(Lat!.Value, Lon!.Value), Area) : null;
+            Id is { } id ? new LocalityItem(id, Name!, new Coordinates(Lat!.Value, Lon!.Value), Area, Slug!) : null;
     }
 }

@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using ItsNearby.Infrastructure;
 
 namespace ItsNearby.Modules.Identity;
 
@@ -26,7 +27,10 @@ public sealed class SecretHasher(SecurityOptions securityOptions)
     public bool OtpCodeMatches(byte[] storedHash, Guid challengeId, string code) =>
         CryptographicOperations.FixedTimeEquals(storedHash, HashOtpCode(challengeId, code));
 
-    public byte[] HashIp(string ipAddress) => Keyed($"ip:{ipAddress}");
+    /// <summary>ST-091 S-1: a staff enrolment code is kept only as this HMAC.</summary>
+    public byte[] HashEnrolmentCode(string code) => Keyed($"staff-enrolment:{code}");
+
+    public byte[] HashIp(string ipAddress) => IpHashes.Of(_pepper, ipAddress);
 
     /// <summary>Opaque refresh token: 256 random bits, URL-safe.</summary>
     public static string NewOpaqueToken() => Base64Url(RandomNumberGenerator.GetBytes(OpaqueTokenBytes));

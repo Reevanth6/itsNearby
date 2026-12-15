@@ -45,8 +45,11 @@ public sealed class SearchHistoryPurgeTests(PostgresFixture database)
         var leaving = Guid.CreateVersion7();
 
         await DeliverAsync(DeletionRequested(leaving));
-        await Store().RememberAsync(new SearchToRemember(leaving, "fan", "en", null, NoFilters),
-            CancellationToken.None);
+        await using (var connection = await database.DataSource.OpenConnectionAsync())
+        {
+            await Store().RememberAsync(new SearchToRemember(leaving, "fan", "en", null, NoFilters), connection,
+                CancellationToken.None);
+        }
 
         Assert.Equal((0, false), await StateOfAsync(leaving));
     }

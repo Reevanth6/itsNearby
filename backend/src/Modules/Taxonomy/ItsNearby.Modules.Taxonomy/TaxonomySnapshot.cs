@@ -22,6 +22,7 @@ public sealed class TaxonomySnapshot
     public const int MaxDepth = 4;
 
     private readonly Dictionary<Guid, CategoryEntry> visible;
+    private readonly Dictionary<string, CategoryEntry> visibleBySlug;
     private readonly ILookup<Guid?, CategoryEntry> childrenByParent;
     private readonly Dictionary<string, ClusterRow> clustersByCode;
     private readonly HashSet<string> clusterCodesInUse;
@@ -43,6 +44,8 @@ public sealed class TaxonomySnapshot
             .Select(category => new CategoryEntry(category,
                 SearchTextsOf(category, aliasesByCategory[category.Id].Select(alias => alias.Alias))))
             .ToDictionary(entry => entry.Id);
+        // Slugs are citext and unique in the table (03 §3.3), so a lookup ignores case as the database would.
+        visibleBySlug = visible.Values.ToDictionary(entry => entry.Row.Slug, StringComparer.OrdinalIgnoreCase);
         childrenByParent = visible.Values.OrderBy(entry => entry.Row.SortOrder)
             .ThenBy(entry => entry.Row.Slug, StringComparer.Ordinal).ToLookup(entry => entry.Row.ParentId);
         clusterCodesInUse = visible.Values.Select(entry => entry.Row.Cluster).OfType<string>().ToHashSet();
@@ -70,6 +73,9 @@ public sealed class TaxonomySnapshot
         new(rows, misspellingThreshold);
 
     public CategoryEntry? Find(Guid id) => visible.GetValueOrDefault(id);
+
+    /// <summary>A visible category by its slug (ST-042's category pages), else null.</summary>
+    public CategoryEntry? FindBySlug(string slug) => visibleBySlug.GetValueOrDefault(slug);
 
     /// <summary>Visible children of a category, or the visible root categories for null, in admin order.</summary>
     public IReadOnlyList<CategoryEntry> ChildrenOf(Guid? parentId) => childrenByParent[parentId].ToList();

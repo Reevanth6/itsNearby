@@ -43,3 +43,7 @@ Thumbs.db
 
 # Build and coverage output
 artifacts/
+
+# Python bytecode (Skill/*/scripts)
+__pycache__/
+*.pyc

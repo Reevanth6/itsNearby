@@ -82,7 +82,12 @@ void main() {
     }
 
     test('server errors (5xx) are retried', () {
-      expect(appRetryPolicy(0, failure(DioExceptionType.badResponse, statusCode: 503)), isNotNull);
+      expect(appRetryPolicy(0, failure(DioExceptionType.badResponse, statusCode: 500)), isNotNull);
+      expect(appRetryPolicy(0, failure(DioExceptionType.badResponse, statusCode: 502)), isNotNull);
+    });
+
+    test('a 503 is not: it is a refusal that names its wait (DEC-025 item 2, ST-036)', () {
+      expect(appRetryPolicy(0, failure(DioExceptionType.badResponse, statusCode: 503)), isNull);
     });
 
     test('client errors (4xx) and missing statuses fail at once', () {
@@ -231,7 +236,7 @@ void main() {
   });
 
   test('a server error surfaces as an error once the retries are used up', () async {
-    final adapter = FakeHttpAdapter(statusCode: 503);
+    final adapter = FakeHttpAdapter(statusCode: 500);
     final container = testContainer(adapter);
     addTearDown(container.dispose);
 

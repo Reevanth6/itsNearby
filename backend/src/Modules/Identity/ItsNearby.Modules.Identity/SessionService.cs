@@ -1,5 +1,6 @@
 using Dapper;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Admin.Contracts;
 using ItsNearby.SharedKernel;
 
 namespace ItsNearby.Modules.Identity;
@@ -12,7 +13,7 @@ public sealed record SessionClient(string ClientType, string? DeviceId, byte[]? 
 /// means it was stolen or replayed, so the whole family is revoked (T-02 account takeover).
 /// </summary>
 public sealed class SessionService(IDbConnectionFactory database, IIdGenerator ids, IClock clock,
-    AccessTokens accessTokens, SessionOptions options)
+    AccessTokens accessTokens, SessionOptions options, IAuditLog audit, IAuditActors actors)
 {
     private const string RotatedReason = "ROTATED";
     private const string ReuseReason = "REFRESH_REUSE";
@@ -40,6 +41,9 @@ public sealed class SessionService(IDbConnectionFactory database, IIdGenerator i
         {
             await RevokeAsync(scope, "refresh_family_id = @familyId",
                 new { familyId = session.RefreshFamilyId, now, reason = ReuseReason }, ct);
+            // DEC-038: a reused refresh token is a security event (05 T-02); the actor is the account, the IP the
+            // presenter's.
+            await AuditRevokedAsync(scope, session.UserId, session.RefreshFamilyId, ReuseReason, ct);
             await transaction.CommitAsync(ct);
             return Outcome<SignedIn>.Fail(IdentityErrors.SessionInvalid);
         }
@@ -49,8 +53,12 @@ public sealed class SessionService(IDbConnectionFactory database, IIdGenerator i
         var user = new UserRow(session.UserId, session.Phone, session.DisplayName, session.PreferredLocale,
             session.UserStatus);
         var client = new SessionClient(session.ClientType, session.DeviceId, session.IpHash, session.UserAgent);
+        // ST-091 (architect §9): a refresh keeps the staff verification; its 12 h still count from the verify.
         var signedIn = await IssueAsync(scope,
-            new SessionSeed(user, client, session.RefreshFamilyId, session.FamilyStartedAt, IsNewUser: false), ct);
+            new SessionSeed(user, client, session.RefreshFamilyId, session.FamilyStartedAt, IsNewUser: false)
+            {
+                StaffVerifiedAt = session.StaffVerifiedAtUtc, StaffSeenAt = session.StaffSeenAtUtc
+            }, ct);
         await transaction.CommitAsync(ct);
         return Outcome<SignedIn>.Ok(signedIn);
     }
@@ -110,7 +118,7 @@ public sealed class SessionService(IDbConnectionFactory database, IIdGenerator i
             return Outcome<bool>.Fail(IdentityErrors.SessionInvalid);
         var revoked = await RevokeAsync(scope, "refresh_family_id = @refreshFamilyId AND user_id = @userId",
             new { refreshFamilyId, userId = caller.UserId, now = clock.UtcNow, reason = RemoteSignOutReason }, ct);
-        // TODO(R0, ST-082): write the SESSION_REVOKED audit event in this transaction once admin.audit_events exists.
+        if (revoked > 0) await AuditRevokedAsync(scope, caller.UserId, refreshFamilyId, RemoteSignOutReason, ct);
         await transaction.CommitAsync(ct);
         return revoked == 0 ? Outcome<bool>.Fail(IdentityErrors.SessionNotFound) : Outcome<bool>.Ok(true);
     }
@@ -134,9 +142,11 @@ public sealed class SessionService(IDbConnectionFactory database, IIdGenerator i
         await scope.Connection.ExecuteAsync(new CommandDefinition("""
             INSERT INTO identity.sessions
               (id, user_id, access_token_hash, refresh_token_hash, refresh_family_id, family_started_at, client_type,
-               device_id, ip_hash, user_agent, access_expires_at, refresh_expires_at, last_seen_at, created_at)
+               device_id, ip_hash, user_agent, access_expires_at, refresh_expires_at, last_seen_at, created_at,
+               staff_verified_at, staff_seen_at)
             VALUES (@sessionId, @userId, @accessHash, @refreshHash, @familyId, @familyStartedAt, @clientType,
-                    @deviceId, @ipHash, @userAgent, @accessExpiresAt, @refreshExpiresAt, @now, @now)
+                    @deviceId, @ipHash, @userAgent, @accessExpiresAt, @refreshExpiresAt, @now, @now,
+                    @staffVerifiedAt, @staffSeenAt)
             """, new
         {
             sessionId,
@@ -151,7 +161,9 @@ public sealed class SessionService(IDbConnectionFactory database, IIdGenerator i
             userAgent = seed.Client.UserAgent,
             accessExpiresAt,
             refreshExpiresAt,
-            now
+            now,
+            staffVerifiedAt = seed.StaffVerifiedAt,
+            staffSeenAt = seed.StaffSeenAt
         }, scope.Transaction, cancellationToken: ct));
 
         var roles = await UserAccounts.RolesAsync(scope.Connection, scope.Transaction, seed.User.Id, ct);
@@ -171,7 +183,8 @@ public sealed class SessionService(IDbConnectionFactory database, IIdGenerator i
             SELECT s.id, s.user_id AS userId, s.refresh_family_id AS refreshFamilyId, s.client_type AS clientType,
                    s.device_id AS deviceId, s.ip_hash AS ipHash, s.user_agent AS userAgent,
                    s.refresh_expires_at AS refreshExpiresAtUtc, s.revoked_at AS revokedAtUtc,
-                   s.revoke_reason AS revokeReason,
+                   s.revoke_reason AS revokeReason, s.staff_verified_at AS staffVerifiedAtUtc,
+                   s.staff_seen_at AS staffSeenAtUtc,
                    (SELECT min(coalesce(f.family_started_at, f.created_at)) FROM identity.sessions f
                     WHERE f.refresh_family_id = s.refresh_family_id) AS familyStartedAtUtc,
                    u.phone_e164 AS phone, u.display_name AS displayName, u.preferred_locale AS preferredLocale,
@@ -191,7 +204,13 @@ public sealed class SessionService(IDbConnectionFactory database, IIdGenerator i
             """, parameters, scope.Transaction, cancellationToken: ct));
 
     private sealed record SessionSeed(UserRow User, SessionClient Client, Guid FamilyId,
-        DateTimeOffset FamilyStartedAt, bool IsNewUser);
+        DateTimeOffset FamilyStartedAt, bool IsNewUser)
+    {
+        /// <summary>ST-091: null on a sign-in, copied from the old row on a refresh.</summary>
+        public DateTime? StaffVerifiedAt { get; init; }
+
+        public DateTime? StaffSeenAt { get; init; }
+    }
 
     private sealed record ListedSession(Guid Id, string ClientType, DateTime LastSeenAtUtc, bool Current)
     {
@@ -201,10 +220,17 @@ public sealed class SessionService(IDbConnectionFactory database, IIdGenerator i
     // Npgsql reads timestamptz as UTC DateTime; Dapper's constructor mapping needs the exact type.
     private sealed record RefreshableSession(Guid Id, Guid UserId, Guid RefreshFamilyId, string ClientType,
         string? DeviceId, byte[]? IpHash, string? UserAgent, DateTime RefreshExpiresAtUtc, DateTime? RevokedAtUtc,
-        string? RevokeReason, DateTime FamilyStartedAtUtc, string Phone, string? DisplayName, string PreferredLocale,
-        string UserStatus)
+        string? RevokeReason, DateTime? StaffVerifiedAtUtc, DateTime? StaffSeenAtUtc, DateTime FamilyStartedAtUtc,
+        string Phone, string? DisplayName, string PreferredLocale, string UserStatus)
     {
         public DateTimeOffset RefreshExpiresAt => new(RefreshExpiresAtUtc, TimeSpan.Zero);
         public DateTimeOffset FamilyStartedAt => new(FamilyStartedAtUtc, TimeSpan.Zero);
     }
+
+    /// <summary>ARC-05.1, DEC-038: a session family revoked, audited in the revoking transaction.</summary>
+    private Task AuditRevokedAsync(DbScope scope, Guid userId, Guid refreshFamilyId, string reason,
+        CancellationToken ct) =>
+        audit.WriteAsync(scope.Connection, scope.Transaction, new AuditEntry(AuditActions.SessionRevoked,
+            AuditCategories.Security, AuditTargets.SessionFamily, refreshFamilyId, actors.CurrentUser(userId),
+            actors.CurrentCorrelationId()) { ReasonCode = reason }, ct);
 }

@@ -54,9 +54,8 @@ public sealed class ConsentService(IDbConnectionFactory database, IIdGenerator i
     /// <summary>
     /// DEC-006 consent gate: true when TERMS, PRIVACY and AGE_18_PLUS are each granted for their current version.
     /// </summary>
-    public async Task<bool> HasRequiredAsync(Guid userId, CancellationToken ct)
+    public async Task<bool> HasRequiredAsync(NpgsqlConnection connection, Guid userId, CancellationToken ct)
     {
-        await using var connection = await database.OpenAsync(ct);
         var consents = await LatestAsync(connection, transaction: null, userId, ct);
         return MissingOf(consents).Count == 0;
     }

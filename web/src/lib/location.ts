@@ -115,13 +115,22 @@ export function needsApproximateArea(stored: StoredLocation): boolean {
   return stored.lastUsed === null;
 }
 
-/**
- * The point that may go into a URL, or null. The approximate area's centre comes from the visitor's
- * IP, so it never does (history, access logs): the results page sends it with the API request only
- * (LOC-01.7, DEC-026).
- */
-export function originPoint(origin: Origin): Point | null {
+/** A saved place's or a fix's point says where the visitor is; a named area's is its centre. */
+export function isPersonal(choice: Choice): boolean {
+  return choice.source !== "LOCALITY";
+}
+
+/** The point the visitor chose to search from, or null. Not for a URL: that is `urlPoint`. */
+export function ownPoint(origin: Origin): Point | null {
   return origin.kind === "CHOSEN" ? origin.choice.point : null;
+}
+
+/**
+ * The point that may go into a URL, or null: only a named area's. A saved place's or a fix's is
+ * kept with the history entry (DEC-026 item 7), and an approximate area's is only sent (LOC-01.7).
+ */
+export function urlPoint(origin: Origin): Point | null {
+  return origin.kind === "CHOSEN" && !isPersonal(origin.choice) ? origin.choice.point : null;
 }
 
 export function roundedPoint(point: Point): Point {

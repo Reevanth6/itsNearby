@@ -31,6 +31,14 @@ public sealed class QueryVocabularyCache(
     internal Func<SearchVocabulary, QueryVocabulary> Prepare { private get; init; } =
         source => new QueryVocabulary(source);
 
+    /// <summary>
+    /// The newest vocabulary that is ready, at once: for work that follows a search, which has waited for one. Unlike
+    /// <see cref="GetAsync"/> it never reads the taxonomy, so it can't wait for a database connection.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">None has been ready yet.</exception>
+    public QueryVocabulary Latest => Volatile.Read(ref latestReady)
+        ?? throw new InvalidOperationException("No query vocabulary has been prepared yet.");
+
     public async Task<QueryVocabulary> GetAsync(CancellationToken ct)
     {
         var source = await vocabularySource.GetAsync(ct);

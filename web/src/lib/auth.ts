@@ -198,13 +198,37 @@ export function getWithSession(path: string): Promise<Response> {
   return withToken(path, { method: "GET" });
 }
 
-/** A signed-in change: a DELETE, or a PUT or POST with a JSON body. */
+/** A signed-in change: a DELETE, or a PUT or POST with a JSON body (and a step-up token). */
 export function sendWithSession(
   path: string,
   method: "DELETE" | "PUT" | "POST",
   body?: unknown,
+  headers?: Record<string, string>,
 ): Promise<Response> {
-  return withToken(path, { method, body });
+  return withToken(path, { method, body, headers });
+}
+
+/** The purposes a step-up grant is asked for (API-10.6); the API checks each action's own. */
+export type StepUpPurpose = "ADMIN_ACTION";
+
+/** API-10.1 with STEP_UP: a code to the signed-in user's own phone, +91 and the 10 digits typed. */
+export async function startStepUp(mobile: string, locale: Locale): Promise<Challenge> {
+  const response = await withToken("/v1/auth/otp/challenges", {
+    body: { phone: `+91${mobile}`, purpose: "STEP_UP", locale },
+    headers: { "X-Device-Id": deviceId() },
+  });
+  return (await response.json()) as Challenge;
+}
+
+/** API-10.6: the code confirms it's the user; the token goes with one action, within minutes. */
+export async function grantStepUp(
+  challengeId: string,
+  code: string,
+  purpose: StepUpPurpose,
+): Promise<string> {
+  const response = await withToken("/v1/auth/step-up", { body: { challengeId, code, purpose } });
+  const { stepUpToken } = (await response.json()) as { stepUpToken: string };
+  return stepUpToken;
 }
 
 /** API-10.1: send a sign-in code to +91 and the 10 digits. */
@@ -271,6 +295,14 @@ export function accessToken(): Promise<string | null> {
   if (access && access.expiresAt - Date.now() > EARLY_REFRESH_MS)
     return Promise.resolve(access.token);
   return refreshSession();
+}
+
+/**
+ * The access token held now, never refreshed; null when there is none or it has expired. A contact
+ * click's event uses it so the dialer never waits for a refresh (ST-042 architect review §11).
+ */
+export function currentAccessToken(): string | null {
+  return access && access.expiresAt > Date.now() ? access.token : null;
 }
 
 /**

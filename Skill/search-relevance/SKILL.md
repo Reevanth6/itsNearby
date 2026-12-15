@@ -60,6 +60,19 @@ Log a ≤ 5 % sample to `search.query_interpretations` (no user id, 30-day reten
 
 SRCH-01.1 exact before potential · SRCH-02.1 `ನಲ್ಲಿ ರಿಪೇರಿ` / `nalli repair` → Plumbing · SRCH-03.1 query location overrides device, low confidence → did-you-mean · SRCH-04.1 ranking unchanged by entitlement · SRCH-05.1 potential sellers carry no price/stock/model · LOC-03.1 radius ladder · LOC-05.1 no service-area coordinates or distance.
 
+## Learning from mistakes
+
+[references/lessons.md](references/lessons.md) lists this role's mistakes on this project, each as a rule and a
+check (owner rule, 2026-12-11). Read it before you change ranking, synonyms or the corpus, and go through it before
+you report the result.
+
+Add a lesson, by the rules in [Skill/README.md](../README.md#learning-from-mistakes), when:
+- a change of yours lowers the corpus score or one of its segments, or raises latency (the run record shows it);
+- a grade you gave a judged query is corrected;
+- a synonym or an alias of yours matches what it shouldn't;
+- a fluent reader corrects a Kannada form;
+- the owner corrects you.
+
 ## Project-specific rules (owner refinements)
 
 <!-- Add your rules here. They take precedence over everything above. -->

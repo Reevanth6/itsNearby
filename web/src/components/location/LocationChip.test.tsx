@@ -203,14 +203,31 @@ describe("a place remembered from an earlier visit (LOC-01.8)", () => {
     expect(chip()).toHaveAccessibleName(`${name} · last used, search location`);
   });
 
-  it("says itsNearby covers Bengaluru for a fix outside it, and still searches from it (LOC-01.6)", async () => {
+  it("says itsNearby covers Bengaluru for a fix outside it (LOC-01.6)", async () => {
     remember(fixFrom(1, { isInServiceRegion: false, point: { lat: 12.296, lon: 76.639 } }));
 
     await renderChip();
 
     expect(screen.getByRole("status")).toHaveTextContent("itsNearby currently covers Bengaluru.");
-    expect(searchOrigin()).toEqual({ lat: "12.296", lon: "76.639" });
   });
+
+  it.each([
+    ["a fix", fixFrom(1)],
+    [
+      "a saved place",
+      { ...hsrLayout, source: "SAVED", place: { label: "HOME", customName: null } },
+    ],
+  ])(
+    "sends no point with a search from %s: it would say where the visitor is",
+    async (_case, place) => {
+      // DEC-026 item 7: the results page keeps the point with its history entry instead.
+      remember(place as Choice);
+
+      await renderChip();
+
+      expect(searchOrigin()).toEqual({});
+    },
+  );
 
   it("is in the visitor's language on the Kannada site", async () => {
     remember({ ...hsrLayout, source: "SAVED", place: { label: "HOME", customName: null } }, [home]);

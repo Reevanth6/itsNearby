@@ -1,3 +1,6 @@
+using System.Globalization;
+using ItsNearby.Modules.Provider.Contracts;
+
 namespace ItsNearby.Modules.Search;
 
 /// <summary>
@@ -56,15 +59,34 @@ internal static class SearchSql
                FROM unnest(d.category_ids) AS document_category(id)
                LEFT JOIN unnest(@stockCategoryIds::uuid[], @stockWindowSeconds::float8[])
                  AS stock_window(id, seconds) ON stock_window.id = document_category.id), @defaultStockSeconds))))
+        -- ST-040 slice 2 (design §11): a document carries its branch's weekly pattern, override dates and live expiry,
+        -- written from the Provider module's rule (OpeningHours). The open patterns are hashed once per query; only a
+        -- document whose special hours touch yesterday or today reads its branch's open periods. No pattern or no row
+        -- is closed. The pattern holds only inside the window the refresh computed (its override dates end there), so
+        -- it is used only while every patterned branch's window covers the request: one index probe, run once per
+        -- query. Once any window has run out (the refresh stopped), each branch is read from its own open periods,
+        -- which end with its window, so the filter fails closed.
+        AND (NOT @openNow OR CASE
+          WHEN d.hours_override_dates && @overrideCheckDates::datemultirange
+            OR NOT coalesce((SELECT min(window_end.periods_until) > @now::timestamptz
+                             FROM search.branch_availability AS window_end
+                             WHERE window_end.hours_pattern_id IS NOT NULL), false) THEN EXISTS (
+            SELECT 1 FROM search.branch_availability AS availability
+            WHERE availability.branch_id = d.branch_id AND availability.open_periods @> @now::timestamptz)
+          ELSE d.hours_pattern_id IN (
+            SELECT pattern.id FROM search.hours_patterns AS pattern
+            WHERE pattern.weekly_open_minutes @> @minuteOfWeek::integer) END)
+        AND (NOT @liveStatusAvailable OR d.live_available_until > @now)
         """;
 
     /// <summary>
-    /// 03 §3.13: searchable and matching the query, its similar titles or its categories, or anything for a browse;
-    /// then the category filter and the others (<see cref="PassesFilters"/>).
+    /// 03 §3.13: searchable and matching the query, its categories or its similar titles, or anything for a browse;
+    /// then the category filter and the others (<see cref="PassesFilters"/>). The similar title comes last: Postgres
+    /// checks a row's alternatives in this order, and a word similarity costs about 9 µs a row (DEC-025).
     /// </summary>
     internal const string Matches = $"""
         d.is_searchable
-        AND (@isBrowse OR d.tsv @@ {Keywords} OR {SimilarTitle} OR d.category_ids && @categoryIds::uuid[])
+        AND (@isBrowse OR d.tsv @@ {Keywords} OR d.category_ids && @categoryIds::uuid[] OR {SimilarTitle})
         AND (cardinality(@filterCategoryIds::uuid[]) = 0 OR d.category_ids && @filterCategoryIds::uuid[])
         AND {PassesFilters}
         """;
@@ -85,14 +107,11 @@ internal static class SearchSql
     private const string WithinRadius = "(reach.storefront_meters <= @radiusMeters OR reach.covers_origin)";
 
     /// <summary>
-    /// DEC-024: in a ring up to <see cref="SearchExpansion.CellBoundMaxKm"/>, only documents in its cells (null
-    /// <c>@cellRadiusMeters</c> for a wider ring, whose cells reach most of the city and would only add work to the
-    /// index scan). A superset of the ring, so <see cref="WithinRadius"/> still decides.
+    /// DEC-024: in a ring up to <see cref="SearchExpansion.CellBoundMaxKm"/>, only documents in its cells
+    /// (<see cref="LocationCells.OfRing"/>); null for a wider ring, whose cells reach most of the city and would only
+    /// add work to the index scan. A superset of the ring, so <see cref="WithinRadius"/> still decides.
     /// </summary>
-    private const string InRingCells = $"""
-        (@cellRadiusMeters::float8 IS NULL
-         OR d.location_cells && search.ring_cells({Origin}, @cellRadiusMeters::float8))
-        """;
+    private const string InRingCells = "(@ringCells::text[] IS NULL OR d.location_cells && @ringCells::text[])";
 
     /// <summary>The match's text part: every keyword in the title, brand or model, else anywhere in the text.</summary>
     private const string TextScore = """
@@ -105,9 +124,10 @@ internal static class SearchSql
     /// <summary>
     /// The match feature (<see cref="SearchMatchScores"/>) and whether every keyword is in the title text. A similar
     /// title scores the word similarity of the keyword it resembles least, once each keyword (Postgres computes the
-    /// two equal <c>min</c>s as one aggregate; <c>&lt;%</c> is that similarity at the threshold). DEC-024: when any
-    /// text match scores at least what a similar title, a category or a browse can (each score is at most its scale
-    /// times 1), a text match skips them; on 5 lakh documents each similarity cost about 9 µs a row.
+    /// two equal <c>min</c>s as one aggregate; <c>&lt;%</c> is that similarity at the threshold). On 5 lakh documents
+    /// each similarity cost about 9 µs a row, so a row whose score it can't raise skips it (each score is at most its
+    /// scale times 1): a text match, when any scores at least what a similar title, a category or a browse can
+    /// (DEC-024), and a document in a category that scores at least what any similar title can (DEC-025).
     /// </summary>
     private const string Relevance = $$"""
         CROSS JOIN LATERAL (SELECT {{Keywords}} AS keywords) AS query
@@ -117,7 +137,8 @@ internal static class SearchSql
                       AND d.tsv @@ query.keywords
                  THEN CASE WHEN ts_filter(d.tsv, '{a}') @@ query.keywords THEN @titleScore ELSE @textScore END
                  ELSE greatest({{TextScore}},
-                   CASE WHEN cardinality(@typedKeywords::text[]) = 0 THEN 0
+                   CASE WHEN cardinality(@typedKeywords::text[]) = 0
+                          OR d.category_ids && @outscoringCategoryIds::uuid[] THEN 0
                         ELSE coalesce((SELECT CASE WHEN min(word_similarity(typed.keyword, d.trigram_text))
                                                          >= current_setting('pg_trgm.word_similarity_threshold')::float8
                                                    THEN min(word_similarity(typed.keyword, d.trigram_text)) END
@@ -135,8 +156,8 @@ internal static class SearchSql
     /// (relevance at least <c>MinRelevance</c>) within the largest ring of <c>@radiiKm</c> are found once, from the
     /// text, trigram or category index, each with its reach (0 m when its service area covers the origin, else its
     /// storefront distance), and every ring is counted from that set, capped at <c>MinCount</c> and <c>MinExact</c>.
-    /// <see cref="PostgresSearchDocumentStore.ProbeAsync"/> sends one ring at a time while rings are cell bound, then
-    /// the wider rings together. Counting with a <c>LIMIT</c>ed scan (as <see cref="PlaceSearchSql.PlaceProbeSql"/>
+    /// <see cref="CandidateFinder"/> asks for the rings wider than cells together, and for a ring within them only when
+    /// its candidates were cut. Counting with a <c>LIMIT</c>ed scan (as <see cref="PlaceSearchSql.PlaceProbeSql"/>
     /// does) made the planner expect enough rows quickly from the location index and test the match on every document
     /// in the ring: on 40,000 documents over a second for "plumber" (measured with JIT off, ADR-16). Don't add a
     /// <c>LIMIT</c> to <c>matched</c>. Its work grows with the relevant matches in the ring's cells; a wider ring's
@@ -196,4 +217,16 @@ internal static class SearchSql
             ? "false"
             : "(" + string.Join(" AND ", plan.TypedKeywords.Select((_, position) =>
                 $"@{TypedKeywordParameter}{position} <% d.trigram_text")) + ")", StringComparison.Ordinal);
+
+    /// <summary>
+    /// The <c>@overrideCheckDates</c> of the open-now filter: yesterday and today in Asia/Kolkata, as a
+    /// <c>datemultirange</c> literal. Open now reads both days' hours (yesterday's overnight hours may still be open),
+    /// so special hours on either send the document to its branch's open periods (design §11).
+    /// </summary>
+    internal static string OverrideCheckDates(DateTimeOffset now)
+    {
+        var today = IndiaWeek.LocalDate(now);
+        return string.Create(CultureInfo.InvariantCulture,
+            $"{{[{today.AddDays(-1):yyyy-MM-dd},{today.AddDays(1):yyyy-MM-dd})}}");
+    }
 }

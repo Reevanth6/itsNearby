@@ -182,7 +182,8 @@ describe("use current location (LOC-01.1, D029)", () => {
 
     await waitFor(() => expect(chip()).toHaveAccessibleName("Current location, search location"));
     expect(api.reverseGeocode).toHaveBeenCalledWith(fixInKoramangala.point, "en");
-    expect(searchOrigin()).toEqual({ lat: "12.935", lon: "77.624" });
+    // A fix says where the visitor is, so the search form doesn't carry it (DEC-026 item 7).
+    expect(searchOrigin()).toEqual({});
     expect(remembered().lastUsed).toMatchObject({
       source: "CURRENT",
       point: fixInKoramangala.point,

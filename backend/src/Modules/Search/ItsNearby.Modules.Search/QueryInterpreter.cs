@@ -1,3 +1,4 @@
+using ItsNearby.Modules.Search.Contracts;
 using ItsNearby.Modules.Taxonomy.Contracts;
 
 namespace ItsNearby.Modules.Search;
@@ -16,11 +17,15 @@ public sealed class QueryInterpreter(QueryVocabularyCache vocabularies, SearchQu
         return Interpret(raw, vocabulary, options);
     }
 
-    /// <summary>The interpretation of one query against a prepared vocabulary. A pure function.</summary>
-    public static QueryInterpretation Interpret(string raw, QueryVocabulary vocabulary, SearchQueryOptions options)
+    /// <summary>
+    /// The interpretation of one query against a prepared vocabulary, with the visitor's choice about its place
+    /// (DEC-026 item 4). A pure function.
+    /// </summary>
+    public static QueryInterpretation Interpret(string raw, QueryVocabulary vocabulary, SearchQueryOptions options,
+        QueryPlaceChoice? placeChoice = null)
     {
         var scan = new QueryScan(QueryText.Tokenize(QueryText.Normalize(raw)), vocabulary, options);
-        var (location, locationSuggestion) = TakePlace(scan);
+        var place = TakePlace(scan, placeChoice);
         RemoveFillerPhrases(scan);
         var phrases = KeywordFinder.Find(scan);
         var (categories, categorySuggestion) = ChooseCategories(scan, phrases);
@@ -34,8 +39,9 @@ public sealed class QueryInterpreter(QueryVocabularyCache vocabularies, SearchQu
             Keywords = phrases.Select(phrase => phrase.Keyword).ToList(),
             Categories = categories,
             CategorySuggestion = categorySuggestion,
-            Location = location,
-            LocationSuggestion = locationSuggestion,
+            Location = place.Applied,
+            LocationSuggestion = place.Offered,
+            PlaceChoice = place.ChoiceEffect,
             Brand = brand,
             Intent = intent,
             IntentConfidence = intentConfidence
@@ -45,16 +51,31 @@ public sealed class QueryInterpreter(QueryVocabularyCache vocabularies, SearchQu
     /// <summary>
     /// SRCH-03.1: a place at or above the threshold becomes the origin and its words, markers included, leave the
     /// keywords. Below it but above the suggestion threshold it is only offered ("Did you mean Whitefield?") and its
-    /// words stay keywords, so nothing the user typed is lost (SRCH-03.2).
+    /// words stay keywords, so nothing the user typed is lost (SRCH-03.2). The visitor may take the offered place,
+    /// which is then applied as a confident one; or turn an applied place off, whose words still leave the keywords,
+    /// so the rest of the text is searched from the origin sent (DEC-026 item 4). Taken here, before categories are
+    /// matched, as a place's word may also name a category.
     /// </summary>
-    private static (InterpretedLocation? Applied, InterpretedLocation? Suggested) TakePlace(QueryScan scan)
+    private static TakenPlace TakePlace(QueryScan scan, QueryPlaceChoice? choice)
     {
         var place = PlaceFinder.FindBest(scan);
-        if (place is null || place.Location.Confidence < scan.Options.MinSuggestionConfidence) return (null, null);
+        if (place is null || place.Location.Confidence < scan.Options.MinSuggestionConfidence) return TakenPlace.None;
         scan.NoteMatchedLocale(place.Locale);
-        if (place.Location.Confidence < scan.Options.MinConfidence) return (null, place.Location);
+        var isConfident = place.Location.Confidence >= scan.Options.MinConfidence;
+        var isOfferTaken = !isConfident && choice?.OfferedLocalityId == place.Location.LocalityId;
+        if (!isConfident && !isOfferTaken) return new TakenPlace(null, place.Location, null);
         foreach (var words in place.Words) scan.Take(words);
-        return (place.Location, null);
+        if (isOfferTaken) return new TakenPlace(place.Location, null, PlaceChoiceEffect.OfferTaken);
+        return choice is { IsOff: true }
+            ? new TakenPlace(null, null, PlaceChoiceEffect.TurnedOff)
+            : new TakenPlace(place.Location, null, null);
+    }
+
+    /// <summary>The place applied or offered, and what the visitor's choice changed (null: nothing).</summary>
+    private sealed record TakenPlace(
+        InterpretedLocation? Applied, InterpretedLocation? Offered, PlaceChoiceEffect? ChoiceEffect)
+    {
+        public static readonly TakenPlace None = new(null, null, null);
     }
 
     /// <summary>

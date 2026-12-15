@@ -1,11 +1,14 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Claims;
 using System.Text.Json;
 using ItsNearby.Adapters;
 using ItsNearby.Adapters.Fakes;
+using ItsNearby.Modules.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace ItsNearby.IntegrationTests;
 
@@ -136,6 +139,17 @@ internal sealed class AuthTestHost : IAsyncDisposable
     public static string AccessTokenOf(JsonElement signedIn) => signedIn.GetProperty("accessToken").GetString()!;
 
     public static string RefreshTokenOf(JsonElement signedIn) => signedIn.GetProperty("refreshToken").GetString()!;
+
+    /// <summary>The caller as the bearer handler builds it: authenticated, with the user and session claims.</summary>
+    public static ClaimsPrincipal PrincipalOf(JsonElement signedIn)
+    {
+        var token = new JsonWebToken(AccessTokenOf(signedIn));
+        return new ClaimsPrincipal(new ClaimsIdentity(
+        [
+            new Claim(IdentityClaims.UserId, token.Subject),
+            new Claim(IdentityClaims.SessionId, token.GetClaim(IdentityClaims.SessionId).Value)
+        ], authenticationType: "Bearer"));
+    }
 
     public static async Task<JsonElement> ReadJsonAsync(HttpResponseMessage response) =>
         await response.Content.ReadFromJsonAsync<JsonElement>();

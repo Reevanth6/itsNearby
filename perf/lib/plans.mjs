@@ -14,9 +14,9 @@ const statementIdLength = 12;
 
 /**
  * Stands in for the text of a plan logged without one. Postgres evaluates our immutable SQL
- * functions (search.reach_box, search.ring_cells) on constants while it plans a statement, outside
- * any running one, so auto_explain logs their bodies as statements of their own; and a body written
- * as RETURN ... is stored parsed, with no text to log.
+ * function search.reach_box on constants while it plans a statement, outside any running one, so
+ * auto_explain logs its body as a statement of its own; and a body written as RETURN ... is stored
+ * parsed, with no text to log.
  */
 const functionBodySql = "(no SQL text: an SQL function's body, run while planning)";
 

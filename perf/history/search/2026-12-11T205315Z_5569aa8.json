@@ -1,0 +1,88 @@
+{
+  "scenario": "search",
+  "profile": "steady-30",
+  "date": "2026-12-11T20:53:15.000Z",
+  "gitSha": "5569aa8",
+  "environment": "local",
+  "searchEngine": "postgres",
+  "dataset": {
+    "version": 3,
+    "searchDocuments": 500000,
+    "offers": 0,
+    "categories": 379,
+    "localities": 1632
+  },
+  "latencyMs": {
+    "p50": 31.6,
+    "p95": 133.3,
+    "p99": 213
+  },
+  "rps": 30,
+  "errorRate": 0,
+  "droppedIterationRate": 0,
+  "probeFallbackRate": 0,
+  "skippedWorkRate": 0,
+  "cpuMsPerRequest": {
+    "postgres": 41.2,
+    "api": 12.6
+  },
+  "role": "step",
+  "session": "steady-5569aa8-20261211T204946Z",
+  "byQueryKind": {
+    "browse": {
+      "p95": 66.6
+    },
+    "en": {
+      "p95": 59.4
+    },
+    "kn": {
+      "p95": 64.3
+    },
+    "location": {
+      "p95": 41.4
+    },
+    "place": {
+      "p95": 209.9
+    },
+    "sparse": {
+      "p95": 73.8
+    },
+    "transliterated": {
+      "p95": 30.8
+    },
+    "typo": {
+      "p95": 72.8
+    },
+    "zero": {
+      "p95": 47.5
+    }
+  },
+  "verdict": "ok",
+  "baseline": {
+    "medianP95Ms": 156.45,
+    "changePercent": -14.797059763502704,
+    "runs": [
+      {
+        "gitSha": "d1d3c7c",
+        "date": "2026-12-11T19:48:30.000Z",
+        "p95": 205
+      },
+      {
+        "gitSha": "0e854a0",
+        "date": "2026-12-11T20:14:34.000Z",
+        "p95": 152.3
+      },
+      {
+        "gitSha": "2751ca3",
+        "date": "2026-12-11T20:27:25.000Z",
+        "p95": 160.6
+      },
+      {
+        "gitSha": "3f9df1b",
+        "date": "2026-12-11T20:40:20.000Z",
+        "p95": 102.6
+      }
+    ]
+  },
+  "reasons": []
+}

@@ -96,7 +96,7 @@ Any invariant violation is **S1**.
    - re-run the original steps on the same client, role and language;
    - run the named regression test and confirm it fails without the fix (read the test; it must assert the expected behaviour, not just run);
    - run the P0 invariant pack for the affected area.
-4. **Close or reopen:** pass → `VERIFIED` → move the row to "Closed bugs" with the date. Fail → `REOPENED`, with what still fails.
+4. **Close or reopen:** pass → `VERIFIED` → move the row to "Closed bugs" with the date. Fail → `REOPENED`, with what still fails. Before you close a bug that was a mistake, not a known gap, name the step that should have caught it earlier (the developer's tests, a review, an earlier session of yours) and add the lesson to that role's `references/lessons.md`.
 5. **Story sign-off:** when every acceptance criterion of an `IN_TEST` story passes and none of its S1/S2 bugs are open, set the story to `DONE` in the backlog and record the date in its Tests column.
 
 ## When the requirement is unclear
@@ -108,6 +108,17 @@ Don't assume. Ask the **product-owner** skill with the exact scenario. Record th
 - All P0 rows for the release are `AUTO_PASS` or `MANUAL_PASS`. No open S1/S2 defects.
 - Invariant pack passes on every client in both languages.
 - NFR evidence attached: latest perf run (developer), relevance score ≥ 90 % (search-relevance), accessibility audit (ux-localization).
+
+## Learning from mistakes
+
+[references/lessons.md](references/lessons.md) lists this role's mistakes on this project, each as a rule and a
+check (owner rule, 2026-12-11). Read it at the start of a session, and go through it before you report.
+
+Add a lesson, by the rules in [Skill/README.md](../README.md#learning-from-mistakes), when:
+- a bug is found in something you had passed or signed off;
+- a result of yours proves wrong: a script that miscounted, the wrong build or process tested;
+- a test you automated was flaky, or could not fail;
+- the owner corrects you.
 
 ## Project-specific rules (owner refinements)
 

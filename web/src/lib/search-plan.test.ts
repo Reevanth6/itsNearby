@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Origin } from "@/lib/location";
+import type { Origin, Point } from "@/lib/location";
 import { isAnotherPlace, planSearch } from "./search-plan";
 import { EMPTY_SEARCH, type SearchState } from "./search-url";
 
@@ -39,8 +39,36 @@ const approximate: Origin = {
 };
 const none: Origin = { kind: "NONE" };
 
-const plan = (state: SearchState, origin: Origin | null, session: typeof guest | typeof user) =>
-  planSearch({ locale: "en", state, origin, session });
+const HOME = { lat: 12.912, lon: 77.638 };
+const savedHome: Origin = {
+  ...chosen,
+  choice: {
+    source: "SAVED",
+    place: { label: "HOME", customName: null },
+    point: { lat: 12.91234, lon: 77.63849 },
+    localityId: null,
+    chosenAt: "2026-12-10T10:00:00Z",
+  },
+};
+const fix: Origin = {
+  ...chosen,
+  choice: {
+    source: "CURRENT",
+    isApproximate: false,
+    isInServiceRegion: true,
+    point: { lat: 12.9716, lon: 77.5946 },
+    localityId: null,
+    chosenAt: "2026-12-10T10:00:00Z",
+  },
+};
+
+/** The plan for an entry that keeps no point, unless the test gives one. */
+const plan = (
+  state: SearchState,
+  origin: Origin | null,
+  session: typeof guest | typeof user,
+  keptPoint: Point | null = null,
+) => planSearch({ locale: "en", state, keptPoint, origin, session });
 
 describe("before there is anything to run", () => {
   it("has nothing to search without a query or a category", () => {
@@ -53,8 +81,29 @@ describe("before there is anything to run", () => {
     const unknown = { status: "unknown", user: null } as const;
 
     expect(
-      planSearch({ locale: "en", state: fromKoramangala, origin: chosen, session: unknown }),
+      planSearch({
+        locale: "en",
+        state: fromKoramangala,
+        keptPoint: null,
+        origin: chosen,
+        session: unknown,
+      }),
     ).toEqual({ kind: "waiting" });
+  });
+
+  it("waits for the history entry's kept point when the URL has no place", () => {
+    const notKnownYet = {
+      locale: "en",
+      keptPoint: undefined,
+      origin: chosen,
+      session: guest,
+    } as const;
+
+    expect(planSearch({ ...notKnownYet, state: fanSearch })).toEqual({ kind: "waiting" });
+    // A URL with a place doesn't need it.
+    expect(planSearch({ ...notKnownYet, state: fromKoramangala })).toMatchObject({
+      kind: "search",
+    });
   });
 
   it("waits for the visitor's origin when the URL has none", () => {
@@ -72,7 +121,48 @@ describe("where a search starts from (LOC-01.9)", () => {
     }
   });
 
-  it("the visitor's chosen origin goes into the URL first, at 3 decimals", () => {
+  it("the point kept with the history entry, when the URL has none (DEC-026 item 7)", () => {
+    for (const origin of [chosen, savedHome, approximate, none, null]) {
+      expect(plan(fanSearch, origin, guest, HOME)).toMatchObject({
+        kind: "search",
+        originSent: HOME,
+        // Neither the URL's query nor sessionStorage's key has the point.
+        parts: { query: "q=fan" },
+        progressKey: '["en","q=fan","guest"]',
+      });
+    }
+    expect(plan(fromKoramangala, chosen, guest, HOME)).toMatchObject({
+      originSent: { lat: 12.935, lon: 77.624 },
+    });
+  });
+
+  it.each([
+    ["a saved place", savedHome, HOME],
+    ["a fix", fix, { lat: 12.972, lon: 77.595 }],
+  ])("%s is kept with the entry first, at 3 decimals, never in the URL", (_case, origin, point) => {
+    expect(plan(fanSearch, origin, guest)).toEqual({ kind: "keepOrigin", point });
+  });
+
+  it("a fix outside Bengaluru is still searched from (LOC-01.6)", () => {
+    const outside: Origin = {
+      ...chosen,
+      choice: {
+        source: "CURRENT",
+        isApproximate: false,
+        isInServiceRegion: false,
+        point: { lat: 12.296, lon: 76.639 },
+        localityId: null,
+        chosenAt: "2026-12-10T10:00:00Z",
+      },
+    };
+
+    expect(plan(fanSearch, outside, guest)).toEqual({
+      kind: "keepOrigin",
+      point: { lat: 12.296, lon: 76.639 },
+    });
+  });
+
+  it("the visitor's named area goes into the URL first, at 3 decimals", () => {
     expect(plan(fanSearch, chosen, guest)).toEqual({
       kind: "adoptOrigin",
       point: { lat: 12.972, lon: 77.641 },
@@ -122,6 +212,7 @@ describe("a search's keys", () => {
     const inKannada = planSearch({
       locale: "kn",
       state: fromKoramangala,
+      keptPoint: null,
       origin: chosen,
       session: guest,
     });
@@ -150,8 +241,13 @@ describe("the results are for another place than the visitor's own (LOC-01.9)", 
       chosen,
       true,
     ],
-    ["the URL names no place", fanSearch, chosen, false],
+    ["the search names no place", fanSearch, chosen, false],
   ])("%s", (_case, state, origin, expected) => {
-    expect(isAnotherPlace(state, origin)).toBe(expected);
+    expect(isAnotherPlace(state.origin, origin)).toBe(expected);
+  });
+
+  it("holds for a point kept with the entry as for the URL's", () => {
+    expect(isAnotherPlace(HOME, savedHome)).toBe(false);
+    expect(isAnotherPlace(HOME, chosen)).toBe(true);
   });
 });

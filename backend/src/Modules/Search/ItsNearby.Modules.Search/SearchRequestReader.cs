@@ -1,3 +1,4 @@
+using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.Modules.Search.Contracts;
 using ItsNearby.SharedKernel;
 
@@ -10,6 +11,10 @@ namespace ItsNearby.Modules.Search;
 public sealed class SearchParameters
 {
     public string? Q { get; set; }
+
+    /// <summary>DEC-026 item 4: OFF, or the locality id "Did you mean" offered for <see cref="Q"/>.</summary>
+    public string? QueryPlace { get; set; }
+
     public double? Lat { get; set; }
     public double? Lon { get; set; }
     public Guid? LocalityId { get; set; }
@@ -45,6 +50,11 @@ internal sealed class SearchRequestReader(SearchOptions options, SearchTokens to
     /// <summary>01 §3.5: price filters are whole rupees from 0 to 1 crore.</summary>
     private const decimal MaxPriceInr = 10_000_000;
 
+    /// <summary>
+    /// DEC-026 item 4: the <c>queryPlace</c> value that keeps an applied place from being the origin.
+    /// </summary>
+    public const string QueryPlaceOff = "OFF";
+
     private static readonly Dictionary<string, ResultKind> ResultKindsByName = new()
     {
         ["EXACT_OFFER"] = ResultKind.ExactOffer,
@@ -67,13 +77,15 @@ internal sealed class SearchRequestReader(SearchOptions options, SearchTokens to
                 : Result<SearchQuery>.Fail(ToError(SearchErrors.InvalidCursor));
 
         var query = TextOf(parameters.Q);
-        var error = QueryError(query) ?? OriginError(parameters) ?? RadiusError(parameters)
-            ?? FilterError(parameters) ?? PagingError(parameters);
+        var error = QueryError(query) ?? QueryPlaceError(parameters) ?? OriginError(parameters)
+            ?? RadiusError(parameters) ?? FilterError(parameters) ?? PagingError(parameters);
         if (error is not null) return Result<SearchQuery>.Fail(Invalid(error));
 
         return Result<SearchQuery>.Ok(new SearchQuery
         {
             Q = query,
+            // It belongs to the words: a category browse has none, so a stray value changes nothing it keeps.
+            QueryPlace = query.Length == 0 ? null : QueryPlaceOf(parameters.QueryPlace),
             Lat = parameters.Lat,
             Lon = parameters.Lon,
             LocalityId = parameters.LocalityId,
@@ -101,6 +113,19 @@ internal sealed class SearchRequestReader(SearchOptions options, SearchTokens to
         ? $"q must be at most {options.MaxQueryLength} characters."
         : null;
 
+    /// <summary>Checked with or without typed text, so a malformed value is refused either way.</summary>
+    private static string? QueryPlaceError(SearchParameters parameters) =>
+        parameters.QueryPlace is null || QueryPlaceOf(parameters.QueryPlace) is not null
+            ? null
+            : $"queryPlace must be {QueryPlaceOff} or a locality id.";
+
+    /// <summary>OFF, or a locality id; null for no value or a malformed one.</summary>
+    internal static QueryPlaceChoice? QueryPlaceOf(string? value)
+    {
+        if (value == QueryPlaceOff) return QueryPlaceChoice.Off;
+        return Guid.TryParse(value, out var localityId) ? QueryPlaceChoice.Offered(localityId) : null;
+    }
+
     private static string? OriginError(SearchParameters parameters)
     {
         if (parameters.SavedLocationId is not null)
@@ -119,11 +144,11 @@ internal sealed class SearchRequestReader(SearchOptions options, SearchTokens to
             ? $"radiusKm must be one of {string.Join(", ", options.Expansion.ManualRadii)}."
             : null;
 
-    /// <summary>01 §3.5. Open now and live status need the branch details (ST-040, DEC-019).</summary>
+    /// <summary>01 §3.5; API-20.1: <c>liveStatus</c> takes AVAILABLE only.</summary>
     private static string? FilterError(SearchParameters parameters)
     {
-        if (parameters.OpenNow == true || !string.IsNullOrEmpty(parameters.LiveStatus))
-            return "The openNow and liveStatus filters are not available yet.";
+        if (parameters.LiveStatus is { } liveStatus && liveStatus != LiveStatuses.Available)
+            return "liveStatus must be AVAILABLE.";
         if (ValuesOf(parameters.ResultKinds).Any(kind => !ResultKindsByName.ContainsKey(kind)))
             return "resultKinds must be EXACT_OFFER, PROVIDER or POTENTIAL_SELLER.";
         if (ValuesOf(parameters.PriceType).Any(type => !SearchDocumentValues.PriceTypes.Contains(type)))
@@ -152,7 +177,9 @@ internal sealed class SearchRequestReader(SearchOptions options, SearchTokens to
         MaxPrice = parameters.MaxPrice,
         MinRating = parameters.MinRating,
         InStockOnly = parameters.InStockOnly ?? false,
-        VerifiedOnly = parameters.VerifiedOnly ?? false
+        VerifiedOnly = parameters.VerifiedOnly ?? false,
+        OpenNow = parameters.OpenNow ?? false,
+        LiveStatusAvailable = parameters.LiveStatus == LiveStatuses.Available
     };
 
     private static IEnumerable<string> ValuesOf(string[]? raw) =>

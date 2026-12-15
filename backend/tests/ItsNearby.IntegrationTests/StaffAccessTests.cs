@@ -1,6 +1,11 @@
 using System.Net;
 using System.Text.Json;
 using Dapper;
+using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Identity.Contracts;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace ItsNearby.IntegrationTests;
 
@@ -86,6 +91,27 @@ public sealed class StaffAccessTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task The_staff_policy_is_checked_over_the_connection_its_caller_holds()
+    {
+        // DEC-025 item 2, CS-45: here the caller holds the pool's only connection, so a check that asked for one of its
+        // own would never get it.
+        await using var host = new AuthTestHost(database,
+            settings: new Dictionary<string, string?> { ["Database:MaxPoolSize"] = "1" });
+        var signedIn = await host.SignInWithConsentsAsync(AuthTestHost.NewPhone());
+        await GrantAsync(UserIdOf(signedIn), "MODERATOR");
+        await StaffFactorSteps.VerifiedAsync(database.DataSource, UserIdOf(signedIn), host.Clock.UtcNow);
+        var policy = await host.Services.GetRequiredService<IAuthorizationPolicyProvider>()
+            .GetPolicyAsync(StaffAccess.ModeratorOrPlatformAdmin);
+        await using var held = await host.Services.GetRequiredService<NpgsqlDataSource>().OpenConnectionAsync();
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+
+        var result = await host.Services.GetRequiredService<IAuthorizationService>().AuthorizeAsync(
+            AuthTestHost.PrincipalOf(signedIn), new CancellableAuthorization(limit.Token, held), policy!);
+
+        Assert.True(result.Succeeded);
+    }
+
+    [Fact]
     public async Task Me_lists_the_callers_active_roles_and_provider_access_comes_from_a_business_role()
     {
         // API-10.7 MeDto.roles; hasProviderAccess shows the Provider mode switch (ARC-07.7).
@@ -139,12 +165,15 @@ public sealed class StaffAccessTests(PostgresFixture database)
         return await AuthTestHost.ReadJsonAsync(response);
     }
 
-    /// <summary>A signed-in user with the required consents and, when named, an ACTIVE role.</summary>
+    /// <summary>A signed-in user with the required consents and, if named, an ACTIVE role and a factor.</summary>
     private async Task<Caller> SignedInAsync(AuthTestHost host, string? role = null)
     {
         var signedIn = await host.SignInWithConsentsAsync(AuthTestHost.NewPhone());
         var caller = new Caller(UserIdOf(signedIn), AuthTestHost.AccessTokenOf(signedIn));
         if (role is not null) await GrantAsync(caller.UserId, role, role == "OWNER" ? Guid.CreateVersion7() : null);
+        // ST-091: staff have enrolled an authenticator and typed a code on this session.
+        if (role is not null)
+            await StaffFactorSteps.VerifiedAsync(database.DataSource, caller.UserId, host.Clock.UtcNow);
         return caller;
     }
 

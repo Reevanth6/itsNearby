@@ -1,0 +1,93 @@
+{
+  "scenario": "search-filters",
+  "profile": "steady-20",
+  "date": "2026-12-12T04:37:29.000Z",
+  "gitSha": "6b34537",
+  "environment": "local",
+  "searchEngine": "postgres",
+  "dataset": {
+    "version": 3,
+    "searchDocuments": 500000,
+    "offers": 0,
+    "categories": 379,
+    "localities": 1632
+  },
+  "latencyMs": {
+    "p50": 41.6,
+    "p95": 170.1,
+    "p99": 209.3
+  },
+  "rps": 20,
+  "errorRate": 0,
+  "droppedIterationRate": 0,
+  "probeFallbackRate": 0.0011098779134295228,
+  "skippedWorkRate": 0,
+  "cpuMsPerRequest": {
+    "postgres": 55.8,
+    "api": 10.8
+  },
+  "role": "step",
+  "session": "steady-6b34537-20261212T043252Z",
+  "byQueryKind": {
+    "browse": {
+      "p95": 144.2
+    },
+    "en": {
+      "p95": 175.6
+    },
+    "kn": {
+      "p95": 67.9
+    },
+    "location": {
+      "p95": 113.3
+    },
+    "place": {
+      "p95": 176.1
+    },
+    "sparse": {
+      "p95": 143.3
+    },
+    "transliterated": {
+      "p95": 60.4
+    },
+    "typo": {
+      "p95": 208.2
+    },
+    "zero": {
+      "p95": 41.5
+    }
+  },
+  "byFilterSet": {
+    "both": {
+      "noResultRate": 0.6858108108108109,
+      "p95": 175.6,
+      "radiusKm": {
+        "p50": 50,
+        "p95": 50
+      }
+    },
+    "stock": {
+      "radiusKm": {
+        "p50": 50,
+        "p95": 50
+      },
+      "noResultRate": 0.7162629757785467,
+      "p95": 185.6
+    },
+    "verified": {
+      "p95": 92.2,
+      "radiusKm": {
+        "p50": 5,
+        "p95": 50
+      },
+      "noResultRate": 0.14873417721518986
+    }
+  },
+  "verdict": "ok",
+  "baseline": {
+    "medianP95Ms": null,
+    "changePercent": null,
+    "runs": []
+  },
+  "reasons": []
+}

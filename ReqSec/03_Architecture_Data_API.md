@@ -330,6 +330,8 @@ CREATE TABLE identity.sessions (
   refresh_expires_at timestamptz NOT NULL,
   revoked_at      timestamptz, revoke_reason text,
   last_seen_at    timestamptz,
+  staff_verified_at timestamptz,             -- ST-091: TOTP verified on this session; kept by a refresh
+  staff_seen_at   timestamptz,               -- ST-091: last staff request (30 min idle limit)
   created_at      timestamptz NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX ux_sessions_access  ON identity.sessions(access_token_hash);
@@ -339,6 +341,20 @@ CREATE INDEX ix_sessions_user_active ON identity.sessions(user_id) WHERE revoked
 CREATE TABLE identity.step_up_grants (          -- reauth for ownership transfer approval, closures, admin
   id uuid PRIMARY KEY, session_id uuid NOT NULL REFERENCES identity.sessions(id),
   purpose text NOT NULL, otp_challenge_id uuid REFERENCES identity.otp_challenges(id),
+  expires_at timestamptz NOT NULL, used_at timestamptz, created_at timestamptz NOT NULL DEFAULT now());
+
+CREATE TABLE identity.staff_factors (          -- ST-091: staff TOTP (01 §1.4); one live factor per user
+  id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES identity.users(id),
+  kind text NOT NULL CHECK (kind IN ('TOTP')),
+  status text NOT NULL CHECK (status IN ('PENDING','ACTIVE','REVOKED')),
+  secret_ciphertext bytea NOT NULL, key_version smallint NOT NULL,   -- AES-GCM (DB-00.9)
+  last_used_step bigint, failed_attempts int NOT NULL DEFAULT 0,
+  lock_count int NOT NULL DEFAULT 0, locks_counted_from timestamptz, locked_until timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(), confirmed_at timestamptz, revoked_at timestamptz);
+CREATE UNIQUE INDEX ux_staff_factors_live ON identity.staff_factors(user_id) WHERE status IN ('PENDING','ACTIVE');
+
+CREATE TABLE identity.staff_enrolment_codes (  -- ST-091: one-time, 24 h, HMAC with the server pepper only
+  id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES identity.users(id), code_hash bytea NOT NULL UNIQUE,
   expires_at timestamptz NOT NULL, used_at timestamptz, created_at timestamptz NOT NULL DEFAULT now());
 
 CREATE TABLE identity.consents (               -- append-only
@@ -1046,7 +1062,7 @@ CREATE TABLE admin.admin_actions (id uuid PRIMARY KEY, admin_user_id uuid NOT NU
 CREATE VIEW admin.security_audit_events AS SELECT * FROM admin.audit_events WHERE category IN ('SECURITY','OWNERSHIP');
 CREATE VIEW admin.financial_audit_events AS SELECT * FROM admin.audit_events WHERE category = 'FINANCIAL';
 ```
-Audit actions (minimum set): `AUTH_LOGIN`, `AUTH_STEPUP`, `ROLE_GRANTED`, `ROLE_REVOKED`, `INVITE_SENT`, `CLAIM_DECIDED`, `CLAIM_APPEAL_DECIDED`, `VERIFICATION_REVOKED`, `BRANCH_PUBLISHED`, `BRANCH_SUSPENDED`, `PRIVATE_ADDRESS_VIEWED` (by staff/admin), `EVIDENCE_VIEWED`, `MODERATION_DECIDED`, `TAXONOMY_CHANGED`, `FLAG_CHANGED`, `ENTITLEMENT_CHANGED`, `IMPORT_COMMITTED`, `DLQ_REPLAYED`, `ACCOUNT_DELETED`, V2: `PRICE_VERSION_CREATED`, `OPERATION_SETTLED`, `REFUND_DECIDED`, `POSTPAID_APPROVED`, `TRANSFER_REQUESTED/APPROVED/REJECTED/EXPIRED/COMPLETED`, `SUPPORT_EXCEPTION_DECIDED`, `ACCOUNT_CLOSED`.
+Audit actions (minimum set): `AUTH_LOGIN`, `AUTH_STEPUP`, `ROLE_GRANTED`, `ROLE_REVOKED`, `INVITE_SENT`, `CLAIM_DECIDED`, `CLAIM_APPEAL_DECIDED`, `VERIFICATION_REVOKED`, `BRANCH_PUBLISHED`, `BRANCH_SUSPENDED`, `PRIVATE_ADDRESS_VIEWED` (by staff/admin), `EVIDENCE_VIEWED`, `MODERATION_DECIDED`, `TAXONOMY_CHANGED`, `FLAG_CHANGED`, `ENTITLEMENT_CHANGED`, `IMPORT_COMMITTED`, `DLQ_REPLAYED`, `ACCOUNT_DELETED`; the security, privacy and claim moves added by ST-090 (DEC-038): `SESSION_REVOKED`, `ACCOUNT_DELETION_REQUESTED`, `DATA_EXPORT_REQUESTED`, `DATA_EXPORT_CREATED`, `CLAIM_CREATED`, `CLAIM_SUBMITTED`, `CLAIM_WITHDRAWN`, `CLAIM_RESPONDED`, `CLAIM_APPEALED`, `CLAIM_EXPIRED`, `EVIDENCE_ATTACHED`, `EVIDENCE_PURGED`, `BUSINESS_ARCHIVED`; the staff factor's, added by ST-091 (DEC-040): `STAFF_FACTOR_ENROLLED`, `STAFF_FACTOR_LOCKED`, `STAFF_FACTOR_REVOKED` (by the ops command with its reason code, or by the staff member with `REPLACED_BY_NEW_ENROLMENT` when a waiting set-up is replaced), `STAFF_ENROLMENT_CODE_ISSUED`; V2: `PRICE_VERSION_CREATED`, `OPERATION_SETTLED`, `REFUND_DECIDED`, `POSTPAID_APPROVED`, `TRANSFER_REQUESTED/APPROVED/REJECTED/EXPIRED/COMPLETED`, `SUPPORT_EXCEPTION_DECIDED`, `ACCOUNT_CLOSED`.
 
 ### 3.12 Platform (`platform`) — outbox, jobs, idempotency, rate limits, third-party provenance
 
@@ -1337,7 +1353,7 @@ V2 rules: wallet balance mutations MUST lock `credit_wallets` row (`SELECT ... F
 | 403 | `ownership_not_verified` | Provider action before claim approval (PROV-02) |
 | 404 | `not_found` | Also returned instead of 403 for cross-tenant resource ids (BOLA hardening) |
 | 404 | `feature_disabled` | Flag off |
-| 409 | `conflict` / `duplicate_business_suspected` / `claim_already_open` / `review_exists` / `import_already_committed` / `transfer_already_open` / `invitation_pending` | State conflicts |
+| 409 | `conflict` / `duplicate_business_suspected` / `claim_already_open` / `review_exists` / `import_already_committed` / `transfer_already_open` / `invitation_pending` / `ownership_transfer_required` (a claim on a VERIFIED listing, PROV-01.2, D038; ST-050) | State conflicts |
 | 409 | `idempotency_key_reused` | Same key, different body |
 | 409 | `idempotency_in_progress` | Concurrent duplicate request |
 | 412 | `version_conflict` | `If-Match` mismatch |
@@ -1345,7 +1361,7 @@ V2 rules: wallet balance mutations MUST lock `credit_wallets` row (`SELECT ... F
 | 415 | `unsupported_media_type` | Bad MIME |
 | 422 | `invalid_state_transition` | E.g. commit import not in AWAITING_CONFIRMATION |
 | 422 | `insufficient_credits` / `credit_limit_exceeded` / `premium_restricted` / `quote_expired` | V2 |
-| 422 | `coverage_outside_service_region`, `self_review_forbidden`, `preview_mismatch` | Domain rules |
+| 422 | `coverage_outside_service_region`, `self_review_forbidden`, `preview_mismatch`, `contact_details_not_allowed` (phone, email or chat-link text in a business's public text, DEC-032; ST-050), `evidence_required` (a claim submitted without the evidence API-40.20 needs; ST-050), `evidence_not_ready` (a file not scanned clean, or not claim evidence, attached to a claim; ST-050), `appeal_not_allowed` (a rejection already appealed, or past its appeal window; ST-050) | Domain rules |
 | 429 | `rate_limited` | `Retry-After` header set |
 | 503 | `dependency_unavailable` | External failure with no fallback (e.g. OTP vendor) |
 | 500 | `internal_error` | Unhandled |
@@ -1419,6 +1435,12 @@ Acceptance (ID-02.1): Given a challenge verified once, When the same code is re-
 | API-20.6 | `GET /v1/categories` | G | `parentId?`, `lang` | `{ items: [{ id, slug, name, kind, cluster, hasChildren, iconUrl }] }` | |
 | API-20.7 | `GET /v1/localities` | G | `q`, `lang` | `{ items: [{ id, name, centroid }] }` | Manual location (LOC-01) |
 | API-20.8 | `GET /v1/geocode/reverse` | G | `lat`,`lon` | `{ localityId, localityName }` | No raw point echoed beyond request |
+
+> **API-20.1 `queryPlace?` (DEC-026 item 4, added 2026-12-12).** Read only with `q`. `OFF` turns off a place the words
+> name that would be applied (confidence ≥ 0.7): the search starts from the origin sent (`lat`,`lon` or `localityId`,
+> else `400 validation_failed`), and the place's words still leave the keywords. A `localityId` equal to
+> `query.didYouMean`'s for the same words applies that offered place (SRCH-03.1: taken, never silently applied); any
+> other id changes nothing. Any other value is `400 validation_failed`.
 
 **SearchResponse**
 ```json
@@ -1620,6 +1642,9 @@ IMG-03.1: Given a file failing malware scan or decode, Then `processingStatus=BL
 | API-90.19 | Third-party: `POST /v1/admin/third-party-places/{id}/link` `{ businessId }`, `/suppress` | A | dedup governance |
 | API-90.21 | Grievances: `GET /v1/admin/grievances?status&slaBreach`, `POST /v1/admin/grievances/{id}/assign`, `POST /v1/admin/grievances/{id}/decision` `{ outcome, reasonCode, note, linkedModerationCaseId? }` | M/A ✓Idem | SLA timers, complainant notified, audited (OPS-01.7) |
 | API-90.20 | Seeding: `POST /v1/admin/businesses` (ADMIN_SEEDED unclaimed listings), `POST /v1/admin/localities` | A | |
+| API-90.22 | `POST /v1/admin/auth/totp/enrolment` `{ enrolmentCode }` | M/A + step-up `ADMIN_ACTION`, no factor yet | `201 { secret, otpauthUri }`, shown once and never stored by a cache (`no-store`). The one-time enrolment code is issued out of band by the ops command (ST-091, DEC-040); `403 enrolment_code_invalid`, `409 staff_factor_active` |
+| API-90.23 | `POST /v1/admin/auth/totp/enrolment/confirm` `{ code }` | M/A, no factor yet | `204`: the factor becomes ACTIVE and this session is verified; audited `STAFF_FACTOR_ENROLLED`. `404` when no set-up is waiting (15 min) |
+| API-90.24 | `POST /v1/admin/auth/totp/verify` `{ code }` | M/A, no factor yet | `204`: this session is verified (`AUTH_LOGIN` with kind TOTP). `409 staff_factor_not_enrolled`, `401 totp_invalid`; five wrong codes lock for 15 min (`429 totp_locked`, `STAFF_FACTOR_LOCKED`); the third lock in 24 h stays until a reset. Every other `/v1/admin` endpoint answers `403 staff_factor_required` unless the session was verified in the last 12 h and used in the last 30 min (01 §1.3–1.4) |
 
 ### 4.16 V2 endpoints (flag-gated)
 
@@ -1683,7 +1708,7 @@ Envelope (all events): `{ id, type, version, occurredAt, correlationId, causatio
 | EVT-01 | `UserRegistered` | Identity | userId, locale | Notifications (welcome in-app), Analytics |
 | EVT-02 | `RoleGranted` / `RoleRevoked` | Identity | roleAssignmentId, userId, role, businessId?, branchId?, permissions[], reason | Provider (last-owner check), Notifications, Audit |
 | EVT-03 | `InvitationAccepted` | Identity | invitationId, businessId, branchId?, userId, role | Notifications |
-| EVT-04 | `AccountDeletionRequested` / `AccountClosed` | Identity | userId, requestId | Engagement (purge), Trust (anonymise author), Provider (V2 last owner) |
+| EVT-04 | `AccountDeletionRequested` / `AccountClosed` | Identity | userId, requestId | Engagement (purge), Trust (anonymise author), Provider (withdraw open claims, archive unverified drafts, on both events: ST-050, security S-7 and S-10; V2 last owner), Media (on AccountClosed, delete claim evidence files no claim holds: ST-050, S-11) |
 | EVT-05 | `BusinessCreated` | Provider | businessId, source, primaryCategoryId | Search (no-op until published) |
 | EVT-06 | `ClaimSubmitted` | Provider | claimId, businessId?, externalPlaceId?, claimType, conflictGroupId? | Admin queue, Notifications (claimant receipt) |
 | EVT-07 | `ClaimApproved` / `ClaimRejected` | Provider | claimId, businessId, claimantUserId, reasonCode | Identity (grant OWNER on approve), Notifications |
@@ -1710,6 +1735,7 @@ Envelope (all events): `{ id, type, version, occurredAt, correlationId, causatio
 | EVT-28 | `EntitlementChanged` / `FeatureFlagChanged` | Entitlements | businessId?, featureKey, status | API caches (NOT Search ranking) |
 | EVT-29 | `SearchIndexUpdated` | Search | aggregateType, aggregateId, sourceVersion | Ops metrics |
 | EVT-30 | `MetricsAggregated` | Analytics | date, rowsWritten | Ops |
+| EVT-31 | `ClaimEvidencePurged` | Provider | claimantUserId, mediaAssetIds[] (files no claim holds once its evidence passed the OD-11 retention; ST-050) | Media (delete the files) |
 | EVT-V2-01 | `WalletToppedUp` | Billing | billingAccountId, paymentTransactionId, credits, lotId | Notifications, Audit |
 | EVT-V2-02 | `OperationReserved` / `OperationSettled` / `OperationReleased` / `OperationReversed` | Billing | reservationId, operationId, businessId, featureCode, credits, lots[] | owning feature module, Notifications (low balance) |
 | EVT-V2-03 | `PromotionalCreditsExpiring` / `PromotionalCreditsExpired` | Billing | lotId, credits, expiresAt | Notifications |

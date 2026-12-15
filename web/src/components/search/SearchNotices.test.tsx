@@ -1,41 +1,103 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StoredSearch } from "@/lib/search-store";
 import { NOW, pageOfFans } from "@/test/search-results";
 import { SearchNotices } from "./SearchNotices";
 
 // ST-035 (LOC-03.1, LOC-01.6, SRCH-03, SRCH-X2): what the API says about the search it ran.
 
+const onSearchOffered = vi.fn();
+const onSearchWithoutPlace = vi.fn();
 const show = (overrides: Partial<StoredSearch>) =>
   render(
     <SearchNotices
       locale="en"
       search={{ ...pageOfFans(1, 2), answeredAt: NOW, isContinuing: false, ...overrides }}
+      offeredHref={(offered) =>
+        offered.kind === "CATEGORY"
+          ? `/en/search?categoryId=${offered.id}&lat=12.935&lon=77.624`
+          : `/en/search?q=plumber+whitfield&queryPlace=${offered.id}&lat=12.935&lon=77.624`
+      }
+      onSearchOffered={onSearchOffered}
+      onSearchWithoutPlace={onSearchWithoutPlace}
     />,
   );
+const offerPlumbing = () =>
+  show({ didYouMean: { kind: "CATEGORY", id: "cat-1", name: "Plumbing" } });
+
+/** Whether the page kept the click from the browser; the browser never follows it here. */
+let wasPrevented: boolean | null = null;
+const keepFromBrowser = (event: Event) => {
+  wasPrevented = event.defaultPrevented;
+  event.preventDefault();
+};
+beforeEach(() => {
+  onSearchOffered.mockReset();
+  onSearchWithoutPlace.mockReset();
+  wasPrevented = null;
+  document.addEventListener("click", keepFromBrowser);
+});
+afterEach(() => document.removeEventListener("click", keepFromBrowser));
 
 describe("the notices", () => {
-  it("a place taken from the query is named (SRCH-03.1)", () => {
-    show({ placeFromQuery: "Whitefield" });
+  it("a place taken from the query is named, and can be taken off (SRCH-03.1)", () => {
+    const { container } = show({ placeFromQuery: "Whitefield" });
 
-    expect(screen.getByText("Near Whitefield, from your search")).toBeVisible();
+    expect(container).toHaveTextContent(
+      "Near Whitefield, from your search Use my location instead",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Use my location instead" }));
+    expect(onSearchWithoutPlace).toHaveBeenCalledOnce();
   });
 
-  it("a category meant instead opens its results (SRCH-03.2)", () => {
-    const { container } = show({ didYouMean: { kind: "CATEGORY", id: "cat-1", name: "Plumbing" } });
+  it("a category meant instead links to its results from the same place (SRCH-03.2)", () => {
+    const { container } = offerPlumbing();
 
     expect(container).toHaveTextContent("Did you mean Plumbing?");
     expect(screen.getByRole("link", { name: "Plumbing" })).toHaveAttribute(
       "href",
-      "/en/search?categoryId=cat-1",
+      "/en/search?categoryId=cat-1&lat=12.935&lon=77.624",
     );
   });
 
-  it("a place meant instead is text, until the API can apply it (DEC-026 item 4)", () => {
-    const { container } = show({ didYouMean: { kind: "LOCATION", id: "l-1", name: "HSR Layout" } });
+  it("a click on it searches here, from the place of the results (DEC-026 item 12)", () => {
+    offerPlumbing();
 
-    expect(container).toHaveTextContent("Did you mean HSR Layout?");
-    expect(screen.queryByRole("link")).toBeNull();
+    fireEvent.click(screen.getByRole("link", { name: "Plumbing" }));
+
+    expect(onSearchOffered).toHaveBeenCalledExactlyOnceWith({
+      kind: "CATEGORY",
+      id: "cat-1",
+      name: "Plumbing",
+    });
+    expect(wasPrevented).toBe(true);
+  });
+
+  it.each(["metaKey", "ctrlKey", "shiftKey", "altKey"])(
+    "a click with %s is the browser's: a new tab opens the link itself",
+    (modifier) => {
+      offerPlumbing();
+
+      fireEvent.click(screen.getByRole("link", { name: "Plumbing" }), { [modifier]: true });
+
+      expect(onSearchOffered).not.toHaveBeenCalled();
+      expect(wasPrevented).toBe(false);
+    },
+  );
+
+  it("a place meant instead links to the same words with that place taken (DEC-026 item 4)", () => {
+    const whitefield = { kind: "LOCATION", id: "l-1", name: "Whitefield" } as const;
+    const { container } = show({ didYouMean: whitefield });
+
+    expect(container).toHaveTextContent("Did you mean Whitefield?");
+    const link = screen.getByRole("link", { name: "Whitefield" });
+    expect(link).toHaveAttribute(
+      "href",
+      "/en/search?q=plumber+whitfield&queryPlace=l-1&lat=12.935&lon=77.624",
+    );
+    fireEvent.click(link);
+    expect(onSearchOffered).toHaveBeenCalledExactlyOnceWith(whitefield);
+    expect(wasPrevented).toBe(true);
   });
 
   it("a widened radius, a place outside Bengaluru and missing third parties are said", () => {

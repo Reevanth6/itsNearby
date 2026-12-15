@@ -20,13 +20,12 @@ public sealed class StaffRoleHandler(IDbConnectionFactory database) : Authorizat
         StaffRoleRequirement requirement)
     {
         if (Callers.Read(context.User) is not { } caller) return;
-        var ct = CancellableAuthorization.Of(context.Resource);
-        await using var connection = await database.OpenAsync(ct);
-        var holdsRole = await connection.ExecuteScalarAsync<bool>(new CommandDefinition("""
-            SELECT EXISTS (SELECT 1 FROM identity.role_assignments
-                           WHERE user_id = @UserId AND status = @active AND role = ANY(@roles))
-            """, new { caller.UserId, active = RoleAssignmentStatus.Active, roles = requirement.Roles.ToArray() },
-            cancellationToken: ct));
+        var holdsRole = await CancellableAuthorization.CheckAsync(context.Resource, database, (connection, ct) =>
+            connection.ExecuteScalarAsync<bool>(new CommandDefinition("""
+                SELECT EXISTS (SELECT 1 FROM identity.role_assignments
+                               WHERE user_id = @UserId AND status = @active AND role = ANY(@roles))
+                """, new { caller.UserId, active = RoleAssignmentStatus.Active, roles = requirement.Roles.ToArray() },
+                cancellationToken: ct)));
         if (holdsRole) context.Succeed(requirement);
     }
 }

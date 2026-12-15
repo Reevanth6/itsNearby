@@ -1,0 +1,141 @@
+{
+  "date": "2026-12-12T06:45:15.887Z",
+  "gitSha": "4377407",
+  "corpusVersion": "2552b1153e21",
+  "documentCount": 168,
+  "queryCount": 219,
+  "passRatePercent": 98.2,
+  "ndcgAt10": 0.784,
+  "judgedByPersonCount": 0,
+  "byLanguage": {
+    "en": {
+      "queryCount": 69,
+      "passRatePercent": 97.1,
+      "ndcgAt10": 0.776
+    },
+    "kn": {
+      "queryCount": 54,
+      "passRatePercent": 96.3,
+      "ndcgAt10": 0.8
+    },
+    "kn-Latn": {
+      "queryCount": 53,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.781
+    },
+    "mixed": {
+      "queryCount": 43,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.782
+    }
+  },
+  "byCluster": {
+    "APPLIANCE_REPAIR": {
+      "queryCount": 51,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.81
+    },
+    "ELECTRICAL_HARDWARE": {
+      "queryCount": 54,
+      "passRatePercent": 98.1,
+      "ndcgAt10": 0.782
+    },
+    "EVERYDAY_RETAIL": {
+      "queryCount": 58,
+      "passRatePercent": 94.8,
+      "ndcgAt10": 0.74
+    },
+    "HOME_SERVICES": {
+      "queryCount": 56,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.81
+    }
+  },
+  "byTag": {
+    "brand": {
+      "queryCount": 14,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.792
+    },
+    "category": {
+      "queryCount": 50,
+      "passRatePercent": 98,
+      "ndcgAt10": 0.764
+    },
+    "compound": {
+      "queryCount": 2,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.797
+    },
+    "filler": {
+      "queryCount": 12,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.726
+    },
+    "filter": {
+      "queryCount": 7,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.912
+    },
+    "location": {
+      "queryCount": 13,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.76
+    },
+    "service-area": {
+      "queryCount": 10,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.833
+    },
+    "sparse": {
+      "queryCount": 9,
+      "passRatePercent": 77.8,
+      "ndcgAt10": 0.784
+    },
+    "typo": {
+      "queryCount": 13,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.77
+    }
+  },
+  "failingQueries": [
+    {
+      "id": "eh-006",
+      "top3": [
+        "whitefield-volt-electricals",
+        "hoskote-electricals"
+      ]
+    },
+    {
+      "id": "er-013",
+      "top3": [
+        "indiranagar-mahalakshmi-toor-dal",
+        "koramangala-annapoorna-atta",
+        "whitefield-daily-atta"
+      ]
+    },
+    {
+      "id": "er-032",
+      "top3": [
+        "indiranagar-mahalakshmi-toor-dal",
+        "koramangala-annapoorna-atta",
+        "whitefield-daily-atta"
+      ]
+    },
+    {
+      "id": "er-033",
+      "top3": [
+        "koramangala-annapoorna-supermarket",
+        "koramangala-fresh-vegetables",
+        "jayanagar-siridhanya-store"
+      ]
+    }
+  ],
+  "verdict": "ok",
+  "reasons": [],
+  "reference": {
+    "gitSha": "513ebdc",
+    "date": "2026-12-12T03:24:04.696Z",
+    "passRatePercent": 89.5
+  }
+}

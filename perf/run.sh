@@ -2,9 +2,9 @@
 # Runs k6 scenarios against the local compose stack and records each run in perf/history (ST-003).
 # Usage: perf/run.sh <scenario>... [--profile smoke|baseline | --rates <req/s>,<req/s>...] [--note "text"]
 #          [--control <git ref>] [--accept-regression "DEC-nnn: reason"]
-#   scenarios: localities, categories, category-search, reverse-geocode, search, search-signed-in,
-#   suggestions, suggestions-signed-in (branch-profile arrives with ST-040); a name is lowercase words joined by
-#   hyphens and has a perf/k6/<name>.js
+#   scenarios: localities, categories, category-search, reverse-geocode, search, search-signed-in, search-filters,
+#   search-availability, suggestions, suggestions-signed-in (branch-profile is still to come); a name is lowercase
+#   words joined by hyphens and has a perf/k6/<name>.js
 #   --rates 10,20,30: find the rate a scenario gives out at (ST-034, DEC-024 "Under load"). Holds each rate for 45 s,
 #     lowest first, over the baseline's documents, records each as the profile steady-<rate>, and prints what each
 #     cost (p95, errors, fallbacks, CPU per request) with the highest rate held. Each is judged on the limits alone,
@@ -23,6 +23,15 @@
 #      scale.
 #      PERF_RUN_LOCK overrides the run lock directory (default $TMPDIR or /tmp, itsnearby-perf-run.lock; the perf
 #      tests point it elsewhere; its scope is one shell environment, see "One run at a time" below).
+#      PERF_STALE_STOCK=1 makes every synthetic offer's stock confirmation 8 days old after the load, past every
+#      category's window, so nothing passes inStockOnly: the launch-like case of DEC-024 item 6 (design note ST-035
+#      section 4d). Its runs carry the dataset version "<n>-stale-stock" and are never compared with the others.
+#      PERF_OPEN_PERCENT (0 to 100, default 50) is the share of the synthetic documents' branches open now and live
+#      AVAILABLE (perf/data/provider-branches.sql), which search-availability's filters keep. Runs with another share
+#      carry the dataset version "<n>-open-<percent>" and are compared only with runs at that share.
+#      PERF_SPECIAL_PERCENT (0 to 100, default 0) is the share of those branches with special hours today, whose
+#      open-now filter reads their open periods instead of their weekly pattern (design note ST-040 slice 2 §11).
+#      Runs with a share carry the dataset version "<n>-special-<percent>" after any open share.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -117,6 +126,22 @@ if [[ ! "$document_count" =~ ^[0-9]+$ ]]; then
   echo "PERF_SEARCH_DOCUMENTS must be a whole number, not \"$document_count\"." >&2
   exit 2
 fi
+is_stock_stale="${PERF_STALE_STOCK:-}"
+if [[ -n "$is_stock_stale" && "$is_stock_stale" != 1 ]]; then
+  echo "PERF_STALE_STOCK is 1 or unset, not \"$is_stock_stale\"." >&2
+  exit 2
+fi
+default_open_percent=50
+open_percent="${PERF_OPEN_PERCENT:-$default_open_percent}"
+if [[ ! "$open_percent" =~ ^([0-9]|[1-9][0-9]|100)$ ]]; then
+  echo "PERF_OPEN_PERCENT must be a whole number from 0 to 100, not \"$open_percent\"." >&2
+  exit 2
+fi
+special_percent="${PERF_SPECIAL_PERCENT:-0}"
+if [[ ! "$special_percent" =~ ^([0-9]|[1-9][0-9]|100)$ ]]; then
+  echo "PERF_SPECIAL_PERCENT must be a whole number from 0 to 100, not \"$special_percent\"." >&2
+  exit 2
+fi
 
 # Docker on Windows (Git Bash) needs a Windows-style path for the bind mount.
 host_perf_directory="$repo_root/perf"
@@ -147,7 +172,7 @@ start_stack_from() {
 # unique marker line written into it just before the measured run, so no clock is involved. A log that no longer
 # holds the marker (the log driver rotated it away, or the container was recreated) or can't be read fails the
 # scenario: a short count would pass the gate.
-# - ST-032: a probe slower than Search:ProbeTimeoutMs makes the search fall back to 10 km (07 SR-7; SearchService's
+# - ST-032: a search still counting rings after Search:ProbeTimeoutMs falls back to 10 km (07 SR-7; CandidateFinder's
 #   "Search probe passed" warning; probeFallbackRateFail).
 # - ST-033: best-effort work that failed or was cut off by its timeout: recents left out of suggestions
 #   (SearchSuggestions), a search not kept in the history (SearchHistoryRecorder) or not counted as a zero-result
@@ -188,12 +213,19 @@ mark_postgres_log() {
   psql_in_stack -c "DO \$\$BEGIN RAISE LOG '$1'; END\$\$"
 }
 
-# The scenarios whose runs carry each count (gate.json probeFallbackScenarios, skippedWorkScenarios).
+# The scenarios whose runs carry each count, read from gate.json (probeFallbackScenarios, skippedWorkScenarios), which
+# the gate checks the records against: a scenario named in one place only would fail every run of it.
+gate_scenarios_of() {
+  node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))[process.argv[2]].join(" "))' \
+    "$repo_root/perf/gate.json" "$1"
+}
+probe_fallback_scenarios=" $(gate_scenarios_of probeFallbackScenarios) "
+skipped_work_scenarios=" $(gate_scenarios_of skippedWorkScenarios) "
 counts_probe_fallbacks() {
-  [[ "$1" == search || "$1" == search-signed-in ]]
+  [[ "$probe_fallback_scenarios" == *" $1 "* ]]
 }
 counts_skipped_work() {
-  [[ "$1" == search || "$1" == search-signed-in || "$1" == suggestions-signed-in ]]
+  [[ "$skipped_work_scenarios" == *" $1 "* ]]
 }
 reads_api_log() {
   counts_probe_fallbacks "$1" || counts_skipped_work "$1"
@@ -240,7 +272,10 @@ are_documents_loaded=false
 clean_up() {
   # Plan logging left on would log every statement of every later session.
   if [[ "$is_plan_pass_running" == true ]]; then end_plan_pass || true; fi
-  if [[ "$are_documents_loaded" == true ]]; then remove_search_documents "$synthetic_document_id_prefix"; fi
+  if [[ "$are_documents_loaded" == true ]]; then
+    remove_provider_branches "$synthetic_business_slug_prefix"
+    remove_search_documents "$synthetic_document_id_prefix"
+  fi
   if [[ -n "$control_worktree" ]]; then
     # Leave the stack running this checkout's code, as a run without --control does.
     if [[ "$stack_source" == "$control_worktree" ]]; then start_stack_from "$repo_root" || true; fi
@@ -293,9 +328,32 @@ if [[ "$relevance_seed_count" != 0 ]]; then
 fi
 # A run killed before its clean-up left its documents; remove them, and their dead rows, before loading.
 are_documents_loaded=true
+remove_provider_branches "$synthetic_business_slug_prefix"
 remove_search_documents "$synthetic_document_id_prefix"
 echo "Loading $document_count synthetic search documents (perf/data/search-documents.sql)..."
 psql_in_stack -v document_count="$document_count" < "$search_documents_sql"
+# ST-040 slice 2: a search drops a card whose branch isn't public (07 SR-2 step 4), so the documents need branches.
+echo "Loading their businesses and branches, $open_percent % open now and $special_percent % with special hours" \
+  "today (perf/data/provider-branches.sql)..."
+load_provider_branches "$synthetic_document_id_prefix" "$synthetic_business_slug_prefix" "$open_percent" \
+  "$special_percent"
+if [[ "$open_percent" != "$default_open_percent" ]]; then
+  search_documents_version="$search_documents_version-open-$open_percent"
+fi
+if [[ "$special_percent" != 0 ]]; then
+  search_documents_version="$search_documents_version-special-$special_percent"
+fi
+if [[ "$is_stock_stale" == 1 ]]; then
+  echo "Making every synthetic offer's stock confirmation 8 days old (PERF_STALE_STOCK)..."
+  psql_in_stack -c "UPDATE search.search_documents SET stock_confirmed_at = now() - interval '8 days'
+    WHERE doc_kind = 'OFFER' AND $(id_prefix_condition "$synthetic_document_id_prefix")"
+  psql_in_stack -c "VACUUM (ANALYZE) search.search_documents"
+  search_documents_version="$search_documents_version-stale-stock"
+fi
+# A version with a suffix is a JSON string; the plain shape version stays a number, as in the history.
+if [[ ! "$search_documents_version" =~ ^[0-9]+$ ]]; then
+  search_documents_version="\"$search_documents_version\""
+fi
 dataset="$(dataset_json)"
 mkdir -p "$repo_root/perf/out"
 # The k6 image runs as a non-root user (uid 12345); on Linux it can't write to a runner-owned 755 directory.

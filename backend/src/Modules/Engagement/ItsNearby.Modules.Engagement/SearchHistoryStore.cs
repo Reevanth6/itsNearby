@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Text.Json;
 using Dapper;
 using ItsNearby.Infrastructure;
@@ -74,9 +75,8 @@ internal sealed class SearchHistoryStore(
     /// One transaction: the user's lock, the upsert (skipped while recording is off), then the trim to the newest
     /// entries.
     /// </summary>
-    public async Task RememberAsync(SearchToRemember search, CancellationToken ct)
+    public async Task RememberAsync(SearchToRemember search, DbConnection connection, CancellationToken ct)
     {
-        await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
         await connection.ExecuteAsync(new CommandDefinition(
             LockUserHistory, new { search.UserId }, transaction, cancellationToken: ct));

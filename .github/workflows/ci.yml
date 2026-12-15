@@ -18,7 +18,31 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Which jobs a change needs. A PR runs only the jobs its files can affect; a push to main runs every job, so
+  # main's history stays complete and its caches stay warm for PRs. The rules: Skill/devops/references/ci-paths.md.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.paths.outputs.backend }}
+      migrations: ${{ steps.paths.outputs.migrations }}
+      local-stack: ${{ steps.paths.outputs.local-stack }}
+      perf: ${{ steps.paths.outputs.perf }}
+      web: ${{ steps.paths.outputs.web }}
+      mobile: ${{ steps.paths.outputs.mobile }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - id: paths
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: bash .github/scripts/ci-paths.sh
+
   backend:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: backend } }
     steps:
@@ -46,6 +70,8 @@ jobs:
           path: backend/artifacts/coverage/report
 
   migrations:
+    needs: changes
+    if: needs.changes.outputs.migrations == 'true'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -67,6 +93,8 @@ jobs:
   # ST-002: the real compose stack (API + worker images) from an empty database:
   # migrations, health endpoints, DB-outage readiness and worker survival (ARC-08.1, ARC-09.3).
   local-stack:
+    needs: changes
+    if: needs.changes.outputs.local-stack == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -78,6 +106,8 @@ jobs:
   # CI runners are noisy and not comparable with local runs (PERF_ENVIRONMENT=ci-github); records are
   # uploaded as an artifact, not committed.
   perf:
+    needs: changes
+    if: needs.changes.outputs.perf == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -106,6 +136,8 @@ jobs:
             perf/out
 
   web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: web } }
     steps:
@@ -137,6 +169,8 @@ jobs:
             web/playwright-report
 
   mobile:
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true'
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: mobile } }
     steps:
@@ -206,9 +240,12 @@ jobs:
             mobile/build/app/outputs/flutter-apk/app-debug.apk
 
   # On-device smoke test: the real entry point on an Android emulator (ST-005 integration_test harness).
+  # Runs beside mobile, not after it: the emulator was the last 5 minutes of every run. Gradle's downloads come
+  # from the newest cache main saved (restore-keys), so a new dependency is downloaded once more here.
   mobile-device:
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true'
     runs-on: ubuntu-latest
-    needs: mobile
     timeout-minutes: 35
     defaults: { run: { working-directory: mobile } }
     steps:
@@ -234,7 +271,7 @@ jobs:
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift \
             /opt/hostedtoolcache/CodeQL /usr/local/share/boost
           df -h /
-      # Saved by the mobile job, which this one waits for and which builds the same debug app.
+      # Saved by the mobile job on main, which builds the same debug app.
       # After the clean-up above: the archive and its contents need the space for a moment.
       - name: Restore Gradle downloads
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -255,3 +292,22 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           working-directory: mobile
           script: flutter test integration_test
+
+  # One check that says whether the run passed: a job a change didn't need is skipped, which is fine; a job that
+  # failed or was cancelled fails this one. Make this the required check if main gets branch protection.
+  ci-passed:
+    needs: [changes, backend, migrations, local-stack, perf, web, mobile, mobile-device]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          for result in $RESULTS; do
+            case "$result" in
+              success|skipped) ;;
+              *) echo "::error::A job ended as $result"; exit 1 ;;
+            esac
+          done

@@ -1,4 +1,5 @@
 import { roundedPoint, type Point } from "@/lib/location";
+import { PRICE_TYPES, type PriceType } from "@/lib/price-types";
 import { MAX_SEARCH_QUERY_LENGTH } from "@/lib/search-suggestions";
 import { cutToCodeUnits } from "@/lib/text";
 import { isUuid } from "@/lib/uuid";
@@ -11,9 +12,7 @@ import { isUuid } from "@/lib/uuid";
 export const RADII_KM = [5, 10, 20, 50] as const;
 export type RadiusKm = (typeof RADII_KM)[number];
 
-/** 01 §3.5 price types, in the order the filter lists them. */
-export const PRICE_TYPES = ["FIXED", "STARTING_AT", "HOURLY", "QUOTE"] as const;
-export type PriceType = (typeof PRICE_TYPES)[number];
+export { PRICE_TYPES, type PriceType };
 
 /** 01 §3.5: "rating at least" 3 or 4, by the platform's rating. */
 export const MIN_RATINGS = [3, 4] as const;
@@ -26,9 +25,21 @@ export type SearchSort = (typeof SORTS)[number];
 /** 01 §3.5: a price filter is whole rupees from 0 to 1 crore. */
 export const MAX_PRICE_INR = 10_000_000;
 
+/** DEC-026 item 4: the API's value that takes an applied place off the words. */
+export const QUERY_PLACE_OFF = "OFF";
+
+/** `OFF`, or the id of the locality "Did you mean" offered for the words. */
+export type QueryPlace = typeof QUERY_PLACE_OFF | (string & {});
+
 export type SearchState = {
   /** Cleaned as the API cleans it; "" for a category browse. */
   q: string;
+  /**
+   * The visitor's choice about a place the words name (DEC-026 item 4): `OFF` takes an applied
+   * place off, a locality id takes the place "Did you mean" offered. It belongs to the words: null
+   * for none.
+   */
+  queryPlace: QueryPlace | null;
   /** The URL's `lat` and `lon`, rounded to 3 decimals; null when the URL names no origin. */
   origin: Point | null;
   /** A radius the visitor chose; null is Auto (LOC-03). */
@@ -39,11 +50,14 @@ export type SearchState = {
   minPriceInr: number | null;
   maxPriceInr: number | null;
   minRating: MinRating | null;
+  /** Only verified businesses (API-20.1, DEC-026 item 5); false is any. */
+  verifiedOnly: boolean;
   sort: SearchSort;
 };
 
 export const EMPTY_SEARCH: SearchState = {
   q: "",
+  queryPlace: null,
   origin: null,
   radiusKm: null,
   categoryId: null,
@@ -51,12 +65,14 @@ export const EMPTY_SEARCH: SearchState = {
   minPriceInr: null,
   maxPriceInr: null,
   minRating: null,
+  verifiedOnly: false,
   sort: "RELEVANCE",
 };
 
 /** The parameters of a results URL, in the order `writeSearchState` writes them. */
 const PARAMETERS = [
   "q",
+  "queryPlace",
   "lat",
   "lon",
   "r",
@@ -65,6 +81,7 @@ const PARAMETERS = [
   "minPrice",
   "maxPrice",
   "minRating",
+  "verifiedOnly",
   "sort",
 ] as const;
 type Parameter = (typeof PARAMETERS)[number];
@@ -97,6 +114,7 @@ export function readSearchState(params: URLSearchParams): {
   const price = priceRangeOf(single("minPrice"), single("maxPrice"), invalid);
   const state: SearchState = {
     q: cleanQuery(single("q") ?? ""),
+    queryPlace: queryPlaceOf(single("queryPlace"), invalid),
     origin: originOf(single("lat"), single("lon"), invalid),
     radiusKm: memberOf(RADII_KM, numberOf(single("r")), "r", invalid),
     categoryId: categoryIdOf(single("categoryId"), invalid),
@@ -104,6 +122,8 @@ export function readSearchState(params: URLSearchParams): {
     minPriceInr: price.min,
     maxPriceInr: price.max,
     minRating: memberOf(MIN_RATINGS, numberOf(single("minRating")), "minRating", invalid),
+    // Only "true": off is the parameter left out, so a search has one URL.
+    verifiedOnly: memberOf(["true"], single("verifiedOnly"), "verifiedOnly", invalid) !== null,
     sort: memberOf(SORTS, single("sort"), "sort", invalid) ?? "RELEVANCE",
   };
   return { state, invalid: [...invalid].sort() };
@@ -113,6 +133,7 @@ export function readSearchState(params: URLSearchParams): {
 export function writeSearchState(state: SearchState): string {
   const values: Record<Parameter, string | null> = {
     q: state.q === "" ? null : state.q,
+    queryPlace: state.q === "" ? null : state.queryPlace,
     lat: state.origin === null ? null : String(state.origin.lat),
     lon: state.origin === null ? null : String(state.origin.lon),
     r: state.radiusKm === null ? null : String(state.radiusKm),
@@ -121,6 +142,7 @@ export function writeSearchState(state: SearchState): string {
     minPrice: state.minPriceInr === null ? null : String(state.minPriceInr),
     maxPrice: state.maxPriceInr === null ? null : String(state.maxPriceInr),
     minRating: state.minRating === null ? null : String(state.minRating),
+    verifiedOnly: state.verifiedOnly ? "true" : null,
     sort: state.sort === "RELEVANCE" ? null : state.sort,
   };
   const params = new URLSearchParams();
@@ -150,6 +172,14 @@ export function withArea(state: SearchState, point: Point): SearchState {
  */
 export function withNewQuery(state: SearchState, q: string): SearchState {
   return { ...EMPTY_SEARCH, q: cleanQuery(q), origin: state.origin, radiusKm: state.radiusKm };
+}
+
+/**
+ * A category offered by "Did you mean" (SRCH-03.2): another search from the same place, as new
+ * words typed on the page are, with the category in place of the words (DEC-026 item 12).
+ */
+export function withOfferedCategory(state: SearchState, categoryId: string): SearchState {
+  return { ...withNewQuery(state, ""), categoryId };
 }
 
 /**
@@ -191,6 +221,15 @@ function rupeesOf(value: string | null, name: Parameter, invalid: Set<string>): 
   const rupees = WHOLE_RUPEES.test(value) ? Number(value) : Number.NaN;
   if (rupees <= MAX_PRICE_INR) return rupees;
   invalid.add(name);
+  return null;
+}
+
+/** `OFF`, or a locality id: what the API takes (DEC-026 item 4). */
+function queryPlaceOf(value: string | null, invalid: Set<string>): QueryPlace | null {
+  if (value === null) return null;
+  if (value === QUERY_PLACE_OFF) return QUERY_PLACE_OFF;
+  if (isUuid(value)) return value.toLowerCase();
+  invalid.add("queryPlace");
   return null;
 }
 

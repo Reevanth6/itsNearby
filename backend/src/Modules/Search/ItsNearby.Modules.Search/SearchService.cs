@@ -1,7 +1,7 @@
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.Modules.Search.Contracts;
 using ItsNearby.SharedKernel;
-using Microsoft.Extensions.Logging;
 
 namespace ItsNearby.Modules.Search;
 
@@ -9,38 +9,51 @@ namespace ItsNearby.Modules.Search;
 internal sealed record SearchScope(SearchPoint Origin, OriginSource OriginSource, int RadiusKm, bool IsManual);
 
 /// <summary>
-/// The Postgres search (ADR-05; 01 §3.2 steps 9–12, 07 SR-2): understand the query, settle the origin and the radius
-/// (probe, then rank), rank the candidates, and answer one page with a signed cursor. Branch details come with ST-040
-/// and ST-051, and the page-one cache with ST-034 (DEC-019).
+/// The Postgres search (ADR-05; 01 §3.2 steps 9–12, 07 SR-2): understand the query, settle the origin, find the radius
+/// and its candidates (<see cref="CandidateFinder"/>), rank them, give the page its branch details from the Provider
+/// module (07 SR-2 step 4, ST-040 slice 2), and answer it with a signed cursor. The page-one cache comes later
+/// (DEC-025).
 /// </summary>
 internal sealed class SearchService(
-    QueryVocabularyCache vocabularies, SearchQueryOptions queryOptions, ISearchDocumentStore store,
+    QueryVocabularyCache vocabularies, SearchQueryOptions queryOptions, CandidateFinder candidates,
     SearchCollaborators collaborators) : ISearchService
 {
-    public async Task<SearchOutcome> SearchAsync(SearchQuery query, CancellationToken ct)
+    public async Task<SearchOutcome> SearchAsync(SearchQuery query, Task<Guid?> contactViewer, CancellationToken ct)
     {
         var vocabulary = await vocabularies.GetAsync(ct);
         var cursor = query.Cursor is { } token ? collaborators.Tokens.ReadCursor(token) : null;
         if (RefusalOf(query, cursor, vocabulary) is { } refusal) return SearchOutcome.Refused(refusal);
 
-        var interpretation = query.Q.Length > 0 ? QueryInterpreter.Interpret(query.Q, vocabulary, queryOptions) : null;
+        var interpretation = query.Q.Length > 0
+            ? QueryInterpreter.Interpret(query.Q, vocabulary, queryOptions, query.QueryPlace)
+            : null;
         if (OriginOf(query, interpretation, vocabulary) is not { } originAndSource)
             return SearchOutcome.Refused(SearchErrors.OriginRequired);
 
         var (origin, originSource) = originAndSource;
-        var rankedAt = cursor?.RankedAt ?? collaborators.Clock.UtcNow;
-        var plan = SearchPlanner.PlanOf(interpretation, query, origin, vocabulary, collaborators.Clock.UtcNow);
-        var radiusKm = cursor?.RadiusKm ?? await RadiusOfAsync(query, plan, ct);
-        var scope = new SearchScope(origin, originSource, radiusKm, query.RadiusKm.HasValue);
-        var candidates = await store.FindCandidatesAsync(plan, scope.RadiusKm, ct);
-        var ranked = collaborators.Ranker.Rank(candidates, new RankingContext(scope.RadiusKm, rankedAt,
+        // One moment for the filters and the cards, so every card a filter let through shows what it passed.
+        var now = collaborators.Clock.UtcNow;
+        var rankedAt = cursor?.RankedAt ?? now;
+        var plan = SearchPlanner.PlanOf(interpretation, query, origin, vocabulary, now);
+        if (await candidates.FindAsync(plan, cursor?.RadiusKm ?? FixedRadiusOf(query), ct) is not { } ring)
+            return SearchOutcome.Refused(SearchErrors.TooBusy(collaborators.Options.BusyRetryAfterSeconds));
+
+        var scope = new SearchScope(origin, originSource, ring.RadiusKm, query.RadiusKm.HasValue);
+        var ranked = collaborators.Ranker.Rank(ring.Candidates, new RankingContext(scope.RadiusKm, rankedAt,
             SearchPlanner.IsProductSearch(interpretation, query, vocabulary), query.Filters.ResultKinds, query.Sort,
             vocabulary));
 
         var page = PageOf(ranked, query, cursor);
-        var result = collaborators.Results.ResultOf(new SearchAnswer(query, interpretation, scope, page.Results,
+        // The caller check ran beside ranking; phones come in the cards' own round trip (architect review ST-041).
+        var mayViewContacts = await contactViewer is not null;
+        var branches = await collaborators.BranchCards.ReadAsync(new BranchCardRequest(
+            page.Results.Select(result => result.Candidate.BranchId).Distinct().ToList(), query.Lang, now,
+            mayViewContacts), ct);
+        var result = collaborators.Results.ResultOf(new SearchAnswer(query, interpretation, scope,
+            ShownResults(page.Results, branches), branches,
             page.NextCursor is null ? null : collaborators.Tokens.WriteCursor(SearchTokens.RequestHashOf(query),
-                scope.RadiusKm, rankedAt, page.NextCursor, page.ReturnedCount)), vocabulary, rankedAt);
+                scope.RadiusKm, rankedAt, page.NextCursor, page.ReturnedCount), mayViewContacts), vocabulary,
+            rankedAt);
         if (cursor is null && interpretation is not null)
             await collaborators.InterpretationLog.MaybeRecordAsync(interpretation, ranked, scope.RadiusKm, ct);
         return SearchOutcome.Of(result);
@@ -68,8 +81,9 @@ internal sealed class SearchService(
     }
 
     /// <summary>
-    /// LOC-01.9, SRCH-03.1: a place applied from the query wins; else the locality sent, else the point sent. With
-    /// none there is no origin (DEC-016: the client asks for an area first).
+    /// LOC-01.9, SRCH-03.1: a place applied from the query wins, unless the visitor turned it off (DEC-026 item 4);
+    /// else the locality sent, else the point sent. With none there is no origin (DEC-016: the client asks for an
+    /// area first).
     /// </summary>
     private static (SearchPoint, OriginSource)? OriginOf(SearchQuery query, QueryInterpretation? interpretation,
         QueryVocabulary vocabulary)
@@ -85,30 +99,13 @@ internal sealed class SearchService(
     }
 
     /// <summary>
-    /// LOC-03, 01 §3.4, 07 SR-2: a manual radius exactly; with auto-expansion off, the first ring; else the first ring
-    /// of the ladder with enough results, or the last. A probe slower than <see cref="SearchOptions.ProbeTimeoutMs"/>
-    /// is abandoned and the search runs at <see cref="SearchExpansion.ProbeFallbackKm"/> (07 SR-7).
+    /// LOC-03, 01 §3.4: a manual radius exactly; with auto-expansion off, the first ring; else none, and the ladder
+    /// decides.
     /// </summary>
-    private async Task<int> RadiusOfAsync(SearchQuery query, SearchPlan plan, CancellationToken ct)
+    private int? FixedRadiusOf(SearchQuery query)
     {
-        var expansion = collaborators.Options.Expansion;
         if (query.RadiusKm is { } manualRadiusKm) return manualRadiusKm;
-        if (!query.AutoExpand) return expansion.Ladder[0];
-
-        using var probeTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        probeTimeout.CancelAfter(collaborators.Options.ProbeTimeoutMs);
-        try
-        {
-            var rings = await store.ProbeAsync(plan, expansion.Ladder, probeTimeout.Token);
-            return rings.FirstOrDefault(expansion.IsEnough)?.RadiusKm ?? expansion.Ladder[^1];
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-        {
-            // perf/run.sh counts this message's "Search probe passed" to fail a search perf run that fell back.
-            collaborators.Logger.LogWarning("Search probe passed {ProbeTimeoutMs} ms; searching at {RadiusKm} km",
-                collaborators.Options.ProbeTimeoutMs, expansion.ProbeFallbackKm);
-            return expansion.ProbeFallbackKm;
-        }
+        return query.AutoExpand ? null : collaborators.Options.Expansion.Ladder[0];
     }
 
     /// <summary>
@@ -130,6 +127,15 @@ internal sealed class SearchService(
         return new ResultPage(results, hasMore && !isPastCap ? results[^1].Position : null, returnedCount);
     }
 
+    /// <summary>
+    /// The page's results whose branch is still public: one the Provider module no longer finds was unpublished,
+    /// suspended or archived since it was indexed, and its profile answers 404, so its card isn't shown (security
+    /// review ST-040 S-6). The cursor still continues after the last ranked result, so no page repeats or skips one.
+    /// </summary>
+    private static List<RankedResult> ShownResults(IReadOnlyList<RankedResult> results,
+        IReadOnlyDictionary<Guid, BranchCard> branches) =>
+        results.Where(result => branches.ContainsKey(result.Candidate.BranchId)).ToList();
+
     private sealed record ResultPage(
         IReadOnlyList<RankedResult> Results, ResultPosition? NextCursor, int ReturnedCount);
 }
@@ -137,7 +143,7 @@ internal sealed class SearchService(
 /// <summary>What the search service uses besides the vocabulary and the documents.</summary>
 internal sealed record SearchCollaborators(
     SearchOptions Options, SearchTokens Tokens, SearchRanker Ranker, SearchResults Results,
-    QueryInterpretationLog InterpretationLog, IClock Clock, ILogger<SearchService> Logger);
+    QueryInterpretationLog InterpretationLog, IClock Clock, IBranchCardSource BranchCards);
 
 /// <summary>Search's refusals (03 §4.2 codes).</summary>
 internal static class SearchErrors
@@ -152,11 +158,15 @@ internal static class SearchErrors
         "q or categoryId is required.", 400);
 
     public static readonly SearchError OriginRequired = new(ErrorCodes.ValidationFailed,
-        "lat and lon, or localityId, are required unless the query names a place.", 400);
+        "lat and lon, or localityId, are required unless the query names a place and queryPlace isn't OFF.", 400);
 
     public static readonly SearchError UnknownLocality = new(ErrorCodes.ValidationFailed,
         "localityId is not a known locality.", 400);
 
     public static readonly SearchError UnknownCategory = new(ErrorCodes.ValidationFailed,
         "categoryId is not a known category.", 400);
+
+    /// <summary>DEC-025 item 2: the database can't answer in time now, and may after a pause.</summary>
+    public static SearchError TooBusy(int retryAfterSeconds) => new(ErrorCodes.DependencyUnavailable,
+        "Search is busy right now. Try again in a moment.", 503, retryAfterSeconds);
 }

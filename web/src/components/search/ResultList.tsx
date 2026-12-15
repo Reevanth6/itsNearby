@@ -43,12 +43,14 @@ export function ResultList({
   const nearEndKey = cards.at(-CARDS_BEFORE_END)?.key ?? cards[0].key;
   const now = Date.now();
   const hasOnlyPotentialSellers = cards.every((card) => card.kind === "POTENTIAL_SELLER");
+  // Each card's 1-based place in the answer's order, counted once (a Call tap sends it, ENG-04).
+  const rankedCards = cards.map((card, index) => ({ card, rankPosition: index + 1 }));
 
   return (
     <>
       {hasOnlyPotentialSellers && <p role="status">{t(locale, "results.noneConfirmed")}</p>}
       {RESULT_KINDS.map((kind) => {
-        const group = cards.filter((card) => card.kind === kind);
+        const group = rankedCards.filter(({ card }) => card.kind === kind);
         if (group.length === 0) return null;
         return (
           <section key={kind}>
@@ -57,13 +59,14 @@ export function ResultList({
               <p className="muted">{t(locale, "results.maySellInfo")}</p>
             )}
             <ul className="results">
-              {group.map((card) => (
+              {group.map(({ card, rankPosition }) => (
                 <ResultCard
                   key={card.key}
                   ref={card.key === nearEndKey ? nearEnd : undefined}
                   locale={locale}
                   card={card}
                   now={now}
+                  rankPosition={rankPosition}
                 />
               ))}
             </ul>

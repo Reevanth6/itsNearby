@@ -58,8 +58,10 @@ describe("write_to_coprocess", () => {
 
   it("fails silently on the pipe bash closed when it reaped the coprocess", () => {
     const result = runWithLibrary([
-      "coproc quick { :; }",
+      // It waits for a line, so its descriptor is read before bash reaps it and unsets the array.
+      "coproc quick { read -r _; }",
       'input="${quick[1]}"',
+      'echo go >&"$input"',
       'wait "$quick_PID" || true',
       'write_to_coprocess "$input" "COMMIT;" && echo "written" || echo "failed $?"',
     ]);

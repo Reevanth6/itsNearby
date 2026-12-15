@@ -49,6 +49,8 @@ class _ItsNearbyAppState extends ConsumerState<ItsNearbyApp> {
   Widget build(BuildContext context) {
     final mode = ref.watch(appModeProvider);
     return MaterialApp(
+      // SRCH-06.1: the screens and the results' place come back after Android ends the app.
+      restorationScopeId: 'app',
       onGenerateTitle: (context) => AppLocalizations.of(context).appName,
       theme: ThemeData(colorSchemeSeed: brandSeedColor),
       darkTheme: ThemeData(colorSchemeSeed: brandSeedColor, brightness: Brightness.dark),

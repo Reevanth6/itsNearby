@@ -1,4 +1,6 @@
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Provider;
+using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.Modules.Search;
 using ItsNearby.SharedKernel;
 using ItsNearby.Worker;
@@ -54,6 +56,39 @@ public sealed class SearchIndexingRegistrationTests
         Assert.Equal(4, queues.ConcurrencyByQueue[SearchIndexer.QueueName]);
         var options = provider.GetRequiredService<SearchIndexingOptions>();
         Assert.Equal((200, 200), (options.BatchSize, options.MaxDocumentsPerEvent));
+    }
+
+    [Fact]
+    public void The_worker_gets_the_daily_availability_refresh_with_providers_read_and_nothing_else_of_it()
+    {
+        // ST-040 slice 2 (architect review §8): the worker resolves the refresh job's every dependency from Provider's
+        // read contract alone, with no vocabulary and no endpoints, and schedules it daily.
+        var services = WorkerServices();
+
+        ProviderModule.RegisterBranchAvailability(services);
+        SearchModule.RegisterAvailability(services, Settings(("Search:Availability:BatchSize", "50")));
+        using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
+
+        Assert.IsType<BranchAvailabilityRefreshJob>(Assert.Single(provider.GetServices<IJobHandler>()));
+        Assert.Equal(TimeSpan.FromDays(1), Assert.Single(provider.GetServices<RecurringJob>()).Interval);
+        Assert.Equal((8, 50, 2), (provider.GetRequiredService<BranchAvailabilityOptions>().PeriodDays,
+            provider.GetRequiredService<BranchAvailabilityOptions>().BatchSize,
+            provider.GetRequiredService<BranchAvailabilityOptions>().WarnWithinDays));
+        Assert.Null(provider.GetService<IBranchCardSource>());
+    }
+
+    [Theory]
+    [InlineData("BatchSize", "0", "Search:Availability:BatchSize must be greater than 0.")]
+    [InlineData("WarnWithinDays", "0", "Search:Availability:WarnWithinDays must be greater than 0.")]
+    [InlineData("PeriodDays", "2", "Search:Availability:PeriodDays must be greater than WarnWithinDays.")]
+    public void Availability_settings_that_cant_work_are_refused_at_start(string setting, string value,
+        string message)
+    {
+        var refusal = Assert.Throws<InvalidOperationException>(() =>
+            SearchModule.RegisterAvailability(new ServiceCollection(),
+                Settings(($"Search:Availability:{setting}", value))));
+
+        Assert.Equal(message, refusal.Message);
     }
 
     private static IServiceCollection WorkerServices() => new ServiceCollection()

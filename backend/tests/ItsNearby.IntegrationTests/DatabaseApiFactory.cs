@@ -26,15 +26,21 @@ internal sealed class DatabaseApiFactory(
     public const string TestOtpPepper = "integration-test-otp-pepper-not-a-secret-0123456789";
     public const string TestSigningKey = "integration-test-jwt-signing-key-not-a-secret-0123456789";
     public const string TestSearchStateKey = "integration-test-search-state-key-not-a-secret-01234567";
+    /// <summary>"integration-test-field-key-nots!" in base64: 32 bytes for AES-256.</summary>
+    public const string TestFieldKey = "aW50ZWdyYXRpb24tdGVzdC1maWVsZC1rZXktbm90cyE=";
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Staging");
         builder.UseSetting("ConnectionStrings:Postgres", connectionString);
         builder.UseSetting("Database:MigrateOnStartup", "false");
+        // Long enough for a slow CI machine, and for statements that wait for a lock a test holds.
+        builder.UseSetting("Database:CommandTimeoutSeconds", "30");
         builder.UseSetting("Security:OtpPepper", TestOtpPepper);
         builder.UseSetting("Identity:Sessions:SigningKey", TestSigningKey);
         builder.UseSetting("Search:StateSigningKey", TestSearchStateKey);
+        builder.UseSetting("Security:FieldEncryption:CurrentKeyVersion", "1");
+        builder.UseSetting("Security:FieldEncryption:Keys:1", TestFieldKey);
         foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
             builder.UseSetting(key, value);
 

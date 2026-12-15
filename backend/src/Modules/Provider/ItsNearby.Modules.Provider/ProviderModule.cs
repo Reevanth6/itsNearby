@@ -1,16 +1,59 @@
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Provider.Contracts;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ItsNearby.Modules.Provider;
 
-/// <summary>Provider registry: businesses, branches, claims, verification, hours, live status, service areas (PROV-01..07, 03 §3.2, API-40.x).</summary>
+/// <summary>
+/// Provider registry: businesses, branches, claims, verification, hours, live status, service areas (PROV-01..07,
+/// 03 §3.2, API-40.x): the public profiles (ST-040, API-21.1, API-21.4), with category and locality names from
+/// Taxonomy's contract (ARC-02.1), and business drafts and claims (ST-050).
+/// </summary>
 public sealed class ProviderModule : IModule
 {
     public string Schema => "provider";
 
-    public void RegisterServices(IServiceCollection services, IConfiguration configuration) { }
+    public void RegisterServices(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddSingleton<ProfileStore>().AddSingleton<BusinessDraftService>().AddSingleton<ClaimService>()
+            .AddSingleton<DuplicateCheckLimiter>().AddSingleton<ClaimEvidenceService>()
+            // Checked at startup, like the other secrets (ARC-08.2): a host with a missing or bad key doesn't start.
+            .AddFieldEncryptor(configuration)
+            .AddSingleton(ClaimReviewOptions.From(configuration)).AddSingleton<ClaimEvidenceDependencies>()
+            .AddSingleton<ClaimFollowUpService>().AddSingleton<ClaimAudit>()
+            .AddSingleton<SitemapBranchStore>();
+        ContactViewers.Register(services, configuration);
+        RegisterBranchAvailability(services);
+        RegisterBranchCards(services);
+    }
 
-    public void MapEndpoints(IEndpointRouteBuilder app) { }
+    /// <summary>
+    /// The branch reads search uses (ST-040 slice 2): the API's cards (<see cref="RegisterBranchCards"/>) and the
+    /// availability the worker's writers store, which the worker registers alone, with no endpoints.
+    /// </summary>
+    public static void RegisterBranchAvailability(IServiceCollection services) =>
+        services.AddSingleton<IBranchAvailabilitySource, BranchAvailabilityReader>();
+
+    private static void RegisterBranchCards(IServiceCollection services) =>
+        services.AddSingleton<IBranchCardSource, BranchCardReader>();
+
+    /// <summary>
+    /// The worker's claim jobs (ST-050): the hourly expiry of unanswered information requests, the daily evidence
+    /// retention (OD-11), and a deleted account's claims and drafts (EVT-04).
+    /// </summary>
+    public static void RegisterJobs(IServiceCollection services, IConfiguration configuration) =>
+        services.AddSingleton(ClaimReviewOptions.From(configuration))
+            .AddSingleton<IJobHandler, ClaimExpiryJob>().AddSingleton(ClaimExpiryJob.Schedule)
+            .AddSingleton<IJobHandler, ClaimEvidenceRetentionJob>().AddSingleton(ClaimEvidenceRetentionJob.Schedule)
+            .AddEventConsumer<ClaimantDeletion>()
+            .AddSingleton<IClaimEvidenceHolds, ClaimEvidenceHolds>();
+
+    public void MapEndpoints(IEndpointRouteBuilder app)
+    {
+        ProfileEndpoints.Map(app);
+        ProviderEndpoints.Map(app);
+        SitemapBranchEndpoints.Map(app);
+    }
 }

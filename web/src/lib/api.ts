@@ -8,7 +8,12 @@ export const DEFAULT_API_BASE_URL = "http://localhost:5080";
 // here (API-20.6).
 const TAXONOMY_REVALIDATE_SECONDS = 300;
 
-/** A page doesn't wait longer than this for the taxonomy: it then says it couldn't load it. */
+/**
+ * A page doesn't wait longer than this for the taxonomy: it then says it couldn't load it. A fetch
+ * with a signal isn't shared within one render (Next.js 15.5 dedupes only fetches without one); the
+ * data cache still keeps the answer. No page asks for one taxonomy URL twice in a render today: one
+ * that does, such as a page and its `generateMetadata`, sends two requests (developer notes).
+ */
 const TAXONOMY_TIMEOUT_MS = 5_000;
 
 /** DEC-010: a search within categories is 1–60 UTF-16 code units; the API refuses a longer one. */
@@ -67,8 +72,18 @@ export type CategoryFilter = {
 export type Lookup<T> =
   { status: "found"; value: T } | { status: "notFound" } | { status: "unavailable" };
 
+/**
+ * The API's address. On the server `WEB_SERVER_API_BASE_URL` comes first: it is read when the
+ * server starts, while `NEXT_PUBLIC_API_BASE_URL` is fixed into the build, so a built app can be
+ * pointed at another API (the e2e tests point it at one that isn't there, BUG-017). Browsers never
+ * see it.
+ */
 export function apiBaseUrl(): string {
-  return process.env.NEXT_PUBLIC_API_BASE_URL ?? DEFAULT_API_BASE_URL;
+  return (
+    process.env.WEB_SERVER_API_BASE_URL ??
+    process.env.NEXT_PUBLIC_API_BASE_URL ??
+    DEFAULT_API_BASE_URL
+  );
 }
 
 /**

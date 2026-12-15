@@ -1,6 +1,7 @@
 using System.Net;
 using System.Security.Claims;
 using System.Text.Json;
+using Dapper;
 using ItsNearby.Modules.Identity;
 using ItsNearby.Modules.Identity.Contracts;
 using Microsoft.AspNetCore.Authorization;
@@ -8,7 +9,7 @@ using Microsoft.AspNetCore.Authorization.Policy;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.IdentityModel.JsonWebTokens;
+using Npgsql;
 
 namespace ItsNearby.IntegrationTests;
 
@@ -28,7 +29,7 @@ public sealed class ConsentGateTests(PostgresFixture database)
     {
         await using var host = new AuthTestHost(database);
         var signedIn = await host.SignInAsync(AuthTestHost.NewPhone());
-        var user = PrincipalOf(signedIn);
+        var user = AuthTestHost.PrincipalOf(signedIn);
 
         var withNone = await AuthorizeAsync(host, user);
         await RecordAsync(host, signedIn, Version, ("TERMS", true), ("PRIVACY", true), ("AGE_18_PLUS", false));
@@ -57,9 +58,9 @@ public sealed class ConsentGateTests(PostgresFixture database)
             settings: new Dictionary<string, string?> { ["Identity:Privacy:TermsVersion"] = NewTermsVersion });
         var signedInAgain = await after.SignInAsync(phone);
 
-        var beforeReconsent = await AuthorizeAsync(after, PrincipalOf(signedInAgain));
+        var beforeReconsent = await AuthorizeAsync(after, AuthTestHost.PrincipalOf(signedInAgain));
         await RecordAsync(after, signedInAgain, NewTermsVersion, ("TERMS", true), ("AGE_18_PLUS", true));
-        var afterReconsent = await AuthorizeAsync(after, PrincipalOf(signedInAgain));
+        var afterReconsent = await AuthorizeAsync(after, AuthTestHost.PrincipalOf(signedInAgain));
 
         Assert.False(beforeReconsent.Succeeded);
         Assert.True(afterReconsent.Succeeded);
@@ -76,7 +77,7 @@ public sealed class ConsentGateTests(PostgresFixture database)
         var request = new DefaultHttpContext { RequestAborted = abandoned.Token };
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            AuthorizeAsync(host, PrincipalOf(signedIn), request));
+            AuthorizeAsync(host, AuthTestHost.PrincipalOf(signedIn), request));
     }
 
     [Fact]
@@ -131,7 +132,7 @@ public sealed class ConsentGateTests(PostgresFixture database)
         // ID-05.1: the access token outlives logout by up to 15 minutes; the gate re-reads the session.
         await using var host = new AuthTestHost(database);
         var signedIn = await host.SignInWithConsentsAsync(AuthTestHost.NewPhone());
-        var user = PrincipalOf(signedIn);
+        var user = AuthTestHost.PrincipalOf(signedIn);
         var before = await AuthorizeAsync(host, user);
 
         await host.LogoutAsync(AuthTestHost.AccessTokenOf(signedIn), null);
@@ -141,6 +142,26 @@ public sealed class ConsentGateTests(PostgresFixture database)
         Assert.Contains(after.Failure!.FailedRequirements, requirement => requirement is LiveSessionRequirement);
     }
 
+    [Theory]
+    [InlineData("identity.sessions")]
+    [InlineData("identity.consents")]
+    public async Task A_gate_that_cannot_read_one_of_its_checks_lets_no_one_in(string unreadableTable)
+    {
+        // A busy or broken database is never taken for a live session or a given consent: the request ends in an error.
+        await using var host = new AuthTestHost(database, settings: new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:Postgres"] = $"{database.ConnectionString};Options=-c lock_timeout=500"
+        });
+        var user = AuthTestHost.PrincipalOf(await host.SignInWithConsentsAsync(AuthTestHost.NewPhone()));
+        await using var blocker = await database.DataSource.OpenConnectionAsync();
+        await using var transaction = await blocker.BeginTransactionAsync();
+        await blocker.ExecuteAsync($"LOCK TABLE {unreadableTable} IN ACCESS EXCLUSIVE MODE", transaction: transaction);
+
+        var failure = await Assert.ThrowsAsync<PostgresException>(() => AuthorizeAsync(host, user));
+
+        Assert.Equal(PostgresErrorCodes.LockNotAvailable, failure.SqlState);
+    }
+
     [Fact]
     public async Task Every_admin_endpoint_needs_a_staff_role_on_top_of_the_gate()
     {
@@ -148,6 +169,7 @@ public sealed class ConsentGateTests(PostgresFixture database)
         await using var host = new AuthTestHost(database);
         var admin = host.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Where(endpoint => endpoint.RoutePattern.RawText!.StartsWith("/v1/admin/", StringComparison.Ordinal))
+            .Where(endpoint => !endpoint.RoutePattern.RawText!.StartsWith(StaffFactorRoutes, StringComparison.Ordinal))
             .ToList();
 
         Assert.NotEmpty(admin);
@@ -159,8 +181,34 @@ public sealed class ConsentGateTests(PostgresFixture database)
             Assert.Contains(requirements, requirement => requirement is RequiredConsentsRequirement);
             Assert.Equal([StaffAccess.Moderator, StaffAccess.PlatformAdmin],
                 Assert.Single(requirements.OfType<StaffRoleRequirement>()).Roles);
+            // ST-091: and a session verified with the staff member's authenticator.
+            Assert.Contains(requirements, requirement => requirement is StaffFactorRequirement);
         }
     }
+
+    [Fact]
+    public async Task Only_the_three_factor_endpoints_skip_the_staff_factor()
+    {
+        // ST-091 §4: enrolling and verifying can't need a verified factor; nothing else under /v1/admin may skip it.
+        await using var host = new AuthTestHost(database);
+        var withoutFactor = new List<string>();
+        foreach (var endpoint in host.Services.GetRequiredService<EndpointDataSource>().Endpoints
+                     .OfType<RouteEndpoint>()
+                     .Where(endpoint =>
+                         endpoint.RoutePattern.RawText!.StartsWith("/v1/admin/", StringComparison.Ordinal)))
+        {
+            var requirements = (await EffectivePolicyAsync(host, endpoint)).Requirements;
+            Assert.Equal([StaffAccess.Moderator, StaffAccess.PlatformAdmin],
+                Assert.Single(requirements.OfType<StaffRoleRequirement>()).Roles);
+            Assert.Contains(requirements, requirement => requirement is LiveSessionRequirement);
+            if (!requirements.OfType<StaffFactorRequirement>().Any()) withoutFactor.Add(endpoint.RoutePattern.RawText!);
+        }
+
+        Assert.Equal([StaffFactorRoutes + "/enrolment", StaffFactorRoutes + "/enrolment/confirm",
+            StaffFactorRoutes + "/verify"], withoutFactor.Order(StringComparer.Ordinal));
+    }
+
+    private const string StaffFactorRoutes = "/v1/admin/auth/totp";
 
     [Fact]
     public async Task Both_default_policies_carry_the_gate()
@@ -206,11 +254,16 @@ public sealed class ConsentGateTests(PostgresFixture database)
         Assert.Equal(
         [
             "* {*path:nonfile}", "GET /health/live", "GET /health/ready", "GET /openapi/{documentName}.json",
+            "GET /v1/branches/{branchId}", "GET /v1/businesses/{businessId}", // ST-040: API-21.1, API-21.4 (G)
             "GET /v1/categories", "GET /v1/categories/{id:guid}", // DEC-010
+            "GET /v1/categories/by-slug/{slug}", // ST-042: the web's category pages
             "GET /v1/category-clusters",
             "GET /v1/geocode/approximate-area", "GET /v1/geocode/reverse", "GET /v1/localities", // ST-021
+            "GET /v1/localities/by-slug/{slug}", // ST-042: the web's category × locality pages
             "GET /v1/search", // ST-032: guests search too (ID-01.1); signed-in users only page deeper (SRCH-X4)
             "GET /v1/search/suggestions", // ST-033: guests too (ID-01.1); signed-in users also see their recents
+            "GET /v1/sitemap/branches", "GET /v1/sitemap/category-localities", // ST-042: the web's sitemap
+            "GET /v1/sitemap/category-localities/{categorySlug}", // DEC-043: a category's areas for its pages
             "GET /v2/billing/wallet", // V2 placeholder: guests get 404 feature_disabled while V2 is off (API-01.7)
             "POST /v1/auth/otp/challenges", "POST /v1/auth/otp/challenges/{challengeId:guid}/resend",
             "POST /v1/auth/otp/verify", "POST /v1/auth/token/refresh"
@@ -266,17 +319,6 @@ public sealed class ConsentGateTests(PostgresFixture database)
     {
         var policy = await PolicyProvider(host).GetDefaultPolicyAsync();
         return await host.Services.GetRequiredService<IAuthorizationService>().AuthorizeAsync(user, resource, policy);
-    }
-
-    /// <summary>The caller as the bearer handler builds it: authenticated, with the user and session claims.</summary>
-    private static ClaimsPrincipal PrincipalOf(JsonElement signedIn)
-    {
-        var token = new JsonWebToken(AuthTestHost.AccessTokenOf(signedIn));
-        return new ClaimsPrincipal(new ClaimsIdentity(
-        [
-            new Claim(IdentityClaims.UserId, token.Subject),
-            new Claim(IdentityClaims.SessionId, token.GetClaim(IdentityClaims.SessionId).Value)
-        ], authenticationType: "Bearer"));
     }
 
     private static async Task RecordAsync(AuthTestHost host, JsonElement signedIn, string policyVersion,

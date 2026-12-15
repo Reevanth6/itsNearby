@@ -2,6 +2,223 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-043 ST-042: a category's city page lists its counted areas   (2026-12-14)
+Status: APPROVED (by the owner, 2026-12-14)
+Question: run against the local API, "Plumbing in Bengaluru" showed 2 places and was `noindex`, while one of its
+area pages showed 4: the city page searches from the city centre, and a service-area provider matches only where it
+serves (LOC-05). Accept it, list the category's counted areas on the city page, or add a city-wide search mode?
+Decision: the city page also lists "{Category} by area": the category's counted category × locality pages, most
+places first, each a link. The city page is indexed when it shows at least 3 places or lists at least one area.
+Search and ranking don't change. The API adds `GET /v1/sitemap/category-localities/{categorySlug}?lang=`, one
+category's counted areas with their names; pair pages read their count from it.
+Rationale / citations: SCR-WC-03/04, 02 §4.2, UX-WEB-01, LOC-05; design ST-042 §15. Cheaper than a city-wide search
+mode (no change to search, owner rule "search speed first"), and the sitemap's city pages stop pointing at
+`noindex` pages.
+Affects: ST-042 (API sitemap endpoints, web category pages).
+Revisit when: search gains a city-wide mode for service categories, or the area list needs paging.
+
+## DEC-042 ST-042: when a permanently closed branch's page stops being indexed   (2026-12-13)
+Status: PROVISIONAL
+Question: UX-WEB-03 says a permanently closed branch's page is `noindex` "after 90 days" (build default,
+provisional), but the API has no closure date.
+Decision: use the profile's `lastUpdatedAt` as a stand-in: the page is `noindex` once the branch is
+`PERMANENTLY_CLOSED` and `lastUpdatedAt` is more than 90 days old. The 90 days is a web setting.
+Rationale / citations: UX-WEB-03, API-21.1 (`lastUpdatedAt`). A later edit to a closed branch restarts the 90 days,
+which keeps it indexed longer, never shorter.
+Affects: ST-042 (profile metadata).
+Revisit when: the provider tables record when a branch closed (ST-053), or the owner sets another rule.
+
+## DEC-041 ST-042: one PR, the URLs as built, profile pages up to 5 minutes old   (2026-12-13)
+Status: APPROVED (by owner)
+Question: ST-042 (web profile pages, SEO category and locality pages, JSON-LD, sitemap; Call and Directions with
+sign-in on tap and click events, DEC-033). (1) Slicing: A. profile first, SEO pages second (recommended); B. all
+in one PR; C. buttons on results first. (2) URLs: ARC-07.1 and the site as built use `/en` and `/kn`, profiles at
+`/b/{slug}-{branchId}` and categories under `/c/`; 02 §4.2 has English without a prefix, a branch short id and
+`/bengaluru/{category}` pages. A. keep as built (recommended); B. follow 02 §4.2. (3) Freshness: A. profile pages
+cached up to 300 s (ARC-07.1), the on-demand refresh on `BranchUpdated` once something publishes it, live status
+and open now worked out in the browser (recommended); B. build the refresh hook now.
+Decision: (1) **B**, one PR. (2) **A**: 02 §4.2's prefix-free English, short ids and `/bengaluru/...` paths are
+superseded by ARC-07.1 for R0; the profile URL is `/{locale}/b/{business-slug}-{branch uuid}`; a changed slug
+answers 301 to the current one (UX-WEB-02). (3) **A.**
+Rationale / citations: owner decision. ARC-07.1, 02 §4.2 (UX-WEB-01..04), SCR-WC-03..05, ADR-12, DEC-033,
+security review ST-041 S-4.
+Affects: ST-042 (routes, caching, metadata), ST-051 and ST-053 (publish `BranchUpdated` and add the refresh hook).
+Revisit when: SEO measurements after launch favour the 02 §4.2 paths; or providers complain a change takes 5 minutes.
+## DEC-040 Staff second factor: limits, reset, enrolment code, WebAuthn later   (2026-12-14)
+Status: APPROVED (by owner)
+Question: ST-091 design §8 and security review ST-091 S-1: how long staff access lasts, how a lost authenticator is
+recovered, whether enrolment needs an out-of-band code, and whether WebAuthn comes now.
+Decision:
+- **Limits:** staff access ends after **30 minutes idle** (UX-AD-01) and **12 hours** after the authenticator code
+  (01 §1.3). Only staff access ends; the customer session goes on.
+- **Lost authenticator:** **no recovery codes.** A second Platform Admin resets the factor and hands over a new
+  enrolment code.
+- **Enrolment code:** enrolling an authenticator needs a **one-time code**, valid for 24 hours. It is made by the
+  role grant, a reset or the first-admin bootstrap, and handed over in person or on a separate channel, never by SMS
+  to the same phone.
+- **WebAuthn:** later, with the admin web console.
+Rationale / citations: owner decision on the recommendations. 01 §1.3–1.4, 02 UX-AD-01, 05 §3, security review
+ST-091 S-1.
+Affects: ST-091, ST-052, API-90.15.
+Revisit when: the admin web console exists (WebAuthn), or staff report the idle timeout as a burden.
+
+## DEC-039 Audit months may be dropped by the DB owner until ST-084's roles exist   (2026-12-14)
+Status: APPROVED (by owner)
+Question: Security review ST-090 S-4: the append-only triggers stop updates, deletes and truncates of audit rows, but
+until ST-084 creates the ADR-08 roles anyone with the database owner credential can drop or detach a month without a
+trace. Accept that until ST-084?
+Decision: **Accepted** until ST-084. It is launch-readiness item D6, a launch blocker; the owner credential stays out
+of developer environments except the ops step.
+Rationale / citations: owner decision. 05 §3 (insider misuse), OPS-01.1, ADR-08.
+Affects: ST-090, ST-084, `Docs/launch-readiness.md` D6.
+Revisit when: ST-084 is built.
+
+## DEC-038 Sign-ins audited: staff and security events only   (2026-12-14)
+Status: APPROVED (by owner)
+Question: 03 §3.11 lists `AUTH_LOGIN`. Write it for every sign-in, or only for staff (ST-091) and security events?
+Decision: **Staff sign-ins and security events only** (refresh-token reuse that revokes a family, step-up, session
+revocation). A customer's ordinary sign-in is not audited; its session row records it for the session's life.
+Rationale / citations: owner decision. DPDP minimisation; design ST-090 §6 Q2; security review ST-090.
+Affects: ST-090 slice 2, ST-091.
+Revisit when: an incident needs customer sign-in history beyond the session rows.
+
+## DEC-037 Build the audit log and staff TOTP before the verification queue (ST-052)   (2026-12-14)
+Status: APPROVED (by owner)
+Question: ST-052 lets moderators decide claims and view evidence. Every such action must write `admin.audit_events`
+in the same transaction (ARC-05.1, OPS-01.1/01.2), which no story has built yet (ST-082), and 01 §1.3 asks staff to
+sign in with OTP plus a TOTP authenticator, while staff today sign in with OTP only. Build these first, inside
+ST-052, or after it?
+Decision: **Both first.** The audit log (pulled forward from ST-082 as ST-090), then staff TOTP (ST-091), then
+ST-052, so the queue is safe for real moderators when it lands.
+Rationale / citations: owner decision. ARC-05.1, OPS-01.1, OPS-01.2, 01 §1.3, 05 §3 (insider misuse).
+Affects: ST-052 (starts after ST-090 and ST-091), ST-082 (keeps observability and alerts), backlog order.
+Revisit when: ST-091 is merged.
+
+## DEC-036 ST-050: a claim evidence file no claim holds is deleted after 30 days   (2026-12-13)
+Status: APPROVED (by owner)
+Question: Security review ST-050 S-11: an evidence file uploaded but never attached to a claim was never deleted,
+even after its owner's account was deleted. At what age should such a file be deleted? Recommended: 30 days.
+Decision: **30 days** (`Media:UnheldEvidenceDays`), and at once when the owner's account is closed.
+Rationale / citations: owner decision. DPDP minimisation, OD-11, security review ST-050 S-11.
+Affects: ST-050 (Media's daily sweep and its AccountClosed consumer), LEG-04 (the privacy notice states it).
+Revisit when: the privacy notice is drafted (LEG-04).
+
+## DEC-035 ST-050: evidence of a claim withdrawn or expired without a decision is kept 1 year   (2026-12-13)
+Status: APPROVED (by owner)
+Question: OD-11 keeps claim evidence 1 year after a rejection and 3 years after an approval, but names no time for a
+claim withdrawn or expired with no decision. ST-050 slice 3b (PR #88) used 1 year (`Provider:Claims:
+ClosedRetentionDays`, PROVISIONAL) pending the owner. Is 1 year right?
+Decision: **Yes, 1 year**, as for a rejection.
+Rationale / citations: owner decision. OD-11, PROV-02.3 ("1 year after decision"), security review ST-050 S-7.
+Affects: ST-050 (`ClosedRetentionDays` = 365), LEG-04 (the privacy notice states it).
+Revisit when: the privacy notice is drafted (LEG-04), or a lawyer reads OD-11 otherwise.
+
+## DEC-034 ST-041: a closed business keeps its contacts; phones shown are counted, not capped, at launch   (2026-12-13)
+Status: APPROVED (by owner)
+Question: Two questions of `Docs/design/ST-041-contact-gating.md` §9. (1) A `PERMANENTLY_CLOSED` business stays
+public (UX-WEB-03). Do signed-in users see its phones and Directions? A. hide both for a permanently closed one
+(recommended by the architect); B. always show. (2) Security review ST-041 S-3: a signed-in account sees up to 20
+phones a search page. A. for R0, the per-IP limit, Cloudflare's bot rules and OTP's limits, with a count of phones
+shown per user in the logs (no numbers) and a cap once the counts show abuse (recommended); B. a per-user daily cap
+now.
+Decision: (1) **B.** Phones and Directions follow the caller and the location type only, whatever the operational
+status. (2) **A.**
+Rationale / citations: owner decision. ADR-12, API-21.0, 05 T-06, UX-WEB-03.
+Affects: ST-041 (no status rule on contacts; a log line per signed-in answer with phones), ST-034 hardening (a cap
+if the counts show abuse).
+Revisit when: the counts show one account seeing far more phones than a person would.
+
+## DEC-033 ST-041 builds the API side of contact gating; the buttons come with the profile pages   (2026-12-13)
+Status: APPROVED (by owner)
+Question: ST-041 (ADR-12, API-21.0, API-21.6). Search cards on the web and Android have no Call or Directions
+buttons yet. Options: A. ST-041 builds the API side only (phones, `contactAccess` and `directionsAvailable` for
+signed-in callers on profiles and search cards; `POST /v1/events/contact-click` and `analytics.analytics_events`),
+and the buttons, the guest's sign-in on tap and the click events come with the profile pages (recommended);
+B. ST-041 also adds Call and Directions to the result cards on the web and Android.
+Decision: **A.** The web's buttons come with ST-042 and Android's with ST-043, on profiles and result cards.
+Rationale / citations: owner decision. ADR-12, API-21.0, API-21.6, ID-01.1, ENG-04.
+Affects: ST-041, ST-042, ST-043; the Android open items "before ST-041's first signed-in endpoint" (consent gap,
+clock skew) move with the buttons to ST-043.
+Revisit when: ST-042 or ST-043 starts.
+
+## DEC-032 ST-050: contact text refused in business text, real storage and virus scan, evidence kept with the claim   (2026-12-13)
+Status: APPROVED (by owner)
+Question: The three questions of `Docs/design/ST-050-business-claims.md` §9 and `Docs/security/reviews/ST-050.md` (S-4, S-7) that needed the owner.
+Decision:
+1. **A business name, Kannada name, legal name or description that holds phone- or email-shaped text is refused on save** (`422 contact_details_not_allowed`), in any digit script or spacing; the website refuses `tel:`, `mailto:` and WhatsApp links. Guests otherwise see contacts only after signing in (ADR-12).
+2. **Evidence goes to real S3-compatible storage** (AWSSDK.S3: SeaweedFS locally, DigitalOcean Spaces later, ADR-04/15) **and is scanned by ClamAV** (a container in compose profile `scan` and in CI for the EICAR test). The fakes stay the local default and are refused in Production (ARC-06.3). Cost: about $6–12 a month for the scanner in production.
+3. **When a claimant deletes their account, open claims are withdrawn, and decided claims keep their evidence for the claim retention** (OD-11: 1 year after rejection, 3 years after approval), not the 30 days of the account. The privacy notice says so (LEG-04).
+Rationale / citations: ST-040 security S-3, ST-050 security S-4/S-7, PROV-02.3, 05 §2 (malicious uploads), NFR-08, OD-11.
+Affects: ST-050, ST-015 (deletion consumer), ST-052, LEG-04, infra (compose, CI).
+Revisit when: the privacy notice is drafted (LEG-04), or the scanner's cost or load is measured in staging.
+
+## DEC-031 Kannada support is put aside; it is to be removed once the app has a few users   (2026-12-13)
+Status: APPROVED (by owner)
+Question: BUG-010 (Kannada word forms) and BUG-008 (Kannada typed in Latin letters) were next in line. Should Kannada search quality be worked on now?
+Decision: No. Kannada work is ignored for now. The owner plans to remove Kannada support once the app has spread one level and a few people use it. BUG-010 and BUG-008 are DEFERRED; PR #80 (BUG-010's fix) was closed unmerged and its branch `fix/bug-010-kannada-word-forms` kept. Existing Kannada code stays until the removal is decided and planned.
+Rationale / citations: owner decision. This departs from the bilingual requirements (NFR-05 bilingual corpus, SRCH-02, ux-localization EN + KN copy), which need updating when the removal is planned.
+Affects: BUG-010, BUG-008, any new Kannada relevance or copy work.
+Revisit when: the removal is planned (a story for it, and ReqSec updated), or the owner brings Kannada back.
+
+## DEC-030 ST-040 builds the provider read tables and the public profile; search gets the branch details next   (2026-12-12)
+Status: APPROVED (by owner)
+Question: ST-040 (the public business and branch profile, API-21.1 and API-21.4) is next in the backlog, but the
+tables it reads (businesses, branches, service areas, contacts, hours, special hours, live status) were to come
+with ST-050, ST-051 and ST-053, which follow it. What does ST-040 build?
+Options: A. the read tables from 03 §3.2 and the profile API, tested with seeded rows; then a slice that gives
+search cards their branch details and turns on `openNow` and `liveStatus` (recommended); B. move ST-050, ST-051 and
+ST-060 before ST-040; C. as A, with no change to search.
+Decision: **A.**
+1. ST-040 creates the `provider` tables the public profile reads, exactly as 03 §3.2 defines them, and builds
+   `GET /v1/branches/{branchId}` and `GET /v1/businesses/{businessId}`: hours, holidays and special hours, open now
+   and the next change (01 §4.6, Asia/Kolkata), live status with its expiry (01 §4.7, INV-06), and the public
+   location rules (LOC-05). Nothing writes the tables yet but seeds and tests; ST-050, ST-051 and ST-053 add the
+   writes, the events and the search documents they feed (DEC-018).
+2. A second slice hydrates search cards with their branch details (07 SR-2 step 4, DEC-019) and turns on the
+   `openNow` and `liveStatus` filters, with a perf run before and after (search speed first, owner 2026-12-10).
+3. Offers (`catalog.offers`, API-21.2, API-21.3, `offersPreview` and the offer freshness labels of 01 §5.4) come
+   with ST-060; the profile shows an empty `offersPreview` until then. Reviews (API-21.5) come with ST-070, and
+   phones with ST-041 (API-21.0): until then the profile returns no phone to anyone.
+Rationale / citations: owner decision, 2026-12-12. DEC-018, DEC-019, 03 §3.2, API-21.1, API-21.4, 01 §4.6-4.7.
+Affects: ST-040's scope and slices; backlog notes on ST-041, ST-051, ST-053 and ST-060.
+Revisit when: ST-051 builds the branch writes (it takes these tables as they are).
+
+## DEC-029 The logo is the steps, in saffron and forest green   (2026-12-12)
+Status: APPROVED (by owner)
+Question: DEC-028 made logo concept 1 (the teal pin with a shopping bag) the logo. The owner then compared the
+"steps" logo in three colourings (saffron with maroon, with forest green, with coffee) and gave the SVG of the
+second. Which logo and colours does the brand use?
+Decision: the steps logo in saffron and forest green (`Docs/marketing/brand/logo-steps.svg`): a dotted path of
+steps to a ring with a filled centre. App icon: white steps and a forest-green ring on saffron `#F97316`. Wordmark:
+"its" in `#EA580C`, "NearBy" in forest green `#166534`; tagline grey `#57534E`. It replaces concept 1 and
+DEC-028's colours (teal, royal blue); DEC-028's spelling of the name and the tagline stand.
+- Given the app on a phone, then its launcher icon is the steps icon (Android adaptive and legacy, iOS).
+- Given any new logo use (web header, favicon, store listing, print), then it is made from the masters in
+  `Docs/marketing/brand/`.
+Rationale / citations: owner decision, 2026-12-12 ("Saffron, white and green echo the tricolour: proudly Indian,
+local and positive"). Brand rules in `Docs/marketing/brand/README.md`.
+Affects: the Android and iOS app icons, the brand README, ST-087 (store listing icon), the web's future favicon and
+header. Still open: clear space and the dark-background version; the trademark search (now for this mark).
+Revisit when: the trademark search reports.
+
+## DEC-028 The brand is spelled as the logo: "itsNearBy", "Your Neighborhood, Connected."   (2026-12-12)
+Status: APPROVED (by owner); its logo and colours SUPERSEDED by DEC-029, the spelling stands
+Question: logo concept 1 (`Docs/marketing/brand/`) writes the name "itsNearBy" with a capital B and the tagline in US
+spelling, "Your Neighborhood, Connected."; the requirements, the repository and the app write "itsNearby", and most
+docs write "neighbourhood". Which spelling does the brand use?
+Options: A. the logo's spelling (the owner's choice); B. the requirements' spelling, and the logo redrawn.
+Decision: A. The brand name is **itsNearBy**: "its" in teal, "NearBy" in royal blue, never "Its Nearby" or
+"ITSNEARBY". The tagline is **"Your Neighborhood, Connected."** as the logo writes it. Logo concept 1 is the logo;
+its brand rules are in `Docs/marketing/brand/README.md`.
+- Given any customer-facing name (app name, store listing, page titles, emails, print), then it reads "itsNearBy".
+- Given the tagline in English, then it reads "Your Neighborhood, Connected." Other copy keeps Indian English
+  ("neighbourhood") unless it quotes the tagline.
+Rationale / citations: owner decision, 2026-12-12. Marketing strategy §12 decision 5 (the name final, 2026-12-11).
+Affects: the app's display name (Android `android:label`, iOS `CFBundleDisplayName`), the web's titles and metadata,
+the EN/KN strings that name the product, ST-087 (store listing), `README.md §13`, `ReqSec/00 §7`. Code identifiers,
+the repository, package names and URLs keep "itsnearby": only what a person reads changes. The Kannada name and a
+Kannada tagline are still to write (ux-localization, NFR-11.4).
+
 ## DEC-027 Suggestions where a search starts: the home's shortcuts on the empty search page, then "Most searched near you"   (2026-12-11)
 Status: APPROVED (by owner); the values of item 7 PROVISIONAL
 Question: the owner asked for more than an empty start: "Show some suggestions on service or product which attracts
@@ -54,7 +271,7 @@ Revisit when: the first month of counts is in (are the minimum count and the per
 typed words shown.
 
 ## DEC-026 Web results: the browser calls the search, the tab keeps the cursor, the approximate area goes as a point   (2026-12-10)
-Status: items 1-4 APPROVED (architect, design review of ST-035); items 5-11 APPROVED (by owner, 2026-12-11)
+Status: items 1-4 APPROVED (architect, design review of ST-035); items 5-12 APPROVED (by owner, 2026-12-11)
 Question: how does the web results page (SCR-WC-02) call the search and keep its state? 02 §4.2 and ARC-07.1 say
 `/search` is server-rendered, and 01 §3.7 puts the cursor and the scroll position in the URL. But the access token
 lives only in the browser (DEC-009), the API limits guests by address, a cursor dies after 30 minutes, and a search
@@ -77,15 +294,22 @@ Decision:
    the browser's history or its storage. This replaces the plan noted at ST-024.
 4. **A second slice** adds one API parameter, `queryPlace` (`OFF`, or an offered `localityId`), so a place taken from
    the query can be removed (SRCH-03.1) and a place's "Did you mean" applied (SRCH-03.2). Its own PR, with a
-   search-relevance review. Until then a place's "Did you mean" is text; a category's opens `?categoryId=`.
+   search-relevance review. Built on 2026-12-12 (PR #56; design note, section 4c): "Use my location instead" on the
+   place line sends `OFF` from the visitor's own place, and a place's "Did you mean" is a link that takes it.
 
 Approved by the owner on 2026-12-11 (items 5, 6, 8 and 9 were built so before that):
 5. In stock only and Verified only stay off the page until they are measured under load (DEC-024 item 6).
+   Measured on 2026-12-12 (design note, section 4d; developer notes, "The filters under load"): with fresh stock both
+   hold 50 req/s, as search does; with every offer's stock 8 days old, In stock only fails at 10 req/s (p95 512 ms,
+   5.8 % of searches fall back) and Verified only stays under 500 ms. The turn-on rule is not met: both stay off until
+   the owner decides between tuning In stock only and leaving it off for R0, and whether Verified only goes on alone.
+   **Owner, 2026-12-12:** In stock only stays off for R0, to be tuned after launch; Verified only goes on alone (web:
+   design note, section 4e; Android with ST-036, on the same terms).
 6. Crawlers get the frame of `/search` only, as 02 §4.2's `noindex,follow` says.
 7. A link to results doesn't carry a personal point: option (b) of the security review's S-1. The point of a saved
    place or of a GPS fix stays out of the URL and is kept with the history entry; an area chosen by name stays in the
-   URL, as its centre isn't personal. To be built before launch, in ST-035's follow-up. It departs from 02 §4.2's
-   `lat` and `lon` for those two origins. Until then a link carries the point to 3 decimals (about 100 m).
+   URL, as its centre isn't personal. Built on 2026-12-11 (branch `st-035-personal-point`; design note, section 4a).
+   It departs from 02 §4.2's `lat` and `lon` for those two origins.
    - Given a search from a saved place or a fix, started on any page, then the address holds no `lat` or `lon`.
    - Given Back, forward or a reload on that entry, then the same results from the same place.
    - Given that address opened in another browser, then the search starts from that visitor's own origin, or asks
@@ -102,6 +326,17 @@ Approved by the owner on 2026-12-11 (items 5, 6, 8 and 9 were built so before th
    is reworded with ST-086. The report gets a minimum count, which answers the question left open on ST-033's row,
    and it is built with ST-037. A row under the minimum is shown without its area rather than hidden, as a single
    search is the signal (DEC-020), and the minimum is 10 (ANA-01.2's k): the owner agreed to this the same day.
+12. A category offered by "Did you mean" (SRCH-03.2) is another search from the place of the results it was offered
+   on, as new words typed there are: the origin and the radius stay; the words, filters and sort go. Its link holds a
+   named area, and a saved place's or a fix's point goes with its history entry (item 7). Before, it opened the
+   category alone, from the visitor's own place. A place the API took from the words (SRCH-03.1) goes with the words,
+   as it would with new words, until `queryPlace` (item 4) can carry it. Built on 2026-12-11 (branch
+   `st-035-did-you-mean-place`).
+   - Given results from a saved place, and the visitor's own place changed since, when the offered category is
+     clicked, then its results start from the saved place, are headed with the category's name, and its address
+     holds no `lat` or `lon`.
+   - Given results from an area chosen by name, then the offered category's link holds that area and the radius.
+   - Given that link opened in a new tab, then it starts from the link's area, or else from the reader's own origin.
 Rationale / citations: architect's design review, 2026-12-10 (the note is Docs/design/ST-035-web-results.md).
 DEC-009, DEC-016, DEC-019, DEC-020, DEC-024 item 6, DEC-025 item 2, LOC-01.7, LOC-01.8, LOC-01.9, SRCH-03, SRCH-06,
 SRCH-X3, SRCH-X4, ENG-02, UX-WEB-10, the per-address limit of 03 §4.3.
@@ -186,14 +421,52 @@ Decision:
    round. The time limits of the probe and the history write start once each has its connection.
 3. **(3) A.** The page-one cache leaves ST-034 (DEC-019 item 2). It comes at ADR-14's stage 2, or sooner if production
    shows enough repeats, which ST-084 counts.
+4. Implementation note (architect, ST-034 review, 2026-12-10): item 2's timeout covers every statement of the API, not
+   only search's: `Database:CommandTimeoutSeconds`, 5 s, provisional. Npgsql ignores a cancel until a reused connection
+   has answered its reset, so over a connection that has stopped answering, search's own 2 s limit ended nothing and
+   the search took Npgsql's 30 s. Any other request whose statement passes the 5 s answers 500. Migrations have no
+   time limit, and wait at most 30 s for a lock. Confirmed by the owner, 2026-12-10: search has to be fast, and other
+   requests may be compromised for it.
 
 `perf/gate.json` stays as it is (DEC-023 item 2), so the weekly baseline keeps failing until search passes it.
+
+**Measured (2026-12-12, 01:09-03:42; records in 048eb21).** On the 4-core laptop, quiet (about 8 % for the five
+minutes before the first run), `perf/run.sh search --rates 10,20,30,40,50` over 5 lakh documents, each step in turn:
+
+| Step | Commit | Postgres CPU a search, 10 / 20 req/s | Postgres + API, 50 req/s | Holds |
+|---|---|---|---|---|
+| Base | d1d3c7c | 69.5 / 71.1 ms | 144 ms | 30 req/s; at 40, 1.8 % of probes fall back |
+| 1. no title comparison | 0e854a0 | 61.3 / 62.1 ms | 101 ms | 40 req/s; at 50, 2.8 % fall back |
+| 2. fewer statistics | 2751ca3 | 59.0 / 62.0 ms | 97 ms | 40 req/s; at 50, `place` p95 899 ms |
+| 3. a ring read once | 3f9df1b | 40.6 / 39.3 ms | 59 ms | every rate measured, up to 50 |
+| 4. cells as values | 5569aa8 | 40.5 / 39.2 ms | 56 ms | up to 50 |
+| Item 2, the limits | 5241301 | 39.4 / 37.0 ms | 56 ms | up to 50 (p95 78-166 ms) |
+
+- 43 % less Postgres time a search at 10 req/s and 48 % at 20, about as estimated (58 to 32 ms, 45 %); step 3
+  brought most of it. Step 4 saved
+  little more CPU; it also fixed BUG-013. Signed in, the base held 30 req/s and 5241301 every rate up to 50 (p95
+  90-197 ms). 5241301 run again at the end used about 5 % more CPU (the night's drift); its p95 at one rate moved up to
+  47 % at the same CPU, so a step's p95 is noise and the steps compare by CPU.
+- The same answers: the mix's 817 searches (1,516 pages, 58,528 results) gave the same results in the same order on
+  5241301's build as on `main`'s, and the relevance corpus gave 89.4 %, nDCG@10 0.702 before and after.
+- Item 2's sizes, measured by hand on 5241301 (not recorded): pools of 10, 16, 20 and 30 at 40, 50 and 75 req/s,
+  guest and signed in. Every size answered every rate in full, with no search refused, no statement past 5 s and
+  `/health/ready` always 200 (0.30 s at most). With a reload every 5 s, no taxonomy reload failed its 2 s. Up to 50
+  req/s at most one best-effort write a step went unkept; signed in at 75, 187 of about 3,375 at 10 connections
+  (5.5 %), 23 at 16, 1 at 20, 4 at 30. Search's p95 at 75 req/s: 198 ms at 10, 248 at 16, 253 at 20, 383 at 30.
+  **`Database:MaxPoolSize` is 10** (was 20): the smallest pool that answers as many searches as the larger ones, with
+  the best p95 past the limit, and one that leaves a managed plan room (a 4 GiB plan has 97 connections: three API
+  servers and one more during a deploy take 40, each worker 12). Past the limit, signed-in searches keep fewer of their
+  history and count writes: search comes first (item 4). The other limits stay.
+- Not measured here: the weekly baseline's own profile, and production-like hardware with k6 on another machine
+  (ST-084). `place` queries are now the slowest kind at every rate (p95 about 190-250 ms, the others 30-110).
+
 Rationale / citations: owner decision, 2026-12-10. NFR-01, NFR-13, 05 §8, 07 SR-2, SR-6, SR-7, SQ-6, ADR-02 (scale on
 measured load), ADR-05, ADR-10, ADR-14, DEC-019 (to be revisited with ST-034's runs), DEC-023, DEC-024, the architect
 skill's scaling table (tune, then a read replica, then the shadow).
 Affects: ST-034 (a fourth PR); 07 SR-2 and SR-7 wording (ST-086); DEC-019 item 2; ST-084 (the production-like baseline,
 the pool's size on the managed plan, counting repeated first pages).
-Revisit when: the tuning round is measured, or search is measured on production-like hardware.
+Revisit when: search is measured on production-like hardware (ST-084); the tuning round was measured on 2026-12-12.
 
 ## DEC-024 Search SQL for 5 lakh documents: location cells, ring-by-ring probe, nearest-first place reads   (2026-12-09)
 Status: APPROVED (architect, under DEC-023 item 1: the owner chose this approach)
@@ -372,6 +645,12 @@ steps above. At 30 req/s the p95 of all searches still passes; Kannada queries a
   them do.
 
 DEC-023 item 1 revisits the OpenSearch shadow in this case. DEC-025: one more tuning round comes first.
+
+**The filters under load (2026-12-12, DEC-026 item 5).** After the tuning round, search holds 50 req/s (p95 73-148
+ms, 6b34537). With every offer's stock 8 days old, item 6's `inStockOnly` without fresh stock is the expensive path
+it was in the single-request rounds: p95 512 ms at 10 req/s and 984 ms at 50, every answer empty, 5.8-17.6 % of
+searches falling back (fd6a6ee). With fresh stock it holds 50 req/s (p95 183-266 ms). Verified only stays under 500
+ms in both. Developer notes ("The filters under load") have the tables.
 Rationale / citations: NFR-01, 01 §3.5, 07 SR-2, SR-3, SR-7, SD-2, SD-3, SD-7, SQ-2, DEC-023, ADR-05 (the shadow
 stays the next step if tuned search misses NFR-01), ADR-14 (cells are per city's documents; nothing reads across
 regions; a read that ends at its radius stays in its city).

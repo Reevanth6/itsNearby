@@ -396,6 +396,20 @@ describe("evaluateRun", () => {
     }
   });
 
+  it("fails when a filter set's p95 is over the target, beside the query kinds (DEC-026 item 5)", () => {
+    const byFilterSet = {
+      both: { p95: 320, noResultRate: 0.4, radiusKm: { p50: 20, p95: 50 } },
+      stock: { p95: 290, noResultRate: 0.3, radiusKm: { p50: 10, p95: 50 } },
+    };
+    const run = runRecord({ byQueryKind: { place: { p95: 410 } }, byFilterSet });
+    assert.deepEqual(evaluateRun(run, [], gate).reasons, [
+      "p95 is over the 300 ms target for some query kinds: place 410 ms",
+      "p95 is over the 300 ms target for some filter sets: both 320 ms",
+    ]);
+    const withinTarget = runRecord({ byFilterSet: { stock: byFilterSet.stock } });
+    assert.equal(evaluateRun(withinTarget, [], gate).verdict, Verdict.ok);
+  });
+
   it("leaves the query kinds out when the run's own p95 is over the target", () => {
     const run = runRecord({
       latencyMs: { p50: 100, p95: 301, p99: 400 },

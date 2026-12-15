@@ -1,5 +1,7 @@
 // English + Kannada copy (D013, 02 §2). Keys mirror the copy keys in ReqSec/02; err.* follow the
 // API error codes. Kannada strings are drafts until the native-speaker review (02 §2.1, NFR-11).
+import { englishProfile, kannadaProfile } from "./copy-profile";
+
 export const locales = ["en", "kn"] as const;
 export type Locale = (typeof locales)[number];
 
@@ -47,6 +49,7 @@ const english = {
   "results.placeFromQuery": "Near {place}, from your search",
   "results.anotherPlace": "These results are for another place.",
   "results.searchFromMine": "Search from my area",
+  "results.useMyLocation": "Use my location instead",
   "results.category": "Category",
   "results.filters": "Filters",
   "results.applyFilters": "Apply filters",
@@ -74,6 +77,7 @@ const english = {
   "results.rating": "Rating",
   "results.ratingAny": "Any",
   "results.ratingMin": "{n} stars and up",
+  "results.verifiedOnly": "Verified businesses only",
   "card.servesYourArea": "Serves your area",
   "card.rating": "{average} out of 5, itsNearby reviews: {count}",
   "card.confirmed": "Confirmed {time}",
@@ -178,6 +182,7 @@ const english = {
   "err.ACCOUNT_UNAVAILABLE": "This account can't sign in.",
   "err.NETWORK": "We couldn't reach itsNearby. Check your connection and try again.",
   "err.GENERIC": "Something went wrong. Try again.",
+  ...englishProfile,
 } as const;
 
 export type CopyKey = keyof typeof english;
@@ -223,6 +228,7 @@ const kannada: Record<CopyKey, string> = {
   "results.placeFromQuery": "{place} ಹತ್ತಿರ, ನಿಮ್ಮ ಹುಡುಕಾಟದಿಂದ",
   "results.anotherPlace": "ಈ ಫಲಿತಾಂಶಗಳು ಬೇರೆ ಸ್ಥಳಕ್ಕೆ ಸಂಬಂಧಿಸಿವೆ.",
   "results.searchFromMine": "ನನ್ನ ಪ್ರದೇಶದಿಂದ ಹುಡುಕಿ",
+  "results.useMyLocation": "ಬದಲಿಗೆ ನನ್ನ ಸ್ಥಳವನ್ನು ಬಳಸಿ",
   "results.category": "ವರ್ಗ",
   "results.filters": "ಫಿಲ್ಟರ್‌ಗಳು",
   "results.applyFilters": "ಫಿಲ್ಟರ್‌ಗಳನ್ನು ಅನ್ವಯಿಸಿ",
@@ -250,6 +256,7 @@ const kannada: Record<CopyKey, string> = {
   "results.rating": "ರೇಟಿಂಗ್",
   "results.ratingAny": "ಯಾವುದಾದರೂ",
   "results.ratingMin": "{n} ನಕ್ಷತ್ರ ಮತ್ತು ಹೆಚ್ಚು",
+  "results.verifiedOnly": "ಪರಿಶೀಲಿತ ವ್ಯಾಪಾರಗಳು ಮಾತ್ರ",
   "card.servesYourArea": "ನಿಮ್ಮ ಪ್ರದೇಶಕ್ಕೆ ಸೇವೆ ನೀಡುತ್ತಾರೆ",
   "card.rating": "5 ರಲ್ಲಿ {average}, itsNearby ವಿಮರ್ಶೆಗಳು: {count}",
   "card.confirmed": "{time} ದೃಢೀಕರಿಸಲಾಗಿದೆ",
@@ -354,6 +361,7 @@ const kannada: Record<CopyKey, string> = {
   "err.ACCOUNT_UNAVAILABLE": "ಈ ಖಾತೆಯಿಂದ ಸೈನ್ ಇನ್ ಮಾಡಲಾಗುವುದಿಲ್ಲ.",
   "err.NETWORK": "itsNearby ಅನ್ನು ತಲುಪಲಾಗಲಿಲ್ಲ. ನಿಮ್ಮ ಸಂಪರ್ಕವನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   "err.GENERIC": "ಏನೋ ತಪ್ಪಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+  ...kannadaProfile,
 };
 
 const dictionaries: Record<Locale, Record<CopyKey, string>> = { en: english, kn: kannada };

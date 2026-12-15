@@ -1,0 +1,68 @@
+{
+  "scenario": "search-signed-in",
+  "profile": "steady-50",
+  "date": "2026-12-11T20:02:44.000Z",
+  "gitSha": "d1d3c7c",
+  "environment": "local",
+  "searchEngine": "postgres",
+  "dataset": {
+    "version": 3,
+    "searchDocuments": 500000,
+    "offers": 0,
+    "categories": 379,
+    "localities": 1632
+  },
+  "latencyMs": {
+    "p50": 1511.5,
+    "p95": 3656,
+    "p99": 4754.1
+  },
+  "rps": 44.3,
+  "errorRate": 0,
+  "droppedIterationRate": 0.09195912927587739,
+  "probeFallbackRate": 0.44031311154598823,
+  "skippedWorkRate": 0.5949119373776908,
+  "role": "step",
+  "session": "steady-d1d3c7c-20261211T195646Z",
+  "byQueryKind": {
+    "browse": {
+      "p95": 3173.8
+    },
+    "en": {
+      "p95": 2943.3
+    },
+    "kn": {
+      "p95": 4604.9
+    },
+    "location": {
+      "p95": 2850.7
+    },
+    "place": {
+      "p95": 4468.4
+    },
+    "sparse": {
+      "p95": 1966.9
+    },
+    "transliterated": {
+      "p95": 2995.4
+    },
+    "typo": {
+      "p95": 3256.6
+    },
+    "zero": {
+      "p95": 1837.7
+    }
+  },
+  "verdict": "fail",
+  "baseline": {
+    "medianP95Ms": null,
+    "changePercent": null,
+    "runs": []
+  },
+  "reasons": [
+    "p95 3656 ms is over the 500 ms target",
+    "9.20% of the profile's iterations were dropped (over 1%): k6 ran out of virtual users, so the run sent less than its rate",
+    "44.03% of requests fell back after a slow probe (over 1%)",
+    "59.49% of requests skipped best-effort work (over 1%)"
+  ]
+}

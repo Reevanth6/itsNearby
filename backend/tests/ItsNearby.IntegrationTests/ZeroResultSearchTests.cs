@@ -261,20 +261,13 @@ public sealed class ZeroResultSearchTests(PostgresFixture database)
     }
 
     /// <summary>
-    /// The probe and the count get 10 s, so a slow CI machine never falls back or skips the count; guests may search
-    /// in bursts.
+    /// With time for every search and its count, guests who may search in bursts, and every locality shown however few
+    /// its searches or days (<see cref="ZeroResultReportHidingTests"/> test the hiding rule at its real settings).
     /// </summary>
-    private AuthTestHost Host(params (string Key, string Value)[] settings)
-    {
-        var values = new Dictionary<string, string?>
-        {
-            ["Search:ProbeTimeoutMs"] = "10000",
-            ["Search:RecordTimeoutMs"] = "10000",
-            ["RateLimiting:Guest:BurstRequests"] = "500"
-        };
-        foreach (var (key, value) in settings) values[key] = value;
-        return new AuthTestHost(database, settings: values);
-    }
+    private AuthTestHost Host(params (string Key, string Value)[] settings) =>
+        new(database, settings: UnhurriedSearch.Settings([("RateLimiting:Guest:BurstRequests", "500"),
+            ("Search:ZeroResults:ReportMinimumCount", "1"), ("Search:ZeroResults:ReportMinimumDaysForLocalities", "1"),
+            .. settings]));
 
     private async Task<string> ModeratorTokenAsync(AuthTestHost host)
     {
@@ -282,7 +275,9 @@ public sealed class ZeroResultSearchTests(PostgresFixture database)
         await using var connection = await database.DataSource.OpenConnectionAsync();
         await connection.ExecuteAsync("""
             INSERT INTO identity.role_assignments (id, user_id, role) VALUES (@id, @userId, 'MODERATOR')
-            """, new { id = Guid.CreateVersion7(), userId = signedIn.GetProperty("user").GetProperty("id").GetGuid() });
+            """, new { id = Guid.CreateVersion7(), userId = StaffFactorSteps.UserIdOf(signedIn) });
+        await StaffFactorSteps.VerifiedAsync(
+            database.DataSource, StaffFactorSteps.UserIdOf(signedIn), host.Clock.UtcNow);
         return AuthTestHost.AccessTokenOf(signedIn);
     }
 

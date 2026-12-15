@@ -10,7 +10,6 @@ import '../support/test_app.dart';
 
 const _title = 'Your recent searches';
 const _clear = 'Clear recent searches';
-const _comingSoon = 'Search results are coming soon.';
 const _clearFailed = "We couldn't clear your recent searches. Try again.";
 const _historyPath = '/v1/me/search-history';
 
@@ -63,7 +62,7 @@ void main() {
     await tester.tap(find.text('electrician'));
     await tester.pumpAndSettle();
 
-    expect(find.text(_comingSoon), findsOneWidget);
+    await leaveResultsFor(tester, 'electrician');
     expect(store.texts, ['electrician', 'plumber']);
     expect(_listed(tester), ['electrician', 'plumber']);
   });

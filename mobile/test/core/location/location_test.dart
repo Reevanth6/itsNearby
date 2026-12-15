@@ -151,10 +151,19 @@ void main() {
       expect((origin as ChosenOrigin).isStale, isFalse);
     });
 
-    test('sends the chosen point; none for the IP area or nothing chosen (LOC-01.7, LOC-01.9)', () {
+    test('sends the chosen point, the IP area as a rounded point, none for nothing '
+        '(LOC-01.7, LOC-01.9)', () {
       expect(originPoint(activeOrigin(_stored(_koramangala), null, _now)), _koramangala.point);
-      // Derived from the IP: never sent back; the search resolves the IP itself (ST-036).
-      expect(originPoint(const ApproximateOrigin(_richmondTown)), isNull);
+      // As the web (DEC-026 item 3): a point, never the area's locality id (ST-036 design §2).
+      const unrounded = ApproximateArea(
+        locality: Locality(
+          id: 'loc-9',
+          name: 'Richmond Town',
+          centroid: GeoPoint(12.96349, 77.60051),
+        ),
+        attribution: null,
+      );
+      expect(originPoint(const ApproximateOrigin(unrounded)), const GeoPoint(12.963, 77.601));
       expect(originPoint(const NoOrigin()), isNull);
     });
   });

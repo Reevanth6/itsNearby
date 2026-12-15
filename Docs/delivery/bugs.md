@@ -12,8 +12,8 @@ Last updated: 2026-12-10
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 0 |
 | S2 major | 0 | 0 | 1 |
-| S3 minor | 8 | 0 | 5 |
-| S4 cosmetic | 1 | 0 | 0 |
+| S3 minor | 9 | 0 | 5 |
+| S4 cosmetic | 2 | 0 | 0 |
 
 ## Lifecycle
 
@@ -37,15 +37,17 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-017 | The e2e journey "the home offers All categories last" fails whenever a local API answers on port 5080 | S4 | FIXED | ST-022 | ARC-08.1 (test harness) | 2026-12-12, web main e92dc27 (tester session) | PR #73 (72f1e74) | web `lib/api.test.ts`, `e2e/categories.spec.ts` | |
+| BUG-013 | A search from within about 10 km of the 180° line or a pole answers 500 | S3 | IN_PROGRESS | ST-034 | LOC-01.6, API-20.1 | 2026-12-10, API 21a4941, while tuning search (developer) | st-034-search-tuning, PR #39 | `IntegrationTests/SearchLocationCellTests::A_search_from_the_edge_of_the_map_is_answered`, `UnitTests/LocationCellsTests` | |
 | BUG-012 | "electrical shop" misses shops named "… Electricals": a name's word form doesn't match, and "shop" is required | S3 | NEW | ST-032 | NFR-05, SRCH-01 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-011 | A category query from a sparse area ranks offers 20 km away above the store 0.4 km away | S3 | NEW | ST-032 | NFR-05, 01 §3.6 (tiers, then geo), D002 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
-| BUG-010 | Kannada word forms don't match: "ವೈರ್" misses "ವೈರ್‌ಗಳು", "ಹಣ್ಣಿನ" misses "ಹಣ್ಣು" | S3 | NEW | ST-031 | NFR-05, SRCH-02 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
+| BUG-010 | Kannada word forms don't match: "ವೈರ್" misses "ವೈರ್‌ಗಳು", "ಹಣ್ಣಿನ" misses "ಹಣ್ಣು" | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-009 | One keyword that matches nothing empties the answer: every keyword is required | S3 | NEW | ST-032 | NFR-05, SRCH-02.1 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
-| BUG-008 | Kannada typed in Latin letters finds nothing unless it is a curated alias ("friju ripeari", "fyaan angadi") | S3 | NEW | ST-031 | NFR-05, SRCH-02.1 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
+| BUG-008 | Kannada typed in Latin letters finds nothing unless it is a curated alias ("friju ripeari", "fyaan angadi") | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02.1 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-007 | A typo finds nothing when no title resembles it: similarity covers titles, not category names or aliases | S3 | NEW | ST-032 | NFR-05, 07 SD-5 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
-| BUG-006 | On a fresh database the worker logs two errors at start-up: it polls before the API has applied the migrations | S4 | NEW | ST-002 | ARC-09 (an error log should mean something is wrong) | 2026-12-01, local compose (tester session) | | | |
-| BUG-005 | API and worker log every SQL statement at Information level (`Npgsql.Command`), about 2.5 lines a second while idle | S3 | NEW | ST-001 | ARC-09.1, 05 §4 (application logs 30 d hot / 90 d archive; log volume and cost) | 2026-12-01, local compose (tester session) | | | |
-| BUG-004 | Local smoke and perf scripts can silently test a non-compose process on `localhost:5080` | S3 | NEW | ST-002 | ARC-08.1 (test harness) | 2026-11-29, local (tester session) | | | |
+| BUG-006 | On a fresh database the worker logs two errors at start-up: it polls before the API has applied the migrations | S4 | FIXED | ST-002 | ARC-09 (an error log should mean something is wrong) | 2026-12-01, local compose (tester session) | PR #77 (62627ec) | `infra/scripts/local-stack-smoke.sh` ("the worker started without an error") | |
+| BUG-005 | API and worker log every SQL statement at Information level (`Npgsql.Command`), about 2.5 lines a second while idle | S3 | FIXED | ST-001 | ARC-09.1, 05 §4 (application logs 30 d hot / 90 d archive; log volume and cost) | 2026-12-01, local compose (tester session) | PR #76 (f397a80) | `IntegrationTests/ShippedLogLevelTests` | |
+| BUG-004 | Local smoke and perf scripts can silently test a non-compose process on `localhost:5080` | S3 | FIXED | ST-002 | ARC-08.1 (test harness) | 2026-11-29, local (tester session) | PR #78 (36404a4) | `perf/test/api-port-owner-sh.test.mjs` | |
 
 ## Closed bugs
 
@@ -76,6 +78,31 @@ Verification: <date, client, result>
 ```
 
 ## Bug details
+
+### BUG-017: The e2e journey "the home offers All categories last" fails whenever a local API answers on port 5080
+Severity: S4        Status: FIXED        Story: ST-022
+IDs violated: ARC-08.1 (test harness: a local run should give the same answer as CI)
+Client / version: web main e92dc27, production build, Playwright desktop and Pixel 7 projects
+Role / language / location: guest / en / none
+Steps to reproduce:
+  1. Have the compose stack up, so the API answers on `localhost:5080`.
+  2. In `web/`: `pnpm build && pnpm exec playwright test e2e/categories.spec.ts`.
+Expected (cite doc §): the journey passes locally as it does in CI, where no API runs.
+Actual: both projects fail at the last step: `getByText("We couldn't load categories. Try again shortly.")` isn't
+  found, because the categories loaded. The spec's comment says "The API is not running here", which holds in CI
+  only. Built with `NEXT_PUBLIC_API_BASE_URL=http://localhost:5999` (nothing listens), all 6 tests of the file pass.
+Why it matters: a developer or tester with the stack up sees a red journey that isn't a product bug, and learns to
+  ignore e2e failures.
+Note for the fix: `page.route` can't stub this answer, as the page fetches categories on the Next.js server. Either
+  give the e2e server an API address nothing listens on (`webServer` in `playwright.config.ts`), or stop asserting
+  the error message in this journey.
+Evidence: `Skill/tester/references/test-cases/in-test-2026-12-12.md`, "Results".
+Fix: the web server reads `WEB_SERVER_API_BASE_URL` before `NEXT_PUBLIC_API_BASE_URL` (fixed into the build), and
+  `playwright.config.ts` starts the e2e server with `WEB_SERVER_API_BASE_URL=http://127.0.0.1:5999`, where nothing listens.
+  PR #73 (72f1e74).
+Regression test: web `lib/api.test.ts` ("prefers the server's own API address"); `e2e/categories.spec.ts`, run with
+  the compose API up on 5080: all 98 e2e tests pass (the journey failed there before).
+Verification:
 
 <!-- Add BUG-nnn sections here, newest first. -->
 
@@ -186,6 +213,24 @@ fixed seed): the record's `failingQueries` lists the ids below with their top 3.
 A fix's regression test is the corpus query passing in a committed run, plus a unit or integration test of the
 behaviour.
 
+### BUG-013: A search from within about 10 km of the 180° line or a pole answers 500
+Severity: S3        Status: IN_PROGRESS        Story: ST-034
+IDs violated: LOC-01.6 (an origin outside Bengaluru is searched, with a notice), API-20.1 (`lat` -90 to 90, `lon` -180
+  to 180)
+Client / version: API 21a4941 (since PR #33, migration 0025)
+Role / language / location: guest / en / 12.97, 179.99
+Steps to reproduce:
+  1. `GET /v1/search?q=plumber&lat=12.97&lon=179.99` (or `lat=89.99&lon=77.59`).
+Expected (cite doc §): 200 with no results and the notice OUTSIDE_COVERAGE (LOC-01.6).
+Actual: 500 `internal`. `search.ring_cells` asks `ST_GeoHash` for the names of cells past the line or the pole, which it
+  refuses: "Geohash requires inputs in decimal degrees".
+Evidence: the steps above on a local stack. No customer searches from there, but any guest can cause the error.
+Fix: the API works the cells out (`LocationCells`, DEC-025 step 4): across the line they go on from the other side, and
+  there are none past a pole.
+Regression test: `IntegrationTests/SearchLocationCellTests::A_search_from_the_edge_of_the_map_is_answered` (failed
+  before the fix in all four cases), `UnitTests/LocationCellsTests`
+Verification:
+
 ### BUG-012: "electrical shop" misses shops named "… Electricals"
 Severity: S3        Status: NEW        Story: ST-032
 IDs violated: NFR-05, SRCH-01
@@ -218,7 +263,7 @@ Fix:          Regression test:
 Verification:
 
 ### BUG-010: Kannada word forms don't match their stem
-Severity: S3        Status: NEW        Story: ST-031
+Severity: S3        Status: DEFERRED (DEC-031)        Story: ST-031
 IDs violated: NFR-05, SRCH-02
 Client / version: API e05e37e
 Role / language / location: guest / kn / the query's origin
@@ -251,7 +296,7 @@ Fix:          Regression test:
 Verification:
 
 ### BUG-008: Kannada typed in Latin letters finds nothing unless it is a curated alias
-Severity: S3        Status: NEW        Story: ST-031
+Severity: S3        Status: DEFERRED (DEC-031)        Story: ST-031
 IDs violated: NFR-05, SRCH-02.1
 Client / version: API e05e37e
 Role / language / location: guest / kn-Latn / the query's origin
@@ -284,7 +329,7 @@ Fix:          Regression test:
 Verification:
 
 ### BUG-006: On a fresh database the worker logs two errors at start-up
-Severity: S4        Status: NEW        Story: ST-002
+Severity: S4        Status: FIXED        Story: ST-002
 IDs violated: ARC-09 (an error-level log should mean something needs attention)
 Client / version: local compose stack, main @ 4e6f03a (Windows, Docker Desktop)
 Role / language / location: n/a
@@ -300,10 +345,13 @@ Since ST-017 the worker has a third loop, `RecurringJobScheduler`, which queries
 Evidence: worker log lines 9 and 46 of the session.
 Suggested fix: give the API a compose healthcheck on `/health/ready` and make the worker wait for `service_healthy`.
 In deployed environments the migrations run as a deploy step before the worker (ARC-08), so this is local only.
-Regression test: the compose smoke test could fail on any `fail:` line in the worker log.
+Fix: the compose API has a healthcheck on `/health/ready` (bash's `/dev/tcp`: the image has no curl or wget), and
+  the worker waits for `service_healthy`. PR #77 (62627ec)
+Regression test: `infra/scripts/local-stack-smoke.sh` fails on any `fail:` line in the worker's log after a cold start
+  (CI job `local-stack`).
 
 ### BUG-005: API and worker log every SQL statement at Information level
-Severity: S3        Status: NEW        Story: ST-001
+Severity: S3        Status: FIXED        Story: ST-001
 IDs violated: ARC-09.1 (structured, redacted logs), 05 §4 application logs (30 d hot, 90 d archive): volume and cost
 Client / version: API and worker containers, main @ 4e6f03a
 Role / language / location: n/a
@@ -321,9 +369,11 @@ visibility through OpenTelemetry (ST-082).
 Regression test: a unit test that the configured log level for `Npgsql` is Warning or higher in both hosts.
 Note (ST-033, 2026-12-08): `perf/compose.perf.yml` sets `Logging__LogLevel__Npgsql: "Warning"` meanwhile, because this
 logging rotated away the lines the perf gate counts. Remove that override with the fix.
+Fix: `"Npgsql": "Warning"` in both hosts' `Logging:LogLevel`; the `compose.perf.yml` override removed. PR #76 (f397a80)
+Regression test: `IntegrationTests/ShippedLogLevelTests` (both hosts' shipped settings; failed for both before the fix).
 
 ### BUG-004: Local smoke and perf scripts can silently test a non-compose process on `localhost:5080`
-Severity: S3        Status: NEW        Story: ST-002
+Severity: S3        Status: FIXED        Story: ST-002
 IDs violated: ARC-08.1 (the local stack check must check the stack)
 Client / version: local harness, main @ 23cbd54 (Windows, Docker Desktop)
 Role / language / location: n/a
@@ -334,7 +384,14 @@ Expected: the scripts check the compose API container (or stop with "port 5080 i
 Actual: `localhost` resolves to the loopback listener of the host process, which wins over Docker's 0.0.0.0 mapping. Health, data and storage checks run against the wrong API, so they can pass or fail for reasons unrelated to the stack. In this session a host process started at 22:33 IST served the requests; its type cache was stale after the compose database was recreated, so it returned 500 for categories while the container was correct.
 Evidence: `Get-NetTCPConnection -LocalPort 5080` → `ItsNearby.Api` (pid 4784) on 127.0.0.1/::1 and `com.docker.backend` on `::`; the container logs had no request lines for the calls.
 Suggested fix: before starting, fail if anything other than Docker already listens on 5080, or address the API through the compose network / container port rather than `localhost`. CI is not affected (clean runners).
-Regression test: pending.
+Fix: `infra/scripts/api-port-owner.sh` lists the processes listening on 5080 (Get-NetTCPConnection on Windows, `ss`
+  on Linux) and refuses any but Docker's (com.docker.backend, wslrelay, vpnkit, docker-proxy): Docker Desktop's
+  wslrelay listens on the loopback addresses too, so the address alone can't tell them apart. The smoke script checks
+  before starting the stack, and `perf/lib/stack.sh`'s `wait_for_ready_api` before each perf or relevance run.
+  PR #78 (36404a4)
+  A listener whose owner `ss` can't read (another user's) passes with a warning.
+Regression test: `perf/test/api-port-owner-sh.test.mjs` (a stand-in `ss`: a dotnet listener is refused, Docker's four
+  processes pass, an unreadable owner warns); by hand on Windows, a Python listener on a spare port is refused.
 
 ### BUG-003: Health endpoints share the guest rate limit, so load-balancer probes can get 429
 Severity: S3        Status: VERIFIED → CLOSED 2026-12-01        Story: ST-002

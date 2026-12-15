@@ -1,0 +1,65 @@
+{
+  "scenario": "category-search",
+  "profile": "smoke",
+  "date": "2026-12-14T18:46:39.000Z",
+  "gitSha": "62cbf6a",
+  "environment": "local",
+  "searchEngine": "postgres",
+  "dataset": {
+    "version": 4,
+    "searchDocuments": 40000,
+    "offers": 0,
+    "categories": 379,
+    "localities": 1632
+  },
+  "latencyMs": {
+    "p50": 4,
+    "p95": 8.9,
+    "p99": 14.5
+  },
+  "rps": 1008.9,
+  "errorRate": 0,
+  "droppedIterationRate": 0,
+  "cpuMsPerRequest": {
+    "postgres": 0.1,
+    "api": 4.2
+  },
+  "role": "change",
+  "session": "control-e957e77-20261214T182421Z",
+  "byQueryKind": {
+    "en": {
+      "p95": 8.8
+    },
+    "kn": {
+      "p95": 8.2
+    },
+    "transliterated": {
+      "p95": 9.9
+    },
+    "typo": {
+      "p95": 9
+    }
+  },
+  "verdict": "ok",
+  "baseline": {
+    "medianP95Ms": 9.1,
+    "changePercent": -2.19780219780219,
+    "runs": [
+      {
+        "gitSha": "e957e77",
+        "date": "2026-12-14T18:34:56.000Z",
+        "p95": 10.5
+      },
+      {
+        "gitSha": "e957e77",
+        "date": "2026-12-14T18:56:16.000Z",
+        "p95": 7.7
+      }
+    ]
+  },
+  "reasons": [],
+  "plans": {
+    "unreadablePlans": 0,
+    "statements": []
+  }
+}

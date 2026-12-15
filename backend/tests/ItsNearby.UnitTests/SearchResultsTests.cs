@@ -1,4 +1,5 @@
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.Modules.Search;
 using ItsNearby.Modules.Search.Contracts;
 using static ItsNearby.UnitTests.SearchTestKit;
@@ -143,7 +144,13 @@ public sealed class SearchResultsTests
     {
         var ranked = new SearchRanker(Options()).Rank([Offer(), Branch(matchesTitle: true)], Context());
 
-        var result = ResultOf(Answer(Scope()) with { Results = ranked, NextCursor = "next" });
+        var result = ResultOf(Answer(Scope()) with
+        {
+            Results = ranked,
+            Branches = ranked.ToDictionary(result => result.Candidate.BranchId,
+                result => TestBranchCards.CardOf(result.Candidate.BranchId)),
+            NextCursor = "next"
+        });
 
         Assert.Equal(["EXACT_OFFER", "PROVIDER"], result.Results.Select(card => card.ResultKind));
         Assert.Equal("next", result.NextCursor);
@@ -163,5 +170,5 @@ public sealed class SearchResultsTests
 
     private static SearchAnswer Answer(SearchScope scope, QueryInterpretation? interpretation = null) =>
         new(new SearchQuery { Q = interpretation?.Raw ?? "fan" }, interpretation ?? TestVocabulary.Interpret("fan"),
-            scope, [], null);
+            scope, [], new Dictionary<Guid, BranchCard>(), null);
 }

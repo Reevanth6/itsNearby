@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/search/search_suggestions.dart';
+import 'package:itsnearby/features/customer/results/results_screen.dart';
 import 'package:itsnearby/features/customer/search/search_screen.dart';
 import 'package:itsnearby/features/customer/search/suggestion_list.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,7 +17,6 @@ import '../support/test_app.dart';
 
 const _hint = 'Search a product, service or shop';
 const _path = '/v1/search/suggestions';
-const _comingSoon = 'Search results are coming soon.';
 
 Map<String, Object?> _suggestion(String text, String kind, {String locale = 'en'}) => {
   'text': text,
@@ -128,8 +128,8 @@ void main() {
     await tester.tap(find.text('electrician'));
     await tester.pumpAndSettle();
 
+    await leaveResultsFor(tester, 'electrician');
     expect(_typed(tester), 'electrician');
-    expect(find.text(_comingSoon), findsOneWidget);
     expect(store.texts, ['electrician', 'plumber']);
   });
 
@@ -217,8 +217,8 @@ void main() {
     await tester.tap(find.text('Did you mean plumber?', findRichText: true));
     await tester.pumpAndSettle();
 
+    await leaveResultsFor(tester, 'plumber');
     expect(_typed(tester), 'plumber');
-    expect(find.text(_comingSoon), findsOneWidget);
     expect(store.texts, ['plumber']);
   });
 
@@ -230,10 +230,10 @@ void main() {
     await tester.tap(find.text('Plumbing'));
     await tester.pumpAndSettle();
 
+    await leaveResultsFor(tester, 'Plumbing');
     expect(_typed(tester), 'Plumbing');
     final selection = tester.widget<TextField>(find.byType(TextField)).controller!.selection;
     expect(selection, const TextSelection.collapsed(offset: 8));
-    expect(find.text(_comingSoon), findsOneWidget);
     expect(store.texts, ['Plumbing', 'electrician']);
   });
 
@@ -245,15 +245,15 @@ void main() {
     await tester.enterText(find.byType(TextField), '   ');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
-    expect(find.text(_comingSoon), findsNothing);
+    expect(find.byType(ResultsScreen), findsNothing);
     expect(store.writes, isEmpty);
 
     await tester.enterText(find.byType(TextField), '  geyser   repair ');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
 
+    await leaveResultsFor(tester, 'geyser   repair');
     expect(_typed(tester), 'geyser   repair');
-    expect(find.text(_comingSoon), findsOneWidget);
     // Spaces collapse as the server keeps a search.
     expect(store.texts, ['geyser repair']);
   });
@@ -303,7 +303,7 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
 
-    expect(find.text(_comingSoon), findsOneWidget);
+    expect(find.text('Results for “pl”'), findsOneWidget);
   });
 
   testWidgets('leaving the screen cancels an ask still waiting for its answer (CS-42)', (

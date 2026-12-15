@@ -135,7 +135,9 @@ public sealed class SearchTokensTests
             Query with { Q = "table fan" }, Query with { Lat = 12.97 }, Query with { RadiusKm = 5 },
             Query with { AutoExpand = false }, Query with { Sort = SearchSort.PriceLow },
             Query with { Filters = Query.Filters with { MinPrice = 600 } },
-            Query with { Filters = Query.Filters with { ResultKinds = [ResultKind.ExactOffer] } }
+            Query with { Filters = Query.Filters with { ResultKinds = [ResultKind.ExactOffer] } },
+            Query with { QueryPlace = QueryPlaceChoice.Off }, // DEC-026 item 4
+            Query with { QueryPlace = QueryPlaceChoice.Offered(TestVocabulary.Whitefield) }
         ];
         Assert.All(otherSearches, other => Assert.NotEqual(hash, SearchTokens.RequestHashOf(other)));
     }
