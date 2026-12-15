@@ -146,7 +146,8 @@ public sealed class StaffFactorRaceTests(PostgresFixture database)
 
         Assert.True(reset.IsDone, reset.Message);
         // The enrolment took its code's row before it waited, so it always gets the set-up. Whether the reset's
-        // revoke then sees the new set-up depends on which statement starts first; either way at most one is live, and never the first set-up.
+        // revoke then sees the new set-up depends on which statement starts first; either way at most one is live,
+        // and never the first set-up.
         Assert.Equal(HttpStatusCode.Created, enrolled.StatusCode);
         var liveSetUps = await LiveFactorIdsAsync(userId);
         Assert.InRange(liveSetUps.Count, 0, 1);
