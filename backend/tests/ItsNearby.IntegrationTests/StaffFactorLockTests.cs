@@ -1,6 +1,7 @@
 using System.Net;
 using Dapper;
 using ItsNearby.Modules.Identity;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using static ItsNearby.IntegrationTests.StaffFactorSteps;
 
@@ -98,7 +99,7 @@ public sealed class StaffFactorLockTests(PostgresFixture database)
         await using var host = Host();
         var member = UserIdOf(await host.SignInWithConsentsAsync(AuthTestHost.NewPhone()));
         var (staffId, _, _) = await StaffAsync(host, "MODERATOR");
-        var commands = new ServiceCollection().AddSingleton(Commands(host)).BuildServiceProvider();
+        await using var commands = WorkerCommandServices(host);
         var output = new StringWriter();
 
         var notStaff = await RunCommandAsync(host, StaffFactorVerbs.Issue, member);
@@ -147,11 +148,18 @@ public sealed class StaffFactorLockTests(PostgresFixture database)
         ["RateLimiting:Guest:BurstRequests"] = "500", ["Identity:Otp:VerifyRequestsPerIpPerMinute"] = "500"
     });
 
-    private static StaffFactorCommands Commands(AuthTestHost host) =>
-        new(host.Services.GetRequiredService<ItsNearby.Infrastructure.IDbConnectionFactory>(),
-            host.Services.GetRequiredService<SecretHasher>(), TestAudit.Log,
-            new StaffFactorCommandDependencies(host.Clock, new ItsNearby.SharedKernel.UuidV7Generator(),
-                host.Services.GetRequiredService<StaffFactorOptions>()));
+    /// <summary>The worker's services for the command, registered as Program does when it runs one.</summary>
+    private static ServiceProvider WorkerCommandServices(AuthTestHost host)
+    {
+        var services = new ServiceCollection()
+            .AddSingleton(host.Services.GetRequiredService<ItsNearby.Infrastructure.IDbConnectionFactory>())
+            .AddSingleton<ItsNearby.SharedKernel.IClock>(host.Clock)
+            .AddSingleton<ItsNearby.SharedKernel.IIdGenerator, ItsNearby.SharedKernel.UuidV7Generator>()
+            .AddSingleton(TestAudit.Log);
+        IdentityModule.RegisterStaffFactorCommands(services, new ConfigurationBuilder()
+            .AddInMemoryCollection([new("Security:OtpPepper", DatabaseApiFactory.TestOtpPepper)]).Build());
+        return services.BuildServiceProvider();
+    }
 
     /// <summary>A code that matches none of the steps the check accepts (now and one either side).</summary>
     private static string WrongCode(AuthTestHost host, string secret)

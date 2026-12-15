@@ -185,3 +185,9 @@ developer got wrong, and the check that would have caught it.
   correlation id, made once at the start, and each record it ends (a revoked or replaced row) gets its own row; a
   test reads the ids back. *(architect review of ST-091 slice 1, 2026-12-15: a reset gave its revoke and its new
   code different ids, and a replaced set-up ended with no row)*
+- **A claim about what a host is configured with is checked against that host's configuration.** Check: before
+  answering "that host already has the secret" or making a host need a new one, grep its compose service,
+  deployment config and the registration it calls (`Register…` versus `RegisterJobs`); a host-only command
+  registers its needs only when it runs. *(PR #100 local-stack CI, 2026-12-15: the worker was made to need the
+  OTP pepper on every start; the architect review flagged it, and I wrongly answered that the worker already had
+  it)*

@@ -73,11 +73,13 @@ public sealed class IdentityModule : IModule
         services.AddSingleton<IJobHandler, DeletionRequestProcessor>().AddSingleton<IJobHandler, DataExportCleanup>();
         // ARC-04.8 hourly purge of sign-in codes, sessions and expired exports (ST-017).
         services.AddSingleton<IJobHandler, IdentityRetentionCleanup>().AddSingleton(IdentityRetentionCleanup.Schedule);
-        AddStaffFactorCommands(services, configuration);
     }
 
-    /// <summary>ST-091: the ops command for staff factors (issue, revoke, reset) until API-90.15.</summary>
-    private static void AddStaffFactorCommands(IServiceCollection services, IConfiguration configuration)
+    /// <summary>
+    /// ST-091: the ops command for staff factors (issue, revoke, reset) until API-90.15. Registered only when the
+    /// worker runs that command: it alone needs the pepper, so a worker that only runs jobs doesn't.
+    /// </summary>
+    public static void RegisterStaffFactorCommands(IServiceCollection services, IConfiguration configuration)
     {
         var securityOptions = Bind<SecurityOptions>(configuration, SecurityOptions.Section);
         securityOptions.EnsureValid();

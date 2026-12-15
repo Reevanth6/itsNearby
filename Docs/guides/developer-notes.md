@@ -1413,8 +1413,9 @@ Remove a story's section once its items are done.
   Each runs in one transaction with its audit row (SYSTEM actor, the reason code). A second admin checks the
   person before a reset (DEC-040: there are no recovery codes). Revoking the last Platform Admin's factor needs
   `--force`, which is recorded in the audit diff. Revoke and reset also clear the verification on all the user's
-  sessions, and a session counts as verified only after the ACTIVE factor's `confirmed_at`. The worker now needs
-  `Security__OtpPepper` (it hashes enrolment codes), as the API does. The hourly identity purge deletes used and
+  sessions, and a session counts as verified only after the ACTIVE factor's `confirmed_at`. The `staff-factor`
+  command needs `Security__OtpPepper` (it hashes enrolment codes), so run it with the API's secrets; the worker
+  registers it only for that command, so a worker that only runs jobs needs no pepper. The hourly identity purge deletes used and
   expired codes. Tests that only need a staff caller use
   `StaffFactorSteps.VerifiedAsync`; `StaffFactorTests` enrol for real.
 - Dapper gotchas met here: it has no mapping for `DateOnly` parameters (add them with

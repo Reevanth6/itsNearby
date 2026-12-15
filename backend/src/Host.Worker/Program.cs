@@ -57,6 +57,8 @@ IpDatabaseRefreshJob.Register(builder.Services, builder.Configuration);
 JobQueues.Read(builder.Configuration).AddRunners(builder.Services);
 builder.Services.AddHostedService<RecurringJobScheduler>();
 
+// ST-091: only the staff-factor command needs the pepper (it hashes enrolment codes).
+if (isStaffFactorCommand) IdentityModule.RegisterStaffFactorCommands(builder.Services, builder.Configuration);
 using var host = builder.Build();
 if (isStaffFactorCommand)
 {
