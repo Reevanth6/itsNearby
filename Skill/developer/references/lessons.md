@@ -272,3 +272,9 @@ developer got wrong, and the check that would have caught it.
   configuration build the service; a test that registers services by hand doesn't count. *(architect review of
   ST-052 slice 2b, 2026-12-15: the worker never registered `IDbConnectionFactory`, so `staff-factor` from ST-091 and
   the new `staff-role` failed on first real use; their tests built their own containers)*
+- **A test of a rule over a set has a set where the rule's answer differs.** Check: for "only", "last", "all" or
+  "any" rules, the test data holds at least two members and one case where a looser rule ("any" for "all") gives
+  another answer; and a test that changes shared rows puts them back in a `finally` and checks one of its own rows
+  came back. Run the break: if the loosened rule or the missing restore still passes, add the case. *(architect
+  review of ST-052 slice 2b, 2026-12-16: the last-admin test ran with one admin, so "any admin is this user" passed
+  as well as "all", and its restore check passed with nothing set aside)*

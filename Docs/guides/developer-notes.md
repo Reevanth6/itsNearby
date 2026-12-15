@@ -1652,8 +1652,11 @@ Remove a story's section once its items are done.
   dotnet ItsNearby.Worker.dll staff-role revoke <userId> PLATFORM_ADMIN LEFT_TEAM --force   # the last admin
   ```
 
-  Only an ACTIVE account is given a role. Revoking the last Platform Admin needs `--force`. Then run
-  `staff-factor issue` for a new staff member (below).
+  Only an ACTIVE account is given a role. Revoking the last Platform Admin needs `--force`, and `--force` is
+  refused anywhere else (exit 2), so the audit's `forced` is only true when it overrode something. Then run
+  `staff-factor issue` for a new staff member (below). The worker picks between `staff-factor` and `staff-role`
+  with a ternary in `Program.cs`; a third ops command should turn that into a name-to-command lookup (architect
+  NIT on ST-052 slice 2b, 2026-12-16, left as is).
 
   Deleting an account revokes its ACTIVE assignments (`revoke_reason` `ACCOUNT_DELETED`) in the anonymisation
   transaction.
