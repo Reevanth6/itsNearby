@@ -1674,7 +1674,13 @@ Remove a story's section once its items are done.
   sessions, and a session counts as verified only after the ACTIVE factor's `confirmed_at`. The `staff-factor`
   command needs `Security__OtpPepper` (it hashes enrolment codes), so run it with the API's secrets; the worker
   registers it only for that command, so a worker that only runs jobs needs no pepper. The hourly identity purge deletes used and
-  expired codes. Tests that only need a staff caller use
+  expired codes. Every command takes the user's row lock first (as the deletion job does), then factor rows, then sessions;
+  keep that order in any new staff-factor path. A staff member has at most one open enrolment code (`ux_staff_enrolment_codes_open`,
+  migration 0045), and enrolments take turns on that code's row, so the factor's unique index never refuses one
+  (`StaffFactorRaceTests`). The user lock is `FOR NO KEY UPDATE`, not `FOR UPDATE`: the stronger one blocks the
+  foreign-key check of an enrolment's factor insert and deadlocks with it. The race tests' `WaitUntilBlockedAsync`
+  counts every session of the test database waiting on a lock, which holds only while `PostgresCollection` runs
+  its tests one at a time; keep that, or filter by the calls' own connections. Tests that only need a staff caller use
   `StaffFactorSteps.VerifiedAsync`; `StaffFactorTests` enrol for real.
   On the web, `/admin/authenticator?returnTo=/admin/...` asks for the code, or runs the set-up (set-up code, an
   SMS step-up, the QR code drawn as SVG by `qrcode-generator` so the key never leaves the page, the first code).

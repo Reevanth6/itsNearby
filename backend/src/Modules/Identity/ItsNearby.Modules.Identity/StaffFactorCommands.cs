@@ -27,6 +27,11 @@ public sealed class StaffFactorCommands(IDbConnectionFactory database, SecretHas
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
         var scope = new DbScope(connection, transaction);
+        // Every command for a user takes the user's row lock first, so two run at the same moment take turns: "one
+        // open code per staff member" and the revoke checks can't interleave (CS-46). NO KEY UPDATE, weaker than
+        // the deletion job's FOR UPDATE on purpose: it still conflicts with itself and with that job, but not with
+        // the KEY SHARE lock a foreign-key check takes, so an enrolment inserting its factor isn't blocked (CS-45).
+        await LockUserAsync(scope, command.UserId, ct);
         if (!await HoldsStaffRoleAsync(scope, command.UserId, ct))
             return new(false, "That user holds no active MODERATOR or PLATFORM_ADMIN role.");
 
@@ -87,6 +92,11 @@ public sealed class StaffFactorCommands(IDbConnectionFactory database, SecretHas
         }, ct);
         return code;
     }
+
+    private static Task LockUserAsync(DbScope scope, Guid userId, CancellationToken ct) =>
+        scope.Connection.ExecuteAsync(new CommandDefinition(
+            "SELECT id FROM identity.users WHERE id = @userId FOR NO KEY UPDATE",
+            new { userId }, scope.Transaction, cancellationToken: ct));
 
     private static Task<bool> HoldsStaffRoleAsync(DbScope scope, Guid userId, CancellationToken ct) =>
         scope.Connection.ExecuteScalarAsync<bool>(new CommandDefinition("""

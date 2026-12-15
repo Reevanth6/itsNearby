@@ -235,3 +235,9 @@ developer got wrong, and the check that would have caught it.
   registers its needs only when it runs. *(PR #100 local-stack CI, 2026-12-15: the worker was made to need the
   OTP pepper on every start; the architect review flagged it, and I wrongly answered that the worker already had
   it)*
+- **A lock on a parent row to make callers take turns is `FOR NO KEY UPDATE`, unless it must stop child rows.**
+  Check: before adding `FOR UPDATE` on a row other tables reference (`identity.users`), list every path that inserts
+  a row pointing to it while holding another lock the locker then needs; a foreign-key check takes `KEY SHARE` on the
+  parent, which `FOR UPDATE` blocks. A race test holds the parent's row, releases the locker and the inserter
+  together, and sees both finish. *(architect review of the ST-091 follow-up, 2026-12-15: the staff-factor command's
+  `FOR UPDATE` on the user's row deadlocked with an enrolment inserting its factor, which held the code's row)*
