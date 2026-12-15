@@ -4,7 +4,7 @@ using static ItsNearby.IntegrationTests.ProfileSeed;
 namespace ItsNearby.IntegrationTests;
 
 /// <summary>
-/// ST-052 slice 2 follow-up: appeals around an approval (PROV-03.2, EVT-07, D038; design §17). Split from
+/// ST-052 slice 2 follow-up: appeals around an approval (PROV-03.2, EVT-07, D038; design §18). Split from
 /// <see cref="VerificationDecisionTests"/> by responsibility.
 /// </summary>
 [Collection(PostgresCollection.Name)]

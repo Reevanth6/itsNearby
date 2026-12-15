@@ -267,3 +267,8 @@ developer got wrong, and the check that would have caught it.
   holds, the deciding path checks the rule again. *(architect review of ST-052 slice 2, 2026-12-15: a claim on a
   VERIFIED business was refused at create, but a rejected claim could still be appealed after another claim
   verified the business)*
+- **A command or job is tested as the host that runs it is built.** Check: a test starts the real host program
+  (the worker's `dotnet ItsNearby.Worker.dll <command>`) against the test database, so its own registrations and
+  configuration build the service; a test that registers services by hand doesn't count. *(architect review of
+  ST-052 slice 2b, 2026-12-15: the worker never registered `IDbConnectionFactory`, so `staff-factor` from ST-091 and
+  the new `staff-role` failed on first real use; their tests built their own containers)*

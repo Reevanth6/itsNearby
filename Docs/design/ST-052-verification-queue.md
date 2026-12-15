@@ -101,7 +101,7 @@ One transaction, in the one order of §8 (architect A-1):
 3. **approve:** claim APPROVED; case DECIDED; business `verification_status` VERIFIED, `verified_at`,
    `management_status` MANAGED (publication is unchanged: publishing is the owner's move, ST-053);
    `business_status_history` rows; every other open
-   claim in the conflict group REJECTED with `CONFLICT_RESOLVED` (not appealable: see §17), their cases DECIDED;
+   claim in the conflict group REJECTED with `CONFLICT_RESOLVED` (not appealable: see §18), their cases DECIDED;
    outbox `ProviderVerified` and `ClaimApproved`. Identity consumes `ProviderVerified` and grants OWNER (03 §1.2's
    table: "Identity consumes ProviderVerified (grant owner)"). The consumer (architect A-2) inserts with
    `ON CONFLICT DO NOTHING` on `ux_role_scoped_active`, writes `ROLE_GRANTED` (SERVICE on behalf of the moderator,
@@ -286,7 +286,15 @@ The commit hook reviewed slice 1's code when main was merged into the ST-091 fol
   evidence (DB-01.4) doesn't fail on a one-use view.
 - **[MINOR]** `EvidenceViewer.OpenAsync` says why the view is spent before storage is read (S-1, S-3).
 
-## 17. Follow-up after slice 2 (architect review, 2026-12-15)
+## 17. Slice 2b as built (2026-12-15)
+
+`ItsNearby.Worker staff-role grant|revoke <userId> MODERATOR|PLATFORM_ADMIN <REASON_CODE> [--force]` (§9 Q4)
+replaces the ops SQL step. It locks the user's row first, as `staff-factor` does; a grant needs an ACTIVE account and
+is refused when the role is already held; a revoke of the last Platform Admin needs `--force` (the admins' rows are
+locked, so two revokes at once can't both pass). Each writes `ROLE_GRANTED` or `ROLE_REVOKED` (SECURITY, SYSTEM
+actor, the reason code) in its transaction. Staff access ends on the next request, as the policy reads roles live.
+
+## 18. Follow-up after slice 2 (architect review, 2026-12-15)
 
 The commit hook reviewed slice 2's code when main was merged into the slice 1 follow-up (#107):
 
