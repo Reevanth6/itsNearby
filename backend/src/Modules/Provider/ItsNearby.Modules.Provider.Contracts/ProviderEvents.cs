@@ -17,6 +17,15 @@ public static class ProviderEvents
     /// Claim evidence passed its retention (OD-11): Media deletes the files, which no claim holds any longer.
     /// </summary>
     public const string ClaimEvidencePurged = "ClaimEvidencePurged";
+
+    /// <summary>
+    /// A claim was approved and its business is VERIFIED (EVT-07): Identity grants the claimant OWNER, Search shows
+    /// the badge (03 §1.2).
+    /// </summary>
+    public const string ProviderVerified = "ProviderVerified";
+
+    /// <summary>A staff decision on a claim (EVT-07): the claimant's notification consumes it (ST-070).</summary>
+    public const string ClaimDecided = "ClaimDecided";
 }
 
 /// <summary>BusinessCreated: ids only (ARC-09.1).</summary>
@@ -27,3 +36,13 @@ public sealed record ClaimSubmittedPayload(Guid ClaimId, Guid BusinessId, string
 
 /// <summary>ClaimEvidencePurged: the claimant who uploaded the files, and the files (ids only, ARC-09.1).</summary>
 public sealed record ClaimEvidencePurgedPayload(Guid ClaimantUserId, IReadOnlyList<Guid> MediaAssetIds);
+
+/// <summary>
+/// ProviderVerified: ids only (ARC-09.1). <see cref="DecidedByUserId"/> is the staff member whose approval grants the
+/// role, for the grant's audit row.
+/// </summary>
+public sealed record ProviderVerifiedPayload(Guid BusinessId, Guid ClaimId, Guid OwnerUserId, Guid DecidedByUserId);
+
+/// <summary>ClaimDecided: the claim, its new status and the reason code; never the note (ARC-09.1).</summary>
+public sealed record ClaimDecidedPayload(Guid ClaimId, Guid BusinessId, Guid ClaimantUserId, string Status,
+    string ReasonCode);

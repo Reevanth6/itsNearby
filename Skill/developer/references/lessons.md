@@ -235,6 +235,17 @@ developer got wrong, and the check that would have caught it.
   registers its needs only when it runs. *(PR #100 local-stack CI, 2026-12-15: the worker was made to need the
   OTP pepper on every start; the architect review flagged it, and I wrongly answered that the worker already had
   it)*
+- **A lock on a parent row to make callers take turns is `FOR NO KEY UPDATE`, unless it must stop child rows.**
+  Check: before adding `FOR UPDATE` on a row other tables reference (`identity.users`), list every path that inserts
+  a row pointing to it while holding another lock the locker then needs; a foreign-key check takes `KEY SHARE` on the
+  parent, which `FOR UPDATE` blocks. A race test holds the parent's row, releases the locker and the inserter
+  together, and sees both finish. *(architect review of the ST-091 follow-up, 2026-12-15: the staff-factor command's
+  `FOR UPDATE` on the user's row deadlocked with an enrolment inserting its factor, which held the code's row)*
+- **A lock design is tested for every pair of paths that lock the same rows, and for its early returns.** Check:
+  list each path that locks the rows (the ops command's verbs, the API's calls), write one gated race test per pair
+  that can run at once across processes, and one test where a path returns early after taking the lock and the next
+  call for the same key still finishes. *(architect review of the ST-091 follow-up e12861a, 2026-12-15: the tests
+  covered issue + issue, enrolment + enrolment and issue + enrolment, but not reset + enrolment or a refused command)*
 - **A new path that locks rows takes them in the order every existing path uses.** Check: before a design or code
   locks two kinds of row, list every path that locks either kind (grep `FOR UPDATE`, the advisory locks and the
   `UPDATE`s inside transactions), write the one order in the design, and add a gated two-connection test against
@@ -245,3 +256,8 @@ developer got wrong, and the check that would have caught it.
   holds the first row as another path does and shows the new path waits and finishes without `40P01`.
   *(ST-052 slice 1, 2026-12-15: assign locked the claim and its case in one join, in the plan's order; the
   architect review found it)*
+- **When a write ends a record, it ends every record that hangs off it.** Check: for each row a change moves to a
+  final state (a claim rejected, a case closed), list the tables that reference it with their own open status
+  (appeals, responses, requests) and close them in the same transaction; a test starts each dependent one open and
+  sees it closed. *(architect review of ST-052 slice 2, 2026-12-15: an approval rejected a rival claim that was
+  under appeal and left its appeal OPEN)*

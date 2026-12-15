@@ -32,6 +32,17 @@ internal sealed class VerificationSteps(ProviderApiTestHost host, PostgresFixtur
         return new StaffMember(token, userId, phone);
     }
 
+    /// <summary>A PLATFORM_ADMIN, with a verified staff factor: decides CONFLICT, HIGH_RISK and APPEAL cases.</summary>
+    public async Task<StaffMember> AdminAsync()
+    {
+        var (token, userId, phone) = await SignInAsync();
+        await ExecuteAsync(
+            "INSERT INTO identity.role_assignments (id, user_id, role) VALUES (@id, @userId, 'PLATFORM_ADMIN')",
+            new { id = Guid.CreateVersion7(), userId });
+        await StaffFactorSteps.VerifiedAsync(database.DataSource, userId, host.Auth.Clock.UtcNow);
+        return new StaffMember(token, userId, phone);
+    }
+
     /// <summary>The same staff member in a second session, verified too.</summary>
     public async Task<string> SecondSessionAsync(StaffMember member)
     {
@@ -42,8 +53,11 @@ internal sealed class VerificationSteps(ProviderApiTestHost host, PostgresFixtur
 
     public async Task<Guid> NewUserIdAsync() => (await SignInAsync()).UserId;
 
-    /// <summary>A RECLAIM_UNMANAGED claim on Closed Plumbing, submitted; by a staff member if asked.</summary>
-    public async Task<SubmittedClaim> SubmittedClaimAsync(bool asStaff = false)
+    /// <summary>
+    /// A RECLAIM_UNMANAGED claim on Closed Plumbing, submitted; by a staff member if asked. Without a business-phone
+    /// match it is HIGH_RISK (security review ST-052 S-2); with one, STANDARD.
+    /// </summary>
+    public async Task<SubmittedClaim> SubmittedClaimAsync(bool asStaff = false, bool withPhoneMatch = false)
     {
         var (token, userId, phone) = await SignInAsync();
         if (asStaff)
@@ -51,7 +65,21 @@ internal sealed class VerificationSteps(ProviderApiTestHost host, PostgresFixtur
             await GrantStaffRoleAsync(userId);
             await StaffFactorSteps.VerifiedAsync(database.DataSource, userId, host.Auth.Clock.UtcNow);
         }
-        return await SubmitAsync((token, userId, phone), ProfileSeed.ClosedBusiness, "RECLAIM_UNMANAGED");
+        return await SubmitAsync((token, userId, phone), ProfileSeed.ClosedBusiness, "RECLAIM_UNMANAGED",
+            withPhoneMatch);
+    }
+
+    /// <summary>A claim on a listing the claimant made and that is now published, without a phone match.</summary>
+    public async Task<SubmittedClaim> SubmittedOwnPublishedClaimAsync()
+    {
+        var claimant = await SignInAsync();
+        var businessId = await host.CreateDraftAsync(claimant.Token, $"Own Shop {Guid.NewGuid():N}");
+        return await SubmitAsync(claimant, businessId, "NEW_BUSINESS_VERIFICATION", beforeSubmit: () => ExecuteAsync(
+            """
+            UPDATE provider.businesses SET publication_status = 'PUBLISHED', duplicate_acknowledged_at = NULL
+            WHERE id = @id::uuid
+            """,
+            new { id = businessId }));
     }
 
     /// <summary>The claimant's own draft, named like an existing listing: its creator dismissed a duplicate.</summary>
@@ -128,6 +156,32 @@ internal sealed class VerificationSteps(ProviderApiTestHost host, PostgresFixtur
         VALUES (@id, @business::uuid, @claimantId, 'RECLAIM_UNMANAGED', 'OWNER', 'REJECTED')
         """, new { id = Guid.CreateVersion7(), business = ProfileSeed.MainBusiness, claimantId });
 
+    /// <summary>API-90.4, If-Match the claim's current version unless <paramref name="version"/> is given.</summary>
+    public async Task<HttpResponseMessage> DecideAsync(string token, SubmittedClaim claim, object decision,
+        int? version = null)
+    {
+        var headers = new Dictionary<string, string>
+        {
+            ["Idempotency-Key"] = Guid.NewGuid().ToString(),
+            ["If-Match"] = $"\"{version ?? await ClaimVersionAsync(claim.ClaimId)}\""
+        };
+        return await host.SendAsync(HttpMethod.Post, $"/v1/admin/verification/{claim.CaseId}/decision", token,
+            decision, headers);
+    }
+
+    public async Task<int> ClaimVersionAsync(Guid claimId)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        return await connection.ExecuteScalarAsync<int>(
+            "SELECT version FROM provider.claims WHERE id = @claimId", new { claimId });
+    }
+
+    public async Task<T> ScalarAsync<T>(string sql, object parameters)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        return (await connection.ExecuteScalarAsync<T>(sql, parameters))!;
+    }
+
     public async Task<string> ClaimStatusAsync(Guid claimId)
     {
         await using var connection = await database.DataSource.OpenConnectionAsync();
@@ -154,7 +208,7 @@ internal sealed class VerificationSteps(ProviderApiTestHost host, PostgresFixtur
     }
 
     private async Task<SubmittedClaim> SubmitAsync((string Token, Guid UserId, string Phone) claimant,
-        string businessId, string claimType)
+        string businessId, string claimType, bool withPhoneMatch = false, Func<Task>? beforeSubmit = null)
     {
         var created = await host.ClaimAsync(claimant.Token, businessId, claimType);
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
@@ -164,6 +218,8 @@ internal sealed class VerificationSteps(ProviderApiTestHost host, PostgresFixtur
             await AttachAsync(claimant.Token, claimId, "GST_CERTIFICATE", "application/pdf", Gstin),
             await AttachAsync(claimant.Token, claimId, "STOREFRONT_PHOTO", "image/png", null)
         };
+        if (withPhoneMatch) await AddPhoneMatchAsync(claimId);
+        if (beforeSubmit is not null) await beforeSubmit();
         var submitted = await host.PostAsync($"/v1/provider/claims/{claimId}/submit", claimant.Token);
         Assert.Equal(HttpStatusCode.OK, submitted.StatusCode);
         await using var connection = await database.DataSource.OpenConnectionAsync();
@@ -193,7 +249,7 @@ internal sealed class VerificationSteps(ProviderApiTestHost host, PostgresFixtur
         "INSERT INTO identity.role_assignments (id, user_id, role) VALUES (@id, @userId, 'MODERATOR')",
         new { id = Guid.CreateVersion7(), userId });
 
-    private async Task ExecuteAsync(string sql, object parameters)
+    public async Task ExecuteAsync(string sql, object parameters)
     {
         await using var connection = await database.DataSource.OpenConnectionAsync();
         await connection.ExecuteAsync(sql, parameters);

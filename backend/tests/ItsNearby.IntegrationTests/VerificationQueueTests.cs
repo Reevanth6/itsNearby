@@ -47,7 +47,7 @@ public sealed class VerificationQueueTests(PostgresFixture database) : IAsyncLif
         var submitted = await steps.SubmittedClaimAsync();
         var moderator = await steps.StaffAsync();
 
-        var response = await host.SendAsync(HttpMethod.Get, $"{VerificationSteps.Cases}?queue=STANDARD",
+        var response = await host.SendAsync(HttpMethod.Get, $"{VerificationSteps.Cases}?queue=HIGH_RISK",
             moderator.Token);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -105,7 +105,7 @@ public sealed class VerificationQueueTests(PostgresFixture database) : IAsyncLif
         var moderator = await steps.StaffAsync();
         var before = VerificationSteps.StandardCounts(
             await steps.JsonAsync(moderator.Token, VerificationSteps.Summary));
-        var submitted = await steps.SubmittedClaimAsync();
+        var submitted = await steps.SubmittedClaimAsync(withPhoneMatch: true);
         await steps.SetDueAsync(submitted.CaseId, host.Auth.Clock.UtcNow.AddHours(5));
 
         var after = VerificationSteps.StandardCounts(

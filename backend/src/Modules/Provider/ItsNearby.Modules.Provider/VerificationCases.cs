@@ -21,8 +21,13 @@ public static class CaseStatuses
 
 public static class CaseQueues
 {
+    public const string Standard = "STANDARD";
+    public const string Conflict = "CONFLICT";
+    public const string HighRisk = "HIGH_RISK";
+    public const string Appeal = "APPEAL";
+
     public static readonly IReadOnlySet<string> All =
-        new HashSet<string>(["STANDARD", "CONFLICT", "HIGH_RISK", "APPEAL", "REVERIFICATION"]);
+        new HashSet<string>([Standard, Conflict, HighRisk, Appeal, "REVERIFICATION"]);
 }
 
 /// <summary>Where a case stands against its due date (AD-01).</summary>
@@ -43,7 +48,6 @@ public static class VerificationErrors
     public const string ConflictOfInterestCode = "conflict_of_interest";
     public const string AssigneeNotStaffCode = "assignee_not_staff";
     public const string EvidencePurgedCode = "evidence_purged";
-    public const string CaseAssignedToOtherCode = "case_assigned_to_other";
 
     /// <summary>OPS-01: staff can't open or decide a case they are part of.</summary>
     public static readonly Error ConflictOfInterest = new(ConflictOfInterestCode,
@@ -51,10 +55,6 @@ public static class VerificationErrors
 
     public static readonly Error AssigneeNotStaff = new(AssigneeNotStaffCode,
         "Cases can only be assigned to a moderator or platform admin.", StatusCodes.Status422UnprocessableEntity);
-
-    /// <summary>Design §8: another staff member holds the case; reassigning it takes <c>reassign: true</c>.</summary>
-    public static readonly Error CaseAssignedToOther = new(CaseAssignedToOtherCode,
-        "Another staff member has this case.", StatusCodes.Status409Conflict);
 
     public static readonly Error CaseNotFound = new(ErrorCodes.NotFound, "No such case.",
         StatusCodes.Status404NotFound);

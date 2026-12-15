@@ -146,7 +146,7 @@ public sealed class VerificationQueue(IDbConnectionFactory database, IIdGenerato
         // Design §8: its holder may hand a case on, but anyone else moves it only by saying so, so two staff taking
         // it at the same moment can't silently swap it: the second gets 409.
         if (target.AssignedTo is { } holder && holder != people.Caller && holder != people.Assignee && !isReassign)
-            return VerificationErrors.CaseAssignedToOther;
+            return DecisionErrors.CaseAssignedToOther;
         if (people.Assignee != people.Caller
             && !await staff.HoldsRoleAsync(connection, transaction, people.Assignee, StaffRoles, ct))
             return VerificationErrors.AssigneeNotStaff;

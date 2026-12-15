@@ -123,7 +123,7 @@ public sealed class EvidenceViewerTests(PostgresFixture database) : IAsyncLifeti
     [Fact]
     public async Task Deleting_evidence_deletes_its_views()
     {
-        // Migration 0046: a view is a one-use token, so a later hard delete of evidence (DB-01.4) takes it along.
+        // Migration 0047: a view is a one-use token, so a later hard delete of evidence (DB-01.4) takes it along.
         await using var host = new ProviderApiTestHost(database);
         var steps = new VerificationSteps(host, database);
         var claim = await steps.SubmittedClaimAsync();
