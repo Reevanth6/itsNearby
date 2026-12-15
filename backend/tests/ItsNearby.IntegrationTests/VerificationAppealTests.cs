@@ -97,10 +97,12 @@ public sealed class VerificationAppealTests(PostgresFixture database) : IAsyncLi
         await steps.GrantBusinessRoleAsync(third.UserId, Guid.Parse(ClosedBusiness));
 
         var byPartOfCase = await steps.DecideAsync(third.Token, claim, Approve);
+        var byFirstReviewer = await steps.DecideAsync(first.Token, claim, Approve);
         var approved = await steps.DecideAsync(second.Token, claim, Approve);
 
-        // Who may decide is checked first, so the role holder still hears why they can't.
+        // Who may decide is checked first: the role holder and the rejection's reviewer (SameReviewer, 403) hear why.
         Assert.Equal("conflict_of_interest", await AuthTestHost.ErrorCodeOf(byPartOfCase));
+        Assert.Equal(HttpStatusCode.Forbidden, byFirstReviewer.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, approved.StatusCode);
         Assert.Equal("ownership_transfer_required", await AuthTestHost.ErrorCodeOf(approved));
         Assert.Equal("IN_REVIEW", await steps.ClaimStatusAsync(claim.ClaimId));
