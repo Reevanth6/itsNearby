@@ -66,10 +66,10 @@ public sealed class VerificationCaseReader(IDbConnectionFactory database, IStaff
         await using var connection = await database.OpenAsync(ct);
         var core = await CaseCoreReads.FindAsync(connection, caseId, ct);
         if (core is null) return Result<CaseDto>.Fail(VerificationErrors.CaseNotFound);
-        var conflicts = await CaseCoreReads.ConflictsAsync(connection, core, ct);
-        if (caller == core.ClaimantId || conflicts.Any(conflict => conflict.ClaimantId == caller)
-            || await staff.HoldsBusinessRoleAsync(connection, null, caller, core.BusinessId, ct))
+        if (await CaseParticipants.IsPartOfCaseAsync(connection, null, staff,
+                (caller, new CaseSides(core.ClaimantId, core.ConflictGroupId, core.BusinessId)), ct))
             return Result<CaseDto>.Fail(VerificationErrors.ConflictOfInterest);
+        var conflicts = await CaseCoreReads.ConflictsAsync(connection, core, ct);
 
         var people = await staff.SummariesAsync(connection, null,
             [core.ClaimantId, .. conflicts.Select(conflict => conflict.ClaimantId)], ct);
