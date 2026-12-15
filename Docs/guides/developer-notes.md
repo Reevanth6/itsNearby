@@ -790,6 +790,22 @@ Remove a story's section once its items are done.
   - Architect follow-up, not taken: coming back past the next change shows the skeleton while reading again, as
     every read does (S-1). If UX objects, keep the user id each answer was read for and hide only an answer of
     another user.
+- **Slice 3: Call, WhatsApp and Directions** (`lib/core/profile/contact_*.dart`, `lib/core/search/card_contact.dart`,
+  `lib/features/customer/profile/contact_bar.dart`, `contact_runner.dart`,
+  `lib/features/customer/results/card_contact_buttons.dart`).
+  - One runner, `runContactAfterSignIn`, serves every tap that needs the signed-in branch: a guest's Call or
+    Directions on the profile or a card, and a card's Directions (a card carries no point). It signs in, reads the
+    profile again (kept alive with `listenManual`, since a card has no screen watching it), checks `mounted`, then
+    opens. A card's buttons never open the profile (UX review §10), so a card's Directions reads the profile in
+    the background instead of opening it, unlike the web, whose card links to the profile.
+  - `recordContactClick` and `openContact` take a `ProviderReader` (`ref.read` of a widget's or a provider's ref),
+    since widgets hold a `WidgetRef`. Clicks go only with the token held now, are never awaited, and a failure is
+    dropped unreported (S-5).
+  - The url_launcher channel is mocked with `test/support/url_launcher.dart`.
+  - A tap with no app to take the link (a tablet with no dialer) does nothing visible; no copy exists for it. If
+    UX wants a message, it needs a new key.
+  - The manifest's `<queries>` lists VIEW for `tel`, `geo` and `https`. Check a real phone opens each in the
+    release build: package visibility only shows there.
 
 ### ST-042 web profiles (in progress, 2026-12-13)
 

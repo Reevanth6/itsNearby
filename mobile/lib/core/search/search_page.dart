@@ -1,6 +1,8 @@
 import '../error_reporting.dart';
+import 'card_contact.dart';
 import 'search_values.dart';
 
+export 'card_contact.dart' show CardContact;
 export 'search_values.dart';
 
 // What the results screen shows of an API-20.1 answer (03 §4.7), checked field by field before
@@ -67,6 +69,7 @@ class ResultCard {
     this.stock,
     this.disclaimer,
     this.rating,
+    this.contact,
   });
 
   /// One per result of a search: the offer's id, or the branch's id, with the kind.
@@ -95,6 +98,9 @@ class ResultCard {
   /// False for a listing its owner doesn't manage: its details may be out of date.
   final bool isManaged;
   final CardRating? rating;
+
+  /// Call and Directions on the card; null for a potential seller or a closed business.
+  final CardContact? contact;
 }
 
 class DidYouMean {
@@ -223,6 +229,7 @@ ResultCard? _cardOf(Object? value) {
     isVerifiedProvider: value['isVerifiedProvider'] as bool,
     isManaged: value['managementStatus'] == 'MANAGED',
     rating: _ratingOf(value['rating']),
+    contact: cardContactOf(value),
   );
   return kind == ResultKind.potentialSeller ? _withoutOfferDetails(card) : card;
 }

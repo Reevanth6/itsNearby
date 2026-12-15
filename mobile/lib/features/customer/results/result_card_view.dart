@@ -3,17 +3,27 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/search/search_page.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../profile/branch_profile_screen.dart';
+import 'card_contact_buttons.dart';
 import 'result_text.dart';
 
 /// One result (UX `ResultCard.ExactOffer`, `.Business`, `.PotentialSeller`), read as one semantic
 /// node (02 §2.1 `a11y.result_card`): what it is, its price, stock, where, and its labels. It
 /// shows what the API sends and nothing about a plan or payment (SRCH-04.1). A tap opens the
-/// branch's profile (SCR-MC-07, design ST-043 §1).
+/// branch's profile (SCR-MC-07, design ST-043 §1); Call and Directions sit below it as their own
+/// targets (design ST-043 §4).
 class ResultCardView extends StatelessWidget {
-  const ResultCardView({super.key, required this.card, required this.now});
+  const ResultCardView({
+    super.key,
+    required this.card,
+    required this.now,
+    required this.rankPosition,
+  });
 
   final ResultCard card;
   final DateTime now;
+
+  /// 1-based, in the list as shown: sent with a contact tap (API-21.6).
+  final int rankPosition;
 
   @override
   Widget build(BuildContext context) {
@@ -35,56 +45,64 @@ class ResultCardView extends StatelessWidget {
     void openProfile() =>
         Navigator.of(context).restorablePush(BranchProfileScreen.route, arguments: card.branchId);
 
-    return Semantics(
-      container: true,
-      button: true,
-      label: [card.title, priceLine, stockLine, place, ...labels].nonNulls.join(', '),
-      // The card's own semantics are left out below, so its tap is given here for TalkBack.
-      onTap: openProfile,
-      child: ExcludeSemantics(
-        child: Card(
-          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
+    final contact = card.contact;
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            container: true,
+            button: true,
+            label: [card.title, priceLine, stockLine, place, ...labels].nonNulls.join(', '),
+            // The card's own semantics are left out below, so its tap is given here for TalkBack.
             onTap: openProfile,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(card.title, style: theme.textTheme.titleMedium),
-                  if (kind.nonNulls.isNotEmpty) Text(kind.nonNulls.join(' · '), style: muted),
-                  // Price and stock each with their own freshness (UX-DS-04, CAT-06).
-                  if (priceLine != null)
-                    _Fact(
-                      text: priceLine,
-                      confirmed: _confirmed(strings, price!.confirmedAt, price.freshness),
-                    ),
-                  if (stockLine != null)
-                    // Stale stock's own text says so, in place of the status (01 §3.3).
-                    _Fact(
-                      text: stockLine,
-                      confirmed: stock!.freshness == Freshness.stale
-                          ? null
-                          : _confirmed(strings, stock.confirmedAt, stock.freshness),
-                    ),
-                  if (place != null) Text(place),
-                  if (ratingLine != null) Text(ratingLine),
-                  if (card.disclaimer case final disclaimer?) Text(disclaimer, style: muted),
-                  if (labels.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [for (final label in labels) Chip(label: Text(label))],
-                      ),
-                    ),
-                ],
+            child: ExcludeSemantics(
+              child: InkWell(
+                onTap: openProfile,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(card.title, style: theme.textTheme.titleMedium),
+                      if (kind.nonNulls.isNotEmpty) Text(kind.nonNulls.join(' · '), style: muted),
+                      // Price and stock each with their own freshness (UX-DS-04, CAT-06).
+                      if (priceLine != null)
+                        _Fact(
+                          text: priceLine,
+                          confirmed: _confirmed(strings, price!.confirmedAt, price.freshness),
+                        ),
+                      if (stockLine != null)
+                        // Stale stock's own text says so, in place of the status (01 §3.3).
+                        _Fact(
+                          text: stockLine,
+                          confirmed: stock!.freshness == Freshness.stale
+                              ? null
+                              : _confirmed(strings, stock.confirmedAt, stock.freshness),
+                        ),
+                      if (place != null) Text(place),
+                      if (ratingLine != null) Text(ratingLine),
+                      if (card.disclaimer case final disclaimer?) Text(disclaimer, style: muted),
+                      if (labels.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [for (final label in labels) Chip(label: Text(label))],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
-        ),
+          if (contact != null)
+            CardContactButtons(card: card, contact: contact, rankPosition: rankPosition),
+        ],
       ),
     );
   }

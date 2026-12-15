@@ -110,6 +110,8 @@ Out of scope:
 - **Cards:** a first-party card shows Call and Directions from its own fields (`contactAccess`, `primaryPhone`,
   `directionsAvailable`). The card's Directions opens the profile, where the point is read (the web's rule; the
   card carries no point). A potential seller and a closed business show none (03 §4.7, DEC-034).
+  - As built (slice 3): UX review §10 says a card's buttons don't open the profile, so a card's Directions reads
+    the profile's point in the background (the same runner as a guest's return to action) and opens maps.
 - **Click events (API-21.6):** `{branchId, kind: CALL|WHATSAPP|DIRECTIONS, anonSessionId, resultKind?,
   rankPosition?}`. They are sent only when signed in, with the token held now (no refresh first), fire and forget.
   The launch never waits for them. `anonSessionId` is a random v4 uuid kept in memory for the app's process (the

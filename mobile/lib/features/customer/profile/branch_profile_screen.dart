@@ -6,6 +6,7 @@ import '../../../core/clock.dart';
 import '../../../core/notice_text.dart';
 import '../../../core/profile/branch_profile.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import 'contact_bar.dart';
 import 'profile_view.dart';
 
 const _notFoundStatus = 404;
@@ -62,7 +63,9 @@ class _BranchProfileScreenState extends ConsumerState<BranchProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final profile = ref.watch(branchProfileProvider(_query));
+    final isShown = !profile.isLoading && profile.hasValue && !profile.hasError;
     return _ProfileScaffold(
+      bottomBar: isShown ? contactBarOf(context, ref, profile.requireValue) : null,
       // Also while reading again after a sign-in or sign-out: the last answer may hold the
       // previous user's contacts (security ST-043 S-1).
       child: profile.isLoading
@@ -81,14 +84,18 @@ class _BranchProfileScreenState extends ConsumerState<BranchProfileScreen> {
 /// The profile's frame: an app bar with Back, and the body inside the safe area. Shared, so the
 /// screen for a saved route that isn't a branch id looks and works the same (architect, fb9d56e).
 class _ProfileScaffold extends StatelessWidget {
-  const _ProfileScaffold({required this.child});
+  const _ProfileScaffold({required this.child, this.bottomBar});
 
   final Widget child;
+
+  /// The contact buttons, kept in view below the profile (design §4).
+  final Widget? bottomBar;
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(),
-    body: SafeArea(child: child),
+    body: SafeArea(bottom: bottomBar == null, child: child),
+    bottomNavigationBar: bottomBar,
   );
 }
 
