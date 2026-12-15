@@ -20,6 +20,8 @@ var builder = Host.CreateApplicationBuilder(isOpsCommand ? [] : args);
 var connectionString = builder.Configuration.GetConnectionString("Postgres")
     ?? throw new InvalidOperationException("ConnectionStrings:Postgres is required.");
 builder.Services.AddNpgsqlDataSource(connectionString);
+// The ops commands (staff-factor, staff-role) open their own connections, as the API's services do.
+builder.Services.AddSingleton<IDbConnectionFactory, NpgsqlConnectionFactory>();
 builder.Services.AddSingleton<IIdGenerator, UuidV7Generator>();
 builder.Services.AddSingleton<IClock, SystemClock>();
 builder.Services.AddSingleton<JobScheduler>();

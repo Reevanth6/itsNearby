@@ -68,6 +68,7 @@ public sealed class StaffRoleCommands(IDbConnectionFactory database, IAuditLog a
             UPDATE identity.role_assignments
             SET status = 'REVOKED', revoked_at = now(), revoke_reason = @ReasonCode
             WHERE user_id = @UserId AND role = @Role AND status = 'ACTIVE' AND business_id IS NULL
+              AND branch_id IS NULL
             """, command, scope.Transaction, cancellationToken: ct));
         if (revoked == 0) return new(false, $"{command.UserId} holds no active {command.Role}.");
         await WriteAsync(scope, AuditActions.RoleRevoked, command, ct);
@@ -93,7 +94,10 @@ public sealed class StaffRoleCommands(IDbConnectionFactory database, IAuditLog a
         audit.WriteAsync(scope.Connection, scope.Transaction, new AuditEntry(action, AuditCategories.Security,
             AuditTargets.User, command.UserId, AuditActor.System, ids.NewId())
         {
-            ReasonCode = command.ReasonCode, Diff = new { role = command.Role, forced = command.IsForced }
+            ReasonCode = command.ReasonCode,
+            Diff = action == AuditActions.RoleRevoked
+                ? new { role = command.Role, forced = command.IsForced }
+                : (object)new { role = command.Role }
         }, ct);
 }
 
