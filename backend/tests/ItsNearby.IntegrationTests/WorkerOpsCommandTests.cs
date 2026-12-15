@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Dapper;
 
 namespace ItsNearby.IntegrationTests;
 
@@ -22,6 +23,15 @@ public sealed class WorkerOpsCommandTests(PostgresFixture database)
         Assert.True(granted.ExitCode == 0, granted.Output);
         Assert.True(issued.ExitCode == 0, issued.Output);
         Assert.Contains("Enrolment code (valid once): ", issued.Output);
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        Assert.Equal(1, await connection.ExecuteScalarAsync<int>("""
+            SELECT count(*) FROM identity.role_assignments
+            WHERE user_id = @userId AND role = 'MODERATOR' AND status = 'ACTIVE'
+              AND business_id IS NULL AND branch_id IS NULL
+            """, new { userId }));
+        Assert.Equal("{\"role\": \"MODERATOR\"}", await connection.ExecuteScalarAsync<string>(
+            "SELECT diff::text FROM admin.audit_events WHERE action = 'ROLE_GRANTED' AND target_id = @userId",
+            new { userId }));
     }
 
     private async Task<(int ExitCode, string Output)> RunWorkerAsync(params string[] args)
@@ -44,7 +54,17 @@ public sealed class WorkerOpsCommandTests(PostgresFixture database)
             var output = process.StandardOutput.ReadToEndAsync();
             var errors = process.StandardError.ReadToEndAsync();
             using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
-            await process.WaitForExitAsync(timeout.Token);
+            try
+            {
+                await process.WaitForExitAsync(timeout.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                // Don't leave a worker connected to the shared test database, or holding the folder open.
+                process.Kill(entireProcessTree: true);
+                await process.WaitForExitAsync();
+                Assert.Fail($"The worker didn't finish in a minute: {await output}{await errors}");
+            }
             return (process.ExitCode, await output + await errors);
         }
         finally

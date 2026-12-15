@@ -53,7 +53,7 @@ public sealed class StaffRoleCommands(IDbConnectionFactory database, IAuditLog a
             """, new { assignmentId, command.UserId, command.Role, command.ReasonCode }, scope.Transaction,
             cancellationToken: ct));
         if (granted == 0) return new(false, $"{command.UserId} already holds {command.Role}.");
-        await WriteAsync(scope, AuditActions.RoleGranted, command, ct);
+        await WriteAsync(scope, AuditActions.RoleGranted, command, new { role = command.Role }, ct);
         return new(true,
             $"{command.Role} granted to {command.UserId}. Issue them a staff-factor code to enrol with.");
     }
@@ -64,6 +64,7 @@ public sealed class StaffRoleCommands(IDbConnectionFactory database, IAuditLog a
         var isAdminRole = command.Role == StaffAccess.PlatformAdmin;
         if (isAdminRole && !command.IsForced && await IsLastAdminAsync(scope, command, ct))
             return new(false, "This is the last Platform Admin; add --force to revoke it.");
+        // ck_scope keeps staff roles unscoped; the scope columns are named to match the grant's key.
         var revoked = await scope.Connection.ExecuteAsync(new CommandDefinition("""
             UPDATE identity.role_assignments
             SET status = 'REVOKED', revoked_at = now(), revoke_reason = @ReasonCode
@@ -71,7 +72,8 @@ public sealed class StaffRoleCommands(IDbConnectionFactory database, IAuditLog a
               AND branch_id IS NULL
             """, command, scope.Transaction, cancellationToken: ct));
         if (revoked == 0) return new(false, $"{command.UserId} holds no active {command.Role}.");
-        await WriteAsync(scope, AuditActions.RoleRevoked, command, ct);
+        await WriteAsync(scope, AuditActions.RoleRevoked, command,
+            new { role = command.Role, forced = command.IsForced }, ct);
         return new(true, $"{command.Role} revoked from {command.UserId}.");
     }
 
@@ -90,14 +92,12 @@ public sealed class StaffRoleCommands(IDbConnectionFactory database, IAuditLog a
         return admins.Contains(command.UserId) && admins.Distinct().Count() == 1;
     }
 
-    private Task WriteAsync(DbScope scope, string action, StaffRoleCommand command, CancellationToken ct) =>
+    private Task WriteAsync(DbScope scope, string action, StaffRoleCommand command, object diff,
+        CancellationToken ct) =>
         audit.WriteAsync(scope.Connection, scope.Transaction, new AuditEntry(action, AuditCategories.Security,
             AuditTargets.User, command.UserId, AuditActor.System, ids.NewId())
         {
-            ReasonCode = command.ReasonCode,
-            Diff = action == AuditActions.RoleRevoked
-                ? new { role = command.Role, forced = command.IsForced }
-                : (object)new { role = command.Role }
+            ReasonCode = command.ReasonCode, Diff = diff
         }, ct);
 }
 

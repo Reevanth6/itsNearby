@@ -30,3 +30,7 @@ mistakes" in [Skill/README.md](../../README.md#learning-from-mistakes).
   job or endpoint resolves, find where *that* host (API or worker `Program.cs`) registers each constructor
   dependency; a test container that registers them is not evidence. *(ST-091 review approved the `staff-factor`
   worker command; the worker had no `IDbConnectionFactory`, found in the ST-052 slice 2b review, 2026-12-15)*
+- **Before asking for a test of a state, check the schema allows it.** Check: a finding that a query must handle a
+  row shape (a scoped staff role, a null in a NOT NULL column) names the CHECK or constraint it read first.
+  *(ST-052 slice 2b follow-up review, 2026-12-15: asked for a test of a branch-scoped MODERATOR, which `ck_scope`
+  forbids)*
