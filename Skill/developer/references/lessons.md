@@ -261,3 +261,8 @@ developer got wrong, and the check that would have caught it.
   (appeals, responses, requests) and close them in the same transaction; a test starts each dependent one open and
   sees it closed. *(architect review of ST-052 slice 2, 2026-12-15: an approval rejected a rival claim that was
   under appeal and left its appeal OPEN)*
+- **A command or job is tested as the host that runs it is built.** Check: a test starts the real host program
+  (the worker's `dotnet ItsNearby.Worker.dll <command>`) against the test database, so its own registrations and
+  configuration build the service; a test that registers services by hand doesn't count. *(architect review of
+  ST-052 slice 2b, 2026-12-15: the worker never registered `IDbConnectionFactory`, so `staff-factor` from ST-091 and
+  the new `staff-role` failed on first real use; their tests built their own containers)*

@@ -1642,15 +1642,18 @@ Remove a story's section once its items are done.
   use the `StaffAccess.ModeratorOrPlatformAdmin` policy (gate + an ACTIVE MODERATOR or PLATFORM_ADMIN row, read on
   every request, so a revoke works at once); `GET /v1/me` and sign-in list the user's ACTIVE roles, and
   `hasProviderAccess` is true for OWNER, BRANCH_MANAGER or CATALOG_EDITOR. Until invitations (ST-102) and the staff
-  screens (ST-081), ops grant and revoke by SQL on the primary, recording who and why in the ops ticket (nothing
-  writes `admin.audit_events` for these yet, ARC-05; ids are v4 here, not v7):
+  screens (ST-081), ops grant and revoke staff roles with the worker command (ST-052 slice 2b), which writes
+  `ROLE_GRANTED` or `ROLE_REVOKED` (SYSTEM actor, the reason code) in the same transaction. Don't use SQL for
+  this any more: it writes no audit row.
 
-  ```sql
-  INSERT INTO identity.role_assignments (id, user_id, role, granted_reason)
-  SELECT gen_random_uuid(), id, 'MODERATOR', 'OPS-123' FROM identity.users WHERE phone_e164 = '+91XXXXXXXXXX';
-  UPDATE identity.role_assignments SET status = 'REVOKED', revoked_at = now(), revoke_reason = 'OPS-124'
-  WHERE user_id = '<user id>' AND role = 'MODERATOR' AND status = 'ACTIVE';
+  ```sh
+  dotnet ItsNearby.Worker.dll staff-role grant  <userId> MODERATOR      NEW_MODERATOR
+  dotnet ItsNearby.Worker.dll staff-role revoke <userId> MODERATOR      LEFT_TEAM
+  dotnet ItsNearby.Worker.dll staff-role revoke <userId> PLATFORM_ADMIN LEFT_TEAM --force   # the last admin
   ```
+
+  Only an ACTIVE account is given a role. Revoking the last Platform Admin needs `--force`. Then run
+  `staff-factor issue` for a new staff member (below).
 
   Deleting an account revokes its ACTIVE assignments (`revoke_reason` `ACCOUNT_DELETED`) in the anonymisation
   transaction.

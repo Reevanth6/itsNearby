@@ -285,3 +285,11 @@ The commit hook reviewed slice 1's code when main was merged into the ST-091 fol
 - **[MINOR]** Migration 0047: `evidence_views.evidence_id` is `ON DELETE CASCADE`, so a later hard delete of
   evidence (DB-01.4) doesn't fail on a one-use view.
 - **[MINOR]** `EvidenceViewer.OpenAsync` says why the view is spent before storage is read (S-1, S-3).
+
+## 17. Slice 2b as built (2026-12-15)
+
+`ItsNearby.Worker staff-role grant|revoke <userId> MODERATOR|PLATFORM_ADMIN <REASON_CODE> [--force]` (§9 Q4)
+replaces the ops SQL step. It locks the user's row first, as `staff-factor` does; a grant needs an ACTIVE account and
+is refused when the role is already held; a revoke of the last Platform Admin needs `--force` (the admins' rows are
+locked, so two revokes at once can't both pass). Each writes `ROLE_GRANTED` or `ROLE_REVOKED` (SECURITY, SYSTEM
+actor, the reason code) in its transaction. Staff access ends on the next request, as the policy reads roles live.
