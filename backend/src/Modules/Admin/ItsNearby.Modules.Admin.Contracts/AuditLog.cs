@@ -70,6 +70,7 @@ public static class AuditTargets
     public const string Claim = "CLAIM";
     public const string Business = "BUSINESS";
     public const string Evidence = "EVIDENCE";
+    public const string StaffFactor = "STAFF_FACTOR";
 }
 
 /// <summary>03 §1.6 / §3.11 categories; the table's CHECK holds the same list.</summary>
@@ -113,12 +114,17 @@ public static class AuditActions
     public const string EvidenceAttached = "EVIDENCE_ATTACHED";
     public const string EvidencePurged = "EVIDENCE_PURGED";
     public const string BusinessArchived = "BUSINESS_ARCHIVED";
+    public const string StaffFactorEnrolled = "STAFF_FACTOR_ENROLLED";
+    public const string StaffFactorLocked = "STAFF_FACTOR_LOCKED";
+    public const string StaffFactorRevoked = "STAFF_FACTOR_REVOKED";
+    public const string StaffEnrolmentCodeIssued = "STAFF_ENROLMENT_CODE_ISSUED";
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
         AuthLogin, AuthStepUp, RoleGranted, RoleRevoked, ClaimDecided, ClaimAppealDecided, EvidenceViewed,
         AccountDeleted, SessionRevoked, AccountDeletionRequested, DataExportRequested, DataExportCreated,
         ClaimCreated, ClaimSubmitted, ClaimWithdrawn, ClaimResponded, ClaimAppealed, ClaimExpired, EvidenceAttached,
-        EvidencePurged, BusinessArchived
+        EvidencePurged, BusinessArchived, StaffFactorEnrolled, StaffFactorLocked, StaffFactorRevoked,
+        StaffEnrolmentCodeIssued
     };
 }

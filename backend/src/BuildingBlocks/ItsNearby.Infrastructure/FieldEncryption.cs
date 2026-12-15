@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace ItsNearby.Infrastructure;
 
@@ -83,5 +85,18 @@ public sealed class FieldEncryptor(FieldEncryptionOptions options)
         aes.Decrypt(sealedValue[..NonceBytes], sealedValue.Slice(NonceBytes, plain.Length),
             sealedValue[^TagBytes..], plain, Encoding.UTF8.GetBytes(associatedData));
         return Encoding.UTF8.GetString(plain);
+    }
+}
+
+/// <summary>
+/// The one <see cref="FieldEncryptor"/> of a host (architect review ST-091 §9): every module that encrypts a column
+/// calls this, and the first call registers it. Checked at startup like the other secrets (ARC-08.2).
+/// </summary>
+public static class FieldEncryptionRegistration
+{
+    public static IServiceCollection AddFieldEncryptor(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.TryAddSingleton(new FieldEncryptor(FieldEncryptionOptions.From(configuration)));
+        return services;
     }
 }

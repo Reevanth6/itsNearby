@@ -275,7 +275,9 @@ public sealed class ZeroResultSearchTests(PostgresFixture database)
         await using var connection = await database.DataSource.OpenConnectionAsync();
         await connection.ExecuteAsync("""
             INSERT INTO identity.role_assignments (id, user_id, role) VALUES (@id, @userId, 'MODERATOR')
-            """, new { id = Guid.CreateVersion7(), userId = signedIn.GetProperty("user").GetProperty("id").GetGuid() });
+            """, new { id = Guid.CreateVersion7(), userId = StaffFactorSteps.UserIdOf(signedIn) });
+        await StaffFactorSteps.VerifiedAsync(
+            database.DataSource, StaffFactorSteps.UserIdOf(signedIn), host.Clock.UtcNow);
         return AuthTestHost.AccessTokenOf(signedIn);
     }
 

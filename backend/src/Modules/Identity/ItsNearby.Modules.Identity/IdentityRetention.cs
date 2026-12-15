@@ -33,7 +33,8 @@ public sealed class IdentityRetentionOptions
 /// <summary>
 /// ARC-04.8 hourly purge of Identity's security records (ST-017). In foreign-key order: expired step-up grants (a
 /// grant lives 5 minutes, so none still points at a purged code), sign-in codes past their retention, grants of
-/// purged sessions, the sessions, and export files past their window (a safety net if their own cleanup job died).
+/// purged sessions, the sessions, export files past their window (a safety net if their own cleanup job died), and
+/// staff enrolment codes once used or expired (ST-091; the audit row keeps that one was issued).
 /// </summary>
 public sealed class IdentityRetentionCleanup(IClock clock, IdentityRetentionOptions options) : IJobHandler
 {
@@ -53,6 +54,7 @@ public sealed class IdentityRetentionCleanup(IClock clock, IdentityRetentionOpti
               WHERE g.session_id = s.id AND s.refresh_expires_at < @sessionsBefore;
             DELETE FROM identity.sessions WHERE refresh_expires_at < @sessionsBefore;
             DELETE FROM identity.data_exports WHERE expires_at <= @now;
+            DELETE FROM identity.staff_enrolment_codes WHERE expires_at <= @now OR used_at IS NOT NULL;
             """, new
         {
             now, codesBefore = now.AddHours(-options.OtpChallengeHours),

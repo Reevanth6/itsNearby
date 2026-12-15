@@ -211,3 +211,18 @@ developer got wrong, and the check that would have caught it.
 - **A test reads what a child process leaves behind before the child can end.** Check: a bash `coproc` (or any
   child) in a test blocks on its input until the test has taken its descriptors and PID; one that exits at once
   lets bash reap it and unset them first, which fails only on a fast runner. *(perf CI, PR #96, 2026-12-14)*
+- **A verification belongs to the credential that made it.** Check: when a session is marked as verified by a
+  factor, key, device or grant, revoking or replacing that credential ends the mark; a test revokes it, sets up a
+  new one, and sees the old session refused. *(architect review of ST-091 slice 1, 2026-12-15: the staff check asked
+  only for "some ACTIVE factor", so a session verified with a reset device's factor came back once a new one was
+  enrolled)*
+- **One action is one audit event.** Check: every audit row one request or command writes takes the same
+  correlation id, made once at the start, and each record it ends (a revoked or replaced row) gets its own row; a
+  test reads the ids back. *(architect review of ST-091 slice 1, 2026-12-15: a reset gave its revoke and its new
+  code different ids, and a replaced set-up ended with no row)*
+- **A claim about what a host is configured with is checked against that host's configuration.** Check: before
+  answering "that host already has the secret" or making a host need a new one, grep its compose service,
+  deployment config and the registration it calls (`Register…` versus `RegisterJobs`); a host-only command
+  registers its needs only when it runs. *(PR #100 local-stack CI, 2026-12-15: the worker was made to need the
+  OTP pepper on every start; the architect review flagged it, and I wrongly answered that the worker already had
+  it)*
