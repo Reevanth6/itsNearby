@@ -144,7 +144,7 @@ class ResultsList extends StatelessWidget {
           // [prefetchDistance] is the moment to ask for the next page. The screen asks after the
           // frame (design §10), as a provider can't change while widgets build.
           if (index >= cardCount - prefetchDistance) actions.onNearEnd();
-          return ResultCardView(card: card, now: now);
+          return ResultCardView(card: card, now: now, rankPosition: index + 1);
         }(),
         EndItem() => _End(state: state, actions: actions),
       },

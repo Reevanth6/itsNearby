@@ -706,6 +706,9 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
   (`/{lang}/legal/terms|privacy`, 404 until ST-080). The default is `http://10.0.2.2:3000`, the web's `pnpm dev` seen
   from the emulator. A release build with either URL not `https://` stops at start (`ensureReleaseConfiguration`);
   CI's release build sets both to staging placeholders, and ST-084 must set the real ones.
+- `WEB_BASE_URL` is also the origin of the profile's Share link (`{WEB_BASE_URL}/{lang}/b/{slug}-{id}`, ST-043), so
+  at ST-084 it must be the production web site with no path, the same address as the web's `WEB_SITE_URL`. Share is
+  hidden when it isn't an https origin, so a development build has no Share button.
 
 **The mobile session** (ST-014, DEC-009)
 - The refresh token lives in the Android Keystore / iOS Keychain (`flutter_secure_storage`), the access token only in
@@ -721,7 +724,21 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
   If the code worked but saving the consents failed, leaving or "Change number" signs that session out (Android
   differs from the web here, which keeps the session; ID-02.0).
 - `ensureSignedIn(context, ref)` (`features/account/sign_in_screen.dart`) is ADR-12's return-to-action: ST-043's Call
-  and Directions await it and go on only when it is true.
+  and Directions await it and go on only when it is true. For a `ConsentsMissingSession` it opens the consent step
+  alone (`SignInScreen(isConsentsOnly: true)`); leaving it unfinished signs that session out, as in sign-in.
+- Since ST-043 a signed-in user is `SignedInSession` or `ConsentsMissingSession` (ID-02.0, DEC-006): the second is a
+  session whose required consents the API says are missing, found at start (`GET /v1/me/consents` after the
+  refresh) or from any signed-in call's 403 `consent_required`. It shows the guest view (Sign in, no account
+  results) until the consents are recorded. Use `session.account` to read the user of either; a `switch` that
+  matches only `SignedInSession` treats it as a guest, which is the safe reading.
+- Signed-in calls go through `readSignedIn` / `sendSignedIn` (`_withToken`). A 401 is tried once more with the token
+  that replaced the refused one (`_replacementFor`: the token another call already got, else one refresh), so
+  several calls refused on one token rotate it once. Never add a second retry or retry a non-401: a 401 is refused
+  before the handler runs, other errors are not.
+- The access token's deadline is the phone's arrival time plus `accessExpiresAt` less the answer's `Date` header
+  (the server's clock), believed only when that lifetime is positive and at most an hour; otherwise the phone's
+  clock against `accessExpiresAt`, as before (ST-043 architect §9). Test fakes that answer tokens must send a `date`
+  header to exercise this (`test/support/identity_api.dart`'s `serverNow`).
 - Every answer is read through `SessionNotifier._read`: a success body of another shape (a proxy's web page, a field
   missing or of another type, a time that doesn't parse) becomes `ApiProblem(status, 'unknown')`. New calls must
   use it too; a cast of `response.data` would throw a `TypeError`, which `on Exception` handlers don't catch, and
@@ -744,6 +761,74 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 ## 5. Open items by story
 
 Remove a story's section once its items are done.
+
+### ST-043 Android profile (in progress, 2026-12-15)
+
+- **Slice 1 (c6a4b18): the session fixes.** The consent gap and clock skew are fixed ("The mobile session" above).
+  Architect follow-ups, not taken:
+  - A restored session now makes one more request at start, `GET /v1/me/consents`, after the refresh. It
+    doesn't hold up search. If start-up time is ever measured as too slow (search speed first), the refresh
+    answer (API-10.4) could carry a `consentsComplete` flag instead. That is an API change, so it needs an
+    architect review.
+  - security-privacy (S-3, S-5) and ux-localization (§10, the draft Kannada `consentAgainIntro`) to confirm the
+    built consent step with the rest of the story's review.
+  - `session.dart` imports `dart:io` (`HttpDate`), so it stays out of any web build.
+- **Slice 2: the profile screen** (`lib/core/profile/`, `lib/features/customer/profile/`).
+  - `branchProfileProvider` reads with the session only for a `SignedInSession`; it watches the signed-in user's
+    id, so a token refresh doesn't read again. The screen shows the skeleton whenever the provider `isLoading`,
+    also while reading again: Riverpod keeps the previous value then, which after a sign-out is the last
+    user's answer with contacts (security S-1). Keep that if the screen ever shows the old answer while
+    refreshing.
+  - `readAnswer` (`lib/core/api_answer.dart`) is the session's former `_read`: read every answer through it, or
+    through `readSignedIn`, so a body of another shape is an `ApiProblem`, never a `TypeError`.
+  - The profile route is restorable (`BranchProfileScreen.route`, `@pragma('vm:entry-point')` on the class and
+    the builder): without the pragma a restored route fails only at run time, and the test hangs.
+  - Open now and the next change are the API's, never worked out on the phone. A profile left open past its
+    next change reads again when the app comes back (`AppLifecycleListener.onResume`), not on a timer.
+  - intl's `DateFormat.jm` puts a narrow no-break space (U+202F) before AM/PM; tests compare with it replaced.
+  - Not on Android yet: the web's "Is this your business? Claim it" link on an unmanaged listing, until the
+    provider claim flow exists on the phone.
+  - The contact and Share keys (`contact*`, `profileNoPhone`, `profileNoDirections`, `profileShare`) were added
+    with the profile's and are used from slice 3 on (architect NIT, e6b0010).
+  - Architect follow-up, not taken: coming back past the next change shows the skeleton while reading again, as
+    every read does (S-1). If UX objects, keep the user id each answer was read for and hide only an answer of
+    another user.
+- **Slice 3: Call, WhatsApp and Directions** (`lib/core/profile/contact_*.dart`, `lib/core/search/card_contact.dart`,
+  `lib/features/customer/profile/contact_bar.dart`, `contact_runner.dart`,
+  `lib/features/customer/results/card_contact_buttons.dart`).
+  - One runner, `runContactAfterSignIn`, serves every tap that needs the signed-in branch: a guest's Call or
+    Directions on the profile or a card, and a card's Directions (a card carries no point). It signs in, reads the
+    profile again (kept alive with `listenManual`, since a card has no screen watching it), checks `mounted`, then
+    opens. A card's buttons never open the profile (UX review §10), so a card's Directions reads the profile in
+    the background instead of opening it, unlike the web, whose card links to the profile.
+  - `recordContactClick` and `openContact` take a `ProviderReader` (`ref.read` of a widget's or a provider's ref),
+    since widgets hold a `WidgetRef`. Clicks go only with the token held now, are never awaited, and a failure is
+    dropped unreported (S-5).
+  - The url_launcher channel is mocked with `test/support/url_launcher.dart`.
+  - A tap with no app to take the link (a tablet with no dialer) does nothing visible; no copy exists for it. If
+    UX wants a message, it needs a new key.
+  - The manifest's `<queries>` lists VIEW for `tel`, `geo` and `https`. Check a real phone opens each in the
+    release build: package visibility only shows there. The `https` entry lets the app see every browser; it is
+    needed for wa.me and the maps fallback, so don't narrow it (architect, b63b6f3).
+  - Unfixed review finding (architect NIT, b63b6f3): check `context.mounted` before the snackbar after
+    `openContact`. Not taken: `noPhone` and `noDirections` return before anything is awaited, so the screen can't
+    leave in between, and the check would be a branch no test can reach (the 100 % rule). Add it if
+    `openContact` ever awaits before saying there is nothing to open.
+- **Slice 4: Share** (`lib/core/profile/share_text.dart`, `lib/features/customer/profile/share_button.dart`).
+  - `share_plus` 13.3.1 (BSD-3-Clause) brings `share_plus_platform_interface` 7.2.0 and `cross_file`. Its Android
+    manifest adds a non-exported file provider and a non-exported receiver, and no permission.
+  - `shareTextOf` takes only the name, one category, one locality, the slug and the id (security S-2): keep it that
+    way, so the share text can never pick up a phone, an address or a point.
+  - The API sends no storefront locality, so a storefront's share text has none. If API-21.1 ever sends the
+    branch's locality, add it to the text.
+  - The link's locale is `en` or `kn` (what the web routes); any other app locale links to English. The list
+    (`_siteLanguages` in `share_text.dart`) copies the web's routed locales by hand: update it when the web adds
+    one (architect follow-up, 26d3cd4).
+  - A failed share (no share target) is reported by the error's type only. Unfixed review finding (architect NIT,
+    26d3cd4, optional): the report could also name a `PlatformException`'s code (not personal data); left as is,
+    as ST-088's crash reporter will settle what reports carry.
+  - Tests set the origin with `testContainer(overrides: [shareOriginProvider.overrideWithValue(...)])` and mock
+    `dev.fluttercommunity.plus/share`.
 
 ### ST-042 web profiles (in progress, 2026-12-13)
 
@@ -921,8 +1006,8 @@ Remove a story's section once its items are done.
 
 - **Scope is the API side only (DEC-033):** phones and Directions for signed-in users with consents on profiles and
   search cards, and `POST /v1/events/contact-click`. The buttons, the sign-in on a guest's tap and the click events
-  the clients send come with ST-042 (web) and ST-043 (Android); the Android open items "before the first signed-in
-  endpoint" (consent gap, clock skew; ST-014 below) are to be fixed in ST-043 before its buttons ship.
+  the clients send come with ST-042 (web) and ST-043 (Android). ST-043 fixed the Android consent gap and clock skew
+  (ST-014's open items) before its buttons.
 - **Who sees contacts is one check, `ContactViewers` (Infrastructure).** A guest costs no query. Anyone else runs the
   default policy under `ContactGate:CheckTimeoutMs`; a failure or timeout is logged and answers the guest variant. A
   new endpoint open to guests that shows a contact must use it, never its own check.
@@ -2179,22 +2264,11 @@ Remove a story's section once its items are done.
 - Review nit not taken (optional, 2026-12-06): two tests in `sign_in_flow_test.dart` write out the same tear-down
   (dispose the flow, then `pumpEventQueue()` for the sign-out `dispose()` starts); a `closeAfterTest(flow)` helper
   would say why once.
-- Consent gap, before ST-043's Call and Directions (DEC-033): a `SignedInSession` can lack the ID-02.0 consents (the app
-  killed between the code and the consents, or the sign-out on leaving refused by the Keystore). It comes back at
-  the next start, and `ensureSignedIn` returns true for it. `restore()` or `ensureSignedIn` should check
-  `GET /v1/me/consents` and reopen the consent step when some are missing (DEC-006).
-- Device clock skew, before ST-043's Call and Directions (DEC-033): `_isFresh` compares the API's
-  `accessExpiresAt` with the phone's clock. A clock more than about 14.5 min fast rotates the refresh token on every
-  `accessToken()` call; a slow one sends expired tokens. Base the expiry on the local time the answer arrived (or
-  the response `Date`), and on a 401 from a signed-in endpoint refresh once and retry. Until then a session revoked
-  elsewhere (logout on all devices) still looks signed in on the phone until its access token expires.
 - Product owner with ux-localization: Android signs out a half-finished sign-in (code worked, consents not saved)
   when the user leaves; the web keeps it. Record the decision under ID-02.0/DEC-006 and align the other client.
 - Same as the web, for ST-086 with ux-localization: a 4th resend gets 422 `invalid_state_transition`, which marks a
   still-valid code as spent, says "Code expired" and turns Verify off; a 503 `dependency_unavailable` with
   Retry-After (the DEC-005 pause) holds nothing.
-- As signed-in endpoints arrive, move the sign-in and consent calls out of `session.dart`, so it keeps only the
-  session and its tokens (CS-10; 335 lines now).
 - ux-localization: review the Android copy (the web's keys; "{n} attempts left" is one ICU plural message), the
   always-visible "+91", and the draft Kannada (NFR-11, ST-106). The number box ignores an 11th typed digit, where
   the web drops the first; align the web if that is preferred.

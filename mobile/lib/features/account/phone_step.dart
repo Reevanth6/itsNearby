@@ -1,12 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/api_client.dart';
-import '../../core/browser.dart';
 import '../../core/notice_text.dart';
 import '../../l10n/generated/app_localizations.dart';
+import 'legal_links.dart';
 import 'mobile_number_formatter.dart';
 import 'sign_in_flow.dart';
 import 'sign_in_notice.dart';
+import 'under_age_notice.dart';
 
 /// SCR-MC-18 step 1: +91 mobile, Terms and Privacy Notice, 18 or older (LEG-02, LEG-04).
 class PhoneStep extends StatelessWidget {
@@ -54,7 +54,7 @@ class PhoneStep extends StatelessWidget {
           controlAffinity: ListTileControlAffinity.leading,
           contentPadding: EdgeInsets.zero,
         ),
-        const _LegalLinks(),
+        const LegalLinks(),
         CheckboxListTile(
           value: flow.isAdult,
           onChanged: (isChecked) => flow.setIsAdult(isChecked == true),
@@ -67,53 +67,8 @@ class PhoneStep extends StatelessWidget {
           onPressed: flow.canSend ? () => flow.send(mobile.text, languageCode) : null,
           child: Text(strings.sendCode),
         ),
-        if (flow.isUnderAgeNoticeShown) const _UnderAgeNotice(),
+        if (flow.isUnderAgeNoticeShown) const UnderAgeNotice(),
       ],
-    );
-  }
-}
-
-/// LEG-04: the current Terms and Privacy Notice, opened in the browser so the screen keeps what
-/// was typed. The pages come with ST-080.
-class _LegalLinks extends StatelessWidget {
-  const _LegalLinks();
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = AppLocalizations.of(context);
-    return Wrap(
-      children: [
-        TextButton(onPressed: () => _open(context, 'terms'), child: Text(strings.termsOfUse)),
-        TextButton(onPressed: () => _open(context, 'privacy'), child: Text(strings.privacyNotice)),
-      ],
-    );
-  }
-
-  Future<void> _open(BuildContext context, String slug) {
-    final languageCode = Localizations.localeOf(context).languageCode;
-    return openInBrowser(context, Uri.parse('$webBaseUrl/$languageCode/legal/$slug'));
-  }
-}
-
-/// LEG-02: no account under 18; searching and browsing stay open.
-class _UnderAgeNotice extends StatelessWidget {
-  const _UnderAgeNotice();
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = AppLocalizations.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          NoticeText(strings.underAgeNotice, isError: false),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(strings.continueBrowsing),
-          ),
-        ],
-      ),
     );
   }
 }

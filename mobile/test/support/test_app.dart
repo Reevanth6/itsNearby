@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/api_client.dart';
 import 'package:itsnearby/core/app_mode.dart';
@@ -173,7 +174,7 @@ Dio fakeDio(FakeHttpAdapter adapter) =>
 /// A container wired to the fake API and in-memory session, location and recent-search stores. It
 /// uses the same retry policy the app ships with, so error paths are tested the way users
 /// experience them (architect review ST-005). [hasProviderAccess] stands in for a signed-in
-/// provider.
+/// provider. [overrides] come after these, for a test's own value of another provider.
 ProviderContainer testContainer(
   FakeHttpAdapter adapter, {
   bool hasProviderAccess = false,
@@ -182,6 +183,7 @@ ProviderContainer testContainer(
   RecentSearchStore? recentSearchStore,
   LastResultsStore? lastResultsStore,
   DateTime Function()? clock,
+  List<Override> overrides = const [],
 }) => ProviderContainer(
   overrides: [
     dioProvider.overrideWithValue(fakeDio(adapter)),
@@ -193,6 +195,7 @@ ProviderContainer testContainer(
     if (hasProviderAccess) hasProviderAccessProvider.overrideWithValue(true),
     // A 503's wait without its random part, so tests know when Try again comes back.
     busyJitterProvider.overrideWithValue(() => Duration.zero),
+    ...overrides,
   ],
   retry: appRetryPolicy,
 );

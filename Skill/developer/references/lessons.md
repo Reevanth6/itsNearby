@@ -211,6 +211,15 @@ developer got wrong, and the check that would have caught it.
 - **A test reads what a child process leaves behind before the child can end.** Check: a bash `coproc` (or any
   child) in a test blocks on its input until the test has taken its descriptors and PID; one that exits at once
   lets bash reap it and unset them first, which fails only on a fast runner. *(perf CI, PR #96, 2026-12-14)*
+- **A fallback screen is built from the same frame as the screen it stands in for.** Check: a second way to show
+  a state (a restored route with a bad argument, an error page) reuses the screen's own scaffold widget, and a
+  test finds the same app bar and Back on both. *(architect review of ST-043 fb9d56e, 2026-12-15: the restored
+  route's "not available" screen had no app bar, where the profile's has one)*
+- **A value that goes into a link is limited to what the link's target accepts.** Check: a locale, a slug or an id put
+  into a URL is checked against the set or pattern the site routes (a locale outside it falls back to the default),
+  and a unit test puts one outside the set (`en_IN`, `../x`) through and sees a link the site serves. *(architect
+  review of ST-043 0a0cf71, 2026-12-15: the app's locale went into the share link's path as it was, so a regional
+  locale would have shared a link the web doesn't route)*
 - **A verification belongs to the credential that made it.** Check: when a session is marked as verified by a
   factor, key, device or grant, revoking or replacing that credential ends the mark; a test revokes it, sets up a
   new one, and sees the old session refused. *(architect review of ST-091 slice 1, 2026-12-15: the staff check asked

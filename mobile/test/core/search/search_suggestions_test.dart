@@ -234,7 +234,8 @@ void main() {
       await _suggestionsFor(signedIn, (text: 'pl', languageCode: 'en'));
       await pumpEventQueue();
 
-      expect(api.requestsTo(_path).single.headers['Authorization'], 'Bearer access-for-refresh-2');
+      // Rotated at start, by the start's consents check (design ST-043 §2.1), and for the ask.
+      expect(api.requestsTo(_path).single.headers['Authorization'], 'Bearer access-for-refresh-3');
     });
 
     test("another user signed in asks again, as the answer holds the user's recents", () async {
