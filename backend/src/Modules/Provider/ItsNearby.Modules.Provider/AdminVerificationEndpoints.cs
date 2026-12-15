@@ -57,7 +57,7 @@ public static class AdminVerificationEndpoints
     {
         var ifMatch = context.Request.Headers.IfMatch.ToString().Trim().Trim('"');
         if (!int.TryParse(ifMatch, out var version) || version <= 0)
-            return Problems.ToResult(context, new Error(ErrorCodes.ValidationFailed,
+            return Problems.ToResult(context, new Error(ErrorCodes.PreconditionRequired,
                 "Send If-Match with the claim version you read.", StatusCodes.Status428PreconditionRequired));
         return Respond(context,
             await decider.DecideAsync(StaffCallerOf(context), caseId, version, request, context.RequestAborted));

@@ -69,7 +69,6 @@ internal sealed class VerificationSteps(ProviderApiTestHost host, PostgresFixtur
             withPhoneMatch);
     }
 
-    /// <summary>The claimant's own draft, named like an existing listing: its creator dismissed a duplicate.</summary>
     /// <summary>A claim on a listing the claimant made and that is now published, without a phone match.</summary>
     public async Task<SubmittedClaim> SubmittedOwnPublishedClaimAsync()
     {
@@ -83,6 +82,7 @@ internal sealed class VerificationSteps(ProviderApiTestHost host, PostgresFixtur
             new { id = businessId }));
     }
 
+    /// <summary>The claimant's own draft, named like an existing listing: its creator dismissed a duplicate.</summary>
     public async Task<SubmittedClaim> SubmittedDraftClaimAsync()
     {
         var claimant = await SignInAsync();
@@ -249,7 +249,7 @@ internal sealed class VerificationSteps(ProviderApiTestHost host, PostgresFixtur
         "INSERT INTO identity.role_assignments (id, user_id, role) VALUES (@id, @userId, 'MODERATOR')",
         new { id = Guid.CreateVersion7(), userId });
 
-    private async Task ExecuteAsync(string sql, object parameters)
+    public async Task ExecuteAsync(string sql, object parameters)
     {
         await using var connection = await database.DataSource.OpenConnectionAsync();
         await connection.ExecuteAsync(sql, parameters);

@@ -1357,6 +1357,7 @@ V2 rules: wallet balance mutations MUST lock `credit_wallets` row (`SELECT ... F
 | 409 | `idempotency_key_reused` | Same key, different body |
 | 409 | `idempotency_in_progress` | Concurrent duplicate request |
 | 412 | `version_conflict` | `If-Match` mismatch |
+| 428 | `precondition_required` | `If-Match` missing or not a version, where API-01.3 requires it |
 | 413 | `payload_too_large` | Upload/import too large |
 | 415 | `unsupported_media_type` | Bad MIME |
 | 422 | `invalid_state_transition` | E.g. commit import not in AWAITING_CONFIRMATION |

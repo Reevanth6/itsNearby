@@ -88,10 +88,9 @@ public sealed class OwnerRoleGrantTests(PostgresFixture database) : IAsyncLifeti
 
         var ownListing = await steps.SubmittedOwnPublishedClaimAsync();
 
-        await steps.ScalarAsync<int>("""
+        await steps.ExecuteAsync("""
             UPDATE provider.businesses SET publication_status = 'ARCHIVED', archived_at = now()
             WHERE id = (SELECT business_id FROM provider.claims WHERE id = @ClaimId)
-            RETURNING 1
             """, ownListing);
 
         Assert.Equal("STANDARD", await QueueOfAsync(steps, ownListing));

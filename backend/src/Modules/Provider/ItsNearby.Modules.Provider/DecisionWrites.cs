@@ -97,15 +97,15 @@ internal sealed class DecisionWrites(DecisionScope scope, LockedDecision locked,
             """, new { status, now, Caller, caseId }, scope.Transaction, cancellationToken: ct));
 
     private Task DecideAppealAsync(DateTime now, CancellationToken ct) =>
+        CloseAppealAsync(locked.Claim.Id, Decision == Decisions.Uphold ? "UPHELD" : "DENIED", ClaimantNote, now, ct);
+
+    /// <summary>PROV-03.2: an appeal ends with its claim; a rival of an approved claim has its appeal denied.</summary>
+    private Task CloseAppealAsync(Guid claimId, string status, string? note, DateTime now, CancellationToken ct) =>
         scope.Connection.ExecuteAsync(new CommandDefinition("""
             UPDATE provider.claim_appeals
             SET status = @status, decided_by = @Caller, decided_at = @now, decision_note = @note
             WHERE claim_id = @claimId AND status = 'OPEN'
-            """, new
-        {
-            status = Decision == Decisions.Uphold ? "UPHELD" : "DENIED", Caller, now,
-            note = ClaimantNote, claimId = locked.Claim.Id
-        }, scope.Transaction, cancellationToken: ct));
+            """, new { status, Caller, now, note, claimId }, scope.Transaction, cancellationToken: ct));
 
     /// <summary>SM-02/SM-03: the business is VERIFIED and MANAGED; the group's other claims are rejected.</summary>
     private async Task ApproveAsync(DateTime now, CancellationToken ct)
@@ -118,10 +118,12 @@ internal sealed class DecisionWrites(DecisionScope scope, LockedDecision locked,
             INSERT INTO provider.business_status_history
               (id, business_id, dimension, from_status, to_status, reason_code, evidence_ref, actor_user_id,
                occurred_at)
-            VALUES (@verificationId, @Id, 'VERIFICATION', @VerificationStatus, 'VERIFIED', 'CLAIM_APPROVED', @claimId,
-                    @Caller, @now),
-                   (@managementId, @Id, 'MANAGEMENT', @ManagementStatus, 'MANAGED', 'CLAIM_APPROVED', @claimId,
-                    @Caller, @now);
+            SELECT moved.id, @Id, moved.dimension, moved.from_status, moved.to_status, 'CLAIM_APPROVED', @claimId,
+                   @Caller, @now
+            FROM (VALUES (@verificationId, 'VERIFICATION', @VerificationStatus, 'VERIFIED'),
+                         (@managementId, 'MANAGEMENT', @ManagementStatus, 'MANAGED'))
+                 AS moved(id, dimension, from_status, to_status)
+            WHERE moved.from_status IS DISTINCT FROM moved.to_status;
             """, new
         {
             now, business.Id, business.VerificationStatus, business.ManagementStatus, Caller,
@@ -133,6 +135,7 @@ internal sealed class DecisionWrites(DecisionScope scope, LockedDecision locked,
             await MoveClaimAsync(loser, ClaimStatuses.Rejected, Decisions.ConflictResolved, null, now, ct);
             foreach (var review in locked.Cases.Where(review => review.ClaimId == loser.Id))
                 await MoveCaseAsync(review.Id, CaseStatuses.Closed, now, ct);
+            if (loser.Status == ClaimStatuses.Appealed) await CloseAppealAsync(loser.Id, "DENIED", null, now, ct);
             await AnnounceAsync(loser, ClaimStatuses.Rejected, Decisions.ConflictResolved, ct);
             await AuditAsync(loser, ClaimStatuses.Rejected, Decisions.ConflictResolved, ct);
         }

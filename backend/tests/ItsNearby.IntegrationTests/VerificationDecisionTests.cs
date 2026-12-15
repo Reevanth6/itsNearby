@@ -232,6 +232,28 @@ public sealed class VerificationDecisionTests(PostgresFixture database) : IAsync
     }
 
     [Fact]
+    public async Task A_rival_under_appeal_has_its_appeal_closed_when_another_claim_is_approved()
+    {
+        await using var host = new ProviderApiTestHost(database);
+        var steps = new VerificationSteps(host, database);
+        var winner = await steps.SubmittedClaimAsync(withPhoneMatch: true);
+        var rival = await steps.SubmittedClaimAsync(withPhoneMatch: true);
+        var admin = await steps.AdminAsync();
+        await steps.DecideAsync(admin.Token, rival,
+            new { decision = "REJECT", reasonCode = "MISMATCH", note = "The licence names another shop." });
+        var appealed = await host.PostAsync($"/v1/provider/claims/{rival.ClaimId}/appeals", rival.ClaimantToken,
+            new { reason = "The shop has been ours since 2015, see the licence." });
+
+        var approved = await steps.DecideAsync(admin.Token, winner, Approve);
+
+        Assert.Equal(HttpStatusCode.Created, appealed.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, approved.StatusCode);
+        Assert.Equal("REJECTED", await steps.ClaimStatusAsync(rival.ClaimId));
+        Assert.Equal("DENIED", await steps.ScalarAsync<string>(
+            "SELECT status FROM provider.claim_appeals WHERE claim_id = @ClaimId", rival));
+    }
+
+    [Fact]
     public async Task An_appeal_is_decided_by_another_admin()
     {
         await using var host = new ProviderApiTestHost(database);

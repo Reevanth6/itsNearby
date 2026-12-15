@@ -21,6 +21,7 @@ public static class ErrorCodes
     public const string IdempotencyKeyReused = "idempotency_key_reused";
     public const string IdempotencyInProgress = "idempotency_in_progress";
     public const string VersionConflict = "version_conflict";
+    public const string PreconditionRequired = "precondition_required";
     public const string InvalidStateTransition = "invalid_state_transition";
     public const string PayloadTooLarge = "payload_too_large";
     public const string UnsupportedMediaType = "unsupported_media_type";
