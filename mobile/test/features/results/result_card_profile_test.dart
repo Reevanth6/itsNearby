@@ -77,6 +77,8 @@ void main() {
 
       expect(find.text('This listing is no longer available'), findsOneWidget);
       expect(app.adapter.requests, hasLength(requestsBefore));
+      // The same frame as the profile's: Back in the app bar.
+      expect(find.byType(BackButton), findsOneWidget);
     });
   }
 }

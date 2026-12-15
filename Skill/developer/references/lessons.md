@@ -211,3 +211,7 @@ developer got wrong, and the check that would have caught it.
 - **A test reads what a child process leaves behind before the child can end.** Check: a bash `coproc` (or any
   child) in a test blocks on its input until the test has taken its descriptors and PID; one that exits at once
   lets bash reap it and unset them first, which fails only on a fast runner. *(perf CI, PR #96, 2026-12-14)*
+- **A fallback screen is built from the same frame as the screen it stands in for.** Check: a second way to show
+  a state (a restored route with a bad argument, an error page) reuses the screen's own scaffold widget, and a
+  test finds the same app bar and Back on both. *(architect review of ST-043 fb9d56e, 2026-12-15: the restored
+  route's "not available" screen had no app bar, where the profile's has one)*

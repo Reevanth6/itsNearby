@@ -25,7 +25,7 @@ class BranchProfileScreen extends ConsumerStatefulWidget {
   static Route<void> route(BuildContext context, Object? arguments) => MaterialPageRoute(
     builder: (_) => arguments is String && arguments.isNotEmpty
         ? BranchProfileScreen(branchId: arguments)
-        : const Scaffold(body: SafeArea(child: _NotAvailable())),
+        : const _NotAvailableScreen(),
   );
 
   @override
@@ -62,23 +62,41 @@ class _BranchProfileScreenState extends ConsumerState<BranchProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final profile = ref.watch(branchProfileProvider(_query));
-    return Scaffold(
-      appBar: AppBar(),
-      body: SafeArea(
-        // Also while reading again after a sign-in or sign-out: the last answer may hold the
-        // previous user's contacts (security ST-043 S-1).
-        child: profile.isLoading
-            ? const _ProfileSkeleton()
-            : switch (profile) {
-                AsyncError(error: ApiProblem(status: _notFoundStatus)) => const _NotAvailable(),
-                AsyncError() => _Unavailable(
-                  onRetry: () => ref.invalidate(branchProfileProvider(_query)),
-                ),
-                _ => ProfileView(branch: profile.requireValue, now: ref.read(clockProvider)()),
-              },
-      ),
+    return _ProfileScaffold(
+      // Also while reading again after a sign-in or sign-out: the last answer may hold the
+      // previous user's contacts (security ST-043 S-1).
+      child: profile.isLoading
+          ? const _ProfileSkeleton()
+          : switch (profile) {
+              AsyncError(error: ApiProblem(status: _notFoundStatus)) => const _NotAvailable(),
+              AsyncError() => _Unavailable(
+                onRetry: () => ref.invalidate(branchProfileProvider(_query)),
+              ),
+              _ => ProfileView(branch: profile.requireValue, now: ref.read(clockProvider)()),
+            },
     );
   }
+}
+
+/// The profile's frame: an app bar with Back, and the body inside the safe area. Shared, so the
+/// screen for a saved route that isn't a branch id looks and works the same (architect, fb9d56e).
+class _ProfileScaffold extends StatelessWidget {
+  const _ProfileScaffold({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(),
+    body: SafeArea(child: child),
+  );
+}
+
+class _NotAvailableScreen extends StatelessWidget {
+  const _NotAvailableScreen();
+
+  @override
+  Widget build(BuildContext context) => const _ProfileScaffold(child: _NotAvailable());
 }
 
 class _NotAvailable extends StatelessWidget {
