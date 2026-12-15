@@ -370,5 +370,11 @@
   "resultsVerifiedOnly": "Verified businesses only",
   "@resultsVerifiedOnly": {"description":"The Verified only filter (DEC-026 item 5)."},
   "resultsUseMyLocation": "Use my location instead",
-  "@resultsUseMyLocation": {"description":"Searches the same words without the place they name (SRCH-03.1)."}
+  "@resultsUseMyLocation": {"description":"Searches the same words without the place they name (SRCH-03.1)."},
+  "consentAgainTitle": "Finish signing in",
+  "@consentAgainTitle": {"description":"Title of the consents step for a session that came back without them (ST-043, ID-02.0)."},
+  "consentAgainIntro": "Accept the terms to use calls and directions.",
+  "@consentAgainIntro": {"description":"Intro of the consents step (ST-043 UX §10)."},
+  "continueAction": "Continue",
+  "@continueAction": {"description":"Button that records the ticked consents."}
 }

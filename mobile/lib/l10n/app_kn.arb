@@ -162,5 +162,8 @@
   "resultsRatingAny": "ಯಾವುದಾದರೂ",
   "resultsRatingMin": "{stars} ನಕ್ಷತ್ರ ಮತ್ತು ಹೆಚ್ಚು",
   "resultsVerifiedOnly": "ಪರಿಶೀಲಿತ ವ್ಯಾಪಾರಗಳು ಮಾತ್ರ",
-  "resultsUseMyLocation": "ಬದಲಿಗೆ ನನ್ನ ಸ್ಥಳವನ್ನು ಬಳಸಿ"
+  "resultsUseMyLocation": "ಬದಲಿಗೆ ನನ್ನ ಸ್ಥಳವನ್ನು ಬಳಸಿ",
+  "consentAgainTitle": "ಸೈನ್ ಇನ್ ಪೂರ್ಣಗೊಳಿಸಿ",
+  "consentAgainIntro": "ಕರೆ ಮತ್ತು ದಾರಿ ಬಳಸಲು ನಿಯಮಗಳನ್ನು ಒಪ್ಪಿಕೊಳ್ಳಿ.",
+  "continueAction": "ಮುಂದುವರಿಸಿ"
 }

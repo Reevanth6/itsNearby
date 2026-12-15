@@ -118,7 +118,9 @@ class RecentSearchesNotifier extends AsyncNotifier<List<RecentSearch>> {
   /// Whose recent searches show: nobody's yet, this phone's, or an account's. A token refresh keeps
   /// the same account, so it reads nothing again (CS-42).
   static ({bool isKnown, String? userId}) _whoseSearches(Session session) => switch (session) {
-    UnknownSession() => (isKnown: false, userId: null),
+    // Missing consents: the API answers it as a guest, so it has no account history to show, and
+    // the phone's guest searches are not its own (design ST-043 §2.1).
+    UnknownSession() || ConsentsMissingSession() => (isKnown: false, userId: null),
     GuestSession() => (isKnown: true, userId: null),
     SignedInSession(:final user) => (isKnown: true, userId: user.id),
   };

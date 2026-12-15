@@ -342,7 +342,8 @@ void main() {
       expect(_texts(recents), ['plumber near me', 'ನಲ್ಲಿ ರಿಪೇರಿ']);
       expect(
         api.requestsTo(_historyPath).single.headers['Authorization'],
-        'Bearer access-for-refresh-3',
+        // Rotated at start, by the start's consents check (design ST-043 §2.1), and for the read.
+        'Bearer access-for-refresh-4',
       );
       expect(refreshing.read(recentSearchesProvider).value, same(recents));
     });

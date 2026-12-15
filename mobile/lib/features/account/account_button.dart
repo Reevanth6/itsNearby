@@ -17,7 +17,8 @@ class AccountButton extends ConsumerWidget {
     final strings = AppLocalizations.of(context);
     return switch (ref.watch(sessionProvider)) {
       UnknownSession() => const SizedBox.shrink(),
-      GuestSession() => TextButton(
+      // Missing consents: "Sign in" asks for them again (design ST-043 §2.1).
+      GuestSession() || ConsentsMissingSession() => TextButton(
         onPressed: () => ensureSignedIn(context, ref),
         child: Text(strings.signIn),
       ),

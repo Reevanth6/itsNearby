@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show HttpDate, HttpException;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
@@ -11,10 +12,18 @@ import 'error_reporting.dart';
 import 'search/last_results.dart';
 import 'session_store.dart';
 
+part 'session_sign_in.dart';
+
 /// Who uses the app (SCR-MC-15). Unknown until the stored session has been checked at start, so a
 /// returning user never sees "Sign in" flash first.
 sealed class Session {
   const Session();
+
+  /// The account behind the session, also one still missing consents; null for a guest.
+  SessionUser? get account => switch (this) {
+    SignedInSession(:final user) || ConsentsMissingSession(:final user) => user,
+    UnknownSession() || GuestSession() => null,
+  };
 }
 
 final class UnknownSession extends Session {
@@ -27,6 +36,15 @@ final class GuestSession extends Session {
 
 final class SignedInSession extends Session {
   const SignedInSession(this.user);
+
+  final SessionUser user;
+}
+
+/// Signed in, but the account lacks a consent ID-02.0 requires (the app ended between the code and
+/// the consents, or a policy version changed). The API answers it as a guest, so the app does too,
+/// and its first signed-in action asks for the consents again (design ST-043 §2.1, DEC-006).
+final class ConsentsMissingSession extends Session {
+  const ConsentsMissingSession(this.user);
 
   final SessionUser user;
 }
@@ -58,53 +76,27 @@ class SessionUser {
   final bool hasProviderAccess;
 }
 
-/// API-10.1's answer: what the code step needs.
-class Challenge {
-  const Challenge({
-    required this.challengeId,
-    required this.maskedPhone,
-    required this.resendAvailableAt,
-  });
-
-  factory Challenge.fromJson(Map<String, dynamic> json) => Challenge(
-    challengeId: json['challengeId'] as String,
-    maskedPhone: json['maskedPhone'] as String,
-    resendAvailableAt: DateTime.parse(json['resendAvailableAt'] as String),
-  );
-
-  final String challengeId;
-  final String maskedPhone;
-
-  /// When the API lets this code be sent again (its OD-05 configuration; never copied here).
-  final DateTime resendAvailableAt;
-}
-
 /// The consents every account needs (ID-02.0, LEG-02, LEG-04); the sign-in screen collects them.
 const requiredConsents = ['TERMS', 'PRIVACY', 'AGE_18_PLUS'];
 
-/// API-10.1's purpose for a sign-in code (03 §4, OtpPurpose).
-const _loginPurpose = 'LOGIN';
-
-/// API-10.3's client types: both get the refresh token in the answer's body (DEC-009).
-const _androidClient = 'ANDROID';
-const _iosClient = 'IOS';
-
 // Refresh a little before expiry, so a request never leaves with a token that dies on the way.
 const _earlyRefresh = Duration(seconds: 30);
-const _unauthorizedStatus = 401;
 
-/// The access token, kept in memory only, and when it expires.
-typedef _Access = ({String token, DateTime expiresAt});
+/// The longest access-token lifetime believed from the answer's `Date` (the API issues 15
+/// minutes, 05 §2). A longer or non-positive one means the `Date` is wrong (architect ST-043 §9).
+const _longestBelievedLifetime = Duration(hours: 1);
+
+const _unauthorizedStatus = 401;
+const _forbiddenStatus = 403;
+const _consentRequiredCode = 'consent_required';
+
+/// The access token, kept in memory only, and the time on this phone's clock when it is to be
+/// treated as expired.
+typedef _Access = ({String token, DateTime deadline});
 
 /// API-10.3 and API-10.4 answer for a mobile client: the refresh token is in the body (DEC-009).
 class _SignedIn {
-  _SignedIn.fromJson(Map<String, dynamic> json)
-    : access = (
-        token: json['accessToken'] as String,
-        expiresAt: DateTime.parse(json['accessExpiresAt'] as String),
-      ),
-      refreshToken = json['refreshToken'] as String,
-      user = SessionUser.fromJson(json['user'] as Map<String, dynamic>);
+  _SignedIn(this.access, this.refreshToken, this.user);
 
   final _Access access;
   final String refreshToken;
@@ -131,12 +123,18 @@ class SessionNotifier extends Notifier<Session> {
 
   SessionStore get _store => ref.read(sessionStoreProvider);
 
-  /// At app start: a stored session comes back; without one, or when that fails, the guest view.
+  DateTime _now() => ref.read(clockProvider)();
+
+  String? get _accountId => state.account?.id;
+
+  /// At app start: a stored session comes back, and is checked for missing consents; without one,
+  /// or when that fails, the guest view.
   Future<void> restore() => _restoring ??= _restoreOnce();
 
   Future<void> _restoreOnce() async {
     try {
-      await refresh();
+      final token = await refresh();
+      if (token != null) await _checkConsents();
     } on Exception catch (error, stack) {
       // API unreachable or failing, or the storage refused: show the guest view. The stored token
       // stays, so the next start tries again. A refused Keystore is also reported, as it would fail
@@ -144,69 +142,6 @@ class SessionNotifier extends Notifier<Session> {
       if (state is UnknownSession) state = const GuestSession();
       if (error is! ApiProblem) reportError(error, stack, 'while restoring the session');
     }
-  }
-
-  /// API-10.1: send a sign-in code to +91 and the 10 digits; the SMS is in [languageCode].
-  Future<Challenge> startChallenge(String mobile, String languageCode) async {
-    final deviceId = await _store.deviceId();
-    final answer = await _send(
-      '/v1/auth/otp/challenges',
-      data: {'phone': '+91$mobile', 'purpose': _loginPurpose, 'locale': languageCode},
-      headers: {'X-Device-Id': deviceId},
-    );
-    return _read(answer, Challenge.fromJson);
-  }
-
-  /// API-10.2: the same challenge's code again; the API picks the SMS language from
-  /// Accept-Language. Returns when the next resend is allowed.
-  Future<DateTime> resendChallenge(String challengeId, String languageCode) async {
-    final answer = await _send(
-      '/v1/auth/otp/challenges/${Uri.encodeComponent(challengeId)}/resend',
-      headers: {'Accept-Language': languageCode},
-    );
-    return _read(answer, (json) => DateTime.parse(json['resendAvailableAt'] as String));
-  }
-
-  /// API-10.3 as an Android or iOS client: the refresh token arrives in the answer and goes to the
-  /// secure store; the access token stays in memory.
-  Future<void> verifyCode(String challengeId, String code) async {
-    final deviceId = await _store.deviceId();
-    final answer = await _send(
-      '/v1/auth/otp/verify',
-      data: {
-        'challengeId': challengeId,
-        'code': code,
-        'deviceId': deviceId,
-        'clientType': defaultTargetPlatform == TargetPlatform.iOS ? _iosClient : _androidClient,
-      },
-      headers: {'X-Device-Id': deviceId},
-    );
-    final signedIn = _read(answer, _SignedIn.fromJson);
-    await _exclusively(() => _adoptLocked(signedIn));
-  }
-
-  /// API-10.9: record the consents the user just ticked, for the policy versions in force, but only
-  /// those the account is missing (a returning user on the current versions adds no rows).
-  Future<void> recordRequiredConsents() async {
-    final (:missing, :versions) = _read(
-      await _withToken('GET', '/v1/me/consents'),
-      (json) => (
-        missing: json['missing'] as List<dynamic>,
-        versions: json['currentVersions'] as Map<String, dynamic>,
-      ),
-    );
-    final toRecord = requiredConsents.where(missing.contains).toList();
-    if (toRecord.isEmpty) return;
-    await _withToken(
-      'PUT',
-      '/v1/me/consents',
-      data: {
-        'consents': [
-          for (final type in toRecord)
-            {'type': type, 'granted': true, 'policyVersion': versions[type]},
-        ],
-      },
-    );
   }
 
   /// GET [path] as the signed-in user (API-30.7 and the like), its answer read by [read] as this
@@ -224,6 +159,13 @@ class SessionNotifier extends Notifier<Session> {
     final access = _access;
     if (access != null && _isFresh(access)) return Future.value(access.token);
     return refresh();
+  }
+
+  /// The access token held now, never refreshed first; null when there is none or it has expired.
+  /// For work that must not wait or rotate anything, such as a click event (security ST-043 S-5).
+  String? currentAccessToken() {
+    final access = _access;
+    return access != null && _isFresh(access) ? access.token : null;
   }
 
   /// API-10.4. Callers that ask while a refresh runs share its answer. Null when the session is
@@ -244,8 +186,7 @@ class SessionNotifier extends Notifier<Session> {
     }
   });
 
-  bool _isFresh(_Access access) =>
-      access.expiresAt.difference(ref.read(clockProvider)()) > _earlyRefresh;
+  bool _isFresh(_Access access) => access.deadline.difference(_now()) > _earlyRefresh;
 
   /// [accessToken] for work that holds the lock: the public one would wait for the lock itself.
   Future<String?> _accessTokenLocked() async {
@@ -253,6 +194,14 @@ class SessionNotifier extends Notifier<Session> {
     if (access != null && _isFresh(access)) return access.token;
     return _refreshLocked();
   }
+
+  /// After the API refused [rejected] (401): the token another call already got in its place,
+  /// else one refresh. So several calls refused on one token rotate it once (architect ST-043 §9).
+  Future<String?> _replacementFor(String rejected) => _exclusively(() async {
+    final access = _access;
+    if (access != null && access.token != rejected) return access.token;
+    return _refreshLocked();
+  });
 
   Future<String?> _refreshLocked() async {
     final refreshToken = await _store.readRefreshToken();
@@ -262,7 +211,7 @@ class SessionNotifier extends Notifier<Session> {
     }
     try {
       final answer = await _send('/v1/auth/token/refresh', data: {'refreshToken': refreshToken});
-      final signedIn = _read(answer, _SignedIn.fromJson);
+      final signedIn = _signedInOf(answer);
       await _adoptLocked(signedIn);
       return signedIn.access.token;
     } on ApiProblem catch (problem) {
@@ -275,16 +224,29 @@ class SessionNotifier extends Notifier<Session> {
   }
 
   /// Stores the rotated refresh token before using the session, so a restart never presents the
-  /// one the API has already replaced.
+  /// one the API has already replaced. A session missing consents stays so until they are recorded.
   Future<void> _adoptLocked(_SignedIn signedIn) async {
+    final previous = state.account;
     // Another user's session replaces this one: the results kept for the last one go first, so an
     // app ended in between can't show them under the new session (ST-036 S-4).
-    if (state case SignedInSession(:final user) when user.id != signedIn.user.id) {
+    if (previous != null && previous.id != signedIn.user.id) {
       await ref.read(lastResultsProvider).forgetAccountResults();
     }
     await _store.writeRefreshToken(signedIn.refreshToken);
     _access = signedIn.access;
-    state = SignedInSession(signedIn.user);
+    final isMissingConsents = state is ConsentsMissingSession && previous?.id == signedIn.user.id;
+    state = isMissingConsents
+        ? ConsentsMissingSession(signedIn.user)
+        : SignedInSession(signedIn.user);
+  }
+
+  /// Marks whether [userId]'s account has its consents, but only while that account's session is
+  /// still the app's: an answer that arrives after a sign-out or another sign-in changes nothing
+  /// (security ST-043 S-3, architect §9).
+  void _markConsentsLocked(String? userId, {required bool isComplete}) {
+    final user = state.account;
+    if (user == null || user.id != userId) return;
+    state = isComplete ? SignedInSession(user) : ConsentsMissingSession(user);
   }
 
   /// The token is deleted before the guest view shows: when the Keystore refuses, the session
@@ -309,10 +271,29 @@ class SessionNotifier extends Notifier<Session> {
     return result;
   }
 
+  /// A call as the signed-in user. A 401 gets one more try with the token that replaces the
+  /// refused one (a session revoked elsewhere, or a clock that misled [_isFresh]); a 401 is refused
+  /// before the API's handler runs, so the call can't count twice. A 403 consent_required marks the
+  /// session as missing consents.
   Future<Response<Object?>> _withToken(String method, String path, {Object? data}) async {
+    final userId = _accountId;
     final token = await accessToken();
     if (token == null) throw const ApiProblem(_unauthorizedStatus, 'unauthenticated');
-    return _send(path, method: method, data: data, headers: _bearer(token));
+    try {
+      try {
+        return await _send(path, method: method, data: data, headers: _bearer(token));
+      } on ApiProblem catch (problem) {
+        if (problem.status != _unauthorizedStatus) rethrow;
+        final replacement = await _replacementFor(token);
+        if (replacement == null) rethrow;
+        return await _send(path, method: method, data: data, headers: _bearer(replacement));
+      }
+    } on ApiProblem catch (problem) {
+      if (problem.status == _forbiddenStatus && problem.code == _consentRequiredCode) {
+        await _exclusively(() async => _markConsentsLocked(userId, isComplete: false));
+      }
+      rethrow;
+    }
   }
 
   static Map<String, String> _bearer(String token) => {'Authorization': 'Bearer $token'};
@@ -333,6 +314,42 @@ class SessionNotifier extends Notifier<Session> {
     } on DioException catch (error) {
       throw ApiProblem.fromDio(error);
     }
+  }
+
+  /// API-10.3 or API-10.4's answer, with the access token's deadline on this phone's clock: the
+  /// time it arrived plus the lifetime the API gave (`accessExpiresAt` less the answer's `Date`),
+  /// so a phone clock set wrong doesn't matter (design ST-043 §2.2). Without a believable `Date`,
+  /// `accessExpiresAt` itself, compared with the phone's clock as before.
+  _SignedIn _signedInOf(Response<Object?> answer) {
+    final arrivedAt = _now();
+    return _read(answer, (json) {
+      final expiresAt = DateTime.parse(json['accessExpiresAt'] as String);
+      final lifetime = _lifetimeOf(expiresAt, answer.headers.value('date'));
+      return _SignedIn(
+        (
+          token: json['accessToken'] as String,
+          deadline: lifetime == null ? expiresAt : arrivedAt.add(lifetime),
+        ),
+        json['refreshToken'] as String,
+        SessionUser.fromJson(json['user'] as Map<String, dynamic>),
+      );
+    });
+  }
+
+  /// `accessExpiresAt` less the answer's `Date`, or null when that isn't believable: no `Date`, one
+  /// that doesn't parse, or a lifetime that isn't positive or is over an hour (architect ST-043
+  /// §9).
+  static Duration? _lifetimeOf(DateTime expiresAt, String? date) {
+    if (date == null) return null;
+    final DateTime sentAt;
+    try {
+      sentAt = HttpDate.parse(date);
+    } on HttpException {
+      return null;
+    }
+    final lifetime = expiresAt.difference(sentAt);
+    if (lifetime <= Duration.zero || lifetime > _longestBelievedLifetime) return null;
+    return lifetime;
   }
 
   /// [answer]'s JSON object as [read] reads it. Any other body (a web page from a proxy or CDN,

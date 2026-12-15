@@ -15,6 +15,14 @@ import 'sign_in_notice.dart';
 class SignInFlow extends ChangeNotifier {
   SignInFlow(this._session, DateTime Function() now) : countdowns = RequestCountdowns(now);
 
+  /// Only the consents, for a session that came back without them (design ST-043 §2.1): the code
+  /// step is behind it, so leaving without them ends that session, as after a code that worked.
+  SignInFlow.consentsOnly(this._session, DateTime Function() now)
+    : countdowns = RequestCountdowns(now) {
+    _isConsentsOnly = true;
+    _isVerified = true;
+  }
+
   static final _mobilePattern = RegExp(r'^[6-9]\d{9}$');
   static final _codePattern = RegExp(r'^\d{6}$');
   static const _tick = Duration(seconds: 1);
@@ -22,6 +30,7 @@ class SignInFlow extends ChangeNotifier {
   final SessionNotifier _session;
   final RequestCountdowns countdowns;
 
+  var _isConsentsOnly = false;
   var _acceptsLegal = false;
   var _isAdult = false;
   var _isUnderAgeNoticeShown = false;
@@ -35,6 +44,9 @@ class SignInFlow extends ChangeNotifier {
   SignInNotice? _notice;
   Timer? _ticker;
   var _isDisposed = false;
+
+  /// Asks only for the consents (no number, no code).
+  bool get isConsentsOnly => _isConsentsOnly;
 
   bool get acceptsLegal => _acceptsLegal;
   bool get isAdult => _isAdult;
@@ -121,6 +133,22 @@ class SignInFlow extends ChangeNotifier {
         _isVerified = true;
       }
       // ID-02.0: the consent gate needs these before any signed-in feature.
+      await _session.recordRequiredConsents();
+      _isSignedIn = true;
+    });
+  }
+
+  /// "Continue" on the consents step: nothing is recorded until both boxes are ticked by the user
+  /// (security ST-043 S-3); under 18, nothing is recorded and leaving ends the session (LEG-02).
+  Future<void> confirmConsents() async {
+    _isUnderAgeNoticeShown = false;
+    if (!_acceptsLegal) {
+      return _show(const SignInNotice(NoticeMessage.legalRequired, field: InvalidField.legal));
+    }
+    _isUnderAgeNoticeShown = !_isAdult;
+    if (!_isAdult) return _show(null);
+    _notice = null;
+    await _run(SignInRequest.verify, step: 'recording the consents', () async {
       await _session.recordRequiredConsents();
       _isSignedIn = true;
     });
