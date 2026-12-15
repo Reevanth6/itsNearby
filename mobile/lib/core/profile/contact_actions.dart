@@ -88,8 +88,9 @@ Future<bool> openCardCall(
   String number,
   ContactPlacement placement,
 ) {
+  final opening = openExternally(telUri(number));
   recordContactClick(read, branchId, ContactAction.call, placement);
-  return openExternally(telUri(number));
+  return opening;
 }
 
 /// What a tap leads to: the app opened, or nothing to open (no phone, no point), or nothing done

@@ -21,6 +21,7 @@ dependencies:
   geolocator: ^14.1.2             # foreground-only location (D029, ARC-07.6)
   url_launcher: ^6.3.3            # Call / Directions deep links (ADR-06, ADR-12)
   intl: ^0.20.3
+  share_plus: ^13.3.1             # the profile's Share sheet (DEC-044)
 
 dev_dependencies:
   flutter_test:

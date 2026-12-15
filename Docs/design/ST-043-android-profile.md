@@ -131,6 +131,10 @@ Out of scope:
 - Text: `{name} · {primary category} · {locality}` plus the URL. A service area uses its first locality name and
   never an address. The text holds no phone (ADR-12: the receiver may not be signed in).
 - The locale in the URL is the app's language.
+- As built (slice 4): the app's existing `WEB_BASE_URL` serves as `SITE_URL` (it is already the web site, where the
+  legal pages open, and a release build already requires it to be https). Share shows only when it is an https
+  origin; a development build's `http://10.0.2.2:3000` hides it. The API sends no storefront locality, so a
+  storefront's text is `{name} · {category}`; a service area or hybrid adds its first served locality.
 
 ## 6. Copy (EN + draft KN; DEC-031 keeps Kannada as is, new keys still get a draft)
 

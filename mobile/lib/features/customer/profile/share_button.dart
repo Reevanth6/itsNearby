@@ -1,0 +1,39 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../../../core/profile/public_branch.dart';
+import '../../../core/profile/share_text.dart';
+import '../../../l10n/generated/app_localizations.dart';
+import 'profile_view.dart';
+
+/// The profile's Share, in the app bar (design ST-043 §5, DEC-044, UX review §10), or null when
+/// it is hidden: no https web site set for this build, or a slug or an id not of its form.
+///
+/// The text is in the app's language: the business's name in it when it has one, the first
+/// category, and a service area's or hybrid's first locality. The API sends no storefront locality,
+/// so a storefront's text is its name and category.
+Widget? shareButtonOf(BuildContext context, WidgetRef ref, PublicBranch branch) {
+  final origin = ref.read(shareOriginProvider);
+  if (origin == null) return null;
+  final strings = AppLocalizations.of(context);
+  final languageCode = strings.localeName;
+  final category = branch.categories.firstOrNull;
+  final text = shareTextOf(
+    origin: origin,
+    languageCode: languageCode,
+    name: namesOf(branch, languageCode).name,
+    slug: branch.slug,
+    id: branch.id,
+    category: category == null ? null : categoryName(category, languageCode),
+    locality: branch.serviceArea?.localityNames.firstOrNull,
+  );
+  if (text == null) return null;
+  return IconButton(
+    icon: const Icon(Icons.share),
+    tooltip: strings.profileShare,
+    onPressed: () => unawaited(SharePlus.instance.share(ShareParams(text: text))),
+  );
+}

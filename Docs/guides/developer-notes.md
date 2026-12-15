@@ -706,6 +706,9 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
   (`/{lang}/legal/terms|privacy`, 404 until ST-080). The default is `http://10.0.2.2:3000`, the web's `pnpm dev` seen
   from the emulator. A release build with either URL not `https://` stops at start (`ensureReleaseConfiguration`);
   CI's release build sets both to staging placeholders, and ST-084 must set the real ones.
+- `WEB_BASE_URL` is also the origin of the profile's Share link (`{WEB_BASE_URL}/{lang}/b/{slug}-{id}`, ST-043), so
+  at ST-084 it must be the production web site with no path, the same address as the web's `WEB_SITE_URL`. Share is
+  hidden when it isn't an https origin, so a development build has no Share button.
 
 **The mobile session** (ST-014, DEC-009)
 - The refresh token lives in the Android Keystore / iOS Keychain (`flutter_secure_storage`), the access token only in
@@ -811,6 +814,15 @@ Remove a story's section once its items are done.
     `openContact`. Not taken: `noPhone` and `noDirections` return before anything is awaited, so the screen can't
     leave in between, and the check would be a branch no test can reach (the 100 % rule). Add it if
     `openContact` ever awaits before saying there is nothing to open.
+- **Slice 4: Share** (`lib/core/profile/share_text.dart`, `lib/features/customer/profile/share_button.dart`).
+  - `share_plus` 13.3.1 (BSD-3-Clause) brings `share_plus_platform_interface` 7.2.0 and `cross_file`. Its Android
+    manifest adds a non-exported file provider and a non-exported receiver, and no permission.
+  - `shareTextOf` takes only the name, one category, one locality, the slug and the id (security S-2): keep it that
+    way, so the share text can never pick up a phone, an address or a point.
+  - The API sends no storefront locality, so a storefront's share text has none. If API-21.1 ever sends the
+    branch's locality, add it to the text.
+  - Tests set the origin with `testContainer(overrides: [shareOriginProvider.overrideWithValue(...)])` and mock
+    `dev.fluttercommunity.plus/share`.
 
 ### ST-042 web profiles (in progress, 2026-12-13)
 
