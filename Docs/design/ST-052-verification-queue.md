@@ -236,3 +236,19 @@ S-1: §5, the file is streamed by the API, no presigned URL. S-2: claims on a pu
 evidence, or with a dismissed duplicate, are routed to HIGH_RISK at submit (slice 2). S-3: §5, the view limit.
 S-4: the PLATFORM_ADMIN check reads the role live through `IRoleQueries` (slice 2). S-5: an internal note beside
 the claimant's note (slices 2–3). S-6: EXIF stripped in slice 4.
+
+## 14. Slice 1 as built
+
+- Migration 0045: `verification_cases.assigned_at`, `sla_due_at` NOT NULL (A-7), `provider.evidence_views` (one row
+  per view and per reference reveal: the one-use view and the hourly count, S-1, S-3), and `ix_vcase_open_due`.
+- Contracts: Identity's `IStaffQueries` (live role checks, masked user summaries; A-3, S-4) and Media's
+  `IStoredEvidence` (a clean claim evidence file's bytes; no storage key leaves Media).
+- Assign audits `CASE_ASSIGNED` (added to 03 §3.11) and moves a SUBMITTED claim to IN_REVIEW with a history row.
+  It locks the claim row, then the case, as §8 orders.
+- The view limit is `Provider:Claims:EvidenceViewsPerHour` (60), next to the other claim review settings, rather
+  than the `Admin:` section S-3 named: Provider owns the viewer.
+- Deviation from §4: the duplicates the creator dismissed are shown as the time they were dismissed
+  (`duplicateAcknowledgedAt`, risk signal `DUPLICATE_DISMISSED`); the candidates themselves were never stored.
+  Slice 2 re-runs the duplicate check for the case, if the moderators want the names.
+- For slice 3: the file response has `Content-Security-Policy: sandbox`, so the console fetches it with the
+  session and shows images in `<img>` and PDFs from a blob URL; a sandboxed frame can't run the browser's PDF viewer.

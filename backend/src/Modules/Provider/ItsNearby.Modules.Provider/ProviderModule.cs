@@ -23,7 +23,9 @@ public sealed class ProviderModule : IModule
             .AddFieldEncryptor(configuration)
             .AddSingleton(ClaimReviewOptions.From(configuration)).AddSingleton<ClaimEvidenceDependencies>()
             .AddSingleton<ClaimFollowUpService>().AddSingleton<ClaimAudit>()
-            .AddSingleton<SitemapBranchStore>();
+            .AddSingleton<SitemapBranchStore>()
+            .AddSingleton<VerificationQueue>().AddSingleton<VerificationCaseReader>()
+            .AddSingleton<EvidenceViewerDependencies>().AddSingleton<EvidenceViewer>();
         ContactViewers.Register(services, configuration);
         RegisterBranchAvailability(services);
         RegisterBranchCards(services);
@@ -54,6 +56,7 @@ public sealed class ProviderModule : IModule
     {
         ProfileEndpoints.Map(app);
         ProviderEndpoints.Map(app);
+        AdminVerificationEndpoints.Map(app);
         SitemapBranchEndpoints.Map(app);
     }
 }
