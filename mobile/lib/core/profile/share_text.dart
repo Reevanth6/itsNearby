@@ -14,6 +14,10 @@ final _uuid = RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
 final _whitespace = RegExp(r'\s+');
 const _https = 'https';
 
+/// The locales the web site routes (`/en`, `/kn`); any other app locale links to English.
+const _siteLanguages = {'en', 'kn'};
+const _defaultSiteLanguage = 'en';
+
 /// The web site's https origin, checked once: null hides Share (architect ST-043 §9).
 final shareOriginProvider = Provider<String?>((ref) => shareOriginOf(webBaseUrl));
 
@@ -29,8 +33,9 @@ String? shareOriginOf(String webUrl) {
 }
 
 /// The text to share, or null when the slug or the id is not of its form (Share is then hidden).
-/// [languageCode] is the app's, for the URL's locale; an empty or missing part is left out with
-/// its separator, and line breaks in a name become spaces, so the text stays two lines.
+/// [languageCode] is the app's, for the URL's locale (one the web site routes, else English); an
+/// empty or missing part is left out with its separator, and line breaks in a name become spaces,
+/// so the text stays two lines.
 String? shareTextOf({
   required String origin,
   required String languageCode,
@@ -45,5 +50,6 @@ String? shareTextOf({
       .map((part) => part.replaceAll(_whitespace, ' ').trim())
       .where((part) => part.isNotEmpty)
       .join(' · ');
-  return '$title\n$origin/$languageCode/b/$slug-$id';
+  final siteLanguage = _siteLanguages.contains(languageCode) ? languageCode : _defaultSiteLanguage;
+  return '$title\n$origin/$siteLanguage/b/$slug-$id';
 }

@@ -132,6 +132,17 @@ void main() {
       expect(app.identity.requestsTo('/v1/branches/$branchId'), isEmpty);
     });
 
+    testWidgets('calls even when the click is never answered (S-5)', (tester) async {
+      final app = await openResults(tester, card: available, signedInAs: 'stored');
+      app.identity.answers[_clicks] = (_) => Completer<Object?>().future;
+
+      await tester.tap(find.text('Call'));
+      await tester.pumpAndSettle();
+
+      expect(opened, ['tel:+919845012345']);
+      expect(app.identity.requestsTo(_clicks), hasLength(1));
+    });
+
     testWidgets("gets directions from the profile's point, without opening it", (tester) async {
       final app = await openResults(tester, card: available, signedInAs: 'stored');
 

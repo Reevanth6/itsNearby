@@ -72,6 +72,16 @@ void main() {
       );
     });
 
+    test("links a locale the web site doesn't route to English", () {
+      for (final languageCode in ['en_IN', 'hi', '', '../x']) {
+        expect(
+          textOf(languageCode: languageCode),
+          endsWith('$_origin/en/b/$_slug-$branchId'),
+          reason: languageCode,
+        );
+      }
+    });
+
     test('leaves out an empty part with its separator, and keeps to two lines', () {
       expect(
         textOf(name: 'Sri\nGanesh  Electricals', category: ' ', locality: 'HSR\r\nLayout'),

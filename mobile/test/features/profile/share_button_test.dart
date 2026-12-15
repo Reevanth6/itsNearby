@@ -123,6 +123,20 @@ void main() {
     }
   });
 
+  testWidgets('that fails is reported by type only, never with the text (CS-17)', (tester) async {
+    await openProfile(tester);
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      _shareChannel,
+      (_) async => throw PlatformException(code: 'no_target', message: 'Sri Ganesh Electricals'),
+    );
+
+    await share(tester);
+
+    final reported = tester.takeException();
+    expect(reported, PlatformException);
+    expect('$reported', isNot(contains('Sri Ganesh')));
+  });
+
   testWidgets('is hidden without an https web site for this build (§9)', (tester) async {
     await openProfile(tester, origin: null);
 

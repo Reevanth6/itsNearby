@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/error_reporting.dart';
 import '../../../core/profile/public_branch.dart';
 import '../../../core/profile/share_text.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -34,6 +35,15 @@ Widget? shareButtonOf(BuildContext context, WidgetRef ref, PublicBranch branch) 
   return IconButton(
     icon: const Icon(Icons.share),
     tooltip: strings.profileShare,
-    onPressed: () => unawaited(SharePlus.instance.share(ShareParams(text: text))),
+    onPressed: () => unawaited(
+      SharePlus.instance
+          .share(ShareParams(text: text))
+          .then<void>(
+            (_) {},
+            // A phone with no share target: reported by the error's type, never the text (CS-17).
+            onError: (Object error, StackTrace stack) =>
+                reportError(error.runtimeType, stack, 'Share failed'),
+          ),
+    ),
   );
 }

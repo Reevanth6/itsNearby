@@ -215,3 +215,8 @@ developer got wrong, and the check that would have caught it.
   a state (a restored route with a bad argument, an error page) reuses the screen's own scaffold widget, and a
   test finds the same app bar and Back on both. *(architect review of ST-043 fb9d56e, 2026-12-15: the restored
   route's "not available" screen had no app bar, where the profile's has one)*
+- **A value that goes into a link is limited to what the link's target accepts.** Check: a locale, a slug or an id put
+  into a URL is checked against the set or pattern the site routes (a locale outside it falls back to the default),
+  and a unit test puts one outside the set (`en_IN`, `../x`) through and sees a link the site serves. *(architect
+  review of ST-043 0a0cf71, 2026-12-15: the app's locale went into the share link's path as it was, so a regional
+  locale would have shared a link the web doesn't route)*

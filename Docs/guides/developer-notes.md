@@ -821,6 +821,8 @@ Remove a story's section once its items are done.
     way, so the share text can never pick up a phone, an address or a point.
   - The API sends no storefront locality, so a storefront's share text has none. If API-21.1 ever sends the
     branch's locality, add it to the text.
+  - The link's locale is `en` or `kn` (what the web routes); any other app locale links to English. A failed share
+    (no share target) is reported by the error's type only.
   - Tests set the origin with `testContainer(overrides: [shareOriginProvider.overrideWithValue(...)])` and mock
     `dev.fluttercommunity.plus/share`.
 
