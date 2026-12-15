@@ -1590,6 +1590,11 @@ Remove a story's section once its items are done.
   registers it only for that command, so a worker that only runs jobs needs no pepper. The hourly identity purge deletes used and
   expired codes. Tests that only need a staff caller use
   `StaffFactorSteps.VerifiedAsync`; `StaffFactorTests` enrol for real.
+  On the web, `/admin/authenticator?returnTo=/admin/...` asks for the code, or runs the set-up (set-up code, an
+  SMS step-up, the QR code drawn as SVG by `qrcode-generator` so the key never leaves the page, the first code).
+  An admin page that gets `staff_factor_required` links there (`authenticatorHref`); `safeAdminReturn` only returns
+  to `/admin` paths. The SMS field alone uses `autocomplete="one-time-code"`: on the authenticator field a phone
+  would offer the SMS code, a wrong code that counts towards the lock.
 - Dapper gotchas met here: it has no mapping for `DateOnly` parameters (add them with
   `DynamicParameters.Add(name, value, DbType.Date)`; Npgsql reads `date` back as `DateOnly`), and it can't build a
   positional record from a `text[]` column (the field type is `Array`): read into a class with init properties.
