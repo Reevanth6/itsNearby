@@ -124,6 +124,11 @@ internal static class ProfileSeed
           WHERE claim.business_id::text LIKE '0194c040-%');
         DELETE FROM provider.claim_evidence WHERE claim_id IN (
           SELECT id FROM provider.claims WHERE business_id::text LIKE '0194c040-%');
+        DELETE FROM provider.verification_case_notes WHERE case_id IN (
+          SELECT review.id FROM provider.verification_cases review
+          JOIN provider.claims claim ON claim.id = review.claim_id
+          WHERE claim.business_id::text LIKE '0194c040-%');
+        DELETE FROM provider.business_status_history WHERE business_id::text LIKE '0194c040-%';
         DELETE FROM provider.verification_cases WHERE claim_id IN (
           SELECT id FROM provider.claims WHERE business_id::text LIKE '0194c040-%');
         DELETE FROM provider.claim_responses WHERE claim_id IN (

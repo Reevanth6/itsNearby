@@ -208,6 +208,7 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
             SELECT claim.id, claim.status, claim.claim_type AS claimType, claim.relationship,
                    claim.business_id AS businessId, business.display_name AS businessName,
                    claim.decision_reason_code AS decisionReasonCode, claim.created_at AS createdAt,
+                   CASE WHEN claim.status = 'REJECTED' THEN claim.decision_note END AS decisionNote,
                    CASE WHEN claim.status = 'INFO_REQUESTED' THEN claim.decision_note END AS infoRequested,
                    {ClaimAppeals.IsAppealableSql} AS appealable
             FROM provider.claims claim
@@ -237,14 +238,16 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
 
         return new ClaimDto(claim.Id, claim.Status, claim.ClaimType, claim.Relationship,
             new ClaimTargetDto(claim.BusinessId, claim.BusinessName), EvidenceRules.Required, evidence,
-            claim.DecisionReasonCode, claim.InfoRequested, claim.Appealable, history, Utc(claim.CreatedAt));
+            claim.DecisionReasonCode, claim.DecisionNote, claim.InfoRequested, claim.Appealable, history,
+            Utc(claim.CreatedAt));
     }
 
     private sealed record ClaimableBusiness(Guid Id, string Name, string VerificationStatus, string ManagementStatus,
         bool IsOwnDraft);
 
     private sealed record ClaimRow(Guid Id, string Status, string ClaimType, string Relationship, Guid BusinessId,
-        string BusinessName, string? DecisionReasonCode, DateTime CreatedAt, string? InfoRequested, bool Appealable);
+        string BusinessName, string? DecisionReasonCode, DateTime CreatedAt, string? DecisionNote,
+        string? InfoRequested, bool Appealable);
 
     private sealed record SummaryRow(Guid Id, string Status, string ClaimType, Guid BusinessId, string BusinessName,
         DateTime CreatedAt);

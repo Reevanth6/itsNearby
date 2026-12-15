@@ -21,8 +21,13 @@ public static class CaseStatuses
 
 public static class CaseQueues
 {
+    public const string Standard = "STANDARD";
+    public const string Conflict = "CONFLICT";
+    public const string HighRisk = "HIGH_RISK";
+    public const string Appeal = "APPEAL";
+
     public static readonly IReadOnlySet<string> All =
-        new HashSet<string>(["STANDARD", "CONFLICT", "HIGH_RISK", "APPEAL", "REVERIFICATION"]);
+        new HashSet<string>([Standard, Conflict, HighRisk, Appeal, "REVERIFICATION"]);
 }
 
 /// <summary>Where a case stands against its due date (AD-01).</summary>

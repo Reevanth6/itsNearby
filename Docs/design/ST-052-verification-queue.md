@@ -252,3 +252,21 @@ the claimant's note (slices 2–3). S-6: EXIF stripped in slice 4.
   Slice 2 re-runs the duplicate check for the case, if the moderators want the names.
 - For slice 3: the file response has `Content-Security-Policy: sandbox`, so the console fetches it with the
   session and shows images in `<img>` and PDFs from a blob URL; a sandboxed frame can't run the browser's PDF viewer.
+
+## 15. Slice 2 as built (2026-12-15)
+
+- `POST /v1/admin/verification/{caseId}/decision` (API-90.4): `VerificationDecider` checks and locks in the §8 order
+  (business advisory lock → the business's pending claims by id → their cases by id → the business row), then
+  `DecisionWrites` applies the decision. Idempotency-Key required; If-Match on the claim version (428 without, 412 stale).
+- Checks: case OPEN or ASSIGNED; UPHOLD/DENY only on an APPEALED claim; conflict of interest (any claimant of the
+  group, any role on the business); CONFLICT, HIGH_RISK and APPEAL need a live PLATFORM_ADMIN (S-4); on APPEAL the
+  final decider can't review (`claims.decided_by`, set only by APPROVED or REJECTED); a case assigned to another → 409.
+- APPROVE: business VERIFIED and MANAGED with two `business_status_history` rows; the group's other pending claims
+  REJECTED with CONFLICT_RESOLVED and their cases CLOSED; `ProviderVerified` and `ClaimDecided` in the outbox.
+- Internal notes go to `provider.verification_case_notes` (S-5). The claimant reads the note as `decisionNote` on a
+  REJECTED claim (owner, 2026-12-15) and as `infoRequested` while information is requested.
+- Identity's `OwnerRoleGrant` consumer grants OWNER on `ProviderVerified`; a user no longer ACTIVE (or unknown) gets
+  no role and `ROLE_GRANT_SKIPPED` is audited (added to 03).
+- S-2 at submit: CONFLICT if grouped; else HIGH_RISK for someone else's published listing without a business-phone
+  match, or a draft made despite a duplicate warning; else STANDARD.
+- Coverage 100% lines and branches (3128 branches).

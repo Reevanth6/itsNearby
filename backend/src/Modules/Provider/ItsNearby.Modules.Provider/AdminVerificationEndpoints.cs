@@ -42,7 +42,25 @@ public static class AdminVerificationEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
+        verification.MapPost("/{caseId:guid}/decision", DecideAsync).WithName("DecideVerificationCase")
+            .RequireIdempotencyKey().Produces<CaseDto>().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status412PreconditionFailed)
+            .ProducesProblem(StatusCodes.Status428PreconditionRequired);
+
         MapEvidence(verification);
+    }
+
+    /// <summary>API-90.4: If-Match names the claim version the decider read (API-01.3), else 428.</summary>
+    private static async Task<IResult> DecideAsync(Guid caseId, DecisionRequest request, HttpContext context,
+        VerificationDecider decider)
+    {
+        var ifMatch = context.Request.Headers.IfMatch.ToString().Trim().Trim('"');
+        if (!int.TryParse(ifMatch, out var version) || version <= 0)
+            return Problems.ToResult(context, new Error(ErrorCodes.ValidationFailed,
+                "Send If-Match with the claim version you read.", StatusCodes.Status428PreconditionRequired));
+        return Respond(context,
+            await decider.DecideAsync(StaffCallerOf(context), caseId, version, request, context.RequestAborted));
     }
 
     private static void MapEvidence(RouteGroupBuilder verification)
