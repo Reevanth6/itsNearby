@@ -118,6 +118,59 @@ public sealed class StaffFactorRaceTests(PostgresFixture database)
         Assert.Equal(1, await LiveFactorCountAsync(userId));
     }
 
+    [Fact]
+    public async Task A_reset_and_an_enrolment_at_the_same_moment_both_finish()
+    {
+        // Both take the user's factor rows before the code rows (CS-45): the staff member has a set-up waiting and a
+        // new code, and replaces the set-up while ops reset them. The gate makes the reset wait on the user's row
+        // first, as above.
+        await using var host = Host();
+        var (userId, phone, token) = await StaffAsync(host);
+        var first = (await RunCommandAsync(host, StaffFactorVerbs.Issue, userId)).EnrolmentCode!;
+        await StartEnrolmentAsync(host, phone, token, first);
+        var second = (await RunCommandAsync(host, StaffFactorVerbs.Issue, userId)).EnrolmentCode!;
+        var stepUp = await host.GrantStepUpAsync(phone, token, "ADMIN_ACTION");
+
+        StaffFactorCommandResult reset;
+        HttpResponseMessage enrolled;
+        await using (var gate = await HoldUserAsync(userId))
+        {
+            var resetting = RunCommandAsync(host, StaffFactorVerbs.Reset, userId);
+            await WaitUntilBlockedAsync(1);
+            var enrolling = EnrolWithAsync(host, token, stepUp, second);
+            await WaitUntilBlockedAsync(2);
+            await gate.CommitAsync();
+            (reset, enrolled) = (await resetting, await enrolling);
+        }
+
+        Assert.True(reset.IsDone, reset.Message);
+        // The enrolment took its code's row before it waited, so it always gets the set-up. Whether the reset's
+        // revoke then sees the new set-up depends on which statement starts first; either way at most one is live.
+        Assert.Equal(HttpStatusCode.Created, enrolled.StatusCode);
+        Assert.InRange(await LiveFactorCountAsync(userId), 0, 1);
+        Assert.Equal(1, await OpenCodeCountAsync(userId));
+    }
+
+    [Fact]
+    public async Task A_refused_command_lets_the_next_one_for_the_user_run()
+    {
+        // CS-48: a command that returns early (no staff role) has taken the user's lock; it is released with its
+        // transaction, so the next command for the user isn't left waiting.
+        await using var host = Host();
+        var signedIn = await host.SignInWithConsentsAsync(AuthTestHost.NewPhone());
+        var userId = UserIdOf(signedIn);
+
+        var refused = await RunCommandAsync(host, StaffFactorVerbs.Revoke, userId);
+        await using (var connection = await database.DataSource.OpenConnectionAsync())
+            await connection.ExecuteAsync(
+                "INSERT INTO identity.role_assignments (id, user_id, role) VALUES (@id, @userId, 'MODERATOR')",
+                new { id = Guid.CreateVersion7(), userId });
+        var issued = await RunCommandAsync(host, StaffFactorVerbs.Issue, userId).WaitAsync(WaitLimit);
+
+        Assert.False(refused.IsDone);
+        Assert.True(issued.IsDone, issued.Message);
+    }
+
     private static Task<HttpResponseMessage> EnrolWithAsync(AuthTestHost host, string token, string stepUp,
         string enrolmentCode) =>
         host.SendSignedInAsync(HttpMethod.Post, Enrol, token, new { enrolmentCode },

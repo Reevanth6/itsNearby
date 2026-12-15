@@ -241,3 +241,8 @@ developer got wrong, and the check that would have caught it.
   parent, which `FOR UPDATE` blocks. A race test holds the parent's row, releases the locker and the inserter
   together, and sees both finish. *(architect review of the ST-091 follow-up, 2026-12-15: the staff-factor command's
   `FOR UPDATE` on the user's row deadlocked with an enrolment inserting its factor, which held the code's row)*
+- **A lock design is tested for every pair of paths that lock the same rows, and for its early returns.** Check:
+  list each path that locks the rows (the ops command's verbs, the API's calls), write one gated race test per pair
+  that can run at once across processes, and one test where a path returns early after taking the lock and the next
+  call for the same key still finishes. *(architect review of the ST-091 follow-up e12861a, 2026-12-15: the tests
+  covered issue + issue, enrolment + enrolment and issue + enrolment, but not reset + enrolment or a refused command)*
