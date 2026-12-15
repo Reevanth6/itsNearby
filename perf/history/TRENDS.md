@@ -4,6 +4,24 @@ One row per recorded run, newest first. Written by `perf/record.mjs`; see `perf/
 
 | Date | Git sha | Scenario | Profile @ environment | Engine | p95 ms (baseline median, change) | Verdict | Note |
 |---|---|---|---|---|---|---|---|
+| 2026-12-14 | 62cbf6a | reverse-geocode | smoke @ local | postgres | p95 7.9 (control median 8.65, -8.7%) | ok |  |
+| 2026-12-14 | 62cbf6a | localities | smoke @ local | postgres | p95 10 (control median 11.15, -10.3%) | improved |  |
+| 2026-12-14 | 62cbf6a | suggestions | smoke @ local | postgres | p95 2.5 (control median 2.5999999999999996, -3.8%) | ok |  |
+| 2026-12-14 | 62cbf6a | category-search | smoke @ local | postgres | p95 8.9 (control median 9.1, -2.2%) | ok |  |
+| 2026-12-14 | 62cbf6a | search-signed-in | smoke @ local | postgres | p95 94 (control median 108.65, -13.5%) | improved |  |
+| 2026-12-14 | 62cbf6a | search | smoke @ local | postgres | p95 83.3 (control median 90.65, -8.1%) | ok |  |
+| 2026-12-14 | e957e77 | reverse-geocode | smoke @ local | postgres | p95 7.9 (control) | control |  |
+| 2026-12-14 | e957e77 | localities | smoke @ local | postgres | p95 10.3 (control) | control |  |
+| 2026-12-14 | e957e77 | suggestions | smoke @ local | postgres | p95 2.4 (control) | control |  |
+| 2026-12-14 | e957e77 | category-search | smoke @ local | postgres | p95 7.7 (control) | control |  |
+| 2026-12-14 | e957e77 | search-signed-in | smoke @ local | postgres | p95 94.3 (control) | control |  |
+| 2026-12-14 | e957e77 | search | smoke @ local | postgres | p95 84 (control) | control |  |
+| 2026-12-14 | e957e77 | reverse-geocode | smoke @ local | postgres | p95 9.4 (control) | control |  |
+| 2026-12-14 | e957e77 | localities | smoke @ local | postgres | p95 12 (control) | control |  |
+| 2026-12-14 | e957e77 | suggestions | smoke @ local | postgres | p95 2.8 (control) | control |  |
+| 2026-12-14 | e957e77 | category-search | smoke @ local | postgres | p95 10.5 (control) | control |  |
+| 2026-12-14 | e957e77 | search-signed-in | smoke @ local | postgres | p95 123 (control) | control |  |
+| 2026-12-14 | e957e77 | search | smoke @ local | postgres | p95 97.3 (control) | control |  |
 | 2026-12-13 | d32389d | search-signed-in | steady-50 @ local | postgres | p95 162 (no baseline) | ok | ST-041 signed-in under load (architect review of 1d1eba1) |
 | 2026-12-13 | d32389d | search-signed-in | steady-40 @ local | postgres | p95 141.1 (no baseline) | ok | ST-041 signed-in under load (architect review of 1d1eba1) |
 | 2026-12-13 | d32389d | search-signed-in | steady-30 @ local | postgres | p95 133.1 (no baseline) | ok | ST-041 signed-in under load (architect review of 1d1eba1) |

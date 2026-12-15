@@ -22,7 +22,8 @@ public sealed class ProviderModule : IModule
             // Checked at startup, like the other secrets (ARC-08.2): a host with a missing or bad key doesn't start.
             .AddSingleton(new FieldEncryptor(FieldEncryptionOptions.From(configuration)))
             .AddSingleton(ClaimReviewOptions.From(configuration)).AddSingleton<ClaimEvidenceDependencies>()
-            .AddSingleton<ClaimFollowUpService>().AddSingleton<ClaimAudit>();
+            .AddSingleton<ClaimFollowUpService>().AddSingleton<ClaimAudit>()
+            .AddSingleton<SitemapBranchStore>();
         ContactViewers.Register(services, configuration);
         RegisterBranchAvailability(services);
         RegisterBranchCards(services);
@@ -53,5 +54,6 @@ public sealed class ProviderModule : IModule
     {
         ProfileEndpoints.Map(app);
         ProviderEndpoints.Map(app);
+        SitemapBranchEndpoints.Map(app);
     }
 }

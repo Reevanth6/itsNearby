@@ -1,0 +1,74 @@
+"use client";
+
+import Link from "next/link";
+import { sendContactClick } from "@/lib/contact-click";
+import { t, type CopyKey, type Locale } from "@/lib/i18n";
+import { signInHref } from "@/lib/returnTo";
+import type { ResultCard } from "@/lib/search-answer";
+
+type CardActionsProps = {
+  locale: Locale;
+  card: ResultCard;
+  /** The card's profile path, e.g. "/en/b/sharma-hardware-…". */
+  profileHref: string;
+  /** 1-based, across the pages loaded (ENG-04: the click says where it came from). */
+  rankPosition: number;
+};
+
+/**
+ * Call and Directions on a first-party card (ST-042 design §4, ADR-12, DEC-033), outside the
+ * title's link so no control sits inside another (UX review §13). A guest signs in and comes back
+ * to the profile, which runs the action. A signed-in user calls from the card, with the tap
+ * counted; Directions opens the profile, where the point is read (cards carry none). The profile
+ * builds the maps link only from its own read (`directionsHrefOf`: the right, a public point, never
+ * a service area), never from the query string, so `?action=directions` can't open more.
+ */
+export function CardActions({ locale, card, profileHref, rankPosition }: CardActionsProps) {
+  const { contact } = card;
+  if (contact === null) return null;
+  const directionsHref = `${profileHref}?action=directions`;
+
+  if (contact.access === "SIGN_IN_REQUIRED") {
+    return (
+      <div className="card-actions">
+        <Link className="action" href={signInHref(locale, `${profileHref}?action=call`)}>
+          <ActionName locale={locale} copyKey="profile.signInToCall" name={card.name} />
+        </Link>
+        {contact.hasDirections && (
+          <Link className="action" href={signInHref(locale, directionsHref)}>
+            <ActionName locale={locale} copyKey="profile.signInForDirections" name={card.name} />
+          </Link>
+        )}
+      </div>
+    );
+  }
+  if (contact.callHref === null && !contact.hasDirections) return null;
+  const placement = { resultKind: card.kind, rankPosition };
+  return (
+    <div className="card-actions">
+      {contact.callHref !== null && (
+        <a
+          className="action"
+          href={contact.callHref}
+          onClick={() => sendContactClick(card.branchId, "CALL", placement)}
+        >
+          <ActionName locale={locale} copyKey="common.action.call" name={card.name} />
+        </a>
+      )}
+      {contact.hasDirections && (
+        <Link className="action" href={directionsHref}>
+          <ActionName locale={locale} copyKey="common.action.directions" name={card.name} />
+        </Link>
+      )}
+    </div>
+  );
+}
+
+/** "Call", read as "Call Sharma Hardware": several cards on a page have the same actions. */
+function ActionName({ locale, copyKey, name }: { locale: Locale; copyKey: CopyKey; name: string }) {
+  return (
+    <>
+      {t(locale, copyKey)} <span className="visually-hidden">{name}</span>
+    </>
+  );
+}

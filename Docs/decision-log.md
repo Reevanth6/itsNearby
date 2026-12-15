@@ -2,6 +2,48 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-043 ST-042: a category's city page lists its counted areas   (2026-12-14)
+Status: APPROVED (by the owner, 2026-12-14)
+Question: run against the local API, "Plumbing in Bengaluru" showed 2 places and was `noindex`, while one of its
+area pages showed 4: the city page searches from the city centre, and a service-area provider matches only where it
+serves (LOC-05). Accept it, list the category's counted areas on the city page, or add a city-wide search mode?
+Decision: the city page also lists "{Category} by area": the category's counted category × locality pages, most
+places first, each a link. The city page is indexed when it shows at least 3 places or lists at least one area.
+Search and ranking don't change. The API adds `GET /v1/sitemap/category-localities/{categorySlug}?lang=`, one
+category's counted areas with their names; pair pages read their count from it.
+Rationale / citations: SCR-WC-03/04, 02 §4.2, UX-WEB-01, LOC-05; design ST-042 §15. Cheaper than a city-wide search
+mode (no change to search, owner rule "search speed first"), and the sitemap's city pages stop pointing at
+`noindex` pages.
+Affects: ST-042 (API sitemap endpoints, web category pages).
+Revisit when: search gains a city-wide mode for service categories, or the area list needs paging.
+
+## DEC-042 ST-042: when a permanently closed branch's page stops being indexed   (2026-12-13)
+Status: PROVISIONAL
+Question: UX-WEB-03 says a permanently closed branch's page is `noindex` "after 90 days" (build default,
+provisional), but the API has no closure date.
+Decision: use the profile's `lastUpdatedAt` as a stand-in: the page is `noindex` once the branch is
+`PERMANENTLY_CLOSED` and `lastUpdatedAt` is more than 90 days old. The 90 days is a web setting.
+Rationale / citations: UX-WEB-03, API-21.1 (`lastUpdatedAt`). A later edit to a closed branch restarts the 90 days,
+which keeps it indexed longer, never shorter.
+Affects: ST-042 (profile metadata).
+Revisit when: the provider tables record when a branch closed (ST-053), or the owner sets another rule.
+
+## DEC-041 ST-042: one PR, the URLs as built, profile pages up to 5 minutes old   (2026-12-13)
+Status: APPROVED (by owner)
+Question: ST-042 (web profile pages, SEO category and locality pages, JSON-LD, sitemap; Call and Directions with
+sign-in on tap and click events, DEC-033). (1) Slicing: A. profile first, SEO pages second (recommended); B. all
+in one PR; C. buttons on results first. (2) URLs: ARC-07.1 and the site as built use `/en` and `/kn`, profiles at
+`/b/{slug}-{branchId}` and categories under `/c/`; 02 §4.2 has English without a prefix, a branch short id and
+`/bengaluru/{category}` pages. A. keep as built (recommended); B. follow 02 §4.2. (3) Freshness: A. profile pages
+cached up to 300 s (ARC-07.1), the on-demand refresh on `BranchUpdated` once something publishes it, live status
+and open now worked out in the browser (recommended); B. build the refresh hook now.
+Decision: (1) **B**, one PR. (2) **A**: 02 §4.2's prefix-free English, short ids and `/bengaluru/...` paths are
+superseded by ARC-07.1 for R0; the profile URL is `/{locale}/b/{business-slug}-{branch uuid}`; a changed slug
+answers 301 to the current one (UX-WEB-02). (3) **A.**
+Rationale / citations: owner decision. ARC-07.1, 02 §4.2 (UX-WEB-01..04), SCR-WC-03..05, ADR-12, DEC-033,
+security review ST-041 S-4.
+Affects: ST-042 (routes, caching, metadata), ST-051 and ST-053 (publish `BranchUpdated` and add the refresh hook).
+Revisit when: SEO measurements after launch favour the 02 §4.2 paths; or providers complain a change takes 5 minutes.
 ## DEC-040 Staff second factor: limits, reset, enrolment code, WebAuthn later   (2026-12-14)
 Status: APPROVED (by owner)
 Question: ST-091 design §8 and security review ST-091 S-1: how long staff access lasts, how a lost authenticator is

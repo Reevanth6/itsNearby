@@ -206,12 +206,13 @@ public sealed class SearchCardsTests
         var branch = new BranchCard(offer.BranchId, "Sri Ganesh Electricals", "Koramangala", false,
             [new CardHours("09:00", "13:00"), new CardHours("16:00", "21:00")],
             new CardLiveStatus("BUSY", Now.AddHours(-1), Now.AddHours(1), true), "UNMANAGED", "TEMPORARILY_CLOSED",
-            "STOREFRONT");
+            "STOREFRONT", "sri-ganesh-electricals");
 
         var card = SearchCards.WithBranch(CardOf(offer), ResultKind.ExactOffer, branch, mayViewContacts: false);
 
         Assert.Equal(("Sri Ganesh Electricals", "Koramangala", "UNMANAGED", "TEMPORARILY_CLOSED"),
             (card.Name, card.LocalityName, card.ManagementStatus, card.OperationalStatus));
+        Assert.Equal("sri-ganesh-electricals", card.Slug); // ST-042: the card links to the profile path
         Assert.Equal((false, 2), (card.OpenNow, card.TodayHours!.Count));
         Assert.Equal(new ResultCardHours("16:00", "21:00"), card.TodayHours[1]);
         Assert.Equal(new ResultCardLiveStatus("BUSY", Now.AddHours(-1), Now.AddHours(1), true), card.LiveStatus);
@@ -225,7 +226,8 @@ public sealed class SearchCardsTests
         var card = SearchCards.WithBranch(CardOf(candidate), ResultKind.PotentialSeller,
             TestBranchCards.CardOf(candidate.BranchId) with { PrimaryPhone = "+919876543210" }, mayViewContacts: true);
 
-        Assert.Equal((TestBranchCards.Name, "Koramangala"), (card.Name, card.LocalityName));
+        Assert.Equal((TestBranchCards.Name, "Koramangala", "sri-ganesh-electricals"),
+            (card.Name, card.LocalityName, card.Slug));
         Assert.Equal((null, null, null), ((bool?)card.OpenNow, card.TodayHours, card.LiveStatus));
         // 03 §4.7: contacts only if licensed, and nothing is (ST-041).
         Assert.Equal((null, null, null), (card.ContactAccess, card.PrimaryPhone, (bool?)card.DirectionsAvailable));
@@ -236,7 +238,8 @@ public sealed class SearchCardsTests
     {
         // 01 §4.6 "Hours not provided": openNow is absent, not false.
         var offer = Offer(distanceKm: 1);
-        var branch = new BranchCard(offer.BranchId, "Shop", null, null, [], null, "MANAGED", "ACTIVE", "STOREFRONT");
+        var branch = new BranchCard(offer.BranchId, "Shop", null, null, [], null, "MANAGED", "ACTIVE", "STOREFRONT",
+            "shop");
 
         var card = SearchCards.WithBranch(CardOf(offer), ResultKind.ExactOffer, branch, mayViewContacts: false);
 

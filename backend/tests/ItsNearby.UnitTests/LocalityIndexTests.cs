@@ -20,7 +20,7 @@ public sealed class LocalityIndexTests
     private static readonly LocalityRow VinayakaLayoutWest = Locality("80000000-0000-0000-0000-000000000006",
         "Vinayaka Layout", null, "NEIGHBOURHOOD", areaId: Halasuru.Id);
     private static readonly LocalityRow VinayakaLayoutEast = Locality("00000000-0000-0000-0000-000000000005",
-        "Vinayaka Layout", null, "NEIGHBOURHOOD", areaId: Koralur.Id);
+        "Vinayaka Layout", null, "NEIGHBOURHOOD", areaId: Koralur.Id, slug: "vinayaka-layout-2");
     private static readonly LocalityRow OldAirportRoad = Locality("00000000-0000-0000-0000-000000000007",
         "Old Airport Road", null, "LOCALITY");
 
@@ -160,11 +160,12 @@ public sealed class LocalityIndexTests
     }
 
     private static LocalityRow Locality(string id, string nameEn, string? nameKn, string kind,
-        bool isPriority = false, string[]? aliases = null, Guid? areaId = null) => new()
+        bool isPriority = false, string[]? aliases = null, Guid? areaId = null, string? slug = null) => new()
         {
             Id = Guid.Parse(id),
             NameEn = nameEn,
             NameKn = nameKn,
+            Slug = slug ?? SlugOf(nameEn),
             Aliases = aliases ?? [],
             Lat = 12.9,
             Lon = 77.6,
@@ -172,4 +173,27 @@ public sealed class LocalityIndexTests
             Kind = kind,
             IsPriorityNeighborhood = isPriority
         };
+
+    private static string SlugOf(string nameEn) => nameEn.ToLowerInvariant().Replace(' ', '-');
+
+    [Fact]
+    public void A_locality_is_found_by_its_slug_in_any_case_and_named_in_the_language_asked()
+    {
+        // ST-042: the category × locality pages look the locality up by its URL key; slugs are citext (0043).
+        var index = new LocalityIndex([Koramangala, Koralur], misspellingThreshold: 0.3);
+
+        var english = index.FindBySlug("KORAMANGALA", "en");
+        var kannada = index.FindBySlug("koramangala", "kn");
+
+        Assert.Equal((Koramangala.Id, "Koramangala", "koramangala"), (english!.Id, english.Name, english.Slug));
+        Assert.Equal(Koramangala.NameKn, kannada!.Name);
+    }
+
+    [Fact]
+    public void An_unknown_slug_finds_no_locality()
+    {
+        var index = new LocalityIndex([Koramangala], misspellingThreshold: 0.3);
+
+        Assert.Null(index.FindBySlug("nowhere", "en"));
+    }
 }

@@ -1,5 +1,7 @@
 // English + Kannada copy (D013, 02 §2). Keys mirror the copy keys in ReqSec/02; err.* follow the
 // API error codes. Kannada strings are drafts until the native-speaker review (02 §2.1, NFR-11).
+import { englishProfile, kannadaProfile } from "./copy-profile";
+
 export const locales = ["en", "kn"] as const;
 export type Locale = (typeof locales)[number];
 
@@ -180,6 +182,7 @@ const english = {
   "err.ACCOUNT_UNAVAILABLE": "This account can't sign in.",
   "err.NETWORK": "We couldn't reach itsNearby. Check your connection and try again.",
   "err.GENERIC": "Something went wrong. Try again.",
+  ...englishProfile,
 } as const;
 
 export type CopyKey = keyof typeof english;
@@ -358,6 +361,7 @@ const kannada: Record<CopyKey, string> = {
   "err.ACCOUNT_UNAVAILABLE": "ಈ ಖಾತೆಯಿಂದ ಸೈನ್ ಇನ್ ಮಾಡಲಾಗುವುದಿಲ್ಲ.",
   "err.NETWORK": "itsNearby ಅನ್ನು ತಲುಪಲಾಗಲಿಲ್ಲ. ನಿಮ್ಮ ಸಂಪರ್ಕವನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   "err.GENERIC": "ಏನೋ ತಪ್ಪಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+  ...kannadaProfile,
 };
 
 const dictionaries: Record<Locale, Record<CopyKey, string>> = { en: english, kn: kannada };

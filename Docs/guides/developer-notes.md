@@ -745,7 +745,179 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
-### ST-041 contact gating (in progress, 2026-12-13)
+### ST-042 web profiles (in progress, 2026-12-13)
+
+- **Locality slugs (migration 0043):** `taxonomy.localities.slug` (citext, unique) is filled from `name_en` by
+  `taxonomy.slug_of`. Of places with one name, the broadest kind keeps the plain slug and the rest are numbered
+  (`beguru`, `beguru-2`), skipping a number another name already has as its plain slug; the order is fixed by the
+  backfill. An insert with no slug gets the next free number from the `trg_localities_fill_slug` trigger, which
+  fires on insert only: a renamed locality keeps its slug and URL, by design. The backfill ran with
+  `trg_localities_touch` disabled, so `version` didn't move. A slug is a URL: don't rename one by hand; if an admin
+  edit ever needs to, keep a redirect (not built).
+- **Sitemap pairs (migration 0044, `search.sitemap-pairs-refresh`):** counted once a day, so a new branch reaches
+  the sitemap and its pair page loses `noindex` up to a day late. The gazetteer has no locality boundaries, so a
+  branch is in its own `locality_id` and in each locality whose centre its service area covers; when boundaries are
+  loaded, revisit the job's SQL. Tests that write search documents must delete them: the job counts the whole table.
+  The count walks the category tree through active categories only, as the search's category filter does. Its
+  coverage join is a scan (no coverage index since 0025): **measure the job's run time on Bengaluru-scale data
+  before ST-084** and set `Search:Sitemap:RefreshTimeoutSeconds` from it (launch readiness D7).
+- **0043 and 0044 were edited on this branch before merge, and were first numbered 0037 and 0038.** Main took
+  0037-0042 (ST-050, ST-090) while ST-042 was open, so the merge of main (2026-12-15) moved them after main's. A
+  local database that ran this branch before then recorded `0037_locality_slugs.sql` and `0038_sitemap_pairs.sql`
+  (the local stack did, for the run of 2026-12-14). After the merge it would run main's 0037-0042 and then 0043 and
+  0044 again, which fail on objects that exist: reset it (`infra/scripts` reset, as for ST-040 slice 2). ST-042's
+  decisions were renumbered the same way: DEC-035/036/037 on this branch before the merge are DEC-041/042/043 (main
+  took 035-040); the commit messages before the merge keep the old numbers.
+- **Unfixed review finding (architect, ae7e8a6, MINOR):** `VocabularyCategory.Slug` and `VocabularyLocality.Slug`
+  default to `""` so the many test vocabularies need not set them; Taxonomy always sets them from NOT NULL, checked
+  columns, so the sitemap can't get an empty slug in production. If a vocabulary is ever built elsewhere, make
+  `Slug` required.
+- **`Base64Url.TryDecodeFromChars` throws** on a character outside base64url instead of returning false; use the
+  `OperationStatus` overload (`DecodeFromChars(..., out consumed, out written)`) for user input (ST-042 cursor).
+- **`TaxonomySnapshotTests.cs` is 456 lines** (436 before ST-042; limit 400): its fixture rows gained the required
+  `Slug`. Split it by responsibility when it next grows.
+- **Open now exists twice:** the API's `OpeningHours` and the web's `web/src/lib/opening-hours.ts` (the profile
+  works open now out in the browser, DEC-041). Both test against `backend/tests/fixtures/opening-hours-cases.json`
+  (xUnit `SharedOpeningHoursCasesTests`, Vitest `opening-hours.test.ts`). A rule change goes into the JSON first,
+  then into both ports in the same PR, and both tests' minimum case count goes up by hand.
+- **`WEB_CLIENT_IP_HEADER` (web server):** the header the trusted edge writes with the visitor's address (for
+  example `cf-connecting-ip`). Unset, the web forwards no address, so the API counts every guest read from the web
+  server's own address and the guest limit falls on the web server. Set it in ST-084 only where the edge
+  overwrites that header and the firewall lets only the edge reach the web (security review ST-042 S-2); add the
+  web server's network to the API's `TrustedProxies` at the same time.
+- **Server reads use `guestRead` (`web/src/lib/server-api.ts`), not `fetch` with `next.revalidate`:** a fetch that
+  sets a per-visitor header is cached per visitor. `guestRead` caches per URL for 300 s (`unstable_cache`) and
+  throws inside on a failed answer, so an unavailable API isn't cached.
+- **The profile's open now trusts the API until `hours.nextChange`** (`web/src/lib/profile-state.ts`) and only
+  then recounts with the port: the profile lists special hours from today, so a holiday that ended yesterday (whose
+  overnight hours the API closed) isn't in the answer. Don't switch the page to recount from the start.
+- **Web settings added (`.env.example`):** `WEB_SITE_URL` (canonical, hreflang and sitemap URLs; production must
+  set its https address, or every canonical points at `http://localhost:3000`) and `WEB_CLOSED_NOINDEX_DAYS`
+  (DEC-042, default 90).
+- **Profile title gap:** 02 §4.2 wants `{Business} – {Primary category} in {Locality}, Bengaluru`, but API-21.1 has
+  no locality name for a storefront, so the title is `{name} – {category}, Bengaluru`. Adding the branch's locality
+  name to the DTO would complete it (product owner to decide).
+- **Copy added after the UX review (draft, both languages):** `profile.unavailable`, `profile.metaTitle`,
+  `profile.metaDescription`, `hours.allDay`, `hours.emergencyOnly`, `hours.opensToday`, and `category.byArea`
+  (DEC-043, from the UX review §17; check its Kannada word order with a category that has no Kannada name). Ask
+  ux-localization to review them with the rest of ST-042's copy before the native-speaker pass (ST-106).
+- **The claim link goes to `/provider`:** the design named `/provider/onboarding`, which doesn't exist yet.
+- **Profile contacts are read only in the browser** (`web/src/components/profile/use-branch-contacts.ts`, security
+  review S-1/S-4): the server page never holds a phone. The answer is kept with the user id it was read for, so a
+  sign-out or another user never sees it; a newer read wins over an older one finishing late (an `isCurrent` flag in
+  the effect's cleanup, since `getWithSession` takes no `AbortSignal`).
+- **`?action=call|directions` runs once** after sign-in (`ContactActions.tsx`, a ref against React's double effect),
+  then leaves the URL by `history.replaceState`, so reload or Back doesn't dial again. A guest's `?action` stays until
+  they sign in. A permanently closed branch reads no contacts and runs no action. Call with no usable phone says "This
+  business hasn't shared a phone number" instead.
+- **Testing the contact actions:** a mocked `Response` body can be read once, and StrictMode reads twice: mock with
+  `mockImplementation(async () => new Response(...))`, not `mockResolvedValue(response)`. A link can show before
+  React flushes the effect that runs the pending action: wait on the effect's result (`waitFor`), not on the link.
+- **Result cards (`CardActions.tsx`, `card-contact.ts`):** the title links to `/b/{slug}-{branchId}` (by id alone
+  when the answer has no slug or one that isn't a slug), so no redirect. Call dials from the card with the search
+  answer's `primaryPhone` and counts the tap with `resultKind` and the 1-based rank in the answer's order (across
+  pages, not within a group). Directions opens the profile with `?action=directions`, since cards carry no point;
+  that tap is counted by the profile, without a rank. A guest's taps go to sign-in, back to the profile with the
+  action. The card shows no phone number (the profile does). A potential seller or a permanently closed business has
+  no actions; a temporarily closed one keeps them.
+- **Category pages (`/{locale}/c/{category}`, `/{locale}/c/{category}/{locality}`;
+  `web/src/lib/category-page.ts`, `category-page-api.ts`):** the city page searches from `WEB_CITY_CENTRE`
+  (LOC-01.3's provisional point by default) at 50 km; a pair page searches from the locality **only when the pair is
+  in the daily table** (its category's list, `/v1/sitemap/category-localities/{category}?lang=`), else it shows "No
+  places listed here yet", runs no search and is `noindex` (architect §11: about 1.2 million pair URLs). A pair page
+  is indexed only when counted and still showing at least 3 places (the table may be a day old); the city page when
+  it shows at least 3 places or lists an area (DEC-043). First page only (20), first-party only, one card per
+  branch; an offer card keeps its offer's title. The cards have no Call or Directions here: the page is the cached
+  guest render, so a signed-in visitor would otherwise see "Sign in to call"; actions are on the profile. Every read
+  goes through `guestRead` (5 minutes): a category's areas once per category and language, the whole pairs list
+  only for the sitemap.
+- **The city page lists its areas (DEC-043, design §15-§17):** "{Category} by area", up to 60 counted areas, busiest
+  first, names only (a count from the daily table could disagree with the area's own page). A city page searches
+  from one point, and a service-area provider matches only where it serves, so for service categories the areas
+  carry most of the page. When the areas read fails the places still show; a page with under 3 places is then
+  `noindex` for up to 5 minutes while the sitemap lists it (accepted, architect §16).
+- **Unfixed nit and follow-ups from the DEC-043 review (architect, b4e27a7, 2026-12-15):**
+  - `SitemapPairReader.ReadCategoryAsync` builds a dictionary of the whole gazetteer (about 1 600 localities) on
+    every call. That's cheap next to the SQL, and the answer is cached an hour at the edge and 5 minutes in Next.
+    If the endpoint shows up in a profile, look up only the returned ids, or keep a map per vocabulary version.
+  - Pair pages used to share one cached read of the whole pairs list; now each category and language is its own
+    read. After launch, check the data cache's hit rate if crawl bursts raise the origin's load.
+  - The 60-area limit lives only in the web (`CITY_PAGE_AREA_LIMIT`, design §15). The API returns every counted
+    area; change both together if the API ever pages them.
+  - "ಪ್ರದೇಶವಾರು Plumbing" mixes scripts when a category has no Kannada name (D013 fallback). It's in the draft copy
+    entry above, for the fluent reader.
+- **Perf on ST-042 (90e1d34, 2026-12-15):** the gate passed against the merge-base, but the architect noted that
+  the first control run was cold (the control image was built just before it). The warm-up per scenario covers the
+  first scenario only partly after a fresh build, so read a first control run that is much slower than the rest as
+  noise, not as a gain. The run measured 62cbf6a, before DEC-043; DEC-043 adds no search work (a separate,
+  cached, non-search endpoint).
+- **The sitemap's pairs list has a size limit on the web (architect, bcf91c0 and §16):** the sitemap reads the whole
+  `/v1/sitemap/category-localities` answer through Next's data cache, which refuses entries over 2 MB (about
+  28 000 pairs at ~70 bytes each); past that, every sitemap request fetches it uncached. Pair pages no longer read
+  it (DEC-043: they read their category's list). **Trigger:** when the table passes 20 000 pairs, have the sitemap
+  read the pairs by category or page through them. Check the count in the sitemap job's logs.
+- **Follow-ups for the category pages (architect, bcf91c0):** search-relevance to check that a no-query category
+  search from the city centre at 50 km gives a fair first 20; `generateMetadata` and the page both call
+  `categoryPageOf` and rely on `guestRead`'s cache to read once (a React `cache()` would make that explicit).
+- **Sitemap (`/sitemap.xml` index, `/sitemaps/{n}.xml` parts, `/robots.txt`):** route handlers, not Next's
+  `generateSitemaps`, which in production asks for its parts at build time and so would call the API during `next
+  build` (CI has none). The entries aren't cached as one item (Next refuses items over 2 MB, about 20 000 branches):
+  each request walks the branch pages, each cached 5 minutes by `guestRead`, and the answers carry `Cache-Control:
+  public, max-age=3600` for the edge. A crawl of the index and k parts walks k + 1 times, from the cache. The API
+  being unavailable answers 503 with `Retry-After`, never an empty sitemap. Each page is listed in both languages with
+  hreflang alternates, 25 000 pages (50 000 URLs) a part. City pages are listed only for categories with a counted
+  pair (others are under 3 places, so noindex); a counted pair stays listed even if its page now shows under 3 places
+  and is noindex (the owner was asked, 2026-12-14; architect on 856f55d: accept and record, a lag of up to a day). The
+  branch walk stops at 200 pages of 1 000 with a warning. `WEB_SITE_URL` must be the production address, or every URL
+  in it points at localhost.
+- **Server pages must not import the results page's modules that use hooks.** `search-url.ts` imports `location.ts`
+  and `auth.ts`, which call `useSyncExternalStore`; a server component importing them fails `next build` only (Vitest
+  doesn't notice). `PRICE_TYPES` now lives in `web/src/lib/price-types.ts` so `search-answer.ts` stays server-safe.
+  After adding a server page, run `npx next build`.
+- **Copy added for the category pages (draft, both languages):** `category.countOne`, `category.countOther`,
+  `category.metaDescription`, `category.unavailable`. Review with the rest of ST-042's copy (ux-localization).
+- **To check with ux-localization (architect, 0decaf9):** the actions' accessible names put the business name after
+  the action ("Sign in for directions Sharma Hardware", "ಕರೆ ಮಾಡಿ ಶರ್ಮಾ ಹಾರ್ಡ್‌ವೇರ್"); Kannada word order may want
+  the name first, which needs a `{name}` in the copy instead of the hidden suffix. Also check on a narrow phone that
+  the card title's 48 px link (`margin: -12px 0` in `globals.css`) doesn't overlap the line under it.
+- **Architect NIT not fixed (48c06c8):** `useBranchContacts` answers `waiting` when reading is off (a closed
+  branch); the only caller hides the bar then. If another caller appears, give it an `off` status.
+- **The contact bar is fixed to the bottom on screens up to 640 px** (`profile.css`, above
+  `env(safe-area-inset-bottom)`), and the profile keeps 96 px of room under it while the bar shows something
+  (`:has`; a browser without it gets no room and the bar may cover the last lines). Check on a real phone with large
+  text and Kannada before launch (manual row in the coverage map).
+- **E2E stub API (`web/e2e/stub-api.mjs`, 127.0.0.1:5999):** Playwright starts it next to `next start` and points
+  `WEB_SERVER_API_BASE_URL` at it. It answers the ST-042 server reads (branches, slugs, `/v1/search`, both sitemap
+  endpoints) from fixtures and 503 for anything else, so the older specs keep their "couldn't load" states. Its
+  service-area answer and card **wrongly carry a point, an address, a phone and a distance on purpose**: the privacy
+  scanner (`web/e2e/privacy.spec.ts`) and the category spec prove the pages drop them; don't "fix" the fixture.
+  **After changing a fixture, delete `web/.next/cache/fetch-cache`**: `guestRead` keeps answers 5 minutes in Next's
+  data cache, which survives a server restart, and a stub left running locally is reused (`reuseExistingServer`).
+  The browser's calls to 5080 are still scripted per test; the sign-in script is shared in `web/e2e/scripted-api.ts`.
+  Follow-up (architect, 5724148): the fixture ids are written in both `stub-api.mjs` and the specs; move them into
+  one shared module when the next spec needs them. The sitemap spec expects exactly one part; change it when the
+  fixtures grow past one.
+- **Real-API run (2026-12-14, local stack with the relevance seed):** profile, category, pair, sitemap and the
+  signed-in Call all worked; the scanner's patterns found nothing. To repeat it: rebuild the compose `api` and
+  `worker`, load the seed and its branches as `perf/relevance/run.sh` does, queue one more
+  `search.sitemap-pairs-refresh` job (it ran at the worker's start, before the seed), clear
+  `web/.next/cache/fetch-cache` (it may hold the E2E stub's answers for the same URLs), and serve the web on port
+  3000: the API's CORS allows only `http://localhost:3000` locally. Remove the seed and re-run the job afterwards.
+- **A Kannada pair title keeps an English locality name** where the gazetteer has no Kannada name ("ಬೆಂಗಳೂರಿನ
+  Sidhartha Colony ಬಳಿ ಕೊಳಾಯಿ"). Expected fallback; check with ux-localization with the rest of ST-042's copy.
+- **Headless Chromium ignores `location.assign("tel:…")`:** the E2E of a guest's Call checks the counted click and
+  the URL without `?action`, not the dialer; the dialer stays a manual check on a phone.
+- **Unfixed review finding (architect, e20e166, MINOR):** each branch page of the sitemap is cached on its own
+  (`guestRead`, 5 minutes), so pages cached at different moments can briefly miss or repeat a branch that moved
+  between them; the next refresh corrects it. **Follow-up:** every part rebuilds the whole entry list, so past about
+  50 000 branches cache one part's entries instead (measure first).
+- **`web/src/lib/auth.test.ts` is past 400 lines:** new auth tests go in their own `auth.<topic>.test.ts`
+  (`auth.current-token.test.ts`).
+- **Running Prettier on a glob rewrites every file's line endings** in a Windows checkout with `core.autocrlf`
+  (CRLF in the working copy, LF from Prettier): git then lists them as modified with no content change. Format
+  only your files by name; `git checkout -- <file>` undoes the others.
+
+### ST-041 contact gating (PR #85 merged 2026-12-13; in test)
 
 - **Scope is the API side only (DEC-033):** phones and Directions for signed-in users with consents on profiles and
   search cards, and `POST /v1/events/contact-click`. The buttons, the sign-in on a guest's tap and the click events
@@ -1003,7 +1175,7 @@ Remove a story's section once its items are done.
   search is announced at the start and the end of its wait only. Also the empty search page on a slow connection:
   the shortcuts arrive after the frame, under the recent searches, with nothing in their place before. The heading
   and "All categories" need no API and could stand there meanwhile (architect, 2026-12-11).
-- Cards aren't links and have no Call or Directions until the branch pages exist (ST-040, ST-051, DEC-019).
+- Cards link to their profiles and have Call and Directions since ST-042 (see its section).
 - The API's 503 for a busy search is on `main` since PR #39 (DEC-025 item 2): the page's handling is still tested
   against a stub only.
 - The new Kannada texts are drafts (NFR-11, ST-106), "ಬದಲಿಗೆ ನನ್ನ ಸ್ಥಳವನ್ನು ಬಳಸಿ" ("Use my location instead") too.

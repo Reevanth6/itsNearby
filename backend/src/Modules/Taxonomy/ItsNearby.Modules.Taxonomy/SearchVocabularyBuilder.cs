@@ -24,11 +24,13 @@ internal static class SearchVocabularyBuilder
         CategoryFreshness freshness) =>
         new(entry.Id, entry.Row.Kind, entry.Row.NameEn, entry.Row.NameKn,
             aliases.Select(alias => new VocabularyAlias(alias.Locale, alias.Alias)).ToList(), entry.Row.ParentId,
-            freshness);
+            freshness)
+        { Slug = entry.Row.Slug };
 
     private static VocabularyLocality LocalityOf(LocalityRow row) =>
         new(row.Id, row.NameEn, row.NameKn, row.Aliases, row.Lat, row.Lon, row.IsPriorityNeighborhood,
-            LocalityIndex.KindRankOf(row));
+            LocalityIndex.KindRankOf(row))
+        { Slug = row.Slug };
 
     private static VocabularySynonym SynonymOf(SynonymRow row) =>
         new(row.Locale, row.TermNormalized, row.ExpandsTo, row.Kind);

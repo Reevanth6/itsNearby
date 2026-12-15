@@ -41,12 +41,14 @@ public sealed class SearchModule : IModule
             .AddSingleton<IReadinessCheck>(provider => provider.GetRequiredService<QueryVocabularyWarmup>())
             .AddHostedService(provider => provider.GetRequiredService<QueryVocabularyWarmup>())
             .AddHostedService<SearchSecretsGuard>();
+        services.AddSingleton(SitemapOptionsOf(configuration)).AddSingleton<SitemapPairReader>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder app)
     {
         SearchEndpoints.Map(app);
         SearchAdminEndpoints.Map(app);
+        SitemapPairEndpoints.Map(app);
     }
 
     /// <summary>
@@ -77,6 +79,19 @@ public sealed class SearchModule : IModule
             .AddSingleton<BranchAvailabilityDependencies>()
             .AddSingleton<IJobHandler, BranchAvailabilityRefreshJob>()
             .AddSingleton(BranchAvailabilityRefreshJob.Schedule);
+    }
+
+    /// <summary>ST-042: the worker's daily count of the sitemap's category × locality pairs.</summary>
+    public static void RegisterSitemap(IServiceCollection services, IConfiguration configuration) =>
+        services.AddSingleton(SitemapOptionsOf(configuration))
+            .AddSingleton<IJobHandler, SitemapPairRefreshJob>().AddSingleton(SitemapPairRefreshJob.Schedule);
+
+    private static SitemapPairOptions SitemapOptionsOf(IConfiguration configuration)
+    {
+        var options = new SitemapPairOptions();
+        configuration.GetSection(SitemapPairOptions.Section).Bind(options);
+        options.EnsureValid();
+        return options;
     }
 
     /// <summary>

@@ -85,11 +85,12 @@ public sealed record CardLiveStatus(string Status, DateTimeOffset SetAt, DateTim
 /// The branch details a search card shows (07 SR-2 step 4, 03 §4.7): a subset of the profile (API-21.1), with no
 /// point or address (LOC-05.1). <see cref="OpenNow"/> is null when hours are not provided. <see cref="PrimaryPhone"/>
 /// is the branch's public primary phone, read only when <see cref="BranchCardRequest.IncludePrimaryPhones"/> (ST-041,
-/// API-21.0), and null otherwise or when it has none.
+/// API-21.0), and null otherwise or when it has none. <see cref="Slug"/> is the business's slug, so a card links to
+/// the profile path <c>/b/{slug}-{branchId}</c> without a redirect (ST-042, architect review §11).
 /// </summary>
 public sealed record BranchCard(
     Guid BranchId, string Name, string? LocalityName, bool? OpenNow, IReadOnlyList<CardHours> TodayHours,
-    CardLiveStatus? LiveStatus, string ManagementStatus, string OperationalStatus, string LocationType,
+    CardLiveStatus? LiveStatus, string ManagementStatus, string OperationalStatus, string LocationType, string Slug,
     string? PrimaryPhone = null);
 
 /// <summary>

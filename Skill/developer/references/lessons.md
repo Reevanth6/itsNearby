@@ -136,6 +136,41 @@ developer got wrong, and the check that would have caught it.
   from a copy, touch it (or rebuild) before the next test run; a restored file older than the build output leaves
   the break compiled in, and the next break's result is wrong. *(ST-041, 2026-12-13: a stale Search build hid a
   break of the location-type read)*
+- **A pattern check on a `citext` column casts to `text`.** Check: every `CHECK (… ~ …)` or `LIKE` on a citext
+  column reads `column::text`, and a test inserts a value in the wrong case and expects the constraint's name.
+  *(architect review of ST-042, 2026-12-13: the slug check let capitals through)*
+- **A backfill that numbers duplicates probes for a free value, as the insert trigger does.** Check: when a
+  migration builds unique keys as `base-n`, it skips a key another row already has as its plain value, and a dry run
+  with a planted clash ("Beguru 2") shows the unique index still builds. *(architect review of ST-042, 2026-12-13)*
+- **A count that rolls up a tree follows the reader's visibility.** Check: when a job aggregates over a hierarchy
+  (categories, areas) for something a reader filters, it walks the same visible subtree the reader's filter uses,
+  and a test deactivates a node in the middle and expects nothing above it counted. *(architect review of ST-042,
+  2026-12-13: inactive categories counted for their parents)*
+- **A comment that names an index, a table or a setting is checked against the migrations.** Check: before writing
+  "uses <index>", grep `infra/db/migrations` for its CREATE and any later DROP. *(architect review of ST-042,
+  2026-12-13: a comment named an index dropped in 0025)*
+- **Appending to a file starts with a look at its last byte.** Check: before `cat >>` or a script's append, see that
+  the file ends with a newline (`tail -c1 file | od -c`); if not, add one first, and read the joined lines back after
+  writing. *(architect review of ST-042, 2026-12-13: `.env.example` had no final newline, so a new comment joined
+  `# WEB_SERVER_API_BASE_URL=`)*
+- **A component's early return doesn't stop its hooks.** Check: when a React component returns null for a state
+  ("closed", "hidden"), every hook above that return that reads, writes, navigates or counts takes the same flag and
+  does nothing, and a test renders that state with every trigger present (signed in, a pending action) and expects
+  no call. *(architect review of ST-042, 2026-12-13: a closed branch still read contacts and ran `?action=call`)*
+- **A list renders in linear time: no search of the list inside its own render loop.** Check: in a component that
+  maps over a list that can grow (results pages hold up to 1 000 cards), grep the loop body for `indexOf`, `find`,
+  `filter` or `includes` on the same list; compute what each item needs once before the loop (pair each item with
+  its index, or build a `Map`). *(architect review of ST-042, 2026-12-14: the card's rank came from `cards.indexOf`
+  inside the per-group loop)*
+- **A gate decided from a precomputed table also checks the live data the page shows.** Check: when a page's
+  indexing, visibility or a promise rests on a daily or cached count, the page still applies the rule to what it
+  renders now (for example at least 3 places), and a test has the table say yes while the live read says no.
+  *(architect review of ST-042, 2026-12-14: a counted pair page with 2 places would have been indexed)*
+- **A value cached as one item stays under the cache's item limit at the growth target.** Check: before wrapping a
+  list in `unstable_cache` (or any one-key cache), estimate its size at ADR-02 growth; Next's data cache refuses
+  items over 2 MB and only logs it, so a list that can pass that is cached by page or not at all, and the limit and
+  its trigger go in the developer notes. *(architect reviews of ST-042, 2026-12-14: the pairs list, then the
+  sitemap's entries)*
 - **A move that ends a claim also ends what hangs on it.** Check: for each new status change, list the rows that
   follow the claim (its verification case, its evidence's retention) and name the test that sees each one change.
   *(ST-050 slice 3b, 2026-12-13: a withdrawn submitted claim left its case OPEN in the moderators' queue)*

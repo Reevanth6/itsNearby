@@ -1,4 +1,5 @@
 import { roundedPoint, type Point } from "@/lib/location";
+import { PRICE_TYPES, type PriceType } from "@/lib/price-types";
 import { MAX_SEARCH_QUERY_LENGTH } from "@/lib/search-suggestions";
 import { cutToCodeUnits } from "@/lib/text";
 import { isUuid } from "@/lib/uuid";
@@ -11,9 +12,7 @@ import { isUuid } from "@/lib/uuid";
 export const RADII_KM = [5, 10, 20, 50] as const;
 export type RadiusKm = (typeof RADII_KM)[number];
 
-/** 01 §3.5 price types, in the order the filter lists them. */
-export const PRICE_TYPES = ["FIXED", "STARTING_AT", "HOURLY", "QUOTE"] as const;
-export type PriceType = (typeof PRICE_TYPES)[number];
+export { PRICE_TYPES, type PriceType };
 
 /** 01 §3.5: "rating at least" 3 or 4, by the platform's rating. */
 export const MIN_RATINGS = [3, 4] as const;

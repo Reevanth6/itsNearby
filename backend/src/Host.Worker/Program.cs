@@ -34,6 +34,8 @@ ProviderModule.RegisterJobs(builder.Services, builder.Configuration);
 SearchModule.RegisterAvailability(builder.Services, builder.Configuration);
 // ARC-04.8 hourly purge of the query interpretation samples (ST-032, 30 days).
 SearchModule.RegisterRetention(builder.Services, builder.Configuration);
+// ST-042: the daily count of the sitemap's category × locality pairs.
+SearchModule.RegisterSitemap(builder.Services, builder.Configuration);
 // ST-033: the hourly purge of search history older than 90 days (ARC-04.8), and a user's history on EVT-04.
 EngagementModule.RegisterJobs(builder.Services, builder.Configuration);
 // ST-041: the raw analytics events' months.

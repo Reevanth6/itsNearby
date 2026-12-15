@@ -14,4 +14,9 @@
     <ProjectReference Include="..\..\src\Modules\Media\ItsNearby.Modules.Media\ItsNearby.Modules.Media.csproj" />
     <ProjectReference Include="..\..\src\Modules\Admin\ItsNearby.Modules.Admin\ItsNearby.Modules.Admin.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- ST-042: open-now cases shared with the web's port (web/src/lib/opening-hours.test.ts). -->
+    <None Include="..\fixtures\opening-hours-cases.json" Link="opening-hours-cases.json"
+          CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

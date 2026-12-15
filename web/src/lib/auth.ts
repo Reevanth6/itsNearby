@@ -274,6 +274,14 @@ export function accessToken(): Promise<string | null> {
 }
 
 /**
+ * The access token held now, never refreshed; null when there is none or it has expired. A contact
+ * click's event uses it so the dialer never waits for a refresh (ST-042 architect review §11).
+ */
+export function currentAccessToken(): string | null {
+  return access && access.expiresAt > Date.now() ? access.token : null;
+}
+
+/**
  * API-10.4 with the cookie. One refresh at a time in this tab (a shared promise) and across tabs (a
  * Web Lock), because two overlapping refreshes would present the same cookie twice and reuse
  * detection would sign the user out everywhere (DEC-009, DB-01.2). Null when the session is gone.

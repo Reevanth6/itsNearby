@@ -28,10 +28,14 @@ public static class TaxonomyEndpoints
             .Produces<ItemsResponse<CategoryItem>>().ProducesProblem(StatusCodes.Status400BadRequest);
         group.MapGet("/categories/{id:guid}", GetCategoryAsync).WithName("GetCategory").AllowAnonymous()
             .Produces<CategoryDetail>().ProducesProblem(StatusCodes.Status404NotFound);
+        group.MapGet("/categories/by-slug/{slug}", GetCategoryBySlugAsync).WithName("GetCategoryBySlug")
+            .AllowAnonymous().Produces<CategoryDetail>().ProducesProblem(StatusCodes.Status404NotFound);
         group.MapGet("/category-clusters", ListClustersAsync).WithName("ListCategoryClusters").AllowAnonymous()
             .Produces<ItemsResponse<ClusterItem>>().ProducesProblem(StatusCodes.Status400BadRequest);
         group.MapGet("/localities", ListLocalitiesAsync).WithName("ListLocalities").AllowAnonymous()
             .Produces<ItemsResponse<LocalityItem>>().ProducesProblem(StatusCodes.Status400BadRequest);
+        group.MapGet("/localities/by-slug/{slug}", GetLocalityBySlugAsync).WithName("GetLocalityBySlug")
+            .AllowAnonymous().Produces<LocalityItem>().ProducesProblem(StatusCodes.Status404NotFound);
     }
 
     /// <summary>
@@ -60,15 +64,40 @@ public static class TaxonomyEndpoints
         TaxonomyCache cache)
     {
         var taxonomy = await cache.GetAsync(context.RequestAborted);
-        if (taxonomy.Find(id) is not { } category) return Problems.ToResult(context, TaxonomyErrors.CategoryNotFound);
-        var locale = Locale(lang);
+        return taxonomy.Find(id) is { } category
+            ? Results.Ok(DetailOf(category, taxonomy, Locale(lang)))
+            : Problems.ToResult(context, TaxonomyErrors.CategoryNotFound);
+    }
+
+    /// <summary>ST-042: the same answer by the category's slug, for the web's category pages; else 404.</summary>
+    private static async Task<IResult> GetCategoryBySlugAsync(string slug, string? lang, HttpContext context,
+        TaxonomyCache cache)
+    {
+        var taxonomy = await cache.GetAsync(context.RequestAborted);
+        return taxonomy.FindBySlug(slug) is { } category
+            ? Results.Ok(DetailOf(category, taxonomy, Locale(lang)))
+            : Problems.ToResult(context, TaxonomyErrors.CategoryNotFound);
+    }
+
+    /// <summary>ST-042: a locality by its slug, for the web's category × locality pages; else 404.</summary>
+    private static async Task<IResult> GetLocalityBySlugAsync(string slug, string? lang, HttpContext context,
+        TaxonomyCache cache)
+    {
+        var taxonomy = await cache.GetAsync(context.RequestAborted);
+        return taxonomy.Localities.FindBySlug(slug, Locale(lang)) is { } locality
+            ? Results.Ok(locality)
+            : Problems.ToResult(context, TaxonomyErrors.LocalityNotFound);
+    }
+
+    private static CategoryDetail DetailOf(CategoryEntry category, TaxonomySnapshot taxonomy, string locale)
+    {
         var row = category.Row;
-        return Results.Ok(new CategoryDetail(row.Id, row.Slug, NameOf(row, locale),
+        return new CategoryDetail(row.Id, row.Slug, NameOf(row, locale),
             Localized(locale, row.DescriptionEn, row.DescriptionKn), row.Kind, row.Cluster, row.ParentId,
             taxonomy.AncestorsOf(category).Select(ancestor => new CategoryReference(ancestor.Id,
                 ancestor.Row.Slug, NameOf(ancestor.Row, locale))).ToList(),
             taxonomy.ProfileOf(category),
-            taxonomy.AttributesOf(category).Select(attribute => AttributeOf(attribute, locale)).ToList()));
+            taxonomy.AttributesOf(category).Select(attribute => AttributeOf(attribute, locale)).ToList());
     }
 
     /// <summary>
@@ -146,4 +175,6 @@ public static class TaxonomyErrors
         $"q must be at most {TaxonomyEndpoints.MaxQueryLength} UTF-16 code units.", 400);
 
     public static readonly Error CategoryNotFound = new(ErrorCodes.NotFound, "Category not found.", 404);
+
+    public static readonly Error LocalityNotFound = new(ErrorCodes.NotFound, "Locality not found.", 404);
 }

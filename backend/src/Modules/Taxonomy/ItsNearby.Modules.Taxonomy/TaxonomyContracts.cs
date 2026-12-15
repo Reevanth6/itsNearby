@@ -57,8 +57,9 @@ public sealed record Coordinates(double Lat, double Lon);
 /// <summary>
 /// API-20.7 item. <c>Area</c> (DEC-014, additive) is the suburb or town the locality is in or near, so a picker can
 /// tell same-named localities apart. It is null for a suburb or town, or when the name already says it.
+/// <c>Slug</c> (ST-042, additive) is the locality's key in the web's category × locality URLs.
 /// </summary>
-public sealed record LocalityItem(Guid Id, string Name, Coordinates Centroid, string? Area);
+public sealed record LocalityItem(Guid Id, string Name, Coordinates Centroid, string? Area, string Slug);
 
 /// <summary>
 /// API-20.8 answer; the point is not echoed (03 §4.7). <c>IsInServiceRegion</c> (DEC-014, additive) says whether the

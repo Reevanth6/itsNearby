@@ -43,7 +43,7 @@ public sealed class TaxonomyStore(IDbConnectionFactory database, TaxonomyOptions
                is_required AS isRequired, is_identity AS isIdentity, label_en AS labelEn, label_kn AS labelKn
         FROM taxonomy.attribute_definitions;
 
-        SELECT id, name_en AS nameEn, name_kn AS nameKn, aliases, ST_Y(centroid::geometry) AS lat,
+        SELECT id, name_en AS nameEn, name_kn AS nameKn, slug::text AS slug, aliases, ST_Y(centroid::geometry) AS lat,
                ST_X(centroid::geometry) AS lon, area_id AS areaId, kind,
                is_priority_neighborhood AS isPriorityNeighborhood
         FROM taxonomy.localities;

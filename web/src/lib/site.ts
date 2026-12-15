@@ -1,0 +1,27 @@
+import type { Metadata } from "next";
+import type { Locale } from "@/lib/i18n";
+
+// The site's public address and each page's canonical and language links (ST-042, UX-WEB-01).
+
+export const DEFAULT_SITE_URL = "http://localhost:3000";
+
+/** WEB_SITE_URL, read on the server; the local address when unset. */
+export function siteUrl(): URL {
+  return new URL(process.env.WEB_SITE_URL?.trim() || DEFAULT_SITE_URL);
+}
+
+/** The absolute URL of a site path ("/en/b/…"). */
+export function absoluteUrl(path: string): string {
+  return new URL(path, siteUrl()).toString();
+}
+
+/**
+ * The canonical link of `/{locale}{path}` and its hreflang alternates: en-IN, kn-IN and x-default
+ * (English). `path` is the page below the locale, without a query.
+ */
+export function pageAlternates(locale: Locale, path: string): NonNullable<Metadata["alternates"]> {
+  return {
+    canonical: `/${locale}${path}`,
+    languages: { "en-IN": `/en${path}`, "kn-IN": `/kn${path}`, "x-default": `/en${path}` },
+  };
+}

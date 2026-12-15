@@ -49,6 +49,7 @@ Overall status: **NOT READY** (0 / 24 done). Last reviewed: 2026-12-01 (B4 added
 | D4 | Runbooks: OTP outage, impersonation, leaked private location, bad import, index drift, cost spike | DevOps | NOT_STARTED | |
 | D5 | Moderation, support, incident response and rollback owners staffed | Product owner | NOT_STARTED | |
 | D6 | Least-privilege DB roles (ADR-08, ST-084): the app role cannot drop, detach or truncate audit months; the owner credential only in the ops step (DEC-039, security review ST-090 S-4) | DevOps | NOT_STARTED | |
+| D7 | The daily sitemap job (`search.sitemap-pairs-refresh`) is timed on Bengaluru-scale data and `Search:Sitemap:RefreshTimeoutSeconds` set from it, with headroom | Developer + DevOps | NOT_STARTED | ST-042: the job counts category × locality pairs once a day; its service-area coverage join is a scan (no coverage index since 0025), so its run time grows with the catalog. Owner agreed 2026-12-13. Measure before ST-084 |
 
 ## How "ready" is declared
 

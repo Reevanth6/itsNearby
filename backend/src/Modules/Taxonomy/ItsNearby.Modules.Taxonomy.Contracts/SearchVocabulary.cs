@@ -32,7 +32,13 @@ public sealed record VocabularyCategory(
     string? NameKn,
     IReadOnlyList<VocabularyAlias> Aliases,
     Guid? ParentId,
-    CategoryFreshness Freshness);
+    CategoryFreshness Freshness)
+{
+    /// <summary>
+    /// The category's URL key (ST-042); Taxonomy always sets it, test vocabularies may leave it empty.
+    /// </summary>
+    public string Slug { get; init; } = "";
+}
 
 /// <summary>
 /// How long a category's offer facts stay fresh (01 §5.4, CAT-06, 07 SD-6): each field's window comes from the
@@ -56,7 +62,13 @@ public sealed record VocabularyLocality(
     double Lat,
     double Lon,
     bool IsPriorityNeighborhood,
-    int BreadthRank);
+    int BreadthRank)
+{
+    /// <summary>
+    /// The locality's URL key (ST-042); Taxonomy always sets it, test vocabularies may leave it empty.
+    /// </summary>
+    public string Slug { get; init; } = "";
+}
 
 /// <summary>
 /// An active <c>taxonomy.search_synonyms</c> row (01 §3.2 steps 5a, 5b and 6): a FILLER expands to nothing; a
