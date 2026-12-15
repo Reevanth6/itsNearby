@@ -785,6 +785,11 @@ Remove a story's section once its items are done.
   - intl's `DateFormat.jm` puts a narrow no-break space (U+202F) before AM/PM; tests compare with it replaced.
   - Not on Android yet: the web's "Is this your business? Claim it" link on an unmanaged listing, until the
     provider claim flow exists on the phone.
+  - The contact and Share keys (`contact*`, `profileNoPhone`, `profileNoDirections`, `profileShare`) were added
+    with the profile's and are used from slice 3 on (architect NIT, e6b0010).
+  - Architect follow-up, not taken: coming back past the next change shows the skeleton while reading again, as
+    every read does (S-1). If UX objects, keep the user id each answer was read for and hide only an answer of
+    another user.
 
 ### ST-042 web profiles (in progress, 2026-12-13)
 

@@ -64,14 +64,19 @@ void main() {
     expect(find.byType(ResultsScreen), findsOneWidget);
   });
 
-  testWidgets('a saved route with no branch id reads as not available', (tester) async {
-    final app = await openResults(tester);
-    app.identity.answers['/v1/branches/null'] = (_) => problem(404, 'not_found');
+  for (final (name, arguments) in [('no branch id', null), ('an empty one', ''), ('a number', 7)]) {
+    testWidgets('a saved route with $name is not available, without asking the API', (
+      tester,
+    ) async {
+      final app = await openResults(tester);
+      final requestsBefore = app.adapter.requests.length;
 
-    final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
-    navigator.restorablePush(BranchProfileScreen.route);
-    await tester.pumpAndSettle();
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
+      navigator.restorablePush(BranchProfileScreen.route, arguments: arguments);
+      await tester.pumpAndSettle();
 
-    expect(find.text('This listing is no longer available'), findsOneWidget);
-  });
+      expect(find.text('This listing is no longer available'), findsOneWidget);
+      expect(app.adapter.requests, hasLength(requestsBefore));
+    });
+  }
 }

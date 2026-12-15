@@ -19,10 +19,14 @@ class BranchProfileScreen extends ConsumerStatefulWidget {
   final String branchId;
 
   /// Restorable, as the results under it: Android brings the profile back after ending the app
-  /// (SRCH-06.1). [arguments] is only ever a branch id; anything else reads as not available.
+  /// (SRCH-06.1). [arguments] is the branch id; anything else (another app version's state) is
+  /// not available, without asking the API.
   @pragma('vm:entry-point')
-  static Route<void> route(BuildContext context, Object? arguments) =>
-      MaterialPageRoute(builder: (_) => BranchProfileScreen(branchId: '$arguments'));
+  static Route<void> route(BuildContext context, Object? arguments) => MaterialPageRoute(
+    builder: (_) => arguments is String && arguments.isNotEmpty
+        ? BranchProfileScreen(branchId: arguments)
+        : const Scaffold(body: SafeArea(child: _NotAvailable())),
+  );
 
   @override
   ConsumerState<BranchProfileScreen> createState() => _BranchProfileScreenState();
