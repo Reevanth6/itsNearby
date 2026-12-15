@@ -10,9 +10,12 @@ using ItsNearby.Modules.Search;
 using ItsNearby.SharedKernel;
 using ItsNearby.Worker;
 
-// ST-091: `staff-factor ...` runs one ops command and exits; its words aren't configuration, so they aren't passed on.
+// ST-091, ST-052: `staff-factor ...` and `staff-role ...` run one ops command and exit; their words aren't
+// configuration, so they aren't passed on.
 var isStaffFactorCommand = StaffFactorCli.IsCommand(args);
-var builder = Host.CreateApplicationBuilder(isStaffFactorCommand ? [] : args);
+var isStaffRoleCommand = StaffRoleCli.IsCommand(args);
+var isOpsCommand = isStaffFactorCommand || isStaffRoleCommand;
+var builder = Host.CreateApplicationBuilder(isOpsCommand ? [] : args);
 
 var connectionString = builder.Configuration.GetConnectionString("Postgres")
     ?? throw new InvalidOperationException("ConnectionStrings:Postgres is required.");
@@ -61,8 +64,9 @@ builder.Services.AddHostedService<RecurringJobScheduler>();
 
 // ST-091: only the staff-factor command needs the pepper (it hashes enrolment codes).
 if (isStaffFactorCommand) IdentityModule.RegisterStaffFactorCommands(builder.Services, builder.Configuration);
+if (isStaffRoleCommand) builder.Services.AddSingleton<StaffRoleCommands>();
 using var host = builder.Build();
-if (isStaffFactorCommand)
+if (isOpsCommand)
 {
     // Ctrl+C cancels the command cleanly: its transaction rolls back and the row locks it waits on are let go.
     using var cancel = new CancellationTokenSource();
@@ -74,7 +78,9 @@ if (isStaffFactorCommand)
     Console.CancelKeyPress += onCancelKey;
     try
     {
-        Environment.ExitCode = await StaffFactorCli.RunAsync(host.Services, args, Console.Out, cancel.Token);
+        Environment.ExitCode = isStaffRoleCommand
+            ? await StaffRoleCli.RunAsync(host.Services, args, Console.Out, cancel.Token)
+            : await StaffFactorCli.RunAsync(host.Services, args, Console.Out, cancel.Token);
     }
     finally
     {

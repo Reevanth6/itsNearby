@@ -270,3 +270,11 @@ the claimant's note (slices 2–3). S-6: EXIF stripped in slice 4.
 - S-2 at submit: CONFLICT if grouped; else HIGH_RISK for someone else's published listing without a business-phone
   match, or a draft made despite a duplicate warning; else STANDARD.
 - Coverage 100% lines and branches (3128 branches).
+
+## 16. Slice 2b as built (2026-12-15)
+
+`ItsNearby.Worker staff-role grant|revoke <userId> MODERATOR|PLATFORM_ADMIN <REASON_CODE> [--force]` (§9 Q4)
+replaces the ops SQL step. It locks the user's row first, as `staff-factor` does; a grant needs an ACTIVE account and
+is refused when the role is already held; a revoke of the last Platform Admin needs `--force` (the admins' rows are
+locked, so two revokes at once can't both pass). Each writes `ROLE_GRANTED` or `ROLE_REVOKED` (SECURITY, SYSTEM
+actor, the reason code) in its transaction. Staff access ends on the next request, as the policy reads roles live.
