@@ -1,6 +1,7 @@
 using Dapper;
 using ItsNearby.Modules.Admin.Contracts;
 using ItsNearby.SharedKernel;
+using Microsoft.Extensions.Logging;
 
 namespace ItsNearby.Modules.Identity;
 
@@ -8,7 +9,8 @@ namespace ItsNearby.Modules.Identity;
 /// The staff factor's locks and audit rows (design ST-091 §4 and §6, security review S-2, DEC-038). Every write is
 /// in the caller's transaction, on the factor row it already holds locked.
 /// </summary>
-public sealed class StaffFactorAudit(IAuditLog audit, IAuditActors actors, StaffFactorOptions options, IClock clock)
+public sealed class StaffFactorAudit(IAuditLog audit, IAuditActors actors, StaffFactorOptions options, IClock clock,
+    ILogger<StaffFactorAudit> logger)
 {
     /// <summary>Locked for now, or until a reset after <see cref="StaffFactorOptions.LocksBeforeReset"/>.</summary>
     public bool IsLocked(LiveFactor factor, DateTimeOffset now) =>
@@ -47,6 +49,10 @@ public sealed class StaffFactorAudit(IAuditLog audit, IAuditActors actors, Staff
         {
             Diff = new { count = lockCount }
         }, ct);
+        // S-2: the lock that holds until a reset is an alert (an Error log event until ST-082 wires alerts).
+        if (lockCount >= options.LocksBeforeReset)
+            logger.LogError("Staff factor {FactorId} is locked until an admin resets it, after {LockCount} locks",
+                factor.Id, lockCount);
         return true;
     }
 
@@ -77,7 +83,7 @@ public sealed class StaffFactorAudit(IAuditLog audit, IAuditActors actors, Staff
     private Task WriteAsync(DbScope scope, AuditEntry entry, CancellationToken ct) =>
         audit.WriteAsync(scope.Connection, scope.Transaction, entry, ct);
 
-    public const string TotpKind = "TOTP";
+    internal const string TotpKind = "TOTP";
 
     /// <summary>A set-up ended because its owner started another (ARC-05: every factor's end is recorded).</summary>
     public const string ReplacedReason = "REPLACED_BY_NEW_ENROLMENT";

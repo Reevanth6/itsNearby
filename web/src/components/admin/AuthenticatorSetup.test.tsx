@@ -94,17 +94,23 @@ describe("setting up an authenticator app", () => {
     expect(onVerified).not.toHaveBeenCalled();
   });
 
-  it("goes back to the start, saying why, when the set-up code is refused", async () => {
-    auth.startStepUp.mockResolvedValueOnce(challenge);
-    auth.grantStepUp.mockResolvedValueOnce("step-token");
-    factor.enrol.mockResolvedValueOnce({ status: "enrolment-code-invalid" });
-    await startWith();
+  it.each([
+    ["enrolment-code-invalid", "That set-up code isn't valid."],
+    ["step-up-required", "Confirm it's you with a new SMS code, then try again."],
+  ] as const)(
+    "goes back to the start, saying why, when set-up is refused (%s)",
+    async (status, message) => {
+      auth.startStepUp.mockResolvedValueOnce(challenge);
+      auth.grantStepUp.mockResolvedValueOnce("step-token");
+      factor.enrol.mockResolvedValueOnce({ status });
+      await startWith();
 
-    await typeCode("SMS code", "Continue");
+      await typeCode("SMS code", "Continue");
 
-    expect(screen.getByRole("alert")).toHaveTextContent("That set-up code isn't valid.");
-    expect(screen.getByLabelText("Set-up code")).toBeVisible();
-  });
+      expect(screen.getByRole("alert")).toHaveTextContent(message);
+      expect(screen.getByLabelText("Set-up code")).toBeVisible();
+    },
+  );
 
   it.each([
     [

@@ -165,10 +165,22 @@ public static class StaffFactorCli
             await output.WriteLineAsync($"Usage: {StaffFactorCommand.Usage}");
             return 2;
         }
-        var result = await services.GetRequiredService<StaffFactorCommands>().RunAsync(command, ct);
+        StaffFactorCommandResult result;
+        try
+        {
+            result = await services.GetRequiredService<StaffFactorCommands>().RunAsync(command, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // The transaction rolled back with the cancellation; 130 is a shell's exit code for Ctrl+C.
+            await output.WriteLineAsync("Cancelled: nothing changed.");
+            return CancelledExitCode;
+        }
         await output.WriteLineAsync(result.Message);
         // S-3: the code is shown once, here, for the operator to hand over out of band; it is stored only hashed.
         if (result.EnrolmentCode is { } code) await output.WriteLineAsync($"Enrolment code (valid once): {code}");
         return result.IsDone ? 0 : 1;
     }
+
+    public const int CancelledExitCode = 130;
 }

@@ -7,6 +7,8 @@ import { useId, useState, type FormEvent } from "react";
 // `one-time-code` only for an SMS code: phones offer the last SMS there, which in an authenticator
 // field would be a wrong code that counts towards the lock.
 
+const UNEXPECTED_FAILURE = "Something went wrong. Try again.";
+
 type CodeFormProps = {
   label: string;
   submitLabel: string;
@@ -24,7 +26,13 @@ export function CodeForm({ label, submitLabel, autoComplete, onSubmit }: CodeFor
   async function submit(event: FormEvent) {
     event.preventDefault();
     setIsSending(true);
-    const next = await onSubmit(code);
+    let next: string | null;
+    try {
+      next = await onSubmit(code);
+    } catch {
+      // Never left stuck, whatever the caller does: the code can be sent again.
+      next = UNEXPECTED_FAILURE;
+    }
     setIsSending(false);
     setMessage(next);
     if (next !== null) setCode("");

@@ -43,6 +43,77 @@ public sealed class StaffFactorLockTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task Two_wrong_codes_at_the_same_moment_both_count()
+    {
+        // CS-48: the factor row lock makes the two requests take turns, so neither count is lost.
+        await using var host = Host();
+        var (userId, phone, token) = await StaffAsync(host, "MODERATOR");
+        var secret = await EnrolAsync(host, phone, token, userId);
+        var otherSession = AuthTestHost.AccessTokenOf(await host.SignInWithConsentsAsync(phone));
+        var wrong = WrongCode(host, secret);
+
+        var answers = await Task.WhenAll(VerifyAsync(host, token, wrong), VerifyAsync(host, otherSession, wrong));
+
+        Assert.All(answers, answer => Assert.Equal(HttpStatusCode.Unauthorized, answer.StatusCode));
+        Assert.Equal(2, await FailedAttemptsAsync(userId));
+    }
+
+    [Fact]
+    public async Task The_lock_that_holds_until_a_reset_raises_an_alert()
+    {
+        // S-2: the third lock in 24 hours is an Error log event (the alert until ST-082); the first two are not.
+        await using var host = Host();
+        var (userId, phone, token) = await StaffAsync(host, "MODERATOR");
+        await EnrolAsync(host, phone, token, userId);
+        var factorId = await FactorIdAsync(userId);
+        var logs = new RecordingLogger();
+        var audit = new StaffFactorAudit(TestAudit.Log, new SystemActors(), new StaffFactorOptions(), host.Clock,
+            logs.For<StaffFactorAudit>());
+        var now = host.Clock.UtcNow.UtcDateTime;
+
+        foreach (var locksBefore in new[] { 1, 2 })
+        {
+            var factor = new LiveFactor(factorId, "ACTIVE", [], 1, null, FailedAttempts: 4, LockCount: locksBefore,
+                LocksCountedFrom: now.AddHours(-1), LockedUntil: null, CreatedAt: now);
+            await using var connection = await database.DataSource.OpenConnectionAsync();
+            await using var transaction = await connection.BeginTransactionAsync();
+            Assert.True(await audit.RecordFailureAsync(new DbScope(connection, transaction),
+                new SignedInSession(userId, Guid.CreateVersion7()), factor, CancellationToken.None));
+            await transaction.CommitAsync();
+        }
+
+        var alert = Assert.Single(logs.Entries, entry => entry.Level == Microsoft.Extensions.Logging.LogLevel.Error);
+        Assert.Contains(factorId.ToString(), alert.Message);
+    }
+
+    /// <summary>An actor source outside a request, for calling the lock rules directly.</summary>
+    private sealed class SystemActors : ItsNearby.Modules.Admin.Contracts.IAuditActors
+    {
+        public ItsNearby.Modules.Admin.Contracts.AuditActor CurrentUser(Guid userId) =>
+            ItsNearby.Modules.Admin.Contracts.AuditActor.Service(userId);
+
+        public Guid CurrentCorrelationId() => Guid.CreateVersion7();
+    }
+
+    [Fact]
+    public async Task A_cancelled_command_changes_nothing_and_says_so()
+    {
+        await using var host = Host();
+        var (staffId, _, _) = await StaffAsync(host, "MODERATOR");
+        await using var commands = WorkerCommandServices(host);
+        var output = new StringWriter();
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+
+        var exitCode = await StaffFactorCli.RunAsync(commands,
+            ["staff-factor", "issue", staffId.ToString(), "NEW_STAFF"], output, cancelled.Token);
+
+        Assert.Equal(StaffFactorCli.CancelledExitCode, exitCode);
+        Assert.Contains("Cancelled: nothing changed.", output.ToString());
+        Assert.Empty(await TestAudit.RowsAboutAsync(database.DataSource, staffId.ToString()));
+    }
+
+    [Fact]
     public async Task The_third_lock_in_24_hours_stays_until_a_reset()
     {
         await using var host = Host();
