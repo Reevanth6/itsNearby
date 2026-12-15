@@ -66,12 +66,21 @@ if (isStaffFactorCommand)
 {
     // Ctrl+C cancels the command cleanly: its transaction rolls back and the row locks it waits on are let go.
     using var cancel = new CancellationTokenSource();
-    Console.CancelKeyPress += (_, keyPress) =>
+    ConsoleCancelEventHandler onCancelKey = (_, keyPress) =>
     {
         keyPress.Cancel = true;
         cancel.Cancel();
     };
-    Environment.ExitCode = await StaffFactorCli.RunAsync(host.Services, args, Console.Out, cancel.Token);
+    Console.CancelKeyPress += onCancelKey;
+    try
+    {
+        Environment.ExitCode = await StaffFactorCli.RunAsync(host.Services, args, Console.Out, cancel.Token);
+    }
+    finally
+    {
+        // Off before the source is disposed, so a late Ctrl+C can't reach a disposed source.
+        Console.CancelKeyPress -= onCancelKey;
+    }
     return;
 }
 host.Run();

@@ -126,4 +126,16 @@ describe("the code prompt", () => {
 
     expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
   });
+
+  it("offers sign-in, and the way back, when the session ended while here", async () => {
+    factor.verify.mockResolvedValueOnce({ status: "signed-out" });
+    await renderPage();
+
+    await typeCode("Authenticator code", "123456", "Continue");
+
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      "/en/signin?returnTo=%2Fadmin%2Fauthenticator%3FreturnTo%3D%252Fadmin%252Fzero-results",
+    );
+  });
 });

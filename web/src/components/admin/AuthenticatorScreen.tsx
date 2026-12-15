@@ -19,13 +19,15 @@ export function AuthenticatorScreen() {
   const router = useRouter();
   const returnTo = safeAdminReturn(useSearchParams().get("returnTo"));
   const [isSettingUp, setIsSettingUp] = useState(false);
+  const [isSignedOut, setIsSignedOut] = useState(false);
 
   useEffect(() => {
     void restoreSession();
   }, []);
 
   if (session.status === "unknown") return <p className="muted">Loading…</p>;
-  if (session.status === "guest")
+  // A guest, or a session that ended while here: sign in, then back to this prompt.
+  if (session.status === "guest" || isSignedOut)
     return (
       <p>
         <Link href={signInHref("en", authenticatorHref(returnTo))}>Sign in</Link> with your staff
@@ -55,6 +57,7 @@ export function AuthenticatorScreen() {
             return null;
           }
           if (outcome.status === "not-enrolled") setIsSettingUp(true);
+          if (outcome.status === "signed-out") setIsSignedOut(true);
           return FACTOR_MESSAGES[outcome.status];
         }}
       />
