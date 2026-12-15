@@ -54,6 +54,21 @@ start a task, read the entries for the areas and the story you touch (`Skill/dev
   (`dotnet format backend/ItsNearby.slnx` on LF files, then review the diff) before CI gains the check; until
   then, `--include` your own files as above.
 
+**A new security advisory stops every fresh restore** (2026-12-10, ST-034)
+- NuGet checks each package against the published advisories while it restores, and our warnings are errors. So when
+  an advisory comes out, unchanged code stops building with `NU1903` wherever packages are restored afresh: Docker
+  images, `dotnet restore --force` and CI. A laptop whose restore is up to date still builds, and CI may notice later
+  (on 2026-12-10 it still passed when a restore here failed).
+- Find the package: `dotnet list ItsNearby.slnx package --vulnerable --include-transitive`, in `backend/`.
+- Fix it, don't suppress the warning: raise the version in `Directory.Packages.props`. If only another package asks
+  for it, add a line there with the fixed version, the advisory and when the line can go. Versions in that file hold
+  for those packages too (`CentralPackageTransitivePinningEnabled`).
+- On 2026-12-10 it was `Microsoft.Bcl.Cryptography`, which comes with JwtBearer (GHSA-jhxf-6qff-p2jg). That advisory
+  also covers the .NET 10 runtime before 10.0.16. An image built on a base image you already have can keep the old
+  runtime: build with `docker build --pull` (ST-084: do so for every image that is deployed).
+- Follow-up for **devops**: Dependabot only watches the GitHub Actions. Let it watch our packages too, so that a fix
+  arrives as a PR.
+
 **Windows PowerShell 5.1 reads UTF-8 files as ANSI** (2026-12-04)
 - `Get-Content` and `Select-String` without `-Encoding UTF8` show `§` as `Â§` and garble Kannada. The file is fine;
   the display is wrong. Use `-Encoding UTF8` (and `-Encoding utf8` on `Set-Content`/`Out-File`), or Git Bash.
@@ -87,8 +102,18 @@ start a task, read the entries for the areas and the story you touch (`Skill/dev
 - Integration tests are not affected: Testcontainers starts a fresh database for every run.
 - Follow-up for **devops**, before ST-084 brings the first shared environment: store a checksum per migration and
   fail startup on a mismatch, so "never edit an applied file" is enforced by code.
-- Also for **devops**, before ST-084: give `SqlMigrator` a short `lock_timeout` and a retry. An `ALTER TABLE` that waits
-  for a long transaction makes every later request on that table wait behind it (architect, BUG-014, 2026-12-10).
+- Also for **devops**, before ST-084: an `ALTER TABLE` that waits for a long transaction makes every later request on
+  that table wait behind it (architect, BUG-014, 2026-12-10). `SqlMigrator` now ends that wait after 30 s
+  (`LockWait`, ST-034), and the file is applied by the next run. Still open: the deploy step that runs it again, and a
+  shorter wait than the API's 5 s statement limit, at least for a table on every request's path such as
+  `identity.sessions` (`SET LOCAL lock_timeout` in the file).
+
+**Npgsql 10 reads `time` as `TimeOnly` and `date` as `DateOnly`; Dapper can't send a `DateOnly`** (ST-040, 2026-12-12)
+- A `time` of `24:00` (a day open all day, 01 §4.6) doesn't fit `TimeOnly`, and a Dapper row typed `TimeSpan` or
+  `DateTime` fails to read ("Unable to cast", "Object must implement IConvertible"). Read hours as
+  `opens_at::interval` into `TimeSpan`, and `date` columns into `DateOnly` (`ProfileStore`, `ProfileRows`).
+- A `DateOnly` parameter fails with "cannot be used as a parameter value". Send a `DateTime` and cast it in SQL
+  (`@firstDate::date`, `ProfileStore.DayStart`).
 
 **Migration 0013 changed on 2026-12-04 (ST-020); it is now on `main` and frozen**
 - Commits `e8106cb` and `670901f` named every column CHECK in `taxonomy.category_profiles` and made its three array
@@ -134,17 +159,19 @@ A lower number means the API didn't apply the newest files; check that it found 
   or `business_id` yet: ST-051 (a branch's update rewrites its offers' documents) and the stories that consume
   `ReviewPublished`, `ProviderVerified` and `BusinessManagementChanged` add them with their queries.
 
-**Migrations 0025 and 0026 tune search for 5 lakh documents** (ST-034, DEC-024; unmerged, 2026-12-09)
+**Migrations 0025 and 0026 tune search for 5 lakh documents** (ST-034, DEC-024; on `main` and frozen since PR #33,
+2026-12-10)
 - 0025 adds the generated column `location_cells`, swaps the text, trigram and category GIN indexes for two-column
   ones with it and drops `gx_sd_coverage`; 0026 adds `search.reach_box`, a point index per kind and three partial
   filter indexes. On 5 lakh documents 0025 takes 128 s (83 s rewriting the table, 42 s building indexes), all under an
   exclusive lock that stops search and the indexer; 0026 takes 11 s (`CREATE INDEX` blocks writes, not reads).
-- That is acceptable only before launch. After launch (ST-084 on), replacing an index takes two releases: create the
-  new one `CONCURRENTLY` in one, drop the old one in the next, so the previous release's SQL keeps its indexes during
-  a rolling deploy (ARC-08.4). `CREATE INDEX CONCURRENTLY` can't run inside a transaction and `SqlMigrator` runs
-  each file in one, so the migrator first needs a kind of file it runs outside a transaction (devops, before
-  ST-084). A column like `location_cells` then goes in as a plain column backfilled in batches, not a stored
-  generated column that rewrites the table in one statement.
+- That is acceptable only before launch. After launch (ST-084 on), replacing an index takes two releases: create the new
+  one `CONCURRENTLY` in one, drop the old one in the next, so the previous release's SQL keeps its indexes during a
+  rolling deploy (ARC-08.4). `CREATE INDEX CONCURRENTLY` can't run inside a transaction and `SqlMigrator` runs each file
+  in one, so the migrator first needs a kind of file it runs outside a transaction (devops, before ST-084). Such a file
+  needs its lock wait set for the session and reset afterwards: the migrator's `set_config(…, true)` does nothing
+  outside a transaction. A column like `location_cells` then goes in as a plain column backfilled in batches, not a
+  stored generated column that rewrites the table in one statement.
 - `search.reach_box` calls `_ST_Expand`, a private PostGIS function (there is no public one for geography; PostGIS's
   own `ST_DWithin` uses it). Before any PostGIS upgrade, check that it still exists and run
   `SearchLocationCellTests.Every_point_within_a_radius_is_in_its_reach_box` on the new version: the function's body
@@ -155,8 +182,25 @@ A lower number means the API didn't apply the newest files; check that it found 
   3.5 s and 53 MB of WAL with it, 0.3 s and 2 MB without. HOT also needs room on the row's page: `fillfactor` 90
   leaves 819 bytes and a document takes 800-900, so about one change a page until it is pruned (3,076 of 5,000 stock
   changes in one transaction stayed HOT). ST-060 should check the fillfactor against its real update rate.
-- A local database that ran 0026 before its last change (unmerged, 2026-12-09) must be recreated as above, or fixed by
-  hand: `DROP INDEX IF EXISTS search.ix_sd_in_stock`, then the file's two `gx_sd_*_point` indexes.
+- A local database that ran 0026 before its last change (2026-12-09, before the merge) must be recreated as above, or
+  fixed by hand: `DROP INDEX IF EXISTS search.ix_sd_in_stock`, then the file's two `gx_sd_*_point` indexes.
+
+**Migration 0027 keeps fewer statistics of the search titles** (ST-034, DEC-025)
+- The planner works out a word similarity for every value it keeps of `search_documents.trigram_text`. With a statistics
+  target of 10 instead of the default 100, planning takes 4.3 ms a search statement instead of 6.9 on 5 lakh documents
+  (5 or 1 save no more). Neither searches nor writes wait for the migration.
+- The estimate of how many titles resemble a word gets coarser for it: 11 histogram values have about a tenth of the
+  weight, and the rest is Postgres's default of 1 %. A rare or misspelt word looks commoner than it is: about 4,450 of
+  5 lakh titles, where it was 50. No plan of the perf mix changed, but the perf documents have only about 360 different
+  titles. **Check the plans of rare and misspelt words once there are real titles (ST-084).** If one goes wrong over
+  this estimate, raise the target and measure the planning again.
+
+**Give a hot statement values, not functions of its parameters** (ST-034, DEC-025)
+- Postgres runs an immutable function of constants while it plans the statement, every time. The body of an SQL function
+  it can't inline is planned again each time too: `search.ring_cells` took 2 ms of each search statement's planning. A
+  PL/pgSQL function keeps its plans only until Npgsql's pool resets the connection: it sends `DISCARD ALL` before each
+  use, which drops them, so the first call took 1.3 ms and later ones 0.3. Worked out in the API and sent as a value it
+  takes 0.02 ms. `search.reach_box` (0.2 ms, only in a query of only a place) stays SQL: its value has no simple form.
 
 **Migration 0028 stores when a session signed in** (BUG-014, 2026-12-10)
 - The 90-day limit (ID-X1) was counted from the oldest row of a session's family, which the hourly purge deletes after
@@ -167,8 +211,6 @@ A lower number means the API didn't apply the newest files; check that it found 
   family's `min(coalesce(family_started_at, created_at))`, as `SessionService` reads it. A row's own `created_at` is
   wrong: an older release may have added that row to a family that signed in earlier, and its 90 days would start
   again. `SessionService` can then read the session's own row; today every refresh reads all rows of the family.
-- 0027 is on the ST-034 branch and may merge after 0028 and 0029. That is safe: the migrator runs every file a database
-  hasn't recorded, in name order, and they touch different tables. Delete this line once ST-034 has merged.
 
 **Migration 0029 checks the phone of a sign-in code** (BUG-015, 2026-12-10)
 - `ck_otp_phone_e164` is `NOT VALID`: it checks a row when it is written or changed, but not the rows already there. The
@@ -180,6 +222,12 @@ A lower number means the API didn't apply the newest files; check that it found 
 
 ## 3. Testing and coverage
 
+**Both sides of a branch must be hit in one test project** (ST-040, 2026-12-13). `coverage.ps1` merges each
+project's Cobertura with ReportGenerator, and coverlet's Cobertura says only what share of a line's branches ran, not
+which: the merge keeps the best share, so a `?? throw` whose null side a unit test hits and whose other side an
+integration test hits stays at 1 of 2. Put the test of the rare side in the project that runs the common one (a
+test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTransactionTests` does).
+
 **Run what CI runs**
 - Full gate, the same as CI: `powershell -NoProfile -ExecutionPolicy Bypass -File backend/scripts/coverage.ps1`.
   It needs Docker running, builds and tests **Release**, and fails below 100 % line or branch
@@ -188,7 +236,15 @@ A lower number means the API didn't apply the newest files; check that it found 
   Report: `backend/artifacts/coverage/report/index.html`.
 - Don't edit `.cs` files while the gate runs: each test project builds in turn, so projects run different line
   layouts of the same file and the merged report shows covered lines as missed (ST-031 lost a 9-minute run to a
-  comment rewrap). Rerun on a settled tree. The full gate now takes about 9 minutes (453 integration tests).
+  comment rewrap). Rerun on a settled tree. The full gate took 9 minutes then, with 453 integration tests, and 19 and
+  26 minutes on a busy laptop on 2026-12-10, with 597.
+- An `await using` followed by a `return`, both inside a `try` block, leaves the block's closing brace uncovered
+  whatever the tests do: coverage expects a step there that only a path without a `return` would take. Move that part
+  into its own method, as `CandidateFinder.FindWithinLimitsAsync` does (ST-034, 2026-12-10: 4,934 of 4,935 lines).
+- A pull request that conflicts with `main` gets no CI run at all: no check appears, and nothing says why. Its
+  `mergeable_state` is then `dirty` (`gh api repos/<owner>/<repo>/pulls/<number> --jq .mergeable_state`). Merge `main`
+  and push. Other sessions merge into `main` several times a day, so fetch it just before pushing (ST-034, 2026-12-10:
+  PR #39 had no checks until then).
 - Fast loop for one area: `dotnet test backend/tests/ItsNearby.UnitTests --filter "FullyQualifiedName~Taxonomy"`
   (the same filter works for `ItsNearby.IntegrationTests`).
 - Proving a test fails without a line? Toggle the line in place (an edit, or `sed -i`). MSBuild compares
@@ -201,6 +257,11 @@ A lower number means the API didn't apply the newest files; check that it found 
   Locally, with coverage on, it went from 1 s to 4 s, and the racing test itself from about 0.2 s to 2–6 s, because
   its own waiter couldn't run. If timing tests turn flaky again (a private repo's runners may have 2 vCPU), give the
   racing test its own `DisableParallelization` collection rather than raising timeouts (devops).
+- **Seen flaky on CI (2026-12-12, PR #65, passed on re-run):**
+  `CandidateFinderTests.A_count_that_goes_on_after_it_was_abandoned_ends_with_the_search_refused`. It expects a
+  read limit of 100 ms to refuse the search before a count held for 300 ms ends, but got the 50 km ring. On a busy
+  runner the fallback read can apparently finish inside the limit. It passed in the same PR's earlier run and
+  locally. If it fails again, look at what the test assumes about timing before re-running (BUG candidate; ST-034).
 - Update the coverage figure in the backlog row **after** the last fix; a figure measured before review fixes is
   wrong (it happened on ST-020).
 - CI measures coverage on Linux; locally it is Windows. Code whose path depends on the system (file moves,
@@ -239,6 +300,20 @@ A lower number means the API didn't apply the newest files; check that it found 
   alive while it loads (`container.listen`), or the provider is dropped before it answers; `readKeptAlive` in
   `test/core/api_client_test.dart` does this. `clustersProvider` is not disposed (two keys per language).
 - `FakeHttpAdapter(respond: …)` answers per request (path and query), for tests that navigate between screens.
+- Two paths never reach `respond`: the approximate area (`approximateAreaAnswer`) and, since ST-036, a search
+  (`searchAnswer`, a function of the request; by default no results within 5 km, `emptySearchAnswer`). A test that
+  types into the search screen and submits now opens Results; `leaveResultsFor(tester, text)` checks the title and
+  goes back (ST-036, 2026-12-12).
+- **Await nothing that makes a request in a `testWidgets` body** (for example `sessionProvider.notifier`'s
+  `verifyCode` or `signOut`): Dio's timers are fake there and the future never completes, so the test hangs until
+  the runner's timeout. Start it, pump (`pumpAndSettle`), then await it. `tester.runAsync` doesn't help: the
+  session's lock chain was started on the fake clock and waits on it (ST-036, 2026-12-12).
+- **Two lists on one screen:** `scrollUntilVisible` refuses a screen with two `Scrollable`s (Results has the radius
+  chips beside the list): pass `scrollable:`. For a lazy list of hundreds of cards, jump its controller to
+  `maxScrollExtent` until the end is built (`results_screen_test.dart`, the 1,000 cap).
+- **Keep a fake answer under 50 KB in widget tests.** Dio decodes a larger JSON body in a background isolate, which
+  never finishes under the test's fake clock: the screen stays on its skeletons. Serve many cards as pages (the
+  1,000-cap test sends 50 pages of 20) (ST-036, 2026-12-12).
 
 **Mobile sign-in tests** (ST-014)
 - `testContainer` gives every test an in-memory `FakeSessionStore` (no plugin), so the app's start-up session check
@@ -336,6 +411,13 @@ A lower number means the API didn't apply the newest files; check that it found 
   the test is there to catch.
 
 ## 4. Runtime behaviour that surprises people
+
+**On Android a 503 is never asked again on its own** (`appRetryPolicy`, ST-036, DEC-025 item 2, 2026-12-12)
+- Riverpod's app-wide retry asks a failed provider again twice for other 5xx answers and dropped connections, but not
+  for a 503: the API sends 503 with `Retry-After` to say "busy, come back then". This holds for every endpoint, not
+  only search; the categories and home tests use 500 for "a failure that is retried".
+- So an endpoint that can answer 503 shows a busy state with Try again after the named wait, as the results screen
+  does (`SearchBusy`), rather than relying on the retry. A named wait is cut to 10 minutes (`maxRetryAfter`).
 
 **An outbox event reaches its consumers through jobs, one per consumer** (ST-030, ARC-04.5)
 - The dispatcher doesn't call consumers. For each consumer of an event's type it queues a job
@@ -440,9 +522,11 @@ A lower number means the API didn't apply the newest files; check that it found 
   (300 s). Responses also carry `Cache-Control: public, max-age=300`, so the browser keeps them too.
 - A category edited straight in the database (seed, psql) can take the TTL plus the max-age to appear. To see it
   at once, restart the API and hard-refresh the browser.
-- A failed reload keeps serving the last good snapshot and retries every `Taxonomy:ReloadRetrySeconds` (30 s); the
-  only sign is the warning log "Taxonomy reload failed". A fresh API with a broken taxonomy answers 500.
-- Localities are queried on every request, but their responses carry the same cache header.
+- A reload that fails, or takes longer than `Taxonomy:ReloadTimeoutMs` (2 s; ST-034), keeps serving the last good
+  snapshot and retries every `Taxonomy:ReloadRetrySeconds` (30 s); the only sign is the warning log "Taxonomy reload
+  failed". A fresh API with a broken taxonomy answers 500.
+- Locality search answers from the same snapshot (ST-024); reverse geocoding and the approximate area query the
+  database.
 
 **Location answers are never cached, and the approximate area depends on who asks** (ST-021, DEC-014)
 - `/v1/geocode/*` sends `Cache-Control: no-store`: the answer depends on the caller's point or IP address. Don't
@@ -511,6 +595,8 @@ A lower number means the API didn't apply the newest files; check that it found 
   phone. End a pattern that checks input with `\z`.
 - JavaScript, Dart and Postgres don't do this: their `$` matches only at the very end unless multiline is on. So the
   web, the app or a CHECK can refuse a value that the API accepts.
+- `SearchPlanner.NumberWithUnit` still ends in `$`, which is harmless there: it reads one keyword of a query, and
+  `SearchRequestReader` has taken the control characters out (checked 2026-12-10).
 
 **Categories are reached through their cluster** (ST-022, DEC-011)
 - The All-categories screens (web `/{locale}/categories`, Android) start from the clusters. A root category with no
@@ -519,14 +605,52 @@ A lower number means the API didn't apply the newest files; check that it found 
 - `GET /v1/categories` with no parameter lists **every** root category of every cluster (263 since ST-023), in
   catalog order. Clients go through `cluster=` instead.
 - Choosing a category without sub-categories opens its results on the web (`/{locale}/search?categoryId=…`);
-  Android shows "Search results are coming soon." until ST-036. The home shortcuts come from
+  Android opens its results screen with the category (ST-036). The home shortcuts come from
   `taxonomy.clusters.home_shortcut_rank` (migration 0014): change them there, not in code.
 
 **The web results page and the browser's history** (ST-035, DEC-026)
 - A history entry whose search has run is marked in `history.state` (`search-arrival.ts`), and only a marked entry
   restores its list and place. `router.refresh()`, a server action or a server patch on this page makes Next.js write
-  the entry's state anew, without the mark: Back would then search again from the top. Don't add one here.
+  the entry's state anew, without the mark: Back would then search again from the top. Don't add one here. A reload
+  followed by Back or Forward is such a server patch: the store keeps the mark of the entry Back came to, and the
+  page writes it back with the kept point below (design note, section 4b; ST-035, 2026-12-11). That needs a render
+  after Next.js's answer, which `e2e/results.spec.ts` shows (race 13); if a Next.js upgrade breaks it, that test
+  fails.
 - Keep Next.js's own fields when writing `history.state`: without them Back reloads the document.
+- The entry's state also holds the point of a search from a saved place or a fix (`itsnearbyOrigin`, DEC-026 item
+  7). Next.js drops it with the mark whenever its router state comes from the server: `router.refresh()`, a server
+  action, a Next.js navigation to the same URL, a reload and then Back to an entry with another query. While the
+  entry is on screen `useKeptPoint`'s effect writes the point back, and for an entry Back or Forward came to also the
+  mark (`restoreEntryState`; seen in a browser, `e2e/results-place.spec.ts` and `e2e/results.spec.ts`). On any
+  other entry, after `router.refresh()`, a server action or a Next.js navigation to the same URL, the mark stays
+  lost. So write the URL
+  and the kept point only through `results-history.ts`, also to remove a point on purpose (LOC-01.8's clearing), or
+  the page puts it back; and never put `ownPoint` into a URL, only `urlPoint` (`location.ts`). jsdom has no Next.js
+  router, so a unit test can only imitate Next.js's write.
+- Every page under `[locale]` loads `results-history.ts` (`HistoryWatch` in the layout), so it hears Back or Forward
+  to a results entry from any page and keeps the point and the mark the browser gave it until the site shows
+  another URL: after a reload elsewhere, Next.js drops both before the results page mounts. Keep `HistoryWatch` in
+  the layout, and let LOC-01.8's clearing, when built, forget that entry (`cameBackTo`) and the hook's agreed entry
+  too (ST-035, 2026-12-11). `HistoryWatch` reads `useSearchParams`, so it has a `Suspense` boundary of its own:
+  without it `next build` fails for the pages rendered ahead of time (ARC-07.1).
+- In a browser journey, press Back only once the reloaded page is hydrated (wait for something only the browser can
+  show, such as the stored place on the chip): before that Next.js doesn't listen for Back, and the URL changes
+  while the old page stays on screen.
+- A Next.js `<Link>` or `router.push` between results URLs writes the new entry after the page's render and tells
+  nobody. `useKeptPoint`'s effect reads the entry again (`rereadEntry`); keep that, or such a link leaves the page on
+  "Searching…" (ST-035, 2026-12-11, `use-kept-point.test.ts`).
+- Such a push also carries no kept point. So a link on the results page that is another search from the same place
+  ("Did you mean" a category, DEC-026 item 12) takes a plain click itself, through `search()`, and leaves a click
+  with a modifier key to the browser; its `href` is only for a new tab or a copied address (ST-035, 2026-12-11).
+- The server never hears of a search the page pushes itself, so the `category` it named stays an earlier URL's, also
+  after Home and Back (seen in a browser). A category the page searches itself is named from `offered-categories.ts`,
+  which keeps the offers' names for the tab's life (at most 50, also across a sign-out: catalog names, read only for
+  an id the URL holds); a name in component state would be lost on Back after another offer, or after leaving the
+  page. The page reads it while rendering, so a new write must be followed by a render (ST-035, 2026-12-11).
+- `usePathname()` leaves out a `basePath`, `window.location.pathname` doesn't. `useKeptPoint` compares the two, so
+  setting a `basePath` in `next.config` needs that comparison changed first (ST-035, 2026-12-11).
+- `history.state` changes before Next.js hands on the URL. Read apart they can pair a new entry's point with the old
+  URL, so `useKeptPoint` reads both as one value and takes a new point only with its URL (design note, section 4a).
 - Next.js follows the History API only once an effect of its own has run, which on the first load is after the page's
   effects. A URL change from an effect goes through `correctSearchUrl`, which waits for a microtask.
 - Next.js hands a pushed URL to `useSearchParams` in a transition, so for a render or two a component can see a new
@@ -574,6 +698,8 @@ A lower number means the API didn't apply the newest files; check that it found 
 
 **Web builds need `NEXT_PUBLIC_API_BASE_URL`** (ST-013)
 - Without it the browser calls `http://localhost:5080`. Every build outside local development must set it (ST-084).
+- It is fixed into the build, on the server too. `WEB_SERVER_API_BASE_URL`, read when `next start` runs and never sent
+  to the browser, comes first on the server: the e2e tests set it to an address with no API (BUG-017).
 
 **Mobile builds need `API_BASE_URL` and `WEB_BASE_URL`** (ST-005, ST-014)
 - `--dart-define=WEB_BASE_URL=…` is where the sign-in screen opens the Terms and Privacy Notice
@@ -594,7 +720,7 @@ A lower number means the API didn't apply the newest files; check that it found 
 - The sign-in screen's back button is ignored while a request is in flight, so a sign-in can't be left half done.
   If the code worked but saving the consents failed, leaving or "Change number" signs that session out (Android
   differs from the web here, which keeps the session; ID-02.0).
-- `ensureSignedIn(context, ref)` (`features/account/sign_in_screen.dart`) is ADR-12's return-to-action: ST-041's Call
+- `ensureSignedIn(context, ref)` (`features/account/sign_in_screen.dart`) is ADR-12's return-to-action: ST-043's Call
   and Directions await it and go on only when it is true.
 - Every answer is read through `SessionNotifier._read`: a success body of another shape (a proxy's web page, a field
   missing or of another type, a time that doesn't parse) becomes `ApiProblem(status, 'unknown')`. New calls must
@@ -619,13 +745,396 @@ A lower number means the API didn't apply the newest files; check that it found 
 
 Remove a story's section once its items are done.
 
-### ST-035 web results page (PR #47 merged 2026-12-11; follow-up open)
+### ST-042 web profiles (in progress, 2026-12-13)
 
-- Second slice, its own PR: `queryPlace` on `GET /v1/search` (DEC-026 item 4). Until then a place taken from the query
-  can't be removed, and a place's "Did you mean" is text.
-- The owner approved DEC-026 items 5-11 on 2026-12-11. Still to build from them: a saved place's or a fix's point
-  kept out of the URL (item 7, before launch), and the minimum count in the zero-result report (item 11, with ST-037:
-  a row under 10 is shown without its area, not hidden).
+- **Locality slugs (migration 0043):** `taxonomy.localities.slug` (citext, unique) is filled from `name_en` by
+  `taxonomy.slug_of`. Of places with one name, the broadest kind keeps the plain slug and the rest are numbered
+  (`beguru`, `beguru-2`), skipping a number another name already has as its plain slug; the order is fixed by the
+  backfill. An insert with no slug gets the next free number from the `trg_localities_fill_slug` trigger, which
+  fires on insert only: a renamed locality keeps its slug and URL, by design. The backfill ran with
+  `trg_localities_touch` disabled, so `version` didn't move. A slug is a URL: don't rename one by hand; if an admin
+  edit ever needs to, keep a redirect (not built).
+- **Sitemap pairs (migration 0044, `search.sitemap-pairs-refresh`):** counted once a day, so a new branch reaches
+  the sitemap and its pair page loses `noindex` up to a day late. The gazetteer has no locality boundaries, so a
+  branch is in its own `locality_id` and in each locality whose centre its service area covers; when boundaries are
+  loaded, revisit the job's SQL. Tests that write search documents must delete them: the job counts the whole table.
+  The count walks the category tree through active categories only, as the search's category filter does. Its
+  coverage join is a scan (no coverage index since 0025): **measure the job's run time on Bengaluru-scale data
+  before ST-084** and set `Search:Sitemap:RefreshTimeoutSeconds` from it (launch readiness D7).
+- **0043 and 0044 were edited on this branch before merge, and were first numbered 0037 and 0038.** Main took
+  0037-0042 (ST-050, ST-090) while ST-042 was open, so the merge of main (2026-12-15) moved them after main's. A
+  local database that ran this branch before then recorded `0037_locality_slugs.sql` and `0038_sitemap_pairs.sql`
+  (the local stack did, for the run of 2026-12-14). After the merge it would run main's 0037-0042 and then 0043 and
+  0044 again, which fail on objects that exist: reset it (`infra/scripts` reset, as for ST-040 slice 2). ST-042's
+  decisions were renumbered the same way: DEC-035/036/037 on this branch before the merge are DEC-041/042/043 (main
+  took 035-040); the commit messages before the merge keep the old numbers.
+- **Unfixed review finding (architect, ae7e8a6, MINOR):** `VocabularyCategory.Slug` and `VocabularyLocality.Slug`
+  default to `""` so the many test vocabularies need not set them; Taxonomy always sets them from NOT NULL, checked
+  columns, so the sitemap can't get an empty slug in production. If a vocabulary is ever built elsewhere, make
+  `Slug` required.
+- **`Base64Url.TryDecodeFromChars` throws** on a character outside base64url instead of returning false; use the
+  `OperationStatus` overload (`DecodeFromChars(..., out consumed, out written)`) for user input (ST-042 cursor).
+- **`TaxonomySnapshotTests.cs` is 456 lines** (436 before ST-042; limit 400): its fixture rows gained the required
+  `Slug`. Split it by responsibility when it next grows.
+- **Open now exists twice:** the API's `OpeningHours` and the web's `web/src/lib/opening-hours.ts` (the profile
+  works open now out in the browser, DEC-041). Both test against `backend/tests/fixtures/opening-hours-cases.json`
+  (xUnit `SharedOpeningHoursCasesTests`, Vitest `opening-hours.test.ts`). A rule change goes into the JSON first,
+  then into both ports in the same PR, and both tests' minimum case count goes up by hand.
+- **`WEB_CLIENT_IP_HEADER` (web server):** the header the trusted edge writes with the visitor's address (for
+  example `cf-connecting-ip`). Unset, the web forwards no address, so the API counts every guest read from the web
+  server's own address and the guest limit falls on the web server. Set it in ST-084 only where the edge
+  overwrites that header and the firewall lets only the edge reach the web (security review ST-042 S-2); add the
+  web server's network to the API's `TrustedProxies` at the same time.
+- **Server reads use `guestRead` (`web/src/lib/server-api.ts`), not `fetch` with `next.revalidate`:** a fetch that
+  sets a per-visitor header is cached per visitor. `guestRead` caches per URL for 300 s (`unstable_cache`) and
+  throws inside on a failed answer, so an unavailable API isn't cached.
+- **The profile's open now trusts the API until `hours.nextChange`** (`web/src/lib/profile-state.ts`) and only
+  then recounts with the port: the profile lists special hours from today, so a holiday that ended yesterday (whose
+  overnight hours the API closed) isn't in the answer. Don't switch the page to recount from the start.
+- **Web settings added (`.env.example`):** `WEB_SITE_URL` (canonical, hreflang and sitemap URLs; production must
+  set its https address, or every canonical points at `http://localhost:3000`) and `WEB_CLOSED_NOINDEX_DAYS`
+  (DEC-042, default 90).
+- **Profile title gap:** 02 §4.2 wants `{Business} – {Primary category} in {Locality}, Bengaluru`, but API-21.1 has
+  no locality name for a storefront, so the title is `{name} – {category}, Bengaluru`. Adding the branch's locality
+  name to the DTO would complete it (product owner to decide).
+- **Copy added after the UX review (draft, both languages):** `profile.unavailable`, `profile.metaTitle`,
+  `profile.metaDescription`, `hours.allDay`, `hours.emergencyOnly`, `hours.opensToday`, and `category.byArea`
+  (DEC-043, from the UX review §17; check its Kannada word order with a category that has no Kannada name). Ask
+  ux-localization to review them with the rest of ST-042's copy before the native-speaker pass (ST-106).
+- **The claim link goes to `/provider`:** the design named `/provider/onboarding`, which doesn't exist yet.
+- **Profile contacts are read only in the browser** (`web/src/components/profile/use-branch-contacts.ts`, security
+  review S-1/S-4): the server page never holds a phone. The answer is kept with the user id it was read for, so a
+  sign-out or another user never sees it; a newer read wins over an older one finishing late (an `isCurrent` flag in
+  the effect's cleanup, since `getWithSession` takes no `AbortSignal`).
+- **`?action=call|directions` runs once** after sign-in (`ContactActions.tsx`, a ref against React's double effect),
+  then leaves the URL by `history.replaceState`, so reload or Back doesn't dial again. A guest's `?action` stays until
+  they sign in. A permanently closed branch reads no contacts and runs no action. Call with no usable phone says "This
+  business hasn't shared a phone number" instead.
+- **Testing the contact actions:** a mocked `Response` body can be read once, and StrictMode reads twice: mock with
+  `mockImplementation(async () => new Response(...))`, not `mockResolvedValue(response)`. A link can show before
+  React flushes the effect that runs the pending action: wait on the effect's result (`waitFor`), not on the link.
+- **Result cards (`CardActions.tsx`, `card-contact.ts`):** the title links to `/b/{slug}-{branchId}` (by id alone
+  when the answer has no slug or one that isn't a slug), so no redirect. Call dials from the card with the search
+  answer's `primaryPhone` and counts the tap with `resultKind` and the 1-based rank in the answer's order (across
+  pages, not within a group). Directions opens the profile with `?action=directions`, since cards carry no point;
+  that tap is counted by the profile, without a rank. A guest's taps go to sign-in, back to the profile with the
+  action. The card shows no phone number (the profile does). A potential seller or a permanently closed business has
+  no actions; a temporarily closed one keeps them.
+- **Category pages (`/{locale}/c/{category}`, `/{locale}/c/{category}/{locality}`;
+  `web/src/lib/category-page.ts`, `category-page-api.ts`):** the city page searches from `WEB_CITY_CENTRE`
+  (LOC-01.3's provisional point by default) at 50 km; a pair page searches from the locality **only when the pair is
+  in the daily table** (its category's list, `/v1/sitemap/category-localities/{category}?lang=`), else it shows "No
+  places listed here yet", runs no search and is `noindex` (architect §11: about 1.2 million pair URLs). A pair page
+  is indexed only when counted and still showing at least 3 places (the table may be a day old); the city page when
+  it shows at least 3 places or lists an area (DEC-043). First page only (20), first-party only, one card per
+  branch; an offer card keeps its offer's title. The cards have no Call or Directions here: the page is the cached
+  guest render, so a signed-in visitor would otherwise see "Sign in to call"; actions are on the profile. Every read
+  goes through `guestRead` (5 minutes): a category's areas once per category and language, the whole pairs list
+  only for the sitemap.
+- **The city page lists its areas (DEC-043, design §15-§17):** "{Category} by area", up to 60 counted areas, busiest
+  first, names only (a count from the daily table could disagree with the area's own page). A city page searches
+  from one point, and a service-area provider matches only where it serves, so for service categories the areas
+  carry most of the page. When the areas read fails the places still show; a page with under 3 places is then
+  `noindex` for up to 5 minutes while the sitemap lists it (accepted, architect §16).
+- **Unfixed nit and follow-ups from the DEC-043 review (architect, b4e27a7, 2026-12-15):**
+  - `SitemapPairReader.ReadCategoryAsync` builds a dictionary of the whole gazetteer (about 1 600 localities) on
+    every call. That's cheap next to the SQL, and the answer is cached an hour at the edge and 5 minutes in Next.
+    If the endpoint shows up in a profile, look up only the returned ids, or keep a map per vocabulary version.
+  - Pair pages used to share one cached read of the whole pairs list; now each category and language is its own
+    read. After launch, check the data cache's hit rate if crawl bursts raise the origin's load.
+  - The 60-area limit lives only in the web (`CITY_PAGE_AREA_LIMIT`, design §15). The API returns every counted
+    area; change both together if the API ever pages them.
+  - "ಪ್ರದೇಶವಾರು Plumbing" mixes scripts when a category has no Kannada name (D013 fallback). It's in the draft copy
+    entry above, for the fluent reader.
+- **Perf on ST-042 (90e1d34, 2026-12-15):** the gate passed against the merge-base, but the architect noted that
+  the first control run was cold (the control image was built just before it). The warm-up per scenario covers the
+  first scenario only partly after a fresh build, so read a first control run that is much slower than the rest as
+  noise, not as a gain. The run measured 62cbf6a, before DEC-043; DEC-043 adds no search work (a separate,
+  cached, non-search endpoint).
+- **The sitemap's pairs list has a size limit on the web (architect, bcf91c0 and §16):** the sitemap reads the whole
+  `/v1/sitemap/category-localities` answer through Next's data cache, which refuses entries over 2 MB (about
+  28 000 pairs at ~70 bytes each); past that, every sitemap request fetches it uncached. Pair pages no longer read
+  it (DEC-043: they read their category's list). **Trigger:** when the table passes 20 000 pairs, have the sitemap
+  read the pairs by category or page through them. Check the count in the sitemap job's logs.
+- **Follow-ups for the category pages (architect, bcf91c0):** search-relevance to check that a no-query category
+  search from the city centre at 50 km gives a fair first 20; `generateMetadata` and the page both call
+  `categoryPageOf` and rely on `guestRead`'s cache to read once (a React `cache()` would make that explicit).
+- **Sitemap (`/sitemap.xml` index, `/sitemaps/{n}.xml` parts, `/robots.txt`):** route handlers, not Next's
+  `generateSitemaps`, which in production asks for its parts at build time and so would call the API during `next
+  build` (CI has none). The entries aren't cached as one item (Next refuses items over 2 MB, about 20 000 branches):
+  each request walks the branch pages, each cached 5 minutes by `guestRead`, and the answers carry `Cache-Control:
+  public, max-age=3600` for the edge. A crawl of the index and k parts walks k + 1 times, from the cache. The API
+  being unavailable answers 503 with `Retry-After`, never an empty sitemap. Each page is listed in both languages with
+  hreflang alternates, 25 000 pages (50 000 URLs) a part. City pages are listed only for categories with a counted
+  pair (others are under 3 places, so noindex); a counted pair stays listed even if its page now shows under 3 places
+  and is noindex (the owner was asked, 2026-12-14; architect on 856f55d: accept and record, a lag of up to a day). The
+  branch walk stops at 200 pages of 1 000 with a warning. `WEB_SITE_URL` must be the production address, or every URL
+  in it points at localhost.
+- **Server pages must not import the results page's modules that use hooks.** `search-url.ts` imports `location.ts`
+  and `auth.ts`, which call `useSyncExternalStore`; a server component importing them fails `next build` only (Vitest
+  doesn't notice). `PRICE_TYPES` now lives in `web/src/lib/price-types.ts` so `search-answer.ts` stays server-safe.
+  After adding a server page, run `npx next build`.
+- **Copy added for the category pages (draft, both languages):** `category.countOne`, `category.countOther`,
+  `category.metaDescription`, `category.unavailable`. Review with the rest of ST-042's copy (ux-localization).
+- **To check with ux-localization (architect, 0decaf9):** the actions' accessible names put the business name after
+  the action ("Sign in for directions Sharma Hardware", "ಕರೆ ಮಾಡಿ ಶರ್ಮಾ ಹಾರ್ಡ್‌ವೇರ್"); Kannada word order may want
+  the name first, which needs a `{name}` in the copy instead of the hidden suffix. Also check on a narrow phone that
+  the card title's 48 px link (`margin: -12px 0` in `globals.css`) doesn't overlap the line under it.
+- **Architect NIT not fixed (48c06c8):** `useBranchContacts` answers `waiting` when reading is off (a closed
+  branch); the only caller hides the bar then. If another caller appears, give it an `off` status.
+- **The contact bar is fixed to the bottom on screens up to 640 px** (`profile.css`, above
+  `env(safe-area-inset-bottom)`), and the profile keeps 96 px of room under it while the bar shows something
+  (`:has`; a browser without it gets no room and the bar may cover the last lines). Check on a real phone with large
+  text and Kannada before launch (manual row in the coverage map).
+- **E2E stub API (`web/e2e/stub-api.mjs`, 127.0.0.1:5999):** Playwright starts it next to `next start` and points
+  `WEB_SERVER_API_BASE_URL` at it. It answers the ST-042 server reads (branches, slugs, `/v1/search`, both sitemap
+  endpoints) from fixtures and 503 for anything else, so the older specs keep their "couldn't load" states. Its
+  service-area answer and card **wrongly carry a point, an address, a phone and a distance on purpose**: the privacy
+  scanner (`web/e2e/privacy.spec.ts`) and the category spec prove the pages drop them; don't "fix" the fixture.
+  **After changing a fixture, delete `web/.next/cache/fetch-cache`**: `guestRead` keeps answers 5 minutes in Next's
+  data cache, which survives a server restart, and a stub left running locally is reused (`reuseExistingServer`).
+  The browser's calls to 5080 are still scripted per test; the sign-in script is shared in `web/e2e/scripted-api.ts`.
+  Follow-up (architect, 5724148): the fixture ids are written in both `stub-api.mjs` and the specs; move them into
+  one shared module when the next spec needs them. The sitemap spec expects exactly one part; change it when the
+  fixtures grow past one.
+- **Real-API run (2026-12-14, local stack with the relevance seed):** profile, category, pair, sitemap and the
+  signed-in Call all worked; the scanner's patterns found nothing. To repeat it: rebuild the compose `api` and
+  `worker`, load the seed and its branches as `perf/relevance/run.sh` does, queue one more
+  `search.sitemap-pairs-refresh` job (it ran at the worker's start, before the seed), clear
+  `web/.next/cache/fetch-cache` (it may hold the E2E stub's answers for the same URLs), and serve the web on port
+  3000: the API's CORS allows only `http://localhost:3000` locally. Remove the seed and re-run the job afterwards.
+- **A Kannada pair title keeps an English locality name** where the gazetteer has no Kannada name ("ಬೆಂಗಳೂರಿನ
+  Sidhartha Colony ಬಳಿ ಕೊಳಾಯಿ"). Expected fallback; check with ux-localization with the rest of ST-042's copy.
+- **Headless Chromium ignores `location.assign("tel:…")`:** the E2E of a guest's Call checks the counted click and
+  the URL without `?action`, not the dialer; the dialer stays a manual check on a phone.
+- **Unfixed review finding (architect, e20e166, MINOR):** each branch page of the sitemap is cached on its own
+  (`guestRead`, 5 minutes), so pages cached at different moments can briefly miss or repeat a branch that moved
+  between them; the next refresh corrects it. **Follow-up:** every part rebuilds the whole entry list, so past about
+  50 000 branches cache one part's entries instead (measure first).
+- **`web/src/lib/auth.test.ts` is past 400 lines:** new auth tests go in their own `auth.<topic>.test.ts`
+  (`auth.current-token.test.ts`).
+- **Running Prettier on a glob rewrites every file's line endings** in a Windows checkout with `core.autocrlf`
+  (CRLF in the working copy, LF from Prettier): git then lists them as modified with no content change. Format
+  only your files by name; `git checkout -- <file>` undoes the others.
+
+### ST-041 contact gating (PR #85 merged 2026-12-13; in test)
+
+- **Scope is the API side only (DEC-033):** phones and Directions for signed-in users with consents on profiles and
+  search cards, and `POST /v1/events/contact-click`. The buttons, the sign-in on a guest's tap and the click events
+  the clients send come with ST-042 (web) and ST-043 (Android); the Android open items "before the first signed-in
+  endpoint" (consent gap, clock skew; ST-014 below) are to be fixed in ST-043 before its buttons ship.
+- **Who sees contacts is one check, `ContactViewers` (Infrastructure).** A guest costs no query. Anyone else runs the
+  default policy under `ContactGate:CheckTimeoutMs`; a failure or timeout is logged and answers the guest variant. A
+  new endpoint open to guests that shows a contact must use it, never its own check.
+- **Search starts the check beside ranking** and passes the task into `ISearchService.SearchAsync`; the service awaits
+  it before the cards' read, which reads the phones in the same round trip. The endpoint awaits the task in a
+  `finally`. The history recorder takes the check's user id: a failed or slow check also skips the history write.
+  The guest path is unchanged (no check, no phone statement).
+- **"Showed {n} phones to user {id}"** (Information) is the count DEC-034 asks for, so harvesting can be seen before a
+  cap is added; it never holds a number. A profile counts PHONE and WHATSAPP contacts.
+- **`analytics.analytics_events` is partitioned by month (0036).** There is no default partition: an insert outside
+  the attached months fails (the click answers 500). The worker's daily `analytics.partition-maintenance` keeps three
+  months ahead, so a worker down for over two months would break clicks. Its drop waits at most 1 s for its lock and
+  then fails the job (tried again the next day). Tests that run the job do it in a transaction they roll back, so the
+  migration's months stay for the other tests.
+- The per-user click limit is per API replica (30 a minute each), until the limits move to Valkey (ADR-08).
+- Security review S-4 is on ST-042's row: server-rendered and cached profile pages must never fetch with the visitor's
+  token.
+- **Cards take Directions from the profile's `location_type`** (`BranchCard.LocationType`), not the document's, so a
+  branch that became a service area is one before its document is rebuilt (architect review of 1d1eba1).
+- **Open from the architect's review of 1d1eba1** (not fixed in the story):
+  - **devops:** a signed-in search holds two pooled connections at once (the check beside ranking); size the API's
+    pool for it (10 today, DEC-025) or record that it is accepted. Nothing may write the search response before the
+    check ends (it reads the `HttpContext` from another task; comment in `SearchEndpoints.SearchAsync`).
+  - **devops:** alert when the newest attached month of `analytics.analytics_events` is less than two months ahead
+    (no default partition; design §12).
+  - **security-privacy:** confirm S-1..S-3 are closed by the tests, and the retention of the "Showed {n} phones"
+    log line, which holds a user id.
+  - NITs kept: `Task<Guid?> contactViewer` in `ISearchService` shows the endpoint's concurrency (an `IContactViewer`
+    if a second caller appears); the phones log line is Information on every signed-in page (a metric tagged by
+    user, or Debug plus a metric, if the volume hurts).
+
+### ST-040 profile API (PR #75 and #83 merged 2026-12-13; in test)
+
+- DEC-030: slice 1 (`st-040-profile-api`) builds the provider read tables (0032), `provider.v_public_branches` and
+  `GET /v1/branches/{id}`, `GET /v1/businesses/{id}`. Nothing in the product writes the tables until ST-050..ST-053;
+  the tests seed their own rows (`IntegrationTests/ProfileSeed`, ids starting `0194c040-`, deleted after each test).
+- **The view holds public branches only**: a branch is public when it and its business are `PUBLISHED`, neither is
+  archived and the business isn't `SUSPENDED`. The business endpoint states the same rule for businesses in its own
+  SQL (`ProfileStore.BusinessSql`): change both together. Slice 2's search hydration reads the view (ARC-02.3).
+- Slice 2 (`st-040-search-hydration`, design `Docs/design/ST-040-slice2-search-hydration.md`): search cards are
+  hydrated from the view (`IBranchCardSource`, one batch per page). A card whose branch the view no longer holds is
+  dropped; the page can then be short, and the cursor still goes on from the last ranked result (security review
+  S-6).
+- **How `openNow`/`liveStatus=AVAILABLE` filter (design §11, after the 5 lakh measurement).** Each search document
+  carries its branch's `hours_pattern_id` (a shared row in `search.hours_patterns`: the minutes of an IST week the
+  weekly hours keep open, from `OpeningHours.WeeklyOpenMinutes`), `hours_override_dates` (the special-hours dates
+  in the 8-day window; null for nearly every branch) and `live_available_until`. The filter hashes the open patterns
+  once per query; only a document whose special hours touch yesterday or today reads its branch's `open_periods`
+  in `search.branch_availability`. A per-document probe of that table cost 95–123 ms of Postgres CPU per filtered
+  search at 5 lakh documents and failed the 500 ms target at 10 req/s, so **don't put a correlated subquery per
+  candidate back into `SearchSql.PassesFilters`**: carry what a filter needs on the document.
+- **Write order (CS-45, architect review §12):** every writer locks a branch's `branch_availability` row before any of
+  its documents. The availability writer: rows `FOR UPDATE` in branch id order, then patterns (one sorted insert),
+  then the row, then the documents whose values changed (`IS DISTINCT FROM`, so a day without changes writes none).
+  The indexer (`SearchDocumentWriter`): after its `search_index_state` locks, placeholder rows and `FOR SHARE` for
+  every branch of the batch in one sorted step, then it copies the three values onto the documents it writes. A new
+  writer of either table must keep that order. The pattern insert runs in the writer's transaction, not in one of
+  its own as the review suggested: the job runs in the platform job's transaction, and one global order (row, then
+  patterns) leaves no cycle.
+- **Until ST-050..053 publish provider events, the daily job is the only writer of availability**
+  (`search.branch-availability-refresh`, worker, `Search:Availability`): an hours, live-status or business change
+  reaches the filters up to a day later, though the card (read live) already shows it. So a card can disagree with
+  the filter for up to a day: clients show the card's values. A page can be short, even empty, with `nextCursor` set
+  (cards dropped): clients page until `nextCursor` is null. An hours or live-status change rewrites every document
+  of the branch: a write cost the owner's rule accepts (search first).
+- **A document with no pattern is filtered out (fails closed)**: a branch published after the last refresh doesn't
+  pass `openNow` until the next one; the indexer's placeholder row for it holds no pattern. The refresh's "rows run
+  out" warning counts rows by `computed_at`, so those placeholders don't trigger it. `hours_patterns` rows are never
+  deleted: revisit when there are 10 000 (each query scans them; 2000 cost 1.2 ms).
+- **Reset a local database that applied ST-040 slice 2's migrations before 2026-12-13** (they were edited on the
+  unmerged branch, then renumbered 0034 and 0035 when ST-050 merged its own 0033): a database that recorded the
+  search migration as 0033 skips ST-050's `0033_provider_claims`. Run `docker compose -f infra/docker-compose.yml
+  down -v`, or drop what they made (`search.branch_availability`, `search.hours_patterns`, the three
+  `search_documents` columns, `ix_sd_branch`, `ck_zero_result_filter_names`) and their `platform.schema_migrations`
+  rows. CI builds fresh databases.
+- **0034 builds `ix_sd_branch` without `CONCURRENTLY`** (architect review of 8ca0439): its `lock_timeout` bounds only
+  the wait for the lock, not the build, which blocks the indexer's writes while it runs. That is fine before launch,
+  with no production data. Once `search_documents` is production-sized, an index on it goes in its own migration with
+  `CREATE INDEX CONCURRENTLY` (outside a transaction), like the CHECK split above.
+- **The refresh clears a leaving branch's copies.** For each batch it hands the writer the rows of branches no
+  longer public, with the public ones, so the writer deletes those rows and nulls their documents' copies under the
+  same row locks. Before that fix the probe counted cards that hydration then dropped.
+- The indexer writes a placeholder for any branch in its batch, public or not. A non-public branch's placeholder
+  has no pattern and is deleted by the next refresh. That holds only while the refresh hands leaving ids to the
+  writer, so keep the two in step if the batching changes (architect follow-up on cef46ac).
+- **Perf runs need a quiet laptop (2026-12-13).** Other sessions' worktrees (for example `itsNearby-6-st050`) run
+  test suites and Flutter tests on the same machine. A run that overlaps them slows every query kind together, and
+  the API's CPU per request rises with Postgres's: on cef46ac, `search` came in at 185 and 345.7 ms against about
+  90 ms when quiet. Before a perf run, check for `testhost.exe`, `flutter test` and Testcontainers' `postgis`
+  containers, and repeat any control run that overlapped them.
+- Open NIT (architect hook on 234b456, 2026-12-13): the comment in the test
+  `The_branch_batch_keeps_no_row_of_a_branch_that_is_not_public` points at `ProfileSeed` for the storefront's
+  25 December special day. Say what the seed holds there, so a reader sees why the read window ends on that date
+  without opening the seed.
+- **`perf/run.sh --control` can't use a ref older than BUG-006 (2026-12-13).** This checkout's worker waits for
+  the API's healthcheck (`service_healthy`), and an older control's API has none. After the control phase, the swap
+  back fails with "container itsnearby-api-1 has no healthcheck configured", and the run ends having measured only
+  the control. Use a control at or after 62627ec (BUG-006), or teach the swap to start the worker `--no-deps`.
+- **ST-040 slice 2 costs plain search about 10 % (quiet controls, 2026-12-13).** Against its base 68a4c01:
+  - At 0c85678: `search` p95 84.4 ms against 75.0 / 74.8 (+12.7 %, gate fail); `search-filters` +10.4 %. The cause
+    is the card hydration after ranking: a second pooled connection and four statements, each of which planned
+    `provider.v_public_branches` (about 2.4 ms of planning warm, 0.3 ms of execution).
+  - At 864ae47, where only the first statement reads the view: `search` p95 82.2 ms against 75.3 / 74.3 (+9.8 %,
+    warn; p50 19.7 to 25.5 ms; Postgres CPU 25.3 to 29.1 ms a request), `search-filters` +4.4 % (ok). The gate
+    passes.
+  - The owner accepted that cost on 2026-12-13 (PR #83). If search needs it back later: read the cards on the
+    search's own connection (no second checkout and reset), which changes the `IBranchCardSource` contract.
+- **Open review items on BUG-004 and BUG-006** (architect hook on the merge of main into ST-040 slice 2, a5540aa,
+  2026-12-13; the code is main's):
+  - `infra/scripts/api-port-owner.sh`: when neither `powershell.exe` nor `ss` exists (macOS, a slim Linux), the
+    check finds no listener and passes silently. It should refuse, as it does for a non-numeric port.
+  - `infra/scripts/local-stack-smoke.sh`: the fixed `sleep 5` before reading the worker's log can pass vacuously on
+    a slow machine. Wait, within `status_wait_timeout_seconds`, for the worker's first poll.
+  - `infra/docker-compose.yml`: `start_interval` needs Docker Engine 25+ (Compose 2.20.2+); say so in the comment.
+- **Open review items on ST-050 slice 1** (architect hook on the merge of main into ST-040 slice 2, c4f4c61,
+  2026-12-13; the code is main's):
+  - `BusinessDraftService.UpdateAsync` fetches the vocabulary while holding the draft's row lock and a pooled
+    connection. Fetch it before the transaction.
+  - `ClaimService.ListAsync` builds its 400 inline; add `ProviderErrors.InvalidCursor`.
+  - `0033_provider_claims.sql` creates indexes without `SET LOCAL lock_timeout`. Harmless before launch, but it isn't
+    the pattern to copy.
+  - NITs: the 428 for a missing If-Match carries `validation_failed`, and `BusinessStatuses` should move out of
+    `DuplicateFinder.cs`.
+- **Open follow-up (architect, cef46ac):** the refresh's leaving-branch test covers a single batch. Still to add: a
+  test with a leaving id after the last public id of a full batch, to cover the `batchEnd` bound of
+  `LeavingBranchIdsSql`.
+- **The privacy scan's phone check skips ids (2026-12-13).** `SearchCardPrivacyTests` failed CI on 351b225 because
+  a random UUIDv7 offer id (`…-674227146296`) holds ten digits that start with 6-9. That was likely also the one
+  unexplained coverage-run failure seen before cef46ac. `JsonScan.HoldsAPhone` now skips values that parse as a
+  GUID; a scan that adds other random values needs the same care.
+- Tests write availability through the real `BranchAvailabilityWriter` with a fixed source
+  (`SearchAvailabilityFilterTests.WriteAvailabilityAsync`).
+- There is no metrics pipeline yet, so "rows run out within `WarnWithinDays`" is a log warning from the job's first
+  batch, not an alert. Wire it to the alerting with the OTel work (ST-034 devops items).
+- The worker registers only the availability reader (`ProviderModule.RegisterBranchAvailability`): the card reader
+  needs the search vocabulary, which the worker doesn't load.
+- Perf: `perf/data/provider-branches.sql` puts a business and a branch behind every synthetic and relevance
+  document (without them hydration drops every card), about 2000 weekly patterns, and the documents' copies; its one
+  `UPDATE` of the documents is followed by `VACUUM FULL`, since an update of every row doubles the table and slowed
+  even unfiltered search by about 40 % in the lab. `PERF_OPEN_PERCENT` sets the share open and `PERF_SPECIAL_PERCENT`
+  the share with special hours today (`search-availability`; versions `<n>-open-<p>`, `<n>-special-<p>`). The dataset
+  shape is version 4 from this slice, so earlier history isn't compared: judge with `--control`.
+- `serviceArea.summary` is locality names only ("Indiranagar, HAL, Domlur…"); the client adds the words ("Covers"),
+  in its language (ST-042, ST-043).
+- Review items left open (architect, code review of slice 1): the branch DTO's `slug` is the business's slug (the
+  design's answer 1; the web URL carries the branch id), not renamed; `OpeningHours` builds about 368 days of
+  periods per branch (a 50-branch business is about 18,000 dates a request): stop at the first change, or cache
+  hot profiles in Valkey, if the profile's p95 rises; `business_categories.category_id` and
+  `primary_category_id` have no foreign key across the module boundary, so ST-050's writes check them.
+
+### ST-036 Android results (in progress, 2026-12-12)
+
+- Design note `Docs/design/ST-036-android-results.md`, reviewed by the architect (APPROVE WITH CHANGES). Three PRs:
+  the list (slice 1), filters and the query's place (slice 2), offline results and coming back after Android ended
+  the app (slice 3). Slice 1 is built on `st-036-android-results`: search, suggestion, recent search and category
+  all open `ResultsScreen` through `openResults`, which asks for an area first when there is none and nothing was
+  typed. Slice 1 merged (PR #67), slice 2 (filters, chips, `queryPlace`; design §11) merged (PR #69). Slice 3 comes
+  as two PRs: 3a the offline results (design §12, merged in PR #70), 3b coming back after Android ended the app
+  (design §13, `st-036-results-restoration`).
+- **The last results kept for offline are removed by the session, not by the results screen**
+  (`SessionNotifier._forgetLocked` and `_adoptLocked`, `LastResults.forgetAccountResults`). Anything new that ends a
+  session must go through `_forgetLocked`; account deletion on Android, when it comes, must too (security review
+  ST-036 S-7). `testContainer` gives every test an empty `FakeLastResultsStore`, so a test that searches also keeps
+  its first page; pass `lastResultsStore:` to look at it (ST-036, 2026-12-12).
+- **24 hours is provisional** (`keptResultsFor` in `last_results.dart`, design §7): it waits for the product owner's
+  confirmation with OD-13. Not taken from the architect's review (slice 3a, optional): `SearchAnswered.answer` could
+  be null for a next page, which is never kept; it holds only the map Dio already decoded (2026-12-12).
+- **A screen on the way to the results must be pushed with `Navigator.restorablePush`** and a static `route`
+  builder, the class and the builder both marked `@pragma('vm:entry-point')`. Flutter restores a route only when
+  every route under it is restored, so one plain `push` on the way drops the results' restoration. The picker,
+  sign-in and the filter sheet stay plain pushes (nothing restorable goes above them) (ST-036 slice 3b, 2026-12-12).
+- **`tester.restartAndRestore()` keeps the live providers**, so a restored screen finds its old controller and makes
+  no request. Use `restartFromSavedState` (test/support/test_app.dart). Removing the `UncontrolledProviderScope` also
+  stops autoDispose (Riverpod disposes on the scope's frames): keep the scope and empty what is inside it
+  (ST-036 slice 3b, 2026-12-12).
+- **Saved state is sent to the engine only after a frame**, and Flutter stops frames once the app is hidden or
+  paused: write restorable values at `inactive` and ask for a frame (`ResultsScreen.didChangeAppLifecycleState`).
+  Checked in tests only; check on a device with "Don't keep activities" before launch (ST-036 slice 3b,
+  2026-12-12).
+- Unfixed review NITs (slice 3b, optional, 2026-12-12): the comment on `_restoreUpTo`'s reset in
+  `ResultsController._apply` could read more plainly (the suggested "or comes back empty" is wrong: an empty answer
+  is a shown page); `results_restoration_test.dart` takes the retry's request with `.skip(2).first`, `.last` would
+  say what is meant.
+- **`tester.pageBack()` fails in a Kannada app**: it looks for the tooltip "Back". Use
+  `tester.binding.handlePopRoute()` (ST-036, 2026-12-12).
+- **The filter sheet fills a test's 800×600 screen**, so there is no barrier to tap: close it with
+  `tester.binding.handlePopRoute()` (Android's Back), and `ensureVisible` before tapping Apply. A Material 3
+  `InputChip`'s delete icon is `Icons.clear`, not `Icons.cancel` (ST-036, 2026-12-12).
+- Unfixed review NIT (slice 2, optional): the filter sheet's price fields call `setState` on every keystroke even when no
+  message shows; `if (_isPriceInvalid) setState(...)` would save the rebuild (`filter_sheet.dart`, 2026-12-12).
+- **The approximate area is now sent as a point** (`originPoint`): the API doesn't resolve the caller's IP itself, so
+  the phone sends the area's centroid rounded to 3 decimals, never its locality id (as the web, DEC-026 item 3).
+- The Kannada drafts of the results screen (`results*`, `card*`, `trust*` in `lib/l10n/app_kn.arb`, most copied from
+  the web's) wait for the ux-localization review, as the web's do; new on the phone: "ಪ್ರದೇಶ ಬದಲಾಯಿಸಿ", the offline
+  line, the offline banner ("ನೀವು ಆಫ್‌ಲೈನ್‌ನಲ್ಲಿದ್ದೀರಿ. {time} ರ ಫಲಿತಾಂಶಗಳನ್ನು …") and the "confirmed … ago" forms.
+- Not on the phone yet, as on the web: Call, Directions and a card that opens a profile (ST-040, ST-051); analytics
+  events (no pipeline); the deep link `/s` (no deep links yet).
+
+### ST-035 web results page (PR #47 merged 2026-12-11; IN_TEST since 2026-12-12)
+
+- `queryPlace` (DEC-026 item 4, design note section 4c) is merged (PR #56, 2026-12-12): "Use my location instead"
+  takes a place the words name off, and a place's "Did you mean" is a link that takes it. While a place from the words
+  applies, "These results are for another place" isn't said: the words chose it. Pressed before the visitor's own
+  place is known, the search waits for it, as any search without a place does. The relevance corpus pair eh-053 and
+  eh-054 (the Sarjapura fan) fails without the choice; a corpus change starts a new baseline for the gate (513ebdc:
+  89.5 %).
+- The owner approved DEC-026 items 5-12 on 2026-12-11. Items 4, 5 (Verified only on, In stock only off for R0;
+  PR #60), 7 and 12 are built: a saved place's or a fix's point is
+  kept with the history entry, not in the URL, and a category "Did you mean" offers is searched from the same place.
+  Left to ST-037: the minimum count in the zero-result report (item 11: a row under 10 is shown without its area, not
+  hidden). Left for others before launch: the ux-localization review (below) and the first card on a real mid-range
+  phone (DEC-026 item 10).
 - DEC-027 (owner, 2026-12-11): the search page with nothing typed shows the home page's shortcuts and recent
   searches (step 1, built). The server sends the shortcuts after the page's frame (`StartSuggestions` under
   `Suspense`). The frame must never wait for them: the browser can't send a search before it has the frame, and
@@ -645,25 +1154,68 @@ Remove a story's section once its items are done.
 - devops, with ST-084: while the API fails, every home and search render asks it again from the web server's one
   address, which shares the API's guest limit for that address: decide whether the web server gets a budget of its
   own. While the API hangs, each such render also starts a renewal with no limit of ours, which can hold a socket
-  for Node's default 300 s: give the web server's own requests a limit on headers and body.
+  for Node's default 300 s: the web server's own requests need a limit on headers and body before the first
+  deployment. And nothing between Next.js and the browser may hold a response back until it is whole (nginx does by
+  default): the frame would then arrive with the shortcuts, up to 5 s late. Check it on staging through Cloudflare, by
+  slowing the taxonomy call and timing the search page's first byte.
 - **First card on a cold load:** 4.0 s with the CPU slowed 4x on Fast 4G, against this story's own 2.5 s; 2.0 s for a
   search from the home page (design note, section 8; DEC-026 item 10). The time is script, not network, and a calmer
   laptop gave the same. Measure on a real mid-range phone before launch. The tool is a Playwright script kept
   outside the repository; the design note says what it does.
-- Security review (`Docs/security/reviews/ST-035.md`): S-1 is decided and still to be built (above); S-2 is
-  accepted; S-5 is fixed: the lockfile resolves `cross-spawn` 7.1.1 and `minimatch` 11.0.10, with no override, as
-  the lint tools' own ranges allow them. That PR waited until 2026-12-15: the repository adopts a release only once
-  it is 14 days old (`.github/dependabot.yml`; `pnpm view <package> time` shows when a version was published).
+  - Again on `main` after PR #50 (2026-12-11, the laptop at about 23 %): 3.1-3.2 s on a cold load and 1.6 s from
+    the home page, so these figures move with the laptop's load and compare only within one session.
+  - The shortcuts don't hold a search back: with the taxonomy call failing after 3 s and nothing kept, the search
+    left the browser at 2.8 s and the first card showed at 3.1 s, while the document stayed open until 3.0 s. With a
+    fast call it was 2.7 s and 3.1 s.
+- Security review (`Docs/security/reviews/ST-035.md`): S-1 is built, with addenda for items 12, 4b and 4 (above);
+  S-2 is accepted; S-5 has the owner's go-ahead. Its raise (`cross-spawn` 7.1.1 and `minimatch` 11.0.10, in the lockfile
+  only) is a PR of its own, to merge from 2026-12-15: the repository adopts a release only once it is 14 days old
+  (`.github/dependabot.yml`; `pnpm view <package> time` shows when a version was published).
 - ux-localization: the page, its Kannada drafts, the card's accessible name, and with a screen reader that a refused
   search is announced at the start and the end of its wait only. Also the empty search page on a slow connection:
-  the shortcuts arrive after the frame, under the recent searches, with nothing in their place before.
-- Cards aren't links and have no Call or Directions until the branch pages exist (ST-040, ST-051, DEC-019).
-- The API's 503 for a busy search is on ST-034's branch (PR #39): the page's handling is tested against a stub only.
-- The new Kannada texts are drafts (NFR-11, ST-106).
+  the shortcuts arrive after the frame, under the recent searches, with nothing in their place before. The heading
+  and "All categories" need no API and could stand there meanwhile (architect, 2026-12-11).
+- Cards link to their profiles and have Call and Directions since ST-042 (see its section).
+- The API's 503 for a busy search is on `main` since PR #39 (DEC-025 item 2): the page's handling is still tested
+  against a stub only.
+- The new Kannada texts are drafts (NFR-11, ST-106), "ಬದಲಿಗೆ ನನ್ನ ಸ್ಥಳವನ್ನು ಬಳಸಿ" ("Use my location instead") too.
+- To see an e2e test fail on a broken guard, build the broken code into a clean `.next` (`rm -rf web/.next` first)
+  and rebuild clean after: a build that failed half way (lint stops it) leaves `next start` crashing on a missing
+  chunk ("Cannot find module './367.js'"), which Playwright reports only as its web server timing out after 120 s.
 - Review nit not taken (architect, 89a5cd4): `rupees()` in `result-text.ts` lost its comment on why Kannada pages
   group digits with `en-IN`; the comment is on `RUPEES` above it. Move it back with the next change to that file.
 - Locally, `e2e/categories.spec.ts` "the home offers All categories last" fails while the compose API runs on port
   5080: the test expects no API there, as in CI.
+- While the entry's kept point isn't known (between two pushes), a radius or sort click does nothing and says
+  nothing (`useSearchActions`, PR #54). If the e2e race tests ever show that window lasting, disable the controls or
+  queue the search until the point is known (architect, 0c4aeae).
+- `offered-categories.ts` keeps its names in a module-level map that no test resets: `use-search-actions.test.ts`
+  is the only reader so far. A second test there that uses an offered category needs another category id, or a
+  test-only reset (architect, f3fa66c).
+- From the architect's review of `queryPlace` (53fcb4a, 2026-12-12):
+  - Not a defect: "the history keeps a stray `queryPlace` on a category browse". `SearchHistoryRecorder.RecordAsync`
+    keeps only searches with words (it returns first when `q` is empty), the reader's own rule. It keeps the value
+    as sent, so an id in capitals stays in capitals; `search-url.ts` lowercases it when the search runs again.
+  - A place "Did you mean" offered and the visitor took is applied with its own confidence, under 0.7: the
+    response's `interpretedLocation.confidence` and the interpretation sample show it. Nothing ranks on it, and no
+    tool reads the samples yet. When the place thresholds are tuned from the samples (A-09), leave out or count
+    apart the rows whose `queryPlace` is set (`OFF` or `OFFERED`): the visitor decided those, not the interpreter.
+  - Nits for the next change to those files: `"OFFERED"` in `QueryInterpretationLog.ChoiceNameOf` wants a constant
+    beside `SearchRequestReader.QueryPlaceOff` (CS-14), and `QueryPlaceOf`'s comment should say `OFF` is matched in
+    capitals only while an id may be in any case, as `SearchRequestReaderTests` shows (CS-20).
+  - ux-localization to review "ಬದಲಿಗೆ ನನ್ನ ಸ್ಥಳವನ್ನು ಬಳಸಿ" with the page's other Kannada drafts.
+  - eh-053 failed on 53fcb4a only because it never graded a city-wide fan installer that OFF brings to the top;
+    e7efe36 grades it 1 in both fan queries, as the other 15 fan queries do. Compare the queryPlace runs only from
+    that corpus version on: the a56ef70 and 53fcb4a records judge the pair without it.
+- From the architect's review of `main`'s merge into ST-034 (d9bca0a, 2026-12-12), still open:
+  - `StartSuggestions` asks for the clusters on every `/search` render, typed searches too, so while the API is slow
+    each results page's document stays open up to 5 s and asks it again. Check it with UX-WEB-10's measurement; if
+    it shows, send the shortcuts only when nothing is typed.
+  - Development only: the `popstate` listener is added again on each hot reload (a guard on `window` would stop it).
+  - With scripts off the shortcuts stay in the hidden streamed `<div>`: crawlers follow them (DEC-027 item 1),
+    visitors don't see them. ux-localization to confirm.
+  - LOC-01.8's clearing on shared devices must remove kept points through `results-history.ts`, or the page writes
+    them back (design note, section 4a): put it in that story's acceptance criteria.
 
 ### ST-034 relevance corpus (in progress, 2026-12-09)
 
@@ -720,34 +1272,78 @@ Remove a story's section once its items are done.
   CPU time in `perf/run.sh search --rates` (below), and run Postgres with `pg_stat_statements` and `track_planning` to
   see which statement it goes to. A place query with a filter almost nothing passes took up to 9 s, until its reads
   ended at the radius, the filters and kinds got indexes (migration 0026) and the probe looked through a capped number
-  of documents: now its probe takes 2-45 ms, 92 ms in the slowest plan pass (DEC-024 item 6 has each filter). Next, in
-  ST-034's tuning round (DEC-025 item 2): a short config-driven timeout on search statements (07 SR-7 spirit) and a
-  limit on the API pool against `max_connections`. Since then a record keeps the share of iterations k6 dropped, and the
-  gate fails a run over 1 %: that run sent less than its rate.
+  of documents: now its probe takes 2-45 ms, 92 ms in the slowest plan pass (DEC-024 item 6 has each filter). Since then
+  a record keeps the share of iterations k6 dropped, and the gate fails a run over 1 %: that run sent less than its
+  rate. The API's pool and a search's time have limits since the tuning round (DEC-025 item 2; under ST-032 below).
 - **How much load a scenario holds (2026-12-10):** `bash perf/run.sh search --rates 10,20,30,40,50` holds each rate for
   45 s over 5 lakh documents, records each and prints what it cost with the highest rate held (`perf/README.md`). Run it
   on the commit before a tuning step and on the step, the same day, and compare the CPU time per search at the rates
   both hold: it moved about 2-4 % between steps at 10 and 20 req/s, while near the limit a step passes or collapses by
   chance (DEC-024). Repeat a step there before you conclude anything: without one slow query the first step at 40 req/s
-  held, and then two of four more collapsed. A failed step doesn't fail the run. One kind of query over the p95 target
+  held, and then two of four more collapsed. When the tuning step has a migration, run the earlier commit first: the
+  migration stays in the local database (the `pgdata` volume), and `--control` swaps only the API and the worker. To run
+  the earlier commit later, undo the migration by hand (0027: `ALTER TABLE search.search_documents ALTER COLUMN
+  trigram_text SET STATISTICS -1`, and 10 again afterwards; the load's `VACUUM (ANALYZE)` applies either). A failed step
+  doesn't fail the run. One kind of query over the p95 target
   fails a step, as it fails any run; at 10 req/s most kinds have only about 40 requests, so check whether that kind is
   also the slowest at the other rates. **First run (9e33eca): guests and signed-in users hold 20 req/s and fail at 30.**
   Kannada queries fail first, and only because of one of the three, "ಸೀರೆ ಅಂಗಡಿ" (206 ms alone, the others about 40): it
   also causes the fallbacks at 30 req/s (DEC-024).
-- **Three cheaper steps for search, worked out but not built (2026-12-10; ST-034's fourth PR, DEC-025 item 1):**
-  estimated to take the mix's database time from 58 ms a search to 52, then 47, then 32 on 5 lakh documents.
-  1. In `SearchSql.Matches`, test `category_ids` before the similar title. In `SearchSql.Relevance`, skip the word
-     similarity of a document in one of the query's categories when no similarity can score more: `CategoryScale` times
-     the query's lowest category confidence is at least `SimilarScale`. All 90 searches of the mix returned the same
-     results.
-  2. A migration that sets the statistics target of `search_documents.trigram_text` to 10 (default 100) and analyses the
-     column: the planner works out a word similarity for every value it keeps. No plan changed.
-  3. For a ring read through its cells, read the candidates at once and count the relevant ones, without a probe first.
-     Count them before the `LIMIT` cuts any. The probe's 200 ms (07 SR-7) then no longer covers these searches: decide
-     what a slow read falls back to.
+- **The filters under load (DEC-026 item 5, 2026-12-12; design note ST-035 section 4d):** the scenario `search-filters`
+  sends the search mix with `inStockOnly`, `verifiedOnly` or both in turn (tag `filterSet`) and records each set's p95,
+  its share of answers with no results and its radius (`byFilterSet`); a set over the p95 target fails the run, as a
+  query kind does. Run it beside `search`, the same day: `bash perf/run.sh search search-filters --rates 10,20,30,40,50`.
+  The synthetic stock confirmations are all fresh, so about half the offers pass `inStockOnly`; `PERF_STALE_STOCK=1`
+  ages every offer's confirmation to 8 days after the load, so none passes and every filtered search reads the whole
+  ladder, and records the dataset version as `<n>-stale-stock`, which keeps those runs out of the others' baselines.
+  The aged documents go with the run's clean-up, as every run's documents do. The scenarios
+  that count probe fallbacks and skipped work are listed in `perf/gate.json` (`run.sh` reads them there).
+  Not changed after the architect's review (MINOR): `noResultRate` is stored unrounded, as `errorRate`,
+  `probeFallbackRate` and the other shares already are; round them all together if the history diffs get noisy.
+  Nor the later NIT: in `search-filters.js` the answer check passes the request's tags and the status check doesn't.
+  **First runs (2026-12-12, 5 lakh documents, local laptop):**
+  - Fresh stock (6b34537): `search` and `search-filters` both hold 50 req/s. `search` p95 73-148 ms;
+    `search-filters` 164-242 ms, with In stock only 183-266 ms, both 162-251 ms and Verified only 92-148 ms; probe
+    fallbacks 0.1-0.9 % (0.9 % at 50, close to the 1 % limit); Postgres CPU 56-74 ms a request against search's 38-44.
+    Under In stock only about 70 % of answers are empty and the median radius is 50 km, even with fresh stock: most of
+    the mix is service, place and zero queries, which no offer answers, so they read the whole ladder.
+  - All stock 8 days old (fd6a6ee, `PERF_STALE_STOCK=1`): **fails at 10 req/s**, the lowest rate. In stock only has
+    p95 512 ms at 10 req/s and 984 ms at 50, every answer empty; 5.8 % of searches fall back at 10 and 17.6 % at 50,
+    and the place kind goes over 500 ms (523-896 ms). Verified only stays under the target at every rate (133-201 ms
+    up to 40 req/s, 355 ms at 50), but a step is judged as a whole and fallbacks aren't counted per set.
+  - So the turn-on rule of design 4d is not met. At launch few providers will have confirmed stock in the last few
+    days, so the stale case is the likely one. **Owner, 2026-12-12:** In stock only stays off for R0 and is tuned
+    after launch; Verified only is on alone (design note, section 4e). Its Kannada label, "ಪರಿಶೀಲಿತ ವ್ಯಾಪಾರಗಳು ಮಾತ್ರ",
+    is a draft, like the page's other copy, for the fluent reader's review.
+- **ST-034's tuning round (DEC-025 item 1, 2026-12-10):** three steps, estimated to take the mix's database time from 58
+  ms a search to 52, then 47, then 32 on 5 lakh documents.
+  1. Built: `SearchSql.Matches` tests `category_ids` before the similar title, and `SearchSql.Relevance` skips the word
+     similarity (about 9 µs a row) of a document in a category that no similarity can outscore: `CategoryScale` times
+     the category's confidence is at least `SimilarScale`. With the defaults that takes a category understood for sure
+     (confidence 1): raise `SimilarScale` above `CategoryScale` and every category match is compared with the words
+     again.
+  2. Built: migration 0027 keeps fewer statistics of the titles, so planning a statement takes 4.3 ms instead of 6.9
+     (section 2). No plan of the mix changed.
+  3. Built: `CandidateFinder` reads a ring up to 10 km at once and counts the candidates it read, so a search whose
+     first ring is enough, as most are, reads its matches once, not twice (how a search finds its radius, under ST-032
+     below).
+  4. Built: the API works out a ring's cells (`LocationCells`) and sends them as values, about 2 ms less planning a
+     statement (section 2). It also fixes BUG-013.
+  5. Built (DEC-025 item 2): an API process opens at most 10 database connections (measured, below), and a search it
+     can't answer in time is refused (both under ST-032 below).
 
-  Measure each with `--rates`, compare the ordered results of the whole mix before and after, and run the relevance
-  corpus.
+  **Measured on 2026-12-12, 01:09-03:42** (the records of 048eb21; DEC-025 has the table). A run counts only once the
+  laptop has stayed under 12 % of its CPU for five minutes: it did, at about 8 %, once the owner had RAV Endpoint
+  Protection removed (2026-12-11; its engine had held one of the 8 logical cores the night before, and by day up to
+  1.8). Defender is the antivirus now, with Docker's WSL disks excluded; its daily scan runs at 02:00, so move it for a
+  night run (only the owner changes its settings). The base (d1d3c7c) used 69.5 and 71.1 ms of Postgres CPU a search at
+  10 and 20 req/s, under the reference's 79 and 88 (9e33eca), and held 30 req/s; 5241301 used 39.4 and 37.0 and held
+  every rate up to 50, guest and signed in. Step 3 brought most of it. The same searches gave the same answers as
+  `main`'s build (817 searches, 58,528 results) and the corpus the same 89.4 %. Run again at the end, 5241301 used about
+  5 % more CPU (the night's drift), and a step's p95 differed by up to 47 % (145.2 against 98.8 ms at 40 req/s):
+  run-to-run noise at the same CPU, not a regression, though that record's note ("once more") doesn't say so. Records
+  are never edited; read p95 at one step with that in mind, and compare steps by CPU. `place` is now the slowest kind at
+  every rate (p95 about 190-250 ms, the others 30-110): the next target, if search must get faster still.
 - **Finding which query is slow, and why (2026-12-10):** a kind's p95 can be one query of it. Load the documents as
   `run.sh` does (`perf/data/search-documents.sql` with `document_count`, then `VACUUM (ANALYZE)`) on the perf stack and
   time each query of the mix alone. For its plans, switch `auto_explain` on with `ALTER SYSTEM` as `run.sh`'s plan pass
@@ -770,12 +1366,61 @@ Remove a story's section once its items are done.
   two jobs came to about 2,700 runner minutes a month, over the 2,000 free minutes of a private repository on the Free
   plan, so the 5-lakh baseline runs weekly (DEC-023); ST-084's staging can still take it. The 2,000 minutes also cover
   `ci.yml` (7 Linux jobs a push): check the actual use once the repository is private again (architect, DEC-023 review).
+  Counted on 2026-12-11: 4,161 billable minutes from 2026-11-27, about 300 a day in December, nearly all `ci.yml` at
+  about 28 a run (Android 7, perf 7, emulator 6, backend 4); a private repository on the Free plan would run out in
+  about a week. The owner is weighing it: running the Android, emulator and perf jobs only when their files change
+  would take a web-only push to about 5-8 minutes.
   The baseline's relative change (DEC-022: reported, not gated) isn't computed on runners: their records aren't
   committed, so no run has a baseline; it needs history kept between runs on a stable environment.
 - **The run lock covers one shell environment** (its temp folder): Git Bash and WSL on one Docker engine don't see
-  each other's lock, for relevance runs as for perf runs (the ST-034 harness review follow-up in the backlog). The
-  scripts refuse rather than delete each other's documents, so a run from the other shell can't empty the read model
-  under a measured run; it can still restart the stack under it.
+  each other's lock, for relevance runs as for perf runs. The scripts refuse rather than delete each other's documents,
+  so a run from the other shell can't empty the read model under a measured run; it can still restart the stack under
+  it. A lock on the engine itself, such as a named container, would cover both.
+- **Still open from ST-034's reviews** (2026-12-10; they were in its backlog row):
+  - **Plan gate (07 SR-3):** nothing fails when a search statement stops using the combined index. Since DEC-024 that
+    is one GIN scan of the text and the location cells, not SR-3's BitmapAnd. A failed plan pass only warns, and
+    TRENDS.md doesn't show that a record has no plans. Give the statements stable names first (an SQL comment such as
+    `/* search.probe */`): a statement's id changes with every edit of its text.
+  - **No signed-in scenario in the PR's `perf` job** (devops): a broken k6 `setup()` shows only when someone runs one
+    by hand or in the weekly run. One more smoke scenario costs about 2 runner minutes a push.
+  - **`--control` with a signed-in scenario** needs a control from 62d4963 or later: the `compose.perf.yml` of an older
+    one stops the sign-ins.
+  - **The 5 % interpretation sample** is written before the answer goes out, and before the history and the count: one
+    first page in 20 waits for it, up to 200 ms on a slow database. Write it after the response.
+  - **`Search:ReadTimeoutMs` must stay under `Database:CommandTimeoutSeconds`**, and `ConnectionWaitMs` under the
+    connection string's `Timeout`, or a slow search answers 500 instead of 503. Only comments say so: check it at
+    startup, as `ProbeTimeoutMs` is checked against `ReadTimeoutMs`.
+  - **An `Idempotency-Key` can be freed after its action committed:** if storing the answer fails or passes the 5 s
+    (`IdempotencyFilter.TryStoreAsync`), the key is released and a retry runs the action again. Its one endpoint
+    (`POST /v1/me/deletion-requests`) is safe by its own `ON CONFLICT`. Fix it before another endpoint uses the filter.
+  - **The document id prefixes** (`...-9000`, `...-9100`) are spelled out in `perf/lib/stack.sh`, both load files and
+    `perf/lib/relevance.mjs`: pass them with `psql -v`.
+  - **The worker during runs:** once ST-051 and ST-060 make it write `search_documents`, look again at how perf and
+    relevance runs are kept apart from it.
+  - **`perf/record.mjs` doesn't round the median it compares with** (review of 048eb21, 2026-12-12): a TRENDS row can
+    say "median 212.10000000000002", and so can the record (`2026-12-11T201323Z_0e854a0.json`). Round
+    `medianP95Ms` and `changePercent` to a tenth before they are written, as the other figures are; the records
+    already written stay as they are.
+  - **The pool's default is written twice** (review of 8eed2bf, CS-15): `ApiDatabaseLimits.DefaultMaxPoolSize` and
+    `Database:MaxPoolSize` in `appsettings.json`. Change both, or keep one, or add a test that they agree. If the
+    signed-in writes lost past the limit (5.5 % at 75 req/s with 10 connections) come to matter for product metrics,
+    raise it with the product owner once there is real traffic.
+  - **From the review of `main`'s merge into ST-035 (adfc83e, 2026-12-12):**
+    - `ZeroResultLog.cs` reads `vocabularies.Latest` outside `BestEffortWriter`'s try. If it ever threw, an answered
+      search would end in a 500. It can't throw today: the same singleton has just served `GetAsync`. Read it inside
+      the write lambda, or catch the throw and skip the count (CS-15).
+    - The 5 s `CommandTimeout` (`ApiDatabaseLimits`) holds for every API statement, admin reports such as
+      `ZeroResultReport` too: they had 30 s. Time them on the 5-lakh dataset, or give them their own
+      `commandTimeout`, and record it in DEC-025.
+    - NIT: `CandidateFinder.cs:72` packs the lookup, the fallback and the read into one line. Name the chosen radius
+      (`enoughRadiusKm`, CS-11).
+    - A `pg_advisory_lock` around `ApplyPendingMigrationsAsync` would serialise two API replicas migrating at once,
+      which only the `schema_migrations` key does now, after a file's DDL has run (CS-46; older than ST-034).
+  - **For search-relevance, on the corpus:** units as admin-managed UNIT synonyms (now `QueryText.Units`); the intent
+    confidences (`QueryInterpreter`), `PlaceFinder.MinNameLength` and `QueryScan.MinSimilarKeyLength` in config once
+    tuned; places or categories tie only on exactly equal scores, so a longer name doesn't win over one scored a
+    thousandth higher; a HYBRID shop that declares city-wide coverage (geo 0.8 wherever it serves) must not push nearby
+    storefronts down; and the candidate cut (under ST-032 below).
 - **The judgments are drafts** (`status: DRAFT`), made by the build with the distance rules in the README; launch item
   A6 needs 500 judged by a person. Edit `corpus.jsonl` by hand from now on; every edit is a new corpus version, so
   record a run on the new version before comparing.
@@ -795,6 +1440,23 @@ Remove a story's section once its items are done.
     0.4 km away (EXACT_OFFER is the first tier even for a category query); "electrical shop" finds only shops whose
     description says "electrical shop", since "electricals" in a name doesn't match "electrical" and "shop" is
     required.
+- **The vocabulary round (migration 0030, 2026-12-12): 89.5 % → 98.2 %, nDCG@10 0.703 → 0.784** (corpus 2552b1153e21,
+  219 queries; no query got worse). 22 `taxonomy.search_synonyms` rows, no code: "ಅಂಗಡಿ", "angadi" and "maadtare" are
+  fillers; Kannada in Latin letters ("ripeari", "friju", "tivi", "fyaan", "simentu", "neerina", "eletrishiyan"),
+  English words in Kannada script ("ವೈರ್", "ಬಲ್ಬ್", "ಬ್ಯಾಟರಿ", "ಟ್ಯಾಂಕ್") and Kannada words ("ನೀರಿನ", "ಬಣ್ಣ",
+  "ಬದಲಾವಣೆ", "ಹಣ್ಣಿನ") expand to the English a document holds; four misspellings ("blub", "bakary", "grocry",
+  "refrigirator") to their word. By language kn-Latn and mixed went to 100 %, kn 96.3 %, en 97.1 %; typo 53.8 % to
+  100 %. Read the typo figure with care: those rows are the corpus's own misspellings, so the corpus no longer
+  measures typo tolerance; new typo queries the rows don't name would. The Kannada forms are drafts for the fluent
+  reader (launch item A6).
+  - A query of only "ಅಂಗಡಿ" or "angadi" is now empty and finds nothing, as "near me" alone does; before, it found
+    the documents whose Kannada name holds "ಅಂಗಡಿ".
+  - Still failing, all ranking: "grocery store" and "ದಿನಸಿ ಅಂಗಡಿ" (offers first, D002's tiers), "ಹಣ್ಣಿನ ಅಂಗಡಿ" (a
+    supermarket ungraded above the fruit shop) and "electrical shop" (English "shop" is still required; it is in
+    category aliases such as "medical shop", so it isn't a filler).
+  - Recorded on 4377407 (`perf/relevance/history`). Search speed unchanged: `search` smoke p95 72.7 ms against 73.6
+    ms for main (16f5b4b) in the same session, with the rows and the migration's journal row deleted for main's run
+    (`--control` swaps only the code, and the rows were already in the local database).
 
 ### ST-033 suggestions, search history, zero-result report (in progress, 2026-12-08)
 
@@ -822,21 +1484,23 @@ Remove a story's section once its items are done.
   without the exception (expected when the database is slow, so no stack trace), any other failure at Warning with
   it. **Devops:** a slow database therefore logs a Warning on every signed-in keystroke; an alert on the Warning rate
   should expect it. The architect asked for a metric counting these timeouts (ARC-06): the backend has no metrics
-  yet, so it comes with ST-082's OTel wiring (a `search.best_effort_skipped{work}` counter for recents, history and
-  zero-result counts); until then the perf gate counts the log lines (below). Known quirk: the search depth cap
-  (`SearchQuery.IsSignedIn`, SRCH-X4) counts any authenticated caller, so a signed-in user without consents still
-  pages to 1,000 results.
+  yet, so it comes with ST-082's OTel wiring (a `search.best_effort_skipped{work}` counter for recents, history,
+  zero-result counts and interpretation samples); until then the perf gate counts the log lines (below; not those of the
+  samples). Known quirk: the search depth cap (`SearchQuery.IsSignedIn`, SRCH-X4) counts any authenticated caller, so a
+  signed-in user without consents still pages to 1,000 results.
 - Recording a search (`SearchHistoryStore.RememberAsync`) takes the user's advisory lock for its transaction, so
   two replicas recording for one user take turns (the trim never deletes an entry just searched again, and two
   trims can't deadlock). Clearing the history and the account-deletion purge take the same lock. The hourly purge
   (`SearchHistoryCleanup`) takes no lock and deletes with `FOR UPDATE SKIP LOCKED`, so it never waits on (or
-  deadlocks with) any of them; skipped rows go with that delete or the next hour. Recording and the zero-result
-  count are best effort, each bounded by `Search:RecordTimeoutMs` (100 ms; was `HistoryRecordTimeoutMs`), consent
-  check included, and they run together, so a search waits for one bound, not two; a slower one is logged and the
-  search answers. Tests that check them set it to 10 s. So do the zero-result unit tests, except the one about the
-  bound, which prepares the vocabulary first: the count waits for the vocabulary inside the bound, and a fresh
-  `QueryVocabularyCache` prepares in the background, so at 50 ms a slow CI runner timed out before the database was
-  asked (PR #31).
+  deadlocks with) any of them; skipped rows go with that delete or the next hour.
+- **What an answered search writes is best effort** (`BestEffortWriter`, DEC-025 item 2): the history, the zero-result
+  count and the 5 % interpretation sample. Each waits at most `Search:RecordTimeoutMs` (100 ms) for a connection and may
+  then take as long again, for the history with its session and consent checks. One that fails or takes longer is logged
+  and the search answers. The history and the count run together, so a search waits for the slower one; a sample (5 % of
+  first pages) is written before them, so such a page can wait for both. A write uses only the connection it is given:
+  if it held one and waited for a second, enough such searches would hold the whole pool while they all wait (CS-45). So
+  the two checks and the history's insert share one (`CancellableAuthorization.Connection`,
+  `ISearchHistory.RememberAsync`), and the count reads `QueryVocabularyCache.Latest`, which never loads the taxonomy.
 - EVT-04 (`SearchHistoryPurge`) deletes the user's history and sets `is_recording_enabled = false` for good, so a
   search still recording under a token that outlives the request isn't kept. If an account deletion can ever be
   withdrawn, the user must turn recording back on (or the withdrawal must). Known gaps for the security-privacy
@@ -851,7 +1515,7 @@ Remove a story's section once its items are done.
   `{}` for none. The owner chose this on 2026-12-09 over skipping narrowed searches (the first build): "verified
   plumbers" or "something cheaper" nobody offers guides which providers to recruit or verify. The names are written
   in that list's fixed order, so one set of filters makes one row; the key is (day, query, locality, filters). A sort
-  narrows nothing. A new filter (open now, live status with ST-040) needs a name in `NarrowingFilters` **and** in
+  narrows nothing. A new filter (as OPEN_NOW and LIVE_STATUS, ST-040: 0034 and 0035) needs a name in `NarrowingFilters` **and** in
   0024's CHECK (a new migration): a unit test fails when a `SearchFilters` property has none, and
   `Every_filter_name_the_log_can_write_is_allowed_by_the_table` fails when the CHECK refuses one of
   `ZeroResultLog.FilterNames`. Widen the CHECK in two migration files, because `SqlMigrator` runs each file in one
@@ -902,8 +1566,35 @@ Remove a story's section once its items are done.
   WHERE user_id = '<user id>' AND role = 'MODERATOR' AND status = 'ACTIVE';
   ```
 
-  Staff sign in with OTP only; 01 §1.3 wants OTP plus TOTP for staff (noted on ST-052). Deleting an account
-  revokes its ACTIVE assignments (`revoke_reason` `ACCOUNT_DELETED`) in the anonymisation transaction.
+  Deleting an account revokes its ACTIVE assignments (`revoke_reason` `ACCOUNT_DELETED`) in the anonymisation
+  transaction.
+- **Staff second factor (ST-091, DEC-040)**: staff sign in with OTP and then a TOTP code. Every `/v1/admin`
+  endpoint also needs `StaffFactorRequirement`: this session verified in the last 12 h, used in the last 30 min,
+  and an ACTIVE row in `identity.staff_factors` (migration 0043). Only the three `/v1/admin/auth/totp` endpoints
+  use the narrower `staff-factor-enrolment` policy, and `ConsentGateTests` checks that nothing else does. A refresh
+  carries `staff_verified_at` to the rotated session; a new sign-in starts without it. After granting a role, ops
+  run the worker command, which prints a one-time enrolment code (24 h) to hand over in person or by phone, never
+  in the same channel as the sign-in OTP:
+
+  ```sh
+  dotnet ItsNearby.Worker.dll staff-factor issue  <userId> NEW_STAFF        # a code to enrol with
+  dotnet ItsNearby.Worker.dll staff-factor reset  <userId> LOST_DEVICE      # revoke the factor, and a new code
+  dotnet ItsNearby.Worker.dll staff-factor revoke <userId> LEFT_TEAM        # staff access ends at once
+  ```
+
+  Each runs in one transaction with its audit row (SYSTEM actor, the reason code). A second admin checks the
+  person before a reset (DEC-040: there are no recovery codes). Revoking the last Platform Admin's factor needs
+  `--force`, which is recorded in the audit diff. Revoke and reset also clear the verification on all the user's
+  sessions, and a session counts as verified only after the ACTIVE factor's `confirmed_at`. The `staff-factor`
+  command needs `Security__OtpPepper` (it hashes enrolment codes), so run it with the API's secrets; the worker
+  registers it only for that command, so a worker that only runs jobs needs no pepper. The hourly identity purge deletes used and
+  expired codes. Tests that only need a staff caller use
+  `StaffFactorSteps.VerifiedAsync`; `StaffFactorTests` enrol for real.
+  On the web, `/admin/authenticator?returnTo=/admin/...` asks for the code, or runs the set-up (set-up code, an
+  SMS step-up, the QR code drawn as SVG by `qrcode-generator` so the key never leaves the page, the first code).
+  An admin page that gets `staff_factor_required` links there (`authenticatorHref`); `safeAdminReturn` only returns
+  to `/admin` paths. The SMS field alone uses `autocomplete="one-time-code"`: on the authenticator field a phone
+  would offer the SMS code, a wrong code that counts towards the lock.
 - Dapper gotchas met here: it has no mapping for `DateOnly` parameters (add them with
   `DynamicParameters.Add(name, value, DbType.Date)`; Npgsql reads `date` back as `DateOnly`), and it can't build a
   positional record from a `text[]` column (the field type is `Array`): read into a class with init properties.
@@ -932,8 +1623,6 @@ Remove a story's section once its items are done.
   re-reads on every refresh, and a request that refreshes its own token then loops (the recents and suggestions
   tests with a zero-lifetime token catch it). The home's read-only box is a button to screen readers
   (`Semantics(button: true, excludeSemantics: true)`): nothing is typed there.
-- **Android doesn't call `GET /v1/search` yet** (ST-036): choosing a suggestion or a recent search says "coming
-  soon", and a signed-in user's searches on the phone don't reach the server history until then.
 - **Perf:** the signed-in scenarios sign in one user per virtual user (the profile's most: 5 smoke, 100 baseline)
   with test-range phones `+9199999xxxxx`; one shared user would queue every history write on one lock. Signing in
   100 users sends and verifies 100 codes from one IP, so `compose.perf.yml` raises the OTP limits (sends per phone and
@@ -958,9 +1647,9 @@ Remove a story's section once its items are done.
   `run.sh` writes a unique marker line into the API log (`/proc/1/fd/1` of the container) just before the measured
   run and counts only after it, in one `awk` pass; a log that no longer holds the marker (rotated, or the container
   was recreated) fails the scenario. The first smoke run on 9f23024 met exactly that: Npgsql's command logging
-  (BUG-005, open) filled the `local` log driver's 100 MB and the old before/after counts went down, so the gate
-  refused to record `suggestions-signed-in`. `compose.perf.yml` now sets `Logging__LogLevel__Npgsql` to Warning;
-  drop that line once BUG-005 sets it in appsettings (bugs.md says so too). On smoke runs the change showed no gain
+  (BUG-005) filled the `local` log driver's 100 MB and the old before/after counts went down, so the gate
+  refused to record `suggestions-signed-in`. Both hosts' appsettings now log Npgsql at Warning (BUG-005's fix, which
+  removed the same setting from `compose.perf.yml`). On smoke runs the change showed no gain
   beyond the host's noise: on ca28793 the same binary as 9f23024 first failed the gate (search p95 299 ms, +12.6 %;
   every query kind slower, guest suggestions too) and passed on the rerun minutes later (240 ms, -9.5 %). A run
   that does show `improved` after it should name Npgsql command logging as the cause in TRENDS.md.
@@ -995,31 +1684,36 @@ Remove a story's section once its items are done.
   next run carries `--accept-regression "DEC-nnn: ..."`. Even the controls are noisy on small numbers: with the
   same API code, localities (p95 about 14 ms) came out +11.9 % against its controls, and search's probe fallbacks
   were 0.56 %, 1.02 % and 0.11 % (ST-034 harness check, 2026-12-09). Architect, ST-033 and ST-034.
-  The backend comments that name the counted log lines (SearchService.cs, SearchSuggestions.cs,
-  SearchHistoryRecorder.cs, ZeroResultLog.cs, SearchServiceTests.cs) still say "perf/run.sh counts"; the patterns
-  are in `perf/lib/log-readers.sh` since 2026-12-09: repoint them the next time those files change.
   Open NITs from the architect review of a02face (ST-034): the `mark_api_log` comment could map exit codes to their
   cause (127: no `sh`; 2: can't open the output), and the counting step still prints one message for both "the
   marker is gone" (awk exits 3) and "`docker compose logs` failed": capture its exit code as the marker step does.
-- **Npgsql cancellation is soft:** the 50 ms and 100 ms bounds cancel a running query by opening a new server
-  connection for the cancel request, then waiting up to the connection string's `Cancellation Timeout` (2 s by
-  default; not set anywhere in the repo). A stalled database can still hold a keystroke for about 2 s, and every
-  timeout adds a short-lived server connection on every replica. Decide `Cancellation Timeout` from the signed-in
-  runs' skipped-work rates (devops, ST-034/ST-084). **Pool sizing:** recording and the zero-result count run
-  together, so a signed-in first page that finds nothing holds 2 pooled connections at once instead of 1;
-  size `Maximum Pool Size` with that in mind.
+- **Npgsql cancellation is soft:** every time limit on a query (50 ms for a keystroke's recents, `RecordTimeoutMs`, a
+  search's probe and reads, a taxonomy reload) cancels it by opening a new server connection for the cancel request,
+  then waits up to the connection string's `Cancellation Timeout` (2 s by default; not set anywhere in the repo) for
+  Postgres to confirm. So a stalled database can still hold a keystroke for about 2 s, and every timeout adds a
+  short-lived server connection, on top of the pool's limit, on every replica. Without a confirmation in that time the
+  query still ends as cancelled, but its connection is broken: the pool drops it, and the next query on the same
+  `NpgsqlConnection` opens another by itself.
+- **A pooled connection that has stopped answering doesn't keep to those limits** (found 2026-12-10). With a reused
+  connection's first statement Npgsql sends a reset, and until that is answered it ignores a cancel. The statement then
+  runs until the command timeout: 5 s in the API (`Database:CommandTimeoutSeconds`; Npgsql's own is 30 s), plus the
+  `Cancellation Timeout` (`SearchOverloadTests.A_connection_that_stops_answering_costs_one_search`). When the whole
+  server has stopped answering (tried with `docker pause`), the cancel request also takes the connection string's
+  `Timeout` (15 s by default), and so does opening a connection, which `ConnectionWaitMs` doesn't stop then: one search
+  took 20 s (503), the next ones 15 s (500). Searches worked again as soon as the server did. **Devops (ST-084):** try a
+  failover on staging, and set `Timeout` and `Cancellation Timeout` by it.
 
 ### ST-032 search API (PR #30, merged 2026-12-08; in test)
 
 - `GET /v1/search` (API-20.1, guests allowed, `Cache-Control: no-store`) runs: `SearchRequestReader` (01 §3.2
   step 1: parameters, control characters stripped, `q` at most `MaxQueryLength` 200) → `QueryInterpreter` (ST-031)
   → `SearchPlanner` (each keyword with its forms, the named categories with every category below them, the filters)
-  → one probe statement over the ladder (07 SR-2) → at most `RankCandidateLimit` (1,000) candidates at the radius
-  used → `SearchRanker` (tiers, then 0.40 match + 0.20 geo + 0.15 freshness + 0.15 trust + 0.10 quality) →
-  `SearchResults` (cards, the `query` block with rounded confidences, the location, the notices). Every setting is
-  under `Search` in the API appsettings (provisional, A-09).
-- DEC-019: a card carries only what `search_documents` holds. No branch name, hours or live status yet (hydration with
-  ST-040 and ST-051), so `openNow` and `liveStatus` answer 400 `validation_failed`; `savedLocationId` answers 400 until
+  → `CandidateFinder` (07 SR-2: the radius, and at most `RankCandidateLimit` (1,000) candidates within it) →
+  `SearchRanker` (tiers, then 0.40 match + 0.20 geo + 0.15 freshness + 0.15 trust + 0.10 quality) → `SearchResults`
+  (cards, the `query` block with rounded confidences, the location, the notices). Every setting is under `Search` in
+  the API appsettings (provisional, A-09).
+- DEC-019: a card carried only what `search_documents` holds until ST-040 slice 2, which hydrates the branch's name,
+  locality, hours, open now and live status and turns on `openNow` and `liveStatus`; `savedLocationId` answers 400 until
   saved places are on the server (ST-072). No Valkey page-one cache (later, DEC-025 item 3); the unused `Search:Cache`
   settings are gone.
 - `Search:StateSigningKey` (at least 32 bytes) signs cursors and `searchStateId`s (HMAC-SHA256 over purpose and body,
@@ -1037,40 +1731,87 @@ Remove a story's section once its items are done.
   replica out of rotation. Follow-ups: alert when readiness stays
   `starting` for more than a few minutes (ST-084); the admin taxonomy tools must not delete the platform-default
   freshness rows (ST-081).
-- A probe slower than `ProbeTimeoutMs` (200) stops and the search runs at `ProbeFallbackKm` (10 km, SR-7), with a
-  warning in the log. Since DEC-024 (ST-034) the probe has three forms (`SearchSql`, `PlaceSearchSql`). A query with
-  something to match, or a category browse, counts each ring up to `Search:Expansion:CellBoundMaxKm` (10 km) on its
-  own, through the ring's location cells (`search.ring_cells`, migration 0025), and stops at the first ring that is
-  enough; the wider rings are counted together city-wide, from the relevant matches within the largest (as ST-032
-  counted every ring). Don't give a ring count a `LIMIT`: with one the planner started from the location index and
-  tested the match on every document in the ring (1.3 s for "plumber" on 40,000 documents). A query of only a place
-  (`SearchPlan.IsPlaceBrowse`), where everything matches, looks through a capped number of the nearest documents with
-  a storefront (KNN on the point index) until `MinCount` pass the filters, and reads as many service areas covering
-  the origin from its cells; only when that isn't enough does it read everything the filters pass in the largest ring,
-  unordered. The candidates follow the same split. On 5 lakh documents the slowest statement without a filter
-  takes 88-192 ms with no load (three plan passes); DEC-024 has the filters (item 6) and the cost under load. The 200 ms
-  cover every ring of the probe and the wait for a connection, so a small API pool turns queueing into fallbacks. The
-  wider-ring pass still grows with the matches across the city: when search p95 passes 400 ms, that is the ADR-05
-  trigger for the OpenSearch shadow. The perf gate fails a `search` run above 1 % fallbacks (`probeFallbackRateFail`; a
-  `search` run without the count is refused), and `perf/run.sh` counts them from the API log's "Search probe passed"
-  (keep that text). EXPLAIN any new probe or candidate SQL on the perf data, for a keyword query, a category browse and
-  a query of only a place, with and without a selective filter. Follow-up: count fallbacks as an OTel metric so
-  production alerts on them (ST-084).
+- **How a search finds its radius** (`CandidateFinder`, over one connection; ST-034, DEC-024 and DEC-025). A query with
+  something to match, or a category browse, reads each ring up to `Search:Expansion:CellBoundMaxKm` (10 km) at once,
+  through the ring's location cells (`LocationCells`), counts the relevant candidates it read, and stops at the first
+  ring that is enough. The wider rings are counted together city-wide (the probe), from the relevant matches within the
+  largest (as ST-032 counted every ring), and the one that is enough is read, else the last. When a ring's candidates
+  were cut at `RankCandidateLimit`, relevant ones may be missing (the cut takes offers first), so the probe's SQL counts
+  the ring before the search passes it. Don't give a ring count a `LIMIT`: with one the planner started from the
+  location index and tested the match on every document in the ring (1.3 s for "plumber" on 40,000 documents). A query
+  of only a place (`SearchPlan.IsPlaceBrowse`), where everything matches, reads its first ring at once and counts the
+  others in one probe. That looks through a capped number of the nearest documents with a storefront (KNN on the point
+  index) until `MinCount` pass the filters, and reads as many service areas covering the origin from its cells; only
+  when that isn't enough does it read everything the filters pass in the largest ring, unordered. On 5 lakh documents
+  the slowest statement without a filter takes 88-192 ms with no load (three plan passes); DEC-024 has the filters (item
+  6) and the cost under load. EXPLAIN any new probe or candidate SQL on the perf data, for a keyword query, a category
+  browse and a query of only a place, with and without a selective filter.
+- **A search that counts for too long falls back** (07 SR-7). It may count rings until `ProbeTimeoutMs` (200) after it
+  got its connection, the time its reads took included. Past that it answers with the widest ring it has read, or at
+  `ProbeFallbackKm` (10 km) if that is wider, with a warning in the log. A ring being read isn't abandoned for it: the
+  ring is the answer, or what the search falls back to. So only a search that needs more than 10 km falls back, or a
+  query of only a place that needs more than its first ring. The wider count still grows with the matches across the
+  city: when search p95 passes 400 ms, that is the ADR-05 trigger for the OpenSearch shadow. The perf gate fails a
+  `search` run above 1 % fallbacks (`probeFallbackRateFail`; a `search` run without the count is refused), counted from
+  the API log's "Search probe passed" (`perf/lib/log-readers.sh`; keep that text). Follow-up: count fallbacks as an OTel
+  metric so production alerts on them (ST-084).
+- **A search the database can't answer in time is refused** (DEC-025 item 2): 503 `dependency_unavailable` with
+  `Retry-After` (`Search:BusyRetryAfterSeconds`, 5). It waits at most `ConnectionWaitMs` (1 s) for a connection. All its
+  reads and counts together may then take `ReadTimeoutMs` (2 s), which must be more than `ProbeTimeoutMs`, or the API
+  doesn't start. One request in every 300 s (30 s while reloads fail) also reloads the taxonomy first, for about 2 s at
+  most (section 4). A connection that has stopped answering holds its search, or that reload, for about 7 s, and a
+  server for up to 20 s ("A pooled connection that has stopped answering", under ST-033). A narrower ring it has already
+  read is no answer: that ring wasn't enough, and a page with little on it would say that little is near. The limits are
+  there for an overloaded database: without them searches queued until Npgsql's own (15 s for a connection, 30 s for a
+  statement), long after their users had gone. A database that refuses the connection (down, or 53300) still answers
+  500. k6 counts a refused search as an error, so an overloaded run fails on errors and p95, and can have few fallbacks.
+  ST-035 and ST-036 show it as "busy, try again", never as "no results". **Measured on 2026-12-12** (5241301, 5 lakh
+  documents, pools of 10, 16, 20 and 30 at 40, 50 and 75 req/s, guest and signed in; DEC-025): no search was refused,
+  no statement reached its 5 s, and with a reload every 5 s none failed its 2 s (`Taxonomy:ReloadTimeoutMs`). The
+  writes' 100 ms kept all but at most one a step up to 50 req/s; signed in at 75, a pool of 10 left 187 of about 3,375
+  unkept (5.5 %), 16 left 23. These limits stay as they are.
+- **The API's connection pool** holds at most `Database:MaxPoolSize` connections (10) for each API process
+  (`ApiDatabaseLimits`, DEC-025 item 2), whatever the connection string says; everything the process does shares them,
+  the readiness check too. It was 20 until the round was measured (2026-12-12): 10 answered as many searches a second as
+  16, 20 and 30, with the lowest p95 at 75 req/s (198 ms, against 248-383), and leaves more of a managed plan's
+  connections free (DEC-025). Measure again before raising it. Postgres refuses connections past `max_connections` (100
+  locally), which all API servers and the worker share, and with many more statements running than it has cores, each
+  takes longer and none finish sooner. Past the limit a request waits its turn, first come first served. A search gives
+  up after `ConnectionWaitMs`, so other requests queue behind waiting searches for at most that long, then get the next
+  free connection. A request must never hold one connection while it waits for another (CS-45): a pool full of such
+  requests waits until they time out. A signed-in first page that finds nothing holds two at once, for two writes that
+  don't wait for each other. Nor may it hold one during an external call (`OtpDispatch` sends the SMS after its
+  transaction). A statement may take `Database:CommandTimeoutSeconds` (5 s), then it is stopped and the request answers
+  500. Npgsql counts that time for each read from the server, so a statement that keeps sending rows may take longer. A
+  migration file has no time limit, but waits at most 30 s for a lock (`SqlMigrator.LockWait`; its own `SET LOCAL
+  lock_timeout` changes that), then fails, and the next run applies it: locally the API stops and compose starts it
+  again, and in production the deploy's migration step has to run again (ST-084). While a file waits, the table's
+  queries wait behind it until they pass their own limit. As many slow ones as the pool has connections stop the process
+  for that long, so a query that can get heavy needs a shorter limit (`TimeLimit`), as search, suggestions' recents and
+  the taxonomy reload have (security review ST-034, S-3). The worker keeps Npgsql's default (100): `JobRunner` holds a
+  connection for as long as a handler runs, and the handler opens others, so a limit could leave every job waiting for
+  one. With today's queues it uses at most 12 (5 job slots with two each, the dispatcher and the scheduler). **Devops
+  (ST-084):** the managed plan's connections must be at least API servers × `MaxPoolSize` (with one server more during a
+  rolling deploy) + 12 for each worker + some for cancel requests and people's own sessions. The readiness check waits
+  in the same queue, up to about 5 s at worst, and takes about 7 s over a connection that has stopped answering (then it
+  answers 503). So the load balancer's probe must allow more than that, and one failed probe mustn't take a server out:
+  a busy server that leaves the rotation overloads the others.
 - **Location cells (migration 0025, DEC-024).** `search_documents.location_cells` is a generated column: writers never
   set it, and an update that moves a point or coverage regenerates it. Cells are geohash5 (about 4.8 km square): 'p' +
-  the storefront's cell, 'co' or 'cb' (offer or branch) + each cell the service area touches. Only migration 0025's
-  functions spell the prefixes (`search.location_cells`, `search.covering_cell`, `search.ring_cells`); `SearchSql` and
-  `PlaceSearchSql` call them. The text, trigram and category GIN indexes include the cells as a second column, so one
-  index scan finds a ring's matches. A ring's cells cover its circle's bounding box, so they are a superset: the
-  radius check (`ST_Distance`, planar `ST_Covers`) still decides. Changing the cell size or the prefixes is a new
-  migration that rewrites the table. An indexer rewrite stays HOT (07 SD-7) while the row's cells are stored
-  uncompressed: storefronts and service areas up to about 10 km radius (measured: every one of 4,500). From about 70
-  cells (an area some 40 km across) Postgres compresses the array, so every rewrite of that row enters its cells in
-  the three GIN indexes again (none of 500 areas of 30 km radius stayed HOT). Before 0025 a large coverage polygon did
-  the same through `gx_sd_coverage`. If large service areas make those writes matter, write coarser cells for them or
-  keep the array uncompressed (DEC-024 revisit). The array's size is bounded only by 07 SD-3 clipping coverage to the
-  service region, and the writer trusts its input: ST-051 should clip the polygon or cap its cells, so a bad polygon
-  can't write thousands.
+  the storefront's cell, 'co' or 'cb' (offer or branch) + each cell the service area touches. Migration 0025's functions
+  name the documents' cells and `LocationCells` the cells a search sends (section 2 says why), so a change of the cell
+  size or a prefix changes both. `SearchLocationCellTests.The_api_names_a_rings_cells_as_the_database_does` compares
+  them through 0025's `search.ring_cells` and `search.covering_cell`, which only tests call now. The text,
+  trigram and category GIN indexes include the cells as a second column, so one index scan finds a ring's matches. A
+  ring's cells cover its circle's bounding box, so they are a superset: the radius check (`ST_Distance`, planar
+  `ST_Covers`) still decides. Changing the cell size or the prefixes is a new migration that rewrites the table. An
+  indexer rewrite stays HOT (07 SD-7) while the row's cells are stored uncompressed: storefronts and service areas up to
+  about 10 km radius (measured: every one of 4,500). From about 70 cells (an area some 40 km across) Postgres compresses
+  the array, so every rewrite of that row enters its cells in the three GIN indexes again (none of 500 areas of 30 km
+  radius stayed HOT). Before 0025 a large coverage polygon did the same through `gx_sd_coverage`. If large service areas
+  make those writes matter, write coarser cells for them or keep the array uncompressed (DEC-024 revisit). The array's
+  size is bounded only by 07 SD-3 clipping coverage to the service region, and the writer trusts its input: ST-051
+  should clip the polygon or cap its cells, so a bad polygon can't write thousands.
 - **Nearest-first reads (DEC-024).** The place reads order by `public_point <-> origin` alone, end at the box around
   their radius (`search.reach_box`, an index condition the point index stops at, migration 0026) and check the
   radius after their `LIMIT`. Adding a second sort key (such as `id`) or an `ST_DWithin` beside them makes Postgres
@@ -1106,7 +1847,7 @@ Remove a story's section once its items are done.
   hold (`constraint_exclusion` is `partition`), so it reads and tests every row. A read for one kind starts with its
   switch (`@includesOffers AND …`), which folds to false, and `PassesFilters` starts with "some kind is searched for".
 - The search statements, like the reindex query below, are planned with their values only because Npgsql doesn't
-  prepare them: `@isBrowse OR …`, `@cellRadiusMeters IS NULL OR …`, the kind switches and the filters fold away, and
+  prepare them: `@isBrowse OR …`, `@ringCells IS NULL OR …`, the kind switches and the filters fold away, and
   the place reads' boxes become constants the point index can use. If auto-prepare is ever turned on, set
   `plan_cache_mode = force_custom_plan` for search (or write each case as its own statement), and EXPLAIN again.
 - Service areas are checked with planar `ST_Covers` on the generalised polygon (DEC-024): about 1 µs a row against
@@ -1121,8 +1862,9 @@ Remove a story's section once its items are done.
   match neither way; spelling suggestions (ST-033) and the corpus (ST-034) decide whether that needs more. The
   similar-title score compares the least similarity with `current_setting('pg_trgm.word_similarity_threshold')`
   (DEC-024), the setting `<%` itself reads, so a value set per role or per database applies to both.
-  The integration tests set 10,000 ms (`SearchApiTestBase.Api`) so a slow CI container never
-  takes the fallback; any new factory that searches must do the same.
+- A test that searches but isn't about search's time limits starts its API with `UnhurriedSearch.Settings(...)`
+  (integration tests): limits so long that a slow CI container never takes the 10 km fallback, refuses a search or skips
+  what it records.
 - Depth caps (SRCH-X4): a guest still gets a cursor at 200 results, and using it answers 401 `sign_in_required`
   (the client asks to sign in); signed-in users stop at 1,000 with `nextCursor` null. The cursor holds the last
   position (tier, sort value, score, distance, branch, id) and a hash of the request without `cursor`, `limit`,
@@ -1147,12 +1889,14 @@ Remove a story's section once its items are done.
   the larger of its storefront geo and its coverage geo. Both depart from the 07 text (§3.3, §4.5, SR-2 step 3);
   they are architect calls from the ST-032 review that search-relevance confirms on the corpus (ST-034) before
   ST-086 rewords 07.
-- The probe for a keyword query or a category browse is the option 07 SR-2 rejects ("one 50 km query with ring
-  bucketing"): it matches everything within 50 km once and counts the rings from that set, so SR-2's "each ring
-  count stops after 10 rows" holds only for a query of only a place. Measured on 40,000 documents, the per-ring
-  `LIMIT` form took 1.3 s ("plumber") and 240 ms (the largest category tree), the one-pass form 10–70 ms. An
-  architect call for R0 (review of a93b39f), with search-relevance and devops informed through this note and the
-  backlog; ST-086 rewords SR-2 and its "Rejected" line. Revisit when search p95 passes 400 ms, or when the ST-034
+- For a keyword query or a category browse, a search does both things 07 SR-2 rejects. Past 10 km it is "one 50 km
+  query with ring bucketing": the probe matches everything within 50 km once and counts the rings from that set, so
+  SR-2's "each ring count stops after 10 rows" holds only for a query of only a place. Measured on 40,000 documents, the
+  per-ring `LIMIT` form took 1.3 s ("plumber") and 240 ms (the largest category tree), the one-pass form 10–70 ms. Up
+  to 10 km it is "the full search at each radius in turn", for at most two rings, because a count would read the same
+  matches (DEC-025). The first is an architect call for R0 (review of a93b39f), with search-relevance and devops
+  informed through this note and the backlog, the second the owner's; ST-086 rewords SR-2, its "Rejected" line and
+  SR-7. Revisit when search p95 passes 400 ms, or when the ST-034
   EXPLAIN on 5 lakh offers shows the probe over 200 ms for a broad word or the largest category tree: either means
   starting the OpenSearch shadow (ADR-05). **Fired 2026-12-09** (ST-034 section below).
 - When the query only offers a place ("plumber near whitfield", SRCH-03.2), its words stay keywords but the marker
@@ -1300,9 +2044,10 @@ Remove a story's section once its items are done.
   `GET /v1/localities/{id}` or the chosen locale's name kept with the choice).
 - The chip's `aria-label` is "{visible text}, search location" so the name starts with what is seen (WCAG 2.5.3);
   a visually hidden span gave "Koramangala , search location" in Chromium.
-- The search form sends `lat`/`lon` (rounded to 3 dp) for every chosen origin: a fix, a locality or a saved place.
-  The approximate area sends none (LOC-01.7: it never goes in a URL or the browser's history), and nor does nothing
-  chosen. The results page starts from the area itself and sends its centre in the API request only; with no area it
+- The search form sends `lat`/`lon` (rounded to 3 dp) only for an area chosen by name. A saved place and a fix send
+  none (DEC-026 item 7: the results page keeps their point with its history entry). The approximate area sends none
+  (LOC-01.7: it never goes in a URL or the browser's history), and nor does nothing chosen. The results page starts
+  from the area itself and sends its centre in the API request only; with no area it
   asks for one (DEC-016, DEC-026 item 3). The API never looks an address up for a search. ST-036 does the same on
   Android, whose home search box doesn't submit yet.
 - Not built yet, by design: "Clear location data" and clearing location on sign-out on a shared device (no settings
@@ -1433,11 +2178,11 @@ Remove a story's section once its items are done.
 - Review nit not taken (optional, 2026-12-06): two tests in `sign_in_flow_test.dart` write out the same tear-down
   (dispose the flow, then `pumpEventQueue()` for the sign-out `dispose()` starts); a `closeAfterTest(flow)` helper
   would say why once.
-- Consent gap, before ST-041's first signed-in endpoint: a `SignedInSession` can lack the ID-02.0 consents (the app
+- Consent gap, before ST-043's Call and Directions (DEC-033): a `SignedInSession` can lack the ID-02.0 consents (the app
   killed between the code and the consents, or the sign-out on leaving refused by the Keystore). It comes back at
   the next start, and `ensureSignedIn` returns true for it. `restore()` or `ensureSignedIn` should check
   `GET /v1/me/consents` and reopen the consent step when some are missing (DEC-006).
-- Device clock skew, before the first signed-in endpoint (ST-041): `_isFresh` compares the API's
+- Device clock skew, before ST-043's Call and Directions (DEC-033): `_isFresh` compares the API's
   `accessExpiresAt` with the phone's clock. A clock more than about 14.5 min fast rotates the refresh token on every
   `accessToken()` call; a slow one sends expired tokens. Base the expiry on the local time the answer arrived (or
   the response `Date`), and on a 401 from a signed-in endpoint refresh once and retry. Until then a session revoked
@@ -1542,9 +2287,12 @@ Remove a story's section once its items are done.
 - Product owner, with security-privacy for child safety: is an individual running a home crèche a "centre" (Q7,
   listed at R0) or an individual carer (Q6, from R1 with ID checks)? Day care is not restricted, so the future
   listing gate would not hold such a person back at R0, while the 3.21 note says "R0: registered agencies only".
-- devops (ST-084): `SqlMigrator` takes no advisory lock. Two API replicas starting on an unmigrated database both
-  run the same file, and the second fails on `schema_migrations`. Run migrations as one deploy step, or take
-  `pg_advisory_xact_lock` in the migrator (CS-46).
+- devops (ST-084): `SqlMigrator` takes no advisory lock. Two API replicas starting on an unmigrated database both run
+  the same file, and the second fails on `schema_migrations`, or, while the first is inside a long file (0025: 128 s),
+  on its lock wait (55P03) at every restart until the first commits. Run migrations as one deploy step, or take
+  `pg_advisory_xact_lock` in the migrator (CS-46). `MigrateAsync` reloads the types and clears the pool only when every
+  file went through: fine while a failure stops the process, but a step that retries inside one process must do both
+  once any file was applied (BUG-002, ADR-16).
 - No category has an icon (`icon_key` is NULL everywhere; there are no icon assets yet).
 - Optional nits from the last perf-harness review (14efb00), not done: rename `kindOrder` in
   `perf/lib/run-record.mjs` to `compareKindsByCodeUnit` (CS-05); name its test for the behaviour ("lists the kinds
