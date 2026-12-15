@@ -313,3 +313,117 @@ The commit hook reviewed slice 2's code when main was merged into the slice 1 fo
   delivery job records the event in `platform.inbox_consumptions` in the consumer's transaction, so a handled event
   never runs again. `OwnerRoleGrant`'s comment now says so.
 - **[NIT]** The decision endpoint reads If-Match with `ProviderEndpoints.VersionOf`.
+
+## 19. Slice 4: the storefront geotag (design, 2026-12-16)
+
+The third signal of S-6 and §9 Q3: staff see how far a storefront photo was taken from the business's storefront,
+as a band; the point itself is never stored, logged or put in an event, and the stored file carries no EXIF.
+
+**Facts that shape it.** Evidence is attached only once its file is READY (ClaimEvidenceService), so the scan runs
+before Provider knows which claim the file is for. The upload request (API-60.1) already carries `businessId`,
+which `MediaUploadService` ignores today. Evidence files are JPEG, PNG or PDF (the signature check); HEIC and WebP
+are in the column's list but refused at upload. The service is not launched: no real claim evidence is stored yet.
+
+**Flow.**
+1. *Upload (API-60.1):* the optional `businessId` is kept as `media_assets.subject_business_id` (new column; not
+   `owner_business_id`, which means the business owns the file). Nothing is checked against it here: the claimant
+   may not own the business yet, and step 3 never trusts it alone.
+2. *Scan (`MediaScanJob`), after the copy, hash and malware checks pass, for a JPEG or PNG:*
+   - read the EXIF GPS point in memory (`ExifGps`, below);
+   - if the asset has a subject business, read that business's storefront points through a new Provider contract
+     `IStorefrontPoints.ForBusinessAsync(businessId)`: the `public_point` of its STOREFRONT and HYBRID branches,
+     which are public data already; a service-area-only branch has none, and its private location is never read;
+   - the band is the distance to the nearest point: `WITHIN_100_M`, `WITHIN_1_KM`, `OVER_1_KM`; `NO_GPS` when the
+     photo has none (never a risk by itself, as security said); `NO_STOREFRONT` when the business has no point;
+     `NOT_MEASURED` with no subject business; null for PDFs;
+   - strip the metadata (`MetadataStripper`, below) and write the stripped bytes to the scanned key, then set
+     `size_bytes` and `content_sha256` to the stripped file's and `geotag_band` and `geotag_business_id` (the
+     business it was measured against) in the same final UPDATE as READY. The point goes out of scope there.
+3. *Attach (API-50.x evidence):* Provider copies the band into `claim_evidence.geotag_band` only when
+   `geotag_business_id` is the claim's business; otherwise `NOT_MEASURED`. So a photo uploaded naming business A
+   and attached to a claim on B shows nothing misleading. `IMediaAssetLookup`'s summary gains `GeotagBand` and
+   `GeotagBusinessId`.
+4. *Case (API-90.2):* each evidence item carries `geotagBand`; the admin web shows it beside a storefront photo
+   ("Taken within 100 m of the storefront", "No location in the photo"…). It is staff-only, like the risk
+   signals. `OVER_1_KM` also becomes the risk signal `GEOTAG_FAR`.
+
+**EXIF.** `ExifGps` reads the GPS IFD from a JPEG APP1 `Exif` segment or a PNG `eXIf` chunk: TIFF header, IFD0's
+GPS pointer, then GPSLatitude/Longitude and their refs as rationals. Every offset is bounds-checked against the
+segment, at most 1 000 IFD entries are read, and any malformed structure means `NO_GPS` (never a throw that would
+retry the job). `MetadataStripper` rewrites a JPEG without its APP1–APP15 and COM segments (keeping APP0 JFIF and
+the image data), and a PNG without `eXIf`, `tEXt`, `iTXt`, `zTXt` and `tIME` chunks. A file it cannot walk is
+BLOCKED `decode_failed`, as a bad signature is. Both are ~100 lines of hand-written parsing over the bytes the scan
+already holds; no imaging library (ImageSharp's licence is not Apache/MIT, and re-encoding would change the image
+staff judge). MetadataExtractor (Apache-2.0) was the alternative for reading; two small walkers over two formats
+are less to keep current than a dependency that parses thirty.
+
+**Stored evidence (S-6's "once").** Nothing real is stored before launch, so no backfill: files from before this
+slice keep a null band ("not measured") and test data is purged by retention. If that changes before launch, a
+worker command can run the same strip.
+
+**Schema (migration 0048).** `media.media_assets`: `subject_business_id uuid`, `geotag_band text` and
+`geotag_business_id uuid`, with a CHECK on the band values. `provider.claim_evidence`: `geotag_band text`, same
+CHECK. Additive only.
+
+**Concurrency.** The scan reads the storefront points on its own connection before the final UPDATE, no row
+locked (as the file reads, CS-45); a branch moved in between changes a band by at most the move, which is
+acceptable for a signal. The final UPDATE stays conditional on UPLOADED, so a second scan does nothing.
+
+**Tests.** ExifGps and MetadataStripper on crafted JPEG and PNG bytes: a point, south and west refs, no GPS,
+truncated and looping IFDs, offsets out of range; the stripped file has no EXIF/text and the same image segments.
+The scan job end to end against Postgres with a published storefront branch: each band, a hash and size that
+match the stripped bytes, no point in any log. Attach: band copied for the same business, `NOT_MEASURED` for
+another. The case read and the admin web show the band.
+
+**Questions.** Q5: is `NOT_MEASURED` for a photo uploaded without `businessId` right, or should the provider web
+always send it for claim evidence (it can: the claim's business is known when the claimant uploads)?
+Recommendation: the web always sends it; the API keeps it optional.
+
+## 20. Architect review of §19 (2026-12-16)
+
+**Verdict: APPROVE WITH CHANGES.**
+
+The flow fits the boundaries: Media already references `Provider.Contracts`, the storefront points it reads are
+public data, the band is computed in Media's memory, and Provider copies it only for the business it was measured
+against. Evidence has one insert path (`ClaimEvidenceService.AttachAsync`; a response references evidence already
+attached), so step 3 covers every way a file reaches a claim. Hand-written parsing is the right call for two
+formats whose structure is a list of length-prefixed blocks, as long as it is an allowlist and bounds-checked.
+Traced: no new lock or transaction; one extra read in the scan; the final UPDATE stays conditional on UPLOADED, so
+two workers scanning the same file still write once. A crash after writing the stripped object and before the
+UPDATE behaves as today: the retry finds the upload key gone and blocks it.
+
+Findings:
+- **[MAJOR] JPEG strip list.** Dropping every APP1–APP15 segment drops APP2 `ICC_PROFILE` and APP14 `Adobe`, which
+  change how the image decodes (an Adobe CMYK JPEG without APP14 shows wrong colours), so staff would judge a
+  different picture. → An allowlist: keep SOI, APP0 JFIF, APP2 ICC_PROFILE, APP14 Adobe, DQT, DHT, SOF*, DRI, SOS
+  with its entropy data, EOI; drop the rest (APP1 Exif and XMP, APP13 IPTC, COM, vendor APPs). Same for PNG: keep
+  critical chunks and `PLTE`, `tRNS`, `gAMA`, `cHRM`, `sRGB`, `iCCP`, `sBIT`, `pHYs`, `bKGD`; drop everything else.
+- **[MAJOR] The worker builds the new contract.** The scan runs in the worker, so `IStorefrontPoints`'s
+  implementation must be registered there, and a test must run the scan through the worker host's own
+  registrations. (architect lesson: "For a new entry point, trace its services to the host's registrations")
+- **[MINOR] One connection.** `IStorefrontPoints` takes the caller's connection and transaction, as
+  `IMediaAssetLookup` does, rather than opening a second pooled connection inside the job (CS-45).
+- **[MINOR] The distance is computed in C#** (haversine over the returned points), not by passing the photo's
+  point to a PostGIS query, so the point is never a statement parameter a slow-query log could keep.
+- **[MINOR] Thresholds in configuration.** 100 m and 1 km are provisional values: `MediaOptions.GeotagNearMetres`
+  and `GeotagFarMetres`, defaults as written.
+- **[MINOR] The hash.** `content_sha256` becomes the stripped file's hash; say so in the column comment and in
+  `IStoredEvidence`, so no one later compares it with what the client sent.
+
+**Q5:** agreed. The API keeps `businessId` optional; every client that uploads claim evidence sends the claim's
+business. The provider web has no claim screens yet, so this lands with them; until then uploads read
+`NOT_MEASURED`.
+
+## 21. Changes after the architect review
+
+All six findings are taken into §19 as written in §20: the strip is an allowlist for JPEG and PNG; the worker
+registers `IStorefrontPoints` and a test scans through the worker host; the contract reads on the job's
+connection and transaction; the distance is computed in C#; the thresholds are `MediaOptions` settings; the hash
+column documents that it is the stripped file's. Q5 as answered.
+
+## 22. Changes after the security review of slice 4
+
+S-7: APP2 is kept only as `ICC_PROFILE`, and nothing after the main image's EOI (JPEG) or `IEND` (PNG) is written.
+S-8: the staff label reads "Location recorded in the photo (can be edited): within 100 m of the storefront", and
+the band is never a reason code. S-9: no claimant or media DTO carries the band; a test checks it. S-10: a
+launch-readiness row, no stored evidence image without a band at go-live.

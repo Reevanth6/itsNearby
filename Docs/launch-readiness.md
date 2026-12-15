@@ -27,6 +27,7 @@ Overall status: **NOT READY** (0 / 24 done). Last reviewed: 2026-12-01 (B4 added
 | B2 | Privacy crawler: zero private addresses/coords in public endpoints, notifications, exports, logs | Security & Privacy | NOT_STARTED | |
 | B3 | BOLA/IDOR matrix and OTP abuse tests green in CI | Security & Privacy | NOT_STARTED | |
 | B4 | Data-principal rights: account deletion and data export requests completed within the SLA (ID-05.1, ID-05.3, AC-ID-05.a; 30 days, OD-11), with evidence (DEC-007, ST-015; ST-017 retention purges verified 2026-12-10, which closes security review ST-015 S-1; still needs the ARC-04.10 dead-letter alert, ST-015 S-2, with an alert when a purge stops, ST-017 S-4) | Security & Privacy + Developer | NOT_STARTED | |
+| B5 | No stored claim evidence image keeps its EXIF: no READY `CLAIM_EVIDENCE` JPEG or PNG with a null `geotag_band` (stored before ST-052 slice 4), or such files purged | Security & Privacy + Developer | NOT_STARTED | Security review ST-052 S-10: no backfill, as nothing real is stored before launch. |
 
 ## C. Legal (LEG-01..05)
 
