@@ -188,6 +188,32 @@ public sealed class VerificationQueueTests(PostgresFixture database) : IAsyncLif
     }
 
     [Fact]
+    public async Task Assign_waits_for_a_withdraw_holding_the_claim_and_then_refuses_without_a_deadlock()
+    {
+        await using var host = new ProviderApiTestHost(database);
+        var steps = new VerificationSteps(host, database);
+        var submitted = await steps.SubmittedClaimAsync();
+        var moderator = await steps.StaffAsync();
+        await using var withdraw = await database.DataSource.OpenConnectionAsync();
+        await using var transaction = await withdraw.BeginTransactionAsync();
+        // The withdraw path's order: the claim row, then its case (design §8).
+        await withdraw.ExecuteAsync("SELECT 1 FROM provider.claims WHERE id = @ClaimId FOR UPDATE",
+            new { submitted.ClaimId }, transaction);
+
+        var assign = host.PostAsync($"/v1/admin/verification/{submitted.CaseId}/assign", moderator.Token, new { });
+        Assert.True(await DatabaseLocks.WaitUntilBlockedByAsync(database.DataSource, withdraw.ProcessID));
+        await withdraw.ExecuteAsync("""
+            UPDATE provider.verification_cases SET status = 'CLOSED' WHERE id = @CaseId;
+            UPDATE provider.claims SET status = 'WITHDRAWN' WHERE id = @ClaimId;
+            """, new { submitted.CaseId, submitted.ClaimId }, transaction);
+        await transaction.CommitAsync();
+        var response = await assign;
+
+        Assert.Equal("invalid_state_transition", await AuthTestHost.ErrorCodeOf(response));
+        Assert.Equal("WITHDRAWN", await steps.ClaimStatusAsync(submitted.ClaimId));
+    }
+
+    [Fact]
     public async Task A_decided_case_cannot_be_assigned()
     {
         await using var host = new ProviderApiTestHost(database);

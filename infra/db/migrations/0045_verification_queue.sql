@@ -19,9 +19,9 @@ CREATE TABLE provider.evidence_views (
   CONSTRAINT ck_evidence_view_expiry CHECK (expires_at > created_at));
 CREATE INDEX ix_evidence_views_staff ON provider.evidence_views(staff_user_id, created_at);
 
--- The queue, oldest due date first, over open cases (design §3).
-CREATE INDEX ix_vcase_open_due ON provider.verification_cases(sla_due_at, id)
-  WHERE status IN ('OPEN','ASSIGNED','WAITING_ON_CLAIMANT');
+-- The queue, oldest due date first, for any status filter (design §3). A partial index on the open statuses
+-- would not serve the status filter, which comes as a parameter (architect review of slice 1).
+CREATE INDEX ix_vcase_status_due ON provider.verification_cases(status, sla_due_at, id);
 
 -- Every case gets a due date at submit (ST-050 slice 2b); the queue's cursor needs one (architect review A-7).
 UPDATE provider.verification_cases SET sla_due_at = created_at WHERE sla_due_at IS NULL;

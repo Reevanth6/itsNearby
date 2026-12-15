@@ -111,6 +111,18 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
         return new OwnedResponseStream(response);
     }
 
+    public async Task<Stream?> TryOpenReadAsync(string key, CancellationToken ct)
+    {
+        try
+        {
+            return await OpenReadAsync(key, ct);
+        }
+        catch (AmazonS3Exception error) when (error.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+    }
+
     public async Task DeleteAsync(string key, CancellationToken ct) =>
         await _client.DeleteObjectAsync(_options.Bucket, key, ct);
 

@@ -22,9 +22,8 @@ public sealed class StoredEvidence(IDbConnectionFactory database, IObjectStorage
         }
         if (asset is not { } found) return null;
         // The row outlives its object for a moment while a deletion job runs (ST-050 slice 3).
-        if (await storage.GetInfoAsync(found.ObjectKey, ct) is null) return null;
-        var content = await storage.OpenReadAsync(found.ObjectKey, ct);
-        return new StoredEvidenceFile(content, found.MimeType, found.SizeBytes);
+        var content = await storage.TryOpenReadAsync(found.ObjectKey, ct);
+        return content is null ? null : new StoredEvidenceFile(content, found.MimeType, found.SizeBytes);
     }
 
     private sealed record EvidenceAsset(string ObjectKey, string MimeType, long SizeBytes);

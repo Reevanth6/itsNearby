@@ -90,5 +90,5 @@ public sealed record QueueCountDto(string Queue, int OnTrack, int DueSoon, int B
 /// <summary>API-90.3. Null assignee means the caller.</summary>
 public sealed record AssignCaseRequest(Guid? AssigneeId);
 
-/// <summary>Who a staff call is from: the user, their session and when (the session binds an evidence view).</summary>
+/// <summary>Who a staff call is from: the user and their session (the session binds an evidence view).</summary>
 public sealed record StaffCaller(Guid UserId, Guid SessionId);

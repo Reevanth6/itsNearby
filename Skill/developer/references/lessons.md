@@ -231,3 +231,8 @@ developer got wrong, and the check that would have caught it.
   `UPDATE`s inside transactions), write the one order in the design, and add a gated two-connection test against
   the path most likely to cross it. *(ST-052 design, 2026-12-15: the decision locked the business row before claim
   rows, while claimant deletion locks claims then businesses; the architect found the deadlock)*
+- **Lock rows of two tables in two statements, in the documented order.** Check: no `FOR UPDATE OF a, b` over a
+  join where the order matters; the first table is locked by its own statement, then the second, and a gated test
+  holds the first row as another path does and shows the new path waits and finishes without `40P01`.
+  *(ST-052 slice 1, 2026-12-15: assign locked the claim and its case in one join, in the plan's order; the
+  architect review found it)*

@@ -109,16 +109,27 @@ public sealed class VerificationQueue(IDbConnectionFactory database, IIdGenerato
         return Result<CaseSummaryDto>.Ok(await ReadOneAsync(connection, caller, caseId, ct));
     }
 
-    private static Task<LockedCase?> LockCaseAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        Guid caseId, CancellationToken ct) =>
-        connection.QuerySingleOrDefaultAsync<LockedCase>(new CommandDefinition("""
-            SELECT review.id AS caseId, review.status AS caseStatus, claim.id AS claimId,
-                   claim.status AS claimStatus, claim.claimant_user_id AS claimantId, claim.business_id AS businessId
-            FROM provider.verification_cases review
-            JOIN provider.claims claim ON claim.id = review.claim_id
-            WHERE review.id = @caseId
-            FOR UPDATE OF claim, review
+    /// <summary>
+    /// The claim row, then the case row, in two statements: one <c>FOR UPDATE OF</c> over a join locks in the
+    /// plan's order, and withdraw, respond and submit lock the claim before the case (design §8, CS-45).
+    /// </summary>
+    private static async Task<LockedCase?> LockCaseAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        Guid caseId, CancellationToken ct)
+    {
+        var claim = await connection.QuerySingleOrDefaultAsync<LockedClaim>(new CommandDefinition("""
+            SELECT id AS claimId, status AS claimStatus, claimant_user_id AS claimantId, business_id AS businessId
+            FROM provider.claims
+            WHERE id = (SELECT claim_id FROM provider.verification_cases WHERE id = @caseId)
+            FOR UPDATE
             """, new { caseId }, transaction, cancellationToken: ct));
+        if (claim is null) return null;
+        // The case was found by the subquery above, and cases are never deleted.
+        var caseStatus = await connection.ExecuteScalarAsync<string>(new CommandDefinition(
+            "SELECT status FROM provider.verification_cases WHERE id = @caseId FOR UPDATE",
+            new { caseId }, transaction, cancellationToken: ct));
+        return new LockedCase(caseId, caseStatus!, claim.ClaimId, claim.ClaimStatus, claim.ClaimantId,
+            claim.BusinessId);
+    }
 
     private async Task<Error?> AssignProblemAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         LockedCase target, (Guid Caller, Guid Assignee) people, CancellationToken ct)
@@ -198,6 +209,8 @@ public sealed class VerificationQueue(IDbConnectionFactory database, IIdGenerato
 
     private sealed record AssignScope(NpgsqlConnection Connection, NpgsqlTransaction Transaction, Guid Caller,
         Guid Assignee);
+
+    private sealed record LockedClaim(Guid ClaimId, string ClaimStatus, Guid ClaimantId, Guid BusinessId);
 
     private sealed record LockedCase(Guid CaseId, string CaseStatus, Guid ClaimId, string ClaimStatus,
         Guid ClaimantId, Guid BusinessId);
