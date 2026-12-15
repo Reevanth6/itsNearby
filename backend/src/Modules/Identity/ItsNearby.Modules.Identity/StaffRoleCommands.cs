@@ -90,7 +90,7 @@ public sealed class StaffRoleCommands(IDbConnectionFactory database, IAuditLog a
             FOR UPDATE
             """, new { admin = StaffAccess.PlatformAdmin }, scope.Transaction, cancellationToken: ct))).ToList();
         // Only this user holds an active Platform Admin row (ux_role_scoped_active allows one per user).
-        return admins.Count > 0 && admins.All(adminId => adminId == command.UserId);
+        return admins.Contains(command.UserId) && admins.All(adminId => adminId == command.UserId);
     }
 
     private Task WriteAsync(DbScope scope, string action, StaffRoleCommand command, object diff,
