@@ -101,7 +101,8 @@ public sealed class VerificationQueue(IDbConnectionFactory database, IIdGenerato
         await using var transaction = await connection.BeginTransactionAsync(ct);
         var target = await LockCaseAsync(connection, transaction, caseId, ct);
         if (target is null) return Result<CaseSummaryDto>.Fail(VerificationErrors.CaseNotFound);
-        if (await AssignProblemAsync(connection, transaction, target, (caller, assignee), ct) is { } problem)
+        if (await AssignProblemAsync(connection, transaction, target, (caller, assignee), request.Reassign, ct)
+            is { } problem)
             return Result<CaseSummaryDto>.Fail(problem);
 
         await MoveToAssigneeAsync(new AssignScope(connection, transaction, caller, assignee), target, ct);
@@ -117,29 +118,33 @@ public sealed class VerificationQueue(IDbConnectionFactory database, IIdGenerato
         Guid caseId, CancellationToken ct)
     {
         var claim = await connection.QuerySingleOrDefaultAsync<LockedClaim>(new CommandDefinition("""
-            SELECT id AS claimId, status AS claimStatus, claimant_user_id AS claimantId, business_id AS businessId
+            SELECT id AS claimId, status AS claimStatus, claimant_user_id AS claimantId,
+                   conflict_group_id AS conflictGroupId, business_id AS businessId
             FROM provider.claims
             WHERE id = (SELECT claim_id FROM provider.verification_cases WHERE id = @caseId)
             FOR UPDATE
             """, new { caseId }, transaction, cancellationToken: ct));
         if (claim is null) return null;
         // The case was found by the subquery above, and cases are never deleted.
-        var caseStatus = await connection.ExecuteScalarAsync<string>(new CommandDefinition(
-            "SELECT status FROM provider.verification_cases WHERE id = @caseId FOR UPDATE",
+        var review = await connection.QuerySingleAsync<LockedReview>(new CommandDefinition(
+            "SELECT status, assigned_to AS assignedTo FROM provider.verification_cases WHERE id = @caseId FOR UPDATE",
             new { caseId }, transaction, cancellationToken: ct));
-        return new LockedCase(caseId, caseStatus!, claim.ClaimId, claim.ClaimStatus, claim.ClaimantId,
-            claim.BusinessId);
+        return new LockedCase(caseId, review.Status, review.AssignedTo, claim.ClaimId, claim.ClaimStatus,
+            new CaseSides(claim.ClaimantId, claim.ConflictGroupId, claim.BusinessId));
     }
 
     private async Task<Error?> AssignProblemAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        LockedCase target, (Guid Caller, Guid Assignee) people, CancellationToken ct)
+        LockedCase target, (Guid Caller, Guid Assignee) people, bool isReassign, CancellationToken ct)
     {
         if (target.CaseStatus is not (CaseStatuses.Open or CaseStatuses.Assigned or CaseStatuses.WaitingOnClaimant))
             return ProviderErrors.InvalidTransition;
         foreach (var person in new[] { people.Caller, people.Assignee }.Distinct())
-            if (person == target.ClaimantId
-                || await staff.HoldsBusinessRoleAsync(connection, transaction, person, target.BusinessId, ct))
+            if (await CaseParticipants.IsPartOfCaseAsync(connection, transaction, staff, (person, target.Sides), ct))
                 return VerificationErrors.ConflictOfInterest;
+        // Design §8: its holder may hand a case on, but anyone else moves it only by saying so, so two staff taking
+        // it at the same moment can't silently swap it: the second gets 409.
+        if (target.AssignedTo is { } holder && holder != people.Caller && holder != people.Assignee && !isReassign)
+            return VerificationErrors.CaseAssignedToOther;
         if (people.Assignee != people.Caller
             && !await staff.HoldsRoleAsync(connection, transaction, people.Assignee, StaffRoles, ct))
             return VerificationErrors.AssigneeNotStaff;
@@ -163,11 +168,13 @@ public sealed class VerificationQueue(IDbConnectionFactory database, IIdGenerato
             scope.Assignee, now, target.CaseId, target.ClaimId, claimMoves, historyId = ids.NewId(), scope.Caller
         }, scope.Transaction, cancellationToken: ct));
         await audit.WriteAsync(scope.Connection, scope.Transaction, scope.Caller,
-            new ClaimAuditSubject(AuditActions.CaseAssigned, AuditTargets.Claim, target.ClaimId, target.BusinessId)
+            new ClaimAuditSubject(AuditActions.CaseAssigned, AuditTargets.Claim, target.ClaimId,
+                target.Sides.BusinessId)
             {
                 Diff = new
                 {
-                    caseId = target.CaseId, assigneeId = scope.Assignee, from = target.ClaimStatus,
+                    caseId = target.CaseId, assigneeId = scope.Assignee, previousAssigneeId = target.AssignedTo,
+                    from = target.ClaimStatus,
                     to = claimMoves ? ClaimStatuses.InReview : target.ClaimStatus
                 }
             }, ct);
@@ -210,10 +217,13 @@ public sealed class VerificationQueue(IDbConnectionFactory database, IIdGenerato
     private sealed record AssignScope(NpgsqlConnection Connection, NpgsqlTransaction Transaction, Guid Caller,
         Guid Assignee);
 
-    private sealed record LockedClaim(Guid ClaimId, string ClaimStatus, Guid ClaimantId, Guid BusinessId);
+    private sealed record LockedClaim(Guid ClaimId, string ClaimStatus, Guid ClaimantId, Guid? ConflictGroupId,
+        Guid BusinessId);
 
-    private sealed record LockedCase(Guid CaseId, string CaseStatus, Guid ClaimId, string ClaimStatus,
-        Guid ClaimantId, Guid BusinessId);
+    private sealed record LockedReview(string Status, Guid? AssignedTo);
+
+    private sealed record LockedCase(Guid CaseId, string CaseStatus, Guid? AssignedTo, Guid ClaimId,
+        string ClaimStatus, CaseSides Sides);
 
     private sealed record CaseRow(Guid CaseId, Guid ClaimId, string Queue, string Status, short Priority,
         DateTime SlaDueAt, string BusinessName, string ClaimType, DateTime SubmittedAt, Guid? AssignedTo,
