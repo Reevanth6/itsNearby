@@ -1,0 +1,161 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import {
+  openEvidence,
+  type CaseEvidence,
+  type OpenedEvidence,
+  type Refusal,
+} from "@/lib/verification-api";
+import { EVIDENCE_TYPE_LABELS, REFUSAL_TEXT, labelOf, plainOf } from "./labels";
+
+// UX-AD-04 (design §5; security review ST-052 S-1, S-3): each opening is audited by the API. A file
+// comes through the API with the session, shown from a blob URL that is revoked when it closes. The
+// watermark names the staff member and the time: a deterrent, not a control (design §9 Q2).
+
+const UPLOADED = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata",
+  dateStyle: "medium",
+});
+const WATERMARK_TIME = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata",
+  dateStyle: "short",
+  timeStyle: "medium",
+});
+
+const typeOf = (item: CaseEvidence) => labelOf(EVIDENCE_TYPE_LABELS, item.evidenceType);
+
+type Shown = { evidenceId: string; opened: OpenedEvidence; at: Date };
+
+type Props = { caseId: string; evidence: CaseEvidence[]; staffId: string };
+
+export function EvidencePanel({ caseId, evidence, staffId }: Props) {
+  const [shown, setShown] = useState<Shown | null>(null);
+  const [opening, setOpening] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
+  // Focus goes back to the button that opened the viewer when it closes (WCAG 2.4.3).
+  const opener = useRef<HTMLElement | null>(null);
+  // An opening that ends after the panel is gone revokes its own URL, as no cleanup will (CS-40).
+  const isMounted = useRef(true);
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
+
+  // A blob URL holds the file in memory until revoked: on close, on the next opening, and on
+  // leaving.
+  useEffect(() => {
+    if (shown?.opened.kind !== "file") return;
+    const url = shown.opened.url;
+    return () => URL.revokeObjectURL(url);
+  }, [shown]);
+
+  async function open(item: CaseEvidence, reveal: "file" | "reference") {
+    opener.current = document.activeElement as HTMLElement | null;
+    setOpening(item.id);
+    setRefusal(null);
+    const outcome = await openEvidence(caseId, item.id, reveal);
+    if (!isMounted.current) {
+      if (outcome.status === "done" && outcome.value.kind === "file") {
+        URL.revokeObjectURL(outcome.value.url);
+      }
+      return;
+    }
+    setOpening(null);
+    if (outcome.status === "done")
+      setShown({ evidenceId: item.id, opened: outcome.value, at: new Date() });
+    else setRefusal(outcome.refusal);
+  }
+
+  return (
+    <section aria-labelledby="evidence-heading">
+      <h2 id="evidence-heading">Evidence</h2>
+      {evidence.length === 0 ? (
+        <p>No evidence was attached.</p>
+      ) : (
+        <ul>
+          {evidence.map((item) => (
+            <li key={item.id}>
+              {labelOf(EVIDENCE_TYPE_LABELS, item.evidenceType)}, uploaded{" "}
+              {UPLOADED.format(new Date(item.uploadedAt))} ({plainOf(item.status)})
+              {item.isPurged ? (
+                <span> Deleted under the retention rules.</span>
+              ) : (
+                <>
+                  {item.hasFile && (
+                    <button
+                      type="button"
+                      disabled={opening !== null}
+                      onClick={() => open(item, "file")}
+                      aria-label={`Open file: ${typeOf(item)}`}
+                    >
+                      Open file
+                    </button>
+                  )}
+                  {item.hasReference && (
+                    <button
+                      type="button"
+                      disabled={opening !== null}
+                      onClick={() => open(item, "reference")}
+                      aria-label={`Show number: ${typeOf(item)}`}
+                    >
+                      Show number
+                    </button>
+                  )}
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="muted">Every opening is recorded in the audit log with your name.</p>
+      {refusal !== null && <p role="alert">{REFUSAL_TEXT[refusal]}</p>}
+      {shown !== null && (
+        <Viewer
+          shown={shown}
+          label={labelOf(
+            EVIDENCE_TYPE_LABELS,
+            evidence.find((item) => item.id === shown.evidenceId)?.evidenceType ?? "",
+          )}
+          watermark={`${staffId} · ${WATERMARK_TIME.format(shown.at)}`}
+          onClose={() => {
+            setShown(null);
+            opener.current?.focus();
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+type ViewerProps = { shown: Shown; label: string; watermark: string; onClose: () => void };
+
+function Viewer({ shown, label, watermark, onClose }: ViewerProps) {
+  const { opened } = shown;
+  const close = useRef<HTMLButtonElement>(null);
+  useEffect(() => close.current?.focus(), [shown]);
+  return (
+    <div className="evidence-viewer" role="region" aria-label={`${label}, opened`}>
+      <button ref={close} type="button" onClick={onClose}>
+        Close
+      </button>
+      <div className="evidence-frame" onContextMenu={(event) => event.preventDefault()}>
+        {opened.kind === "reference" ? (
+          <p className="evidence-reference">{opened.reference}</p>
+        ) : opened.kind === "not-shown" ? (
+          <p>This type of file ({opened.mimeType || "unknown"}) can&apos;t be shown here.</p>
+        ) : opened.mimeType === "application/pdf" ? (
+          <iframe src={`${opened.url}#toolbar=0`} title={label} />
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element -- a blob URL, not optimisable
+          <img src={opened.url} alt={label} draggable={false} />
+        )}
+        <div className="evidence-watermark" aria-hidden="true">
+          {watermark}
+        </div>
+      </div>
+    </div>
+  );
+}
