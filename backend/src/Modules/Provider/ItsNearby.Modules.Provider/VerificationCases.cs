@@ -92,8 +92,11 @@ public sealed record QueueSummaryDto(IReadOnlyList<QueueCountDto> Queues);
 
 public sealed record QueueCountDto(string Queue, int OnTrack, int DueSoon, int Breached, int Unassigned);
 
-/// <summary>API-90.3. Null assignee means the caller.</summary>
-public sealed record AssignCaseRequest(Guid? AssigneeId);
+/// <summary>
+/// API-90.3. Null assignee means the caller; <c>Reassign</c> moves a case someone else holds (design §8), without it
+/// that is 409.
+/// </summary>
+public sealed record AssignCaseRequest(Guid? AssigneeId, bool Reassign = false);
 
 /// <summary>Who a staff call is from: the user and their session (the session binds an evidence view).</summary>
 public sealed record StaffCaller(Guid UserId, Guid SessionId);

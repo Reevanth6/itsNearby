@@ -121,6 +121,24 @@ public sealed class EvidenceViewerTests(PostgresFixture database) : IAsyncLifeti
     }
 
     [Fact]
+    public async Task Deleting_evidence_deletes_its_views()
+    {
+        // Migration 0047: a view is a one-use token, so a later hard delete of evidence (DB-01.4) takes it along.
+        await using var host = new ProviderApiTestHost(database);
+        var steps = new VerificationSteps(host, database);
+        var claim = await steps.SubmittedClaimAsync();
+        var moderator = await steps.StaffAsync();
+        var viewId = await ViewIdAsync(host, steps, claim, moderator.Token);
+
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await connection.ExecuteAsync("DELETE FROM provider.claim_evidence WHERE id = @id",
+            new { id = claim.EvidenceIds[0] });
+
+        Assert.False(await connection.ExecuteScalarAsync<bool>(
+            "SELECT EXISTS (SELECT 1 FROM provider.evidence_views WHERE id = @viewId)", new { viewId }));
+    }
+
+    [Fact]
     public async Task Purged_or_foreign_evidence_is_not_shown()
     {
         await using var host = new ProviderApiTestHost(database);

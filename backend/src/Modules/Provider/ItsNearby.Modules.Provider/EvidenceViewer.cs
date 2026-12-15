@@ -53,6 +53,9 @@ public sealed class EvidenceViewer(IDbConnectionFactory database, IStaffQueries 
     /// <summary>
     /// Uses a view once and opens the file. The view must be the caller's, from the same session, unused and not
     /// expired, and the evidence still on a case and not purged; anything else is the same 404.
+    /// The view is spent before storage is read, on purpose: if storage then fails, the staff member makes a new
+    /// view (it still counts toward the hourly limit). Marking it used only after the read would let two requests
+    /// both stream the file for one audited view (security review ST-052 S-1, S-3).
     /// </summary>
     public async Task<Result<StoredEvidenceFile>> OpenAsync(StaffCaller caller, EvidenceRef target, Guid viewId,
         CancellationToken ct)
@@ -98,24 +101,13 @@ public sealed class EvidenceViewer(IDbConnectionFactory database, IStaffQueries 
         CancellationToken ct)
     {
         if (evidence is null) return VerificationErrors.EvidenceNotFound;
-        if (await IsPartOfCaseAsync(scope, evidence, ct)) return VerificationErrors.ConflictOfInterest;
+        var sides = new CaseSides(evidence.ClaimantId, evidence.ConflictGroupId, evidence.BusinessId);
+        if (await CaseParticipants.IsPartOfCaseAsync(scope.Connection, scope.Transaction, staff,
+                (scope.Caller.UserId, sides), ct))
+            return VerificationErrors.ConflictOfInterest;
         if (evidence.IsPurged) return VerificationErrors.EvidencePurged;
         var hasWhatIsAsked = isReference ? evidence.ReferenceCiphertext is not null : evidence.MediaAssetId is not null;
         return hasWhatIsAsked ? null : VerificationErrors.EvidenceNotFound;
-    }
-
-    private async Task<bool> IsPartOfCaseAsync(ViewScope scope, ViewedEvidence evidence, CancellationToken ct)
-    {
-        var caller = scope.Caller.UserId;
-        if (caller == evidence.ClaimantId) return true;
-        if (evidence.ConflictGroupId is { } groupId && await scope.Connection.ExecuteScalarAsync<bool>(
-                new CommandDefinition("""
-                    SELECT EXISTS (SELECT 1 FROM provider.claims
-                                   WHERE conflict_group_id = @groupId AND claimant_user_id = @caller)
-                    """, new { groupId, caller }, scope.Transaction, cancellationToken: ct)))
-            return true;
-        return await staff.HoldsBusinessRoleAsync(scope.Connection, scope.Transaction, caller, evidence.BusinessId,
-            ct);
     }
 
     /// <summary>

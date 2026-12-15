@@ -270,3 +270,18 @@ the claimant's note (slices 2–3). S-6: EXIF stripped in slice 4.
 - S-2 at submit: CONFLICT if grouped; else HIGH_RISK for someone else's published listing without a business-phone
   match, or a draft made despite a duplicate warning; else STANDARD.
 - Coverage 100% lines and branches (3128 branches).
+
+## 16. Follow-up after slice 1 (architect review, 2026-12-15)
+
+The commit hook reviewed slice 1's code when main was merged into the ST-091 follow-up branch (#105):
+
+- **[MAJOR] OPS-01:** assign checked the claimant and business roles, but not the rival claimants of the case's
+  conflict group, which the case read and the evidence viewer do check; a rival claimant on staff could hold a case
+  they then can't open. Now one check, `CaseParticipants.IsPartOfCaseAsync`, serves all three.
+- **[MINOR] §8:** assign was last-wins, without the conditional §8 asked for. Now a case someone else holds moves
+  only with `reassign: true` in the API-90.3 body (else 409 `case_assigned_to_other`); its holder may hand it on.
+  The audit diff names `previousAssigneeId`; assigning a case to the person who has it writes nothing. Two staff taking a case at once: the claim row makes them take turns,
+  and the second gets 409 (tested gated).
+- **[MINOR]** Migration 0047: `evidence_views.evidence_id` is `ON DELETE CASCADE`, so a later hard delete of
+  evidence (DB-01.4) doesn't fail on a one-use view.
+- **[MINOR]** `EvidenceViewer.OpenAsync` says why the view is spent before storage is read (S-1, S-3).
