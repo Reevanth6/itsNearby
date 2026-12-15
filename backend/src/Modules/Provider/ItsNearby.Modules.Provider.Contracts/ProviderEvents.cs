@@ -43,6 +43,10 @@ public sealed record ClaimEvidencePurgedPayload(Guid ClaimantUserId, IReadOnlyLi
 /// </summary>
 public sealed record ProviderVerifiedPayload(Guid BusinessId, Guid ClaimId, Guid OwnerUserId, Guid DecidedByUserId);
 
-/// <summary>ClaimDecided: the claim, its new status and the reason code; never the note (ARC-09.1).</summary>
+/// <summary>
+/// ClaimDecided (EVT-07): the claim, its new status and the reason code; never the note (ARC-09.1). Every staff
+/// decision sends one, so <see cref="Status"/> is APPROVED, REJECTED, INFO_REQUESTED, or IN_REVIEW for an upheld
+/// appeal; a consumer that tells the claimant handles all four.
+/// </summary>
 public sealed record ClaimDecidedPayload(Guid ClaimId, Guid BusinessId, Guid ClaimantUserId, string Status,
     string ReasonCode);

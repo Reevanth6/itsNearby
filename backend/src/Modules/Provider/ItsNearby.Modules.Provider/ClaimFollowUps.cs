@@ -28,8 +28,8 @@ public static class ClaimAppeals
         (claim.status = 'REJECTED' AND claim.decided_at > now() - make_interval(days => @appealWindowDays)
          AND NOT EXISTS (SELECT 1 FROM provider.claim_appeals appeal
                          WHERE appeal.claim_id = claim.id AND appeal.created_at >= claim.decided_at)
-         AND NOT EXISTS (SELECT 1 FROM provider.businesses appealed
-                         WHERE appealed.id = claim.business_id AND appealed.verification_status = 'VERIFIED'))
+         AND NOT EXISTS (SELECT 1 FROM provider.businesses claimed
+                         WHERE claimed.id = claim.business_id AND claimed.verification_status = 'VERIFIED'))
         """;
 }
 

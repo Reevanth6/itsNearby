@@ -297,7 +297,8 @@ The commit hook reviewed slice 2's code when main was merged into the slice 1 fo
   (`ClaimAppeals.IsAppealableSql`, so the claim read shows it), as creating a claim already required; this covers the
   `CONFLICT_RESOLVED` rivals too, which §6 had called appealable. An appeal reads the business without its lock, so
   one can land just after an approval: the decision refuses APPROVE on a VERIFIED business with 409
-  `ownership_transfer_required`.
+  `ownership_transfer_required`, checked after who may decide (someone part of the case still gets
+  `conflict_of_interest`). `ClaimDecided`'s status is APPROVED, REJECTED, INFO_REQUESTED or IN_REVIEW.
 - **[MINOR] API-01.3:** the draft update's 428 now says `precondition_required`. 03's error table names it, and no
   client sends `If-Match` yet, so nothing depended on the old `validation_failed`.
 - **[MINOR] ARC-05.1:** the finding that a skipped OWNER grant is audited on every redelivery does not hold: the
