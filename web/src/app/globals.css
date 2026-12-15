@@ -552,3 +552,41 @@ main > button.secondary {
   height: 20px;
   margin: 0;
 }
+
+/* Evidence viewer (ST-052, UX-AD-04): the watermark lies over the file and lets clicks through. */
+.evidence-frame {
+  position: relative;
+  overflow: hidden;
+  margin: 8px 0;
+  border: 1px solid #767676;
+}
+.evidence-frame img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.evidence-frame iframe {
+  display: block;
+  width: 100%;
+  height: 80vh;
+  border: 0;
+}
+.evidence-reference {
+  padding: 16px;
+  font-size: 1.25rem;
+  font-family: monospace;
+}
+.evidence-watermark {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  user-select: none;
+  color: rgb(0 0 0 / 35%);
+  font-size: 1.5rem;
+  font-weight: 700;
+  transform: rotate(-30deg);
+  text-shadow: 0 0 2px rgb(255 255 255 / 80%);
+}
