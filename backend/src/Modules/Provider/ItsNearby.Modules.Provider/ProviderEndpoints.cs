@@ -163,7 +163,7 @@ public static class ProviderEndpoints
 
     private static string ETagOf(int version) => $"\"{version}\"";
 
-    private static int? VersionOf(string ifMatch) =>
+    internal static int? VersionOf(string ifMatch) =>
         int.TryParse(ifMatch.Trim().Trim('"'), out var version) && version > 0 ? version : null;
 
     private static Guid Caller(HttpContext context) => SignedInUsers.RequiredIdOf(context.User);

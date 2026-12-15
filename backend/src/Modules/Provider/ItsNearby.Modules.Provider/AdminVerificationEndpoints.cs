@@ -55,8 +55,7 @@ public static class AdminVerificationEndpoints
     private static async Task<IResult> DecideAsync(Guid caseId, DecisionRequest request, HttpContext context,
         VerificationDecider decider)
     {
-        var ifMatch = context.Request.Headers.IfMatch.ToString().Trim().Trim('"');
-        if (!int.TryParse(ifMatch, out var version) || version <= 0)
+        if (ProviderEndpoints.VersionOf(context.Request.Headers.IfMatch.ToString()) is not { } version)
             return Problems.ToResult(context, new Error(ErrorCodes.PreconditionRequired,
                 "Send If-Match with the claim version you read.", StatusCodes.Status428PreconditionRequired));
         return Respond(context,

@@ -44,7 +44,8 @@ internal sealed class DecisionWrites(DecisionScope scope, LockedDecision locked,
         if (Decisions.OnAppeal.Contains(Decision)) await DecideAppealAsync(now, ct);
         if (Decision == Decisions.Approve) await ApproveAsync(now, ct);
         await WriteInternalNoteAsync(now, ct);
-        if (claimStatus != ClaimStatuses.InReview) await AnnounceAsync(locked.Claim, claimStatus, ReasonCode, ct);
+        // Every decision tells the claimant, an upheld appeal too (back IN_REVIEW; PROV-03.2, EVT-07).
+        await AnnounceAsync(locked.Claim, claimStatus, ReasonCode, ct);
         await AuditAsync(locked.Claim, claimStatus, ReasonCode, ct);
         return null;
     }

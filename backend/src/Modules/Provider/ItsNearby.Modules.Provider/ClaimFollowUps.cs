@@ -19,13 +19,17 @@ public static class ClaimAppeals
     public const int MaximumReasonLength = 2000;
 
     /// <summary>
-    /// A REJECTED claim may be appealed once per rejection, within the window after its decision. Reads the alias
-    /// <c>claim</c> and the parameter <c>@appealWindowDays</c>; both checks use the database clock.
+    /// A REJECTED claim may be appealed once per rejection, within the window after its decision, while its business
+    /// is not verified: once another claim has won, taking it over is an ownership transfer (D038), as for a new
+    /// claim. Reads the alias <c>claim</c> and the parameter <c>@appealWindowDays</c>; the window uses the database
+    /// clock. The decision refuses an approval on a verified business too, for an appeal that raced the approval.
     /// </summary>
     public const string IsAppealableSql = """
         (claim.status = 'REJECTED' AND claim.decided_at > now() - make_interval(days => @appealWindowDays)
          AND NOT EXISTS (SELECT 1 FROM provider.claim_appeals appeal
-                         WHERE appeal.claim_id = claim.id AND appeal.created_at >= claim.decided_at))
+                         WHERE appeal.claim_id = claim.id AND appeal.created_at >= claim.decided_at)
+         AND NOT EXISTS (SELECT 1 FROM provider.businesses claimed
+                         WHERE claimed.id = claim.business_id AND claimed.verification_status = 'VERIFIED'))
         """;
 }
 

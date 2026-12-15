@@ -92,6 +92,11 @@ public sealed class VerificationDecider(IDbConnectionFactory database, DecisionD
             return DecisionErrors.AdminOnly;
         if (locked.Case.Queue == CaseQueues.Appeal && locked.Claim.DecidedBy.GetValueOrDefault() == caller)
             return DecisionErrors.SameReviewer;
+        // D038, after the who-may-decide checks, which win: a verified business changes hands only by a transfer,
+        // so an appeal that raced its approval can't win.
+        if (scope.Request.Decision == Decisions.Approve
+            && locked.Business.VerificationStatus == BusinessStatuses.Verified)
+            return ProviderErrors.TransferRequired;
         if (locked.Case.AssignedTo is { } assignee && assignee != caller) return DecisionErrors.CaseAssignedToOther;
         return locked.Claim.Version == claimVersion ? null : DecisionErrors.VersionConflict;
     }

@@ -13,8 +13,10 @@ namespace ItsNearby.Modules.Identity;
 /// ST-052 design §7 (architect review A-2): when a claim is approved, its claimant becomes OWNER of the business
 /// (SM-02, EVT-07). Identity owns role_assignments, so the grant follows the event, not the decision's transaction.
 /// The user row is locked first, so a deletion request can't run between the check and the grant; a user who is no
-/// longer ACTIVE gets no role, and the skip is audited. A redelivery finds the role held and inserts nothing
-/// (ux_role_scoped_active).
+/// longer ACTIVE gets no role, and the skip is audited. Each is audited once: the delivery job records the event in
+/// platform.inbox_consumptions in this same transaction, so an event already handled never reaches this method
+/// again, and a failed run rolls back its audit row with the inbox row. Should it run twice anyway, the role's
+/// unique index (ux_role_scoped_active) inserts nothing.
 /// </summary>
 public sealed class OwnerRoleGrant(IIdGenerator ids, IAuditLog audit) : IEventConsumer
 {

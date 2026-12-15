@@ -261,6 +261,12 @@ developer got wrong, and the check that would have caught it.
   (appeals, responses, requests) and close them in the same transaction; a test starts each dependent one open and
   sees it closed. *(architect review of ST-052 slice 2, 2026-12-15: an approval rejected a rival claim that was
   under appeal and left its appeal OPEN)*
+- **A rule that guards how a record starts also guards every path that reopens it.** Check: for each refusal at
+  create (a status, an owner, a limit), list the paths that bring a closed record back (appeal, respond, restore,
+  undo) and see the same rule there, tested; and where the reopening path reads without the lock the deciding path
+  holds, the deciding path checks the rule again. *(architect review of ST-052 slice 2, 2026-12-15: a claim on a
+  VERIFIED business was refused at create, but a rejected claim could still be appealed after another claim
+  verified the business)*
 - **A command or job is tested as the host that runs it is built.** Check: a test starts the real host program
   (the worker's `dotnet ItsNearby.Worker.dll <command>`) against the test database, so its own registrations and
   configuration build the service; a test that registers services by hand doesn't count. *(architect review of
