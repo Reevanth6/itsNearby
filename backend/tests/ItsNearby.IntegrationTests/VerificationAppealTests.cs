@@ -102,6 +102,7 @@ public sealed class VerificationAppealTests(PostgresFixture database) : IAsyncLi
 
         // Who may decide is checked first: the role holder and the rejection's reviewer (SameReviewer) hear why.
         Assert.Equal("conflict_of_interest", await AuthTestHost.ErrorCodeOf(byPartOfCase));
+        Assert.Equal(HttpStatusCode.Forbidden, byFirstReviewer.StatusCode);
         Assert.Equal("conflict_of_interest", await AuthTestHost.ErrorCodeOf(byFirstReviewer));
         Assert.Equal(HttpStatusCode.Conflict, approved.StatusCode);
         Assert.Equal("ownership_transfer_required", await AuthTestHost.ErrorCodeOf(approved));
