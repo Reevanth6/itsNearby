@@ -228,6 +228,17 @@ describe("the zero-result report (DEC-020 part 4)", () => {
     expect(screen.getByText((_, element) => element?.textContent === message)).toHaveClass("error");
   });
 
+  it("sends staff to their authenticator code and back to this report", async () => {
+    // ST-091: staff type the code on each session and after 30 idle minutes.
+    answer({ status: "factor-required" });
+
+    await renderPage();
+
+    expect(
+      screen.getByRole("link", { name: "Enter the code from your authenticator app" }),
+    ).toHaveAttribute("href", "/admin/authenticator?returnTo=%2Fadmin%2Fzero-results");
+  });
+
   it("keeps only the newest answer when the days change while one loads", async () => {
     let answerFirst: (outcome: ReportOutcome) => void = () => {};
     api.readZeroResultReport

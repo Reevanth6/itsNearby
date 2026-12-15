@@ -10,7 +10,9 @@ using ItsNearby.Modules.Search;
 using ItsNearby.SharedKernel;
 using ItsNearby.Worker;
 
-var builder = Host.CreateApplicationBuilder(args);
+// ST-091: `staff-factor ...` runs one ops command and exits; its words aren't configuration, so they aren't passed on.
+var isStaffFactorCommand = StaffFactorCli.IsCommand(args);
+var builder = Host.CreateApplicationBuilder(isStaffFactorCommand ? [] : args);
 
 var connectionString = builder.Configuration.GetConnectionString("Postgres")
     ?? throw new InvalidOperationException("ConnectionStrings:Postgres is required.");
@@ -57,4 +59,28 @@ IpDatabaseRefreshJob.Register(builder.Services, builder.Configuration);
 JobQueues.Read(builder.Configuration).AddRunners(builder.Services);
 builder.Services.AddHostedService<RecurringJobScheduler>();
 
-builder.Build().Run();
+// ST-091: only the staff-factor command needs the pepper (it hashes enrolment codes).
+if (isStaffFactorCommand) IdentityModule.RegisterStaffFactorCommands(builder.Services, builder.Configuration);
+using var host = builder.Build();
+if (isStaffFactorCommand)
+{
+    // Ctrl+C cancels the command cleanly: its transaction rolls back and the row locks it waits on are let go.
+    using var cancel = new CancellationTokenSource();
+    ConsoleCancelEventHandler onCancelKey = (_, keyPress) =>
+    {
+        keyPress.Cancel = true;
+        cancel.Cancel();
+    };
+    Console.CancelKeyPress += onCancelKey;
+    try
+    {
+        Environment.ExitCode = await StaffFactorCli.RunAsync(host.Services, args, Console.Out, cancel.Token);
+    }
+    finally
+    {
+        // Off before the source is disposed, so a late Ctrl+C can't reach a disposed source.
+        Console.CancelKeyPress -= onCancelKey;
+    }
+    return;
+}
+host.Run();

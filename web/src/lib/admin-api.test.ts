@@ -121,6 +121,7 @@ describe("GET /v1/admin/search/zero-results", () => {
     ["signed-out", new ApiError(401, "unauthenticated", null)],
     ["forbidden", new ApiError(403, "forbidden", null)],
     ["consent-required", new ApiError(403, "consent_required", null)],
+    ["factor-required", new ApiError(403, "staff_factor_required", null)],
     ["invalid", new ApiError(400, "validation_failed", null)],
     ["unavailable", new ApiError(0, "network", null)],
     ["unavailable", new ApiError(503, "unknown", null)],

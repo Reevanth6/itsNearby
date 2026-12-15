@@ -90,7 +90,7 @@ public static class AuditDiff
     public static readonly IReadOnlySet<string> AllowedProperties = new HashSet<string>(StringComparer.Ordinal)
     {
         "from", "to", "status", "kind", "count", "reasonCode", "claimId", "claimType", "businessId", "branchId",
-        "caseId", "evidenceId", "evidenceIds", "mediaAssetId", "requestId", "sessionId", "role", "queue"
+        "caseId", "evidenceId", "evidenceIds", "mediaAssetId", "requestId", "sessionId", "role", "queue", "forced"
     };
 
     public static string Serialise(object diff, JsonSerializerOptions options)

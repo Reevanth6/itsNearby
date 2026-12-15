@@ -169,6 +169,7 @@ public sealed class ConsentGateTests(PostgresFixture database)
         await using var host = new AuthTestHost(database);
         var admin = host.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Where(endpoint => endpoint.RoutePattern.RawText!.StartsWith("/v1/admin/", StringComparison.Ordinal))
+            .Where(endpoint => !endpoint.RoutePattern.RawText!.StartsWith(StaffFactorRoutes, StringComparison.Ordinal))
             .ToList();
 
         Assert.NotEmpty(admin);
@@ -180,8 +181,34 @@ public sealed class ConsentGateTests(PostgresFixture database)
             Assert.Contains(requirements, requirement => requirement is RequiredConsentsRequirement);
             Assert.Equal([StaffAccess.Moderator, StaffAccess.PlatformAdmin],
                 Assert.Single(requirements.OfType<StaffRoleRequirement>()).Roles);
+            // ST-091: and a session verified with the staff member's authenticator.
+            Assert.Contains(requirements, requirement => requirement is StaffFactorRequirement);
         }
     }
+
+    [Fact]
+    public async Task Only_the_three_factor_endpoints_skip_the_staff_factor()
+    {
+        // ST-091 §4: enrolling and verifying can't need a verified factor; nothing else under /v1/admin may skip it.
+        await using var host = new AuthTestHost(database);
+        var withoutFactor = new List<string>();
+        foreach (var endpoint in host.Services.GetRequiredService<EndpointDataSource>().Endpoints
+                     .OfType<RouteEndpoint>()
+                     .Where(endpoint =>
+                         endpoint.RoutePattern.RawText!.StartsWith("/v1/admin/", StringComparison.Ordinal)))
+        {
+            var requirements = (await EffectivePolicyAsync(host, endpoint)).Requirements;
+            Assert.Equal([StaffAccess.Moderator, StaffAccess.PlatformAdmin],
+                Assert.Single(requirements.OfType<StaffRoleRequirement>()).Roles);
+            Assert.Contains(requirements, requirement => requirement is LiveSessionRequirement);
+            if (!requirements.OfType<StaffFactorRequirement>().Any()) withoutFactor.Add(endpoint.RoutePattern.RawText!);
+        }
+
+        Assert.Equal([StaffFactorRoutes + "/enrolment", StaffFactorRoutes + "/enrolment/confirm",
+            StaffFactorRoutes + "/verify"], withoutFactor.Order(StringComparer.Ordinal));
+    }
+
+    private const string StaffFactorRoutes = "/v1/admin/auth/totp";
 
     [Fact]
     public async Task Both_default_policies_carry_the_gate()

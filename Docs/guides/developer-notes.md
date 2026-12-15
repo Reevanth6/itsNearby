@@ -821,8 +821,12 @@ Remove a story's section once its items are done.
     way, so the share text can never pick up a phone, an address or a point.
   - The API sends no storefront locality, so a storefront's share text has none. If API-21.1 ever sends the
     branch's locality, add it to the text.
-  - The link's locale is `en` or `kn` (what the web routes); any other app locale links to English. A failed share
-    (no share target) is reported by the error's type only.
+  - The link's locale is `en` or `kn` (what the web routes); any other app locale links to English. The list
+    (`_siteLanguages` in `share_text.dart`) copies the web's routed locales by hand: update it when the web adds
+    one (architect follow-up, 26d3cd4).
+  - A failed share (no share target) is reported by the error's type only. Unfixed review finding (architect NIT,
+    26d3cd4, optional): the report could also name a `PlatformException`'s code (not personal data); left as is,
+    as ST-088's crash reporter will settle what reports carry.
   - Tests set the origin with `testContainer(overrides: [shareOriginProvider.overrideWithValue(...)])` and mock
     `dev.fluttercommunity.plus/share`.
 
@@ -1249,9 +1253,10 @@ Remove a story's section once its items are done.
     left the browser at 2.8 s and the first card showed at 3.1 s, while the document stayed open until 3.0 s. With a
     fast call it was 2.7 s and 3.1 s.
 - Security review (`Docs/security/reviews/ST-035.md`): S-1 is built, with addenda for items 12, 4b and 4 (above);
-  S-2 is accepted; S-5 has the owner's go-ahead. Its raise (`cross-spawn` 7.1.1 and `minimatch` 11.0.10, in the lockfile
-  only) is a PR of its own, to merge from 2026-12-15: the repository adopts a release only once it is 14 days old
-  (`.github/dependabot.yml`; `pnpm view <package> time` shows when a version was published).
+  S-2 is accepted; S-5 is fixed (PR #49, 2026-12-15): the lockfile resolves `cross-spawn` 7.1.1 and `minimatch`
+  11.0.10, with no override, as the lint tools' own ranges allow them. That PR waited until 2026-12-15: the
+  repository adopts a release only once it is 14 days old (`.github/dependabot.yml`; `pnpm view <package> time`
+  shows when a version was published).
 - ux-localization: the page, its Kannada drafts, the card's accessible name, and with a screen reader that a refused
   search is announced at the start and the end of its wait only. Also the empty search page on a slow connection:
   the shortcuts arrive after the frame, under the recent searches, with nothing in their place before. The heading
@@ -1647,8 +1652,35 @@ Remove a story's section once its items are done.
   WHERE user_id = '<user id>' AND role = 'MODERATOR' AND status = 'ACTIVE';
   ```
 
-  Staff sign in with OTP only; 01 §1.3 wants OTP plus TOTP for staff (noted on ST-052). Deleting an account
-  revokes its ACTIVE assignments (`revoke_reason` `ACCOUNT_DELETED`) in the anonymisation transaction.
+  Deleting an account revokes its ACTIVE assignments (`revoke_reason` `ACCOUNT_DELETED`) in the anonymisation
+  transaction.
+- **Staff second factor (ST-091, DEC-040)**: staff sign in with OTP and then a TOTP code. Every `/v1/admin`
+  endpoint also needs `StaffFactorRequirement`: this session verified in the last 12 h, used in the last 30 min,
+  and an ACTIVE row in `identity.staff_factors` (migration 0043). Only the three `/v1/admin/auth/totp` endpoints
+  use the narrower `staff-factor-enrolment` policy, and `ConsentGateTests` checks that nothing else does. A refresh
+  carries `staff_verified_at` to the rotated session; a new sign-in starts without it. After granting a role, ops
+  run the worker command, which prints a one-time enrolment code (24 h) to hand over in person or by phone, never
+  in the same channel as the sign-in OTP:
+
+  ```sh
+  dotnet ItsNearby.Worker.dll staff-factor issue  <userId> NEW_STAFF        # a code to enrol with
+  dotnet ItsNearby.Worker.dll staff-factor reset  <userId> LOST_DEVICE      # revoke the factor, and a new code
+  dotnet ItsNearby.Worker.dll staff-factor revoke <userId> LEFT_TEAM        # staff access ends at once
+  ```
+
+  Each runs in one transaction with its audit row (SYSTEM actor, the reason code). A second admin checks the
+  person before a reset (DEC-040: there are no recovery codes). Revoking the last Platform Admin's factor needs
+  `--force`, which is recorded in the audit diff. Revoke and reset also clear the verification on all the user's
+  sessions, and a session counts as verified only after the ACTIVE factor's `confirmed_at`. The `staff-factor`
+  command needs `Security__OtpPepper` (it hashes enrolment codes), so run it with the API's secrets; the worker
+  registers it only for that command, so a worker that only runs jobs needs no pepper. The hourly identity purge deletes used and
+  expired codes. Tests that only need a staff caller use
+  `StaffFactorSteps.VerifiedAsync`; `StaffFactorTests` enrol for real.
+  On the web, `/admin/authenticator?returnTo=/admin/...` asks for the code, or runs the set-up (set-up code, an
+  SMS step-up, the QR code drawn as SVG by `qrcode-generator` so the key never leaves the page, the first code).
+  An admin page that gets `staff_factor_required` links there (`authenticatorHref`); `safeAdminReturn` only returns
+  to `/admin` paths. The SMS field alone uses `autocomplete="one-time-code"`: on the authenticator field a phone
+  would offer the SMS code, a wrong code that counts towards the lock.
 - Dapper gotchas met here: it has no mapping for `DateOnly` parameters (add them with
   `DynamicParameters.Add(name, value, DbType.Date)`; Npgsql reads `date` back as `DateOnly`), and it can't build a
   positional record from a `text[]` column (the field type is `Array`): read into a class with init properties.

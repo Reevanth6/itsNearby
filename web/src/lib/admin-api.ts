@@ -1,4 +1,5 @@
 import { ApiError, getWithSession } from "@/lib/auth";
+import { FACTOR_REQUIRED } from "@/lib/staff-factor";
 
 // Admin console reads (ARC-07.3). The API enforces the staff roles (DEC-020 part 5); these pages
 // only say what its answer means.
@@ -30,7 +31,15 @@ export type ReportRequest = { from: string; to: string; filtered: FilteredChoice
 
 export type ReportOutcome =
   | { status: "found"; report: ZeroResultReport }
-  | { status: "signed-out" | "forbidden" | "consent-required" | "invalid" | "unavailable" };
+  | {
+      status:
+        | "signed-out"
+        | "forbidden"
+        | "consent-required"
+        | "factor-required"
+        | "invalid"
+        | "unavailable";
+    };
 
 /**
  * GET /v1/admin/search/zero-results (DEC-020 part 4): the searches that found nothing most often,
@@ -87,7 +96,9 @@ function outcomeOf(error: unknown): ReportOutcome {
     case 401:
       return { status: "signed-out" };
     case 403:
-      return { status: error.code === "consent_required" ? "consent-required" : "forbidden" };
+      if (error.code === "consent_required") return { status: "consent-required" };
+      // ST-091: staff type their authenticator code on each session, and after 30 idle minutes.
+      return { status: error.code === FACTOR_REQUIRED ? "factor-required" : "forbidden" };
     case 400:
       return { status: "invalid" };
     default:

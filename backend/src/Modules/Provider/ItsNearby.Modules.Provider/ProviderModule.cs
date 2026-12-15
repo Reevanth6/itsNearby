@@ -20,7 +20,7 @@ public sealed class ProviderModule : IModule
         services.AddSingleton<ProfileStore>().AddSingleton<BusinessDraftService>().AddSingleton<ClaimService>()
             .AddSingleton<DuplicateCheckLimiter>().AddSingleton<ClaimEvidenceService>()
             // Checked at startup, like the other secrets (ARC-08.2): a host with a missing or bad key doesn't start.
-            .AddSingleton(new FieldEncryptor(FieldEncryptionOptions.From(configuration)))
+            .AddFieldEncryptor(configuration)
             .AddSingleton(ClaimReviewOptions.From(configuration)).AddSingleton<ClaimEvidenceDependencies>()
             .AddSingleton<ClaimFollowUpService>().AddSingleton<ClaimAudit>()
             .AddSingleton<SitemapBranchStore>();

@@ -12,6 +12,7 @@ import {
 } from "@/lib/admin-api";
 import { restoreSession, useSession, type Session } from "@/lib/auth";
 import { signInHref } from "@/lib/returnTo";
+import { authenticatorHref } from "@/lib/staff-factor";
 
 // DEC-020 part 4 (ST-033): the searches that found nothing, for moderators and platform admins, so
 // the catalog and synonyms can fill the gaps. Client-rendered; the API enforces the roles.
@@ -161,6 +162,16 @@ function ReportView({ sessionStatus, outcome, filtered }: ReportViewProps) {
         <p className="error">
           Your account must accept the current terms first.{" "}
           <Link href={SIGN_IN}>Sign in again</Link> to accept them.
+        </p>
+      );
+    case "factor-required":
+      return (
+        <p>
+          <Link href={authenticatorHref(PAGE_PATH)}>
+            Enter the code from your authenticator app
+          </Link>{" "}
+          to see this report. Staff confirm it&apos;s them on each sign-in and after 30 minutes
+          away.
         </p>
       );
     case "invalid":

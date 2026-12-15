@@ -99,6 +99,7 @@ public sealed class StaffAccessTests(PostgresFixture database)
             settings: new Dictionary<string, string?> { ["Database:MaxPoolSize"] = "1" });
         var signedIn = await host.SignInWithConsentsAsync(AuthTestHost.NewPhone());
         await GrantAsync(UserIdOf(signedIn), "MODERATOR");
+        await StaffFactorSteps.VerifiedAsync(database.DataSource, UserIdOf(signedIn), host.Clock.UtcNow);
         var policy = await host.Services.GetRequiredService<IAuthorizationPolicyProvider>()
             .GetPolicyAsync(StaffAccess.ModeratorOrPlatformAdmin);
         await using var held = await host.Services.GetRequiredService<NpgsqlDataSource>().OpenConnectionAsync();
@@ -164,12 +165,15 @@ public sealed class StaffAccessTests(PostgresFixture database)
         return await AuthTestHost.ReadJsonAsync(response);
     }
 
-    /// <summary>A signed-in user with the required consents and, when named, an ACTIVE role.</summary>
+    /// <summary>A signed-in user with the required consents and, if named, an ACTIVE role and a factor.</summary>
     private async Task<Caller> SignedInAsync(AuthTestHost host, string? role = null)
     {
         var signedIn = await host.SignInWithConsentsAsync(AuthTestHost.NewPhone());
         var caller = new Caller(UserIdOf(signedIn), AuthTestHost.AccessTokenOf(signedIn));
         if (role is not null) await GrantAsync(caller.UserId, role, role == "OWNER" ? Guid.CreateVersion7() : null);
+        // ST-091: staff have enrolled an authenticator and typed a code on this session.
+        if (role is not null)
+            await StaffFactorSteps.VerifiedAsync(database.DataSource, caller.UserId, host.Clock.UtcNow);
         return caller;
     }
 

@@ -330,6 +330,8 @@ CREATE TABLE identity.sessions (
   refresh_expires_at timestamptz NOT NULL,
   revoked_at      timestamptz, revoke_reason text,
   last_seen_at    timestamptz,
+  staff_verified_at timestamptz,             -- ST-091: TOTP verified on this session; kept by a refresh
+  staff_seen_at   timestamptz,               -- ST-091: last staff request (30 min idle limit)
   created_at      timestamptz NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX ux_sessions_access  ON identity.sessions(access_token_hash);
@@ -339,6 +341,20 @@ CREATE INDEX ix_sessions_user_active ON identity.sessions(user_id) WHERE revoked
 CREATE TABLE identity.step_up_grants (          -- reauth for ownership transfer approval, closures, admin
   id uuid PRIMARY KEY, session_id uuid NOT NULL REFERENCES identity.sessions(id),
   purpose text NOT NULL, otp_challenge_id uuid REFERENCES identity.otp_challenges(id),
+  expires_at timestamptz NOT NULL, used_at timestamptz, created_at timestamptz NOT NULL DEFAULT now());
+
+CREATE TABLE identity.staff_factors (          -- ST-091: staff TOTP (01 §1.4); one live factor per user
+  id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES identity.users(id),
+  kind text NOT NULL CHECK (kind IN ('TOTP')),
+  status text NOT NULL CHECK (status IN ('PENDING','ACTIVE','REVOKED')),
+  secret_ciphertext bytea NOT NULL, key_version smallint NOT NULL,   -- AES-GCM (DB-00.9)
+  last_used_step bigint, failed_attempts int NOT NULL DEFAULT 0,
+  lock_count int NOT NULL DEFAULT 0, locks_counted_from timestamptz, locked_until timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(), confirmed_at timestamptz, revoked_at timestamptz);
+CREATE UNIQUE INDEX ux_staff_factors_live ON identity.staff_factors(user_id) WHERE status IN ('PENDING','ACTIVE');
+
+CREATE TABLE identity.staff_enrolment_codes (  -- ST-091: one-time, 24 h, HMAC with the server pepper only
+  id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES identity.users(id), code_hash bytea NOT NULL UNIQUE,
   expires_at timestamptz NOT NULL, used_at timestamptz, created_at timestamptz NOT NULL DEFAULT now());
 
 CREATE TABLE identity.consents (               -- append-only
@@ -1046,7 +1062,7 @@ CREATE TABLE admin.admin_actions (id uuid PRIMARY KEY, admin_user_id uuid NOT NU
 CREATE VIEW admin.security_audit_events AS SELECT * FROM admin.audit_events WHERE category IN ('SECURITY','OWNERSHIP');
 CREATE VIEW admin.financial_audit_events AS SELECT * FROM admin.audit_events WHERE category = 'FINANCIAL';
 ```
-Audit actions (minimum set): `AUTH_LOGIN`, `AUTH_STEPUP`, `ROLE_GRANTED`, `ROLE_REVOKED`, `INVITE_SENT`, `CLAIM_DECIDED`, `CLAIM_APPEAL_DECIDED`, `VERIFICATION_REVOKED`, `BRANCH_PUBLISHED`, `BRANCH_SUSPENDED`, `PRIVATE_ADDRESS_VIEWED` (by staff/admin), `EVIDENCE_VIEWED`, `MODERATION_DECIDED`, `TAXONOMY_CHANGED`, `FLAG_CHANGED`, `ENTITLEMENT_CHANGED`, `IMPORT_COMMITTED`, `DLQ_REPLAYED`, `ACCOUNT_DELETED`; the security, privacy and claim moves added by ST-090 (DEC-038): `SESSION_REVOKED`, `ACCOUNT_DELETION_REQUESTED`, `DATA_EXPORT_REQUESTED`, `DATA_EXPORT_CREATED`, `CLAIM_CREATED`, `CLAIM_SUBMITTED`, `CLAIM_WITHDRAWN`, `CLAIM_RESPONDED`, `CLAIM_APPEALED`, `CLAIM_EXPIRED`, `EVIDENCE_ATTACHED`, `EVIDENCE_PURGED`, `BUSINESS_ARCHIVED`; V2: `PRICE_VERSION_CREATED`, `OPERATION_SETTLED`, `REFUND_DECIDED`, `POSTPAID_APPROVED`, `TRANSFER_REQUESTED/APPROVED/REJECTED/EXPIRED/COMPLETED`, `SUPPORT_EXCEPTION_DECIDED`, `ACCOUNT_CLOSED`.
+Audit actions (minimum set): `AUTH_LOGIN`, `AUTH_STEPUP`, `ROLE_GRANTED`, `ROLE_REVOKED`, `INVITE_SENT`, `CLAIM_DECIDED`, `CLAIM_APPEAL_DECIDED`, `VERIFICATION_REVOKED`, `BRANCH_PUBLISHED`, `BRANCH_SUSPENDED`, `PRIVATE_ADDRESS_VIEWED` (by staff/admin), `EVIDENCE_VIEWED`, `MODERATION_DECIDED`, `TAXONOMY_CHANGED`, `FLAG_CHANGED`, `ENTITLEMENT_CHANGED`, `IMPORT_COMMITTED`, `DLQ_REPLAYED`, `ACCOUNT_DELETED`; the security, privacy and claim moves added by ST-090 (DEC-038): `SESSION_REVOKED`, `ACCOUNT_DELETION_REQUESTED`, `DATA_EXPORT_REQUESTED`, `DATA_EXPORT_CREATED`, `CLAIM_CREATED`, `CLAIM_SUBMITTED`, `CLAIM_WITHDRAWN`, `CLAIM_RESPONDED`, `CLAIM_APPEALED`, `CLAIM_EXPIRED`, `EVIDENCE_ATTACHED`, `EVIDENCE_PURGED`, `BUSINESS_ARCHIVED`; the staff factor's, added by ST-091 (DEC-040): `STAFF_FACTOR_ENROLLED`, `STAFF_FACTOR_LOCKED`, `STAFF_FACTOR_REVOKED` (by the ops command with its reason code, or by the staff member with `REPLACED_BY_NEW_ENROLMENT` when a waiting set-up is replaced), `STAFF_ENROLMENT_CODE_ISSUED`; V2: `PRICE_VERSION_CREATED`, `OPERATION_SETTLED`, `REFUND_DECIDED`, `POSTPAID_APPROVED`, `TRANSFER_REQUESTED/APPROVED/REJECTED/EXPIRED/COMPLETED`, `SUPPORT_EXCEPTION_DECIDED`, `ACCOUNT_CLOSED`.
 
 ### 3.12 Platform (`platform`) — outbox, jobs, idempotency, rate limits, third-party provenance
 
@@ -1626,6 +1642,9 @@ IMG-03.1: Given a file failing malware scan or decode, Then `processingStatus=BL
 | API-90.19 | Third-party: `POST /v1/admin/third-party-places/{id}/link` `{ businessId }`, `/suppress` | A | dedup governance |
 | API-90.21 | Grievances: `GET /v1/admin/grievances?status&slaBreach`, `POST /v1/admin/grievances/{id}/assign`, `POST /v1/admin/grievances/{id}/decision` `{ outcome, reasonCode, note, linkedModerationCaseId? }` | M/A ✓Idem | SLA timers, complainant notified, audited (OPS-01.7) |
 | API-90.20 | Seeding: `POST /v1/admin/businesses` (ADMIN_SEEDED unclaimed listings), `POST /v1/admin/localities` | A | |
+| API-90.22 | `POST /v1/admin/auth/totp/enrolment` `{ enrolmentCode }` | M/A + step-up `ADMIN_ACTION`, no factor yet | `201 { secret, otpauthUri }`, shown once and never stored by a cache (`no-store`). The one-time enrolment code is issued out of band by the ops command (ST-091, DEC-040); `403 enrolment_code_invalid`, `409 staff_factor_active` |
+| API-90.23 | `POST /v1/admin/auth/totp/enrolment/confirm` `{ code }` | M/A, no factor yet | `204`: the factor becomes ACTIVE and this session is verified; audited `STAFF_FACTOR_ENROLLED`. `404` when no set-up is waiting (15 min) |
+| API-90.24 | `POST /v1/admin/auth/totp/verify` `{ code }` | M/A, no factor yet | `204`: this session is verified (`AUTH_LOGIN` with kind TOTP). `409 staff_factor_not_enrolled`, `401 totp_invalid`; five wrong codes lock for 15 min (`429 totp_locked`, `STAFF_FACTOR_LOCKED`); the third lock in 24 h stays until a reset. Every other `/v1/admin` endpoint answers `403 staff_factor_required` unless the session was verified in the last 12 h and used in the last 30 min (01 §1.3–1.4) |
 
 ### 4.16 V2 endpoints (flag-gated)
 
