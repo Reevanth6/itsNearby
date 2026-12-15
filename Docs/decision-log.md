@@ -2,6 +2,18 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-044 ST-043: Share on Android uses `share_plus`; offline profiles are a later story   (2026-12-15)
+Status: APPROVED (by owner)
+Question: SCR-MC-07's Share needs Android's share sheet, and the app has no package for it: (1) add `share_plus`
+(Flutter Community, works on iOS for R1), (2) a platform channel in MainActivity, or (3) no Share in ST-043. And
+should ST-043 also keep the last 20 profiles for offline use (OD-13 build default, SCR-MC-07 offline state)?
+Decision: (1) **Add `share_plus`** to the mobile app. **Offline profiles go in a later story**, proposed in the
+backlog for the owner's approval; ST-043 shows the unavailable state offline.
+Rationale / citations: owner decisions, 2026-12-15. SCR-MC-07, OD-13, ADR-03 (a small, well-maintained library
+before own platform code).
+Affects: ST-043 (`mobile/pubspec.yaml`, the profile's Share), the proposed offline-profiles story.
+Revisit when: the offline-profiles story is approved or iOS (R1) starts.
+
 ## DEC-043 ST-042: a category's city page lists its counted areas   (2026-12-14)
 Status: APPROVED (by the owner, 2026-12-14)
 Question: run against the local API, "Plumbing in Bengaluru" showed 2 places and was `noindex`, while one of its
