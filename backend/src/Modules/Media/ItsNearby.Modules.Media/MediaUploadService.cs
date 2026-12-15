@@ -36,14 +36,15 @@ public sealed class MediaUploadService(IDbConnectionFactory database, IObjectSto
         var mediaId = ids.NewId();
         var objectKey = string.Create(CultureInfo.InvariantCulture, $"evidence/{caller:N}/{mediaId:N}");
         await connection.ExecuteAsync(new CommandDefinition("""
-            INSERT INTO media.media_assets (id, owner_type, owner_user_id, purpose, original_object_key, bucket,
-              mime_type, size_bytes, rights, rights_attested_by, rights_attested_at, moderation_status,
-              created_at, updated_at)
-            VALUES (@mediaId, 'USER', @caller, @purpose, @objectKey, 'EVIDENCE', @mimeType, @sizeBytes,
-              'OWNER_ATTESTED', @caller, @now, 'NOT_REQUIRED', @now, @now)
+            INSERT INTO media.media_assets (id, owner_type, owner_user_id, subject_business_id, purpose,
+              original_object_key, bucket, mime_type, size_bytes, rights, rights_attested_by, rights_attested_at,
+              moderation_status, created_at, updated_at)
+            VALUES (@mediaId, 'USER', @caller, @subjectBusinessId, @purpose, @objectKey, 'EVIDENCE', @mimeType,
+              @sizeBytes, 'OWNER_ATTESTED', @caller, @now, 'NOT_REQUIRED', @now, @now)
             """, new
         {
-            mediaId, caller, purpose = MediaPurposes.ClaimEvidence, objectKey, mimeType = request.MimeType,
+            mediaId, caller, subjectBusinessId = request.BusinessId, purpose = MediaPurposes.ClaimEvidence, objectKey,
+            mimeType = request.MimeType,
             sizeBytes = request.SizeBytes, now = now.UtcDateTime
         }, transaction, cancellationToken: ct));
         await transaction.CommitAsync(ct);

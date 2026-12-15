@@ -2,8 +2,12 @@ using System.Data.Common;
 
 namespace ItsNearby.Modules.Media.Contracts;
 
-/// <summary>An uploaded file as another module may see it: never its storage key or content.</summary>
-public sealed record MediaAssetSummary(Guid Id, string Purpose, string MimeType, string ProcessingStatus);
+/// <summary>
+/// An uploaded file as another module may see it: never its storage key or content. <c>GeotagBand</c> is the scan's
+/// band for an image (ST-052 slice 4), measured against <c>GeotagBusinessId</c>; staff-only, never for its uploader.
+/// </summary>
+public sealed record MediaAssetSummary(Guid Id, string Purpose, string MimeType, string ProcessingStatus,
+    string? GeotagBand, Guid? GeotagBusinessId);
 
 /// <summary>
 /// Reads a user's own uploaded file for another module (ARC-02.1), e.g. Provider attaching claim evidence (ST-050).

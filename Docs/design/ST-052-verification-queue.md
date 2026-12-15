@@ -427,3 +427,20 @@ S-7: APP2 is kept only as `ICC_PROFILE`, and nothing after the main image's EOI 
 S-8: the staff label reads "Location recorded in the photo (can be edited): within 100 m of the storefront", and
 the band is never a reason code. S-9: no claimant or media DTO carries the band; a test checks it. S-10: a
 launch-readiness row, no stored evidence image without a band at go-live.
+
+## 23. Slice 4 as built (2026-12-16)
+
+- Migration 0048: `media.media_assets.subject_business_id`, `geotag_band`, `geotag_business_id`; a comment on
+  `content_sha256` (the stored file's after a clean scan); `provider.claim_evidence.geotag_band`.
+- Media: `ExifGps` (the point, in memory), `JpegSegments`/`PngChunks` (bounds-checked walkers), `MetadataStripper`
+  (the allowlists of §20 and S-7), `GeotagBands` (haversine; `Media:GeotagNearMetres` 100, `GeotagFarMetres`
+  1000). `MediaScanJob` scans, measures, strips and writes the stripped bytes with `IObjectStorage.PutAsync` (new),
+  then records READY with the stripped size and hash and the band, in the one conditional UPDATE.
+- Provider: `IStorefrontPoints` (contract) and `StorefrontPoints`, registered with the worker's jobs; attach copies
+  a storefront photo's band only for the business it was measured against; the case's evidence carries
+  `geotagBand`, and `OVER_1_KM` adds the risk signal `GEOTAG_FAR`.
+- Admin web: beside a storefront photo, "Location recorded in the photo (can be edited): within 100 m of the
+  storefront" (S-8).
+- Tests: `PhotoMetadataTests` (reader, walkers, strip, bands, with malformed inputs), `GeotagEvidenceTests` (scan,
+  attach, case read, S-9), and `WorkerOpsCommandTests` builds the worker host, so the scan's registration is
+  checked.

@@ -65,6 +65,7 @@ export function aCase(change: (found: VerificationCase) => void = () => {}): Ver
         hasReference: true,
         isPurged: false,
         uploadedAt: "2026-12-14T06:00:00Z",
+        geotagBand: null,
       },
       {
         id: "evidence-2",
@@ -74,6 +75,7 @@ export function aCase(change: (found: VerificationCase) => void = () => {}): Ver
         hasReference: false,
         isPurged: true,
         uploadedAt: "2026-12-14T06:00:00Z",
+        geotagBand: null,
       },
     ],
     conflicts: [],

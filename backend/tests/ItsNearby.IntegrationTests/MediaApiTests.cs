@@ -7,6 +7,7 @@ using ItsNearby.Adapters;
 using ItsNearby.Adapters.Fakes;
 using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Media;
+using ItsNearby.Modules.Provider;
 using ItsNearby.SharedKernel;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -340,8 +341,9 @@ public sealed class MediaApiTests(PostgresFixture database) : IAsyncLifetime
         host.Auth.Services.GetRequiredService<FakeObjectStorage>();
 
     private Task ScanAsync(ProviderApiTestHost host, string mediaId, IMalwareScanner? scanner = null) =>
-        RunAsync(new MediaScanJob(Storage(host), scanner ?? new FakeMalwareScanner(), new SystemClock(),
-            NullLogger<MediaScanJob>.Instance), JsonSerializer.Serialize(new { mediaId }));
+        RunAsync(new MediaScanJob(Storage(host), scanner ?? new FakeMalwareScanner(), new StorefrontPoints(),
+            new MediaOptions(), new SystemClock(), NullLogger<MediaScanJob>.Instance),
+            JsonSerializer.Serialize(new { mediaId }));
 
     /// <summary>Runs a handler the way the job runner does: in one transaction that then commits.</summary>
     private async Task RunAsync(IJobHandler handler, string payload)

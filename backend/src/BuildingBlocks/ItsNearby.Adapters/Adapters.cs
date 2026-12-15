@@ -78,6 +78,12 @@ public interface IObjectStorage
     /// </summary>
     Task CopyAsync(string sourceKey, string destinationKey, CancellationToken ct);
 
+    /// <summary>
+    /// Writes bytes the server made to a key no client was given a URL for, replacing what is there (ST-052 slice 4:
+    /// an evidence image without its metadata).
+    /// </summary>
+    Task PutAsync(string key, byte[] content, string contentType, CancellationToken ct);
+
     /// <summary>The object's size and type, or null when nothing is stored at the key.</summary>
     Task<StoredObject?> GetInfoAsync(string key, CancellationToken ct);
 
