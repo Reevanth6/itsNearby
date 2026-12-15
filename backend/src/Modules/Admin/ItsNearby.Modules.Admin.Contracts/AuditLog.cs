@@ -119,6 +119,7 @@ public static class AuditActions
     public const string StaffFactorRevoked = "STAFF_FACTOR_REVOKED";
     public const string StaffEnrolmentCodeIssued = "STAFF_ENROLMENT_CODE_ISSUED";
     public const string CaseAssigned = "CASE_ASSIGNED";
+    public const string RoleGrantSkipped = "ROLE_GRANT_SKIPPED";
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -126,6 +127,6 @@ public static class AuditActions
         AccountDeleted, SessionRevoked, AccountDeletionRequested, DataExportRequested, DataExportCreated,
         ClaimCreated, ClaimSubmitted, ClaimWithdrawn, ClaimResponded, ClaimAppealed, ClaimExpired, EvidenceAttached,
         EvidencePurged, BusinessArchived, StaffFactorEnrolled, StaffFactorLocked, StaffFactorRevoked,
-        StaffEnrolmentCodeIssued, CaseAssigned
+        StaffEnrolmentCodeIssued, CaseAssigned, RoleGrantSkipped
     };
 }

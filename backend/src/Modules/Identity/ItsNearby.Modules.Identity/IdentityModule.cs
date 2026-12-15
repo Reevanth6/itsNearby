@@ -74,6 +74,8 @@ public sealed class IdentityModule : IModule
         services.AddSingleton<IJobHandler, DeletionRequestProcessor>().AddSingleton<IJobHandler, DataExportCleanup>();
         // ARC-04.8 hourly purge of sign-in codes, sessions and expired exports (ST-017).
         services.AddSingleton<IJobHandler, IdentityRetentionCleanup>().AddSingleton(IdentityRetentionCleanup.Schedule);
+        // ST-052: an approved claim makes its claimant OWNER (design §7).
+        services.AddEventConsumer<OwnerRoleGrant>();
     }
 
     /// <summary>

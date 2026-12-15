@@ -51,7 +51,7 @@ public sealed class ClaimEvidenceApiTests(PostgresFixture database) : IAsyncLife
         Assert.Equal(["DRAFT", "SUBMITTED"],
             claim.GetProperty("history").EnumerateArray().Select(entry => entry.GetProperty("status").GetString()));
         var review = await CaseOfAsync(claimId);
-        Assert.Equal("STANDARD", review.Queue);
+        Assert.Equal("HIGH_RISK", review.Queue); // S-2: a published listing, no phone proof
         Assert.True(review.SlaDueAt > DateTime.UtcNow.AddDays(2.9));
         Assert.Equal(1, await SubmittedEventsAsync(claimId));
     }

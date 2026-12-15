@@ -25,7 +25,8 @@ public sealed class ProviderModule : IModule
             .AddSingleton<ClaimFollowUpService>().AddSingleton<ClaimAudit>()
             .AddSingleton<SitemapBranchStore>()
             .AddSingleton<VerificationQueue>().AddSingleton<VerificationCaseReader>()
-            .AddSingleton<EvidenceViewerDependencies>().AddSingleton<EvidenceViewer>();
+            .AddSingleton<EvidenceViewerDependencies>().AddSingleton<EvidenceViewer>()
+            .AddSingleton<DecisionDependencies>().AddSingleton<VerificationDecider>();
         ContactViewers.Register(services, configuration);
         RegisterBranchAvailability(services);
         RegisterBranchCards(services);

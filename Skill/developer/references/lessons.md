@@ -256,3 +256,8 @@ developer got wrong, and the check that would have caught it.
   holds the first row as another path does and shows the new path waits and finishes without `40P01`.
   *(ST-052 slice 1, 2026-12-15: assign locked the claim and its case in one join, in the plan's order; the
   architect review found it)*
+- **When a write ends a record, it ends every record that hangs off it.** Check: for each row a change moves to a
+  final state (a claim rejected, a case closed), list the tables that reference it with their own open status
+  (appeals, responses, requests) and close them in the same transaction; a test starts each dependent one open and
+  sees it closed. *(architect review of ST-052 slice 2, 2026-12-15: an approval rejected a rival claim that was
+  under appeal and left its appeal OPEN)*

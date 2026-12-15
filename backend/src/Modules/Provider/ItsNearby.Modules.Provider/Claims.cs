@@ -90,7 +90,8 @@ public sealed record RequiredEvidenceDto(string Kind, IReadOnlyList<string> AnyO
 
 /// <summary>
 /// API-40.21 ClaimDto, as the claimant sees it: each evidence's type and status, never its file or reference
-/// (design §6). An information request comes with slice 3, and until then <c>infoRequested</c> is null.
+/// (design §6). A rejected claim carries the reviewer's note to the claimant as <c>decisionNote</c> (PROV-03.1,
+/// owner 2026-12-15); a request for information carries it as <c>infoRequested</c>. Staff-only notes never appear.
 /// </summary>
 public sealed record ClaimDto(
     Guid Id,
@@ -101,6 +102,7 @@ public sealed record ClaimDto(
     IReadOnlyList<RequiredEvidenceDto> RequiredEvidence,
     IReadOnlyList<ClaimEvidenceDto> Evidence,
     string? DecisionReasonCode,
+    string? DecisionNote,
     string? InfoRequested,
     bool Appealable,
     IReadOnlyList<ClaimHistoryDto> History,

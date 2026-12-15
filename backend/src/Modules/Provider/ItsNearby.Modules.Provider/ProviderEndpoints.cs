@@ -149,7 +149,7 @@ public static class ProviderEndpoints
         HttpContext context, BusinessDraftService drafts)
     {
         if (VersionOf(context.Request.Headers.IfMatch.ToString()) is not { } version)
-            return Problems.ToResult(context, new Error(ErrorCodes.ValidationFailed,
+            return Problems.ToResult(context, new Error(ErrorCodes.PreconditionRequired,
                 "Send If-Match with the version you read.", StatusCodes.Status428PreconditionRequired));
         var update = new DraftUpdate(Caller(context), businessId, version, request);
         return Respond(context, await drafts.UpdateAsync(update, context.RequestAborted), WithVersion(context));
