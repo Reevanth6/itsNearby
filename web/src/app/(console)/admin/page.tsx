@@ -6,7 +6,9 @@ export default function AdminHome() {
     <main>
       <h1>Admin console</h1>
       <ul>
-        <li>Verification queue (claims)</li>
+        <li>
+          <Link href="/admin/verification">Verification queue (claims)</Link>
+        </li>
         <li>Taxonomy management</li>
         <li>Reports and moderation</li>
         <li>Audit log</li>

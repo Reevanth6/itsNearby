@@ -1,0 +1,85 @@
+import type { Refusal } from "@/lib/verification-api";
+
+// Console copy for the verification queue (ST-052 slice 3). English-first in R0, as the rest of the
+// console. TODO(R0, ST-053): through t().
+
+export const QUEUE_LABELS: Readonly<Record<string, string>> = {
+  STANDARD: "Standard",
+  CONFLICT: "Conflict",
+  HIGH_RISK: "High risk",
+  APPEAL: "Appeal",
+  REVERIFICATION: "Re-verification",
+};
+
+export const CASE_STATUS_LABELS: Readonly<Record<string, string>> = {
+  OPEN: "Open",
+  ASSIGNED: "Assigned",
+  WAITING_ON_CLAIMANT: "Waiting on claimant",
+  DECIDED: "Decided",
+  CLOSED: "Closed",
+};
+
+export const SLA_LABELS: Readonly<Record<string, string>> = {
+  ON_TRACK: "On track",
+  DUE_SOON: "Due soon",
+  BREACHED: "Overdue",
+};
+
+export const CLAIM_TYPE_LABELS: Readonly<Record<string, string>> = {
+  NEW_BUSINESS_VERIFICATION: "New business",
+  RECLAIM_UNMANAGED: "Reclaim unmanaged listing",
+  CLAIM_EXISTING: "Claim existing listing",
+};
+
+export const EVIDENCE_TYPE_LABELS: Readonly<Record<string, string>> = {
+  GST_CERTIFICATE: "GST certificate",
+  SHOP_ESTABLISHMENT_LICENSE: "Shop and establishment licence",
+  UTILITY_BILL: "Utility bill",
+  TRADE_LICENSE: "Trade licence",
+  UDYAM_REGISTRATION: "Udyam registration",
+  STOREFRONT_PHOTO: "Storefront photo",
+  BUSINESS_PHONE_OTP: "Business phone code",
+  OTHER: "Other",
+};
+
+/** Risk signals (design §4): for staff only, never shown to the claimant (S-5). */
+export const RISK_LABELS: Readonly<Record<string, string>> = {
+  DRAFT_CREATED_JUST_BEFORE_SUBMIT: "Listing made just before the claim",
+  NEW_ACCOUNT: "New account",
+  NO_PHONE_MATCH: "No business phone match",
+  DUPLICATE_DISMISSED: "Duplicate warning dismissed",
+  EARLIER_REJECTION: "An earlier claim was rejected",
+};
+
+/** A code without its own label, in plain words: UNDER_REVIEW → under review. */
+export function plainOf(code: string): string {
+  return code.toLowerCase().replaceAll("_", " ");
+}
+
+/** "1 file", "2 files". */
+export function countOf(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+/** A code with no label shows as itself, so a new API value is never hidden. */
+export function labelOf(labels: Readonly<Record<string, string>>, code: string): string {
+  return labels[code] ?? code;
+}
+
+/** What each refusal means to the staff member, and what they can do. */
+export const REFUSAL_TEXT: Readonly<Record<Refusal, string>> = {
+  "signed-out": "Sign in to continue.",
+  forbidden: "You don't have the role for this. Ask a Platform Admin.",
+  "factor-required": "Enter your authenticator code to continue.",
+  "consent-required": "Accept the current terms to continue.",
+  "conflict-of-interest":
+    "You are part of this claim or hold a role on the business, so you can't review it.",
+  "not-found": "This case doesn't exist, or was removed.",
+  taken: "Another staff member has this case.",
+  changed: "The claim changed since you opened it. Reload the case and decide again.",
+  invalid: "Something in the form isn't valid. Check the reason and the note.",
+  "not-now": "The claim can't take that decision in its current state.",
+  "too-many": "You've opened a lot of evidence in the last hour. Wait a while, then try again.",
+  purged: "This evidence was deleted under the retention rules.",
+  unavailable: "The service isn't answering. Try again in a moment.",
+};
