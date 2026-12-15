@@ -113,7 +113,7 @@ public sealed record StaffRoleCommand(string Verb, Guid UserId, string Role, str
 {
     public const string Name = "staff-role";
     public const string Usage =
-        "staff-role grant|revoke <userId> MODERATOR|PLATFORM_ADMIN <REASON_CODE> [--force, on a PLATFORM_ADMIN revoke]";
+        "staff-role grant|revoke <userId> MODERATOR|PLATFORM_ADMIN <REASON_CODE> [--force] (PLATFORM_ADMIN revoke only)";
 
     /// <summary>
     /// The command in <paramref name="args"/> (after the program name), or null when it isn't one. <c>--force</c>
