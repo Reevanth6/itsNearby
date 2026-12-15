@@ -1168,9 +1168,10 @@ Remove a story's section once its items are done.
     left the browser at 2.8 s and the first card showed at 3.1 s, while the document stayed open until 3.0 s. With a
     fast call it was 2.7 s and 3.1 s.
 - Security review (`Docs/security/reviews/ST-035.md`): S-1 is built, with addenda for items 12, 4b and 4 (above);
-  S-2 is accepted; S-5 has the owner's go-ahead. Its raise (`cross-spawn` 7.1.1 and `minimatch` 11.0.10, in the lockfile
-  only) is a PR of its own, to merge from 2026-12-15: the repository adopts a release only once it is 14 days old
-  (`.github/dependabot.yml`; `pnpm view <package> time` shows when a version was published).
+  S-2 is accepted; S-5 is fixed (PR #49, 2026-12-15): the lockfile resolves `cross-spawn` 7.1.1 and `minimatch`
+  11.0.10, with no override, as the lint tools' own ranges allow them. That PR waited until 2026-12-15: the
+  repository adopts a release only once it is 14 days old (`.github/dependabot.yml`; `pnpm view <package> time`
+  shows when a version was published).
 - ux-localization: the page, its Kannada drafts, the card's accessible name, and with a screen reader that a refused
   search is announced at the start and the end of its wait only. Also the empty search page on a slow connection:
   the shortcuts arrive after the frame, under the recent searches, with nothing in their place before. The heading
