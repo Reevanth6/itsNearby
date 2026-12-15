@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'api_answer.dart';
 import 'api_client.dart';
 import 'api_problem.dart';
 import 'clock.dart';
@@ -148,8 +149,15 @@ class SessionNotifier extends Notifier<Session> {
   /// GET [path] as the signed-in user (API-30.7 and the like), its answer read by [read] as this
   /// notifier's own calls are. An [ApiProblem] when signed out, when the call fails, or when the
   /// answer can't be read.
-  Future<T> readSignedIn<T>(String path, T Function(Map<String, dynamic> json) read) async =>
-      _read(await _withToken('GET', path), read);
+  Future<T> readSignedIn<T>(
+    String path,
+    T Function(Map<String, dynamic> json) read, {
+    Map<String, String>? queryParameters,
+    CancelToken? cancelToken,
+  }) async => readAnswer(
+    await _withToken('GET', path, queryParameters: queryParameters, cancelToken: cancelToken),
+    read,
+  );
 
   /// [method] on [path] as the signed-in user, for a call whose answer has nothing to read (a 204);
   /// an [ApiProblem] when signed out or when the call fails.
@@ -276,18 +284,32 @@ class SessionNotifier extends Notifier<Session> {
   /// refused one (a session revoked elsewhere, or a clock that misled [_isFresh]); a 401 is refused
   /// before the API's handler runs, so the call can't count twice. A 403 consent_required marks the
   /// session as missing consents.
-  Future<Response<Object?>> _withToken(String method, String path, {Object? data}) async {
+  Future<Response<Object?>> _withToken(
+    String method,
+    String path, {
+    Object? data,
+    Map<String, String>? queryParameters,
+    CancelToken? cancelToken,
+  }) async {
+    Future<Response<Object?>> sendWith(String token) => _send(
+      path,
+      method: method,
+      data: data,
+      headers: _bearer(token),
+      queryParameters: queryParameters,
+      cancelToken: cancelToken,
+    );
     final userId = _accountId;
     final token = await accessToken();
     if (token == null) throw const ApiProblem(_unauthorizedStatus, 'unauthenticated');
     try {
       try {
-        return await _send(path, method: method, data: data, headers: _bearer(token));
+        return await sendWith(token);
       } on ApiProblem catch (problem) {
         if (problem.status != _unauthorizedStatus) rethrow;
         final replacement = await _replacementFor(token);
         if (replacement == null) rethrow;
-        return await _send(path, method: method, data: data, headers: _bearer(replacement));
+        return await sendWith(replacement);
       }
     } on ApiProblem catch (problem) {
       if (problem.status == _forbiddenStatus && problem.code == _consentRequiredCode) {
@@ -305,12 +327,16 @@ class SessionNotifier extends Notifier<Session> {
     String method = 'POST',
     Object? data,
     Map<String, String>? headers,
+    Map<String, String>? queryParameters,
+    CancelToken? cancelToken,
   }) async {
     try {
       return await _api.request<Object?>(
         path,
         data: data,
+        queryParameters: queryParameters,
         options: Options(method: method, headers: headers),
+        cancelToken: cancelToken,
       );
     } on DioException catch (error) {
       throw ApiProblem.fromDio(error);
@@ -323,7 +349,7 @@ class SessionNotifier extends Notifier<Session> {
   /// `accessExpiresAt` itself, compared with the phone's clock as before.
   _SignedIn _signedInOf(Response<Object?> answer) {
     final arrivedAt = _now();
-    return _read(answer, (json) {
+    return readAnswer(answer, (json) {
       final expiresAt = DateTime.parse(json['accessExpiresAt'] as String);
       final lifetime = _lifetimeOf(expiresAt, answer.headers.value('date'));
       return _SignedIn(
@@ -352,36 +378,6 @@ class SessionNotifier extends Notifier<Session> {
     if (lifetime <= Duration.zero || lifetime > _longestBelievedLifetime) return null;
     return lifetime;
   }
-
-  /// [answer]'s JSON object as [read] reads it. Any other body (a web page from a proxy or CDN,
-  /// an empty one, a field missing, renamed or of another type) is an [ApiProblem] too, so the
-  /// callers that handle [Exception]s handle it: a [TypeError] would pass them by (CS-17).
-  ///
-  /// A field the app can't read is also reported, so a changed API shows up. A body that is not a
-  /// JSON object at all is not: it is nearly always something in the way (a proxy's page, an empty
-  /// body), and there is no field to name.
-  static T _read<T>(Response<Object?> answer, T Function(Map<String, dynamic> json) read) {
-    final body = answer.data;
-    if (body is! Map<String, dynamic>) throw _unexpected(answer);
-    try {
-      return read(body);
-    } on TypeError catch (error, stack) {
-      _reportUnreadable(answer, error, stack);
-      throw _unexpected(answer);
-    } on FormatException catch (error, stack) {
-      // Without its source: the text that didn't parse came from the body, which can hold tokens.
-      _reportUnreadable(answer, FormatException(error.message), stack);
-      throw _unexpected(answer);
-    }
-  }
-
-  static void _reportUnreadable(Response<Object?> answer, Object error, StackTrace stack) =>
-      reportError(error, stack, 'while reading ${answer.requestOptions.path}');
-
-  // A response Dio hands back always has its status, so the `!` can't fail (a `??` here would be a
-  // branch no test can reach).
-  static ApiProblem _unexpected(Response<Object?> answer) =>
-      ApiProblem(answer.statusCode!, ApiProblem.unknown.code);
 }
 
 final sessionProvider = NotifierProvider<SessionNotifier, Session>(SessionNotifier.new);

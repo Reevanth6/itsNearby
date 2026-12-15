@@ -1,0 +1,71 @@
+// API-21.1's answer for the profile tests (ST-043), as the API sends it for a guest.
+
+const branchId = '01938a1e-0000-7000-8000-000000000001';
+
+/// A managed storefront open on weekdays 9 to 6, with [changes] applied over the top level.
+Map<String, Object?> branchAnswer({Map<String, Object?> changes = const {}}) => {
+  'id': branchId,
+  'businessId': '01938a1e-0000-7000-8000-0000000000b1',
+  'slug': 'sri-ganesh-electricals-koramangala',
+  'name': 'Sri Ganesh Electricals',
+  'nameKn': 'ಶ್ರೀ ಗಣೇಶ್ ಎಲೆಕ್ಟ್ರಿಕಲ್ಸ್',
+  'businessName': 'Sri Ganesh Electricals',
+  'businessNameKn': null,
+  'description': 'Wiring, fans and repairs since 1998.',
+  'categories': [
+    {'id': 'cat-1', 'name': 'Electricians', 'nameKn': 'ಎಲೆಕ್ಟ್ರಿಷಿಯನ್'},
+    {'id': 'cat-2', 'name': 'Electrical shops', 'nameKn': null},
+  ],
+  'locationType': 'STOREFRONT',
+  'publicLocation': {'lat': 12.935, 'lon': 77.624, 'addressText': '80 Feet Road, Koramangala'},
+  'contacts': <Object>[],
+  'contactAccess': 'SIGN_IN_REQUIRED',
+  'directionsAvailable': true,
+  'hours': weekdayHours(),
+  'isVerifiedProvider': true,
+  'verifiedAt': '2026-11-02T10:00:00Z',
+  'managementStatus': 'MANAGED',
+  'operationalStatus': 'OPERATIONAL',
+  'ratingSummary': {'avg': null, 'count': 0, 'histogram': <int>[]},
+  'media': <Object>[],
+  'offersPreview': <Object>[],
+  'lastUpdatedAt': '2026-12-10T10:00:00Z',
+  ...changes,
+};
+
+/// Monday to Friday 09:00-18:00 (Asia/Kolkata), open now, closing at [nextChangeAt].
+Map<String, Object?> weekdayHours({
+  bool? openNow = true,
+  String? nextChangeAt = '2026-12-15T12:30:00Z',
+  bool isOpenAfter = false,
+  List<Object?> special = const [],
+}) => {
+  'regular': [
+    for (var day = 1; day <= 5; day++)
+      {'scheduleKind': 'OPENING', 'dayOfWeek': day, 'opensAt': '09:00', 'closesAt': '18:00'},
+  ],
+  'special': special,
+  'openNow': openNow,
+  'nextChange': nextChangeAt == null ? null : {'at': nextChangeAt, 'isOpenAfter': isOpenAfter},
+};
+
+/// A service-area provider's location fields (LOC-05): localities and a radius, no point.
+const serviceAreaChanges = {
+  'locationType': 'SERVICE_AREA_ONLY',
+  'publicLocation': null,
+  'serviceArea': {
+    'summary': 'Koramangala, HSR Layout',
+    'localityNames': ['Koramangala', 'HSR Layout'],
+    'approxRadiusKm': 6,
+  },
+  'directionsAvailable': false,
+};
+
+/// What a signed-in user with the consents gets: the contacts (API-21.0).
+const signedInChanges = {
+  'contactAccess': 'AVAILABLE',
+  'contacts': [
+    {'kind': 'PHONE', 'value': '+919845012345', 'isPrimary': true},
+    {'kind': 'WHATSAPP', 'value': '+919845012345', 'isPrimary': false},
+  ],
+};

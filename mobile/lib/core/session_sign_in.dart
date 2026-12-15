@@ -39,7 +39,7 @@ extension SessionSignIn on SessionNotifier {
       data: {'phone': '+91$mobile', 'purpose': _loginPurpose, 'locale': languageCode},
       headers: {'X-Device-Id': deviceId},
     );
-    return SessionNotifier._read(answer, Challenge.fromJson);
+    return readAnswer(answer, Challenge.fromJson);
   }
 
   /// API-10.2: the same challenge's code again; the API picks the SMS language from
@@ -49,10 +49,7 @@ extension SessionSignIn on SessionNotifier {
       '/v1/auth/otp/challenges/${Uri.encodeComponent(challengeId)}/resend',
       headers: {'Accept-Language': languageCode},
     );
-    return SessionNotifier._read(
-      answer,
-      (json) => DateTime.parse(json['resendAvailableAt'] as String),
-    );
+    return readAnswer(answer, (json) => DateTime.parse(json['resendAvailableAt'] as String));
   }
 
   /// API-10.3 as an Android or iOS client: the refresh token arrives in the answer and goes to the
@@ -111,7 +108,7 @@ extension SessionSignIn on SessionNotifier {
 
   /// API-10.9's read: the consents the account is missing, and the versions in force.
   Future<({List<dynamic> missing, Map<String, dynamic> versions})> _consentsOfAccount() async =>
-      SessionNotifier._read(
+      readAnswer(
         await _withToken('GET', '/v1/me/consents'),
         (json) => (
           missing: json['missing'] as List<dynamic>,

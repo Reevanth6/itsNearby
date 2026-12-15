@@ -770,6 +770,21 @@ Remove a story's section once its items are done.
   - security-privacy (S-3, S-5) and ux-localization (§10, the draft Kannada `consentAgainIntro`) to confirm the
     built consent step with the rest of the story's review.
   - `session.dart` imports `dart:io` (`HttpDate`), so it stays out of any web build.
+- **Slice 2: the profile screen** (`lib/core/profile/`, `lib/features/customer/profile/`).
+  - `branchProfileProvider` reads with the session only for a `SignedInSession`; it watches the signed-in user's
+    id, so a token refresh doesn't read again. The screen shows the skeleton whenever the provider `isLoading`,
+    also while reading again: Riverpod keeps the previous value then, which after a sign-out is the last
+    user's answer with contacts (security S-1). Keep that if the screen ever shows the old answer while
+    refreshing.
+  - `readAnswer` (`lib/core/api_answer.dart`) is the session's former `_read`: read every answer through it, or
+    through `readSignedIn`, so a body of another shape is an `ApiProblem`, never a `TypeError`.
+  - The profile route is restorable (`BranchProfileScreen.route`, `@pragma('vm:entry-point')` on the class and
+    the builder): without the pragma a restored route fails only at run time, and the test hangs.
+  - Open now and the next change are the API's, never worked out on the phone. A profile left open past its
+    next change reads again when the app comes back (`AppLifecycleListener.onResume`), not on a timer.
+  - intl's `DateFormat.jm` puts a narrow no-break space (U+202F) before AM/PM; tests compare with it replaced.
+  - Not on Android yet: the web's "Is this your business? Claim it" link on an unmanaged listing, until the
+    provider claim flow exists on the phone.
 
 ### ST-042 web profiles (in progress, 2026-12-13)
 
