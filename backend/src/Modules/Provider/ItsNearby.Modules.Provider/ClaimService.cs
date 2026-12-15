@@ -277,11 +277,18 @@ public static class ProviderLocks
     /// <summary>The open claims on one business: serialises conflict grouping (PROV-03.3).</summary>
     public const int BusinessClaims = 50_002;
 
+    /// <summary>One staff member's evidence views: serialises the hourly count (security ST-052 S-3).</summary>
+    public const int StaffEvidenceViews = 50_003;
+
     public static Task LockClaimantAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid claimant,
         CancellationToken ct) => LockAsync(connection, transaction, ClaimantClaims, claimant, ct);
 
     public static Task LockBusinessAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid business,
         CancellationToken ct) => LockAsync(connection, transaction, BusinessClaims, business, ct);
+
+    public static Task LockStaffEvidenceViewsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        Guid staffUserId, CancellationToken ct) =>
+        LockAsync(connection, transaction, StaffEvidenceViews, staffUserId, ct);
 
     private static Task LockAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, int lockKind, Guid id,
         CancellationToken ct) =>

@@ -84,6 +84,12 @@ public interface IObjectStorage
     /// <summary>The object's bytes. The caller disposes the stream.</summary>
     Task<Stream> OpenReadAsync(string key, CancellationToken ct);
 
+    /// <summary>
+    /// The object's bytes, or null when nothing is stored at the key, as when a deletion job removed it a moment
+    /// ago (architect review ST-052 slice 1). The caller disposes the stream.
+    /// </summary>
+    Task<Stream?> TryOpenReadAsync(string key, CancellationToken ct);
+
     /// <summary>Deletes the object; nothing happens when there is none.</summary>
     Task DeleteAsync(string key, CancellationToken ct);
 }

@@ -7,7 +7,8 @@ namespace ItsNearby.IntegrationTests;
 /// ST-050: a signed-in provider's calls (API-40.x). Each <see cref="SignInAsync"/> is a new user with the consents
 /// the gate needs, so tests never share a caller.
 /// </summary>
-internal sealed class ProviderApiTestHost(PostgresFixture database) : IAsyncDisposable
+internal sealed class ProviderApiTestHost(PostgresFixture database,
+    IReadOnlyDictionary<string, string?>? settings = null) : IAsyncDisposable
 {
     // Each test signs several users in; lift the guest bucket for these tests only.
     private static readonly Dictionary<string, string?> Settings = new()
@@ -15,7 +16,8 @@ internal sealed class ProviderApiTestHost(PostgresFixture database) : IAsyncDisp
         ["RateLimiting:Guest:BurstRequests"] = "500"
     };
 
-    public AuthTestHost Auth { get; } = new(database, settings: Settings);
+    public AuthTestHost Auth { get; } = new(database,
+        settings: settings is null ? Settings : Settings.Concat(settings).ToDictionary());
 
     /// <summary>A new signed-in user with current consents; returns their access token.</summary>
     public async Task<string> SignInAsync() =>

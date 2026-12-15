@@ -16,7 +16,8 @@ public sealed class MediaModule : IModule
 
     public void RegisterServices(IServiceCollection services, IConfiguration configuration) =>
         services.AddSingleton(MediaOptions.From(configuration)).AddSingleton<MediaUploadService>()
-            .AddSingleton<IMediaAssetLookup, MediaAssetLookup>();
+            .AddSingleton<IMediaAssetLookup, MediaAssetLookup>()
+            .AddSingleton<IStoredEvidence, StoredEvidence>();
 
     /// <summary>
     /// API-60.1–60.3. The fallback policy requires a signed-in user with current consents; each handler checks the

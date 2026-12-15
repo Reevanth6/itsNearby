@@ -259,14 +259,18 @@ public sealed class ClaimReviewOptions
     /// </summary>
     public int ClosedRetentionDays { get; set; } = 365;
 
+    /// <summary>Security review ST-052 S-3 (PROVISIONAL): evidence a staff member may open in an hour.</summary>
+    public int EvidenceViewsPerHour { get; set; } = 60;
+
     public static ClaimReviewOptions From(IConfiguration configuration)
     {
         var options = new ClaimReviewOptions();
         configuration.GetSection(Section).Bind(options);
         if (options.DecisionBusinessDays <= 0 || options.AppealWindowDays <= 0 || options.InfoRequestDays <= 0
-            || options.ApprovedRetentionDays <= 0 || options.ClosedRetentionDays <= 0)
+            || options.ApprovedRetentionDays <= 0 || options.ClosedRetentionDays <= 0
+            || options.EvidenceViewsPerHour <= 0)
             throw new InvalidOperationException($"{Section}:DecisionBusinessDays, AppealWindowDays, InfoRequestDays, "
-                + "ApprovedRetentionDays and ClosedRetentionDays must be greater than 0.");
+                + "ApprovedRetentionDays, ClosedRetentionDays and EvidenceViewsPerHour must be greater than 0.");
         // An appeal reopens a rejected claim: its evidence must outlive the window (PROV-03.2).
         if (options.RejectedRetentionDays <= options.AppealWindowDays)
             throw new InvalidOperationException(
