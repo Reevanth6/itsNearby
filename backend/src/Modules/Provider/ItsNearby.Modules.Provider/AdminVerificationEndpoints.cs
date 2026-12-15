@@ -1,0 +1,95 @@
+using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Identity.Contracts;
+using ItsNearby.SharedKernel;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+
+namespace ItsNearby.Modules.Provider;
+
+/// <summary>
+/// The staff verification queue of ST-052 slice 1 (API-90.1–90.3, AD-01..03, the evidence viewer of design §5).
+/// Every route needs <see cref="StaffAccess.ModeratorOrPlatformAdmin"/>: a live staff role and, since ST-091, a
+/// session verified with the staff factor. Nothing here is stored by a browser or proxy.
+/// </summary>
+public static class AdminVerificationEndpoints
+{
+    public static void Map(IEndpointRouteBuilder app)
+    {
+        var verification = app.MapGroup("/v1/admin/verification").WithTags("Admin")
+            .RequireAuthorization(StaffAccess.ModeratorOrPlatformAdmin).AddEndpointFilter(AddNoStoreAsync);
+
+        verification.MapGet("/cases", async ([AsParameters] CaseQuery query, HttpContext context,
+                VerificationQueue queue) =>
+                Respond(context, await queue.ListAsync(Caller(context), query, context.RequestAborted)))
+            .WithName("ListVerificationCases").Produces<Page<CaseSummaryDto>>()
+            .ProducesProblem(StatusCodes.Status400BadRequest);
+
+        verification.MapGet("/summary", async (HttpContext context, VerificationQueue queue) =>
+                Results.Ok(await queue.SummaryAsync(context.RequestAborted)))
+            .WithName("GetVerificationSummary").Produces<QueueSummaryDto>();
+
+        verification.MapGet("/cases/{caseId:guid}", async (Guid caseId, HttpContext context,
+                VerificationCaseReader cases) =>
+                Respond(context, await cases.GetAsync(Caller(context), caseId, context.RequestAborted)))
+            .WithName("GetVerificationCase").Produces<CaseDto>().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        verification.MapPost("/{caseId:guid}/assign", async (Guid caseId, AssignCaseRequest request,
+                HttpContext context, VerificationQueue queue) =>
+                Respond(context, await queue.AssignAsync(Caller(context), caseId, request, context.RequestAborted)))
+            .WithName("AssignVerificationCase").Produces<CaseSummaryDto>()
+            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
+        MapEvidence(verification);
+    }
+
+    private static void MapEvidence(RouteGroupBuilder verification)
+    {
+        verification.MapPost("/cases/{caseId:guid}/evidence/{evidenceId:guid}/view", async (Guid caseId,
+                Guid evidenceId, ViewEvidenceRequest request, HttpContext context, EvidenceViewer viewer) =>
+                Respond(context, await viewer.ViewAsync(StaffCallerOf(context), new EvidenceRef(caseId, evidenceId),
+                    request, context.RequestAborted)))
+            .WithName("ViewClaimEvidence").Produces<EvidenceViewDto>()
+            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status410Gone).ProducesProblem(StatusCodes.Status429TooManyRequests);
+
+        verification.MapGet("/cases/{caseId:guid}/evidence/{evidenceId:guid}/content", OpenEvidenceAsync)
+            .WithName("OpenClaimEvidence").ProducesProblem(StatusCodes.Status404NotFound);
+    }
+
+    /// <summary>
+    /// Streams the file for a view (security S-1): inline, never sniffed, and sandboxed, so a PDF or an image
+    /// can't run script in the admin console's origin.
+    /// </summary>
+    private static async Task<IResult> OpenEvidenceAsync(Guid caseId, Guid evidenceId, Guid view,
+        HttpContext context, EvidenceViewer viewer)
+    {
+        var opened = await viewer.OpenAsync(StaffCallerOf(context), new EvidenceRef(caseId, evidenceId), view,
+            context.RequestAborted);
+        if (!opened.IsSuccess) return Problems.ToResult(context, opened.Error);
+        var file = opened.Value;
+        context.Response.RegisterForDisposeAsync(file);
+        context.Response.Headers.ContentDisposition = "inline";
+        context.Response.Headers.XContentTypeOptions = "nosniff";
+        context.Response.Headers.ContentSecurityPolicy = "sandbox; default-src 'none'; img-src 'self'";
+        return Results.Stream(file.Content, file.MimeType);
+    }
+
+    private static Guid Caller(HttpContext context) => SignedInUsers.RequiredIdOf(context.User);
+
+    /// <summary>The staff policy requires a live session, so the token has one.</summary>
+    private static StaffCaller StaffCallerOf(HttpContext context) =>
+        new(Caller(context), SignedInUsers.RequiredSessionIdOf(context.User));
+
+    private static IResult Respond<T>(HttpContext context, Result<T> result) =>
+        result.IsSuccess ? Results.Ok(result.Value) : Problems.ToResult(context, result.Error);
+
+    private static async ValueTask<object?> AddNoStoreAsync(EndpointFilterInvocationContext invocation,
+        EndpointFilterDelegate next)
+    {
+        invocation.HttpContext.Response.Headers.CacheControl = "no-store";
+        return await next(invocation);
+    }
+}

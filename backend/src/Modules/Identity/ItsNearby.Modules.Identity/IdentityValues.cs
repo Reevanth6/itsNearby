@@ -71,7 +71,7 @@ public static class ClientTypes
 public static class IdentityClaims
 {
     public const string UserId = SignedInUsers.UserIdClaim;
-    public const string SessionId = "sid";
+    public const string SessionId = SignedInUsers.SessionIdClaim;
 }
 
 /// <summary>The caller behind an access token. The bearer handler rejects tokens without both claims.</summary>

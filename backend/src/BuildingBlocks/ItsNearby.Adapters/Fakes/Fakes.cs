@@ -110,6 +110,11 @@ public sealed class FakeObjectStorage : IObjectStorage
     public Task<Stream> OpenReadAsync(string key, CancellationToken ct) =>
         Task.FromResult<Stream>(new MemoryStream(_objects[key].Bytes, writable: false));
 
+    public Task<Stream?> TryOpenReadAsync(string key, CancellationToken ct) =>
+        Task.FromResult<Stream?>(_objects.TryGetValue(key, out var stored)
+            ? new MemoryStream(stored.Bytes, writable: false)
+            : null);
+
     public Task DeleteAsync(string key, CancellationToken ct)
     {
         _objects.TryRemove(key, out _);

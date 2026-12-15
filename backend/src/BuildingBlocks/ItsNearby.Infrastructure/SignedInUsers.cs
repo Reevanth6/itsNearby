@@ -15,6 +15,13 @@ public static class SignedInUsers
     /// <summary>The access token's user id claim (Identity's <c>IdentityClaims.UserId</c> is this one).</summary>
     public const string UserIdClaim = "sub";
 
+    /// <summary>The access token's session id claim (Identity's <c>IdentityClaims.SessionId</c> is this one).</summary>
+    public const string SessionIdClaim = "sid";
+
+    /// <summary>The caller's session id, or null without one.</summary>
+    public static Guid? SessionIdOf(ClaimsPrincipal user) =>
+        Guid.TryParse(user.FindFirst(SessionIdClaim)?.Value, out var sessionId) ? sessionId : null;
+
     /// <summary>The caller's user id, or null for a guest.</summary>
     public static Guid? IdOf(ClaimsPrincipal user) =>
         Guid.TryParse(user.FindFirst(UserIdClaim)?.Value, out var userId) ? userId : null;
@@ -44,6 +51,10 @@ public static class SignedInUsers
     /// <summary>The user id of a caller the endpoint's authorization has already required to be signed in.</summary>
     public static Guid RequiredIdOf(ClaimsPrincipal user) =>
         IdOf(user) ?? throw new InvalidOperationException("The endpoint must require a signed-in user.");
+
+    /// <summary>The caller's session id, behind a policy that requires a live session.</summary>
+    public static Guid RequiredSessionIdOf(ClaimsPrincipal user) =>
+        SessionIdOf(user) ?? throw new InvalidOperationException("The endpoint must require a live session.");
 }
 
 /// <summary>

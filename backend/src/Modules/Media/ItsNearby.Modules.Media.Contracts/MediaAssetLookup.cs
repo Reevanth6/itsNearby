@@ -15,3 +15,23 @@ public interface IMediaAssetLookup
     Task<MediaAssetSummary?> FindOwnedAsync(DbConnection connection, DbTransaction transaction, Guid ownerUserId,
         Guid mediaId, CancellationToken ct);
 }
+
+/// <summary>A claim evidence file's bytes for a staff viewer; the caller disposes it.</summary>
+public sealed class StoredEvidenceFile(Stream content, string mimeType, long sizeBytes) : IAsyncDisposable
+{
+    public Stream Content { get; } = content;
+    public string MimeType { get; } = mimeType;
+    public long SizeBytes { get; } = sizeBytes;
+
+    public ValueTask DisposeAsync() => Content.DisposeAsync();
+}
+
+/// <summary>
+/// Opens a scanned-clean claim evidence file for the staff evidence viewer (ST-052, security S-1): the bytes go
+/// through the API, never a storage URL. Null when the file is missing, deleted, not claim evidence or not clean.
+/// Call it with no transaction open: it reads storage.
+/// </summary>
+public interface IStoredEvidence
+{
+    Task<StoredEvidenceFile?> OpenAsync(Guid mediaId, CancellationToken ct);
+}

@@ -1,0 +1,201 @@
+using System.Net;
+using System.Text.Json;
+using Dapper;
+
+namespace ItsNearby.IntegrationTests;
+
+/// <summary>A submitted claim with a document and a storefront photo, and who submitted it.</summary>
+internal sealed record SubmittedClaim(Guid ClaimId, Guid CaseId, Guid ClaimantId, string ClaimantToken,
+    string ClaimantPhone, IReadOnlyList<Guid> EvidenceIds);
+
+/// <summary>A staff member's access token and user id.</summary>
+internal sealed record StaffMember(string Token, Guid UserId, string Phone);
+
+/// <summary>ST-052: the steps the staff queue's tests share (claims to review, staff to review them).</summary>
+internal sealed class VerificationSteps(ProviderApiTestHost host, PostgresFixture database)
+{
+    public const string Cases = "/v1/admin/verification/cases";
+    public const string Summary = "/v1/admin/verification/summary";
+    public const string Gstin = "29ABCDE1234F1Z5";
+
+    public string CasePath(SubmittedClaim claim) => $"{Cases}/{claim.CaseId}";
+
+    public string EvidencePath(SubmittedClaim claim, int index) =>
+        $"{Cases}/{claim.CaseId}/evidence/{claim.EvidenceIds[index]}";
+
+    /// <summary>A MODERATOR, with a verified staff factor unless <paramref name="isVerified"/> is false.</summary>
+    public async Task<StaffMember> StaffAsync(bool isVerified = true)
+    {
+        var (token, userId, phone) = await SignInAsync();
+        await GrantStaffRoleAsync(userId);
+        if (isVerified) await StaffFactorSteps.VerifiedAsync(database.DataSource, userId, host.Auth.Clock.UtcNow);
+        return new StaffMember(token, userId, phone);
+    }
+
+    /// <summary>The same staff member in a second session, verified too.</summary>
+    public async Task<string> SecondSessionAsync(StaffMember member)
+    {
+        var signedIn = await host.Auth.SignInWithConsentsAsync(member.Phone);
+        await StaffFactorSteps.VerifiedAsync(database.DataSource, member.UserId, host.Auth.Clock.UtcNow);
+        return AuthTestHost.AccessTokenOf(signedIn);
+    }
+
+    public async Task<Guid> NewUserIdAsync() => (await SignInAsync()).UserId;
+
+    /// <summary>A RECLAIM_UNMANAGED claim on Closed Plumbing, submitted; by a staff member if asked.</summary>
+    public async Task<SubmittedClaim> SubmittedClaimAsync(bool asStaff = false)
+    {
+        var (token, userId, phone) = await SignInAsync();
+        if (asStaff)
+        {
+            await GrantStaffRoleAsync(userId);
+            await StaffFactorSteps.VerifiedAsync(database.DataSource, userId, host.Auth.Clock.UtcNow);
+        }
+        return await SubmitAsync((token, userId, phone), ProfileSeed.ClosedBusiness, "RECLAIM_UNMANAGED");
+    }
+
+    /// <summary>The claimant's own draft, named like an existing listing: its creator dismissed a duplicate.</summary>
+    public async Task<SubmittedClaim> SubmittedDraftClaimAsync()
+    {
+        var claimant = await SignInAsync();
+        var businessId = await host.CreateDraftAsync(claimant.Token, "Closed Plumbing");
+        return await SubmitAsync(claimant, businessId, "NEW_BUSINESS_VERIFICATION");
+    }
+
+    public async Task<JsonElement> JsonAsync(string token, string path)
+    {
+        var response = await host.SendAsync(HttpMethod.Get, path, token);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await ProviderApiTestHost.JsonAsync(response);
+    }
+
+    public static JsonElement ItemOf(JsonElement page, Guid caseId) =>
+        Assert.Single(page.GetProperty("items").EnumerateArray(),
+            item => item.GetProperty("caseId").GetGuid() == caseId);
+
+    /// <summary>The STANDARD queue's due-soon and unassigned counts, zero when the queue has no open case.</summary>
+    public static (int DueSoon, int Unassigned) StandardCounts(JsonElement summary)
+    {
+        foreach (var queue in summary.GetProperty("queues").EnumerateArray())
+            if (queue.GetProperty("queue").GetString() == "STANDARD")
+                return (queue.GetProperty("dueSoon").GetInt32(), queue.GetProperty("unassigned").GetInt32());
+        return (0, 0);
+    }
+
+    public Task SetDueAsync(Guid caseId, DateTimeOffset dueAt) => ExecuteAsync(
+        "UPDATE provider.verification_cases SET sla_due_at = @dueAt WHERE id = @caseId",
+        new { caseId, dueAt = dueAt.UtcDateTime });
+
+    /// <summary>The case's status, and a rejection on its claim, as a decision would leave them.</summary>
+    public Task SetCaseStatusAsync(Guid caseId, string status) => ExecuteAsync("""
+        UPDATE provider.verification_cases SET status = @status WHERE id = @caseId;
+        UPDATE provider.claims SET decided_at = now(), decision_reason_code = 'INSUFFICIENT_EVIDENCE'
+        WHERE id = (SELECT claim_id FROM provider.verification_cases WHERE id = @caseId);
+        """, new { caseId, status });
+
+    /// <summary>A reply to an info request and an appeal on the claim, as the claimant's endpoints add them.</summary>
+    public Task AddResponseAndAppealAsync(SubmittedClaim claim) => ExecuteAsync("""
+        INSERT INTO provider.claim_responses (id, claim_id, responder_user_id, note)
+        VALUES (@responseId, @ClaimId, @ClaimantId, 'Here is the licence you asked for.');
+        INSERT INTO provider.claim_appeals (id, claim_id, appellant_user_id, reason)
+        VALUES (@appealId, @ClaimId, @ClaimantId, 'The shop has been ours since 2015, see the licence.');
+        """, new
+    {
+        responseId = Guid.CreateVersion7(), appealId = Guid.CreateVersion7(), claim.ClaimId, claim.ClaimantId
+    });
+
+    /// <summary>Moves the claimant's account and draft back in time, so they are no longer new.</summary>
+    public Task AgeAsync(SubmittedClaim claim, TimeSpan age) => ExecuteAsync("""
+        UPDATE identity.users SET created_at = created_at - @age WHERE id = @ClaimantId;
+        UPDATE provider.businesses SET created_at = created_at - @age
+        WHERE id = (SELECT business_id FROM provider.claims WHERE id = @ClaimId);
+        """, new { age, claim.ClaimantId, claim.ClaimId });
+
+    /// <summary>A business-phone OTP match on the claim (PROV-02.2), as evidence with no file.</summary>
+    public Task AddPhoneMatchAsync(Guid claimId) => ExecuteAsync("""
+        INSERT INTO provider.claim_evidence (id, claim_id, evidence_type)
+        VALUES (@id, @claimId, 'BUSINESS_PHONE_OTP')
+        """, new { id = Guid.CreateVersion7(), claimId });
+
+    public Task GrantBusinessRoleAsync(Guid userId, Guid businessId) => ExecuteAsync("""
+        INSERT INTO identity.role_assignments (id, user_id, role, business_id, granted_reason)
+        VALUES (@id, @userId, 'OWNER', @businessId, 'TEST')
+        """, new { id = Guid.CreateVersion7(), userId, businessId });
+
+    /// <summary>A past REJECTED claim of the claimant's, on another listing.</summary>
+    public Task RejectEarlierClaimOfAsync(Guid claimantId) => ExecuteAsync("""
+        INSERT INTO provider.claims (id, business_id, claimant_user_id, claim_type, relationship, status)
+        VALUES (@id, @business::uuid, @claimantId, 'RECLAIM_UNMANAGED', 'OWNER', 'REJECTED')
+        """, new { id = Guid.CreateVersion7(), business = ProfileSeed.MainBusiness, claimantId });
+
+    public async Task<string> ClaimStatusAsync(Guid claimId)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        return await connection.ExecuteScalarAsync<string>(
+            "SELECT status FROM provider.claims WHERE id = @claimId", new { claimId }) ?? "";
+    }
+
+    public async Task<(Guid? ActorId, string Diff)> AuditAsync(string action, Guid targetId)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        return await connection.QuerySingleAsync<(Guid?, string)>("""
+            SELECT actor_id, diff::text FROM admin.audit_events
+            WHERE action = @action AND target_id = @targetId
+            ORDER BY occurred_at DESC, id DESC LIMIT 1
+            """, new { action, targetId });
+    }
+
+    public async Task<int> AuditCountAsync(string action, Guid targetId)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        return await connection.ExecuteScalarAsync<int>(
+            "SELECT count(*) FROM admin.audit_events WHERE action = @action AND target_id = @targetId",
+            new { action, targetId });
+    }
+
+    private async Task<SubmittedClaim> SubmitAsync((string Token, Guid UserId, string Phone) claimant,
+        string businessId, string claimType)
+    {
+        var created = await host.ClaimAsync(claimant.Token, businessId, claimType);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var claimId = (await ProviderApiTestHost.JsonAsync(created)).GetProperty("id").GetGuid();
+        var evidenceIds = new List<Guid>
+        {
+            await AttachAsync(claimant.Token, claimId, "GST_CERTIFICATE", "application/pdf", Gstin),
+            await AttachAsync(claimant.Token, claimId, "STOREFRONT_PHOTO", "image/png", null)
+        };
+        var submitted = await host.PostAsync($"/v1/provider/claims/{claimId}/submit", claimant.Token);
+        Assert.Equal(HttpStatusCode.OK, submitted.StatusCode);
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        var caseId = await connection.ExecuteScalarAsync<Guid>(
+            "SELECT id FROM provider.verification_cases WHERE claim_id = @claimId", new { claimId });
+        return new SubmittedClaim(claimId, caseId, claimant.UserId, claimant.Token, claimant.Phone, evidenceIds);
+    }
+
+    private async Task<Guid> AttachAsync(string token, Guid claimId, string evidenceType, string mimeType,
+        string? reference)
+    {
+        var mediaId = await EvidenceFiles.UploadAsync(host, database, token, mimeType);
+        var response = await host.SendAsync(HttpMethod.Post, $"/v1/provider/claims/{claimId}/evidence", token,
+            new { evidenceType, mediaAssetId = mediaId, reference });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await ProviderApiTestHost.JsonAsync(response)).GetProperty("id").GetGuid();
+    }
+
+    private async Task<(string Token, Guid UserId, string Phone)> SignInAsync()
+    {
+        var phone = AuthTestHost.NewPhone();
+        var signedIn = await host.Auth.SignInWithConsentsAsync(phone);
+        return (AuthTestHost.AccessTokenOf(signedIn), StaffFactorSteps.UserIdOf(signedIn), phone);
+    }
+
+    private Task GrantStaffRoleAsync(Guid userId) => ExecuteAsync(
+        "INSERT INTO identity.role_assignments (id, user_id, role) VALUES (@id, @userId, 'MODERATOR')",
+        new { id = Guid.CreateVersion7(), userId });
+
+    private async Task ExecuteAsync(string sql, object parameters)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await connection.ExecuteAsync(sql, parameters);
+    }
+}

@@ -59,8 +59,11 @@ public sealed class S3ObjectStorageTests : IAsyncLifetime
         await storage.CopyAsync("evidence/a/b", "scanned/evidence/a/b", CancellationToken.None);
         Assert.Equal(content.Length, (await storage.GetInfoAsync("scanned/evidence/a/b", CancellationToken.None))
             ?.SizeBytes);
+        await using (var found = await storage.TryOpenReadAsync("scanned/evidence/a/b", CancellationToken.None))
+            Assert.Equal(content.Length, found?.Length);
         await storage.DeleteAsync("evidence/a/b", CancellationToken.None);
         Assert.Null(await storage.GetInfoAsync("evidence/a/b", CancellationToken.None));
+        Assert.Null(await storage.TryOpenReadAsync("evidence/a/b", CancellationToken.None));
     }
 
     [Fact]

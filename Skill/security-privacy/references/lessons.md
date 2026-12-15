@@ -18,3 +18,7 @@ mistakes" in [Skill/README.md](../../README.md#learning-from-mistakes).
   that revokes it, sets up a new one and sees the old session refused. *(ST-091 design review, 2026-12-14: approved
   a reset for a lost device without saying that sessions verified by the old factor end; the architect found it in
   the code review of #100)*
+- **Before calling an owner decision open, search the decision log for it.** Check: for each finding or "still
+  open" item that asks the owner to accept a risk, grep `Docs/decision-log.md` for its finding id and say which
+  decision settles it, or that none does. *(ST-052 design review, 2026-12-15: listed ST-090 S-4 as awaiting the
+  owner, though DEC-039 had accepted it the day before)*
