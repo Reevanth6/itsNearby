@@ -805,7 +805,12 @@ Remove a story's section once its items are done.
   - A tap with no app to take the link (a tablet with no dialer) does nothing visible; no copy exists for it. If
     UX wants a message, it needs a new key.
   - The manifest's `<queries>` lists VIEW for `tel`, `geo` and `https`. Check a real phone opens each in the
-    release build: package visibility only shows there.
+    release build: package visibility only shows there. The `https` entry lets the app see every browser; it is
+    needed for wa.me and the maps fallback, so don't narrow it (architect, b63b6f3).
+  - Unfixed review finding (architect NIT, b63b6f3): check `context.mounted` before the snackbar after
+    `openContact`. Not taken: `noPhone` and `noDirections` return before anything is awaited, so the screen can't
+    leave in between, and the check would be a branch no test can reach (the 100 % rule). Add it if
+    `openContact` ever awaits before saying there is nothing to open.
 
 ### ST-042 web profiles (in progress, 2026-12-13)
 

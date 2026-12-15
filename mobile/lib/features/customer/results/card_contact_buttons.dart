@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/profile/contact_actions.dart';
-import '../../../core/profile/contact_links.dart';
 import '../../../core/search/search_page.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../profile/contact_runner.dart';
@@ -50,10 +49,7 @@ class CardContactButtons extends ConsumerWidget {
       else if (callNumber != null)
         TextButton.icon(
           style: TextButton.styleFrom(minimumSize: _targetSize),
-          onPressed: () {
-            recordContactClick(ref.read, card.branchId, ContactAction.call, placement);
-            unawaited(openExternally(telUri(callNumber)));
-          },
+          onPressed: () => unawaited(openCardCall(ref.read, card.branchId, callNumber, placement)),
           icon: const Icon(Icons.call),
           label: Text(strings.contactCall),
         ),

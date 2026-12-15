@@ -80,6 +80,18 @@ void recordContactClick(
   );
 }
 
+/// A signed-in user's Call on a result card, from the card's own primary phone: counted even when
+/// no app takes it, as [openContact] counts it (API-21.6).
+Future<bool> openCardCall(
+  ProviderReader read,
+  String branchId,
+  String number,
+  ContactPlacement placement,
+) {
+  recordContactClick(read, branchId, ContactAction.call, placement);
+  return openExternally(telUri(number));
+}
+
 /// What a tap leads to: the app opened, or nothing to open (no phone, no point), or nothing done
 /// (sign-in left, the screen gone, no app to open it).
 enum ContactOutcome { opened, noPhone, noDirections, notOpened }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/features/account/sign_in_screen.dart';
 import 'package:itsnearby/features/customer/profile/branch_profile_screen.dart';
@@ -70,6 +72,28 @@ void main() {
       expect(find.byType(BranchProfileScreen), findsNothing);
       expect(onlyClick(app), containsPair('rankPosition', 2));
       expect(onlyClick(app), containsPair('resultKind', 'PROVIDER'));
+    });
+
+    testWidgets('who leaves the results while the branch is read gets nothing opened (§9)', (
+      tester,
+    ) async {
+      final app = await openResults(tester, card: const {'contactAccess': 'SIGN_IN_REQUIRED'});
+      final held = Completer<Object?>();
+      app.identity.answers['/v1/branches/$branchId'] = (_) => held.future;
+
+      await tester.tap(find.text('Sign in to call'));
+      await tester.pumpAndSettle();
+      await app.signInFromSignInScreen();
+      await app.settle();
+      // The card goes with the list, as with a new search.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      held.complete(branchAnswer(changes: signedInChanges));
+      await app.settle();
+
+      expect(opened, isEmpty);
+      expect(app.identity.requestsTo(_clicks), isEmpty);
+      expect(find.byType(SnackBar), findsNothing);
     });
 
     testWidgets('of a service area gets no Directions (LOC-05.1)', (tester) async {
