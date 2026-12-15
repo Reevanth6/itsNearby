@@ -78,8 +78,10 @@ internal sealed class ConsentAwareAuthorizationResultHandler : IAuthorizationMid
             return Problems.Write(context, IdentityErrors.SessionInvalid);
         if (failed.OfType<RequiredConsentsRequirement>().Any())
             return Problems.Write(context, IdentityErrors.ConsentRequired);
-        return failed.OfType<StaffRoleRequirement>().Any()
-            ? Problems.Write(context, IdentityErrors.StaffRoleRequired)
+        if (failed.OfType<StaffRoleRequirement>().Any())
+            return Problems.Write(context, IdentityErrors.StaffRoleRequired);
+        return failed.OfType<StaffFactorRequirement>().Any()
+            ? Problems.Write(context, IdentityErrors.StaffFactorRequired)
             : _defaultHandler.HandleAsync(next, context, policy, authorizeResult);
     }
 }

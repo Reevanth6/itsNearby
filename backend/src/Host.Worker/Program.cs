@@ -10,7 +10,9 @@ using ItsNearby.Modules.Search;
 using ItsNearby.SharedKernel;
 using ItsNearby.Worker;
 
-var builder = Host.CreateApplicationBuilder(args);
+// ST-091: `staff-factor ...` runs one ops command and exits; its words aren't configuration, so they aren't passed on.
+var isStaffFactorCommand = StaffFactorCli.IsCommand(args);
+var builder = Host.CreateApplicationBuilder(isStaffFactorCommand ? [] : args);
 
 var connectionString = builder.Configuration.GetConnectionString("Postgres")
     ?? throw new InvalidOperationException("ConnectionStrings:Postgres is required.");
@@ -55,4 +57,10 @@ IpDatabaseRefreshJob.Register(builder.Services, builder.Configuration);
 JobQueues.Read(builder.Configuration).AddRunners(builder.Services);
 builder.Services.AddHostedService<RecurringJobScheduler>();
 
-builder.Build().Run();
+using var host = builder.Build();
+if (isStaffFactorCommand)
+{
+    Environment.ExitCode = await StaffFactorCli.RunAsync(host.Services, args, Console.Out, CancellationToken.None);
+    return;
+}
+host.Run();

@@ -49,5 +49,28 @@ public static class IdentityErrors
     public static readonly Error StaffRoleRequired =
         new(ErrorCodes.Forbidden, "You don't have access to this part of the admin console.", 403);
 
+    /// <summary>ST-091: the staff policy's answer until this session is verified with TOTP (design §5).</summary>
+    public static readonly Error StaffFactorRequired =
+        new(StaffFactorRequiredCode, "Enter the code from your authenticator app to continue.", 403);
+
+    public static readonly Error StaffFactorNotEnrolled =
+        new("staff_factor_not_enrolled", "Set up an authenticator app first.", 409);
+
+    public static readonly Error StaffFactorActive =
+        new("staff_factor_active", "An authenticator is already set up for this account.", 409);
+
+    public static readonly Error StaffFactorNotPending =
+        new(ErrorCodes.NotFound, "No authenticator set-up is waiting. Start again.", 404);
+
+    public static readonly Error EnrolmentCodeInvalid =
+        new("enrolment_code_invalid", "That set-up code isn't valid. Ask an admin for a new one.", 403);
+
+    public static readonly Error TotpInvalid = new("totp_invalid", "That code isn't right.", 401);
+
+    public static readonly Error TotpLocked =
+        new("totp_locked", "Too many wrong codes. Try again later, or ask an admin to reset it.", 429);
+
+    public const string StaffFactorRequiredCode = "staff_factor_required";
+
     public static Error Validation(string message) => new(ErrorCodes.ValidationFailed, message, 400);
 }

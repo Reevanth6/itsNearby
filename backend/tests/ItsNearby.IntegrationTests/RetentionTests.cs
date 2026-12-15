@@ -184,12 +184,12 @@ public sealed class RetentionTests(PostgresFixture database)
     [Fact]
     public async Task Every_registered_schedule_has_a_handler_when_the_scheduler_is_built()
     {
-        // ARC-04.8 composition: Identity's and the platform's job registrations, as the worker uses them.
         var services = new ServiceCollection();
         services.AddSingleton(database.DataSource).AddSingleton<IClock>(_clock).AddSingleton<OutboxWriter>()
             .AddSingleton<IIdGenerator, UuidV7Generator>().AddSingleton<JobScheduler>().AddLogging()
             .AddSingleton<ItsNearby.Modules.Admin.Contracts.IAuditLog, ItsNearby.Modules.Admin.AuditLog>();
-        IdentityModule.RegisterJobs(services, new ConfigurationBuilder().Build());
+        IdentityModule.RegisterJobs(services, new ConfigurationBuilder().AddInMemoryCollection([new(
+            "Security:OtpPepper", DatabaseApiFactory.TestOtpPepper)]).Build()); // ARC-04.8, as the worker has it
         PlatformJobs.Register(services, new ConfigurationBuilder().Build());
         services.AddSingleton<RecurringJobScheduler>();
         await using var provider = services.BuildServiceProvider();

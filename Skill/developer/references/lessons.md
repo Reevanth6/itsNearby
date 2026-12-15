@@ -176,3 +176,8 @@ developer got wrong, and the check that would have caught it.
 - **A test reads what a child process leaves behind before the child can end.** Check: a bash `coproc` (or any
   child) in a test blocks on its input until the test has taken its descriptors and PID; one that exits at once
   lets bash reap it and unset them first, which fails only on a fast runner. *(perf CI, PR #96, 2026-12-14)*
+- **A verification belongs to the credential that made it.** Check: when a session is marked as verified by a
+  factor, key, device or grant, revoking or replacing that credential ends the mark; a test revokes it, sets up a
+  new one, and sees the old session refused. *(architect review of ST-091 slice 1, 2026-12-15: the staff check asked
+  only for "some ACTIVE factor", so a session verified with a reset device's factor came back once a new one was
+  enrolled)*

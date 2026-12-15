@@ -38,6 +38,8 @@ public sealed class IdentityModule : IModule
         stepUpOptions.EnsureValid();
         var privacyOptions = Bind<PrivacyOptions>(configuration, PrivacyOptions.Section);
         privacyOptions.EnsureValid();
+        var staffFactorOptions = Bind<StaffFactorOptions>(configuration, StaffFactorOptions.Section);
+        staffFactorOptions.EnsureValid();
         var accessTokens = new AccessTokens(sessionOptions);
 
         services.AddSingleton(otpOptions).AddSingleton(sessionOptions).AddSingleton(securityOptions)
@@ -48,6 +50,10 @@ public sealed class IdentityModule : IModule
         services.AddSingleton<StepUpService>()
             .AddSingleton<IStepUpGrants>(provider => provider.GetRequiredService<StepUpService>());
         services.AddSingleton<MeService>().AddSingleton<ConsentService>().AddSingleton<DeletionRequestService>();
+        // ST-091: the staff second factor; its seed is encrypted like other sensitive columns (DB-00.9).
+        services.AddFieldEncryptor(configuration).AddSingleton(staffFactorOptions)
+            .AddSingleton<StaffFactorSecrets>().AddSingleton<StaffFactorAudit>()
+            .AddSingleton<StaffFactorDependencies>().AddSingleton<StaffFactorService>();
         services.AddHostedService<IdentitySecretsGuard>();
         AddBearerAuthentication(services, accessTokens);
         AddVerifyRateLimit(services, otpOptions);
@@ -67,12 +73,28 @@ public sealed class IdentityModule : IModule
         services.AddSingleton<IJobHandler, DeletionRequestProcessor>().AddSingleton<IJobHandler, DataExportCleanup>();
         // ARC-04.8 hourly purge of sign-in codes, sessions and expired exports (ST-017).
         services.AddSingleton<IJobHandler, IdentityRetentionCleanup>().AddSingleton(IdentityRetentionCleanup.Schedule);
+        AddStaffFactorCommands(services, configuration);
+    }
+
+    /// <summary>ST-091: the ops command for staff factors (issue, revoke, reset) until API-90.15.</summary>
+    private static void AddStaffFactorCommands(IServiceCollection services, IConfiguration configuration)
+    {
+        var securityOptions = Bind<SecurityOptions>(configuration, SecurityOptions.Section);
+        securityOptions.EnsureValid();
+        var staffFactorOptions = Bind<StaffFactorOptions>(configuration, StaffFactorOptions.Section);
+        staffFactorOptions.EnsureValid();
+        services.TryAddSingleton(securityOptions);
+        services.TryAddSingleton<SecretHasher>();
+        services.TryAddSingleton(staffFactorOptions);
+        services.AddSingleton<StaffFactorCommandDependencies>()
+            .AddSingleton<StaffFactorCommands>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder app)
     {
         AuthEndpoints.Map(app);
         MeEndpoints.Map(app);
+        StaffFactorEndpoints.Map(app);
     }
 
     private static T Bind<T>(IConfiguration configuration, string section) where T : new()
@@ -102,12 +124,16 @@ public sealed class IdentityModule : IModule
             authorization.DefaultPolicy = signedInWithConsents;
             authorization.FallbackPolicy = signedInWithConsents;
             authorization.AddPolicy(ConsentGate.AccountManagementPolicy, policy => policy.RequireAuthenticatedUser());
+            var staffRole = new StaffRoleRequirement([StaffAccess.Moderator, StaffAccess.PlatformAdmin]);
+            // ST-091: staff endpoints also need a TOTP-verified session; the enrolment endpoints only the role.
             authorization.AddPolicy(StaffAccess.ModeratorOrPlatformAdmin, policy => policy
-                .Combine(signedInWithConsents)
-                .AddRequirements(new StaffRoleRequirement([StaffAccess.Moderator, StaffAccess.PlatformAdmin])));
+                .Combine(signedInWithConsents).AddRequirements(staffRole, new StaffFactorRequirement()));
+            authorization.AddPolicy(StaffFactorEndpoints.EnrolmentPolicy, policy => policy
+                .Combine(signedInWithConsents).AddRequirements(staffRole));
         });
         services.AddSingleton<IAuthorizationHandler, LiveSessionHandler>()
-            .AddSingleton<IAuthorizationHandler, StaffRoleHandler>();
+            .AddSingleton<IAuthorizationHandler, StaffRoleHandler>()
+            .AddSingleton<IAuthorizationHandler, StaffFactorHandler>();
         services.AddSingleton<IAuthorizationHandler, RequiredConsentsHandler>();
         services.Replace(ServiceDescriptor
             .Singleton<IAuthorizationMiddlewareResultHandler, ConsentAwareAuthorizationResultHandler>());

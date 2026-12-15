@@ -27,6 +27,9 @@ public sealed class SecretHasher(SecurityOptions securityOptions)
     public bool OtpCodeMatches(byte[] storedHash, Guid challengeId, string code) =>
         CryptographicOperations.FixedTimeEquals(storedHash, HashOtpCode(challengeId, code));
 
+    /// <summary>ST-091 S-1: a staff enrolment code is kept only as this HMAC.</summary>
+    public byte[] HashEnrolmentCode(string code) => Keyed($"staff-enrolment:{code}");
+
     public byte[] HashIp(string ipAddress) => IpHashes.Of(_pepper, ipAddress);
 
     /// <summary>Opaque refresh token: 256 random bits, URL-safe.</summary>
