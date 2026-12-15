@@ -759,6 +759,18 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
+### ST-043 Android profile (in progress, 2026-12-15)
+
+- **Slice 1 (c6a4b18): the session fixes.** The consent gap and clock skew are fixed ("The mobile session" above).
+  Architect follow-ups, not taken:
+  - A restored session now makes one more request at start, `GET /v1/me/consents`, after the refresh. It
+    doesn't hold up search. If start-up time is ever measured as too slow (search speed first), the refresh
+    answer (API-10.4) could carry a `consentsComplete` flag instead. That is an API change, so it needs an
+    architect review.
+  - security-privacy (S-3, S-5) and ux-localization (§10, the draft Kannada `consentAgainIntro`) to confirm the
+    built consent step with the rest of the story's review.
+  - `session.dart` imports `dart:io` (`HttpDate`), so it stays out of any web build.
+
 ### ST-042 web profiles (in progress, 2026-12-13)
 
 - **Locality slugs (migration 0043):** `taxonomy.localities.slug` (citext, unique) is filled from `name_en` by

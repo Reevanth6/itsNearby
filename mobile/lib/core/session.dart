@@ -1,4 +1,5 @@
 import 'dart:async';
+// Android and iOS only (the web has its own client, ST-013): dart:io is not on a web build.
 import 'dart:io' show HttpDate, HttpException;
 
 import 'package:dio/dio.dart';
