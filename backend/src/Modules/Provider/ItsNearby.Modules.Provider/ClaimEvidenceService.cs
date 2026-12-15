@@ -20,7 +20,6 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
     private const string ClaimAggregate = "Claim";
     private const string ClaimEvidencePurpose = "CLAIM_EVIDENCE";
     private const string ReadyStatus = "READY";
-    private const string NotMeasuredBand = "NOT_MEASURED";
 
     /// <summary>
     /// Claims a claimant may still add evidence to: before submit, and when asked for more (slice 3).
@@ -98,7 +97,7 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
     private static string? GeotagBandOf(string evidenceType, MediaAssetSummary asset, Guid businessId)
     {
         if (evidenceType != EvidenceTypes.StorefrontPhoto || asset.GeotagBand is not { } band) return null;
-        return asset.GeotagBusinessId == businessId ? band : NotMeasuredBand;
+        return asset.GeotagBusinessId == businessId ? band : GeotagBandCodes.NotMeasured;
     }
 
     /// <summary>

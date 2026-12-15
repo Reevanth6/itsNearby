@@ -1,5 +1,6 @@
 using Dapper;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Media.Contracts;
 using ItsNearby.Modules.Identity.Contracts;
 using ItsNearby.SharedKernel;
 using Npgsql;
@@ -103,7 +104,7 @@ public sealed class VerificationCaseReader(IDbConnectionFactory database, IStaff
             signals.Add(RiskSignals.NoPhoneMatch);
         if (core.DuplicateAcknowledgedAt is not null) signals.Add(RiskSignals.DuplicateDismissed);
         if (otherClaims.Any(claim => claim.Status == ClaimStatuses.Rejected)) signals.Add(RiskSignals.EarlierRejection);
-        if (evidence.Any(item => item.GeotagBand == "OVER_1_KM")) signals.Add(RiskSignals.GeotagFar);
+        if (evidence.Any(item => item.GeotagBand == GeotagBandCodes.BeyondFar)) signals.Add(RiskSignals.GeotagFar);
         return signals;
     }
 }

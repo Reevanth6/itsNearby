@@ -16,15 +16,22 @@ public static class MetadataStripper
         JpegSegments.StartOfScan, JpegSegments.EndOfImage
     ];
 
+    /// <summary>The image types the strip walks and the scan measures: one list, so they can't drift.</summary>
+    public static readonly IReadOnlySet<string> ImageTypes = new HashSet<string>(["image/jpeg", "image/png"]);
+
     private static readonly HashSet<string> KeptPngChunks =
         ["IHDR", "PLTE", "IDAT", "IEND", "tRNS", "gAMA", "cHRM", "sRGB", "iCCP", "sBIT", "pHYs", "bKGD"];
 
-    /// <summary>The file without metadata, or null when it isn't a whole JPEG or PNG; a PDF comes back as is.</summary>
+    /// <summary>
+    /// The file without metadata, or null when it isn't a whole JPEG or PNG. A PDF comes back as it is; any other
+    /// type is null, so a type added to uploads later is blocked until it has a strip of its own (S-6, S-7).
+    /// </summary>
     public static byte[]? Strip(string mimeType, byte[] file) => mimeType switch
     {
         "image/jpeg" => StripJpeg(file),
         "image/png" => StripPng(file),
-        _ => file
+        "application/pdf" => file,
+        _ => null
     };
 
     private static byte[]? StripJpeg(byte[] file)

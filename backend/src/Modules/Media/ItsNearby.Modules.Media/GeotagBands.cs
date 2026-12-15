@@ -1,3 +1,4 @@
+using ItsNearby.Modules.Media.Contracts;
 using ItsNearby.Modules.Provider.Contracts;
 
 namespace ItsNearby.Modules.Media;
@@ -9,23 +10,16 @@ namespace ItsNearby.Modules.Media;
 /// </summary>
 public static class GeotagBands
 {
-    public const string WithinNear = "WITHIN_100_M";
-    public const string WithinFar = "WITHIN_1_KM";
-    public const string BeyondFar = "OVER_1_KM";
-    public const string NoGps = "NO_GPS";
-    public const string NoStorefront = "NO_STOREFRONT";
-    public const string NotMeasured = "NOT_MEASURED";
-
     private const double EarthRadiusMetres = 6_371_000;
 
     /// <summary>The band of a photo's point against the storefronts; the thresholds are MediaOptions'.</summary>
     public static string Of(GpsPoint? photoPoint, IReadOnlyList<StorefrontPoint> storefronts, MediaOptions options)
     {
-        if (photoPoint is not { } point) return NoGps;
-        if (storefronts.Count == 0) return NoStorefront;
+        if (photoPoint is not { } point) return GeotagBandCodes.NoGps;
+        if (storefronts.Count == 0) return GeotagBandCodes.NoStorefront;
         var nearestMetres = storefronts.Min(storefront => DistanceMetres(point, storefront));
-        if (nearestMetres <= options.GeotagNearMetres) return WithinNear;
-        return nearestMetres <= options.GeotagFarMetres ? WithinFar : BeyondFar;
+        if (nearestMetres <= options.GeotagNearMetres) return GeotagBandCodes.WithinNear;
+        return nearestMetres <= options.GeotagFarMetres ? GeotagBandCodes.WithinFar : GeotagBandCodes.BeyondFar;
     }
 
     /// <summary>Great-circle distance (haversine), computed here so the point is never a SQL parameter (§20).</summary>

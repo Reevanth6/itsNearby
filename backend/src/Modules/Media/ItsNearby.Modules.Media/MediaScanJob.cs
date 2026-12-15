@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using Dapper;
 using ItsNearby.Adapters;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Media.Contracts;
 using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.SharedKernel;
 using Microsoft.Extensions.Logging;
@@ -92,8 +93,8 @@ public sealed class MediaScanJob(IObjectStorage storage, IMalwareScanner scanner
     private async Task<string?> BandOfAsync(JobExecution job, ScannedAsset asset, byte[] content,
         CancellationToken ct)
     {
-        if (!asset.MimeType.StartsWith("image/", StringComparison.Ordinal)) return null;
-        if (asset.SubjectBusinessId is not { } businessId) return GeotagBands.NotMeasured;
+        if (!MetadataStripper.ImageTypes.Contains(asset.MimeType)) return null;
+        if (asset.SubjectBusinessId is not { } businessId) return GeotagBandCodes.NotMeasured;
         var points = await storefronts.ForBusinessAsync(job.Connection, job.Transaction, businessId, ct);
         return GeotagBands.Of(ExifGps.Read(asset.MimeType, content), points, options);
     }

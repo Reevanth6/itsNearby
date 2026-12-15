@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using ItsNearby.Modules.Media;
+using ItsNearby.Modules.Media.Contracts;
 using ItsNearby.Modules.Provider.Contracts;
 using static ItsNearby.UnitTests.ImageBytes;
 
@@ -12,6 +13,7 @@ namespace ItsNearby.UnitTests;
 public sealed class PhotoMetadataTests
 {
     private const double Tolerance = 0.0001;
+    private const int GpsPointerValueOffset = 18; // IFD0's one entry starts at 10; its value at 10 + 8
 
     [Theory]
     [InlineData(12.9716, 77.5946, true)]
@@ -44,14 +46,14 @@ public sealed class PhotoMetadataTests
         { "image/jpeg", Jpeg(ExifSegment("XX*\0\0\0\0\0"u8.ToArray())) },
         { "image/jpeg", Jpeg(ExifSegment("II*\0"u8.ToArray())) },
         { "image/jpeg", Jpeg(ExifSegment(WithoutGpsPointer())) },
-        { "image/jpeg", Jpeg(ExifSegment(Corrupted(48, 0xFFFFFFF0))) }, // rational offset past the block
-        { "image/jpeg", Jpeg(ExifSegment(Corrupted(84, 0))) },          // a zero denominator
-        { "image/jpeg", Jpeg(ExifSegment(CorruptedCount(44, 2))) },     // latitude is not three rationals
-        { "image/jpeg", Jpeg(ExifSegment(CorruptedType(42, 3))) },      // latitude is not rationals
-        { "image/jpeg", Jpeg(ExifSegment(WithEntryCount(28, 9999))) },  // latitude ref entry tag changed
-        { "image/jpeg", Jpeg(ExifSegment(Corrupted(4, 9999))) },        // IFD0 offset past the block
-        { "image/jpeg", Jpeg(ExifSegment(Corrupted(4, 2))) },           // IFD0 offset inside the header
-        { "image/jpeg", Jpeg(ExifSegment(Corrupted(22 - 12 + 8, 9999))) }, // GPS IFD offset past the block
+        { "image/jpeg", Jpeg(ExifSegment(WithUInt32At(48, 0xFFFFFFF0))) }, // rational offset past the block
+        { "image/jpeg", Jpeg(ExifSegment(WithUInt32At(84, 0))) },          // a zero denominator
+        { "image/jpeg", Jpeg(ExifSegment(WithUInt32At(44, 2))) },     // latitude is not three rationals
+        { "image/jpeg", Jpeg(ExifSegment(WithUInt16At(42, 3))) },      // latitude is not rationals
+        { "image/jpeg", Jpeg(ExifSegment(WithUInt16At(28, 9999))) },  // latitude ref entry tag changed
+        { "image/jpeg", Jpeg(ExifSegment(WithUInt32At(4, 9999))) },        // IFD0 offset past the block
+        { "image/jpeg", Jpeg(ExifSegment(WithUInt32At(4, 2))) },           // IFD0 offset inside the header
+        { "image/jpeg", Jpeg(ExifSegment(WithUInt32At(GpsPointerValueOffset, 9999))) }, // GPS IFD offset past the block
         { "image/jpeg", Jpeg(ExifSegment(GpsTiff(12.9716, 77.5946)[..60])) }, // truncated mid-IFD
         { "image/jpeg", Jpeg(ExifSegment(GpsTiff(95, 77))) },           // latitude out of range
         { "image/jpeg", Jpeg(ExifSegment(GpsTiff(12, 190))) },          // longitude out of range
@@ -67,10 +69,10 @@ public sealed class PhotoMetadataTests
     [Fact]
     public void An_ifd_claiming_more_entries_than_its_block_holds_is_read_only_within_the_block()
     {
-        var tiff = WithEntryCount(26, 60000);
+        var tiff = WithUInt16At(26, 60000);
         Assert.NotNull(ExifGps.Read("image/jpeg", Jpeg(ExifSegment(tiff))));
 
-        tiff = WithEntryCount(26, 60000);
+        tiff = WithUInt16At(26, 60000);
         BinaryPrimitives.WriteUInt16LittleEndian(tiff.AsSpan(64), 9999); // no longitude among the real entries
         Assert.Null(ExifGps.Read("image/jpeg", Jpeg(ExifSegment(tiff))));
     }
@@ -144,6 +146,10 @@ public sealed class PhotoMetadataTests
     }
 
     [Fact]
+    public void A_type_without_a_strip_of_its_own_is_not_passed_through() =>
+        Assert.Null(MetadataStripper.Strip("image/webp", [1, 2, 3]));
+
+    [Fact]
     public void A_pdf_is_kept_as_it_is()
     {
         var pdf = "%PDF-1.7"u8.ToArray();
@@ -164,8 +170,8 @@ public sealed class PhotoMetadataTests
     [Fact]
     public void A_photo_without_a_point_or_a_business_without_a_storefront_has_its_own_band()
     {
-        Assert.Equal(GeotagBands.NoGps, GeotagBands.Of(null, [new(12.97, 77.59)], new MediaOptions()));
-        Assert.Equal(GeotagBands.NoStorefront, GeotagBands.Of(new GpsPoint(12.97, 77.59), [], new MediaOptions()));
+        Assert.Equal(GeotagBandCodes.NoGps, GeotagBands.Of(null, [new(12.97, 77.59)], new MediaOptions()));
+        Assert.Equal(GeotagBandCodes.NoStorefront, GeotagBands.Of(new GpsPoint(12.97, 77.59), [], new MediaOptions()));
     }
 
     [Fact]
@@ -179,18 +185,14 @@ public sealed class PhotoMetadataTests
         return tiff;
     }
 
-    private static byte[] Corrupted(int offset, uint value)
+    private static byte[] WithUInt32At(int offset, uint value)
     {
         var tiff = GpsTiff(12.97, 77.59);
         BinaryPrimitives.WriteUInt32LittleEndian(tiff.AsSpan(offset), value);
         return tiff;
     }
 
-    private static byte[] CorruptedCount(int offset, uint count) => Corrupted(offset, count);
-
-    private static byte[] CorruptedType(int offset, ushort type) => WithEntryCount(offset, type);
-
-    private static byte[] WithEntryCount(int offset, ushort value)
+    private static byte[] WithUInt16At(int offset, ushort value)
     {
         var tiff = GpsTiff(12.97, 77.59);
         BinaryPrimitives.WriteUInt16LittleEndian(tiff.AsSpan(offset), value);
