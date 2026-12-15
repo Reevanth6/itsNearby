@@ -83,6 +83,10 @@ public sealed class VerificationDecider(IDbConnectionFactory database, DecisionD
         if (locked.Case.Status is not (CaseStatuses.Open or CaseStatuses.Assigned))
             return ProviderErrors.InvalidTransition;
         if (isOnAppeal != (locked.Claim.Status == ClaimStatuses.Appealed)) return ProviderErrors.InvalidTransition;
+        // D038: a verified business changes hands only by a transfer; an appeal that raced its approval can't win.
+        if (scope.Request.Decision == Decisions.Approve
+            && locked.Business.VerificationStatus == BusinessStatuses.Verified)
+            return ProviderErrors.TransferRequired;
         if (locked.Claims.Any(claim => claim.ClaimantId == caller)
             || await dependencies.Staff.HoldsBusinessRoleAsync(scope.Connection, scope.Transaction, caller,
                 locked.Business.Id, ct))

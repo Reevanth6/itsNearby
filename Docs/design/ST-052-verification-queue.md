@@ -101,7 +101,7 @@ One transaction, in the one order of §8 (architect A-1):
 3. **approve:** claim APPROVED; case DECIDED; business `verification_status` VERIFIED, `verified_at`,
    `management_status` MANAGED (publication is unchanged: publishing is the owner's move, ST-053);
    `business_status_history` rows; every other open
-   claim in the conflict group REJECTED with `CONFLICT_RESOLVED` (appealable), their cases DECIDED;
+   claim in the conflict group REJECTED with `CONFLICT_RESOLVED` (not appealable: see §17), their cases DECIDED;
    outbox `ProviderVerified` and `ClaimApproved`. Identity consumes `ProviderVerified` and grants OWNER (03 §1.2's
    table: "Identity consumes ProviderVerified (grant owner)"). The consumer (architect A-2) inserts with
    `ON CONFLICT DO NOTHING` on `ux_role_scoped_active`, writes `ROLE_GRANTED` (SERVICE on behalf of the moderator,
@@ -285,3 +285,22 @@ The commit hook reviewed slice 1's code when main was merged into the ST-091 fol
 - **[MINOR]** Migration 0047: `evidence_views.evidence_id` is `ON DELETE CASCADE`, so a later hard delete of
   evidence (DB-01.4) doesn't fail on a one-use view.
 - **[MINOR]** `EvidenceViewer.OpenAsync` says why the view is spent before storage is read (S-1, S-3).
+
+## 17. Follow-up after slice 2 (architect review, 2026-12-15)
+
+The commit hook reviewed slice 2's code when main was merged into the slice 1 follow-up (#107):
+
+- **[MINOR] EVT-07:** an upheld appeal published no `ClaimDecided`, so the claimant would never hear of it. Every
+  decision now announces itself; an upheld one with status `IN_REVIEW` and its reason code.
+- **[MINOR] D038, PROV-03.2:** a rejected claim stayed appealable after another claim verified the business, so it
+  could be reopened against a verified business. A claim is now appealable only while its business is not VERIFIED
+  (`ClaimAppeals.IsAppealableSql`, so the claim read shows it), as creating a claim already required; this covers the
+  `CONFLICT_RESOLVED` rivals too, which §6 had called appealable. An appeal reads the business without its lock, so
+  one can land just after an approval: the decision refuses APPROVE on a VERIFIED business with 409
+  `ownership_transfer_required`.
+- **[MINOR] API-01.3:** the draft update's 428 now says `precondition_required`. 03's error table names it, and no
+  client sends `If-Match` yet, so nothing depended on the old `validation_failed`.
+- **[MINOR] ARC-05.1:** the finding that a skipped OWNER grant is audited on every redelivery does not hold: the
+  delivery job records the event in `platform.inbox_consumptions` in the consumer's transaction, so a handled event
+  never runs again. `OwnerRoleGrant`'s comment now says so.
+- **[NIT]** The decision endpoint reads If-Match with `ProviderEndpoints.VersionOf`.

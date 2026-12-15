@@ -27,7 +27,8 @@ public static class ProviderErrors
 
     /// <summary>PROV-03.2: once per rejection, within the appeal window.</summary>
     public static readonly Error AppealNotAllowed = new(AppealNotAllowedCode,
-        "This decision can't be appealed: its appeal window has passed, or it was appealed already.",
+        "This decision can't be appealed: its appeal window has passed, it was appealed already, or "
+        + "another claim has verified the business.",
         StatusCodes.Status422UnprocessableEntity);
 
     public static readonly Error EvidenceLimit = new(ErrorCodes.Conflict,
