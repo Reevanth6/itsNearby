@@ -104,7 +104,7 @@ export default function VerificationQueuePage() {
     <main>
       <h1>Verification queue</h1>
       <SummaryTable summary={summary} />
-      <form className="report-range" onSubmit={(event) => event.preventDefault()}>
+      <form className="case-filters" onSubmit={(event) => event.preventDefault()}>
         <label>
           Queue
           <select

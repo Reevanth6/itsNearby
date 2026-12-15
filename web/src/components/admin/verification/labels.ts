@@ -11,9 +11,6 @@ export const QUEUE_LABELS: Readonly<Record<string, string>> = {
   REVERIFICATION: "Re-verification",
 };
 
-/** Queues only a Platform Admin decides (API-90.4); a moderator may still read them. */
-export const ADMIN_QUEUES: ReadonlySet<string> = new Set(["CONFLICT", "HIGH_RISK", "APPEAL"]);
-
 export const CASE_STATUS_LABELS: Readonly<Record<string, string>> = {
   OPEN: "Open",
   ASSIGNED: "Assigned",

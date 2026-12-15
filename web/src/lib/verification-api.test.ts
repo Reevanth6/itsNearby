@@ -175,12 +175,27 @@ describe("evidence", () => {
     );
   });
 
-  it("asks for no view when none came", async () => {
-    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:file" }));
+  it("shows a file answer with no view as unavailable, asking for no content", async () => {
     auth.sendWithSession.mockResolvedValue(json({ reference: null, viewId: null }));
-    auth.getWithSession.mockResolvedValue(new Response(new Blob(["x"])));
-    await openEvidence("case-1", "evidence-1", "file");
-    expect(auth.getWithSession.mock.calls[0][0]).toMatch(/content\?view=$/);
+    expect(await openEvidence("case-1", "evidence-1", "file")).toEqual({
+      status: "refused",
+      refusal: "unavailable",
+    });
+    expect(auth.getWithSession).not.toHaveBeenCalled();
+  });
+
+  it("gives no URL to a file of a type it doesn't show", async () => {
+    const createObjectURL = vi.fn(() => "blob:svg");
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL }));
+    auth.sendWithSession.mockResolvedValue(json({ reference: null, viewId: "view-1" }));
+    auth.getWithSession.mockResolvedValue(
+      new Response("<svg/>", { headers: { "Content-Type": "image/svg+xml" } }),
+    );
+    expect(await openEvidence("case-1", "evidence-1", "file")).toEqual({
+      status: "done",
+      value: { kind: "not-shown", mimeType: "image/svg+xml" },
+    });
+    expect(createObjectURL).not.toHaveBeenCalled();
   });
 });
 

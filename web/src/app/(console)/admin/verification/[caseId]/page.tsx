@@ -57,11 +57,15 @@ export default function VerificationCasePage() {
     void restoreSession();
   }, []);
 
+  useEffect(() => setIsDecided(false), [caseId]);
+
   useEffect(() => {
     if (session.status !== "signed-in") return;
     let isCurrent = true;
     void readCase(caseId).then((next) => {
-      if (isCurrent) setLoaded(next);
+      if (!isCurrent) return;
+      setLoaded(next);
+      setActionRefusal(null);
     });
     return () => {
       isCurrent = false;
@@ -237,8 +241,8 @@ function History({ found }: { found: VerificationCase }) {
     <section aria-labelledby="history-heading">
       <h2 id="history-heading">History</h2>
       <ol>
-        {moves.map((move) => (
-          <li key={`${move.to}-${move.at}`}>
+        {moves.map((move, index) => (
+          <li key={index}>
             {when(move.at)}: {move.from === null ? "" : `${plainOf(move.from)} to `}
             {plainOf(move.to)}
             {move.reasonCode === null ? "" : ` (${move.reasonCode})`}
@@ -246,14 +250,14 @@ function History({ found }: { found: VerificationCase }) {
           </li>
         ))}
       </ol>
-      {responses.map((response) => (
-        <p key={response.at}>
+      {responses.map((response, index) => (
+        <p key={index}>
           Claimant replied {when(response.at)} with{" "}
           {countOf(response.evidenceCount, "file", "files")}: {response.note}
         </p>
       ))}
-      {appeals.map((appeal) => (
-        <p key={appeal.at}>
+      {appeals.map((appeal, index) => (
+        <p key={index}>
           Appeal {when(appeal.at)} ({plainOf(appeal.status)}): {appeal.reason}
         </p>
       ))}

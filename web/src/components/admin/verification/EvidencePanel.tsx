@@ -35,6 +35,14 @@ export function EvidencePanel({ caseId, evidence, staffId }: Props) {
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   // Focus goes back to the button that opened the viewer when it closes (WCAG 2.4.3).
   const opener = useRef<HTMLElement | null>(null);
+  // An opening that ends after the panel is gone revokes its own URL, as no cleanup will (CS-40).
+  const isMounted = useRef(true);
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
 
   // A blob URL holds the file in memory until revoked: on close, on the next opening, and on
   // leaving.
@@ -49,6 +57,12 @@ export function EvidencePanel({ caseId, evidence, staffId }: Props) {
     setOpening(item.id);
     setRefusal(null);
     const outcome = await openEvidence(caseId, item.id, reveal);
+    if (!isMounted.current) {
+      if (outcome.status === "done" && outcome.value.kind === "file") {
+        URL.revokeObjectURL(outcome.value.url);
+      }
+      return;
+    }
     setOpening(null);
     if (outcome.status === "done")
       setShown({ evidenceId: item.id, opened: outcome.value, at: new Date() });
@@ -130,11 +144,13 @@ function Viewer({ shown, label, watermark, onClose }: ViewerProps) {
       <div className="evidence-frame" onContextMenu={(event) => event.preventDefault()}>
         {opened.kind === "reference" ? (
           <p className="evidence-reference">{opened.reference}</p>
-        ) : opened.mimeType.startsWith("image/") ? (
+        ) : opened.kind === "not-shown" ? (
+          <p>This type of file ({opened.mimeType || "unknown"}) can&apos;t be shown here.</p>
+        ) : opened.mimeType === "application/pdf" ? (
+          <iframe src={`${opened.url}#toolbar=0`} title={label} />
+        ) : (
           // eslint-disable-next-line @next/next/no-img-element -- a blob URL, not optimisable
           <img src={opened.url} alt={label} draggable={false} />
-        ) : (
-          <iframe src={`${opened.url}#toolbar=0`} title={label} />
         )}
         <div className="evidence-watermark" aria-hidden="true">
           {watermark}

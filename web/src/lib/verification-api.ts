@@ -136,7 +136,20 @@ export type Outcome<T> = { status: "done"; value: T } | { status: "refused"; ref
 
 /** An opened evidence: the revealed reference, or the file as a blob URL the page revokes. */
 export type OpenedEvidence =
-  { kind: "reference"; reference: string } | { kind: "file"; url: string; mimeType: string };
+  | { kind: "reference"; reference: string }
+  | { kind: "file"; url: string; mimeType: string }
+  | { kind: "not-shown"; mimeType: string };
+
+/**
+ * The only types the viewer shows. A blob URL takes the console's origin, so a stored file of any
+ * other type (HTML, SVG) could run script there; it is never given a URL (design §5, S-1).
+ */
+export const SHOWN_TYPES: ReadonlySet<string> = new Set([
+  "application/pdf",
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+]);
 
 const BASE = "/v1/admin/verification";
 
@@ -194,10 +207,15 @@ export function openEvidence(
       await sendWithSession(`${path}/view`, "POST", reveal === "reference" ? { reveal } : {})
     ).json()) as { reference: string | null; viewId: string | null };
     if (reveal === "reference") return { kind: "reference", reference: viewed.reference ?? "" };
+    if (viewed.viewId === null) {
+      console.warn("Verification answer could not be read");
+      throw new UnexpectedAnswer();
+    }
     const content = await getWithSession(
-      `${path}/content?view=${encodeURIComponent(viewed.viewId ?? "")}`,
+      `${path}/content?view=${encodeURIComponent(viewed.viewId)}`,
     );
     const file = await content.blob();
+    if (!SHOWN_TYPES.has(file.type)) return { kind: "not-shown", mimeType: file.type };
     return { kind: "file", url: URL.createObjectURL(file), mimeType: file.type };
   });
 }

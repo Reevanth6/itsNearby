@@ -272,3 +272,8 @@ developer got wrong, and the check that would have caught it.
   `toHaveAccessibleDescription`; every class an overlay relies on has a rule in the stylesheet (grep it).
   *(ux-localization review of ST-052 slice 3, 2026-12-15: the evidence viewer left focus behind, the decision
   form tied its error to the whole form, and the watermark had no CSS, so it showed under the file, not over it)*
+- **A stored file is shown in the browser only for an allowlisted type, and a URL made for it is freed on every
+  path.** Check: before `URL.createObjectURL` the type is in an explicit list (PDF and raster images; never HTML or
+  SVG, which run script in the page's origin); an async opening that ends after unmount revokes its own URL; a
+  test covers a refused type and an unmount while the opening is pending. *(architect review of ST-052 slice 3,
+  2026-12-15: any non-image went into an iframe from a same-origin blob URL, and a slow opening leaked its URL)*

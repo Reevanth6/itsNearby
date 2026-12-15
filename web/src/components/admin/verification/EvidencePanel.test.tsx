@@ -93,6 +93,41 @@ describe("EvidencePanel", () => {
     expect(revokeObjectURL).not.toHaveBeenCalled();
   });
 
+  it("says when a file's type can't be shown", async () => {
+    api.openEvidence.mockResolvedValue({
+      status: "done",
+      value: { kind: "not-shown", mimeType: "" },
+    });
+    renderPanel();
+    await click("Open file: GST certificate");
+    expect(
+      screen.getByText(/This type of file \(unknown\) can't be shown here/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("img")).toBeNull();
+  });
+
+  it("revokes a file that arrives after the panel is gone", async () => {
+    let finish: (value: Outcome<OpenedEvidence>) => void = () => {};
+    api.openEvidence.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const { unmount } = renderPanel();
+    await click("Open file: GST certificate");
+    unmount();
+    await act(async () =>
+      finish({ status: "done", value: { kind: "file", url: "blob:late", mimeType: "image/png" } }),
+    );
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:late");
+  });
+
+  it("drops a reference or refusal that arrives after the panel is gone", async () => {
+    let finish: (value: Outcome<OpenedEvidence>) => void = () => {};
+    api.openEvidence.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const { unmount } = renderPanel();
+    await click("Show number: GST certificate");
+    unmount();
+    await act(async () => finish({ status: "refused", refusal: "purged" }));
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+  });
+
   it("explains a refusal", async () => {
     api.openEvidence.mockResolvedValue({ status: "refused", refusal: "purged" });
     renderPanel();

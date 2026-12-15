@@ -343,20 +343,23 @@ button.link {
 }
 
 /* Admin reports (ST-033): date fields and the button at least 48 px tall (NFR-11.1). */
-.report-range {
+.report-range,
+.case-filters {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 12px;
   margin: 16px 0;
 }
-.report-range label {
+.report-range label,
+.case-filters label {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 .report-range input,
-.report-range button {
+.report-range button,
+.case-filters select {
   min-height: 48px;
   padding: 8px 12px;
   font: inherit;

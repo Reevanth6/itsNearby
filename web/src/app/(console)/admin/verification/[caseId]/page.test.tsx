@@ -194,6 +194,19 @@ describe("VerificationCasePage", () => {
     expect(screen.getByRole("status")).toHaveTextContent("The decision was saved.");
   });
 
+  it("clears an old refusal when the case is read again", async () => {
+    api.readCase.mockResolvedValue({
+      status: "done",
+      value: aCase((found) => (found.case.assignee = null)),
+    });
+    api.takeCase.mockResolvedValueOnce({ status: "refused", refusal: "unavailable" });
+    await renderPage();
+    await click("Take case");
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    await click("Take case");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("explains a refused decision", async () => {
     api.decide.mockResolvedValue({ status: "refused", refusal: "changed" });
     await renderPage();
