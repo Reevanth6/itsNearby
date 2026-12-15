@@ -33,15 +33,18 @@ public sealed class StaffFactorCommands(IDbConnectionFactory database, SecretHas
         var isRevoking = command.Verb is StaffFactorVerbs.Revoke or StaffFactorVerbs.Reset;
         if (isRevoking && !command.IsForced && await IsLastAdminFactorAsync(scope, command.UserId, ct))
             return new(false, "This is the last Platform Admin with an authenticator; add --force to revoke it.");
-        if (isRevoking) await RevokeAsync(scope, command, ct);
+        // One operator action is one event in the audit log (OPS-01.1): its rows share a correlation id.
+        var correlationId = dependencies.Ids.NewId();
+        if (isRevoking) await RevokeAsync(scope, command, correlationId, ct);
         string? code = null;
         if (command.Verb is StaffFactorVerbs.Issue or StaffFactorVerbs.Reset)
-            code = await IssueAsync(scope, command, ct);
+            code = await IssueAsync(scope, command, correlationId, ct);
         await transaction.CommitAsync(ct);
         return new(true, $"{command.Verb} done for {command.UserId}.", code);
     }
 
-    private async Task RevokeAsync(DbScope scope, StaffFactorCommand command, CancellationToken ct)
+    private async Task RevokeAsync(DbScope scope, StaffFactorCommand command, Guid correlationId,
+        CancellationToken ct)
     {
         var revoked = await scope.Connection.QueryAsync<Guid>(new CommandDefinition("""
             UPDATE identity.staff_factors SET status = 'REVOKED', revoked_at = @now
@@ -54,13 +57,15 @@ public sealed class StaffFactorCommands(IDbConnectionFactory database, SecretHas
             new { command.UserId }, scope.Transaction, cancellationToken: ct));
         foreach (var factorId in revoked)
             await WriteAsync(scope, new AuditEntry(AuditActions.StaffFactorRevoked, AuditCategories.Security,
-                AuditTargets.StaffFactor, factorId, AuditActor.System, dependencies.Ids.NewId())
+                AuditTargets.StaffFactor, factorId, AuditActor.System, correlationId)
             {
-                ReasonCode = command.ReasonCode, Diff = new { kind = "TOTP", forced = command.IsForced }
+                ReasonCode = command.ReasonCode,
+                Diff = new { kind = StaffFactorAudit.TotpKind, forced = command.IsForced }
             }, ct);
     }
 
-    private async Task<string> IssueAsync(DbScope scope, StaffFactorCommand command, CancellationToken ct)
+    private async Task<string> IssueAsync(DbScope scope, StaffFactorCommand command, Guid correlationId,
+        CancellationToken ct)
     {
         var code = StaffEnrolmentCodes.New();
         var codeId = dependencies.Ids.NewId();
@@ -76,7 +81,7 @@ public sealed class StaffFactorCommands(IDbConnectionFactory database, SecretHas
             expiresAt = now.AddHours(dependencies.Options.EnrolmentCodeHours)
         }, scope.Transaction, cancellationToken: ct));
         await WriteAsync(scope, new AuditEntry(AuditActions.StaffEnrolmentCodeIssued, AuditCategories.Security,
-            AuditTargets.User, command.UserId, AuditActor.System, dependencies.Ids.NewId())
+            AuditTargets.User, command.UserId, AuditActor.System, correlationId)
         {
             ReasonCode = command.ReasonCode
         }, ct);

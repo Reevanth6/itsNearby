@@ -54,6 +54,7 @@ public sealed class StaffFactorLockTests(PostgresFixture database)
             host.Clock.Advance(TimeSpan.FromMinutes(16));
         }
         var stillLocked = await VerifyAsync(host, token, CodeNow(host, secret));
+        var lockedFactor = await FactorIdAsync(userId);
         var reset = await RunCommandAsync(host, StaffFactorVerbs.Reset, userId);
         var newSecret = await StartEnrolmentAsync(host, phone, token, reset.EnrolmentCode!);
         var confirmed = await host.SendSignedInAsync(HttpMethod.Post, Confirm, token,
@@ -61,6 +62,15 @@ public sealed class StaffFactorLockTests(PostgresFixture database)
 
         Assert.Equal("totp_locked", await AuthTestHost.ErrorCodeOf(stillLocked));
         Assert.True(reset.IsDone);
+        // One reset is one event: its revoke and its new code share a correlation id (OPS-01.1).
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        Assert.True(await connection.ExecuteScalarAsync<bool>("""
+            SELECT (SELECT correlation_id FROM admin.audit_events
+                    WHERE target_id = @lockedFactor AND action = 'STAFF_FACTOR_REVOKED')
+                 = (SELECT correlation_id FROM admin.audit_events
+                    WHERE target_id = @userId AND action = 'STAFF_ENROLMENT_CODE_ISSUED'
+                    ORDER BY occurred_at DESC, id DESC LIMIT 1)
+            """, new { lockedFactor, userId }));
         Assert.Equal(HttpStatusCode.NoContent, confirmed.StatusCode);
     }
 

@@ -66,8 +66,19 @@ public sealed class StaffFactorAudit(IAuditLog audit, IAuditActors actors, Staff
             AuditTargets.Session, caller.SessionId, actor, correlationId) { Diff = new { kind = TotpKind } }, ct);
     }
 
+    /// <summary>A set-up still waiting, ended by its owner starting another.</summary>
+    public Task ReplacedAsync(DbScope scope, SignedInSession caller, Guid factorId, CancellationToken ct) =>
+        WriteAsync(scope, new AuditEntry(AuditActions.StaffFactorRevoked, AuditCategories.Security,
+            AuditTargets.StaffFactor, factorId, actors.CurrentUser(caller.UserId), actors.CurrentCorrelationId())
+        {
+            ReasonCode = ReplacedReason, Diff = new { kind = TotpKind }
+        }, ct);
+
     private Task WriteAsync(DbScope scope, AuditEntry entry, CancellationToken ct) =>
         audit.WriteAsync(scope.Connection, scope.Transaction, entry, ct);
 
-    private const string TotpKind = "TOTP";
+    public const string TotpKind = "TOTP";
+
+    /// <summary>A set-up ended because its owner started another (ARC-05: every factor's end is recorded).</summary>
+    public const string ReplacedReason = "REPLACED_BY_NEW_ENROLMENT";
 }

@@ -119,6 +119,8 @@ public sealed class StaffFactorTests(PostgresFixture database)
         await using var connection = await database.DataSource.OpenConnectionAsync();
         Assert.Equal("REVOKED", await connection.ExecuteScalarAsync<string>(
             "SELECT status FROM identity.staff_factors WHERE id = @firstFactor", new { firstFactor }));
+        Assert.Equal(["STAFF_FACTOR_REVOKED SECURITY USER"],
+            await TestAudit.RowsAboutAsync(database.DataSource, firstFactor.ToString()));
     }
 
     [Fact]

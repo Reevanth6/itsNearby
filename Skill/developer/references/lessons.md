@@ -181,3 +181,7 @@ developer got wrong, and the check that would have caught it.
   new one, and sees the old session refused. *(architect review of ST-091 slice 1, 2026-12-15: the staff check asked
   only for "some ACTIVE factor", so a session verified with a reset device's factor came back once a new one was
   enrolled)*
+- **One action is one audit event.** Check: every audit row one request or command writes takes the same
+  correlation id, made once at the start, and each record it ends (a revoked or replaced row) gets its own row; a
+  test reads the ids back. *(architect review of ST-091 slice 1, 2026-12-15: a reset gave its revoke and its new
+  code different ids, and a replaced set-up ended with no row)*

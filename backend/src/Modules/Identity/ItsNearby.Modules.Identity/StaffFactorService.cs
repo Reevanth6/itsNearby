@@ -45,7 +45,11 @@ public sealed class StaffFactorService(IDbConnectionFactory database, IStepUpGra
         if (!await UseEnrolmentCodeAsync(scope, caller.UserId, request.EnrolmentCode, ct))
             return Outcome<StaffFactorEnrolmentDto>.Fail(IdentityErrors.EnrolmentCodeInvalid);
         var now = dependencies.Clock.UtcNow;
-        if (live is not null) await RevokeAsync(scope, live.Id, now, ct);
+        if (live is not null)
+        {
+            await RevokeAsync(scope, live.Id, now, ct);
+            await audit.ReplacedAsync(scope, caller, live.Id, ct);
+        }
 
         var factorId = dependencies.Ids.NewId();
         var secret = Totp.NewSecret();

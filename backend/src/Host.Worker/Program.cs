@@ -60,7 +60,14 @@ builder.Services.AddHostedService<RecurringJobScheduler>();
 using var host = builder.Build();
 if (isStaffFactorCommand)
 {
-    Environment.ExitCode = await StaffFactorCli.RunAsync(host.Services, args, Console.Out, CancellationToken.None);
+    // Ctrl+C cancels the command cleanly: its transaction rolls back and the row locks it waits on are let go.
+    using var cancel = new CancellationTokenSource();
+    Console.CancelKeyPress += (_, keyPress) =>
+    {
+        keyPress.Cancel = true;
+        cancel.Cancel();
+    };
+    Environment.ExitCode = await StaffFactorCli.RunAsync(host.Services, args, Console.Out, cancel.Token);
     return;
 }
 host.Run();
