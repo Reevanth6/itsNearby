@@ -41,7 +41,7 @@ public sealed record ResultCard
 
     /// <summary>
     /// The business's slug from the profile, so the card links to <c>/b/{slug}-{branchId}</c> directly (ST-042,
-    /// DEC-035). Absent when the card was not hydrated from the profile, so clients treat it as optional.
+    /// DEC-041). Absent when the card was not hydrated from the profile, so clients treat it as optional.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Slug { get; init; }

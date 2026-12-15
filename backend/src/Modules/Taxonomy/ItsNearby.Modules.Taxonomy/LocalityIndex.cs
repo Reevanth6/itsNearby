@@ -32,7 +32,7 @@ public sealed class LocalityIndex
         this.misspellingThreshold = misspellingThreshold;
         var rowsById = rows.ToDictionary(row => row.Id);
         entries = rows.Select(row => EntryOf(row, rowsById)).ToList();
-        // Slugs are citext in the table (migration 0037), so a lookup ignores case as the database would.
+        // Slugs are citext in the table (migration 0043), so a lookup ignores case as the database would.
         entriesBySlug = entries.ToDictionary(entry => entry.Row.Slug, StringComparer.OrdinalIgnoreCase);
     }
 

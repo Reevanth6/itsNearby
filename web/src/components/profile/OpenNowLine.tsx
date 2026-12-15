@@ -17,7 +17,7 @@ type OpenNowLineProps = {
 
 /**
  * Open now with the next change, and the live status, worked out in the browser so a cached answer
- * never shows a stale state (DEC-035, 01 §4.6-4.7). Text, never colour alone (UX-DS-01); empty
+ * never shows a stale state (DEC-041, 01 §4.6-4.7). Text, never colour alone (UX-DS-01); empty
  * until mounted, keeping its height.
  */
 export function OpenNowLine({ locale, branch, isBusinessClosed }: OpenNowLineProps) {

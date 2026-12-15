@@ -73,7 +73,7 @@ public sealed class LocalityDirectory(IDbConnectionFactory database)
 
     /// <summary>
     /// The locality columns are all null when there is no locality (outside the region), and all set when there is
-    /// one: they are NOT NULL in <c>taxonomy.localities</c> (the slug since 0037), so the <c>!</c>s hold.
+    /// one: they are NOT NULL in <c>taxonomy.localities</c> (the slug since 0043), so the <c>!</c>s hold.
     /// </summary>
     private sealed record NearestRow(bool IsInServiceRegion, Guid? Id, string? Name, double? Lat, double? Lon,
         string? Slug, string? Area)

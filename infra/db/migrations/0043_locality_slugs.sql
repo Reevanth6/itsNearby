@@ -1,4 +1,4 @@
--- ST-042, UX-WEB-02, DEC-035: each locality gets a URL slug for the category × locality pages
+-- ST-042, UX-WEB-02, DEC-041: each locality gets a URL slug for the category × locality pages
 -- (/{locale}/c/{category-slug}/{locality-slug}). Same rule as the category slugs (03 §3): lowercase ASCII words
 -- joined by hyphens, built from the English name. A name with no ASCII letter or digit gives "locality".
 --

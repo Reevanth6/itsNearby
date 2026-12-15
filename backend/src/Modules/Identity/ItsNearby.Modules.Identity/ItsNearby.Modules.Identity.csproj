@@ -3,6 +3,7 @@
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\Admin\ItsNearby.Modules.Admin.Contracts\ItsNearby.Modules.Admin.Contracts.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\ItsNearby.Infrastructure\ItsNearby.Infrastructure.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\ItsNearby.Adapters\ItsNearby.Adapters.csproj" />
     <ProjectReference Include="..\ItsNearby.Modules.Identity.Contracts\ItsNearby.Modules.Identity.Contracts.csproj" />

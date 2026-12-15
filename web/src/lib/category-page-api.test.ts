@@ -42,7 +42,7 @@ describe("the category and the locality by slug", () => {
   });
 });
 
-describe("a category's areas (DEC-037)", () => {
+describe("a category's areas (DEC-043)", () => {
   const areas = [
     { localitySlug: "jayanagar", localityName: "ಜಯನಗರ", firstPartyCount: 9 },
     { localitySlug: "koramangala", localityName: "Koramangala", firstPartyCount: 4 },

@@ -1,5 +1,6 @@
 using Dapper;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Admin.Contracts;
 using ItsNearby.Modules.Identity.Contracts;
 using ItsNearby.SharedKernel;
 
@@ -13,7 +14,8 @@ namespace ItsNearby.Modules.Identity;
 /// publishes AccountDeletionRequested (EVT-04) for the modules that hold the user's data.
 /// </summary>
 public sealed class DeletionRequestService(IDbConnectionFactory database, IIdGenerator ids, IClock clock,
-    IStepUpGrants stepUpGrants, OutboxWriter outbox, JobScheduler jobs, PrivacyOptions privacy)
+    IStepUpGrants stepUpGrants, OutboxWriter outbox, JobScheduler jobs, PrivacyOptions privacy, IAuditLog audit,
+    IAuditActors actors)
 {
     private const string UserAggregate = "User";
 
@@ -52,6 +54,13 @@ public sealed class DeletionRequestService(IDbConnectionFactory database, IIdGen
                 await outbox.WriteAsync(connection, transaction, IdentityEvents.AccountDeletionRequested,
                     UserAggregate, caller.UserId, new AccountDeletionRequestedPayload(caller.UserId, requestId),
                     correlationId, actorUserId: caller.UserId);
+            // ARC-05.1: a new request only; a repeat finds the open one and changes nothing.
+            await audit.WriteAsync(connection, transaction, new AuditEntry(
+                kind == DeletionKinds.AccountDeletion
+                    ? AuditActions.AccountDeletionRequested
+                    : AuditActions.DataExportRequested,
+                AuditCategories.Privacy, AuditTargets.DeletionRequest, requestId, actors.CurrentUser(caller.UserId),
+                correlationId), ct);
         }
 
         var open = await connection.QuerySingleAsync<OpenRequest>(new CommandDefinition("""
@@ -59,8 +68,6 @@ public sealed class DeletionRequestService(IDbConnectionFactory database, IIdGen
             FROM identity.deletion_requests
             WHERE user_id = @userId AND kind = @kind AND status IN ('REQUESTED','BLOCKED','PROCESSING')
             """, new { userId = caller.UserId, kind }, transaction, cancellationToken: ct));
-        // TODO(R0, ST-082): write the ACCOUNT_DELETION_REQUESTED / DATA_EXPORT_REQUESTED audit event in this
-        // transaction once admin.audit_events exists (ARC-05.1).
         await transaction.CommitAsync(ct);
         // TODO(ST-050): blockers from role assignments, e.g. SOLE_OWNER (ID-05.2: allowed, business becomes
         // unmanaged; the client shows the warning and offers a transfer first, 02 ID-05.1).

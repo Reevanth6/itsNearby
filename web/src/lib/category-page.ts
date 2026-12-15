@@ -26,7 +26,7 @@ import { isSlug } from "@/lib/slug";
 export const MIN_INDEXED_PLACES = 3;
 
 /**
- * The most areas the city page lists (DEC-037, design §15-§16): a list of links a visitor can
+ * The most areas the city page lists (DEC-043, design §15-§16): a list of links a visitor can
  * scan, busiest first; the sitemap lists every area page.
  */
 export const CITY_PAGE_AREA_LIMIT = 60;
@@ -38,7 +38,7 @@ export type CategoryPage =
       category: CategoryDetail;
       locality: PageLocality | null;
       places: ResultCard[];
-      /** The city page's counted areas, linking to their pages (DEC-037); none on a pair page. */
+      /** The city page's counted areas, linking to their pages (DEC-043); none on a pair page. */
       areas: CategoryArea[];
       isIndexable: boolean;
       /** Below the locale: "/c/plumbing" or "/c/plumbing/jayanagar". */

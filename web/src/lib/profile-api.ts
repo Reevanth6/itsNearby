@@ -47,7 +47,7 @@ export type PublicBranch = {
 };
 
 /**
- * The cache tag of a branch's answers, for the refresh hook when providers can edit (DEC-035:
+ * The cache tag of a branch's answers, for the refresh hook when providers can edit (DEC-041:
  * ST-051/ST-053).
  */
 export function branchTag(id: string): string {

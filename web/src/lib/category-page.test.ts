@@ -90,7 +90,7 @@ describe("the city page", () => {
     expect(await categoryPageOf("en", "plumbing")).toMatchObject({ isIndexable: false });
   });
 
-  it("is indexed with an area under 3 places, as the sitemap lists it (DEC-037)", async () => {
+  it("is indexed with an area under 3 places, as the sitemap lists it (DEC-043)", async () => {
     api.getCategoryListing.mockResolvedValue({ status: "found", value: three.slice(0, 2) });
     api.getCategoryAreas.mockResolvedValue({ status: "found", value: areas.slice(0, 1) });
 

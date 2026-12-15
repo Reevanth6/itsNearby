@@ -100,6 +100,34 @@ developer got wrong, and the check that would have caught it.
 - **A partial update recomputes the fields that depend on the one it changes.** Check: for each PATCH field that
   another stored field is derived from or contains (a primary inside a list), a test changes it alone and asserts
   the dependent field. *(ST-050 slice 1 architect review, 2026-12-13)*
+- **What a client can still write is never what was checked.** Check: for each file or record that is validated
+  after a client wrote it with a credential that is still valid (a presigned URL, a token), the check runs on a copy
+  the client can't reach, and reads at most the size it expects plus one byte. *(ST-050 slice 2a architect review,
+  2026-12-13)*
+- **Whatever a live credential can still create has an owner that removes it.** Check: for each upload or write
+  credential, list what it can still create after the flow is done with it, and name the job or rule that deletes
+  that, with a test. *(ST-050 slice 2a architect review, 2026-12-13)*
+- **A deadline set by another system is passed only with a margin.** Check: a job that acts once something has
+  expired (a URL, a lease, a token) waits past the expiry by a margin that covers signing delay and clock skew, or
+  compares against the expiry the other system was given. *(ST-050 slice 2a architect review, 2026-12-13)*
+- **A secret is checked when the host starts, not when it is first used.** Check: each new key or secret is read
+  and validated while services are registered, and every test host supplies a test value. *(ST-050 slice 2b
+  architect review, 2026-12-13)*
+- **A value marked PROVISIONAL lives in configuration.** Check: grep the diff for PROVISIONAL, OD- and A- next to a
+  `const`; each one becomes an option with its default and a validation test. *(ST-050 slice 2b architect review,
+  2026-12-13)*
+- **A write to someone else's row bumps its version too.** Check: every UPDATE of a versioned table sets
+  `version = version + 1` and `updated_at`, including side effects on rows the caller doesn't own. *(ST-050 slice
+  2b architect review, 2026-12-13)*
+- **A race test proves both sides waited.** Check: hold the lock from the test, count the waiters (a second
+  row-lock waiter waits behind the first, so follow the chain), then release; `Task.WhenAll` alone doesn't overlap
+  anything. *(ST-050 slice 2b architect review, 2026-12-13)*
+- **No storage or network call while a lock is held, unless it must be.** Check: in each transaction that takes an
+  advisory or row lock, list the calls that leave the process; move each one after the commit, or bound the batch
+  so the lock lasts a few calls. *(ST-050 slice 2a architect review, 2026-12-13)*
+- **A stored attestation is checked before it is stored.** Check: for each column that records that the user
+  confirmed something (rights, consent, age), the request's flag is required and a test sends it false.
+  *(ST-050 slice 2a architect review, 2026-12-13)*
 - **A privacy decision on a hydrated result reads the hydrated source, not the index copy.** Check: for each field
   that hides or allows something (Directions, a location, a contact), name where its input comes from; when the
   profile is read for the page, use the profile's value, and a test gives the two sources different values. *(architect
@@ -143,3 +171,43 @@ developer got wrong, and the check that would have caught it.
   items over 2 MB and only logs it, so a list that can pass that is cached by page or not at all, and the limit and
   its trigger go in the developer notes. *(architect reviews of ST-042, 2026-12-14: the pairs list, then the
   sitemap's entries)*
+- **A move that ends a claim also ends what hangs on it.** Check: for each new status change, list the rows that
+  follow the claim (its verification case, its evidence's retention) and name the test that sees each one change.
+  *(ST-050 slice 3b, 2026-12-13: a withdrawn submitted claim left its case OPEN in the moderators' queue)*
+- **A comment that says "fails closed" names the test that stops what it depends on.** Check: for each
+  fail-closed claim, a test makes the input stale or missing (the refresh stopped, the row gone) and sees the
+  closed answer on every path of the filter, not only the first. *(architect review of ST-050 slice 2a,
+  2026-12-13: the open-now pattern path kept matching after the refresh's window ran out)*
+- **A deletion consumer also runs when the deletion is done, not only when it is asked for.** Check: for each
+  EVT-04 consumer, a test makes the user act between the request and the account's closing, and sees the consumer
+  of AccountClosed undo it. *(security review ST-050 S-10, 2026-12-13: a claim made in that window stayed open)*
+- **Every file a user can upload has a way to be deleted, whether or not it is ever used.** Check: for each upload
+  purpose, name the job that deletes a file nothing uses, and the age; and what happens to it when the account
+  closes. *(security review ST-050 S-11, 2026-12-13: unattached evidence files were kept for good)*
+- **A batched sweep moves past rows it chose to keep.** Check: when a sweep takes the first N of something and may
+  leave some of them as they are, a test fills a page with rows that stay and sees a row after them handled (keyset
+  cursor, or one job per item). *(architect review of ST-050 S-11, 2026-12-14: owners whose old files were all held
+  filled every daily batch of 50, so later owners were never swept)*
+- **Under a lock, a call into another module uses the caller's connection.** Check: in a transaction that holds a
+  lock, every contract call takes the caller's connection and transaction; none opens a pooled connection of its
+  own. *(architect review of ST-050 S-11, 2026-12-14: attach held the claimant lock while Media's lookup waited for
+  a second pooled connection)*
+- **An allowlist of names checks the values too.** Check: where a filter keeps PII out by property name, a test
+  puts a nested object and free text under an allowed name and sees both refused. *(architect review of ST-090
+  slice 1, 2026-12-14: the audit diff checked only top-level names, so a phone number nested under `to` would have
+  been stored)*
+- **A mask changes only what it matches, and matches all that its detector does.** Check: a test runs ordinary text
+  through the mask (a date, a reference number) and sees it unchanged, and runs every spelling the detector's tests
+  refuse through the mask and sees each masked. *(architect review of ST-090 slice 1, 2026-12-14: removing separators
+  across the whole note turned "12/12/2026 10:30" into a phone number; the fix then stopped masking "98450/12345",
+  which the detector still refused)*
+- **A clean-up after a cut removes only what the code itself put there.** Check: when a value is cut and a partial
+  marker trimmed, a test puts the same character in the writer's own text and sees it kept. *(architect review of
+  ST-090 slice 1, 2026-12-14: trimming from the last "[" would have dropped a moderator's note from their own "[")*
+- **A secret is checked where it is used, not only where another module reads it.** Check: a module that reads a
+  secret (a pepper, a key) refuses an empty or weak value itself with `SecretRules.EnsureStrong`, never defaults it
+  to `""`, and a unit test feeds it an empty value; a startup check in another module doesn't run in every host.
+  *(architect review, ST-090 slice 2a, 2026-12-14)*
+- **A test reads what a child process leaves behind before the child can end.** Check: a bash `coproc` (or any
+  child) in a test blocks on its input until the test has taken its descriptors and PID; one that exits at once
+  lets bash reap it and unset them first, which fails only on a fast runner. *(perf CI, PR #96, 2026-12-14)*

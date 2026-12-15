@@ -22,7 +22,7 @@ test("the city page lists the places, each linking to its profile", async ({ pag
   await expect(serviceArea).not.toContainText("km");
 });
 
-test("the city page leads to its areas' pages (DEC-037)", async ({ page }) => {
+test("the city page leads to its areas' pages (DEC-043)", async ({ page }) => {
   await page.goto("/en/c/plumbers");
 
   const areas = page.getByRole("region", { name: "Plumbers by area" });

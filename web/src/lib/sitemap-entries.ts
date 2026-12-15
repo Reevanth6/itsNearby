@@ -5,7 +5,7 @@ import { guestRead } from "@/lib/server-api";
 import { isSlug } from "@/lib/slug";
 import { isUuid } from "@/lib/uuid";
 
-// The pages the sitemap lists (ST-042 design §7, UX-WEB-01/02, DEC-035, DEC-036): the home, each
+// The pages the sitemap lists (ST-042 design §7, UX-WEB-01/02, DEC-041, DEC-042): the home, each
 // public branch's profile (a permanently closed one only while it is still indexable), each
 // counted category × locality pair, and the city page of each category that has one. A category
 // with no counted pair is left out: its city page has under 3 places, so it is noindex.

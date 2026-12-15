@@ -18,13 +18,47 @@ Each slice is its own PR, green and reviewed on its own.
    (append-only, the `history[]` of API-40.21). Endpoints: duplicate check (API-40.2), create draft business
    (API-40.3), list mine (API-40.1), get and patch a draft (API-40.4, draft creator only), create claim
    (API-40.18), list and get claims (API-40.21), withdraw (API-40.20).
-2. **Evidence and submit.** Migration: `media.assets`, `provider.claim_evidence`, `provider.verification_cases`.
+2. **Evidence and submit**, in two PRs. 2a (built, #84): `media.media_assets`, uploads (API-60.1–60.3) and the
+   scan; 2b (built): attach, the encrypted reference, submit and conflict groups (migration 0038). Provider reads
+   files only through Media's `IMediaAssetLookup` contract. A GSTIN is AES-256-GCM with the evidence id and column
+   as associated data and a `key_version` (`Security:FieldEncryption`, keys from the secret store, checked at
+   startup). Submit locks the claimant, then the business, then the claim rows; a claim joins the conflict group of
+   any pending claim on the business, and every claim it joins gets a new `version` and its case moves to the
+   CONFLICT queue. The case is due `Provider:Claims:DecisionBusinessDays` (3) business days later (weekends skipped,
+   holidays not yet). Attach checks the file before its transaction: safe while a READY file is never deleted;
+   evidence retention (slice 3) must keep a file a claim holds. For security-privacy with slice 3: key rotation and
+   re-encrypting old rows, and what `retention_until` holds. Migration: `media.media_assets`, `provider.claim_evidence`, `provider.verification_cases`.
    Upload for purpose `CLAIM_EVIDENCE` only (API-60.1) to private storage, malware scan in the worker, an encrypted
    reference (GSTIN), attach (API-40.19), submit (API-40.20) with the evidence rule, `ClaimSubmitted` through the
    outbox, a verification case and conflict grouping (PROV-03.3).
 3. **After a decision.** Respond to an info request (API-40.22), appeal (API-40.23, `provider.claim_appeals`), the
    14-day expiry of INFO_REQUESTED (worker job), evidence retention (OD-11). Each can be tested by writing the
    decision a moderator would make straight to the table, until ST-052 gives the endpoint.
+   Split in two PRs. 3a (built): respond, appeal and the expiry (migration 0039: `provider.claim_appeals` and the
+   append-only `provider.claim_responses`). Respond locks the claim row, records the note and the evidence ids it
+   points to (only evidence on this claim), moves the claim to IN_REVIEW and its case from WAITING_ON_CLAIMANT to
+   OPEN. An appeal locks the claimant, then the claim row; a REJECTED claim may be appealed once per rejection
+   within `Provider:Claims:AppealWindowDays` (30) of its decision (`appealable` on the claim read, else 422
+   `appeal_not_allowed`), counts toward the open-claim limits, and moves the case to the APPEAL queue with a new
+   due date. The hourly `provider.claim-expiry` job expires claims waiting `InfoRequestDays` (14) since their
+   INFO_REQUESTED history row (`updated_at` can't date it: the DB-00.14 trigger moves it on every change), 100 a
+   run with SKIP LOCKED, and closes their cases. 3b (built, migration 0040): the daily
+   `provider.claim-evidence-retention` job dates each closed claim's evidence by the history row of its last move
+   (`Provider:Claims` RejectedRetentionDays 365, ApprovedRetentionDays 1095 also for REVOKED, ClosedRetentionDays
+   365 for WITHDRAWN and EXPIRED: OD-11 names no time for those, DEC-035), clears it when an appeal reopens
+   the claim, and purges up to 100 due rows a run, one claimant at a time under the claimant lock: the encrypted
+   reference is removed and `purged_at` set, the media id kept. Files no unpurged row holds go to Media in
+   `ClaimEvidencePurged` (EVT-31); Media marks the claimant's own CLAIM_EVIDENCE files deleted and a
+   `media.delete-object` job deletes each object. Attach now takes the claimant lock too, and refuses a file with a
+   purged row (422 `evidence_not_ready`), so a file is never deleted while a claim holds it (raced in a test).
+   `provider.claimant-deletion` consumes AccountDeletionRequested (EVT-04, security S-7): the user's open claims are
+   WITHDRAWN (reason ACCOUNT_DELETED) and their cases closed, and their DRAFT businesses no claim verified are
+   ARCHIVED; evidence keeps the claim retention. A claimant's withdraw now closes a submitted claim's case too.
+   After the security review (S-10, S-11): Provider withdraws again on AccountClosed, which Identity publishes with
+   the anonymisation; Media deletes claim evidence files no claim holds after `Media:UnheldEvidenceDays` (30,
+   DEC-036) and at once on AccountClosed, under the claimant lock, asking Provider through `IClaimEvidenceHolds`;
+   attach checks the file only once it holds that lock, on its own connection. The daily sweep queues one job per
+   owner (keyset pages of owners), each in its own transaction, so owners whose files are all held never stop it.
 
 ## 2. Schema
 
@@ -89,10 +123,22 @@ Rate limit: 30 checks per user per hour, so the check can't list the city's busi
 ## 6. Evidence upload and scan (slice 2)
 
 1. `POST /v1/media/uploads { purpose: CLAIM_EVIDENCE, businessId, mimeType, sizeBytes }`: PDF, JPEG or PNG, ≤ 10 MB
-   (PROV-02.3, A-13), else 415 or 413. Returns a presigned PUT, valid 10 minutes, with the content type and length
-   fixed in the signature.
-2. The worker job `media.scan` reads the object, checks the magic bytes against the declared type, runs
-   `IMalwareScanner`, and sets CLEAN or INFECTED (an INFECTED object is deleted, the row kept).
+   (PROV-02.3, A-13), else 415 or 413; 20 uploads a day per user (429, security S-5). Returns a presigned PUT,
+   valid 10 minutes, with the content type in the signature. S3 presigned PUTs can't bind the length, so
+   `POST /v1/media/{id}/complete { sha256 }` checks the object exists at the declared size, sets UPLOADED and
+   queues `media.scan` (dedup key per asset). A repeated complete changes nothing.
+2. The worker job `media.scan` reads the object (≤ 10 MB, into memory once), checks its magic bytes against the
+   declared type and its SHA-256 against the one sent, runs `IMalwareScanner`, and sets SM-07 `READY` or `BLOCKED`
+   with `malware_detected` or `decode_failed` (a blocked object is deleted, the row kept). A scanner error throws,
+   so the job runner retries; it is never taken as clean. The row is not locked during the scan (CS-45).
+   The upload URL is still valid after complete, so the scan first copies the object server-side to `scanned/…`,
+   a key no client has a URL for, checks only that copy (reading at most the declared size plus one byte) and
+   points the asset at it; the upload key is deleted either way. A missing object is BLOCKED, so a retry after a
+   lost commit ends (architect review of 2a). A PUT to the upload key after the scan would leave an object nothing
+   references: the hourly purge deletes each scanned file's upload key once more an hour after its URL expired
+   (`upload_key_swept_at`).
+   Uploads never completed are purged hourly after 24 hours (`media.unfinished-upload-cleanup`). Adapters
+   (DEC-032): S3 (SeaweedFS locally, Spaces later) and clamd over TCP; compose runs ClamAV under `--profile scan`.
 3. `POST /v1/provider/claims/{id}/evidence` accepts only a CLEAN asset of the same claimant and business; at most
    5 per submission. A GSTIN is checked against the pattern of API-40.19 and stored encrypted (AES-GCM with
    `key_version`, key from config, DB-00.9); it is never returned.

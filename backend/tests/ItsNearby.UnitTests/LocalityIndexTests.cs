@@ -179,7 +179,7 @@ public sealed class LocalityIndexTests
     [Fact]
     public void A_locality_is_found_by_its_slug_in_any_case_and_named_in_the_language_asked()
     {
-        // ST-042: the category × locality pages look the locality up by its URL key; slugs are citext (0037).
+        // ST-042: the category × locality pages look the locality up by its URL key; slugs are citext (0043).
         var index = new LocalityIndex([Koramangala, Koralur], misspellingThreshold: 0.3);
 
         var english = index.FindBySlug("KORAMANGALA", "en");

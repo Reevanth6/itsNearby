@@ -1046,7 +1046,7 @@ CREATE TABLE admin.admin_actions (id uuid PRIMARY KEY, admin_user_id uuid NOT NU
 CREATE VIEW admin.security_audit_events AS SELECT * FROM admin.audit_events WHERE category IN ('SECURITY','OWNERSHIP');
 CREATE VIEW admin.financial_audit_events AS SELECT * FROM admin.audit_events WHERE category = 'FINANCIAL';
 ```
-Audit actions (minimum set): `AUTH_LOGIN`, `AUTH_STEPUP`, `ROLE_GRANTED`, `ROLE_REVOKED`, `INVITE_SENT`, `CLAIM_DECIDED`, `CLAIM_APPEAL_DECIDED`, `VERIFICATION_REVOKED`, `BRANCH_PUBLISHED`, `BRANCH_SUSPENDED`, `PRIVATE_ADDRESS_VIEWED` (by staff/admin), `EVIDENCE_VIEWED`, `MODERATION_DECIDED`, `TAXONOMY_CHANGED`, `FLAG_CHANGED`, `ENTITLEMENT_CHANGED`, `IMPORT_COMMITTED`, `DLQ_REPLAYED`, `ACCOUNT_DELETED`, V2: `PRICE_VERSION_CREATED`, `OPERATION_SETTLED`, `REFUND_DECIDED`, `POSTPAID_APPROVED`, `TRANSFER_REQUESTED/APPROVED/REJECTED/EXPIRED/COMPLETED`, `SUPPORT_EXCEPTION_DECIDED`, `ACCOUNT_CLOSED`.
+Audit actions (minimum set): `AUTH_LOGIN`, `AUTH_STEPUP`, `ROLE_GRANTED`, `ROLE_REVOKED`, `INVITE_SENT`, `CLAIM_DECIDED`, `CLAIM_APPEAL_DECIDED`, `VERIFICATION_REVOKED`, `BRANCH_PUBLISHED`, `BRANCH_SUSPENDED`, `PRIVATE_ADDRESS_VIEWED` (by staff/admin), `EVIDENCE_VIEWED`, `MODERATION_DECIDED`, `TAXONOMY_CHANGED`, `FLAG_CHANGED`, `ENTITLEMENT_CHANGED`, `IMPORT_COMMITTED`, `DLQ_REPLAYED`, `ACCOUNT_DELETED`; the security, privacy and claim moves added by ST-090 (DEC-038): `SESSION_REVOKED`, `ACCOUNT_DELETION_REQUESTED`, `DATA_EXPORT_REQUESTED`, `DATA_EXPORT_CREATED`, `CLAIM_CREATED`, `CLAIM_SUBMITTED`, `CLAIM_WITHDRAWN`, `CLAIM_RESPONDED`, `CLAIM_APPEALED`, `CLAIM_EXPIRED`, `EVIDENCE_ATTACHED`, `EVIDENCE_PURGED`, `BUSINESS_ARCHIVED`; V2: `PRICE_VERSION_CREATED`, `OPERATION_SETTLED`, `REFUND_DECIDED`, `POSTPAID_APPROVED`, `TRANSFER_REQUESTED/APPROVED/REJECTED/EXPIRED/COMPLETED`, `SUPPORT_EXCEPTION_DECIDED`, `ACCOUNT_CLOSED`.
 
 ### 3.12 Platform (`platform`) — outbox, jobs, idempotency, rate limits, third-party provenance
 
@@ -1345,7 +1345,7 @@ V2 rules: wallet balance mutations MUST lock `credit_wallets` row (`SELECT ... F
 | 415 | `unsupported_media_type` | Bad MIME |
 | 422 | `invalid_state_transition` | E.g. commit import not in AWAITING_CONFIRMATION |
 | 422 | `insufficient_credits` / `credit_limit_exceeded` / `premium_restricted` / `quote_expired` | V2 |
-| 422 | `coverage_outside_service_region`, `self_review_forbidden`, `preview_mismatch`, `contact_details_not_allowed` (phone, email or chat-link text in a business's public text, DEC-032; ST-050) | Domain rules |
+| 422 | `coverage_outside_service_region`, `self_review_forbidden`, `preview_mismatch`, `contact_details_not_allowed` (phone, email or chat-link text in a business's public text, DEC-032; ST-050), `evidence_required` (a claim submitted without the evidence API-40.20 needs; ST-050), `evidence_not_ready` (a file not scanned clean, or not claim evidence, attached to a claim; ST-050), `appeal_not_allowed` (a rejection already appealed, or past its appeal window; ST-050) | Domain rules |
 | 429 | `rate_limited` | `Retry-After` header set |
 | 503 | `dependency_unavailable` | External failure with no fallback (e.g. OTP vendor) |
 | 500 | `internal_error` | Unhandled |
@@ -1689,7 +1689,7 @@ Envelope (all events): `{ id, type, version, occurredAt, correlationId, causatio
 | EVT-01 | `UserRegistered` | Identity | userId, locale | Notifications (welcome in-app), Analytics |
 | EVT-02 | `RoleGranted` / `RoleRevoked` | Identity | roleAssignmentId, userId, role, businessId?, branchId?, permissions[], reason | Provider (last-owner check), Notifications, Audit |
 | EVT-03 | `InvitationAccepted` | Identity | invitationId, businessId, branchId?, userId, role | Notifications |
-| EVT-04 | `AccountDeletionRequested` / `AccountClosed` | Identity | userId, requestId | Engagement (purge), Trust (anonymise author), Provider (V2 last owner) |
+| EVT-04 | `AccountDeletionRequested` / `AccountClosed` | Identity | userId, requestId | Engagement (purge), Trust (anonymise author), Provider (withdraw open claims, archive unverified drafts, on both events: ST-050, security S-7 and S-10; V2 last owner), Media (on AccountClosed, delete claim evidence files no claim holds: ST-050, S-11) |
 | EVT-05 | `BusinessCreated` | Provider | businessId, source, primaryCategoryId | Search (no-op until published) |
 | EVT-06 | `ClaimSubmitted` | Provider | claimId, businessId?, externalPlaceId?, claimType, conflictGroupId? | Admin queue, Notifications (claimant receipt) |
 | EVT-07 | `ClaimApproved` / `ClaimRejected` | Provider | claimId, businessId, claimantUserId, reasonCode | Identity (grant OWNER on approve), Notifications |
@@ -1716,6 +1716,7 @@ Envelope (all events): `{ id, type, version, occurredAt, correlationId, causatio
 | EVT-28 | `EntitlementChanged` / `FeatureFlagChanged` | Entitlements | businessId?, featureKey, status | API caches (NOT Search ranking) |
 | EVT-29 | `SearchIndexUpdated` | Search | aggregateType, aggregateId, sourceVersion | Ops metrics |
 | EVT-30 | `MetricsAggregated` | Analytics | date, rowsWritten | Ops |
+| EVT-31 | `ClaimEvidencePurged` | Provider | claimantUserId, mediaAssetIds[] (files no claim holds once its evidence passed the OD-11 retention; ST-050) | Media (delete the files) |
 | EVT-V2-01 | `WalletToppedUp` | Billing | billingAccountId, paymentTransactionId, credits, lotId | Notifications, Audit |
 | EVT-V2-02 | `OperationReserved` / `OperationSettled` / `OperationReleased` / `OperationReversed` | Billing | reservationId, operationId, businessId, featureCode, credits, lots[] | owning feature module, Notifications (low balance) |
 | EVT-V2-03 | `PromotionalCreditsExpiring` / `PromotionalCreditsExpired` | Billing | lotId, credits, expiresAt | Notifications |

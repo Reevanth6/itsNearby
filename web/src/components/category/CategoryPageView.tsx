@@ -68,7 +68,7 @@ export function CategoryPageView({ page, now }: { page: CategoryPage; now: numbe
 
 /**
  * "{Category} by area": the city page's counted areas as links to their pages, busiest first
- * (DEC-037, UX review §17: names only, as a count from the daily table could disagree with the
+ * (DEC-043, UX review §17: names only, as a count from the daily table could disagree with the
  * page it leads to). Nothing when there are none.
  */
 function CategoryAreas({

@@ -1,6 +1,7 @@
 using System.Data.Common;
 using Dapper;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Admin.Contracts;
 using ItsNearby.Modules.Identity.Contracts;
 using ItsNearby.SharedKernel;
 
@@ -29,7 +30,7 @@ public sealed record SignedInSession(Guid UserId, Guid SessionId);
 /// single-use token (X-Step-Up-Token) bound to that session and one purpose, stored only as its SHA-256.
 /// </summary>
 public sealed class StepUpService(IDbConnectionFactory database, IIdGenerator ids, IClock clock,
-    OtpCodeChecker codes, StepUpOptions options) : IStepUpGrants
+    OtpCodeChecker codes, StepUpOptions options, IAuditLog audit, IAuditActors actors) : IStepUpGrants
 {
     public async Task<Outcome<StepUpGranted>> GrantAsync(SignedInSession caller, StepUpRequest request,
         CancellationToken ct)
@@ -69,7 +70,10 @@ public sealed class StepUpService(IDbConnectionFactory database, IIdGenerator id
             now,
             tokenHash = SecretHasher.HashToken(token)
         }, transaction, cancellationToken: ct));
-        // TODO(R0, ST-082): write the AUTH_STEPUP audit event in this transaction once admin.audit_events exists.
+        // ARC-05.1, DEC-038: a step-up is a security event, audited in its own transaction.
+        await audit.WriteAsync(connection, transaction, new AuditEntry(AuditActions.AuthStepUp,
+            AuditCategories.Security, AuditTargets.Session, caller.SessionId, actors.CurrentUser(caller.UserId),
+            actors.CurrentCorrelationId()) { Diff = new { kind = valid.Purpose } }, ct);
         await transaction.CommitAsync(ct);
         return Outcome<StepUpGranted>.Ok(new StepUpGranted(token, expiresAt));
     }

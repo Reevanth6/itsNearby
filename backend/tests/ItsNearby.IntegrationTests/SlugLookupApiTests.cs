@@ -4,7 +4,7 @@ using static ItsNearby.IntegrationTests.JsonResponses;
 namespace ItsNearby.IntegrationTests;
 
 /// <summary>
-/// ST-042 (architect review §11 q1, DEC-035): the guest lookups by slug that the web's category and locality pages
+/// ST-042 (architect review §11 q1, DEC-041): the guest lookups by slug that the web's category and locality pages
 /// use, served from the in-memory taxonomy, against the migrated database.
 /// </summary>
 [Collection(PostgresCollection.Name)]
@@ -44,7 +44,7 @@ public sealed class SlugLookupApiTests(PostgresFixture database)
     [Fact]
     public async Task A_locality_is_found_by_its_slug_and_named_in_kannada_when_asked()
     {
-        // ST-042, migration 0037: the slug of "Jayanagar 6th Block" is its English name in lowercase words.
+        // ST-042, migration 0043: the slug of "Jayanagar 6th Block" is its English name in lowercase words.
         await using var factory = CreateFactory();
         var client = factory.CreateClient();
 

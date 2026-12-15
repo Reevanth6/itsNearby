@@ -141,7 +141,7 @@ public sealed class SitemapPairRefreshTests(PostgresFixture database) : IAsyncLi
     [Fact]
     public async Task A_parent_categorys_areas_count_its_childrens_places()
     {
-        // DEC-037: the city page of Dance classes lists Koramangala, where its places are all Bharatanatyam and
+        // DEC-043: the city page of Dance classes lists Koramangala, where its places are all Bharatanatyam and
         // Kuchipudi ones, each branch once.
         await RunAsync(new SitemapPairOptions());
         await using var factory = CreateFactory(database);

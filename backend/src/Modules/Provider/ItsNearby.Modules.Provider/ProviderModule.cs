@@ -18,7 +18,12 @@ public sealed class ProviderModule : IModule
     public void RegisterServices(IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton<ProfileStore>().AddSingleton<BusinessDraftService>().AddSingleton<ClaimService>()
-            .AddSingleton<DuplicateCheckLimiter>().AddSingleton<SitemapBranchStore>();
+            .AddSingleton<DuplicateCheckLimiter>().AddSingleton<ClaimEvidenceService>()
+            // Checked at startup, like the other secrets (ARC-08.2): a host with a missing or bad key doesn't start.
+            .AddSingleton(new FieldEncryptor(FieldEncryptionOptions.From(configuration)))
+            .AddSingleton(ClaimReviewOptions.From(configuration)).AddSingleton<ClaimEvidenceDependencies>()
+            .AddSingleton<ClaimFollowUpService>().AddSingleton<ClaimAudit>()
+            .AddSingleton<SitemapBranchStore>();
         ContactViewers.Register(services, configuration);
         RegisterBranchAvailability(services);
         RegisterBranchCards(services);
@@ -33,6 +38,17 @@ public sealed class ProviderModule : IModule
 
     private static void RegisterBranchCards(IServiceCollection services) =>
         services.AddSingleton<IBranchCardSource, BranchCardReader>();
+
+    /// <summary>
+    /// The worker's claim jobs (ST-050): the hourly expiry of unanswered information requests, the daily evidence
+    /// retention (OD-11), and a deleted account's claims and drafts (EVT-04).
+    /// </summary>
+    public static void RegisterJobs(IServiceCollection services, IConfiguration configuration) =>
+        services.AddSingleton(ClaimReviewOptions.From(configuration))
+            .AddSingleton<IJobHandler, ClaimExpiryJob>().AddSingleton(ClaimExpiryJob.Schedule)
+            .AddSingleton<IJobHandler, ClaimEvidenceRetentionJob>().AddSingleton(ClaimEvidenceRetentionJob.Schedule)
+            .AddEventConsumer<ClaimantDeletion>()
+            .AddSingleton<IClaimEvidenceHolds, ClaimEvidenceHolds>();
 
     public void MapEndpoints(IEndpointRouteBuilder app)
     {

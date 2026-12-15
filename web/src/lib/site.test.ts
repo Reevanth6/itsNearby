@@ -3,7 +3,7 @@ import { storefront } from "@/test/profile";
 import { closedNoindexDays, isProfileIndexable } from "./profile-robots";
 import { absoluteUrl, pageAlternates, siteUrl } from "./site";
 
-// ST-042: the site's address and language links (UX-WEB-01), and DEC-036's noindex for a closed
+// ST-042: the site's address and language links (UX-WEB-01), and DEC-042's noindex for a closed
 // branch.
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -30,7 +30,7 @@ describe("site address", () => {
   });
 });
 
-describe("a permanently closed branch's noindex (DEC-036, UX-WEB-03)", () => {
+describe("a permanently closed branch's noindex (DEC-042, UX-WEB-03)", () => {
   const now = new Date("2026-12-14T00:00:00Z");
 
   it("indexes an open or temporarily closed branch whatever its age", () => {

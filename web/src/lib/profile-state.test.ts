@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { storefront } from "@/test/profile";
 import { liveStatusNow, openStateNow } from "./profile-state";
 
-// ST-042 (design §2, DEC-035, 01 §4.6-4.7): the profile's "now" from an answer up to 5 minutes old.
+// ST-042 (design §2, DEC-041, 01 §4.6-4.7): the profile's "now" from an answer up to 5 minutes old.
 describe("open now on the profile", () => {
   it("keeps the API's state until its next change", () => {
     const branch = storefront();

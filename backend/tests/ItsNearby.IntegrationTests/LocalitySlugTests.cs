@@ -3,8 +3,8 @@ using Dapper;
 namespace ItsNearby.IntegrationTests;
 
 /// <summary>
-/// ST-042 (architect review §11 q1, DEC-035): migration 0037 gives every locality a URL slug for
-/// <c>/{locale}/c/{category}/{locality}</c>, and a new locality gets one when it is inserted; 0038 makes the category
+/// ST-042 (architect review §11 q1, DEC-041): migration 0043 gives every locality a URL slug for
+/// <c>/{locale}/c/{category}/{locality}</c>, and a new locality gets one when it is inserted; 0044 makes the category
 /// slug check refuse capitals too.
 /// </summary>
 [Collection(PostgresCollection.Name)]
@@ -78,7 +78,7 @@ public sealed class LocalitySlugTests(PostgresFixture database)
     [Fact]
     public async Task A_category_slug_with_capitals_is_refused()
     {
-        // Migration 0038: the category check had the same case-blind match on citext as 0037 first did.
+        // Migration 0044: the category check had the same case-blind match on citext as 0043 first did.
         await using var connection = await database.DataSource.OpenConnectionAsync();
         await using var transaction = await connection.BeginTransactionAsync();
 

@@ -250,6 +250,33 @@ public sealed class SearchAvailabilityFilterTests(PostgresFixture database) : Se
     }
 
     [Fact]
+    public async Task When_the_refresh_stops_a_branch_past_its_window_reads_as_closed()
+    {
+        // Architect review of ST-040 (MAJOR): its weekly hours still say open, but the refresh stopped, so the
+        // special hours after its window are unknown: it fails closed. A branch still inside its window is unaffected.
+        var stale = OfferAt(1);
+        var fresh = OfferAt(2);
+        await SeedAsync([stale, fresh]);
+        await WriteAvailabilityAsync(stale.BranchId, OpenNow);
+        await WriteAvailabilityAsync(fresh.BranchId, OpenNow);
+        await using (var connection = await Database.DataSource.OpenConnectionAsync())
+            await connection.ExecuteAsync("""
+                UPDATE search.branch_availability
+                SET open_periods = tstzmultirange(tstzrange(@now - interval '9 days', @now - interval '1 hour')),
+                    periods_until = @now - interval '1 hour', computed_at = @now - interval '9 days'
+                WHERE branch_id = @branchId
+                """, new { now = Now, branchId = stale.BranchId });
+        await using var api = Api();
+
+        var openNow = await SearchAsync(api.CreateClient(), Near("ceiling fan", "&openNow=true"));
+        await WriteAvailabilityAsync(stale.BranchId, OpenNow); // the refresh runs again
+        var refreshed = await SearchAsync(api.CreateClient(), Near("ceiling fan", "&openNow=true"));
+
+        Assert.Equal([fresh.Id], IdsOf(openNow));
+        Assert.Equal(new[] { stale.Id, fresh.Id }.Order(), IdsOf(refreshed).Order());
+    }
+
+    [Fact]
     public async Task A_refresh_that_changes_nothing_rewrites_no_document()
     {
         // Design §11: the daily refresh writes a document only when its branch's values changed, so the busy table

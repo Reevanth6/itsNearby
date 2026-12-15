@@ -1,5 +1,5 @@
 // Open now and the next change, worked out in the browser from a profile's hours (ST-042 design §2,
-// DEC-035), so a cached answer up to 5 minutes old never shows "Open" wrongly. A port of the API's
+// DEC-041), so a cached answer up to 5 minutes old never shows "Open" wrongly. A port of the API's
 // OpeningHours.StateAt (01 §4.6, PROV-05); both read
 // backend/tests/fixtures/opening-hours-cases.json in their tests, so they can't drift.
 

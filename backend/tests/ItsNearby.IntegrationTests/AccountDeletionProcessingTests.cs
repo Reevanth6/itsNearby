@@ -3,6 +3,8 @@ using System.Text;
 using System.Text.Json;
 using Dapper;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Admin;
+using ItsNearby.Modules.Admin.Contracts;
 using ItsNearby.Modules.Identity;
 using ItsNearby.Modules.Identity.Contracts;
 using ItsNearby.SharedKernel;
@@ -49,6 +51,7 @@ public sealed class AccountDeletionProcessingTests(PostgresFixture database)
             "SELECT status, completed_at FROM identity.deletion_requests WHERE id = @requestId", new { requestId });
         Assert.Equal("COMPLETED", request.Status);
         Assert.NotNull(request.CompletedAt);
+        Assert.Equal(1, await ServiceAuditCountAsync("ACCOUNT_DELETED", requestId));
         var user = await connection.QuerySingleAsync<(string Phone, string? Name, string Status, DateTime? ClosedAt)>(
             "SELECT phone_e164, display_name, status, closed_at FROM identity.users WHERE id = @userId",
             new { userId });
@@ -57,6 +60,9 @@ public sealed class AccountDeletionProcessingTests(PostgresFixture database)
         Assert.Equal("ANONYMISED", user.Status);
         Assert.NotNull(user.ClosedAt);
         Assert.Equal(0, await CountAsync("SELECT count(*) FROM identity.sessions WHERE user_id = @id", userId));
+        // EVT-04: AccountClosed commits with the anonymisation, once no session is left (security review S-10).
+        Assert.Equal(1, await CountAsync(
+            "SELECT count(*) FROM platform.outbox_events WHERE type = 'AccountClosed' AND aggregate_id = @id", userId));
         // Security records for 24 h (05 §4), counted by the SMS limits; the hourly purge removes them (ARC-04.8).
         Assert.True(await CountAsync(
             "SELECT count(*) FROM identity.otp_challenges WHERE phone_e164 = @id", phone) > 0);
@@ -190,6 +196,7 @@ public sealed class AccountDeletionProcessingTests(PostgresFixture database)
         var beforeRun = await DownloadAsync(host, signedIn, exportId);
         await RunJobsAsync(host);
         var ready = await DownloadAsync(host, signedIn, exportId);
+        Assert.Equal(1, await ServiceAuditCountAsync("DATA_EXPORT_CREATED", exportId));
 
         Assert.Equal(HttpStatusCode.Conflict, beforeRun.StatusCode);
         Assert.Equal("conflict", await AuthTestHost.ErrorCodeOf(beforeRun));
@@ -281,7 +288,7 @@ public sealed class AccountDeletionProcessingTests(PostgresFixture database)
         {
             var services = new ServiceCollection();
             services.AddSingleton<IClock>(host.Clock).AddSingleton<IIdGenerator, UuidV7Generator>()
-                .AddSingleton<JobScheduler>();
+                .AddSingleton<JobScheduler>().AddSingleton<OutboxWriter>().AddSingleton<IAuditLog, AuditLog>();
             IdentityModule.RegisterJobs(services, host.Services.GetRequiredService<IConfiguration>());
             _provider = services.BuildServiceProvider();
             ByType = _provider.GetServices<IJobHandler>().ToDictionary(handler => handler.JobType);
@@ -355,6 +362,17 @@ public sealed class AccountDeletionProcessingTests(PostgresFixture database)
 
     private static Task<HttpResponseMessage> DownloadAsync(AuthTestHost host, JsonElement signedIn, Guid exportId) =>
         host.SendSignedInAsync(HttpMethod.Get, $"/v1/me/data-exports/{exportId}", AuthTestHost.AccessTokenOf(signedIn));
+
+    /// <summary>ST-090: the worker's rows name the user it acted for, as a SERVICE actor.</summary>
+    private async Task<int> ServiceAuditCountAsync(string action, Guid requestId)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        return await connection.ExecuteScalarAsync<int>(
+            """
+            SELECT count(*)::int FROM admin.audit_events
+            WHERE target_id = @requestId AND action = @action AND actor_type = 'SERVICE' AND actor_id IS NOT NULL
+            """, new { requestId, action });
+    }
 
     private async Task<int> CountAsync(string sql, object id)
     {

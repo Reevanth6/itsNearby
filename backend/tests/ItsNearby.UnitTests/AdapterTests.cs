@@ -1,6 +1,8 @@
 using ItsNearby.Adapters;
 using ItsNearby.Adapters.DbIp;
 using ItsNearby.Adapters.Fakes;
+using ItsNearby.Adapters.Scanning;
+using ItsNearby.Adapters.Storage;
 using ItsNearby.SharedKernel;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -44,6 +46,68 @@ public sealed class AdapterTests
 
         Assert.IsType<DbIpGeolocator>(provider.GetRequiredService<IIpGeolocator>());
         Assert.Equal(Path.GetTempPath(), provider.GetRequiredService<DbIpOptions>().DatabaseDirectory);
+    }
+
+    [Fact]
+    public void S3_and_clamav_are_used_when_configured()
+    {
+        // DEC-032: storage over the S3 API, and clamd for the scan.
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Adapters:ObjectStorage:Provider"] = "S3",
+            ["Adapters:ObjectStorage:ServiceUrl"] = "http://localhost:9000",
+            ["Adapters:ObjectStorage:Bucket"] = "evidence",
+            ["Adapters:ObjectStorage:AccessKey"] = "key",
+            ["Adapters:ObjectStorage:SecretKey"] = "secret",
+            ["Adapters:MalwareScanner:Provider"] = "ClamAv",
+            ["Adapters:MalwareScanner:Host"] = "localhost"
+        }).Build();
+        var services = new ServiceCollection().AddLogging();
+
+        services.AddItsNearbyAdapters(configuration, new TestHostEnvironment(Environments.Staging));
+        using var provider = services.BuildServiceProvider();
+
+        Assert.IsType<S3ObjectStorage>(provider.GetRequiredService<IObjectStorage>());
+        Assert.IsType<ClamAvScanner>(provider.GetRequiredService<IMalwareScanner>());
+        Assert.Equal(3310, provider.GetRequiredService<ClamAvOptions>().Port);
+    }
+
+    [Theory]
+    [InlineData("ServiceUrl", "not a url")]
+    [InlineData("Bucket", "")]
+    [InlineData("AccessKey", "")]
+    [InlineData("SecretKey", "")]
+    [InlineData("TimeoutSeconds", "0")]
+    public void S3_settings_must_be_complete(string setting, string value)
+    {
+        var settings = new Dictionary<string, string?>
+        {
+            ["Adapters:ObjectStorage:ServiceUrl"] = "http://localhost:9000",
+            ["Adapters:ObjectStorage:Bucket"] = "evidence",
+            ["Adapters:ObjectStorage:AccessKey"] = "key",
+            ["Adapters:ObjectStorage:SecretKey"] = "secret",
+            [$"Adapters:ObjectStorage:{setting}"] = value
+        };
+
+        Assert.Throws<InvalidOperationException>(() =>
+            S3StorageOptions.From(new ConfigurationBuilder().AddInMemoryCollection(settings).Build()));
+    }
+
+    [Theory]
+    [InlineData("Host", "")]
+    [InlineData("Port", "0")]
+    [InlineData("Port", "70000")]
+    [InlineData("TimeoutSeconds", "0")]
+    public void Clamav_settings_must_be_complete(string setting, string value)
+    {
+        var settings = new Dictionary<string, string?>
+        {
+            ["Adapters:MalwareScanner:Host"] = "localhost",
+            [$"Adapters:MalwareScanner:{setting}"] = value
+        };
+
+        Assert.Throws<InvalidOperationException>(() =>
+            ClamAvOptions.From(new ConfigurationBuilder().AddInMemoryCollection(settings).Build()));
     }
 
     [Fact]
@@ -161,7 +225,7 @@ public sealed class AdapterTests
         var before = DateTimeOffset.UtcNow;
 
         var upload = await new FakeObjectStorage().CreateSignedUploadAsync(
-            "branch/photo.jpg", "image/jpeg", 10_000_000, TimeSpan.FromMinutes(15), CancellationToken.None);
+            "branch/photo.jpg", "image/jpeg", TimeSpan.FromMinutes(15), CancellationToken.None);
 
         Assert.Equal("branch/photo.jpg", upload.ObjectKey);
         Assert.Equal(new Uri("http://localhost:9000/uploads/branch/photo.jpg"), upload.UploadUrl);
@@ -169,10 +233,25 @@ public sealed class AdapterTests
     }
 
     [Theory]
-    [InlineData("uploads/EICAR.txt", ScanVerdict.Infected)]
-    [InlineData("uploads/fan.jpg", ScanVerdict.Clean)]
-    public async Task Fake_scanner_flags_only_the_eicar_test_file(string objectKey, ScanVerdict expectedVerdict) =>
-        Assert.Equal(expectedVerdict, await new FakeMalwareScanner().ScanAsync(objectKey, CancellationToken.None));
+    [InlineData(true, ScanVerdict.Infected)]
+    [InlineData(false, ScanVerdict.Clean)]
+    public async Task Fake_scanner_flags_only_content_with_the_eicar_string(bool hasEicar, ScanVerdict expectedVerdict)
+    {
+        var text = hasEicar ? "prefix " + FakeMalwareScanner.EicarTestString : "a plain storefront photo";
+        using var content = new MemoryStream(System.Text.Encoding.ASCII.GetBytes(text));
+
+        Assert.Equal(expectedVerdict, await new FakeMalwareScanner().ScanAsync(content, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Fake_storage_has_nothing_to_read_at_a_missing_key()
+    {
+        var storage = new FakeObjectStorage();
+
+        Assert.Null(await storage.GetInfoAsync("missing", CancellationToken.None));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            storage.OpenReadAsync("missing", CancellationToken.None));
+    }
 
     private static IConfiguration EmptyConfiguration() => new ConfigurationBuilder().Build();
 }

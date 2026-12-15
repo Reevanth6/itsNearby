@@ -29,6 +29,8 @@ internal sealed class ApiFactory(
         builder.UseSetting("Database:MigrateOnStartup", "false");
         builder.UseSetting("Security:OtpPepper", TestOtpPepper);
         builder.UseSetting("Identity:Sessions:SigningKey", TestSigningKey);
+        builder.UseSetting("Security:FieldEncryption:CurrentKeyVersion", "1");
+        builder.UseSetting("Security:FieldEncryption:Keys:1", "YXBpLXRlc3QtZmllbGQta2V5LW5vdC1hLXNlY3JldCE=");
         builder.UseSetting("Search:StateSigningKey", TestSearchStateKey);
         foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
             builder.UseSetting(key, value);

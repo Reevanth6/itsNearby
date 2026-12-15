@@ -1,7 +1,7 @@
 import { openStateAt, type OpenState } from "@/lib/opening-hours";
 import type { PublicBranch } from "@/lib/profile-api";
 
-// What the profile shows "now" from an answer up to 5 minutes old (DEC-035, design §2), in the
+// What the profile shows "now" from an answer up to 5 minutes old (DEC-041, design §2), in the
 // browser.
 
 /**

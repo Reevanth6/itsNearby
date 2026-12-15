@@ -209,7 +209,7 @@ describe("branch profile metadata (02 §4.2, UX-WEB-01)", () => {
     );
   });
 
-  it("is noindex once a closed branch's last update is 90+ days old (DEC-036)", async () => {
+  it("is noindex once a closed branch's last update is 90+ days old (DEC-042)", async () => {
     getPublicBranch.mockResolvedValue({
       status: "found",
       value: storefront({

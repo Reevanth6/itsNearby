@@ -192,7 +192,7 @@ public sealed record BranchStatusRow
     public required string ManagementStatus { get; init; }
     public required string LocationType { get; init; }
 
-    /// <summary>The business's slug, the first part of the profile path (ST-042, DEC-035).</summary>
+    /// <summary>The business's slug, the first part of the profile path (ST-042, DEC-041).</summary>
     public required string Slug { get; init; }
 }
 

@@ -44,7 +44,7 @@ public sealed class SitemapPairOptions
 
 /// <summary>
 /// ARC-04.8 daily: rewrites <c>search.sitemap_category_localities</c> in the job's transaction, so readers see the
-/// old pairs until it commits. Migration 0038 defines when a branch is in a category and in a locality. Two workers
+/// old pairs until it commits. Migration 0044 defines when a branch is in a category and in a locality. Two workers
 /// run it one after the other (the job's row), and the second writes the same pairs.
 /// </summary>
 public sealed class SitemapPairRefreshJob(IClock clock, SitemapPairOptions options) : IJobHandler
@@ -100,7 +100,7 @@ public sealed class SitemapPairRefreshJob(IClock clock, SitemapPairOptions optio
             job.Transaction, cancellationToken: ct));
 }
 
-/// <summary>A category × locality page the sitemap lists, by the slugs of its path (DEC-035).</summary>
+/// <summary>A category × locality page the sitemap lists, by the slugs of its path (DEC-041).</summary>
 public sealed record SitemapPair(string CategorySlug, string LocalitySlug, int FirstPartyCount);
 
 /// <summary>
@@ -109,7 +109,7 @@ public sealed record SitemapPair(string CategorySlug, string LocalitySlug, int F
 /// </summary>
 public sealed record SitemapPairsResponse(IReadOnlyList<SitemapPair> Items, DateTimeOffset? RefreshedAt);
 
-/// <summary>One counted area of a category, its name in the asked language (DEC-037, design ST-042 §15).</summary>
+/// <summary>One counted area of a category, its name in the asked language (DEC-043, design ST-042 §15).</summary>
 public sealed record CategoryArea(string LocalitySlug, string LocalityName, int FirstPartyCount);
 
 /// <summary>
@@ -219,7 +219,7 @@ public static class SitemapPairEndpoints
     {
         app.MapGet("/v1/sitemap/category-localities", GetPairsAsync).WithTags("Sitemap")
             .WithName("GetSitemapCategoryLocalities").AllowAnonymous().Produces<SitemapPairsResponse>();
-        // DEC-037: a category's city page lists its counted areas, and each area page reads its count here.
+        // DEC-043: a category's city page lists its counted areas, and each area page reads its count here.
         app.MapGet("/v1/sitemap/category-localities/{categorySlug}", GetCategoryAreasAsync).WithTags("Sitemap")
             .WithName("GetSitemapCategoryAreas").AllowAnonymous().Produces<CategoryAreasResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound);

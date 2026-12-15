@@ -1,4 +1,4 @@
--- ST-042, UX-WEB-02, DEC-035 (architect review §11 q2): the sitemap's category × locality pages. A pair is listed,
+-- ST-042, UX-WEB-02, DEC-041 (architect review §11 q2): the sitemap's category × locality pages. A pair is listed,
 -- and its page indexed, only when enough first-party branches are in it. The worker counts them once a day into
 -- search.sitemap_category_localities, so the API's read never aggregates over search_documents.
 --
@@ -39,7 +39,7 @@ COMMENT ON TABLE search.sitemap_category_localities IS
   'ST-042: the category × locality pairs with at least Search:Sitemap:MinimumFirstPartyCount first-party branches, '
   'rewritten daily by the search.sitemap-pairs-refresh job.';
 
--- The same lesson as 0037: on citext `~` ignores case, so the category slug check let capitals through.
+-- The same lesson as 0043: on citext `~` ignores case, so the category slug check let capitals through.
 ALTER TABLE taxonomy.categories
   DROP CONSTRAINT categories_slug_check,
   ADD CONSTRAINT ck_categories_slug CHECK (slug::text ~ '^[a-z0-9]+(-[a-z0-9]+)*$');

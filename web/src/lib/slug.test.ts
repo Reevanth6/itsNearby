@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isSlug } from "./slug";
 
-// ST-042 (UX-WEB-02, migrations 0037/0038): only a slug goes into a path or a request.
+// ST-042 (UX-WEB-02, migrations 0043/0044): only a slug goes into a path or a request.
 describe("a slug", () => {
   it("is lowercase ASCII words joined by single hyphens", () => {
     expect(isSlug("plumbing")).toBe(true);

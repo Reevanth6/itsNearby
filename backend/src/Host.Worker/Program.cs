@@ -1,7 +1,10 @@
+using ItsNearby.Adapters;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Admin;
 using ItsNearby.Modules.Analytics;
 using ItsNearby.Modules.Engagement;
 using ItsNearby.Modules.Identity;
+using ItsNearby.Modules.Media;
 using ItsNearby.Modules.Provider;
 using ItsNearby.Modules.Search;
 using ItsNearby.SharedKernel;
@@ -15,6 +18,8 @@ builder.Services.AddNpgsqlDataSource(connectionString);
 builder.Services.AddSingleton<IIdGenerator, UuidV7Generator>();
 builder.Services.AddSingleton<IClock, SystemClock>();
 builder.Services.AddSingleton<JobScheduler>();
+// ST-050: jobs that publish events (claim evidence retention) write them to the outbox.
+builder.Services.AddSingleton<OutboxWriter>();
 
 // ARC-04.5: each module's event consumers (IEventConsumer) are registered here with AddEventConsumer; the dispatcher
 // queues one delivery job per consumer and event.
@@ -24,6 +29,8 @@ SearchModule.RegisterIndexing(builder.Services, builder.Configuration);
 // ST-040 slice 2: the open-now and live-status filters' rows, refreshed daily from Provider's read contract (the
 // worker registers only that read, no endpoints).
 ProviderModule.RegisterBranchAvailability(builder.Services);
+// ST-050: the hourly expiry of claims whose information request went unanswered (SM-02).
+ProviderModule.RegisterJobs(builder.Services, builder.Configuration);
 SearchModule.RegisterAvailability(builder.Services, builder.Configuration);
 // ARC-04.8 hourly purge of the query interpretation samples (ST-032, 30 days).
 SearchModule.RegisterRetention(builder.Services, builder.Configuration);
@@ -33,7 +40,13 @@ SearchModule.RegisterSitemap(builder.Services, builder.Configuration);
 EngagementModule.RegisterJobs(builder.Services, builder.Configuration);
 // ST-041: the raw analytics events' months.
 AnalyticsModule.RegisterJobs(builder.Services, builder.Configuration);
+// ST-090: the audit writer for jobs and consumers, and the audit log's months.
+AdminModule.RegisterJobs(builder.Services, builder.Configuration);
 
+// ST-050: storage and the malware scanner, for the media jobs (fakes are refused in Production, ARC-06.3).
+builder.Services.AddItsNearbyAdapters(builder.Configuration, builder.Environment);
+// ST-050: the scan of each upload and the hourly purge of uploads never completed (IMG-03, SM-07).
+MediaModule.RegisterJobs(builder.Services, builder.Configuration);
 // ARC-04.6 jobs. Identity carries out deletion and export requests (ST-015, DEC-008) and purges its security records.
 IdentityModule.RegisterJobs(builder.Services, builder.Configuration);
 // ARC-04.8 hourly purge of the platform tables (ST-017).

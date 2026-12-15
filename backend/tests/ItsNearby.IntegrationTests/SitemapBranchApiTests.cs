@@ -10,7 +10,7 @@ namespace ItsNearby.IntegrationTests;
 /// <summary>
 /// ST-042 (architect review §11 q2): <c>GET /v1/sitemap/branches</c> over the profile seed. Only public branches,
 /// 1 000 a page by id, each with its id, its business's slug, its last update and whether it is permanently closed
-/// (DEC-036), and nothing else (security review ST-042: an allowlist on the sitemap answers).
+/// (DEC-042), and nothing else (security review ST-042: an allowlist on the sitemap answers).
 /// </summary>
 [Collection(PostgresCollection.Name)]
 public sealed class SitemapBranchApiTests(PostgresFixture database) : IAsyncLifetime

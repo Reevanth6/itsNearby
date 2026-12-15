@@ -24,7 +24,7 @@ type ProfilePageProps = {
 const DESCRIPTION_LENGTH = 155;
 
 // SCR-WC-05 (ST-042 design §2-§3): /{locale}/b/{business slug}-{branch id}, rendered per request
-// from the guest answer cached 5 minutes (DEC-035). Another slug, or the id alone, redirects to the
+// from the guest answer cached 5 minutes (DEC-041). Another slug, or the id alone, redirects to the
 // canonical path (UX-WEB-02).
 export default async function BranchProfile({ params, searchParams }: ProfilePageProps) {
   const { locale, branchPath } = await params;

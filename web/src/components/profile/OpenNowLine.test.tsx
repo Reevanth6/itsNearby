@@ -5,7 +5,7 @@ import { storefront } from "@/test/profile";
 import { OpenNowLine } from "./OpenNowLine";
 import { NOW_REFRESH_MS } from "./use-now";
 
-// ST-042 (design §2, DEC-035, 01 §4.6-4.7, UX review §13): open now and live status in the browser.
+// ST-042 (design §2, DEC-041, 01 §4.6-4.7, UX review §13): open now and live status in the browser.
 beforeEach(() => {
   vi.useFakeTimers();
 });

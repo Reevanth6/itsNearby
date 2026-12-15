@@ -2,7 +2,7 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
-## DEC-037 ST-042: a category's city page lists its counted areas   (2026-12-14)
+## DEC-043 ST-042: a category's city page lists its counted areas   (2026-12-14)
 Status: APPROVED (by the owner, 2026-12-14)
 Question: run against the local API, "Plumbing in Bengaluru" showed 2 places and was `noindex`, while one of its
 area pages showed 4: the city page searches from the city centre, and a service-area provider matches only where it
@@ -17,7 +17,7 @@ mode (no change to search, owner rule "search speed first"), and the sitemap's c
 Affects: ST-042 (API sitemap endpoints, web category pages).
 Revisit when: search gains a city-wide mode for service categories, or the area list needs paging.
 
-## DEC-036 ST-042: when a permanently closed branch's page stops being indexed   (2026-12-13)
+## DEC-042 ST-042: when a permanently closed branch's page stops being indexed   (2026-12-13)
 Status: PROVISIONAL
 Question: UX-WEB-03 says a permanently closed branch's page is `noindex` "after 90 days" (build default,
 provisional), but the API has no closure date.
@@ -28,7 +28,7 @@ which keeps it indexed longer, never shorter.
 Affects: ST-042 (profile metadata).
 Revisit when: the provider tables record when a branch closed (ST-053), or the owner sets another rule.
 
-## DEC-035 ST-042: one PR, the URLs as built, profile pages up to 5 minutes old   (2026-12-13)
+## DEC-041 ST-042: one PR, the URLs as built, profile pages up to 5 minutes old   (2026-12-13)
 Status: APPROVED (by owner)
 Question: ST-042 (web profile pages, SEO category and locality pages, JSON-LD, sitemap; Call and Directions with
 sign-in on tap and click events, DEC-033). (1) Slicing: A. profile first, SEO pages second (recommended); B. all
@@ -44,6 +44,74 @@ Rationale / citations: owner decision. ARC-07.1, 02 §4.2 (UX-WEB-01..04), SCR-W
 security review ST-041 S-4.
 Affects: ST-042 (routes, caching, metadata), ST-051 and ST-053 (publish `BranchUpdated` and add the refresh hook).
 Revisit when: SEO measurements after launch favour the 02 §4.2 paths; or providers complain a change takes 5 minutes.
+## DEC-040 Staff second factor: limits, reset, enrolment code, WebAuthn later   (2026-12-14)
+Status: APPROVED (by owner)
+Question: ST-091 design §8 and security review ST-091 S-1: how long staff access lasts, how a lost authenticator is
+recovered, whether enrolment needs an out-of-band code, and whether WebAuthn comes now.
+Decision:
+- **Limits:** staff access ends after **30 minutes idle** (UX-AD-01) and **12 hours** after the authenticator code
+  (01 §1.3). Only staff access ends; the customer session goes on.
+- **Lost authenticator:** **no recovery codes.** A second Platform Admin resets the factor and hands over a new
+  enrolment code.
+- **Enrolment code:** enrolling an authenticator needs a **one-time code**, valid for 24 hours. It is made by the
+  role grant, a reset or the first-admin bootstrap, and handed over in person or on a separate channel, never by SMS
+  to the same phone.
+- **WebAuthn:** later, with the admin web console.
+Rationale / citations: owner decision on the recommendations. 01 §1.3–1.4, 02 UX-AD-01, 05 §3, security review
+ST-091 S-1.
+Affects: ST-091, ST-052, API-90.15.
+Revisit when: the admin web console exists (WebAuthn), or staff report the idle timeout as a burden.
+
+## DEC-039 Audit months may be dropped by the DB owner until ST-084's roles exist   (2026-12-14)
+Status: APPROVED (by owner)
+Question: Security review ST-090 S-4: the append-only triggers stop updates, deletes and truncates of audit rows, but
+until ST-084 creates the ADR-08 roles anyone with the database owner credential can drop or detach a month without a
+trace. Accept that until ST-084?
+Decision: **Accepted** until ST-084. It is launch-readiness item D6, a launch blocker; the owner credential stays out
+of developer environments except the ops step.
+Rationale / citations: owner decision. 05 §3 (insider misuse), OPS-01.1, ADR-08.
+Affects: ST-090, ST-084, `Docs/launch-readiness.md` D6.
+Revisit when: ST-084 is built.
+
+## DEC-038 Sign-ins audited: staff and security events only   (2026-12-14)
+Status: APPROVED (by owner)
+Question: 03 §3.11 lists `AUTH_LOGIN`. Write it for every sign-in, or only for staff (ST-091) and security events?
+Decision: **Staff sign-ins and security events only** (refresh-token reuse that revokes a family, step-up, session
+revocation). A customer's ordinary sign-in is not audited; its session row records it for the session's life.
+Rationale / citations: owner decision. DPDP minimisation; design ST-090 §6 Q2; security review ST-090.
+Affects: ST-090 slice 2, ST-091.
+Revisit when: an incident needs customer sign-in history beyond the session rows.
+
+## DEC-037 Build the audit log and staff TOTP before the verification queue (ST-052)   (2026-12-14)
+Status: APPROVED (by owner)
+Question: ST-052 lets moderators decide claims and view evidence. Every such action must write `admin.audit_events`
+in the same transaction (ARC-05.1, OPS-01.1/01.2), which no story has built yet (ST-082), and 01 §1.3 asks staff to
+sign in with OTP plus a TOTP authenticator, while staff today sign in with OTP only. Build these first, inside
+ST-052, or after it?
+Decision: **Both first.** The audit log (pulled forward from ST-082 as ST-090), then staff TOTP (ST-091), then
+ST-052, so the queue is safe for real moderators when it lands.
+Rationale / citations: owner decision. ARC-05.1, OPS-01.1, OPS-01.2, 01 §1.3, 05 §3 (insider misuse).
+Affects: ST-052 (starts after ST-090 and ST-091), ST-082 (keeps observability and alerts), backlog order.
+Revisit when: ST-091 is merged.
+
+## DEC-036 ST-050: a claim evidence file no claim holds is deleted after 30 days   (2026-12-13)
+Status: APPROVED (by owner)
+Question: Security review ST-050 S-11: an evidence file uploaded but never attached to a claim was never deleted,
+even after its owner's account was deleted. At what age should such a file be deleted? Recommended: 30 days.
+Decision: **30 days** (`Media:UnheldEvidenceDays`), and at once when the owner's account is closed.
+Rationale / citations: owner decision. DPDP minimisation, OD-11, security review ST-050 S-11.
+Affects: ST-050 (Media's daily sweep and its AccountClosed consumer), LEG-04 (the privacy notice states it).
+Revisit when: the privacy notice is drafted (LEG-04).
+
+## DEC-035 ST-050: evidence of a claim withdrawn or expired without a decision is kept 1 year   (2026-12-13)
+Status: APPROVED (by owner)
+Question: OD-11 keeps claim evidence 1 year after a rejection and 3 years after an approval, but names no time for a
+claim withdrawn or expired with no decision. ST-050 slice 3b (PR #88) used 1 year (`Provider:Claims:
+ClosedRetentionDays`, PROVISIONAL) pending the owner. Is 1 year right?
+Decision: **Yes, 1 year**, as for a rejection.
+Rationale / citations: owner decision. OD-11, PROV-02.3 ("1 year after decision"), security review ST-050 S-7.
+Affects: ST-050 (`ClosedRetentionDays` = 365), LEG-04 (the privacy notice states it).
+Revisit when: the privacy notice is drafted (LEG-04), or a lawyer reads OD-11 otherwise.
 
 ## DEC-034 ST-041: a closed business keeps its contacts; phones shown are counted, not capped, at launch   (2026-12-13)
 Status: APPROVED (by owner)

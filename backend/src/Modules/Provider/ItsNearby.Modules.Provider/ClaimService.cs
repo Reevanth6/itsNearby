@@ -1,5 +1,6 @@
 using Dapper;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Admin.Contracts;
 using ItsNearby.SharedKernel;
 using Npgsql;
 
@@ -11,7 +12,8 @@ namespace ItsNearby.Modules.Provider;
 /// claimant in the same statement that finds or locks the row, so another user's claim is simply not found
 /// (security review ST-050 S-1).
 /// </summary>
-public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids)
+public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids, ClaimReviewOptions review,
+    ClaimAudit audit)
 {
     /// <summary>PROV-01.3: open claims a user may hold at once.</summary>
     public const int MaximumOpenClaims = 3;
@@ -68,17 +70,21 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
         }, transaction, cancellationToken: ct));
         await WriteHistoryAsync(new ClaimantScope(connection, transaction, caller),
             new ClaimMove(claimId, null, ClaimStatuses.Draft), ct);
-        // TODO(R0, ST-082): write the CLAIM_CREATED audit event in this transaction once admin.audit_events exists.
+        await audit.WriteAsync(connection, transaction, caller,
+            new ClaimAuditSubject(AuditActions.ClaimCreated, AuditTargets.Claim, claimId, business.Id)
+            {
+                Diff = new { to = ClaimStatuses.Draft, claimType }
+            }, ct);
         await transaction.CommitAsync(ct);
 
-        return Result<ClaimDto>.Ok((await ReadAsync(connection, caller, claimId, ct))!);
+        return Result<ClaimDto>.Ok((await ReadAsync(connection, caller, claimId, review, ct))!);
     }
 
     /// <summary>API-40.21: one of the caller's claims, else 404.</summary>
     public async Task<Result<ClaimDto>> GetAsync(Guid caller, Guid claimId, CancellationToken ct)
     {
         await using var connection = await database.OpenAsync(ct);
-        return await ReadAsync(connection, caller, claimId, ct) is { } claim
+        return await ReadAsync(connection, caller, claimId, review, ct) is { } claim
             ? Result<ClaimDto>.Ok(claim)
             : Result<ClaimDto>.Fail(ProviderErrors.NotFound);
     }
@@ -126,21 +132,31 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
     {
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
-        var status = await connection.QuerySingleOrDefaultAsync<string>(new CommandDefinition("""
-            SELECT status FROM provider.claims WHERE id = @claimId AND claimant_user_id = @caller FOR UPDATE
+        var claim = await connection.QuerySingleOrDefaultAsync<MovingClaim>(new CommandDefinition("""
+            SELECT status, business_id AS businessId FROM provider.claims
+            WHERE id = @claimId AND claimant_user_id = @caller FOR UPDATE
             """, new { claimId = move.ClaimId, caller }, transaction, cancellationToken: ct));
-        if (status is null) return Result<ClaimDto>.Fail(ProviderErrors.NotFound);
+        if (claim is null) return Result<ClaimDto>.Fail(ProviderErrors.NotFound);
+        var status = claim.Status;
         if (!ClaimStateMachine.CanMove(status, move.To, ClaimActor.Claimant))
             return Result<ClaimDto>.Fail(ProviderErrors.InvalidTransition);
 
-        await connection.ExecuteAsync(new CommandDefinition(
-            "UPDATE provider.claims SET status = @to WHERE id = @claimId",
-            new { to = move.To, claimId = move.ClaimId }, transaction, cancellationToken: ct));
+        // A withdrawn claim leaves the moderators' queue: its case, if it was submitted, closes with it.
+        await connection.ExecuteAsync(new CommandDefinition("""
+            UPDATE provider.claims SET status = @to WHERE id = @claimId;
+            UPDATE provider.verification_cases SET status = 'CLOSED', updated_at = now(), version = version + 1
+            WHERE claim_id = @claimId AND status <> 'CLOSED';
+            """, new { to = move.To, claimId = move.ClaimId }, transaction, cancellationToken: ct));
         await WriteHistoryAsync(new ClaimantScope(connection, transaction, caller), move with { From = status }, ct);
-        // TODO(R0, ST-082): write the claim's audit event in this transaction once admin.audit_events exists.
+        // Withdraw is the only claimant move here (SM-02).
+        await audit.WriteAsync(connection, transaction, caller,
+            new ClaimAuditSubject(AuditActions.ClaimWithdrawn, AuditTargets.Claim, move.ClaimId, claim.BusinessId)
+            {
+                Diff = new { from = status, to = move.To }
+            }, ct);
         await transaction.CommitAsync(ct);
 
-        return Result<ClaimDto>.Ok((await ReadAsync(connection, caller, move.ClaimId, ct))!);
+        return Result<ClaimDto>.Ok((await ReadAsync(connection, caller, move.ClaimId, review, ct))!);
     }
 
     private static Error? RequestProblem(CreateClaimRequest request)
@@ -159,13 +175,17 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
         : business.ManagementStatus == BusinessStatuses.Unmanaged ? ClaimTypes.ReclaimUnmanaged
         : ClaimTypes.ClaimExisting;
 
-    private static async Task<Error?> OpenClaimProblemAsync(ClaimantScope scope, Guid businessId,
-        CancellationToken ct)
+    private static Task<Error?> OpenClaimProblemAsync(ClaimantScope scope, Guid businessId, CancellationToken ct) =>
+        OpenClaimProblemAsync(scope.Connection, scope.Transaction, scope.Caller, businessId, ct);
+
+    /// <summary>PROV-01.3: one open claim per business and three in all. The caller holds the claimant lock.</summary>
+    internal static async Task<Error?> OpenClaimProblemAsync(NpgsqlConnection connection,
+        NpgsqlTransaction transaction, Guid caller, Guid businessId, CancellationToken ct)
     {
-        var open = (await scope.Connection.QueryAsync<Guid>(new CommandDefinition("""
+        var open = (await connection.QueryAsync<Guid>(new CommandDefinition("""
             SELECT business_id FROM provider.claims
             WHERE claimant_user_id = @caller AND status = ANY(@openStatuses)
-            """, new { caller = scope.Caller, openStatuses = ClaimStatuses.Open.ToArray() }, scope.Transaction,
+            """, new { caller, openStatuses = ClaimStatuses.Open.ToArray() }, transaction,
             cancellationToken: ct))).ToList();
         if (open.Contains(businessId)) return ProviderErrors.ClaimOpen;
         return open.Count >= MaximumOpenClaims ? ProviderErrors.TooManyOpenClaims : null;
@@ -181,13 +201,15 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
             },
             scope.Transaction, cancellationToken: ct));
 
-    private static async Task<ClaimDto?> ReadAsync(NpgsqlConnection connection, Guid caller, Guid claimId,
-        CancellationToken ct)
+    internal static async Task<ClaimDto?> ReadAsync(NpgsqlConnection connection, Guid caller, Guid claimId,
+        ClaimReviewOptions review, CancellationToken ct)
     {
-        using var reader = await connection.QueryMultipleAsync(new CommandDefinition("""
+        using var reader = await connection.QueryMultipleAsync(new CommandDefinition($"""
             SELECT claim.id, claim.status, claim.claim_type AS claimType, claim.relationship,
                    claim.business_id AS businessId, business.display_name AS businessName,
-                   claim.decision_reason_code AS decisionReasonCode, claim.created_at AS createdAt
+                   claim.decision_reason_code AS decisionReasonCode, claim.created_at AS createdAt,
+                   CASE WHEN claim.status = 'INFO_REQUESTED' THEN claim.decision_note END AS infoRequested,
+                   {ClaimAppeals.IsAppealableSql} AS appealable
             FROM provider.claims claim
             JOIN provider.businesses business ON business.id = claim.business_id
             WHERE claim.id = @claimId AND claim.claimant_user_id = @caller;
@@ -197,28 +219,40 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
             JOIN provider.claims claim ON claim.id = history.claim_id
             WHERE history.claim_id = @claimId AND claim.claimant_user_id = @caller
             ORDER BY history.occurred_at, history.id;
-            """, new { claimId, caller }, cancellationToken: ct));
+
+            SELECT evidence.id, evidence.evidence_type AS evidenceType, evidence.status,
+                   evidence.reference_ciphertext IS NOT NULL AS hasReference, evidence.created_at AS createdAt
+            FROM provider.claim_evidence evidence
+            JOIN provider.claims claim ON claim.id = evidence.claim_id
+            WHERE evidence.claim_id = @claimId AND claim.claimant_user_id = @caller
+            ORDER BY evidence.created_at, evidence.id;
+            """, new { claimId, caller, appealWindowDays = review.AppealWindowDays }, cancellationToken: ct));
         var claim = await reader.ReadSingleOrDefaultAsync<ClaimRow>();
         var history = (await reader.ReadAsync<HistoryRow>())
             .Select(row => new ClaimHistoryDto(row.Status, Utc(row.At))).ToList();
+        var evidence = (await reader.ReadAsync<EvidenceRow>())
+            .Select(row => new ClaimEvidenceDto(row.Id, row.EvidenceType, row.Status, row.HasReference,
+                Utc(row.CreatedAt))).ToList();
         if (claim is null) return null;
 
-        // Appeals come with slice 3; until then no claim is appealable.
         return new ClaimDto(claim.Id, claim.Status, claim.ClaimType, claim.Relationship,
-            new ClaimTargetDto(claim.BusinessId, claim.BusinessName), EvidenceRules.Required,
-            claim.DecisionReasonCode, null, false, history, Utc(claim.CreatedAt));
+            new ClaimTargetDto(claim.BusinessId, claim.BusinessName), EvidenceRules.Required, evidence,
+            claim.DecisionReasonCode, claim.InfoRequested, claim.Appealable, history, Utc(claim.CreatedAt));
     }
 
     private sealed record ClaimableBusiness(Guid Id, string Name, string VerificationStatus, string ManagementStatus,
         bool IsOwnDraft);
 
     private sealed record ClaimRow(Guid Id, string Status, string ClaimType, string Relationship, Guid BusinessId,
-        string BusinessName, string? DecisionReasonCode, DateTime CreatedAt);
+        string BusinessName, string? DecisionReasonCode, DateTime CreatedAt, string? InfoRequested, bool Appealable);
 
     private sealed record SummaryRow(Guid Id, string Status, string ClaimType, Guid BusinessId, string BusinessName,
         DateTime CreatedAt);
 
     private sealed record HistoryRow(string Status, DateTime At);
+
+    private sealed record EvidenceRow(Guid Id, string EvidenceType, string Status, bool HasReference,
+        DateTime CreatedAt);
 
     // Npgsql reads timestamptz as a UTC DateTime.
     private static DateTimeOffset Utc(DateTime value) => new(DateTime.SpecifyKind(value, DateTimeKind.Utc));
@@ -226,6 +260,8 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
     private sealed record ClaimantScope(NpgsqlConnection Connection, NpgsqlTransaction Transaction, Guid Caller);
 
     private sealed record ClaimMove(Guid ClaimId, string? From, string To);
+
+    private sealed record MovingClaim(string Status, Guid BusinessId);
 }
 
 /// <summary>
@@ -238,9 +274,18 @@ public static class ProviderLocks
     /// <summary>The claims of one claimant: serialises the count of open claims.</summary>
     public const int ClaimantClaims = 50_001;
 
+    /// <summary>The open claims on one business: serialises conflict grouping (PROV-03.3).</summary>
+    public const int BusinessClaims = 50_002;
+
     public static Task LockClaimantAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid claimant,
+        CancellationToken ct) => LockAsync(connection, transaction, ClaimantClaims, claimant, ct);
+
+    public static Task LockBusinessAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid business,
+        CancellationToken ct) => LockAsync(connection, transaction, BusinessClaims, business, ct);
+
+    private static Task LockAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, int lockKind, Guid id,
         CancellationToken ct) =>
         connection.ExecuteAsync(new CommandDefinition(
-            "SELECT pg_advisory_xact_lock(@lockKind, hashtext(@claimant::text))",
-            new { lockKind = ClaimantClaims, claimant }, transaction, cancellationToken: ct));
+            "SELECT pg_advisory_xact_lock(@lockKind, hashtext(@id::text))",
+            new { lockKind, id }, transaction, cancellationToken: ct));
 }

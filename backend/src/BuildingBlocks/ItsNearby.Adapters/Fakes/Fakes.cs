@@ -76,15 +76,58 @@ public sealed class FakeIpGeolocator : IIpGeolocator
             : null);
 }
 
+/// <summary>
+/// Storage in memory, for local runs and tests (03 §1.7). Nothing listens at the upload URL: tests store bytes with
+/// <see cref="Put"/>. It holds what a run uploads, so it is for short-lived processes only (refused in Production).
+/// </summary>
 public sealed class FakeObjectStorage : IObjectStorage
 {
-    public Task<SignedUpload> CreateSignedUploadAsync(string key, string mime, long maxBytes, TimeSpan ttl, CancellationToken ct) =>
-        Task.FromResult(new SignedUpload(key, new Uri($"http://localhost:9000/uploads/{key}"), DateTimeOffset.UtcNow.Add(ttl)));
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (byte[] Bytes, string ContentType)>
+        _objects = new();
+
+    public Task<SignedUpload> CreateSignedUploadAsync(string key, string contentType, TimeSpan validFor,
+        CancellationToken ct) =>
+        Task.FromResult(new SignedUpload(key, new Uri($"http://localhost:9000/uploads/{key}"),
+            new Dictionary<string, string> { ["Content-Type"] = contentType }, DateTimeOffset.UtcNow.Add(validFor)));
+
+    public Task CopyAsync(string sourceKey, string destinationKey, CancellationToken ct)
+    {
+        _objects[destinationKey] = _objects[sourceKey];
+        return Task.CompletedTask;
+    }
+
+    /// <summary>What a client's upload would store.</summary>
+    public void Put(string key, byte[] bytes, string contentType) => _objects[key] = (bytes, contentType);
+
+    public bool Contains(string key) => _objects.ContainsKey(key);
+
+    public Task<StoredObject?> GetInfoAsync(string key, CancellationToken ct) =>
+        Task.FromResult(_objects.TryGetValue(key, out var stored)
+            ? new StoredObject(stored.Bytes.Length, stored.ContentType)
+            : null);
+
+    /// <summary>A missing key throws KeyNotFoundException, as a missing object fails in real storage.</summary>
+    public Task<Stream> OpenReadAsync(string key, CancellationToken ct) =>
+        Task.FromResult<Stream>(new MemoryStream(_objects[key].Bytes, writable: false));
+
+    public Task DeleteAsync(string key, CancellationToken ct)
+    {
+        _objects.TryRemove(key, out _);
+        return Task.CompletedTask;
+    }
 }
 
-/// <summary>CLEAN unless the key contains "eicar" (03 §1.7).</summary>
+/// <summary>Infected when the bytes hold the EICAR test string, else clean (03 §1.7).</summary>
 public sealed class FakeMalwareScanner : IMalwareScanner
 {
-    public Task<ScanVerdict> ScanAsync(string objectKey, CancellationToken ct) =>
-        Task.FromResult(objectKey.Contains("eicar", StringComparison.OrdinalIgnoreCase) ? ScanVerdict.Infected : ScanVerdict.Clean);
+    /// <summary>The industry's harmless test file, which every scanner reports.</summary>
+    public const string EicarTestString =
+        @"X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*";
+
+    public async Task<ScanVerdict> ScanAsync(Stream content, CancellationToken ct)
+    {
+        using var reader = new StreamReader(content, System.Text.Encoding.Latin1, leaveOpen: true);
+        var text = await reader.ReadToEndAsync(ct);
+        return text.Contains(EicarTestString, StringComparison.Ordinal) ? ScanVerdict.Infected : ScanVerdict.Clean;
+    }
 }

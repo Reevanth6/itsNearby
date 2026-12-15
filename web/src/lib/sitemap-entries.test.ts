@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// ST-042 (design §7, DEC-035, DEC-036, UX-WEB-02): which pages the sitemap lists.
+// ST-042 (design §7, DEC-041, DEC-042, UX-WEB-02): which pages the sitemap lists.
 const guestRead = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/server-api", () => ({ guestRead }));
 const { MAX_BRANCH_PAGES, sitemapEntries } = await import("./sitemap-entries");
@@ -76,7 +76,7 @@ describe("the sitemap's pages", () => {
     expect(guestRead).toHaveBeenCalledTimes(4);
   });
 
-  it("keeps a closed branch only within its 90 days (DEC-036)", async () => {
+  it("keeps a closed branch only within its 90 days (DEC-042)", async () => {
     scriptApi({
       "": {
         items: [

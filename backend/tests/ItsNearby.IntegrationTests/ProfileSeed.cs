@@ -118,6 +118,10 @@ internal static class ProfileSeed
     // for this transaction only (SET LOCAL): a failure can't hand a pooled connection back with them still off.
     private const string DeleteClaimsSql = """
         SET LOCAL session_replication_role = replica;
+        DELETE FROM provider.claim_evidence WHERE claim_id IN (
+          SELECT id FROM provider.claims WHERE business_id::text LIKE '0194c040-%');
+        DELETE FROM provider.verification_cases WHERE claim_id IN (
+          SELECT id FROM provider.claims WHERE business_id::text LIKE '0194c040-%');
         DELETE FROM provider.claim_status_history WHERE claim_id IN (
           SELECT id FROM provider.claims WHERE business_id::text LIKE '0194c040-%');
         DELETE FROM provider.claims WHERE business_id::text LIKE '0194c040-%';

@@ -8,7 +8,7 @@ using static ItsNearby.IntegrationTests.ProfileSeed;
 namespace ItsNearby.IntegrationTests;
 
 /// <summary>
-/// DEC-037 (design ST-042 §15-§17): <c>GET /v1/sitemap/category-localities/{categorySlug}?lang=</c>, one category's
+/// DEC-043 (design ST-042 §15-§17): <c>GET /v1/sitemap/category-localities/{categorySlug}?lang=</c>, one category's
 /// counted areas for its city page and its area pages, read from the daily table (counted by the job, tested in
 /// <see cref="SitemapPairRefreshTests"/>) and named from the gazetteer.
 /// </summary>

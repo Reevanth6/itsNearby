@@ -5,13 +5,13 @@ import { searchPageOf, type ResultCard } from "@/lib/search-answer";
 import { guestRead } from "@/lib/server-api";
 import { isSlug } from "@/lib/slug";
 
-// The guest reads behind the category pages (ST-042 design §5, SCR-WC-03/04, DEC-035), all
+// The guest reads behind the category pages (ST-042 design §5, SCR-WC-03/04, DEC-041), all
 // through the shared 5-minute cache: the category and locality by slug (API-20.6/20.7), the
 // counted category × locality pairs (the sitemap's table), and the first page of places.
 
 export type PageLocality = { id: string; name: string; slug: string };
 export type CategoryPair = { categorySlug: string; localitySlug: string; firstPartyCount: number };
-/** A counted area of a category, named in the page language (DEC-037). */
+/** A counted area of a category, named in the page language (DEC-043). */
 export type CategoryArea = { localitySlug: string; localityName: string; firstPartyCount: number };
 
 /** The first page only: what crawlers and visitors see first (02 §4.2). */
@@ -57,7 +57,7 @@ export async function getSitemapPairs(): Promise<Lookup<CategoryPair[]>> {
 
 /**
  * A category's counted areas from the daily table, most places first, named in the page language
- * (DEC-037, design §15): one answer per category and language, shared by its city page and its
+ * (DEC-043, design §15): one answer per category and language, shared by its city page and its
  * area pages. notFound for a category the API doesn't show; an item of another shape is left out.
  */
 export async function getCategoryAreas(

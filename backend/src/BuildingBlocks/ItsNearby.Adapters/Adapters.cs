@@ -1,6 +1,8 @@
 using System.Net;
 using ItsNearby.Adapters.DbIp;
 using ItsNearby.Adapters.Fakes;
+using ItsNearby.Adapters.Scanning;
+using ItsNearby.Adapters.Storage;
 using ItsNearby.SharedKernel;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,7 +12,7 @@ namespace ItsNearby.Adapters;
 
 // Every external dependency sits behind an interface with a local fake (ARC-01.8, 03 §1.7, ADR-06/07).
 // Vendors are still open (OD-04, OD-05, OD-10, V2-OI-03), so only fakes exist today, except IP geolocation:
-// DB-IP Lite (DEC-013).
+// DB-IP Lite (DEC-013), and storage and malware scanning: S3 and ClamAV (DEC-032).
 
 public enum OtpChannel { WhatsApp, Sms }
 
@@ -52,18 +54,47 @@ public interface IIpGeolocator
     Task<IpLocation?> LookupAsync(IPAddress ipAddress, CancellationToken ct);
 }
 
-public sealed record SignedUpload(string ObjectKey, Uri UploadUrl, DateTimeOffset ExpiresAt);
+/// <summary>
+/// A presigned upload: the client PUTs the bytes to <see cref="UploadUrl"/> with <see cref="Headers"/> before
+/// <see cref="ExpiresAt"/>. The size isn't part of the signature, so the server checks it once the upload is done.
+/// </summary>
+public sealed record SignedUpload(string ObjectKey, Uri UploadUrl, IReadOnlyDictionary<string, string> Headers,
+    DateTimeOffset ExpiresAt);
 
+/// <summary>An object as storage holds it.</summary>
+public sealed record StoredObject(long SizeBytes, string? ContentType);
+
+/// <summary>
+/// Private S3-compatible storage (ADR-04, ADR-15): presigned uploads, then reads and deletes by the server. Nothing
+/// is ever public from here; public media get their own CDN path (IMG, later stories).
+/// </summary>
 public interface IObjectStorage
 {
-    Task<SignedUpload> CreateSignedUploadAsync(string key, string mime, long maxBytes, TimeSpan ttl, CancellationToken ct);
+    Task<SignedUpload> CreateSignedUploadAsync(string key, string contentType, TimeSpan validFor,
+        CancellationToken ct);
+
+    /// <summary>
+    /// Copies an object inside storage, to a key no client was given a URL for, so what was checked can't be replaced.
+    /// </summary>
+    Task CopyAsync(string sourceKey, string destinationKey, CancellationToken ct);
+
+    /// <summary>The object's size and type, or null when nothing is stored at the key.</summary>
+    Task<StoredObject?> GetInfoAsync(string key, CancellationToken ct);
+
+    /// <summary>The object's bytes. The caller disposes the stream.</summary>
+    Task<Stream> OpenReadAsync(string key, CancellationToken ct);
+
+    /// <summary>Deletes the object; nothing happens when there is none.</summary>
+    Task DeleteAsync(string key, CancellationToken ct);
 }
 
+/// <summary>Clean, infected, or the scanner couldn't say (retry later; never treated as clean).</summary>
 public enum ScanVerdict { Clean, Infected, Error }
 
+/// <summary>Scans bytes for malware before anyone may use them (NFR-08, 05 §2 malicious uploads).</summary>
 public interface IMalwareScanner
 {
-    Task<ScanVerdict> ScanAsync(string objectKey, CancellationToken ct);
+    Task<ScanVerdict> ScanAsync(Stream content, CancellationToken ct);
 }
 
 public static class AdapterRegistration
@@ -79,7 +110,7 @@ public static class AdapterRegistration
             var provider = ProviderOf(configuration, name);
             if (provider == "Fake" && env.IsProduction())
                 throw new InvalidOperationException($"Fake adapter '{name}' is not allowed in Production (ARC-06.3).");
-            if (provider != "Fake" && !(name == "IpGeolocator" && provider == DbIpOptions.ProviderName))
+            if (provider != "Fake" && !RealProviders.Contains((name, provider)))
                 throw new NotSupportedException($"Adapter '{name}' provider '{provider}' is not implemented yet.");
         }
 
@@ -87,14 +118,28 @@ public static class AdapterRegistration
         services.AddSingleton<IOtpSender, FakeOtpSender>();
         services.AddSingleton<IPushSender, FakePushSender>();
         services.AddSingleton<IGeocoder, FakeGeocoder>();
-        services.AddSingleton<IObjectStorage, FakeObjectStorage>();
-        services.AddSingleton<IMalwareScanner, FakeMalwareScanner>();
+        if (ProviderOf(configuration, "ObjectStorage") == S3StorageOptions.ProviderName)
+            services.AddSingleton(S3StorageOptions.From(configuration)).AddSingleton<IObjectStorage, S3ObjectStorage>();
+        else
+            services.AddSingleton<FakeObjectStorage>()
+                .AddSingleton<IObjectStorage>(provider => provider.GetRequiredService<FakeObjectStorage>());
+        if (ProviderOf(configuration, "MalwareScanner") == ClamAvOptions.ProviderName)
+            services.AddSingleton(ClamAvOptions.From(configuration)).AddSingleton<IMalwareScanner, ClamAvScanner>();
+        else
+            services.AddSingleton<IMalwareScanner, FakeMalwareScanner>();
         if (ProviderOf(configuration, "IpGeolocator") == DbIpOptions.ProviderName)
             services.AddSingleton(DbIpOptions.From(configuration)).AddSingleton<IIpGeolocator, DbIpGeolocator>();
         else
             services.AddSingleton<IIpGeolocator, FakeIpGeolocator>();
         return services;
     }
+
+    private static readonly HashSet<(string Name, string Provider)> RealProviders =
+    [
+        ("IpGeolocator", DbIpOptions.ProviderName),
+        ("ObjectStorage", S3StorageOptions.ProviderName),
+        ("MalwareScanner", ClamAvOptions.ProviderName)
+    ];
 
     private static readonly string[] AdapterNames =
         ["Otp", "Push", "Geocoder", "ObjectStorage", "MalwareScanner", "IpGeolocator"];

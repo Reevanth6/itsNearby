@@ -1,6 +1,6 @@
 import type { PublicBranch } from "@/lib/profile-api";
 
-// DEC-036 (provisional, UX-WEB-03): a permanently closed branch stays indexable with its banner,
+// DEC-042 (provisional, UX-WEB-03): a permanently closed branch stays indexable with its banner,
 // then is noindex once its last update is older than WEB_CLOSED_NOINDEX_DAYS (90 by default), until
 // the tables record a closure date.
 

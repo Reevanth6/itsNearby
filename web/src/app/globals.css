@@ -447,7 +447,7 @@ table.report td {
   outline: 2px solid var(--fg);
   outline-offset: 2px;
 }
-/* A category's areas on its city page (DEC-037, UX review §17): wrapping links, 48 px tall. */
+/* A category's areas on its city page (DEC-043, UX review §17): wrapping links, 48 px tall. */
 .category-areas ul {
   display: flex;
   flex-wrap: wrap;

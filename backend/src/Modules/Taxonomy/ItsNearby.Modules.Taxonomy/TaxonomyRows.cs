@@ -79,7 +79,7 @@ public sealed record LocalityRow
     public required string NameEn { get; init; }
     public string? NameKn { get; init; }
 
-    /// <summary>URL key of the category × locality pages (migration 0037, ST-042).</summary>
+    /// <summary>URL key of the category × locality pages (migration 0043, ST-042).</summary>
     public required string Slug { get; init; }
 
     public string[] Aliases { get; init; } = [];

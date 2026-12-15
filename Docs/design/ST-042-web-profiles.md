@@ -3,10 +3,10 @@
 Status: DRAFT for review (architect, security-privacy, ux-localization), 2026-12-13. Branch `st-042-web-profiles`.
 
 Sources: 02 §4.2 (UX-WEB-01..04, metadata table), SCR-WC-03..05, SCR-MC-07, ARC-07.1, ADR-12, ADR-13 (no map;
-Directions deep link only), ID-01.1, ENG-04, API-21.0, API-21.1, API-21.6, API-20.1, LOC-05, DEC-033, DEC-035,
+Directions deep link only), ID-01.1, ENG-04, API-21.0, API-21.1, API-21.6, API-20.1, LOC-05, DEC-033, DEC-041,
 security review ST-041 S-4, ST-040 architect follow-up (forwarded address), ST-004 follow-up (hreflang).
 
-## 1. Scope (DEC-035: one PR)
+## 1. Scope (DEC-041: one PR)
 
 1. **Branch profile page** `/{locale}/b/{business-slug}-{branch uuid}` (SCR-WC-05), server-rendered from
    `GET /v1/branches/{id}` as a guest, cached up to 300 s.
@@ -28,7 +28,7 @@ security review ST-041 S-4, ST-040 architect follow-up (forwarded address), ST-0
    and forwards the visitor's address, so guest limits apply per visitor, not to the web server.
 
 Out of scope: offer pages and the catalog section (ST-060), reviews and ratings (ST-070), photos (ST-051), Save,
-Share sheet and Report (their stories), the instant refresh on `BranchUpdated` (DEC-035: ST-051/ST-053), Android
+Share sheet and Report (their stories), the instant refresh on `BranchUpdated` (DEC-041: ST-051/ST-053), Android
 (ST-043).
 
 ## 2. Routes and rendering
@@ -43,9 +43,9 @@ Share sheet and Report (their stories), the instant refresh on `BranchUpdated` (
 
 - **Why "dynamic" and not ISR.** Forwarding the visitor's address (§6) reads the request headers, which makes the
   page dynamic. The API answer is still cached per URL for 300 s in Next's data cache, so the API sees at most one
-  guest read per branch and locale every 5 minutes, and the page renders from the cache. DEC-035's 5 minutes holds.
+  guest read per branch and locale every 5 minutes, and the page renders from the cache. DEC-041's 5 minutes holds.
 - **Live status and open now are worked out in the browser** from the hours, special hours and `expiresAt` in the
-  cached answer (DEC-035), so a 5-minute-old answer never shows "Open" or "Available" wrongly. The server renders
+  cached answer (DEC-041), so a 5-minute-old answer never shows "Open" or "Available" wrongly. The server renders
   the week's hours; a small client component shows today's state. Same rules as the API's `OpeningHours`
   (Asia/Kolkata, special hours over weekly, a holiday closes the night before's hours after midnight; 01 §4.6) in
   a web port with its own tests against the API's cases.
@@ -196,9 +196,9 @@ Findings (most severe first):
 - [MAJOR] §2/§6: Next 15 builds a `fetch` cache key from the URL **and the request's headers**, so a fetch that sets
   `X-Forwarded-For` per visitor is cached per visitor. That means one API read per visitor, not one per 5 minutes.
   → Wrap each server read in `unstable_cache` keyed on the URL alone (path, `lang`), with `revalidate: 300` and a
-  tag per branch (ready for the refresh hook, DEC-035). Inside it, call `fetch` with `cache: "no-store"` and the
+  tag per branch (ready for the refresh hook, DEC-041). Inside it, call `fetch` with `cache: "no-store"` and the
   forwarded header. The visitor whose request misses the cache is charged. A test with two visitors from different
-  addresses shows one API call. (ARC-07.1, DEC-035, search speed first)
+  addresses shows one API call. (ARC-07.1, DEC-041, search speed first)
 - [MAJOR] §6: "the first entry of `x-forwarded-for`" is whatever the client sent, so a visitor could forge any
   address. The API trusts the web server, so the forged address would pass on and bypass the guest limit.
   → Read the visitor's address from one configured header set by the trusted edge (`WEB_CLIENT_IP_HEADER`, for
@@ -342,10 +342,10 @@ replaces the shorter `trust.unmanaged` label on the profile only (V2-LIF-03.1 wo
 
 ## 14. Product owner (q5)
 
-DEC-036 (provisional): `noindex` once the branch is `PERMANENTLY_CLOSED` and its `lastUpdatedAt` is more than
+DEC-042 (provisional): `noindex` once the branch is `PERMANENTLY_CLOSED` and its `lastUpdatedAt` is more than
 90 days old (a web setting), until the tables record a closure date.
 
-## 15. City pages list their areas (DEC-037, 2026-12-14)
+## 15. City pages list their areas (DEC-043, 2026-12-14)
 
 **Problem (found against the local API, 2026-12-14):** the city page `/c/{category}` searches from the city centre
 at 50 km. A service-area provider matches only where its coverage includes the origin (LOC-05, 07 SD-3), so for a
@@ -353,7 +353,7 @@ service category the city page shows the few providers that serve the centre: "P
 and was `noindex`, while one counted pair page had 4. The sitemap lists the city page of every category with a
 counted pair, so the sitemap pointed at a `noindex` page.
 
-**Decision (owner, DEC-037):** the city page also lists the category's counted areas, "{Category} by area", each a
+**Decision (owner, DEC-043):** the city page also lists the category's counted areas, "{Category} by area", each a
 link to its pair page. Search and ranking don't change.
 
 **API, additive:** `GET /v1/sitemap/category-localities/{categorySlug}?lang=en|kn` (guest, `public,
@@ -416,7 +416,7 @@ daily rewrite is atomic. Nothing new to trace on the web side beyond one more `g
   pattern for what it lets through"). (CS-17, API-20.6)
 - [MINOR] §15 Web: the pair page must read its category's list **in the page's language**, so the city and pair
   pages of one language share one cached answer, and each language costs one read per category per 5 minutes.
-  (DEC-035)
+  (DEC-041)
 - [MINOR] §15 Web: when the areas read fails and the page shows under 3 places, the page is `noindex` for up to 5
   minutes while the sitemap lists it. Accept it and say so in the design: a failed read isn't cached, so the next
   render corrects it. (UX-WEB-01)

@@ -6,7 +6,7 @@ import { queryString } from "@/lib/query";
 import { timeoutSignal } from "@/lib/timeout";
 
 // Guest reads for the server-rendered profile and category pages (ST-042 design §2 and §6,
-// DEC-035).
+// DEC-041).
 //
 // - One answer per URL for 5 minutes, whoever asks: unstable_cache keyed on the path and query
 //   only. A fetch that sets a per-visitor header would be cached per visitor (architect review
@@ -18,7 +18,7 @@ import { timeoutSignal } from "@/lib/timeout";
 //   cache (S-1).
 
 /**
- * DEC-035: a profile may be up to 5 minutes old; live status and open now are worked out in the
+ * DEC-041: a profile may be up to 5 minutes old; live status and open now are worked out in the
  * browser.
  */
 export const GUEST_READ_REVALIDATE_SECONDS = 300;
@@ -30,7 +30,7 @@ export type GuestRead = {
   path: string;
   params?: Record<string, string | undefined>;
   /**
-   * Tags to invalidate the answer by, e.g. "branch:{id}" for the refresh hook (DEC-035:
+   * Tags to invalidate the answer by, e.g. "branch:{id}" for the refresh hook (DEC-041:
    * ST-051/ST-053).
    */
   tags: string[];

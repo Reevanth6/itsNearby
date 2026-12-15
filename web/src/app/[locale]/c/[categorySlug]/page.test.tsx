@@ -61,7 +61,7 @@ describe("the city page (SCR-WC-03)", () => {
     expect(container.querySelector(".card-actions")).toBeNull();
   });
 
-  it("lists the category's areas by name, linking to their pages (DEC-037)", async () => {
+  it("lists the category's areas by name, linking to their pages (DEC-043)", async () => {
     api.getCategoryAreas.mockResolvedValue({
       status: "found",
       value: [

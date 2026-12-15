@@ -11,8 +11,8 @@ namespace ItsNearby.Modules.Provider;
 
 /// <summary>
 /// A public branch's profile page for the sitemap (ST-042): its id and its business's slug make the page's path
-/// (DEC-035), <c>lastUpdatedAt</c> is the later of the branch's and the business's own updates, and a permanently
-/// closed branch is marked so the web can leave it out after its 90 days (DEC-036). An allowlist: nothing else.
+/// (DEC-041), <c>lastUpdatedAt</c> is the later of the branch's and the business's own updates, and a permanently
+/// closed branch is marked so the web can leave it out after its 90 days (DEC-042). An allowlist: nothing else.
 /// </summary>
 public sealed record SitemapBranch(Guid Id, string Slug, DateTimeOffset LastUpdatedAt, bool IsPermanentlyClosed);
 

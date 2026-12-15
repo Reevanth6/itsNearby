@@ -1,6 +1,7 @@
 # Local development stack (ADR-04, ADR-09, ARC-08.1).
 #   docker compose -f infra/docker-compose.yml up -d                  # dependencies only
 #   docker compose -f infra/docker-compose.yml --profile app up -d    # + API and worker containers
+#   docker compose -f infra/docker-compose.yml --profile scan up -d   # + ClamAV malware scanner
 name: itsnearby
 
 services:
@@ -50,6 +51,14 @@ services:
     image: axllent/mailpit:v1.21
     ports: ["8025:8025", "1025:1025"]
 
+  clamav:
+    # Malware scanner for uploads (DEC-032). Optional: it needs about 1 GB of memory and a few minutes to load its
+    # signatures. To scan with it, set Adapters__MalwareScanner__Provider=ClamAv and Adapters__MalwareScanner__Host
+    # (clamav inside compose, localhost outside); otherwise the fake scanner flags only the EICAR test file.
+    image: clamav/clamav:1.4
+    profiles: ["scan"]
+    ports: ["3310:3310"]
+
   api:
     profiles: ["app"]
     build:
@@ -61,11 +70,19 @@ services:
       ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=itsnearby;Username=itsnearby;Password=itsnearby;GSS Encryption Mode=Disable
       Database__MigrateOnStartup: "true"
       Database__MigrationsPath: /app/migrations
+      # ST-050: the API and the worker share files only through real storage; the fake keeps them in memory.
+      Adapters__ObjectStorage__Provider: S3
+      Adapters__ObjectStorage__ServiceUrl: http://object-storage:8333
+      Adapters__ObjectStorage__Bucket: itsnearby-evidence
+      Adapters__ObjectStorage__AccessKey: itsnearby
+      Adapters__ObjectStorage__SecretKey: itsnearby-dev-secret
+      Adapters__ObjectStorage__CreateBucketIfMissing: "true"
     ports: ["5080:8080"]
     # Local convenience only: the smoke test fails if the API ever restarts, so a start-up crash is not hidden.
     restart: on-failure
     depends_on:
       postgres: { condition: service_healthy }
+      object-storage: { condition: service_healthy }
     # Ready once the migrations are applied (/health/ready checks them). The worker waits for it, so
     # it never polls tables that don't exist yet (BUG-006). The image has no curl or wget: bash's
     # /dev/tcp sends the request. start_period covers a first start's full migration run.
@@ -87,6 +104,13 @@ services:
     environment:
       DOTNET_ENVIRONMENT: Development
       ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=itsnearby;Username=itsnearby;Password=itsnearby;GSS Encryption Mode=Disable
+      # ST-050: the API and the worker share files only through real storage; the fake keeps them in memory.
+      Adapters__ObjectStorage__Provider: S3
+      Adapters__ObjectStorage__ServiceUrl: http://object-storage:8333
+      Adapters__ObjectStorage__Bucket: itsnearby-evidence
+      Adapters__ObjectStorage__AccessKey: itsnearby
+      Adapters__ObjectStorage__SecretKey: itsnearby-dev-secret
+      Adapters__ObjectStorage__CreateBucketIfMissing: "true"
     depends_on:
       api: { condition: service_healthy }
 

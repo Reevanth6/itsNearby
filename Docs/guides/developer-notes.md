@@ -747,22 +747,27 @@ Remove a story's section once its items are done.
 
 ### ST-042 web profiles (in progress, 2026-12-13)
 
-- **Locality slugs (migration 0037):** `taxonomy.localities.slug` (citext, unique) is filled from `name_en` by
+- **Locality slugs (migration 0043):** `taxonomy.localities.slug` (citext, unique) is filled from `name_en` by
   `taxonomy.slug_of`. Of places with one name, the broadest kind keeps the plain slug and the rest are numbered
   (`beguru`, `beguru-2`), skipping a number another name already has as its plain slug; the order is fixed by the
   backfill. An insert with no slug gets the next free number from the `trg_localities_fill_slug` trigger, which
   fires on insert only: a renamed locality keeps its slug and URL, by design. The backfill ran with
   `trg_localities_touch` disabled, so `version` didn't move. A slug is a URL: don't rename one by hand; if an admin
   edit ever needs to, keep a redirect (not built).
-- **Sitemap pairs (migration 0038, `search.sitemap-pairs-refresh`):** counted once a day, so a new branch reaches
+- **Sitemap pairs (migration 0044, `search.sitemap-pairs-refresh`):** counted once a day, so a new branch reaches
   the sitemap and its pair page loses `noindex` up to a day late. The gazetteer has no locality boundaries, so a
   branch is in its own `locality_id` and in each locality whose centre its service area covers; when boundaries are
   loaded, revisit the job's SQL. Tests that write search documents must delete them: the job counts the whole table.
   The count walks the category tree through active categories only, as the search's category filter does. Its
   coverage join is a scan (no coverage index since 0025): **measure the job's run time on Bengaluru-scale data
-  before ST-084** and set `Search:Sitemap:RefreshTimeoutSeconds` from it (launch readiness D6).
-- **0037 and 0038 were edited on this branch before merge.** Only test containers applied the earlier versions; a
-  local database that applied either must be reset (`infra/scripts` reset, as for ST-040 slice 2).
+  before ST-084** and set `Search:Sitemap:RefreshTimeoutSeconds` from it (launch readiness D7).
+- **0043 and 0044 were edited on this branch before merge, and were first numbered 0037 and 0038.** Main took
+  0037-0042 (ST-050, ST-090) while ST-042 was open, so the merge of main (2026-12-15) moved them after main's. A
+  local database that ran this branch before then recorded `0037_locality_slugs.sql` and `0038_sitemap_pairs.sql`
+  (the local stack did, for the run of 2026-12-14). After the merge it would run main's 0037-0042 and then 0043 and
+  0044 again, which fail on objects that exist: reset it (`infra/scripts` reset, as for ST-040 slice 2). ST-042's
+  decisions were renumbered the same way: DEC-035/036/037 on this branch before the merge are DEC-041/042/043 (main
+  took 035-040); the commit messages before the merge keep the old numbers.
 - **Unfixed review finding (architect, ae7e8a6, MINOR):** `VocabularyCategory.Slug` and `VocabularyLocality.Slug`
   default to `""` so the many test vocabularies need not set them; Taxonomy always sets them from NOT NULL, checked
   columns, so the sitemap can't get an empty slug in production. If a vocabulary is ever built elsewhere, make
@@ -772,7 +777,7 @@ Remove a story's section once its items are done.
 - **`TaxonomySnapshotTests.cs` is 456 lines** (436 before ST-042; limit 400): its fixture rows gained the required
   `Slug`. Split it by responsibility when it next grows.
 - **Open now exists twice:** the API's `OpeningHours` and the web's `web/src/lib/opening-hours.ts` (the profile
-  works open now out in the browser, DEC-035). Both test against `backend/tests/fixtures/opening-hours-cases.json`
+  works open now out in the browser, DEC-041). Both test against `backend/tests/fixtures/opening-hours-cases.json`
   (xUnit `SharedOpeningHoursCasesTests`, Vitest `opening-hours.test.ts`). A rule change goes into the JSON first,
   then into both ports in the same PR, and both tests' minimum case count goes up by hand.
 - **`WEB_CLIENT_IP_HEADER` (web server):** the header the trusted edge writes with the visitor's address (for
@@ -788,13 +793,13 @@ Remove a story's section once its items are done.
   overnight hours the API closed) isn't in the answer. Don't switch the page to recount from the start.
 - **Web settings added (`.env.example`):** `WEB_SITE_URL` (canonical, hreflang and sitemap URLs; production must
   set its https address, or every canonical points at `http://localhost:3000`) and `WEB_CLOSED_NOINDEX_DAYS`
-  (DEC-036, default 90).
+  (DEC-042, default 90).
 - **Profile title gap:** 02 §4.2 wants `{Business} – {Primary category} in {Locality}, Bengaluru`, but API-21.1 has
   no locality name for a storefront, so the title is `{name} – {category}, Bengaluru`. Adding the branch's locality
   name to the DTO would complete it (product owner to decide).
 - **Copy added after the UX review (draft, both languages):** `profile.unavailable`, `profile.metaTitle`,
   `profile.metaDescription`, `hours.allDay`, `hours.emergencyOnly`, `hours.opensToday`, and `category.byArea`
-  (DEC-037, from the UX review §17; check its Kannada word order with a category that has no Kannada name). Ask
+  (DEC-043, from the UX review §17; check its Kannada word order with a category that has no Kannada name). Ask
   ux-localization to review them with the rest of ST-042's copy before the native-speaker pass (ST-106).
 - **The claim link goes to `/provider`:** the design named `/provider/onboarding`, which doesn't exist yet.
 - **Profile contacts are read only in the browser** (`web/src/components/profile/use-branch-contacts.ts`, security
@@ -821,17 +826,17 @@ Remove a story's section once its items are done.
   in the daily table** (its category's list, `/v1/sitemap/category-localities/{category}?lang=`), else it shows "No
   places listed here yet", runs no search and is `noindex` (architect §11: about 1.2 million pair URLs). A pair page
   is indexed only when counted and still showing at least 3 places (the table may be a day old); the city page when
-  it shows at least 3 places or lists an area (DEC-037). First page only (20), first-party only, one card per
+  it shows at least 3 places or lists an area (DEC-043). First page only (20), first-party only, one card per
   branch; an offer card keeps its offer's title. The cards have no Call or Directions here: the page is the cached
   guest render, so a signed-in visitor would otherwise see "Sign in to call"; actions are on the profile. Every read
   goes through `guestRead` (5 minutes): a category's areas once per category and language, the whole pairs list
   only for the sitemap.
-- **The city page lists its areas (DEC-037, design §15-§17):** "{Category} by area", up to 60 counted areas, busiest
+- **The city page lists its areas (DEC-043, design §15-§17):** "{Category} by area", up to 60 counted areas, busiest
   first, names only (a count from the daily table could disagree with the area's own page). A city page searches
   from one point, and a service-area provider matches only where it serves, so for service categories the areas
   carry most of the page. When the areas read fails the places still show; a page with under 3 places is then
   `noindex` for up to 5 minutes while the sitemap lists it (accepted, architect §16).
-- **Unfixed nit and follow-ups from the DEC-037 review (architect, b4e27a7, 2026-12-15):**
+- **Unfixed nit and follow-ups from the DEC-043 review (architect, b4e27a7, 2026-12-15):**
   - `SitemapPairReader.ReadCategoryAsync` builds a dictionary of the whole gazetteer (about 1 600 localities) on
     every call. That's cheap next to the SQL, and the answer is cached an hour at the edge and 5 minutes in Next.
     If the endpoint shows up in a profile, look up only the returned ids, or keep a map per vocabulary version.
@@ -844,12 +849,12 @@ Remove a story's section once its items are done.
 - **Perf on ST-042 (90e1d34, 2026-12-15):** the gate passed against the merge-base, but the architect noted that
   the first control run was cold (the control image was built just before it). The warm-up per scenario covers the
   first scenario only partly after a fresh build, so read a first control run that is much slower than the rest as
-  noise, not as a gain. The run measured 62cbf6a, before DEC-037; DEC-037 adds no search work (a separate,
+  noise, not as a gain. The run measured 62cbf6a, before DEC-043; DEC-043 adds no search work (a separate,
   cached, non-search endpoint).
 - **The sitemap's pairs list has a size limit on the web (architect, bcf91c0 and §16):** the sitemap reads the whole
   `/v1/sitemap/category-localities` answer through Next's data cache, which refuses entries over 2 MB (about
   28 000 pairs at ~70 bytes each); past that, every sitemap request fetches it uncached. Pair pages no longer read
-  it (DEC-037: they read their category's list). **Trigger:** when the table passes 20 000 pairs, have the sitemap
+  it (DEC-043: they read their category's list). **Trigger:** when the table passes 20 000 pairs, have the sitemap
   read the pairs by category or page through them. Check the count in the sitemap job's logs.
 - **Follow-ups for the category pages (architect, bcf91c0):** search-relevance to check that a no-query category
   search from the city centre at 50 km gives a fair first 20; `generateMetadata` and the page both call
