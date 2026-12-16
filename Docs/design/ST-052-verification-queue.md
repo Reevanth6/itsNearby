@@ -487,3 +487,6 @@ The commit hook reviewed slice 4's code when main was merged into the slice 3 fo
   no column of a type a point could be written in (a number with a fraction, spatial, JSON or an array), so a column
   added later for one fails the test.
 - **[NIT]** The PDF and broken-PNG test reads each asset once.
+- **[NIT] Route prefixes in tests** (from the merge review of the security sign-off, #114): the tests spelt out
+  `/v1/admin/verification/...` by hand. `VerificationSteps` now builds every route from one prefix (`Cases`,
+  `Summary`, `AssignPath`, `DecisionPath`) and the queue, assign and decision tests use it.

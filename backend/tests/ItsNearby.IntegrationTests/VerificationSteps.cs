@@ -14,9 +14,16 @@ internal sealed record StaffMember(string Token, Guid UserId, string Phone);
 /// <summary>ST-052: the steps the staff queue's tests share (claims to review, staff to review them).</summary>
 internal sealed class VerificationSteps(ProviderApiTestHost host, PostgresFixture database)
 {
-    public const string Cases = "/v1/admin/verification/cases";
-    public const string Summary = "/v1/admin/verification/summary";
+    public const string Cases = Verification + "/cases";
+    public const string Summary = Verification + "/summary";
+    private const string Verification = "/v1/admin/verification";
     public const string Gstin = "29ABCDE1234F1Z5";
+
+    /// <summary>API-90.3: take, hand over or release a case.</summary>
+    public static string AssignPath(Guid caseId) => $"{Verification}/{caseId}/assign";
+
+    /// <summary>API-90.4: decide a case.</summary>
+    public static string DecisionPath(Guid caseId) => $"{Verification}/{caseId}/decision";
 
     public string CasePath(SubmittedClaim claim) => $"{Cases}/{claim.CaseId}";
 
@@ -129,7 +136,10 @@ internal sealed class VerificationSteps(ProviderApiTestHost host, PostgresFixtur
         VALUES (@appealId, @ClaimId, @ClaimantId, 'The shop has been ours since 2015, see the licence.');
         """, new
     {
-        responseId = Guid.CreateVersion7(), appealId = Guid.CreateVersion7(), claim.ClaimId, claim.ClaimantId
+        responseId = Guid.CreateVersion7(),
+        appealId = Guid.CreateVersion7(),
+        claim.ClaimId,
+        claim.ClaimantId
     });
 
     /// <summary>Moves the claimant's account and draft back in time, so they are no longer new.</summary>
@@ -165,7 +175,7 @@ internal sealed class VerificationSteps(ProviderApiTestHost host, PostgresFixtur
             ["Idempotency-Key"] = Guid.NewGuid().ToString(),
             ["If-Match"] = $"\"{version ?? await ClaimVersionAsync(claim.ClaimId)}\""
         };
-        return await host.SendAsync(HttpMethod.Post, $"/v1/admin/verification/{claim.CaseId}/decision", token,
+        return await host.SendAsync(HttpMethod.Post, DecisionPath(claim.CaseId), token,
             decision, headers);
     }
 

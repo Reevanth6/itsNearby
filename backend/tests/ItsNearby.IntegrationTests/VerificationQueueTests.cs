@@ -38,10 +38,10 @@ public sealed class VerificationQueueTests(PostgresFixture database) : IAsyncLif
         (HttpMethod Method, string Path)[] routes =
         [
             (HttpMethod.Get, VerificationSteps.Cases),
-            (HttpMethod.Get, "/v1/admin/verification/summary"),
+            (HttpMethod.Get, VerificationSteps.Summary),
             (HttpMethod.Get, $"{VerificationSteps.Cases}/{anyCase}"),
-            (HttpMethod.Post, $"/v1/admin/verification/{anyCase}/assign"),
-            (HttpMethod.Post, $"/v1/admin/verification/{anyCase}/decision"),
+            (HttpMethod.Post, VerificationSteps.AssignPath(anyCase)),
+            (HttpMethod.Post, VerificationSteps.DecisionPath(anyCase)),
             (HttpMethod.Post, $"{VerificationSteps.Cases}/{anyCase}/evidence/{anyEvidence}/view"),
             (HttpMethod.Get, $"{VerificationSteps.Cases}/{anyCase}/evidence/{anyEvidence}/content"),
         ];
@@ -142,7 +142,7 @@ public sealed class VerificationQueueTests(PostgresFixture database) : IAsyncLif
         var submitted = await steps.SubmittedClaimAsync();
         var moderator = await steps.StaffAsync();
 
-        var response = await host.PostAsync($"/v1/admin/verification/{submitted.CaseId}/assign", moderator.Token,
+        var response = await host.PostAsync(VerificationSteps.AssignPath(submitted.CaseId), moderator.Token,
             new { });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -163,7 +163,7 @@ public sealed class VerificationQueueTests(PostgresFixture database) : IAsyncLif
         var submitted = await steps.SubmittedClaimAsync();
         var moderator = await steps.StaffAsync();
         var colleague = await steps.StaffAsync();
-        var path = $"/v1/admin/verification/{submitted.CaseId}/assign";
+        var path = VerificationSteps.AssignPath(submitted.CaseId);
         await host.PostAsync(path, moderator.Token, new { });
 
         var handed = await host.PostAsync(path, moderator.Token, new { assigneeId = colleague.UserId });
@@ -191,12 +191,12 @@ public sealed class VerificationQueueTests(PostgresFixture database) : IAsyncLif
         var submitted = await steps.SubmittedClaimAsync(asStaff: true);
         var moderator = await steps.StaffAsync();
         var customer = await steps.NewUserIdAsync();
-        var path = $"/v1/admin/verification/{submitted.CaseId}/assign";
+        var path = VerificationSteps.AssignPath(submitted.CaseId);
 
         var toCustomer = await host.PostAsync(path, moderator.Token, new { assigneeId = customer });
         var toClaimant = await host.PostAsync(path, moderator.Token, new { assigneeId = submitted.ClaimantId });
         var byClaimant = await host.PostAsync(path, submitted.ClaimantToken, new { });
-        var missing = await host.PostAsync($"/v1/admin/verification/{Guid.NewGuid()}/assign", moderator.Token,
+        var missing = await host.PostAsync(VerificationSteps.AssignPath(Guid.NewGuid()), moderator.Token,
             new { });
 
         Assert.Equal("assignee_not_staff", await AuthTestHost.ErrorCodeOf(toCustomer));
@@ -219,7 +219,7 @@ public sealed class VerificationQueueTests(PostgresFixture database) : IAsyncLif
         await withdraw.ExecuteAsync("SELECT 1 FROM provider.claims WHERE id = @ClaimId FOR UPDATE",
             new { submitted.ClaimId }, transaction);
 
-        var assign = host.PostAsync($"/v1/admin/verification/{submitted.CaseId}/assign", moderator.Token, new { });
+        var assign = host.PostAsync(VerificationSteps.AssignPath(submitted.CaseId), moderator.Token, new { });
         Assert.True(await DatabaseLocks.WaitUntilBlockedByAsync(database.DataSource, withdraw.ProcessID));
         await withdraw.ExecuteAsync("""
             UPDATE provider.verification_cases SET status = 'CLOSED' WHERE id = @CaseId;
@@ -242,7 +242,7 @@ public sealed class VerificationQueueTests(PostgresFixture database) : IAsyncLif
         await steps.SetCaseStatusAsync(submitted.CaseId, "DECIDED");
         await steps.AddResponseAndAppealAsync(submitted);
 
-        var response = await host.PostAsync($"/v1/admin/verification/{submitted.CaseId}/assign", moderator.Token,
+        var response = await host.PostAsync(VerificationSteps.AssignPath(submitted.CaseId), moderator.Token,
             new { });
 
         var shown = await steps.JsonAsync(moderator.Token, steps.CasePath(submitted));

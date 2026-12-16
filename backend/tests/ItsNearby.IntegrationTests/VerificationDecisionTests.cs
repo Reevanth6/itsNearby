@@ -34,7 +34,9 @@ public sealed class VerificationDecisionTests(PostgresFixture database) : IAsync
 
         var response = await steps.DecideAsync(moderator.Token, claim, new
         {
-            decision = "APPROVE", reasonCode = "PHONE_VERIFIED", note = "  ",
+            decision = "APPROVE",
+            reasonCode = "PHONE_VERIFIED",
+            note = "  ",
             internalNote = "Called the shop; owner confirmed.",
             evidenceDecisions = new[] { new { evidenceId = claim.EvidenceIds[0], status = "ACCEPTED" } }
         });
@@ -71,7 +73,9 @@ public sealed class VerificationDecisionTests(PostgresFixture database) : IAsync
 
         var response = await steps.DecideAsync(moderator.Token, claim, new
         {
-            decision = "REQUEST_INFO", reasonCode = "NAME_MISMATCH", note = "The licence names another shop.",
+            decision = "REQUEST_INFO",
+            reasonCode = "NAME_MISMATCH",
+            note = "The licence names another shop.",
             internalNote = "Looks like the neighbour's licence."
         });
         var read = await host.SendAsync(HttpMethod.Get, $"/v1/provider/claims/{claim.ClaimId}", claim.ClaimantToken);
@@ -96,7 +100,9 @@ public sealed class VerificationDecisionTests(PostgresFixture database) : IAsync
             new { decision = "REQUEST_INFO", reasonCode = "UNREADABLE_DOCUMENT" });
         var asked = await steps.DecideAsync(moderator.Token, claim, new
         {
-            decision = "REQUEST_INFO", reasonCode = "UNREADABLE_DOCUMENT", note = "Please upload a sharper scan."
+            decision = "REQUEST_INFO",
+            reasonCode = "UNREADABLE_DOCUMENT",
+            note = "Please upload a sharper scan."
         });
 
         Assert.Equal(HttpStatusCode.BadRequest, withoutNote.StatusCode);
@@ -140,7 +146,8 @@ public sealed class VerificationDecisionTests(PostgresFixture database) : IAsync
 
         var response = await steps.DecideAsync(moderator.Token, claim, new
         {
-            decision = "APPROVE", reasonCode = "PHONE_VERIFIED",
+            decision = "APPROVE",
+            reasonCode = "PHONE_VERIFIED",
             evidenceDecisions = new[] { new { evidenceId = Guid.CreateVersion7(), status = "ACCEPTED" } }
         });
 
@@ -157,7 +164,7 @@ public sealed class VerificationDecisionTests(PostgresFixture database) : IAsync
         var moderator = await steps.StaffAsync();
 
         var stale = await steps.DecideAsync(moderator.Token, claim, Approve, version: 1);
-        var missing = await host.SendAsync(HttpMethod.Post, $"/v1/admin/verification/{claim.CaseId}/decision",
+        var missing = await host.SendAsync(HttpMethod.Post, VerificationSteps.DecisionPath(claim.CaseId),
             moderator.Token, Approve, new Dictionary<string, string> { ["Idempotency-Key"] = "k-" + Guid.NewGuid() });
         var unknown = await steps.DecideAsync(moderator.Token, claim with { CaseId = Guid.CreateVersion7() },
             Approve, version: 1);
@@ -178,7 +185,7 @@ public sealed class VerificationDecisionTests(PostgresFixture database) : IAsync
         await steps.GrantBusinessRoleAsync(owner.UserId, Guid.Parse(ClosedBusiness));
         var holder = await steps.StaffAsync();
         var other = await steps.StaffAsync();
-        var assigned = await host.PostAsync($"/v1/admin/verification/{claim.CaseId}/assign", holder.Token,
+        var assigned = await host.PostAsync(VerificationSteps.AssignPath(claim.CaseId), holder.Token,
             new { assigneeId = holder.UserId });
 
         var asClaimant = await steps.DecideAsync(claimant.Token, claim, Approve);
