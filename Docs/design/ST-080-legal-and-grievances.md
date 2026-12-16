@@ -1,6 +1,6 @@
 # ST-080 Legal pages, grievances and the breach runbook (design)
 
-Status: DRAFT (2026-12-16). Story ST-080: LEG-01..05, API-70.12, API-90.21 (with OPS-01.7).
+Status: owner answers recorded (DEC-047, 2026-12-16); architect and security review next. Story ST-080: LEG-01..05, API-70.12, API-90.21 (with OPS-01.7).
 
 ## 1. What is already built, and what this story adds
 
@@ -37,9 +37,8 @@ page claims to be final.
   current versions, so a page never shows a version users weren't asked to accept. Today the versions are config
   values the API returns (`AccountContracts.CurrentVersions`); the web reads them at build time from a shared module
   that the API test checks against the API's config (one source, CS-17).
-- **Text:** English, marked "Draft: legal review pending" on every page. **Kannada:** owner 2026-12-13, skip Kannada
-  work. The `/kn/…` routes serve the English text with a note that a Kannada version is coming, so the app's links
-  never 404. *(Q1)*
+- **Text:** English, marked "Draft: legal review pending" on every page. **Kannada** is deferred (owner 2026-12-13):
+  `/kn/legal/…` and `/kn/grievance` **redirect** (308) to their `/en/` pages (DEC-047 Q1), so the app's links never 404.
 - **Grievance Officer** (LEG-01): name, email and postal address are placeholders in config (`Legal:GrievanceOfficer`).
   They appear on the officer page, in the Terms and in the Privacy Notice. *(Q2)*
 - The Privacy Notice covers what LEG-04 lists: purposes, data categories, retention (05 §4, provisional per LEG-05),
@@ -153,7 +152,7 @@ It is a document only, so no code.
 3. **Web:** legal pages, grievance form and ticket status, admin console queue and case.
 4. **Android Settings → Legal**, and the breach runbook.
 
-## 8. Questions for the owner
+## 8. Questions for the owner (answered: DEC-047, as drafted except Q1: `/kn/` redirects)
 
 - **Q1:** `/kn/legal/…` serves English with a "Kannada version coming" note, so the app's links work. (Kannada deferred.)
 - **Q2:** Grievance Officer name, email and address stay placeholders until legal names them.
