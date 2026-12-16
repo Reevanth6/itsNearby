@@ -70,10 +70,14 @@ public sealed class StaffGrievanceActionTests(PostgresFixture database)
             """, new { grievance.Id }));
     }
 
+    /// <summary>Stands for a note one character over the 2000 limit, which an attribute can't hold readably.</summary>
+    private const string TooLongNote = "too long";
+
     [Theory]
     [InlineData("CLOSED", "CONTENT_REMOVED", "We removed the listing's photo.")]
     [InlineData("REJECTED", "CONTENT_REMOVED", "We removed the listing's photo.")]
     [InlineData("RESOLVED", "CONTENT_REMOVED", "Done.")]
+    [InlineData("RESOLVED", "CONTENT_REMOVED", TooLongNote)]
     [InlineData("RESOLVED", null, "We removed the listing's photo.")]
     [InlineData(null, null, null)]
     public async Task A_decision_needs_an_outcome_its_reason_and_a_note(string? outcome, string? reasonCode,
@@ -84,6 +88,7 @@ public sealed class StaffGrievanceActionTests(PostgresFixture database)
         var moderator = await steps.Staff.StaffAsync();
         var grievance = await steps.RaiseAsync();
 
+        if (note == TooLongNote) note = new string('x', 2001);
         var refused = await steps.ActAsync(moderator.Token, grievance, "decision", new { outcome, reasonCode, note });
 
         Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
