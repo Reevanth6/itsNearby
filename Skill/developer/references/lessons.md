@@ -355,3 +355,6 @@ developer got wrong, and the check that would have caught it.
   grep the tests for that range (`198.51.100`, `203.0.113`, `10.`) and pick one no other test uses. A random
   `2001:db8:<random>:<random>::1` gives each host its own /64. *(ST-080 slice 1, 2026-12-16: the grievance tests'
   IPs overlapped the sign-in test's random IP, and their sign-ins used up its limit of 20 an hour, so it failed on main)*
+- **Test data says what is sent.** Check: no test body swaps a placeholder for the value it really sends; data an
+  attribute can't hold goes in `TheoryData`/`MemberData`. *(architect review of ST-080 slice 2, 2026-12-16: a
+  "too long" placeholder became a 2001-character note inside the test)*
