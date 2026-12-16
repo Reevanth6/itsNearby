@@ -6,7 +6,8 @@ using ItsNearby.SharedKernel;
 namespace ItsNearby.Modules.Support;
 
 /// <summary>
-/// Unmasks a ticket's contacts for one staff member (design §10, security S-8): with a reason, audited as
+/// Unmasks a ticket's contacts for one staff member (design §10, security S-8): only the staff member holding the
+/// ticket (DEC-048), with a reason, audited as
 /// <c>GRIEVANCE_CONTACT_REVEALED</c>, never for a ticket they have a conflict of interest on, and at most
 /// <see cref="GrievanceOptions.ContactRevealsPerStaffPerHour"/> an hour. The count is taken under the staff member's
 /// advisory lock, so two tabs can't both take the last reveal of the hour (CS-46); rows a day old are deleted here.
@@ -36,6 +37,8 @@ internal sealed class GrievanceContactReveal(
             return Result<GrievanceContactDto>.Fail(conflict);
         if (row.PersonalDataRemovedAt is not null)
             return Result<GrievanceContactDto>.Fail(StaffGrievanceErrors.PersonalDataRemoved);
+        if (row.AssignedTo != caller)
+            return Result<GrievanceContactDto>.Fail(StaffGrievanceErrors.NotHeldByCaller);
         if (!await TakeRevealAsync(scope, caller, id, ct))
             return Result<GrievanceContactDto>.Fail(StaffGrievanceErrors.TooManyReveals);
         await audit.WriteAsync(connection, transaction, new AuditEntry(AuditActions.GrievanceContactRevealed,

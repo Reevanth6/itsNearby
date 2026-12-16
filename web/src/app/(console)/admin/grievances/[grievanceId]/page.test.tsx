@@ -45,6 +45,9 @@ const staff: Session = {
 };
 
 const done = (value: StaffGrievance) => ({ status: "done" as const, value });
+/** A ticket the signed-in staff member holds: only they may reveal its contacts (DEC-048). */
+const held = (overrides: Partial<StaffGrievance> = {}) =>
+  done(aGrievance(overrides, { assignedTo: "user-1" }));
 
 beforeEach(() => {
   auth.session = staff;
@@ -113,6 +116,7 @@ describe("GrievancePage", () => {
     expect(screen.getByRole("button", { name: "Take ticket" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Acknowledge" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save the decision" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show contact details" })).not.toBeInTheDocument();
   });
 
   it("shows a decided ticket and offers no action but the reveal", async () => {
@@ -161,7 +165,7 @@ describe("GrievancePage", () => {
 
   it("shows a decision with no note, a ticket without contacts and one whose data is gone", async () => {
     api.readGrievance.mockResolvedValue(
-      done(aGrievance({ maskedEmail: null, maskedPhone: null, reasonCode: "DUPLICATE" })),
+      held({ maskedEmail: null, maskedPhone: null, reasonCode: "DUPLICATE" }),
     );
     const view = await renderPage();
     expect(screen.getByText("None given")).toBeInTheDocument();
@@ -169,9 +173,7 @@ describe("GrievancePage", () => {
     expect(screen.queryByRole("button", { name: "Show contact details" })).not.toBeInTheDocument();
     view.unmount();
 
-    api.readGrievance.mockResolvedValue(
-      done(aGrievance({ description: null, isPersonalDataRemoved: true })),
-    );
+    api.readGrievance.mockResolvedValue(held({ description: null, isPersonalDataRemoved: true }));
     await renderPage();
     expect(screen.getByText("Deleted under the retention rules")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Show contact details" })).not.toBeInTheDocument();
@@ -234,6 +236,7 @@ describe("GrievancePage", () => {
   });
 
   it("reveals the contacts with a reason, and explains a refused reveal", async () => {
+    api.readGrievance.mockResolvedValue(held());
     await renderPage();
     const reason = screen.getByLabelText(/Why you need them/);
     fireEvent.change(reason, { target: { value: "To call them back." } });
@@ -247,6 +250,7 @@ describe("GrievancePage", () => {
   });
 
   it("forgets the revealed contacts when another ticket opens", async () => {
+    api.readGrievance.mockResolvedValue(held());
     const view = await renderPage();
     fireEvent.change(screen.getByLabelText(/Why you need them/), {
       target: { value: "To call them back." },
@@ -271,6 +275,7 @@ describe("GrievancePage", () => {
   it("drops a late reveal or action once another ticket opens (S-7)", async () => {
     let reveal: (value: GrievanceOutcome<GrievanceContact>) => void = () => {};
     api.revealContact.mockReturnValueOnce(new Promise((resolve) => (reveal = resolve)));
+    api.readGrievance.mockResolvedValueOnce(held());
     const view = await renderPage();
     fireEvent.change(screen.getByLabelText(/Why you need them/), {
       target: { value: "To call them back." },

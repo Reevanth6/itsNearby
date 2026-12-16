@@ -105,14 +105,19 @@ public sealed class StaffGrievanceQueueTests(PostgresFixture database)
     }
 
     [Fact]
-    public async Task A_reveal_needs_a_reason_is_audited_and_is_limited_an_hour()
+    public async Task A_reveal_needs_a_reason_and_the_ticket_is_audited_and_is_limited_an_hour()
     {
         await using var host = new ProviderApiTestHost(database,
             new Dictionary<string, string?> { ["Support:Grievances:ContactRevealsPerStaffPerHour"] = "1" });
         var steps = new GrievanceStaffSteps(host, database);
         var moderator = await steps.Staff.StaffAsync();
+        var colleague = await steps.Staff.StaffAsync();
         var grievance = await steps.RaiseAsync();
 
+        var notTaken = await RevealAsync(host, moderator.Token, grievance, "Need to reply about the removal.");
+        Assert.Equal(HttpStatusCode.OK,
+            (await steps.ActAsync(moderator.Token, grievance, "assign", new { reassign = false })).StatusCode);
+        var notHolder = await RevealAsync(host, colleague.Token, grievance, "Need to reply about the removal.");
         var noReason = await RevealAsync(host, moderator.Token, grievance, "why");
         var nullReason = await RevealAsync(host, moderator.Token, grievance, null!);
         var revealed = await RevealAsync(host, moderator.Token, grievance, "Need to reply about the removal.");
@@ -120,6 +125,10 @@ public sealed class StaffGrievanceQueueTests(PostgresFixture database)
         var unknown = await RevealAsync(host, moderator.Token,
             new RaisedGrievance(Guid.CreateVersion7(), "GRV-ZZZZZZZZ"), "Need to reply about the removal.");
 
+        Assert.Equal(HttpStatusCode.Conflict, notTaken.StatusCode);
+        Assert.Equal("grievance_not_held",
+            (await AuthTestHost.ReadJsonAsync(notTaken)).GetProperty("code").GetString());
+        Assert.Equal(HttpStatusCode.Conflict, notHolder.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, noReason.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, nullReason.StatusCode);
         Assert.Equal(HttpStatusCode.OK, revealed.StatusCode);

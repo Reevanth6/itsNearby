@@ -182,6 +182,7 @@ describe("grievanceRefusalOf", () => {
     [403, "forbidden", "forbidden"],
     [404, "not_found", "not-found"],
     [409, "grievance_assigned_to_other", "held-by-other"],
+    [409, "grievance_not_held", "take-first"],
     [409, "invalid_transition", "not-now"],
     [410, "gone", "removed"],
     [412, "precondition_failed", "changed"],
