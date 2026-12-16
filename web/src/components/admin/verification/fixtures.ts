@@ -27,6 +27,8 @@ export function aCase(change: (found: VerificationCase) => void = () => {}): Ver
       slaDueAt: "2026-12-16T06:30:00Z",
       slaState: "DUE_SOON",
       assignee: { id: "user-1", isMe: true },
+      escalation: null,
+      linkedAt: null,
     },
     claim: {
       id: "claim-1",
@@ -91,8 +93,10 @@ export function aCase(change: (found: VerificationCase) => void = () => {}): Ver
       ],
       responses: [],
       appeals: [],
+      staffNotes: [],
     },
     riskSignals: [],
+    linkCandidates: [],
   };
   change(found);
   return found;

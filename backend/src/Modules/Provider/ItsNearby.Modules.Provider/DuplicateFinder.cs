@@ -63,6 +63,17 @@ public static class DuplicateFinder
         DuplicateQuery query, SearchVocabulary vocabulary, CancellationToken ct)
     {
         await using var transaction = await connection.BeginTransactionAsync(ct);
+        var candidates = await FindInAsync(connection, transaction, query, vocabulary, ct);
+        await transaction.CommitAsync(ct);
+        return candidates;
+    }
+
+    /// <summary>
+    /// The same, inside the caller's transaction: a link (API-90.4b) checks its target under its locks (design §29).
+    /// </summary>
+    public static async Task<IReadOnlyList<DuplicateCandidate>> FindInAsync(NpgsqlConnection connection,
+        NpgsqlTransaction transaction, DuplicateQuery query, SearchVocabulary vocabulary, CancellationToken ct)
+    {
         // The % operator uses ix_business_name_trgm at this threshold, for this transaction only.
         await connection.ExecuteAsync(new CommandDefinition(
             "SELECT set_config('pg_trgm.similarity_threshold', @threshold, true)",
@@ -73,7 +84,6 @@ public static class DuplicateFinder
             query.Name, query.Phone, query.Lat, query.Lon, caller = query.CallerUserId,
             nearbyMetres = NearbyMetres, limit = MaximumCandidates
         }, transaction, cancellationToken: ct));
-        await transaction.CommitAsync(ct);
 
         var localities = vocabulary.Localities.ToDictionary(locality => locality.Id, locality => locality.NameEn);
         return rows.Select(row => new DuplicateCandidate(row.BusinessId, row.Name,

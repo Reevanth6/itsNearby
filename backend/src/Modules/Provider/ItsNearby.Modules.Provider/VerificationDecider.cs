@@ -58,7 +58,7 @@ public sealed class VerificationDecider(IDbConnectionFactory database, DecisionD
             """, new { found.BusinessId, found.ClaimId, pending = Pending }, scope.Transaction,
             cancellationToken: ct))).ToList();
         var cases = (await scope.Connection.QueryAsync<LockedCaseRow>(new CommandDefinition("""
-            SELECT id, claim_id AS claimId, queue, status, assigned_to AS assignedTo
+            SELECT id, claim_id AS claimId, queue, status, assigned_to AS assignedTo, linked_by AS linkedBy
             FROM provider.verification_cases
             WHERE claim_id = ANY(@claimIds)
             ORDER BY id
@@ -92,6 +92,8 @@ public sealed class VerificationDecider(IDbConnectionFactory database, DecisionD
             return DecisionErrors.AdminOnly;
         if (locked.Case.Queue == CaseQueues.Appeal && locked.Claim.DecidedBy.GetValueOrDefault() == caller)
             return DecisionErrors.SameReviewer;
+        // Security S-11: a link and its decision take two people, as an appeal does.
+        if (locked.Case.LinkedBy == caller) return DecisionErrors.SameLinker;
         // D038, after the who-may-decide checks, which win: a verified business changes hands only by a transfer,
         // so an appeal that raced its approval can't win.
         if (scope.Request.Decision == Decisions.Approve
@@ -111,7 +113,8 @@ internal sealed record DecisionScope(NpgsqlConnection Connection, NpgsqlTransact
 
 internal sealed record LockedClaimRow(Guid Id, string Status, Guid ClaimantId, Guid? DecidedBy, int Version);
 
-internal sealed record LockedCaseRow(Guid Id, Guid ClaimId, string Queue, string Status, Guid? AssignedTo);
+internal sealed record LockedCaseRow(Guid Id, Guid ClaimId, string Queue, string Status, Guid? AssignedTo,
+    Guid? LinkedBy);
 
 internal sealed record LockedBusinessRow(Guid Id, string VerificationStatus, string ManagementStatus);
 

@@ -25,6 +25,8 @@ const api = vi.hoisted(() => ({
       (caseId: string, version: number, decision: Decision) => Promise<Outcome<VerificationCase>>
     >(),
   openEvidence: vi.fn(),
+  escalate: vi.fn<() => Promise<Outcome<VerificationCase>>>(),
+  linkClaim: vi.fn<() => Promise<Outcome<VerificationCase>>>(),
 }));
 vi.mock("@/lib/verification-api", () => api);
 
@@ -38,6 +40,8 @@ beforeEach(() => {
   api.readCase.mockReset().mockResolvedValue({ status: "done", value: aCase() });
   api.takeCase.mockReset().mockResolvedValue({ status: "done", value: summaryItem });
   api.decide.mockReset().mockResolvedValue({ status: "done", value: aCase() });
+  api.escalate.mockReset().mockResolvedValue({ status: "done", value: aCase() });
+  api.linkClaim.mockReset().mockResolvedValue({ status: "done", value: aCase() });
 });
 
 async function renderPage() {
@@ -253,5 +257,94 @@ describe("VerificationCasePage", () => {
     unmount();
     await act(async () => finish({ status: "done", value: aCase() }));
     expect(screen.queryByText("Sri Lakshmi Stores")).toBeNull();
+  });
+
+  describe("escalate and link (AD-03)", () => {
+    const draftCase = () =>
+      aCase((found) => {
+        found.case.assignee = null;
+        found.case.queue = "HIGH_RISK";
+        found.business.isClaimantsDraft = true;
+        found.linkCandidates = [
+          {
+            businessId: "business-9",
+            name: "Lakshmi Stores",
+            localityName: "Jayanagar",
+            matchScore: "HIGH",
+            claimable: true,
+          },
+        ];
+      });
+
+    it("escalates a standard case with the claim version read, then reads it again", async () => {
+      await renderPage();
+      fireEvent.change(screen.getByLabelText("Escalation reason"), {
+        target: { value: "SUSPECTED_FRAUD" },
+      });
+      fireEvent.change(screen.getByLabelText("Why escalate (required)"), {
+        target: { value: "The GST name differs." },
+      });
+      await click("Escalate");
+      expect(api.escalate).toHaveBeenCalledWith("case-1", 3, {
+        reasonCode: "SUSPECTED_FRAUD",
+        note: "The GST name differs.",
+      });
+      expect(api.readCase).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole("status")).toHaveTextContent("escalated to the platform admins");
+    });
+
+    it("explains a refused escalation", async () => {
+      api.escalate.mockResolvedValue({ status: "refused", refusal: "not-now" });
+      await renderPage();
+      fireEvent.change(screen.getByLabelText("Escalation reason"), { target: { value: "OTHER" } });
+      fireEvent.change(screen.getByLabelText("Why escalate (required)"), {
+        target: { value: "Needs an admin's eye." },
+      });
+      await click("Escalate");
+      expect(screen.getByRole("alert")).toHaveTextContent("current state");
+    });
+
+    it("links an unassigned draft case to a listing after a confirmation", async () => {
+      api.readCase.mockResolvedValue({ status: "done", value: draftCase() });
+      await renderPage();
+      expect(screen.queryByRole("button", { name: "Escalate" })).toBeNull();
+      fireEvent.click(screen.getByLabelText(/Lakshmi Stores, Jayanagar/));
+      fireEvent.change(screen.getByLabelText("Why link (required)"), {
+        target: { value: "Same shop, same phone." },
+      });
+      await click("Link the claim");
+      await click("Confirm the link");
+      expect(api.linkClaim).toHaveBeenCalledWith("case-1", 3, {
+        businessId: "business-9",
+        note: "Same shop, same phone.",
+      });
+      expect(screen.getByText("The claim was linked to the listing.")).toBeInTheDocument();
+    });
+
+    it("offers neither to a case another reviewer has", async () => {
+      api.readCase.mockResolvedValue({
+        status: "done",
+        value: aCase((found) => (found.case.assignee = { id: "user-2", isMe: false })),
+      });
+      await renderPage();
+      expect(screen.queryByRole("button", { name: "Escalate" })).toBeNull();
+    });
+
+    it("shows an escalation, a link and the internal notes to staff", async () => {
+      api.readCase.mockResolvedValue({
+        status: "done",
+        value: aCase((found) => {
+          found.case.escalation = { reasonCode: "POLICY_QUESTION", at: "2026-12-16T06:30:00Z" };
+          found.case.linkedAt = "2026-12-16T07:30:00Z";
+          found.history.staffNotes = [
+            { note: "Asked the admins.", authorId: "user-1", at: "2026-12-16T06:30:00Z" },
+          ];
+        }),
+      });
+      await renderPage();
+      expect(screen.getByText(/: Policy question$/)).toBeInTheDocument();
+      expect(screen.getByText(/from the claimant's own new business/)).toBeInTheDocument();
+      expect(screen.getByText(/Asked the admins\./)).toBeInTheDocument();
+    });
   });
 });
