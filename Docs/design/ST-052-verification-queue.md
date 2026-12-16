@@ -471,3 +471,19 @@ The commit hook reviewed slice 3's web code when main was merged into the slice 
 - **[NIT]** Take and decide set state after their await without a mounted check. They keep none, with a comment
   saying why: React 18 ignores those calls once the page has gone and `reload()` then starts no read, so no test
   could tell the check was there.
+
+## 26. Follow-up after slice 4 (architect review, 2026-12-16)
+
+The commit hook reviewed slice 4's code when main was merged into the slice 3 follow-up (#113):
+
+- **[MINOR] The strip lost a photo's turn:** a phone records a portrait photo as landscape pixels plus EXIF
+  Orientation, so with all of EXIF dropped staff saw storefronts on their side. `ExifOrientation` reads IFD0's
+  Orientation (a SHORT, count 1, 2 to 8; 1 is upright and needs nothing) and the strip writes it back as an EXIF
+  segment of its own, holding that one tag, after APP0 JFIF (or first, when there is none). A turn says nothing about
+  where, when or on what device the photo was taken, so S-6 and S-7 still hold. The bounds-checked TIFF reader moved
+  from `ExifGps` to `ExifTiff`/`TiffReader` so both readers share it. A PNG's turn (eXIf) is still dropped: phones
+  save photos as JPEG, and a PNG with a turn is rare (developer notes).
+- **[NIT] The "kept nowhere in the row" claim:** `GeotagEvidenceTests` now also checks that `media.media_assets` has
+  no column of a type a point could be written in (a number with a fraction, spatial, JSON or an array), so a column
+  added later for one fails the test.
+- **[NIT]** The PDF and broken-PNG test reads each asset once.

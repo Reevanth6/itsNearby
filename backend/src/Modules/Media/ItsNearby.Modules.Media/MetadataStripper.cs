@@ -4,7 +4,8 @@ namespace ItsNearby.Modules.Media;
 /// Rewrites an evidence image without its metadata (security review ST-052 S-6, S-7; architect §20), keeping only
 /// what decodes the picture, so staff judge the image that was taken. JPEG keeps SOI, APP0 JFIF, APP2 ICC_PROFILE,
 /// APP14 Adobe, the frame, table and scan segments, and EOI; it drops EXIF and XMP (APP1), IPTC (APP13), comments,
-/// vendor APPs, an MPF second image and anything after EOI. PNG keeps the chunks that decode the image and drops
+/// vendor APPs, an MPF second image and anything after EOI. A photo's turn alone is written back, as an EXIF segment
+/// of its own (<see cref="ExifOrientation"/>, design §26). PNG keeps the chunks that decode the image and drops
 /// text, eXIf, tIME and everything after IEND. Null when the file can't be walked to its end: the scan blocks it.
 /// </summary>
 public static class MetadataStripper
@@ -38,10 +39,18 @@ public static class MetadataStripper
     {
         var segments = JpegSegments.Walk(file, out var endsCleanly);
         if (!endsCleanly) return null;
+        var orientation = ExifOrientation.Read(file);
         using var stripped = new MemoryStream(file.Length);
         stripped.Write(file, 0, 2); // SOI
         foreach (var segment in segments.Where(segment => IsKept(file, segment)))
+        {
+            if (orientation is { } turn && segment.Marker != JpegSegments.App0) // JFIF stays first (design §26)
+            {
+                stripped.Write(ExifOrientation.Segment(turn));
+                orientation = null;
+            }
             stripped.Write(file.AsSpan(segment.Whole));
+        }
         return stripped.ToArray();
     }
 
