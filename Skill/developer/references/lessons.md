@@ -370,3 +370,6 @@ developer got wrong, and the check that would have caught it.
   for a lookup that doesn't match (404, 400 for a malformed key, 403) and map them all to the same text, with a test.
   *(architect review of ST-080 slice 3a, 2026-12-16: a malformed ticket number got "check the details", a second
   kind of miss answer)*
+- **A test's expected text must not already be on screen.** Check: when a step expects the same message an earlier
+  step showed, render the case fresh or wait for the old one to go, and also assert the wrong text is absent.
+  *(architect review of ST-080 slice 3a, 2026-12-16: a 400 check could pass on the 404 alert left from the step before)*

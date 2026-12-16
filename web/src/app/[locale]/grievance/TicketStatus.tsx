@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ApiError, useSession } from "@/lib/auth";
+import { useSession } from "@/lib/auth";
 import { checkGrievance, type GrievanceStatus } from "@/lib/grievance-api";
-import { CATEGORY_LABELS, STATUS_LABELS, formatDue, problemText } from "./grievance-copy";
+import { CATEGORY_LABELS, STATUS_LABELS, formatDue, lookupProblemText } from "./grievance-copy";
 
 // One message for every miss (S-2): it must not tell a wrong number from a wrong contact.
 const NOT_FOUND =
@@ -78,12 +78,7 @@ export function TicketStatus() {
     try {
       setTicket(await checkGrievance(ticketNumber, contact));
     } catch (error) {
-      // A malformed number is a miss like any other: one message for all of them (S-2).
-      setProblem(
-        error instanceof ApiError && error.status === 400
-          ? NOT_FOUND
-          : problemText(error, NOT_FOUND),
-      );
+      setProblem(lookupProblemText(error, NOT_FOUND));
     } finally {
       setIsBusy(false);
     }

@@ -45,3 +45,10 @@ function waitText(error: ApiError): string {
   const minutes = Math.max(1, Math.ceil(error.retryAfterSeconds / 60));
   return minutes === 1 ? "in 1 minute" : `in ${minutes} minutes`;
 }
+
+/** A failed ticket lookup: a malformed number is a miss like any other, one message for all (S-2). */
+export function lookupProblemText(error: unknown, notFound: string): string {
+  return error instanceof ApiError && error.status === 400
+    ? notFound
+    : problemText(error, notFound);
+}

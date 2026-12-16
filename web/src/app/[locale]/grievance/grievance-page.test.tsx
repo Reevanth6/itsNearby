@@ -220,6 +220,17 @@ describe("ticket status", () => {
     expect(screen.getByText("BILLING")).toBeInTheDocument();
   });
 
+  it("answers a malformed number with the not-found message, not a different one (S-2)", async () => {
+    api.checkGrievance.mockRejectedValue(new ApiError(400, "validation_failed", null));
+    render(<TicketStatus />);
+
+    lookUp("not-a-ticket", "someone@example.com");
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("We couldn't find a ticket with that number and contact.");
+    expect(alert).not.toHaveTextContent("check the details");
+  });
+
   it("gives one message for every miss, and asks for each missing field on that field", async () => {
     api.checkGrievance.mockRejectedValue(new ApiError(404, "not_found", null));
     render(<TicketStatus />);
@@ -238,14 +249,6 @@ describe("ticket status", () => {
     expect(api.checkGrievance).not.toHaveBeenCalled();
 
     lookUp("GRV-ABCD2345", "someone@example.com");
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "We couldn't find a ticket with that number and contact.",
-    );
-
-    // A malformed number gets the same answer as any other miss (S-2).
-    api.checkGrievance.mockRejectedValue(new ApiError(400, "validation_failed", null));
-    lookUp("not-a-ticket", "someone@example.com");
-    await waitFor(() => expect(api.checkGrievance).toHaveBeenCalledTimes(2));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "We couldn't find a ticket with that number and contact.",
     );
