@@ -408,5 +408,5 @@ developer got wrong, and the check that would have caught it.
   the raiser as well as the target, with a test for a staff member's own case that names no target. *(security
   review of ST-080, C-7, 2026-12-17: a moderator's own account complaint with no target went to their peers)*
 - **A calendar date is read as a date, never as a timestamp.** Check: a field the API sends as `yyyy-MM-dd` is
-  parsed by its parts, and a test feeds it a timestamp and expects an error; a timestamp in UTC can show the day
+  parsed by its parts and rebuilt to check it exists (no 31 February), with tests for a timestamp and an impossible date; a timestamp in UTC can show the day
   before in India. *(architect review of ST-080 slice 4, 2026-12-17: `DateTime.parse` took any ISO text)*

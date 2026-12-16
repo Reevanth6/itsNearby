@@ -63,7 +63,11 @@ class LegalPolicies {
   static DateTime _dateOf(String text) {
     final parts = _plainDate.firstMatch(text);
     if (parts == null) throw FormatException('Not a plain date', text);
-    return DateTime(int.parse(parts[1]!), int.parse(parts[2]!), int.parse(parts[3]!));
+    final (year, month, day) = (int.parse(parts[1]!), int.parse(parts[2]!), int.parse(parts[3]!));
+    final date = DateTime(year, month, day);
+    // DateTime rolls 2026-02-31 over to 3 March: a date that doesn't exist is an error, not another day.
+    if (date.month != month || date.day != day) throw FormatException('Not a real date', text);
+    return date;
   }
 
   static String _text(Object? value) =>

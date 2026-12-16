@@ -56,6 +56,15 @@ void main() {
       },
     ),
     (
+      'a date that does not exist',
+      {
+        'policies': [
+          {'type': 'TERMS', 'version': '1.0', 'effectiveDate': '2026-02-31'},
+        ],
+        'grievanceOfficer': officer,
+      },
+    ),
+    (
       'the same policy twice',
       {
         'policies': [
