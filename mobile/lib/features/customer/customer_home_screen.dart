@@ -5,6 +5,7 @@ import '../../core/api_client.dart';
 import '../../core/app_mode.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../account/account_button.dart';
+import '../account/legal_screen.dart';
 import 'all_categories_screen.dart';
 import 'category_list_screen.dart';
 import 'location/location_chip.dart';
@@ -32,6 +33,7 @@ class CustomerHomeScreen extends ConsumerWidget {
               onPressed: () => ref.read(appModeProvider.notifier).switchToProvider(),
               child: Text(strings.providerMode),
             ),
+          const LegalButton(),
           const AccountButton(),
         ],
       ),
