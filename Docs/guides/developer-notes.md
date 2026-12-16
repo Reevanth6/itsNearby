@@ -1160,6 +1160,10 @@ Remove a story's section once its items are done.
     passes.
   - The owner accepted that cost on 2026-12-13 (PR #83). If search needs it back later: read the cards on the
     search's own connection (no second checkout and reset), which changes the `IBranchCardSource` contract.
+- **CI's docs-only shortcut (2026-12-16), open items:** `ci-paths.sh` reads gh's stderr into the list of passed
+  commits (`2>&1`), so a gh warning on a good call adds words that just fail the ancestry check (harmless, noisy;
+  architect NIT, not fixed). And the first real docs-only push on a PR must show `ci-passed` green with every job
+  skipped; then delete the "Still to confirm" sentence in `Skill/devops/references/ci-paths.md`.
 - **Open review items on ST-052 AD-03** (architect hook on the merge of main into ST-051, bafbb9b, 2026-12-16; the
   code is main's):
   - `CaseEscalation.cs:23-29` reads the claim's business before taking the business lock. A link in between is
