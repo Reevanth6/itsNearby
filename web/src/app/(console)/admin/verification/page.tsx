@@ -49,8 +49,8 @@ export default function VerificationQueuePage() {
   const [summary, setSummary] = useState<Outcome<QueueSummary> | null>(null);
   const [listing, setListing] = useState<Listing>(null);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
-  // Which listing a "Show more" answer belongs to: a new filter or leaving the page starts another,
-  // so a late page of the old filter can't replace the new list (CS-40).
+  // Which listing a "Show more" answer belongs to: ending a listing (a new filter, or leaving the
+  // page) moves it on, so a late page of the old filter can't replace the new list (CS-40).
   const listingGeneration = useRef(0);
 
   useEffect(() => {
@@ -71,7 +71,6 @@ export default function VerificationQueuePage() {
   useEffect(() => {
     if (session.status !== "signed-in") return;
     let isCurrent = true;
-    listingGeneration.current += 1;
     setListing(null);
     setIsLoadingMore(false);
     void listCases(filter, null).then((next) => {
