@@ -20,7 +20,8 @@ const corsHeaders = {
   "Access-Control-Allow-Origin": SITE,
   "Access-Control-Allow-Credentials": "true",
   "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE",
-  "Access-Control-Allow-Headers": "authorization, content-type, accept-language, x-device-id",
+  "Access-Control-Allow-Headers":
+    "authorization, content-type, accept-language, x-device-id, idempotency-key",
   "Access-Control-Expose-Headers": "Retry-After",
 };
 

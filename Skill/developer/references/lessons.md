@@ -358,3 +358,18 @@ developer got wrong, and the check that would have caught it.
 - **Test data says what is sent.** Check: no test body swaps a placeholder for the value it really sends; data an
   attribute can't hold goes in `TheoryData`/`MemberData`. *(architect review of ST-080 slice 2, 2026-12-16: a
   "too long" placeholder became a 2001-character note inside the test)*
+- **Copy promises only what is built.** Check: for each sentence that says we will tell, send, notify or reply,
+  name the code that does it today. If none does yet, say where the user can see it instead (the status page), or
+  leave the sentence out until the story that sends it ships. *(UX review of ST-080 slice 3a, 2026-12-16: the
+  officer page and the Terms promised to tell complainants the outcome and the reason, which only ST-070 will send)*
+- **A form's errors move focus, and a result that replaces the form takes it.** Check: after a failed submit, focus
+  is on the first invalid control, and its error is in that control's `aria-describedby` (not only a fieldset's).
+  After a success that removes the form, focus is on the new heading (`tabIndex={-1}`). A test asserts `toHaveFocus`.
+  *(UX review of ST-080 slice 3a, 2026-12-16)*
+- **"One message for every miss" covers every status a miss can get.** Check: list each status the API can answer
+  for a lookup that doesn't match (404, 400 for a malformed key, 403) and map them all to the same text, with a test.
+  *(architect review of ST-080 slice 3a, 2026-12-16: a malformed ticket number got "check the details", a second
+  kind of miss answer)*
+- **A test's expected text must not already be on screen.** Check: when a step expects the same message an earlier
+  step showed, render the case fresh or wait for the old one to go, and also assert the wrong text is absent.
+  *(architect review of ST-080 slice 3a, 2026-12-16: a 400 check could pass on the 404 alert left from the step before)*
