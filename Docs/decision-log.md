@@ -2,6 +2,31 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-047 ST-080: legal pages in English, grievance limits, a Support module, outbox notifications   (2026-12-16)
+Status: APPROVED (by owner)
+Question: ST-080's design (`Docs/design/ST-080-legal-and-grievances.md` §8) asked nine questions: how `/kn/legal/…`
+works while Kannada is deferred, the Grievance Officer details, the grievance rate limits and status lookup, where
+grievances live, assignment, an acknowledge action API-90.21 doesn't list, complainant notification, and Android.
+Decision:
+1. **Q1:** the legal pages are English only for now; **`/kn/legal/…` redirects to `/en/legal/…`** (Kannada deferred,
+   owner 2026-12-13).
+2. **Q2:** the Grievance Officer's name, email and address stay config placeholders until legal names them; every
+   legal page is marked "Draft: legal review pending".
+3. **Q3:** guests may raise 3 grievances a day per device **and** per IP; signed-in users 10 a day.
+4. **Q4:** a ticket's status needs its number and the contact given (email or phone); otherwise 404, and 5 wrong
+   contacts per ticket per hour.
+5. **Q5:** grievances live in a new **Support** module and `support` schema; the admin console reads them through
+   API-90.21.
+6. **Q6:** assignment follows the verification queue's rules (moderator or platform admin, `reassign`).
+7. **Q7:** an explicit **acknowledge** action, `POST /v1/admin/grievances/{id}/acknowledge`, records the 24 h
+   acknowledgement (an addition to API-90.21).
+8. **Q8:** every status change writes an outbox event; delivery to the complainant comes with ST-070. The ticket
+   status page covers the gap.
+9. **Q9:** Android's Settings → Legal opens the web grievance form and ticket page in the browser for R0.
+Rationale / citations: owner answers, 2026-12-16. LEG-01..05, API-70.12, API-90.21, OPS-01.7, 03 §4.3.
+DEC-046 is used by the ST-051 branch, which is not merged yet; this record takes the next number.
+Affects: ST-080 (design §2–§5), 03 §4 API-90.21 (acknowledge added), ST-070 (grievance notifications).
+Revisit when: legal reviews the texts and timelines (launch C1–C6), or Kannada work resumes.
 ## DEC-046 ST-051: Photon from deployment, GeoJSON polygons, flagged-location list, web refresh   (2026-12-16)
 Status: APPROVED (by owner)
 Question: ST-051 (branch creation, design `Docs/design/ST-051-branch-creation.md` §10). (1) Address geocoding: A. the

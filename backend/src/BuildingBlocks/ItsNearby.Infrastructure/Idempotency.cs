@@ -6,6 +6,7 @@ using ItsNearby.SharedKernel;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Json;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Npgsql;
 
@@ -21,8 +22,9 @@ namespace ItsNearby.Infrastructure;
 /// Only successful (2xx) answers are stored; an error answer or an exception frees the key for a retry.
 /// The hash covers the raw body, not a normalised one (API-03.2 says "normalized"; listed for ST-086): a retry
 /// resends the same bytes, and a client that rebuilds its JSON differently gets 409 instead of a silent replay.
-/// Signed-in endpoints only for now. The guest scope ('anon:' + fingerprint) arrives with the first guest Idem
-/// endpoint (API-70.7 reports, API-70.12 grievances); until then a guest reaching the filter is a wiring bug.
+/// A signed-in caller's keys are scoped by their user id; a guest's by 'anon:' and their device key, or their IP key
+/// when they send no device id (<see cref="GuestKeys"/>; API-70.12 grievances first, ST-080 design §10). A guest with
+/// neither (no connection address, only in tests) is a wiring bug.
 /// A replay carries the stored status and JSON value only: response headers (Location, ETag) are not replayed, and
 /// a non-JSON body (Results.Text, a bare string) does not round-trip. An Idem endpoint that needs either extends
 /// the stored entry first.
@@ -37,6 +39,9 @@ public static class Idempotency
 
     /// <summary>The stored scope of a signed-in user's keys (03 §3.12: the user id).</summary>
     internal static string UserScope(string userId) => userId;
+
+    /// <summary>The stored scope of a guest's keys: never equal to a user id, which is a UUID.</summary>
+    internal static string GuestScope(byte[] guestKey) => $"anon:{Convert.ToHexString(guestKey)}";
 
     /// <summary>
     /// Deletes every stored answer of a user, inside the caller's transaction (account deletion, DB-01.4). The
@@ -60,8 +65,8 @@ public static class Idempotency
         });
 }
 
-internal sealed class IdempotencyFilter(IDbConnectionFactory database, IClock clock, IOptions<JsonOptions> json)
-    : IEndpointFilter
+internal sealed class IdempotencyFilter(IDbConnectionFactory database, IClock clock, IOptions<JsonOptions> json,
+    IServiceProvider services) : IEndpointFilter
 {
     private const string Completed = "COMPLETED";
 
@@ -74,9 +79,7 @@ internal sealed class IdempotencyFilter(IDbConnectionFactory database, IClock cl
                 $"{Idempotency.KeyHeader} is required ({Idempotency.MinimumKeyLength}–"
                 + $"{Idempotency.MaximumKeyLength} characters).", 400));
 
-        var scope = Idempotency.UserScope(context.User.FindFirst(SignedInUsers.UserIdClaim)?.Value
-            ?? throw new InvalidOperationException(
-                "Idempotent endpoints are signed-in only until the guest scope of API-03.2 is built."));
+        var scope = ScopeOf(context);
         var entry = new IdempotencyEntry(scope, key, context.Request.Method, context.Request.Path,
             await RequestHashAsync(context));
         var reservation = await ReserveKeyAsync(entry, context.RequestAborted);
@@ -94,6 +97,19 @@ internal sealed class IdempotencyFilter(IDbConnectionFactory database, IClock cl
             // An error answer or an exception frees the key, so the client can retry with it.
             if (!isStored) await ReleaseAsync(entry);
         }
+    }
+
+    /// <summary>
+    /// The caller's scope. <see cref="GuestKeys"/> is resolved only for a guest, so a host whose Idem endpoints are all
+    /// signed-in needs no pepper for it.
+    /// </summary>
+    private string ScopeOf(HttpContext context)
+    {
+        if (context.User.FindFirst(SignedInUsers.UserIdClaim)?.Value is { } userId)
+            return Idempotency.UserScope(userId);
+        var guestKeys = services.GetRequiredService<GuestKeys>();
+        return Idempotency.GuestScope(guestKeys.DeviceKeyOf(context) ?? guestKeys.IpKeyOf(context)
+            ?? throw new InvalidOperationException("A guest Idem request has neither a device id nor an address."));
     }
 
     /// <summary>

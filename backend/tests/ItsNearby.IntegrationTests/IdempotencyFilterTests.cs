@@ -45,9 +45,9 @@ public sealed class IdempotencyFilterTests(PostgresFixture database)
     }
 
     [Fact]
-    public async Task A_guest_on_an_idempotent_endpoint_is_a_wiring_bug_not_a_shared_scope()
+    public async Task A_guest_with_neither_a_device_nor_an_address_is_a_wiring_bug_not_a_shared_scope()
     {
-        // Until the guest scope of API-03.2 exists, guests must never share one key space.
+        // API-03.2 guest scope (ST-080): guests are scoped by device or IP key and must never share one key space.
         await using var host = new AuthTestHost(database);
         var filter = ActivatorUtilities.CreateInstance<IdempotencyFilter>(host.Services);
 
@@ -55,7 +55,7 @@ public sealed class IdempotencyFilterTests(PostgresFixture database)
             Invocation(host, userId: null, Guid.CreateVersion7().ToString()),
             _ => ValueTask.FromResult<object?>(Results.NoContent())));
 
-        Assert.Contains("signed-in only", error.Message);
+        Assert.Contains("neither a device id nor an address", error.Message);
     }
 
     private static object? ResultOf(string shape) => shape switch

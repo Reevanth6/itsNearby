@@ -109,6 +109,10 @@ public sealed class PrivacyOptions
     public string PrivacyVersion { get; set; } = "";
     public int RequestDueDays { get; set; } = 30;
 
+    /// <summary>LEG-04: the date each published version took effect, shown on the legal pages (ST-080).</summary>
+    public DateOnly? TermsEffectiveDate { get; set; }
+    public DateOnly? PrivacyEffectiveDate { get; set; }
+
     /// <summary>The policy version a consent of this type is given for.</summary>
     public string CurrentVersionOf(string consentType) =>
         consentType is ConsentTypes.Terms or ConsentTypes.Age18Plus ? TermsVersion : PrivacyVersion;

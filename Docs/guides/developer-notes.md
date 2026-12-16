@@ -778,8 +778,8 @@ Remove a story's section once its items are done.
 
 ### ST-051 branch creation (in progress, 2026-12-16)
 
-- **Slice 1 (create, read, patch; design §13.1).** Migration 0050 is unmerged (it was 0049 until
-  main's own 0049 arrived, 2026-12-16): a local database that ran this branch's 0049 or 0050 must be recreated
+- **Slice 1 (create, read, patch; design §13.1).** Migration 0051 (it was 0049, then 0050, until main
+  took those numbers, 2026-12-16): a local database that ran this branch's 0049 or 0050 must be recreated
   (section 2), and so must one where the file changes before the merge.
 - **`provider.branch_location_changes` is append-only** (`platform.forbid_mutation`): a test can't delete its rows,
   so tests never delete the branches or businesses they make. Use new users and businesses in each test, as

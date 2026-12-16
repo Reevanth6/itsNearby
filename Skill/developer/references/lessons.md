@@ -312,6 +312,18 @@ developer got wrong, and the check that would have caught it.
   by hand) and write the test that reaches it; delete the guard only when no input can, and say why in the code.
   *(architect review on ST-052 AD-03, 2026-12-16: the link's "keep HIGH_RISK" guard looked dead once a linked phone
   OTP stopped counting, but a listing the claimant created still routes STANDARD)*
+- **Every limit counted from rows is counted under a lock, failure limits included.** Check: for each "N an hour"
+  or "N a day" that the code counts with `count(*)`, name the advisory or row lock taken before the count. A test
+  holds that lock from a second connection and sees the request wait. *(security code review of ST-080 slice 1,
+  2026-12-16: the status lookup counted misses with no lock, so a burst of guesses got past the limit)*
+- **A "who" filter must survive anonymisation.** Check: for each query that tells one kind of caller by a column
+  being NULL (guest = no user), list the jobs and consumers that set that column to NULL, and filter on a column
+  only that kind ever has. *(architect review of ST-080 slice 1, 2026-12-16: the guest cap counted
+  `user_id IS NULL`, which a closed account's rows also become)*
+- **Run coverage on the files you changed before you push.** Check: before the first push of a slice, run the unit
+  tests and the integration tests of the changed areas with `--collect "XPlat Code Coverage"`, and list every line or
+  branch of the changed files that isn't covered. Test each one, or remove the branch. *(ST-080 slice 1,
+  2026-12-16: CI's 100 % gate failed on missing-input and no-address branches and an untested retry path)*
 - **On a resource id, check permission before anything else answers.** Check: for each endpoint that takes another
   tenant's id, list what runs before the permission check (validation, a 412, a call out); none may, so a test sends
   a stranger a bad body and a body that would call out, expects 404 for both and sees no call made. *(architect
