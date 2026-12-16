@@ -7,9 +7,9 @@ using Microsoft.AspNetCore.Routing;
 namespace ItsNearby.Modules.Provider;
 
 /// <summary>
-/// The branch endpoints of ST-051 (API-40.6, API-40.6a, API-40.7). The fallback policy requires a signed-in user with
-/// current consents; <see cref="BranchService"/> then checks the business or branch (API-04.2). The answers hold a
-/// private address for those who may see it, so none is stored by a browser or proxy.
+/// The branch endpoints of ST-051 (API-40.6, API-40.6a, API-40.7, API-40.8, API-40.9). The fallback policy requires a
+/// signed-in user with current consents; the services then check the business or branch (API-04.2). The answers hold
+/// a private address for those who may see it, so none is stored by a browser or proxy.
 /// </summary>
 public static class BranchEndpoints
 {
@@ -42,6 +42,17 @@ public static class BranchEndpoints
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
+        branches.MapPut("/{branchId:guid}/service-areas", SetServiceAreasAsync).WithName("SetMyBranchServiceAreas")
+            .Produces<BranchServiceAreasDto>().ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status412PreconditionFailed)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status428PreconditionRequired);
+
+        branches.MapPut("/{branchId:guid}/contacts", SetContactsAsync).WithName("SetMyBranchContacts")
+            .Produces<BranchContactsDto>().ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status412PreconditionFailed)
+            .ProducesProblem(StatusCodes.Status428PreconditionRequired);
+
         // API-40.6a (design §14): the answer is where an owner's address is, so no browser or proxy keeps it.
         app.MapPost("/v1/provider/geo/geocode-address", async (GeocodeAddressRequest request, HttpContext context,
                 AddressLookup lookup) =>
@@ -65,17 +76,45 @@ public static class BranchEndpoints
     private static async Task<IResult> UpdateAsync(Guid branchId, UpdateBranchRequest request, HttpContext context,
         BranchService service)
     {
-        if (ProviderEndpoints.VersionOf(context.Request.Headers.IfMatch.ToString()) is not { } version)
-            return Problems.ToResult(context, new Error(ErrorCodes.PreconditionRequired,
-                "Send If-Match with the version you read.", StatusCodes.Status428PreconditionRequired));
+        if (VersionRead(context) is not { } version) return PreconditionRequired(context);
         var update = new BranchUpdate(Caller(context), branchId, version, request);
         return Respond(context, await service.UpdateAsync(update, context.RequestAborted),
             branch => WithVersion(context, branch, Results.Ok(branch)));
     }
 
-    private static IResult WithVersion(HttpContext context, ProviderBranchDto branch, IResult result)
+    // API-40.8, design §15.1: the whole set, at the branch version the caller read.
+    private static async Task<IResult> SetServiceAreasAsync(Guid branchId, SetServiceAreasRequest request,
+        HttpContext context, ServiceAreaService service)
     {
-        context.Response.Headers.ETag = $"\"{branch.Version}\"";
+        if (VersionRead(context) is not { } version) return PreconditionRequired(context);
+        var update = new ServiceAreaUpdate(new BranchVersionedWrite(Caller(context), branchId, version), request);
+        return Respond(context, await service.SetAsync(update, context.RequestAborted),
+            areas => WithETag(context, areas.Version, Results.Ok(areas)));
+    }
+
+    // API-40.9, design §15.1, §15.3.
+    private static async Task<IResult> SetContactsAsync(Guid branchId, SetContactsRequest request, HttpContext context,
+        BranchContactService service)
+    {
+        if (VersionRead(context) is not { } version) return PreconditionRequired(context);
+        var update = new ContactUpdate(new BranchVersionedWrite(Caller(context), branchId, version), request);
+        return Respond(context, await service.SetAsync(update, context.RequestAborted),
+            contacts => WithETag(context, contacts.Version, Results.Ok(contacts)));
+    }
+
+    private static int? VersionRead(HttpContext context) =>
+        ProviderEndpoints.VersionOf(context.Request.Headers.IfMatch.ToString());
+
+    private static IResult PreconditionRequired(HttpContext context) =>
+        Problems.ToResult(context, new Error(ErrorCodes.PreconditionRequired,
+            "Send If-Match with the version you read.", StatusCodes.Status428PreconditionRequired));
+
+    private static IResult WithVersion(HttpContext context, ProviderBranchDto branch, IResult result) =>
+        WithETag(context, branch.Version, result);
+
+    private static IResult WithETag(HttpContext context, int version, IResult result)
+    {
+        context.Response.Headers.ETag = $"\"{version}\"";
         return result;
     }
 

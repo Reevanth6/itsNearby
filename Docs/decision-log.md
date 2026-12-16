@@ -2,6 +2,19 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-048 ST-051: the 01 §4.5 phone-change rule built with branch contacts   (2026-12-16)
+Status: APPROVED (by owner)
+Question: 01 §4.5 says a VERIFIED branch's phone change takes effect at once, is audited, and more than 3 changes in
+30 days flag the branch for moderator review. ST-051's design (§7) set contacts without it. Build it with ST-051
+slice 3, or later with ST-053's branch-phone OTP?
+Decision: **Now, in ST-051 slice 3** (design §15.3): an append-only phone-change history, an audit row per change
+(counts only, no numbers), and `contact_review_reason = PHONE_CHANGE_LIMIT` on the 4th change in 30 days; slice 5's
+staff list shows it beside the location reasons. The branch-phone OTP stays with ST-053.
+Rationale / citations: owner decision. 01 §4.5 (PROV-05), API-40.9, OPS-01.1, ARC-05.
+Affects: ST-051 slices 3 and 5 (migration 0052, the staff list), ST-053 (the OTP only), ST-086 (the new table,
+column and reason in 03 §2).
+Revisit when: moderators have measured how often the flag fires on real branches.
+
 ## DEC-047 ST-080: legal pages in English, grievance limits, a Support module, outbox notifications   (2026-12-16)
 Status: APPROVED (by owner)
 Question: ST-080's design (`Docs/design/ST-080-legal-and-grievances.md` §8) asked nine questions: how `/kn/legal/…`

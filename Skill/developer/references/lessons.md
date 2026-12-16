@@ -394,3 +394,8 @@ developer got wrong, and the check that would have caught it.
   And a race test that clicks twice must check that the guard let the second click through. *(CI on PR #126,
   2026-12-16: a "busy" guard swallowed the second click, the late-action branch never ran, and an empty grep looked
   like a pass)*
+- **One request moves a row's version once.** Check: in each transaction, count the UPDATE statements on every
+  table with the `touch_row` trigger, which bumps `version` per statement; fold a flag or side column into the one
+  touch, and a test asserts the version moved by exactly 1 on the path that sets the flag too. *(ST-051 slice 3,
+  2026-12-16: the 4th phone change set its staff flag and touched the branch in two UPDATEs, so the answer's ETag
+  skipped a version; found by its integration test)*

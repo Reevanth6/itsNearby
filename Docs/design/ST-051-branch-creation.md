@@ -393,3 +393,83 @@ As planned above. Two details:
   (`IProviderRoles.AnyWithoutOwnerAsync`).
 - `LocationChecks.IsInLocalityAsync` shares its SQL with the save checks (`InLocality`), so a preview and a save
   judge "in the locality" the same way.
+
+## 15. Slice 3 plan: service areas and contacts (2026-12-16)
+
+API-40.8 and API-40.9 as §7, with §13's changes and the owner's DEC-048 (the 01 §4.5 phone rule built here).
+Branch `st-051-slice3-service-areas`, migration 0052.
+
+### 15.1 Both endpoints
+
+- `PUT /v1/provider/branches/{id}/service-areas` and `PUT …/contacts` take `If-Match` (428 without, 412 when
+  stale) and answer with the branch's new version as the ETag; `no-store`, as the other branch answers.
+- Permission first, as slice 1: `branch.profile.edit` (OWNER, the branch's BRANCH_MANAGER, a draft's creator) on a
+  short unlocked read, so anyone else gets 404 for any body; then the body; then, in one transaction, the business
+  (`FOR SHARE`) and the branch (`FOR NO KEY UPDATE`), the permission and the version again, and the write. Each PUT
+  replaces the whole set and touches the branch row, so its `version` moves once.
+- `GET …/branches/{id}` gains `serviceAreas` and `contacts`, so the owner can read back what they set.
+- Nothing is public before slice 4: no event yet. A branch already PUBLISHED (only in tests and seeds today) shows
+  the new set through the profile at once, as slice 1's patch does.
+
+### 15.2 Service areas (API-40.8)
+
+- Allowed for SERVICE_AREA_ONLY and HYBRID; a STOREFRONT → 400. `areas` holds 1–3 areas, at most one of each kind
+  (one RADIUS has one centre; one LOCALITIES list and one (Multi)Polygon say the rest). An area with any field
+  besides its own (a centre, a point) → 400, not ignored (security S-4).
+- **RADIUS:** `radiusKm` 1–25 for HYBRID, 2–25 for SERVICE_AREA_ONLY (01 §4.4, DB-02.2). The centre is never the
+  client's: a HYBRID branch's public point (the shop is public), a SERVICE_AREA_ONLY branch's locality centroid (the
+  area it is shown in; slice 1 always sets one). `center_generalized` holds it. When a later patch moves the anchor
+  (a hybrid's public point, a service provider's locality), the same transaction moves the radius area with it.
+- **LOCALITIES:** 1–30 distinct ids; an unknown id → 400; a locality with no mapped boundary → 422
+  `locality_boundary_missing`, naming it (07 SQ-8). No locality has a boundary yet (DEC-014), so until they are
+  imported this kind is refused in practice, and the error says to use a distance.
+- **POLYGON:** GeoJSON `Polygon` or `MultiPolygon` (DEC-046): positions `[lon, lat]` in range, rings closed and of
+  at least 4 positions, ≤ 500 positions in all; checked shape first in C#, then `ST_IsValid` (else 400).
+  Simplified at 500 m in UTM 43N (EPSG:32643) and transformed back (architect §11).
+- **Clipping (DB-02.3):** every kind is clipped to the `BLR` boundary; nothing left → 422
+  `coverage_outside_service_region`; something cut → `trimmed: true`.
+- **Too small (S-4):** a SERVICE_AREA_ONLY polygon under 12 km² after simplifying and clipping, measured in UTM 43N
+  → 422 `service_area_too_small` (simplifying keeps a polygon's topology, so it never empties one).
+- **Answer:** `{areas: [{kind, radiusKm?, localityIds?, aroundLocalityId?}], generalizedSummary: {trimmed,
+  areaKm2}}`, never a centre or a geometry (no map, ADR-13; LOC-05). `aroundLocalityId` lets the client say "about
+  {km} km around {locality}" (UX §12).
+- Values in config (`ServiceAreas:*`): the radius bounds, 30 localities, 500 positions, 500 m, 12 km², the SRID.
+
+### 15.3 Contacts (API-40.9, 01 §4.4, §4.5)
+
+- `{contacts: [{kind, value, isPrimary}]}`: 1–3 `PHONE` (one primary); at most one `WHATSAPP`, whose number is one
+  of the phones (01's "WhatsApp-capable flag", a link out only); at most one `EMAIL`. Each present kind has exactly
+  one primary. Values as the table's checks (`+91` mobiles and Bengaluru `+9180` lines; an email), distinct within a
+  kind; otherwise 400. All rows are public, from `PROVIDER`.
+- **The phone rule (DEC-048, 01 §4.5):** on a VERIFIED business, a PUT whose set of phone numbers (PHONE and
+  WHATSAPP) differs from a non-empty previous set is a phone change. It takes effect at once and is audited
+  (`BRANCH_PHONES_CHANGED`, the branch, counts only: no number, OPS-01.1). Each change is a row of the append-only
+  `provider.branch_contact_changes` (the previous numbers, the actor), counted under the branch lock; the 4th in 30
+  days sets `branches.contact_review_reason = PHONE_CHANGE_LIMIT` for staff, and slice 5's list shows it beside the
+  location reasons. A branch's first phones, and changes before verification, aren't counted. On account deletion
+  the rows keep `actor_user_id`, as the location changes do. The limit is `BranchContacts:PhoneChangesPer30Days` (3).
+- The branch-phone OTP (`verifiedAt`, API-40.9) stays with ST-053.
+
+### 15.4 Tests and breaks
+
+Integration tests per endpoint: the 404 matrix (stranger, sibling branch manager, catalog editor), 428 and 412, each
+400 and 422 above, a trimmed radius at the edge of `BLR`, a 12 km² boundary either side, the radius following a
+patch, the 4th phone change flagging and audited without numbers, a draft's changes not counted, and two PUTs racing
+on one branch (the lock). Unit tests for the request rules and the GeoJSON checks. Each new guard broken once.
+
+### 15.5 As built (2026-12-16)
+
+- **Code:** `ServiceAreaService`, `ServiceAreaRules`, `GeoJsonPolygons` and `ServiceAreaWrites` (areas);
+  `BranchContactService` and `BranchContactRules` (contacts and the phone rule); `BranchAccess` holds the two
+  permission checks that `BranchService` and both new services share.
+- **Service areas:** the shapes travel as WKB from the clipping query to the insert, so nothing is rounded between
+  the check and the write. The summary's `areaKm2` is the union of the set (overlaps counted once), to one decimal.
+  A branch's location type can't change (API-40.7), so the rules checked on the first, unlocked read still hold
+  under the lock. `ST_SimplifyPreserveTopology` never empties a polygon, so there is no "simplified away" answer.
+- **Contacts:** every kind sent has exactly one `isPrimary`, also a lone WhatsApp number or email. Values are
+  checked with the table's patterns, anchored at the very end (`\z`), since .NET's `$` would let a final newline
+  through to the database's check.
+- **Phone rule:** the window is configuration too (`BranchContacts:ChangeWindowDays`, 30). The audit row is
+  `OWNERSHIP` (it guards who reaches customers through the listing, as claims do), target `BRANCH`, with
+  `{from, to, count, reasonCode}`: the numbers of phones before and after, the changes in the window, and
+  `PHONE_CHANGE_LIMIT` when this one set the flag.

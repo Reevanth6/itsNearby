@@ -794,6 +794,20 @@ Remove a story's section once its items are done.
     review of slice 2).
   - `IProviderRoles.HoldsLocationRoleAsync` is the "may set a shop's location somewhere" check. It counts
     BRANCH_MANAGER, which security S-7 didn't name; the security delta on this slice should confirm it.
+- **Slice 3 (service areas, contacts, the phone rule; design §15, DEC-048).** Migration 0052.
+  - **Nothing is public yet:** no `BranchUpdated` event is written for a new set of areas or contacts. Slice 4's
+    publish must index the coverage, and the search document source must read it (07 SD-3).
+  - **LOCALITIES areas are refused in practice** (422 `locality_boundary_missing`) until locality boundaries are
+    loaded (DEC-014). The client copy should steer owners to a distance; the error message already says so.
+  - **`branches.contact_review_reason`** (`PHONE_CHANGE_LIMIT`) is set but nothing reads it yet. Slice 5's staff
+    list must show it beside `location_review_reason`, and clearing it is a staff action there.
+  - **`provider.branch_contact_changes` is append-only** too, and keeps `previous_phones` (public numbers) and
+    `actor_user_id`. ST-086 adds both columns' table, the `BRANCH_PHONES_CHANGED` action and the `BRANCH` audit
+    target to 03 §2/§3.11, and the table to the DB-01.4 retained-records list.
+  - **The branch-phone OTP** (`verifiedAt`, API-40.9) is ST-053's; every contact is saved unverified.
+  - **The radius follows its anchor** inside `BranchService.UpdateAsync` (`ServiceAreaWrites.FollowAnchorAsync`).
+    Any later code that moves a branch's public point or locality (staff clearing a pending location in slice 5)
+    must call it as well, in the same transaction.
 - **`provider.branch_location_changes` is append-only** (`platform.forbid_mutation`): a test can't delete its rows,
   so tests never delete the branches or businesses they make. Use new users and businesses in each test, as
   the branch API tests (`BranchApiTestBase`) do.

@@ -32,7 +32,8 @@ public sealed record BranchRow
     public BranchBeforePatch BeforePatch() =>
         new(Name, NameKn, LocationType, PublicAddressText, LocalityId, Pincode);
 
-    public ProviderBranchDto ToDto(PrivateAddressDto? privateAddress) => new(Id, BusinessId, Name, NameKn,
+    public ProviderBranchDto ToDto(PrivateAddressDto? privateAddress, IReadOnlyList<ServiceAreaDto> serviceAreas,
+        IReadOnlyList<BranchContactDto> contacts) => new(Id, BusinessId, Name, NameKn,
         LocationType, Status, LocationOf(PublicLat, PublicLon, PublicAddressText), LocalityId, Pincode,
         LocationSource, LocationAccuracyM,
         LocationConfirmedAt is { } confirmed ? new DateTimeOffset(DateTime.SpecifyKind(confirmed, DateTimeKind.Utc))
@@ -41,7 +42,7 @@ public sealed record BranchRow
         LocationReviewReason is { } reason
             ? new LocationReviewDto(reason, LocationOf(PendingLat, PendingLon, PendingAddressText))
             : null,
-        privateAddress, Version);
+        privateAddress, serviceAreas, contacts, Version);
 
     private static LocationDto? LocationOf(double? lat, double? lon, string? addressText) =>
         lat is { } latitude && lon is { } longitude ? new LocationDto(latitude, longitude, addressText) : null;
@@ -85,6 +86,12 @@ public static class BranchRows
         connection.ExecuteScalarAsync<int>(new CommandDefinition("""
             SELECT count(*)::int FROM provider.branches WHERE business_id = @businessId AND archived_at IS NULL
             """, new { businessId }, transaction, cancellationToken: ct));
+
+    /// <summary>A change to a branch's own rows (areas, contacts) moves the branch's version once (API-01.3).</summary>
+    public static Task TouchAsync(BranchWrite write, CancellationToken ct) =>
+        write.Connection.ExecuteAsync(new CommandDefinition(
+            "UPDATE provider.branches SET updated_at = now() WHERE id = @branchId", new { branchId = write.BranchId },
+            write.Transaction, cancellationToken: ct));
 
     /// <summary>
     /// The locality a service-area provider's own point lies in (design §5): the one whose boundary holds it, else
