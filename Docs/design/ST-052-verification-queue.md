@@ -471,3 +471,109 @@ The commit hook reviewed slice 3's web code when main was merged into the slice 
 - **[NIT]** Take and decide set state after their await without a mounted check. They keep none, with a comment
   saying why: React 18 ignores those calls once the page has gone and `reload()` then starts no read, so no test
   could tell the check was there.
+
+## 26. AD-03 Escalate and Link to existing listing (design, 2026-12-16)
+
+DEC-045: these two AD-03 actions are built before ST-052 is done. Status: DRAFT, for the architect and
+security-privacy, then the owner's answers to Q6–Q8.
+
+### 26.1 Escalate
+
+A moderator who can't or shouldn't decide a STANDARD case hands it to the platform admins.
+
+`POST /v1/admin/verification/{caseId}/escalate` with `Idempotency-Key` and `If-Match` (the claim's version):
+`{ reasonCode, note }`.
+- **Reason codes** (closed list, else 422): `SUSPECTED_FRAUD`, `EVIDENCE_UNCLEAR`, `POLICY_QUESTION`, `OTHER`.
+  The note is 10–1000 characters, **internal**: staff read it in the case's history, and the claimant never does
+  (S-5).
+- **Who:** MODERATOR or PLATFORM_ADMIN, with the §2 rules: not someone who is part of the case, and only the
+  assignee. An unassigned case is assigned to the caller first, in the same transaction, as a decision does.
+- **From:** a STANDARD case that is OPEN or ASSIGNED. A case in any other queue, or WAITING_ON_CLAIMANT, DECIDED or
+  CLOSED, answers 422 `case_not_escalatable`.
+- **Effect,** in one transaction, in the §8 lock order (business lock → claim → case):
+  - the case moves to HIGH_RISK and is OPEN, unassigned;
+  - `escalated_at`, `escalated_by`, `escalation_reason` and `escalation_note` are set on the case;
+  - the claim, its business and the SLA due date are unchanged (Q6);
+  - audit `CASE_ESCALATED` (OWNERSHIP), diff `{ fromQueue, toQueue, reasonCode }`, without the note.
+- **Nothing for the claimant:** no event, no notification, and no field in the claim read. The queue a case sits in
+  is a fraud signal.
+
+### 26.2 Link to existing listing
+
+A claimant created a new business (a DRAFT, claim type `NEW_BUSINESS_VERIFICATION`) for a shop that is already
+listed. The moderator moves the claim onto that listing, so the shop has one page and one owner.
+
+`POST /v1/admin/verification/{caseId}/link` with `Idempotency-Key` and `If-Match`: `{ businessId, note }`.
+- **The target** must be one of the case's **link candidates** (Q8): the duplicates the claimant dismissed, and the
+  duplicate check run again at the case read on the draft's name, phones and locality. The case read gains
+  `linkCandidates: [{ businessId, name, locality, verificationStatus, matchedOn }]`. Any other id answers 422
+  `not_a_link_candidate`, so a moderator can't move a claim to an arbitrary business.
+- **The target** must be claimable, as at claim creation (ST-050 §2):
+  - UNCLAIMED, or unmanaged and never managed;
+  - VERIFIED answers 409 `ownership_transfer_required`;
+  - SUSPENDED, ARCHIVED, or another user's draft answers 422 `link_target_not_claimable`.
+- **From:** a `NEW_BUSINESS_VERIFICATION` claim on the claimant's own DRAFT, in a case that is OPEN or ASSIGNED, in
+  the STANDARD or HIGH_RISK queue. Anything else answers 422 `case_not_linkable`.
+- **Who:** MODERATOR or PLATFORM_ADMIN. The conflict-of-interest rule applies to both businesses: someone holding a
+  role on the target can't link to it.
+- **Effect,** in one transaction. The lock order extends §8: claimant lock → both business locks in id order → the
+  target's open claims by id, and this claim, in id order → their cases → the draft row, then the target row.
+  - The claim's `business_id` becomes the target and `claim_type` becomes `CLAIM_EXISTING`. A
+    `claim_status_history` row records the link (status unchanged, `reason_code` `LINKED_TO_EXISTING`).
+  - Routing runs again, as at submit:
+    - when the target has another open claim, a conflict group, and the case moves to CONFLICT;
+    - else the S-2 rule (a published listing and no `BUSINESS_PHONE_OTP` evidence) puts it in HIGH_RISK;
+    - else STANDARD.
+    The case is OPEN and unassigned, with its SLA due date unchanged.
+  - The draft becomes ARCHIVED (`business_status_history` row, reason `LINKED_TO_EXISTING`). It was never public,
+    and it is kept for the claim's evidence retention, then purged with it (ST-050 slice 3b).
+  - Evidence stays on the claim. A storefront photo's band was measured against the draft, so it reads
+    `NOT_MEASURED` from now on: the existing rule, since `geotag_business_id` ≠ the claim's business.
+  - Audit `CLAIM_LINKED` (OWNERSHIP), diff `{ fromBusinessId, toBusinessId, toQueue }`, with the note.
+  - Outbox `ClaimLinked`, then a notification to the claimant (Q7): "Your claim is now for {listing name}, which was
+    already on itsNearby." The claim read shows the new business.
+- **The public listing doesn't change.** A link gives the claimant no edit right; only an approval does
+  (INV-04, PROV-02.1).
+
+### 26.3 Schema (migration 0049)
+
+`provider.verification_cases` gains `escalated_at timestamptz`, `escalated_by uuid`, `escalation_reason text` (a
+CHECK on the four codes) and `escalation_note text`. The case history (API-90.2) shows the escalation, and the link
+from `claim_status_history`. Nothing else is added: the link reuses the claim's columns and the two history tables.
+
+### 26.4 Web (AD-03)
+
+- **Escalate:** a button next to the decision form, shown on a STANDARD case to its assignee or to anyone when
+  unassigned. It opens a reason select and a note field labelled "Internal note: the claimant won't see this".
+- **Link to existing listing:** shown on a `NEW_BUSINESS_VERIFICATION` case with at least one candidate. It lists
+  the candidates (name, locality, what matched) and asks for a confirmation that names both businesses.
+- Each refusal is explained with its way forward, as the decision's refusals are. ux-localization reviews it.
+
+### 26.5 Concurrency
+
+- Escalate vs a decision on one case: both take the business lock and the case row, so the second reads the new
+  queue or status and refuses (a MODERATOR's decision on the now-HIGH_RISK case answers 403).
+- Link vs a new claim on the target: both take the target's business lock, so the second sees the other's claim
+  and forms the conflict group.
+- Link vs the claimant deleting their account: both take the claimant lock first.
+- Two links from the same case: `If-Match` lets one through.
+- Each race is forced with gated connections (CS-48).
+
+### 26.6 Tests
+
+- Integration:
+  - escalate: happy path, every 422, a MODERATOR refused on the escalated case, the claimant's read without it;
+  - link: happy path to an UNCLAIMED listing, into a conflict, into HIGH_RISK by S-2, every refusal, the draft
+    archived, the band `NOT_MEASURED`, the claimant notified;
+  - the races above.
+- Web: the two dialogs, their refusals, the candidate list.
+
+### 26.7 Questions
+
+6. **SLA on escalation:** keep the due date, or restart it for the admins? Recommendation: keep it. The claimant
+   has waited that long, and HIGH_RISK is already in the summary's breached count.
+7. **Notify the claimant on a link?** Recommendation: yes. Their claim now names another business, and they should
+   know before a decision arrives.
+8. **Link targets only from the duplicate check?** Recommendation: yes, so an insider can't move a claim to any
+   business. If the right listing isn't a candidate, the moderator rejects with `DUPLICATE_LISTING` and the
+   claimant claims the listing themselves.
