@@ -68,6 +68,7 @@ export type GrievanceRefusal =
   | "conflict-of-interest"
   | "not-found"
   | "held-by-other"
+  | "take-first"
   | "not-now"
   | "changed"
   | "not-staff"
@@ -144,7 +145,7 @@ export function decideGrievance(
   });
 }
 
-/** The unmasked contacts, for this once; the API audits the reveal with its reason. */
+/** The unmasked contacts, for this once and only for the ticket's holder (DEC-048); the API audits the reveal. */
 export function revealContact(
   id: string,
   reason: string,
@@ -237,6 +238,7 @@ export function grievanceRefusalOf(error: unknown): GrievanceRefusal {
     case 404:
       return "not-found";
     case 409:
+      if (error.code === "grievance_not_held") return "take-first";
       return error.code === "grievance_assigned_to_other" ? "held-by-other" : "not-now";
     case 410:
       return "removed";

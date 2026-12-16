@@ -190,7 +190,7 @@ export default function GrievancePage() {
           Acknowledge
         </button>
       )}
-      {hasContact && !ticket.isPersonalDataRemoved && (
+      {hasContact && !ticket.isPersonalDataRemoved && isMine && (
         <RevealForm
           isSending={isSending}
           contact={contact}

@@ -63,6 +63,7 @@ export const GRIEVANCE_REFUSAL_TEXT: Readonly<Record<GrievanceRefusal, string>> 
     "another staff member must handle it.",
   "not-found": "This ticket doesn't exist.",
   "held-by-other": "Another staff member has this ticket. Take it over only if they agree.",
+  "take-first": "Take the ticket before revealing its contacts.",
   "not-now": "The ticket can't take that step in its current state. Reload it.",
   changed: "The ticket changed since you opened it. Reload it and try again.",
   "not-staff": "Tickets can only go to a moderator or a Platform Admin.",
