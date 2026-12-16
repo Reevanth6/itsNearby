@@ -386,3 +386,6 @@ developer got wrong, and the check that would have caught it.
   loaded record and the sending flag, and a test resolves a held action after the route changes and asserts nothing shows and the new record's buttons work.
   *(architect review of ST-080 slice 3b, 2026-12-16: a late contact reveal could show one ticket's unmasked contacts
   on another)*
+- **Wait for focus that an effect moves.** Check: grep tests for `toHaveFocus()` straight after `findBy…`; when the
+  component focuses in `useEffect`, the assertion goes in `waitFor`, since finding the text proves only the render.
+  *(CI on PR #126, 2026-12-16: ST-080 slice 3a's receipt focus check failed on a loaded runner)*
