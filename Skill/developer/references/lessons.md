@@ -351,3 +351,7 @@ developer got wrong, and the check that would have caught it.
 - **Run the formatter on the changed files before the first push.** Check: run `dotnet format whitespace
   ItsNearby.slnx --include <changed files> --verify-no-changes` and read its errors, ignoring ENDOFLINE ones from Windows line endings.
   *(ST-080 slice 2, 2026-12-16: CI's format check failed on hand-wrapped lines that self-check had passed)*
+- **A test's client IP is unique to it, not just to its file.** Check: before giving tests a range of addresses,
+  grep the tests for that range (`198.51.100`, `203.0.113`, `10.`) and pick one no other test uses. A random
+  `2001:db8:<random>:<random>::1` gives each host its own /64. *(ST-080 slice 1, 2026-12-16: the grievance tests'
+  IPs overlapped the sign-in test's random IP, and their sign-ins used up its limit of 20 an hour, so it failed on main)*
