@@ -159,13 +159,6 @@ public static class ProfileBuilder
     private static DateTimeOffset? Utc(DateTime? timestamp) => timestamp is { } value ? Utc(value) : null;
 }
 
-/// <summary>The <c>branches.location_type</c> values the profile tells apart (03 §3.2).</summary>
-public static class LocationTypes
-{
-    public const string Storefront = "STOREFRONT";
-    public const string ServiceAreaOnly = "SERVICE_AREA_ONLY";
-}
-
 /// <summary>The <c>businesses.verification_status</c> value that makes a verified provider (03 §3.2).</summary>
 public static class VerificationStatuses
 {

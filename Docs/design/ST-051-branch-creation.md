@@ -276,16 +276,20 @@ Taken into the build; where this section and §3–§9 differ, this section hold
 - **The server geocodes (security S-2):** `GEOCODED_ADDRESS` saves send the address only; the server geocodes before
   the transaction. `OWNER_GPS` saves are compared with the server's geocode (`GPS_FAR_FROM_ADDRESS`), or with the
   locality when the geocoder is down (`GPS_UNCHECKED`); a `GEOCODED_ADDRESS` save with the geocoder down → `503
-  geocoder_unavailable`. Slice 1 therefore needs `IGeocoder`'s locality-aware call; the fake answers from
-  `taxonomy.localities` centroids, and slice 2 adds Photon behind it.
+  dependency_unavailable` (the 03 §4.2 code; no new one). Slice 1 calls the existing `IGeocoder` with "address,
+  locality, pincode, Bengaluru"; an address it can't find takes the locality's centre and stays approximate, and
+  slice 2 adds Photon behind it.
 - **A published point moved far (security S-1):** over 300 m → pending, `MOVED_FAR`, old point stays public.
   Reasons: `MOVED_FAR`, `GPS_FAR_FROM_ADDRESS`, `GPS_UNCHECKED`, `CHANGE_LIMIT`.
 - **Private address (security S-3):** AAD = branch id + column; decrypted for OWNER and that branch's BRANCH_MANAGER
   only; dropped from request logs; deleted when the branch is archived.
 - **Branch fields refuse contact text (security S-6):** `name`, `nameKn`, `addressText`.
 - **Branch limit (architect):** branches not ARCHIVED count toward 50.
-- **Counters and history (architect):** the geocode limit counted in the database; `branch_location_changes` keep
-  their rows on account deletion with `actor_user_id` nulled; a partial index for the staff list.
+- **Counters and history (architect):** the geocode limit counted in the database; `branch_location_changes` is
+  append-only (`platform.forbid_mutation`) and keeps `actor_user_id` on account deletion, since deletion anonymises
+  the user row and keeps its id (DB-01.4), as `claim_status_history` does; a partial index for the staff list.
+- **The private address isn't pointed at (slice 1):** `branch_private_addresses.branch_id` is the link; the 03 §2
+  column `branches.private_address_id` stays unused, so archiving can delete the row (S-3) with no FK to clear.
 - **Service areas (architect, security S-4):** generalised and measured in UTM 43N (EPSG:32643); a SERVICE_AREA_ONLY
   polygon ≥ 12 km²; a radius request with a centre → 400.
 - **Revalidation (architect, security S-8):** the consumer records the branch to refresh; a job outside any
@@ -294,3 +298,18 @@ Taken into the build; where this section and §3–§9 differ, this section hold
 - **Approximate distances (UX):** `isLocationApproximate` on `v_public_branches`, the search card and the profile in
   slice 4, shown as "~{km} km" on web and Android.
 - **Staff decisions (security S-9):** staff factor, not their own business, audit in the transaction.
+- **The location type can't change (slice 1):** a PATCH naming another `locationType` → 400; a shop that starts or
+  stops showing its address is a new branch, so a public point never lingers on a service-area branch (LOC-05).
+
+### 13.1 Slice 1 as built (2026-12-16)
+
+- API-40.6 `POST /v1/provider/branches` (Idempotency-Key, 201 with ETag), API-40.7 `GET` and `PATCH` (If-Match: 428
+  without, 412 when stale); every answer `Cache-Control: no-store`, since it may carry a private address.
+- Migration 0049: the location columns, the pending columns with `ck_branches_pending_has_reason`,
+  `branch_private_addresses`, the append-only `branch_location_changes`, `v_public_localities` with names and
+  boundary, `v_public_service_regions`.
+- A draft branch has nothing public to protect: a point needing a check is stored as the branch's point with its
+  reason, and only a PUBLISHED branch keeps its old point while the new one is pending. Publishing comes in slice 4,
+  so the pending path is tested on a branch set PUBLISHED in SQL.
+- Not yet: deleting the private address on archive (S-3) and archiving itself (slice 4); the geocode endpoint and
+  its daily limit (slice 2); the staff list that clears a reason (slice 5).

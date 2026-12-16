@@ -774,6 +774,25 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
+### ST-051 branch creation (in progress, 2026-12-16)
+
+- **Slice 1 (create, read, patch; design §13.1).** Migration 0049 is unmerged: a local database that ran an earlier
+  0049 must be recreated (section 2) if the file changes before the merge.
+- **`provider.branch_location_changes` is append-only** (`platform.forbid_mutation`): a test can't delete its rows,
+  so tests never delete the branches or businesses they make. Use new users and businesses in each test, as
+  the branch API tests (`BranchApiTestBase`) do.
+- **The locality check without a geocode is a 300 m circle** around the locality's centre
+  (`ShopLocation:AddressMismatchReviewMeters`), because localities have no boundaries yet (DEC-014). While the
+  geocoder is down most GPS saves away from the centre are flagged `GPS_UNCHECKED`; they are saved, only checked
+  later. It becomes the boundary itself once boundaries are loaded.
+- **`FakeGeocoder` matches only five locality names**, so a local `GEOCODED_ADDRESS` save almost always finds
+  nothing and takes the locality's centre (approximate). Tests set the answer through
+  `TestHostOverrides.Geocoder`.
+- **The pending location is tested on a branch set PUBLISHED in SQL**; publish comes in slice 4, which should
+  replace that step with the API.
+- **The 503 code is `dependency_unavailable`** (03 §4.2), not a new `geocoder_unavailable`: on the branch form the
+  web and Android show `provider.branch.error.geocoderUnavailable` (design §12) for it.
+
 ### ST-043 Android profile (in progress, 2026-12-15)
 
 - **Slice 1 (c6a4b18): the session fixes.** The consent gap and clock skew are fixed ("The mobile session" above).

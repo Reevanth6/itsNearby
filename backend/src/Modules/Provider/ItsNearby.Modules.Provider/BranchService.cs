@@ -1,0 +1,207 @@
+using Dapper;
+using ItsNearby.Infrastructure;
+using ItsNearby.SharedKernel;
+using Npgsql;
+
+namespace ItsNearby.Modules.Provider;
+
+/// <summary>What <see cref="BranchService"/> needs besides its stores (CS-13: four parameters at most).</summary>
+public sealed record BranchDependencies(IIdGenerator Ids, IClock Clock, ShopLocationOptions Options,
+    PrivateAddresses PrivateAddresses);
+
+/// <summary>An API-40.7 PATCH: who, which branch, the version they read, and the change.</summary>
+public sealed record BranchUpdate(Guid Caller, Guid BranchId, int Version, UpdateBranchRequest Request);
+
+/// <summary>
+/// A plan with its storefront point found before the transaction (no external call inside one, architect review
+/// ST-051 §11): the GPS point or the server's geocode, and the geocode of the typed address to compare a GPS point
+/// with (security review ST-051 S-2).
+/// </summary>
+public sealed record LocatedPlan(BranchPlan Plan, GeoPoint? Point, GeoPoint? GeocodedAddress, Guid? LocalityId);
+
+/// <summary>
+/// Branches (ST-051 slice 1: API-40.6, API-40.7; design §3–§5, §13). Every write locks the business, then the
+/// branch (architect review §11, CS-45), checks the caller's permission on the locked rows (security S-5), and
+/// checks a new location in the same transaction, so two saves can't both pass the branch or change limit. A DRAFT
+/// branch is never public; the events a published branch's changes need come with publishing (slice 4).
+/// </summary>
+public sealed class BranchService(IDbConnectionFactory database, ProviderScope scope, AddressGeocoder geocoder,
+    BranchDependencies dependencies)
+{
+    private ShopLocationOptions Options => dependencies.Options;
+
+    public async Task<Result<ProviderBranchDto>> CreateAsync(Guid caller, CreateBranchRequest request,
+        CancellationToken ct)
+    {
+        var plan = BranchRequestRules.ForCreate(request, Options);
+        if (!plan.IsSuccess) return Result<ProviderBranchDto>.Fail(plan.Error);
+        await using var connection = await database.OpenAsync(ct);
+        var located = await LocateAsync(connection, plan.Value, ct);
+        if (!located.IsSuccess) return Result<ProviderBranchDto>.Fail(located.Error);
+
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        var business = await ProviderScope.BusinessAsync(connection, transaction, request.BusinessId!.Value,
+            BusinessLock.ForUpdate, ct);
+        if (business is null || !await scope.AllowsAsync(connection, transaction,
+                new ScopeCheck(caller, business, null, ProviderPermissions.BusinessProfileEdit), ct))
+            return Result<ProviderBranchDto>.Fail(ProviderErrors.BranchNotFound);
+        if (await BranchRows.CountAsync(connection, transaction, business.Id, ct) >= Options.MaxBranchesPerBusiness)
+            return Result<ProviderBranchDto>.Fail(ProviderErrors.BranchLimitReached(Options.MaxBranchesPerBusiness));
+
+        var branchId = dependencies.Ids.NewId();
+        var write = new BranchWrite(connection, transaction, branchId, caller);
+        var placed = await PlaceAsync(write, located.Value, before: null, ct);
+        if (!placed.IsSuccess) return Result<ProviderBranchDto>.Fail(placed.Error);
+        await InsertAsync(write, business.Id, located.Value, ct);
+        await WriteLocationAsync(write, placed.Value, ct);
+        if (located.Value.Plan.PrivateAddress is { } address)
+            await dependencies.PrivateAddresses.SaveAsync(connection, transaction, branchId, address, ct);
+        await transaction.CommitAsync(ct);
+        return Result<ProviderBranchDto>.Ok(await ReadDtoAsync(connection, branchId, ct));
+    }
+
+    /// <summary>API-40.7 GET: the branch for those who may edit it, else 404 (API-04.2).</summary>
+    public async Task<Result<ProviderBranchDto>> GetAsync(Guid caller, Guid branchId, CancellationToken ct)
+    {
+        await using var connection = await database.OpenAsync(ct);
+        var branch = await BranchRows.ReadAsync(connection, null, branchId, ct);
+        var business = branch is null
+            ? null
+            : await ProviderScope.BusinessAsync(connection, null, branch.BusinessId, BusinessLock.None, ct);
+        if (business is null || !await scope.AllowsAsync(connection, null,
+                new ScopeCheck(caller, business, branchId, ProviderPermissions.BranchProfileEdit), ct))
+            return Result<ProviderBranchDto>.Fail(ProviderErrors.BranchNotFound);
+        return Result<ProviderBranchDto>.Ok(await ReadDtoAsync(connection, branchId, ct));
+    }
+
+    /// <summary>API-40.7 PATCH at the version the caller read (If-Match).</summary>
+    public async Task<Result<ProviderBranchDto>> UpdateAsync(BranchUpdate update, CancellationToken ct)
+    {
+        await using var connection = await database.OpenAsync(ct);
+        var unlocked = await BranchRows.ReadAsync(connection, null, update.BranchId, ct);
+        if (unlocked is null) return Result<ProviderBranchDto>.Fail(ProviderErrors.BranchNotFound);
+        var plan = BranchRequestRules.ForUpdate(update.Request, unlocked.BeforePatch(), Options);
+        if (!plan.IsSuccess) return Result<ProviderBranchDto>.Fail(plan.Error);
+        var located = await LocateAsync(connection, plan.Value, ct);
+        if (!located.IsSuccess) return Result<ProviderBranchDto>.Fail(located.Error);
+
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        var locked = await LockForUpdateAsync(connection, transaction, update, unlocked.BusinessId, ct);
+        if (!locked.IsSuccess) return Result<ProviderBranchDto>.Fail(locked.Error);
+        var write = new BranchWrite(connection, transaction, update.BranchId, update.Caller);
+        var placed = await PlaceAsync(write, located.Value, locked.Value, ct);
+        if (!placed.IsSuccess) return Result<ProviderBranchDto>.Fail(placed.Error);
+        await UpdateTextsAsync(write, located.Value, ct);
+        await WriteLocationAsync(write, placed.Value, ct);
+        if (located.Value.Plan.PrivateAddress is { } address)
+            await dependencies.PrivateAddresses.SaveAsync(connection, transaction, update.BranchId, address, ct);
+        await transaction.CommitAsync(ct);
+        return Result<ProviderBranchDto>.Ok(await ReadDtoAsync(connection, update.BranchId, ct));
+    }
+
+    // Business first, then branch (CS-45); the business is shared, so a patch never blocks another branch's patch.
+    private async Task<Result<BranchRow>> LockForUpdateAsync(NpgsqlConnection connection,
+        NpgsqlTransaction transaction, BranchUpdate update, Guid businessId, CancellationToken ct)
+    {
+        var business = await ProviderScope.BusinessAsync(connection, transaction, businessId, BusinessLock.ForShare,
+            ct);
+        var branch = await BranchRows.ReadAsync(connection, transaction, update.BranchId, ct);
+        if (business is null || branch is null || !await scope.AllowsAsync(connection, transaction,
+                new ScopeCheck(update.Caller, business, branch.Id, ProviderPermissions.BranchProfileEdit), ct))
+            return Result<BranchRow>.Fail(ProviderErrors.BranchNotFound);
+        return branch.Version == update.Version
+            ? Result<BranchRow>.Ok(branch)
+            : Result<BranchRow>.Fail(ProviderErrors.BranchVersionConflict);
+    }
+
+    /// <summary>
+    /// Before the transaction: the named locality, the storefront point (GPS, or the server's geocode of the address)
+    /// and a service-area provider's locality. No row is locked yet, so the geocoder's wait holds nothing.
+    /// </summary>
+    private async Task<Result<LocatedPlan>> LocateAsync(NpgsqlConnection connection, BranchPlan plan,
+        CancellationToken ct)
+    {
+        var locality = plan.LocalityId is { } localityId
+            ? await AddressGeocoder.LocalityAsync(connection, localityId, ct)
+            : null;
+        if (plan.LocalityId is not null && locality is null)
+            return Result<LocatedPlan>.Fail(ProviderErrors.Validation("No such locality."));
+        if (plan.PrivateAddress is { Lat: { } lat, Lon: { } lon })
+            return await LocalityOfPrivatePointAsync(connection, plan, new GeoPoint(lat, lon), ct);
+        if (plan.PublicLocation is not { } location)
+            return Result<LocatedPlan>.Ok(new LocatedPlan(plan, null, null, plan.LocalityId));
+
+        var geocode = await geocoder.GeocodeAsync(location.AddressText, locality!, plan.Texts.Pincode, ct);
+        if (location.GpsPoint is { } gps)
+            return Result<LocatedPlan>.Ok(new LocatedPlan(plan, gps, geocode.Point, plan.LocalityId));
+        if (!geocode.IsAvailable) return Result<LocatedPlan>.Fail(ProviderErrors.GeocoderUnavailable);
+        // Nothing found: the locality's centre, shown as approximate until the owner confirms by GPS (01 §4.4).
+        var point = geocode.Point ?? new GeoPoint(locality!.Lat, locality.Lon);
+        return Result<LocatedPlan>.Ok(new LocatedPlan(plan, point, null, plan.LocalityId));
+    }
+
+    private static async Task<Result<LocatedPlan>> LocalityOfPrivatePointAsync(NpgsqlConnection connection,
+        BranchPlan plan, GeoPoint privatePoint, CancellationToken ct) =>
+        // The owner's pick wins; the point must still lie in the service region (DB-02.3).
+        await BranchRows.LocalityOfPrivatePointAsync(connection, privatePoint, ct) is { } localityId
+            ? Result<LocatedPlan>.Ok(new LocatedPlan(plan, null, null, plan.LocalityId ?? localityId))
+            : Result<LocatedPlan>.Fail(ProviderErrors.CoverageOutsideServiceRegion);
+
+    /// <summary>The new storefront point's checks, in the transaction (design §5, §13); none if it stays.</summary>
+    private async Task<Result<PlacedLocation?>> PlaceAsync(BranchWrite write, LocatedPlan located, BranchRow? before,
+        CancellationToken ct)
+    {
+        if (located is not { Point: { } point, Plan.PublicLocation: { } location })
+            return Result<PlacedLocation?>.Ok(null);
+        var facts = await LocationChecks.FactsAsync(write.Connection, write.Transaction,
+            new LocationQuestion(point, located.GeocodedAddress, before?.Id, located.LocalityId!.Value), Options, ct);
+        if (!facts.IsInRegion) return Result<PlacedLocation?>.Fail(ProviderErrors.CoverageOutsideServiceRegion);
+        var isPublished = before?.IsPublished == true;
+        var reason = LocationChecks.ReviewReasonOf(facts, location.Source, isPublished, Options);
+        return Result<PlacedLocation?>.Ok(new PlacedLocation(point, location, reason,
+            IsPending: isPublished && reason is not null, IsChange: before is not null, facts.MetresMoved));
+    }
+
+    private static Task InsertAsync(BranchWrite write, Guid businessId, LocatedPlan located, CancellationToken ct) =>
+        write.Connection.ExecuteAsync(new CommandDefinition("""
+            INSERT INTO provider.branches (id, business_id, name, name_kn, location_type, locality_id, pincode,
+              status)
+            VALUES (@branchId, @businessId, @Name, @NameKn, @locationType, @localityId, @Pincode, 'DRAFT')
+            """, new
+        {
+            branchId = write.BranchId,
+            businessId,
+            located.Plan.Texts.Name,
+            located.Plan.Texts.NameKn,
+            locationType = located.Plan.LocationType,
+            localityId = located.LocalityId,
+            located.Plan.Texts.Pincode
+        }, write.Transaction, cancellationToken: ct));
+
+    private static Task UpdateTextsAsync(BranchWrite write, LocatedPlan located, CancellationToken ct) =>
+        write.Connection.ExecuteAsync(new CommandDefinition("""
+            UPDATE provider.branches
+            SET name = @Name, name_kn = @NameKn, locality_id = @localityId, pincode = @Pincode
+            WHERE id = @branchId
+            """, new
+        {
+            branchId = write.BranchId,
+            located.Plan.Texts.Name,
+            located.Plan.Texts.NameKn,
+            localityId = located.LocalityId,
+            located.Plan.Texts.Pincode
+        }, write.Transaction, cancellationToken: ct));
+
+    private Task WriteLocationAsync(BranchWrite write, PlacedLocation? placed, CancellationToken ct) =>
+        placed is null ? Task.CompletedTask : BranchLocationWrites.WriteAsync(write, placed, dependencies, ct);
+
+    private async Task<ProviderBranchDto> ReadDtoAsync(NpgsqlConnection connection, Guid branchId,
+        CancellationToken ct)
+    {
+        var branch = (await BranchRows.ReadAsync(connection, null, branchId, ct))!;
+        var privateAddress = branch.LocationType == LocationTypes.ServiceAreaOnly
+            ? await dependencies.PrivateAddresses.ReadAsync(connection, branchId, ct)
+            : null;
+        return branch.ToDto(privateAddress);
+    }
+}

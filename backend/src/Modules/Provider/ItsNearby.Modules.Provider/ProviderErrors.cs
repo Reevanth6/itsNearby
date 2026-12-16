@@ -61,6 +61,42 @@ public static class ProviderErrors
         "The business changed since you read it. Read it again and retry.",
         StatusCodes.Status412PreconditionFailed);
 
+    public const string LocationAccuracyTooLowCode = "location_accuracy_too_low";
+    public const string BranchLimitReachedCode = "branch_limit_reached";
+    public const string PublicLocationNotAllowedCode = "public_location_not_allowed";
+    public const string CoverageOutsideServiceRegionCode = "coverage_outside_service_region";
+
+    public static readonly Error BranchNotFound = new(ErrorCodes.NotFound, "No such branch.",
+        StatusCodes.Status404NotFound);
+
+    public static readonly Error BranchVersionConflict = new(ErrorCodes.VersionConflict,
+        "The branch changed since you read it. Read it again and retry.", StatusCodes.Status412PreconditionFailed);
+
+    /// <summary>01 §4.4: a GPS fix worse than the limit; the phone tries again.</summary>
+    public static Error LocationAccuracyTooLow(int maximumMetres) => new(LocationAccuracyTooLowCode,
+        $"The location must be accurate to {maximumMetres} m. Try again outside or near a window.",
+        StatusCodes.Status422UnprocessableEntity);
+
+    /// <summary>PROV-04.2 (OD-12).</summary>
+    public static Error BranchLimitReached(int maximum) => new(BranchLimitReachedCode,
+        $"A business can have up to {maximum} branches. Archive one to add another.",
+        StatusCodes.Status422UnprocessableEntity);
+
+    /// <summary>API-40.6: a service-area branch shows no shop address (LOC-05).</summary>
+    public static readonly Error PublicLocationNotAllowed = new(PublicLocationNotAllowedCode,
+        "A service-area branch has no public address: send privateAddress instead.",
+        StatusCodes.Status400BadRequest);
+
+    /// <summary>DB-02.3: every point inside the Bengaluru service region.</summary>
+    public static readonly Error CoverageOutsideServiceRegion = new(CoverageOutsideServiceRegionCode,
+        "itsNearby covers Bengaluru for now. Choose a location inside Bengaluru.",
+        StatusCodes.Status422UnprocessableEntity);
+
+    /// <summary>Design §13: an address-only save while the geocoder is down; the owner can use GPS instead.</summary>
+    public static readonly Error GeocoderUnavailable = new(ErrorCodes.DependencyUnavailable,
+        "Addresses can't be looked up right now. If you're at the shop, use your location instead.",
+        StatusCodes.Status503ServiceUnavailable);
+
     public static Error Validation(string message) =>
         new(ErrorCodes.ValidationFailed, message, StatusCodes.Status400BadRequest);
 
