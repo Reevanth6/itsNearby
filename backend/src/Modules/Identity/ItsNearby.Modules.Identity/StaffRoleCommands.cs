@@ -89,7 +89,8 @@ public sealed class StaffRoleCommands(IDbConnectionFactory database, IAuditLog a
             ORDER BY id
             FOR UPDATE
             """, new { admin = StaffAccess.PlatformAdmin }, scope.Transaction, cancellationToken: ct))).ToList();
-        return admins.Contains(command.UserId) && admins.Distinct().Count() == 1;
+        // Only this user holds an active Platform Admin row (ux_role_scoped_active allows one per user).
+        return admins.Contains(command.UserId) && admins.All(adminId => adminId == command.UserId);
     }
 
     private Task WriteAsync(DbScope scope, string action, StaffRoleCommand command, object diff,
@@ -111,9 +112,15 @@ public static class StaffRoleVerbs
 public sealed record StaffRoleCommand(string Verb, Guid UserId, string Role, string ReasonCode, bool IsForced)
 {
     public const string Name = "staff-role";
-    public const string Usage = "staff-role grant|revoke <userId> MODERATOR|PLATFORM_ADMIN <REASON_CODE> [--force]";
+    public const string Usage =
+        "staff-role grant|revoke <userId> MODERATOR|PLATFORM_ADMIN <REASON_CODE> [--force]"
+        + " (PLATFORM_ADMIN revoke only)";
 
-    /// <summary>The command in <paramref name="args"/> (after the program name), or null when it isn't one.</summary>
+    /// <summary>
+    /// The command in <paramref name="args"/> (after the program name), or null when it isn't one. <c>--force</c>
+    /// is taken only where it overrides something, a Platform Admin revoke, so the audit's <c>forced</c> never
+    /// suggests an override that didn't happen (OPS-01.1).
+    /// </summary>
     public static StaffRoleCommand? Parse(IReadOnlyList<string> args)
     {
         if (args.Count is < 5 or > 6 || args[0] != Name) return null;
@@ -122,6 +129,7 @@ public sealed record StaffRoleCommand(string Verb, Guid UserId, string Role, str
         if (args[3] is not (StaffAccess.Moderator or StaffAccess.PlatformAdmin)) return null;
         var isForced = args.Count == 6 && args[5] == "--force";
         if (args.Count == 6 && !isForced) return null;
+        if (isForced && (args[1] != StaffRoleVerbs.Revoke || args[3] != StaffAccess.PlatformAdmin)) return null;
         return new StaffRoleCommand(args[1], userId, args[3], args[4], isForced);
     }
 }

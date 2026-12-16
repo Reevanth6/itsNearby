@@ -444,3 +444,16 @@ launch-readiness row, no stored evidence image without a band at go-live.
 - Tests: `PhotoMetadataTests` (reader, walkers, strip, bands, with malformed inputs), `GeotagEvidenceTests` (scan,
   attach, case read, S-9), and `WorkerOpsCommandTests` builds the worker host, so the scan's registration is
   checked.
+
+## 24. Follow-up after slice 2b (architect review, 2026-12-16)
+
+The commit hook reviewed slice 2b's code when main was merged into the slice 2 follow-up (#110):
+
+- **[MINOR] Test isolation:** the last-admin test revoked every other Platform Admin in the shared test database and
+  never put them back. It now sets them aside with `RETURNING id`, restores them in a `finally`, and checks a
+  bystander admin of its own is ACTIVE again.
+- **[MINOR] OPS-01.1:** `--force` is accepted only on a PLATFORM_ADMIN revoke, where it overrides the last-admin
+  rule; elsewhere it is a usage error, so the audit's `forced` never suggests an override that didn't happen.
+- **[NIT]** The last-admin check reads "only this user holds an active admin row" directly; the test now has a
+  colleague admin revoked without `--force`, so a rule that counted any admin fails it.
+- **[NIT]** The worker's ternary between its two commands is left until a third (developer notes).
