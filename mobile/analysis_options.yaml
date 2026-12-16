@@ -26,3 +26,5 @@ linter:
     - avoid_print
     - require_trailing_commas
     - sort_child_properties_last
+    # ST-089 (CS-14): imports grouped and sorted (dart:, package:, then relative).
+    - directives_ordering

@@ -10,6 +10,7 @@ type Props = { refusal: Refusal; returnTo: string; onRetry?: () => void };
 const RETRY_LABELS: Partial<Record<Refusal, string>> = {
   unavailable: "Try again",
   changed: "Reload the case",
+  "not-a-match": "Reload the case",
 };
 
 /**

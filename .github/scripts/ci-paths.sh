@@ -24,7 +24,7 @@ else
   while IFS= read -r file; do
     [ -z "$file" ] && continue
     case "$file" in
-      Docs/*|ReqSec/*|Skill/*|*.md|.claude/*|.githooks/*|LICENSE|.gitignore|.gitattributes|.editorconfig) ;;
+      Docs/*|ReqSec/*|Skill/*|*.md|.claude/*|.githooks/*|LICENSE|.gitignore|.gitattributes) ;; # .editorconfig falls through: the build enforces it (ST-089)
       web/*) need[web]=true ;;
       mobile/*) need[mobile]=true ;;
       perf/*) need[perf]=true ;;

@@ -3,7 +3,6 @@ using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Identity;
 using ItsNearby.Modules.Identity.Contracts;
 using Microsoft.IdentityModel.JsonWebTokens;
-using Microsoft.IdentityModel.Tokens;
 
 namespace ItsNearby.UnitTests;
 

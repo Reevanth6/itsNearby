@@ -88,6 +88,11 @@ public static class DecisionErrors
         "You made the decision under appeal, so another staff member must review it.",
         StatusCodes.Status403Forbidden);
 
+    /// <summary>Security ST-052 S-11: who moved a claim to an existing listing doesn't decide it.</summary>
+    public static readonly Error SameLinker = new(VerificationErrors.ConflictOfInterestCode,
+        "You linked this claim to its listing, so another staff member must decide it.",
+        StatusCodes.Status403Forbidden);
+
     public static readonly Error VersionConflict = new(ErrorCodes.VersionConflict,
         "The claim changed since you opened it. Reload the case and decide again.",
         StatusCodes.Status412PreconditionFailed);

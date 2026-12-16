@@ -1,7 +1,6 @@
 using System.Data.Common;
 using ItsNearby.Modules.Engagement.Contracts;
 using ItsNearby.Modules.Search;
-using ItsNearby.Modules.Search.Contracts;
 using ItsNearby.Modules.Taxonomy.Contracts;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;

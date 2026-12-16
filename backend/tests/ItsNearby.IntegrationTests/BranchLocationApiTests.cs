@@ -1,7 +1,6 @@
 using System.Net;
 using System.Text.Json;
 using Dapper;
-using static ItsNearby.IntegrationTests.ProfileSeed;
 
 namespace ItsNearby.IntegrationTests;
 

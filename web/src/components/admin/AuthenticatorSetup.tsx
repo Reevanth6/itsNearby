@@ -4,8 +4,8 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { grantStepUp, startStepUp } from "@/lib/auth";
 import { confirm, enrol, type Enrolment } from "@/lib/staff-factor";
 import { CodeForm } from "./CodeForm";
-import { QrCode } from "./QrCode";
 import { FACTOR_MESSAGES, stepUpMessage } from "./factor-messages";
+import { QrCode } from "./QrCode";
 
 // ST-091 (design §4, security review S-1 and S-3): set up an authenticator app. The one-time
 // set-up code from an admin and an SMS code to the account's phone come first; the key is then

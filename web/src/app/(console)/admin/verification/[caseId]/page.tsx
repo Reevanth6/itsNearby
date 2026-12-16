@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { EscalateForm, LinkForm } from "@/components/admin/verification/CaseActions";
 import { DecisionForm } from "@/components/admin/verification/DecisionForm";
 import { EvidencePanel } from "@/components/admin/verification/EvidencePanel";
 import {
   CASE_STATUS_LABELS,
   CLAIM_TYPE_LABELS,
+  ESCALATION_LABELS,
   QUEUE_LABELS,
   RISK_LABELS,
   SLA_LABELS,
@@ -20,6 +22,8 @@ import { restoreSession, useSession } from "@/lib/auth";
 import { signInHref } from "@/lib/returnTo";
 import {
   decide,
+  escalate,
+  linkClaim,
   readCase,
   takeCase,
   type Decision,
@@ -39,6 +43,8 @@ const WHEN = new Intl.DateTimeFormat("en-IN", {
   timeStyle: "short",
 });
 const OPEN_STATUSES: ReadonlySet<string> = new Set(["OPEN", "ASSIGNED", "WAITING_ON_CLAIMANT"]);
+// Escalate and link (AD-03) act on a case under review, not one waiting on the claimant.
+const ACTIONABLE_STATUSES: ReadonlySet<string> = new Set(["OPEN", "ASSIGNED"]);
 
 function when(value: string | null): string {
   return value === null ? "not yet" : WHEN.format(new Date(value));
@@ -50,14 +56,14 @@ export default function VerificationCasePage() {
   const [loaded, setLoaded] = useState<Outcome<VerificationCase> | null>(null);
   const [actionRefusal, setActionRefusal] = useState<Refusal | null>(null);
   const [isSending, setIsSending] = useState(false);
-  const [isDecided, setIsDecided] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
   const [reloads, setReloads] = useState(0);
 
   useEffect(() => {
     void restoreSession();
   }, []);
 
-  useEffect(() => setIsDecided(false), [caseId]);
+  useEffect(() => setSaved(null), [caseId]);
 
   useEffect(() => {
     if (session.status !== "signed-in") return;
@@ -105,6 +111,8 @@ export default function VerificationCasePage() {
   const staffId = session.user.id;
   const isMine = found.case.assignee?.isMe === true;
   const isOpen = OPEN_STATUSES.has(found.case.status);
+  const canAct =
+    ACTIONABLE_STATUSES.has(found.case.status) && (isMine || found.case.assignee === null);
 
   async function take(reassign: boolean) {
     setIsSending(true);
@@ -126,7 +134,20 @@ export default function VerificationCasePage() {
       setActionRefusal(outcome.refusal);
       return;
     }
-    setIsDecided(true);
+    setSaved("The decision was saved.");
+    reload();
+  }
+
+  async function act(call: () => Promise<Outcome<VerificationCase>>, done: string) {
+    setIsSending(true);
+    setActionRefusal(null);
+    const outcome = await call();
+    setIsSending(false);
+    if (outcome.status === "refused") {
+      setActionRefusal(outcome.refusal);
+      return;
+    }
+    setSaved(done);
     reload();
   }
 
@@ -150,7 +171,7 @@ export default function VerificationCasePage() {
       <EvidencePanel caseId={caseId} evidence={found.evidence} staffId={staffId} />
       <Conflicts found={found} />
       <History found={found} />
-      {isDecided && <p role="status">The decision was saved.</p>}
+      {saved !== null && <p role="status">{saved}</p>}
       {actionRefusal !== null && (
         <RefusalNotice refusal={actionRefusal} returnTo={pagePath} onRetry={reload} />
       )}
@@ -176,6 +197,30 @@ export default function VerificationCasePage() {
           onDecide={send}
         />
       )}
+      {canAct && found.linkCandidates.length > 0 && (
+        <LinkForm
+          draftName={found.business.name}
+          candidates={found.linkCandidates}
+          isSending={isSending}
+          onLink={(link) =>
+            act(
+              () => linkClaim(caseId, found.claim.version, link),
+              "The claim was linked to the listing.",
+            )
+          }
+        />
+      )}
+      {canAct && found.case.queue === "STANDARD" && (
+        <EscalateForm
+          isSending={isSending}
+          onEscalate={(escalation) =>
+            act(
+              () => escalate(caseId, found.claim.version, escalation),
+              "The case was escalated to the platform admins.",
+            )
+          }
+        />
+      )}
     </main>
   );
 }
@@ -192,6 +237,20 @@ function CaseFacts({ found }: { found: VerificationCase }) {
       <dd>
         {when(item.slaDueAt)} ({labelOf(SLA_LABELS, item.slaState)})
       </dd>
+      {item.escalation !== null && (
+        <>
+          <dt>Escalated</dt>
+          <dd>
+            {when(item.escalation.at)}: {labelOf(ESCALATION_LABELS, item.escalation.reasonCode)}
+          </dd>
+        </>
+      )}
+      {item.linkedAt !== null && (
+        <>
+          <dt>Linked to this listing</dt>
+          <dd>{when(item.linkedAt)}, from the claimant&apos;s own new business</dd>
+        </>
+      )}
       <dt>Taken by</dt>
       <dd>{item.assignee === null ? "No one" : item.assignee.isMe ? "You" : "Another reviewer"}</dd>
       <dt>Claim</dt>
@@ -240,7 +299,7 @@ function Conflicts({ found }: { found: VerificationCase }) {
 }
 
 function History({ found }: { found: VerificationCase }) {
-  const { moves, responses, appeals } = found.history;
+  const { moves, responses, appeals, staffNotes } = found.history;
   return (
     <section aria-labelledby="history-heading">
       <h2 id="history-heading">History</h2>
@@ -265,6 +324,18 @@ function History({ found }: { found: VerificationCase }) {
           Appeal {when(appeal.at)} ({plainOf(appeal.status)}): {appeal.reason}
         </p>
       ))}
+      {staffNotes.length > 0 && (
+        <>
+          <h3>Internal notes (staff only)</h3>
+          <ul>
+            {staffNotes.map((staffNote, index) => (
+              <li key={index}>
+                {when(staffNote.at)}: {staffNote.note}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </section>
   );
 }

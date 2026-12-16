@@ -41,18 +41,20 @@ start a task, read the entries for the areas and the story you touch (`Skill/dev
   ```
   `--write` on a file fixes it and writes LF, which Git accepts.
 
-**CI does not check backend formatting** (2026-12-04)
-- CI checks Prettier (web, perf) and `dart format` (mobile), but not `dotnet format`. Run the check above before
-  every backend commit. ST-089 adds a backend format check to CI.
+**The build and CI check C# usings and formatting** (2026-12-16, ST-089)
+- An unused `using` fails the build (IDE0005 at warning, `EnforceCodeStyleInBuild`, warnings as errors). IDE0005
+  needs the documentation file, so `GenerateDocumentationFile` is on, with CS1591 (no doc comment) off; a broken doc
+  comment (a `cref` or `paramref` to nothing, a missing `param`) is now an error.
+- CI's backend job runs `dotnet format ItsNearby.slnx --verify-no-changes`. Fix with `dotnet format ItsNearby.slnx`
+  on LF files (see the CRLF note above), then review the diff. Members of an object initializer or anonymous type
+  may share a line (`.editorconfig`).
+- Web: ESLint's `import/order` sorts imports (built-in, packages, `@/`, then relative); `pnpm lint --fix` applies
+  it. Dart: `directives_ordering` in `analysis_options.yaml`.
+- A change to `.editorconfig` now runs every CI job (`.github/scripts/ci-paths.sh`).
 - Perf's run records are out of the Prettier check (root `.prettierignore`: `perf/history/`,
   `perf/relevance/history/`, for CI and for editors that format on save): `JSON.stringify` spreads a short array
   over several lines where Prettier would join it, and a record is never reformatted by hand. CI's perf format
   check failed on the first relevance record until then (ST-034, 2026-12-09).
-- Even with every file in LF, `dotnet format` still reports `WHITESPACE` in 15 files from ST-010 to ST-017 (found
-  2026-12-05, ST-023): it wants line breaks inside some anonymous objects and argument lists (for example
-  `RetentionTests.cs`, `SessionService.cs`, `Jobs.cs`, `RefreshCookie.cs`). Fix them in one formatting-only commit
-  (`dotnet format backend/ItsNearby.slnx` on LF files, then review the diff) before CI gains the check; until
-  then, `--include` your own files as above.
 
 **A new security advisory stops every fresh restore** (2026-12-10, ST-034)
 - NuGet checks each package against the published advisories while it restores, and our warnings are errors. So when
@@ -776,8 +778,9 @@ Remove a story's section once its items are done.
 
 ### ST-051 branch creation (in progress, 2026-12-16)
 
-- **Slice 1 (create, read, patch; design §13.1).** Migration 0049 is unmerged: a local database that ran an earlier
-  0049 must be recreated (section 2) if the file changes before the merge.
+- **Slice 1 (create, read, patch; design §13.1).** Migration 0050 is unmerged (it was 0049 until
+  main's own 0049 arrived, 2026-12-16): a local database that ran this branch's 0049 or 0050 must be recreated
+  (section 2), and so must one where the file changes before the merge.
 - **`provider.branch_location_changes` is append-only** (`platform.forbid_mutation`): a test can't delete its rows,
   so tests never delete the branches or businesses they make. Use new users and businesses in each test, as
   the branch API tests (`BranchApiTestBase`) do.

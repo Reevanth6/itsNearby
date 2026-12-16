@@ -490,3 +490,204 @@ The commit hook reviewed slice 4's code when main was merged into the slice 3 fo
 - **[NIT] Route prefixes in tests** (from the merge review of the security sign-off, #114): the tests spelt out
   `/v1/admin/verification/...` by hand. `VerificationSteps` now builds every route from one prefix (`Cases`,
   `Summary`, `AssignPath`, `DecisionPath`) and the queue, assign and decision tests use it.
+
+## 27. AD-03 Escalate and Link to existing listing (design, 2026-12-16)
+
+DEC-045: these two AD-03 actions are built before ST-052 is done. Status: DRAFT, for the architect and
+security-privacy, then the owner's answers to Q6–Q8.
+
+### 26.1 Escalate
+
+A moderator who can't or shouldn't decide a STANDARD case hands it to the platform admins.
+
+`POST /v1/admin/verification/{caseId}/escalate` with `Idempotency-Key` and `If-Match` (the claim's version):
+`{ reasonCode, note }`.
+- **Reason codes** (closed list, else 422): `SUSPECTED_FRAUD`, `EVIDENCE_UNCLEAR`, `POLICY_QUESTION`, `OTHER`.
+  The note is 10–1000 characters, **internal**: staff read it in the case's history, and the claimant never does
+  (S-5).
+- **Who:** MODERATOR or PLATFORM_ADMIN, with the §2 rules: not someone who is part of the case, and only the
+  assignee. An unassigned case is assigned to the caller first, in the same transaction, as a decision does.
+- **From:** a STANDARD case that is OPEN or ASSIGNED. A case in any other queue, or WAITING_ON_CLAIMANT, DECIDED or
+  CLOSED, answers 422 `case_not_escalatable`.
+- **Effect,** in one transaction, in the §8 lock order (business lock → claim → case):
+  - the case moves to HIGH_RISK and is OPEN, unassigned;
+  - `escalated_at`, `escalated_by`, `escalation_reason` and `escalation_note` are set on the case;
+  - the claim, its business and the SLA due date are unchanged (Q6);
+  - audit `CASE_ESCALATED` (OWNERSHIP), diff `{ fromQueue, toQueue, reasonCode }`, without the note.
+- **Nothing for the claimant:** no event, no notification, and no field in the claim read. The queue a case sits in
+  is a fraud signal.
+
+### 26.2 Link to existing listing
+
+A claimant created a new business (a DRAFT, claim type `NEW_BUSINESS_VERIFICATION`) for a shop that is already
+listed. The moderator moves the claim onto that listing, so the shop has one page and one owner.
+
+`POST /v1/admin/verification/{caseId}/link` with `Idempotency-Key` and `If-Match`: `{ businessId, note }`.
+- **The target** must be one of the case's **link candidates** (Q8): the duplicates the claimant dismissed, and the
+  duplicate check run again at the case read on the draft's name, phones and locality. The case read gains
+  `linkCandidates: [{ businessId, name, locality, verificationStatus, matchedOn }]`. Any other id answers 422
+  `not_a_link_candidate`, so a moderator can't move a claim to an arbitrary business.
+- **The target** must be claimable, as at claim creation (ST-050 §2):
+  - UNCLAIMED, or unmanaged and never managed;
+  - VERIFIED answers 409 `ownership_transfer_required`;
+  - SUSPENDED, ARCHIVED, or another user's draft answers 422 `link_target_not_claimable`.
+- **From:** a `NEW_BUSINESS_VERIFICATION` claim on the claimant's own DRAFT, in a case that is OPEN or ASSIGNED, in
+  the STANDARD or HIGH_RISK queue. Anything else answers 422 `case_not_linkable`.
+- **Who:** MODERATOR or PLATFORM_ADMIN. The conflict-of-interest rule applies to both businesses: someone holding a
+  role on the target can't link to it.
+- **Effect,** in one transaction. The lock order extends §8: claimant lock → both business locks in id order → the
+  target's open claims by id, and this claim, in id order → their cases → the draft row, then the target row.
+  - The claim's `business_id` becomes the target and `claim_type` becomes `CLAIM_EXISTING`. A
+    `claim_status_history` row records the link (status unchanged, `reason_code` `LINKED_TO_EXISTING`).
+  - Routing runs again, as at submit:
+    - when the target has another open claim, a conflict group, and the case moves to CONFLICT;
+    - else the S-2 rule (a published listing and no `BUSINESS_PHONE_OTP` evidence) puts it in HIGH_RISK;
+    - else STANDARD.
+    The case is OPEN and unassigned, with its SLA due date unchanged.
+  - The draft becomes ARCHIVED (`business_status_history` row, reason `LINKED_TO_EXISTING`). It was never public,
+    and it is kept for the claim's evidence retention, then purged with it (ST-050 slice 3b).
+  - Evidence stays on the claim. A storefront photo's band was measured against the draft, so it reads
+    `NOT_MEASURED` from now on: the existing rule, since `geotag_business_id` ≠ the claim's business.
+  - Audit `CLAIM_LINKED` (OWNERSHIP), diff `{ fromBusinessId, toBusinessId, toQueue }`, with the note.
+  - Outbox `ClaimLinked`, then a notification to the claimant (Q7): "Your claim is now for {listing name}, which was
+    already on itsNearby." The claim read shows the new business.
+- **The public listing doesn't change.** A link gives the claimant no edit right; only an approval does
+  (INV-04, PROV-02.1).
+
+### 26.3 Schema (migration 0049)
+
+`provider.verification_cases` gains `escalated_at timestamptz`, `escalated_by uuid`, `escalation_reason text` (a
+CHECK on the four codes) and `escalation_note text`. The case history (API-90.2) shows the escalation, and the link
+from `claim_status_history`. Nothing else is added: the link reuses the claim's columns and the two history tables.
+
+### 26.4 Web (AD-03)
+
+- **Escalate:** a button next to the decision form, shown on a STANDARD case to its assignee or to anyone when
+  unassigned. It opens a reason select and a note field labelled "Internal note: the claimant won't see this".
+- **Link to existing listing:** shown on a `NEW_BUSINESS_VERIFICATION` case with at least one candidate. It lists
+  the candidates (name, locality, what matched) and asks for a confirmation that names both businesses.
+- Each refusal is explained with its way forward, as the decision's refusals are. ux-localization reviews it.
+
+### 26.5 Concurrency
+
+- Escalate vs a decision on one case: both take the business lock and the case row, so the second reads the new
+  queue or status and refuses (a MODERATOR's decision on the now-HIGH_RISK case answers 403).
+- Link vs a new claim on the target: both take the target's business lock, so the second sees the other's claim
+  and forms the conflict group.
+- Link vs the claimant deleting their account: both take the claimant lock first.
+- Two links from the same case: `If-Match` lets one through.
+- Each race is forced with gated connections (CS-48).
+
+### 26.6 Tests
+
+- Integration:
+  - escalate: happy path, every 422, a MODERATOR refused on the escalated case, the claimant's read without it;
+  - link: happy path to an UNCLAIMED listing, into a conflict, into HIGH_RISK by S-2, every refusal, the draft
+    archived, the band `NOT_MEASURED`, the claimant notified;
+  - the races above.
+- Web: the two dialogs, their refusals, the candidate list.
+
+### 26.7 Questions
+
+6. **SLA on escalation:** keep the due date, or restart it for the admins? Recommendation: keep it. The claimant
+   has waited that long, and HIGH_RISK is already in the summary's breached count.
+7. **Notify the claimant on a link?** Recommendation: yes. Their claim now names another business, and they should
+   know before a decision arrives.
+8. **Link targets only from the duplicate check?** Recommendation: yes, so an insider can't move a claim to any
+   business. If the right listing isn't a candidate, the moderator rejects with `DUPLICATE` and the
+   claimant claims the listing themselves.
+
+## 28. Architect review of §27 (2026-12-16)
+
+**Verdict: APPROVE WITH CHANGES.**
+
+Summary: Both actions fit the existing case model. Escalate is a one-row move under the §8 order. Link adds one
+new lock shape, two business locks taken in id order. Every other path takes at most one business lock, and always
+after the claimant lock and before any claim row, so the shape can't deadlock with them.
+
+Traced:
+- 1 transaction per action, holding the claimant advisory lock, two business advisory locks, the claim rows (this
+  one, then the target's pending ones by id, as submit does) and the case rows;
+- the outbox row and the audit row are written in the same transaction;
+- no in-process lock, cache or background task.
+
+Two API replicas linking the same case serialise on the business locks, and `If-Match` refuses the second. The
+worker's expiry job skips locked claims (`SKIP LOCKED`).
+
+Findings:
+- **[MAJOR] §27.2 routing: re-use the rule, don't copy it.** `GroupConflictsAsync` and `IsHighRiskAsync` are
+  private to `ClaimEvidenceService` and take a `SubmitScope`.
+  → Move them, unchanged, into one `ClaimRouting` class that both submit and link call. One rule, one place.
+  (repeat of lesson: A code two modules match on lives once)
+- **[MAJOR] §27.2 a link must never lower a case's queue.** Re-routing a HIGH_RISK case (one that was escalated, or
+  routed there by S-2 for a dismissed duplicate) could land it in STANDARD. A moderator could then decide a case an
+  admin was meant to decide, and a second escalation would overwrite the first one's columns.
+  → The queue after a link is CONFLICT when a group forms, else HIGH_RISK when the case was HIGH_RISK or S-2 says
+  so, else STANDARD. Add a test that links an escalated case to an UNCLAIMED listing and finds it still HIGH_RISK.
+- **[MAJOR] §27.2 the band is stored, not computed.** `provider.claim_evidence.geotag_band` is copied at attach
+  (`ClaimEvidenceService.cs:75`), and the case reads that column (`VerificationCaseReader.cs:187`). After a link it
+  would still show the distance to the draft's location.
+  → In the link transaction, set `geotag_band = 'NOT_MEASURED'` on the claim's STOREFRONT_PHOTO rows, and test it.
+- **[MINOR] §27.2 nothing purges an archived draft.** `ClaimEvidenceRetentionJob` purges evidence rows, not
+  businesses. Drafts are archived only by `ClaimantDeletion`, and kept.
+  → Say that the linked draft is ARCHIVED and kept, as a deleted claimant's drafts are, never public. Purging
+  drafts is a retention question for later, out of this story.
+- **[MINOR] §27.2 check the candidate rule inside the transaction.** The `linkCandidates` in the case read are
+  advisory. → The link re-runs the duplicate match for the draft, under the locks, and refuses an id that isn't in
+  it. Compute `linkCandidates` only for a `NEW_BUSINESS_VERIFICATION` case, so the queue's other reads pay nothing.
+- **[MINOR] §27.1 / §27.2 the endpoints aren't in 03 §4.** → Name them API-90.4a (escalate) and API-90.4b (link)
+  in DEC-045's follow-up, with their error codes, so the contract test and 03 agree.
+- **[NIT] §27.3:** `escalation_reason` repeats the closed list. → Its CHECK and the C# set are tested against each
+  other, as the decision reason codes are.
+
+Answers:
+- **Q6, SLA on escalation:** keep the due date, as recommended. A new clock would hide a breach the claimant
+  already sees.
+- **Q7, notify the claimant on a link:** yes. It goes through the outbox (`ClaimLinked`), in the link transaction,
+  and the notification consumer is idempotent.
+- **Q8, link targets only from the duplicate check:** yes. Security-privacy should confirm it is the control
+  against an insider moving a claim.
+
+## 29. Changes after the architect review (2026-12-16)
+
+These changes win over §27 where the two differ:
+- **Routing** is one `ClaimRouting` class, used by both submit and link. `GroupConflictsAsync` and the S-2 rule
+  move there unchanged.
+- **A link never lowers a case's queue.** The order is CONFLICT when a group forms, else HIGH_RISK when the case
+  was HIGH_RISK or S-2 says so, else STANDARD.
+- **The band:** the link sets `geotag_band = 'NOT_MEASURED'` on the claim's STOREFRONT_PHOTO evidence rows.
+- **The draft** is ARCHIVED and kept, never public, as a deleted claimant's drafts are. Purging drafts is a
+  retention question for later.
+- **Candidates:** the link re-runs the duplicate match under the locks. `linkCandidates` is read only for a
+  `NEW_BUSINESS_VERIFICATION` case.
+- **API IDs:** escalate is API-90.4a and link is API-90.4b. They are added to DEC-045, with their error codes:
+  - escalate: 422 `case_not_escalatable`;
+  - link: 422 `case_not_linkable`, 422 `not_a_link_candidate`, 422 `link_target_not_claimable`, and 409
+    `ownership_transfer_required`;
+  - both: 403 `forbidden` and `conflict_of_interest`, 409 `version_mismatch` and `case_assigned_to_other`, 428 and
+    412 for If-Match.
+- **Escalation reasons:** a test checks the CHECK constraint against the C# set.
+
+## 30. Changes after the security review (2026-12-16)
+
+- **S-11:** `verification_cases.linked_by uuid` (migration 0049). The staff member who linked a claim can't decide
+  it (403 `conflict_of_interest`), as with an appeal.
+- **S-12:** recorded for ST-051. Phone OTP evidence counts for S-2 only when the verified number is one of the
+  claim's business's phones, and a link re-checks it.
+- **S-13:** the link notification names only the listing. Its payload is tested, and ux-localization reviews its
+  copy.
+- **S-14:** both `CASE_ESCALATED` and `CLAIM_LINKED` carry the note. The audit writer masks phones and emails.
+
+## 31. Escalate and Link as built (branch st-052-escalate-link)
+
+Built as §27, with the changes of §29 and §30. Departures:
+
+- The escalation note is stored in `verification_case_notes`, like the other staff notes, not in an
+  `escalation_note` column. Migration 0049 holds only the reason and who escalated when.
+- The `ClaimLinked` outbox event is written with the link; its delivery to the claimant comes with ST-070
+  (notifications), which reads the payload that names only the listing (S-13).
+- Escalate racing a decision is tested with two connections and no gate: whichever commits first wins, and the
+  other is refused on the changed version.
+- Routing moved out of `ClaimEvidenceService` into `ClaimRouting`, which both the evidence step and the link use.
+- The web shows "Reload the case" for a stale link candidate (`not-a-match`), a status line after each action, and
+  the link confirmation resets when its note changes (ux-localization review).

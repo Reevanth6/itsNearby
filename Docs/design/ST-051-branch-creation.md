@@ -307,7 +307,7 @@ Taken into the build; where this section and §3–§9 differ, this section hold
 
 - API-40.6 `POST /v1/provider/branches` (Idempotency-Key, 201 with ETag), API-40.7 `GET` and `PATCH` (If-Match: 428
   without, 412 when stale); every answer `Cache-Control: no-store`, since it may carry a private address.
-- Migration 0049: the location columns, the pending columns with `ck_branches_pending_has_reason`,
+- Migration 0050: the location columns, the pending columns with `ck_branches_pending_has_reason`,
   `branch_private_addresses`, the append-only `branch_location_changes`, `v_public_localities` with names and
   boundary, `v_public_service_regions`.
 - A draft branch has nothing public to protect: a point needing a check is stored as the branch's point with its

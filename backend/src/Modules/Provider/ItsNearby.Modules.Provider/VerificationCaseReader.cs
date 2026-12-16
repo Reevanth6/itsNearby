@@ -1,7 +1,8 @@
 using Dapper;
 using ItsNearby.Infrastructure;
-using ItsNearby.Modules.Media.Contracts;
 using ItsNearby.Modules.Identity.Contracts;
+using ItsNearby.Modules.Media.Contracts;
+using ItsNearby.Modules.Taxonomy.Contracts;
 using ItsNearby.SharedKernel;
 using Npgsql;
 
@@ -10,10 +11,19 @@ namespace ItsNearby.Modules.Provider;
 /// <summary>API-90.2: one case as staff see it (AD-03; ST-052 design §4; security ST-050 S-6).</summary>
 public sealed record CaseDto(CaseInfoDto Case, CaseClaimDto Claim, CaseClaimantDto Claimant,
     CaseBusinessDto Business, IReadOnlyList<CaseEvidenceDto> Evidence, IReadOnlyList<CaseConflictDto> Conflicts,
-    CaseHistoryDto History, IReadOnlyList<string> RiskSignals);
+    CaseHistoryDto History, IReadOnlyList<string> RiskSignals, IReadOnlyList<LinkCandidateDto> LinkCandidates);
 
+/// <summary>
+/// <c>Escalation</c> and <c>LinkedAt</c> are AD-03's two moves (DEC-045); staff only, never the claimant (S-5).
+/// </summary>
 public sealed record CaseInfoDto(Guid Id, string Queue, string Status, DateTimeOffset SlaDueAt, string SlaState,
-    CaseAssigneeDto? Assignee);
+    CaseAssigneeDto? Assignee, CaseEscalationDto? Escalation, DateTimeOffset? LinkedAt);
+
+public sealed record CaseEscalationDto(string ReasonCode, DateTimeOffset At);
+
+/// <summary>A listing the claim may be linked to (API-90.4b, Q8): a duplicate match of the draft's name.</summary>
+public sealed record LinkCandidateDto(Guid BusinessId, string Name, string? LocalityName, string MatchScore,
+    bool Claimable);
 
 public sealed record CaseClaimDto(Guid Id, string ClaimType, string Relationship, string Status, string? Note,
     DateTimeOffset? SubmittedAt, DateTimeOffset? DecidedAt, string? DecisionReasonCode, string? DecisionNote,
@@ -38,7 +48,10 @@ public sealed record CaseEvidenceDto(Guid Id, string EvidenceType, string Status
 public sealed record CaseConflictDto(Guid ClaimId, string MaskedPhone, string Status, DateTimeOffset? SubmittedAt);
 
 public sealed record CaseHistoryDto(IReadOnlyList<CaseMoveDto> Moves, IReadOnlyList<CaseResponseDto> Responses,
-    IReadOnlyList<CaseAppealDto> Appeals);
+    IReadOnlyList<CaseAppealDto> Appeals, IReadOnlyList<StaffNoteDto> StaffNotes);
+
+/// <summary>A decision's, an escalation's or a link's internal note: staff read it, the claimant never (S-5).</summary>
+public sealed record StaffNoteDto(string Note, Guid AuthorId, DateTimeOffset At);
 
 public sealed record CaseMoveDto(string? From, string To, string? ReasonCode, bool IsByStaff, DateTimeOffset At);
 
@@ -64,7 +77,8 @@ public static class RiskSignals
 /// Reads a case for staff. Staff who are part of it (the claimant, another claimant in its conflict group, or
 /// anyone holding a role on the business) get 403: they must not see the other side's evidence (design §2).
 /// </summary>
-public sealed class VerificationCaseReader(IDbConnectionFactory database, IStaffQueries staff, IClock clock)
+public sealed class VerificationCaseReader(IDbConnectionFactory database, IStaffQueries staff, IClock clock,
+    ISearchVocabularySource vocabularySource)
 {
     public async Task<Result<CaseDto>> GetAsync(Guid caller, Guid caseId, CancellationToken ct)
     {
@@ -88,7 +102,24 @@ public sealed class VerificationCaseReader(IDbConnectionFactory database, IStaff
                 otherClaims),
             core.Business(), evidence,
             conflicts.Select(conflict => conflict.ToDto(people)).ToList(), history,
-            SignalsOf(core, claimant, evidence, otherClaims)));
+            SignalsOf(core, claimant, evidence, otherClaims), await LinkCandidatesAsync(connection, core, ct)));
+    }
+
+    /// <summary>
+    /// Only an open case on the claimant's own new business can be linked (design §29), so only it pays for the
+    /// match. The link checks its target again, under its locks: this list is for the form.
+    /// </summary>
+    private async Task<IReadOnlyList<LinkCandidateDto>> LinkCandidatesAsync(NpgsqlConnection connection,
+        CaseCore core, CancellationToken ct)
+    {
+        if (!CaseActions.IsLinkable(core.ClaimType, core.IsClaimantsDraft, core.CaseStatus, core.Queue)) return [];
+        var vocabulary = await vocabularySource.GetAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        var matches = await LinkCandidates.FindAsync(connection, transaction, (core.BusinessId, core.BusinessName),
+            vocabulary, ct);
+        await transaction.CommitAsync(ct);
+        return matches.Select(match => new LinkCandidateDto(match.BusinessId, match.Name, match.LocalityName,
+            match.MatchScore, match.Claimable)).ToList();
     }
 
     private static List<string> SignalsOf(CaseCore core, StaffUserSummary claimant,
@@ -100,7 +131,7 @@ public sealed class VerificationCaseReader(IDbConnectionFactory database, IStaff
             signals.Add(RiskSignals.DraftCreatedJustBeforeSubmit);
         if (submittedAt - claimant.CreatedAt < RiskSignals.NewAccountWindow)
             signals.Add(RiskSignals.NewAccount);
-        if (evidence.All(item => item.EvidenceType != "BUSINESS_PHONE_OTP"))
+        if (!evidence.Any(item => PhoneOtpProof.Counts(item.EvidenceType, isLinked: core.LinkedAt is not null)))
             signals.Add(RiskSignals.NoPhoneMatch);
         if (core.DuplicateAcknowledgedAt is not null) signals.Add(RiskSignals.DuplicateDismissed);
         if (otherClaims.Any(claim => claim.Status == ClaimStatuses.Rejected)) signals.Add(RiskSignals.EarlierRejection);
@@ -115,7 +146,7 @@ internal sealed record CaseCore(Guid CaseId, string Queue, string CaseStatus, Da
     DateTime? DecidedAt, string? DecisionReasonCode, string? DecisionNote, int Version, Guid ClaimantId,
     Guid? ConflictGroupId, Guid BusinessId, string BusinessName, string VerificationStatus,
     string PublicationStatus, string ManagementStatus, Guid? BusinessCreatedBy, DateTime BusinessCreatedAt,
-    DateTime? DuplicateAcknowledgedAt)
+    DateTime? DuplicateAcknowledgedAt, string? EscalationReason, DateTime? EscalatedAt, DateTime? LinkedAt)
 {
     public DateTimeOffset SubmittedAtUtc => Utc(SubmittedAt);
     public DateTimeOffset BusinessCreatedAtUtc => Utc(BusinessCreatedAt);
@@ -125,7 +156,9 @@ internal sealed record CaseCore(Guid CaseId, string Queue, string CaseStatus, Da
     {
         var dueAt = Utc(SlaDueAt);
         return new CaseInfoDto(CaseId, Queue, CaseStatus, dueAt, SlaStates.Of(dueAt, now),
-            AssignedTo is { } assignee ? new CaseAssigneeDto(assignee, assignee == caller) : null);
+            AssignedTo is { } assignee ? new CaseAssigneeDto(assignee, assignee == caller) : null,
+            EscalationReason is { } reason ? new CaseEscalationDto(reason, Utc(EscalatedAt!.Value)) : null,
+            Utc(LinkedAt));
     }
 
     public CaseClaimDto Claim() => new(ClaimId, ClaimType, Relationship, ClaimStatus, Note, Utc(SubmittedAt),
@@ -161,7 +194,9 @@ internal static class CaseCoreReads
                    business.publication_status AS publicationStatus,
                    business.management_status AS managementStatus, business.created_by AS businessCreatedBy,
                    business.created_at AS businessCreatedAt,
-                   business.duplicate_acknowledged_at AS duplicateAcknowledgedAt
+                   business.duplicate_acknowledged_at AS duplicateAcknowledgedAt,
+                   review.escalation_reason AS escalationReason, review.escalated_at AS escalatedAt,
+                   review.linked_at AS linkedAt
             FROM provider.verification_cases review
             JOIN provider.claims claim ON claim.id = review.claim_id
             JOIN provider.businesses business ON business.id = claim.business_id
@@ -216,7 +251,9 @@ internal static class CaseCoreReads
             FROM provider.claim_responses WHERE claim_id = @claimId ORDER BY created_at, id;
             SELECT reason, status, created_at
             FROM provider.claim_appeals WHERE claim_id = @claimId ORDER BY created_at, id;
-            """, new { core.ClaimId }, cancellationToken: ct));
+            SELECT note, author_user_id, created_at
+            FROM provider.verification_case_notes WHERE case_id = @caseId ORDER BY created_at, id;
+            """, new { core.ClaimId, core.CaseId }, cancellationToken: ct));
         var moves = (await reader.ReadAsync<(string? From, string To, string? Reason, Guid? Actor, DateTime At)>())
             .Select(row => new CaseMoveDto(row.From, row.To, row.Reason,
                 row.Actor is { } actor && actor != core.ClaimantId, CaseCore.Utc(row.At))).ToList();
@@ -224,7 +261,9 @@ internal static class CaseCoreReads
             .Select(row => new CaseResponseDto(row.Note, row.EvidenceCount, CaseCore.Utc(row.At))).ToList();
         var appeals = (await reader.ReadAsync<(string Reason, string Status, DateTime At)>())
             .Select(row => new CaseAppealDto(row.Reason, row.Status, CaseCore.Utc(row.At))).ToList();
-        return new CaseHistoryDto(moves, responses, appeals);
+        var staffNotes = (await reader.ReadAsync<(string Note, Guid Author, DateTime At)>())
+            .Select(row => new StaffNoteDto(row.Note, row.Author, CaseCore.Utc(row.At))).ToList();
+        return new CaseHistoryDto(moves, responses, appeals, staffNotes);
     }
 
     private sealed record EvidenceRow(Guid Id, string EvidenceType, string Status, bool HasFile, bool HasReference,

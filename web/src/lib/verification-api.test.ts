@@ -4,6 +4,8 @@ import { ApiError } from "@/lib/auth";
 import { FACTOR_REQUIRED } from "@/lib/staff-factor";
 import {
   decide,
+  escalate,
+  linkClaim,
   listCases,
   openEvidence,
   readCase,
@@ -136,6 +138,31 @@ describe("actions", () => {
   });
 });
 
+describe("escalate and link (AD-03)", () => {
+  it("escalates naming the claim version, with the note trimmed", async () => {
+    auth.sendWithSession.mockResolvedValue(json(aCase()));
+    const outcome = await escalate("case-1", 3, { reasonCode: "OTHER", note: " Needs an admin. " });
+    expect(outcome).toEqual({ status: "done", value: aCase() });
+    const [path, method, body, headers] = auth.sendWithSession.mock.calls[0];
+    expect([path, method, body]).toEqual([
+      "/v1/admin/verification/case-1/escalate",
+      "POST",
+      { reasonCode: "OTHER", note: "Needs an admin." },
+    ]);
+    expect(headers?.["If-Match"]).toBe('"3"');
+    expect(headers?.["Idempotency-Key"]).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("links to a listing naming the claim version", async () => {
+    auth.sendWithSession.mockResolvedValue(json(aCase()));
+    await linkClaim("case-1", 4, { businessId: "business-9", note: " Same shop. " });
+    const [path, , body, headers] = auth.sendWithSession.mock.calls[0];
+    expect(path).toBe("/v1/admin/verification/case-1/link");
+    expect(body).toEqual({ businessId: "business-9", note: "Same shop." });
+    expect(headers?.["If-Match"]).toBe('"4"');
+  });
+});
+
 describe("evidence", () => {
   it("reveals a reference", async () => {
     auth.sendWithSession.mockResolvedValue(json({ reference: "29ABCDE1234F1Z5", viewId: null }));
@@ -212,6 +239,9 @@ describe("refusals", () => {
     [new ApiError(410, "gone", null), "purged"],
     [new ApiError(412, "precondition_failed", null), "changed"],
     [new ApiError(422, "invalid_state", null), "not-now"],
+    [new ApiError(409, "ownership_transfer_required", null), "listing-verified"],
+    [new ApiError(422, "not_a_link_candidate", null), "not-a-match"],
+    [new ApiError(422, "link_target_not_claimable", null), "already-claimed"],
     [new ApiError(429, "rate_limited", 5), "too-many"],
     [new ApiError(503, "unavailable", null), "unavailable"],
     [new Error("network"), "unavailable"],

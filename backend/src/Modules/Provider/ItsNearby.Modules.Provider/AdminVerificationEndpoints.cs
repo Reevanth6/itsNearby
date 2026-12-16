@@ -48,16 +48,50 @@ public static class AdminVerificationEndpoints
             .ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .ProducesProblem(StatusCodes.Status428PreconditionRequired);
 
+        MapCaseActions(verification);
         MapEvidence(verification);
     }
+
+    /// <summary>AD-03's Escalate (API-90.4a) and Link to existing listing (API-90.4b), DEC-045.</summary>
+    private static void MapCaseActions(RouteGroupBuilder verification)
+    {
+        verification.MapPost("/{caseId:guid}/escalate", async (Guid caseId, EscalateCaseRequest request,
+                HttpContext context, CaseEscalation escalation) =>
+                VersionOf(context) is not { } version
+                    ? PreconditionRequired(context)
+                    : Respond(context, await escalation.EscalateAsync(StaffCallerOf(context), caseId, version, request,
+                        context.RequestAborted)))
+            .WithName("EscalateVerificationCase").RequireIdempotencyKey().Produces<CaseDto>()
+            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status412PreconditionFailed)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status428PreconditionRequired);
+
+        verification.MapPost("/{caseId:guid}/link", async (Guid caseId, LinkClaimRequest request,
+                HttpContext context, ClaimLinking linking) =>
+                VersionOf(context) is not { } version
+                    ? PreconditionRequired(context)
+                    : Respond(context, await linking.LinkAsync(StaffCallerOf(context), caseId, version, request,
+                        context.RequestAborted)))
+            .WithName("LinkVerificationClaim").RequireIdempotencyKey().Produces<CaseDto>()
+            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status412PreconditionFailed)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status428PreconditionRequired);
+    }
+
+    private static int? VersionOf(HttpContext context) =>
+        ProviderEndpoints.VersionOf(context.Request.Headers.IfMatch.ToString());
+
+    private static IResult PreconditionRequired(HttpContext context) =>
+        Problems.ToResult(context, new Error(ErrorCodes.PreconditionRequired,
+            "Send If-Match with the claim version you read.", StatusCodes.Status428PreconditionRequired));
 
     /// <summary>API-90.4: If-Match names the claim version the decider read (API-01.3), else 428.</summary>
     private static async Task<IResult> DecideAsync(Guid caseId, DecisionRequest request, HttpContext context,
         VerificationDecider decider)
     {
-        if (ProviderEndpoints.VersionOf(context.Request.Headers.IfMatch.ToString()) is not { } version)
-            return Problems.ToResult(context, new Error(ErrorCodes.PreconditionRequired,
-                "Send If-Match with the claim version you read.", StatusCodes.Status428PreconditionRequired));
+        if (VersionOf(context) is not { } version) return PreconditionRequired(context);
         return Respond(context,
             await decider.DecideAsync(StaffCallerOf(context), caseId, version, request, context.RequestAborted));
     }

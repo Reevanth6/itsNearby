@@ -69,7 +69,8 @@ public sealed class StaffFactorAudit(IAuditLog audit, IAuditActors actors, Staff
                 Diff = new { kind = TotpKind }
             }, ct);
         await WriteAsync(scope, new AuditEntry(AuditActions.AuthLogin, AuditCategories.Security,
-            AuditTargets.Session, caller.SessionId, actor, correlationId) { Diff = new { kind = TotpKind } }, ct);
+            AuditTargets.Session, caller.SessionId, actor, correlationId)
+        { Diff = new { kind = TotpKind } }, ct);
     }
 
     /// <summary>A set-up still waiting, ended by its owner starting another.</summary>

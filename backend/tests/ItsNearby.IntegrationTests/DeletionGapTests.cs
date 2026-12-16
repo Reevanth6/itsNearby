@@ -8,7 +8,6 @@ using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Identity.Contracts;
 using ItsNearby.Modules.Media;
 using ItsNearby.Modules.Provider;
-using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.SharedKernel;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;

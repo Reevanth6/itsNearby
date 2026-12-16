@@ -55,8 +55,11 @@ public sealed class ClaimantDeletion(IIdGenerator ids, IAuditLog audit) : IEvent
                 VALUES (@historyId, @claimId, @from, 'WITHDRAWN', @reason);
                 UPDATE provider.verification_cases SET status = 'CLOSED', updated_at = now(), version = version + 1
                 WHERE claim_id = @claimId AND status <> 'CLOSED';
-                """, new { claimId = claim.Id, from = claim.Status, historyId = ids.NewId(),
-                    reason = AccountDeletedReason },
+                """, new
+            {
+                claimId = claim.Id, from = claim.Status, historyId = ids.NewId(),
+                reason = AccountDeletedReason
+            },
                 delivery.Transaction, cancellationToken: ct));
             await WriteAuditAsync(deletion, new AuditEntry(AuditActions.ClaimWithdrawn, AuditCategories.Ownership,
                 AuditTargets.Claim, claim.Id, deletion.Actor, deletion.CorrelationId)

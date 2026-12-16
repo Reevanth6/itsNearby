@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Text;
 using Dapper;
 using ItsNearby.Infrastructure;
-using ItsNearby.SharedKernel;
 using Npgsql;
 
 namespace ItsNearby.Modules.Identity;

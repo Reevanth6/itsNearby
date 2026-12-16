@@ -232,5 +232,6 @@ public sealed class SessionService(IDbConnectionFactory database, IIdGenerator i
         CancellationToken ct) =>
         audit.WriteAsync(scope.Connection, scope.Transaction, new AuditEntry(AuditActions.SessionRevoked,
             AuditCategories.Security, AuditTargets.SessionFamily, refreshFamilyId, actors.CurrentUser(userId),
-            actors.CurrentCorrelationId()) { ReasonCode = reason }, ct);
+            actors.CurrentCorrelationId())
+        { ReasonCode = reason }, ct);
 }

@@ -300,6 +300,18 @@ developer got wrong, and the check that would have caught it.
   one that passes the input through, with a test for an unknown type. *(architect review of ST-052 slice 4,
   2026-12-16: the band codes were literals in Provider, and the metadata strip passed any unknown type through
   unchanged)*
+- **Proof checked against one record stops counting when the claim moves to another.** Check: when a change moves
+  a claim, a case or evidence to a different business (a link, a merge, a transfer), list every item of evidence and
+  every risk signal that was measured against the old one (a phone, a geotag, a document name) and either measure it
+  again or stop counting it; a test moves a claim whose proof would have lowered its review and sees it not lowered.
+  The form that offers an action and the action itself ask one shared predicate. *(architect review of ST-052 AD-03,
+  2026-12-16: a link kept the draft's phone OTP as proof for the listing, so a standard case stayed standard; the case
+  view offered a link on a conflict case that the API refused)*
+- **A guard that coverage calls dead is proved dead before it goes.** Check: when the coverage gate shows a
+  guard's branch unreached, list every input that could reach it (here: who created the target listing, an escalation
+  by hand) and write the test that reaches it; delete the guard only when no input can, and say why in the code.
+  *(architect review on ST-052 AD-03, 2026-12-16: the link's "keep HIGH_RISK" guard looked dead once a linked phone
+  OTP stopped counting, but a listing the claimant created still routes STANDARD)*
 - **On a resource id, check permission before anything else answers.** Check: for each endpoint that takes another
   tenant's id, list what runs before the permission check (validation, a 412, a call out); none may, so a test sends
   a stranger a bad body and a body that would call out, expects 404 for both and sees no call made. *(architect

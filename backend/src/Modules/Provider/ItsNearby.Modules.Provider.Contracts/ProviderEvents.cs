@@ -26,6 +26,12 @@ public static class ProviderEvents
 
     /// <summary>A staff decision on a claim (EVT-07): the claimant's notification consumes it (ST-070).</summary>
     public const string ClaimDecided = "ClaimDecided";
+
+    /// <summary>
+    /// A moderator moved a claim from the claimant's draft to the listing it duplicates (API-90.4b): the claimant's
+    /// notification consumes it (ST-070), naming only the listing (security ST-052 S-13).
+    /// </summary>
+    public const string ClaimLinked = "ClaimLinked";
 }
 
 /// <summary>BusinessCreated: ids only (ARC-09.1).</summary>
@@ -50,3 +56,6 @@ public sealed record ProviderVerifiedPayload(Guid BusinessId, Guid ClaimId, Guid
 /// </summary>
 public sealed record ClaimDecidedPayload(Guid ClaimId, Guid BusinessId, Guid ClaimantUserId, string Status,
     string ReasonCode);
+
+/// <summary>ClaimLinked: ids only (ARC-09.1); never the note, the queue or other claims (S-13).</summary>
+public sealed record ClaimLinkedPayload(Guid ClaimId, Guid FromBusinessId, Guid ToBusinessId, Guid ClaimantUserId);
