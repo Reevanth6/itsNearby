@@ -1205,6 +1205,14 @@ Remove a story's section once its items are done.
     `GrievanceRow.cs:77`'s phone mask assumes `+91` and 4 characters: point a comment at the intake rule.
   - Follow-ups: say in design §10 that any moderator may take a held ticket with `reassign=true`; ST-086 picks up
     migration 0051's table for 03 §3.
+- **Open review items on ST-080 slice 3a** (architect hook APPROVE on the merge of main into ST-051 slice 2,
+  2026-12-16; the code is main's, #124):
+  - `web/src/lib/auth.ts:209`: `postAsGuestOrUser` fails the grievance when a signed-in session's refresh fails,
+    though guests may file one. Fall back to sending it as a guest with the device id, with a test.
+  - `grievance-copy.ts:5`: the copy bypasses `t()` (fine for R0 under DEC-047 Q1); add a TODO with release and ID.
+  - NIT `GrievanceForm.tsx:118`: narrow with `if (grievance === null) return;` instead of `as NewGrievance`.
+  - Follow-ups: a UX review of the new screens (a `<main>` inside a layout that may have one; WCAG on the forms), a
+    security check of S-2, S-4 and the device-id guest limits, and the LEG-01 and LEG-04 coverage-map rows.
 - **Open review items on ST-052 AD-03** (architect hook on the merge of main into ST-051, bafbb9b, 2026-12-16; the
   code is main's):
   - `CaseEscalation.cs:23-29` reads the claim's business before taking the business lock. A link in between is
