@@ -1235,6 +1235,15 @@ Remove a story's section once its items are done.
   - NIT `GrievanceForm.tsx:118`: narrow with `if (grievance === null) return;` instead of `as NewGrievance`.
   - Follow-ups: a UX review of the new screens (a `<main>` inside a layout that may have one; WCAG on the forms), a
     security check of S-2, S-4 and the device-id guest limits, and the LEG-01 and LEG-04 coverage-map rows.
+- **Open review items on ST-080's DEC-048 and slice 4** (architect hook APPROVE on the merge of main into ST-051
+  slice 3, 979736f, 2026-12-17; the code is main's, #127 and #128):
+  - `mobile/lib/l10n/app_en.arb`: the Legal screen's 7 keys (`legal`, `legalUnavailable`, `policyVersion`,
+    `policyVersionSince`, `grievanceOfficer`, `raiseGrievance`, `checkGrievanceTicket`) have no `app_kn.arb`
+    entries. Add Kannada drafts (DEC-031), or record that the legal screens are English only under DEC-047 Q1.
+  - `GrievanceContactReveal.cs:41`: the new `FOR UPDATE` on the ticket has no race test. Hold the row from a
+    second connection, reassign, and check the reveal is refused `grievance_not_held` (CS-48).
+  - NIT `web/src/lib/grievance-admin-api.ts:241`: one `switch (error.code)` instead of an `if` and a ternary.
+  - Follow-ups: ux-localization on the Legal screen's copy; security-privacy sign-off of the holder rule (S-8).
 - **Open review items on ST-052 AD-03** (architect hook on the merge of main into ST-051, bafbb9b, 2026-12-16; the
   code is main's):
   - `CaseEscalation.cs:23-29` reads the claim's business before taking the business lock. A link in between is
