@@ -324,3 +324,7 @@ developer got wrong, and the check that would have caught it.
   tests and the integration tests of the changed areas with `--collect "XPlat Code Coverage"`, and list every line or
   branch of the changed files that isn't covered. Test each one, or remove the branch. *(ST-080 slice 1,
   2026-12-16: CI's 100 % gate failed on missing-input and no-address branches and an untested retry path)*
+- **A purge that runs early must not stop the later purge.** Check: for each column that a deletion or retention
+  step clears, list the writes that can fill it again after that step (a decision after an account closure), and
+  make sure a retention pass still finds the row, not one that skips rows already marked as purged. *(security code
+  review of ST-080 slice 2, 2026-12-16: a note written after the closure purge was skipped by the yearly retention)*

@@ -17,10 +17,16 @@ public sealed class SupportModule : IModule
     {
         services.AddSingleton(OptionsOf(configuration)).AddFieldEncryptor(configuration)
             .AddGuestKeys(configuration).AddSingleton<TicketNumbers>().AddSingleton<GrievanceLimits>()
-            .AddSingleton<GrievanceIntake>().AddSingleton<GrievanceLookup>();
+            .AddSingleton<GrievanceIntake>().AddSingleton<GrievanceLookup>().AddSingleton<GrievanceConflicts>()
+            .AddSingleton<StaffGrievanceQueue>().AddSingleton<GrievanceActionWriter>()
+            .AddSingleton<StaffGrievanceActions>().AddSingleton<GrievanceContactReveal>();
     }
 
-    public void MapEndpoints(IEndpointRouteBuilder app) => GrievanceEndpoints.Map(app);
+    public void MapEndpoints(IEndpointRouteBuilder app)
+    {
+        GrievanceEndpoints.Map(app);
+        AdminGrievanceEndpoints.Map(app);
+    }
 
     /// <summary>The worker's part: the retention job and the account-deletion purge (S-11, EVT-04).</summary>
     public static void RegisterJobs(IServiceCollection services, IConfiguration configuration)

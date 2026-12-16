@@ -8,6 +8,29 @@ public sealed class GrievanceRulesTests
     private const string Description = "The listing shows my home address, please remove it.";
 
     [Theory]
+    [InlineData(-48, false, GrievanceSla.OnTrack)]
+    [InlineData(-12, false, GrievanceSla.DueSoon)]
+    [InlineData(0, false, GrievanceSla.Breached)]
+    [InlineData(5, true, GrievanceSla.Met)]
+    public void A_resolve_date_is_on_track_due_soon_breached_or_met(int hoursFromDueDate, bool isDecided,
+        string expected)
+    {
+        var resolveBy = DateTimeOffset.UtcNow;
+        Assert.Equal(expected, GrievanceSla.ResolveOf(resolveBy, isDecided ? resolveBy : null,
+            resolveBy.AddHours(hoursFromDueDate)));
+    }
+
+    [Fact]
+    public void An_acknowledgement_is_on_track_breached_or_no_longer_due()
+    {
+        var acknowledgeBy = DateTimeOffset.UtcNow;
+        Assert.Equal((GrievanceSla.OnTrack, GrievanceSla.Breached, (string?)null),
+            (GrievanceSla.AcknowledgeOf(acknowledgeBy, null, acknowledgeBy.AddHours(-1)),
+                GrievanceSla.AcknowledgeOf(acknowledgeBy, null, acknowledgeBy),
+                GrievanceSla.AcknowledgeOf(acknowledgeBy, acknowledgeBy, acknowledgeBy)));
+    }
+
+    [Theory]
     [InlineData("9845012345", "+919845012345")]
     [InlineData("+91 98450 12345", "+919845012345")]
     [InlineData("91-98450-12345", "+919845012345")]

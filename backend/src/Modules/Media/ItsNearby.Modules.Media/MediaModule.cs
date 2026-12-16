@@ -16,7 +16,9 @@ public sealed class MediaModule : IModule
 
     public void RegisterServices(IServiceCollection services, IConfiguration configuration) =>
         services.AddSingleton(MediaOptions.From(configuration)).AddSingleton<MediaUploadService>()
-            .AddSingleton<IMediaAssetLookup, MediaAssetLookup>()
+            .AddSingleton<MediaAssetLookup>()
+            .AddSingleton<IMediaAssetLookup>(provider => provider.GetRequiredService<MediaAssetLookup>())
+            .AddSingleton<IMediaBusinesses>(provider => provider.GetRequiredService<MediaAssetLookup>())
             .AddSingleton<IStoredEvidence, StoredEvidence>();
 
     /// <summary>
