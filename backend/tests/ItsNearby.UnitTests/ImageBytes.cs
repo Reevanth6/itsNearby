@@ -82,6 +82,23 @@ public static class ImageBytes
         return tiff;
     }
 
+    /// <summary>
+    /// A TIFF block whose IFD0 holds one entry, Orientation (0x0112), as a phone writes a portrait photo's turn: a
+    /// SHORT with count 1 whose value sits at the start of the entry's value field. Type and count can be bent.
+    /// </summary>
+    public static byte[] OrientationTiff(ushort orientation, bool isLittleEndian = true, ushort type = 3,
+        uint count = 1)
+    {
+        var tiff = new byte[8 + 2 + 12 + 4];
+        var writer = new TiffWriter(tiff, isLittleEndian);
+        (isLittleEndian ? "II*\0"u8 : "MM\0*"u8).CopyTo(tiff);
+        writer.UInt32(4, 8);
+        writer.UInt16(8, 1);
+        writer.Entry(10, 0x0112, type, count, 0);
+        writer.UInt16(18, orientation);
+        return tiff;
+    }
+
     private readonly ref struct TiffWriter(Span<byte> tiff, bool isLittleEndian)
     {
         private readonly Span<byte> _tiff = tiff;

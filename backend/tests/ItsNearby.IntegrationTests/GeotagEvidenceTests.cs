@@ -48,7 +48,8 @@ public sealed class GeotagEvidenceTests(PostgresFixture database) : IAsyncLifeti
         Assert.Null(ExifGps.Read("image/jpeg", stored));
         Assert.Equal(stored.Length, asset.SizeBytes);
         Assert.Equal(SHA256.HashData(stored), asset.Sha256);
-        Assert.DoesNotContain("12.9003", asset.RowText); // the point is kept nowhere in the row
+        Assert.DoesNotContain("12.9003", asset.RowText); // the point is kept nowhere in the row,
+        Assert.Empty(await ColumnsThatCouldHoldAPointAsync()); // and the table has no column that could hold it
         var media = await host.SendAsync(HttpMethod.Get, $"/v1/media/{mediaId}", claimant);
         Assert.DoesNotContain("geotag", await media.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
     }
@@ -79,9 +80,9 @@ public sealed class GeotagEvidenceTests(PostgresFixture database) : IAsyncLifeti
         var broken = await EvidenceFiles.UploadAsync(host, database, claimant, "image/png", content: Png()[..^12],
             businessId: ClosedBusiness);
 
-        Assert.Equal(("READY", null), ((await AssetAsync(pdf)).Status, (await AssetAsync(pdf)).GeotagBand));
-        Assert.Equal(("BLOCKED", "decode_failed"),
-            ((await AssetAsync(broken)).Status, (await AssetAsync(broken)).BlockReason));
+        var (pdfAsset, brokenAsset) = (await AssetAsync(pdf), await AssetAsync(broken));
+        Assert.Equal(("READY", null), (pdfAsset.Status, pdfAsset.GeotagBand));
+        Assert.Equal(("BLOCKED", "decode_failed"), (brokenAsset.Status, brokenAsset.BlockReason));
     }
 
     [Theory]
@@ -168,6 +169,22 @@ public sealed class GeotagEvidenceTests(PostgresFixture database) : IAsyncLifeti
                    size_bytes AS SizeBytes, content_sha256 AS Sha256, asset::text AS RowText
             FROM media.media_assets asset WHERE id = @id
             """, new { id = Guid.Parse(mediaId) });
+    }
+
+    /// <summary>
+    /// The columns of media.media_assets of a type a point could be written in: a number with a fraction, a spatial
+    /// type, JSON or an array (security review ST-052 Q3). Its text columns are enums and the object key.
+    /// </summary>
+    private async Task<IReadOnlyList<string>> ColumnsThatCouldHoldAPointAsync()
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        var columns = await connection.QueryAsync<string>("""
+            SELECT column_name FROM information_schema.columns
+            WHERE table_schema = 'media' AND table_name = 'media_assets'
+              AND (data_type IN ('numeric', 'real', 'double precision', 'json', 'jsonb', 'point', 'ARRAY')
+                   OR udt_name IN ('geography', 'geometry'))
+            """);
+        return [.. columns];
     }
 
     private sealed record StoredAsset

@@ -758,6 +758,18 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
   reporting will hook in. In a `testWidgets` test a reported error fails the test unless the test takes it
   (`tester.takeException()`); in a plain `test` use `collectReportedErrors()` (`test/support/test_app.dart`).
 
+**Evidence photos lose their metadata at scan (ST-052 slice 4, design §19, §26; 2026-12-16)**
+
+- The stored evidence file is not the uploaded one: `MetadataStripper` rewrites a JPEG or PNG with only what decodes
+  it, so its size and SHA-256 are the stripped file's. A JPEG's turn (EXIF Orientation 2 to 8) is the one tag
+  written back, as an EXIF segment of its own after JFIF, so portrait photos stay upright for staff.
+- A PNG's turn (an eXIf chunk) is dropped with the rest, so a turned PNG shows on its side. Phones save photos as
+  JPEG; if turned PNGs turn up in evidence, write the turn back as a one-tag eXIf chunk before IDAT the same way
+  (architect MINOR on slice 4, fixed for JPEG only).
+- `ExifOrientation.Read` walks the JPEG's segments again after the strip's own walk. Both stop early (the read at
+  SOS) and evidence is size-capped, so it is left as is; pass the walked segments in if the strip shows in scan
+  timings (architect NIT on the slice 4 follow-up, 2026-12-16).
+
 ## 5. Open items by story
 
 Remove a story's section once its items are done.
