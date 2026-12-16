@@ -648,3 +648,13 @@ These changes win over §26 where the two differ:
   - both: 403 `forbidden` and `conflict_of_interest`, 409 `version_mismatch` and `case_assigned_to_other`, 428 and
     412 for If-Match.
 - **Escalation reasons:** a test checks the CHECK constraint against the C# set.
+
+## 29. Changes after the security review (2026-12-16)
+
+- **S-11:** `verification_cases.linked_by uuid` (migration 0049). The staff member who linked a claim can't decide
+  it (403 `conflict_of_interest`), as with an appeal.
+- **S-12:** recorded for ST-051. Phone OTP evidence counts for S-2 only when the verified number is one of the
+  claim's business's phones, and a link re-checks it.
+- **S-13:** the link notification names only the listing. Its payload is tested, and ux-localization reviews its
+  copy.
+- **S-14:** both `CASE_ESCALATED` and `CLAIM_LINKED` carry the note. The audit writer masks phones and emails.
