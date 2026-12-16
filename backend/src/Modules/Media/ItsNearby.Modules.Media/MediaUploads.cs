@@ -4,7 +4,11 @@ using Microsoft.Extensions.Configuration;
 
 namespace ItsNearby.Modules.Media;
 
-/// <summary>API-60.1 request. Only CLAIM_EVIDENCE is accepted until the other purposes' stories land.</summary>
+/// <summary>
+/// API-60.1 request; only CLAIM_EVIDENCE is accepted until the other purposes' stories land. <c>BusinessId</c>
+/// names the business the evidence is for: the scan measures a storefront photo's geotag against it, and Provider
+/// uses that band only for a claim on the same business (design §19).
+/// </summary>
 public sealed record CreateUploadRequest(string? Purpose, Guid? BusinessId, string? MimeType, long SizeBytes,
     bool RightsAttestation);
 
@@ -60,13 +64,23 @@ public sealed class MediaOptions
     /// </summary>
     public int UnheldEvidenceDays { get; set; } = 30;
 
+    /// <summary>
+    /// ST-052 slice 4 (design §19, architect §20): the geotag bands' edges in metres, provisional: within 100 m of a
+    /// storefront, within 1 km, or further.
+    /// </summary>
+    public int GeotagNearMetres { get; set; } = 100;
+
+    public int GeotagFarMetres { get; set; } = 1000;
+
     public static MediaOptions From(IConfiguration configuration)
     {
         var options = new MediaOptions();
         configuration.GetSection(Section).Bind(options);
         if (options.EvidenceMaxBytes <= 0 || options.DailyUploadsPerUser <= 0 || options.UploadUrlMinutes <= 0
-            || options.UnfinishedUploadHours <= 0 || options.UnheldEvidenceDays <= 0)
+            || options.UnfinishedUploadHours <= 0 || options.UnheldEvidenceDays <= 0 || options.GeotagNearMetres <= 0)
             throw new InvalidOperationException($"Every {Section} setting must be greater than 0.");
+        if (options.GeotagFarMetres <= options.GeotagNearMetres)
+            throw new InvalidOperationException($"{Section}:GeotagFarMetres must be greater than GeotagNearMetres.");
         return options;
     }
 }

@@ -92,6 +92,16 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
     public async Task CopyAsync(string sourceKey, string destinationKey, CancellationToken ct) =>
         await _client.CopyObjectAsync(_options.Bucket, sourceKey, _options.Bucket, destinationKey, ct);
 
+    public async Task PutAsync(string key, byte[] content, string contentType, CancellationToken ct)
+    {
+        using var stream = new MemoryStream(content, writable: false);
+        await _client.PutObjectAsync(new PutObjectRequest
+        {
+            BucketName = _options.Bucket, Key = key, InputStream = stream, ContentType = contentType,
+            AutoCloseStream = false
+        }, ct);
+    }
+
     public async Task<StoredObject?> GetInfoAsync(string key, CancellationToken ct)
     {
         try

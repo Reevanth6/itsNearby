@@ -6,6 +6,7 @@ using Dapper;
 using ItsNearby.Adapters.Fakes;
 using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Media;
+using ItsNearby.Modules.Provider;
 using ItsNearby.SharedKernel;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -16,15 +17,20 @@ namespace ItsNearby.IntegrationTests;
 internal static class EvidenceFiles
 {
     public static readonly byte[] Pdf = Encoding.ASCII.GetBytes("%PDF-1.7 a shop licence");
-    public static readonly byte[] Png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3];
+    public static readonly byte[] Png = ItsNearby.UnitTests.ImageBytes.Png();
 
-    /// <summary>A file of the caller's own; scanned clean unless <paramref name="isScanned"/> is false.</summary>
+    /// <summary>
+    /// A file of the caller's own; scanned clean unless <paramref name="isScanned"/> is false. The content is a
+    /// filler PDF or PNG unless given, and the upload names <paramref name="businessId"/> when given (ST-052 slice 4).
+    /// </summary>
     public static async Task<string> UploadAsync(ProviderApiTestHost host, PostgresFixture database,
-        string accessToken, string mimeType, bool isScanned = true)
+        string accessToken, string mimeType, bool isScanned = true, byte[]? content = null, string? businessId = null)
     {
-        var content = mimeType == "application/pdf" ? Pdf : Png;
-        var created = await host.PostAsync("/v1/media/uploads", accessToken,
-            new { purpose = "CLAIM_EVIDENCE", mimeType, sizeBytes = content.Length, rightsAttestation = true });
+        content ??= mimeType == "application/pdf" ? Pdf : Png;
+        var created = await host.PostAsync("/v1/media/uploads", accessToken, new
+        {
+            purpose = "CLAIM_EVIDENCE", businessId, mimeType, sizeBytes = content.Length, rightsAttestation = true
+        });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var mediaId = (await ProviderApiTestHost.JsonAsync(created)).GetProperty("mediaId").GetString()!;
         var storage = host.Auth.Services.GetRequiredService<FakeObjectStorage>();
@@ -38,8 +44,8 @@ internal static class EvidenceFiles
         if (!isScanned) return mediaId;
 
         await using var transaction = await connection.BeginTransactionAsync();
-        var scan = new MediaScanJob(storage, new FakeMalwareScanner(), new SystemClock(),
-            NullLogger<MediaScanJob>.Instance);
+        var scan = new MediaScanJob(storage, new FakeMalwareScanner(), new StorefrontPoints(), new MediaOptions(),
+            new SystemClock(), NullLogger<MediaScanJob>.Instance);
         await scan.HandleAsync(new JobExecution(Guid.CreateVersion7(), scan.JobType,
             JsonSerializer.Serialize(new { mediaId }), 1, null, connection, transaction), CancellationToken.None);
         await transaction.CommitAsync();

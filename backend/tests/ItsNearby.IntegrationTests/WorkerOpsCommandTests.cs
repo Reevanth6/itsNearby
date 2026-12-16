@@ -6,7 +6,9 @@ namespace ItsNearby.IntegrationTests;
 /// <summary>
 /// The worker's ops commands run as deployed: the real worker program, its own service registrations and
 /// configuration, against the test database. The command tests build their own services, so only this shows the
-/// worker can make them (architect review of ST-052 slice 2b, 2026-12-15).
+/// worker can make them (architect review of ST-052 slice 2b, 2026-12-15). In Development the host validates every
+/// registration as it builds, so a job handler the worker can't make (the scan's storefront points, ST-052 slice 4)
+/// fails these tests too.
 /// </summary>
 [Collection(PostgresCollection.Name)]
 public sealed class WorkerOpsCommandTests(PostgresFixture database)

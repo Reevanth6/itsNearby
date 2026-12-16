@@ -72,12 +72,13 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
             : null;
         await connection.ExecuteAsync(new CommandDefinition("""
             INSERT INTO provider.claim_evidence (id, claim_id, evidence_type, media_asset_id, reference_ciphertext,
-              key_version, created_at)
-            VALUES (@id, @claimId, @evidenceType, @mediaAssetId, @ciphertext, @keyVersion, @createdAt)
+              key_version, geotag_band, created_at)
+            VALUES (@id, @claimId, @evidenceType, @mediaAssetId, @ciphertext, @keyVersion, @geotagBand, @createdAt)
             """, new
         {
             id = evidence.Id, claimId, evidenceType = evidence.EvidenceType, mediaAssetId = asset.Id,
             ciphertext = reference?.Ciphertext, keyVersion = reference?.KeyVersion,
+            geotagBand = GeotagBandOf(evidence.EvidenceType, asset, businessId),
             createdAt = evidence.CreatedAt.UtcDateTime
         }, transaction, cancellationToken: ct));
         await dependencies.Audit.WriteAsync(connection, transaction, caller,
@@ -87,6 +88,16 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
             }, ct);
         await transaction.CommitAsync(ct);
         return Result<ClaimEvidenceDto>.Ok(evidence);
+    }
+
+    /// <summary>
+    /// A storefront photo's geotag band (ST-052 slice 4, design §19 step 3): the scan's band only when it was measured
+    /// against this claim's business, so a photo uploaded naming another business shows nothing misleading.
+    /// </summary>
+    private static string? GeotagBandOf(string evidenceType, MediaAssetSummary asset, Guid businessId)
+    {
+        if (evidenceType != EvidenceTypes.StorefrontPhoto || asset.GeotagBand is not { } band) return null;
+        return asset.GeotagBusinessId == businessId ? band : GeotagBandCodes.NotMeasured;
     }
 
     /// <summary>

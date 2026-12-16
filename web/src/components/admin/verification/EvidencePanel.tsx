@@ -7,7 +7,7 @@ import {
   type OpenedEvidence,
   type Refusal,
 } from "@/lib/verification-api";
-import { EVIDENCE_TYPE_LABELS, REFUSAL_TEXT, labelOf, plainOf } from "./labels";
+import { EVIDENCE_TYPE_LABELS, GEOTAG_LABELS, REFUSAL_TEXT, labelOf, plainOf } from "./labels";
 
 // UX-AD-04 (design §5; security review ST-052 S-1, S-3): each opening is audited by the API. A file
 // comes through the API with the session, shown from a blob URL that is revoked when it closes. The
@@ -80,6 +80,13 @@ export function EvidencePanel({ caseId, evidence, staffId }: Props) {
             <li key={item.id}>
               {labelOf(EVIDENCE_TYPE_LABELS, item.evidenceType)}, uploaded{" "}
               {UPLOADED.format(new Date(item.uploadedAt))} ({plainOf(item.status)})
+              {item.geotagBand !== null && (
+                <span>
+                  {" "}
+                  Location recorded in the photo (can be edited):{" "}
+                  {labelOf(GEOTAG_LABELS, item.geotagBand)}.
+                </span>
+              )}
               {item.isPurged ? (
                 <span> Deleted under the retention rules.</span>
               ) : (

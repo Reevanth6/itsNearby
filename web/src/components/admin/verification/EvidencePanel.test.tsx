@@ -41,6 +41,16 @@ describe("EvidencePanel", () => {
     expect(screen.getAllByRole("button", { name: "Open file: GST certificate" })).toHaveLength(1);
   });
 
+  it("shows a storefront photo's band as what the photo records", () => {
+    const evidence = aCase().evidence.map((item) => ({ ...item, geotagBand: "WITHIN_100_M" }));
+    renderPanel(evidence);
+    expect(
+      screen.getAllByText(
+        /Location recorded in the photo \(can be edited\): within 100 m of the storefront\./,
+      ),
+    ).toHaveLength(2);
+  });
+
   it("says when there is no evidence", () => {
     renderPanel([]);
     expect(screen.getByText("No evidence was attached.")).toBeInTheDocument();

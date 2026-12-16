@@ -32,12 +32,26 @@ public sealed class MediaRulesTests
     [InlineData("DailyUploadsPerUser")]
     [InlineData("UploadUrlMinutes")]
     [InlineData("UnfinishedUploadHours")]
+    [InlineData("UnheldEvidenceDays")]
+    [InlineData("GeotagNearMetres")]
     public void Every_media_setting_must_be_positive(string setting)
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { [$"Media:{setting}"] = "0" }).Build();
 
         Assert.Throws<InvalidOperationException>(() => MediaOptions.From(configuration));
+    }
+
+    [Fact]
+    public void The_far_geotag_edge_must_lie_beyond_the_near_one()
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Media:GeotagNearMetres"] = "1000", ["Media:GeotagFarMetres"] = "1000"
+        }).Build();
+
+        var error = Assert.Throws<InvalidOperationException>(() => MediaOptions.From(configuration));
+        Assert.Contains("GeotagFarMetres", error.Message);
     }
 }
 

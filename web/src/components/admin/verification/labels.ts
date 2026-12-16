@@ -49,6 +49,20 @@ export const RISK_LABELS: Readonly<Record<string, string>> = {
   NO_PHONE_MATCH: "No business phone match",
   DUPLICATE_DISMISSED: "Duplicate warning dismissed",
   EARLIER_REJECTION: "An earlier claim was rejected",
+  GEOTAG_FAR: "Storefront photo taken over 1 km away",
+};
+
+/**
+ * A storefront photo's geotag band (ST-052 slice 4). The location is what the photo records,
+ * which its uploader can edit: a signal, never proof (security review S-8).
+ */
+export const GEOTAG_LABELS: Readonly<Record<string, string>> = {
+  WITHIN_100_M: "within 100 m of the storefront",
+  WITHIN_1_KM: "within 1 km of the storefront",
+  OVER_1_KM: "over 1 km from the storefront",
+  NO_GPS: "no location in the photo",
+  NO_STOREFRONT: "the listing has no storefront location to compare",
+  NOT_MEASURED: "not measured",
 };
 
 /** A code without its own label, in plain words: UNDER_REVIEW → under review. */

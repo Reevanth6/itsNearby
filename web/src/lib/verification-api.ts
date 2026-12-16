@@ -47,6 +47,8 @@ export type CaseEvidence = {
   hasReference: boolean;
   isPurged: boolean;
   uploadedAt: string;
+  /** A storefront photo's distance band as the photo records it; editable by its uploader (S-8). */
+  geotagBand: string | null;
 };
 
 /** API-90.2: one case as staff see it. Risk signals are codes, for staff only (S-5). */
