@@ -575,5 +575,5 @@ from `claim_status_history`. Nothing else is added: the link reuses the claim's 
 7. **Notify the claimant on a link?** Recommendation: yes. Their claim now names another business, and they should
    know before a decision arrives.
 8. **Link targets only from the duplicate check?** Recommendation: yes, so an insider can't move a claim to any
-   business. If the right listing isn't a candidate, the moderator rejects with `DUPLICATE_LISTING` and the
+   business. If the right listing isn't a candidate, the moderator rejects with `DUPLICATE` and the
    claimant claims the listing themselves.
