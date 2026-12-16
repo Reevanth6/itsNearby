@@ -6,7 +6,7 @@ using ItsNearby.SharedKernel;
 namespace ItsNearby.Modules.Provider;
 
 /// <summary>
-/// API-90.4a (AD-03 Escalate, DEC-045, design §26.1): a moderator hands a STANDARD case to the platform admins.
+/// API-90.4a (AD-03 Escalate, DEC-045, design §27.1): a moderator hands a STANDARD case to the platform admins.
 /// The case moves to HIGH_RISK, open and unassigned, with its due date kept (Q6). Nothing reaches the claimant:
 /// no event and no claim field, since the queue a case sits in is a fraud signal (S-5).
 /// </summary>

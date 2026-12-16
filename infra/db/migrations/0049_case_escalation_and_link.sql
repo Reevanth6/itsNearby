@@ -1,4 +1,4 @@
--- ST-052 AD-03 (design §26–§29, DEC-045): a moderator escalates a STANDARD case to the platform admins
+-- ST-052 AD-03 (design §27–§30, DEC-045): a moderator escalates a STANDARD case to the platform admins
 -- (API-90.4a), or links a claim on the claimant's own draft to the listing it duplicates (API-90.4b).
 --   escalated_at, escalated_by, escalation_reason  the one escalation a case can have (STANDARD → HIGH_RISK);
 --                                                  its note is a staff note (verification_case_notes, S-5).

@@ -99,6 +99,52 @@ public sealed class PhotoMetadataTests
         Assert.Null(ExifGps.Read("image/jpeg", stripped));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_turned_jpeg_keeps_its_turn_after_jfif_and_nothing_else_of_its_exif(bool isLittleEndian)
+    {
+        var icc = Segment(0xE2, "ICC_PROFILE\0"u8.ToArray(), [1, 1, 9]);
+        var photo = Jpeg(ExifSegment(OrientationTiff(6, isLittleEndian)), ExifSegment(GpsTiff(12.97, 77.59)), icc);
+
+        var stripped = MetadataStripper.Strip("image/jpeg", photo)!;
+
+        Assert.Equal(Jpeg(ExifSegment(OrientationTiff(6, isLittleEndian: false)), icc), stripped);
+        Assert.Equal((ushort)6, ExifOrientation.Read(stripped));
+        Assert.Null(ExifGps.Read("image/jpeg", stripped));
+    }
+
+    [Fact]
+    public void A_turned_jpeg_without_jfif_has_its_turn_first()
+    {
+        const int JfifEnd = 2 + 18; // SOI, then the JFIF segment Jpeg() writes
+        byte[] photo = [0xFF, 0xD8, .. ExifSegment(OrientationTiff(8)), .. Jpeg()[JfifEnd..]];
+
+        var stripped = MetadataStripper.Strip("image/jpeg", photo);
+
+        Assert.Equal([0xFF, 0xD8, .. ExifSegment(OrientationTiff(8, isLittleEndian: false)), .. Jpeg()[JfifEnd..]],
+            stripped);
+    }
+
+    public static TheoryData<byte[], ushort?> TurnsRead => new()
+    {
+        { Jpeg(ExifSegment(OrientationTiff(3))), 3 },
+        { Jpeg(ExifSegment(OrientationTiff(8, isLittleEndian: false))), 8 },
+        { Jpeg(ExifSegment(OrientationTiff(1))), null },          // upright: nothing to keep
+        { Jpeg(ExifSegment(OrientationTiff(0))), null },          // below EXIF's range
+        { Jpeg(ExifSegment(OrientationTiff(9))), null },          // above it
+        { Jpeg(ExifSegment(OrientationTiff(6, type: 4))), null }, // a LONG, not a SHORT
+        { Jpeg(ExifSegment(OrientationTiff(6, count: 2))), null },
+        { Jpeg(ExifSegment(GpsTiff(12.97, 77.59))), null },       // EXIF without a turn
+        { Jpeg(ExifSegment("XX*\0\0\0\0\0"u8.ToArray())), null }, // not a TIFF header
+        { Jpeg(), null }
+    };
+
+    [Theory]
+    [MemberData(nameof(TurnsRead))]
+    public void A_turn_is_read_only_when_ifd0_holds_one_in_exifs_range(byte[] photo, ushort? turn) =>
+        Assert.Equal(turn, ExifOrientation.Read(photo));
+
     [Fact]
     public void A_png_keeps_what_decodes_it_and_loses_its_metadata()
     {

@@ -10,7 +10,7 @@ internal sealed record RoutedClaim(NpgsqlConnection Connection, NpgsqlTransactio
 
 /// <summary>
 /// Which queue a claim's case goes to (PROV-03.3, security ST-052 S-2): at submit, and again when a moderator links
-/// the claim to an existing listing (API-90.4b, design §28). One rule for both, so the two can't drift.
+/// the claim to an existing listing (API-90.4b, design §29). One rule for both, so the two can't drift.
 /// </summary>
 internal static class ClaimRouting
 {

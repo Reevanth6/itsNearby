@@ -472,7 +472,26 @@ The commit hook reviewed slice 3's web code when main was merged into the slice 
   saying why: React 18 ignores those calls once the page has gone and `reload()` then starts no read, so no test
   could tell the check was there.
 
-## 26. AD-03 Escalate and Link to existing listing (design, 2026-12-16)
+## 26. Follow-up after slice 4 (architect review, 2026-12-16)
+
+The commit hook reviewed slice 4's code when main was merged into the slice 3 follow-up (#113):
+
+- **[MINOR] The strip lost a photo's turn:** a phone records a portrait photo as landscape pixels plus EXIF
+  Orientation, so with all of EXIF dropped staff saw storefronts on their side. `ExifOrientation` reads IFD0's
+  Orientation (a SHORT, count 1, 2 to 8; 1 is upright and needs nothing) and the strip writes it back as an EXIF
+  segment of its own, holding that one tag, after APP0 JFIF (or first, when there is none). A turn says nothing about
+  where, when or on what device the photo was taken, so S-6 and S-7 still hold. The bounds-checked TIFF reader moved
+  from `ExifGps` to `ExifTiff`/`TiffReader` so both readers share it. A PNG's turn (eXIf) is still dropped: phones
+  save photos as JPEG, and a PNG with a turn is rare (developer notes).
+- **[NIT] The "kept nowhere in the row" claim:** `GeotagEvidenceTests` now also checks that `media.media_assets` has
+  no column of a type a point could be written in (a number with a fraction, spatial, JSON or an array), so a column
+  added later for one fails the test.
+- **[NIT]** The PDF and broken-PNG test reads each asset once.
+- **[NIT] Route prefixes in tests** (from the merge review of the security sign-off, #114): the tests spelt out
+  `/v1/admin/verification/...` by hand. `VerificationSteps` now builds every route from one prefix (`Cases`,
+  `Summary`, `AssignPath`, `DecisionPath`) and the queue, assign and decision tests use it.
+
+## 27. AD-03 Escalate and Link to existing listing (design, 2026-12-16)
 
 DEC-045: these two AD-03 actions are built before ST-052 is done. Status: DRAFT, for the architect and
 security-privacy, then the owner's answers to Q6–Q8.
@@ -578,7 +597,7 @@ from `claim_status_history`. Nothing else is added: the link reuses the claim's 
    business. If the right listing isn't a candidate, the moderator rejects with `DUPLICATE` and the
    claimant claims the listing themselves.
 
-## 27. Architect review of §26 (2026-12-16)
+## 28. Architect review of §27 (2026-12-16)
 
 **Verdict: APPROVE WITH CHANGES.**
 
@@ -596,29 +615,29 @@ Two API replicas linking the same case serialise on the business locks, and `If-
 worker's expiry job skips locked claims (`SKIP LOCKED`).
 
 Findings:
-- **[MAJOR] §26.2 routing: re-use the rule, don't copy it.** `GroupConflictsAsync` and `IsHighRiskAsync` are
+- **[MAJOR] §27.2 routing: re-use the rule, don't copy it.** `GroupConflictsAsync` and `IsHighRiskAsync` are
   private to `ClaimEvidenceService` and take a `SubmitScope`.
   → Move them, unchanged, into one `ClaimRouting` class that both submit and link call. One rule, one place.
   (repeat of lesson: A code two modules match on lives once)
-- **[MAJOR] §26.2 a link must never lower a case's queue.** Re-routing a HIGH_RISK case (one that was escalated, or
+- **[MAJOR] §27.2 a link must never lower a case's queue.** Re-routing a HIGH_RISK case (one that was escalated, or
   routed there by S-2 for a dismissed duplicate) could land it in STANDARD. A moderator could then decide a case an
   admin was meant to decide, and a second escalation would overwrite the first one's columns.
   → The queue after a link is CONFLICT when a group forms, else HIGH_RISK when the case was HIGH_RISK or S-2 says
   so, else STANDARD. Add a test that links an escalated case to an UNCLAIMED listing and finds it still HIGH_RISK.
-- **[MAJOR] §26.2 the band is stored, not computed.** `provider.claim_evidence.geotag_band` is copied at attach
+- **[MAJOR] §27.2 the band is stored, not computed.** `provider.claim_evidence.geotag_band` is copied at attach
   (`ClaimEvidenceService.cs:75`), and the case reads that column (`VerificationCaseReader.cs:187`). After a link it
   would still show the distance to the draft's location.
   → In the link transaction, set `geotag_band = 'NOT_MEASURED'` on the claim's STOREFRONT_PHOTO rows, and test it.
-- **[MINOR] §26.2 nothing purges an archived draft.** `ClaimEvidenceRetentionJob` purges evidence rows, not
+- **[MINOR] §27.2 nothing purges an archived draft.** `ClaimEvidenceRetentionJob` purges evidence rows, not
   businesses. Drafts are archived only by `ClaimantDeletion`, and kept.
   → Say that the linked draft is ARCHIVED and kept, as a deleted claimant's drafts are, never public. Purging
   drafts is a retention question for later, out of this story.
-- **[MINOR] §26.2 check the candidate rule inside the transaction.** The `linkCandidates` in the case read are
+- **[MINOR] §27.2 check the candidate rule inside the transaction.** The `linkCandidates` in the case read are
   advisory. → The link re-runs the duplicate match for the draft, under the locks, and refuses an id that isn't in
   it. Compute `linkCandidates` only for a `NEW_BUSINESS_VERIFICATION` case, so the queue's other reads pay nothing.
-- **[MINOR] §26.1 / §26.2 the endpoints aren't in 03 §4.** → Name them API-90.4a (escalate) and API-90.4b (link)
+- **[MINOR] §27.1 / §27.2 the endpoints aren't in 03 §4.** → Name them API-90.4a (escalate) and API-90.4b (link)
   in DEC-045's follow-up, with their error codes, so the contract test and 03 agree.
-- **[NIT] §26.3:** `escalation_reason` repeats the closed list. → Its CHECK and the C# set are tested against each
+- **[NIT] §27.3:** `escalation_reason` repeats the closed list. → Its CHECK and the C# set are tested against each
   other, as the decision reason codes are.
 
 Answers:
@@ -629,9 +648,9 @@ Answers:
 - **Q8, link targets only from the duplicate check:** yes. Security-privacy should confirm it is the control
   against an insider moving a claim.
 
-## 28. Changes after the architect review (2026-12-16)
+## 29. Changes after the architect review (2026-12-16)
 
-These changes win over §26 where the two differ:
+These changes win over §27 where the two differ:
 - **Routing** is one `ClaimRouting` class, used by both submit and link. `GroupConflictsAsync` and the S-2 rule
   move there unchanged.
 - **A link never lowers a case's queue.** The order is CONFLICT when a group forms, else HIGH_RISK when the case
@@ -649,7 +668,7 @@ These changes win over §26 where the two differ:
     412 for If-Match.
 - **Escalation reasons:** a test checks the CHECK constraint against the C# set.
 
-## 29. Changes after the security review (2026-12-16)
+## 30. Changes after the security review (2026-12-16)
 
 - **S-11:** `verification_cases.linked_by uuid` (migration 0049). The staff member who linked a claim can't decide
   it (403 `conflict_of_interest`), as with an appeal.
@@ -659,9 +678,9 @@ These changes win over §26 where the two differ:
   copy.
 - **S-14:** both `CASE_ESCALATED` and `CLAIM_LINKED` carry the note. The audit writer masks phones and emails.
 
-## 30. Escalate and Link as built (branch st-052-escalate-link)
+## 31. Escalate and Link as built (branch st-052-escalate-link)
 
-Built as §26, with the changes of §28 and §29. Departures:
+Built as §27, with the changes of §29 and §30. Departures:
 
 - The escalation note is stored in `verification_case_notes`, like the other staff notes, not in an
   `escalation_note` column. Migration 0049 holds only the reason and who escalated when.

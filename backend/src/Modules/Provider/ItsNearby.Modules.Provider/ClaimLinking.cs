@@ -9,7 +9,7 @@ using ItsNearby.SharedKernel;
 namespace ItsNearby.Modules.Provider;
 
 /// <summary>
-/// API-90.4b (AD-03 Link to existing listing, DEC-045, design §26.2, §28, §29): a claim on the claimant's own draft
+/// API-90.4b (AD-03 Link to existing listing, DEC-045, design §27.2, §29, §30): a claim on the claimant's own draft
 /// moves to the published listing the draft duplicates. One transaction, the claimant lock, then both business locks
 /// in id order, then rows (§8). The listing doesn't change: a link gives no edit right (INV-04).
 /// </summary>
@@ -45,7 +45,7 @@ public sealed class ClaimLinking(IDbConnectionFactory database, ISearchVocabular
         return await dependencies.Cases.GetAsync(caller.UserId, caseId, ct);
     }
 
-    /// <summary>What, who, then which target, in the order a caller can fix them (design §26.2, §28, S-11).</summary>
+    /// <summary>What, who, then which target, in the order a caller can fix them (design §27.2, §29, S-11).</summary>
     private static async Task<Error?> ProblemOfAsync(CaseActionScope scope, ActionCase locked,
         (Guid Target, int ClaimVersion) asked, SearchVocabulary vocabulary, CancellationToken ct)
     {
@@ -88,7 +88,7 @@ public sealed class ClaimLinking(IDbConnectionFactory database, ISearchVocabular
 }
 
 /// <summary>
-/// The listings a draft may be linked to (design §28, Q8): the duplicate match of the draft's name, published
+/// The listings a draft may be linked to (design §29, Q8): the duplicate match of the draft's name, published
 /// listings only, never the draft itself or another draft.
 /// </summary>
 public static class LinkCandidates
@@ -120,7 +120,7 @@ internal sealed class LinkWrites(CaseActionScope scope, ActionCase locked, Guid 
         var (conflictGroupId, routedQueue) = await ClaimRouting.RouteAsync(
             new RoutedClaim(scope.Connection, scope.Transaction, locked.ClaimantId, locked.ClaimId, target),
             attachedTypes, scope.Dependencies.Ids, ct);
-        // §28: a link never lowers the review a case gets; an escalated or S-2 case stays with the admins.
+        // §29: a link never lowers the review a case gets; an escalated or S-2 case stays with the admins.
         var queue = routedQueue == CaseQueues.Standard && locked.Queue == CaseQueues.HighRisk
             ? CaseQueues.HighRisk
             : routedQueue;
@@ -148,7 +148,7 @@ internal sealed class LinkWrites(CaseActionScope scope, ActionCase locked, Guid 
 
     /// <summary>
     /// The claim names the listing; its history says why. A storefront photo was measured against the draft, so
-    /// its band no longer describes this claim (architect review §27).
+    /// its band no longer describes this claim (architect review §28).
     /// </summary>
     private Task MoveClaimAsync(string claimType, DateTime now, CancellationToken ct) =>
         scope.Connection.ExecuteAsync(new CommandDefinition("""
@@ -177,7 +177,7 @@ internal sealed class LinkWrites(CaseActionScope scope, ActionCase locked, Guid 
             """, new { queue, conflictGroupId, now, caller = scope.Caller, locked.ClaimId, locked.CaseId },
             scope.Transaction, cancellationToken: ct));
 
-    /// <summary>The draft was never public; it is kept, ARCHIVED, as a deleted claimant's drafts are (§28).</summary>
+    /// <summary>The draft was never public; it is kept, ARCHIVED, as a deleted claimant's drafts are (§29).</summary>
     private Task ArchiveDraftAsync(DateTime now, CancellationToken ct) =>
         scope.Connection.ExecuteAsync(new CommandDefinition("""
             UPDATE provider.businesses SET publication_status = 'ARCHIVED', archived_at = @now

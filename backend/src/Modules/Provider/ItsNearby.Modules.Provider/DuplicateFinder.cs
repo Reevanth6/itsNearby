@@ -69,7 +69,7 @@ public static class DuplicateFinder
     }
 
     /// <summary>
-    /// The same, inside the caller's transaction: a link (API-90.4b) checks its target under its locks (design §28).
+    /// The same, inside the caller's transaction: a link (API-90.4b) checks its target under its locks (design §29).
     /// </summary>
     public static async Task<IReadOnlyList<DuplicateCandidate>> FindInAsync(NpgsqlConnection connection,
         NpgsqlTransaction transaction, DuplicateQuery query, SearchVocabulary vocabulary, CancellationToken ct)

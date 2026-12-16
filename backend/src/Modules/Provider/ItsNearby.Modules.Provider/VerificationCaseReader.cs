@@ -106,7 +106,7 @@ public sealed class VerificationCaseReader(IDbConnectionFactory database, IStaff
     }
 
     /// <summary>
-    /// Only an open case on the claimant's own new business can be linked (design §28), so only it pays for the
+    /// Only an open case on the claimant's own new business can be linked (design §29), so only it pays for the
     /// match. The link checks its target again, under its locks: this list is for the form.
     /// </summary>
     private async Task<IReadOnlyList<LinkCandidateDto>> LinkCandidatesAsync(NpgsqlConnection connection,

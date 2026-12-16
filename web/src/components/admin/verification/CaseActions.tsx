@@ -5,7 +5,7 @@ import type { LinkCandidate } from "@/lib/verification-api";
 import { ESCALATION_LABELS } from "./labels";
 import { MAX_NOTE, MIN_NOTE } from "./DecisionForm";
 
-// AD-03's Escalate and Link to existing listing (API-90.4a/b, DEC-045; ST-052 design §26–§29).
+// AD-03's Escalate and Link to existing listing (API-90.4a/b, DEC-045; ST-052 design §27–§30).
 // Both notes are internal: staff read them in the history, and the claimant never does (S-5).
 // The API checks every rule again; this form only helps a reviewer get it right first time.
 

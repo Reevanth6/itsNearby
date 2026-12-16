@@ -6,13 +6,13 @@ using Npgsql;
 
 namespace ItsNearby.Modules.Provider;
 
-/// <summary>API-90.4a's body (design §26.1). The note is internal: the claimant never reads it (S-5).</summary>
+/// <summary>API-90.4a's body (design §27.1). The note is internal: the claimant never reads it (S-5).</summary>
 public sealed record EscalateCaseRequest(string? ReasonCode, string? Note);
 
-/// <summary>API-90.4b's body (design §26.2): the listing the claim moves to, and an internal note.</summary>
+/// <summary>API-90.4b's body (design §27.2): the listing the claim moves to, and an internal note.</summary>
 public sealed record LinkClaimRequest(Guid? BusinessId, string? Note);
 
-/// <summary>The rules shared by escalate and link (AD-03, DEC-045, design §26–§29).</summary>
+/// <summary>The rules shared by escalate and link (AD-03, DEC-045, design §27–§30).</summary>
 public static class CaseActions
 {
     /// <summary>Escalation reasons; migration 0049's <c>ck_vcase_escalation_reason</c> holds the same list.</summary>
@@ -107,7 +107,7 @@ public static class CaseActions
     private static bool IsOpen(string caseStatus) => caseStatus is CaseStatuses.Open or CaseStatuses.Assigned;
 
     /// <summary>
-    /// Design §28: an open case on the claimant's own new business, in a queue a link may move. The case view and
+    /// Design §29: an open case on the claimant's own new business, in a queue a link may move. The case view and
     /// the link both ask this, so the form shows only where the link would be accepted.
     /// </summary>
     internal static bool IsLinkable(string claimType, bool isClaimantsDraft, string caseStatus, string queue) =>
@@ -120,7 +120,7 @@ public static class CaseActions
     private sealed record ActionCaseRow(Guid Id, string Queue, string Status, Guid? AssignedTo);
 }
 
-/// <summary>Escalate's and link's own errors (design §28).</summary>
+/// <summary>Escalate's and link's own errors (design §29).</summary>
 public static class CaseActionErrors
 {
     public static readonly Error CaseNotEscalatable = new("case_not_escalatable",

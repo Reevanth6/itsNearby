@@ -5,7 +5,7 @@ using static ItsNearby.IntegrationTests.ProfileSeed;
 namespace ItsNearby.IntegrationTests;
 
 /// <summary>
-/// ST-052 AD-03: Escalate (API-90.4a) and Link to existing listing (API-90.4b), DEC-045; design §26–§29; security
+/// ST-052 AD-03: Escalate (API-90.4a) and Link to existing listing (API-90.4b), DEC-045; design §27–§30; security
 /// review S-11..S-14.
 /// </summary>
 [Collection(PostgresCollection.Name)]

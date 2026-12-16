@@ -33,7 +33,7 @@ public sealed class VerificationAssignTests(PostgresFixture database) : IAsyncLi
         var first = await steps.SubmittedClaimAsync();
         var rival = await steps.SubmittedClaimAsync(asStaff: true);
         var moderator = await steps.StaffAsync();
-        var path = $"/v1/admin/verification/{first.CaseId}/assign";
+        var path = VerificationSteps.AssignPath(first.CaseId);
 
         var toRival = await host.PostAsync(path, moderator.Token, new { assigneeId = rival.ClaimantId });
         var byRival = await host.PostAsync(path, rival.ClaimantToken, new { });
@@ -52,7 +52,7 @@ public sealed class VerificationAssignTests(PostgresFixture database) : IAsyncLi
         var submitted = await steps.SubmittedClaimAsync();
         var moderator = await steps.StaffAsync();
         var colleague = await steps.StaffAsync();
-        var path = $"/v1/admin/verification/{submitted.CaseId}/assign";
+        var path = VerificationSteps.AssignPath(submitted.CaseId);
         await host.PostAsync(path, moderator.Token, new { });
 
         var taken = await host.PostAsync(path, colleague.Token, new { });
@@ -80,7 +80,7 @@ public sealed class VerificationAssignTests(PostgresFixture database) : IAsyncLi
         var submitted = await steps.SubmittedClaimAsync();
         var moderator = await steps.StaffAsync();
         var colleague = await steps.StaffAsync();
-        var path = $"/v1/admin/verification/{submitted.CaseId}/assign";
+        var path = VerificationSteps.AssignPath(submitted.CaseId);
         HttpResponseMessage[] responses;
         await using (var gate = await database.DataSource.OpenConnectionAsync())
         {

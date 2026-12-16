@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { LinkCandidate } from "@/lib/verification-api";
 import { EscalateForm, LinkForm } from "./CaseActions";
 
-// AD-03 (DEC-045, ST-052 design §26–§29): Escalate and Link to existing listing, each with an
+// AD-03 (DEC-045, ST-052 design §27–§30): Escalate and Link to existing listing, each with an
 // internal note the claimant never reads (S-5).
 
 const candidates: LinkCandidate[] = [
