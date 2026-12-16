@@ -345,6 +345,11 @@ describe("grievance page", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("form", { name: "Raise a grievance" })).toBeInTheDocument();
     expect(screen.getByRole("form", { name: "Check a ticket" })).toBeInTheDocument();
+    // The Android Legal screen opens /grievance#check-title (ST-080 slice 4).
+    expect(screen.getByRole("heading", { name: "Check a ticket" })).toHaveAttribute(
+      "id",
+      "check-title",
+    );
     await waitFor(() => expect(auth.restoreSession).toHaveBeenCalled());
   });
 
