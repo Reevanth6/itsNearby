@@ -658,3 +658,17 @@ These changes win over §26 where the two differ:
 - **S-13:** the link notification names only the listing. Its payload is tested, and ux-localization reviews its
   copy.
 - **S-14:** both `CASE_ESCALATED` and `CLAIM_LINKED` carry the note. The audit writer masks phones and emails.
+
+## 30. Escalate and Link as built (branch st-052-escalate-link)
+
+Built as §26, with the changes of §28 and §29. Departures:
+
+- The escalation note is stored in `verification_case_notes`, like the other staff notes, not in an
+  `escalation_note` column. Migration 0049 holds only the reason and who escalated when.
+- The `ClaimLinked` outbox event is written with the link; its delivery to the claimant comes with ST-070
+  (notifications), which reads the payload that names only the listing (S-13).
+- Escalate racing a decision is tested with two connections and no gate: whichever commits first wins, and the
+  other is refused on the changed version.
+- Routing moved out of `ClaimEvidenceService` into `ClaimRouting`, which both the evidence step and the link use.
+- The web shows "Reload the case" for a stale link candidate (`not-a-match`), a status line after each action, and
+  the link confirmation resets when its note changes (ux-localization review).

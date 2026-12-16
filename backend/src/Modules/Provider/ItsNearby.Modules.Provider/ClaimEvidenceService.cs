@@ -26,9 +26,6 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
     /// </summary>
     private static readonly string[] EditableStatuses = [ClaimStatuses.Draft, ClaimStatuses.InfoRequested];
 
-    /// <summary>Claims under review that a new claim on the same business conflicts with (PROV-03.3).</summary>
-    private static readonly string[] PendingStatuses =
-        [ClaimStatuses.Submitted, ClaimStatuses.InReview, ClaimStatuses.InfoRequested, ClaimStatuses.Appealed];
 
     private readonly IIdGenerator ids = dependencies.Ids;
     private readonly IClock clock = dependencies.Clock;
@@ -128,9 +125,8 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
         if (!EvidenceRules.AreMetBy(attachedTypes)) return Result<ClaimDto>.Fail(ProviderErrors.EvidenceRequired);
 
         var scope = new SubmitScope(connection, transaction, caller, claimId, businessId);
-        var conflictGroupId = await GroupConflictsAsync(scope, ct);
-        var queue = conflictGroupId is not null ? CaseQueues.Conflict
-            : await IsHighRiskAsync(scope, attachedTypes, ct) ? CaseQueues.HighRisk : CaseQueues.Standard;
+        var (conflictGroupId, queue) = await ClaimRouting.RouteAsync(
+            new RoutedClaim(connection, transaction, caller, claimId, businessId), attachedTypes, ids, ct);
         await RecordSubmissionAsync(scope, claim.Status, (conflictGroupId, queue), ct);
         await outbox.WriteAsync(connection, transaction, ProviderEvents.ClaimSubmitted, ClaimAggregate, claimId,
             new ClaimSubmittedPayload(claimId, businessId, claim.ClaimType, conflictGroupId), correlationId,
@@ -143,49 +139,6 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
         await transaction.CommitAsync(ct);
         return Result<ClaimDto>.Ok(
             (await ClaimService.ReadAsync(connection, caller, claimId, dependencies.Review, ct))!);
-    }
-
-    /// <summary>The conflict group this claim joins, or null when no other claim on the business is pending.</summary>
-    private async Task<Guid?> GroupConflictsAsync(SubmitScope scope, CancellationToken ct)
-    {
-        var pending = (await scope.Connection.QueryAsync<PendingClaim>(new CommandDefinition("""
-            SELECT id, conflict_group_id AS conflictGroupId FROM provider.claims
-            WHERE business_id = @businessId AND id <> @claimId AND status = ANY(@pendingStatuses)
-            ORDER BY id
-            FOR UPDATE
-            """, new { scope.BusinessId, scope.ClaimId, pendingStatuses = PendingStatuses }, scope.Transaction,
-            cancellationToken: ct))).ToList();
-        if (pending.Count == 0) return null;
-
-        var groupId = pending.Select(claim => claim.ConflictGroupId).FirstOrDefault(id => id is not null)
-                      ?? ids.NewId();
-        await scope.Connection.ExecuteAsync(new CommandDefinition("""
-            UPDATE provider.claims
-            SET conflict_group_id = @groupId, updated_at = now(), version = version + 1
-            WHERE id = ANY(@claimIds);
-            UPDATE provider.verification_cases
-            SET queue = 'CONFLICT', updated_at = now(), version = version + 1
-            WHERE claim_id = ANY(@claimIds) AND status NOT IN ('DECIDED','CLOSED') AND queue <> 'CONFLICT';
-            """, new { groupId, claimIds = pending.Select(claim => claim.Id).ToArray() }, scope.Transaction,
-            cancellationToken: ct));
-        return groupId;
-    }
-
-    /// <summary>
-    /// Security review ST-052 S-2: a claim on someone else's published listing with no phone proof, or on a draft
-    /// made despite a duplicate warning, is decided by a platform admin (HIGH_RISK).
-    /// </summary>
-    private static async Task<bool> IsHighRiskAsync(SubmitScope scope, IReadOnlyList<string> attachedTypes,
-        CancellationToken ct)
-    {
-        var business = await scope.Connection.QuerySingleAsync<RoutedBusiness>(new CommandDefinition("""
-            SELECT publication_status AS publicationStatus, created_by AS createdBy,
-                   duplicate_acknowledged_at AS duplicateAcknowledgedAt
-            FROM provider.businesses WHERE id = @BusinessId
-            """, new { scope.BusinessId }, scope.Transaction, cancellationToken: ct));
-        var isSomeoneElsesListing = business.PublicationStatus == "PUBLISHED" && business.CreatedBy != scope.Caller
-                                    && !attachedTypes.Contains("BUSINESS_PHONE_OTP");
-        return isSomeoneElsesListing || business.DuplicateAcknowledgedAt is not null;
     }
 
     private async Task RecordSubmissionAsync(SubmitScope scope, string fromStatus,
@@ -259,7 +212,6 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
 
     private sealed record SubmittedClaim(string Status, string ClaimType);
 
-    private sealed record PendingClaim(Guid Id, Guid? ConflictGroupId);
 
     private sealed record AttachedCount(long Total, long SameFile);
 }
@@ -316,4 +268,3 @@ public sealed class ClaimReviewOptions
 public sealed record ClaimEvidenceDependencies(IIdGenerator Ids, IClock Clock, ClaimReviewOptions Review,
     ClaimAudit Audit);
 
-internal sealed record RoutedBusiness(string PublicationStatus, Guid? CreatedBy, DateTime? DuplicateAcknowledgedAt);

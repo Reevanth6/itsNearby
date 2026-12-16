@@ -95,5 +95,19 @@ export const REFUSAL_TEXT: Readonly<Record<Refusal, string>> = {
   "not-now": "The claim can't take that decision in its current state.",
   "too-many": "You've opened a lot of evidence in the last hour. Wait a while, then try again.",
   purged: "This evidence was deleted under the retention rules.",
+  "listing-verified":
+    "That listing already has a verified owner. Reject this claim; the claimant can ask for a " +
+    "transfer.",
+  "not-a-match": "That listing isn't a match for this business any more. Reload the case.",
+  "already-claimed":
+    "The claimant already has an open claim on that listing. Reject this one instead.",
   unavailable: "The service isn't answering. Try again in a moment.",
+};
+
+/** AD-03 Escalate's reasons (API-90.4a); the API holds the same list. */
+export const ESCALATION_LABELS: Readonly<Record<string, string>> = {
+  SUSPECTED_FRAUD: "Suspected fraud",
+  EVIDENCE_UNCLEAR: "Evidence unclear",
+  POLICY_QUESTION: "Policy question",
+  OTHER: "Other",
 };

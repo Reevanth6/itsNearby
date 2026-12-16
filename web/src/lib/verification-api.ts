@@ -60,6 +60,9 @@ export type VerificationCase = {
     slaDueAt: string;
     slaState: SlaState;
     assignee: Assignee | null;
+    /** AD-03 Escalate (API-90.4a): staff only, never the claimant (S-5). */
+    escalation: { reasonCode: string; at: string } | null;
+    linkedAt: string | null;
   };
   claim: {
     id: string;
@@ -101,8 +104,21 @@ export type VerificationCase = {
     }[];
     responses: { note: string; evidenceCount: number; at: string }[];
     appeals: { reason: string; status: string; at: string }[];
+    /** Internal notes: a decision's, an escalation's or a link's. Staff only (S-5). */
+    staffNotes: { note: string; authorId: string; at: string }[];
   };
   riskSignals: string[];
+  /** Listings the claim may be linked to (API-90.4b): only on an open case on the claimant's
+   * draft. */
+  linkCandidates: LinkCandidate[];
+};
+
+export type LinkCandidate = {
+  businessId: string;
+  name: string;
+  localityName: string | null;
+  matchScore: string;
+  claimable: boolean;
 };
 
 /** Filters of API-90.1; empty means the API's default. */
@@ -132,6 +148,9 @@ export type Refusal =
   | "not-now"
   | "too-many"
   | "purged"
+  | "listing-verified"
+  | "not-a-match"
+  | "already-claimed"
   | "unavailable";
 
 export type Outcome<T> = { status: "done"; value: T } | { status: "refused"; refusal: Refusal };
@@ -245,6 +264,47 @@ export function decide(
   });
 }
 
+/** API-90.4a: the case goes to the platform admins; the note is internal (S-5). */
+export function escalate(
+  caseId: string,
+  claimVersion: number,
+  escalation: { reasonCode: string; note: string },
+): Promise<Outcome<VerificationCase>> {
+  return caseAction(caseId, "escalate", claimVersion, {
+    reasonCode: escalation.reasonCode,
+    note: escalation.note.trim(),
+  });
+}
+
+/** API-90.4b: the claim moves from the claimant's draft to the listing it duplicates. */
+export function linkClaim(
+  caseId: string,
+  claimVersion: number,
+  link: { businessId: string; note: string },
+): Promise<Outcome<VerificationCase>> {
+  return caseAction(caseId, "link", claimVersion, {
+    businessId: link.businessId,
+    note: link.note.trim(),
+  });
+}
+
+function caseAction(
+  caseId: string,
+  action: "escalate" | "link",
+  claimVersion: number,
+  body: Record<string, string>,
+): Promise<Outcome<VerificationCase>> {
+  return attempt(async () => {
+    const response = await sendWithSession(
+      `${BASE}/${encodeURIComponent(caseId)}/${action}`,
+      "POST",
+      body,
+      { "Idempotency-Key": crypto.randomUUID(), "If-Match": `"${claimVersion}"` },
+    );
+    return shaped(await response.json(), isCase);
+  });
+}
+
 /** An answer of another shape is a fault, not a refusal: warned of, shown unavailable (CS-17). */
 class UnexpectedAnswer extends Error {}
 
@@ -310,13 +370,14 @@ export function refusalOf(error: unknown): Refusal {
     case 404:
       return "not-found";
     case 409:
-      return "taken";
+      return error.code === "ownership_transfer_required" ? "listing-verified" : "taken";
     case 410:
       return "purged";
     case 412:
       return "changed";
     case 422:
-      return "not-now";
+      if (error.code === "not_a_link_candidate") return "not-a-match";
+      return error.code === "link_target_not_claimable" ? "already-claimed" : "not-now";
     case 429:
       return "too-many";
     default:

@@ -169,6 +169,19 @@ internal sealed class VerificationSteps(ProviderApiTestHost host, PostgresFixtur
             decision, headers);
     }
 
+    /// <summary>API-90.4a or API-90.4b (<paramref name="action"/> "escalate" or "link"), like a decision.</summary>
+    public async Task<HttpResponseMessage> CaseActionAsync(string token, SubmittedClaim claim, string action,
+        object body, int? version = null)
+    {
+        var headers = new Dictionary<string, string>
+        {
+            ["Idempotency-Key"] = Guid.NewGuid().ToString(),
+            ["If-Match"] = $"\"{version ?? await ClaimVersionAsync(claim.ClaimId)}\""
+        };
+        return await host.SendAsync(HttpMethod.Post, $"/v1/admin/verification/{claim.CaseId}/{action}", token, body,
+            headers);
+    }
+
     public async Task<int> ClaimVersionAsync(Guid claimId)
     {
         await using var connection = await database.DataSource.OpenConnectionAsync();
