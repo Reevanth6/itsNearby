@@ -144,6 +144,10 @@ public sealed class BranchServiceAreaAccessApiTests(PostgresFixture database) : 
         // Architect review of slice 3: the boundary check runs before the transaction. A boundary cleared in between
         // leaves the clip with no shape; the SQL calls that outside, so the save is a 422, not a 500.
         await using var connection = await Database.DataSource.OpenConnectionAsync();
+        var isUnmapped = await connection.ExecuteScalarAsync<bool>(
+            "SELECT boundary IS NULL FROM taxonomy.localities WHERE id = @id::uuid",
+            new { id = ProfileSeed.Koramangala });
+        Assert.True(isUnmapped, "The test needs a seeded locality without a boundary (DEC-014).");
         await using var transaction = await connection.BeginTransactionAsync();
         var write = new BranchWrite(connection, transaction, Guid.NewGuid(), Guid.NewGuid());
         var branch = new BranchRow

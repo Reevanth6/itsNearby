@@ -90,10 +90,10 @@ public static class BranchRows
     /// <summary>
     /// A change to a branch's own rows (areas, contacts) moves the branch's version once (API-01.3): one UPDATE, which
     /// also sets the staff review reason when one is given. A reason already set stays until staff clear it. Returns
-    /// the branch's new version.
+    /// the branch's new version; a branch that isn't there throws rather than answering version 0.
     /// </summary>
     public static Task<int> TouchAsync(BranchWrite write, string? contactReviewReason, CancellationToken ct) =>
-        write.Connection.ExecuteScalarAsync<int>(new CommandDefinition("""
+        write.Connection.QuerySingleAsync<int>(new CommandDefinition("""
             UPDATE provider.branches
             SET updated_at = now(), contact_review_reason = coalesce(@reason, contact_review_reason)
             WHERE id = @branchId
