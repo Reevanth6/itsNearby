@@ -39,11 +39,19 @@ public static class BranchRequestRules
     {
         if (request.LocationType is not null && request.LocationType != current.LocationType)
             return Fail("locationType can't change: add a new branch instead.");
+        if (MovesWithoutLocation(request, current))
+            return Fail("A new localityId or pincode needs publicLocation too, so the shop's point is checked again.");
         var texts = new BranchTexts(request.Name ?? current.Name, request.NameKn ?? current.NameKn,
             request.PublicLocation?.AddressText ?? current.AddressText, request.Pincode ?? current.Pincode);
         return PlanOf(new PlanInput(texts, current.LocationType, request.PublicLocation, request.PrivateAddress,
             request.LocalityId ?? current.LocalityId), isCreate: false, options);
     }
+
+    // 01 §4.4: a shop's point is checked against its locality and address, so a new one is checked with them.
+    private static bool MovesWithoutLocation(UpdateBranchRequest request, BranchBeforePatch current) =>
+        LocationTypes.HasPublicPoint(current.LocationType) && request.PublicLocation is null
+        && (request.LocalityId is { } localityId && localityId != current.LocalityId
+            || request.Pincode is { } pincode && pincode.Trim() != current.Pincode);
 
     private sealed record PlanInput(BranchTexts Texts, string LocationType, PublicLocationInput? PublicLocation,
         PrivateAddressInput? PrivateAddress, Guid? LocalityId);

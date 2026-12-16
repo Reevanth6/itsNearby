@@ -265,16 +265,62 @@ public sealed class BranchRequestRulesTests
     }
 
     [Fact]
-    public void A_patch_may_move_a_shop_to_another_locality_and_pincode()
+    public void A_patch_may_move_a_shop_to_another_locality_and_pincode_with_its_new_location()
     {
         var otherLocality = Guid.Parse("00000000-0000-0000-0000-0000000000a2");
 
-        var plan = BranchRequestRules.ForUpdate(new UpdateBranchRequest(null, null, null, null, null, otherLocality,
+        var plan = BranchRequestRules.ForUpdate(new UpdateBranchRequest(null, null, null, Gps, null, otherLocality,
             "560095"), Shop, Options);
 
         Assert.True(plan.IsSuccess);
         Assert.Equal(otherLocality, plan.Value.LocalityId);
         Assert.Equal("560095", plan.Value.Texts.Pincode);
+    }
+
+    [Theory]
+    [InlineData("00000000-0000-0000-0000-0000000000a2", null)]
+    [InlineData(null, "560095")]
+    public void A_shops_new_locality_or_pincode_needs_its_location_checked_again(string? localityId, string? pincode)
+    {
+        // Architect review ST-051 §11: the stored point would otherwise stay unchecked against the new locality.
+        var request = new UpdateBranchRequest(null, null, null, null, null,
+            localityId is null ? null : Guid.Parse(localityId), pincode);
+
+        AssertFails(BranchRequestRules.ForUpdate(request, Shop, Options), ErrorCodes.ValidationFailed);
+    }
+
+    [Fact]
+    public void A_shop_without_a_locality_yet_gets_one_with_its_location()
+    {
+        // A claimed listing can reach its owner without a locality (ST-050).
+        var otherLocality = Guid.Parse("00000000-0000-0000-0000-0000000000a2");
+        var withoutLocality = Shop with { LocalityId = null };
+
+        AssertFails(BranchRequestRules.ForUpdate(new UpdateBranchRequest(null, null, null, null, null,
+            otherLocality, null), withoutLocality, Options), ErrorCodes.ValidationFailed);
+        Assert.True(BranchRequestRules.ForUpdate(new UpdateBranchRequest(null, null, null, Gps, null, otherLocality,
+            null), withoutLocality, Options).IsSuccess);
+    }
+
+    [Fact]
+    public void Naming_the_same_locality_and_pincode_is_no_move()
+    {
+        var plan = BranchRequestRules.ForUpdate(new UpdateBranchRequest(null, null, null, null, null, LocalityId,
+            " 560034 "), Shop, Options);
+
+        Assert.True(plan.IsSuccess);
+    }
+
+    [Fact]
+    public void A_service_area_branch_may_change_its_locality_alone()
+    {
+        var otherLocality = Guid.Parse("00000000-0000-0000-0000-0000000000a2");
+
+        var plan = BranchRequestRules.ForUpdate(new UpdateBranchRequest(null, null, null, null, null, otherLocality,
+            null), Plumber, Options);
+
+        Assert.True(plan.IsSuccess);
+        Assert.Equal(otherLocality, plan.Value.LocalityId);
     }
 
     [Fact]

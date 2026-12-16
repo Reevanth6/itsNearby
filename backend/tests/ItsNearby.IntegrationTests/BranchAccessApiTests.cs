@@ -1,5 +1,6 @@
 using System.Net;
 using Dapper;
+using Npgsql;
 
 namespace ItsNearby.IntegrationTests;
 
@@ -72,6 +73,101 @@ public sealed class BranchAccessApiTests(PostgresFixture database) : BranchApiTe
         Assert.Single(answers, answer => answer.StatusCode == HttpStatusCode.OK);
         Assert.Equal(3, answers.Count(answer => answer.StatusCode == HttpStatusCode.PreconditionFailed));
         Assert.Single(await ChangesAsync(branch.GetProperty("id").GetGuid()));
+    }
+
+    [Fact]
+    public async Task A_claim_approved_while_a_creators_patch_waits_ends_that_patch()
+    {
+        // Architect review ST-051 §11, CS-47: the patch holds the business FOR SHARE, so a claim decision's UPDATE
+        // and the patch take turns; the patch that waited sees the new OWNER and answers 404.
+        await using var host = Host();
+        var creator = await host.SignInAsync();
+        var claimant = await host.SignInAsUserAsync();
+        var businessId = await host.CreateDraftAsync(creator);
+        var branch = await CreatedAsync(await host.PostAsync(Branches, creator, ServiceArea(businessId, Home())));
+        await using var decision = await Database.DataSource.OpenConnectionAsync();
+        await using var deciding = await decision.BeginTransactionAsync();
+        await decision.ExecuteAsync(
+            "UPDATE provider.businesses SET verification_status = 'VERIFIED' WHERE id = @businessId::uuid",
+            new { businessId }, deciding);
+        await GrantInAsync(decision, deciding, claimant.UserId, businessId);
+
+        var patch = PatchAsync(host, creator, branch, new { name = "Ravi Plumbers" });
+        Assert.True(await DatabaseLocks.WaitUntilBlockedByAsync(Database.DataSource, decision.ProcessID));
+        await deciding.CommitAsync();
+
+        Assert.Equal(HttpStatusCode.NotFound, (await patch).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_claim_approved_while_a_creators_create_waits_ends_that_create()
+    {
+        // The create's first check passes unlocked; the check on the locked business sees the new OWNER.
+        await using var host = Host();
+        var creator = await host.SignInAsync();
+        var claimant = await host.SignInAsUserAsync();
+        var businessId = await host.CreateDraftAsync(creator);
+        await using var decision = await Database.DataSource.OpenConnectionAsync();
+        await using var deciding = await decision.BeginTransactionAsync();
+        await decision.ExecuteAsync(
+            "UPDATE provider.businesses SET verification_status = 'VERIFIED' WHERE id = @businessId::uuid",
+            new { businessId }, deciding);
+        await GrantInAsync(decision, deciding, claimant.UserId, businessId);
+
+        var create = host.PostAsync(Branches, creator, ServiceArea(businessId, Home()));
+        Assert.True(await DatabaseLocks.WaitUntilBlockedByAsync(Database.DataSource, decision.ProcessID));
+        await deciding.CommitAsync();
+
+        await AssertProblemAsync(await create, HttpStatusCode.NotFound, "not_found");
+    }
+
+    [Theory]
+    [InlineData("provider.businesses", true)]
+    [InlineData("provider.branches", false)]
+    public async Task A_business_or_branch_archived_while_a_patch_waits_ends_that_patch(string table,
+        bool isBusiness)
+    {
+        await using var host = Host();
+        var owner = await host.SignInAsync();
+        var businessId = await host.CreateDraftAsync(owner);
+        var branch = await CreatedAsync(await host.PostAsync(Branches, owner, ServiceArea(businessId, Home())));
+        await using var archiver = await Database.DataSource.OpenConnectionAsync();
+        await using var archiving = await archiver.BeginTransactionAsync();
+        // The business row is updated either way, so the patch waits on it, then reads the archived row.
+        await archiver.ExecuteAsync(
+            "UPDATE provider.businesses SET updated_at = now() WHERE id = @businessId::uuid", new { businessId },
+            archiving);
+        await archiver.ExecuteAsync($"UPDATE {table} SET archived_at = now() WHERE id = @id::uuid",
+            new { id = isBusiness ? businessId : branch.GetProperty("id").GetString() }, archiving);
+
+        var patch = PatchAsync(host, owner, branch, new { name = "Ravi Plumbers" });
+        Assert.True(await DatabaseLocks.WaitUntilBlockedByAsync(Database.DataSource, archiver.ProcessID));
+        await archiving.CommitAsync();
+
+        await AssertProblemAsync(await patch, HttpStatusCode.NotFound, "not_found");
+    }
+
+    [Fact]
+    public async Task A_strangers_bad_request_is_not_found_and_reaches_no_geocoder()
+    {
+        // Architect review ST-051 §11, API-04.2: permission comes before validation and the geocoder, so a 400 never
+        // tells a stranger the branch or business exists.
+        await using var host = Host();
+        var owner = await host.SignInAsync();
+        var stranger = await host.SignInAsync();
+        var businessId = await host.CreateDraftAsync(owner);
+        Geocoder.Answer = AtTheShop;
+        var branch = await CreatedAsync(await host.PostAsync(Branches, owner, Storefront(businessId, Gps(AtTheShop))));
+        Geocoder.Texts.Clear();
+
+        var badPatch = await PatchAsync(host, stranger, branch, new { name = "M", locationType = "HYBRID" });
+        var geocodingPatch = await PatchAsync(host, stranger, branch, new { publicLocation = AddressOnly() });
+        var badCreate = await host.PostAsync(Branches, stranger, new { businessId, name = "M" });
+        var geocodingCreate = await host.PostAsync(Branches, stranger, Storefront(businessId, AddressOnly()));
+
+        foreach (var answer in new[] { badPatch, geocodingPatch, badCreate, geocodingCreate })
+            await AssertProblemAsync(answer, HttpStatusCode.NotFound, "not_found");
+        Assert.Empty(Geocoder.Texts);
     }
 
     [Fact]
@@ -170,4 +266,12 @@ public sealed class BranchAccessApiTests(PostgresFixture database) : BranchApiTe
         Assert.Equal(HttpStatusCode.NotFound, ofArchivedBusiness.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, patchOfArchivedBusiness.StatusCode);
     }
+
+    /// <summary>A claim decision's OWNER grant, inside the test's own transaction.</summary>
+    private static Task GrantInAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid userId,
+        string businessId) =>
+        connection.ExecuteAsync("""
+            INSERT INTO identity.role_assignments (id, user_id, role, business_id, granted_reason)
+            VALUES (@id, @userId, 'OWNER', @businessId::uuid, 'integration test')
+            """, new { id = Guid.CreateVersion7(), userId, businessId }, transaction);
 }

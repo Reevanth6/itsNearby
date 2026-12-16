@@ -58,7 +58,7 @@ public sealed class BranchLocationApiTests(PostgresFixture database) : BranchApi
     }
 
     [Fact]
-    public async Task An_address_theGeocoder_cant_find_is_placed_at_its_localitys_centre()
+    public async Task An_address_the_geocoder_cant_find_is_placed_at_its_localitys_centre()
     {
         await using var host = Host();
         var owner = await host.SignInAsync();
@@ -72,7 +72,7 @@ public sealed class BranchLocationApiTests(PostgresFixture database) : BranchApi
     }
 
     [Fact]
-    public async Task While_theGeocoder_is_down_an_address_only_save_waits_and_a_gps_save_is_checked_by_locality()
+    public async Task While_the_geocoder_is_down_an_address_only_save_waits_and_a_gps_save_is_checked_by_locality()
     {
         // Design §13: 503 for an address alone; a GPS point inside its locality passes, one outside is flagged.
         await using var host = Host();
@@ -108,6 +108,39 @@ public sealed class BranchLocationApiTests(PostgresFixture database) : BranchApi
             Storefront(businessId, Gps(TwoKilometresNorth))));
 
         Assert.Equal("GPS_FAR_FROM_ADDRESS", ReviewReasonOf(branch));
+    }
+
+    [Fact]
+    public async Task Address_look_ups_stop_at_the_daily_limit_and_a_gps_save_still_works()
+    {
+        // 01 §4.4 (2 a day here), counted in the database; the user's earlier days are dropped as today's is counted.
+        await using var host = Host(new Dictionary<string, string?>
+        {
+            ["ShopLocation:GeocodeRequestsPerUserPerDay"] = "2"
+        });
+        var owner = await host.SignInAsUserAsync();
+        var businessId = await host.CreateDraftAsync(owner.Token);
+        await using var connection = await Database.DataSource.OpenConnectionAsync();
+        await connection.ExecuteAsync("""
+            INSERT INTO provider.geocode_request_counts (user_id, day, requests)
+            VALUES (@userId, (now() AT TIME ZONE 'Asia/Kolkata')::date - 1, 20)
+            """, new { userId = owner.UserId });
+        Geocoder.Answer = AtTheShop;
+
+        for (var save = 1; save <= 2; save++)
+            await CreatedAsync(await host.PostAsync(Branches, owner.Token, Storefront(businessId, AddressOnly())));
+        var third = await host.PostAsync(Branches, owner.Token, Storefront(businessId, AddressOnly()));
+        var byGps = await CreatedAsync(await host.PostAsync(Branches, owner.Token,
+            Storefront(businessId, Gps(TwoKilometresNorth))));
+
+        await AssertProblemAsync(third, HttpStatusCode.TooManyRequests, "rate_limited");
+        // Over the limit a GPS point is checked against its locality, as when the geocoder is down.
+        Assert.Equal("GPS_UNCHECKED", ReviewReasonOf(byGps));
+        Assert.Equal(2, Geocoder.Texts.Count);
+        var counted = (await connection.QueryAsync<int>(
+            "SELECT requests FROM provider.geocode_request_counts WHERE user_id = @userId",
+            new { userId = owner.UserId })).ToList();
+        Assert.Equal(4, Assert.Single(counted));
     }
 
     [Fact]

@@ -53,6 +53,15 @@ CREATE INDEX ix_branch_location_changes_branch ON provider.branch_location_chang
 CREATE TRIGGER trg_branch_location_changes_append_only BEFORE UPDATE OR DELETE ON provider.branch_location_changes
   FOR EACH ROW EXECUTE FUNCTION platform.forbid_mutation();
 
+-- 01 §4.4 PROVISIONAL: geocoder calls per user and India day (ShopLocation:GeocodeRequestsPerUserPerDay), counted
+-- here so every API replica shares the count (architect review ST-051 §11). The counting upsert deletes the user's
+-- earlier days, so a user has at most one row. Only a user id and a count: no address or query is kept.
+CREATE TABLE provider.geocode_request_counts (
+  user_id uuid NOT NULL,
+  day date NOT NULL,
+  requests integer NOT NULL CHECK (requests > 0),
+  PRIMARY KEY (user_id, day));
+
 -- What another module may read of localities and service regions (ARC-02.3): names and boundaries for the branch
 -- checks. Columns are appended, so existing readers of the view are unchanged.
 CREATE OR REPLACE VIEW taxonomy.v_public_localities AS

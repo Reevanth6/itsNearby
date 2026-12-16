@@ -15,8 +15,10 @@ public static class ProviderPermissions
 public sealed record ScopedBusiness(Guid Id, Guid? CreatedBy, string VerificationStatus);
 
 /// <summary>
-/// How a write holds the business while it works: <see cref="ForUpdate"/> to count its branches, <see cref="ForShare"/>
-/// so its verification can't change underneath (architect review ST-051 §11).
+/// How a write holds the business while it works: <see cref="ForUpdate"/> to count its branches; <see cref="ForShare"/>
+/// (<c>FOR SHARE</c>) so its verification and owner can't change underneath, since a claim decision's
+/// <c>UPDATE</c> waits for it, while patches to sibling branches still run side by side (architect review ST-051
+/// §11, CS-47). <c>FOR KEY SHARE</c> would not do: an <c>UPDATE</c> of non-key columns doesn't wait for it.
 /// </summary>
 public enum BusinessLock
 {
@@ -63,7 +65,7 @@ public sealed class ProviderScope(IProviderRoles roles)
     private static string LockClauseOf(BusinessLock businessLock) => businessLock switch
     {
         BusinessLock.ForUpdate => " FOR NO KEY UPDATE",
-        BusinessLock.ForShare => " FOR KEY SHARE",
+        BusinessLock.ForShare => " FOR SHARE",
         _ => ""
     };
 

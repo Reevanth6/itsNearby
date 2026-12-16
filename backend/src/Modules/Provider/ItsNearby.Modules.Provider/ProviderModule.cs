@@ -28,7 +28,8 @@ public sealed class ProviderModule : IModule
             .AddSingleton<EvidenceViewerDependencies>().AddSingleton<EvidenceViewer>()
             .AddSingleton<DecisionDependencies>().AddSingleton<VerificationDecider>()
             .AddSingleton(ShopLocationOptions.From(configuration)).AddSingleton<ProviderScope>()
-            .AddSingleton<AddressGeocoder>().AddSingleton<PrivateAddresses>().AddSingleton<BranchDependencies>()
+            .AddSingleton<IGeocodeQuota, GeocodeQuota>().AddSingleton<AddressGeocoder>()
+            .AddSingleton<PrivateAddresses>().AddSingleton<BranchDependencies>()
             .AddSingleton<BranchService>();
         ContactViewers.Register(services, configuration);
         RegisterBranchAvailability(services);

@@ -300,3 +300,15 @@ developer got wrong, and the check that would have caught it.
   one that passes the input through, with a test for an unknown type. *(architect review of ST-052 slice 4,
   2026-12-16: the band codes were literals in Provider, and the metadata strip passed any unknown type through
   unchanged)*
+- **On a resource id, check permission before anything else answers.** Check: for each endpoint that takes another
+  tenant's id, list what runs before the permission check (validation, a 412, a call out); none may, so a test sends
+  a stranger a bad body and a body that would call out, expects 404 for both and sees no call made. *(architect
+  review of ST-051 slice 1, 2026-12-16: a stranger's bad patch got 400, so the branch's existence leaked, and a
+  stranger's address made the server call the geocoder)*
+- **A lock is named for what it blocks, from Postgres's conflict table, and a test makes the blocked writer wait.**
+  Check: for each `FOR …` clause, name the statements it must hold off and look up that they conflict
+  (`FOR KEY SHARE` doesn't stop an `UPDATE` of non-key columns); a test opens that writer's transaction and asserts
+  the reader waits (`DatabaseLocks.WaitUntilBlockedByAsync`). *(architect review of ST-051 slice 1, 2026-12-16)*
+- **Every configured limit has a test that reaches it.** Check: grep each new options property for a reader other
+  than startup validation; a limit with none is either applied, with a test past it, or removed. *(architect review
+  of ST-051 slice 1, 2026-12-16: `GeocodeRequestsPerUserPerDay` was validated at startup and applied nowhere)*

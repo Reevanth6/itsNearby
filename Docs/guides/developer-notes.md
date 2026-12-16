@@ -792,6 +792,17 @@ Remove a story's section once its items are done.
   replace that step with the API.
 - **The 503 code is `dependency_unavailable`** (03 §4.2), not a new `geocoder_unavailable`: on the branch form the
   web and Android show `provider.branch.error.geocoderUnavailable` (design §12) for it.
+- **Over the daily geocode limit the answer is 429 `rate_limited`** for an address-only save. The design §12 copy
+  has no key for it yet: the clients need one ("You can look up 20 addresses a day…") with its Kannada draft
+  (DEC-031) when the branch form is built.
+- **`provider.geocode_request_counts` holds a user id and a count**, one row per user (the counting upsert drops
+  earlier days). Account deletion keeps the user id (DB-01.4), so the row needs no clean-up; if a deletion step is
+  ever wanted, it is one `DELETE … WHERE user_id`.
+- **Architect follow-ups from the slice 1 review (2026-12-16), not done here:**
+  - security-privacy to confirm the permission-first order and the geocode limit, as a delta on S-2 and S-5;
+  - ST-086 to add `taxonomy.v_public_localities` (with `boundary`) and `taxonomy.v_public_service_regions` to 03 §2;
+  - slice 4: publishing a draft that still has a `location_review_reason` needs staff to clear it first (or the
+    publish check sends it to them).
 
 ### ST-043 Android profile (in progress, 2026-12-15)
 

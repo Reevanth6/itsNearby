@@ -44,11 +44,14 @@ public sealed class BranchApiTests(PostgresFixture database) : BranchApiTestBase
             publicLocation = Gps(AtTheShop),
             localityId = Koramangala
         });
+        var withoutBusiness = await host.PostAsync(Branches, owner,
+            new { name = "Ravi Plumbing", locationType = "SERVICE_AREA_ONLY", privateAddress = Home() });
 
         await AssertProblemAsync(withPoint, HttpStatusCode.BadRequest, "validation_failed");
         await AssertProblemAsync(unknownLocality, HttpStatusCode.BadRequest, "validation_failed");
         await AssertProblemAsync(withPhone, HttpStatusCode.UnprocessableEntity, "contact_details_not_allowed");
         await AssertProblemAsync(publicServiceArea, HttpStatusCode.BadRequest, "public_location_not_allowed");
+        await AssertProblemAsync(withoutBusiness, HttpStatusCode.BadRequest, "validation_failed");
         Assert.Empty(Geocoder.Texts);
     }
 

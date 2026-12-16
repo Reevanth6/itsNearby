@@ -97,6 +97,11 @@ public static class ProviderErrors
         "Addresses can't be looked up right now. If you're at the shop, use your location instead.",
         StatusCodes.Status503ServiceUnavailable);
 
+    /// <summary>01 §4.4: the caller's address look-ups for today are used up; GPS still works.</summary>
+    public static Error GeocodeLimitReached(int maximumPerDay) => new(ErrorCodes.RateLimited,
+        $"You can look up {maximumPerDay} addresses a day. Try again tomorrow, or use your location at the shop.",
+        StatusCodes.Status429TooManyRequests);
+
     public static Error Validation(string message) =>
         new(ErrorCodes.ValidationFailed, message, StatusCodes.Status400BadRequest);
 

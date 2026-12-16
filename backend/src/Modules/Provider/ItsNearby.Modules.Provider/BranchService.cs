@@ -20,10 +20,13 @@ public sealed record BranchUpdate(Guid Caller, Guid BranchId, int Version, Updat
 public sealed record LocatedPlan(BranchPlan Plan, GeoPoint? Point, GeoPoint? GeocodedAddress, Guid? LocalityId);
 
 /// <summary>
-/// Branches (ST-051 slice 1: API-40.6, API-40.7; design §3–§5, §13). Every write locks the business, then the
-/// branch (architect review §11, CS-45), checks the caller's permission on the locked rows (security S-5), and
-/// checks a new location in the same transaction, so two saves can't both pass the branch or change limit. A DRAFT
-/// branch is never public; the events a published branch's changes need come with publishing (slice 4).
+/// Branches (ST-051 slice 1: API-40.6, API-40.7; design §3–§5, §13). A write first checks the caller's permission on a
+/// short read, so nobody else learns a branch exists from a validation error or makes the geocoder work for them
+/// (API-04.2, security S-5). Then it checks the request and finds the point, holding no connection while the
+/// geocoder answers. Then it locks the business, then the branch (architect review §11, CS-45), checks the permission
+/// again on the locked rows, and checks the location in the same transaction, so two saves can't both pass the
+/// branch or change limit. A DRAFT branch is never public; the events a published branch's changes need come with
+/// publishing (slice 4).
 /// </summary>
 public sealed class BranchService(IDbConnectionFactory database, ProviderScope scope, AddressGeocoder geocoder,
     BranchDependencies dependencies)
@@ -33,12 +36,14 @@ public sealed class BranchService(IDbConnectionFactory database, ProviderScope s
     public async Task<Result<ProviderBranchDto>> CreateAsync(Guid caller, CreateBranchRequest request,
         CancellationToken ct)
     {
+        if (request.BusinessId is { } businessId && !await MayAddBranchesAsync(caller, businessId, ct))
+            return Result<ProviderBranchDto>.Fail(ProviderErrors.BranchNotFound);
         var plan = BranchRequestRules.ForCreate(request, Options);
         if (!plan.IsSuccess) return Result<ProviderBranchDto>.Fail(plan.Error);
-        await using var connection = await database.OpenAsync(ct);
-        var located = await LocateAsync(connection, plan.Value, ct);
+        var located = await LocateAsync(caller, plan.Value, ct);
         if (!located.IsSuccess) return Result<ProviderBranchDto>.Fail(located.Error);
 
+        await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
         var business = await ProviderScope.BusinessAsync(connection, transaction, request.BusinessId!.Value,
             BusinessLock.ForUpdate, ct);
@@ -64,29 +69,26 @@ public sealed class BranchService(IDbConnectionFactory database, ProviderScope s
     public async Task<Result<ProviderBranchDto>> GetAsync(Guid caller, Guid branchId, CancellationToken ct)
     {
         await using var connection = await database.OpenAsync(ct);
-        var branch = await BranchRows.ReadAsync(connection, null, branchId, ct);
-        var business = branch is null
-            ? null
-            : await ProviderScope.BusinessAsync(connection, null, branch.BusinessId, BusinessLock.None, ct);
-        if (business is null || !await scope.AllowsAsync(connection, null,
-                new ScopeCheck(caller, business, branchId, ProviderPermissions.BranchProfileEdit), ct))
-            return Result<ProviderBranchDto>.Fail(ProviderErrors.BranchNotFound);
-        return Result<ProviderBranchDto>.Ok(await ReadDtoAsync(connection, branchId, ct));
+        return await ReadAllowedAsync(connection, caller, branchId, ct) is null
+            ? Result<ProviderBranchDto>.Fail(ProviderErrors.BranchNotFound)
+            : Result<ProviderBranchDto>.Ok(await ReadDtoAsync(connection, branchId, ct));
     }
 
     /// <summary>API-40.7 PATCH at the version the caller read (If-Match).</summary>
     public async Task<Result<ProviderBranchDto>> UpdateAsync(BranchUpdate update, CancellationToken ct)
     {
-        await using var connection = await database.OpenAsync(ct);
-        var unlocked = await BranchRows.ReadAsync(connection, null, update.BranchId, ct);
-        if (unlocked is null) return Result<ProviderBranchDto>.Fail(ProviderErrors.BranchNotFound);
-        var plan = BranchRequestRules.ForUpdate(update.Request, unlocked.BeforePatch(), Options);
+        BranchRow? current;
+        await using (var reading = await database.OpenAsync(ct))
+            current = await ReadAllowedAsync(reading, update.Caller, update.BranchId, ct);
+        if (current is null) return Result<ProviderBranchDto>.Fail(ProviderErrors.BranchNotFound);
+        var plan = BranchRequestRules.ForUpdate(update.Request, current.BeforePatch(), Options);
         if (!plan.IsSuccess) return Result<ProviderBranchDto>.Fail(plan.Error);
-        var located = await LocateAsync(connection, plan.Value, ct);
+        var located = await LocateAsync(update.Caller, plan.Value, ct);
         if (!located.IsSuccess) return Result<ProviderBranchDto>.Fail(located.Error);
 
+        await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
-        var locked = await LockForUpdateAsync(connection, transaction, update, unlocked.BusinessId, ct);
+        var locked = await LockForUpdateAsync(connection, transaction, update, current.BusinessId, ct);
         if (!locked.IsSuccess) return Result<ProviderBranchDto>.Fail(locked.Error);
         var write = new BranchWrite(connection, transaction, update.BranchId, update.Caller);
         var placed = await PlaceAsync(write, located.Value, locked.Value, ct);
@@ -99,7 +101,30 @@ public sealed class BranchService(IDbConnectionFactory database, ProviderScope s
         return Result<ProviderBranchDto>.Ok(await ReadDtoAsync(connection, update.BranchId, ct));
     }
 
-    // Business first, then branch (CS-45); the business is shared, so a patch never blocks another branch's patch.
+    /// <summary>The first check of a create, unlocked; the transaction checks again on the locked business.</summary>
+    private async Task<bool> MayAddBranchesAsync(Guid caller, Guid businessId, CancellationToken ct)
+    {
+        await using var connection = await database.OpenAsync(ct);
+        var business = await ProviderScope.BusinessAsync(connection, null, businessId, BusinessLock.None, ct);
+        return business is not null && await scope.AllowsAsync(connection, null,
+            new ScopeCheck(caller, business, null, ProviderPermissions.BusinessProfileEdit), ct);
+    }
+
+    /// <summary>The branch, unlocked, if the caller may edit it; else null, the caller's 404.</summary>
+    private async Task<BranchRow?> ReadAllowedAsync(NpgsqlConnection connection, Guid caller, Guid branchId,
+        CancellationToken ct)
+    {
+        var branch = await BranchRows.ReadAsync(connection, null, branchId, ct);
+        var business = branch is null
+            ? null
+            : await ProviderScope.BusinessAsync(connection, null, branch.BusinessId, BusinessLock.None, ct);
+        return business is not null && await scope.AllowsAsync(connection, null,
+            new ScopeCheck(caller, business, branchId, ProviderPermissions.BranchProfileEdit), ct)
+            ? branch
+            : null;
+    }
+
+    // Business first, then branch (CS-45); FOR SHARE on the business, so patches to sibling branches run side by side.
     private async Task<Result<BranchRow>> LockForUpdateAsync(NpgsqlConnection connection,
         NpgsqlTransaction transaction, BranchUpdate update, Guid businessId, CancellationToken ct)
     {
@@ -115,25 +140,29 @@ public sealed class BranchService(IDbConnectionFactory database, ProviderScope s
     }
 
     /// <summary>
-    /// Before the transaction: the named locality, the storefront point (GPS, or the server's geocode of the address)
-    /// and a service-area provider's locality. No row is locked yet, so the geocoder's wait holds nothing.
+    /// Before the transaction: the named locality and a service-area provider's locality on a short connection, then
+    /// the storefront point (GPS, or the server's geocode of the address) with no connection held.
     /// </summary>
-    private async Task<Result<LocatedPlan>> LocateAsync(NpgsqlConnection connection, BranchPlan plan,
-        CancellationToken ct)
+    private async Task<Result<LocatedPlan>> LocateAsync(Guid caller, BranchPlan plan, CancellationToken ct)
     {
-        var locality = plan.LocalityId is { } localityId
-            ? await AddressGeocoder.LocalityAsync(connection, localityId, ct)
-            : null;
-        if (plan.LocalityId is not null && locality is null)
-            return Result<LocatedPlan>.Fail(ProviderErrors.Validation("No such locality."));
-        if (plan.PrivateAddress is { Lat: { } lat, Lon: { } lon })
-            return await LocalityOfPrivatePointAsync(connection, plan, new GeoPoint(lat, lon), ct);
+        LocalityForAddress? locality = null;
+        await using (var connection = await database.OpenAsync(ct))
+        {
+            if (plan.LocalityId is { } localityId
+                && (locality = await AddressGeocoder.LocalityAsync(connection, localityId, ct)) is null)
+                return Result<LocatedPlan>.Fail(ProviderErrors.Validation("No such locality."));
+            if (plan.PrivateAddress is { Lat: { } lat, Lon: { } lon })
+                return await LocalityOfPrivatePointAsync(connection, plan, new GeoPoint(lat, lon), ct);
+        }
         if (plan.PublicLocation is not { } location)
             return Result<LocatedPlan>.Ok(new LocatedPlan(plan, null, null, plan.LocalityId));
 
-        var geocode = await geocoder.GeocodeAsync(location.AddressText, locality!, plan.Texts.Pincode, ct);
+        var geocode = await geocoder.GeocodeAsync(
+            new AddressToGeocode(caller, location.AddressText, locality!, plan.Texts.Pincode), ct);
         if (location.GpsPoint is { } gps)
             return Result<LocatedPlan>.Ok(new LocatedPlan(plan, gps, geocode.Point, plan.LocalityId));
+        if (geocode.IsOverLimit)
+            return Result<LocatedPlan>.Fail(ProviderErrors.GeocodeLimitReached(Options.GeocodeRequestsPerUserPerDay));
         if (!geocode.IsAvailable) return Result<LocatedPlan>.Fail(ProviderErrors.GeocoderUnavailable);
         // Nothing found: the locality's centre, shown as approximate until the owner confirms by GPS (01 §4.4).
         var point = geocode.Point ?? new GeoPoint(locality!.Lat, locality.Lon);

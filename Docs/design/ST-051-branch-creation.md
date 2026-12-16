@@ -178,10 +178,10 @@ of transactions.
 
 - **[MAJOR] §5, §8, §8a: one lock order (CS-45).** Create locks the business, then inserts; publish reads the
   business's verification and locks the branch; a ST-052 decision locks the business. Publish must lock the business
-  (`FOR KEY SHARE`, enough to stop a concurrent verification change) **before** the branch, the same order as create
-  and the staff decision, and read `verification_status` under that lock, not before it. Write the order (business,
-  then branch) in the design and in a comment on the lock helper. Race test: publish against a revocation of the
-  business's verification.
+  (`FOR KEY SHARE`, enough to stop a concurrent verification change; corrected in §13 to `FOR SHARE`) **before**
+  the branch, the same order as create and the staff decision, and read `verification_status` under that lock, not
+  before it. Write the order (business, then branch) in the design and in a comment on the lock helper. Race test:
+  publish against a revocation of the business's verification.
 - **[MAJOR] §3: `ProviderScope` reads `identity.role_assignments` (ARC-02.1, ARC-02.3).** Provider may not read
   Identity's tables. Add `IProviderRoles.RolesOnAsync(userId, businessId, ct)` to `Identity.Contracts` (as
   `IStaffQueries`), returning the ACTIVE roles with their branch; `ProviderScope` maps roles to the 03 §4.5
@@ -269,8 +269,10 @@ stories take them as they are. Kannada is drafted (DEC-031) for a fluent reader 
 
 Taken into the build; where this section and §3–§9 differ, this section holds.
 
-- **Lock order (architect):** business, then branch, everywhere: create, publish (business `FOR KEY SHARE`,
-  verification read under it) and the staff decision. A race test pits publish against a verification revocation.
+- **Lock order (architect):** business, then branch, everywhere: create (business `FOR NO KEY UPDATE`), patch and
+  publish (business `FOR SHARE`, verification and owner read under it: a claim decision's `UPDATE` waits for it,
+  which `FOR KEY SHARE` would not do; architect review of slice 1) and the staff decision. A race test pits publish
+  against a verification revocation.
 - **Roles through a contract (architect):** `IProviderRoles.RolesOnAsync` in `Identity.Contracts`, run in the write's
   transaction; `ProviderScope` maps roles to permissions and answers 404 for anything else (security S-5).
 - **The server geocodes (security S-2):** `GEOCODED_ADDRESS` saves send the address only; the server geocodes before
@@ -311,5 +313,14 @@ Taken into the build; where this section and §3–§9 differ, this section hold
 - A draft branch has nothing public to protect: a point needing a check is stored as the branch's point with its
   reason, and only a PUBLISHED branch keeps its old point while the new one is pending. Publishing comes in slice 4,
   so the pending path is tested on a branch set PUBLISHED in SQL.
-- Not yet: deleting the private address on archive (S-3) and archiving itself (slice 4); the geocode endpoint and
-  its daily limit (slice 2); the staff list that clears a reason (slice 5).
+- Permission first (architect review of slice 1): create and patch check the caller on a short unlocked read before
+  validating or geocoding, so a stranger gets 404 for any body and never reaches the geocoder; the transaction
+  checks again on the locked rows. No connection is held while the geocoder answers.
+- The geocode limit (01 §4.4, 20 a day) is counted per user and India day in `provider.geocode_request_counts`, one
+  upsert per call that also drops the user's earlier days. Over it, an address-only save answers 429
+  `rate_limited`; a GPS save is checked against its locality, as when the geocoder is down. Slice 2's geocode
+  endpoint counts in the same row.
+- A storefront patch that changes `localityId` or `pincode` sends `publicLocation` too (400 otherwise), so the
+  point is checked against its new locality.
+- Not yet: deleting the private address on archive (S-3) and archiving itself (slice 4); the geocode endpoint
+  (slice 2); the staff list that clears a reason (slice 5).

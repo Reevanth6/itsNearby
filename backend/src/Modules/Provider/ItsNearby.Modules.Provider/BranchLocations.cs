@@ -11,26 +11,34 @@ public sealed record LocalityForAddress(Guid Id, string NameEn, double Lat, doub
 
 /// <summary>
 /// The server's own geocode of a typed address (security review ST-051 S-2). <see cref="IsAvailable"/> is false when
-/// the geocoder failed; <see cref="Point"/> is null when it answered with nothing.
+/// the geocoder failed or the caller used up today's calls (<see cref="IsOverLimit"/>); <see cref="Point"/> is null
+/// when it answered with nothing.
 /// </summary>
-public sealed record AddressGeocode(bool IsAvailable, GeoPoint? Point)
+public sealed record AddressGeocode(bool IsAvailable, GeoPoint? Point, bool IsOverLimit = false)
 {
     public static readonly AddressGeocode Unavailable = new(false, null);
+    public static readonly AddressGeocode OverLimit = new(false, null, IsOverLimit: true);
 }
 
+/// <summary>An address to geocode: who asks (for the daily limit), the text, its locality and pincode.</summary>
+public sealed record AddressToGeocode(Guid Caller, string AddressText, LocalityForAddress Locality, string? Pincode);
+
 /// <summary>
-/// Geocodes an address before a write opens its transaction (architect review ST-051 §11: no external call inside
-/// one). A geocoder that fails is logged and reported as unavailable, never thrown at the owner: a GPS save then
-/// falls back to the locality check, and an address-only save answers 503 (design §13).
+/// Geocodes an address before a write opens its transaction, holding no connection (architect review ST-051 §11: no
+/// external call inside one). Each call counts toward the caller's daily limit first (01 §4.4). A geocoder that
+/// fails is logged and reported as unavailable, never thrown at the owner: a GPS save then falls back to the
+/// locality check, and an address-only save answers 503, or 429 over the limit (design §13).
 /// </summary>
-public sealed class AddressGeocoder(IGeocoder geocoder, ILogger<AddressGeocoder> logger)
+public sealed class AddressGeocoder(IGeocoder geocoder, IGeocodeQuota quota, ILogger<AddressGeocoder> logger)
 {
     private const string City = "Bengaluru";
 
-    public async Task<AddressGeocode> GeocodeAsync(string addressText, LocalityForAddress locality, string? pincode,
-        CancellationToken ct)
+    public async Task<AddressGeocode> GeocodeAsync(AddressToGeocode address, CancellationToken ct)
     {
-        var text = string.Join(", ", new[] { addressText, locality.NameEn, pincode, City }.OfType<string>());
+        if (!await quota.TryTakeAsync(address.Caller, ct)) return AddressGeocode.OverLimit;
+        var locality = address.Locality;
+        var text = string.Join(", ",
+            new[] { address.AddressText, locality.NameEn, address.Pincode, City }.OfType<string>());
         try
         {
             var results = await geocoder.GeocodeAsync(text, "en", ct);
