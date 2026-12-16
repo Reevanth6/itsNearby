@@ -161,8 +161,6 @@ format and gate rules.
         file it lists as grown past 400 lines, or give the reason in the PR (CS-10);
       - the formatters leave your files unchanged (CS-34; the commands and their Windows pitfalls are in the
         developer notes, section 1);
-      - the files you changed have no unused `using` or import (CS-14). No tool reports these for C# yet, so
-        read the top of each file;
       - every claim, figure and cause you wrote ("released on every path", "built", a number, a "because"), in a
         comment, the developer notes, the coverage map, the backlog, a decision record or the commit message,
         names the test or the recorded run that proves it, or is reworded to what is proven;

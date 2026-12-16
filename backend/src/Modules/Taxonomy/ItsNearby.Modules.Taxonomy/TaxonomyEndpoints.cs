@@ -39,8 +39,8 @@ public static class TaxonomyEndpoints
     }
 
     /// <summary>
-    /// API-20.6: the children of <paramref name="parentId"/>, the root categories of <paramref name="cluster"/>,
-    /// or all root categories; with <paramref name="q"/>, a search at any depth (SCR-MC-12).
+    /// API-20.6: the children of the request's <c>parentId</c>, the root categories of its <c>cluster</c>, or all
+    /// root categories; with its <c>q</c>, a search at any depth (SCR-MC-12).
     /// </summary>
     private static async Task<IResult> ListCategoriesAsync([AsParameters] CategoryListQuery request,
         HttpContext context, TaxonomyCache cache)

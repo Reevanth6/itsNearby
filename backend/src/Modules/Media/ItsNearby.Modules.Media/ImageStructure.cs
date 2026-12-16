@@ -10,7 +10,7 @@ public readonly record struct JpegSegment(byte Marker, Range Whole, Range Payloa
 /// Walks a JPEG's marker segments (ITU T.81 B.1), for <see cref="ExifGps"/> and <see cref="MetadataStripper"/>. A
 /// start-of-scan segment's Whole runs to the end of its entropy-coded data, so the walk can keep or drop it whole.
 /// The walk stops after EOI, and at the first thing that is not a well-formed segment: then
-/// <see cref="EndsCleanly"/> says whether EOI was reached.
+/// <c>endsCleanly</c> says whether EOI was reached.
 /// </summary>
 public static class JpegSegments
 {
