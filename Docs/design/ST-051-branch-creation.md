@@ -473,3 +473,17 @@ on one branch (the lock). Unit tests for the request rules and the GeoJSON check
   `OWNERSHIP` (it guards who reaches customers through the listing, as claims do), target `BRANCH`, with
   `{from, to, count, reasonCode}`: the numbers of phones before and after, the changes in the window, and
   `PHONE_CHANGE_LIMIT` when this one set the flag.
+- **After the architect's review of the slice (2026-12-17):**
+  - The localities' boundary check runs before the transaction. If a boundary is cleared in between, the clipping
+    query has no shape and a NULL `isOutside`, which Dapper reads as false. It now reports a missing shape as
+    outside the region, so the save is a 422 `coverage_outside_service_region`, not a 500 from the insert's
+    `NOT NULL` coverage.
+  - A radius that follows its anchor can't be clipped to nothing: a patch refuses a public point outside `BLR`
+    (DB-02.3) and every gazetteer locality's centre lies inside it, so the circle always holds its own anchor.
+  - Areas and contacts touch the branch through one `BranchRows.TouchAsync`, which also sets the staff review
+    reason when one is given and returns the new version (`RETURNING version`), so the answer's version is never
+    read separately.
+  - **Open for security-privacy:** `branch_contact_changes.previous_phones` keeps a business's old public numbers
+    with no end date. Whether DPDP needs a retention period or a deletion path for them (they are a business's
+    published numbers, but often a person's mobile) is to be decided and recorded in the ST-051 security review;
+    until then they stay, as the location changes do.

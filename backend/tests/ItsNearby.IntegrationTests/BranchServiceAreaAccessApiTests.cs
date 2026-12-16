@@ -1,11 +1,13 @@
 using System.Net;
 using Dapper;
+using ItsNearby.Modules.Provider;
 
 namespace ItsNearby.IntegrationTests;
 
 /// <summary>
 /// ST-051 slice 3: who may set a branch's service areas and at which version (API-04.2, API-01.3; design §15.1,
-/// security review ST-051 S-5), the race the branch lock closes (CS-48), and a radius following its anchor (§15.2).
+/// security review ST-051 S-5), the races the branch lock closes or the SQL refuses (CS-48), and a radius following its
+/// anchor (§15.2).
 /// </summary>
 [Collection(PostgresCollection.Name)]
 public sealed class BranchServiceAreaAccessApiTests(PostgresFixture database) : BranchServiceAreaTestBase(database)
@@ -134,5 +136,27 @@ public sealed class BranchServiceAreaAccessApiTests(PostgresFixture database) : 
         Assert.Equal(1, await connection.ExecuteScalarAsync<int>(
             "SELECT count(*)::int FROM provider.service_areas WHERE branch_id = @id",
             new { id = branch.GetProperty("id").GetGuid() }));
+    }
+
+    [Fact]
+    public async Task A_boundary_cleared_after_the_check_is_refused_not_stored()
+    {
+        // Architect review of slice 3: the boundary check runs before the transaction. A boundary cleared in between
+        // leaves the clip with no shape; the SQL calls that outside, so the save is a 422, not a 500.
+        await using var connection = await Database.DataSource.OpenConnectionAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        var write = new BranchWrite(connection, transaction, Guid.NewGuid(), Guid.NewGuid());
+        var branch = new BranchRow
+        {
+            Name = "Home plumbing",
+            LocationType = LocationTypes.ServiceAreaOnly,
+            Status = BranchStatuses.Draft
+        };
+        var unmapped = new PlannedLocalities([Guid.Parse(ProfileSeed.Koramangala)]);
+
+        var measured = await ServiceAreaWrites.MeasureAsync(write, branch, unmapped, new ServiceAreaOptions(),
+            CancellationToken.None);
+
+        Assert.Equal(ProviderErrors.CoverageOutsideServiceRegion, measured.Error);
     }
 }

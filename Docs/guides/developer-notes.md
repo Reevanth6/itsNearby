@@ -804,6 +804,14 @@ Remove a story's section once its items are done.
   - **`provider.branch_contact_changes` is append-only** too, and keeps `previous_phones` (public numbers) and
     `actor_user_id`. ST-086 adds both columns' table, the `BRANCH_PHONES_CHANGED` action and the `BRANCH` audit
     target to 03 §2/§3.11, and the table to the DB-01.4 retained-records list.
+  - **`previous_phones` retention is an open security-privacy question** (architect review of slice 3,
+    2026-12-17): the old numbers are kept with no end date. Ask security-privacy for the DPDP retention and any
+    deletion path before launch, and record the answer in `Docs/security/reviews/ST-051.md` and design §15.5.
+  - **API-40.9's and API-40.8's error copy is English only** and some messages name enum values (`PHONE`,
+    `WHATSAPP`). Hand the messages to ux-localization for client copy keys (EN + KN, DEC-031) when the provider
+    screens for areas and contacts are built.
+  - **Slice 4 writes the outbox events** for area and contact saves (`BranchUpdated`), in the same transaction as
+    `BranchRows.TouchAsync`.
   - **The branch-phone OTP** (`verifiedAt`, API-40.9) is ST-053's; every contact is saved unverified.
   - **The radius follows its anchor** inside `BranchService.UpdateAsync` (`ServiceAreaWrites.FollowAnchorAsync`).
     Any later code that moves a branch's public point or locality (staff clearing a pending location in slice 5)

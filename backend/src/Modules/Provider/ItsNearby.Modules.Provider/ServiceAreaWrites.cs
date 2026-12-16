@@ -31,7 +31,11 @@ public static class ServiceAreaWrites
         region AS (SELECT boundary::geometry AS boundary FROM taxonomy.v_public_service_regions WHERE code = @region)
         """;
 
-    /// <summary>Clips the <c>raw</c> CTE's shape to the region and reports what was cut (DB-02.3).</summary>
+    /// <summary>
+    /// Clips the <c>raw</c> CTE's shape to the region and reports what was cut (DB-02.3). A missing shape (a
+    /// locality's boundary cleared after the request was checked) counts as outside, so it is refused, not stored:
+    /// Dapper would read a NULL <c>isOutside</c> as false and send the NULL shape on to the insert.
+    /// </summary>
     private const string ClipAndMeasure = $"""
         {Region},
         clipped AS (
@@ -39,7 +43,7 @@ public static class ServiceAreaWrites
                  NOT ST_Covers(region.boundary, raw.shape) AS isTrimmed, raw.center
           FROM raw, region)
         SELECT ST_AsBinary(clipped.shape) AS coverage, ST_AsBinary(clipped.center) AS center,
-               ST_IsEmpty(clipped.shape) AS isOutside, clipped.isTrimmed,
+               coalesce(ST_IsEmpty(clipped.shape), true) AS isOutside, clipped.isTrimmed,
                ST_Area(ST_Transform(clipped.shape, @srid)) / 1e6 AS areaKm2
         FROM clipped
         """;
@@ -98,8 +102,11 @@ public static class ServiceAreaWrites
             FROM taxonomy.v_public_localities WHERE locality_id = ANY(@localityIds)
             """, new { localityIds = localityIds.ToArray() }, cancellationToken: ct))).ToList();
 
-    /// <summary>Replaces the branch's areas and touches the branch, so its version moves once (API-01.3).</summary>
-    public static async Task ReplaceAsync(BranchWrite write, IReadOnlyList<MeasuredArea> areas, IIdGenerator ids,
+    /// <summary>
+    /// Replaces the branch's areas and touches the branch, so its version moves once (API-01.3). Returns the branch's
+    /// new version.
+    /// </summary>
+    public static async Task<int> ReplaceAsync(BranchWrite write, IReadOnlyList<MeasuredArea> areas, IIdGenerator ids,
         CancellationToken ct)
     {
         await write.Connection.ExecuteAsync(new CommandDefinition(
@@ -121,12 +128,14 @@ public static class ServiceAreaWrites
                 localityIds = (area.Plan as PlannedLocalities)?.LocalityIds.ToArray(),
                 coverage = area.Coverage
             }, write.Transaction, cancellationToken: ct));
-        await BranchRows.TouchAsync(write, ct);
+        return await BranchRows.TouchAsync(write, contactReviewReason: null, ct);
     }
 
     /// <summary>
     /// Design §15.2: a radius stays drawn around its anchor. Called by every branch patch, in its transaction, after
-    /// the location is written; it changes nothing when the anchor didn't move.
+    /// the location is written; it changes nothing when the anchor didn't move. The clip can't come out empty: the
+    /// patch refuses a point outside the region (DB-02.3) and every gazetteer locality lies inside it, so the buffer
+    /// always holds its own anchor.
     /// </summary>
     public static Task FollowAnchorAsync(BranchWrite write, CancellationToken ct) =>
         write.Connection.ExecuteAsync(new CommandDefinition($"""

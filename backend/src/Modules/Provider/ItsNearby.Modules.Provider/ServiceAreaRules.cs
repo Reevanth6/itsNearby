@@ -21,6 +21,7 @@ public sealed record PlannedPolygon(string GeoJson) : PlannedArea(ServiceAreaKin
 public static class ServiceAreaRules
 {
     private const int MaxAreas = 3;
+    private const int MetresPerKm = 1000;
 
     public static Result<IReadOnlyList<PlannedArea>> Check(SetServiceAreasRequest request, string locationType,
         ServiceAreaOptions options)
@@ -67,7 +68,7 @@ public static class ServiceAreaRules
             : options.MinRadiusKm;
         if (radiusKm is not { } km || km < minimumKm || km > options.MaxRadiusKm)
             return FailArea($"radiusKm must be from {minimumKm} to {options.MaxRadiusKm} for this branch.");
-        return Result<PlannedArea>.Ok(new PlannedRadius((int)Math.Round(km * 1000)));
+        return Result<PlannedArea>.Ok(new PlannedRadius((int)Math.Round(km * MetresPerKm)));
     }
 
     private static Result<PlannedArea> LocalitiesOf(IReadOnlyList<Guid>? localityIds, ServiceAreaOptions options)

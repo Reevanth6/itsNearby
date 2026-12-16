@@ -399,3 +399,9 @@ developer got wrong, and the check that would have caught it.
   touch, and a test asserts the version moved by exactly 1 on the path that sets the flag too. *(ST-051 slice 3,
   2026-12-16: the 4th phone change set its staff flag and touched the branch in two UPDATEs, so the answer's ETag
   skipped a version; found by its integration test)*
+- **A check made before the transaction can be stale inside it.** Check: for each fact a service checks on an
+  unlocked read and then relies on in SQL under the lock, ask what the SQL returns when that fact is gone (a NULL
+  from an aggregate, an empty join); make that answer a refusal with `coalesce`, and a test calls the write directly
+  with the fact missing and asserts the refusal, not a 500. Dapper reads a NULL into a non-nullable property as its
+  default (`false`, `0`), so a NULL flag passes silently. *(architect review of ST-051 slice 3, 2026-12-17: a
+  locality boundary cleared between the check and the clip gave a NULL shape that read as "not outside")*

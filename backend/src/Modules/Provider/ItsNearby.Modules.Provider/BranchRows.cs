@@ -87,11 +87,19 @@ public static class BranchRows
             SELECT count(*)::int FROM provider.branches WHERE business_id = @businessId AND archived_at IS NULL
             """, new { businessId }, transaction, cancellationToken: ct));
 
-    /// <summary>A change to a branch's own rows (areas, contacts) moves the branch's version once (API-01.3).</summary>
-    public static Task TouchAsync(BranchWrite write, CancellationToken ct) =>
-        write.Connection.ExecuteAsync(new CommandDefinition(
-            "UPDATE provider.branches SET updated_at = now() WHERE id = @branchId", new { branchId = write.BranchId },
-            write.Transaction, cancellationToken: ct));
+    /// <summary>
+    /// A change to a branch's own rows (areas, contacts) moves the branch's version once (API-01.3): one UPDATE, which
+    /// also sets the staff review reason when one is given. A reason already set stays until staff clear it. Returns
+    /// the branch's new version.
+    /// </summary>
+    public static Task<int> TouchAsync(BranchWrite write, string? contactReviewReason, CancellationToken ct) =>
+        write.Connection.ExecuteScalarAsync<int>(new CommandDefinition("""
+            UPDATE provider.branches
+            SET updated_at = now(), contact_review_reason = coalesce(@reason, contact_review_reason)
+            WHERE id = @branchId
+            RETURNING version
+            """, new { reason = contactReviewReason, branchId = write.BranchId }, write.Transaction,
+            cancellationToken: ct));
 
     /// <summary>
     /// The locality a service-area provider's own point lies in (design §5): the one whose boundary holds it, else

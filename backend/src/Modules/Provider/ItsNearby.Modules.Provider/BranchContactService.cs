@@ -41,11 +41,10 @@ public sealed class BranchContactService(IDbConnectionFactory database, BranchAc
         await ReplaceAsync(write, contacts.Value, ct);
         var isFlagged = IsCountedPhoneChange(locked.Value.Business, previous, contacts.Value)
             && await RecordPhoneChangeAsync(write, locked.Value.Business, previous, contacts.Value, ct);
-        await TouchAsync(write, isFlagged, ct);
+        var version = await BranchRows.TouchAsync(write, isFlagged ? ContactReviewReasons.PhoneChangeLimit : null, ct);
         var saved = await ReadAsync(connection, transaction, write.BranchId, ct);
-        var branch = (await BranchRows.ReadAsync(connection, transaction, write.BranchId, ct))!;
         await transaction.CommitAsync(ct);
-        return Result<BranchContactsDto>.Ok(new BranchContactsDto(saved, branch.Version));
+        return Result<BranchContactsDto>.Ok(new BranchContactsDto(saved, version));
     }
 
     /// <summary>The branch's contacts in the order they were sent (ids are time-ordered, UUIDv7).</summary>
@@ -119,18 +118,6 @@ public sealed class BranchContactService(IDbConnectionFactory database, BranchAc
         }, ct);
         return isOverLimit;
     }
-
-    /// <summary>
-    /// One UPDATE of the branch, so its version moves once (API-01.3): the touch, and the staff flag when this change
-    /// passed the limit. A flag already set stays until staff clear it.
-    /// </summary>
-    private static Task TouchAsync(BranchWrite write, bool isFlagged, CancellationToken ct) =>
-        write.Connection.ExecuteAsync(new CommandDefinition("""
-            UPDATE provider.branches
-            SET updated_at = now(), contact_review_reason = coalesce(@reason, contact_review_reason)
-            WHERE id = @branchId
-            """, new { reason = isFlagged ? ContactReviewReasons.PhoneChangeLimit : null, branchId = write.BranchId },
-            write.Transaction, cancellationToken: ct));
 
     private Task AuditAsync(BranchWrite write, Guid businessId, object diff, CancellationToken ct) =>
         dependencies.Audit.WriteAsync(write.Connection, write.Transaction, new AuditEntry(

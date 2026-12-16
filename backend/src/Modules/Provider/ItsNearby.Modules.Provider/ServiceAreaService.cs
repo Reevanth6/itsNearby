@@ -69,14 +69,13 @@ public sealed class ServiceAreaService(IDbConnectionFactory database, BranchAcce
             if (!clipped.IsSuccess) return Result<BranchServiceAreasDto>.Fail(clipped.Error);
             measured.Add(clipped.Value);
         }
-        await ServiceAreaWrites.ReplaceAsync(write, measured, ids, ct);
+        var version = await ServiceAreaWrites.ReplaceAsync(write, measured, ids, ct);
         var areaKm2 = await ServiceAreaWrites.AreaKm2Async(write, options, ct);
         var areas = await ServiceAreaWrites.ReadAsync(connection, transaction, locked.Value.Branch, ct);
-        var branch = (await BranchRows.ReadAsync(connection, transaction, versioned.BranchId, ct))!;
         await transaction.CommitAsync(ct);
         var summary = new CoverageSummaryDto(measured.Any(area => area.IsTrimmed),
             Math.Round(areaKm2, SummaryDecimals));
-        return Result<BranchServiceAreasDto>.Ok(new BranchServiceAreasDto(areas, summary, branch.Version));
+        return Result<BranchServiceAreasDto>.Ok(new BranchServiceAreasDto(areas, summary, version));
     }
 
     private sealed record CheckedAreas(BranchRow Current, IReadOnlyList<PlannedArea> Planned);
