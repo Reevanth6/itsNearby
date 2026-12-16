@@ -394,3 +394,7 @@ developer got wrong, and the check that would have caught it.
   And a race test that clicks twice must check that the guard let the second click through. *(CI on PR #126,
   2026-12-16: a "busy" guard swallowed the second click, the late-action branch never ran, and an empty grep looked
   like a pass)*
+- **A permission that reads the row decides under the row's lock.** Check: when an action allows or refuses on a
+  column another action can change (the holder, the status), the read that decides is `FOR UPDATE` in the same
+  transaction as the effect, and every new refusal's test pins its error code. *(architect review of DEC-048,
+  2026-12-17: the holder check read the ticket unlocked, so a reassignment could commit between check and reveal)*

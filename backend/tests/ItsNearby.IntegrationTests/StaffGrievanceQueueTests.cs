@@ -129,6 +129,8 @@ public sealed class StaffGrievanceQueueTests(PostgresFixture database)
         Assert.Equal("grievance_not_held",
             (await AuthTestHost.ReadJsonAsync(notTaken)).GetProperty("code").GetString());
         Assert.Equal(HttpStatusCode.Conflict, notHolder.StatusCode);
+        Assert.Equal("grievance_not_held",
+            (await AuthTestHost.ReadJsonAsync(notHolder)).GetProperty("code").GetString());
         Assert.Equal(HttpStatusCode.BadRequest, noReason.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, nullReason.StatusCode);
         Assert.Equal(HttpStatusCode.OK, revealed.StatusCode);

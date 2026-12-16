@@ -7,10 +7,11 @@ namespace ItsNearby.Modules.Support;
 
 /// <summary>
 /// Unmasks a ticket's contacts for one staff member (design §10, security S-8): only the staff member holding the
-/// ticket (DEC-048), with a reason, audited as
-/// <c>GRIEVANCE_CONTACT_REVEALED</c>, never for a ticket they have a conflict of interest on, and at most
-/// <see cref="GrievanceOptions.ContactRevealsPerStaffPerHour"/> an hour. The count is taken under the staff member's
-/// advisory lock, so two tabs can't both take the last reveal of the hour (CS-46); rows a day old are deleted here.
+/// ticket (DEC-048), with a reason, audited as <c>GRIEVANCE_CONTACT_REVEALED</c>, never for a ticket they have a
+/// conflict of interest on, and at most <see cref="GrievanceOptions.ContactRevealsPerStaffPerHour"/> an hour. The
+/// row is locked, so a reassignment can't pass the holder check mid-reveal; then the count is taken under the staff
+/// member's advisory lock, so two tabs can't both take the last reveal of the hour (CS-46); rows a day old are
+/// deleted here.
 /// </summary>
 internal sealed class GrievanceContactReveal(
     IDbConnectionFactory database, IIdGenerator ids, IClock clock, GrievanceOptions options,
@@ -30,8 +31,8 @@ internal sealed class GrievanceContactReveal(
         await using var transaction = await connection.BeginTransactionAsync(ct);
         var scope = new SupportScope(connection, transaction);
         var row = await connection.QuerySingleOrDefaultAsync<GrievanceRow>(new CommandDefinition(
-            $"SELECT {GrievanceRow.Columns} FROM support.grievances WHERE id = @id", new { id }, transaction,
-            cancellationToken: ct));
+            $"SELECT {GrievanceRow.Columns} FROM support.grievances WHERE id = @id FOR UPDATE", new { id },
+            transaction, cancellationToken: ct));
         if (row is null) return Result<GrievanceContactDto>.Fail(StaffGrievanceErrors.NotFound);
         if (await conflicts.ProblemForAsync(scope, row.Parties, caller, ct) is { } conflict)
             return Result<GrievanceContactDto>.Fail(conflict);
