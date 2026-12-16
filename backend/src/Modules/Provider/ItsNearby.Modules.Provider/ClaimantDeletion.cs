@@ -15,7 +15,8 @@ namespace ItsNearby.Modules.Provider;
 /// claim records why ownership was given. It runs again on AccountClosed, published once the user's sessions are
 /// deleted, to catch a claim made in between (security review ST-050 S-10). Both events carry userId and requestId
 /// (03 §5), read here alike. Under the claimant lock, so no claim is created or attached meanwhile; claim rows are
-/// locked in id order (CS-45). A redelivery finds nothing open and changes nothing.
+/// locked in id order (CS-45). The user's address look-up counts (ST-051) are deleted too: they hold the user's id
+/// and nothing else needs them. A redelivery finds nothing open and changes nothing.
 /// </summary>
 public sealed class ClaimantDeletion(IIdGenerator ids, IAuditLog audit) : IEventConsumer
 {
@@ -81,6 +82,9 @@ public sealed class ClaimantDeletion(IIdGenerator ids, IAuditLog audit) : IEvent
             {
                 BusinessId = businessId, ReasonCode = AccountDeletedReason
             }, ct);
+        await connection.ExecuteAsync(new CommandDefinition(
+            "DELETE FROM provider.geocode_request_counts WHERE user_id = @userId", new { userId },
+            delivery.Transaction, cancellationToken: ct));
     }
 
     private Task WriteAuditAsync(DeletionAudit deletion, AuditEntry entry, CancellationToken ct) =>

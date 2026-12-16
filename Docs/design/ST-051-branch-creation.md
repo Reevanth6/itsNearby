@@ -318,8 +318,9 @@ Taken into the build; where this section and §3–§9 differ, this section hold
   checks again on the locked rows. No connection is held while the geocoder answers.
 - The geocode limit (01 §4.4, 20 a day) is counted per user and India day in `provider.geocode_request_counts`, one
   upsert per call that also drops the user's earlier days. Over it, an address-only save answers 429
-  `rate_limited`; a GPS save is checked against its locality, as when the geocoder is down. Slice 2's geocode
-  endpoint counts in the same row.
+  `rate_limited`; a GPS save is checked against its locality, as when the geocoder is down. It counts geocoder
+  calls, not saves: a call that ends in a failed save still counts, as it cost a look-up. Slice 2's geocode endpoint
+  counts in the same row. Account deletion (EVT-04) deletes the user's rows.
 - A storefront patch that changes `localityId` or `pincode` sends `publicLocation` too (400 otherwise), so the
   point is checked against its new locality.
 - Not yet: deleting the private address on archive (S-3) and archiving itself (slice 4); the geocode endpoint

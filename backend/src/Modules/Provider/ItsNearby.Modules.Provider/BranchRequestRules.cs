@@ -47,11 +47,13 @@ public static class BranchRequestRules
             request.LocalityId ?? current.LocalityId), isCreate: false, options);
     }
 
-    // 01 §4.4: a shop's point is checked against its locality and address, so a new one is checked with them.
+    // 01 §4.4: a shop's point is checked against its locality and address, so a new one is checked with them. Only a
+    // valid pincode is a move: a blank or wrong one gets the pincode's own message from BranchFieldRules.Check.
     private static bool MovesWithoutLocation(UpdateBranchRequest request, BranchBeforePatch current) =>
         LocationTypes.HasPublicPoint(current.LocationType) && request.PublicLocation is null
         && (request.LocalityId is { } localityId && localityId != current.LocalityId
-            || request.Pincode is { } pincode && pincode.Trim() != current.Pincode);
+            || request.Pincode?.Trim() is { } pincode && BranchFieldRules.IsBengaluruPincode(pincode)
+                && pincode != current.Pincode);
 
     private sealed record PlanInput(BranchTexts Texts, string LocationType, PublicLocationInput? PublicLocation,
         PrivateAddressInput? PrivateAddress, Guid? LocalityId);

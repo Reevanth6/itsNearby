@@ -799,8 +799,8 @@ Remove a story's section once its items are done.
   has no key for it yet: the clients need one ("You can look up 20 addresses a day…") with its Kannada draft
   (DEC-031) when the branch form is built.
 - **`provider.geocode_request_counts` holds a user id and a count**, one row per user (the counting upsert drops
-  earlier days). Account deletion keeps the user id (DB-01.4), so the row needs no clean-up; if a deletion step is
-  ever wanted, it is one `DELETE … WHERE user_id`.
+  earlier days), and `ClaimantDeletion` deletes it on a deletion request. The count is per geocoder call, so a save
+  that then fails (or a GPS save that also geocodes its address) still uses one of the day's look-ups.
 - **Architect follow-ups from the slice 1 review (2026-12-16), not done here:**
   - security-privacy to confirm the permission-first order and the geocode limit, as a delta on S-2 and S-5;
   - ST-086 to add `taxonomy.v_public_localities` (with `boundary`) and `taxonomy.v_public_service_regions` to 03 §2;
@@ -1160,6 +1160,19 @@ Remove a story's section once its items are done.
     passes.
   - The owner accepted that cost on 2026-12-13 (PR #83). If search needs it back later: read the cards on the
     search's own connection (no second checkout and reset), which changes the `IBranchCardSource` contract.
+- **Open review items on ST-052 AD-03** (architect hook on the merge of main into ST-051, bafbb9b, 2026-12-16; the
+  code is main's):
+  - `CaseEscalation.cs:23-29` reads the claim's business before taking the business lock. A link in between is
+    caught today only by the claim's If-Match version (412). Check `locked.BusinessId` after `LockRowsAsync`, or say
+    in a comment that the version check carries it.
+  - `ClaimLinked` has no consumer until ST-070. Confirm the dispatcher treats a type with no handler as delivered,
+    with a test, or record the gap in the ST-052 design.
+  - `ClaimLinking.cs:126-129`: the audit diff adds `caseId` and `queue`. Check the audit key list and its tests
+    cover them, or drop `queue`.
+  - NITs: in `StaffFactorService.cs:129-133`, `ClaimantDeletion.cs:58-62` and `RetentionTests.cs:370-374`, move the
+    anonymous parameter object to a local (the formatter places its brace oddly). `page.tsx:330` uses
+    `key={index}` for staff notes. `LinkCandidates.FindAsync` spells out `Npgsql.` types. `CaseActions` trims the
+    note twice.
 - **Open review items on BUG-004 and BUG-006** (architect hook on the merge of main into ST-040 slice 2, a5540aa,
   2026-12-13; the code is main's):
   - `infra/scripts/api-port-owner.sh`: when neither `powershell.exe` nor `ss` exists (macOS, a slim Linux), the

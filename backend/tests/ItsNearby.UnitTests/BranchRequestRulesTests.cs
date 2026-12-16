@@ -302,6 +302,18 @@ public sealed class BranchRequestRulesTests
             null), withoutLocality, Options).IsSuccess);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("110001")]
+    public void A_blank_or_wrong_pincode_in_a_patch_gets_the_pincodes_own_message(string pincode)
+    {
+        var plan = BranchRequestRules.ForUpdate(new UpdateBranchRequest(null, null, null, null, null, null, pincode),
+            Shop, Options);
+
+        AssertFails(plan, ErrorCodes.ValidationFailed);
+        Assert.Contains("Bengaluru pincode", plan.Error?.Message);
+    }
+
     [Fact]
     public void Naming_the_same_locality_and_pincode_is_no_move()
     {
