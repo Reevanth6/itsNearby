@@ -25,6 +25,12 @@ public interface IProviderRoles
     Task<IReadOnlyList<ProviderRole>> RolesOnAsync(DbConnection connection, DbTransaction? transaction, Guid userId,
         Guid businessId, CancellationToken ct);
 
+    /// <summary>
+    /// Whether the user holds an ACTIVE OWNER or BRANCH_MANAGER role on any business: someone who may set a shop's
+    /// location somewhere (ST-051 design §14).
+    /// </summary>
+    Task<bool> HoldsLocationRoleAsync(DbConnection connection, Guid userId, CancellationToken ct);
+
     /// <summary>Whether anyone holds an ACTIVE OWNER role on the business; a draft's creator then has none.</summary>
     Task<bool> HasOwnerAsync(DbConnection connection, DbTransaction? transaction, Guid businessId,
         CancellationToken ct);

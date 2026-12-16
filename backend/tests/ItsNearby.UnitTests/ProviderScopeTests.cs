@@ -21,6 +21,10 @@ public sealed class ProviderScopeTests
 
         public Task<bool> HasOwnerAsync(DbConnection connection, DbTransaction? transaction, Guid businessId,
             CancellationToken ct) => Task.FromResult(hasOwner);
+
+        // MayLocateBranchesAsync reads drafts from the database, so its tests are integration tests.
+        public Task<bool> HoldsLocationRoleAsync(DbConnection connection, Guid userId, CancellationToken ct) =>
+            throw new NotSupportedException();
     }
 
     private static Task<bool> AllowsAsync(ProviderRole[] roles, ScopeCheck check, bool hasOwner = true) =>

@@ -1,6 +1,7 @@
 using System.Net;
 using ItsNearby.Adapters.DbIp;
 using ItsNearby.Adapters.Fakes;
+using ItsNearby.Adapters.Photon;
 using ItsNearby.Adapters.Scanning;
 using ItsNearby.Adapters.Storage;
 using ItsNearby.SharedKernel;
@@ -12,7 +13,7 @@ namespace ItsNearby.Adapters;
 
 // Every external dependency sits behind an interface with a local fake (ARC-01.8, 03 §1.7, ADR-06/07).
 // Vendors are still open (OD-04, OD-05, OD-10, V2-OI-03), so only fakes exist today, except IP geolocation:
-// DB-IP Lite (DEC-013), and storage and malware scanning: S3 and ClamAV (DEC-032).
+// DB-IP Lite (DEC-013), storage and malware scanning: S3 and ClamAV (DEC-032), and geocoding: Photon (DEC-046).
 
 public enum OtpChannel { WhatsApp, Sms }
 
@@ -129,7 +130,7 @@ public static class AdapterRegistration
         services.AddSingleton<DevOtpInbox>();
         services.AddSingleton<IOtpSender, FakeOtpSender>();
         services.AddSingleton<IPushSender, FakePushSender>();
-        services.AddSingleton<IGeocoder, FakeGeocoder>();
+        AddGeocoder(services, configuration);
         if (ProviderOf(configuration, "ObjectStorage") == S3StorageOptions.ProviderName)
             services.AddSingleton(S3StorageOptions.From(configuration)).AddSingleton<IObjectStorage, S3ObjectStorage>();
         else
@@ -146,8 +147,29 @@ public static class AdapterRegistration
         return services;
     }
 
+    /// <summary>
+    /// Photon when configured (DEC-046, ST-084), else the fake. Both hosts register it, as the production check covers
+    /// every adapter in both; only the API resolves it, so the worker never makes its client (ST-051 design §14).
+    /// </summary>
+    private static void AddGeocoder(IServiceCollection services, IConfiguration configuration)
+    {
+        if (ProviderOf(configuration, "Geocoder") != PhotonOptions.ProviderName)
+        {
+            services.AddSingleton<IGeocoder, FakeGeocoder>();
+            return;
+        }
+        var photon = PhotonOptions.From(configuration);
+        services.AddSingleton(photon).AddSingleton<IGeocoder, PhotonGeocoder>();
+        services.AddHttpClient(PhotonOptions.HttpClientName, client =>
+        {
+            client.BaseAddress = photon.BaseUri;
+            client.MaxResponseContentBufferSize = PhotonOptions.MaximumResponseBytes;
+        });
+    }
+
     private static readonly HashSet<(string Name, string Provider)> RealProviders =
     [
+        ("Geocoder", PhotonOptions.ProviderName),
         ("IpGeolocator", DbIpOptions.ProviderName),
         ("ObjectStorage", S3StorageOptions.ProviderName),
         ("MalwareScanner", ClamAvOptions.ProviderName)

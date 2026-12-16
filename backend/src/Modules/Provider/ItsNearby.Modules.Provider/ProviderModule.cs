@@ -30,7 +30,7 @@ public sealed class ProviderModule : IModule
             .AddSingleton(ShopLocationOptions.From(configuration)).AddSingleton<ProviderScope>()
             .AddSingleton<IGeocodeQuota, GeocodeQuota>().AddSingleton<AddressGeocoder>()
             .AddSingleton<PrivateAddresses>().AddSingleton<BranchDependencies>()
-            .AddSingleton<BranchService>()
+            .AddSingleton<BranchService>().AddSingleton<AddressLookup>()
             .AddSingleton<CaseEscalation>().AddSingleton<ClaimLinking>();
         ContactViewers.Register(services, configuration);
         RegisterBranchAvailability(services);

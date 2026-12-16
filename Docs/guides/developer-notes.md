@@ -781,6 +781,15 @@ Remove a story's section once its items are done.
 - **Slice 1 (create, read, patch; design §13.1).** Migration 0051 (it was 0049, then 0050, until main
   took those numbers, 2026-12-16): a local database that ran this branch's 0049 or 0050 must be recreated
   (section 2), and so must one where the file changes before the merge.
+- **Slice 2 (the geocode endpoint, Photon; design §14).**
+  - Photon is used only when `Adapters:Geocoder:Provider` is `Photon` and `Adapters:Geocoder:Photon:BaseUrl` is
+    set. Until ST-084 deploys it (DEC-046), every environment runs the fake. Production refuses to start with
+    the fake (ARC-06.3), so ST-084 must set both, in the API's and the worker's configuration alike.
+  - `ItsNearby.Adapters.Resilience.ExternalCall` is the timeout, retry, circuit breaker and
+    `external_calls_total` for any adapter that calls out. Use it for the OTP and push senders when they get real
+    vendors. Its circuit is per process, which is accepted.
+  - `IProviderRoles.HoldsLocationRoleAsync` is the "may set a shop's location somewhere" check. It counts
+    BRANCH_MANAGER, which security S-7 didn't name; the security delta on this slice should confirm it.
 - **`provider.branch_location_changes` is append-only** (`platform.forbid_mutation`): a test can't delete its rows,
   so tests never delete the branches or businesses they make. Use new users and businesses in each test, as
   the branch API tests (`BranchApiTestBase`) do.

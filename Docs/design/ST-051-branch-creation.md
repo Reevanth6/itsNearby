@@ -326,3 +326,68 @@ Taken into the build; where this section and §3–§9 differ, this section hold
   point is checked against its new locality.
 - Not yet: deleting the private address on archive (S-3) and archiving itself (slice 4); the geocode endpoint
   (slice 2); the staff list that clears a reason (slice 5).
+
+## 14. Slice 2 plan: the geocode endpoint and Photon (2026-12-16)
+
+Builds §6 with security S-7 and the architect's slice 2 follow-ups.
+
+**Endpoint (API-40.6a).** `POST /v1/provider/geo/geocode-address {line1, landmark?, localityId, pincode}`. It answers
+`200 {point: {lat, lon}, confidence, source: "GEOCODED_ADDRESS"}` with `Cache-Control: no-store`. The checks run in
+this order, so nothing answers before the permission check (developer lesson from slice 1):
+1. **Who may call (S-7, the "branch-location flow"):** the caller holds an ACTIVE OWNER or BRANCH_MANAGER role on
+   some business, or created a business that is not archived, not verified and has no owner (§3's creator rule).
+   Otherwise `403 forbidden`: no resource id is named, so there is no existence to hide (ID-03.1). A BRANCH_MANAGER
+   is in because API-40.7 lets them patch their branch's location; S-7 named only `business.profile.edit`, so the
+   security delta on this slice confirms it.
+2. **The body:** `line1` is required, at most 120 characters after trimming (`BranchFieldRules.MaximumAddressLineLength`);
+   `landmark` is at most 120; both on one line; `pincode` is a Bengaluru pincode; `localityId` names a public
+   locality. Anything else is `400 validation_failed`.
+3. **The daily limit:** the same `provider.geocode_request_counts` row as branch saves (01 §4.4), so 20 look-ups a
+   day cover both. Over it: `429 rate_limited`.
+4. **The geocoder:** the text "line1, landmark, locality, pincode, Bengaluru". A geocoder that fails or times out
+   gives `503 dependency_unavailable`; the client then offers GPS (UX §12 `geocoderUnavailable`).
+5. **Confidence:** with no result, the locality's centroid comes back with confidence 0, and the client asks for
+   GPS. A result outside the locality (its boundary, or 300 m from its centroid when it has none, as in the save
+   checks) gets confidence at most 0.3 (`ShopLocation:OutsideLocalityConfidence`). A result inside keeps the
+   geocoder's confidence.
+
+The answer is a preview only. A save never takes a point from the client for `GEOCODED_ADDRESS` (S-2): the save
+geocodes the address itself, so a forged preview changes nothing. The text and the point are not logged
+(ARC-09.1).
+
+**Photon (`PhotonGeocoder`, ADR-06, DEC-046).** It is selected by `Adapters:Geocoder:Provider = "Photon"`, with
+`Adapters:Geocoder:Photon:BaseUrl`. It calls `GET {BaseUrl}/api?q=…&lang=en&limit=5&bbox=…` through a named
+`HttpClient` from `IHttpClientFactory` (CS-41).
+- **Bounding box:** `Adapters:Geocoder:Photon:BoundingBox` (default `77.36,12.74,77.88,13.24`, the BLR region's
+  extent from migration 0016). Photon is asked for it, and any feature outside it is dropped again on our side, in
+  case Photon answers outside it (S-7).
+- **Confidence:** Photon gives no score, so it comes from the feature's `type`: house 0.9, street 0.7, anything
+  else (locality, district, city) 0.4. The values are in config.
+- **Fake:** the fake stays as it is. For an address it finds nothing, so local runs take the centroid path, as the
+  architect asked.
+- Until ST-084 deploys Photon (DEC-046), every environment uses the fake. Production refuses to start with the fake
+  (ARC-06.3), so ST-084 must set the provider.
+
+**Resilience (ARC-06).** There is no resilience library in the solution, and adding one needs the owner's go-ahead,
+so `ItsNearby.Adapters` gets a small `ExternalCall` helper:
+- **Timeout:** a timeout per attempt (`TimeoutMilliseconds`, default 2000).
+- **Retry:** one retry for a transient failure (a timeout, `HttpRequestException`, a 5xx or 429).
+- **Circuit breaker:** it opens after 5 failures in a row and stays open for 30 s. Each process has its own
+  breaker, and API replicas may briefly disagree, which is acceptable (CS-46). While it is open, calls fail at once.
+- **Metric:** `external_calls_total` (`System.Diagnostics.Metrics`, meter `ItsNearby.Adapters`), tagged
+  `adapter` and `outcome` (success, failure, timeout, rejected).
+- **Later adapters:** the OTP and push senders can use the same helper when they get real vendors, as the
+  `OtpDispatch` comment expects.
+
+**Hosts.** The API and the worker share `AddItsNearbyAdapters`, and its production check covers every adapter name
+in both. So Photon is registered the same way in both hosts, and only the API resolves `IGeocoder`. The worker never
+creates its `HttpClient`. This differs from the architect's follow-up ("API only"): splitting the registration
+would make the worker's production check fail on the geocoder, or need a special case.
+
+### 14.1 Slice 2 as built (2026-12-16)
+
+As planned above. Two details:
+- The look-up checks the caller with `IProviderRoles.HoldsLocationRoleAsync` (a new contract method, on the
+  `ix_role_user_role` index) and then at most 10 of the caller's open drafts for an owner.
+- `LocationChecks.IsInLocalityAsync` shares its SQL with the save checks (`InLocality`), so a preview and a save
+  judge "in the locality" the same way.

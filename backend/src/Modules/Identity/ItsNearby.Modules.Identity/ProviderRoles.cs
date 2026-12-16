@@ -16,6 +16,17 @@ public sealed class ProviderRoles : IProviderRoles
             """, new { userId, businessId, active = RoleAssignmentStatus.Active }, transaction,
             cancellationToken: ct))).ToList();
 
+    public Task<bool> HoldsLocationRoleAsync(DbConnection connection, Guid userId, CancellationToken ct) =>
+        connection.ExecuteScalarAsync<bool>(new CommandDefinition("""
+            SELECT EXISTS (SELECT 1 FROM identity.role_assignments
+                           WHERE user_id = @userId AND role = ANY(@roles) AND status = @active)
+            """, new
+        {
+            userId,
+            roles = new[] { ProviderRoleNames.Owner, ProviderRoleNames.BranchManager },
+            active = RoleAssignmentStatus.Active
+        }, cancellationToken: ct));
+
     public Task<bool> HasOwnerAsync(DbConnection connection, DbTransaction? transaction, Guid businessId,
         CancellationToken ct) =>
         connection.ExecuteScalarAsync<bool>(new CommandDefinition("""
