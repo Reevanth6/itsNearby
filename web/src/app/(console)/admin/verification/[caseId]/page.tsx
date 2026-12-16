@@ -110,6 +110,8 @@ export default function VerificationCasePage() {
     setIsSending(true);
     setActionRefusal(null);
     const outcome = await takeCase(caseId, reassign);
+    // No still-mounted check in take or send, unlike the reads: after leaving, React 18
+    // ignores their set-state calls and reload() starts no read, so nothing changes.
     setIsSending(false);
     if (outcome.status === "refused") setActionRefusal(outcome.refusal);
     else reload();
@@ -149,7 +151,9 @@ export default function VerificationCasePage() {
       <Conflicts found={found} />
       <History found={found} />
       {isDecided && <p role="status">The decision was saved.</p>}
-      {actionRefusal !== null && <RefusalNotice refusal={actionRefusal} returnTo={pagePath} />}
+      {actionRefusal !== null && (
+        <RefusalNotice refusal={actionRefusal} returnTo={pagePath} onRetry={reload} />
+      )}
       {isOpen && !isMine && (
         <section aria-labelledby="take-heading">
           <h2 id="take-heading">Take the case</h2>
