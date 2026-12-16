@@ -1192,6 +1192,19 @@ Remove a story's section once its items are done.
     guest keys their own pepper.
   - NITs: `GrievanceValidation.cs:88` copies Identity's Indian-mobile regex; `GrievanceRetention.cs:72` resets
     `personal_data_removed_at` on a redelivered AccountClosed.
+- **Open review items on ST-080 slice 2** (architect hook on the merge of main into ST-051 slice 2, 04f2853,
+  2026-12-16; the code is main's, #123):
+  - `StaffGrievanceActions.cs:37-41`: assigning a RECEIVED ticket sets `acknowledged_at` but writes no
+    `GrievanceAcknowledged` event, so ST-070's complainant notice gets no "acknowledged" signal. Emit it on that
+    assign, or say in design §10 that the notice watches the move to IN_PROGRESS.
+  - `StaffGrievanceActions.cs:72`, `GrievanceActionWriter.cs:52`: `LinkedModerationCaseId` accepts any GUID. Check
+    it through a contract (422 when unknown), or record a deferral until moderation cases exist.
+  - Migrations: main has two files numbered 0051 (`0051_branch_locations.sql`, `0051_grievance_contact_reveals.sql`).
+    Both run, in name order, but rename the grievance one before any environment applies it.
+  - NITs: `AdminGrievanceEndpoints.cs:77` answers 428 to an If-Match it can't parse (`W/"2"`, `*`); 412 fits.
+    `GrievanceRow.cs:77`'s phone mask assumes `+91` and 4 characters: point a comment at the intake rule.
+  - Follow-ups: say in design §10 that any moderator may take a held ticket with `reassign=true`; ST-086 picks up
+    migration 0051's table for 03 §3.
 - **Open review items on ST-052 AD-03** (architect hook on the merge of main into ST-051, bafbb9b, 2026-12-16; the
   code is main's):
   - `CaseEscalation.cs:23-29` reads the claim's business before taking the business lock. A link in between is
