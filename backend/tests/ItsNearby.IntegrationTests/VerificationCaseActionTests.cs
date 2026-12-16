@@ -209,6 +209,32 @@ public sealed class VerificationCaseActionTests(PostgresFixture database) : IAsy
     }
 
     [Fact]
+    public async Task A_link_to_a_listing_the_claimant_created_keeps_a_high_risk_case_and_routes_a_standard_one()
+    {
+        await using var host = new ProviderApiTestHost(database);
+        var steps = new VerificationSteps(host, database);
+        var moderator = await steps.StaffAsync();
+        var highRisk = await steps.SubmittedDraftClaimAsync();
+        var standard = await steps.SubmittedDraftClaimAsync();
+        await steps.ExecuteAsync("UPDATE provider.verification_cases SET queue = 'STANDARD' WHERE id = @CaseId",
+            standard);
+
+        // S-2 alone would route both STANDARD: the listing is the claimant's own creation.
+        var ownListing = new { claimant = highRisk.ClaimantId, id = Guid.Parse(ClosedBusiness) };
+        await steps.ExecuteAsync("UPDATE provider.businesses SET created_by = @claimant WHERE id = @id", ownListing);
+        var kept = await steps.CaseActionAsync(moderator.Token, highRisk, "link", LinkTo(ClosedBusiness));
+        await steps.ExecuteAsync("UPDATE provider.businesses SET created_by = @claimant WHERE id = @id",
+            new { claimant = standard.ClaimantId, id = Guid.Parse(ClosedBusiness) });
+        await steps.ExecuteAsync("UPDATE provider.claims SET status = 'WITHDRAWN' WHERE id = @ClaimId", highRisk);
+        var routed = await steps.CaseActionAsync(moderator.Token, standard, "link", LinkTo(ClosedBusiness));
+
+        Assert.Equal("HIGH_RISK", (await ProviderApiTestHost.JsonAsync(kept)).GetProperty("case")
+            .GetProperty("queue").GetString());
+        Assert.Equal("STANDARD", (await ProviderApiTestHost.JsonAsync(routed)).GetProperty("case")
+            .GetProperty("queue").GetString());
+    }
+
+    [Fact]
     public async Task A_link_is_refused_off_its_candidates_its_kind_of_case_or_to_a_listing_the_caller_is_part_of()
     {
         await using var host = new ProviderApiTestHost(database);

@@ -117,11 +117,14 @@ internal sealed class LinkWrites(CaseActionScope scope, ActionCase locked, Guid 
             "SELECT evidence_type FROM provider.claim_evidence WHERE claim_id = @ClaimId",
             new { locked.ClaimId }, scope.Transaction, cancellationToken: ct)))
             .Where(type => PhoneOtpProof.Keeps(type, isLinked: true)).ToList();
-        // §29: a link never lowers the review a case gets. The target is someone else's published listing and the
-        // phone OTP no longer counts, so S-2 routes it HIGH_RISK (or CONFLICT), never STANDARD.
-        var (conflictGroupId, queue) = await ClaimRouting.RouteAsync(
+        var (conflictGroupId, routedQueue) = await ClaimRouting.RouteAsync(
             new RoutedClaim(scope.Connection, scope.Transaction, locked.ClaimantId, locked.ClaimId, target),
             attachedTypes, scope.Dependencies.Ids, ct);
+        // §29: a link never lowers the review a case gets; an escalated or S-2 case stays with the admins. S-2 alone
+        // routes a listing the claimant created themselves STANDARD, so this guard is what keeps that case HIGH_RISK.
+        var queue = routedQueue == CaseQueues.Standard && locked.Queue == CaseQueues.HighRisk
+            ? CaseQueues.HighRisk
+            : routedQueue;
         await MoveCaseAsync(queue, conflictGroupId, now, ct);
         await ArchiveDraftAsync(now, ct);
         await CaseActions.WriteNoteAsync(scope, locked.CaseId, note, now, ct);
