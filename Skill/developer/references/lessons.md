@@ -381,3 +381,16 @@ developer got wrong, and the check that would have caught it.
   becomes one set query (another module's contract takes the ids), and the rows' `LIMIT` cites the bound it shares
   with a list the user sees, with a test where the row that decides is past the first. *(architect review of
   ST-051 slice 2, 2026-12-16: up to 10 owner checks, one per draft, behind an unexplained cap of 10)*
+- **An action's answer belongs to the record that sent it.** Check: on a page whose route id can change, every
+  awaited action (not only the read) drops its answer when the id has changed, the effect on the id clears the
+  loaded record and the sending flag, and a test resolves a held action after the route changes and asserts nothing shows and the new record's buttons work.
+  *(architect review of ST-080 slice 3b, 2026-12-16: a late contact reveal could show one ticket's unmasked contacts
+  on another)*
+- **Wait for focus that an effect moves.** Check: grep tests for `toHaveFocus()` straight after `findBy…`; when the
+  component focuses in `useEffect`, the assertion goes in `waitFor`, since finding the text proves only the render.
+  *(CI on PR #126, 2026-12-16: ST-080 slice 3a's receipt focus check failed on a loaded runner)*
+- **A coverage check proves itself by its exit code, not by silence.** Check: run vitest with `--coverage` and read
+  its exit code; a filtered grep that prints nothing proves nothing, since the table lists only files short of 100 %.
+  And a race test that clicks twice must check that the guard let the second click through. *(CI on PR #126,
+  2026-12-16: a "busy" guard swallowed the second click, the late-action branch never ran, and an empty grep looked
+  like a pass)*

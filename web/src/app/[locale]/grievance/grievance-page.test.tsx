@@ -81,7 +81,10 @@ describe("grievance form", () => {
     expect(
       screen.getByText(`We acknowledge it by ${formatDue(receipt.acknowledgeBy)}.`),
     ).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "We have your complaint" })).toHaveFocus();
+    // The heading takes focus in an effect after the render: wait for it, not for the text.
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "We have your complaint" })).toHaveFocus(),
+    );
     expect(screen.getByText(/with the email or mobile number you gave/)).toBeInTheDocument();
   });
 
@@ -283,7 +286,9 @@ describe("signed in, with no contact", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Check" }));
     expect(await screen.findByText("Being worked on")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: `Ticket ${receipt.ticketNumber}` })).toHaveFocus();
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: `Ticket ${receipt.ticketNumber}` })).toHaveFocus(),
+    );
     expect(api.checkGrievance).toHaveBeenCalledWith(receipt.ticketNumber, "");
   });
 
