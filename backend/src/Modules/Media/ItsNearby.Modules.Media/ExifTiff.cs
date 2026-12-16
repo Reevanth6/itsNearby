@@ -46,7 +46,7 @@ internal static class ExifTiff
 /// </summary>
 internal readonly ref struct TiffReader(ReadOnlySpan<byte> tiff, bool isLittleEndian)
 {
-    public const int MaxEntries = 1000;
+    private const int MaxEntries = 1000;
 
     private const ushort ShortType = 3, RationalType = 5;
     private const int IfdEntryBytes = 12;

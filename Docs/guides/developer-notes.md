@@ -766,6 +766,9 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 - A PNG's turn (an eXIf chunk) is dropped with the rest, so a turned PNG shows on its side. Phones save photos as
   JPEG; if turned PNGs turn up in evidence, write the turn back as a one-tag eXIf chunk before IDAT the same way
   (architect MINOR on slice 4, fixed for JPEG only).
+- `ExifOrientation.Read` walks the JPEG's segments again after the strip's own walk. Both stop early (the read at
+  SOS) and evidence is size-capped, so it is left as is; pass the walked segments in if the strip shows in scan
+  timings (architect NIT on the slice 4 follow-up, 2026-12-16).
 
 ## 5. Open items by story
 
