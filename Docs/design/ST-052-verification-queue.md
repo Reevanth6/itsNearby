@@ -577,3 +577,54 @@ from `claim_status_history`. Nothing else is added: the link reuses the claim's 
 8. **Link targets only from the duplicate check?** Recommendation: yes, so an insider can't move a claim to any
    business. If the right listing isn't a candidate, the moderator rejects with `DUPLICATE` and the
    claimant claims the listing themselves.
+
+## 27. Architect review of §26 (2026-12-16)
+
+**Verdict: APPROVE WITH CHANGES.**
+
+Summary: Both actions fit the existing case model. Escalate is a one-row move under the §8 order. Link adds one
+new lock shape, two business locks taken in id order. Every other path takes at most one business lock, and always
+after the claimant lock and before any claim row, so the shape can't deadlock with them.
+
+Traced:
+- 1 transaction per action, holding the claimant advisory lock, two business advisory locks, the claim rows (this
+  one, then the target's pending ones by id, as submit does) and the case rows;
+- the outbox row and the audit row are written in the same transaction;
+- no in-process lock, cache or background task.
+
+Two API replicas linking the same case serialise on the business locks, and `If-Match` refuses the second. The
+worker's expiry job skips locked claims (`SKIP LOCKED`).
+
+Findings:
+- **[MAJOR] §26.2 routing: re-use the rule, don't copy it.** `GroupConflictsAsync` and `IsHighRiskAsync` are
+  private to `ClaimEvidenceService` and take a `SubmitScope`.
+  → Move them, unchanged, into one `ClaimRouting` class that both submit and link call. One rule, one place.
+  (repeat of lesson: A code two modules match on lives once)
+- **[MAJOR] §26.2 a link must never lower a case's queue.** Re-routing a HIGH_RISK case (one that was escalated, or
+  routed there by S-2 for a dismissed duplicate) could land it in STANDARD. A moderator could then decide a case an
+  admin was meant to decide, and a second escalation would overwrite the first one's columns.
+  → The queue after a link is CONFLICT when a group forms, else HIGH_RISK when the case was HIGH_RISK or S-2 says
+  so, else STANDARD. Add a test that links an escalated case to an UNCLAIMED listing and finds it still HIGH_RISK.
+- **[MAJOR] §26.2 the band is stored, not computed.** `provider.claim_evidence.geotag_band` is copied at attach
+  (`ClaimEvidenceService.cs:75`), and the case reads that column (`VerificationCaseReader.cs:187`). After a link it
+  would still show the distance to the draft's location.
+  → In the link transaction, set `geotag_band = 'NOT_MEASURED'` on the claim's STOREFRONT_PHOTO rows, and test it.
+- **[MINOR] §26.2 nothing purges an archived draft.** `ClaimEvidenceRetentionJob` purges evidence rows, not
+  businesses. Drafts are archived only by `ClaimantDeletion`, and kept.
+  → Say that the linked draft is ARCHIVED and kept, as a deleted claimant's drafts are, never public. Purging
+  drafts is a retention question for later, out of this story.
+- **[MINOR] §26.2 check the candidate rule inside the transaction.** The `linkCandidates` in the case read are
+  advisory. → The link re-runs the duplicate match for the draft, under the locks, and refuses an id that isn't in
+  it. Compute `linkCandidates` only for a `NEW_BUSINESS_VERIFICATION` case, so the queue's other reads pay nothing.
+- **[MINOR] §26.1 / §26.2 the endpoints aren't in 03 §4.** → Name them API-90.4a (escalate) and API-90.4b (link)
+  in DEC-045's follow-up, with their error codes, so the contract test and 03 agree.
+- **[NIT] §26.3:** `escalation_reason` repeats the closed list. → Its CHECK and the C# set are tested against each
+  other, as the decision reason codes are.
+
+Answers:
+- **Q6, SLA on escalation:** keep the due date, as recommended. A new clock would hide a breach the claimant
+  already sees.
+- **Q7, notify the claimant on a link:** yes. It goes through the outbox (`ClaimLinked`), in the link transaction,
+  and the notification consumer is idempotent.
+- **Q8, link targets only from the duplicate check:** yes. Security-privacy should confirm it is the control
+  against an insider moving a claim.
