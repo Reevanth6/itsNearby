@@ -307,3 +307,8 @@ developer got wrong, and the check that would have caught it.
   The form that offers an action and the action itself ask one shared predicate. *(architect review of ST-052 AD-03,
   2026-12-16: a link kept the draft's phone OTP as proof for the listing, so a standard case stayed standard; the case
   view offered a link on a conflict case that the API refused)*
+- **A fix that narrows what a rule returns can leave a guard behind it dead.** Check: after a change that makes a
+  routing or validation rule return fewer outcomes, re-read every caller's handling of the outcome that can no longer
+  happen and delete it, then run the full coverage gate, not only the tests of the change. *(CI on ST-052 AD-03,
+  2026-12-16: once a linked phone OTP stopped counting, routing never returned STANDARD, and the link's "keep
+  HIGH_RISK" guard was left with two branches no test could reach)*
