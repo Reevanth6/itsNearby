@@ -322,7 +322,8 @@ developer got wrong, and the check that would have caught it.
   `user_id IS NULL`, which a closed account's rows also become)*
 - **Run coverage on the files you changed before you push.** Check: before the first push of a slice, run the unit
   tests and the integration tests of the changed areas with `--collect "XPlat Code Coverage"`, and list every line or
-  branch of the changed files that isn't covered. Test each one, or remove the branch. *(ST-080 slice 1,
+  branch of the changed files that isn't covered. Test each one, or remove the branch. Run it again after each round of review fixes (ST-080 slice 2: a
+  fix made after the coverage run added a branch that could never be taken). *(ST-080 slice 1,
   2026-12-16: CI's 100 % gate failed on missing-input and no-address branches and an untested retry path)*
 - **A purge that runs early must not stop the later purge.** Check: for each column that a deletion or retention
   step clears, list the writes that can fill it again after that step (a decision after an account closure), and

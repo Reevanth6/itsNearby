@@ -24,7 +24,8 @@ public sealed class GrievanceRulesTests
     [InlineData("meera@example.com", "m***@example.com")]
     [InlineData("not-an-email", "***")]
     [InlineData("@example.com", "***")]
-    public void An_email_shows_its_first_letter_and_domain_only(string email, string expected) =>
+    [InlineData(null, null)]
+    public void An_email_shows_its_first_letter_and_domain_only(string? email, string? expected) =>
         Assert.Equal(expected, ContactMasks.Email(email));
 
     [Fact]

@@ -67,8 +67,12 @@ internal static class ContactMasks
     /// The first character and the domain: <c>m***@example.com</c>; a value with no <c>@</c> (intake never stores
     /// one) is masked whole rather than failing the read.
     /// </summary>
-    public static string? Email(string? email) =>
-        email is null ? null : email.IndexOf('@') is var at and > 0 ? $"{email[0]}***{email[at..]}" : "***";
+    public static string? Email(string? email)
+    {
+        if (email is null) return null;
+        var at = email.IndexOf('@');
+        return at > 0 ? $"{email[0]}***{email[at..]}" : "***";
+    }
 
     /// <summary>The last 4 digits, as Identity masks phones.</summary>
     public static string? Phone(string? phoneE164) => phoneE164 is null ? null : $"+91XXXXXX{phoneE164[^4..]}";
