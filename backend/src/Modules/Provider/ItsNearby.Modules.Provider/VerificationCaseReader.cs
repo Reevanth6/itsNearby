@@ -131,8 +131,7 @@ public sealed class VerificationCaseReader(IDbConnectionFactory database, IStaff
             signals.Add(RiskSignals.DraftCreatedJustBeforeSubmit);
         if (submittedAt - claimant.CreatedAt < RiskSignals.NewAccountWindow)
             signals.Add(RiskSignals.NewAccount);
-        // A linked claim's phone OTP proved the draft's number, not the listing's (S-12).
-        if (core.LinkedAt is not null || evidence.All(item => item.EvidenceType != "BUSINESS_PHONE_OTP"))
+        if (!evidence.Any(item => PhoneOtpProof.Counts(item.EvidenceType, isLinked: core.LinkedAt is not null)))
             signals.Add(RiskSignals.NoPhoneMatch);
         if (core.DuplicateAcknowledgedAt is not null) signals.Add(RiskSignals.DuplicateDismissed);
         if (otherClaims.Any(claim => claim.Status == ClaimStatuses.Rejected)) signals.Add(RiskSignals.EarlierRejection);

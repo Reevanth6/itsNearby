@@ -107,19 +107,16 @@ public static class LinkCandidates
 /// <summary>The writes of one link, in the transaction that holds its locks (CS-47).</summary>
 internal sealed class LinkWrites(CaseActionScope scope, ActionCase locked, Guid target)
 {
-    private const string PhoneOtpEvidence = "BUSINESS_PHONE_OTP";
-
     public async Task ApplyAsync(string note, CancellationToken ct)
     {
         var now = scope.Dependencies.Clock.UtcNow.UtcDateTime;
         var claimType = await ClaimTypeOfAsync(ct);
         await MoveClaimAsync(claimType, now, ct);
-        // S-2, S-12: a phone OTP proved the draft's number, not the listing's, so it doesn't count once linked.
-        // ST-051 lets it count again when the number is one of the listing's phones.
+        // S-2, S-12: routing sees a phone OTP only while it still counts (PhoneOtpProof).
         var attachedTypes = (await scope.Connection.QueryAsync<string>(new CommandDefinition(
             "SELECT evidence_type FROM provider.claim_evidence WHERE claim_id = @ClaimId",
             new { locked.ClaimId }, scope.Transaction, cancellationToken: ct)))
-            .Where(type => type != PhoneOtpEvidence).ToList();
+            .Where(type => type != PhoneOtpProof.EvidenceType || PhoneOtpProof.Counts(type, isLinked: true)).ToList();
         var (conflictGroupId, routedQueue) = await ClaimRouting.RouteAsync(
             new RoutedClaim(scope.Connection, scope.Transaction, locked.ClaimantId, locked.ClaimId, target),
             attachedTypes, scope.Dependencies.Ids, ct);

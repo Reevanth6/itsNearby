@@ -121,6 +121,17 @@ public static class CaseActions
 }
 
 /// <summary>Escalate's and link's own errors (design §28).</summary>
+/// <summary>
+/// S-2, S-12: a phone OTP proves the number it was sent to. That was the draft's, so once a claim is linked it proves
+/// nothing about the listing. ST-051 changes this one rule, to count a number that is one of the listing's phones.
+/// </summary>
+internal static class PhoneOtpProof
+{
+    public const string EvidenceType = "BUSINESS_PHONE_OTP";
+
+    public static bool Counts(string evidenceType, bool isLinked) => evidenceType == EvidenceType && !isLinked;
+}
+
 public static class CaseActionErrors
 {
     public static readonly Error CaseNotEscalatable = new("case_not_escalatable",

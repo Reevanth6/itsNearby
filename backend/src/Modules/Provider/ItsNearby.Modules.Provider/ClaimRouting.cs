@@ -69,7 +69,7 @@ internal static class ClaimRouting
             FROM provider.businesses WHERE id = @BusinessId
             """, new { claim.BusinessId }, claim.Transaction, cancellationToken: ct));
         var isSomeoneElsesListing = business.PublicationStatus == "PUBLISHED" && business.CreatedBy != claim.ClaimantId
-                                    && !attachedTypes.Contains("BUSINESS_PHONE_OTP");
+                                    && !attachedTypes.Contains(PhoneOtpProof.EvidenceType);
         return isSomeoneElsesListing || business.DuplicateAcknowledgedAt is not null;
     }
 

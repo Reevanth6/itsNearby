@@ -185,7 +185,6 @@ public sealed class VerificationCaseActionTests(PostgresFixture database) : IAsy
             """, new { first = rival.ClaimId, second = draft.ClaimId }));
         Assert.Equal("CONFLICT", await steps.ScalarAsync<string>(
             "SELECT queue FROM provider.verification_cases WHERE id = @CaseId", rival));
-
     }
 
     [Fact]
