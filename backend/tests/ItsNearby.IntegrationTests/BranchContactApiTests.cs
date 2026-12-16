@@ -5,7 +5,7 @@ using Dapper;
 namespace ItsNearby.IntegrationTests;
 
 /// <summary>
-/// ST-051 slice 3: a branch's contacts (API-40.9; 01 §4.4; design §15.1, §15.3) and 01 §4.5's phone rule (DEC-048):
+/// ST-051 slice 3: a branch's contacts (API-40.9; 01 §4.4; design §15.1, §15.3) and 01 §4.5's phone rule (DEC-049):
 /// on a verified business a change of the public numbers takes effect at once, is audited without a number
 /// (OPS-01.1), and the change after the limit flags the branch for staff.
 /// </summary>
@@ -128,7 +128,7 @@ public sealed class BranchContactApiTests(PostgresFixture database) : BranchApiT
     [Fact]
     public async Task The_fourth_phone_change_in_30_days_flags_the_branch_and_each_is_audited_without_a_number()
     {
-        // 01 §4.5, DEC-048: the first numbers aren't a change; changes 1–3 are audited; the 4th flags the branch,
+        // 01 §4.5, DEC-049: the first numbers aren't a change; changes 1–3 are audited; the 4th flags the branch,
         // whose new numbers are public at once all the same.
         var (host, owner, branch) = await VerifiedBranchAsync();
         await using var _ = host;
@@ -200,7 +200,7 @@ public sealed class BranchContactApiTests(PostgresFixture database) : BranchApiT
     [Fact]
     public async Task A_drafts_changes_are_not_counted()
     {
-        // DEC-048: the rule guards a verified listing; a draft's numbers are no one else's yet.
+        // DEC-049: the rule guards a verified listing; a draft's numbers are no one else's yet.
         var host = Host();
         await using var _ = host;
         var owner = await host.SignInAsync();

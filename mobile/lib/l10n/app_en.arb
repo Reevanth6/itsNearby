@@ -446,5 +446,19 @@
   "liveUnavailable": "Not available right now",
   "@liveUnavailable": {"description":"Live status UNAVAILABLE while current."},
   "profileLoading": "Loading…",
-  "@profileLoading": {"description":"Read out while a profile loads (UX-ST-01)."}
+  "@profileLoading": {"description":"Read out while a profile loads (UX-ST-01)."},
+  "legal": "Legal",
+  "@legal": {"description":"Title of the Legal screen and its app-bar button (ST-080, LEG-01, LEG-04)."},
+  "legalUnavailable": "The versions can't be shown right now.",
+  "@legalUnavailable": {"description":"The policy versions couldn't be loaded; the links still work."},
+  "policyVersion": "Version {version}",
+  "@policyVersion": {"description":"A policy's version, before it has an effective date.","placeholders":{"version":{"type":"String"}}},
+  "policyVersionSince": "Version {version}, in force since {date}",
+  "@policyVersionSince": {"description":"A policy's version and the date it took effect.","placeholders":{"version":{"type":"String"},"date":{"type":"String"}}},
+  "grievanceOfficer": "Grievance Officer",
+  "@grievanceOfficer": {"description":"Opens the Grievance Officer page in the browser (LEG-01)."},
+  "raiseGrievance": "Raise a grievance",
+  "@raiseGrievance": {"description":"Opens the grievance form in the browser (LEG-01, DEC-047 Q9)."},
+  "checkGrievanceTicket": "Check a ticket",
+  "@checkGrievanceTicket": {"description":"Opens the grievance ticket status in the browser."}
 }

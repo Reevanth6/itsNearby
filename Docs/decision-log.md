@@ -2,7 +2,7 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
-## DEC-048 ST-051: the 01 §4.5 phone-change rule built with branch contacts   (2026-12-16)
+## DEC-049 ST-051: the 01 §4.5 phone-change rule built with branch contacts   (2026-12-16)
 Status: APPROVED (by owner)
 Question: 01 §4.5 says a VERIFIED branch's phone change takes effect at once, is audited, and more than 3 changes in
 30 days flag the branch for moderator review. ST-051's design (§7) set contacts without it. Build it with ST-051
@@ -14,6 +14,22 @@ Rationale / citations: owner decision. 01 §4.5 (PROV-05), API-40.9, OPS-01.1, A
 Affects: ST-051 slices 3 and 5 (migration 0052, the staff list), ST-053 (the OTP only), ST-086 (the new table,
 column and reason in 03 §2).
 Revisit when: moderators have measured how often the flag fires on real branches.
+Numbering: written as DEC-048 on the slice 3 branch (commits 185310c, 05acda8); renumbered DEC-049 on merging
+main, where DEC-048 is ST-080's holder rule.
+
+## DEC-048 ST-080: only the ticket's holder reveals contacts; moderation case links unchecked for now   (2026-12-17)
+Status: APPROVED (by owner)
+Question: two points left open by ST-080 slice 3b: (1) who may unmask a complainant's email and phone, and (2)
+whether a grievance decision's linked moderation case id must exist.
+Decision:
+1. **Holder only.** Only the staff member who holds the ticket may reveal its contacts; anyone else gets
+   `409 grievance_not_held` ("take the grievance first"). The reason, the audit, the conflict-of-interest rule and
+   the hourly limit stay. The console offers the reveal only on a ticket the viewer holds.
+2. **Unchecked for now.** `linkedModerationCaseId` stays free text; the check that it names a real case comes with
+   the moderation queue's story, which must add it.
+Rationale / citations: owner, 2026-12-17, on the recommendation: (1) fewer people see personal data (DPDP data
+minimisation, security S-7/S-8) for one extra click; (2) the moderation queue doesn't exist yet, so a check would
+refuse every id. LEG-01, OPS-01.7, API-90.21.
 
 ## DEC-047 ST-080: legal pages in English, grievance limits, a Support module, outbox notifications   (2026-12-16)
 Status: APPROVED (by owner)

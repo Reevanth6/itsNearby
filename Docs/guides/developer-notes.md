@@ -794,7 +794,7 @@ Remove a story's section once its items are done.
     review of slice 2).
   - `IProviderRoles.HoldsLocationRoleAsync` is the "may set a shop's location somewhere" check. It counts
     BRANCH_MANAGER, which security S-7 didn't name; the security delta on this slice should confirm it.
-- **Slice 3 (service areas, contacts, the phone rule; design §15, DEC-048).** Migration 0052.
+- **Slice 3 (service areas, contacts, the phone rule; design §15, DEC-049).** Migration 0052.
   - **Nothing is public yet:** no `BranchUpdated` event is written for a new set of areas or contacts. Slice 4's
     publish must index the coverage, and the search document source must read it (07 SD-3).
   - **LOCALITIES areas are refused in practice** (422 `locality_boundary_missing`) until locality boundaries are

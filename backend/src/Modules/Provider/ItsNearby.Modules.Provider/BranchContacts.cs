@@ -24,7 +24,7 @@ public sealed record BranchContactDto(string Kind, string Value, bool IsPrimary)
 /// <summary>API-40.9's answer, with the branch's new version (also the ETag).</summary>
 public sealed record BranchContactsDto(IReadOnlyList<BranchContactDto> Contacts, int Version);
 
-/// <summary>01 §4.5's phone-change limit ("BranchContacts"), provisional; DEC-048.</summary>
+/// <summary>01 §4.5's phone-change limit ("BranchContacts"), provisional; DEC-049.</summary>
 public sealed class BranchContactOptions
 {
     public const string Section = "BranchContacts";
@@ -93,7 +93,7 @@ public static partial class BranchContactRules
             .Select(contact => new BranchContactDto(contact.Kind!, contact.Value!, contact.IsPrimary)).ToList());
     }
 
-    /// <summary>The public numbers customers call or message: phones and the WhatsApp number (DEC-048).</summary>
+    /// <summary>The public numbers customers call or message: phones and the WhatsApp number (DEC-049).</summary>
     public static IReadOnlySet<string> PhoneNumbersOf(IEnumerable<BranchContactDto> contacts) =>
         contacts.Where(contact => contact.Kind != BranchContactKinds.Email).Select(contact => contact.Value)
             .ToHashSet(StringComparer.Ordinal);

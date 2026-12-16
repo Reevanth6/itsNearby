@@ -396,7 +396,7 @@ As planned above. Two details:
 
 ## 15. Slice 3 plan: service areas and contacts (2026-12-16)
 
-API-40.8 and API-40.9 as §7, with §13's changes and the owner's DEC-048 (the 01 §4.5 phone rule built here).
+API-40.8 and API-40.9 as §7, with §13's changes and the owner's DEC-049 (the 01 §4.5 phone rule built here).
 Branch `st-051-slice3-service-areas`, migration 0052.
 
 ### 15.1 Both endpoints
@@ -441,7 +441,7 @@ Branch `st-051-slice3-service-areas`, migration 0052.
   of the phones (01's "WhatsApp-capable flag", a link out only); at most one `EMAIL`. Each present kind has exactly
   one primary. Values as the table's checks (`+91` mobiles and Bengaluru `+9180` lines; an email), distinct within a
   kind; otherwise 400. All rows are public, from `PROVIDER`.
-- **The phone rule (DEC-048, 01 §4.5):** on a VERIFIED business, a PUT whose set of phone numbers (PHONE and
+- **The phone rule (DEC-049, 01 §4.5):** on a VERIFIED business, a PUT whose set of phone numbers (PHONE and
   WHATSAPP) differs from a non-empty previous set is a phone change. It takes effect at once and is audited
   (`BRANCH_PHONES_CHANGED`, the branch, counts only: no number, OPS-01.1). Each change is a row of the append-only
   `provider.branch_contact_changes` (the previous numbers, the actor), counted under the branch lock; the 4th in 30
