@@ -16,8 +16,8 @@ public sealed class SupportModule : IModule
     public void RegisterServices(IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton(OptionsOf(configuration)).AddFieldEncryptor(configuration)
-            .AddGuestKeys(configuration).AddSingleton<TicketNumbers>().AddSingleton<GrievanceLimits>().AddSingleton<GrievanceIntake>()
-            .AddSingleton<GrievanceLookup>();
+            .AddGuestKeys(configuration).AddSingleton<TicketNumbers>().AddSingleton<GrievanceLimits>()
+            .AddSingleton<GrievanceIntake>().AddSingleton<GrievanceLookup>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder app) => GrievanceEndpoints.Map(app);
