@@ -35,7 +35,50 @@ describe("locale redirect middleware (ARC-07.1)", () => {
     expect(`${location.pathname}${location.search}`).toBe(expected);
   });
 
-  it("only runs on customer paths without a locale, never on provider, admin or assets", () => {
-    expect(config.matcher).toEqual(["/", "/search", "/signin", "/b/:path*", "/c/:path*"]);
+  it("only runs on customer paths without a locale and the Kannada English-only pages", () => {
+    expect(config.matcher).toEqual([
+      "/",
+      "/search",
+      "/signin",
+      "/b/:path*",
+      "/c/:path*",
+      "/legal/:path*",
+      "/grievance",
+      "/kn/legal/:path*",
+      "/kn/grievance",
+    ]);
   });
+});
+
+describe("English-only legal and grievance pages (ST-080, DEC-047 Q1)", () => {
+  it.each(["/kn/legal/privacy", "/kn/legal/terms", "/kn/legal/grievance-officer", "/kn/grievance"])(
+    "moves %s to its English page with a 308",
+    (path) => {
+      const response = middleware(requestFor(`${path}?from=app`, "kn"));
+
+      expect(response.status).toBe(308);
+      const location = new URL(response.headers.get("location")!);
+      expect(`${location.origin}${location.pathname}${location.search}`).toBe(
+        `https://itsnearby.example/en${path.slice(3)}?from=app`,
+      );
+    },
+  );
+
+  it.each(["/kn/legal/other", "/kn/legal/privacy/extra", "/kn/legal//evil.example"])(
+    "leaves %s to the router (404), never redirecting to a path it was given",
+    (path) => {
+      const response = middleware(requestFor(path, "kn"));
+
+      expect(response.headers.get("location")).toBeNull();
+    },
+  );
+
+  it.each(["/legal/terms", "/grievance"])(
+    "sends bare %s to English whatever the language",
+    (path) => {
+      const response = middleware(requestFor(path, "kn-IN"));
+
+      expect(new URL(response.headers.get("location")!).pathname).toBe(`/en${path}`);
+    },
+  );
 });

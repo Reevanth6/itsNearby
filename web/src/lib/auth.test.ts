@@ -386,6 +386,41 @@ describe("signed-in calls (API-30.7, ST-033)", () => {
   });
 });
 
+describe("calls open to guests and users (ST-080 grievances)", () => {
+  it("sends a guest's POST with the device id and no token, making no refresh call", async () => {
+    fetchMock.mockResolvedValueOnce(json(201, { ticketNumber: "GRV-ABCD2345" }));
+
+    await auth.postAsGuestOrUser(
+      "/v1/grievances",
+      { category: "OTHER" },
+      { "Idempotency-Key": "k1" },
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(requestAt(0).url).toBe(`${API}/v1/grievances`);
+    expect(headersAt(0)).toEqual({
+      "Idempotency-Key": "k1",
+      "X-Device-Id": localStorage.getItem("itsnearby.deviceId"),
+      "Content-Type": "application/json",
+    });
+    expect(bodyAt(0)).toEqual({ category: "OTHER" });
+  });
+
+  it("sends a signed-in user's POST with the access token too", async () => {
+    await signIn("access-1");
+    fetchMock.mockResolvedValueOnce(json(200, { status: "RECEIVED" }));
+
+    await auth.postAsGuestOrUser("/v1/grievances/status", { ticketNumber: "GRV-ABCD2345" });
+
+    expect(headersAt(1)).toEqual(
+      expect.objectContaining({
+        Authorization: "Bearer access-1",
+        "X-Device-Id": expect.any(String),
+      }),
+    );
+  });
+});
+
 describe("access token and refresh (API-10.4, DEC-009)", () => {
   it("reuses a fresh access token without calling the API", async () => {
     await signIn("access-1");

@@ -1,0 +1,101 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Lookup } from "@/lib/api";
+import type { LegalPolicies } from "@/lib/legal";
+import { expectNotFound } from "@/test/expect-not-found";
+import GrievanceOfficerPage from "./grievance-officer/page";
+import PrivacyPage from "./privacy/page";
+import TermsPage from "./terms/page";
+
+// ST-080 slice 3 (design §2, LEG-01, LEG-04): the legal pages, English only, from the policies API.
+const getLegalPolicies = vi.hoisted(() => vi.fn<() => Promise<Lookup<LegalPolicies>>>());
+vi.mock("@/lib/legal", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/legal")>()),
+  getLegalPolicies,
+}));
+
+const legal: LegalPolicies = {
+  policies: [
+    { type: "TERMS", version: "2026-12-01", effectiveDate: "2026-12-01" },
+    { type: "PRIVACY", version: "2026-12-05", effectiveDate: null },
+  ],
+  grievanceOfficer: { name: "Grievance Officer (to be named)", email: "grievance@example.invalid" },
+};
+
+const props = (locale: string) => ({ params: Promise.resolve({ locale }) });
+
+async function expectRedirect(rendering: Promise<unknown>, location: string) {
+  // Next signals permanentRedirect with an error whose digest holds the location and 308.
+  await expect(rendering).rejects.toMatchObject({
+    digest: expect.stringMatching(new RegExp(`;${location};308;`)),
+  });
+}
+
+beforeEach(() => {
+  getLegalPolicies.mockResolvedValue({ status: "found", value: legal });
+});
+
+describe("legal pages (ST-080, LEG-04)", () => {
+  it("shows the Terms' version and effective date from the API, marked as a draft", async () => {
+    render(await TermsPage(props("en")));
+
+    expect(screen.getByRole("heading", { level: 1, name: "Terms of Use" })).toBeInTheDocument();
+    expect(screen.getByRole("note")).toHaveTextContent("Draft: legal review pending.");
+    expect(
+      screen.getByText("Version 2026-12-01, in effect from 1 December 2026"),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/grievance@example\.invalid/)).toBeInTheDocument();
+  });
+
+  it("says when the Privacy Notice's version is not yet in effect", async () => {
+    render(await PrivacyPage(props("en")));
+
+    expect(screen.getByText("Version 2026-12-05, not yet in effect")).toBeInTheDocument();
+    expect(screen.getByText("Your data is stored in India.")).toBeInTheDocument();
+  });
+
+  it("names the officer and the 24 hour and 15 day promises, with no version of its own", async () => {
+    render(await GrievanceOfficerPage(props("en")));
+
+    expect(screen.getByText(/Grievance Officer \(to be named\)/)).toBeInTheDocument();
+    expect(screen.getByText("We acknowledge your complaint within 24 hours.")).toBeInTheDocument();
+    expect(screen.queryByText(/^Version/)).not.toBeInTheDocument();
+  });
+
+  it("says the officer, and a version, are unavailable rather than inventing them", async () => {
+    getLegalPolicies.mockResolvedValue({ status: "unavailable" });
+
+    render(await PrivacyPage(props("en")));
+    expect(screen.getByText(/Version details are unavailable/)).toBeInTheDocument();
+    cleanup();
+    for (const Page of [TermsPage, PrivacyPage, GrievanceOfficerPage]) {
+      const { unmount } = render(await Page(props("en")));
+
+      expect(screen.getByText(/contact is unavailable right now/)).toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it("says a version the API doesn't list is unavailable", async () => {
+    getLegalPolicies.mockResolvedValue({ status: "found", value: { ...legal, policies: [] } });
+
+    render(await TermsPage(props("en")));
+
+    expect(screen.getByText(/Version details are unavailable/)).toBeInTheDocument();
+  });
+
+  it.each([
+    [TermsPage, "/en/legal/terms"],
+    [PrivacyPage, "/en/legal/privacy"],
+    [GrievanceOfficerPage, "/en/legal/grievance-officer"],
+  ])(
+    "moves the Kannada page to %# English (308), Kannada being deferred",
+    async (Page, location) => {
+      await expectRedirect(Page(props("kn")), location);
+    },
+  );
+
+  it("answers 404 for a locale that doesn't exist", async () => {
+    await expectNotFound(TermsPage(props("fr")));
+  });
+});

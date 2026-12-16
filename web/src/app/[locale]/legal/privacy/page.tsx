@@ -1,0 +1,87 @@
+import type { Metadata } from "next";
+import { LegalDocument } from "@/components/legal/LegalDocument";
+import { OfficerContact } from "@/components/legal/OfficerContact";
+import { getLegalPolicies, policyOf } from "@/lib/legal";
+import { requireEnglish } from "@/lib/legal-route";
+
+type PageProps = { params: Promise<{ locale: string }> };
+
+// Rendered per request through the shared 5-minute cache: a build without the API must not leave
+// "unavailable" in place of the version (an unavailable answer is never cached).
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Privacy Notice · itsNearby",
+  alternates: { canonical: "/en/legal/privacy" },
+};
+
+/**
+ * LEG-04 Privacy Notice under the DPDP Act: purposes, data, retention (05 §4, provisional per
+ * LEG-05), rights, the grievance contact, and storage in India. A draft for the lawyer's review.
+ */
+export default async function PrivacyPage({ params }: PageProps) {
+  const { locale } = await params;
+  requireEnglish(locale, "/en/legal/privacy");
+  const legal = await getLegalPolicies();
+  const found = legal.status === "found" ? legal.value : undefined;
+
+  return (
+    <LegalDocument title="Privacy Notice" policy={found && policyOf(found, "PRIVACY")}>
+      <h2>What we collect, and why</h2>
+      <ul>
+        <li>
+          <strong>Your mobile number</strong>, to sign you in with a one-time code and to protect
+          your account.
+        </li>
+        <li>
+          <strong>Your consents</strong> (Terms, Privacy Notice, that you are 18 or older), with
+          their versions and dates, to show what you agreed to.
+        </li>
+        <li>
+          <strong>The area you search in</strong>, to show places near you. We use your location
+          only while you search, only after you ask us to, and never track it in the background.
+        </li>
+        <li>
+          <strong>A business&apos;s details and claim evidence</strong>, from people who list or
+          claim a business, to check who owns it.
+        </li>
+        <li>
+          <strong>A complaint and its contact details</strong>, to answer it.
+        </li>
+        <li>
+          <strong>Technical data</strong> (a random device id, the IP address in protected form), to
+          stop abuse such as fake sign-ins.
+        </li>
+      </ul>
+      <h2>How long we keep it</h2>
+      <ul>
+        <li>Your account: until you close it; we finish deleting it within 30 days.</li>
+        <li>Claim evidence: 1 year after a claim is rejected, 3 years after it is approved.</li>
+        <li>
+          A complaint&apos;s text and contact details: 1 year after the decision. The ticket number,
+          dates and outcome stay.
+        </li>
+        <li>Records of what staff did (audit): 3 years.</li>
+        <li>Samples of searches, to improve results: 30 days, with no link to you.</li>
+      </ul>
+      <p>These periods are provisional and may change after the legal review.</p>
+      <h2>Who sees it</h2>
+      <p>
+        Your number is never shown to other users. Our staff see personal data only when their task
+        needs it, and every such view is recorded. We use service providers (hosting, SMS) who
+        process data only on our instructions. We do not sell your data.
+      </p>
+      <h2>Where it is stored</h2>
+      <p>Your data is stored in India.</p>
+      <h2>Your rights</h2>
+      <ul>
+        <li>see the data we hold about you, and correct it;</li>
+        <li>withdraw a consent, or close your account and have your data deleted;</li>
+        <li>name someone to act for you if you cannot;</li>
+        <li>complain to our Grievance Officer, and then to the Data Protection Board of India.</li>
+      </ul>
+      <h2>Contact</h2>
+      <OfficerContact officer={found?.grievanceOfficer} />
+    </LegalDocument>
+  );
+}
