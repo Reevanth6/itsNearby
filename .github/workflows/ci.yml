@@ -19,10 +19,15 @@ concurrency:
 
 jobs:
   # Which jobs a change needs. A PR runs only the jobs its files can affect; a push to main runs every job, so
-  # main's history stays complete and its caches stay warm for PRs. The rules: Skill/devops/references/ci-paths.md.
+  # main's history stays complete and its caches stay warm for PRs. A PR push that changes only docs since a passed
+  # run of the PR runs no job. The rules: Skill/devops/references/ci-paths.md.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # actions: read lists this PR's passed runs; nothing here writes.
+    permissions:
+      contents: read
+      actions: read
     outputs:
       backend: ${{ steps.paths.outputs.backend }}
       migrations: ${{ steps.paths.outputs.migrations }}
@@ -38,6 +43,9 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/ci-paths.sh
 
   backend:
