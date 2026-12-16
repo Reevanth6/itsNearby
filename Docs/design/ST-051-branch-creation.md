@@ -388,6 +388,8 @@ would make the worker's production check fail on the geocoder, or need a special
 
 As planned above. Two details:
 - The look-up checks the caller with `IProviderRoles.HoldsLocationRoleAsync` (a new contract method, on the
-  `ix_role_user_role` index) and then at most 10 of the caller's open drafts for an owner.
+  `ix_role_user_role` index), then reads the caller's open drafts (at most 50, newest first, the bound of the
+  creator's own list, API-40.1) and asks Identity in one query whether any has no owner
+  (`IProviderRoles.AnyWithoutOwnerAsync`).
 - `LocationChecks.IsInLocalityAsync` shares its SQL with the save checks (`InLocality`), so a preview and a save
   judge "in the locality" the same way.

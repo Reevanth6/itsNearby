@@ -43,12 +43,21 @@ public sealed class PhotonOptions
 
     public double OtherConfidence { get; set; } = 0.4;
 
+    /// <summary>Further attempts after a transient failure (ARC-06).</summary>
+    public int Retries { get; set; } = 1;
+
+    /// <summary>Transient failures in a row that open the circuit.</summary>
+    public int FailuresToOpen { get; set; } = 5;
+
+    /// <summary>How long an open circuit refuses calls.</summary>
+    public int OpenForSeconds { get; set; } = 30;
+
     public Uri BaseUri => new(BaseUrl.EndsWith('/') ? BaseUrl : BaseUrl + "/");
 
     public GeoBox Box => GeoBox.Parse(BoundingBox);
 
-    public ExternalCallOptions Calls => new(TimeSpan.FromMilliseconds(TimeoutMilliseconds), Retries: 1,
-        FailuresToOpen: 5, OpenFor: TimeSpan.FromSeconds(30));
+    public ExternalCallOptions Calls => new(TimeSpan.FromMilliseconds(TimeoutMilliseconds), Retries,
+        FailuresToOpen, TimeSpan.FromSeconds(OpenForSeconds));
 
     public static PhotonOptions From(IConfiguration configuration)
     {
@@ -66,6 +75,9 @@ public sealed class PhotonOptions
             throw new InvalidOperationException($"{Section}:{nameof(BaseUrl)} must be an http(s) address.");
         if (ResultLimit <= 0 || TimeoutMilliseconds <= 0)
             throw new InvalidOperationException($"{Section}: ResultLimit and TimeoutMilliseconds must be positive.");
+        if (Retries < 0 || FailuresToOpen <= 0 || OpenForSeconds <= 0)
+            throw new InvalidOperationException(
+                $"{Section}: Retries can't be negative, and FailuresToOpen and OpenForSeconds must be positive.");
         if (new[] { HouseConfidence, StreetConfidence, OtherConfidence }.Any(value => value is < 0 or > 1))
             throw new InvalidOperationException($"{Section}: the confidences must be between 0 and 1.");
         _ = Box;

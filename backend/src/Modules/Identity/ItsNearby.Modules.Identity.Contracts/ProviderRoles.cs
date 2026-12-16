@@ -34,4 +34,11 @@ public interface IProviderRoles
     /// <summary>Whether anyone holds an ACTIVE OWNER role on the business; a draft's creator then has none.</summary>
     Task<bool> HasOwnerAsync(DbConnection connection, DbTransaction? transaction, Guid businessId,
         CancellationToken ct);
+
+    /// <summary>
+    /// Whether any of the businesses has nobody holding an ACTIVE OWNER role, in one query (ST-051 design §14: a
+    /// draft creator's look-up checks all their drafts at once).
+    /// </summary>
+    Task<bool> AnyWithoutOwnerAsync(DbConnection connection, IReadOnlyCollection<Guid> businessIds,
+        CancellationToken ct);
 }

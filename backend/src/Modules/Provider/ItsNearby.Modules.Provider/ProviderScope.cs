@@ -50,27 +50,23 @@ public sealed class ProviderScope(IProviderRoles roles)
             && !await roles.HasOwnerAsync(connection, transaction, check.Business.Id, ct);
     }
 
-    /// <summary>Drafts read for <see cref="MayLocateBranchesAsync"/>; nobody has more open drafts than this.</summary>
-    private const int DraftsChecked = 10;
-
     /// <summary>
     /// Security review ST-051 S-7, design §14: whether the caller is in a branch-location flow somewhere, as an OWNER
-    /// or BRANCH_MANAGER of any business, or as the creator of a draft nobody owns yet (the creator rule above).
+    /// or BRANCH_MANAGER of any business, or as the creator of a draft nobody owns yet (the creator rule above). The
+    /// drafts read are bounded like the creator's own list (API-40.1, <see cref="BusinessDraftService.MaximumDrafts"/>,
+    /// newest first), and Identity answers for all of them in one query.
     /// </summary>
     public async Task<bool> MayLocateBranchesAsync(NpgsqlConnection connection, Guid caller, CancellationToken ct)
     {
         if (await roles.HoldsLocationRoleAsync(connection, caller, ct)) return true;
-        var drafts = await connection.QueryAsync<Guid>(new CommandDefinition("""
+        var drafts = (await connection.QueryAsync<Guid>(new CommandDefinition("""
             SELECT id FROM provider.businesses
             WHERE created_by = @caller AND archived_at IS NULL AND verification_status <> @verified
-            ORDER BY id
+            ORDER BY id DESC
             LIMIT @limit
-            """, new { caller, verified = VerificationStatuses.Verified, limit = DraftsChecked },
-            cancellationToken: ct));
-        foreach (var draftId in drafts)
-            if (!await roles.HasOwnerAsync(connection, null, draftId, ct))
-                return true;
-        return false;
+            """, new { caller, verified = VerificationStatuses.Verified, limit = BusinessDraftService.MaximumDrafts },
+            cancellationToken: ct))).ToList();
+        return drafts.Count > 0 && await roles.AnyWithoutOwnerAsync(connection, drafts, ct);
     }
 
     /// <summary>

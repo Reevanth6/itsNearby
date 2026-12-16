@@ -40,9 +40,10 @@ public sealed class ExternalCallRejectedException(string adapter)
     : Exception($"The {adapter} circuit is open, so the call was not made.");
 
 /// <summary>
-/// Counts failures in a row and refuses calls while open. When the open period ends, the next calls go through and
-/// one more failure opens it again at once; a success closes it. Each process has its own (CS-46): API replicas may
-/// briefly disagree about a dependency, which costs at most a few calls.
+/// Counts transient failures in a row and refuses calls while open. Half open, all calls admitted: when the open
+/// period ends every call goes through, not a single probe, and one more failure opens it again at once; a success
+/// closes it. Each process has its own (CS-46): API replicas may briefly disagree about a dependency, which costs at
+/// most a few calls.
 /// </summary>
 public sealed class CircuitBreaker(int failuresToOpen, TimeSpan openFor, IClock clock)
 {
@@ -111,10 +112,13 @@ public sealed class ExternalCall(string adapter, ExternalCallOptions options, IC
             catch (Exception exception) when (!ct.IsCancellationRequested)
             {
                 var isTimeout = exception is OperationCanceledException;
-                breaker.RecordFailure();
+                var isTransient = IsTransient(exception);
+                // A 4xx or a bad body is about this request, not the dependency's health, so only transient failures
+                // count toward the circuit: bad input from one caller must not shut the adapter for everyone.
+                if (isTransient) breaker.RecordFailure();
                 ExternalCallMetrics.Record(adapter,
                     isTimeout ? ExternalCallOutcomes.Timeout : ExternalCallOutcomes.Failure);
-                if (attempt < options.Retries && IsTransient(exception)) continue;
+                if (attempt < options.Retries && isTransient) continue;
                 if (isTimeout)
                     throw new TimeoutException($"{adapter} gave no answer within {options.AttemptTimeout}.", exception);
                 throw;

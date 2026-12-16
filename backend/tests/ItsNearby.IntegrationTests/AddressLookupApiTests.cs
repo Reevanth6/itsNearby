@@ -87,10 +87,11 @@ public sealed class AddressLookupApiTests(PostgresFixture database) : BranchApiT
     }
 
     [Fact]
-    public async Task A_revoked_owner_is_refused()
+    public async Task A_revoked_owner_is_refused_and_no_longer_owns_the_creators_draft()
     {
         await using var host = Host();
-        var businessId = await host.CreateDraftAsync(await host.SignInAsync());
+        var creator = await host.SignInAsync();
+        var businessId = await host.CreateDraftAsync(creator);
         var former = await host.SignInAsUserAsync();
         await GrantAsync(former.UserId, "OWNER", businessId, null);
         await using (var connection = await Database.DataSource.OpenConnectionAsync())
@@ -100,6 +101,7 @@ public sealed class AddressLookupApiTests(PostgresFixture database) : BranchApiT
 
         await AssertProblemAsync(await host.PostAsync(Lookup, former.Token, Address()), HttpStatusCode.Forbidden,
             "forbidden");
+        Assert.Equal(HttpStatusCode.OK, (await host.PostAsync(Lookup, creator, Address())).StatusCode);
     }
 
     [Fact]
@@ -154,6 +156,21 @@ public sealed class AddressLookupApiTests(PostgresFixture database) : BranchApiT
 
         await AssertProblemAsync(await host.PostAsync(Lookup, creator, Address()), HttpStatusCode.Forbidden,
             "forbidden");
+    }
+
+    [Fact]
+    public async Task A_creator_may_look_up_while_any_one_draft_is_still_unowned()
+    {
+        await using var host = Host();
+        var creator = await host.SignInAsync();
+        await host.CreateDraftAsync(creator);
+        // The newer draft is the owned one, so checking only the newest draft would refuse the creator.
+        var ownedDraftId = await host.CreateDraftAsync(creator, "Ravi Electricals");
+        await GrantAsync((await host.SignInAsUserAsync()).UserId, "OWNER", ownedDraftId, null);
+
+        var response = await host.PostAsync(Lookup, creator, Address());
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     public static TheoryData<string, object> BadBodies => new()

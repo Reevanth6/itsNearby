@@ -13,6 +13,9 @@ public sealed class ExternalCallTests : IDisposable
     private static readonly ExternalCallOptions Options = new(TimeSpan.FromMilliseconds(200), Retries: 1,
         FailuresToOpen: 3, OpenFor: TimeSpan.FromSeconds(30));
 
+    /// <summary>No retries, so each run is one attempt and one failure towards the circuit.</summary>
+    private static readonly ExternalCallOptions NoRetries = Options with { Retries = 0 };
+
     private readonly SettableClock clock = new();
     private readonly MeterListener listener = new();
     private readonly string adapter = $"test.{Guid.NewGuid():N}";
@@ -37,7 +40,7 @@ public sealed class ExternalCallTests : IDisposable
 
     public void Dispose() => listener.Dispose();
 
-    private ExternalCall Call() => new(adapter, Options, clock);
+    private ExternalCall Call(ExternalCallOptions? options = null) => new(adapter, options ?? Options, clock);
 
     private static Func<CancellationToken, Task<string>> Failing(Exception exception, Counter attempts) => _ =>
     {
@@ -133,9 +136,9 @@ public sealed class ExternalCallTests : IDisposable
     [Fact]
     public async Task The_circuit_opens_after_failures_in_a_row_and_lets_a_call_through_once_its_time_is_up()
     {
-        var call = Call();
+        var call = Call(NoRetries);
         var attempts = new Counter();
-        var broken = Failing(new HttpRequestException("bad", null, HttpStatusCode.BadRequest), attempts);
+        var broken = Failing(new HttpRequestException("down", null, HttpStatusCode.ServiceUnavailable), attempts);
         for (var failure = 0; failure < Options.FailuresToOpen; failure++)
             await Assert.ThrowsAsync<HttpRequestException>(() => call.RunAsync(broken, CancellationToken.None));
 
@@ -150,6 +153,21 @@ public sealed class ExternalCallTests : IDisposable
         clock.UtcNow += Options.OpenFor;
         Assert.Equal("found", await call.RunAsync(_ => Task.FromResult("found"), CancellationToken.None));
         await Assert.ThrowsAsync<HttpRequestException>(() => call.RunAsync(broken, CancellationToken.None));
+        Assert.Equal("found", await call.RunAsync(_ => Task.FromResult("found"), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Failures_that_arent_transient_never_open_the_circuit()
+    {
+        var call = Call(NoRetries);
+        var attempts = new Counter();
+        var refused = Failing(new HttpRequestException("bad", null, HttpStatusCode.BadRequest), attempts);
+
+        for (var failure = 0; failure <= Options.FailuresToOpen; failure++)
+            await Assert.ThrowsAsync<HttpRequestException>(() => call.RunAsync(refused, CancellationToken.None));
+
+        Assert.Equal(Options.FailuresToOpen + 1, attempts.Count);
+        Assert.DoesNotContain(ExternalCallOutcomes.Rejected, outcomes);
         Assert.Equal("found", await call.RunAsync(_ => Task.FromResult("found"), CancellationToken.None));
     }
 

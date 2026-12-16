@@ -35,7 +35,7 @@ public sealed class PhotonGeocoder(IHttpClientFactory httpClients, PhotonOptions
             .Where(result => box.Contains(result.Lat, result.Lon)).ToList();
     }
 
-    public Uri RequestUri(string text, string lang)
+    private Uri RequestUri(string text, string lang)
     {
         var query = $"api?q={Uri.EscapeDataString(text)}&limit={options.ResultLimit}&bbox={box}";
         if (lang == English) query += "&lang=" + English;

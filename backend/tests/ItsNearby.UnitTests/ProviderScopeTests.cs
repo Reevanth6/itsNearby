@@ -25,6 +25,9 @@ public sealed class ProviderScopeTests
         // MayLocateBranchesAsync reads drafts from the database, so its tests are integration tests.
         public Task<bool> HoldsLocationRoleAsync(DbConnection connection, Guid userId, CancellationToken ct) =>
             throw new NotSupportedException();
+
+        public Task<bool> AnyWithoutOwnerAsync(DbConnection connection, IReadOnlyCollection<Guid> businessIds,
+            CancellationToken ct) => throw new NotSupportedException();
     }
 
     private static Task<bool> AllowsAsync(ProviderRole[] roles, ScopeCheck check, bool hasOwner = true) =>

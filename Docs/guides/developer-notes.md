@@ -787,7 +787,11 @@ Remove a story's section once its items are done.
     the fake (ARC-06.3), so ST-084 must set both, in the API's and the worker's configuration alike.
   - `ItsNearby.Adapters.Resilience.ExternalCall` is the timeout, retry, circuit breaker and
     `external_calls_total` for any adapter that calls out. Use it for the OTP and push senders when they get real
-    vendors. Its circuit is per process, which is accepted.
+    vendors. Its circuit is per process, which is accepted. Only transient failures move it. No test yet races
+    `RecordFailure` against `AllowsCall`; the architect asked for one when a second adapter uses `ExternalCall`
+    (CS-48).
+  - ST-084 should also add a Photon alert on `external_calls_total{adapter="geocoder.photon"}` (architect
+    review of slice 2).
   - `IProviderRoles.HoldsLocationRoleAsync` is the "may set a shop's location somewhere" check. It counts
     BRANCH_MANAGER, which security S-7 didn't name; the security delta on this slice should confirm it.
 - **`provider.branch_location_changes` is append-only** (`platform.forbid_mutation`): a test can't delete its rows,

@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using ItsNearby.Adapters;
 using ItsNearby.Adapters.Photon;
+using ItsNearby.Adapters.Resilience;
 using ItsNearby.SharedKernel;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -155,12 +156,18 @@ public sealed class PhotonGeocoderTests
         var options = PhotonOptions.From(Configuration(new()
         {
             ["Adapters:Geocoder:Photon:BaseUrl"] = BaseUrl,
-            ["Adapters:Geocoder:Photon:TimeoutMilliseconds"] = "1500"
+            ["Adapters:Geocoder:Photon:TimeoutMilliseconds"] = "1500",
+            ["Adapters:Geocoder:Photon:Retries"] = "0",
+            ["Adapters:Geocoder:Photon:FailuresToOpen"] = "8",
+            ["Adapters:Geocoder:Photon:OpenForSeconds"] = "45"
         }));
 
         Assert.Equal(new Uri("http://photon:2322/"), options.BaseUri);
         Assert.Equal(new Uri("http://photon:2322/"), Options(o => o.BaseUrl = "http://photon:2322/").BaseUri);
-        Assert.Equal(TimeSpan.FromMilliseconds(1500), options.Calls.AttemptTimeout);
+        Assert.Equal(new ExternalCallOptions(TimeSpan.FromMilliseconds(1500), Retries: 0, FailuresToOpen: 8,
+            OpenFor: TimeSpan.FromSeconds(45)), options.Calls);
+        Assert.Equal(new ExternalCallOptions(TimeSpan.FromSeconds(2), Retries: 1, FailuresToOpen: 5,
+            OpenFor: TimeSpan.FromSeconds(30)), Options().Calls);
         Assert.Equal(new GeoBox(77.36, 12.74, 77.88, 13.24), options.Box);
         Assert.Equal("77.36,12.74,77.88,13.24", options.Box.ToString());
     }
@@ -171,6 +178,9 @@ public sealed class PhotonGeocoderTests
     [InlineData("BaseUrl", "ftp://photon")]
     [InlineData("ResultLimit", "0")]
     [InlineData("TimeoutMilliseconds", "0")]
+    [InlineData("Retries", "-1")]
+    [InlineData("FailuresToOpen", "0")]
+    [InlineData("OpenForSeconds", "0")]
     [InlineData("HouseConfidence", "1.5")]
     [InlineData("StreetConfidence", "-0.1")]
     [InlineData("OtherConfidence", "2")]
