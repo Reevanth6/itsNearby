@@ -1,0 +1,44 @@
+import { ApiError } from "@/lib/auth";
+import type { GrievanceCategory } from "@/lib/grievance-api";
+
+// English copy of the grievance page: English only in R0 (Kannada deferred, DEC-047 Q1).
+
+export const CATEGORY_LABELS: Record<GrievanceCategory, string> = {
+  CONTENT: "Something wrong or harmful in a listing, photo or review",
+  PRIVACY: "My personal data",
+  ACCOUNT: "My account",
+  IMPERSONATION: "Someone is pretending to be me or my business",
+  OTHER: "Something else",
+};
+
+export const STATUS_LABELS: Record<string, string> = {
+  RECEIVED: "Received: waiting to be acknowledged",
+  ACKNOWLEDGED: "Acknowledged: waiting to be worked on",
+  IN_PROGRESS: "Being worked on",
+  RESOLVED: "Resolved",
+  REJECTED: "Closed without action",
+};
+
+/** The time an answer is due, in Bengaluru time: "17 Dec 2026, 2:30 pm". */
+export function formatDue(iso: string): string {
+  return new Intl.DateTimeFormat("en-IN", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Kolkata",
+  }).format(new Date(iso));
+}
+
+/** A failed submission or lookup, in words; `notFound` is what a lookup's 404 means. */
+export function problemText(error: unknown, notFound: string): string {
+  if (!(error instanceof ApiError)) return "Something went wrong. Please try again.";
+  if (error.status === 0)
+    return "We couldn't reach itsNearby. Check your connection and try again.";
+  if (error.status === 404) return notFound;
+  if (error.status === 429) {
+    return error.retryAfterSeconds === null
+      ? "Too many tries for now. Please try again later."
+      : `Too many tries for now. Please try again in ${Math.ceil(error.retryAfterSeconds / 60)} minutes.`;
+  }
+  if (error.status === 400) return "Please check the details and try again.";
+  return "Something went wrong. Please try again.";
+}

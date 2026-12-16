@@ -198,6 +198,26 @@ export function getWithSession(path: string): Promise<Response> {
   return withToken(path, { method: "GET" });
 }
 
+/**
+ * A POST open to guests and signed-in users alike (a grievance, ST-080): signed in, it goes with the
+ * access token; either way with the device id, which the guest limits count (design §10).
+ */
+export async function postAsGuestOrUser(
+  path: string,
+  body: unknown,
+  headers: Record<string, string> = {},
+): Promise<Response> {
+  const token = session.status === "signed-in" ? await accessToken() : null;
+  return call(path, {
+    body,
+    headers: {
+      ...headers,
+      "X-Device-Id": deviceId(),
+      ...(token === null ? {} : { Authorization: `Bearer ${token}` }),
+    },
+  });
+}
+
 /** A signed-in change: a DELETE, or a PUT or POST with a JSON body (and a step-up token). */
 export function sendWithSession(
   path: string,

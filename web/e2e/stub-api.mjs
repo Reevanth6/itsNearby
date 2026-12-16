@@ -1,5 +1,17 @@
 import { createServer } from "node:http";
 
+// ST-080: GET /v1/legal/policies, the versions and the Grievance Officer the legal pages show.
+const legalPolicies = {
+  policies: [
+    { type: "TERMS", version: "2026-12-01", effectiveDate: "2026-12-01" },
+    { type: "PRIVACY", version: "2026-12-01", effectiveDate: "2026-12-01" },
+  ],
+  grievanceOfficer: {
+    name: "Grievance Officer (to be named)",
+    email: "grievance@itsnearby.invalid",
+  },
+};
+
 // The API as the web server sees it in E2E runs (ST-042): the guest reads the profile, category
 // and sitemap pages make on the server, answered from fixed fixtures. Any other path answers 503,
 // so the pages that read nothing here keep their "couldn't load" states (BUG-017). The browser's
@@ -152,6 +164,7 @@ function answerOf(url) {
   const lang = url.searchParams.get("lang");
   if (url.pathname === "/health") return [200, { status: "ok" }];
   if (url.pathname === "/v1/search") return [200, search(url)];
+  if (url.pathname === "/v1/legal/policies") return [200, legalPolicies];
   if (url.pathname in bySlug) return [200, bySlug[url.pathname](lang)];
   if (/^\/v1\/(categories|localities)\/by-slug\//.test(url.pathname)) return notFound();
   if (url.pathname === "/v1/sitemap/category-localities") {
