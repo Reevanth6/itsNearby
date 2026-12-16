@@ -389,3 +389,8 @@ developer got wrong, and the check that would have caught it.
 - **Wait for focus that an effect moves.** Check: grep tests for `toHaveFocus()` straight after `findBy…`; when the
   component focuses in `useEffect`, the assertion goes in `waitFor`, since finding the text proves only the render.
   *(CI on PR #126, 2026-12-16: ST-080 slice 3a's receipt focus check failed on a loaded runner)*
+- **A coverage check proves itself by its exit code, not by silence.** Check: run vitest with `--coverage` and read
+  its exit code; a filtered grep that prints nothing proves nothing, since the table lists only files short of 100 %.
+  And a race test that clicks twice must check that the guard let the second click through. *(CI on PR #126,
+  2026-12-16: a "busy" guard swallowed the second click, the late-action branch never ran, and an empty grep looked
+  like a pass)*

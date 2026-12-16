@@ -271,19 +271,15 @@ describe("GrievancePage", () => {
   it("drops a late reveal or action once another ticket opens (S-7)", async () => {
     let reveal: (value: GrievanceOutcome<GrievanceContact>) => void = () => {};
     api.revealContact.mockReturnValueOnce(new Promise((resolve) => (reveal = resolve)));
-    let taken: (value: GrievanceOutcome<StaffGrievance>) => void = () => {};
-    api.takeGrievance.mockReturnValueOnce(new Promise((resolve) => (taken = resolve)));
     const view = await renderPage();
     fireEvent.change(screen.getByLabelText(/Why you need them/), {
       target: { value: "To call them back." },
     });
     await click("Show contact details");
-    await click("Take ticket");
     route.grievanceId = "grievance-2";
     await act(async () => view.rerender(<GrievancePage />));
     await act(async () => {
       reveal({ status: "done", value: { email: "a@example.com", phone: null } });
-      taken(done(aGrievance()));
     });
     expect(screen.queryByText("a@example.com")).not.toBeInTheDocument();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
@@ -291,5 +287,17 @@ describe("GrievancePage", () => {
       "aria-disabled",
       "false",
     );
+  });
+
+  it("drops a late action once another ticket opens", async () => {
+    let taken: (value: GrievanceOutcome<StaffGrievance>) => void = () => {};
+    api.takeGrievance.mockReturnValueOnce(new Promise((resolve) => (taken = resolve)));
+    const view = await renderPage();
+    await click("Take ticket");
+    route.grievanceId = "grievance-2";
+    await act(async () => view.rerender(<GrievancePage />));
+    await act(async () => taken(done(aGrievance())));
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(api.readGrievance).toHaveBeenCalledTimes(2);
   });
 });
