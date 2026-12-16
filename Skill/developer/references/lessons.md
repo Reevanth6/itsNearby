@@ -347,3 +347,6 @@ developer got wrong, and the check that would have caught it.
 - **Every configured limit has a test that reaches it.** Check: grep each new options property for a reader other
   than startup validation; a limit with none is either applied, with a test past it, or removed. *(architect review
   of ST-051 slice 1, 2026-12-16: `GeocodeRequestsPerUserPerDay` was validated at startup and applied nowhere)*
+- **Run the formatter on the changed files before the first push.** Check: run `dotnet format whitespace
+  ItsNearby.slnx --include <changed files> --verify-no-changes` and read its errors, ignoring ENDOFLINE ones from Windows line endings.
+  *(ST-080 slice 2, 2026-12-16: CI's format check failed on hand-wrapped lines that self-check had passed)*

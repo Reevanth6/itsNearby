@@ -48,7 +48,8 @@ internal sealed class StaffGrievanceActions(
         {
             if (row.Status != GrievanceValues.Received) return StaffGrievanceErrors.InvalidTransition;
             await writer.ChangeAsync(scope, row, new GrievanceChange(caller, GrievanceValues.Acknowledged,
-                AuditActions.GrievanceAcknowledged) { Event = SupportEvents.GrievanceAcknowledged }, ct);
+                AuditActions.GrievanceAcknowledged)
+            { Event = SupportEvents.GrievanceAcknowledged }, ct);
             return null;
         }, ct);
 
@@ -72,8 +73,11 @@ internal sealed class StaffGrievanceActions(
                 AuditActions.GrievanceDecided)
             {
                 Decision = new GrievanceDecision(request.ReasonCode, note, request.LinkedModerationCaseId),
-                Event = SupportEvents.GrievanceDecided, Diff = new { from = row.Status, to = request.Outcome,
-                    reasonCode = request.ReasonCode }
+                Event = SupportEvents.GrievanceDecided, Diff = new
+                {
+                    from = row.Status, to = request.Outcome,
+                    reasonCode = request.ReasonCode
+                }
             }, ct);
             return null;
         }, ct);

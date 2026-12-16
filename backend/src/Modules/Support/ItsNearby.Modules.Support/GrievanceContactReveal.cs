@@ -40,7 +40,8 @@ internal sealed class GrievanceContactReveal(
             return Result<GrievanceContactDto>.Fail(StaffGrievanceErrors.TooManyReveals);
         await audit.WriteAsync(connection, transaction, new AuditEntry(AuditActions.GrievanceContactRevealed,
             AuditCategories.Privacy, AuditTargets.Grievance, id, actors.CurrentUser(caller),
-            actors.CurrentCorrelationId()) { ReasonText = reason }, ct);
+            actors.CurrentCorrelationId())
+        { ReasonText = reason }, ct);
         await transaction.CommitAsync(ct);
         return Result<GrievanceContactDto>.Ok(GrievanceSecrets.ContactsOf(encryptor, row));
     }

@@ -52,8 +52,11 @@ public sealed class GrievanceRetentionTests(PostgresFixture database)
         await connection.ExecuteAsync("""
             INSERT INTO support.grievance_contact_reveals (id, grievance_id, staff_user_id, revealed_at)
             VALUES (@old, @purgedRecently, @staff, @dayAndMore), (@fresh, @purgedRecently, @staff, @now)
-            """, new { old = Guid.CreateVersion7(), fresh = Guid.CreateVersion7(), purgedRecently,
-                staff = Guid.CreateVersion7(), dayAndMore = now.AddHours(-25), now });
+            """, new
+        {
+            old = Guid.CreateVersion7(), fresh = Guid.CreateVersion7(), purgedRecently,
+            staff = Guid.CreateVersion7(), dayAndMore = now.AddHours(-25), now
+        });
 
         await RunJobAsync(now);
 
