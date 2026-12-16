@@ -44,8 +44,11 @@ public sealed class ProviderModule : IModule
     public static void RegisterBranchAvailability(IServiceCollection services) =>
         services.AddSingleton<IBranchAvailabilitySource, BranchAvailabilityReader>();
 
-    private static void RegisterBranchCards(IServiceCollection services) =>
+    private static void RegisterBranchCards(IServiceCollection services)
+    {
         services.AddSingleton<IBranchCardSource, BranchCardReader>();
+        services.AddSingleton<IBranchBusinesses, BranchBusinesses>(); // ST-080: grievance conflicts
+    }
 
     /// <summary>
     /// The worker's claim jobs (ST-050): the hourly expiry of unanswered information requests, the daily evidence

@@ -33,7 +33,14 @@ internal static class GrievanceValues
     public static readonly IReadOnlySet<string> TargetTypes =
         new HashSet<string>(StringComparer.Ordinal) { "BUSINESS", "BRANCH", "REVIEW", "MEDIA", "USER" };
 
+    public static readonly IReadOnlySet<string> Statuses = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "RECEIVED", "ACKNOWLEDGED", "IN_PROGRESS", "RESOLVED", "REJECTED"
+    };
+
     public const string Received = "RECEIVED";
+    public const string Acknowledged = "ACKNOWLEDGED";
+    public const string InProgress = "IN_PROGRESS";
     public const string Resolved = "RESOLVED";
     public const string Rejected = "REJECTED";
 }

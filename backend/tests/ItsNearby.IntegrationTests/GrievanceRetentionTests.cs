@@ -35,6 +35,41 @@ public sealed class GrievanceRetentionTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task A_note_written_after_the_purge_still_goes_a_year_after_the_decision()
+    {
+        // Security C-5: account closure purged the ticket while open; a decision then stored its note.
+        var now = DateTimeOffset.UtcNow;
+        var purgedLongAgo = await SeedAsync(createdAt: now.AddDays(-400), decidedAt: now.AddDays(-366));
+        var purgedRecently = await SeedAsync(createdAt: now.AddDays(-30), decidedAt: now.AddDays(-20));
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await connection.ExecuteAsync("""
+            UPDATE support.grievances SET description_enc = NULL, contact_email_enc = NULL,
+                contact_email_hash = NULL, key_version = NULL, personal_data_removed_at = created_at,
+                outcome_note_enc = '', outcome_note_key_version = 1
+            WHERE id = ANY(@ids)
+            """, new { ids = new[] { purgedLongAgo, purgedRecently } });
+        // A reveal a day old no longer counts towards the hourly limit (architect review of slice 2).
+        await connection.ExecuteAsync("""
+            INSERT INTO support.grievance_contact_reveals (id, grievance_id, staff_user_id, revealed_at)
+            VALUES (@old, @purgedRecently, @staff, @dayAndMore), (@fresh, @purgedRecently, @staff, @now)
+            """, new
+        {
+            old = Guid.CreateVersion7(), fresh = Guid.CreateVersion7(), purgedRecently,
+            staff = Guid.CreateVersion7(), dayAndMore = now.AddHours(-25), now
+        });
+
+        await RunJobAsync(now);
+
+        var notes = (await connection.QueryAsync<Guid>(
+            "SELECT id FROM support.grievances WHERE id = ANY(@ids) AND outcome_note_enc IS NOT NULL",
+            new { ids = new[] { purgedLongAgo, purgedRecently } })).ToList();
+        Assert.Equal([purgedRecently], notes);
+        Assert.Equal(1, await connection.QuerySingleAsync<int>(
+            "SELECT count(*) FROM support.grievance_contact_reveals WHERE grievance_id = @purgedRecently",
+            new { purgedRecently }));
+    }
+
+    [Fact]
     public async Task A_closed_accounts_grievances_lose_their_personal_data_and_their_user()
     {
         var userId = Guid.CreateVersion7();

@@ -71,6 +71,7 @@ public static class AuditTargets
     public const string Business = "BUSINESS";
     public const string Evidence = "EVIDENCE";
     public const string StaffFactor = "STAFF_FACTOR";
+    public const string Grievance = "GRIEVANCE";
 }
 
 /// <summary>03 §1.6 / §3.11 categories; the table's CHECK holds the same list.</summary>
@@ -123,12 +124,19 @@ public static class AuditActions
     public const string CaseEscalated = "CASE_ESCALATED";
     public const string ClaimLinked = "CLAIM_LINKED";
 
+    /// <summary>The grievance queue (LEG-01, API-90.21; ST-080 design §10).</summary>
+    public const string GrievanceAssigned = "GRIEVANCE_ASSIGNED";
+    public const string GrievanceAcknowledged = "GRIEVANCE_ACKNOWLEDGED";
+    public const string GrievanceDecided = "GRIEVANCE_DECIDED";
+    public const string GrievanceContactRevealed = "GRIEVANCE_CONTACT_REVEALED";
+
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
         AuthLogin, AuthStepUp, RoleGranted, RoleRevoked, ClaimDecided, ClaimAppealDecided, EvidenceViewed,
         AccountDeleted, SessionRevoked, AccountDeletionRequested, DataExportRequested, DataExportCreated,
         ClaimCreated, ClaimSubmitted, ClaimWithdrawn, ClaimResponded, ClaimAppealed, ClaimExpired, EvidenceAttached,
         EvidencePurged, BusinessArchived, StaffFactorEnrolled, StaffFactorLocked, StaffFactorRevoked,
-        StaffEnrolmentCodeIssued, CaseAssigned, RoleGrantSkipped, CaseEscalated, ClaimLinked
+        StaffEnrolmentCodeIssued, CaseAssigned, RoleGrantSkipped, CaseEscalated, ClaimLinked, GrievanceAssigned,
+        GrievanceAcknowledged, GrievanceDecided, GrievanceContactRevealed
     };
 }

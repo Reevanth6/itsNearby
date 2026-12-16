@@ -322,8 +322,20 @@ developer got wrong, and the check that would have caught it.
   `user_id IS NULL`, which a closed account's rows also become)*
 - **Run coverage on the files you changed before you push.** Check: before the first push of a slice, run the unit
   tests and the integration tests of the changed areas with `--collect "XPlat Code Coverage"`, and list every line or
-  branch of the changed files that isn't covered. Test each one, or remove the branch. *(ST-080 slice 1,
+  branch of the changed files that isn't covered. Test each one, or remove the branch. Run it again after each round of review fixes (ST-080 slice 2: a
+  fix made after the coverage run added a branch that could never be taken). *(ST-080 slice 1,
   2026-12-16: CI's 100 % gate failed on missing-input and no-address branches and an untested retry path)*
+- **A purge that runs early must not stop the later purge.** Check: for each column that a deletion or retention
+  step clears, list the writes that can fill it again after that step (a decision after an account closure), and
+  make sure a retention pass still finds the row, not one that skips rows already marked as purged. *(security code
+  review of ST-080 slice 2, 2026-12-16: a note written after the closure purge was skipped by the yearly retention)*
+- **Code that reads stored values must not assume the checks made when they were written.** Check: for each
+  formatter or mask applied to a decrypted or stored value (`IndexOf`, `[^4..]`, `Split`), name its result for a
+  value with no separator or one that is too short, and give a safe fallback with a test. *(architect review of ST-080
+  slice 2, 2026-12-16: an email mask threw on a value with no `@`, which would have turned a bad row into a 500)*
+- **A failing self-check stops the commit.** Check: run `self-check.sh` as its own step and read its last line before
+  `git commit`, never in the same command. *(ST-080 slice 2, 2026-12-16: a line over the limit was committed because
+  the commit ran right after the check that reported it)*
 - **On a resource id, check permission before anything else answers.** Check: for each endpoint that takes another
   tenant's id, list what runs before the permission check (validation, a 412, a call out); none may, so a test sends
   a stranger a bad body and a body that would call out, expects 404 for both and sees no call made. *(architect
@@ -336,6 +348,16 @@ developer got wrong, and the check that would have caught it.
 - **Every configured limit has a test that reaches it.** Check: grep each new options property for a reader other
   than startup validation; a limit with none is either applied, with a test past it, or removed. *(architect review
   of ST-051 slice 1, 2026-12-16: `GeocodeRequestsPerUserPerDay` was validated at startup and applied nowhere)*
+- **Run the formatter on the changed files before the first push.** Check: run `dotnet format whitespace
+  ItsNearby.slnx --include <changed files> --verify-no-changes` and read its errors, ignoring ENDOFLINE ones from Windows line endings.
+  *(ST-080 slice 2, 2026-12-16: CI's format check failed on hand-wrapped lines that self-check had passed)*
+- **A test's client IP is unique to it, not just to its file.** Check: before giving tests a range of addresses,
+  grep the tests for that range (`198.51.100`, `203.0.113`, `10.`) and pick one no other test uses. A random
+  `2001:db8:<random>:<random>::1` gives each host its own /64. *(ST-080 slice 1, 2026-12-16: the grievance tests'
+  IPs overlapped the sign-in test's random IP, and their sign-ins used up its limit of 20 an hour, so it failed on main)*
+- **Test data says what is sent.** Check: no test body swaps a placeholder for the value it really sends; data an
+  attribute can't hold goes in `TheoryData`/`MemberData`. *(architect review of ST-080 slice 2, 2026-12-16: a
+  "too long" placeholder became a 2001-character note inside the test)*
 - **A circuit breaker counts only the dependency's own failures.** Check: a test sends more 4xx or bad-body
   failures than the threshold and the next call still goes through; only timeouts, lost connections, 5xx and 429
   move the circuit. *(architect review of ST-051 slice 2, 2026-12-16: every failure counted, so one caller's bad

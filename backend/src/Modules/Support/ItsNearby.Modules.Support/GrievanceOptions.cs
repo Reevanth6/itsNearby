@@ -25,6 +25,9 @@ public sealed class GrievanceOptions
     public int LookupFailuresPerIpPerHour { get; set; } = 20;
     public int LookupFailuresPerContactPerHour { get; set; } = 10;
 
+    /// <summary>Design §10, as for evidence views: contact reveals an hour per staff member.</summary>
+    public int ContactRevealsPerStaffPerHour { get; set; } = 20;
+
     /// <summary>Security S-11: a decided ticket keeps its personal data this long.</summary>
     public int PersonalDataKeptDays { get; set; } = 365;
 
@@ -45,7 +48,8 @@ public sealed class GrievanceOptions
             [nameof(LookupFailuresPerTicketPerHour)] = LookupFailuresPerTicketPerHour,
             [nameof(LookupFailuresPerIpPerHour)] = LookupFailuresPerIpPerHour,
             [nameof(LookupFailuresPerContactPerHour)] = LookupFailuresPerContactPerHour,
-            [nameof(PersonalDataKeptDays)] = PersonalDataKeptDays
+            [nameof(PersonalDataKeptDays)] = PersonalDataKeptDays,
+            [nameof(ContactRevealsPerStaffPerHour)] = ContactRevealsPerStaffPerHour
         };
         foreach (var (name, value) in values.Where(entry => entry.Value <= 0))
             throw new InvalidOperationException($"{Section}:{name} must be greater than 0 (was {value}).");
