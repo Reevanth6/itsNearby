@@ -67,7 +67,7 @@ public sealed class DeletionGapTests(PostgresFixture database) : IAsyncLifetime
         await DeliverAsync(new ClaimantDeletion(new UuidV7Generator(), TestAudit.Log),
             UserEvent(IdentityEvents.AccountDeletionRequested, userId));
 
-        // Deleting both rows reads what is left and clears it before the assertion, so a failure leaves nothing.
+        // Delete and return what is left for both users: the rows are gone before the assertion, even if it fails.
         var counted = (await connection.QueryAsync<Guid>(
             "DELETE FROM provider.geocode_request_counts WHERE user_id = ANY(@users) RETURNING user_id",
             new { users = new[] { userId, otherUserId } })).ToList();
