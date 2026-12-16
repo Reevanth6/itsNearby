@@ -52,6 +52,10 @@ jobs:
         with: { global-json-file: backend/global.json }
       - run: dotnet restore ItsNearby.slnx
       - run: dotnet build ItsNearby.slnx --no-restore -c Release
+      # ST-089 (CS-34): the build already fails on an unused using (IDE0005); this fails on formatting and
+      # import order that differ from .editorconfig. Fix locally with `dotnet format ItsNearby.slnx`.
+      - name: Formatting and import order
+        run: dotnet format ItsNearby.slnx --verify-no-changes --no-restore
       # Unit, API, architecture and Testcontainers integration tests, merged coverage, 100 % line+branch gate
       # (owner rule 2026-11-28; exclusions in backend/coverage-exclusions.md).
       - name: Test with coverage gate

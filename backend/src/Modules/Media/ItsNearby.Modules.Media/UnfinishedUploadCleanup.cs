@@ -2,7 +2,6 @@ using Dapper;
 using ItsNearby.Adapters;
 using ItsNearby.Infrastructure;
 using ItsNearby.SharedKernel;
-using Npgsql;
 
 namespace ItsNearby.Modules.Media;
 

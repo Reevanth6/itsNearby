@@ -249,8 +249,11 @@ public sealed class ClaimFollowUpApiTests(PostgresFixture database) : IAsyncLife
             UPDATE provider.verification_cases SET status = @caseStatus WHERE claim_id = @id;
             INSERT INTO provider.claim_status_history (id, claim_id, from_status, to_status, occurred_at)
             VALUES (@historyId, @id, 'IN_REVIEW', @status, now() - @ago);
-            """, new { id = Guid.Parse(claimId), status, note, ago = decidedAgo ?? TimeSpan.Zero, caseStatus,
-                historyId = Guid.CreateVersion7() });
+            """, new
+        {
+            id = Guid.Parse(claimId), status, note, ago = decidedAgo ?? TimeSpan.Zero, caseStatus,
+            historyId = Guid.CreateVersion7()
+        });
     }
 
     private static Task<string?> StatusOfAsync(Npgsql.NpgsqlConnection connection, string claimId) =>

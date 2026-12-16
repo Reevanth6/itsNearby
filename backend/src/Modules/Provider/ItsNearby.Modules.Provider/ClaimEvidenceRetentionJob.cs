@@ -2,7 +2,6 @@ using Dapper;
 using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Admin.Contracts;
 using ItsNearby.Modules.Provider.Contracts;
-using ItsNearby.SharedKernel;
 using Npgsql;
 
 namespace ItsNearby.Modules.Provider;

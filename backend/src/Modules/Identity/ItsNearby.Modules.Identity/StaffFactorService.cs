@@ -1,9 +1,7 @@
 using Dapper;
 using ItsNearby.Infrastructure;
-using ItsNearby.Modules.Admin.Contracts;
 using ItsNearby.Modules.Identity.Contracts;
 using ItsNearby.SharedKernel;
-using Npgsql;
 
 namespace ItsNearby.Modules.Identity;
 
@@ -128,8 +126,11 @@ public sealed class StaffFactorService(IDbConnectionFactory database, IStepUpGra
             UPDATE identity.staff_enrolment_codes SET used_at = @now
             WHERE code_hash = @hash AND user_id = @userId AND used_at IS NULL AND expires_at > @now
             RETURNING id
-            """, new { hash = dependencies.Secrets.HashEnrolmentCode(normalised), userId,
-                now = dependencies.Clock.UtcNow }, scope.Transaction, cancellationToken: ct));
+            """, new
+        {
+            hash = dependencies.Secrets.HashEnrolmentCode(normalised), userId,
+            now = dependencies.Clock.UtcNow
+        }, scope.Transaction, cancellationToken: ct));
         return usedId is not null;
     }
 

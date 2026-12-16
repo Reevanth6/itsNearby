@@ -5,7 +5,6 @@ using ItsNearby.Adapters.Fakes;
 using ItsNearby.Api;
 using ItsNearby.Infrastructure;
 using ItsNearby.SharedKernel;
-using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Net.Http.Headers;
 using Npgsql;
 

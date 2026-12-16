@@ -367,8 +367,11 @@ public sealed class RetentionTests(PostgresFixture database)
         await ExecuteAsync("""
             INSERT INTO identity.step_up_grants (id, session_id, purpose, otp_challenge_id, expires_at, token_hash)
             VALUES (@id, @sessionId, 'ACCOUNT_DELETION', @challengeId, @expiresAt, @hash)
-            """, new { id, sessionId, challengeId, expiresAt = _clock.UtcNow + expiresIn,
-            hash = Guid.NewGuid().ToByteArray() });
+            """, new
+        {
+            id, sessionId, challengeId, expiresAt = _clock.UtcNow + expiresIn,
+            hash = Guid.NewGuid().ToByteArray()
+        });
         return id;
     }
 

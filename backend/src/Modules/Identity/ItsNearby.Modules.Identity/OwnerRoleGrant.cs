@@ -1,9 +1,7 @@
 using System.Text.Json;
 using Dapper;
-using ItsNearby.Contracts;
 using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Admin.Contracts;
-using ItsNearby.Modules.Identity.Contracts;
 using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.SharedKernel;
 

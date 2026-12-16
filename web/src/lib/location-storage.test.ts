@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import type { Choice } from "./location";
 import {
   fix,
   freshLocationModule,
@@ -11,6 +10,7 @@ import {
   store,
   STORAGE_KEY,
 } from "@/test/stored-location";
+import type { Choice } from "./location";
 
 // What this version reads from storage that a visitor, another version or a bug may have written:
 // anything that doesn't fit is dropped, never trusted.

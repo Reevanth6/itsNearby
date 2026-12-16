@@ -38,7 +38,10 @@ public sealed class SearchDocumentWriter
     /// Rewrites these documents from their sources: upserts those the source has, deletes those it no longer has.
     /// Documents of a kind no source loads yet (seeded ones, DEC-018 §3) are left as they are.
     /// </summary>
+    /// <param name="documents">The documents to rewrite.</param>
     /// <param name="eventId">The event that changed them; null for a rebuild or a category reindex.</param>
+    /// <param name="transaction">The indexing transaction the writes join.</param>
+    /// <param name="ct">Cancels the rewrite.</param>
     public async Task ReindexAsync(IEnumerable<SearchDocumentKey> documents, Guid? eventId,
         IndexingTransaction transaction, CancellationToken ct)
     {

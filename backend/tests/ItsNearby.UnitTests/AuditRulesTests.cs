@@ -63,7 +63,8 @@ public sealed class AuditRulesTests
         string? reasonCode)
     {
         var entry = new AuditEntry(AuditActions.ClaimDecided, AuditCategories.General, targetType, null,
-            AuditActor.System, Guid.CreateVersion7()) { ReasonCode = reasonCode };
+            AuditActor.System, Guid.CreateVersion7())
+        { ReasonCode = reasonCode };
 
         // No connection is touched: the check comes first.
         await Assert.ThrowsAsync<ArgumentException>(() =>
