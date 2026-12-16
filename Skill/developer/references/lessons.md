@@ -381,3 +381,8 @@ developer got wrong, and the check that would have caught it.
   becomes one set query (another module's contract takes the ids), and the rows' `LIMIT` cites the bound it shares
   with a list the user sees, with a test where the row that decides is past the first. *(architect review of
   ST-051 slice 2, 2026-12-16: up to 10 owner checks, one per draft, behind an unexplained cap of 10)*
+- **An action's answer belongs to the record that sent it.** Check: on a page whose route id can change, every
+  awaited action (not only the read) drops its answer when the id has changed, the effect on the id clears the
+  loaded record, and a test resolves a held action after the route changes and asserts nothing shows.
+  *(architect review of ST-080 slice 3b, 2026-12-16: a late contact reveal could show one ticket's unmasked contacts
+  on another)*

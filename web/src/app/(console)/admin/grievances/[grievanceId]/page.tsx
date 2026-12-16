@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { GrievanceDecisionForm, RevealForm } from "@/components/admin/grievances/GrievanceForms";
 import { GrievanceRefusalNotice } from "@/components/admin/grievances/GrievanceRefusalNotice";
 import {
@@ -45,12 +45,17 @@ export default function GrievancePage() {
   const [isSending, setIsSending] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
   const [reloads, setReloads] = useState(0);
+  // An answer for a ticket no longer open is dropped: its contacts must not show on another (S-7).
+  const openTicket = useRef(grievanceId);
 
   useEffect(() => {
     void restoreSession();
   }, []);
 
   useEffect(() => {
+    openTicket.current = grievanceId;
+    setLoaded(null);
+    setActionRefusal(null);
     setSaved(null);
     setContact(null);
   }, [grievanceId]);
@@ -109,6 +114,7 @@ export default function GrievancePage() {
     setIsSending(true);
     setActionRefusal(null);
     const outcome = await call();
+    if (openTicket.current !== grievanceId) return;
     setIsSending(false);
     if (outcome.status === "refused") {
       setActionRefusal(outcome.refusal);
@@ -122,6 +128,7 @@ export default function GrievancePage() {
     setIsSending(true);
     setActionRefusal(null);
     const outcome = await revealContact(grievanceId, reason);
+    if (openTicket.current !== grievanceId) return;
     setIsSending(false);
     if (outcome.status === "refused") setActionRefusal(outcome.refusal);
     else setContact(outcome.value);

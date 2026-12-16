@@ -166,6 +166,7 @@ function act(
   body: Record<string, unknown>,
 ): Promise<GrievanceOutcome<StaffGrievance>> {
   return attempt(async () => {
+    // A fresh key per click: nothing here retries. A retry must reuse its key, not make a new one.
     const response = await sendWithSession(
       `${BASE}/${encodeURIComponent(id)}/${action}`,
       "POST",
@@ -207,7 +208,11 @@ function isGrievance(value: unknown): value is StaffGrievance {
 }
 
 function isContact(value: unknown): value is GrievanceContact {
-  return isObject(value) && "email" in value && "phone" in value;
+  return isObject(value) && isTextOrNull(value.email) && isTextOrNull(value.phone);
+}
+
+function isTextOrNull(value: unknown): boolean {
+  return typeof value === "string" || value === null;
 }
 
 async function attempt<T>(call: () => Promise<T>): Promise<GrievanceOutcome<T>> {
