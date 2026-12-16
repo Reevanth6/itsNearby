@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useSession } from "@/lib/auth";
+import { ApiError, useSession } from "@/lib/auth";
 import { checkGrievance, type GrievanceStatus } from "@/lib/grievance-api";
 import { CATEGORY_LABELS, STATUS_LABELS, formatDue, problemText } from "./grievance-copy";
 
@@ -78,46 +78,53 @@ export function TicketStatus() {
     try {
       setTicket(await checkGrievance(ticketNumber, contact));
     } catch (error) {
-      setProblem(problemText(error, NOT_FOUND));
+      // A malformed number is a miss like any other: one message for all of them (S-2).
+      setProblem(
+        error instanceof ApiError && error.status === 400
+          ? NOT_FOUND
+          : problemText(error, NOT_FOUND),
+      );
     } finally {
       setIsBusy(false);
     }
   }
 
   return (
-    <form onSubmit={lookUp} noValidate aria-labelledby="check-title">
-      <h2 id="check-title">Check a ticket</h2>
-      <label htmlFor="ticket-number">Ticket number</label>
-      <input
-        id="ticket-number"
-        autoComplete="off"
-        autoCapitalize="characters"
-        placeholder="GRV-…"
-        value={ticketNumber}
-        onChange={(event) => setTicketNumber(event.target.value)}
-        aria-invalid={missing.number}
-        aria-describedby={missing.number ? "ticket-number-error" : undefined}
-      />
-      {missing.number ? <p id="ticket-number-error">{NUMBER_MISSING}</p> : null}
-      <label htmlFor="ticket-contact">
-        {isSignedIn
-          ? "Email or mobile number you gave (optional)"
-          : "Email or mobile number you gave"}
-      </label>
-      <input
-        id="ticket-contact"
-        autoComplete="off"
-        value={contact}
-        onChange={(event) => setContact(event.target.value)}
-        aria-invalid={missing.contact}
-        aria-describedby={missing.contact ? "ticket-contact-error" : undefined}
-      />
-      {missing.contact ? <p id="ticket-contact-error">{CONTACT_MISSING}</p> : null}
-      <button type="submit" aria-disabled={isBusy}>
-        {isBusy ? "Checking…" : "Check"}
-      </button>
-      {problem === null ? null : <p role="alert">{problem}</p>}
+    <>
+      <form onSubmit={lookUp} noValidate aria-labelledby="check-title">
+        <h2 id="check-title">Check a ticket</h2>
+        <label htmlFor="ticket-number">Ticket number</label>
+        <input
+          id="ticket-number"
+          autoComplete="off"
+          autoCapitalize="characters"
+          placeholder="GRV-…"
+          value={ticketNumber}
+          onChange={(event) => setTicketNumber(event.target.value)}
+          aria-invalid={missing.number}
+          aria-describedby={missing.number ? "ticket-number-error" : undefined}
+        />
+        {missing.number ? <p id="ticket-number-error">{NUMBER_MISSING}</p> : null}
+        <label htmlFor="ticket-contact">
+          {isSignedIn
+            ? "Email or mobile number you gave (optional)"
+            : "Email or mobile number you gave"}
+        </label>
+        <input
+          id="ticket-contact"
+          autoComplete="off"
+          value={contact}
+          onChange={(event) => setContact(event.target.value)}
+          aria-invalid={missing.contact}
+          aria-describedby={missing.contact ? "ticket-contact-error" : undefined}
+        />
+        {missing.contact ? <p id="ticket-contact-error">{CONTACT_MISSING}</p> : null}
+        <button type="submit" aria-disabled={isBusy}>
+          {isBusy ? "Checking…" : "Check"}
+        </button>
+        {problem === null ? null : <p role="alert">{problem}</p>}
+      </form>
       {ticket === null ? null : <StatusOf ticket={ticket} />}
-    </form>
+    </>
   );
 }

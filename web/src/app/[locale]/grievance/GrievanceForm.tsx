@@ -84,18 +84,11 @@ export function GrievanceForm() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [problem, setProblem] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
-  const [receipt, setReceipt] = useState<GrievanceReceipt | null>(null);
+  const [sent, setSent] = useState<{ receipt: GrievanceReceipt; hasContact: boolean } | null>(null);
   // One key per submitted body: a retry of the same one can't make a second ticket (API-03).
   const attempt = useRef<{ body: string; key: string } | null>(null);
 
-  if (receipt !== null) {
-    return (
-      <Receipt
-        receipt={receipt}
-        hasContact={contactEmail.trim() !== "" || contactPhone.trim() !== ""}
-      />
-    );
-  }
+  if (sent !== null) return <Receipt receipt={sent.receipt} hasContact={sent.hasContact} />;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -129,7 +122,12 @@ export function GrievanceForm() {
     if (attempt.current?.body !== body) attempt.current = { body, key: randomId() };
     setIsBusy(true);
     try {
-      setReceipt(await raiseGrievance(grievance, attempt.current.key));
+      const receipt = await raiseGrievance(grievance, attempt.current.key);
+      // From the body that was sent, not the fields, which could change after it went.
+      setSent({
+        receipt,
+        hasContact: grievance.contactEmail !== undefined || grievance.contactPhone !== undefined,
+      });
     } catch (error) {
       setProblem(problemText(error, "Something went wrong. Please try again."));
     } finally {

@@ -241,6 +241,14 @@ describe("ticket status", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "We couldn't find a ticket with that number and contact.",
     );
+
+    // A malformed number gets the same answer as any other miss (S-2).
+    api.checkGrievance.mockRejectedValue(new ApiError(400, "validation_failed", null));
+    lookUp("not-a-ticket", "someone@example.com");
+    await waitFor(() => expect(api.checkGrievance).toHaveBeenCalledTimes(2));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "We couldn't find a ticket with that number and contact.",
+    );
   });
 });
 
@@ -310,6 +318,7 @@ describe("problem messages", () => {
     [new Error("boom"), "Something went wrong. Please try again."],
     [new ApiError(429, "too_many_requests", 600), "Please try again in 10 minutes."],
     [new ApiError(429, "too_many_requests", null), "Please try again later."],
+    [new ApiError(429, "too_many_requests", 30), "Please try again in 1 minute."],
     [new ApiError(400, "validation_failed", null), "Please check the details and try again."],
     [new ApiError(500, "unknown", null), "Something went wrong. Please try again."],
   ])("explains %s", (error, text) => {

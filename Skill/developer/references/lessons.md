@@ -366,3 +366,7 @@ developer got wrong, and the check that would have caught it.
   is on the first invalid control, and its error is in that control's `aria-describedby` (not only a fieldset's).
   After a success that removes the form, focus is on the new heading (`tabIndex={-1}`). A test asserts `toHaveFocus`.
   *(UX review of ST-080 slice 3a, 2026-12-16)*
+- **"One message for every miss" covers every status a miss can get.** Check: list each status the API can answer
+  for a lookup that doesn't match (404, 400 for a malformed key, 403) and map them all to the same text, with a test.
+  *(architect review of ST-080 slice 3a, 2026-12-16: a malformed ticket number got "check the details", a second
+  kind of miss answer)*

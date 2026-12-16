@@ -34,11 +34,14 @@ export function problemText(error: unknown, notFound: string): string {
   if (error.status === 0)
     return "We couldn't reach itsNearby. Check your connection and try again.";
   if (error.status === 404) return notFound;
-  if (error.status === 429) {
-    return error.retryAfterSeconds === null
-      ? "Too many tries for now. Please try again later."
-      : `Too many tries for now. Please try again in ${Math.ceil(error.retryAfterSeconds / 60)} minutes.`;
-  }
+  if (error.status === 429) return `Too many tries for now. Please try again ${waitText(error)}.`;
   if (error.status === 400) return "Please check the details and try again.";
   return "Something went wrong. Please try again.";
+}
+
+/** "in 1 minute", "in 5 minutes", or "later" when the API gave no wait. */
+function waitText(error: ApiError): string {
+  if (error.retryAfterSeconds === null) return "later";
+  const minutes = Math.max(1, Math.ceil(error.retryAfterSeconds / 60));
+  return minutes === 1 ? "in 1 minute" : `in ${minutes} minutes`;
 }
