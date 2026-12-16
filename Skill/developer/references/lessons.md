@@ -332,3 +332,6 @@ developer got wrong, and the check that would have caught it.
   formatter or mask applied to a decrypted or stored value (`IndexOf`, `[^4..]`, `Split`), name its result for a
   value with no separator or one that is too short, and give a safe fallback with a test. *(architect review of ST-080
   slice 2, 2026-12-16: an email mask threw on a value with no `@`, which would have turned a bad row into a 500)*
+- **A failing self-check stops the commit.** Check: run `self-check.sh` as its own step and read its last line before
+  `git commit`, never in the same command. *(ST-080 slice 2, 2026-12-16: a line over the limit was committed because
+  the commit ran right after the check that reported it)*

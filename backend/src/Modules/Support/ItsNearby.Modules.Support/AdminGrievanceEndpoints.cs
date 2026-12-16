@@ -47,9 +47,10 @@ public static class AdminGrievanceEndpoints
         grievances.MapPost("/{id:guid}/assign", (Guid id, AssignGrievanceRequest request, HttpContext context,
                 StaffGrievanceActions actions) => WithVersionAsync(context, version =>
                 actions.AssignAsync(Caller(context), id, version, request, context.RequestAborted)))
-            .WithName("AssignGrievance").Produces<GrievanceDto>().ProducesProblem(StatusCodes.Status403Forbidden)
+            .WithName("AssignGrievance").Produces<GrievanceDto>()
+            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status412PreconditionFailed)
-            .ProducesProblem(StatusCodes.Status422UnprocessableEntity).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .ProducesProblem(StatusCodes.Status428PreconditionRequired);
         grievances.MapPost("/{id:guid}/acknowledge", (Guid id, HttpContext context, StaffGrievanceActions actions) =>
                 WithVersionAsync(context, version =>
@@ -63,7 +64,8 @@ public static class AdminGrievanceEndpoints
                 actions.DecideAsync(Caller(context), id, version, request, context.RequestAborted)))
             .WithName("DecideGrievance").RequireIdempotencyKey().Produces<GrievanceDto>()
             .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status403Forbidden)
-            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status412PreconditionFailed)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .ProducesProblem(StatusCodes.Status428PreconditionRequired);
     }
 
