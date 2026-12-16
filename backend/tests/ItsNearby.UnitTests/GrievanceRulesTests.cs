@@ -20,6 +20,13 @@ public sealed class GrievanceRulesTests
             resolveBy.AddHours(hoursFromDueDate)));
     }
 
+    [Theory]
+    [InlineData("meera@example.com", "m***@example.com")]
+    [InlineData("not-an-email", "***")]
+    [InlineData("@example.com", "***")]
+    public void An_email_shows_its_first_letter_and_domain_only(string email, string expected) =>
+        Assert.Equal(expected, ContactMasks.Email(email));
+
     [Fact]
     public void An_acknowledgement_is_on_track_breached_or_no_longer_due()
     {

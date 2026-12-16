@@ -328,3 +328,7 @@ developer got wrong, and the check that would have caught it.
   step clears, list the writes that can fill it again after that step (a decision after an account closure), and
   make sure a retention pass still finds the row, not one that skips rows already marked as purged. *(security code
   review of ST-080 slice 2, 2026-12-16: a note written after the closure purge was skipped by the yearly retention)*
+- **Code that reads stored values must not assume the checks made when they were written.** Check: for each
+  formatter or mask applied to a decrypted or stored value (`IndexOf`, `[^4..]`, `Split`), name its result for a
+  value with no separator or one that is too short, and give a safe fallback with a test. *(architect review of ST-080
+  slice 2, 2026-12-16: an email mask threw on a value with no `@`, which would have turned a bad row into a 500)*

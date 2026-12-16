@@ -50,6 +50,7 @@ public sealed class GrievanceRetentionJob(IClock clock, GrievanceOptions options
                          WHERE created_at < @dayAgo AND (device_key IS NOT NULL OR ip_key IS NOT NULL)
                          FOR UPDATE SKIP LOCKED);
             DELETE FROM support.grievance_lookup_failures WHERE failed_at < @dayAgo;
+            DELETE FROM support.grievance_contact_reveals WHERE revealed_at < @dayAgo;
             """, new { now, decidedBefore = now.AddDays(-options.PersonalDataKeptDays), dayAgo = now.AddDays(-1) },
             job.Transaction, cancellationToken: ct));
     }

@@ -48,6 +48,12 @@ public sealed class GrievanceRetentionTests(PostgresFixture database)
                 outcome_note_enc = '', outcome_note_key_version = 1
             WHERE id = ANY(@ids)
             """, new { ids = new[] { purgedLongAgo, purgedRecently } });
+        // A reveal a day old no longer counts towards the hourly limit (architect review of slice 2).
+        await connection.ExecuteAsync("""
+            INSERT INTO support.grievance_contact_reveals (id, grievance_id, staff_user_id, revealed_at)
+            VALUES (@old, @purgedRecently, @staff, @dayAndMore), (@fresh, @purgedRecently, @staff, @now)
+            """, new { old = Guid.CreateVersion7(), fresh = Guid.CreateVersion7(), purgedRecently,
+                staff = Guid.CreateVersion7(), dayAndMore = now.AddHours(-25), now });
 
         await RunJobAsync(now);
 
@@ -55,6 +61,9 @@ public sealed class GrievanceRetentionTests(PostgresFixture database)
             "SELECT id FROM support.grievances WHERE id = ANY(@ids) AND outcome_note_enc IS NOT NULL",
             new { ids = new[] { purgedLongAgo, purgedRecently } })).ToList();
         Assert.Equal([purgedRecently], notes);
+        Assert.Equal(1, await connection.QuerySingleAsync<int>(
+            "SELECT count(*) FROM support.grievance_contact_reveals WHERE grievance_id = @purgedRecently",
+            new { purgedRecently }));
     }
 
     [Fact]

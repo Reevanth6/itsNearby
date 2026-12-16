@@ -49,19 +49,21 @@ public static class AdminGrievanceEndpoints
                 actions.AssignAsync(Caller(context), id, version, request, context.RequestAborted)))
             .WithName("AssignGrievance").Produces<GrievanceDto>().ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status412PreconditionFailed)
-            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status428PreconditionRequired);
         grievances.MapPost("/{id:guid}/acknowledge", (Guid id, HttpContext context, StaffGrievanceActions actions) =>
                 WithVersionAsync(context, version =>
                     actions.AcknowledgeAsync(Caller(context), id, version, context.RequestAborted)))
             .WithName("AcknowledgeGrievance").Produces<GrievanceDto>()
-            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status409Conflict)
-            .ProducesProblem(StatusCodes.Status412PreconditionFailed);
+            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status412PreconditionFailed)
+            .ProducesProblem(StatusCodes.Status428PreconditionRequired);
         grievances.MapPost("/{id:guid}/decision", (Guid id, DecideGrievanceRequest request, HttpContext context,
                 StaffGrievanceActions actions) => WithVersionAsync(context, version =>
                 actions.DecideAsync(Caller(context), id, version, request, context.RequestAborted)))
             .WithName("DecideGrievance").RequireIdempotencyKey().Produces<GrievanceDto>()
             .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status403Forbidden)
-            .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status412PreconditionFailed)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .ProducesProblem(StatusCodes.Status428PreconditionRequired);
     }
 
