@@ -27,6 +27,8 @@
   <Project Path="src/Modules/Provider/ItsNearby.Modules.Provider/ItsNearby.Modules.Provider.csproj" />
   <Project Path="src/Modules/Search/ItsNearby.Modules.Search.Contracts/ItsNearby.Modules.Search.Contracts.csproj" />
   <Project Path="src/Modules/Search/ItsNearby.Modules.Search/ItsNearby.Modules.Search.csproj" />
+  <Project Path="src/Modules/Support/ItsNearby.Modules.Support.Contracts/ItsNearby.Modules.Support.Contracts.csproj" />
+  <Project Path="src/Modules/Support/ItsNearby.Modules.Support/ItsNearby.Modules.Support.csproj" />
   <Project Path="src/Modules/Taxonomy/ItsNearby.Modules.Taxonomy.Contracts/ItsNearby.Modules.Taxonomy.Contracts.csproj" />
   <Project Path="src/Modules/Taxonomy/ItsNearby.Modules.Taxonomy/ItsNearby.Modules.Taxonomy.csproj" />
   <Project Path="src/Modules/Trust/ItsNearby.Modules.Trust.Contracts/ItsNearby.Modules.Trust.Contracts.csproj" />

@@ -276,7 +276,7 @@ public sealed class PipelineTests
         // ARC-02.2: one Postgres schema per module.
         var schemas = ModuleCatalog.All.Select(module => module.Schema).ToList();
 
-        Assert.Equal(13, schemas.Count);
+        Assert.Equal(14, schemas.Count);
         Assert.Equal(schemas.Count, schemas.Distinct().Count());
         Assert.All(schemas, schema => Assert.Matches("^[a-z]+$", schema));
     }

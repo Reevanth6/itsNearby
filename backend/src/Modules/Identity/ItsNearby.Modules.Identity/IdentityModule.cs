@@ -41,7 +41,8 @@ public sealed class IdentityModule : IModule
         var accessTokens = new AccessTokens(sessionOptions);
 
         services.AddSingleton(otpOptions).AddSingleton(sessionOptions).AddSingleton(securityOptions)
-            .AddSingleton(stepUpOptions).AddSingleton(privacyOptions);
+            .AddSingleton(stepUpOptions).AddSingleton(privacyOptions)
+            .AddSingleton<ILegalPolicies>(new ConfiguredLegalPolicies(privacyOptions));
         services.AddSingleton(accessTokens).AddSingleton<SecretHasher>().AddSingleton<OtpLimits>();
         services.AddSingleton<OtpDispatch>().AddSingleton<OtpChallengeService>().AddSingleton<UserAccounts>();
         services.AddSingleton<SessionService>().AddSingleton<OtpCodeChecker>().AddSingleton<OtpVerifier>();

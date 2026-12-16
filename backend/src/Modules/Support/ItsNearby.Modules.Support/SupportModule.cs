@@ -1,0 +1,40 @@
+using ItsNearby.Infrastructure;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace ItsNearby.Modules.Support;
+
+/// <summary>
+/// Support: grievances from users and guests (LEG-01, API-70.12, ST-080; DEC-047). Its own schema: grievances belong to
+/// no product module, and the admin console reads them through the staff API (API-90.21).
+/// </summary>
+public sealed class SupportModule : IModule
+{
+    public string Schema => "support";
+
+    public void RegisterServices(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddSingleton(OptionsOf(configuration)).AddFieldEncryptor(configuration)
+            .AddGuestKeys(configuration).AddSingleton<TicketNumbers>().AddSingleton<GrievanceLimits>()
+            .AddSingleton<GrievanceIntake>().AddSingleton<GrievanceLookup>();
+    }
+
+    public void MapEndpoints(IEndpointRouteBuilder app) => GrievanceEndpoints.Map(app);
+
+    /// <summary>The worker's part: the retention job and the account-deletion purge (S-11, EVT-04).</summary>
+    public static void RegisterJobs(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddSingleton(OptionsOf(configuration))
+            .AddSingleton<IJobHandler, GrievanceRetentionJob>().AddSingleton(GrievanceRetentionJob.Schedule)
+            .AddEventConsumer<GrievanceAccountPurge>();
+    }
+
+    private static GrievanceOptions OptionsOf(IConfiguration configuration)
+    {
+        var options = new GrievanceOptions();
+        configuration.GetSection(GrievanceOptions.Section).Bind(options);
+        options.EnsureValid();
+        return options;
+    }
+}
