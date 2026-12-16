@@ -1164,6 +1164,21 @@ Remove a story's section once its items are done.
   commits (`2>&1`), so a gh warning on a good call adds words that just fail the ancestry check (harmless, noisy;
   architect NIT, not fixed). And the first real docs-only push on a PR must show `ci-passed` green with every job
   skipped; then delete the "Still to confirm" sentence in `Skill/devops/references/ci-paths.md`.
+- **Open review items on ST-080 slice 1** (architect hook on the merge of main into ST-051, 2026-12-16; the code is
+  main's):
+  - MAJOR `GrievanceLookup.cs:31,40,95`: a lookup with a blank contact (or a blank ticket) uses one shared key, so
+    all such lookups run one at a time, and 10 misses in an hour make every signed-in owner's lookup answer 404 for
+    the rest of that hour (LEG-01). Skip the contact lock and the contact count when the contact is blank, and the
+    ticket lock when the ticket is blank; a test sends a blank-contact miss burst and the owner still gets through.
+    Security-privacy to sign off (S-1, S-2, S-11).
+  - `GrievanceLookup.cs:41`: a malformed ticket skips the select, so it answers faster than an unknown one. Run the
+    select on every path, or narrow the doc comment.
+  - `0050_support_grievances.sql:65`: `support.grievance_history` has no `platform.forbid_mutation()` trigger.
+  - `Idempotency.cs:69,110` resolves `GuestKeys` from `IServiceProvider`; make it a visible optional dependency.
+  - `GuestKeys.cs:24` reuses `Security:OtpPepper`: rotating it breaks finding tickets by contact. Record it, or give
+    guest keys their own pepper.
+  - NITs: `GrievanceValidation.cs:88` copies Identity's Indian-mobile regex; `GrievanceRetention.cs:72` resets
+    `personal_data_removed_at` on a redelivered AccountClosed.
 - **Open review items on ST-052 AD-03** (architect hook on the merge of main into ST-051, bafbb9b, 2026-12-16; the
   code is main's):
   - `CaseEscalation.cs:23-29` reads the claim's business before taking the business lock. A link in between is
