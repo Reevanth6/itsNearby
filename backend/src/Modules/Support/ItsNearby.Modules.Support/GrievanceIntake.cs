@@ -14,7 +14,7 @@ namespace ItsNearby.Modules.Support;
 /// </summary>
 internal sealed class GrievanceIntake(
     IDbConnectionFactory database, IIdGenerator ids, IClock clock, GrievanceOptions options, GrievanceLimits limits,
-    FieldEncryptor encryptor, GuestKeys guestKeys, OutboxWriter outbox)
+    FieldEncryptor encryptor, GuestKeys guestKeys, OutboxWriter outbox, TicketNumbers ticketNumbers)
 {
     private const string GrievanceAggregate = "Grievance";
     private const string TicketSavepoint = "ticket_number";
@@ -55,7 +55,7 @@ internal sealed class GrievanceIntake(
         var resolveBy = now.AddDays(options.ResolveWithinDays);
         for (var attempt = 1; ; attempt++)
         {
-            var ticketNumber = TicketNumbers.New();
+            var ticketNumber = ticketNumbers.New();
             await scope.Transaction.SaveAsync(TicketSavepoint, ct);
             try
             {
@@ -72,7 +72,7 @@ internal sealed class GrievanceIntake(
     }
 
     private static bool IsTicketClash(PostgresException error) =>
-        error.SqlState == PostgresErrorCodes.UniqueViolation && error.ConstraintName == TicketConstraint;
+        error.ConstraintName == TicketConstraint; // set only on the unique violation of that index
 
     private object RowOf(Guid id, string ticketNumber, ValidGrievance grievance, GrievanceCaller caller,
         DateTimeOffset now, DateTimeOffset acknowledgeBy, DateTimeOffset resolveBy)

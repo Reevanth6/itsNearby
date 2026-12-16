@@ -2,7 +2,10 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using Dapper;
+using ItsNearby.Modules.Support;
 using ItsNearby.Modules.Support.Contracts;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace ItsNearby.IntegrationTests;
 
@@ -186,6 +189,59 @@ public sealed class GrievanceApiTests(PostgresFixture database)
         var retry = await Grievances.RaiseAsync(host, Grievances.Body(), key: key, accessToken: token);
 
         Assert.Equal(first, (await AuthTestHost.ReadJsonAsync(retry)).GetProperty("ticketNumber").GetString());
+    }
+
+    [Fact]
+    public async Task A_guest_without_a_device_id_is_counted_and_scoped_by_ip()
+    {
+        await using var host = GuestHost();
+        var key = Guid.NewGuid().ToString();
+
+        var first = await Grievances.TicketOfAsync(await Grievances.RaiseAsync(host, Grievances.Body(), key: key));
+        var retry = await Grievances.RaiseAsync(host, Grievances.Body(), key: key);
+
+        Assert.Equal(first, (await AuthTestHost.ReadJsonAsync(retry)).GetProperty("ticketNumber").GetString());
+    }
+
+    [Fact]
+    public async Task A_guest_with_no_known_address_is_counted_by_device_alone()
+    {
+        await using var host = new AuthTestHost(database);
+        var device = NewDevice();
+        for (var raised = 0; raised < 3; raised++)
+            await Grievances.TicketOfAsync(await Grievances.RaiseAsync(host, Grievances.Body(), device));
+
+        Assert.Equal(HttpStatusCode.TooManyRequests,
+            (await Grievances.RaiseAsync(host, Grievances.Body(), device)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_ticket_number_that_clashes_is_drawn_again_and_five_clashes_fail_the_request()
+    {
+        // Architect §9 11: the clash is retried in a savepoint, so the limit locks stay held.
+        await using var host = GuestHost();
+        var taken = await Grievances.TicketOfAsync(await Grievances.RaiseAsync(host, Grievances.Body(), NewDevice()));
+        var grievance = new ValidGrievance("OTHER", null, null, Grievances.Description, "me@example.com", null);
+        var guest = new GrievanceCaller(null, null, null);
+
+        var redrawn = await IntakeWith(host, new FixedTicketNumbers(taken, taken, "GRV-ZZZZ2222"))
+            .RaiseAsync(grievance, guest, Guid.NewGuid(), CancellationToken.None);
+        var clashes = await Assert.ThrowsAsync<PostgresException>(() =>
+            IntakeWith(host, new FixedTicketNumbers(Enumerable.Repeat(taken, 5).ToArray()))
+                .RaiseAsync(grievance, guest, Guid.NewGuid(), CancellationToken.None));
+
+        Assert.Equal("GRV-ZZZZ2222", redrawn.Value?.TicketNumber);
+        Assert.Equal("uq_grievance_ticket", clashes.ConstraintName);
+    }
+
+    private static GrievanceIntake IntakeWith(AuthTestHost host, TicketNumbers numbers) =>
+        ActivatorUtilities.CreateInstance<GrievanceIntake>(host.Services, numbers);
+
+    private sealed class FixedTicketNumbers(params string[] numbers) : TicketNumbers
+    {
+        private readonly Queue<string> _numbers = new(numbers);
+
+        public override string New() => _numbers.Dequeue();
     }
 
     private AuthTestHost GuestHost(params (string Key, string Value)[] settings) =>

@@ -39,7 +39,10 @@ public sealed class GrievanceStatusTests(PostgresFixture database)
             await Grievances.StatusAsync(host, ticket, "someone@example.com"),
             await Grievances.StatusAsync(host, "GRV-ABCDEFGH", "me@example.com"),
             await Grievances.StatusAsync(host, "not a ticket", "me@example.com"),
-            await Grievances.StatusAsync(host, ticket, null)
+            await Grievances.StatusAsync(host, ticket, null),
+            await Grievances.StatusAsync(host, null, "me@example.com"),
+            await Grievances.StatusAsync(host, ticket + "-AND-MORE-TEXT", "me@example.com"),
+            await Grievances.StatusAsync(host, ticket, "not@an@email")
         };
 
         Assert.All(misses, miss => Assert.Equal(HttpStatusCode.NotFound, miss.StatusCode));
@@ -63,8 +66,12 @@ public sealed class GrievanceStatusTests(PostgresFixture database)
         var asRaiser = await Grievances.StatusAsync(host, ticket, null, raiser);
         var asOther = await Grievances.StatusAsync(host, ticket, null, other);
 
+        var guestTicket = await RaiseAsync(host, Grievances.Body());
+        var otherOnGuestTicket = await Grievances.StatusAsync(host, guestTicket, null, other);
+
         Assert.Equal(HttpStatusCode.OK, asRaiser.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, asOther.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, otherOnGuestTicket.StatusCode);
     }
 
     [Fact]
@@ -101,6 +108,15 @@ public sealed class GrievanceStatusTests(PostgresFixture database)
 
         Assert.True(wasHeld);
         Assert.Equal(HttpStatusCode.OK, (await lookup).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_caller_with_no_known_address_still_gets_the_status()
+    {
+        await using var host = new AuthTestHost(database);
+        var ticket = await RaiseAsync(host, Grievances.Body());
+
+        Assert.Equal(HttpStatusCode.OK, (await Grievances.StatusAsync(host, ticket, "me@example.com")).StatusCode);
     }
 
     [Fact]

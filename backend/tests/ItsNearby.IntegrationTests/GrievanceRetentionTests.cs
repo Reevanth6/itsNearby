@@ -55,6 +55,17 @@ public sealed class GrievanceRetentionTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task An_event_without_a_user_is_refused_so_it_is_retried_and_then_dead_lettered()
+    {
+        var malformed = new IntegrationEvent(Guid.CreateVersion7(), IdentityEvents.AccountClosed, 1, "User",
+            Guid.CreateVersion7(), DateTimeOffset.UtcNow, Guid.CreateVersion7(), null, null, "null");
+
+        var refusal = await Assert.ThrowsAsync<InvalidOperationException>(() => DeliverAsync(malformed));
+
+        Assert.Equal($"Event {malformed.Id} names no userId.", refusal.Message);
+    }
+
+    [Fact]
     public void The_worker_gets_the_hourly_retention_job_and_the_account_purge()
     {
         var services = new ServiceCollection().AddSingleton<IClock>(new SystemClock());
@@ -64,6 +75,7 @@ public sealed class GrievanceRetentionTests(PostgresFixture database)
 
         var consumer = Assert.IsType<GrievanceAccountPurge>(Assert.Single(provider.GetServices<IEventConsumer>()));
         Assert.Equal([IdentityEvents.AccountClosed], consumer.EventTypes);
+        Assert.Equal(Jobs.DefaultQueue, consumer.Queue);
         Assert.Equal(["event.support.grievance-account-purge", "support.grievance-retention"],
             provider.GetServices<IJobHandler>().Select(handler => handler.JobType).Order(StringComparer.Ordinal));
         Assert.Equal(TimeSpan.FromHours(1), Assert.Single(provider.GetServices<RecurringJob>()).Interval);

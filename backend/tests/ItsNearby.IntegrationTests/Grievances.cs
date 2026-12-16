@@ -34,7 +34,7 @@ internal static class Grievances
         return (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("ticketNumber").GetString()!;
     }
 
-    public static Task<HttpResponseMessage> StatusAsync(AuthTestHost host, string ticketNumber, string? contact,
+    public static Task<HttpResponseMessage> StatusAsync(AuthTestHost host, string? ticketNumber, string? contact,
         string? accessToken = null) =>
         host.SendSignedInAsync(HttpMethod.Post, StatusPath, accessToken, new { ticketNumber, contact });
 }

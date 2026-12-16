@@ -23,8 +23,29 @@ public sealed class GrievanceRulesTests
     [InlineData("no-at-sign", null)]
     [InlineData("two@@example.com", null)]
     [InlineData("me@nodot", null)]
-    public void An_email_is_trimmed_and_lower_cased_or_refused(string typed, string? expected) =>
+    [InlineData(null, null)]
+    public void An_email_is_trimmed_and_lower_cased_or_refused(string? typed, string? expected) =>
         Assert.Equal(expected, GrievanceValidation.NormaliseEmail(typed));
+
+    [Fact]
+    public void An_email_over_254_characters_or_a_missing_phone_is_refused()
+    {
+        Assert.Null(GrievanceValidation.NormaliseEmail(new string('a', 250) + "@x.in"));
+        Assert.Null(GrievanceValidation.NormalisePhone(null));
+    }
+
+    [Theory]
+    [InlineData(null, Description)]
+    [InlineData("OTHER", null)]
+    [InlineData("OTHER", "x")]
+    public void A_missing_category_or_a_missing_short_or_long_description_is_refused(string? category,
+        string? description)
+    {
+        var tooLong = description == "x" ? new string('x', 2001) : description;
+        var request = new GrievanceRequest(category, null, null, tooLong, "me@example.com", null);
+
+        Assert.False(GrievanceValidation.Check(request, isSignedIn: false).IsSuccess);
+    }
 
     [Fact]
     public void A_signed_in_caller_may_give_no_contact_and_a_guest_may_not()
@@ -65,7 +86,7 @@ public sealed class GrievanceRulesTests
     [Fact]
     public void Ticket_numbers_are_random_without_look_alikes_and_typed_ones_are_normalised()
     {
-        var numbers = Enumerable.Range(0, 1000).Select(_ => TicketNumbers.New()).ToList();
+        var numbers = Enumerable.Range(0, 1000).Select(_ => new TicketNumbers().New()).ToList();
 
         Assert.All(numbers, number => Assert.Matches("^GRV-[A-HJ-NP-Z2-9]{8}$", number));
         Assert.Equal(numbers.Count, numbers.Distinct().Count());
@@ -73,6 +94,7 @@ public sealed class GrievanceRulesTests
         Assert.Null(TicketNumbers.Normalise("GRV-ABCD0345")); // 0 is not in the alphabet
         Assert.Null(TicketNumbers.Normalise("XYZ-ABCD2345"));
         Assert.Null(TicketNumbers.Normalise(null));
+        Assert.Null(TicketNumbers.Normalise("GRV-ABCD23456"));
     }
 
     [Theory]
@@ -101,5 +123,6 @@ public sealed class GrievanceRulesTests
             options.GuestPerHourTotal));
         options.OfficerEmail = " ";
         Assert.Throws<InvalidOperationException>(options.EnsureValid);
+        Assert.Throws<InvalidOperationException>(new GrievanceOptions { OfficerName = "" }.EnsureValid);
     }
 }

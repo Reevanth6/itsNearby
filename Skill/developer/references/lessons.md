@@ -320,3 +320,7 @@ developer got wrong, and the check that would have caught it.
   being NULL (guest = no user), list the jobs and consumers that set that column to NULL, and filter on a column
   only that kind ever has. *(architect review of ST-080 slice 1, 2026-12-16: the guest cap counted
   `user_id IS NULL`, which a closed account's rows also become)*
+- **Run coverage on the files you changed before you push.** Check: before the first push of a slice, run the unit
+  tests and the integration tests of the changed areas with `--collect "XPlat Code Coverage"`, and list every line or
+  branch of the changed files that isn't covered. Test each one, or remove the branch. *(ST-080 slice 1,
+  2026-12-16: CI's 100 % gate failed on missing-input and no-address branches and an untested retry path)*

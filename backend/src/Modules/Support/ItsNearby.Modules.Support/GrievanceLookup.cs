@@ -66,7 +66,7 @@ internal sealed class GrievanceLookup(
             contactKey);
         var isPhone = ticket.ContactPhoneHash is { } phoneHash && CryptographicOperations.FixedTimeEquals(phoneHash,
             contactKey);
-        var isOwner = userId is not null && ticket.UserId == userId;
+        var isOwner = userId is not null && ticket.UserId.Equals(userId);
         return isEmail | isPhone | isOwner;
     }
 

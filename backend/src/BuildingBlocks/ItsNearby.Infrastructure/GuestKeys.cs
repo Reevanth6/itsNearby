@@ -66,7 +66,7 @@ public static class GuestKeysRegistration
     /// <summary>One <see cref="GuestKeys"/> per host; checked at startup like the other secrets (ARC-08.2).</summary>
     public static IServiceCollection AddGuestKeys(this IServiceCollection services, IConfiguration configuration)
     {
-        services.TryAddSingleton(new GuestKeys(configuration[GuestKeys.PepperKey] ?? ""));
+        services.TryAddSingleton(new GuestKeys(configuration.GetValue(GuestKeys.PepperKey, "")));
         return services;
     }
 }

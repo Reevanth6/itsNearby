@@ -8,10 +8,7 @@ namespace ItsNearby.Modules.Support;
 
 /// <summary>Who raised a grievance: a signed-in user, or a guest's device and IP keys (<see cref="GuestKeys"/>).
 /// </summary>
-internal sealed record GrievanceCaller(Guid? UserId, byte[]? DeviceKey, byte[]? IpKey)
-{
-    public bool IsGuest => UserId is null;
-}
+internal sealed record GrievanceCaller(Guid? UserId, byte[]? DeviceKey, byte[]? IpKey);
 
 /// <summary>
 /// The daily grievance limits (ST-080 design §10, security S-1), counted from <c>support.grievances</c> rows so they
@@ -35,15 +32,14 @@ internal sealed class GrievanceLimits(IClock clock, GrievanceOptions options, IL
         var windows = WindowsOf(caller);
         foreach (var window in windows)
             await LockAsync(scope, window.LockKey, ct);
-        TimeSpan? longestWait = null;
+        var waits = new List<TimeSpan>();
         foreach (var window in windows)
         {
-            var wait = await WaitForAsync(scope, window, now, ct);
-            if (wait is null) continue;
+            if (await WaitForAsync(scope, window, now, ct) is not { } wait) continue;
             if (window.Column is null) logger.LogWarning("Guest grievance cap reached ({Limit} an hour)", window.Limit);
-            longestWait = longestWait is { } longest && longest > wait ? longest : wait;
+            waits.Add(wait);
         }
-        return longestWait;
+        return waits.Count == 0 ? null : waits.Max();
     }
 
     private List<LimitWindow> WindowsOf(GrievanceCaller caller)
