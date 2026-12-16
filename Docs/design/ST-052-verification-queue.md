@@ -628,3 +628,23 @@ Answers:
   and the notification consumer is idempotent.
 - **Q8, link targets only from the duplicate check:** yes. Security-privacy should confirm it is the control
   against an insider moving a claim.
+
+## 28. Changes after the architect review (2026-12-16)
+
+These changes win over §26 where the two differ:
+- **Routing** is one `ClaimRouting` class, used by both submit and link. `GroupConflictsAsync` and the S-2 rule
+  move there unchanged.
+- **A link never lowers a case's queue.** The order is CONFLICT when a group forms, else HIGH_RISK when the case
+  was HIGH_RISK or S-2 says so, else STANDARD.
+- **The band:** the link sets `geotag_band = 'NOT_MEASURED'` on the claim's STOREFRONT_PHOTO evidence rows.
+- **The draft** is ARCHIVED and kept, never public, as a deleted claimant's drafts are. Purging drafts is a
+  retention question for later.
+- **Candidates:** the link re-runs the duplicate match under the locks. `linkCandidates` is read only for a
+  `NEW_BUSINESS_VERIFICATION` case.
+- **API IDs:** escalate is API-90.4a and link is API-90.4b. They are added to DEC-045, with their error codes:
+  - escalate: 422 `case_not_escalatable`;
+  - link: 422 `case_not_linkable`, 422 `not_a_link_candidate`, 422 `link_target_not_claimable`, and 409
+    `ownership_transfer_required`;
+  - both: 403 `forbidden` and `conflict_of_interest`, 409 `version_mismatch` and `case_assigned_to_other`, 428 and
+    412 for If-Match.
+- **Escalation reasons:** a test checks the CHECK constraint against the C# set.

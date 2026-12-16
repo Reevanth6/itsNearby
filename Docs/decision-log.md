@@ -14,6 +14,8 @@ Decision:
    If-Match, Idempotency-Key and audit.
 3. AD-03's **Escalate** and **Link to existing listing** are built in ST-052, on their own branch; the story stays
    IN_TEST until they pass.
+   They are API-90.4a `POST /v1/admin/verification/{caseId}/escalate` and API-90.4b `POST …/{caseId}/link`
+   (design §26–§28, error codes in §28).
 Rationale / citations: owner decisions, 2026-12-16. API-90.4, API-90.5, PROV-03.2, AD-03; design
 `Docs/design/ST-052-verification-queue.md` §6.
 Affects: ST-052 (backlog row, coverage map), 03 §4 API-90.5 (superseded by API-90.4 for appeals).
