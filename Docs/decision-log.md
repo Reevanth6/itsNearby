@@ -2,6 +2,24 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-046 ST-051: Photon from deployment, GeoJSON polygons, flagged-location list, web refresh   (2026-12-16)
+Status: APPROVED (by owner)
+Question: ST-051 (branch creation, design `Docs/design/ST-051-branch-creation.md` §10). (1) Address geocoding: A. the
+Photon adapter now with the fake locally and in CI, Photon itself running from ST-084's deployment; B. also Photon in
+the local stack now; C. no address geocoding in R0. (2) POLYGON service areas (API-40.8): A. refused in R0, since
+drawing one needs a map (ADR-13); B. accepted as GeoJSON with no drawing screen. (3) Locations flagged for review (a
+GPS point over 300 m from the geocoded address, a 4th change in 30 days): A. the moderator list with the reports
+queue (ST-071); B. a list in the admin console in ST-051. (4) Web profile refresh on `BranchUpdated` (DEC-041):
+A. the revalidate hook in ST-051; B. the 300 s cache alone until ST-053.
+Decision: (1) **A.** (2) **B:** a POLYGON area is accepted as GeoJSON (≤ 500 vertices, API-40.8), checked, clipped to
+Bengaluru and generalised like the others; no screen draws one. (3) **B:** ST-051 adds the staff list and its
+clear/reject actions. (4) **A.**
+Rationale / citations: owner decision. 01 §4.4, ADR-06, ADR-13.1, ADR-13.3, API-40.6a, API-40.8, DB-02.2, DB-02.3,
+LOC-05.1, DEC-041.
+Affects: ST-051 (a fifth slice for the flagged-location list), ST-084 (run Photon with the India extract), ST-053
+(no polygon drawing).
+Revisit when: Photon's results in Bengaluru are measured after deployment; or providers ask to draw an area.
+
 ## DEC-045 ST-052: requirement IDs, appeals through the decision endpoint, Escalate and Link built next   (2026-12-16)
 Status: APPROVED (by owner)
 Question: ST-052's backlog row named OPS-01 as a whole, which also covers the taxonomy console and other admin work.

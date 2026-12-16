@@ -3,14 +3,14 @@
 Story: ST-051 (PROV-04, ADR-13.1, ADR-13.3, LOC-05, D008, INV-03). Requirements: 01 §4.4 and J06; 03 §2
 (`provider.branches`, `branch_private_addresses`, `service_areas`, `branch_contacts`), DB-02.1–02.3, §4.5 (the
 permission model), API-40.6–40.9, API-40.6a, API-40.13, API-40.14, EVT-09; 06 ADR-06, ADR-13.1 steps 1–4; 07 SD-2,
-SD-3, SQ-8; DEC-018, DEC-024, DEC-041. Status: DRAFT, for the architect, security and UX reviews and the owner's
-answers in §10 before any code.
+SD-3, SQ-8; DEC-018, DEC-024, DEC-041, DEC-046. Status: DRAFT, with the owner's answers (DEC-046); for the
+architect, security and UX reviews (§10) before any code.
 
 Out of scope, with the story that owns it: hours, special hours and live status writes (API-40.10–40.12, ST-053);
 the provider dashboard screens (ST-053) and Android provider mode (ST-054); offers and their documents (ST-060, which
 also pages a branch's offers when a branch changes, below); the branch-phone OTP (`BRANCH_PHONE_VERIFY`, ST-053 with
-the contacts screen); the least-privilege `provider_private` database role (launch item D6, ST-084); the moderator
-screen for flagged locations (§10 q4).
+the contacts screen); the least-privilege `provider_private` database role (launch item D6, ST-084); running Photon
+(ST-084, DEC-046); a screen that draws a polygon (none, DEC-046).
 
 ## 1. What exists
 
@@ -32,9 +32,10 @@ screen for flagged locations (§10 q4).
 | 2 | Geocode an address: the Photon adapter behind `IGeocoder`, matched to our localities | API-40.6a |
 | 3 | Service areas from localities or a radius, generalised and clipped to Bengaluru; contacts | API-40.8, API-40.9 |
 | 4 | Publish, unpublish, archive; `BranchUpdated`; the branch search document source; the web refresh hook | API-40.13, API-40.14, EVT-09 |
+| 5 | Flagged locations: the staff list and its clear and reject actions, API and admin console (DEC-046) | new, §8a |
 
 Each slice is its own PR, to 100 % coverage, with its own reviews. Nothing reaches search before slice 4, so slices
-1–3 change no public answer.
+1–3 change no public answer. Until slice 5, a flagged branch keeps its old public point (or can't be published).
 
 ## 3. Who may do what (03 §4.5)
 
@@ -58,8 +59,8 @@ OWNER row exists.
 - `provider.branch_private_addresses` as 03 §2: `address_ciphertext` (AES-GCM JSON `{line1, line2, landmark,
   pincode}`), `point_ciphertext`, `key_version`, bound to the row by associated data (branch id) as the GSTIN is.
 - `provider.branches` adds `location_source` (`OWNER_GPS`, `GEOCODED_ADDRESS`), `location_accuracy_m`,
-  `location_confirmed_at`, `location_review_reason` (`GPS_FAR_FROM_ADDRESS`, `CHANGE_LIMIT`; null when none), and a
-  foreign key on `private_address_id`. Listed for the 03 §2 update in ST-086.
+  `location_confirmed_at`, `location_review_reason` (`GPS_FAR_FROM_ADDRESS`, `CHANGE_LIMIT`; null when none),
+  `pending_public_point`, and a foreign key on `private_address_id`. Listed for the 03 §2 update in ST-086.
 - `provider.branch_location_changes` (append-only: branch, old and new source, distance moved, actor, at) counts the
   last 30 days' changes (01 §4.4 "max 3 location changes per branch per 30 days without review").
 - `v_public_branches` is unchanged: it never joins the private table (DB-02.1).
@@ -76,9 +77,11 @@ OWNER row exists.
   document. Its `localityId` (the area shown publicly) is the locality whose boundary holds the private point, or the
   one the owner picks.
 - **GPS against the address:** when a GPS point is more than `Provider:Location:ReviewDistanceMetres` (300) from the
-  geocoded address, the branch is saved with `location_review_reason = GPS_FAR_FROM_ADDRESS` (§10 q4).
-- **Change limit:** a 4th location change in 30 days is saved with `CHANGE_LIMIT`; a PUBLISHED branch keeps its old
-  public point until a moderator clears it (§10 q4). Limits in config (`Provider:Location:*`).
+  geocoded address, the branch is saved with `location_review_reason = GPS_FAR_FROM_ADDRESS` (§8a).
+- **Change limit:** a 4th location change in 30 days is saved with `CHANGE_LIMIT`. Limits in config
+  (`Provider:Location:*`).
+- **While flagged:** the new point waits in `pending_public_point`; a PUBLISHED branch keeps showing its old point
+  until staff clear the flag (§8a), and a DRAFT branch can't be published.
 - **Branches per business:** `Provider:MaxBranchesPerBusiness` (50, OD-12) → `422 branch_limit_reached`, counted under
   the business row's lock (`FOR NO KEY UPDATE`) so two creates can't pass together.
 - Patch takes `If-Match` (`412 version_conflict`); create takes an `Idempotency-Key`.
@@ -89,8 +92,8 @@ OWNER row exists.
 `PhotonGeocoder` calls our self-hosted Photon (`Adapters:Geocoder:Photon:BaseUrl`) with a timeout, retry and circuit
 breaker and the `external_calls_total` metric (ARC-06), restricted to the `BLR` bounding box; a result outside the
 chosen locality's boundary gets low confidence, and with no result the locality's centroid comes back with
-confidence 0 (the client asks for GPS). 20 calls per user per day. Locally and in CI the fake answers. Running Photon
-(its image and the India extract) is infrastructure: §10 q2.
+confidence 0 (the client asks for GPS). 20 calls per user per day. Locally and in CI the fake answers; Photon (its
+image and the India extract) runs from ST-084's deployment (DEC-046).
 
 ## 7. Service areas and contacts (slice 3)
 
@@ -102,7 +105,10 @@ confidence 0 (the client asks for GPS). 20 calls per user per day. Locally and i
 - Coverage is clipped to the `BLR` boundary (outside parts trimmed, `trimmed: true` in the answer); fully outside →
   `422 coverage_outside_service_region`. Clipping bounds the location cells the indexer writes (DEC-024): Bengaluru
   holds about 100 geohash5 cells.
-- POLYGON is refused for R0 (`400`): a drawn polygon needs a map (ADR-13), §10 q3.
+- POLYGON (DEC-046): a GeoJSON Polygon or MultiPolygon, ≤ 500 vertices, valid (`ST_IsValid`, else `400`), clipped
+  and generalised like the others. No screen draws one; it serves imports and support. To keep a tight polygon from
+  outlining a home (LOC-05.1), a SERVICE_AREA_ONLY polygon must cover at least `Provider:ServiceArea:MinAreaKm2`
+  (3 km², about a 1 km circle) after generalisation, else `422 service_area_too_small`.
 - `PUT …/contacts {contacts: [{kind, value, isPrimary}]}`: 1–3 public phones, one primary, a WhatsApp flag; the
   table's checks already hold the formats.
 
@@ -118,8 +124,20 @@ confidence 0 (the client asks for GPS). 20 calls per user per day. Locally and i
   ST-060's offer source also listens to `BranchUpdated` and pages its offers as batched jobs, since only it knows how
   many there are (DEC-018, the ST-030 cap of 200 a delivery).
 - Coverage reaches the document simplified by `Search:Coverage:SimplifyMetres` (500, LOC-05.1).
-- The web's profile page refreshes on `BranchUpdated` (DEC-041): a worker consumer calls the web's revalidate route
-  with a shared secret; §10 q5.
+- The web's profile page refreshes on `BranchUpdated` (DEC-041, DEC-046): a worker consumer calls the web's
+  revalidate route (`POST /api/revalidate` with the branch id, a shared secret from config, a timeout and retry
+  through an adapter, ARC-06). A failed call leaves the 300 s cache to catch up.
+
+## 8a. Flagged locations (slice 5, DEC-046)
+
+- `GET /v1/admin/branch-locations?cursor=` (MODERATOR or PLATFORM_ADMIN with the staff factor, as the verification
+  queue): branches with a `location_review_reason`, oldest first: the business, branch, reason, the old and the
+  pending point (public points only; a SERVICE_AREA_ONLY branch has none) and the distance between them, the recent
+  changes.
+- `POST /v1/admin/branch-locations/{branchId}/decision {decision: CLEAR|REJECT, note}` with `If-Match`: CLEAR moves
+  the pending point to `public_point` and publishes `BranchUpdated`; REJECT drops it and keeps the old one. Both
+  write `admin.audit_events` in the transaction (ARC-05). Nobody decides their own business's flag (as OPS-01.3).
+- Admin console: a "Shop locations to check" page beside the verification queue, English only as the console.
 
 ## 9. Concurrency and privacy
 
@@ -132,21 +150,13 @@ confidence 0 (the client asks for GPS). 20 calls per user per day. Locally and i
 
 ## 10. Questions for the owner and the reviews
 
-1. **Slicing (owner):** four slices as §2 (recommended), or one PR.
-2. **Geocoding (owner, architect, devops):** A. build the Photon adapter now with the fake locally and in CI, and run
-   Photon (a container with the India OSM extract, about 2 GB) from ST-084's deployment (recommended); B. also run
-   Photon in the local stack now (a large download: needs your go-ahead to install); C. R0 without address
-   geocoding: GPS at the shop, else the locality's centroid with "~" distances.
-3. **POLYGON service areas (owner):** refused in R0, since drawing needs a map (recommended), or accepted as GeoJSON
-   from an import.
-4. **Flagged locations (owner, security):** a far GPS point or a 4th change in 30 days is saved with a review reason;
-   until a moderator clears it a published branch keeps its old point. The moderator screen comes with the reports
-   queue (ST-071) (recommended), or this story adds a list to the admin console.
-5. **Web refresh (owner, architect):** the revalidate hook in slice 4 (recommended), or keep the 300 s cache alone
-   until ST-053.
-6. **Architect:** the permission check's shape and where it lives (Provider, reading `identity` through a
+Owner's answers (DEC-046, 2026-12-16): Photon adapter now, Photon running from ST-084; GeoJSON polygons accepted;
+the flagged-location list in this story (slice 5); the revalidate hook in slice 4. Slices as §2.
+
+1. **Architect:** the permission check's shape and where it lives (Provider, reading `identity` through a
    contract), the business lock for the branch limit, and the branch source.
-7. **Security:** the private address's encryption and who sees it, the radius centre, the generalisation tolerance,
-   and the GPS-far and change-limit rules against hijacking a location.
-8. **UX:** error copy for the new codes (`location_accuracy_too_low`, `branch_limit_reached`,
-   `locality_boundary_missing`, `public_location_not_allowed`) in EN and a KN draft (DEC-031).
+2. **Security:** the private address's encryption and who sees it, the radius centre, the generalisation tolerance,
+   the polygon's minimum area, and the GPS-far and change-limit rules against hijacking a location.
+3. **UX:** error copy for the new codes (`location_accuracy_too_low`, `branch_limit_reached`,
+   `locality_boundary_missing`, `public_location_not_allowed`, `service_area_too_small`) in EN and a KN draft
+   (DEC-031), and the "Shop locations to check" page.
