@@ -26,23 +26,28 @@ is_docs() {
   esac
 }
 
-# The newest commit of this PR whose ci run passed and that HEAD still contains (a force push drops the older
-# ones). PASSED_SHAS (newest first) replaces the GitHub query in a dry run. Prints nothing when there is none.
-last_passed() {
+# Sets passed to the newest commit of this PR whose ci run passed and that HEAD still contains (a force push drops
+# the older ones), or to nothing. PASSED_SHAS (newest first) replaces the GitHub query in a dry run. Only the 30
+# newest passed runs are read, on purpose: a passed commit older than those isn't found, and then the jobs run.
+passed=""
+find_last_passed() {
   local shas
   if [ -n "${PASSED_SHAS+set}" ]; then
     shas="$PASSED_SHAS"
   elif [ -n "${REPO:-}" ] && [ -n "${HEAD_REF:-}" ]; then
     local runs="repos/$REPO/actions/workflows/ci.yml/runs"
-    shas=$(gh api -X GET "$runs" -f event=pull_request -f status=success -f per_page=30 -f branch="$HEAD_REF" \
-      --jq '.workflow_runs[].head_sha' 2>/dev/null) || return 0
+    if ! shas=$(gh api -X GET "$runs" -f event=pull_request -f status=success -f per_page=30 -f branch="$HEAD_REF" \
+      --jq '.workflow_runs[].head_sha' 2>&1); then
+      echo "::notice::Could not list this PR's passed runs, so the path rules decide: $(echo "$shas" | tr '\n' ' ')"
+      return 0
+    fi
   else
     return 0
   fi
   local sha
   for sha in $shas; do
     if git merge-base --is-ancestor "$sha" "$HEAD" 2>/dev/null; then
-      echo "$sha"
+      passed="$sha"
       return 0
     fi
   done
@@ -57,7 +62,7 @@ fi
 
 # A push that changes only docs since a run of this PR that passed needs no job: the code that passed is unchanged.
 # A merge of main brings main's files into that diff, so it runs the jobs they need.
-passed=$(last_passed)
+find_last_passed
 if [ -n "$passed" ] && since_passed=$(git diff --name-only "$passed" "$HEAD"); then
   only_docs=true
   while IFS= read -r file; do
