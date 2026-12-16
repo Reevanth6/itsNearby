@@ -407,3 +407,6 @@ developer got wrong, and the check that would have caught it.
 - **Who a ticket is about includes who raised it.** Check: a rule that keeps staff off a case about staff looks at
   the raiser as well as the target, with a test for a staff member's own case that names no target. *(security
   review of ST-080, C-7, 2026-12-17: a moderator's own account complaint with no target went to their peers)*
+- **A calendar date is read as a date, never as a timestamp.** Check: a field the API sends as `yyyy-MM-dd` is
+  parsed by its parts, and a test feeds it a timestamp and expects an error; a timestamp in UTC can show the day
+  before in India. *(architect review of ST-080 slice 4, 2026-12-17: `DateTime.parse` took any ISO text)*

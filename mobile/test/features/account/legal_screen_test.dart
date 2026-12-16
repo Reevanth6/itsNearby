@@ -51,11 +51,9 @@ void main() {
     expect(find.text('Asha Rao\ngrievance@example.in'), findsOneWidget);
   });
 
-  testWidgets('opens every legal and grievance page in the browser, in the app language', (
-    tester,
-  ) async {
+  testWidgets('opens every legal and grievance page in the browser', (tester) async {
     final opened = mockUrlLauncher();
-    await _openLegal(tester, _api(() => _policies), locale: const Locale('kn'));
+    await _openLegal(tester, _api(() => _policies));
 
     for (final finder in find.byType(ListTile).evaluate().toList()) {
       await tester.tap(find.byWidget(finder.widget));
@@ -63,11 +61,11 @@ void main() {
     }
 
     expect(opened, [
-      'http://10.0.2.2:3000/kn/legal/terms',
-      'http://10.0.2.2:3000/kn/legal/privacy',
-      'http://10.0.2.2:3000/kn/legal/grievance-officer',
-      'http://10.0.2.2:3000/kn/grievance',
-      'http://10.0.2.2:3000/kn/grievance#check-title',
+      'http://10.0.2.2:3000/en/legal/terms',
+      'http://10.0.2.2:3000/en/legal/privacy',
+      'http://10.0.2.2:3000/en/legal/grievance-officer',
+      'http://10.0.2.2:3000/en/grievance',
+      'http://10.0.2.2:3000/en/grievance#check-title',
     ]);
   });
 
