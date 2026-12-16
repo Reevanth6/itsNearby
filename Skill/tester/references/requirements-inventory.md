@@ -4,7 +4,7 @@ Every requirement ID defined in `ReqSec/0*.md`, with its status in the coverage 
 `python Skill/tester/scripts/requirements_trace.py --inventory`; do not edit by hand. The tester re-runs it
 at the start of every session (tester SKILL.md, project rules).
 
-**624 requirements; 192 tracked in the coverage map; 155 passing.**
+**624 requirements; 193 tracked in the coverage map; 156 passing.**
 
 
 ## ReqSec/00
@@ -185,7 +185,7 @@ at the start of every session (tester SKILL.md, project rules).
 | ENT-02.4 | 12. Entitlements (ENT) | Sponsored placement: model + label `SPONSORED` exists but feature flag OFF in V1. | - | NOT TRACKED |
 | ENT-02.5 | 12. Entitlements (ENT) | V2 (approved 2026-11-28):** monetisation is a **hybrid**: an optional monthly plan (D039, 04 §18) plus usage c… | - | NOT TRACKED |
 | OPS-01.1 | 13. Admin & Audit (OPS) | Every privileged change records `AuditEvent{id, actor_id, actor_role, action, target_type, target_id, before?,… | PARTIAL | AUTO_PASS |
-| OPS-01.2 | 13. Admin & Audit (OPS) | Evidence/private-address access by moderators is logged as `SENSITIVE_DATA_VIEWED`. | - | NOT TRACKED |
+| OPS-01.2 | 13. Admin & Audit (OPS) | Evidence/private-address access by moderators is logged as `SENSITIVE_DATA_VIEWED`. | PARTIAL | AUTO_PASS |
 | OPS-01.3 | 13. Admin & Audit (OPS) | Admin decisions require reason codes; destructive actions (suspend business, ban user) require confirmation st… | PARTIAL | AUTO_PASS |
 | OPS-01.4 | 13. Admin & Audit (OPS) | Four-eyes PROVISIONAL for: support-exception transfer, revoking verified owner, bulk taxonomy deletion. | - | NOT TRACKED |
 | OPS-01.5 | 13. Admin & Audit (OPS) | Taxonomy changes: categories never hard-deleted (deactivate/merge with redirect); IDs stable and language-inde… | - | NOT TRACKED |
