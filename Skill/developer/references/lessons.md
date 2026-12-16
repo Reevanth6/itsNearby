@@ -398,3 +398,9 @@ developer got wrong, and the check that would have caught it.
   column another action can change (the holder, the status), the read that decides is `FOR UPDATE` in the same
   transaction as the effect, and every new refusal's test pins its error code. *(architect review of DEC-048,
   2026-12-17: the holder check read the ticket unlocked, so a reassignment could commit between check and reveal)*
+- **Reading a list into a map refuses a repeated key.** Check: where an answer's list becomes a map by a field, a
+  repeated key throws `FormatException` and the parse test has that case; a spread or `[]=` that keeps the last one
+  hides a malformed answer. *(architect review of ST-080 slice 4, 2026-12-17: two TERMS entries kept the second)*
+- **A link across clients is pinned where the target lives.** Check: when one client links to another's anchor,
+  route or id, the owning side has a test asserting it and a comment naming the linking file. *(architect review of
+  ST-080 slice 4, 2026-12-17: Android linked to the web's `#check-title` with nothing on the web side to keep it)*

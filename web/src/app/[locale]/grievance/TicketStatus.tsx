@@ -87,6 +87,7 @@ export function TicketStatus() {
   return (
     <>
       <form onSubmit={lookUp} noValidate aria-labelledby="check-title">
+        {/* The Android Legal screen links to #check-title (mobile legal_screen.dart): keep the id. */}
         <h2 id="check-title">Check a ticket</h2>
         <label htmlFor="ticket-number">Ticket number</label>
         <input
