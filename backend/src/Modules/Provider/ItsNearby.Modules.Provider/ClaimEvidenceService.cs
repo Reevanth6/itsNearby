@@ -26,7 +26,6 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
     /// </summary>
     private static readonly string[] EditableStatuses = [ClaimStatuses.Draft, ClaimStatuses.InfoRequested];
 
-
     private readonly IIdGenerator ids = dependencies.Ids;
     private readonly IClock clock = dependencies.Clock;
 
@@ -212,7 +211,6 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
 
     private sealed record SubmittedClaim(string Status, string ClaimType);
 
-
     private sealed record AttachedCount(long Total, long SameFile);
 }
 
@@ -267,4 +265,3 @@ public sealed class ClaimReviewOptions
 /// </summary>
 public sealed record ClaimEvidenceDependencies(IIdGenerator Ids, IClock Clock, ClaimReviewOptions Review,
     ClaimAudit Audit);
-

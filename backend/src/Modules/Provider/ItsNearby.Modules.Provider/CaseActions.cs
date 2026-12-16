@@ -102,8 +102,17 @@ public static class CaseActions
     }
 
     /// <summary>A case anyone may still act on, as a decision requires (SM-02).</summary>
-    internal static bool IsOpen(ActionCase locked) =>
-        locked.CaseStatus is CaseStatuses.Open or CaseStatuses.Assigned;
+    internal static bool IsOpen(ActionCase locked) => IsOpen(locked.CaseStatus);
+
+    private static bool IsOpen(string caseStatus) => caseStatus is CaseStatuses.Open or CaseStatuses.Assigned;
+
+    /// <summary>
+    /// Design §28: an open case on the claimant's own new business, in a queue a link may move. The case view and
+    /// the link both ask this, so the form shows only where the link would be accepted.
+    /// </summary>
+    internal static bool IsLinkable(string claimType, bool isClaimantsDraft, string caseStatus, string queue) =>
+        claimType == ClaimTypes.NewBusinessVerification && isClaimantsDraft && IsOpen(caseStatus)
+        && queue is (CaseQueues.Standard or CaseQueues.HighRisk);
 
     private sealed record ActionClaimRow(Guid Id, string Status, string ClaimType, Guid ClaimantId, Guid BusinessId,
         Guid? ConflictGroupId, int Version);

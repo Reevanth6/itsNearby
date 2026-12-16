@@ -186,12 +186,27 @@ public sealed class VerificationCaseActionTests(PostgresFixture database) : IAsy
         Assert.Equal("CONFLICT", await steps.ScalarAsync<string>(
             "SELECT queue FROM provider.verification_cases WHERE id = @CaseId", rival));
 
-        // A standard case on a draft may be linked too; routing then decides its queue again.
+    }
+
+    [Fact]
+    public async Task A_linked_phone_otp_proves_the_draft_not_the_listing_so_the_case_goes_to_the_admins()
+    {
+        // S-2, S-12: a standard draft case whose phone OTP proved the draft's number goes to the admins once linked,
+        // and its case view says no phone matches the listing.
+        await using var host = new ProviderApiTestHost(database);
+        var steps = new VerificationSteps(host, database);
+        var moderator = await steps.StaffAsync();
         var standardDraft = await steps.SubmittedDraftClaimAsync();
+        await steps.AddPhoneMatchAsync(standardDraft.ClaimId);
         await steps.ExecuteAsync("UPDATE provider.verification_cases SET queue = 'STANDARD' WHERE id = @CaseId",
             standardDraft);
-        var standardLink = await steps.CaseActionAsync(moderator.Token, standardDraft, "link", LinkTo(ClosedBusiness));
+        var standardLink = await steps.CaseActionAsync(moderator.Token, standardDraft, "link",
+            LinkTo(ClosedBusiness));
         Assert.Equal(HttpStatusCode.OK, standardLink.StatusCode);
+        var linked = await ProviderApiTestHost.JsonAsync(standardLink);
+        Assert.Equal("HIGH_RISK", linked.GetProperty("case").GetProperty("queue").GetString());
+        Assert.Contains("NO_PHONE_MATCH", linked.GetProperty("riskSignals").EnumerateArray()
+            .Select(signal => signal.GetString()));
     }
 
     [Fact]
@@ -239,7 +254,8 @@ public sealed class VerificationCaseActionTests(PostgresFixture database) : IAsy
         var unknown = standard with { CaseId = Guid.NewGuid() };
         var draft = await steps.SubmittedDraftClaimAsync();
 
-        var noReason = await steps.CaseActionAsync(moderator.Token, standard, "escalate", new { note = "Long enough." });
+        var noReason = await steps.CaseActionAsync(moderator.Token, standard, "escalate",
+            new { note = "Long enough." });
         var noNote = await steps.CaseActionAsync(moderator.Token, standard, "escalate", new { reasonCode = "OTHER" });
         var longNote = await steps.CaseActionAsync(moderator.Token, standard, "escalate",
             new { reasonCode = "OTHER", note = new string('x', 5000) });
@@ -297,6 +313,7 @@ public sealed class VerificationCaseActionTests(PostgresFixture database) : IAsy
         await steps.ExecuteAsync("UPDATE provider.verification_cases SET queue = 'CONFLICT' WHERE id = @CaseId",
             inConflict);
         var conflictLink = await steps.CaseActionAsync(moderator.Token, inConflict, "link", LinkTo(ClosedBusiness));
+        var conflictRead = await steps.JsonAsync(moderator.Token, steps.CasePath(inConflict));
         await steps.ExecuteAsync("UPDATE provider.businesses SET verification_status = 'VERIFIED' WHERE id = @id",
             new { id = Guid.Parse(ClosedBusiness) });
         var verified = await steps.CaseActionAsync(moderator.Token, draft, "link", LinkTo(ClosedBusiness));
@@ -312,6 +329,7 @@ public sealed class VerificationCaseActionTests(PostgresFixture database) : IAsy
         Assert.Equal("case_not_linkable", await AuthTestHost.ErrorCodeOf(noCreatorLink));
         Assert.Equal("case_not_linkable", await AuthTestHost.ErrorCodeOf(publishedLink));
         Assert.Equal("case_not_linkable", await AuthTestHost.ErrorCodeOf(conflictLink));
+        Assert.Equal(0, conflictRead.GetProperty("linkCandidates").GetArrayLength());
         Assert.Equal("ownership_transfer_required", await AuthTestHost.ErrorCodeOf(verified));
         Assert.Equal(HttpStatusCode.OK, managed.StatusCode);
         Assert.Equal("CLAIM_EXISTING", (await ProviderApiTestHost.JsonAsync(managed)).GetProperty("claim")

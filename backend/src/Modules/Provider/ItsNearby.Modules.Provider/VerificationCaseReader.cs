@@ -112,9 +112,7 @@ public sealed class VerificationCaseReader(IDbConnectionFactory database, IStaff
     private async Task<IReadOnlyList<LinkCandidateDto>> LinkCandidatesAsync(NpgsqlConnection connection,
         CaseCore core, CancellationToken ct)
     {
-        if (core.ClaimType != ClaimTypes.NewBusinessVerification || !core.IsClaimantsDraft
-            || core.CaseStatus is not (CaseStatuses.Open or CaseStatuses.Assigned))
-            return [];
+        if (!CaseActions.IsLinkable(core.ClaimType, core.IsClaimantsDraft, core.CaseStatus, core.Queue)) return [];
         var vocabulary = await vocabularySource.GetAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
         var matches = await LinkCandidates.FindAsync(connection, transaction, (core.BusinessId, core.BusinessName),
@@ -133,7 +131,8 @@ public sealed class VerificationCaseReader(IDbConnectionFactory database, IStaff
             signals.Add(RiskSignals.DraftCreatedJustBeforeSubmit);
         if (submittedAt - claimant.CreatedAt < RiskSignals.NewAccountWindow)
             signals.Add(RiskSignals.NewAccount);
-        if (evidence.All(item => item.EvidenceType != "BUSINESS_PHONE_OTP"))
+        // A linked claim's phone OTP proved the draft's number, not the listing's (S-12).
+        if (core.LinkedAt is not null || evidence.All(item => item.EvidenceType != "BUSINESS_PHONE_OTP"))
             signals.Add(RiskSignals.NoPhoneMatch);
         if (core.DuplicateAcknowledgedAt is not null) signals.Add(RiskSignals.DuplicateDismissed);
         if (otherClaims.Any(claim => claim.Status == ClaimStatuses.Rejected)) signals.Add(RiskSignals.EarlierRejection);

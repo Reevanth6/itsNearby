@@ -300,3 +300,10 @@ developer got wrong, and the check that would have caught it.
   one that passes the input through, with a test for an unknown type. *(architect review of ST-052 slice 4,
   2026-12-16: the band codes were literals in Provider, and the metadata strip passed any unknown type through
   unchanged)*
+- **Proof checked against one record stops counting when the claim moves to another.** Check: when a change moves
+  a claim, a case or evidence to a different business (a link, a merge, a transfer), list every item of evidence and
+  every risk signal that was measured against the old one (a phone, a geotag, a document name) and either measure it
+  again or stop counting it; a test moves a claim whose proof would have lowered its review and sees it not lowered.
+  The form that offers an action and the action itself ask one shared predicate. *(architect review of ST-052 AD-03,
+  2026-12-16: a link kept the draft's phone OTP as proof for the listing, so a standard case stayed standard; the case
+  view offered a link on a conflict case that the API refused)*
