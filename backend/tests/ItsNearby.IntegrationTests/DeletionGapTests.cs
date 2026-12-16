@@ -56,6 +56,25 @@ public sealed class DeletionGapTests(PostgresFixture database) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_deletion_request_deletes_the_users_address_look_up_counts()
+    {
+        var userId = Guid.NewGuid();
+        var otherUserId = Guid.NewGuid();
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await connection.ExecuteAsync("INSERT INTO provider.geocode_request_counts (user_id, day, requests) "
+            + "VALUES (@userId, current_date, 3), (@otherUserId, current_date, 1)", new { userId, otherUserId });
+
+        await DeliverAsync(new ClaimantDeletion(new UuidV7Generator(), TestAudit.Log),
+            UserEvent(IdentityEvents.AccountDeletionRequested, userId));
+
+        // Delete and return what is left for both users: the rows are gone before the assertion, even if it fails.
+        var counted = (await connection.QueryAsync<Guid>(
+            "DELETE FROM provider.geocode_request_counts WHERE user_id = ANY(@users) RETURNING user_id",
+            new { users = new[] { userId, otherUserId } })).ToList();
+        Assert.Equal([otherUserId], counted);
+    }
+
+    [Fact]
     public async Task An_unheld_evidence_file_is_deleted_after_30_days_and_a_held_one_is_kept()
     {
         await using var host = new ProviderApiTestHost(database);

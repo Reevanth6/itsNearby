@@ -8,7 +8,7 @@ namespace ItsNearby.IntegrationTests;
 /// the gate needs, so tests never share a caller.
 /// </summary>
 internal sealed class ProviderApiTestHost(PostgresFixture database,
-    IReadOnlyDictionary<string, string?>? settings = null) : IAsyncDisposable
+    IReadOnlyDictionary<string, string?>? settings = null, TestHostOverrides? overrides = null) : IAsyncDisposable
 {
     // Each test signs several users in; lift the guest bucket for these tests only.
     private static readonly Dictionary<string, string?> Settings = new()
@@ -16,12 +16,19 @@ internal sealed class ProviderApiTestHost(PostgresFixture database,
         ["RateLimiting:Guest:BurstRequests"] = "500"
     };
 
-    public AuthTestHost Auth { get; } = new(database,
+    public AuthTestHost Auth { get; } = new(database, overrides,
         settings: settings is null ? Settings : Settings.Concat(settings).ToDictionary());
 
     /// <summary>A new signed-in user with current consents; returns their access token.</summary>
-    public async Task<string> SignInAsync() =>
-        AuthTestHost.AccessTokenOf(await Auth.SignInWithConsentsAsync(AuthTestHost.NewPhone()));
+    public async Task<string> SignInAsync() => (await SignInAsUserAsync()).Token;
+
+    /// <summary>A new signed-in user with current consents; returns their id and access token.</summary>
+    public async Task<SignedInProvider> SignInAsUserAsync()
+    {
+        var signedIn = await Auth.SignInWithConsentsAsync(AuthTestHost.NewPhone());
+        return new SignedInProvider(signedIn.GetProperty("user").GetProperty("id").GetGuid(),
+            AuthTestHost.AccessTokenOf(signedIn));
+    }
 
     public Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string accessToken,
         object? body = null, IReadOnlyDictionary<string, string>? headers = null) =>
@@ -50,3 +57,6 @@ internal sealed class ProviderApiTestHost(PostgresFixture database,
 
     public ValueTask DisposeAsync() => Auth.DisposeAsync();
 }
+
+/// <summary>A signed-in user: their id, for granting roles, and their access token.</summary>
+internal sealed record SignedInProvider(Guid UserId, string Token);

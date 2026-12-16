@@ -9,7 +9,7 @@ namespace ItsNearby.Modules.Provider;
 /// <summary>
 /// Provider registry: businesses, branches, claims, verification, hours, live status, service areas (PROV-01..07,
 /// 03 §3.2, API-40.x): the public profiles (ST-040, API-21.1, API-21.4), with category and locality names from
-/// Taxonomy's contract (ARC-02.1), and business drafts and claims (ST-050).
+/// Taxonomy's contract (ARC-02.1), business drafts and claims (ST-050), and branches (ST-051).
 /// </summary>
 public sealed class ProviderModule : IModule
 {
@@ -27,6 +27,10 @@ public sealed class ProviderModule : IModule
             .AddSingleton<VerificationQueue>().AddSingleton<VerificationCaseReader>()
             .AddSingleton<EvidenceViewerDependencies>().AddSingleton<EvidenceViewer>()
             .AddSingleton<DecisionDependencies>().AddSingleton<VerificationDecider>()
+            .AddSingleton(ShopLocationOptions.From(configuration)).AddSingleton<ProviderScope>()
+            .AddSingleton<IGeocodeQuota, GeocodeQuota>().AddSingleton<AddressGeocoder>()
+            .AddSingleton<PrivateAddresses>().AddSingleton<BranchDependencies>()
+            .AddSingleton<BranchService>()
             .AddSingleton<CaseEscalation>().AddSingleton<ClaimLinking>();
         ContactViewers.Register(services, configuration);
         RegisterBranchAvailability(services);
@@ -63,6 +67,7 @@ public sealed class ProviderModule : IModule
     {
         ProfileEndpoints.Map(app);
         ProviderEndpoints.Map(app);
+        BranchEndpoints.Map(app);
         AdminVerificationEndpoints.Map(app);
         SitemapBranchEndpoints.Map(app);
     }

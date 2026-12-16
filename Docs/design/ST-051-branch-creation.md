@@ -1,0 +1,328 @@
+# ST-051 Branch creation: shop location without a map, service areas, privacy: design
+
+Story: ST-051 (PROV-04, ADR-13.1, ADR-13.3, LOC-05, D008, INV-03). Requirements: 01 §4.4 and J06; 03 §2
+(`provider.branches`, `branch_private_addresses`, `service_areas`, `branch_contacts`), DB-02.1–02.3, §4.5 (the
+permission model), API-40.6–40.9, API-40.6a, API-40.13, API-40.14, EVT-09; 06 ADR-06, ADR-13.1 steps 1–4; 07 SD-2,
+SD-3, SQ-8; DEC-018, DEC-024, DEC-041, DEC-046. Status: DRAFT, with the owner's answers (DEC-046); for the
+architect, security and UX reviews (§10) before any code.
+
+Out of scope, with the story that owns it: hours, special hours and live status writes (API-40.10–40.12, ST-053);
+the provider dashboard screens (ST-053) and Android provider mode (ST-054); offers and their documents (ST-060, which
+also pages a branch's offers when a branch changes, below); the branch-phone OTP (`BRANCH_PHONE_VERIFY`, ST-053 with
+the contacts screen); the least-privilege `provider_private` database role (launch item D6, ST-084); running Photon
+(ST-084, DEC-046); a screen that draws a polygon (none, DEC-046).
+
+## 1. What exists
+
+- Migration 0032 has `provider.branches`, `service_areas`, `branch_contacts` and `v_public_branches` as 03 §2 has
+  them, written only by seeds and tests. `branch_private_addresses` doesn't exist; `private_address_id` is a bare
+  column. Nothing records how a point was found.
+- `taxonomy.localities` (centroid, boundary where mapped) and `taxonomy.service_regions` (`BLR`).
+- `IGeocoder` exists with only `FakeGeocoder`; no Photon adapter.
+- `FieldEncryption` (AES-GCM, `key_version`) encrypts the GSTIN (ST-050); reuse it.
+- `identity.role_assignments` holds OWNER, BRANCH_MANAGER and CATALOG_EDITOR rows with their business and branch;
+  nothing evaluates the 03 §4.5 permissions yet (`ProviderScope`).
+- The search indexer takes a source per document kind (`ISearchDocumentSource`, DEC-018); no branch source yet.
+
+## 2. Slices
+
+| Slice | What | APIs |
+|---|---|---|
+| 1 | Permissions (`ProviderScope`), schema (migration), create, read and patch a branch with its location: GPS or geocoded address, the private address encrypted, location checks and the change limit | API-40.6, API-40.7 |
+| 2 | Geocode an address: the Photon adapter behind `IGeocoder`, matched to our localities | API-40.6a |
+| 3 | Service areas from localities or a radius, generalised and clipped to Bengaluru; contacts | API-40.8, API-40.9 |
+| 4 | Publish, unpublish, archive; `BranchUpdated`; the branch search document source; the web refresh hook | API-40.13, API-40.14, EVT-09 |
+| 5 | Flagged locations: the staff list and its clear and reject actions, API and admin console (DEC-046) | new, §8a |
+
+Each slice is its own PR, to 100 % coverage, with its own reviews. Nothing reaches search before slice 4, so slices
+1–3 change no public answer. Until slice 5, a flagged branch keeps its old public point (or can't be published).
+
+## 3. Who may do what (03 §4.5)
+
+`ProviderScope.HasAsync(userId, permission, businessId, branchId?)` reads the caller's ACTIVE `role_assignments`:
+OWNER holds every permission on its business; BRANCH_MANAGER holds `branch.*` on its branch only. A business's draft
+creator (`created_by`, while the business has no OWNER) may create and edit branches on that draft (API-40.6 "draft
+creator"): those branches can't be published until the business is VERIFIED. Anyone else gets `404 not_found`,
+never 403 (cross-tenant, API-04.2). Staff read through the admin console only (not here).
+
+| Action | Permission |
+|---|---|
+| Create a branch | `business.profile.edit` on the business, or draft creator |
+| Read, patch; service areas; contacts | `branch.profile.edit` on the branch (OWNER through the business) |
+| Publish, unpublish, archive | `business.profile.edit` |
+
+A pending claimant never edits a public listing (INV-04): a claim gives no permission until it is APPROVED and the
+OWNER row exists.
+
+## 4. Schema (one migration)
+
+- `provider.branch_private_addresses` as 03 §2: `address_ciphertext` (AES-GCM JSON `{line1, line2, landmark,
+  pincode}`), `point_ciphertext`, `key_version`, bound to the row by associated data (branch id) as the GSTIN is.
+- `provider.branches` adds `location_source` (`OWNER_GPS`, `GEOCODED_ADDRESS`), `location_accuracy_m`,
+  `location_confirmed_at`, `location_review_reason` (`GPS_FAR_FROM_ADDRESS`, `CHANGE_LIMIT`; null when none),
+  `pending_public_point`, and a foreign key on `private_address_id`. Listed for the 03 §2 update in ST-086.
+- `provider.branch_location_changes` (append-only: branch, old and new source, distance moved, actor, at) counts the
+  last 30 days' changes (01 §4.4 "max 3 location changes per branch per 30 days without review").
+- `v_public_branches` is unchanged: it never joins the private table (DB-02.1).
+
+## 5. Location (slice 1, 01 §4.4, ADR-13.1)
+
+- **STOREFRONT and HYBRID** need `publicLocation {lat, lon, addressText}` plus `localityId` and `pincode`, and a
+  `locationSource`: `OWNER_GPS` with `accuracyM` (worse than 100 m → `422 location_accuracy_too_low`, the client
+  retries) or `GEOCODED_ADDRESS` (the point slice 2's endpoint returned). (0, 0) and a point outside the `BLR`
+  boundary → `422 coverage_outside_service_region`. A `GEOCODED_ADDRESS` branch shows distances as "~" and gets the
+  "Confirm your shop location" task: a later `OWNER_GPS` point sets `location_confirmed_at`.
+- **SERVICE_AREA_ONLY** refuses `publicLocation` (`400 public_location_not_allowed`) and needs `privateAddress`
+  (`line1`, `line2?`, `landmark?`, `pincode`, `lat?`, `lon?`): encrypted, never in a public view, event, log or search
+  document. Its `localityId` (the area shown publicly) is the locality whose boundary holds the private point, or the
+  one the owner picks.
+- **GPS against the address:** when a GPS point is more than `Provider:Location:ReviewDistanceMetres` (300) from the
+  geocoded address, the branch is saved with `location_review_reason = GPS_FAR_FROM_ADDRESS` (§8a).
+- **Change limit:** a 4th location change in 30 days is saved with `CHANGE_LIMIT`. Limits in config
+  (`Provider:Location:*`).
+- **While flagged:** the new point waits in `pending_public_point`; a PUBLISHED branch keeps showing its old point
+  until staff clear the flag (§8a), and a DRAFT branch can't be published.
+- **Branches per business:** `Provider:MaxBranchesPerBusiness` (50, OD-12) → `422 branch_limit_reached`, counted under
+  the business row's lock (`FOR NO KEY UPDATE`) so two creates can't pass together.
+- Patch takes `If-Match` (`412 version_conflict`); create takes an `Idempotency-Key`.
+
+## 6. Geocoding (slice 2, API-40.6a)
+
+`POST /v1/provider/geo/geocode-address {line1, landmark?, localityId, pincode}` → `{point, confidence, source}`.
+`PhotonGeocoder` calls our self-hosted Photon (`Adapters:Geocoder:Photon:BaseUrl`) with a timeout, retry and circuit
+breaker and the `external_calls_total` metric (ARC-06), restricted to the `BLR` bounding box; a result outside the
+chosen locality's boundary gets low confidence, and with no result the locality's centroid comes back with
+confidence 0 (the client asks for GPS). 20 calls per user per day. Locally and in CI the fake answers; Photon (its
+image and the India extract) runs from ST-084's deployment (DEC-046).
+
+## 7. Service areas and contacts (slice 3)
+
+- `PUT …/service-areas {areas: [{kind: LOCALITIES, localityIds} | {kind: RADIUS, radiusKm}]}` replaces the set in one
+  transaction. LOCALITIES: 1–30 localities, each with a mapped boundary (`422 locality_boundary_missing`, 07 SQ-8);
+  coverage is the union of their boundaries. RADIUS: 1–25 km (01 §4.4; 03 allows 0.5 km, the stricter rule wins);
+  the centre is never the client's: a HYBRID branch's public point, or for SERVICE_AREA_ONLY the centroid of the
+  locality holding the private point, else a 1 km grid cell (DB-02.2), and at least 2 km there.
+- Coverage is clipped to the `BLR` boundary (outside parts trimmed, `trimmed: true` in the answer); fully outside →
+  `422 coverage_outside_service_region`. Clipping bounds the location cells the indexer writes (DEC-024): Bengaluru
+  holds about 100 geohash5 cells.
+- POLYGON (DEC-046): a GeoJSON Polygon or MultiPolygon, ≤ 500 vertices, valid (`ST_IsValid`, else `400`), clipped
+  and generalised like the others. No screen draws one; it serves imports and support. To keep a tight polygon from
+  outlining a home (LOC-05.1), a SERVICE_AREA_ONLY polygon must cover at least `Provider:ServiceArea:MinAreaKm2`
+  (3 km², about a 1 km circle) after generalisation, else `422 service_area_too_small`.
+- `PUT …/contacts {contacts: [{kind, value, isPrimary}]}`: 1–3 public phones, one primary, a WhatsApp flag; the
+  table's checks already hold the formats.
+
+## 8. Publish, events and search (slice 4)
+
+- Publish (`Idempotency-Key`): business VERIFIED, ≥ 1 public phone, location complete (point or coverage by type),
+  not under location review; else `422 invalid_state_transition` with `errors[]`. Hours missing is a warning.
+  Unpublish and archive take a reason; archive keeps history (PROV-04.3).
+- Every write that changes what a branch shows publishes `BranchUpdated {branchId, businessId, changedFields,
+  status, sourceVersion}` in the same transaction (ARC-04); private address changes publish nothing public
+  (`changedFields` never names it).
+- `BranchDocumentSource` (Search) reads `v_public_branches` in the indexing transaction: the branch document only.
+  ST-060's offer source also listens to `BranchUpdated` and pages its offers as batched jobs, since only it knows how
+  many there are (DEC-018, the ST-030 cap of 200 a delivery).
+- Coverage reaches the document simplified by `Search:Coverage:SimplifyMetres` (500, LOC-05.1).
+- The web's profile page refreshes on `BranchUpdated` (DEC-041, DEC-046): a worker consumer calls the web's
+  revalidate route (`POST /api/revalidate` with the branch id, a shared secret from config, a timeout and retry
+  through an adapter, ARC-06). A failed call leaves the 300 s cache to catch up.
+
+## 8a. Flagged locations (slice 5, DEC-046)
+
+- `GET /v1/admin/branch-locations?cursor=` (MODERATOR or PLATFORM_ADMIN with the staff factor, as the verification
+  queue): branches with a `location_review_reason`, oldest first: the business, branch, reason, the old and the
+  pending point (public points only; a SERVICE_AREA_ONLY branch has none) and the distance between them, the recent
+  changes.
+- `POST /v1/admin/branch-locations/{branchId}/decision {decision: CLEAR|REJECT, note}` with `If-Match`: CLEAR moves
+  the pending point to `public_point` and publishes `BranchUpdated`; REJECT drops it and keeps the old one. Both
+  write `admin.audit_events` in the transaction (ARC-05). Nobody decides their own business's flag (as OPS-01.3).
+- Admin console: a "Shop locations to check" page beside the verification queue, English only as the console.
+
+## 9. Concurrency and privacy
+
+- Create counts branches under the business lock; patch, service areas, contacts and publish lock the branch row
+  (`FOR NO KEY UPDATE`) and check `version`. Race tests for two creates at the limit and a patch against a publish.
+- The private address is decrypted only for OWNER and BRANCH_MANAGER of that branch (API-40.7); logs carry no
+  address, point or coordinates beyond 3 dp of public points (ARC-09.1).
+- LOC-05.3: the privacy scanner test grows to cover the new provider DTOs' public counterparts, events and the search
+  document of a SERVICE_AREA_ONLY branch.
+
+## 10. Questions for the owner and the reviews
+
+Owner's answers (DEC-046, 2026-12-16): Photon adapter now, Photon running from ST-084; GeoJSON polygons accepted;
+the flagged-location list in this story (slice 5); the revalidate hook in slice 4. Slices as §2.
+
+1. **Architect:** the permission check's shape and where it lives (Provider, reading `identity` through a
+   contract), the business lock for the branch limit, and the branch source.
+2. **Security:** the private address's encryption and who sees it, the radius centre, the generalisation tolerance,
+   the polygon's minimum area, and the GPS-far and change-limit rules against hijacking a location.
+3. **UX:** error copy for the new codes (`location_accuracy_too_low`, `branch_limit_reached`,
+   `locality_boundary_missing`, `public_location_not_allowed`, `service_area_too_small`) in EN and a KN draft
+   (DEC-031), and the "Shop locations to check" page.
+
+## 11. Architect review (design, 2026-12-16)
+
+**Verdict: APPROVE WITH CHANGES.**
+
+**Summary.** The design keeps to the stack and ADR-13: no map, the geocoder behind `IGeocoder`, Photon self-hosted
+(ADR-06), outbox events, and search reading the `v_public_branches` view (ARC-02.3). The five slices answer §10 q1:
+each can ship on its own, and nothing is public before slice 4. What I traced: two row locks (the business, the
+branch) and their order across create, publish and the staff decision; one transaction per write with the outbox
+and audit inside it; two external calls (Photon in an API request, the web revalidate from the worker), neither
+inside a transaction; one per-user daily counter, shared across replicas; the polygon's vertex and cell bounds. The
+changes below are about lock order, where the permission check reads `identity`, and keeping the external calls out
+of transactions.
+
+**Findings (most severe first)**
+
+- **[MAJOR] §5, §8, §8a: one lock order (CS-45).** Create locks the business, then inserts; publish reads the
+  business's verification and locks the branch; a ST-052 decision locks the business. Publish must lock the business
+  (`FOR KEY SHARE`, enough to stop a concurrent verification change; corrected in §13 to `FOR SHARE`) **before**
+  the branch, the same order as create and the staff decision, and read `verification_status` under that lock, not
+  before it. Write the order (business, then branch) in the design and in a comment on the lock helper. Race test:
+  publish against a revocation of the business's verification.
+- **[MAJOR] §3: `ProviderScope` reads `identity.role_assignments` (ARC-02.1, ARC-02.3).** Provider may not read
+  Identity's tables. Add `IProviderRoles.RolesOnAsync(userId, businessId, ct)` to `Identity.Contracts` (as
+  `IStaffQueries`), returning the ACTIVE roles with their branch; `ProviderScope` maps roles to the 03 §4.5
+  permissions. When it runs inside a write's transaction it takes the connection and transaction (as
+  `CaseParticipants` does), so a role revoked mid-write is seen consistently.
+- **[MAJOR] §8: the revalidate consumer makes an HTTP call (CS-45, ARC-06).** `EventDeliveryJob` runs a consumer
+  inside the transaction that records its inbox row, so a slow web holds that transaction. Record the branch ids to
+  refresh in the transaction (a `web_revalidations` row, or a job), and make the call from a job outside any
+  transaction, with the adapter's timeout and circuit breaker. A web that is down must not retry for ever: after the
+  adapter's retries the job gives up, and the 300 s cache catches up (lesson: what a retrying loop does while what it
+  depends on is down).
+- **[MINOR] §7: generalise in metres.** `ST_SimplifyPreserveTopology` on 4326 degrees isn't 500 m. Simplify in a
+  metric projection (UTM 43N, EPSG:32643, covers Bengaluru) and transform back; name the SRID in config with the
+  tolerance. The same projection for the polygon's minimum area.
+- **[MINOR] §5: what counts toward 50 branches.** Count branches that aren't ARCHIVED (an archived branch keeps its
+  history, PROV-04.3, and shouldn't block a new one); say so, and test an archived branch not counting.
+- **[MINOR] §6: the 20-a-day limit.** Count in the database (as `DuplicateCheckLimiter`) so two API replicas share it
+  (CS-46); an in-process counter would allow 20 per replica.
+- **[MINOR] §8a: the staff list's query.** Add a partial index on `provider.branches (updated_at, id) WHERE
+  location_review_reason IS NOT NULL` for the cursor, so the list doesn't scan every branch.
+- **[MINOR] §4: `branch_location_changes` and account deletion.** The change limit is computed from these rows
+  (lesson: find what deletes them). Nothing should delete them inside 30 days; on account deletion keep the rows and
+  null `actor_user_id` (as other history tables). Say so in the design and the ST-050 deletion handler.
+
+**Follow-ups (non-blocking)**
+
+- Register `PhotonGeocoder` in the API host only and the revalidate job and its adapter in the worker only; a test
+  builds each host (lesson: trace a new entry point to the host's registrations).
+- `BranchUpdated.sourceVersion` is the branch's `version`; the branch source can ignore an event older than the
+  document's.
+- Slice 2: the fake geocoder should answer from `taxonomy.localities` centroids so local runs behave like Photon's
+  "no result" path.
+- `locality_boundary_missing`, `location_accuracy_too_low`, `branch_limit_reached`, `service_area_too_small` and the
+  new columns go into the 03 list for ST-086.
+
+## 12. UX and localization review (design, 2026-12-16)
+
+**Verdict: APPROVE WITH CHANGES.** ST-051 builds the APIs and the staff page; the provider screens that show this
+copy are ST-053 (web) and ST-054 (Android). The keys below are defined now so the API's codes map to them, and those
+stories take them as they are. Kannada is drafted (DEC-031) for a fluent reader before launch.
+
+**Findings**
+
+- **[MAJOR] "~" distances reach customers (01 §4.4, trust).** A `GEOCODED_ADDRESS` point is less certain than a GPS
+  one, and 01 §4.4 asks customers to see "~". That is a public field, not a provider screen: add
+  `isLocationApproximate` to `v_public_branches`, the search document's card and the profile answer in slice 4, and
+  show "~2.4 km" on web and Android result cards and profiles (`results.kmApprox`). Without it the distance claims a
+  precision it lacks. The flag is true until the owner confirms by GPS; it says nothing private.
+- **[MINOR] One message per code, tied to its field.** Each 422 maps to the field it is about (location, service
+  area, the business), read out by screen readers with the field (`aria-describedby` / Semantics), never only as a
+  toast.
+- **[MINOR] A flagged location must say why nothing changed.** After `MOVED_FAR`, `GPS_FAR_FROM_ADDRESS`,
+  `GPS_UNCHECKED` or `CHANGE_LIMIT`, the provider sees that the new location is being checked and the old one still
+  shows, not a silent success (`provider.branch.locationPending`).
+- **[MINOR] The trimmed notice names what was kept,** not only that something was cut.
+
+**Copy (EN, with KN drafts)**
+
+| Key | English | Kannada (draft) |
+|---|---|---|
+| `provider.branch.error.locationAccuracyTooLow` | Your phone couldn't find the shop precisely. Step outside or near a window and try again. | ನಿಮ್ಮ ಫೋನ್‌ಗೆ ಅಂಗಡಿಯ ಸ್ಥಳ ಸರಿಯಾಗಿ ಸಿಗಲಿಲ್ಲ. ಹೊರಗೆ ಅಥವಾ ಕಿಟಕಿಯ ಬಳಿ ಬಂದು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ. |
+| `provider.branch.error.branchLimitReached` | A business can have up to {max} branches. Archive one you no longer use to add another. | ಒಂದು ವ್ಯವಹಾರಕ್ಕೆ ಗರಿಷ್ಠ {max} ಶಾಖೆಗಳು. ಬಳಸದ ಶಾಖೆಯನ್ನು ಆರ್ಕೈವ್ ಮಾಡಿ, ನಂತರ ಹೊಸದನ್ನು ಸೇರಿಸಿ. |
+| `provider.branch.error.localityBoundaryMissing` | We can't use {locality} as a service area yet. Choose a nearby area, or set a distance instead. | {locality} ಅನ್ನು ಸೇವಾ ಪ್ರದೇಶವಾಗಿ ಇನ್ನೂ ಬಳಸಲು ಆಗುವುದಿಲ್ಲ. ಹತ್ತಿರದ ಪ್ರದೇಶ ಆಯ್ಕೆಮಾಡಿ, ಅಥವಾ ದೂರವನ್ನು ಹೊಂದಿಸಿ. |
+| `provider.branch.error.publicLocationNotAllowed` | Service-only businesses don't show a shop address. Your address stays private. | ಸೇವೆ ಮಾತ್ರ ನೀಡುವ ವ್ಯವಹಾರಗಳು ಅಂಗಡಿ ವಿಳಾಸ ತೋರಿಸುವುದಿಲ್ಲ. ನಿಮ್ಮ ವಿಳಾಸ ಖಾಸಗಿಯಾಗಿಯೇ ಇರುತ್ತದೆ. |
+| `provider.branch.error.serviceAreaTooSmall` | This area is too small to keep your address private. Add nearby areas or a larger distance. | ನಿಮ್ಮ ವಿಳಾಸ ಖಾಸಗಿಯಾಗಿರಲು ಈ ಪ್ರದೇಶ ತುಂಬಾ ಚಿಕ್ಕದು. ಹತ್ತಿರದ ಪ್ರದೇಶಗಳನ್ನು ಸೇರಿಸಿ ಅಥವಾ ದೂರ ಹೆಚ್ಚಿಸಿ. |
+| `provider.branch.error.coverageOutsideServiceRegion` | itsNearby covers Bengaluru for now. Choose a location or area inside Bengaluru. | ಸದ್ಯಕ್ಕೆ itsNearby ಬೆಂಗಳೂರಿನಲ್ಲಿ ಮಾತ್ರ. ಬೆಂಗಳೂರಿನ ಒಳಗಿನ ಸ್ಥಳ ಅಥವಾ ಪ್ರದೇಶ ಆಯ್ಕೆಮಾಡಿ. |
+| `provider.branch.error.geocoderUnavailable` | We can't look up addresses right now. If you're at the shop, use your location instead. | ಈಗ ವಿಳಾಸ ಹುಡುಕಲು ಆಗುತ್ತಿಲ್ಲ. ನೀವು ಅಂಗಡಿಯಲ್ಲಿದ್ದರೆ, ನಿಮ್ಮ ಸ್ಥಳ ಬಳಸಿ. |
+| `provider.branch.locationPending` | We're checking your new shop location. Customers see the old one until then. | ನಿಮ್ಮ ಅಂಗಡಿಯ ಹೊಸ ಸ್ಥಳವನ್ನು ಪರಿಶೀಲಿಸುತ್ತಿದ್ದೇವೆ. ಅಲ್ಲಿಯವರೆಗೆ ಗ್ರಾಹಕರಿಗೆ ಹಳೆಯ ಸ್ಥಳ ಕಾಣುತ್ತದೆ. |
+| `provider.branch.task.confirmLocation` | Confirm your shop location: tap once when you're at the shop, so distances are exact. | ನಿಮ್ಮ ಅಂಗಡಿಯ ಸ್ಥಳ ಖಚಿತಪಡಿಸಿ: ಅಂಗಡಿಯಲ್ಲಿದ್ದಾಗ ಒಮ್ಮೆ ಟ್ಯಾಪ್ ಮಾಡಿ, ದೂರ ಸರಿಯಾಗಿ ತೋರುತ್ತದೆ. |
+| `provider.branch.coverageTrimmed` | We kept the part inside Bengaluru: {kept}. | ಬೆಂಗಳೂರಿನ ಒಳಗಿನ ಭಾಗವನ್ನು ಉಳಿಸಿದ್ದೇವೆ: {kept}. |
+| `results.kmApprox` | ~{km} km | ~{km} ಕಿ.ಮೀ |
+
+`{kept}` is the covered localities' names, or "about {km} km around {locality}" for a radius.
+
+**Admin "Shop locations to check" (English only, as the console; SCR-AD style)**
+
+- Columns: business and branch (links to the business), reason (`Moved over 300 m`, `GPS far from the address`,
+  `Address not checked`, `4th change this month`), how far it moved, when, changes in 30 days.
+- Each row opens both points as "Open in maps" links (deep links, ADR-13: no map in the console) and the decision:
+  "Use the new location" / "Keep the old location", with a required note.
+- States: loading, empty ("No shop locations to check"), error with retry, the 412 "This branch changed: reload",
+  and the refusal for staff tied to the business, as the verification console's `RefusalNotice`.
+
+## 13. Changes after the reviews (2026-12-16)
+
+Taken into the build; where this section and §3–§9 differ, this section holds.
+
+- **Lock order (architect):** business, then branch, everywhere: create (business `FOR NO KEY UPDATE`), patch and
+  publish (business `FOR SHARE`, verification and owner read under it: a claim decision's `UPDATE` waits for it,
+  which `FOR KEY SHARE` would not do; architect review of slice 1) and the staff decision. A race test pits publish
+  against a verification revocation.
+- **Roles through a contract (architect):** `IProviderRoles.RolesOnAsync` in `Identity.Contracts`, run in the write's
+  transaction; `ProviderScope` maps roles to permissions and answers 404 for anything else (security S-5).
+- **The server geocodes (security S-2):** `GEOCODED_ADDRESS` saves send the address only; the server geocodes before
+  the transaction. `OWNER_GPS` saves are compared with the server's geocode (`GPS_FAR_FROM_ADDRESS`), or with the
+  locality when the geocoder is down (`GPS_UNCHECKED`); a `GEOCODED_ADDRESS` save with the geocoder down → `503
+  dependency_unavailable` (the 03 §4.2 code; no new one). Slice 1 calls the existing `IGeocoder` with "address,
+  locality, pincode, Bengaluru"; an address it can't find takes the locality's centre and stays approximate, and
+  slice 2 adds Photon behind it.
+- **A published point moved far (security S-1):** over 300 m → pending, `MOVED_FAR`, old point stays public.
+  Reasons: `MOVED_FAR`, `GPS_FAR_FROM_ADDRESS`, `GPS_UNCHECKED`, `CHANGE_LIMIT`.
+- **Private address (security S-3):** AAD = branch id + column; decrypted for OWNER and that branch's BRANCH_MANAGER
+  only; dropped from request logs; deleted when the branch is archived.
+- **Branch fields refuse contact text (security S-6):** `name`, `nameKn`, `addressText`.
+- **Branch limit (architect):** branches not ARCHIVED count toward 50.
+- **Counters and history (architect):** the geocode limit counted in the database; `branch_location_changes` is
+  append-only (`platform.forbid_mutation`) and keeps `actor_user_id` on account deletion, since deletion anonymises
+  the user row and keeps its id (DB-01.4), as `claim_status_history` does; a partial index for the staff list.
+- **The private address isn't pointed at (slice 1):** `branch_private_addresses.branch_id` is the link; the 03 §2
+  column `branches.private_address_id` stays unused, so archiving can delete the row (S-3) with no FK to clear.
+- **Service areas (architect, security S-4):** generalised and measured in UTM 43N (EPSG:32643); a SERVICE_AREA_ONLY
+  polygon ≥ 12 km²; a radius request with a centre → 400.
+- **Revalidation (architect, security S-8):** the consumer records the branch to refresh; a job outside any
+  transaction calls the web through an adapter and gives up after its retries; the secret from the secret store,
+  compared in constant time.
+- **Approximate distances (UX):** `isLocationApproximate` on `v_public_branches`, the search card and the profile in
+  slice 4, shown as "~{km} km" on web and Android.
+- **Staff decisions (security S-9):** staff factor, not their own business, audit in the transaction.
+- **The location type can't change (slice 1):** a PATCH naming another `locationType` → 400; a shop that starts or
+  stops showing its address is a new branch, so a public point never lingers on a service-area branch (LOC-05).
+
+### 13.1 Slice 1 as built (2026-12-16)
+
+- API-40.6 `POST /v1/provider/branches` (Idempotency-Key, 201 with ETag), API-40.7 `GET` and `PATCH` (If-Match: 428
+  without, 412 when stale); every answer `Cache-Control: no-store`, since it may carry a private address.
+- Migration 0051: the location columns, the pending columns with `ck_branches_pending_has_reason`,
+  `branch_private_addresses`, the append-only `branch_location_changes`, `v_public_localities` with names and
+  boundary, `v_public_service_regions`.
+- A draft branch has nothing public to protect: a point needing a check is stored as the branch's point with its
+  reason, and only a PUBLISHED branch keeps its old point while the new one is pending. Publishing comes in slice 4,
+  so the pending path is tested on a branch set PUBLISHED in SQL.
+- Permission first (architect review of slice 1): create and patch check the caller on a short unlocked read before
+  validating or geocoding, so a stranger gets 404 for any body and never reaches the geocoder; the transaction
+  checks again on the locked rows. No connection is held while the geocoder answers.
+- The geocode limit (01 §4.4, 20 a day) is counted per user and India day in `provider.geocode_request_counts`, one
+  upsert per call that also drops the user's earlier days. Over it, an address-only save answers 429
+  `rate_limited`; a GPS save is checked against its locality, as when the geocoder is down. It counts geocoder
+  calls, not saves: a call that ends in a failed save still counts, as it cost a look-up. Slice 2's geocode endpoint
+  counts in the same row. Account deletion (EVT-04) deletes the user's rows; a look-up made between the
+  deletion request and the account's closing adds a row that the AccountClosed pass deletes.
+- A storefront patch that changes `localityId` or `pincode` sends `publicLocation` too (400 otherwise), so the
+  point is checked against its new locality.
+- Not yet: deleting the private address on archive (S-3) and archiving itself (slice 4); the geocode endpoint
+  (slice 2); the staff list that clears a reason (slice 5).

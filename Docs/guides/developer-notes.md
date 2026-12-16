@@ -776,6 +776,37 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
+### ST-051 branch creation (in progress, 2026-12-16)
+
+- **Slice 1 (create, read, patch; design §13.1).** Migration 0051 (it was 0049, then 0050, until main
+  took those numbers, 2026-12-16): a local database that ran this branch's 0049 or 0050 must be recreated
+  (section 2), and so must one where the file changes before the merge.
+- **`provider.branch_location_changes` is append-only** (`platform.forbid_mutation`): a test can't delete its rows,
+  so tests never delete the branches or businesses they make. Use new users and businesses in each test, as
+  the branch API tests (`BranchApiTestBase`) do.
+- **The locality check without a geocode is a 300 m circle** around the locality's centre
+  (`ShopLocation:AddressMismatchReviewMeters`), because localities have no boundaries yet (DEC-014). While the
+  geocoder is down most GPS saves away from the centre are flagged `GPS_UNCHECKED`; they are saved, only checked
+  later. It becomes the boundary itself once boundaries are loaded.
+- **`FakeGeocoder` matches only five locality names**, so a local `GEOCODED_ADDRESS` save almost always finds
+  nothing and takes the locality's centre (approximate). Tests set the answer through
+  `TestHostOverrides.Geocoder`.
+- **The pending location is tested on a branch set PUBLISHED in SQL**; publish comes in slice 4, which should
+  replace that step with the API.
+- **The 503 code is `dependency_unavailable`** (03 §4.2), not a new `geocoder_unavailable`: on the branch form the
+  web and Android show `provider.branch.error.geocoderUnavailable` (design §12) for it.
+- **Over the daily geocode limit the answer is 429 `rate_limited`** for an address-only save. The design §12 copy
+  has no key for it yet: the clients need one ("You can look up 20 addresses a day…") with its Kannada draft
+  (DEC-031) when the branch form is built.
+- **`provider.geocode_request_counts` holds a user id and a count**, one row per user (the counting upsert drops
+  earlier days), and `ClaimantDeletion` deletes it on a deletion request. The count is per geocoder call, so a save
+  that then fails (or a GPS save that also geocodes its address) still uses one of the day's look-ups.
+- **Architect follow-ups from the slice 1 review (2026-12-16), not done here:**
+  - security-privacy to confirm the permission-first order and the geocode limit, as a delta on S-2 and S-5;
+  - ST-086 to add `taxonomy.v_public_localities` (with `boundary`) and `taxonomy.v_public_service_regions` to 03 §2;
+  - slice 4: publishing a draft that still has a `location_review_reason` needs staff to clear it first (or the
+    publish check sends it to them).
+
 ### ST-043 Android profile (in progress, 2026-12-15)
 
 - **Slice 1 (c6a4b18): the session fixes.** The consent gap and clock skew are fixed ("The mobile session" above).
@@ -1129,6 +1160,38 @@ Remove a story's section once its items are done.
     passes.
   - The owner accepted that cost on 2026-12-13 (PR #83). If search needs it back later: read the cards on the
     search's own connection (no second checkout and reset), which changes the `IBranchCardSource` contract.
+- **CI's docs-only shortcut (2026-12-16), open items:** `ci-paths.sh` reads gh's stderr into the list of passed
+  commits (`2>&1`), so a gh warning on a good call adds words that just fail the ancestry check (harmless, noisy;
+  architect NIT, not fixed). And the first real docs-only push on a PR must show `ci-passed` green with every job
+  skipped; then delete the "Still to confirm" sentence in `Skill/devops/references/ci-paths.md`.
+- **Open review items on ST-080 slice 1** (architect hook on the merge of main into ST-051, 2026-12-16; the code is
+  main's):
+  - MAJOR `GrievanceLookup.cs:31,40,95`: a lookup with a blank contact (or a blank ticket) uses one shared key, so
+    all such lookups run one at a time, and 10 misses in an hour make every signed-in owner's lookup answer 404 for
+    the rest of that hour (LEG-01). Skip the contact lock and the contact count when the contact is blank, and the
+    ticket lock when the ticket is blank; a test sends a blank-contact miss burst and the owner still gets through.
+    Security-privacy to sign off (S-1, S-2, S-11).
+  - `GrievanceLookup.cs:41`: a malformed ticket skips the select, so it answers faster than an unknown one. Run the
+    select on every path, or narrow the doc comment.
+  - `0050_support_grievances.sql:65`: `support.grievance_history` has no `platform.forbid_mutation()` trigger.
+  - `Idempotency.cs:69,110` resolves `GuestKeys` from `IServiceProvider`; make it a visible optional dependency.
+  - `GuestKeys.cs:24` reuses `Security:OtpPepper`: rotating it breaks finding tickets by contact. Record it, or give
+    guest keys their own pepper.
+  - NITs: `GrievanceValidation.cs:88` copies Identity's Indian-mobile regex; `GrievanceRetention.cs:72` resets
+    `personal_data_removed_at` on a redelivered AccountClosed.
+- **Open review items on ST-052 AD-03** (architect hook on the merge of main into ST-051, bafbb9b, 2026-12-16; the
+  code is main's):
+  - `CaseEscalation.cs:23-29` reads the claim's business before taking the business lock. A link in between is
+    caught today only by the claim's If-Match version (412). Check `locked.BusinessId` after `LockRowsAsync`, or say
+    in a comment that the version check carries it.
+  - `ClaimLinked` has no consumer until ST-070. Confirm the dispatcher treats a type with no handler as delivered,
+    with a test, or record the gap in the ST-052 design.
+  - `ClaimLinking.cs:126-129`: the audit diff adds `caseId` and `queue`. Check the audit key list and its tests
+    cover them, or drop `queue`.
+  - NITs: in `StaffFactorService.cs:129-133`, `ClaimantDeletion.cs:58-62` and `RetentionTests.cs:370-374`, move the
+    anonymous parameter object to a local (the formatter places its brace oddly). `page.tsx:330` uses
+    `key={index}` for staff notes. `LinkCandidates.FindAsync` spells out `Npgsql.` types. `CaseActions` trims the
+    note twice.
 - **Open review items on BUG-004 and BUG-006** (architect hook on the merge of main into ST-040 slice 2, a5540aa,
   2026-12-13; the code is main's):
   - `infra/scripts/api-port-owner.sh`: when neither `powershell.exe` nor `ss` exists (macOS, a slim Linux), the

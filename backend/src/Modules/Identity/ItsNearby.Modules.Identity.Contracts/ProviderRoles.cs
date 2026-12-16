@@ -1,0 +1,31 @@
+using System.Data.Common;
+
+namespace ItsNearby.Modules.Identity.Contracts;
+
+/// <summary>A business role a user holds (03 §4.5): OWNER on every branch, or a role on one branch.</summary>
+public sealed record ProviderRole(string Role, Guid? BranchId);
+
+/// <summary>The business roles, as <c>identity.role_assignments</c> names them (03 §4.5).</summary>
+public static class ProviderRoleNames
+{
+    public const string Owner = "OWNER";
+    public const string BranchManager = "BRANCH_MANAGER";
+    public const string CatalogEditor = "CATALOG_EDITOR";
+}
+
+/// <summary>
+/// Identity's answers about business roles for the Provider module's permission check (ST-051 design §13, architect
+/// review §11; ARC-02.1). Each reads on the caller's connection and transaction, so a write that has locked its row
+/// sees the roles as they are at that moment (security review ST-051 S-5), and never waits for a second pooled
+/// connection (CS-45).
+/// </summary>
+public interface IProviderRoles
+{
+    /// <summary>The user's ACTIVE roles on the business; empty when none.</summary>
+    Task<IReadOnlyList<ProviderRole>> RolesOnAsync(DbConnection connection, DbTransaction? transaction, Guid userId,
+        Guid businessId, CancellationToken ct);
+
+    /// <summary>Whether anyone holds an ACTIVE OWNER role on the business; a draft's creator then has none.</summary>
+    Task<bool> HasOwnerAsync(DbConnection connection, DbTransaction? transaction, Guid businessId,
+        CancellationToken ct);
+}

@@ -217,3 +217,10 @@ Every commit that touches code is reviewed again (`.githooks/pre-commit`), so ea
   Flutter `dispose()`, React effect cleanups). Before handing over, list for yourself every resource, cache, lock
   and transaction you added and check each is released, bounded and atomic, including across API replicas and the
   worker.
+- **Bring main in before every push (owner, 2026-12-16).** A branch that is behind main can pass locally and still
+  fail in its PR, against what main has gained since. Before each `git push` of a story branch:
+  1. `git fetch origin main` and `git merge --no-edit origin/main`. Merge, never rebase: the branch may already be
+     pushed, and pushed history is never rewritten.
+  2. If there are conflicts, resolve them and run the tests the merged files touch. A merge that brings in backend or
+     migration changes means running the full backend suite again before you push.
+  3. Then push. If main moved while you were testing, merge again first.

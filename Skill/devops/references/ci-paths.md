@@ -15,8 +15,20 @@ at the top of `ci.yml` in step.
 | `perf/` | perf | |
 | `infra/` other than `infra/db/` and `infra/terraform/` (compose, scripts) | local-stack, perf | Both start the compose stack |
 | `infra/terraform/` | none | No CI job plans or applies it yet; give it a rule when one does |
-| `Docs/`, `ReqSec/`, `Skill/`, `.claude/`, `.githooks/`, any `*.md`, `LICENSE`, `.gitignore`, `.gitattributes`, `.editorconfig` | none | Nothing CI runs reads them |
+| `Docs/`, `ReqSec/`, `Skill/`, `.claude/`, `.githooks/`, any `*.md`, `LICENSE`, `.gitignore`, `.gitattributes` | none | Nothing CI runs reads them (`.editorconfig` is not here: the build enforces it, ST-089) |
 
+- **A PR push that changes only docs since a passed run of the PR runs no job (owner, 2026-12-16).** The script
+  asks GitHub for the PR branch's passed `ci` runs (newest first; the `changes` job has `actions: read` for this),
+  takes the newest whose commit the pushed head still contains, and diffs that commit with the head. If every file
+  in that diff matches the docs row above, every job is skipped and `ci-passed` passes. Otherwise, or if there is no
+  such run (the first push, a force push, the query failing), the rules in the table apply to the whole PR as
+  before. A merge of `main` brings main's files into the diff, so it runs the jobs they need. Dry run:
+  `EVENT=pull_request BASE=<base> HEAD=<sha> PASSED_SHAS="<passed sha>" GITHUB_OUTPUT=/dev/null bash .github/scripts/ci-paths.sh`.
+  Checked on ST-051's commits (2026-12-16): docs only since the passed commit, all `false`; code since it, all
+  `true`; a merge of main since it, all `true`; a passed commit the head doesn't contain (a force push), the PR
+  rule; the query failing, a `::notice::` and the PR rule. Only the 30 newest passed runs are read: an older passed
+  commit isn't found and the jobs run. Still to confirm on a real docs-only push: that the skipped jobs leave
+  `ci-passed` green.
 - **A push to `main` runs every job.** Main's history stays complete, and the caches PRs restore from (Gradle,
   pnpm, Flutter) are saved there.
 - **`ci-passed`** sums the run up: skipped is fine, failed or cancelled fails it. If `main` gets branch protection,
