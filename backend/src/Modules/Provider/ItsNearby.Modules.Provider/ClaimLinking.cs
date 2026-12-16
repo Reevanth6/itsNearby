@@ -116,7 +116,7 @@ internal sealed class LinkWrites(CaseActionScope scope, ActionCase locked, Guid 
         var attachedTypes = (await scope.Connection.QueryAsync<string>(new CommandDefinition(
             "SELECT evidence_type FROM provider.claim_evidence WHERE claim_id = @ClaimId",
             new { locked.ClaimId }, scope.Transaction, cancellationToken: ct)))
-            .Where(type => type != PhoneOtpProof.EvidenceType || PhoneOtpProof.Counts(type, isLinked: true)).ToList();
+            .Where(type => PhoneOtpProof.Keeps(type, isLinked: true)).ToList();
         var (conflictGroupId, routedQueue) = await ClaimRouting.RouteAsync(
             new RoutedClaim(scope.Connection, scope.Transaction, locked.ClaimantId, locked.ClaimId, target),
             attachedTypes, scope.Dependencies.Ids, ct);
