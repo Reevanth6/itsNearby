@@ -10,6 +10,7 @@ using ItsNearby.Modules.Media;
 using ItsNearby.Modules.Notifications;
 using ItsNearby.Modules.Provider;
 using ItsNearby.Modules.Search;
+using ItsNearby.Modules.Support;
 using ItsNearby.Modules.Taxonomy;
 using ItsNearby.Modules.Trust;
 
@@ -23,6 +24,6 @@ public static class ModuleCatalog
         new IdentityModule(), new ProviderModule(), new TaxonomyModule(), new CatalogModule(),
         new MediaModule(), new SearchModule(), new TrustModule(), new EngagementModule(),
         new NotificationsModule(), new AnalyticsModule(), new EntitlementsModule(), new AdminModule(),
-        new BillingModule()
+        new BillingModule(), new SupportModule()
     ];
 }
