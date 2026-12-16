@@ -14,9 +14,9 @@ internal sealed record StaffMember(string Token, Guid UserId, string Phone);
 /// <summary>ST-052: the steps the staff queue's tests share (claims to review, staff to review them).</summary>
 internal sealed class VerificationSteps(ProviderApiTestHost host, PostgresFixture database)
 {
+    private const string Verification = "/v1/admin/verification";
     public const string Cases = Verification + "/cases";
     public const string Summary = Verification + "/summary";
-    private const string Verification = "/v1/admin/verification";
     public const string Gstin = "29ABCDE1234F1Z5";
 
     /// <summary>API-90.3: take, hand over or release a case.</summary>
