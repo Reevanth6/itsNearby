@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   CASE_STATUS_LABELS,
   CLAIM_TYPE_LABELS,
@@ -49,6 +49,9 @@ export default function VerificationQueuePage() {
   const [summary, setSummary] = useState<Outcome<QueueSummary> | null>(null);
   const [listing, setListing] = useState<Listing>(null);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
+  // Which listing a "Show more" answer belongs to: ending a listing (a new filter, or leaving the
+  // page) moves it on, so a late page of the old filter can't replace the new list (CS-40).
+  const listingGeneration = useRef(0);
 
   useEffect(() => {
     void restoreSession();
@@ -69,17 +72,21 @@ export default function VerificationQueuePage() {
     if (session.status !== "signed-in") return;
     let isCurrent = true;
     setListing(null);
+    setIsLoadingMore(false);
     void listCases(filter, null).then((next) => {
       if (isCurrent) setListing(next.status === "done" ? next.value : { refusal: next.refusal });
     });
     return () => {
       isCurrent = false;
+      listingGeneration.current += 1;
     };
   }, [session.status, filter]);
 
   async function loadMore(items: CaseSummary[], cursor: string) {
+    const generation = listingGeneration.current;
     setIsLoadingMore(true);
     const next = await listCases(filter, cursor);
+    if (generation !== listingGeneration.current) return;
     setIsLoadingMore(false);
     setListing(
       next.status === "done"

@@ -6,7 +6,17 @@ import { REFUSAL_TEXT } from "./labels";
 
 type Props = { refusal: Refusal; returnTo: string; onRetry?: () => void };
 
-/** A refused read, with the way forward: sign in, the authenticator, or try again. */
+/** The refusals a fresh read can cure, and the button that does it. */
+const RETRY_LABELS: Partial<Record<Refusal, string>> = {
+  unavailable: "Try again",
+  changed: "Reload the case",
+};
+
+/**
+ * A refused read or action, with the way forward: sign in, the authenticator, try again,
+ * or (when the claim changed under a decision, 412) reload the case to decide on what is
+ * there now.
+ */
 export function RefusalNotice({ refusal, returnTo, onRetry }: Props) {
   if (refusal === "signed-out") {
     return (
@@ -25,11 +35,11 @@ export function RefusalNotice({ refusal, returnTo, onRetry }: Props) {
   return (
     <p role="alert">
       {REFUSAL_TEXT[refusal]}
-      {refusal === "unavailable" && onRetry !== undefined && (
+      {RETRY_LABELS[refusal] !== undefined && onRetry !== undefined && (
         <>
           {" "}
           <button type="button" onClick={onRetry}>
-            Try again
+            {RETRY_LABELS[refusal]}
           </button>
         </>
       )}
