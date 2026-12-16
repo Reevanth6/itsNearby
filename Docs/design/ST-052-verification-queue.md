@@ -457,3 +457,17 @@ The commit hook reviewed slice 2b's code when main was merged into the slice 2 f
 - **[NIT]** The last-admin check reads "only this user holds an active admin row" directly; the test now has a
   colleague admin revoked without `--force`, so a rule that counted any admin fails it.
 - **[NIT]** The worker's ternary between its two commands is left until a third (developer notes).
+
+## 25. Follow-up after slice 3 (architect review, 2026-12-16)
+
+The commit hook reviewed slice 3's web code when main was merged into the slice 2b follow-up (#111):
+
+- **[MINOR] CS-40, the queue's "Show more":** its answer wasn't tied to the filter it was sent with, so a late page
+  of the old filter could replace the new filter's list. Each listing now has a generation (bumped by a new filter
+  and on leaving), and an answer from an older one is dropped.
+- **[MINOR] The 412 notice:** a decision refused as `changed` said "Reload the case" with no way to. The action
+  notice now has a "Reload the case" button (and "Try again" when unavailable), which reads the case again, so the
+  reviewer decides on the version they now see.
+- **[NIT]** Take and decide set state after their await without a mounted check. They keep none, with a comment
+  saying why: React 18 ignores those calls once the page has gone and `reload()` then starts no read, so no test
+  could tell the check was there.

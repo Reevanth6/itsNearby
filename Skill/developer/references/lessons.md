@@ -289,6 +289,11 @@ developer got wrong, and the check that would have caught it.
   SVG, which run script in the page's origin); an async opening that ends after unmount revokes its own URL; a
   test covers a refused type and an unmount while the opening is pending. *(architect review of ST-052 slice 3,
   2026-12-15: any non-image went into an iframe from a same-origin blob URL, and a slow opening leaked its URL)*
+- **A follow-up request answers the state that sent it.** Check: for every "show more", retry or refresh that
+  builds on an earlier answer, find what can change while it waits (a filter, the page, the user) and drop the
+  answer when that changed; a test changes it while the request waits and sees the late answer ignored.
+  *(architect review of ST-052 slice 3, 2026-12-16: the queue's "Show more" for one filter, answered after the
+  reviewer changed the filter, replaced the new list)*
 - **A code two modules match on lives once, in a contract, and a type switch over untrusted input fails closed.**
   Check: grep the new string codes (bands, statuses) across modules; each is a constant in one `*.Contracts` class
   that both sides use. A `switch` on a file or content type ends in a branch that refuses (null, blocked), never

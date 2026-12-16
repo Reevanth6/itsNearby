@@ -139,6 +139,41 @@ describe("VerificationQueuePage", () => {
     expect(screen.queryAllByRole("alert")).toHaveLength(0);
   });
 
+  it("drops a page of the old filter that comes after the filter changed", async () => {
+    // CS-40: "Show more" was sent for all queues; the reviewer then picked the appeal queue.
+    api.listCases.mockResolvedValueOnce({
+      status: "done",
+      value: { items: [summaryItem], nextCursor: "next" },
+    });
+    await renderPage();
+    let finishMore: (value: Outcome<CasePage>) => void = () => {};
+    api.listCases.mockReturnValueOnce(new Promise((resolve) => (finishMore = resolve)));
+    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    api.listCases.mockResolvedValueOnce({
+      status: "done",
+      value: {
+        items: [{ ...summaryItem, caseId: "case-3", businessName: "Appeal Stores" }],
+        nextCursor: null,
+      },
+    });
+    await act(async () =>
+      fireEvent.change(screen.getByLabelText("Queue"), { target: { value: "APPEAL" } }),
+    );
+    await act(async () =>
+      finishMore({
+        status: "done",
+        value: {
+          items: [{ ...summaryItem, caseId: "case-2", businessName: "Old Filter Hardware" }],
+          nextCursor: null,
+        },
+      }),
+    );
+
+    expect(screen.getByRole("link", { name: "Appeal Stores" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Old Filter Hardware" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Sri Lakshmi Stores" })).toBeNull();
+  });
+
   it("explains refusals of both reads", async () => {
     api.readSummary.mockResolvedValue({ status: "refused", refusal: "factor-required" });
     api.listCases.mockResolvedValue({ status: "refused", refusal: "forbidden" });

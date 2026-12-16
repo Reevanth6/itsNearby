@@ -216,6 +216,17 @@ describe("VerificationCasePage", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
+  it("reloads the case when the claim changed under a decision", async () => {
+    // 412: the reviewer decides again on the version they now see.
+    api.decide.mockResolvedValue({ status: "refused", refusal: "changed" });
+    await renderPage();
+    fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "DOCUMENTS_VERIFIED" } });
+    await click("Record decision");
+    await click("Reload the case");
+    expect(api.readCase).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("offers the appeal decisions on an appeal", async () => {
     api.readCase.mockResolvedValue({
       status: "done",
