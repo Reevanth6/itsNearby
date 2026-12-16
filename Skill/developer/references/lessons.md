@@ -294,3 +294,9 @@ developer got wrong, and the check that would have caught it.
   answer when that changed; a test changes it while the request waits and sees the late answer ignored.
   *(architect review of ST-052 slice 3, 2026-12-16: the queue's "Show more" for one filter, answered after the
   reviewer changed the filter, replaced the new list)*
+- **A code two modules match on lives once, in a contract, and a type switch over untrusted input fails closed.**
+  Check: grep the new string codes (bands, statuses) across modules; each is a constant in one `*.Contracts` class
+  that both sides use. A `switch` on a file or content type ends in a branch that refuses (null, blocked), never
+  one that passes the input through, with a test for an unknown type. *(architect review of ST-052 slice 4,
+  2026-12-16: the band codes were literals in Provider, and the metadata strip passed any unknown type through
+  unchanged)*

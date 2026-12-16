@@ -99,6 +99,12 @@ public sealed class FakeObjectStorage : IObjectStorage
     /// <summary>What a client's upload would store.</summary>
     public void Put(string key, byte[] bytes, string contentType) => _objects[key] = (bytes, contentType);
 
+    public Task PutAsync(string key, byte[] content, string contentType, CancellationToken ct)
+    {
+        Put(key, content, contentType);
+        return Task.CompletedTask;
+    }
+
     public bool Contains(string key) => _objects.ContainsKey(key);
 
     public Task<StoredObject?> GetInfoAsync(string key, CancellationToken ct) =>

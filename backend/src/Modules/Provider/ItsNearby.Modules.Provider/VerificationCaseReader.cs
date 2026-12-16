@@ -1,5 +1,6 @@
 using Dapper;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Media.Contracts;
 using ItsNearby.Modules.Identity.Contracts;
 using ItsNearby.SharedKernel;
 using Npgsql;
@@ -27,9 +28,12 @@ public sealed record OtherClaimDto(Guid ClaimId, string BusinessName, string Sta
 public sealed record CaseBusinessDto(Guid Id, string Name, string VerificationStatus, string PublicationStatus,
     string ManagementStatus, bool IsClaimantsDraft, DateTimeOffset? DuplicateAcknowledgedAt);
 
-/// <summary>No file and no reference: the viewer opens those, audited (design §5).</summary>
+/// <summary>
+/// No file and no reference: the viewer opens those, audited (design §5). <c>GeotagBand</c> is a storefront photo's
+/// distance band as the photo records it (ST-052 slice 4, S-8: editable by its uploader, a signal only).
+/// </summary>
 public sealed record CaseEvidenceDto(Guid Id, string EvidenceType, string Status, bool HasFile, bool HasReference,
-    bool IsPurged, DateTimeOffset UploadedAt);
+    bool IsPurged, DateTimeOffset UploadedAt, string? GeotagBand);
 
 public sealed record CaseConflictDto(Guid ClaimId, string MaskedPhone, string Status, DateTimeOffset? SubmittedAt);
 
@@ -50,6 +54,7 @@ public static class RiskSignals
     public const string NoPhoneMatch = "NO_PHONE_MATCH";
     public const string DuplicateDismissed = "DUPLICATE_DISMISSED";
     public const string EarlierRejection = "EARLIER_REJECTION";
+    public const string GeotagFar = "GEOTAG_FAR";
 
     public static readonly TimeSpan DraftWindow = TimeSpan.FromHours(24);
     public static readonly TimeSpan NewAccountWindow = TimeSpan.FromDays(7);
@@ -99,6 +104,7 @@ public sealed class VerificationCaseReader(IDbConnectionFactory database, IStaff
             signals.Add(RiskSignals.NoPhoneMatch);
         if (core.DuplicateAcknowledgedAt is not null) signals.Add(RiskSignals.DuplicateDismissed);
         if (otherClaims.Any(claim => claim.Status == ClaimStatuses.Rejected)) signals.Add(RiskSignals.EarlierRejection);
+        if (evidence.Any(item => item.GeotagBand == GeotagBandCodes.BeyondFar)) signals.Add(RiskSignals.GeotagFar);
         return signals;
     }
 }
@@ -178,13 +184,13 @@ internal static class CaseCoreReads
         (await connection.QueryAsync<EvidenceRow>(new CommandDefinition("""
             SELECT id, evidence_type AS evidenceType, status, (media_asset_id IS NOT NULL) AS hasFile,
                    (reference_ciphertext IS NOT NULL) AS hasReference, (purged_at IS NOT NULL) AS isPurged,
-                   created_at AS createdAt
+                   created_at AS createdAt, geotag_band AS geotagBand
             FROM provider.claim_evidence
             WHERE claim_id = @claimId
             ORDER BY created_at, id
             """, new { claimId }, cancellationToken: ct)))
         .Select(row => new CaseEvidenceDto(row.Id, row.EvidenceType, row.Status, row.HasFile, row.HasReference,
-            row.IsPurged, CaseCore.Utc(row.CreatedAt))).ToList();
+            row.IsPurged, CaseCore.Utc(row.CreatedAt), row.GeotagBand)).ToList();
 
     public static async Task<IReadOnlyList<OtherClaimDto>> OtherClaimsAsync(NpgsqlConnection connection,
         CaseCore core, CancellationToken ct) =>
@@ -222,5 +228,5 @@ internal static class CaseCoreReads
     }
 
     private sealed record EvidenceRow(Guid Id, string EvidenceType, string Status, bool HasFile, bool HasReference,
-        bool IsPurged, DateTime CreatedAt);
+        bool IsPurged, DateTime CreatedAt, string? GeotagBand);
 }

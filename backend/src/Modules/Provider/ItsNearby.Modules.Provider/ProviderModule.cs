@@ -44,14 +44,16 @@ public sealed class ProviderModule : IModule
 
     /// <summary>
     /// The worker's claim jobs (ST-050): the hourly expiry of unanswered information requests, the daily evidence
-    /// retention (OD-11), and a deleted account's claims and drafts (EVT-04).
+    /// retention (OD-11), and a deleted account's claims and drafts (EVT-04); and the storefront points Media's scan
+    /// measures a photo against (ST-052 slice 4).
     /// </summary>
     public static void RegisterJobs(IServiceCollection services, IConfiguration configuration) =>
         services.AddSingleton(ClaimReviewOptions.From(configuration))
             .AddSingleton<IJobHandler, ClaimExpiryJob>().AddSingleton(ClaimExpiryJob.Schedule)
             .AddSingleton<IJobHandler, ClaimEvidenceRetentionJob>().AddSingleton(ClaimEvidenceRetentionJob.Schedule)
             .AddEventConsumer<ClaimantDeletion>()
-            .AddSingleton<IClaimEvidenceHolds, ClaimEvidenceHolds>();
+            .AddSingleton<IClaimEvidenceHolds, ClaimEvidenceHolds>()
+            .AddSingleton<IStorefrontPoints, StorefrontPoints>();
 
     public void MapEndpoints(IEndpointRouteBuilder app)
     {

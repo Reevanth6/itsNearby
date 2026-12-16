@@ -7,6 +7,7 @@
     <!-- Alias: both hosts define a top-level Program class. -->
     <ProjectReference Include="..\..\src\Host.Api\ItsNearby.Api.csproj" Aliases="api" />
     <ProjectReference Include="..\..\src\Host.Worker\ItsNearby.Worker.csproj" />
+    <Compile Include="..\ItsNearby.UnitTests\ImageBytes.cs" Link="ImageBytes.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- JobQueuesTests checks the worker's shipped settings pass its own start-up checks;

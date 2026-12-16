@@ -4,6 +4,7 @@ using System.Text;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Configurations;
 using DotNet.Testcontainers.Containers;
+using ItsNearby.Adapters;
 using ItsNearby.Adapters.Storage;
 
 namespace ItsNearby.IntegrationTests;
@@ -79,6 +80,20 @@ public sealed class S3ObjectStorageTests : IAsyncLifetime
 
         await PutAsync(upload.UploadUrl, [0x89, 0x50], "image/png");
         Assert.Equal(2, (await second.GetInfoAsync("two", CancellationToken.None))?.SizeBytes);
+    }
+
+    [Fact]
+    public async Task Bytes_the_server_made_replace_the_object_with_their_type()
+    {
+        using var storage = StorageFor("put-tests");
+        await storage.PutAsync("file", [1, 2, 3], "image/png", CancellationToken.None);
+        await storage.PutAsync("file", [4, 5], "image/jpeg", CancellationToken.None);
+
+        await using var stream = await storage.OpenReadAsync("file", CancellationToken.None);
+        using var copy = new MemoryStream();
+        await stream.CopyToAsync(copy);
+        Assert.Equal([4, 5], copy.ToArray());
+        Assert.Equal(new StoredObject(2, "image/jpeg"), await storage.GetInfoAsync("file", CancellationToken.None));
     }
 
     [Fact]
