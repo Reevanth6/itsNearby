@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/app_mode.dart';
-import 'package:itsnearby/features/account/legal_screen.dart';
+import 'package:itsnearby/features/account/legal_button.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/test_app.dart';

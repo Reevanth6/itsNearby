@@ -29,7 +29,11 @@ class LegalPolicies {
     if (officer is! Map<String, dynamic> || policies is! List<dynamic>) {
       throw const FormatException('Legal policies of another shape');
     }
-    final byType = {for (final policy in policies) ..._policyOf(policy)};
+    final byType = <String, Policy>{};
+    for (final (type, policy) in policies.map(_policyOf)) {
+      if (byType.containsKey(type)) throw FormatException('Policy $type given twice');
+      byType[type] = policy;
+    }
     return LegalPolicies(
       terms: byType['TERMS'],
       privacy: byType['PRIVACY'],
@@ -38,18 +42,19 @@ class LegalPolicies {
     );
   }
 
-  static Map<String, Policy> _policyOf(Object? json) {
+  static (String, Policy) _policyOf(Object? json) {
     if (json is! Map<String, dynamic>) throw const FormatException('A policy of another shape');
     final effectiveDate = json['effectiveDate'];
     if (effectiveDate is! String?) {
       throw const FormatException('An effective date of another shape');
     }
-    return {
-      _text(json['type']): (
+    return (
+      _text(json['type']),
+      (
         version: _text(json['version']),
         effectiveDate: effectiveDate == null ? null : DateTime.parse(effectiveDate),
       ),
-    };
+    );
   }
 
   static String _text(Object? value) =>

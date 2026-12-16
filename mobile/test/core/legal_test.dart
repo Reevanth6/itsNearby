@@ -47,6 +47,16 @@ void main() {
       },
     ),
     (
+      'the same policy twice',
+      {
+        'policies': [
+          {'type': 'TERMS', 'version': '1.0', 'effectiveDate': null},
+          {'type': 'TERMS', 'version': '2.0', 'effectiveDate': null},
+        ],
+        'grievanceOfficer': officer,
+      },
+    ),
+    (
       'a version that is not text',
       {
         'policies': [

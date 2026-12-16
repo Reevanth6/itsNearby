@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_mode.dart';
 import '../../l10n/generated/app_localizations.dart';
-import '../account/legal_screen.dart';
+import '../account/legal_button.dart';
 
 /// Provider mode (ARC-07.7): branches, offers and stock, live status, reviews.
 class ProviderHomeScreen extends ConsumerWidget {

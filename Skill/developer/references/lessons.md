@@ -394,3 +394,6 @@ developer got wrong, and the check that would have caught it.
   And a race test that clicks twice must check that the guard let the second click through. *(CI on PR #126,
   2026-12-16: a "busy" guard swallowed the second click, the late-action branch never ran, and an empty grep looked
   like a pass)*
+- **Reading a list into a map refuses a repeated key.** Check: where an answer's list becomes a map by a field, a
+  repeated key throws `FormatException` and the parse test has that case; a spread or `[]=` that keeps the last one
+  hides a malformed answer. *(architect review of ST-080 slice 4, 2026-12-17: two TERMS entries kept the second)*
