@@ -1,0 +1,138 @@
+using System.Diagnostics.Metrics;
+using System.Net;
+using ItsNearby.SharedKernel;
+
+namespace ItsNearby.Adapters.Resilience;
+
+/// <summary>
+/// How an adapter calls out (ARC-06): a deadline per attempt, retries for a transient failure, and a circuit that
+/// opens after <see cref="FailuresToOpen"/> failures in a row and stays open for <see cref="OpenFor"/>.
+/// </summary>
+public sealed record ExternalCallOptions(TimeSpan AttemptTimeout, int Retries, int FailuresToOpen, TimeSpan OpenFor);
+
+/// <summary>The outcomes <c>external_calls_total</c> counts.</summary>
+public static class ExternalCallOutcomes
+{
+    public const string Success = "success";
+    public const string Failure = "failure";
+    public const string Timeout = "timeout";
+    public const string Rejected = "rejected";
+}
+
+/// <summary>The <c>external_calls_total</c> counter (ARC-06), tagged with the adapter and the outcome.</summary>
+public static class ExternalCallMetrics
+{
+    public const string MeterName = "ItsNearby.Adapters";
+    public const string CounterName = "external_calls_total";
+
+    private static readonly Meter Meter = new(MeterName);
+
+    private static readonly Counter<long> Calls =
+        Meter.CreateCounter<long>(CounterName, description: "Calls to external services, by adapter and outcome.");
+
+    public static void Record(string adapter, string outcome) =>
+        Calls.Add(1, new KeyValuePair<string, object?>("adapter", adapter),
+            new KeyValuePair<string, object?>("outcome", outcome));
+}
+
+/// <summary>Thrown without calling out while the adapter's circuit is open.</summary>
+public sealed class ExternalCallRejectedException(string adapter)
+    : Exception($"The {adapter} circuit is open, so the call was not made.");
+
+/// <summary>
+/// Counts transient failures in a row and refuses calls while open. Half open, all calls admitted: when the open
+/// period ends every call goes through, not a single probe, and one more failure opens it again at once; a success
+/// closes it. Each process has its own (CS-46): API replicas may briefly disagree about a dependency, which costs at
+/// most a few calls.
+/// </summary>
+public sealed class CircuitBreaker(int failuresToOpen, TimeSpan openFor, IClock clock)
+{
+    private readonly Lock gate = new();
+    private int failuresInARow;
+    private DateTimeOffset? openUntil;
+
+    public bool AllowsCall()
+    {
+        lock (gate)
+        {
+            if (openUntil is not { } until) return true;
+            if (clock.UtcNow < until) return false;
+            openUntil = null;
+            failuresInARow = failuresToOpen - 1;
+            return true;
+        }
+    }
+
+    public void RecordSuccess()
+    {
+        lock (gate)
+        {
+            failuresInARow = 0;
+            openUntil = null;
+        }
+    }
+
+    public void RecordFailure()
+    {
+        lock (gate)
+        {
+            failuresInARow++;
+            if (failuresInARow >= failuresToOpen) openUntil = clock.UtcNow + openFor;
+        }
+    }
+}
+
+/// <summary>
+/// Runs one adapter's calls under its <see cref="ExternalCallOptions"/> and records each attempt in
+/// <c>external_calls_total</c>. A caller's own cancellation is never retried or counted as the dependency's failure.
+/// One instance per adapter, held by the adapter's singleton, so its circuit covers every call the process makes.
+/// </summary>
+public sealed class ExternalCall(string adapter, ExternalCallOptions options, IClock clock)
+{
+    private readonly CircuitBreaker breaker = new(options.FailuresToOpen, options.OpenFor, clock);
+
+    public async Task<T> RunAsync<T>(Func<CancellationToken, Task<T>> call, CancellationToken ct)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            if (!breaker.AllowsCall())
+            {
+                ExternalCallMetrics.Record(adapter, ExternalCallOutcomes.Rejected);
+                throw new ExternalCallRejectedException(adapter);
+            }
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            deadline.CancelAfter(options.AttemptTimeout);
+            try
+            {
+                var result = await call(deadline.Token);
+                breaker.RecordSuccess();
+                ExternalCallMetrics.Record(adapter, ExternalCallOutcomes.Success);
+                return result;
+            }
+            catch (Exception exception) when (!ct.IsCancellationRequested)
+            {
+                var isTimeout = exception is OperationCanceledException;
+                var isTransient = IsTransient(exception);
+                // A 4xx or a bad body is about this request, not the dependency's health, so only transient failures
+                // count toward the circuit: bad input from one caller must not shut the adapter for everyone.
+                if (isTransient) breaker.RecordFailure();
+                ExternalCallMetrics.Record(adapter,
+                    isTimeout ? ExternalCallOutcomes.Timeout : ExternalCallOutcomes.Failure);
+                if (attempt < options.Retries && isTransient) continue;
+                if (isTimeout)
+                    throw new TimeoutException($"{adapter} gave no answer within {options.AttemptTimeout}.", exception);
+                throw;
+            }
+        }
+    }
+
+    /// <summary>Worth one more try: a timeout, a lost connection, a 5xx or a 429. A 4xx or a bad body is not.</summary>
+    public static bool IsTransient(Exception exception) => exception switch
+    {
+        OperationCanceledException => true,
+        HttpRequestException { StatusCode: null } => true,
+        HttpRequestException { StatusCode: { } status } =>
+            (int)status >= 500 || status == HttpStatusCode.TooManyRequests,
+        _ => false
+    };
+}

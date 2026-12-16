@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Routing;
 namespace ItsNearby.Modules.Provider;
 
 /// <summary>
-/// The branch endpoints of ST-051 slice 1 (API-40.6, API-40.7). The fallback policy requires a signed-in user with
+/// The branch endpoints of ST-051 (API-40.6, API-40.6a, API-40.7). The fallback policy requires a signed-in user with
 /// current consents; <see cref="BranchService"/> then checks the business or branch (API-04.2). The answers hold a
 /// private address for those who may see it, so none is stored by a browser or proxy.
 /// </summary>
@@ -39,6 +39,19 @@ public static class BranchEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .ProducesProblem(StatusCodes.Status428PreconditionRequired)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
+        // API-40.6a (design §14): the answer is where an owner's address is, so no browser or proxy keeps it.
+        app.MapPost("/v1/provider/geo/geocode-address", async (GeocodeAddressRequest request, HttpContext context,
+                AddressLookup lookup) =>
+            {
+                context.Response.Headers.CacheControl = "no-store";
+                return Respond(context, await lookup.GeocodeAsync(Caller(context), request, context.RequestAborted),
+                    Results.Ok);
+            })
+            .WithTags("Provider").WithName("GeocodeAddress").Produces<GeocodedAddressDto>()
+            .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
     }

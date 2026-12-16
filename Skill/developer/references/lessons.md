@@ -115,7 +115,7 @@ developer got wrong, and the check that would have caught it.
   architect review, 2026-12-13)*
 - **A value marked PROVISIONAL lives in configuration.** Check: grep the diff for PROVISIONAL, OD- and A- next to a
   `const`; each one becomes an option with its default and a validation test. *(ST-050 slice 2b architect review,
-  2026-12-13)*
+  2026-12-13; architect review of ST-051 slice 2, 2026-12-16: Photon's retry and circuit values)*
 - **A write to someone else's row bumps its version too.** Check: every UPDATE of a versioned table sets
   `version = version + 1` and `updated_at`, including side effects on rows the caller doesn't own. *(ST-050 slice
   2b architect review, 2026-12-13)*
@@ -373,3 +373,11 @@ developer got wrong, and the check that would have caught it.
 - **A test's expected text must not already be on screen.** Check: when a step expects the same message an earlier
   step showed, render the case fresh or wait for the old one to go, and also assert the wrong text is absent.
   *(architect review of ST-080 slice 3a, 2026-12-16: a 400 check could pass on the 404 alert left from the step before)*
+- **A circuit breaker counts only the dependency's own failures.** Check: a test sends more 4xx or bad-body
+  failures than the threshold and the next call still goes through; only timeouts, lost connections, 5xx and 429
+  move the circuit. *(architect review of ST-051 slice 2, 2026-12-16: every failure counted, so one caller's bad
+  input could shut the geocoder for everyone)*
+- **Ask once for a set, not once per row.** Check: grep the diff for an `await` inside a loop over query rows; each
+  becomes one set query (another module's contract takes the ids), and the rows' `LIMIT` cites the bound it shares
+  with a list the user sees, with a test where the row that decides is past the first. *(architect review of
+  ST-051 slice 2, 2026-12-16: up to 10 owner checks, one per draft, behind an unexplained cap of 10)*

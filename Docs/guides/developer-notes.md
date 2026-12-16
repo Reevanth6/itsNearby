@@ -781,6 +781,19 @@ Remove a story's section once its items are done.
 - **Slice 1 (create, read, patch; design §13.1).** Migration 0051 (it was 0049, then 0050, until main
   took those numbers, 2026-12-16): a local database that ran this branch's 0049 or 0050 must be recreated
   (section 2), and so must one where the file changes before the merge.
+- **Slice 2 (the geocode endpoint, Photon; design §14).**
+  - Photon is used only when `Adapters:Geocoder:Provider` is `Photon` and `Adapters:Geocoder:Photon:BaseUrl` is
+    set. Until ST-084 deploys it (DEC-046), every environment runs the fake. Production refuses to start with
+    the fake (ARC-06.3), so ST-084 must set both, in the API's and the worker's configuration alike.
+  - `ItsNearby.Adapters.Resilience.ExternalCall` is the timeout, retry, circuit breaker and
+    `external_calls_total` for any adapter that calls out. Use it for the OTP and push senders when they get real
+    vendors. Its circuit is per process, which is accepted. Only transient failures move it. No test yet races
+    `RecordFailure` against `AllowsCall`; the architect asked for one when a second adapter uses `ExternalCall`
+    (CS-48).
+  - ST-084 should also add a Photon alert on `external_calls_total{adapter="geocoder.photon"}` (architect
+    review of slice 2).
+  - `IProviderRoles.HoldsLocationRoleAsync` is the "may set a shop's location somewhere" check. It counts
+    BRANCH_MANAGER, which security S-7 didn't name; the security delta on this slice should confirm it.
 - **`provider.branch_location_changes` is append-only** (`platform.forbid_mutation`): a test can't delete its rows,
   so tests never delete the branches or businesses they make. Use new users and businesses in each test, as
   the branch API tests (`BranchApiTestBase`) do.
@@ -1179,6 +1192,27 @@ Remove a story's section once its items are done.
     guest keys their own pepper.
   - NITs: `GrievanceValidation.cs:88` copies Identity's Indian-mobile regex; `GrievanceRetention.cs:72` resets
     `personal_data_removed_at` on a redelivered AccountClosed.
+- **Open review items on ST-080 slice 2** (architect hook on the merge of main into ST-051 slice 2, 04f2853,
+  2026-12-16; the code is main's, #123):
+  - `StaffGrievanceActions.cs:37-41`: assigning a RECEIVED ticket sets `acknowledged_at` but writes no
+    `GrievanceAcknowledged` event, so ST-070's complainant notice gets no "acknowledged" signal. Emit it on that
+    assign, or say in design §10 that the notice watches the move to IN_PROGRESS.
+  - `StaffGrievanceActions.cs:72`, `GrievanceActionWriter.cs:52`: `LinkedModerationCaseId` accepts any GUID. Check
+    it through a contract (422 when unknown), or record a deferral until moderation cases exist.
+  - Migrations: main has two files numbered 0051 (`0051_branch_locations.sql`, `0051_grievance_contact_reveals.sql`).
+    Both run, in name order, but rename the grievance one before any environment applies it.
+  - NITs: `AdminGrievanceEndpoints.cs:77` answers 428 to an If-Match it can't parse (`W/"2"`, `*`); 412 fits.
+    `GrievanceRow.cs:77`'s phone mask assumes `+91` and 4 characters: point a comment at the intake rule.
+  - Follow-ups: say in design §10 that any moderator may take a held ticket with `reassign=true`; ST-086 picks up
+    migration 0051's table for 03 §3.
+- **Open review items on ST-080 slice 3a** (architect hook APPROVE on the merge of main into ST-051 slice 2,
+  2026-12-16; the code is main's, #124):
+  - `web/src/lib/auth.ts:209`: `postAsGuestOrUser` fails the grievance when a signed-in session's refresh fails,
+    though guests may file one. Fall back to sending it as a guest with the device id, with a test.
+  - `grievance-copy.ts:5`: the copy bypasses `t()` (fine for R0 under DEC-047 Q1); add a TODO with release and ID.
+  - NIT `GrievanceForm.tsx:118`: narrow with `if (grievance === null) return;` instead of `as NewGrievance`.
+  - Follow-ups: a UX review of the new screens (a `<main>` inside a layout that may have one; WCAG on the forms), a
+    security check of S-2, S-4 and the device-id guest limits, and the LEG-01 and LEG-04 coverage-map rows.
 - **Open review items on ST-052 AD-03** (architect hook on the merge of main into ST-051, bafbb9b, 2026-12-16; the
   code is main's):
   - `CaseEscalation.cs:23-29` reads the claim's business before taking the business lock. A link in between is

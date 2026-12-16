@@ -53,7 +53,7 @@ public sealed class AddressGeocoderTests
 
         var geocode = await GeocoderOf(geocoder, quota).GeocodeAsync(ShopAddress, CancellationToken.None);
 
-        Assert.Equal(new AddressGeocode(true, new GeoPoint(12.93, 77.62)), geocode);
+        Assert.Equal(new AddressGeocode(true, new GeoPoint(12.93, 77.62), Confidence: 0.9), geocode);
         Assert.Equal("12, 80 Feet Road, Koramangala, 560034, Bengaluru", Assert.Single(geocoder.Texts));
         Assert.Equal(Caller, Assert.Single(quota.Takers));
     }

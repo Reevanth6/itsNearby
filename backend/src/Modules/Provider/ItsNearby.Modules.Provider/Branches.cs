@@ -114,6 +114,12 @@ public sealed class ShopLocationOptions
 
     public int GeocodeRequestsPerUserPerDay { get; set; } = 20;
 
+    /// <summary>
+    /// Design §14: the most confidence an address preview gets when the geocoder's point lies outside the chosen
+    /// locality, so the owner is asked to check it or use GPS.
+    /// </summary>
+    public double OutsideLocalityConfidence { get; set; } = 0.3;
+
     /// <summary>PROV-04.2 PROVISIONAL (OD-12): branches per business, archived ones not counted.</summary>
     public int MaxBranchesPerBusiness { get; set; } = 50;
 
@@ -125,6 +131,8 @@ public sealed class ShopLocationOptions
             || options.BranchLocationChangesPer30Days <= 0 || options.GeocodeRequestsPerUserPerDay <= 0
             || options.MaxBranchesPerBusiness <= 0)
             throw new InvalidOperationException($"Every {Section} limit must be greater than 0.");
+        if (options.OutsideLocalityConfidence is < 0 or > 1)
+            throw new InvalidOperationException($"{Section}:OutsideLocalityConfidence must be between 0 and 1.");
         return options;
     }
 }
@@ -193,9 +201,9 @@ public static partial class BranchFieldRules
     public static bool IsInRange(double? lat, double? lon) => lat is null or (>= -90 and <= 90)
         && lon is null or (>= -180 and <= 180);
 
-    private static bool HasLineBreak(string? text) => text is not null && text.Any(char.IsControl);
+    internal static bool HasLineBreak(string? text) => text is not null && text.Any(char.IsControl);
 
-    private static string? Blank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+    internal static string? Blank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
     private static Result<BranchTexts> Fail(string message) =>
         Result<BranchTexts>.Fail(ProviderErrors.Validation(message));

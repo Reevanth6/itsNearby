@@ -102,6 +102,13 @@ public static class ProviderErrors
         $"You can look up {maximumPerDay} addresses a day. Try again tomorrow, or use your location at the shop.",
         StatusCodes.Status429TooManyRequests);
 
+    /// <summary>
+    /// Security review ST-051 S-7: address look-up is for someone adding or moving a shop, so a caller with no business
+    /// role and no draft of their own is refused. No resource is named, so there is no existence to hide (ID-03.1).
+    /// </summary>
+    public static readonly Error AddressLookupNotAllowed = new(ErrorCodes.Forbidden,
+        "Address look-up is for adding or moving your shop's location.", StatusCodes.Status403Forbidden);
+
     public static Error Validation(string message) =>
         new(ErrorCodes.ValidationFailed, message, StatusCodes.Status400BadRequest);
 

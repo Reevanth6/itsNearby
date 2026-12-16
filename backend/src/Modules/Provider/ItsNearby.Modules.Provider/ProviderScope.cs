@@ -51,6 +51,25 @@ public sealed class ProviderScope(IProviderRoles roles)
     }
 
     /// <summary>
+    /// Security review ST-051 S-7, design §14: whether the caller is in a branch-location flow somewhere, as an OWNER
+    /// or BRANCH_MANAGER of any business, or as the creator of a draft nobody owns yet (the creator rule above). The
+    /// drafts read are bounded like the creator's own list (API-40.1, <see cref="BusinessDraftService.MaximumDrafts"/>,
+    /// newest first), and Identity answers for all of them in one query.
+    /// </summary>
+    public async Task<bool> MayLocateBranchesAsync(NpgsqlConnection connection, Guid caller, CancellationToken ct)
+    {
+        if (await roles.HoldsLocationRoleAsync(connection, caller, ct)) return true;
+        var drafts = (await connection.QueryAsync<Guid>(new CommandDefinition("""
+            SELECT id FROM provider.businesses
+            WHERE created_by = @caller AND archived_at IS NULL AND verification_status <> @verified
+            ORDER BY id DESC
+            LIMIT @limit
+            """, new { caller, verified = VerificationStatuses.Verified, limit = BusinessDraftService.MaximumDrafts },
+            cancellationToken: ct))).ToList();
+        return drafts.Count > 0 && await roles.AnyWithoutOwnerAsync(connection, drafts, ct);
+    }
+
+    /// <summary>
     /// The business's row for the check, or null when there is none (or it is archived), locked as asked. Lock order
     /// (architect review ST-051 §11, CS-45): the business before any of its branches, in every write.
     /// </summary>

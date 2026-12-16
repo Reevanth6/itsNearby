@@ -12,9 +12,9 @@ public sealed record LocalityForAddress(Guid Id, string NameEn, double Lat, doub
 /// <summary>
 /// The server's own geocode of a typed address (security review ST-051 S-2). <see cref="IsAvailable"/> is false when
 /// the geocoder failed or the caller used up today's calls (<see cref="IsOverLimit"/>); <see cref="Point"/> is null
-/// when it answered with nothing.
+/// when it answered with nothing. <see cref="Confidence"/> is the geocoder's, for its best result (design §14).
 /// </summary>
-public sealed record AddressGeocode(bool IsAvailable, GeoPoint? Point, bool IsOverLimit = false)
+public sealed record AddressGeocode(bool IsAvailable, GeoPoint? Point, bool IsOverLimit = false, double Confidence = 0)
 {
     public static readonly AddressGeocode Unavailable = new(false, null);
     public static readonly AddressGeocode OverLimit = new(false, null, IsOverLimit: true);
@@ -42,7 +42,9 @@ public sealed class AddressGeocoder(IGeocoder geocoder, IGeocodeQuota quota, ILo
         try
         {
             var results = await geocoder.GeocodeAsync(text, "en", ct);
-            return new AddressGeocode(true, results.Count == 0 ? null : new GeoPoint(results[0].Lat, results[0].Lon));
+            if (results.Count == 0) return new AddressGeocode(true, null);
+            var best = results[0];
+            return new AddressGeocode(true, new GeoPoint(best.Lat, best.Lon), Confidence: best.Confidence);
         }
         catch (Exception exception) when (!ct.IsCancellationRequested)
         {
@@ -80,20 +82,41 @@ public static class LocationChecks
 
     private const int ChangeWindowDays = 30;
 
+    /// <summary>
+    /// Whether <c>new_point.point</c> lies in locality <c>@localityId</c>: inside its boundary, or within
+    /// <c>@reviewMetres</c> of its centre when it has none. False for a locality that isn't public.
+    /// </summary>
+    private const string InLocality = """
+        coalesce((SELECT CASE WHEN locality.boundary IS NOT NULL
+                                THEN ST_Covers(locality.boundary, new_point.point)
+                              ELSE ST_DWithin(locality.centroid, new_point.point, @reviewMetres) END
+                  FROM taxonomy.v_public_localities locality WHERE locality.locality_id = @localityId), false)
+        """;
+
+    /// <summary>Design §14: whether a geocoded preview lies in the chosen locality, as a save checks it.</summary>
+    public static Task<bool> IsInLocalityAsync(NpgsqlConnection connection, GeoPoint point, Guid localityId,
+        ShopLocationOptions options, CancellationToken ct) =>
+        connection.ExecuteScalarAsync<bool>(new CommandDefinition($"""
+            WITH new_point AS (SELECT ST_SetSRID(ST_MakePoint(@lon, @lat), 4326)::geography AS point)
+            SELECT {InLocality} FROM new_point
+            """, new
+        {
+            lat = point.Lat,
+            lon = point.Lon,
+            localityId,
+            reviewMetres = (double)options.AddressMismatchReviewMeters
+        }, cancellationToken: ct));
+
     public static Task<LocationFacts> FactsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         LocationQuestion question, ShopLocationOptions options, CancellationToken ct) =>
-        connection.QuerySingleAsync<LocationFacts>(new CommandDefinition("""
+        connection.QuerySingleAsync<LocationFacts>(new CommandDefinition($"""
             WITH new_point AS (SELECT ST_SetSRID(ST_MakePoint(@lon, @lat), 4326)::geography AS point)
             SELECT
               EXISTS (SELECT 1 FROM taxonomy.v_public_service_regions region
                       WHERE region.code = @region AND ST_Covers(region.boundary, new_point.point)) AS isInRegion,
               CASE WHEN @addressLat IS NOT NULL THEN ST_Distance(new_point.point,
                      ST_SetSRID(ST_MakePoint(@addressLon, @addressLat), 4326)::geography) END AS metresFromAddress,
-              coalesce((SELECT CASE WHEN locality.boundary IS NOT NULL
-                                      THEN ST_Covers(locality.boundary, new_point.point)
-                                    ELSE ST_DWithin(locality.centroid, new_point.point, @reviewMetres) END
-                        FROM taxonomy.v_public_localities locality WHERE locality.locality_id = @localityId),
-                       false) AS isInLocality,
+              {InLocality} AS isInLocality,
               (SELECT ST_Distance(branch.public_point, new_point.point)
                FROM provider.branches branch WHERE branch.id = @branchId) AS metresMoved,
               (SELECT count(*) FROM provider.branch_location_changes change

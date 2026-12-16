@@ -20,6 +20,7 @@ public sealed class ShopLocationOptionsTests
         Assert.Equal(3, options.BranchLocationChangesPer30Days);
         Assert.Equal(20, options.GeocodeRequestsPerUserPerDay);
         Assert.Equal(50, options.MaxBranchesPerBusiness);
+        Assert.Equal(0.3, options.OutsideLocalityConfidence);
     }
 
     [Fact]
@@ -43,5 +44,17 @@ public sealed class ShopLocationOptionsTests
     public void A_limit_of_zero_stops_the_start(string key)
     {
         Assert.Throws<InvalidOperationException>(() => ShopLocationOptions.From(Configuration((key, "0"))));
+    }
+
+    [Theory]
+    [InlineData("-0.1")]
+    [InlineData("1.1")]
+    public void A_confidence_outside_0_to_1_stops_the_start(string value)
+    {
+        // Design §14: the cap on a preview outside its locality.
+        Assert.Throws<InvalidOperationException>(() =>
+            ShopLocationOptions.From(Configuration(("OutsideLocalityConfidence", value))));
+        Assert.Equal(0.5, ShopLocationOptions.From(Configuration(("OutsideLocalityConfidence", "0.5")))
+            .OutsideLocalityConfidence);
     }
 }
