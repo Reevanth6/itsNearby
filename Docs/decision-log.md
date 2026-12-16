@@ -2,6 +2,23 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-045 ST-052: requirement IDs, appeals through the decision endpoint, Escalate and Link built next   (2026-12-16)
+Status: APPROVED (by owner)
+Question: ST-052's backlog row named OPS-01 as a whole, which also covers the taxonomy console and other admin work.
+03 §4 lists a separate appeal endpoint (API-90.5, `POST /v1/admin/claim-appeals/{id}/decision`), but ST-052 decides
+appeals through API-90.4. AD-03's Escalate and Link to existing listing were not built.
+Decision:
+1. ST-052 names exactly what it delivers: API-90.1–90.4, OPS-01.2, OPS-01.3, PROV-03.2, AD-01, AD-02 and AD-03.
+2. **An appeal is decided through API-90.4** (`UPHOLD|DENY` on an APPEAL case, PLATFORM_ADMIN only, not by the
+   staff member who decided the rejection). API-90.5 is not built; one decision endpoint carries every case's
+   If-Match, Idempotency-Key and audit.
+3. AD-03's **Escalate** and **Link to existing listing** are built in ST-052, on their own branch; the story stays
+   IN_TEST until they pass.
+Rationale / citations: owner decisions, 2026-12-16. API-90.4, API-90.5, PROV-03.2, AD-03; design
+`Docs/design/ST-052-verification-queue.md` §6.
+Affects: ST-052 (backlog row, coverage map), 03 §4 API-90.5 (superseded by API-90.4 for appeals).
+Revisit when: appeals need a workflow that a case decision can't carry.
+
 ## DEC-044 ST-043: Share on Android uses `share_plus`; offline profiles are a later story   (2026-12-15)
 Status: APPROVED (by owner)
 Question: SCR-MC-07's Share needs Android's share sheet, and the app has no package for it: (1) add `share_plus`
