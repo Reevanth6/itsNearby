@@ -398,3 +398,6 @@ developer got wrong, and the check that would have caught it.
   column another action can change (the holder, the status), the read that decides is `FOR UPDATE` in the same
   transaction as the effect, and every new refusal's test pins its error code. *(architect review of DEC-048,
   2026-12-17: the holder check read the ticket unlocked, so a reassignment could commit between check and reveal)*
+- **Who a ticket is about includes who raised it.** Check: a rule that keeps staff off a case about staff looks at
+  the raiser as well as the target, with a test for a staff member's own case that names no target. *(security
+  review of ST-080, C-7, 2026-12-17: a moderator's own account complaint with no target went to their peers)*

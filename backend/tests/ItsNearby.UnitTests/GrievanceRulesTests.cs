@@ -28,6 +28,14 @@ public sealed class GrievanceRulesTests
     public void An_email_shows_its_first_letter_and_domain_only(string? email, string? expected) =>
         Assert.Equal(expected, ContactMasks.Email(email));
 
+    [Theory]
+    [InlineData("+919845012345", "+91XXXXXX2345")]
+    [InlineData("+14155550123", "+XXXXXXX0123")]
+    [InlineData("+911234", "***")]
+    [InlineData(null, null)]
+    public void A_phone_shows_its_last_four_digits_only(string? phone, string? expected) =>
+        Assert.Equal(expected, ContactMasks.Phone(phone));
+
     [Fact]
     public void An_acknowledgement_is_on_track_breached_or_no_longer_due()
     {

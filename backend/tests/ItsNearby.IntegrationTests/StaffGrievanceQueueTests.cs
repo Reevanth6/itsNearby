@@ -1,5 +1,8 @@
 using System.Net;
 using System.Text.Json;
+using ItsNearby.Modules.Support;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace ItsNearby.IntegrationTests;
 
@@ -143,6 +146,38 @@ public sealed class StaffGrievanceQueueTests(PostgresFixture database)
             """, new { grievance.Id }));
         Assert.Equal(HttpStatusCode.TooManyRequests, again.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+    }
+
+    [Fact]
+    public async Task Two_reveals_at_once_for_the_last_slot_let_one_through_and_log_the_refusal()
+    {
+        // C-6 (S-8, CS-46, CS-48): the staff member's advisory lock makes the second wait and count the first's row;
+        // the refusal is an Error log with the staff id and no contact.
+        await using var host = new ProviderApiTestHost(database,
+            new Dictionary<string, string?> { ["Support:Grievances:ContactRevealsPerStaffPerHour"] = "1" });
+        var steps = new GrievanceStaffSteps(host, database);
+        var moderator = await steps.Staff.StaffAsync();
+        var grievance = await steps.RaiseAsync();
+        Assert.Equal(HttpStatusCode.OK,
+            (await steps.ActAsync(moderator.Token, grievance, "assign", new { reassign = false })).StatusCode);
+        var logs = new RecordingLogger();
+        var reveal = ActivatorUtilities.CreateInstance<GrievanceContactReveal>(host.Auth.Services,
+            logs.For<GrievanceContactReveal>());
+        var request = new RevealContactRequest("Need to reply about the removal.");
+
+        var answers = await Task.WhenAll(
+            Task.Run(() => reveal.RevealAsync(moderator.UserId, grievance.Id, request, CancellationToken.None)),
+            Task.Run(() => reveal.RevealAsync(moderator.UserId, grievance.Id, request, CancellationToken.None)));
+
+        Assert.Single(answers, answer => answer.IsSuccess);
+        Assert.Single(answers, answer => answer.Error == StaffGrievanceErrors.TooManyReveals);
+        var alert = Assert.Single(logs.Entries, entry => entry.Level == LogLevel.Error);
+        Assert.Contains(moderator.UserId.ToString(), alert.Message);
+        Assert.DoesNotContain("example.com", alert.Message);
+        Assert.Equal(1, await steps.ScalarAsync<int>("""
+            SELECT count(*)::int FROM admin.audit_events
+            WHERE action = 'GRIEVANCE_CONTACT_REVEALED' AND target_id = @Id
+            """, new { grievance.Id }));
     }
 
     [Fact]
