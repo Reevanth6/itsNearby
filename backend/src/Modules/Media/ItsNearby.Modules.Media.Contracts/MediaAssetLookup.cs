@@ -39,3 +39,13 @@ public interface IStoredEvidence
 {
     Task<StoredEvidenceFile?> OpenAsync(Guid mediaId, CancellationToken ct);
 }
+
+/// <summary>
+/// The business a file belongs to, for another module's conflict-of-interest check (OPS-01; ST-080 grievances).
+/// Reads on the caller's connection and transaction (CS-45). Null when the file is missing or a user's own.
+/// </summary>
+public interface IMediaBusinesses
+{
+    Task<Guid?> OwnerBusinessOfAsync(DbConnection connection, DbTransaction? transaction, Guid mediaId,
+        CancellationToken ct);
+}

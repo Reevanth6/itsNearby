@@ -11,7 +11,8 @@ internal static class GrievancePersonalData
 {
     public const string Clear = """
         description_enc = NULL, contact_email_enc = NULL, contact_phone_enc = NULL, contact_email_hash = NULL,
-        contact_phone_hash = NULL, outcome_note_enc = NULL, key_version = NULL, device_key = NULL, ip_key = NULL,
+        contact_phone_hash = NULL, outcome_note_enc = NULL, outcome_note_key_version = NULL,
+        key_version = NULL, device_key = NULL, ip_key = NULL,
         personal_data_removed_at = @now, version = version + 1
         """;
 }
@@ -38,11 +39,18 @@ public sealed class GrievanceRetentionJob(IClock clock, GrievanceOptions options
             WHERE id IN (SELECT id FROM support.grievances
                          WHERE decided_at < @decidedBefore AND personal_data_removed_at IS NULL
                          FOR UPDATE SKIP LOCKED);
+            -- C-5: a ticket purged at account closure and decided later got its note after the purge.
+            UPDATE support.grievances SET outcome_note_enc = NULL, outcome_note_key_version = NULL,
+                version = version + 1
+            WHERE id IN (SELECT id FROM support.grievances
+                         WHERE decided_at < @decidedBefore AND outcome_note_enc IS NOT NULL
+                         FOR UPDATE SKIP LOCKED);
             UPDATE support.grievances SET device_key = NULL, ip_key = NULL
             WHERE id IN (SELECT id FROM support.grievances
                          WHERE created_at < @dayAgo AND (device_key IS NOT NULL OR ip_key IS NOT NULL)
                          FOR UPDATE SKIP LOCKED);
             DELETE FROM support.grievance_lookup_failures WHERE failed_at < @dayAgo;
+            DELETE FROM support.grievance_contact_reveals WHERE revealed_at < @dayAgo;
             """, new { now, decidedBefore = now.AddDays(-options.PersonalDataKeptDays), dayAgo = now.AddDays(-1) },
             job.Transaction, cancellationToken: ct));
     }

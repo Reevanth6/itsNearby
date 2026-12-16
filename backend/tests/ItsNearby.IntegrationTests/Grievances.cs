@@ -11,10 +11,13 @@ internal static class Grievances
     public const string StatusPath = "/v1/grievances/status";
     public const string Description = "The listing shows my home address, please remove it.";
 
-    private static int _nextIp;
-
-    /// <summary>An IP no other test uses (TEST-NET-2), so per-IP limits never collide.</summary>
-    public static IPAddress NewIp() => IPAddress.Parse($"198.51.100.{Interlocked.Increment(ref _nextIp) % 250 + 1}");
+    /// <summary>
+    /// An IP no other test uses: a random /64 of the IPv6 documentation range, as guest limits count an IPv6 address
+    /// by its /64. The IPv4 test ranges are shared with sign-in tests, whose per-IP limit these hosts' sign-ins used
+    /// up (AuthChallengeTests failed in CI on 2026-12-16).
+    /// </summary>
+    public static IPAddress NewIp() =>
+        IPAddress.Parse($"2001:db8:{Random.Shared.Next(0x10000):x}:{Random.Shared.Next(0x10000):x}::1");
 
     public static object Body(string? email = "me@example.com", string? phone = null,
         string description = Description) =>
