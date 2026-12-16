@@ -2,7 +2,9 @@ using ItsNearby.Modules.Provider;
 
 namespace ItsNearby.UnitTests;
 
-/// <summary>ST-052 AD-03, security S-2 and S-12: a phone OTP proves the draft's number, not a linked listing's.</summary>
+/// <summary>
+/// ST-052 AD-03, security S-2 and S-12: a phone OTP proves the draft's number, not a linked listing's.
+/// </summary>
 public sealed class PhoneOtpProofTests
 {
     [Theory]

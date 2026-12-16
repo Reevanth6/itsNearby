@@ -4,7 +4,7 @@ namespace ItsNearby.Modules.Provider;
 /// S-2, S-12: a phone OTP proves the number it was sent to. That was the draft's, so once a claim is linked it proves
 /// nothing about the listing. ST-051 changes this one rule, to count a number that is one of the listing's phones.
 /// </summary>
-public static class PhoneOtpProof
+internal static class PhoneOtpProof
 {
     public const string EvidenceType = "BUSINESS_PHONE_OTP";
 
