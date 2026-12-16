@@ -87,6 +87,10 @@ internal static class StaffGrievanceErrors
     public static readonly Error AssignedToOther = new("grievance_assigned_to_other",
         "Another staff member has this grievance. Ask them, or have it reassigned.", 409);
 
+    /// <summary>Only the staff member holding a ticket may unmask its contacts (DEC-048).</summary>
+    public static readonly Error NotHeldByCaller = new("grievance_not_held",
+        "Take the grievance before revealing its contacts.", 409);
+
     public static readonly Error InvalidTransition = new(ErrorCodes.InvalidStateTransition,
         "The grievance is not in a state that allows this.", 409);
 

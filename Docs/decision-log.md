@@ -2,6 +2,20 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-048 ST-080: only the ticket's holder reveals contacts; moderation case links unchecked for now   (2026-12-17)
+Status: APPROVED (by owner)
+Question: two points left open by ST-080 slice 3b: (1) who may unmask a complainant's email and phone, and (2)
+whether a grievance decision's linked moderation case id must exist.
+Decision:
+1. **Holder only.** Only the staff member who holds the ticket may reveal its contacts; anyone else gets
+   `409 grievance_not_held` ("take the grievance first"). The reason, the audit, the conflict-of-interest rule and
+   the hourly limit stay. The console offers the reveal only on a ticket the viewer holds.
+2. **Unchecked for now.** `linkedModerationCaseId` stays free text; the check that it names a real case comes with
+   the moderation queue's story, which must add it.
+Rationale / citations: owner, 2026-12-17, on the recommendation: (1) fewer people see personal data (DPDP data
+minimisation, security S-7/S-8) for one extra click; (2) the moderation queue doesn't exist yet, so a check would
+refuse every id. LEG-01, OPS-01.7, API-90.21.
+
 ## DEC-047 ST-080: legal pages in English, grievance limits, a Support module, outbox notifications   (2026-12-16)
 Status: APPROVED (by owner)
 Question: ST-080's design (`Docs/design/ST-080-legal-and-grievances.md` §8) asked nine questions: how `/kn/legal/…`
