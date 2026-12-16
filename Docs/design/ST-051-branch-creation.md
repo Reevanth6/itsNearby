@@ -320,7 +320,8 @@ Taken into the build; where this section and §3–§9 differ, this section hold
   upsert per call that also drops the user's earlier days. Over it, an address-only save answers 429
   `rate_limited`; a GPS save is checked against its locality, as when the geocoder is down. It counts geocoder
   calls, not saves: a call that ends in a failed save still counts, as it cost a look-up. Slice 2's geocode endpoint
-  counts in the same row. Account deletion (EVT-04) deletes the user's rows.
+  counts in the same row. Account deletion (EVT-04) deletes the user's rows; a look-up made between the
+  deletion request and the account's closing adds a row that the AccountClosed pass deletes.
 - A storefront patch that changes `localityId` or `pincode` sends `publicLocation` too (400 otherwise), so the
   point is checked against its new locality.
 - Not yet: deleting the private address on archive (S-3) and archiving itself (slice 4); the geocode endpoint
