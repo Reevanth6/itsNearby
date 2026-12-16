@@ -185,8 +185,8 @@ at the start of every session (tester SKILL.md, project rules).
 | ENT-02.4 | 12. Entitlements (ENT) | Sponsored placement: model + label `SPONSORED` exists but feature flag OFF in V1. | - | NOT TRACKED |
 | ENT-02.5 | 12. Entitlements (ENT) | V2 (approved 2026-11-28):** monetisation is a **hybrid**: an optional monthly plan (D039, 04 §18) plus usage c… | - | NOT TRACKED |
 | OPS-01.1 | 13. Admin & Audit (OPS) | Every privileged change records `AuditEvent{id, actor_id, actor_role, action, target_type, target_id, before?,… | PARTIAL | AUTO_PASS |
-| OPS-01.2 | 13. Admin & Audit (OPS) | Evidence/private-address access by moderators is logged as `SENSITIVE_DATA_VIEWED`. | PARTIAL | AUTO_PASS |
-| OPS-01.3 | 13. Admin & Audit (OPS) | Admin decisions require reason codes; destructive actions (suspend business, ban user) require confirmation st… | PARTIAL | AUTO_PASS |
+| OPS-01.2 | 13. Admin & Audit (OPS) | Evidence/private-address access by moderators is logged as `SENSITIVE_DATA_VIEWED`. | BUILT | AUTO_PASS |
+| OPS-01.3 | 13. Admin & Audit (OPS) | Admin decisions require reason codes; destructive actions (suspend business, ban user) require confirmation st… | BUILT | AUTO_PASS |
 | OPS-01.4 | 13. Admin & Audit (OPS) | Four-eyes PROVISIONAL for: support-exception transfer, revoking verified owner, bulk taxonomy deletion. | - | NOT TRACKED |
 | OPS-01.5 | 13. Admin & Audit (OPS) | Taxonomy changes: categories never hard-deleted (deactivate/merge with redirect); IDs stable and language-inde… | - | NOT TRACKED |
 | OPS-01.6 | 13. Admin & Audit (OPS) | Feature flags per environment with audit; kill switches for third-party search, AI, WhatsApp, SMS. | - | NOT TRACKED |
@@ -228,7 +228,7 @@ at the start of every session (tester SKILL.md, project rules).
 | UX-AD-03 | 10. Admin / moderator console | Every decision needs a reason code plus an optional note, and creates an audit record (OPS-01, V2-AUD-01). | - | NOT TRACKED |
 | UX-AD-04 | 10. Admin / moderator console | Evidence documents open in a restricted viewer (watermarked with the moderator ID, download disabled by defaul… | - | NOT TRACKED |
 | UX-AD-05 | 10. Admin / moderator console | PII is masked by default and revealed by "Reveal", which is audited. | - | NOT TRACKED |
-| AD-01 | 10. Admin / moderator console | Counts and SLA ageing per queue (verification, reviews, media, reports, appeals, ownership exceptions, imports… | PARTIAL | AUTO_PASS |
+| AD-01 | 10. Admin / moderator console | Counts and SLA ageing per queue (verification, reviews, media, reports, appeals, ownership exceptions, imports… | BUILT | AUTO_PASS |
 | AD-04 | 10. Admin / moderator console | Flagged reviews, abuse signals (burst, same device cluster), revision history, provider reply | - | NOT TRACKED |
 | AD-05 | 10. Admin / moderator console | Scan result, image, provenance, rights attestation, AI diff | - | NOT TRACKED |
 | AD-08 | 10. Admin / moderator console | Original decision, new evidence | - | NOT TRACKED |
@@ -457,10 +457,10 @@ at the start of every session (tester SKILL.md, project rules).
 | API-80.2 | 4.14 Provider analytics & notifications | `GET /v1/provider/analytics/definitions` | - | NOT TRACKED |
 | API-80.3 | 4.14 Provider analytics & notifications | `GET/PUT /v1/provider/businesses/{id}/notification-preferences` | - | NOT TRACKED |
 | API-80.4 | 4.14 Provider analytics & notifications | `GET /v1/provider/entitlements?businessId` | - | NOT TRACKED |
-| API-90.1 | 4.15 Admin / moderation — `/v1/admin` | `GET /v1/admin/verification/cases?queue&status&cursor` | PARTIAL | AUTO_PASS |
-| API-90.2 | 4.15 Admin / moderation — `/v1/admin` | `GET /v1/admin/verification/cases/{id}` | PARTIAL | AUTO_PASS |
-| API-90.3 | 4.15 Admin / moderation — `/v1/admin` | `POST /v1/admin/verification/{caseId}/assign` | PARTIAL | AUTO_PASS |
-| API-90.4 | 4.15 Admin / moderation — `/v1/admin` | `POST /v1/admin/verification/{caseId}/decision` | PARTIAL | AUTO_PASS |
+| API-90.1 | 4.15 Admin / moderation — `/v1/admin` | `GET /v1/admin/verification/cases?queue&status&cursor` | BUILT | AUTO_PASS |
+| API-90.2 | 4.15 Admin / moderation — `/v1/admin` | `GET /v1/admin/verification/cases/{id}` | BUILT | AUTO_PASS |
+| API-90.3 | 4.15 Admin / moderation — `/v1/admin` | `POST /v1/admin/verification/{caseId}/assign` | BUILT | AUTO_PASS |
+| API-90.4 | 4.15 Admin / moderation — `/v1/admin` | `POST /v1/admin/verification/{caseId}/decision` | BUILT | AUTO_PASS |
 | API-90.5 | 4.15 Admin / moderation — `/v1/admin` | `POST /v1/admin/claim-appeals/{id}/decision` | - | NOT TRACKED |
 | API-90.6 | 4.15 Admin / moderation — `/v1/admin` | `GET /v1/admin/moderation/cases?queue&status`, `GET …/{id}` | - | NOT TRACKED |
 | API-90.7 | 4.15 Admin / moderation — `/v1/admin` | `POST /v1/admin/moderation/cases/{id}/decision` | - | NOT TRACKED |
@@ -498,7 +498,7 @@ at the start of every session (tester SKILL.md, project rules).
 | EVT-04 | 5. Event catalog | `AccountDeletionRequested` / `AccountClosed` | PARTIAL | AUTO_PASS |
 | EVT-05 | 5. Event catalog | `BusinessCreated` | - | NOT TRACKED |
 | EVT-06 | 5. Event catalog | `ClaimSubmitted` | PARTIAL | AUTO_PASS |
-| EVT-07 | 5. Event catalog | `ClaimApproved` / `ClaimRejected` | PARTIAL | AUTO_PASS |
+| EVT-07 | 5. Event catalog | `ClaimApproved` / `ClaimRejected` | BUILT | AUTO_PASS |
 | EVT-08 | 5. Event catalog | `ProviderVerified` | - | NOT TRACKED |
 | EVT-09 | 5. Event catalog | `BranchUpdated` | - | NOT TRACKED |
 | EVT-10 | 5. Event catalog | `BranchPublished` / `BranchUnpublished` | - | NOT TRACKED |
