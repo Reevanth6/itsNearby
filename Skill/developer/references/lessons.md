@@ -316,3 +316,7 @@ developer got wrong, and the check that would have caught it.
   or "N a day" that the code counts with `count(*)`, name the advisory or row lock taken before the count. A test
   holds that lock from a second connection and sees the request wait. *(security code review of ST-080 slice 1,
   2026-12-16: the status lookup counted misses with no lock, so a burst of guesses got past the limit)*
+- **A "who" filter must survive anonymisation.** Check: for each query that tells one kind of caller by a column
+  being NULL (guest = no user), list the jobs and consumers that set that column to NULL, and filter on a column
+  only that kind ever has. *(architect review of ST-080 slice 1, 2026-12-16: the guest cap counted
+  `user_id IS NULL`, which a closed account's rows also become)*

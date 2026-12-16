@@ -43,7 +43,8 @@ public static class GrievanceEndpoints
             : new GrievanceCaller(userId, null, null);
         var outcome = await intake.RaiseAsync(checkedGrievance.Value, caller, context.CorrelationId(), ct);
         return outcome.IsSuccess
-            ? Results.Created($"/v1/grievances/{outcome.Value.TicketNumber}", outcome.Value)
+            // No Location: a ticket is read through POST /status, so the contact stays out of URLs (S-4).
+            ? Results.Json(outcome.Value, statusCode: StatusCodes.Status201Created)
             : Refusal(context, outcome.Error, outcome.RetryAfterSeconds);
     }
 

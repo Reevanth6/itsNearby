@@ -24,6 +24,8 @@ internal sealed class GrievanceLimits(IClock clock, GrievanceOptions options, IL
 {
     private static readonly TimeSpan Day = TimeSpan.FromDays(1);
     private static readonly TimeSpan Hour = TimeSpan.FromHours(1);
+    // One lock for all guests: guest intake runs one at a time across replicas. Fine at 200 an hour; don't reuse this
+    // pattern on a busy path.
     private const string GuestTotalLock = "support.grievance:guest-total";
 
     /// <summary>How long until the caller may raise another grievance, or null when they may now.</summary>
@@ -69,8 +71,11 @@ internal sealed class GrievanceLimits(IClock clock, GrievanceOptions options, IL
     private static async Task<TimeSpan?> WaitForAsync(SupportScope scope, LimitWindow window, DateTimeOffset now,
         CancellationToken ct)
     {
-        // The column name comes from WindowsOf, never from input.
-        var filter = window.Column is null ? "user_id IS NULL" : $"{window.Column} = @key";
+        // The column name comes from WindowsOf, never from input. A guest row is one with a guest key: a closed
+        // account's rows also lose their user, but never had keys. Keys go after a day, past this hourly window.
+        var filter = window.Column is null
+            ? "(device_key IS NOT NULL OR ip_key IS NOT NULL)"
+            : $"{window.Column} = @key";
         var sql = $"""
             SELECT created_at FROM support.grievances
             WHERE {filter} AND created_at > @since
