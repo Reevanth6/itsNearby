@@ -287,5 +287,9 @@ describe("GrievancePage", () => {
     });
     expect(screen.queryByText("a@example.com")).not.toBeInTheDocument();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Take ticket" })).toHaveAttribute(
+      "aria-disabled",
+      "false",
+    );
   });
 });

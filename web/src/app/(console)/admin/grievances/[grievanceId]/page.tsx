@@ -56,6 +56,7 @@ export default function GrievancePage() {
     openTicket.current = grievanceId;
     setLoaded(null);
     setActionRefusal(null);
+    setIsSending(false);
     setSaved(null);
     setContact(null);
   }, [grievanceId]);
