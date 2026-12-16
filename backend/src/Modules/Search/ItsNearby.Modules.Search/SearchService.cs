@@ -1,4 +1,3 @@
-using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.Modules.Search.Contracts;
 using ItsNearby.SharedKernel;

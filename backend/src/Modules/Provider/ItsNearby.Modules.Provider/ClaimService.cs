@@ -196,9 +196,9 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
             INSERT INTO provider.claim_status_history (id, claim_id, from_status, to_status, actor_user_id)
             VALUES (@id, @claimId, @from, @to, @caller)
             """, new
-            {
-                id = ids.NewId(), claimId = move.ClaimId, from = move.From, to = move.To, caller = scope.Caller
-            },
+        {
+            id = ids.NewId(), claimId = move.ClaimId, from = move.From, to = move.To, caller = scope.Caller
+        },
             scope.Transaction, cancellationToken: ct));
 
     internal static async Task<ClaimDto?> ReadAsync(NpgsqlConnection connection, Guid caller, Guid claimId,

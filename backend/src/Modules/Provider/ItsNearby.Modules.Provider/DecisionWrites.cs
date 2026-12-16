@@ -1,7 +1,7 @@
 using Dapper;
-using ItsNearby.SharedKernel;
 using ItsNearby.Modules.Admin.Contracts;
 using ItsNearby.Modules.Provider.Contracts;
+using ItsNearby.SharedKernel;
 
 namespace ItsNearby.Modules.Provider;
 

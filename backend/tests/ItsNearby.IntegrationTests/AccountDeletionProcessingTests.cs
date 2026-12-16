@@ -1,12 +1,10 @@
 using System.Net;
-using System.Text;
 using System.Text.Json;
 using Dapper;
 using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Admin;
 using ItsNearby.Modules.Admin.Contracts;
 using ItsNearby.Modules.Identity;
-using ItsNearby.Modules.Identity.Contracts;
 using ItsNearby.SharedKernel;
 using ItsNearby.Worker;
 using Microsoft.Extensions.Configuration;

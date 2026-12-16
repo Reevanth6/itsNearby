@@ -1,7 +1,7 @@
 using Dapper;
 using ItsNearby.Infrastructure;
-using ItsNearby.Modules.Media.Contracts;
 using ItsNearby.Modules.Identity.Contracts;
+using ItsNearby.Modules.Media.Contracts;
 using ItsNearby.Modules.Taxonomy.Contracts;
 using ItsNearby.SharedKernel;
 using Npgsql;

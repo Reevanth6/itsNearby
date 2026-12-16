@@ -2,8 +2,8 @@
 
 import { useId, useState, type FormEvent } from "react";
 import type { LinkCandidate } from "@/lib/verification-api";
-import { ESCALATION_LABELS } from "./labels";
 import { MAX_NOTE, MIN_NOTE } from "./DecisionForm";
+import { ESCALATION_LABELS } from "./labels";
 
 // AD-03's Escalate and Link to existing listing (API-90.4a/b, DEC-045; ST-052 design §27–§30).
 // Both notes are internal: staff read them in the history, and the claimant never does (S-5).

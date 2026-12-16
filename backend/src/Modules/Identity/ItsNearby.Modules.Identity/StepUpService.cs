@@ -73,7 +73,8 @@ public sealed class StepUpService(IDbConnectionFactory database, IIdGenerator id
         // ARC-05.1, DEC-038: a step-up is a security event, audited in its own transaction.
         await audit.WriteAsync(connection, transaction, new AuditEntry(AuditActions.AuthStepUp,
             AuditCategories.Security, AuditTargets.Session, caller.SessionId, actors.CurrentUser(caller.UserId),
-            actors.CurrentCorrelationId()) { Diff = new { kind = valid.Purpose } }, ct);
+            actors.CurrentCorrelationId())
+        { Diff = new { kind = valid.Purpose } }, ct);
         await transaction.CommitAsync(ct);
         return Outcome<StepUpGranted>.Ok(new StepUpGranted(token, expiresAt));
     }

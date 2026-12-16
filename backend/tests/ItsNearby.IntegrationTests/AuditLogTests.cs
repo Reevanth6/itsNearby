@@ -23,8 +23,10 @@ public sealed class AuditLogTests(PostgresFixture database)
         await using var transaction = await connection.BeginTransactionAsync();
         var entry = Entry(AuditActor.User(Guid.CreateVersion7(), "MODERATOR", [1, 2, 3], new string('a', 300))) with
         {
-            BusinessId = Guid.CreateVersion7(), ReasonCode = "DOCUMENT_MISMATCH",
-            ReasonText = "The bill names 98450 12345, not the shop", Diff = new { from = "IN_REVIEW", to = "APPROVED" }
+            BusinessId = Guid.CreateVersion7(),
+            ReasonCode = "DOCUMENT_MISMATCH",
+            ReasonText = "The bill names 98450 12345, not the shop",
+            Diff = new { from = "IN_REVIEW", to = "APPROVED" }
         };
 
         await Log.WriteAsync(connection, transaction, entry, CancellationToken.None);
@@ -138,7 +140,8 @@ public sealed class AuditLogTests(PostgresFixture database)
         foreach (var category in new[] { AuditCategories.Security, AuditCategories.Ownership, AuditCategories.General })
             await Log.WriteAsync(connection, transaction, Entry(AuditActor.System) with
             {
-                Category = category, CorrelationId = correlationId
+                Category = category,
+                CorrelationId = correlationId
             }, CancellationToken.None);
 
         var shown = await connection.QueryAsync<string>(
@@ -159,7 +162,9 @@ public sealed class AuditLogTests(PostgresFixture database)
         await using var transaction = await connection.BeginTransactionAsync();
         var entry = Entry(AuditActor.System) with
         {
-            Category = category, TargetType = targetType, ReasonCode = reasonCode
+            Category = category,
+            TargetType = targetType,
+            ReasonCode = reasonCode
         };
 
         await Assert.ThrowsAsync<ArgumentException>(() =>

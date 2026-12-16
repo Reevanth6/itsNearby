@@ -2,7 +2,6 @@ using System.Globalization;
 using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Engagement.Contracts;
 using ItsNearby.Modules.Search.Contracts;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 
 namespace ItsNearby.Modules.Search;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { fix, gym, home, koramangala, NOW, nothingStored } from "@/test/stored-location";
 import * as location from "./location";
 import type { ApproximateArea, Choice } from "./location";
-import { fix, gym, home, koramangala, NOW, nothingStored } from "@/test/stored-location";
 
 // The rules: which origin a search uses, and what may be saved. The store is in
 // location-store.test.ts, reading what storage holds in location-storage.test.ts.

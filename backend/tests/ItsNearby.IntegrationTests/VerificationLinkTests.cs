@@ -1,5 +1,4 @@
 using System.Net;
-using Dapper;
 using static ItsNearby.IntegrationTests.ProfileSeed;
 
 namespace ItsNearby.IntegrationTests;

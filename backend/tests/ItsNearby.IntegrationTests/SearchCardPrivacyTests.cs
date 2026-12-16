@@ -1,5 +1,4 @@
 using System.Text.Json;
-using ItsNearby.Modules.Search;
 using static ItsNearby.IntegrationTests.JsonScan;
 using static ItsNearby.IntegrationTests.ProfileSeed;
 
