@@ -32,11 +32,30 @@ public sealed class VerificationQueueTests(PostgresFixture database) : IAsyncLif
         var customer = await host.SignInAsync();
         var unverified = await steps.StaffAsync(isVerified: false);
 
-        var asCustomer = await host.SendAsync(HttpMethod.Get, VerificationSteps.Cases, customer);
-        var asUnverified = await host.SendAsync(HttpMethod.Get, VerificationSteps.Cases, unverified.Token);
+        // Every route of the group, with ids that exist nowhere: the policy refuses before any lookup (sign-off).
+        var anyCase = Guid.NewGuid();
+        var anyEvidence = Guid.NewGuid();
+        (HttpMethod Method, string Path)[] routes =
+        [
+            (HttpMethod.Get, VerificationSteps.Cases),
+            (HttpMethod.Get, "/v1/admin/verification/summary"),
+            (HttpMethod.Get, $"{VerificationSteps.Cases}/{anyCase}"),
+            (HttpMethod.Post, $"/v1/admin/verification/{anyCase}/assign"),
+            (HttpMethod.Post, $"/v1/admin/verification/{anyCase}/decision"),
+            (HttpMethod.Post, $"{VerificationSteps.Cases}/{anyCase}/evidence/{anyEvidence}/view"),
+            (HttpMethod.Get, $"{VerificationSteps.Cases}/{anyCase}/evidence/{anyEvidence}/content"),
+        ];
 
-        Assert.Equal(HttpStatusCode.Forbidden, asCustomer.StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, asUnverified.StatusCode);
+        foreach (var (method, path) in routes)
+        {
+            // A POST carries a JSON body: without one it matches no route (404) and never meets the policy.
+            var body = method == HttpMethod.Post ? new { } : null;
+            var asCustomer = await host.SendAsync(method, path, customer, body);
+            var asUnverified = await host.SendAsync(method, path, unverified.Token, body);
+
+            Assert.True(asCustomer.StatusCode == HttpStatusCode.Forbidden, $"customer: {method} {path}");
+            Assert.True(asUnverified.StatusCode == HttpStatusCode.Forbidden, $"unverified staff: {method} {path}");
+        }
     }
 
     [Fact]
