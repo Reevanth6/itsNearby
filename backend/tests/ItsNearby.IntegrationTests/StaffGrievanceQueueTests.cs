@@ -161,13 +161,10 @@ public sealed class StaffGrievanceQueueTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.OK,
             (await steps.ActAsync(moderator.Token, grievance, "assign", new { reassign = false })).StatusCode);
         var logs = new RecordingLogger();
-        var reveal = ActivatorUtilities.CreateInstance<GrievanceContactReveal>(host.Auth.Services,
-            logs.For<GrievanceContactReveal>());
         var request = new RevealContactRequest("Need to reply about the removal.");
 
-        var answers = await Task.WhenAll(
-            Task.Run(() => reveal.RevealAsync(moderator.UserId, grievance.Id, request, CancellationToken.None)),
-            Task.Run(() => reveal.RevealAsync(moderator.UserId, grievance.Id, request, CancellationToken.None)));
+        // One scope per call, as two requests would have.
+        var answers = await Task.WhenAll(Task.Run(RevealInOwnScopeAsync), Task.Run(RevealInOwnScopeAsync));
 
         Assert.Single(answers, answer => answer.IsSuccess);
         Assert.Single(answers, answer => answer.Error == StaffGrievanceErrors.TooManyReveals);
@@ -178,6 +175,14 @@ public sealed class StaffGrievanceQueueTests(PostgresFixture database)
             SELECT count(*)::int FROM admin.audit_events
             WHERE action = 'GRIEVANCE_CONTACT_REVEALED' AND target_id = @Id
             """, new { grievance.Id }));
+
+        async Task<ItsNearby.SharedKernel.Result<GrievanceContactDto>> RevealInOwnScopeAsync()
+        {
+            await using var scope = host.Auth.Services.CreateAsyncScope();
+            var reveal = ActivatorUtilities.CreateInstance<GrievanceContactReveal>(scope.ServiceProvider,
+                logs.For<GrievanceContactReveal>());
+            return await reveal.RevealAsync(moderator.UserId, grievance.Id, request, CancellationToken.None);
+        }
     }
 
     [Fact]
