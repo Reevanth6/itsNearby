@@ -833,6 +833,22 @@ Remove a story's section once its items are done.
   × price); the push sender is a fake, so no notification metric; the series estimate in design §12 is counted from
   the code, slice 3 reads the real figure; no perf run was recorded (the change is counters on the search path,
   and the perf stack is the shared compose project).
+- **Open from the architect review of slice 2's merged code** (the pre-commit hook read it when main was merged into
+  `st-051-slice4b-search`, 2026-12-17; APPROVE WITH CHANGES, left for ST-082 to fix):
+  - [MINOR] `PlatformGauges.cs:66`: `job_queue_depth` and `job_oldest_age_seconds` take their `queue` label from
+    the rows (`GROUP BY queue`), against design §5's rule that labels come from code. Report only
+    `ConcurrencyByQueue.Keys`, plus one `other` series summing unknown queues, so the series stay bounded.
+  - [MINOR] `ClamAvScanner.cs:60`: a scan that throws anything but `SocketException`, `IOException` or the
+    deadline's cancellation (a malformed reply, `ObjectDisposedException`) isn't counted. Use
+    `ExternalCallMetrics.MeasureAsync` as the other adapters do, or add a last `catch` that records `failure` and
+    rethrows (ARC-06.1).
+  - [NIT] `DbIpDatabaseRefresher.cs:52`: the call's `ct` sits alone on a wrapped line; a local for the lambda fits
+    it on one.
+  - Follow-ups: check whether the worker registers the Taxonomy module, or its `taxonomy_snapshot_age_seconds`
+    reports from both hosts and the alert must filter by service; `AuditPartitionGauge` reads 1 after a month
+    starts until that day's maintenance, so slice 3's alert needs `for: 1h`. `MetricCapture.ForStaticMeter` reads
+    the process-wide `external_calls_total` meter: a test that reads it filters by adapter labels only it uses, or
+    runs in a serial collection.
 - **Open (later slices):** alerts, dashboards and the privacy canary (slice 3); Grafana Cloud (slice 4, after the
   owner's region, DPA and retention choices; S-13, S-14). The Next.js server's OTel SDK (NFR-09) is not built. No
   log scan for personal data existed to wire into CI; the T-11 scan over a full test run's log output is still to
