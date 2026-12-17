@@ -45,6 +45,23 @@ public sealed class AddressGeocoderTests
         new(geocoder, quota ?? new FixedQuota(isWithinLimit: true), NullLogger<AddressGeocoder>.Instance);
 
     [Fact]
+    public async Task A_geocoder_failure_is_logged_by_its_status_never_its_text()
+    {
+        // ST-082 (security review S-3): the vendor's message can quote the request URL holding the address.
+        var geocoder = new ScriptedGeocoder(_ => throw new HttpRequestException(
+            "GET http://photon/api?q=12%2C%2080%20Feet%20Road failed", null, System.Net.HttpStatusCode.BadGateway));
+        var logger = new MessageLogger<AddressGeocoder>();
+
+        var geocode = await new AddressGeocoder(geocoder, new FixedQuota(isWithinLimit: true), logger)
+            .GeocodeAsync(ShopAddress, CancellationToken.None);
+
+        Assert.Equal(AddressGeocode.Unavailable, geocode);
+        Assert.Equal([new LoggedEntry(Microsoft.Extensions.Logging.LogLevel.Warning,
+                $"The geocoder failed for locality {Koramangala.Id}: HttpRequestException 502", HasException: false)],
+            logger.Entries);
+    }
+
+    [Fact]
     public async Task The_address_is_looked_up_with_its_locality_pincode_and_city_and_the_first_answer_wins()
     {
         var geocoder = new ScriptedGeocoder(_ =>

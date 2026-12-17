@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using Dapper;
 using ItsNearby.Infrastructure;
+using ItsNearby.Infrastructure.Telemetry;
 using ItsNearby.SharedKernel;
 using Npgsql;
 
@@ -78,7 +80,10 @@ public sealed class JobRunner(string queue, NpgsqlDataSource dataSource, IEnumer
         CancellationToken ct)
     {
         var job = await LeaseAsync(handlersByType.Keys.ToArray(), ct);
+        // ST-082 (A-2): an empty poll makes no span; a job's span links to the request that queued it.
         if (job is null) return false;
+        using var activity = TraceContexts.StartLinked($"job {job.Type}", [job.Traceparent]);
+        activity?.SetTag("job.type", job.Type).SetTag("job.queue", queue).SetTag("job.attempt", job.Attempts);
         using var logScope = logger.BeginScope(new Dictionary<string, object?>
         {
             ["JobId"] = job.Id, ["JobType"] = job.Type, ["CorrelationId"] = job.CorrelationId
@@ -99,6 +104,7 @@ public sealed class JobRunner(string queue, NpgsqlDataSource dataSource, IEnumer
             // Includes a handler's own timeout (TaskCanceledException without shutdown): retry with backoff.
             logger.LogWarning(exception, "Job {JobId} ({Type}) failed, attempt {Attempt}", job.Id, job.Type,
                 job.Attempts);
+            activity?.SetStatus(ActivityStatusCode.Error);
             await RecordFailureAsync(job, startedAt, exception);
         }
         return true;
@@ -119,7 +125,7 @@ public sealed class JobRunner(string queue, NpgsqlDataSource dataSource, IEnumer
               FOR UPDATE SKIP LOCKED
               LIMIT 1)
             RETURNING j.id, j.type, j.payload::text AS payload, j.attempts::int AS attempts,
-                      j.max_attempts::int AS maxAttempts, j.correlation_id AS correlationId
+                      j.max_attempts::int AS maxAttempts, j.correlation_id AS correlationId, j.traceparent
             """, new
         {
             workerId = WorkerId, queue, types, now, lockedUntil = now + LeaseDuration
@@ -186,5 +192,5 @@ public sealed class JobRunner(string queue, NpgsqlDataSource dataSource, IEnumer
         }, transaction));
 
     private sealed record LeasedJob(Guid Id, string Type, string Payload, int Attempts, int MaxAttempts,
-        Guid? CorrelationId);
+        Guid? CorrelationId, string? Traceparent);
 }

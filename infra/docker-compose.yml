@@ -59,6 +59,16 @@ services:
     profiles: ["scan"]
     ports: ["3310:3310"]
 
+  otel-lgtm:
+    # ST-082: local Grafana, Tempo, Loki and Prometheus in one container, only with
+    # `docker compose --profile observability up -d otel-lgtm`. Grafana runs with anonymous admin, so every port is
+    # bound to loopback (security review ST-082 S-12), on ports apart from the rest of the stack and the web's 3000.
+    # Point a process at it with Telemetry__OtlpEndpoint=http://localhost:4328/ (from inside compose:
+    # http://otel-lgtm:4318/). Never point staging or production here.
+    image: grafana/otel-lgtm:0.43.0
+    profiles: ["observability"]
+    ports: ["127.0.0.1:3301:3000", "127.0.0.1:4327:4317", "127.0.0.1:4328:4318"]
+
   api:
     profiles: ["app"]
     build:

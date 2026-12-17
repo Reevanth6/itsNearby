@@ -781,6 +781,46 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
+### ST-082 observability (slice 1 telemetry core, in progress, 2026-12-17)
+
+- **Settings (`Telemetry:*`).** `OtlpEndpoint` (base URL; `v1/traces`, `v1/logs`, `v1/metrics` are added),
+  `OtlpHeaders` (the OTLP auth header, `Authorization=Basic …`, from the secret store), `TraceSampleRatio` (1.0 by
+  default, 0.2 in Production), `UserIdHashKey` (at least 32 bytes). With no endpoint nothing is exported. In
+  Production the API refuses to start without the endpoint and the headers, and **both hosts** refuse to start
+  without `UserIdHashKey` (the worker logs user ids too). ST-084 must set all three in the API's and the
+  worker's configuration. Elsewhere a missing key becomes a random key per process (hashes don't join across
+  restarts). `TelemetryHostingTests` cover each refusal.
+- **Open from the slice 1 architect review:** `JsonLogFormatter` stamps lines with `DateTimeOffset.UtcNow` at
+  format time, not through `IClock`/`TimeProvider`, so tests can't pin it; inject one in slice 2. A test that pins
+  the instrumentation tags `SpanHygieneProcessor` removes is also still to add (a package bump could add a URL tag).
+- **Logs.** Outside Development both hosts write one JSON object per line (`JsonLogFormatter`); Development keeps
+  the plain console, unredacted. Every value goes through `LogRedaction`: fields named like an address, a contact,
+  `q`/`query`, `code`, `otp*`, a token or a secret become `[redacted]`; `*UserId` fields become HMAC-SHA256 hex;
+  `lat`/`lon` fields are rounded; text is masked for phones, emails and coordinate pairs. The message is rendered
+  again from the redacted values. A log template may not name a phone, an email or a dropped field
+  (`LogTemplateTests`); name a masked value `{MaskedPhone}`.
+- **Exceptions leave as text only:** `exception.type` on an exported log record is `RedactedException` (the
+  original type starts its message). A `PostgresException` keeps its SQLSTATE and constraint, never `Detail`
+  or `Where`. Vendor failures are logged with `VendorFailures.Describe` (type and HTTP status), never the
+  exception.
+- **Traces.** A request's inbound `traceparent` and baggage are ignored (`UntrustedInboundPropagator`); each
+  request starts its own trace. `X-Correlation-Id` still comes from the client, so investigations key on the
+  trace id (S-6). A database or HTTP call with no span around it is never traced (the worker's polls), so an
+  outbound call from a background loop needs a span of its own to be seen. Npgsql adds a failed command's
+  exception to its span with Postgres's text; `ExceptionEventRedaction` (an `ActivityListener`'s
+  `ExceptionRecorder`) supplies redacted tags instead. `Sdk.SetDefaultTextMapPropagator` is set process-wide
+  when telemetry is on.
+- **Trace context in the outbox and jobs:** migration 0053 adds `traceparent` to `platform.outbox_events` and
+  `platform.jobs`; `OutboxWriter` and `JobScheduler` fill it from the current span, a delivery job takes its
+  event's. Worker spans (`outbox dispatch`, `job <type>`) link to it, never become its child.
+- **Local:** `docker compose -f infra/docker-compose.yml --profile observability up -d otel-lgtm`, Grafana on
+  http://localhost:3301 (anonymous admin, loopback only), OTLP/HTTP on `http://localhost:4328/`. Set
+  `Telemetry__OtlpEndpoint` on a host to send there.
+- **Open (later slices):** the metrics of design §5 (slice 2); alerts, dashboards and the privacy canary
+  (slice 3); Grafana Cloud (slice 4, after the owner's region, DPA and retention choices). The Next.js server's
+  OTel SDK (NFR-09) is not in slice 1. No log scan for personal data existed to wire into CI; the T-11 scan over a
+  full test run's log output is still to be built.
+
 ### ST-051 branch creation (in progress, 2026-12-16)
 
 - **Slice 1 (create, read, patch; design §13.1).** Migration 0051 (it was 0049, then 0050, until main

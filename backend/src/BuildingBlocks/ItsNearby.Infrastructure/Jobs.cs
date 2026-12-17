@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Dapper;
+using ItsNearby.Infrastructure.Telemetry;
 using ItsNearby.SharedKernel;
 using Npgsql;
 
@@ -29,10 +30,12 @@ public interface IJobHandler
 /// <summary>
 /// A job to enqueue. RunAt defaults to now. A DedupKey keeps at most one active (queued or running) job per key
 /// (ux_jobs_dedup_active). The queue (ARC-04.7) must be one the worker runs (Jobs:Queues), or nothing leases the job:
-/// event deliveries are checked at worker start, other jobs use the default queue.
+/// event deliveries are checked at worker start, other jobs use the default queue. The Traceparent the worker's span
+/// links to is the current span's unless given (an event delivery carries its event's, ST-082; an event stored
+/// without one, written before migration 0053 or with telemetry off, links to the dispatch span instead).
 /// </summary>
 public sealed record NewJob(string Type, object Payload, DateTimeOffset? RunAt = null, string? DedupKey = null,
-    Guid? CorrelationId = null, string Queue = Jobs.DefaultQueue);
+    Guid? CorrelationId = null, string Queue = Jobs.DefaultQueue, string? Traceparent = null);
 
 public static class Jobs
 {
@@ -51,14 +54,15 @@ public sealed class JobScheduler(IIdGenerator ids, IClock clock)
     public Task EnqueueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, NewJob job,
         CancellationToken ct) =>
         connection.ExecuteAsync(new CommandDefinition("""
-            INSERT INTO platform.jobs (id, queue, type, payload, run_at, dedup_key, correlation_id)
-            VALUES (@id, @queue, @Type, @payload::jsonb, @runAt, @DedupKey, @CorrelationId)
+            INSERT INTO platform.jobs (id, queue, type, payload, run_at, dedup_key, correlation_id, traceparent)
+            VALUES (@id, @queue, @Type, @payload::jsonb, @runAt, @DedupKey, @CorrelationId, @traceparent)
             ON CONFLICT (dedup_key) WHERE dedup_key IS NOT NULL AND status IN ('QUEUED','RUNNING') DO NOTHING
             """, new
         {
             id = ids.NewId(), queue = job.Queue, job.Type,
             payload = JsonSerializer.Serialize(job.Payload, Jobs.PayloadJson),
-            runAt = job.RunAt ?? clock.UtcNow, job.DedupKey, job.CorrelationId
+            runAt = job.RunAt ?? clock.UtcNow, job.DedupKey, job.CorrelationId,
+            traceparent = job.Traceparent ?? TraceContexts.Current()
         }, transaction, cancellationToken: ct));
 
     /// <summary>

@@ -410,6 +410,17 @@ developer got wrong, and the check that would have caught it.
 - **A calendar date is read as a date, never as a timestamp.** Check: a field the API sends as `yyyy-MM-dd` is
   parsed by its parts and rebuilt to check it exists (no 31 February), with tests for a timestamp and an impossible date; a timestamp in UTC can show the day
   before in India. *(architect review of ST-080 slice 4, 2026-12-17: `DateTime.parse` took any ISO text)*
+- **A scrubber that removes a fixed list lets every new key through.** Check: a processor that cleans exported
+  spans or logs passes every remaining value through the same redactor, and a test sends an unlisted key holding a
+  phone and a `?q=` path. *(security review of ST-082 slice 1, S-13/S-14, 2026-12-17: span tags removed only a
+  fixed list, so Npgsql's span name and future tags would leave unredacted)*
+- **A phone has more spellings than ASCII digits.** Check: the phone masking test has full-width digits and plus,
+  spaces, dashes and the 0, 91 and 0091 prefixes, and `PostgresException.Message` is never logged (it includes the
+  DETAIL row values; log `SqlState: MessageText`). *(ST-082 slice 1 build, 2026-12-17: both leaked in the first
+  redactor tests)*
+- **A fallback changes what a doc promised.** Check: where a value falls back (`given ?? current`), the doc of every
+  caller that passes it says what happens when it is missing, and a test pins that case. *(architect review of
+  ST-082 slice 1, 2026-12-17: a delivery with no stored traceparent linked to the dispatch span, unlike its doc)*
 - **One request moves a row's version once.** Check: in each transaction, count the UPDATE statements on every
   table with the `touch_row` trigger, which bumps `version` per statement; fold a flag or side column into the one
   touch, and a test asserts the version moved by exactly 1 on the path that sets the flag too. *(ST-051 slice 3,
