@@ -1,3 +1,4 @@
+using System.Globalization;
 using ItsNearby.SharedKernel;
 using Microsoft.AspNetCore.Http;
 
@@ -65,6 +66,8 @@ public static class ProviderErrors
     public const string BranchLimitReachedCode = "branch_limit_reached";
     public const string PublicLocationNotAllowedCode = "public_location_not_allowed";
     public const string CoverageOutsideServiceRegionCode = "coverage_outside_service_region";
+    public const string LocalityBoundaryMissingCode = "locality_boundary_missing";
+    public const string ServiceAreaTooSmallCode = "service_area_too_small";
 
     public static readonly Error BranchNotFound = new(ErrorCodes.NotFound, "No such branch.",
         StatusCodes.Status404NotFound);
@@ -90,6 +93,17 @@ public static class ProviderErrors
     /// <summary>DB-02.3: every point inside the Bengaluru service region.</summary>
     public static readonly Error CoverageOutsideServiceRegion = new(CoverageOutsideServiceRegionCode,
         "itsNearby covers Bengaluru for now. Choose a location inside Bengaluru.",
+        StatusCodes.Status422UnprocessableEntity);
+
+    /// <summary>07 SQ-8: coverage is built only from localities with a mapped boundary (design §15.2).</summary>
+    public static Error LocalityBoundaryMissing(string localityName) => new(LocalityBoundaryMissingCode,
+        $"{localityName} can't be used as an area yet. Choose a distance around your locality instead.",
+        StatusCodes.Status422UnprocessableEntity);
+
+    /// <summary>Security review ST-051 S-4: a service-area polygon too small to hide where the provider is.</summary>
+    public static Error ServiceAreaTooSmall(double minimumKm2) => new(ServiceAreaTooSmallCode,
+        string.Create(CultureInfo.InvariantCulture,
+            $"Draw an area of at least {minimumKm2:0.#} km², or choose a distance instead."),
         StatusCodes.Status422UnprocessableEntity);
 
     /// <summary>Design §13: an address-only save while the geocoder is down; the owner can use GPS instead.</summary>

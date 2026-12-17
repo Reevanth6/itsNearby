@@ -27,7 +27,7 @@ public sealed class BranchRowTests
     [Fact]
     public void A_gps_location_is_confirmed_in_utc_and_not_approximate()
     {
-        var branch = Row.ToDto(null);
+        var branch = Row.ToDto(null, [], []);
 
         Assert.Equal(new LocationDto(12.935, 77.624, "12, 80 Feet Road"), branch.PublicLocation);
         Assert.Equal(new DateTimeOffset(2026, 12, 16, 5, 0, 0, TimeSpan.Zero), branch.LocationConfirmedAt);
@@ -41,7 +41,7 @@ public sealed class BranchRowTests
     {
         // Design §12: the app shows "~{km} km" for it.
         var branch = (Row with { LocationSource = LocationSources.GeocodedAddress, LocationConfirmedAt = null })
-            .ToDto(null);
+            .ToDto(null, [], []);
 
         Assert.True(branch.IsLocationApproximate);
         Assert.Null(branch.LocationConfirmedAt);
@@ -59,7 +59,7 @@ public sealed class BranchRowTests
             PendingAddressText = "1, 100 Feet Road"
         };
 
-        var branch = waiting.ToDto(null);
+        var branch = waiting.ToDto(null, [], []);
 
         Assert.True(waiting.IsPublished);
         Assert.Equal(new LocationReviewDto(LocationReviewReasons.MovedFar, new LocationDto(12.97, 77.64,
@@ -70,7 +70,7 @@ public sealed class BranchRowTests
     public void A_review_of_a_draft_point_has_nothing_pending()
     {
         var branch = (Row with { LocationReviewReason = LocationReviewReasons.GpsUnchecked, PendingLat = 12.9 })
-            .ToDto(null);
+            .ToDto(null, [], []);
 
         Assert.Equal(new LocationReviewDto(LocationReviewReasons.GpsUnchecked, null), branch.LocationReview);
     }
@@ -89,7 +89,7 @@ public sealed class BranchRowTests
             LocationConfirmedAt = null
         };
 
-        var branch = row.ToDto(address);
+        var branch = row.ToDto(address, [], []);
 
         Assert.False(row.IsPublished);
         Assert.Null(branch.PublicLocation);

@@ -32,7 +32,7 @@ public interface IJobHandler
 /// (ux_jobs_dedup_active). The queue (ARC-04.7) must be one the worker runs (Jobs:Queues), or nothing leases the job:
 /// event deliveries are checked at worker start, other jobs use the default queue. The Traceparent the worker's span
 /// links to is the current span's unless given (an event delivery carries its event's, ST-082; an event stored
-/// without one, written before migration 0052 or with telemetry off, links to the dispatch span instead).
+/// without one, written before migration 0053 or with telemetry off, links to the dispatch span instead).
 /// </summary>
 public sealed record NewJob(string Type, object Payload, DateTimeOffset? RunAt = null, string? DedupKey = null,
     Guid? CorrelationId = null, string Queue = Jobs.DefaultQueue, string? Traceparent = null);
