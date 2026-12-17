@@ -465,6 +465,7 @@ developer got wrong, and the check that would have caught it.
   under test into every table it writes, its state and bookkeeping tables included, and delete from each; a row left
   in the shared database changes what the next run sees. *(architect review of ST-051 slice 4b, 2026-12-17: the
   publication tests left `search.search_index_state` rows behind)*
-- **A race test waits on its own sessions.** Check: a helper that waits until the second session blocks asks for
-  sessions blocked by the first connection's PID (`pg_blocking_pids`), never for any lock wait in the shared
-  database, where a parallel test's wait passes it. *(architect review of ST-051 slice 4b, 2026-12-17)*
+- **A race test waits on its own sessions, with the helper that exists.** Check: a race test waits with
+  `DatabaseLocks.WaitUntilBlockedByAsync` (sessions blocked by the first connection's PID), never for any lock wait
+  in the shared database, where a parallel test's wait passes it; grep the test project for a helper before writing
+  one. *(architect review of ST-051 slice 4b, 2026-12-17: the fix first added a private copy of that helper)*

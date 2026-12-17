@@ -74,7 +74,7 @@ public sealed class BranchAvailabilityConsumerTests(PostgresFixture database) : 
             CancellationToken.None);
 
         var waiting = Task.Run(() => DeliverAsync(second, published.BranchId));
-        await WaitUntilSomethingWaitsForAsync(firstConnection.ProcessID);
+        Assert.True(await DatabaseLocks.WaitUntilBlockedByAsync(Database.DataSource, firstConnection.ProcessID));
         await firstTransaction.CommitAsync();
         await waiting;
 
@@ -120,25 +120,6 @@ public sealed class BranchAvailabilityConsumerTests(PostgresFixture database) : 
 
     private Task<int?> DocumentPatternAsync(Guid branchId) => ScalarAsync<int?>(
         "SELECT hours_pattern_id FROM search.search_documents WHERE id = @id", branchId);
-
-    /// <summary>
-    /// Until a session waits on a lock the first connection holds; other tests' lock waits in the shared database
-    /// don't count (architect review of 5e94a65).
-    /// </summary>
-    private async Task WaitUntilSomethingWaitsForAsync(int blockingProcessId)
-    {
-        await using var connection = await Database.DataSource.OpenConnectionAsync();
-        for (var attempt = 0; attempt < 200; attempt++)
-        {
-            var waiting = await connection.ExecuteScalarAsync<int>(
-                "SELECT count(*)::int FROM pg_stat_activity WHERE @blockingProcessId = ANY(pg_blocking_pids(pid))",
-                new { blockingProcessId });
-            if (waiting > 0) return;
-            await Task.Delay(25);
-        }
-
-        throw new TimeoutException("The second never waited for the first's row lock.");
-    }
 
     private sealed record AvailabilityRow
     {
