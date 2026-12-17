@@ -7,13 +7,16 @@ namespace ItsNearby.Modules.Identity;
 /// <summary>A code to check: the challenge, the code, the purpose it must have, and (step-up) whose phone.</summary>
 public sealed record CodeCheck(Guid ChallengeId, string Code, string Purpose, string? ExpectedPhone = null);
 
+/// <summary>A check's outcome and the channel its challenge was sent on (null when there is no such challenge).</summary>
+public sealed record CheckedCode(Outcome<string> Outcome, string? Channel);
+
 /// <summary>
 /// The one OTP code check used by sign-in (API-10.3) and step-up (API-10.6), 01 §1.2 / DB-01.1. The challenge
 /// row is locked, the attempt counted, and the status flips PENDING → VERIFIED inside the caller's transaction,
 /// so a code works once (no replay). After max attempts the challenge locks (brute force). A wrong purpose or
 /// someone else's challenge fails like a wrong code (no enumeration) and doesn't spend an attempt.
 /// </summary>
-public sealed partial class OtpCodeChecker(IClock clock, SecretHasher hasher)
+public sealed partial class OtpCodeChecker(IClock clock, SecretHasher hasher, OtpMetrics metrics)
 {
     // [0-9], not \d, which takes the digits of every script; \z, not $, as in PhoneNumbers.
     [GeneratedRegex(@"^[0-9]{6}\z")]
@@ -21,19 +24,28 @@ public sealed partial class OtpCodeChecker(IClock clock, SecretHasher hasher)
 
     public static bool IsWellFormed(string code) => SixDigits().IsMatch(code);
 
-    /// <summary>The challenge's phone when the code is right (it is then VERIFIED); otherwise the failure.</summary>
-    public async Task<Outcome<string>> CheckAsync(DbScope scope, CodeCheck check, CancellationToken ct)
+    /// <summary>
+    /// The challenge's phone when the code is right (it is then VERIFIED); otherwise the failure. Not counted here:
+    /// the caller counts it with <see cref="RecordCommitted"/> once its transaction commits, so a check that is
+    /// rolled back is never counted (CS-47).
+    /// </summary>
+    public async Task<CheckedCode> CheckAsync(DbScope scope, CodeCheck check, CancellationToken ct)
     {
         var challenge = await scope.Connection.QuerySingleOrDefaultAsync<PendingChallenge>(new CommandDefinition("""
-            SELECT id, phone_e164 AS phone, purpose, code_hash AS codeHash, status, attempts,
+            SELECT id, phone_e164 AS phone, purpose, channel, code_hash AS codeHash, status, attempts,
                    max_attempts AS maxAttempts, expires_at AS expiresAtUtc
             FROM identity.otp_challenges WHERE id = @challengeId FOR UPDATE
             """, new { challengeId = check.ChallengeId }, scope.Transaction, cancellationToken: ct));
         if (challenge is null || challenge.Purpose != check.Purpose
             || (check.ExpectedPhone is not null && challenge.Phone != check.ExpectedPhone))
-            return Outcome<string>.Fail(IdentityErrors.InvalidOtp);
-        return await CheckPendingAsync(scope, challenge, check.Code, ct);
+            return new CheckedCode(Outcome<string>.Fail(IdentityErrors.InvalidOtp), challenge?.Channel);
+        return new CheckedCode(await CheckPendingAsync(scope, challenge, check.Code, ct), challenge.Channel);
     }
+
+    /// <summary>Counts a check whose transaction has committed in <c>otp_verifies_total</c>.</summary>
+    public void RecordCommitted(CheckedCode checkedCode) =>
+        metrics.RecordVerify(checkedCode.Outcome.IsSuccess ? OtpMetrics.Verified : checkedCode.Outcome.Error.Code,
+            checkedCode.Channel);
 
     private async Task<Outcome<string>> CheckPendingAsync(DbScope scope, PendingChallenge challenge, string code,
         CancellationToken ct)
@@ -87,8 +99,8 @@ public sealed partial class OtpCodeChecker(IClock clock, SecretHasher hasher)
     private sealed record ChallengeUpdate(Guid ChallengeId, string Status, short Attempts, DateTimeOffset Now);
 
     // Npgsql reads timestamptz as UTC DateTime; Dapper's constructor mapping needs the exact type.
-    private sealed record PendingChallenge(Guid Id, string Phone, string Purpose, byte[] CodeHash, string Status,
-        short Attempts, short MaxAttempts, DateTime ExpiresAtUtc)
+    private sealed record PendingChallenge(Guid Id, string Phone, string Purpose, string Channel, byte[] CodeHash,
+        string Status, short Attempts, short MaxAttempts, DateTime ExpiresAtUtc)
     {
         public DateTimeOffset ExpiresAt => new(ExpiresAtUtc, TimeSpan.Zero);
     }

@@ -45,12 +45,13 @@ public sealed class StepUpService(IDbConnectionFactory database, IIdGenerator id
         var session = await UserAccounts.LiveSessionAsync(scope, caller, ct);
         if (session is null) return Outcome<StepUpGranted>.Fail(IdentityErrors.SessionInvalid);
 
-        var verified = await codes.CheckAsync(scope,
+        var checkedCode = await codes.CheckAsync(scope,
             new CodeCheck(valid.ChallengeId, valid.Code, OtpPurpose.StepUp, ExpectedPhone: session.Phone), ct);
-        if (!verified.IsSuccess)
+        if (!checkedCode.Outcome.IsSuccess)
         {
             await transaction.CommitAsync(ct); // keep the counted attempt or the new EXPIRED/LOCKED status
-            return verified.As<StepUpGranted>();
+            codes.RecordCommitted(checkedCode);
+            return checkedCode.Outcome.As<StepUpGranted>();
         }
 
         var token = SecretHasher.NewOpaqueToken();
@@ -76,6 +77,7 @@ public sealed class StepUpService(IDbConnectionFactory database, IIdGenerator id
             actors.CurrentCorrelationId())
         { Diff = new { kind = valid.Purpose } }, ct);
         await transaction.CommitAsync(ct);
+        codes.RecordCommitted(checkedCode);
         return Outcome<StepUpGranted>.Ok(new StepUpGranted(token, expiresAt));
     }
 

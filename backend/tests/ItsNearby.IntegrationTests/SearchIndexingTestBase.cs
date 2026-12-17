@@ -4,6 +4,7 @@ using ItsNearby.Contracts;
 using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Search;
 using ItsNearby.SharedKernel;
+using ItsNearby.UnitTests;
 using ItsNearby.Worker;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
@@ -62,7 +63,7 @@ public abstract class SearchIndexingTestBase(PostgresFixture database)
     protected JobScheduler Scheduler() => new(new UuidV7Generator(), _clock);
 
     protected JobRunner CreateRunner() => new(SearchIndexer.QueueName, database.DataSource, [], _clock,
-        new UuidV7Generator(), NullLogger<JobRunner>.Instance);
+        new UuidV7Generator(), new JobMetrics(TestMeters.Factory, []), NullLogger<JobRunner>.Instance);
 
     protected static EventDelivery Delivery(string eventType, Guid aggregateId, NpgsqlConnection connection,
         NpgsqlTransaction transaction, string payloadJson = "{}") =>

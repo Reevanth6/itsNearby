@@ -31,7 +31,7 @@ internal sealed class SearchHistoryRecorder(
     {
         if (query.Q.Length == 0 || parameters.Cursor is not null || parameters.SearchStateId is not null) return;
         if (userId is not { } user) return;
-        await writer.WriteAsync(NotKept, logger, (connection, limit) => history.RememberAsync(
+        await writer.WriteAsync(BestEffortWork.History, NotKept, logger, (connection, limit) => history.RememberAsync(
             new SearchToRemember(user, SingleSpaced(query.Q), query.Lang, query.LocalityId, FiltersOf(parameters)),
             connection, limit), ct);
     }

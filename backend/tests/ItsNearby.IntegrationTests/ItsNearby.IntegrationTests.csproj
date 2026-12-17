@@ -8,6 +8,7 @@
     <ProjectReference Include="..\..\src\Host.Api\ItsNearby.Api.csproj" Aliases="api" />
     <ProjectReference Include="..\..\src\Host.Worker\ItsNearby.Worker.csproj" />
     <Compile Include="..\ItsNearby.UnitTests\ImageBytes.cs" Link="ImageBytes.cs" />
+    <Compile Include="..\ItsNearby.UnitTests\MetricCapture.cs" Link="MetricCapture.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- JobQueuesTests checks the worker's shipped settings pass its own start-up checks;

@@ -33,6 +33,36 @@ public static class ExternalCallMetrics
     public static void Record(string adapter, string outcome) =>
         Calls.Add(1, new KeyValuePair<string, object?>("adapter", adapter),
             new KeyValuePair<string, object?>("outcome", outcome));
+
+    /// <summary>
+    /// Counts one call made outside <see cref="ExternalCall"/>, by an adapter with its own deadline and retries
+    /// (storage, the malware scanner, the IP database download; ST-082): success when it returns, or when it throws
+    /// what <paramref name="isAnswer"/> says is the dependency's answer (a 404); timeout when its own deadline
+    /// cancelled it; failure otherwise. The caller's own cancellation is not the dependency's failure and isn't
+    /// counted.
+    /// </summary>
+    public static async Task<T> MeasureAsync<T>(string adapter, Func<Task<T>> call, CancellationToken ct,
+        Func<Exception, bool>? isAnswer = null)
+    {
+        try
+        {
+            var result = await call();
+            Record(adapter, ExternalCallOutcomes.Success);
+            return result;
+        }
+        catch (Exception exception) when (!ct.IsCancellationRequested)
+        {
+            Record(adapter, OutcomeOf(exception, isAnswer));
+            throw;
+        }
+    }
+
+    private static string OutcomeOf(Exception exception, Func<Exception, bool>? isAnswer) => exception switch
+    {
+        _ when isAnswer?.Invoke(exception) == true => ExternalCallOutcomes.Success,
+        OperationCanceledException or TimeoutException => ExternalCallOutcomes.Timeout,
+        _ => ExternalCallOutcomes.Failure
+    };
 }
 
 /// <summary>

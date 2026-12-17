@@ -81,7 +81,7 @@ internal sealed partial class ZeroResultLog(
         var normalizedQuery = CutToStoredLength(Masked(result.Query.Normalized));
         if (normalizedQuery.Length == 0) return;
         var row = RowOf(normalizedQuery, LocalityOf(query, result, vocabularies.Latest), FiltersOf(query));
-        await writer.WriteAsync(NotCounted, logger, (connection, limit) =>
+        await writer.WriteAsync(BestEffortWork.ZeroResultCount, NotCounted, logger, (connection, limit) =>
             connection.ExecuteAsync(new CommandDefinition(CountSql, row, cancellationToken: limit)), ct);
     }
 

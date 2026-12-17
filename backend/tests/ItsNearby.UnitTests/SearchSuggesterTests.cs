@@ -11,7 +11,8 @@ namespace ItsNearby.UnitTests;
 
 /// <summary>
 /// Typeahead (SRCH-01.2, SRCH-02.1, API-20.2, DEC-020; ST-033): the minimum length, names in the answer's language,
-/// the user's recent searches first, completed places, the cap, and "Did you mean".
+/// the user's recent searches first, completed places, the cap, and "Did you mean". Recents left out are counted in
+/// <c>search_best_effort_skipped_total{work="recents"}</c> (ST-082).
 /// </summary>
 public sealed class SearchSuggesterTests : IDisposable
 {
@@ -20,8 +21,16 @@ public sealed class SearchSuggesterTests : IDisposable
     private readonly FakeHistory history = new();
     private readonly MessageLogger<RecentSearchSuggestions> logger = new();
     private readonly ConsentedCallers callers = new();
+    private readonly MetricCapture metrics = new();
 
-    public void Dispose() => callers.Dispose();
+    public void Dispose()
+    {
+        callers.Dispose();
+        metrics.Dispose();
+    }
+
+    private double RecentsSkipped() =>
+        metrics.Sum(SearchMetrics.BestEffortSkipped, (SearchMetrics.WorkTag, BestEffortWork.Recents));
 
     [Theory]
     [InlineData("")]
@@ -117,6 +126,7 @@ public sealed class SearchSuggesterTests : IDisposable
         Assert.Equal(Plumbing, Assert.Single(response.Suggestions).Id);
         Assert.Equal([new LoggedEntry(LogLevel.Warning,
             "Reading recent searches failed; suggestions answer without them", HasException: true)], logger.Entries);
+        Assert.Equal(1, RecentsSkipped());
     }
 
     [Fact]
@@ -133,6 +143,7 @@ public sealed class SearchSuggesterTests : IDisposable
         Assert.Equal([new LoggedEntry(LogLevel.Warning,
             "Reading recent searches timed out; suggestions answer without them", HasException: false)],
             logger.Entries);
+        Assert.Equal(1, RecentsSkipped());
     }
 
     [Fact]
@@ -145,6 +156,7 @@ public sealed class SearchSuggesterTests : IDisposable
         await Assert.ThrowsAsync<OperationCanceledException>(() =>
             SuggestAsync("plum", userId: User, ct: cancelled.Token));
         Assert.Empty(logger.Messages);
+        Assert.Equal(0, RecentsSkipped());
     }
 
     [Fact]
@@ -253,6 +265,7 @@ public sealed class SearchSuggesterTests : IDisposable
         Assert.Equal([new LoggedEntry(LogLevel.Warning,
             "Checking the caller's consents failed; suggestions answer without recents", HasException: true)],
             logger.Entries);
+        Assert.Equal(1, RecentsSkipped());
     }
 
     [Fact]
@@ -266,6 +279,7 @@ public sealed class SearchSuggesterTests : IDisposable
         Assert.Equal([new LoggedEntry(LogLevel.Warning,
             "Checking the caller's consents timed out; suggestions answer without recents", HasException: false)],
             logger.Entries);
+        Assert.Equal(1, RecentsSkipped());
     }
 
     [Theory]
@@ -300,7 +314,8 @@ public sealed class SearchSuggesterTests : IDisposable
         var options = SearchTestKit.Options(configure);
         return new SearchSuggester(
             new QueryVocabularyCache(new FixedVocabularySource(), NullLogger<QueryVocabularyCache>.Instance),
-            new RecentSearchSuggestions(history, options, logger), options, new SearchQueryOptions());
+            new RecentSearchSuggestions(history, options, new SearchMetrics(metrics.Factory), logger), options,
+            new SearchQueryOptions());
     }
 
     private static RecentSearch Recent(string text) =>

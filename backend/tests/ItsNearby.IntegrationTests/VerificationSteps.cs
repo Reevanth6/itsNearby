@@ -76,11 +76,18 @@ internal sealed class VerificationSteps(ProviderApiTestHost host, PostgresFixtur
             withPhoneMatch);
     }
 
+    /// <summary>
+    /// A unique name with no digits: a hex id often holds ten digits in a row, which DEC-032 refuses as a phone number
+    /// in a public field.
+    /// </summary>
+    private static string LettersOnly(Guid id) =>
+        new(id.ToString("N").Select(hex => (char)('a' + Convert.ToInt32(hex.ToString(), 16))).ToArray());
+
     /// <summary>A claim on a listing the claimant made and that is now published, without a phone match.</summary>
     public async Task<SubmittedClaim> SubmittedOwnPublishedClaimAsync()
     {
         var claimant = await SignInAsync();
-        var businessId = await host.CreateDraftAsync(claimant.Token, $"Own Shop {Guid.NewGuid():N}");
+        var businessId = await host.CreateDraftAsync(claimant.Token, $"Own Shop {LettersOnly(Guid.NewGuid())}");
         return await SubmitAsync(claimant, businessId, "NEW_BUSINESS_VERIFICATION", beforeSubmit: () => ExecuteAsync(
             """
             UPDATE provider.businesses SET publication_status = 'PUBLISHED', duplicate_acknowledged_at = NULL

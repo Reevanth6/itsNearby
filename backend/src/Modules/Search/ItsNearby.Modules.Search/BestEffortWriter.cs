@@ -10,8 +10,11 @@ namespace ItsNearby.Modules.Search;
 /// <see cref="SearchOptions.RecordTimeoutMs"/> for a connection and may then take as long again, so a busy pool doesn't
 /// use up the write's own time (DEC-025 item 2). One that fails or takes longer is logged, and the answer stands.
 /// </summary>
-internal sealed class BestEffortWriter(IDbConnectionFactory database, SearchOptions options)
+internal sealed class BestEffortWriter(IDbConnectionFactory database, SearchOptions options, SearchMetrics metrics)
 {
+    /// <param name="work">
+    /// What <c>search_best_effort_skipped_total</c> counts it as (<see cref="BestEffortWork"/>).
+    /// </param>
     /// <param name="failure">What the log says when the write wasn't made.</param>
     /// <param name="logger">The caller's, so the log names it.</param>
     /// <param name="write">
@@ -19,8 +22,8 @@ internal sealed class BestEffortWriter(IDbConnectionFactory database, SearchOpti
     /// doing the same could hold every connection of the pool (CS-45).
     /// </param>
     /// <param name="ct">The request's cancellation, which is passed on and not logged.</param>
-    public async Task WriteAsync(string failure, ILogger logger, Func<NpgsqlConnection, CancellationToken, Task> write,
-        CancellationToken ct)
+    public async Task WriteAsync(string work, string failure, ILogger logger,
+        Func<NpgsqlConnection, CancellationToken, Task> write, CancellationToken ct)
     {
         try
         {
@@ -30,6 +33,7 @@ internal sealed class BestEffortWriter(IDbConnectionFactory database, SearchOpti
         }
         catch (Exception exception) when (!ct.IsCancellationRequested)
         {
+            metrics.RecordSkipped(work);
             // A timeout is expected while the database is busy, and then for many searches: no stack trace.
             if (exception is TimeoutException) logger.LogWarning("{Failure}: {Reason}", failure, exception.Message);
             else logger.LogWarning(exception, "{Failure}", failure);

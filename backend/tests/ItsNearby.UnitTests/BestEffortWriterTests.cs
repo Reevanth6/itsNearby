@@ -7,14 +7,21 @@ namespace ItsNearby.UnitTests;
 /// <summary>
 /// What an answered search records (NFR-01, DEC-025 item 2): a write that can't be made in time or fails is logged and
 /// forgotten. <see cref="SearchHistoryRecorderTests"/>, <see cref="ZeroResultLogTests"/> and
-/// <see cref="SearchServiceTests"/> cover the writers that use it.
+/// <see cref="SearchServiceTests"/> cover the writers that use it. Each write it gives up is counted in
+/// <c>search_best_effort_skipped_total</c> under its work (ST-082, ST-033).
 /// </summary>
-public sealed class BestEffortWriterTests
+public sealed class BestEffortWriterTests : IDisposable
 {
     private const string Failure = "Could not write it";
 
     private readonly FakeConnections connections = new();
     private readonly MessageLogger<BestEffortWriter> logger = new();
+    private readonly MetricCapture metrics = new();
+
+    public void Dispose() => metrics.Dispose();
+
+    private double Skipped() =>
+        metrics.Sum(SearchMetrics.BestEffortSkipped, (SearchMetrics.WorkTag, BestEffortWork.History));
 
     [Fact]
     public async Task Waiting_for_a_connection_uses_up_none_of_the_writes_own_time()
@@ -32,6 +39,7 @@ public sealed class BestEffortWriterTests
         Assert.NotNull(written);
         Assert.Same(connections.Latest, written);
         Assert.Empty(logger.Entries);
+        Assert.Equal(0, Skipped());
     }
 
     [Fact]
@@ -51,6 +59,7 @@ public sealed class BestEffortWriterTests
         Assert.Equal([new LoggedEntry(LogLevel.Warning,
             "Could not write it: Waiting for a database connection took more than 50 ms.", HasException: false)],
             logger.Entries);
+        Assert.Equal(1, Skipped());
     }
 
     [Fact]
@@ -60,6 +69,7 @@ public sealed class BestEffortWriterTests
 
         Assert.Equal([new LoggedEntry(LogLevel.Warning, "Could not write it: Writing took more than 50 ms.",
             HasException: false)], logger.Entries);
+        Assert.Equal(1, Skipped());
     }
 
     [Fact]
@@ -68,6 +78,7 @@ public sealed class BestEffortWriterTests
         await WriteAsync((_, _) => throw new NpgsqlException("The table is gone."));
 
         Assert.Equal([new LoggedEntry(LogLevel.Warning, Failure, HasException: true)], logger.Entries);
+        Assert.Equal(1, Skipped());
     }
 
     [Fact]
@@ -82,10 +93,12 @@ public sealed class BestEffortWriterTests
         }, ct: clientGaveUp.Token));
 
         Assert.Empty(logger.Entries);
+        Assert.Equal(0, Skipped());
     }
 
     private Task WriteAsync(Func<NpgsqlConnection, CancellationToken, Task> write, int recordTimeoutMs = 50,
         CancellationToken ct = default) =>
-        new BestEffortWriter(connections, new SearchOptions { RecordTimeoutMs = recordTimeoutMs })
-            .WriteAsync(Failure, logger, write, ct);
+        new BestEffortWriter(connections, new SearchOptions { RecordTimeoutMs = recordTimeoutMs },
+                new SearchMetrics(metrics.Factory))
+            .WriteAsync(BestEffortWork.History, Failure, logger, write, ct);
 }

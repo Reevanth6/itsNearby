@@ -1,8 +1,10 @@
 using System.Diagnostics;
 using System.Reflection;
+using ItsNearby.SharedKernel;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Console;
@@ -47,6 +49,8 @@ public static class TelemetryServices
         builder.Services.AddSingleton(options);
         builder.Services.AddSingleton(new UserIdHasher(options.UserIdHashKey));
         builder.Services.AddSingleton<LogRedaction>();
+        // The JSON console's timestamps; the hosts register the same clock.
+        builder.Services.TryAddSingleton<IClock, SystemClock>();
         if (!builder.Environment.IsDevelopment())
         {
             builder.Logging.ClearProviders();

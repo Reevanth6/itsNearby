@@ -21,11 +21,13 @@ public sealed class OtpVerifier(IDbConnectionFactory database, OtpCodeChecker co
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
         var scope = new DbScope(connection, transaction);
-        var verifiedPhone = await codes.CheckAsync(scope,
+        var checkedCode = await codes.CheckAsync(scope,
             new CodeCheck(valid.ChallengeId, valid.Code, OtpPurpose.Login), ct);
+        var verifiedPhone = checkedCode.Outcome;
         if (!verifiedPhone.IsSuccess)
         {
             await transaction.CommitAsync(ct); // keep the counted attempt or the new EXPIRED/LOCKED status
+            codes.RecordCommitted(checkedCode);
             return verifiedPhone.As<SignedIn>();
         }
 
@@ -40,6 +42,7 @@ public sealed class OtpVerifier(IDbConnectionFactory database, OtpCodeChecker co
             origin.IpAddress is null ? null : hasher.HashIp(origin.IpAddress), origin.UserAgent);
         var signedIn = await sessions.StartAsync(scope, user, client, isNewUser, ct);
         await transaction.CommitAsync(ct);
+        codes.RecordCommitted(checkedCode);
         return Outcome<SignedIn>.Ok(signedIn);
     }
 

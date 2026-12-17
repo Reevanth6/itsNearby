@@ -184,6 +184,38 @@ public sealed class ExternalCallTests : IDisposable
     }
 
     [Fact]
+    public async Task A_call_measured_outside_ExternalCall_counts_success_answers_timeouts_and_failures()
+    {
+        // ST-082: storage, the scanner and the IP database download keep their own deadlines and retries.
+        Assert.Equal(1, await ExternalCallMetrics.MeasureAsync(adapter, () => Task.FromResult(1),
+            CancellationToken.None));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => ExternalCallMetrics.MeasureAsync(adapter,
+            () => Task.FromException<int>(new KeyNotFoundException()), CancellationToken.None,
+            isAnswer: exception => exception is KeyNotFoundException));
+        await Assert.ThrowsAsync<TaskCanceledException>(() => ExternalCallMetrics.MeasureAsync(adapter,
+            () => Task.FromException<int>(new TaskCanceledException()), CancellationToken.None));
+        await Assert.ThrowsAsync<TimeoutException>(() => ExternalCallMetrics.MeasureAsync(adapter,
+            () => Task.FromException<int>(new TimeoutException()), CancellationToken.None));
+        await Assert.ThrowsAsync<IOException>(() => ExternalCallMetrics.MeasureAsync(adapter,
+            () => Task.FromException<int>(new IOException()), CancellationToken.None, isAnswer: _ => false));
+
+        Assert.Equal([ExternalCallOutcomes.Success, ExternalCallOutcomes.Success, ExternalCallOutcomes.Timeout,
+            ExternalCallOutcomes.Timeout, ExternalCallOutcomes.Failure], outcomes);
+    }
+
+    [Fact]
+    public async Task A_measured_call_the_caller_cancelled_is_not_counted()
+    {
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => ExternalCallMetrics.MeasureAsync(adapter,
+            () => Task.FromException<int>(new OperationCanceledException(cancelled.Token)), cancelled.Token));
+
+        Assert.Empty(outcomes);
+    }
+
+    [Fact]
     public void Timeouts_are_transient_and_a_bad_body_is_not()
     {
         Assert.True(ExternalCall.IsTransient(new TaskCanceledException()));
