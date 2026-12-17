@@ -22,6 +22,7 @@ const DATE_AND_TIME = perLocale(
 /** "1,50,000" on both sites: the browsers' Kannada format groups digits the Western way. */
 const RUPEES = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
 const HOUR_MS = 60 * 60 * 1_000;
+const MIN_APPROXIMATE_KM = 0.1;
 const DAY_MS = 24 * HOUR_MS;
 
 /** UX-DS-16: "850 m" under a kilometre, else "1.2 km". */
@@ -31,10 +32,33 @@ export function distanceText(locale: Locale, distanceKm: number): string {
   return format(t(locale, "results.km"), { km: Number(distanceKm.toFixed(1)) });
 }
 
+/** What a card shows of where a provider is, and what a screen reader says of it. */
+export type PlaceText = { shown: string; spoken: string };
+
+/**
+ * ST-051 UX §12/§19: "~2.4 km" to a point found from an address, always in kilometres to one
+ * decimal and never under 0.1, since the point may be a locality's centre. A screen reader would
+ * read "~" as "tilde" or not at all, so it says "About 2.4 km".
+ */
+export function approximateDistanceText(locale: Locale, distanceKm: number): PlaceText {
+  const km = Math.max(MIN_APPROXIMATE_KM, Number(distanceKm.toFixed(1)));
+  return {
+    shown: format(t(locale, "results.kmApprox"), { km }),
+    spoken: format(t(locale, "results.kmApproxSpoken"), { km }),
+  };
+}
+
 /** A distance, or "Serves your area" (LOC-05.1); null when neither is known. */
-export function placeText(locale: Locale, card: ResultCard): string | null {
-  if (card.distanceKm !== null) return distanceText(locale, card.distanceKm);
-  return card.coversYourArea ? t(locale, "card.servesYourArea") : null;
+export function placeText(locale: Locale, card: ResultCard): PlaceText | null {
+  if (card.distanceKm !== null) {
+    if (card.isLocationApproximate) return approximateDistanceText(locale, card.distanceKm);
+    return sayAsShown(distanceText(locale, card.distanceKm));
+  }
+  return card.coversYourArea ? sayAsShown(t(locale, "card.servesYourArea")) : null;
+}
+
+function sayAsShown(text: string): PlaceText {
+  return { shown: text, spoken: text };
 }
 
 /** 01 §5.2: "from" and "per hour" are said, and a quote never shows a number. */

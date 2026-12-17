@@ -158,8 +158,10 @@ A lower number means the API didn't apply the newest files; check that it found 
   function and the view.
 - `ix_sd_categories_cells` (`ix_sd_categories` until migration 0025, DEC-024) is not partial: a category reindex
   also finds unsearchable documents, reading the index's first column. No index on `branch_id`
-  or `business_id` yet: ST-051 (a branch's update rewrites its offers' documents) and the stories that consume
-  `ReviewPublished`, `ProviderVerified` and `BusinessManagementChanged` add them with their queries.
+  or `business_id` yet. ST-051's BRANCH source needs neither: a BRANCH document's id is its branch's, and
+  `ProviderVerified`'s branches come from `provider.v_public_branches`. ST-060 (a branch's update rewrites its
+  offers' documents) and the stories that consume `ReviewPublished` and `BusinessManagementChanged` add them with
+  their queries.
 
 **Migrations 0025 and 0026 tune search for 5 lakh documents** (ST-034, DEC-024; on `main` and frozen since PR #33,
 2026-12-10)
@@ -474,9 +476,9 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 **The search indexer** (ST-030, 07 SD-1..7, DEC-018)
 - The consumer `search-indexer` runs on the `search-index` queue (4 runners per worker). For an event, every
   document source that lists the event's type names the documents it changes (of any kind); the writer rewrites
-  them from their sources in the delivery's transaction. No source is registered yet: ST-051 and ST-060 add theirs
-  in `SearchModule.RegisterIndexing`, reading their modules' `v_public_*` views (the architecture test refuses any
-  other cross-module SQL).
+  them from their sources in the delivery's transaction. Sources are registered in `SearchModule.RegisterIndexing`
+  and read their modules' `v_public_*` views (the architecture test refuses any other cross-module SQL). The BRANCH
+  source (ST-051 slice 4b, `BranchDocumentSource`) is the first; ST-060 adds the OFFER one.
 - Lock, then read: the writer locks each document's `search_index_state` row in key order and only then asks the
   source, so two writers of one document take turns and the later one reads the later state (READ COMMITTED gives
   each statement a fresh snapshot). A source must read through the `IndexingTransaction`'s connection and must not
@@ -484,9 +486,11 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 - One event may change at most `Search:Indexing:MaxDocumentsPerEvent` (200) documents, across all sources; above
   that its delivery fails and is retried until it is dead. The delivery holds every document's lock until it
   commits, so a large fan-out would block other writers and could outlive the 5-minute job lease. A source whose
-  events can change more (a business with many offers, ST-051/ST-060) returns none for that event and queues
-  batched jobs instead, as `CategoryReindexJob` does. No such job exists for a branch or business yet: ST-051
-  designs one (paging by `id`, one transaction per batch) before its source lands.
+  events can change more (a business with many offers, ST-060) returns none for that event and queues
+  batched jobs instead, as `CategoryReindexJob` does. The BRANCH source's widest event, `ProviderVerified`, changes
+  every public branch of a business, so `ShopLocation:MaxBranchesPerBusiness` (the API's, 50) must stay under
+  `Search:Indexing:MaxDocumentsPerEvent` (the worker's, 200; architect, ST-051 design §20). Raising the first past
+  the second needs ST-060's batched job (paging by `id`, one transaction per batch) first.
 - An event over the cap, or a `TaxonomyChanged` naming no categories, fails the same way on every attempt: its
   delivery job retries with backoff until DEAD and its documents stay stale until a rebuild. Today a dead
   `event.search-indexer` job in `platform.jobs` is the only sign. Later: a non-retryable failure kind in the job
@@ -515,8 +519,8 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 - Every write also updates the document's `search_index_state` row: two row versions per document write. Watch
   bloat and autovacuum at offer-update volume.
 - Privacy (LOC-05.1): for a service-area provider, `geohash7` is the coverage centre and `coverage` the polygon.
-  For a radius area both sit near the private base. Never return either in a public response; the service-area
-  source (ST-051) must generalise the radius area before it reaches the index (security-privacy reviews it).
+  For a radius area both sit near the private base. Never return either in a public response. The BRANCH source
+  (ST-051 slice 4b) simplifies each area at 500 m in UTM 43N (security review ST-051), then clips it to `BLR`.
 - Accepted race: a document written while a category reindex runs may have read the old category terms after the
   reindex passed it, and keeps its old B-weight text until its next change or a rebuild.
 - `search_index_state` rows of documents that are deleted for good are never removed; ST-060 (offers) decides their
@@ -863,9 +867,8 @@ Remove a story's section once its items are done.
     Any later code that moves a branch's public point or locality (staff clearing a pending location in slice 5)
     must call it as well, in the same transaction.
 - **Slice 4a (publish, hide, archive; design §16.2, DEC-051).** No migration.
-  - **A published branch isn't in search yet.** `BranchUpdated` (EVT-09) is written on every write to a branch
-    that is published before or after it, but nothing consumes it until slice 4b (the search document source)
-    and 4c (web revalidation). The dispatcher has no consumer for it until then.
+  - **`BranchUpdated` (EVT-09)** is written on every write to a branch that is published before or after it.
+    Slice 4b's search indexer and availability consumer take it; slice 4c's web revalidation is still to come.
   - **Publishing the first branch publishes a DRAFT business** (`businesses.publication_status`), as
     `v_public_branches` needs both. Nothing sets a business HIDDEN or ARCHIVED yet; when something does, the
     publish check already refuses its branches (`business_not_publishable`).
@@ -891,6 +894,38 @@ Remove a story's section once its items are done.
     and compared nowhere. The reindex it causes is idempotent; contacts compare before and after.
   - **`Error.Errors`** (SharedKernel) puts a 03 §4.2 `errors[]` of `{field, code, message}` in problem+json only
     when set. Any endpoint that lists several failures can use it.
+- **Slice 4b (the BRANCH search document, open now on publish, approximate distances; design §17–§21).** Migration
+  0054 appends `category_ids`, `is_location_approximate`, `branch_version` and `business_version` to
+  `provider.v_public_branches`. A local database that ran it must be recreated if the file changes before the merge.
+  - **Run a BRANCH rebuild once after deploying 4b** (architect §20). The dispatcher hands an event only to the
+    consumers that exist when it dispatches it, so 4a's `BranchUpdated` events never reached the indexer. Use the
+    SQL under "The search indexer" (section 4) with `"docKind":"BRANCH"`.
+  - **A business suspended, hidden or archived leaves search only on its branches' next event or a rebuild.** The
+    source leaves out what `v_public_branches` no longer lists, but nothing sends an event for a business-level
+    change yet. ST-081 must send one the source hears (its backlog row says so).
+  - **Every real branch's quality is 0** (`BranchDocumentSource.NoQualitySignal`, 01 §3.6 f_quality): there is no
+    completeness or photo signal yet, and no story in the backlog brings one. The same value for every document
+    reorders none. When a story brings a signal, search-relevance runs the corpus with it (design §18).
+  - **Coverage is simplified at 500 m in UTM 43N, then clipped to `BLR`** (§17.3). Douglas–Peucker inscribes, so a
+    document covers a little less than the declared area. Measured in §18: a 2 km circle keeps 11.3 of 12.5 km²,
+    its nearest edge at 1.85 km; a 25 km circle's nearest edge is at 24.52 km. The relevance seed's circles aren't
+    simplified, so the corpus doesn't see that fringe. A missing `BLR` region fails the delivery, which retries,
+    instead of deleting documents.
+  - **`PERMANENTLY_CLOSED` and `TEMPORARILY_CLOSED` businesses now reach real documents**, but nothing sets those
+    statuses yet. The story that sets them checks their ranking and labels (search-relevance §18).
+  - **Corpus queries to add once BRANCH documents come through the source** (search-relevance §18): a branch named
+    after its locality against a nearer provider of the same category, a misspelt business name finding each
+    branch, a Kannada business name typed in Latin letters, the seed's circles generalised as the source does.
+  - **The card's name** is `BranchNames` (Provider.Contracts), shared with the document's title; both clients show
+    `name` as sent. In Kannada the rule picks the parts in one script (design §21).
+  - **`isLocationApproximate`** is sent on a card only beside a distance; the profile has
+    `publicLocation.isApproximate`. ST-053 decides whether the profile says "Approximate location" beside
+    Directions (UX §19 follow-up).
+  - **Open now right after publishing:** `BranchAvailabilityConsumer` (`search-availability`, the search-index
+    queue) rewrites the branch's `search.branch_availability` row on `BranchUpdated`. ST-053's hours and live-status
+    writes either send `BranchUpdated` or call the same writer (its backlog row).
+  - **Tests that publish or index a branch must remove its search rows:** the search tests share the database.
+    `BranchPublicationTestBase.DisposeAsync` deletes its businesses' documents and availability rows.
 - **`provider.branch_location_changes` is append-only** (`platform.forbid_mutation`): a test can't delete its rows,
   so tests never delete the branches or businesses they make. Use new users and businesses in each test, as
   the branch API tests (`BranchApiTestBase`) do.
@@ -1702,8 +1737,14 @@ Remove a story's section once its items are done.
     (`POST /v1/me/deletion-requests`) is safe by its own `ON CONFLICT`. Fix it before another endpoint uses the filter.
   - **The document id prefixes** (`...-9000`, `...-9100`) are spelled out in `perf/lib/stack.sh`, both load files and
     `perf/lib/relevance.mjs`: pass them with `psql -v`.
-  - **The worker during runs:** once ST-051 and ST-060 make it write `search_documents`, look again at how perf and
-    relevance runs are kept apart from it.
+  - **The worker during runs (ST-051 design §18, 2026-12-17):** the worker now writes BRANCH documents, and a
+    rebuild, a category reindex or an event waiting in the outbox would rewrite seeded documents from their thinner
+    provider rows mid-run. Just before recording, `perf/run.sh` and `perf/relevance/run.sh` count the
+    `search.search_index_state` rows in the seed's id range (`refuse_reindexed_seed`, `perf/lib/stack.sh`). A row
+    means the run measured other documents, so it exits 1 and records nothing ("The indexer rewrote N seeded search
+    documents…"). The scripts delete those rows on loading and on exit. If a run fails this way, let the worker
+    finish its waiting jobs (`platform.jobs` on the `search-index` queue), then run again. Don't start a rebuild or
+    a category change during a run.
   - **`perf/record.mjs` doesn't round the median it compares with** (review of 048eb21, 2026-12-12): a TRENDS row can
     say "median 212.10000000000002", and so can the record (`2026-12-11T201323Z_0e854a0.json`). Round
     `medianP95Ms` and `changePercent` to a tenth before they are written, as the other figures are; the records
@@ -2130,8 +2171,9 @@ Remove a story's section once its items are done.
   the array, so every rewrite of that row enters its cells in the three GIN indexes again (none of 500 areas of 30 km
   radius stayed HOT). Before 0025 a large coverage polygon did the same through `gx_sd_coverage`. If large service areas
   make those writes matter, write coarser cells for them or keep the array uncompressed (DEC-024 revisit). The array's
-  size is bounded only by 07 SD-3 clipping coverage to the service region, and the writer trusts its input: ST-051
-  should clip the polygon or cap its cells, so a bad polygon can't write thousands.
+  size is bounded only by 07 SD-3 clipping coverage to the service region, and the writer trusts its input. ST-051's
+  BRANCH source clips every coverage to `BLR` (slice 4b), which bounds an area's cells to the region's, about
+  12 × 12. A later source must clip too.
 - **Nearest-first reads (DEC-024).** The place reads order by `public_point <-> origin` alone, end at the box around
   their radius (`search.reach_box`, an index condition the point index stops at, migration 0026) and check the
   radius after their `LIMIT`. Adding a second sort key (such as `id`) or an `ST_DWithin` beside them makes Postgres

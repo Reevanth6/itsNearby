@@ -19,8 +19,9 @@ public sealed class ProviderSchemaTests(PostgresFixture database) : IAsyncLifeti
     [Fact]
     public async Task The_public_branch_view_has_exactly_its_allowlisted_columns()
     {
-        // 03 §3.15's columns (locality names come from Taxonomy's contract) and the profile's timestamps. No
-        // pincode, private_address_id, created_by, legal_name or suspension_reason (S-2).
+        // 03 §3.15's columns (locality names come from Taxonomy's contract), the profile's timestamps, and (0054)
+        // what search's branch documents and the cards read. No pincode, private_address_id, created_by, legal_name,
+        // suspension_reason or location_source (S-2).
         await using var connection = await database.DataSource.OpenConnectionAsync();
 
         var columns = await connection.QueryAsync<string>("""
@@ -32,8 +33,80 @@ public sealed class ProviderSchemaTests(PostgresFixture database) : IAsyncLifeti
             "branch_id", "business_id", "name", "name_kn", "business_name", "business_name_kn", "description", "slug",
             "location_type", "public_point", "public_address_text", "locality_id", "coverage", "public_contacts",
             "verification_status", "verified_at", "operational_status", "management_status", "data_stale_since",
-            "published_at", "branch_updated_at", "business_updated_at",
+            "published_at", "branch_updated_at", "business_updated_at", "category_ids", "is_location_approximate",
+            "branch_version", "business_version",
         ], columns);
+    }
+
+    [Fact]
+    public async Task A_branch_has_its_businesss_categories_primary_first_and_none_is_an_empty_list()
+    {
+        // 0054, design §17.1/§20: search reads categories here, not from business_categories (ARC-02.3); never NULL.
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        // A category sorting before the primary, so only "primary first" puts the primary first.
+        var secondCategory = await connection.QuerySingleAsync<Guid>("""
+            SELECT id FROM taxonomy.categories WHERE id < @Plumbing::uuid ORDER BY id LIMIT 1
+            """, new { Plumbing }, transaction);
+        await connection.ExecuteAsync("""
+            INSERT INTO provider.business_categories (business_id, category_id, is_primary)
+            VALUES (@MainBusiness::uuid, @secondCategory, false);
+            DELETE FROM provider.business_categories WHERE business_id = @ClosedBusiness::uuid;
+            """, new { MainBusiness, ClosedBusiness, secondCategory }, transaction);
+
+        var categoryIds = (await connection.QueryAsync<(string BranchId, Guid[] CategoryIds)>("""
+            SELECT branch_id::text, category_ids FROM provider.v_public_branches
+            WHERE branch_id IN (@Storefront::uuid, @BranchOfClosed::uuid) ORDER BY branch_id
+            """, new { Storefront, BranchOfClosed }, transaction)).ToList();
+
+        Assert.Equal([Guid.Parse(Plumbing), secondCategory], categoryIds[0].CategoryIds);
+        Assert.Empty(categoryIds[1].CategoryIds);
+    }
+
+    [Theory]
+    [InlineData(Storefront, null, false)]
+    [InlineData(Storefront, "OWNER_GPS", false)]
+    [InlineData(Storefront, "GEOCODED_ADDRESS", true)]
+    [InlineData(ServiceAreaOnly, null, false)]
+    [InlineData(ServiceAreaOnly, "GEOCODED_ADDRESS", false)]
+    public async Task Only_a_point_from_a_geocoded_address_is_approximate(string branchId, string? locationSource,
+        bool isApproximate)
+    {
+        // 01 §4.4 "~" distances; a branch from before 0051 has no source, and a service area has no point (LOC-05.1).
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        await connection.ExecuteAsync(
+            "UPDATE provider.branches SET location_source = @locationSource WHERE id = @branchId::uuid",
+            new { branchId, locationSource }, transaction);
+
+        var isLocationApproximate = await connection.ExecuteScalarAsync<bool?>(
+            "SELECT is_location_approximate FROM provider.v_public_branches WHERE branch_id = @branchId::uuid",
+            new { branchId }, transaction);
+
+        Assert.Equal(isApproximate, isLocationApproximate);
+    }
+
+    [Fact]
+    public async Task The_branch_and_business_versions_rise_with_every_write_to_their_rows()
+    {
+        // 0054, design §17.2: search's document version is their sum, so each write must raise one of them.
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        const string versionsSql = """
+            SELECT branch_version::bigint, business_version FROM provider.v_public_branches
+            WHERE branch_id = @Storefront::uuid
+            """;
+        var before = await connection.QuerySingleAsync<(long Branch, long Business)>(versionsSql, new { Storefront },
+            transaction);
+
+        await connection.ExecuteAsync("""
+            UPDATE provider.branches SET name = 'Sharma Plumbing Koramangala 2' WHERE id = @Storefront::uuid;
+            UPDATE provider.businesses SET description = 'Taps.' WHERE id = @MainBusiness::uuid;
+            """, new { Storefront, MainBusiness }, transaction);
+        var after = await connection.QuerySingleAsync<(long Branch, long Business)>(versionsSql, new { Storefront },
+            transaction);
+
+        Assert.Equal((before.Branch + 1, before.Business + 1), after);
     }
 
     [Fact]

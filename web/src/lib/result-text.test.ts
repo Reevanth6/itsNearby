@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  approximateDistanceText,
   confirmedAtText,
   confirmedText,
   distanceText,
@@ -43,6 +44,23 @@ describe("distances (UX-DS-16)", () => {
   ])("%d km is %s", (km, text) => expect(distanceText("en", km)).toBe(text));
 
   it("in Kannada", () => expect(distanceText("kn", 1.24)).toBe("1.2 ಕಿ.ಮೀ"));
+});
+
+describe("distances to a point found from an address (01 §4.4, ST-051 UX §12/§19)", () => {
+  it.each([
+    [2.43, "~2.4 km", "About 2.4 km"],
+    [0.83, "~0.8 km", "About 0.8 km"],
+    [0.02, "~0.1 km", "About 0.1 km"],
+    [12, "~12 km", "About 12 km"],
+  ])("%d km is shown in kilometres as %s and said as %s", (km, shown, spoken) =>
+    expect(approximateDistanceText("en", km)).toEqual({ shown, spoken }),
+  );
+
+  it("in Kannada", () =>
+    expect(approximateDistanceText("kn", 2.43)).toEqual({
+      shown: "~2.4 ಕಿ.ಮೀ",
+      spoken: "ಸುಮಾರು 2.4 ಕಿ.ಮೀ",
+    }));
 });
 
 describe("prices by type (01 §5.2)", () => {

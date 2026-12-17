@@ -13,6 +13,7 @@ final _now = DateTime.utc(2026, 12, 7, 10);
 ResultCard _card({
   ResultKind kind = ResultKind.exactOffer,
   num? distanceKm,
+  bool isLocationApproximate = false,
   bool coversYourArea = false,
   CardPrice? price,
   CardStock? stock,
@@ -27,6 +28,7 @@ ResultCard _card({
   isVerifiedProvider: isVerifiedProvider,
   isManaged: isManaged,
   distanceKm: distanceKm,
+  isLocationApproximate: isLocationApproximate,
   coversYourArea: coversYourArea,
   price: price,
   stock: stock,
@@ -52,9 +54,24 @@ void main() {
   );
 
   test('where: a distance, "Serves your area", or nothing (LOC-05.1)', () {
-    expect(placeText(_en, _card(distanceKm: 2)), '2 km');
-    expect(placeText(_en, _card(coversYourArea: true)), 'Serves your area');
+    expect(placeText(_en, _card(distanceKm: 2)), (shown: '2 km', spoken: '2 km'));
+    expect(placeText(_en, _card(coversYourArea: true)), (
+      shown: 'Serves your area',
+      spoken: 'Serves your area',
+    ));
     expect(placeText(_en, _card()), isNull);
+  });
+
+  test('a distance to a point found from an address is "~", in kilometres, said "About" '
+      '(01 §4.4, ST-051 UX §12/§19)', () {
+    expect(placeText(_en, _card(distanceKm: 2.43, isLocationApproximate: true)), (
+      shown: '~2.4 km',
+      spoken: 'About 2.4 km',
+    ));
+    expect(approximateDistanceText(_en, 0.83), (shown: '~0.8 km', spoken: 'About 0.8 km'));
+    expect(approximateDistanceText(_en, 0.02), (shown: '~0.1 km', spoken: 'About 0.1 km'));
+    expect(approximateDistanceText(_en, 12), (shown: '~12 km', spoken: 'About 12 km'));
+    expect(approximateDistanceText(_kn, 2.43), (shown: '~2.4 ಕಿ.ಮೀ', spoken: 'ಸುಮಾರು 2.4 ಕಿ.ಮೀ'));
   });
 
   test('prices say "from" and "per hour", and a quote has no number (01 §5.2)', () {

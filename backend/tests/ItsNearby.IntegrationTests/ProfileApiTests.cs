@@ -37,12 +37,28 @@ public sealed class ProfileApiTests(PostgresFixture database) : IAsyncLifetime
         Assert.Equal(12.9352, location.GetProperty("lat").GetDouble(), 6);
         Assert.Equal(77.6245, location.GetProperty("lon").GetDouble(), 6);
         Assert.Equal("12, 80 Feet Road", location.GetProperty("addressText").GetString());
+        Assert.False(location.GetProperty("isApproximate").GetBoolean());
         Assert.False(profile.TryGetProperty("serviceArea", out _));
         var category = profile.GetProperty("categories")[0];
         Assert.Equal(Plumbing, category.GetProperty("id").GetString());
         Assert.Equal("Plumbing", category.GetProperty("name").GetString());
         Assert.True(profile.GetProperty("isVerifiedProvider").GetBoolean());
         Assert.Equal("2026-11-14T06:30:00Z", profile.GetProperty("verifiedAt").GetString());
+    }
+
+    [Fact]
+    public async Task A_storefront_found_from_its_address_says_its_point_is_approximate()
+    {
+        // 01 §4.4, ST-051 UX §12: a point geocoded from the address, not the owner's GPS, shows as "~".
+        await using (var connection = await database.DataSource.OpenConnectionAsync())
+            await connection.ExecuteAsync(
+                "UPDATE provider.branches SET location_source = 'GEOCODED_ADDRESS' WHERE id = @Storefront::uuid",
+                new { Storefront });
+        await using var factory = CreateFactory(database);
+
+        var profile = await JsonOfAsync(await factory.CreateClient().GetAsync($"/v1/branches/{Storefront}"));
+
+        Assert.True(profile.GetProperty("publicLocation").GetProperty("isApproximate").GetBoolean());
     }
 
     [Fact]

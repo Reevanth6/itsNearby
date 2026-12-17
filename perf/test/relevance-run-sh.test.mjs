@@ -115,7 +115,7 @@ describe("perf/relevance/run.sh", () => {
 });
 
 describe("perf/relevance/run.sh when seed.sql refuses to load", () => {
-  it("exits with psql's code and removes only the seed's ids, on loading and on exit", async () => {
+  it("exits with psql's code and removes only the seed's ids and index states, on loading and on exit", async () => {
     const stackShimDirectory = path.join(workDirectory, "stack-bin");
     const dockerCallsFile = path.join(workDirectory, "docker-calls");
     await writeStackShims(stackShimDirectory);
@@ -132,7 +132,9 @@ describe("perf/relevance/run.sh when seed.sql refuses to load", () => {
     const deletes = (await readFile(dockerCallsFile, "utf8"))
       .split("\n")
       .filter((call) => call.includes("DELETE"));
-    assert.equal(deletes.length, 2, deletes.join("\n"));
+    // The documents and their index states (ST-051 design §18), each on loading and on exit.
+    assert.equal(deletes.length, 4, deletes.join("\n"));
+    assert.equal(deletes.filter((call) => call.includes("search.search_index_state")).length, 2);
     for (const call of deletes) {
       assert.match(
         call,

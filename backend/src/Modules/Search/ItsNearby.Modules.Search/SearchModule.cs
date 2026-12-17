@@ -53,14 +53,18 @@ public sealed class SearchModule : IModule
 
     /// <summary>
     /// The worker's search indexing (ST-030, DEC-018): the indexer, which consumes outbox events on the search-index
-    /// queue, and its category reindex and rebuild jobs.
+    /// queue, its category reindex and rebuild jobs, and the branch document source (ST-051).
     /// </summary>
     public static void RegisterIndexing(IServiceCollection services, IConfiguration configuration)
     {
         var options = new SearchIndexingOptions();
         configuration.GetSection(SearchIndexingOptions.Section).Bind(options);
         options.EnsureValid();
-        // ST-051 and ST-060 add the branch and offer sources here: AddSingleton<ISearchDocumentSource, …>().
+        var coverage = new SearchCoverageOptions();
+        configuration.GetSection(SearchCoverageOptions.Section).Bind(coverage);
+        coverage.EnsureValid();
+        // ST-060 adds the offer source here: AddSingleton<ISearchDocumentSource, …>().
+        services.AddSingleton(coverage).AddSingleton<ISearchDocumentSource, BranchDocumentSource>();
         services.AddSingleton(options).AddSingleton<SearchDocumentWriter>()
             .AddSingleton<IJobHandler, CategoryReindexJob>().AddSingleton<IJobHandler, SearchRebuildJob>()
             .AddEventConsumer<SearchIndexer>();
@@ -68,7 +72,8 @@ public sealed class SearchModule : IModule
 
     /// <summary>
     /// ST-040 slice 2: the worker's daily refresh of <c>search.branch_availability</c>, the open-now and live-status
-    /// filters' rows. The worker registers Provider's <c>IBranchAvailabilitySource</c> beside it.
+    /// filters' rows, and (ST-051) their rewrite when a branch changes. The worker registers Provider's
+    /// <c>IBranchAvailabilitySource</c> beside it.
     /// </summary>
     public static void RegisterAvailability(IServiceCollection services, IConfiguration configuration)
     {
@@ -78,7 +83,8 @@ public sealed class SearchModule : IModule
         services.AddSingleton(options).AddSingleton<BranchAvailabilityWriter>()
             .AddSingleton<BranchAvailabilityDependencies>()
             .AddSingleton<IJobHandler, BranchAvailabilityRefreshJob>()
-            .AddSingleton(BranchAvailabilityRefreshJob.Schedule);
+            .AddSingleton(BranchAvailabilityRefreshJob.Schedule)
+            .AddEventConsumer<BranchAvailabilityConsumer>();
     }
 
     /// <summary>ST-042: the worker's daily count of the sitemap's category × locality pairs.</summary>

@@ -25,7 +25,10 @@ public static class ProfileBuilder
         return new PublicBranchDto(branch.BranchId, branch.BusinessId, branch.Slug, branch.Name, branch.NameKn,
             branch.BusinessName, branch.BusinessNameKn, branch.Description, Categories(rows.Categories, vocabulary),
             branch.LocationType,
-            isStorefront ? new PublicLocation(branch.Lat!.Value, branch.Lon!.Value, branch.PublicAddressText) : null,
+            isStorefront
+                ? new PublicLocation(branch.Lat!.Value, branch.Lon!.Value, branch.PublicAddressText,
+                    branch.IsLocationApproximate)
+                : null,
             hasServiceArea ? ServiceArea(branch, rows.ServiceAreas, vocabulary, locale) : null,
             Contacts(rows.Contacts), rows.Contacts is null ? ContactAccess.SignInRequired : ContactAccess.Available,
             DirectionsAvailable: rows.Contacts is not null && isStorefront,

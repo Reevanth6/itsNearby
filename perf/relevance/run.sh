@@ -4,7 +4,8 @@
 # Usage: perf/relevance/run.sh [--note "text"] [--require-reference]
 #   --require-reference fails the run when the history holds no reference run of the corpus (the nightly job).
 # Exits 1 when the run fails the gate (gate.json) or can't be recorded (a search fell back after a slow probe, or the
-# API log can't be read), 2 on a usage error or when another perf run holds the lock, 3 when seed.sql refuses to load
+# API log can't be read, or the indexer rewrote a seeded document during the run: ST-051 design §18), 2 on a usage
+# error or when another perf run holds the lock, 3 when seed.sql refuses to load
 # (other search documents, another load under way, an unknown category slug) or fails (psql's ON_ERROR_STOP code).
 # Env: PERF_RUN_LOCK overrides the run lock directory (perf/lib/run-lock.sh).
 set -euo pipefail
@@ -57,6 +58,7 @@ clean_up() {
   if [[ "$is_stack_started" == true ]]; then
     remove_provider_branches "$relevance_business_slug_prefix"
     remove_search_documents "$relevance_seed_id_prefix"
+    remove_seed_index_states "$relevance_seed_id_prefix" "$relevance_seed_last_prefix"
   fi
   release_run_lock
 }
@@ -72,6 +74,7 @@ wait_for_ready_api
 # to load next to any other document, such as a perf run's synthetic ones (lib/stack.sh).
 remove_provider_branches "$relevance_business_slug_prefix"
 remove_search_documents "$relevance_seed_id_prefix"
+remove_seed_index_states "$relevance_seed_id_prefix" "$relevance_seed_last_prefix"
 echo "Loading the relevance seed (perf/relevance/documents.json)..."
 # seed.sql reads the documents from relevance_input, in the same psql session. The JSON goes in a dollar-quoted
 # literal, so it must not hold the quote's tag.
@@ -114,6 +117,7 @@ if ! log_counts="$(count_api_log_lines_after "$run_marker")"; then
   exit 1
 fi
 read -r probe_fallbacks _ <<<"$log_counts"
+refuse_reindexed_seed "$relevance_seed_id_prefix" "$relevance_seed_last_prefix" || exit 1
 
 "${evaluate[@]}" record --results "$results_path" --git-sha "$git_sha" --probe-fallbacks "$probe_fallbacks" \
   ${require_reference[@]+"${require_reference[@]}"} --relevance-dir "$relevance_directory" --note "$note"

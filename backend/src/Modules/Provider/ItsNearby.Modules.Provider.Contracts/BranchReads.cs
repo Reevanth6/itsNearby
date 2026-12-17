@@ -87,11 +87,14 @@ public sealed record CardLiveStatus(string Status, DateTimeOffset SetAt, DateTim
 /// is the branch's public primary phone, read only when <see cref="BranchCardRequest.IncludePrimaryPhones"/> (ST-041,
 /// API-21.0), and null otherwise or when it has none. <see cref="Slug"/> is the business's slug, so a card links to
 /// the profile path <c>/b/{slug}-{branchId}</c> without a redirect (ST-042, architect review §11).
+/// <see cref="Name"/> names the business with the branch (<see cref="BranchNames"/>, ST-051 UX §19).
+/// <see cref="IsLocationApproximate"/>: the public point came from a geocoded address, so a distance to it is shown
+/// as "~" (01 §4.4, ST-051 UX §12); always false for a SERVICE_AREA_ONLY branch, which has no point.
 /// </summary>
 public sealed record BranchCard(
     Guid BranchId, string Name, string? LocalityName, bool? OpenNow, IReadOnlyList<CardHours> TodayHours,
     CardLiveStatus? LiveStatus, string ManagementStatus, string OperationalStatus, string LocationType, string Slug,
-    string? PrimaryPhone = null);
+    string? PrimaryPhone = null, bool IsLocationApproximate = false);
 
 /// <summary>
 /// A page's branches, the names' locale (<c>en</c> or <c>kn</c>) and the moment the cards show. Primary phones only for

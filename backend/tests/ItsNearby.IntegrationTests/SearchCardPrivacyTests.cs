@@ -27,14 +27,17 @@ public sealed class SearchCardPrivacyTests(PostgresFixture database) : SearchApi
     private static readonly string[] PrivateValues =
         ["560034", "560095", "Ramesh Kumar Sharma", "Fraud check", "https://sharma.example", "Call "];
 
-    /// <summary>The card fields 03 §4.7, slice 2, ST-041 and ST-042 (slug) allow; any other name fails.</summary>
+    /// <summary>
+    /// The card fields 03 §4.7, slice 2, ST-041, ST-042 (slug) and ST-051 (isLocationApproximate) allow; any other
+    /// name fails.
+    /// </summary>
     private static readonly string[] CardFields =
     [
         "availabilityConfirmed", "branchId", "brand", "businessId", "catalogItemId", "categories", "contactAccess",
-        "coversYourArea", "directionsAvailable", "disclaimer", "distanceKm", "isSponsored", "isVerifiedProvider",
-        "liveStatus", "localityName", "locationType", "managementStatus", "model", "name", "offerId", "openNow",
-        "operationalStatus", "price", "primaryPhone", "rating", "resultKind", "slug", "source", "stock", "title",
-        "todayHours",
+        "coversYourArea", "directionsAvailable", "disclaimer", "distanceKm", "isLocationApproximate", "isSponsored",
+        "isVerifiedProvider", "liveStatus", "localityName", "locationType", "managementStatus", "model", "name",
+        "offerId", "openNow", "operationalStatus", "price", "primaryPhone", "rating", "resultKind", "slug", "source",
+        "stock", "title", "todayHours",
     ];
 
     public async Task InitializeAsync()
@@ -189,9 +192,27 @@ public sealed class SearchCardPrivacyTests(PostgresFixture database) : SearchApi
     }
 
     [Fact]
+    public async Task A_card_from_a_geocoded_address_says_its_distance_is_approximate_and_others_dont()
+    {
+        // 01 §4.4, ST-051 UX §12: "~" beside the distance; a service-area card has no distance, so no flag either.
+        await ExecuteAsync(
+            "UPDATE provider.branches SET location_source = 'GEOCODED_ADDRESS' WHERE id = @Storefront::uuid",
+            new { Storefront });
+
+        var cards = await CardsAsync();
+        JsonElement CardOf(string branchId) =>
+            cards.Single(card => card.GetProperty("branchId").GetGuid() == Guid.Parse(branchId));
+
+        Assert.True(CardOf(Storefront).GetProperty("isLocationApproximate").GetBoolean());
+        Assert.False(CardOf(BranchOfClosed).GetProperty("isLocationApproximate").GetBoolean());
+        Assert.False(CardOf(ServiceAreaOnly).TryGetProperty("isLocationApproximate", out _));
+    }
+
+    [Fact]
     public async Task A_card_in_kannada_names_the_branch_in_kannada_and_falls_back_to_english()
     {
-        // NFR-11: the name in the request's language; a branch with no Kannada name keeps its English one.
+        // NFR-11: the name in the request's language; a branch with no Kannada name keeps its English one, and since
+        // it holds its business's English name, the business isn't named again in Kannada (design §21).
         var cards = ResultsOf(await AnswerAsync("&lang=kn"));
         string? NameOf(string branchId) => cards
             .Single(card => card.GetProperty("branchId").GetGuid() == Guid.Parse(branchId))

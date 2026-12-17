@@ -64,6 +64,7 @@ class ResultCard {
     this.brand,
     this.model,
     this.distanceKm,
+    this.isLocationApproximate = false,
     this.coversYourArea = false,
     this.price,
     this.stock,
@@ -84,6 +85,10 @@ class ResultCard {
 
   /// Straight-line; always null for a service-area-only provider (LOC-05.1).
   final num? distanceKm;
+
+  /// The shop's point came from its address, not its owner's GPS, so the distance is shown as
+  /// "~2.4 km" (01 §4.4, ST-051 UX §12). False whenever there is no distance.
+  final bool isLocationApproximate;
 
   /// A service area covers the origin: "Serves your area" in place of a distance.
   final bool coversYourArea;
@@ -210,6 +215,7 @@ ResultCard? _cardOf(Object? value) {
   if (!_isText(title) || !_isText(id) || !_isText(branchId) || !_hasValidDetails(value)) {
     return null;
   }
+  final distanceKm = _distanceOf(value);
   final card = ResultCard(
     key: '${kind.apiName}:$id',
     kind: kind,
@@ -217,7 +223,8 @@ ResultCard? _cardOf(Object? value) {
     brand: _textOrNull(value['brand']),
     model: _textOrNull(value['model']),
     branchId: branchId as String,
-    distanceKm: _distanceOf(value),
+    distanceKm: distanceKm,
+    isLocationApproximate: distanceKm != null && value['isLocationApproximate'] == true,
     coversYourArea: value['coversYourArea'] == true,
     categories: [
       for (final category in value['categories'] as List<dynamic>)
@@ -247,6 +254,7 @@ ResultCard _withoutOfferDetails(ResultCard card) {
     title: card.title,
     branchId: card.branchId,
     distanceKm: card.distanceKm,
+    isLocationApproximate: card.isLocationApproximate,
     coversYourArea: card.coversYourArea,
     categories: card.categories,
     disclaimer: card.disclaimer,
@@ -268,6 +276,7 @@ num? _distanceOf(Map<String, dynamic> card) {
 bool _hasValidDetails(Map<String, dynamic> card) =>
     _locationTypes.contains(card['locationType']) &&
     _isOptional(card['distanceKm'], _isNonNegative) &&
+    _isOptional(card['isLocationApproximate'], (value) => value is bool) &&
     _isOptional(card['coversYourArea'], (value) => value is bool) &&
     card['categories'] is List<dynamic> &&
     (card['categories'] as List<dynamic>).every(_isCategory) &&

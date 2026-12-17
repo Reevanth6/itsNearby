@@ -1,8 +1,9 @@
 // Stand-ins for docker and curl that take perf/run.sh, perf/relevance/run.sh and
 // perf/load-lock-check.sh past the stack start without Docker (ST-034, CS-48). docker adds each
 // call's arguments as a line to $DOCKER_CALLS_FILE, answers the count of the relevance seed's
-// documents with $DOCKER_RELEVANCE_SEED_COUNT and a call ending in the count of all documents
-// (only that query ends there) with $DOCKER_DOCUMENT_COUNT (both 0 by default), and ends a psql
+// documents with $DOCKER_RELEVANCE_SEED_COUNT, a call ending in the count of all documents (only
+// that query ends there) with $DOCKER_DOCUMENT_COUNT, and the count of a seed's index-state rows
+// with $DOCKER_SEED_INDEX_STATE_COUNT (all 0 by default), and ends a psql
 // call that reads its statements from standard input (a load, the plan logging switch, a gate
 // session) with $DOCKER_STDIN_PSQL_EXIT (0 by default) once its input ends, or, with
 // DOCKER_STDIN_PSQL_FAILS_TO_CONNECT=true, at once with psql's exit 2 and a connection error; every
@@ -18,6 +19,8 @@ if [[ "$*" == *"$seed_count_query"* ]]; then
   echo "\${DOCKER_RELEVANCE_SEED_COUNT:-0}"
 elif [[ "$*" == *"SELECT count(*) FROM search.search_documents" ]]; then
   echo "\${DOCKER_DOCUMENT_COUNT:-0}"
+elif [[ "$*" == *"SELECT count(*) FROM search.search_index_state WHERE aggregate_id BETWEEN"* ]]; then
+  echo "\${DOCKER_SEED_INDEX_STATE_COUNT:-0}"
 fi
 if [[ "$*" == *" psql "* && "$*" != *" -c "* && "$*" != *" -tAc "* ]]; then
   if [[ "\${DOCKER_STDIN_PSQL_FAILS_TO_CONNECT:-}" == true ]]; then
@@ -62,7 +65,7 @@ export function environmentWithoutPerfSettings() {
  * `baseEnvironment` with PATH replaced by `directory` then this process's PATH (other stand-ins on
  * the base's PATH, such as a git one, drop out), docker's calls going to `callsFile`, and the
  * stand-ins' settings in `shimSettings` (DOCKER_RELEVANCE_SEED_COUNT, DOCKER_DOCUMENT_COUNT,
- * DOCKER_STDIN_PSQL_EXIT, DOCKER_STDIN_PSQL_FAILS_TO_CONNECT).
+ * DOCKER_SEED_INDEX_STATE_COUNT, DOCKER_STDIN_PSQL_EXIT, DOCKER_STDIN_PSQL_FAILS_TO_CONNECT).
  */
 export function stackShimEnvironment(baseEnvironment, directory, callsFile, shimSettings = {}) {
   return {

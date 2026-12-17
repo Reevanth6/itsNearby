@@ -578,3 +578,360 @@ on one branch (the lock). Unit tests for the request rules and the GeoJSON check
   transaction calls the web's `POST /api/revalidate` through an adapter (timeout, retries, circuit breaker; it
   gives up after its retries and the 300 s cache catches up). The secret comes from the secret store and is
   compared in constant time; the route revalidates that profile path only (S-8).
+
+## 17. Slice 4b plan: the branch search document and approximate distances (2026-12-17)
+
+§16.3's 4b in detail. Branch `st-051-slice4b-search`, migration 0054. search-relevance reviews it first (§17.6), with
+a perf run; then the architect, and UX for the two copy keys.
+
+### 17.1 The view (migration 0054)
+
+`CREATE OR REPLACE VIEW provider.v_public_branches` appends four columns, so its readers don't change:
+
+| Column | Value | For |
+|---|---|---|
+| `category_ids` | the business's categories, the primary first, then by id (`business_categories`) | the document's B-weight text and the category filter |
+| `is_location_approximate` | `location_source = 'GEOCODED_ADDRESS'` for STOREFRONT and HYBRID; false for SERVICE_AREA_ONLY | the card and the profile (UX §12) |
+| `branch_version`, `business_version` | the two rows' `version` | the document's source version |
+
+- Search may not read `business_categories` (ARC-02.3), so the categories come through the view. A branch has no
+  categories of its own (no table; 01 §4.4's "⊆ business categories" holds trivially).
+- Every write that changes what the view shows updates the branch or the business row, and `touch_row` raises its
+  `version`: a patch, service areas, contacts and publication (the branch); the draft edit, categories included, and
+  the claim decision (the business). The view's comment says so, for the story that later edits a published
+  business.
+
+### 17.2 `BranchDocumentSource` (Search, DEC-018)
+
+- **Kind and events:** BRANCH. `BranchUpdated` changes that branch's document. `ProviderVerified` changes the
+  documents of the business's public branches: at most the branch limit (50), under the 200 a delivery may write. An
+  unverified business can't publish (DEC-051), so today it finds none; ST-083's unclaimed listings will have some.
+  03 §2 also has Search consume `ReviewPublished` and `BusinessManagementChanged`; their stories add them. A business
+  suspended, hidden or archived (ST-081 and later) must send an event this source hears: noted on ST-081's row and in
+  the developer notes.
+- **Load:** one query over `v_public_branches` for the ids asked, in the indexing transaction. A branch the view no
+  longer lists (unpublished, archived, suspended, or its business no longer public) is left out, and the writer
+  deletes its document.
+- **The facts:**
+
+  | Fact | From |
+  |---|---|
+  | `Title` | the business's name and the branch's: the longer when one contains the other (case and spacing ignored), else "{business} {branch}" (§17.6 q1) |
+  | `TitleKn` | the same rule over the Kannada names, a missing one skipped; null when neither has one |
+  | `Description` | the business's description (C-weight) |
+  | `CategoryIds` | `category_ids` |
+  | `PublicPoint` | `public_point`: the view's is already null for SERVICE_AREA_ONLY (LOC-05) |
+  | `CoverageGeoJson` | §17.3 |
+  | `RegionCode` | `BLR`, the one search region (DEC-017), from a new Taxonomy contract constant that Provider's and Taxonomy's own copies then use |
+  | `IsVerifiedProvider` | `verification_status = 'VERIFIED'` |
+  | `ManagementStatus`, `OperationalStatus` | the business's |
+  | `RatingAvg`, `ReviewCount` | none until reviews (`ReviewPublished`) |
+  | `QualityScore` | §17.6 q2 |
+  | `IsPublished` | true: the view lists public branches only |
+  | `SourceVersion` | `branch_version + business_version`: both only grow, so their sum grows with every change to either |
+
+- **An old or repeated event** is harmless without comparing the payload's `sourceVersion`: the writer locks the
+  document's index state, then reads the view (ST-030), so it always writes the current state.
+- **Rebuild:** `ListIdsAsync` pages `v_public_branches` by `branch_id`.
+- Registered in `RegisterIndexing` (the worker only); a stateless singleton.
+
+### 17.3 Coverage in the document (07 SD-3, LOC-05.1, DEC-024)
+
+- In the load query: the view's coverage (the union of the branch's areas) in `Search:Coverage:MetricSrid` (32643,
+  UTM 43N), `ST_SimplifyPreserveTopology` at `Search:Coverage:SimplifyMetres` (500), back to 4326, intersected with
+  the `BLR` boundary (`taxonomy.v_public_service_regions`), as GeoJSON.
+- Slice 3 simplified only drawn polygons. A radius's circle and a union of localities are simplified here, so every
+  document's coverage is generalised whatever its kind (the backlog's "a radius service area is generalised before
+  it is indexed").
+- Simplifying can move an edge outward by up to the tolerance, so the clip comes after it (SD-3's order). The
+  coverage then lies inside `BLR`, which bounds its geohash5 cells (`location_cells`, DEC-024) to the region's,
+  about 12 × 12.
+- An empty result (not possible while every area is clipped to `BLR` when saved) is stored as no coverage. A
+  STOREFRONT branch has no areas and no coverage.
+
+### 17.4 Open now for a branch just published
+
+The writer gives a branch with no `search.branch_availability` row a placeholder (ST-040 slice 2), so a branch just
+published would fail the `openNow` and `liveStatus` filters until the daily refresh, up to a day later. 4b adds
+`BranchAvailabilityConsumer` (Search, worker, the search-index queue): on `BranchUpdated` it rewrites that branch's
+row with `BranchAvailabilityWriter`, which deletes it when the branch is no longer public, in its own delivery. Locks
+(CS-45): the row, patterns, then documents, as the refresh job; the indexer takes index state, the row `FOR SHARE`,
+then documents. Neither waits for the other while holding what the other wants (ST-040 slice 2 §12), and either order
+ends with the document carrying the row's values. ST-053's hours and live-status writes join this consumer (its
+backlog row).
+
+### 17.5 `isLocationApproximate` (UX §12, 01 §4.4)
+
+- **Card:** `BranchCard.IsLocationApproximate` from the view; `ResultCard.isLocationApproximate` only beside
+  `distanceKm`, so never on a SERVICE_AREA_ONLY card. It comes with the profile's other details (07 SR-2 step 4), as
+  the name does: a location confirmed by GPS shows exact at once, even while the document's point is up to a minute
+  old.
+- **Profile (API-21.1):** `publicLocation.isApproximate` (STOREFRONT, HYBRID).
+- **Web and Android:** an approximate distance is "~{km} km" (`results.kmApprox`, UX §12), always in kilometres to
+  one decimal, never metres: metres claim a precision an address lookup lacks. The card's spoken label says "About
+  {km} km" (`results.kmApproxSpoken`, new): screen readers read "~" as "tilde" or skip it. Profiles show no distance
+  (the API sends none), so their screens don't change.
+
+### 17.6 Questions for the reviews
+
+1. **search-relevance: the title.** Business name and branch name (§17.2), so a query for the business finds each of
+   its branches, and one for a branch's own name finds that branch. The card shows the branch's name from the profile
+   (07 SR-2), so the title is for matching only. Word similarity (`<%`) scores the best-matching part of the title, so
+   the longer title doesn't weaken a typo match.
+2. **search-relevance: the quality score.** Real branch documents carry 0 until the completeness and photo signals
+   exist (03 §4.7 f_quality). Every real document then has the same value, so it reorders none of them.
+3. **search-relevance: the seeded documents.** The perf and relevance runs load BRANCH documents with provider rows
+   behind them (`perf/data/provider-branches.sql`) that have no categories, areas or description. A BRANCH rebuild or
+   a category reindex during a run would rewrite those documents from the thinner rows. Nothing starts either during
+   a run (the seeds send no events, a rebuild is an operator's), and the developer notes will say not to. Should the
+   relevance seed instead load full provider rows and index its branches through this source?
+4. **search-relevance: the runs.** The query SQL doesn't change; the cards' hydration reads one more column. Proposed:
+   the search perf scenarios against the last five comparable runs, and the relevance corpus, which should not move.
+5. **UX:** the spoken label and its Kannada draft; kilometres below 1 km ("~0.8 km").
+
+### 17.7 Tests and breaks
+
+- **Unit:** the title rule; `Search:Coverage` settings refused at start when they can't work; the card's flag beside
+  a distance only; web and Android place text and spoken label.
+- **Integration (the source through the indexer):** a STOREFRONT, a SERVICE_AREA_ONLY and a HYBRID branch published
+  give their documents (point, coverage simplified and inside `BLR`, cells, title, categories with the primary first,
+  verified flag, statuses, source version); a patch, new areas, unpublish and archive rewrite or delete the document;
+  `ProviderVerified` rewrites the business's public branches; a rebuild finds them; a branch whose business stops
+  being public loses its document on the next rebuild. The availability consumer in both orders with the indexer,
+  and against it on two connections (CS-48). The LOC-05.3 scanner over a SERVICE_AREA_ONLY branch's document (no
+  private address or point, S-3). The card's and profile's flag for each location source; the view's column list.
+- **Perf and relevance:** as §17.6 q4. Every new guard broken once and caught.
+
+## 18. Search-relevance review (slice 4b design, 2026-12-17)
+
+**Verdict: APPROVE WITH CHANGES.** The source fits ST-030's contract and keeps the invariants. The changes are three
+MINORs: whole-word title containment, a machine check that protects the seeded runs, and a named "no quality signal
+yet" value. I measured the coverage generalisation in PostGIS and kept §17.3 as designed (below).
+
+**Invariants checked**
+
+- **D010, SRCH-04.1:** the view has no plan, entitlement or payment column, and the source reads nothing else. Trust
+  comes from `verification_status`, which money can't buy. The architecture test (Search ⟂ Entitlements/Billing) is
+  unaffected.
+- **LOC-05.1:** a SERVICE_AREA_ONLY document gets no point: the view nulls it and the table refuses it. Its coverage
+  is generalised at 500 m in metres. The cells come from the coverage's centroid (SD-4), and the card has no distance.
+- **SQ-8:** Provider refuses a locality without a mapped boundary (slice 3), so no coverage is built from a centroid.
+- **SQ-9:** `coverage_area_km2` is the generalised polygon's area, as SD-3 says (the writer's `ST_Area`).
+
+**Coverage generalisation (§17.3), measured.** Measured on the local PostGIS: circles from `ST_Buffer` around a
+Bengaluru point, simplified at 500 m in EPSG:32643.
+
+| Radius | Declared km² | Simplified km² (points) | Nearest edge | Buffered 500 m first: km², nearest edge, farthest |
+|---|---|---|---|---|
+| 2 km | 12.5 | 11.3 (9) | 1.85 km | 17.7, 2.31 km, 2.50 km |
+| 4 km | 49.9 | 45.3 (9) | 3.70 km | 57.2, 4.16 km, 4.50 km |
+| 8 km | 199.8 | 195.9 (17) | 7.85 km | 221.1, 8.33 km, 8.50 km |
+| 25 km | 1950.9 | 1913.4 (17) | 24.52 km | 1990.4, 25.01 km, 25.50 km |
+
+Douglas–Peucker inscribes a convex shape, so a document's coverage loses a fringe of 150 m at 2 km and at most the
+tolerance at 25 km. I considered buffering outward first, so the document would contain the declared area. I
+rejected it: it over-claims up to 500 m, and it moves the round radii providers will pick out of their SQ-9 buckets
+(4 km goes from 45.3 to 57.2 km², past 50; 8 km from 195.9 to 221.1, past 200). The plain simplification keeps both
+inside. Keep §17.3 as designed, and record these numbers in the design and the developer notes. The relevance seed's
+circles aren't simplified, so the corpus doesn't see the fringe (follow-up).
+
+**Findings**
+
+- **[MINOR] §17.2 Title: compare whole words, after the index's normalisation.** A substring test drops a word
+  needlessly: business "Ram", branch "Ramesh Stores" would give "Ramesh Stores", and the tsvector would lose "ram".
+  Compare the two names' word sequences as `search.normalize_search_text` produces them; equal names give one title.
+  Unit cases: equal, one containing the other as whole words, a substring that isn't a word, Kannada with one side
+  missing.
+- **[MINOR] §17.6 q3 Seeded documents: a check a machine runs, not only a note.** A pending `TaxonomyChanged` left in
+  a developer's outbox is dispatched when the worker starts for a run. It would rewrite the seeded BRANCH documents
+  from their thinner provider rows and skew the run without anyone seeing it. When `perf/run.sh` and
+  `perf/relevance/run.sh` exit, they must check `search.search_index_state` for rows with a seeded document's id.
+  The writer makes those rows and the seeds never do, so any such row means a source rewrote a seeded document. The
+  run then fails and isn't recorded as comparable. Cover it in `perf/test`.
+- **[MINOR] §17.6 q2 Quality: name the missing signal.** `QualityScore` 0 goes in a named constant saying why (no
+  completeness or photo signal yet, 01 §3.6 f_quality), with a developer-notes entry for the story that brings them.
+  The corpus's quality values (0.5 and per-document) say nothing about real documents until then.
+
+**Answers**
+
+1. **Title:** agreed, with the MINOR. The match feature scores a query whose every keyword is in the A-weight text at
+   `titleScore`, so the business's name in the title is what makes "manjunatha plumbing" find each of its branches.
+   Word similarity (`<%`) takes the best-matching extent, so the longer title doesn't weaken a typo.
+2. **Quality 0:** agreed. It is the same for every real document, so it reorders none. The radius ladder doesn't move
+   either: a ring counts results by the match score alone (`MatchProbeSql`'s `relevance.score >= @minRelevance`),
+   not by the total.
+3. **Seeds:** keep them as direct documents (as now). The corpus depends on ratings, review counts, quality and
+   coverage values that no source can produce until reviews and photos exist. Index the relevance seed through the
+   real sources when they can, and add the MINOR's check now.
+4. **Runs to record, each once on the final commit:**
+   - (a) The search perf scenarios against the rolling median. The cards' hydration adds one `CASE` on columns
+     already read; `category_ids` is a subquery that runs only when selected, and hydration doesn't select it. No
+     gate breach is expected.
+   - (b) The relevance corpus. Its score and every segment must equal the last run's: a move means the change leaked
+     into ranking, and it blocks.
+   - (c) Not a gate: one batch of 200 SERVICE_AREA_ONLY branches with 25 km radii, loaded through the source and
+     written by the writer. Put the time in the PR, against the 60 s index lag (SRCH-X1) and the 5-minute job lease.
+
+**Follow-ups (non-blocking)**
+
+- **UX:** a card shows the branch's name alone (07 SR-2 step 4). For a query on the business's name, a card named
+  "Koramangala" doesn't say whose it is. Show the business's name too when the branch's doesn't contain it, by the
+  same rule as the title.
+- **Corpus, once BRANCH documents come through the source:**
+  - a branch named after its locality, against a nearer provider of the same category;
+  - a misspelt business name finding each branch;
+  - a Kannada business name typed in Latin letters;
+  - the seed's circles generalised as the source does.
+- PERMANENTLY_CLOSED and TEMPORARILY_CLOSED businesses now reach real documents, but nothing sets those statuses
+  yet. The story that sets them (01 §4.x: "Temporarily closed" shown, out of "Open now") checks their ranking and
+  labels.
+
+## 19. UX and localization review (slice 4b design, 2026-12-17)
+
+**Verdict: APPROVE WITH CHANGES.** The "~" keeps a geocoded distance honest (01 §4.4) and says nothing private:
+a SERVICE_AREA_ONLY card still has no distance (LOC-05.1). The changes are the card's name, which real branches now
+reach, and how the spoken twin sits inside a web card.
+
+**Findings**
+
+- **[MAJOR] Result cards (web, Android): name the business, not only the branch (02 §1 `ResultCard.Business`,
+  `ResultCard.ExactOffer`).** With real data, a card can be named "Koramangala" or "Main branch". A customer
+  can't tell whose it is, and an offer card ("…, Koramangala, ₹1,299") hides who sells it. The server builds the
+  card's `name` by §18's title rule:
+  - the longer name when one contains the other as whole words;
+  - otherwise "{business} – {branch}", with a spaced en dash, which screen readers pass over at their default
+    punctuation level.
+
+  In Kannada, each part takes its Kannada name, falling back to the English one. Both clients take the name as
+  sent, so they don't change; `BranchCard` gains the business's names. Test a branch named like its business, a
+  branch named after its locality, and Kannada with one name missing.
+- **[MINOR] Web card: the visible "~" and its spoken twin.** The article's `aria-label` takes the spoken form
+  ("About 2.4 km"). Browse mode also reads the article's children, so the visible line is
+  `<span aria-hidden="true">~2.4 km</span><span className="visually-hidden">About 2.4 km</span>`, as
+  `ContactActions` does with its hidden names. Android already leaves the card's children out of its semantics, so
+  its card label alone carries the spoken form.
+- **[MINOR] Tests in both clients:** an approximate card's visible and spoken text, a distance below 1 km
+  ("~0.8 km"), an exact distance unchanged ("850 m", "2.4 km"), and no "~" on a SERVICE_AREA_ONLY card.
+
+**Answers to §17.6 q5**
+
+- **Kilometres below 1 km:** agreed. An approximate point may be a locality's centre (slice 1's fallback), so
+  "~800 m" would claim a precision it doesn't have. "~0.8 km" is one decimal, as `results.km`, and "~2 km" has no ".0".
+- **The spoken label:** agreed, with the copy below. "~" is read as "tilde" by TalkBack and skipped by NVDA at its
+  default level, which loses the meaning both ways.
+
+**Copy (EN, with KN drafts, DEC-031)**
+
+| Key (web; Android ARB) | English | Kannada (draft) |
+|---|---|---|
+| `results.kmApprox`; `resultsKmApprox` | ~{km} km | ~{km} ಕಿ.ಮೀ |
+| `results.kmApproxSpoken`; `resultsKmApproxSpoken` | About {km} km | ಸುಮಾರು {km} ಕಿ.ಮೀ |
+
+"ಸುಮಾರು" matches the profile's `profileApproxRadius`. "ಕಿ.ಮೀ" without a final stop matches `results.km`. A fluent
+reader checks both before launch, with the rest of DEC-031's drafts.
+
+**Follow-ups (non-blocking)**
+
+- **Directions to an approximate point.** Slice 1 sends a shop whose address Photon can't find to its locality's
+  centre, and Directions would lead there. Before launch, decide with ST-053 (its "Confirm your shop location" task)
+  whether the profile says "Approximate location" beside Directions, or passes the address text as the destination
+  instead. `publicLocation.isApproximate` (§17.5) is what either needs.
+
+## 20. Architect review (slice 4b design, 2026-12-17)
+
+**Verdict: APPROVE WITH CHANGES.**
+
+**Summary.** The slice keeps to ST-030's contract and ARC-02.3:
+- Search reads only `provider.v_public_branches` and `taxonomy.v_public_service_regions`.
+- The source only reads, in the indexing transaction.
+- No module writes another's tables.
+
+What I traced:
+- **Resources:** nothing new to dispose (the source uses the delivery's connection). No caches. Every new singleton
+  (the source, the consumer, `Search:Coverage`) is stateless or bound once at start.
+- **Transactions:** two, the indexer's delivery and the availability consumer's, with no external call in either.
+- **Lock order:** the indexer takes index state, then the batch's availability rows `FOR SHARE` in one statement
+  sorted by branch id, then documents. The consumer takes one availability row `FOR UPDATE`, then patterns, then
+  documents. The indexer holds no document lock while it waits for an availability row, and the consumer never
+  takes index state, so there is no cycle (CS-45). The daily refresh and the consumer use the same writer and the
+  same order.
+- **Across processes (CS-46):** two worker replicas take turns on the index-state and availability row locks, as
+  ST-030 and ST-040 slice 2 already do.
+- **The version sum:** both `provider.branches` and `provider.businesses` have `touch_row` triggers (0032), so every
+  update raises both versions, and the draft edit of categories updates the business row.
+
+The changes below are about failing loudly, NULLs in the view, where the naming rule lives, and the registrations.
+
+**Findings (most severe first)**
+
+- **[MINOR] §17.3: a missing region must fail the load, not empty it (CS-15).** With an inner join to
+  `v_public_service_regions WHERE code = 'BLR'`, a missing row makes the load return nothing. The writer reads that
+  as "every branch is gone" and deletes their documents. Take the boundary with a `LEFT JOIN`, or as a scalar, and
+  throw when it is null, so the delivery fails and retries. Test it in a transaction that deletes the region and
+  rolls back.
+- **[MINOR] §17.1: NULLs in the new columns.** A business may have no `business_categories` rows (the perf seeds'
+  have none), while the document's `category_ids` is NOT NULL: use `coalesce(…, '{}')`. `location_source` is
+  nullable (0051) and NULL on rows from before it and on the seeds: `coalesce(…, false)`. The view's test covers
+  both NULL cases.
+- **[MINOR] §19's naming rule lives in one C# function in `Provider.Contracts`** (a pure static, as `IndiaWeek`),
+  used by Provider's card reader for the card's name and by Search's source for the title, each with its own
+  joiner. Provider may not call `search.normalize_search_text` (ARC-02.3). Its word split must treat combining marks
+  as part of a word: Kannada vowel signs are `Mn`/`Mc`, and `char.IsLetterOrDigit` alone would cut "ಗಣೇಶ" apart.
+  Fold case invariantly and normalise NFKC. Unit cases in Kannada.
+- **[MINOR] Registrations (lesson: for a new entry point, trace its services to the host's registrations).** A
+  worker test builds `RegisterIndexing`, `RegisterAvailability` and `ProviderModule.RegisterBranchAvailability`
+  with `ValidateOnBuild`, and asserts:
+  - the BRANCH source;
+  - the indexer's event types (`BranchUpdated`, `ProviderVerified`, `TaxonomyChanged`);
+  - the availability consumer on the search-index queue, which the shipped queues run;
+  - `Search:Coverage` read from `worker-appsettings.json`.
+
+  The API host gets neither the source nor the consumer.
+- **[MINOR] §17.2: `ProviderVerified`'s fan-out is the branch limit.** `Branches:MaxBranchesPerBusiness` (the API's
+  setting, 50) must stay under `Search:Indexing:MaxDocumentsPerEvent` (the worker's, 200), or a verified business's
+  delivery fails every retry. Say so in both options' doc comments. ST-060's batched job (the backlog's "a new job
+  type paging by id") is the way past it.
+
+**Follow-ups (non-blocking)**
+
+- **Developer notes:** after 4b is deployed, run a BRANCH rebuild once. The dispatcher fans an event out to the
+  consumers that exist when it dispatches it, so 4a's `BranchUpdated` events never reached the indexer.
+- **ST-081's row:** a business suspended, hidden or archived must send an event the branch source hears (§17.2).
+
+## 21. Slice 4b: changes after the reviews (2026-12-17)
+
+Taken into the build. Where this section and §17 differ, this section holds.
+
+- **One naming rule (UX §19, architect §20):** `BranchNames` in `Provider.Contracts` compares the business's and
+  the branch's names as whole words, after NFKC and an invariant case fold. Letters, digits and combining marks make
+  up a word. When one name contains the other, it gives the longer; otherwise it joins them.
+  - The document's title joins with a space; its Kannada title skips a missing name.
+  - The card's name joins with " – ". In Kannada each part falls back to its English name. Clients take it as sent.
+  - **Found in the build:** a Kannada card whose parts were judged one by one could repeat the business. Take
+    "Sharma Plumbing" with "Sharma Plumbing Home Visits" (no Kannada name), and a Kannada business name. Judged
+    per part, it would show "ಶರ್ಮಾ ಪ್ಲಂಬಿಂಗ್ – Sharma Plumbing Home Visits". So the rule picks the parts once, in
+    one script: in Kannada when both have Kannada names, otherwise on the English names. Then it shows each picked
+    part in Kannada where it has one. `BranchNames.PartsToShow` picks and `BranchNames.Show` shows.
+- **Coverage stays as §17.3 (search-relevance §18, measured):** simplified at 500 m in UTM 43N, then clipped to
+  `BLR`. A missing region throws, so the delivery fails and retries instead of deleting documents.
+- **The view's NULLs (architect):** `category_ids` is `'{}'` for a business with no categories;
+  `is_location_approximate` is false when `location_source` is NULL.
+- **Quality (search-relevance):** a named constant, 0, "no completeness or photo signal yet"; a developer-notes
+  entry for the story that brings them.
+- **Seeded runs (search-relevance):** just before recording, `perf/run.sh` and `perf/relevance/run.sh` count the
+  `search.search_index_state` rows in the seed's id range. If any exist, the indexer rewrote a seeded document during
+  the run, so the run exits 1 and records nothing. Both scripts delete those rows on loading and on exit, so a past
+  run's rows can't fail the next one.
+- **Web card (UX):** the visible "~2.4 km" is hidden from screen readers, with a visually hidden "About 2.4 km"
+  beside it. Android's card label carries the spoken form.
+- **Found in the build:** an approximate distance is at least "~0.1 km". Rounded to one decimal, a point 40 m away
+  would read "~0 km".
+- **Limits (architect):** the doc comments on `MaxBranchesPerBusiness` and `MaxDocumentsPerEvent` say the first
+  must stay under the second.
+- **Tests added by the reviews:**
+  - a 2 km SERVICE_AREA_ONLY radius covers points 1.5 km from its centre on 8 bearings, and none at 2.1 km;
+  - the naming rule's cases, Kannada included;
+  - the missing region;
+  - the view's NULL cases;
+  - the worker's registrations, built with `ValidateOnBuild`;
+  - the seeded-run check in `perf/test`.

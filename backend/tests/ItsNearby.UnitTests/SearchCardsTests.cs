@@ -219,6 +219,22 @@ public sealed class SearchCardsTests
     }
 
     [Fact]
+    public void A_card_says_its_distance_is_approximate_only_beside_a_distance()
+    {
+        // ST-051 UX §12: "~2.4 km" for a point from a geocoded address; a card with no distance says nothing of it.
+        var nearby = Branch(distanceKm: 2.4, matchesTitle: true);
+        var coveringOnly = nearby with { DistanceKm = null, LocationType = "HYBRID", CoversOrigin = true };
+        var approximate = TestBranchCards.CardOf(nearby.BranchId) with { IsLocationApproximate = true };
+
+        Assert.Equal(true, SearchCards.WithBranch(CardOf(nearby), ResultKind.Provider, approximate,
+            mayViewContacts: false).IsLocationApproximate);
+        Assert.Equal(false, SearchCards.WithBranch(CardOf(nearby), ResultKind.Provider,
+            TestBranchCards.CardOf(nearby.BranchId), mayViewContacts: false).IsLocationApproximate);
+        Assert.Null(SearchCards.WithBranch(CardOf(coveringOnly), ResultKind.Provider, approximate,
+            mayViewContacts: false).IsLocationApproximate);
+    }
+
+    [Fact]
     public void A_potential_sellers_card_shows_no_hours_or_live_status()
     {
         // 03 §4.7: openNow, todayHours and liveStatus are for exact offers and providers only.
