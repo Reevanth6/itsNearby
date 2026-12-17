@@ -1,5 +1,6 @@
 using Dapper;
 using ItsNearby.Infrastructure;
+using ItsNearby.Infrastructure.Telemetry;
 using Npgsql;
 
 namespace ItsNearby.Worker;
@@ -80,17 +81,22 @@ public sealed class OutboxDispatcher : BackgroundService
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
 
         var pendingEvents = (await connection.QueryAsync<PendingEvent>(new CommandDefinition("""
-            SELECT id, type, correlation_id AS correlationId FROM platform.outbox_events
+            SELECT id, type, correlation_id AS correlationId, traceparent FROM platform.outbox_events
             WHERE published_at IS NULL AND available_at <= now()
             ORDER BY id FOR UPDATE SKIP LOCKED LIMIT @BatchSize
             """, new { BatchSize }, transaction, cancellationToken: cancellationToken))).ToList();
+        // ST-082 (A-2): an empty poll makes no span; a batch's span links to each event's request.
         if (pendingEvents.Count == 0) return;
+        using var activity = TraceContexts.StartLinked("outbox dispatch",
+            pendingEvents.Select(pendingEvent => pendingEvent.Traceparent));
+        activity?.SetTag("outbox.events", pendingEvents.Count);
 
         foreach (var pendingEvent in pendingEvents)
         {
             foreach (var consumer in _consumersByEventType[pendingEvent.Type])
             {
-                var delivery = EventDeliveries.NewJobFor(consumer, pendingEvent.Id, pendingEvent.CorrelationId);
+                var delivery = EventDeliveries.NewJobFor(consumer, pendingEvent.Id, pendingEvent.CorrelationId,
+                    pendingEvent.Traceparent);
                 await _jobScheduler.EnqueueAsync(connection, transaction, delivery, cancellationToken);
             }
         }
@@ -110,5 +116,5 @@ public sealed class OutboxDispatcher : BackgroundService
             throw new InvalidOperationException($"Two event consumers are named '{duplicateName}'.");
     }
 
-    private sealed record PendingEvent(Guid Id, string Type, Guid CorrelationId);
+    private sealed record PendingEvent(Guid Id, string Type, Guid CorrelationId, string? Traceparent);
 }

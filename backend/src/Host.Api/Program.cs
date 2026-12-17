@@ -4,12 +4,15 @@ using ItsNearby.Adapters;
 using ItsNearby.Adapters.Fakes;
 using ItsNearby.Api;
 using ItsNearby.Infrastructure;
+using ItsNearby.Infrastructure.Telemetry;
 using ItsNearby.SharedKernel;
 using Microsoft.Net.Http.Headers;
 using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
+// ST-082: JSON logs outside Development and, once Telemetry:OtlpEndpoint is set, OTLP export (required in Production).
+builder.AddItsNearbyTelemetry(TelemetryHost.Api);
 
 // --- Infrastructure ---------------------------------------------------------
 var connectionString = config.GetConnectionString("Postgres");
@@ -91,6 +94,7 @@ app.UseCors(); // before the rate limiter: a CORS preflight is answered here and
 app.UseExceptionHandler();
 app.UseRateLimiter();
 app.UseAuthentication(); // 03 §1.4 step 5: JWT access tokens (ADR-08), registered by the Identity module
+app.UseUserLogScope();   // ST-082: the caller's user id on every log record, hashed when it leaves the process
 app.UseAuthorization();  // step 6
 app.UseIdempotencyBuffering(); // step 7: Idempotency-Key endpoints re-read the body (API-03)
 

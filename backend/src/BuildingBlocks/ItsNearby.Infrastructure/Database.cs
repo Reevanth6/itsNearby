@@ -5,6 +5,8 @@ using ItsNearby.SharedKernel;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 
+using ItsNearby.Infrastructure.Telemetry;
+
 namespace ItsNearby.Infrastructure;
 
 public interface IDbConnectionFactory
@@ -116,8 +118,9 @@ public sealed class OutboxWriter(IIdGenerator ids)
         Guid aggregateId, object payload, Guid correlationId, Guid? actorUserId = null, int version = 1) =>
         conn.ExecuteAsync(
             "INSERT INTO platform.outbox_events " +
-            "(id, type, version, aggregate_type, aggregate_id, payload, correlation_id, actor_user_id) " +
-            "VALUES (@id, @type, @version, @aggregateType, @aggregateId, @payload::jsonb, @correlationId, @actorUserId)",
+            "(id, type, version, aggregate_type, aggregate_id, payload, correlation_id, actor_user_id, traceparent) " +
+            "VALUES (@id, @type, @version, @aggregateType, @aggregateId, @payload::jsonb, @correlationId, " +
+            "@actorUserId, @traceparent)",
             new
             {
                 id = ids.NewId(),
@@ -127,6 +130,8 @@ public sealed class OutboxWriter(IIdGenerator ids)
                 aggregateId,
                 payload = JsonSerializer.Serialize(payload, PayloadJson),
                 correlationId,
-                actorUserId
+                actorUserId,
+                // ST-082: the worker's span links back to the request that wrote the event.
+                traceparent = TraceContexts.Current()
             }, tx);
 }

@@ -25,10 +25,12 @@ public sealed class EventDeliveriesTests
         var eventId = Guid.CreateVersion7();
         var correlationId = Guid.CreateVersion7();
 
-        var job = EventDeliveries.NewJobFor(new IndexingConsumer(), eventId, correlationId);
+        const string traceparent = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
 
-        Assert.Equal(("event.indexing", "search-index", $"event.indexing:{eventId}", correlationId),
-            (job.Type, job.Queue, job.DedupKey, job.CorrelationId));
+        var job = EventDeliveries.NewJobFor(new IndexingConsumer(), eventId, correlationId, traceparent);
+
+        Assert.Equal(("event.indexing", "search-index", $"event.indexing:{eventId}", correlationId, traceparent),
+            (job.Type, job.Queue, job.DedupKey, job.CorrelationId, job.Traceparent));
         Assert.Equal(new EventDeliveryPayload(eventId), job.Payload);
     }
 

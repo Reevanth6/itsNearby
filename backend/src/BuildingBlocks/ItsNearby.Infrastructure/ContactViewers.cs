@@ -61,7 +61,7 @@ public sealed class ContactViewers(ContactGateOptions options, ILogger<ContactVi
     public void RecordPhonesShown(Guid? viewer, int phoneCount)
     {
         if (viewer is { } userId && phoneCount > 0)
-            logger.LogInformation("Showed {PhoneCount} phones to user {UserId}", phoneCount, userId);
+            logger.LogInformation("Showed {ShownCount} phones to user {UserId}", phoneCount, userId);
     }
 
     /// <summary>Registers the check once, whichever module asks first (Provider's profiles, Search's cards).</summary>

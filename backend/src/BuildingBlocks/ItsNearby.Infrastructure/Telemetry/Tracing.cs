@@ -1,0 +1,139 @@
+using System.Diagnostics;
+using OpenTelemetry;
+using OpenTelemetry.Trace;
+
+namespace ItsNearby.Infrastructure.Telemetry;
+
+/// <summary>
+/// Our own spans, and the trace context an outbox event or a job carries from the request that wrote it to the worker
+/// that runs it (ST-082 §11, architect review A-2).
+/// </summary>
+public static class TraceContexts
+{
+    public const string SourceName = "ItsNearby";
+
+    public static readonly ActivitySource Source = new(SourceName);
+
+    /// <summary>The current span as a W3C <c>traceparent</c>, or null outside a span.</summary>
+    public static string? Current() =>
+        Activity.Current is { IdFormat: ActivityIdFormat.W3C } activity ? activity.Id : null;
+
+    /// <summary>
+    /// A span for worker work that links to the stored contexts (not their child: a batch serves several requests, and
+    /// a request's trace has ended long before). A recurring job has none and starts its own trace. Null when not
+    /// sampled or when telemetry is off.
+    /// </summary>
+    public static Activity? StartLinked(string name, IEnumerable<string?> traceparents)
+    {
+        var links = traceparents.OfType<string>().Distinct()
+            .Select(traceparent => ActivityContext.TryParse(traceparent, null, out var context) ? context : default)
+            .Where(context => context != default).Select(context => new ActivityLink(context)).ToList();
+        return Source.StartActivity(name, ActivityKind.Consumer, parentContext: default, links: links);
+    }
+}
+
+/// <summary>
+/// The sampling decision (ST-082 §11, architect review A-3): a child follows its parent in this process; a new trace is
+/// kept at <c>Telemetry:TraceSampleRatio</c>. A database or HTTP call with no span around it (the worker's polls, which
+/// mostly find nothing) is never a trace of its own, so idle loops spend no quota (A-2).
+/// </summary>
+public sealed class TelemetrySampler(double ratio) : Sampler
+{
+    private readonly TraceIdRatioBasedSampler rootSampler = new(ratio);
+
+    public override SamplingResult ShouldSample(in SamplingParameters samplingParameters)
+    {
+        var parent = samplingParameters.ParentContext;
+        if (parent.TraceId != default && !parent.IsRemote)
+            return new SamplingResult(parent.TraceFlags.HasFlag(ActivityTraceFlags.Recorded)
+                ? SamplingDecision.RecordAndSample : SamplingDecision.Drop);
+        if (samplingParameters.Kind == ActivityKind.Client) return new SamplingResult(SamplingDecision.Drop);
+        return rootSampler.ShouldSample(samplingParameters);
+    }
+}
+
+/// <summary>
+/// Requests come from the internet, so their <c>traceparent</c> and baggage are not taken (security review S-4,
+/// architect review A-3): a client could otherwise choose the trace id, and with it the sampling decision, or join
+/// its request to another's trace. Each request starts its own trace. Outgoing calls still carry ours.
+/// </summary>
+public sealed class UntrustedInboundPropagator : DistributedContextPropagator
+{
+    private static readonly DistributedContextPropagator Outgoing = CreateW3CPropagator();
+
+    public override IReadOnlyCollection<string> Fields => Outgoing.Fields;
+
+    public override void Inject(Activity? activity, object? carrier, PropagatorSetterCallback? setter) =>
+        Outgoing.Inject(activity, carrier, setter);
+
+    public override void ExtractTraceIdAndState(object? carrier, PropagatorGetterCallback? getter,
+        out string? traceId, out string? traceState)
+    {
+        traceId = null;
+        traceState = null;
+    }
+
+    public override IEnumerable<KeyValuePair<string, string?>>? ExtractBaggage(object? carrier,
+        PropagatorGetterCallback? getter) => null;
+}
+
+/// <summary>
+/// What a span may carry when it leaves (security review S-4, S-5, S-6): no full URL or query (search text,
+/// coordinates, ticket numbers), the route template as the path, no client address or user agent, no SQL text, no
+/// header; a status description is redacted like a log message.
+/// </summary>
+public sealed class SpanHygieneProcessor : BaseProcessor<Activity>
+{
+    public const string UnmatchedRoute = "(unmatched)";
+
+    private static readonly string[] RemovedTags =
+    [
+        "url.full", "url.query", "http.url", "http.target", "client.address", "client.port", "network.peer.address",
+        "network.peer.port", "user_agent.original", "http.user_agent", "db.query.text",
+        "db.query.summary", "db.statement"
+    ];
+
+    private static readonly string[] RemovedTagPrefixes = ["http.request.header.", "http.response.header."];
+
+    public override void OnEnd(Activity data)
+    {
+        var tagNames = data.TagObjects.Select(tag => tag.Key)
+            .Where(name => RemovedTags.Contains(name)
+                           || RemovedTagPrefixes.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal)))
+            .ToList();
+        foreach (var name in tagNames) data.SetTag(name, null);
+        if (data.Kind == ActivityKind.Server)
+        {
+            var route = data.GetTagItem("http.route") as string ?? UnmatchedRoute;
+            data.SetTag("url.path", route);
+            data.DisplayName = $"{data.GetTagItem("http.request.method")} {route}";
+        }
+        if (data.StatusDescription is { } description) data.SetStatus(data.Status, LogRedactor.Redact(description));
+    }
+}
+
+/// <summary>
+/// A span's exception event leaves with the redacted message and the stack frames only (security review S-3). Npgsql
+/// records each failed command's exception on its span (<see cref="Activity.AddException"/>) with the message as
+/// Postgres wrote it, which quotes the refused value; events can't be changed once added, so this listener supplies
+/// the event's tags as it is added. It samples nothing itself. One per host, disposed with it.
+/// </summary>
+public sealed class ExceptionEventRedaction : IDisposable
+{
+    private readonly ActivityListener listener = new()
+    {
+        ShouldListenTo = _ => true,
+        Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.None,
+        SampleUsingParentId = (ref ActivityCreationOptions<string> _) => ActivitySamplingResult.None,
+        ExceptionRecorder = (_, exception, ref tags) =>
+        {
+            tags.Add("exception.type", exception.GetType().FullName);
+            tags.Add("exception.message", LogRedactor.RedactMessage(exception));
+            tags.Add("exception.stacktrace", LogRedactor.RedactException(exception));
+        }
+    };
+
+    public ExceptionEventRedaction() => ActivitySource.AddActivityListener(listener);
+
+    public void Dispose() => listener.Dispose();
+}
