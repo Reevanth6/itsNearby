@@ -4,7 +4,7 @@ Every requirement ID defined in `ReqSec/0*.md`, with its status in the coverage 
 `python Skill/tester/scripts/requirements_trace.py --inventory`; do not edit by hand. The tester re-runs it
 at the start of every session (tester SKILL.md, project rules).
 
-**624 requirements; 193 tracked in the coverage map; 156 passing.**
+**624 requirements; 202 tracked in the coverage map; 168 passing.**
 
 
 ## ReqSec/00
@@ -65,7 +65,7 @@ at the start of every session (tester SKILL.md, project rules).
 | ID-02.5 | 1.1 Requirements | OTP values are never logged, never returned by API, stored only as salted hash (HMAC-SHA256 with server secret… | BUILT | AUTO_PASS |
 | ID-X1 | 1.1 Requirements | Sessions (see 1.3). | BUILT | AUTO_PASS |
 | ID-03 | 1.1 Requirements | One User can concurrently hold Customer, Owner (per business) and Staff (per branch) roles. Branch-level RBAC … | NOT_BUILT | NONE |
-| ID-03.1 | 1.1 Requirements | Permission evaluation input: `(userId, operation, businessId, branchId?)`. Output: allow/deny + reason code. D… | - | NOT TRACKED |
+| ID-03.1 | 1.1 Requirements | Permission evaluation input: `(userId, operation, businessId, branchId?)`. Output: allow/deny + reason code. D… | BUILT | AUTO_PASS |
 | ID-03.2 | 1.1 Requirements | Every mutating provider endpoint derives `businessId/branchId` from the target resource in DB, never from clie… | - | NOT TRACKED |
 | ID-04 | 1.1 Requirements | Owner can invite staff, remove staff, change scoped roles; controlled ownership transfer. | NOT_BUILT | NONE |
 | ID-04.1 | 1.1 Requirements | Invitations: owner (or branch manager with `staff.manage` on that branch) invites by phone; invitation token v… | - | NOT TRACKED |
@@ -190,7 +190,7 @@ at the start of every session (tester SKILL.md, project rules).
 | OPS-01.4 | 13. Admin & Audit (OPS) | Four-eyes PROVISIONAL for: support-exception transfer, revoking verified owner, bulk taxonomy deletion. | - | NOT TRACKED |
 | OPS-01.5 | 13. Admin & Audit (OPS) | Taxonomy changes: categories never hard-deleted (deactivate/merge with redirect); IDs stable and language-inde… | - | NOT TRACKED |
 | OPS-01.6 | 13. Admin & Audit (OPS) | Feature flags per environment with audit; kill switches for third-party search, AI, WhatsApp, SMS. | - | NOT TRACKED |
-| OPS-01.7 | 13. Admin & Audit (OPS) | Grievance queue (05 LEG-01): grievances from the app/web form with ticket numbers, SLA timers (ack 24 h, resol… | - | NOT TRACKED |
+| OPS-01.7 | 13. Admin & Audit (OPS) | Grievance queue (05 LEG-01): grievances from the app/web form with ticket numbers, SLA timers (ack 24 h, resol… | BUILT | AUTO_PASS |
 
 ## ReqSec/02
 
@@ -334,14 +334,14 @@ at the start of every session (tester SKILL.md, project rules).
 | DB-01.2 | 3.1 Identity & Access (`identity`) — ID- | Access token TTL **Build default (provisional)** 30 min; refresh 60 days sliding; refresh rotation per use; re… | BUILT | AUTO_PASS |
 | DB-01.3 | 3.1 Identity & Access (`identity`) — ID- | Invitation TTL **Build default (provisional)** 7 days. | - | NOT TRACKED |
 | DB-01.4 | 3.1 Identity & Access (`identity`) — ID- | Deleting a user anonymises: phone replaced by `anon:<uuid>`-hash marker, display name nulled, status `ANONYMIS… | PARTIAL | AUTO_PASS |
-| DB-02.1 | 3.2 Provider registry (`provider`) — PRO | (LOC-05, D008) `branch_private_addresses` is accessible only to the `provider_private` DB role used by the Pro… | - | NOT TRACKED |
+| DB-02.1 | 3.2 Provider registry (`provider`) — PRO | (LOC-05, D008) `branch_private_addresses` is accessible only to the `provider_private` DB role used by the Pro… | PARTIAL | AUTO_PASS |
 | DB-02.2 | 3.2 Provider registry (`provider`) — PRO | For `RADIUS` service areas the `center_generalized` MUST be snapped: **Build default (provisional)** to the ce… | - | NOT TRACKED |
-| DB-02.3 | 3.2 Provider registry (`provider`) — PRO | Coverage MUST be within the Bengaluru service boundary (`taxonomy.service_regions` code `BLR`) — partial overl… | - | NOT TRACKED |
+| DB-02.3 | 3.2 Provider registry (`provider`) — PRO | Coverage MUST be within the Bengaluru service boundary (`taxonomy.service_regions` code `BLR`) — partial overl… | PARTIAL | AUTO_PASS |
 | DB-02.4 | 3.2 Provider registry (`provider`) — PRO | Live status max TTL 24 h; **Build default (provisional)** default TTL 4 h; client selects 1/2/4/8/12/24 h (OD-… | - | NOT TRACKED |
 | DB-02.5 | 3.2 Provider registry (`provider`) — PRO | Only one active `APPROVED` claim confers ownership per business at a time unless existing owner approves co-ow… | - | NOT TRACKED |
 | API-01.1 | 4.1 Global API rules | Base URL `https://api.<domain>/` (OD-01); versions `/v1`, `/v2`. JSON UTF-8, camelCase fields, ISO-8601 UTC ti… | - | NOT TRACKED |
 | API-01.2 | 4.1 Global API rules | Auth: `Authorization: Bearer <accessToken>`. Guest endpoints accept but do not require it. | - | NOT TRACKED |
-| API-01.3 | 4.1 Global API rules | Headers: `X-Correlation-Id` (optional in, always out), `X-Device-Id` (stable per install, required on OTP endp… | - | NOT TRACKED |
+| API-01.3 | 4.1 Global API rules | Headers: `X-Correlation-Id` (optional in, always out), `X-Device-Id` (stable per install, required on OTP endp… | PARTIAL | AUTO_PASS |
 | API-01.4 | 4.1 Global API rules | Pagination: cursor-based. Query `cursor` (opaque base64url), `limit` (default 20, max 50; admin lists max 100)… | BUILT | AUTO_PASS |
 | API-01.5 | 4.1 Global API rules | Public DTOs are allowlists (ARC-02.5). Any field not documented below MUST NOT appear. | - | NOT TRACKED |
 | API-01.6 | 4.1 Global API rules | OpenAPI 3.1 generated from code at `/openapi/v1.json`, `/openapi/v2.json` (non-prod: Swagger UI). | - | NOT TRACKED |
@@ -396,9 +396,9 @@ at the start of every session (tester SKILL.md, project rules).
 | API-40.3 | 4.10 Provider — businesses, branches, cl | `POST /v1/provider/businesses` | PARTIAL | AUTO_PASS |
 | API-40.4 | 4.10 Provider — businesses, branches, cl | `GET/PATCH /v1/provider/businesses/{id}` | PARTIAL | AUTO_PASS |
 | API-40.5 | 4.10 Provider — businesses, branches, cl | `POST /v1/provider/businesses/{id}/taxonomy-proposals` | - | NOT TRACKED |
-| API-40.6 | 4.10 Provider — businesses, branches, cl | `POST /v1/provider/branches` | - | NOT TRACKED |
+| API-40.6 | 4.10 Provider — businesses, branches, cl | `POST /v1/provider/branches` | PARTIAL | AUTO_PASS |
 | API-40.6a | 4.10 Provider — businesses, branches, cl | `POST /v1/provider/geo/geocode-address` | NOT_BUILT | NONE |
-| API-40.7 | 4.10 Provider — businesses, branches, cl | `GET/PATCH /v1/provider/branches/{id}` | - | NOT TRACKED |
+| API-40.7 | 4.10 Provider — businesses, branches, cl | `GET/PATCH /v1/provider/branches/{id}` | PARTIAL | AUTO_PASS |
 | API-40.8 | 4.10 Provider — businesses, branches, cl | `PUT /v1/provider/branches/{id}/service-areas` | - | NOT TRACKED |
 | API-40.9 | 4.10 Provider — businesses, branches, cl | `PUT /v1/provider/branches/{id}/contacts` | - | NOT TRACKED |
 | API-40.10 | 4.10 Provider — businesses, branches, cl | `PUT /v1/provider/branches/{id}/hours` | - | NOT TRACKED |
@@ -451,7 +451,7 @@ at the start of every session (tester SKILL.md, project rules).
 | API-70.8 | 4.13 Trust — reviews, reports | `GET /v1/me/reports` | - | NOT TRACKED |
 | API-70.9 | 4.13 Trust — reviews, reports | `GET /v1/provider/reports?branchId` | - | NOT TRACKED |
 | API-70.10 | 4.13 Trust — reviews, reports | `POST /v1/provider/reports/{id}/response` | - | NOT TRACKED |
-| API-70.12 | 4.13 Trust — reviews, reports | `POST /v1/grievances` | - | NOT TRACKED |
+| API-70.12 | 4.13 Trust — reviews, reports | `POST /v1/grievances` | BUILT | AUTO_PASS |
 | API-70.11 | 4.13 Trust — reviews, reports | `POST /v1/moderation-decisions/{id}/appeals` | - | NOT TRACKED |
 | API-80.1 | 4.14 Provider analytics & notifications | `GET /v1/provider/analytics` | - | NOT TRACKED |
 | API-80.2 | 4.14 Provider analytics & notifications | `GET /v1/provider/analytics/definitions` | - | NOT TRACKED |
@@ -476,7 +476,7 @@ at the start of every session (tester SKILL.md, project rules).
 | API-90.17 | 4.15 Admin / moderation — `/v1/admin` | Ops: `GET /v1/admin/ops/dead-letters`, `POST /v1/admin/ops/dead-letters/{id}/replay`, `POST /v1/admin/ops/sear… | - | NOT TRACKED |
 | API-90.18 | 4.15 Admin / moderation — `/v1/admin` | Notifications: `GET/POST/PATCH /v1/admin/message-templates` | - | NOT TRACKED |
 | API-90.19 | 4.15 Admin / moderation — `/v1/admin` | Third-party: `POST /v1/admin/third-party-places/{id}/link` `{ businessId }`, `/suppress` | - | NOT TRACKED |
-| API-90.21 | 4.15 Admin / moderation — `/v1/admin` | Grievances: `GET /v1/admin/grievances?status&slaBreach`, `POST /v1/admin/grievances/{id}/assign`, `POST /v1/ad… | - | NOT TRACKED |
+| API-90.21 | 4.15 Admin / moderation — `/v1/admin` | Grievances: `GET /v1/admin/grievances?status&slaBreach`, `POST /v1/admin/grievances/{id}/assign`, `POST /v1/ad… | BUILT | AUTO_PASS |
 | API-90.20 | 4.15 Admin / moderation — `/v1/admin` | Seeding: `POST /v1/admin/businesses` (ADMIN_SEEDED unclaimed listings), `POST /v1/admin/localities` | - | NOT TRACKED |
 | API-90.22 | 4.15 Admin / moderation — `/v1/admin` | `POST /v1/admin/auth/totp/enrolment` `{ enrolmentCode }` | BUILT | AUTO_PASS |
 | API-90.23 | 4.15 Admin / moderation — `/v1/admin` | `POST /v1/admin/auth/totp/enrolment/confirm` `{ code }` | BUILT | AUTO_PASS |
@@ -644,10 +644,10 @@ at the start of every session (tester SKILL.md, project rules).
 | NFR-12 | 1. Non-functional requirements (expanded | budgets & quotas | - | NOT TRACKED |
 | NFR-13 | 1. Non-functional requirements (expanded | load test vs assumptions | - | NOT TRACKED |
 | NFR-14 | 1. Non-functional requirements (expanded | DPDP, retention, consent | - | NOT TRACKED |
-| LEG-01 | 4.1 Legal-compliance requirements (appro | A **Grievance Officer** (name, email, postal address) is published in the app (Settings → Legal), on the websi… | NOT_BUILT | NONE |
-| LEG-02 | 4.1 Legal-compliance requirements (appro | Sign-up (SCR-MC-18) requires confirming **"I am 18 or older"** (recorded as consent `AGE_18_PLUS` with policy … | NOT_BUILT | NONE |
-| LEG-03 | 4.1 Legal-compliance requirements (appro | Runbook `Docs/ops/runbooks/data-breach.md`: detect → contain → assess (which data, which users) → notify the *… | NOT_BUILT | NONE |
-| LEG-04 | 4.1 Legal-compliance requirements (appro | Legal drafts the **Privacy Notice** and **Terms of Use** in EN + KN before launch. They are shown at sign-up w… | NOT_BUILT | NONE |
+| LEG-01 | 4.1 Legal-compliance requirements (appro | A **Grievance Officer** (name, email, postal address) is published in the app (Settings → Legal), on the websi… | BUILT | AUTO_PASS |
+| LEG-02 | 4.1 Legal-compliance requirements (appro | Sign-up (SCR-MC-18) requires confirming **"I am 18 or older"** (recorded as consent `AGE_18_PLUS` with policy … | BUILT | AUTO_PASS |
+| LEG-03 | 4.1 Legal-compliance requirements (appro | Runbook `Docs/ops/runbooks/data-breach.md`: detect → contain → assess (which data, which users) → notify the *… | PARTIAL | NONE |
+| LEG-04 | 4.1 Legal-compliance requirements (appro | Legal drafts the **Privacy Notice** and **Terms of Use** in EN + KN before launch. They are shown at sign-up w… | BUILT | AUTO_PASS |
 
 ## ReqSec/07
 
