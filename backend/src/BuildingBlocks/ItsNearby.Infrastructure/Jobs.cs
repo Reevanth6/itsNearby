@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
 using Dapper;
-using ItsNearby.SharedKernel;
 using ItsNearby.Infrastructure.Telemetry;
+using ItsNearby.SharedKernel;
 using Npgsql;
 
 namespace ItsNearby.Infrastructure;
