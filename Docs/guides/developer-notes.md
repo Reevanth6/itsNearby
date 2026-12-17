@@ -967,13 +967,25 @@ Remove a story's section once its items are done.
     200 SERVICE_AREA_ONLY branches with 25 km radii, loaded by the source and written by the writer in one
     transaction, took 1.3 to 1.7 s over three rounds. Each document covered 1,743 km² in 95 cells. The index-lag
     target is 60 s and the job lease 5 minutes.
-  - **Open: the perf and relevance runs for 4b are not recorded.** The local stack's database still records
-    `0037_locality_slugs.sql` and `0038_sitemap_pairs.sql` (the ST-042 note below), so the rebuilt API stops at
-    `0043_locality_slugs.sql` and the relevance run of 2026-12-17 ended before measuring. It applied 0037 to 0043
-    (`identity_staff_factors`) to that database on the way, and the `api` container is stopped. After the reset in
-    section 2, run `bash perf/relevance/run.sh`, then `bash perf/run.sh search search-signed-in search-filters
-    search-availability --control "$(git merge-base origin/main HEAD)"`. That run is also the first of the
-    seeded-run check on a real stack: see whether the worker's backlog at start trips it (architect follow-up).
+  - **The 4b perf runs on the laptop failed the gate, from the machine's load, not the slice (2026-12-17).**
+    The relevance run passed (98.2 %, nDCG@10 0.784, as the reference). Both `--control` runs of the four search
+    scenarios, after the reset in section 2, are recorded with verdict `fail` (+35 to +189 %). They are not
+    evidence of a slowdown:
+    - One commit's control runs within one session differ by 2 to 4 times (search p95 316 ms, then 112 ms), and so
+      does Postgres CPU per request (35 to 76 ms for main, 46 to 135 ms for the slice).
+    - The change ran slower than both controls in the second run, and faster than the first control in the first.
+    - Every statement's plan shape is the same for main and the slice. The branch-card statement reads 120 shared
+      blocks in both (it only adds the plain column `is_location_approximate`).
+    - CI's perf job, on a clean runner, has the PR at search p95 35.7 ms and main at 40.3 ms.
+
+    The first run's note says it is the slice; the second's says the stack had settled. Neither note names the load,
+    as the records were written before it was understood. Rerun the four scenarios on a quiet machine (no other
+    session's test suite, not near Defender's 02:00 scan) before trusting a local 4b number. The seeded-run check
+    did not trip: no seeded document was reindexed in either run.
+  - **The gate stops when a change run has no usable control run** (`perf/lib/gate.mjs` `controlRuns`): in the
+    second 4b run both search-filters controls had more than 1 % probe fallbacks, so the change run of
+    search-filters threw and was never recorded, and the other scenarios went on. On a loaded machine expect it;
+    the run still exits 1. Whether it should record the change run as failed instead is open (found 2026-12-17).
   - **`BranchNames` is a contract of both modules:** Search's document title and Provider's card use it. Changing the
     rule is a contract change (ARC-08.4): change `BranchNamesTests` first, and run a BRANCH rebuild after the deploy,
     since stored titles keep the old rule until each branch's next event.
