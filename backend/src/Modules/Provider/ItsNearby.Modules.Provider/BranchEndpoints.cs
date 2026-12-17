@@ -7,9 +7,9 @@ using Microsoft.AspNetCore.Routing;
 namespace ItsNearby.Modules.Provider;
 
 /// <summary>
-/// The branch endpoints of ST-051 (API-40.6, API-40.6a, API-40.7, API-40.8, API-40.9). The fallback policy requires a
-/// signed-in user with current consents; the services then check the business or branch (API-04.2). The answers hold
-/// a private address for those who may see it, so none is stored by a browser or proxy.
+/// The branch endpoints of ST-051 (API-40.6, API-40.6a, API-40.7, API-40.8, API-40.9, API-40.13, API-40.14). The
+/// fallback policy requires a signed-in user with current consents; the services then check the business or branch
+/// (API-04.2). The answers hold a private address for those who may see it, so none is stored by a browser or proxy.
 /// </summary>
 public static class BranchEndpoints
 {
@@ -52,6 +52,8 @@ public static class BranchEndpoints
             .Produces<BranchContactsDto>().ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .ProducesProblem(StatusCodes.Status428PreconditionRequired);
+
+        MapPublication(branches);
 
         // API-40.6a (design §14): the answer is where an owner's address is, so no browser or proxy keeps it.
         app.MapPost("/v1/provider/geo/geocode-address", async (GeocodeAddressRequest request, HttpContext context,
@@ -101,6 +103,62 @@ public static class BranchEndpoints
         return Respond(context, await service.SetAsync(update, context.RequestAborted),
             contacts => WithETag(context, contacts.Version, Results.Ok(contacts)));
     }
+
+    /// <summary>
+    /// API-40.13, API-40.14 (design §16.2): each at the version the caller read. 03 §4 marks only publish Idem: a
+    /// retried unpublish or archive gets 412 or 404, and the client reads the branch again.
+    /// </summary>
+    private static void MapPublication(RouteGroupBuilder branches)
+    {
+        branches.MapPost("/{branchId:guid}/publish", PublishAsync).WithName("PublishMyBranch").RequireIdempotencyKey()
+            .Produces<BranchPublicationDto>().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status412PreconditionFailed)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status428PreconditionRequired);
+
+        branches.MapPost("/{branchId:guid}/unpublish", UnpublishAsync).WithName("UnpublishMyBranch")
+            .Produces<BranchPublicationDto>().ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status412PreconditionFailed)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status428PreconditionRequired);
+
+        branches.MapPost("/{branchId:guid}/archive", ArchiveAsync).WithName("ArchiveMyBranch")
+            .Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status412PreconditionFailed)
+            .ProducesProblem(StatusCodes.Status428PreconditionRequired);
+    }
+
+    private static async Task<IResult> PublishAsync(Guid branchId, HttpContext context,
+        BranchPublicationService service)
+    {
+        if (VersionRead(context) is not { } version) return PreconditionRequired(context);
+        var write = new BranchVersionedWrite(Caller(context), branchId, version);
+        return Respond(context, await service.PublishAsync(write, context.RequestAborted), Published(context));
+    }
+
+    private static async Task<IResult> UnpublishAsync(Guid branchId, BranchReasonRequest request,
+        HttpContext context, BranchPublicationService service)
+    {
+        if (VersionRead(context) is not { } version) return PreconditionRequired(context);
+        var change = new BranchStatusChange(new BranchVersionedWrite(Caller(context), branchId, version),
+            request.Reason);
+        return Respond(context, await service.UnpublishAsync(change, context.RequestAborted), Published(context));
+    }
+
+    private static async Task<IResult> ArchiveAsync(Guid branchId, BranchReasonRequest request, HttpContext context,
+        BranchPublicationService service)
+    {
+        if (VersionRead(context) is not { } version) return PreconditionRequired(context);
+        var change = new BranchStatusChange(new BranchVersionedWrite(Caller(context), branchId, version),
+            request.Reason);
+        return Respond(context, await service.ArchiveAsync(change, context.RequestAborted),
+            _ => Results.NoContent());
+    }
+
+    private static Func<BranchPublicationDto, IResult> Published(HttpContext context) =>
+        answer => WithVersion(context, answer.Branch, Results.Ok(answer));
 
     private static int? VersionRead(HttpContext context) =>
         ProviderEndpoints.VersionOf(context.Request.Headers.IfMatch.ToString());

@@ -123,6 +123,23 @@ public static class ProviderErrors
     public static readonly Error AddressLookupNotAllowed = new(ErrorCodes.Forbidden,
         "Address look-up is for adding or moving your shop's location.", StatusCodes.Status403Forbidden);
 
+    /// <summary>
+    /// ID-03.1: the caller may edit the branch (its BRANCH_MANAGER) but not publish, hide or archive it, which is the
+    /// business's (design §16.2). They know it exists, so 403, not 404.
+    /// </summary>
+    public static readonly Error BranchPublicationForbidden = new(ErrorCodes.Forbidden,
+        "Only the business's owner can publish, hide or archive its branches.", StatusCodes.Status403Forbidden);
+
+    /// <summary>API-40.13: every check the branch fails, as <c>errors[]</c>.</summary>
+    public static Error PublishBlocked(IReadOnlyList<FieldError> errors) => new(ErrorCodes.InvalidStateTransition,
+        "The branch can't be published yet. Fix the items listed and publish again.",
+        StatusCodes.Status422UnprocessableEntity)
+    { Errors = errors };
+
+    /// <summary>API-40.14, SM-04: only a published branch can be hidden.</summary>
+    public static readonly Error BranchNotPublished = new(ErrorCodes.InvalidStateTransition,
+        "Only a published branch can be unpublished.", StatusCodes.Status422UnprocessableEntity);
+
     public static Error Validation(string message) =>
         new(ErrorCodes.ValidationFailed, message, StatusCodes.Status400BadRequest);
 

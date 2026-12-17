@@ -30,7 +30,17 @@ public static class ErrorCodes
     public const string InternalError = "internal_error";
 }
 
-public sealed record Error(string Code, string Message, int Status);
+/// <summary>
+/// A problem+json error (03 §4.2). <see cref="Errors"/> lists each failed check, as <c>errors[]</c>; it is written only
+/// when set, so an error without it keeps the plain shape.
+/// </summary>
+public sealed record Error(string Code, string Message, int Status)
+{
+    public IReadOnlyList<FieldError>? Errors { get; init; }
+}
+
+/// <summary>One item of 03 §4.2's <c>errors[]</c>: the field it is about, a lower-case code, and a message.</summary>
+public sealed record FieldError(string Field, string Code, string Message);
 
 public sealed class Result<T>
 {

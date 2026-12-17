@@ -1,4 +1,5 @@
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.SharedKernel;
 using Npgsql;
 
@@ -7,17 +8,23 @@ namespace ItsNearby.Modules.Provider;
 /// <summary>An API-40.8 PUT: who, which branch, the version they read, and the whole new set.</summary>
 public sealed record ServiceAreaUpdate(BranchVersionedWrite Write, SetServiceAreasRequest Request);
 
+/// <summary>What <see cref="ServiceAreaService"/> needs besides its stores (CS-13).</summary>
+public sealed record ServiceAreaDependencies(IIdGenerator Ids, ServiceAreaOptions Options, BranchEventWriter Events);
+
 /// <summary>
 /// A branch's service areas (ST-051 slice 3: API-40.8; design §15.1, §15.2). The permission is checked first on a short
 /// read, so nobody else learns from a validation error that the branch exists (API-04.2); then the request and its
 /// localities; then, in one transaction, the business and the branch are locked (CS-45), the permission and version
-/// checked again, each area clipped and measured, and the set replaced. A branch's location type never changes after
+/// checked again, each area clipped and measured, and the set replaced, with <c>BranchUpdated</c> when the branch
+/// is public (design §16.2). A branch's location type never changes after
 /// it is created (API-40.7), so the rules checked on the first read still hold under the lock.
 /// </summary>
-public sealed class ServiceAreaService(IDbConnectionFactory database, BranchAccess access, IIdGenerator ids,
-    ServiceAreaOptions options)
+public sealed class ServiceAreaService(IDbConnectionFactory database, BranchAccess access,
+    ServiceAreaDependencies dependencies)
 {
     private const int SummaryDecimals = 1;
+
+    private ServiceAreaOptions Options => dependencies.Options;
 
     public async Task<Result<BranchServiceAreasDto>> SetAsync(ServiceAreaUpdate update, CancellationToken ct)
     {
@@ -33,7 +40,7 @@ public sealed class ServiceAreaService(IDbConnectionFactory database, BranchAcce
         await using var connection = await database.OpenAsync(ct);
         var current = await access.ReadAllowedAsync(connection, update.Write.Caller, update.Write.BranchId, ct);
         if (current is null) return Result<CheckedAreas>.Fail(ProviderErrors.BranchNotFound);
-        var planned = ServiceAreaRules.Check(update.Request, current.LocationType, options);
+        var planned = ServiceAreaRules.Check(update.Request, current.LocationType, Options);
         if (!planned.IsSuccess) return Result<CheckedAreas>.Fail(planned.Error);
         var localityError = await LocalityErrorAsync(connection, planned.Value, ct);
         return localityError is null
@@ -65,12 +72,15 @@ public sealed class ServiceAreaService(IDbConnectionFactory database, BranchAcce
         var measured = new List<MeasuredArea>();
         foreach (var area in checkedSet.Planned)
         {
-            var clipped = await ServiceAreaWrites.MeasureAsync(write, locked.Value.Branch, area, options, ct);
+            var clipped = await ServiceAreaWrites.MeasureAsync(write, locked.Value.Branch, area, Options, ct);
             if (!clipped.IsSuccess) return Result<BranchServiceAreasDto>.Fail(clipped.Error);
             measured.Add(clipped.Value);
         }
-        var version = await ServiceAreaWrites.ReplaceAsync(write, measured, ids, ct);
-        var areaKm2 = await ServiceAreaWrites.AreaKm2Async(write, options, ct);
+        var version = await ServiceAreaWrites.ReplaceAsync(write, measured, dependencies.Ids, ct);
+        if (locked.Value.Branch.IsPublished)
+            await dependencies.Events.WriteUpdatedAsync(write, new BranchChange(locked.Value.Business.Id,
+                [BranchChangedFields.ServiceAreas], locked.Value.Branch.Status, version), ct);
+        var areaKm2 = await ServiceAreaWrites.AreaKm2Async(write, Options, ct);
         var areas = await ServiceAreaWrites.ReadAsync(connection, transaction, locked.Value.Branch, ct);
         await transaction.CommitAsync(ct);
         var summary = new CoverageSummaryDto(measured.Any(area => area.IsTrimmed),

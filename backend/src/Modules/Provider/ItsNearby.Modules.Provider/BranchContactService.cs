@@ -1,6 +1,7 @@
 using Dapper;
 using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Admin.Contracts;
+using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.SharedKernel;
 using Npgsql;
 
@@ -10,8 +11,8 @@ namespace ItsNearby.Modules.Provider;
 public sealed record ContactUpdate(BranchVersionedWrite Write, SetContactsRequest Request);
 
 /// <summary>What <see cref="BranchContactService"/> needs besides its stores (CS-13: four parameters).</summary>
-public sealed record BranchContactDependencies(IIdGenerator Ids, BranchContactOptions Options, IAuditLog Audit,
-    IAuditActors Actors);
+public sealed record BranchContactDependencies(IIdGenerator Ids, BranchContactOptions Options,
+    BranchRecorders Recorders);
 
 /// <summary>
 /// A branch's contacts (ST-051 slice 3: API-40.9; design §15.1, §15.3) and 01 §4.5's phone rule (DEC-050). The
@@ -43,6 +44,10 @@ public sealed class BranchContactService(IDbConnectionFactory database, BranchAc
             && await RecordPhoneChangeAsync(write, locked.Value.Business, previous, contacts.Value, ct);
         var version = await BranchRows.TouchAsync(write, isFlagged ? ContactReviewReasons.PhoneChangeLimit : null, ct);
         var saved = await ReadAsync(connection, transaction, write.BranchId, ct);
+        // EVT-09: Search hears of a published branch's contacts only when they changed (both reads share one order).
+        if (locked.Value.Branch.IsPublished && !previous.SequenceEqual(saved))
+            await dependencies.Recorders.Events.WriteUpdatedAsync(write, new BranchChange(locked.Value.Business.Id,
+                [BranchChangedFields.Contacts], locked.Value.Branch.Status, version), ct);
         await transaction.CommitAsync(ct);
         return Result<BranchContactsDto>.Ok(new BranchContactsDto(saved, version));
     }
@@ -123,13 +128,16 @@ public sealed class BranchContactService(IDbConnectionFactory database, BranchAc
         return isOverLimit;
     }
 
-    private Task AuditAsync(BranchWrite write, Guid businessId, object diff, CancellationToken ct) =>
-        dependencies.Audit.WriteAsync(write.Connection, write.Transaction, new AuditEntry(
+    private Task AuditAsync(BranchWrite write, Guid businessId, object diff, CancellationToken ct)
+    {
+        var actors = dependencies.Recorders.Actors;
+        return dependencies.Recorders.Audit.WriteAsync(write.Connection, write.Transaction, new AuditEntry(
             AuditActions.BranchPhonesChanged, AuditCategories.Ownership, AuditTargets.Branch, write.BranchId,
-            dependencies.Actors.CurrentUser(write.Caller), dependencies.Actors.CurrentCorrelationId())
+            actors.CurrentUser(write.Caller), actors.CurrentCorrelationId())
         {
             BusinessId = businessId, BranchId = write.BranchId, Diff = diff
         }, ct);
+    }
 }
 
 /// <summary><c>branches.contact_review_reason</c> values (migration 0052, DEC-050).</summary>

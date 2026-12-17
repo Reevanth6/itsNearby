@@ -53,6 +53,9 @@ public static class BranchStatuses
 {
     public const string Draft = "DRAFT";
     public const string Published = "PUBLISHED";
+    public const string Hidden = "HIDDEN";
+    public const string Suspended = "SUSPENDED";
+    public const string Archived = "ARCHIVED";
 }
 
 /// <summary>The reads and writes of <c>provider.branches</c> for the provider APIs (ST-051 slice 1).</summary>

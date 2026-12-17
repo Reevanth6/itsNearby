@@ -80,6 +80,31 @@ public sealed class WebInfrastructureTests
         Assert.Equal("feature_disabled", body.GetProperty("code").GetString());
         Assert.Equal("Feature is not enabled.", body.GetProperty("detail").GetString());
         Assert.Equal(correlationId, body.GetProperty("correlationId").GetGuid());
+        Assert.False(body.TryGetProperty("errors", out _));
+    }
+
+    [Fact]
+    public async Task A_problem_that_lists_its_checks_carries_them_as_errors()
+    {
+        // 03 §4.2: errors[] of {field, code, message}; API-40.13 lists every check a branch fails.
+        var context = NewHttpContext();
+
+        await Problems.Write(context, new Error(ErrorCodes.InvalidStateTransition, "Fix the items listed.", 422)
+        {
+            Errors = [new FieldError("contacts", "public_phone_missing", "Add a phone number customers can call.")]
+        });
+
+        var body = await ReadJsonBodyAsync(context);
+        Assert.Equal(422, body.GetProperty("status").GetInt32());
+        Assert.Equal("invalid_state_transition", body.GetProperty("code").GetString());
+        Assert.Equal("Fix the items listed.", body.GetProperty("detail").GetString());
+        Assert.Equal(["type", "title", "status", "code", "detail", "correlationId", "errors"],
+            body.EnumerateObject().Select(property => property.Name));
+        var error = Assert.Single(body.GetProperty("errors").EnumerateArray());
+        Assert.Equal(["field", "code", "message"], error.EnumerateObject().Select(property => property.Name));
+        Assert.Equal(("contacts", "public_phone_missing", "Add a phone number customers can call."),
+            (error.GetProperty("field").GetString(), error.GetProperty("code").GetString(),
+                error.GetProperty("message").GetString()));
     }
 
     [Fact]

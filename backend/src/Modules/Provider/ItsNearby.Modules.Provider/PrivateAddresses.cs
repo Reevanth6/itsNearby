@@ -44,6 +44,15 @@ public sealed class PrivateAddresses(FieldEncryptor encryptor, IIdGenerator ids)
         }, transaction, cancellationToken: ct));
     }
 
+    /// <summary>
+    /// Security review ST-051 S-3: an archived branch keeps no private address. Deleted in the archive's transaction;
+    /// a branch with none (a storefront) deletes nothing.
+    /// </summary>
+    public static Task DeleteAsync(BranchWrite write, CancellationToken ct) =>
+        write.Connection.ExecuteAsync(new CommandDefinition(
+            "DELETE FROM provider.branch_private_addresses WHERE branch_id = @branchId",
+            new { branchId = write.BranchId }, write.Transaction, cancellationToken: ct));
+
     /// <summary>The branch's private address, opened, or null when it has none.</summary>
     public async Task<PrivateAddressDto?> ReadAsync(NpgsqlConnection connection, Guid branchId, CancellationToken ct)
     {

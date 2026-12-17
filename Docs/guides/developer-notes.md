@@ -264,6 +264,11 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
   read limit of 100 ms to refuse the search before a count held for 300 ms ends, but got the 50 km ring. On a busy
   runner the fallback read can apparently finish inside the limit. It passed in the same PR's earlier run and
   locally. If it fails again, look at what the test assumes about timing before re-running (BUG candidate; ST-034).
+- **Seen flaky locally (2026-12-17, ST-051 slice 4a's coverage run, passed alone and in the next full run):**
+  `AuthSessionTests.A_refresh_by_the_previous_release_does_not_move_the_cap` (BUG-014). The failure message was
+  lost: `coverage.ps1` stops at the first line a test writes to stderr when its output is redirected with `*>`, so
+  run it without a redirect. If it fails again, keep the assertion message and look at what the test's
+  `created_at = family_started_at` delete assumes (BUG candidate; ST-010).
 - Update the coverage figure in the backlog row **after** the last fix; a figure measured before review fixes is
   wrong (it happened on ST-020).
 - CI measures coverage on Linux; locally it is Windows. Code whose path depends on the system (file moves,
@@ -835,8 +840,6 @@ Remove a story's section once its items are done.
   - `IProviderRoles.HoldsLocationRoleAsync` is the "may set a shop's location somewhere" check. It counts
     BRANCH_MANAGER, which security S-7 didn't name; the security delta on this slice should confirm it.
 - **Slice 3 (service areas, contacts, the phone rule; design §15, DEC-050).** Migration 0052.
-  - **Nothing is public yet:** no `BranchUpdated` event is written for a new set of areas or contacts. Slice 4's
-    publish must index the coverage, and the search document source must read it (07 SD-3).
   - **LOCALITIES areas are refused in practice** (422 `locality_boundary_missing`) until locality boundaries are
     loaded (DEC-014). The client copy should steer owners to a distance; the error message already says so.
   - **`branches.contact_review_reason`** (`PHONE_CHANGE_LIMIT`) is set but nothing reads it yet. Slice 5's staff
@@ -850,8 +853,6 @@ Remove a story's section once its items are done.
   - **API-40.9's and API-40.8's error copy is English only** and some messages name enum values (`PHONE`,
     `WHATSAPP`). Hand the messages to ux-localization for client copy keys (EN + KN, DEC-031) when the provider
     screens for areas and contacts are built.
-  - **Slice 4 writes the outbox events** for area and contact saves (`BranchUpdated`), in the same transaction as
-    `BranchRows.TouchAsync`.
   - **The contacts' read order is fixed** (phones, WhatsApp, email; primary first; then value), and fully settled
     only while a branch has no repeated `(kind, value)`. The request rules refuse repeats, but the table has no
     unique constraint, and report corrections or staff edits (sources other than `PROVIDER`) could add one. A
@@ -861,6 +862,36 @@ Remove a story's section once its items are done.
   - **The radius follows its anchor** inside `BranchService.UpdateAsync` (`ServiceAreaWrites.FollowAnchorAsync`).
     Any later code that moves a branch's public point or locality (staff clearing a pending location in slice 5)
     must call it as well, in the same transaction.
+- **Slice 4a (publish, hide, archive; design §16.2, DEC-051).** No migration.
+  - **A published branch isn't in search yet.** `BranchUpdated` (EVT-09) is written on every write to a branch
+    that is published before or after it, but nothing consumes it until slice 4b (the search document source)
+    and 4c (web revalidation). The dispatcher has no consumer for it until then.
+  - **Publishing the first branch publishes a DRAFT business** (`businesses.publication_status`), as
+    `v_public_branches` needs both. Nothing sets a business HIDDEN or ARCHIVED yet; when something does, the
+    publish check already refuses its branches (`business_not_publishable`).
+  - **An archived branch answers 404 on every provider endpoint** (`BranchRows` reads `archived_at IS NULL`) and
+    its private address row is deleted (S-3). Its other rows stay as history; slice 5's staff pages are the only
+    place to see them.
+  - **Lock order (CS-45):** publish locks the business `FOR NO KEY UPDATE` from the start, because it may write
+    the business; every other branch write takes it `FOR SHARE`. Code that writes the business while a branch
+    write may wait must keep business-then-branch order.
+  - **`hours_missing` is always a warning** until ST-052 adds the hours endpoint; tests insert
+    `provider.branch_hours` rows directly.
+  - **Tests that need a published branch** use `BranchPublicationTestBase.PublishedBranchAsync` (verified
+    business, owner, phone, area, then API-40.13); it hides each test's businesses when the test ends, because
+    `BranchAvailabilityRefreshTests` expects only its seeded branches in `v_public_branches` of the shared
+    database. Any new test that leaves a branch public must do the same. `BranchLocationApiTests` still sets `status = 'PUBLISHED'` with
+    SQL on an unverified business, which the publish check would refuse; leave it, or move it to the base class
+    when that test changes.
+  - **A raw SQL `UPDATE` of a branch in a test moves its `version`** (`platform.touch_row`): read the branch again
+    before sending `If-Match`.
+  - **Open product question (architect follow-up on 2bbfacb):** SM-04 lets any branch be ARCHIVED, so an owner can
+    archive a branch staff SUSPENDED, which takes it out of staff workflows. Ask the product owner whether archive
+    should refuse a SUSPENDED branch (slice 5 builds the staff side).
+  - **A re-save of the same service areas still sends `BranchUpdated`** (`serviceAreas`): the coverage is rebuilt
+    and compared nowhere. The reindex it causes is idempotent; contacts compare before and after.
+  - **`Error.Errors`** (SharedKernel) puts a 03 §4.2 `errors[]` of `{field, code, message}` in problem+json only
+    when set. Any endpoint that lists several failures can use it.
 - **`provider.branch_location_changes` is append-only** (`platform.forbid_mutation`): a test can't delete its rows,
   so tests never delete the branches or businesses they make. Use new users and businesses in each test, as
   the branch API tests (`BranchApiTestBase`) do.
