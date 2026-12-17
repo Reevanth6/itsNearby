@@ -1249,6 +1249,10 @@ Remove a story's section once its items are done.
     second connection, reassign, and check the reveal is refused `grievance_not_held` (CS-48).
   - NIT `web/src/lib/grievance-admin-api.ts:241`: one `switch (error.code)` instead of an `if` and a ternary.
   - Follow-ups: ux-localization on the Legal screen's copy; security-privacy sign-off of the holder rule (S-8).
+  - From the merge of #129 and #131 (architect hook, 5e6bf19, 2026-12-17): `legal_screen_test.dart:54` no longer
+    opens the links in `kn`, while `legal_screen.dart:91` still builds the URL from the app's language, so nothing
+    checks a Kannada user's link (the web sends `/kn/legal/*` to `/en/` by 308, slice 3a). Keep a `kn` case, or
+    build English URLs on purpose and say so. NIT `GrievanceRow.cs:77`: move `ContactMasks`' two constants to the top.
 - **Open review items on ST-052 AD-03** (architect hook on the merge of main into ST-051, bafbb9b, 2026-12-16; the
   code is main's):
   - `CaseEscalation.cs:23-29` reads the claim's business before taking the business lock. A link in between is
