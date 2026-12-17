@@ -1,5 +1,6 @@
 using ItsNearby.Adapters;
 using ItsNearby.Infrastructure;
+using ItsNearby.Infrastructure.Telemetry;
 using ItsNearby.Modules.Admin;
 using ItsNearby.Modules.Analytics;
 using ItsNearby.Modules.Engagement;
@@ -17,6 +18,8 @@ var isStaffFactorCommand = StaffFactorCli.IsCommand(args);
 var isStaffRoleCommand = StaffRoleCli.IsCommand(args);
 var isOpsCommand = isStaffFactorCommand || isStaffRoleCommand;
 var builder = Host.CreateApplicationBuilder(isOpsCommand ? [] : args);
+// ST-082: JSON logs outside Development and, once Telemetry:OtlpEndpoint is set, OTLP export.
+builder.AddItsNearbyTelemetry(TelemetryHost.Worker);
 
 var connectionString = builder.Configuration.GetConnectionString("Postgres")
     ?? throw new InvalidOperationException("ConnectionStrings:Postgres is required.");

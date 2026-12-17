@@ -35,6 +35,19 @@ public static class ExternalCallMetrics
             new KeyValuePair<string, object?>("outcome", outcome));
 }
 
+/// <summary>
+/// What may be logged about a vendor's failure (ST-082 §11, security review S-3): the exception's type and the HTTP
+/// status, never the vendor's text or our request's URL, which can quote a phone number, an address or a key.
+/// </summary>
+public static class VendorFailures
+{
+    public static string Describe(Exception exception) => exception switch
+    {
+        HttpRequestException { StatusCode: { } status } => $"{nameof(HttpRequestException)} {(int)status}",
+        _ => exception.GetType().Name
+    };
+}
+
 /// <summary>Thrown without calling out while the adapter's circuit is open.</summary>
 public sealed class ExternalCallRejectedException(string adapter)
     : Exception($"The {adapter} circuit is open, so the call was not made.");

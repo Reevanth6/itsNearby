@@ -213,13 +213,31 @@ public sealed class PipelineTests
     [Fact]
     public void Api_refuses_to_start_in_production_with_fake_adapters()
     {
-        // ARC-06.3
-        using var factory = new ApiFactory("Production");
+        // ARC-06.3. Telemetry is configured, so the refusal is the adapters' (ST-082 refuses its absence first).
+        using var factory = new ApiFactory("Production", ProductionTelemetry);
 
         var exception = Assert.Throws<InvalidOperationException>(() => factory.CreateClient());
 
         Assert.Contains("ARC-06.3", exception.Message);
     }
+
+    [Fact]
+    public void Api_refuses_to_start_in_production_without_an_otlp_endpoint()
+    {
+        // ST-082 design §2: production telemetry is not optional.
+        using var factory = new ApiFactory("Production");
+
+        var exception = Assert.Throws<InvalidOperationException>(() => factory.CreateClient());
+
+        Assert.Contains("Telemetry:OtlpEndpoint", exception.Message);
+    }
+
+    private static readonly Dictionary<string, string?> ProductionTelemetry = new()
+    {
+        ["Telemetry:OtlpEndpoint"] = "http://127.0.0.1:1/",
+        ["Telemetry:OtlpHeaders"] = "Authorization=Basic dGVzdDp0ZXN0",
+        ["Telemetry:UserIdHashKey"] = "api-test-user-id-hash-key-not-a-secret-0123456789"
+    };
 
     [Fact]
     public void Api_refuses_to_start_without_a_connection_string()

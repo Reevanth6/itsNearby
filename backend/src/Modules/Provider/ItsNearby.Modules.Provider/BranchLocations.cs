@@ -1,5 +1,6 @@
 using Dapper;
 using ItsNearby.Adapters;
+using ItsNearby.Adapters.Resilience;
 using ItsNearby.SharedKernel;
 using Microsoft.Extensions.Logging;
 using Npgsql;
@@ -48,8 +49,10 @@ public sealed class AddressGeocoder(IGeocoder geocoder, IGeocodeQuota quota, ILo
         }
         catch (Exception exception) when (!ct.IsCancellationRequested)
         {
-            // The address isn't logged: it may be a home's (ARC-09.1).
-            logger.LogWarning(exception, "The geocoder failed for locality {LocalityId}", locality.Id);
+            // The address isn't logged: it may be a home's (ARC-09.1). Nor is the geocoder's error text, which can
+            // quote the request URL holding it (ST-082, security review S-3): its status only.
+            logger.LogWarning("The geocoder failed for locality {LocalityId}: {Failure}", locality.Id,
+                VendorFailures.Describe(exception));
             return AddressGeocode.Unavailable;
         }
     }

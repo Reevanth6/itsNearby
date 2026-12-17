@@ -1,5 +1,6 @@
 using Dapper;
 using ItsNearby.Adapters;
+using ItsNearby.Adapters.Resilience;
 using ItsNearby.Infrastructure;
 using Microsoft.Extensions.Logging;
 
@@ -53,8 +54,10 @@ public sealed class OtpDispatch(IOtpSender sender, IDbConnectionFactory database
         catch (Exception exception) when (!ct.IsCancellationRequested)
         {
             // Provider error or our timeout; a cancelled request is not swallowed. Never log the code, and
-            // only the masked phone (ARC-06.4, ARC-09.1).
-            logger.LogWarning(exception, "OTP send failed for {Phone}", PhoneNumbers.Mask(message.Phone));
+            // only the masked phone (ARC-06.4, ARC-09.1); the vendor's error by its status only, as its text can
+            // quote the number or the message (ST-082, security review S-3).
+            logger.LogWarning("OTP send failed for {MaskedPhone}: {Failure}", PhoneNumbers.Mask(message.Phone),
+                VendorFailures.Describe(exception));
             return null;
         }
     }

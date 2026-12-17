@@ -121,7 +121,7 @@ public sealed class OutboxDispatcherTests(PostgresFixture database)
     {
         var consumer = new RecordingConsumer(UniqueEventType(), "indexer");
         var missingEventId = Guid.CreateVersion7();
-        await EnqueueAsync(EventDeliveries.NewJobFor(consumer, missingEventId, Guid.CreateVersion7()));
+        await EnqueueAsync(EventDeliveries.NewJobFor(consumer, missingEventId, Guid.CreateVersion7(), null));
 
         await DrainAsync(consumer);
 
@@ -139,8 +139,8 @@ public sealed class OutboxDispatcherTests(PostgresFixture database)
         var consumer = new RecordingConsumer(UniqueEventType(), "indexer");
         var eventId = Guid.CreateVersion7();
 
-        await EnqueueAsync(EventDeliveries.NewJobFor(consumer, eventId, Guid.CreateVersion7()));
-        await EnqueueAsync(EventDeliveries.NewJobFor(consumer, eventId, Guid.CreateVersion7()));
+        await EnqueueAsync(EventDeliveries.NewJobFor(consumer, eventId, Guid.CreateVersion7(), null));
+        await EnqueueAsync(EventDeliveries.NewJobFor(consumer, eventId, Guid.CreateVersion7(), null));
 
         Assert.Single(await ReadDeliveryJobsAsync(eventId));
     }
@@ -170,7 +170,7 @@ public sealed class OutboxDispatcherTests(PostgresFixture database)
         await using var blocker = await database.DataSource.OpenConnectionAsync();
         await using var blockingTransaction = await blocker.BeginTransactionAsync();
         await Scheduler().EnqueueAsync(blocker, blockingTransaction,
-            EventDeliveries.NewJobFor(second, eventId, Guid.CreateVersion7()), CancellationToken.None);
+            EventDeliveries.NewJobFor(second, eventId, Guid.CreateVersion7(), null), CancellationToken.None);
         using var stopping = new CancellationTokenSource();
 
         var cycle = CreateDispatcher(first, second).DispatchBatchAsync(stopping.Token);

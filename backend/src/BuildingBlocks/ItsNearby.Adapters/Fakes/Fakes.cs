@@ -19,7 +19,7 @@ public sealed class FakeOtpSender(DevOtpInbox inbox, ILogger<FakeOtpSender> logg
     {
         inbox.Put(phoneE164, code);
         // Never log the OTP value (ARC-06.4); mask the phone (ARC-09.1).
-        logger.LogInformation("Fake OTP sent via {Channel} to {Phone}", channel, Mask(phoneE164));
+        logger.LogInformation("Fake OTP sent via {Channel} to {MaskedPhone}", channel, Mask(phoneE164));
         return Task.FromResult(new SendResult($"fake-{Guid.CreateVersion7()}", true));
     }
 
