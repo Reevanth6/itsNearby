@@ -431,7 +431,9 @@ provider's; the job metrics use it too. `MetricsTests` reads a real exporter.
   Loki. A record written to both outputs counts twice.
 - **Signed-in surface:** the seeded account's refresh tokens rotate, so the newest is kept AES-GCM encrypted in
   `platform.privacy_canary_session` (migration 0054, one row) and each run refreshes it through the public endpoint.
-  A refused refresh breaks the chain until a new seed is configured (runbook).
+  A refused refresh breaks the chain until a new seed is configured (runbook). Once the API has answered, reading
+  the answer and saving the new token ignore a shutdown, and no database connection is held across the call
+  (architect review of slice 3); a stop during the call itself can still lose the token (S-24, runbook).
 - **Search:** starts `SearchOffsetMeters` (default 1 km) north of the private point, so the echoed origin is outside
   the 200 m radius. In list answers coordinates are read only inside objects naming the canary branch; the marker
   anywhere.
@@ -440,9 +442,20 @@ provider's; the job metrics use it too. `MetricsTests` reads a real exporter.
   requests every 10 minutes).
 - Metrics: `privacy_canary_hits_total{surface}`, `privacy_canary_runs_total{outcome}` (clean, hit, error),
   `privacy_canary_errors_total{surface}`. A 4xx or 5xx, an answer that isn't JSON or over 1 MB, a timeout or a failed
-  call is an error. The job logs only surface and outcome; its HttpClient logs nothing.
+  call is an error. The 1 MB is counted as the bytes arrive, so an answer that declares no length is bounded too; the
+  refresh answer, which the client reads whole, by the client's buffer limit. The job logs only surface and outcome; its HttpClient logs nothing.
 
 **Security leftovers:** S-13, S-14 (every text tag and span name through the redaction, client `url.path` dropped,
 database spans named `postgres`; tests with a real Npgsql query and an outgoing `?q=` call), S-18 (the host field
 exception now also matches the exact template), S-19 (`MetricTags.Of` turns a value that isn't a short lower-case word,
 or holds a uuid or more than 4 digits in a row, into `refused`).
+
+**Span hygiene cost (measured, architect review of slice 3).** `SpanHygieneProcessor.OnEnd` runs on the request
+path as each span ends. The whole step (tags dropped, every text tag redacted, the name set) took 10.7 µs per server
+span and 6.3 µs per database or outgoing-call span. That is 100,000 spans of each kind with the instrumentations'
+usual tags, a Release build, an i5-8350U laptop and a throwaway timing program. A request spends 10.7 µs plus 6.3 µs
+per query or call: 74 µs at ten, under 0.03 % of NFR-02's 300 ms. A k6 run would not show it: compose's API, which
+the perf runs use, sets no `Telemetry__OtlpEndpoint`, so tracing and this step are off there.
+
+**Worker liveness.** `database-gauges-stale` alerts on no data (`noDataState: Alerting`), so it fires when the
+worker stops exporting at all. Every other worker rule reads no data as OK.

@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Net;
 using System.Text;
-using System.Text.Json;
 using Dapper;
 using ItsNearby.Infrastructure;
 using ItsNearby.Infrastructure.Telemetry;
@@ -10,6 +9,8 @@ using ItsNearby.Worker.PrivacyCanary;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Npgsql;
+using static ItsNearby.IntegrationTests.PrivacyCanaryStubApi;
 
 namespace ItsNearby.IntegrationTests;
 
@@ -29,7 +30,7 @@ public sealed class PrivacyCanaryJobTests(PostgresFixture database) : IAsyncLife
 
     private readonly MetricCapture _metrics = new();
     private readonly MessageLogger<PrivacyCanaryJob> _logger = new();
-    private readonly StubApi _api = new();
+    private readonly PrivacyCanaryStubApi _api = new(BranchId);
 
     public async Task InitializeAsync() => await ExecuteAsync("DELETE FROM platform.privacy_canary_session");
 
@@ -96,6 +97,25 @@ public sealed class PrivacyCanaryJobTests(PostgresFixture database) : IAsyncLife
     }
 
     [Fact]
+    public async Task An_answer_past_the_limit_is_an_error_even_without_a_declared_length()
+    {
+        var padding = new string('x', PrivacyCanaryJob.MaxAnswerBytes);
+        var tooLong = $$"""{"name":"Canary Bakery","padding":"{{padding}}"}""";
+        _api.Answers["/v1/search"] =
+            () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new UnsizedContent(tooLong) };
+        _api.RefreshAnswer = tooLong;
+
+        await RunAsync(account: true);
+
+        Assert.Equal(1, Errors(CanarySurfaces.Search));
+        Assert.Equal(1, Errors(CanarySurfaces.SignedInProfile));
+        Assert.Contains(_logger.Messages, message => message.Contains("answer too long", StringComparison.Ordinal));
+        Assert.Contains(_logger.Messages,
+            message => message.Contains("refresh failed (HttpRequestException)", StringComparison.Ordinal));
+        AssertLogsHoldNoSecret();
+    }
+
+    [Fact]
     public async Task A_shutdown_stops_the_run_instead_of_counting_an_error()
     {
         using var stopping = new CancellationTokenSource();
@@ -123,6 +143,48 @@ public sealed class PrivacyCanaryJobTests(PostgresFixture database) : IAsyncLife
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => RunAsync(account: true, ct: stopping.Token));
 
         Assert.Equal(0, _metrics.Sum(PrivacyCanaryMetrics.RunsTotal) + Errors(CanarySurfaces.SignedInProfile));
+    }
+
+    [Fact]
+    public async Task A_shutdown_after_the_api_rotated_the_token_still_keeps_the_new_one()
+    {
+        using var stopping = new CancellationTokenSource();
+        _api.RefreshOverride = async () =>
+        {
+            // Read in full before the shutdown, as an answer is once the call returns: the API has rotated the token
+            // and the shutdown falls between its answer and the save (architect review of slice 3).
+            var rotated = Json("""{"accessToken":"access-1","refreshToken":"rotated-1"}""");
+            await rotated.Content.LoadIntoBufferAsync();
+            await stopping.CancelAsync();
+            return rotated;
+        };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => RunAsync(account: true, ct: stopping.Token));
+        _api.RefreshOverride = null;
+        await RunAsync(account: true);
+
+        Assert.Equal([Seed, "rotated-1"], _api.Requests.Where(request => request.RefreshToken is not null)
+            .Select(request => request.RefreshToken));
+        Assert.Equal(1, Runs(CanaryRunOutcomes.Clean));
+    }
+
+    [Fact]
+    public async Task No_database_connection_waits_on_the_refresh_call()
+    {
+        // One connection in the pool: were it held across the call, the stub could not open one (CS-45).
+        await using var onePool = NpgsqlDataSource.Create(database.ConnectionString + ";Maximum Pool Size=1;Timeout=2");
+        var isOpenedDuringCall = false;
+        _api.RefreshOverride = async () =>
+        {
+            await using var connection = await onePool.OpenConnectionAsync();
+            isOpenedDuringCall = true;
+            return Json("""{"accessToken":"access-1","refreshToken":"rotated-1"}""");
+        };
+
+        await RunAsync(account: true, sessionDataSource: onePool);
+
+        Assert.True(isOpenedDuringCall);
+        Assert.Equal(1, Runs(CanaryRunOutcomes.Clean));
     }
 
     [Fact]
@@ -226,7 +288,8 @@ public sealed class PrivacyCanaryJobTests(PostgresFixture database) : IAsyncLife
         return services.BuildServiceProvider();
     }
 
-    private async Task RunAsync(bool account = false, string seed = Seed, CancellationToken ct = default)
+    private async Task RunAsync(bool account = false, string seed = Seed, CancellationToken ct = default,
+        NpgsqlDataSource? sessionDataSource = null)
     {
         var configuration = Settings(withProbe: true, seed: account ? seed : null);
         var options = PrivacyCanaryOptions.From(configuration)!;
@@ -235,8 +298,8 @@ public sealed class PrivacyCanaryJobTests(PostgresFixture database) : IAsyncLife
         services.AddHttpClient(PrivacyCanaryJob.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => _api);
         await using var provider = services.BuildServiceProvider();
         var session = account
-            ? new CanaryAccountSession(
-                database.DataSource, provider.GetRequiredService<FieldEncryptor>(), options.Probe!)
+            ? new CanaryAccountSession(sessionDataSource ?? database.DataSource,
+                provider.GetRequiredService<FieldEncryptor>(), options.Probe!)
             : null;
         var job = new PrivacyCanaryJob(provider.GetRequiredService<IHttpClientFactory>(), options,
             new PrivacyCanaryMetrics(_metrics.Factory), _logger, session);
@@ -289,62 +352,5 @@ public sealed class PrivacyCanaryJobTests(PostgresFixture database) : IAsyncLife
     {
         await using var connection = await database.DataSource.OpenConnectionAsync();
         await connection.ExecuteAsync(sql);
-    }
-
-    private static HttpResponseMessage Json(string body) =>
-        new(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
-
-    private sealed record SeenRequest(string Path, Dictionary<string, string> Query, string? CanaryKey,
-        string? Authorization, string? RefreshToken);
-
-    /// <summary>The public API as the canary sees it: clean answers unless a test sets another.</summary>
-    private sealed class StubApi : HttpMessageHandler
-    {
-        private int _refreshes;
-
-        public List<SeenRequest> Requests { get; } = [];
-
-        public Dictionary<string, Func<HttpResponseMessage>> Answers { get; } = new()
-        {
-            ["/v1/branches/" + BranchId] = () => Json("""{"name":"Canary Bakery","serviceArea":"Koramangala"}"""),
-            ["/v1/search"] = () => Json(
-                $$$"""{"location":{"lat":12.944,"lon":77.624},"results":[{"id":"{{{BranchId}}}"}]}"""),
-            ["/v1/search/suggestions"] = () => Json("""{"items":[{"text":"Canary Bakery"}]}""")
-        };
-
-        public HttpStatusCode RefreshStatus { get; set; } = HttpStatusCode.OK;
-
-        public string? RefreshAnswer { get; set; }
-
-        public bool RefreshThrows { get; set; }
-
-        public Func<HttpResponseMessage>? RefreshOverride { get; set; }
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
-            CancellationToken cancellationToken)
-        {
-            var path = request.RequestUri!.AbsolutePath.Replace("/base", "", StringComparison.Ordinal);
-            var refreshToken = request.Content is null ? null
-                : JsonDocument.Parse(await request.Content.ReadAsStringAsync(cancellationToken)).RootElement
-                    .GetProperty("refreshToken").GetString();
-            Requests.Add(new SeenRequest(path, QueryOf(request.RequestUri),
-                request.Headers.TryGetValues(PrivacyCanaryOptions.RequestKeyHeader, out var keys)
-                    ? keys.Single()
-                    : null,
-                request.Headers.Authorization?.ToString(), refreshToken));
-            if (path != "/v1/auth/token/refresh") return Answers[path]();
-            if (RefreshThrows) throw new HttpRequestException("refused");
-            if (RefreshOverride is { } answer) return answer();
-            _refreshes++;
-            return new HttpResponseMessage(RefreshStatus)
-            {
-                Content = new StringContent(RefreshAnswer
-                    ?? $$"""{"accessToken":"access-{{_refreshes}}","refreshToken":"rotated-{{_refreshes}}"}""")
-            };
-        }
-
-        private static Dictionary<string, string> QueryOf(Uri uri) => uri.Query.TrimStart('?')
-            .Split('&', StringSplitOptions.RemoveEmptyEntries).Select(pair => pair.Split('='))
-            .ToDictionary(pair => pair[0], pair => Uri.UnescapeDataString(pair[1]));
     }
 }

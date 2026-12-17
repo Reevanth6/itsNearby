@@ -66,10 +66,10 @@ public sealed class JobMetrics : IStartsAtZero
 
     private ReadOnlySpan<KeyValuePair<string, object?>> TagsOf(string jobType, string outcome) =>
         _periods.TryGetValue(jobType, out var period)
-            ?
-            [
+            ? new[]
+            {
                 MetricTags.Of(TypeTag, jobType), MetricTags.Of(OutcomeTag, outcome), MetricTags.Of(PeriodTag, period)
-            ]
+            }
             : new[] { MetricTags.Of(TypeTag, jobType), MetricTags.Of(OutcomeTag, outcome) };
 }
 

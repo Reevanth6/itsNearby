@@ -117,6 +117,7 @@ like no leak. Silent when the canary is not configured in that environment.
    or the seeded branch unpublished. Errors on `profile_signed_in` only: the canary account's refresh chain broke
    (the worker logs "no session"); seed it again (below).
 3. A stuck-job alert for `platform.privacy-canary` means the job is not running at all.
+4. While the API is down every surface errs, so this rule follows `api-down`; handle that first.
 
 ## audit-partitions
 
@@ -152,9 +153,10 @@ digest carries the count only; who it was is in the log (security dashboard, beh
 
 ## database-gauges-stale
 
-**Database gauges stale (P2).** The worker has not read its database gauges for 5 minutes, so outbox, job, partition
-and SLA alerts are blind.
-1. Is the worker running? Is the database reachable from it?
+**Database gauges stale (P2).** The worker has not read its database gauges for 5 minutes, or exports nothing at all,
+so outbox, job, partition and SLA alerts are blind. It is the rule that fires when the worker is down or its telemetry
+stops: it alerts on no data, and no other worker rule does.
+1. Is the worker running, and exporting (its logs, the OTLP endpoint)? Is the database reachable from it?
 2. The sampler logs one error per outage and one line when it recovers.
 3. Restart the worker if the database is fine.
 
@@ -214,13 +216,16 @@ Settings (`PrivacyCanary:*`, from the secret store, one set per environment, nev
 | `AccountRefreshToken` | worker | first refresh token of the seeded canary account (signed-in profile); optional |
 
 Seeding (per environment, by the owner or devops): create a customer account for the canary (a phone the team
-controls), give it the required consents, and sign it in on a mobile client to get a refresh token; create a provider
-business and a `SERVICE_AREA_ONLY` branch named so `SearchText` finds it, with the marker in its private address line
+controls), give it the required consents, and sign it in on a mobile client to get a refresh token. It stays a plain
+customer: no provider, staff or ownership role. From another account the team controls, create a provider business and
+a `SERVICE_AREA_ONLY` branch named so `SearchText` finds it, with the marker in its private address line
 and its private point where no other branch is within 200 m; publish it. Put the values above in the secret store and
 deploy. Cloudflare: allow requests with the `X-Canary-Key` header past bot rules (ST-084).
 
 Re-seed the account when `profile_signed_in` errors with "no session": a refresh was refused (the chain was reused or
-expired), so a new first token is needed; a new `AccountRefreshToken` starts a new chain. Rotate the marker after any
+expired), so a new first token is needed; a new `AccountRefreshToken` starts a new chain. A worker stopped during the
+refresh call itself can cause this: the API rotated the token, but its answer never arrived. A stop after the answer
+arrived keeps the new token. Rotate the marker after any
 hit or tabletop: change it in the branch's private address and in both hosts' settings together.
 
 ## Monthly paging test (NFR-06)

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net.Http.Headers;
+using System.Text;
 using ItsNearby.Infrastructure;
 using ItsNearby.Infrastructure.Telemetry;
 
@@ -23,8 +24,14 @@ public sealed class PrivacyCanaryJob(IHttpClientFactory clients, PrivacyCanaryOp
     /// <summary>Design §7: every 10 minutes; "no successful run in 30 min" is the P2 alert.</summary>
     public static readonly RecurringJob Schedule = new(JobTypeName, TimeSpan.FromMinutes(10));
 
-    /// <summary>An answer longer than this is not read: no public answer is near it.</summary>
+    /// <summary>
+    /// An answer longer than this is not read: no public answer is near it. Counted as the bytes arrive, so an answer
+    /// that declares no length is bounded too; the refresh answer, which the client reads whole, by the client's
+    /// buffer limit (architect review of slice 3, security review S-25).
+    /// </summary>
     public const int MaxAnswerBytes = 1_048_576;
+
+    private const int ReadPieceBytes = 16 * 1024;
 
     private const double MetersPerDegreeOfLatitude = 111_320;
 
@@ -80,9 +87,8 @@ public sealed class PrivacyCanaryJob(IHttpClientFactory clients, PrivacyCanaryOp
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
             if (!response.IsSuccessStatusCode)
                 return Error(surface, $"status {(int)response.StatusCode}");
-            if (response.Content.Headers.ContentLength > MaxAnswerBytes) return Error(surface, "answer too long");
-            var result = _scanner.Scan(await response.Content.ReadAsStringAsync(ct), surface is
-                CanarySurfaces.Profile or CanarySurfaces.SignedInProfile);
+            if (await ReadAnswerAsync(response.Content, ct) is not { } answer) return Error(surface, "answer too long");
+            var result = _scanner.Scan(answer, surface is CanarySurfaces.Profile or CanarySurfaces.SignedInProfile);
             return result switch
             {
                 CanaryScanResult.Hit => Hit(surface),
@@ -95,6 +101,21 @@ public sealed class PrivacyCanaryJob(IHttpClientFactory clients, PrivacyCanaryOp
             // The type only: an exception's text can hold the URL.
             return Error(surface, exception is TaskCanceledException ? "timed out" : exception.GetType().Name);
         }
+    }
+
+    /// <summary>The answer's text, or null once more than <see cref="MaxAnswerBytes"/> have arrived.</summary>
+    private static async Task<string?> ReadAnswerAsync(HttpContent content, CancellationToken ct)
+    {
+        await using var answer = await content.ReadAsStreamAsync(ct);
+        using var text = new MemoryStream();
+        var piece = new byte[ReadPieceBytes];
+        int read;
+        while ((read = await answer.ReadAsync(piece, ct)) > 0)
+        {
+            if (text.Length + read > MaxAnswerBytes) return null;
+            text.Write(piece, 0, read);
+        }
+        return Encoding.UTF8.GetString(text.GetBuffer(), 0, (int)text.Length);
     }
 
     private string Hit(string surface)
@@ -137,6 +158,7 @@ public sealed class PrivacyCanaryJob(IHttpClientFactory clients, PrivacyCanaryOp
             client.BaseAddress = probe.BaseUrl.AbsoluteUri.EndsWith('/')
                 ? probe.BaseUrl : new Uri(probe.BaseUrl.AbsoluteUri + "/");
             client.Timeout = TimeSpan.FromSeconds(probe.RequestTimeoutSeconds);
+            client.MaxResponseContentBufferSize = MaxAnswerBytes;
             client.DefaultRequestHeaders.Add(PrivacyCanaryOptions.RequestKeyHeader, options.RequestKey);
             client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         }).RemoveAllLoggers();

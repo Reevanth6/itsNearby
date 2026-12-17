@@ -436,11 +436,11 @@ groups:
               expression: A
               conditions: [{ evaluator: { type: gt, params: [300] } }]
         for: 5m
-        noDataState: OK
+        noDataState: Alerting
         execErrState: Error
         labels: { severity: P2, team: itsnearby }
         annotations:
-          summary: 'The worker has not read its database gauges for 5 minutes.'
+          summary: 'The worker has not read its database gauges for 5 minutes, or exports nothing.'
           runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#database-gauges-stale
       - uid: itsnearby-readiness-stuck
         title: Readiness stuck
