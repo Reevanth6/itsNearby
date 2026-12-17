@@ -444,7 +444,8 @@ developer got wrong, and the check that would have caught it.
 - **"Log once per outage" is per thing that fails.** Check: where a loop logs only the first failure, ask what a
   second part that starts failing during the outage logs; key the "already said" state by source, and a test makes
   a second source fail mid-outage and asserts its error. *(architect review of ST-082 slice 2, 2026-12-17: the
-  gauge sampler logged nothing when a second source failed while the first still did)*
+  gauge sampler logged nothing when a second source failed while the first still did; the next review found the
+  connection's key could clash with a source's name, so the constructor now refuses that name)*
 - **An exception to redaction is a security change.** Check: any new allowlist entry in `LogRedaction` (a field
   kept that a rule would drop) goes to security-privacy before merge, and the commit says so. *(architect review
   of ST-082 slice 2, 2026-12-17: the "Now listening on" address was kept without a security sign-off)*

@@ -33,7 +33,8 @@ public sealed class DatabaseGaugeSampler : BackgroundService
     private readonly IClock _clock;
     private readonly ILogger<DatabaseGaugeSampler> _logger;
     private Snapshot _latest = new(new Dictionary<string, IReadOnlyList<GaugeReading>>(), LastCompleteAt: null);
-    private const string ConnectionFailure = "connection";
+    // The key of a failed connection among the sources' failures; the constructor refuses a source of this name.
+    private const string ConnectionFailure = "<connection>";
     private int _failedSamplesInRow;
     private IReadOnlySet<string> _failing = new HashSet<string>();
 
@@ -42,7 +43,7 @@ public sealed class DatabaseGaugeSampler : BackgroundService
     {
         _dataSource = dataSource;
         _sources = sources.ToArray();
-        EnsureUnique(_sources.Select(source => source.Name), "source");
+        EnsureUnique(_sources.Select(source => source.Name).Append(ConnectionFailure), "source");
         EnsureUnique(_sources.SelectMany(source => source.Gauges).Select(gauge => gauge.Name), "gauge");
         _clock = clock;
         _logger = logger;
@@ -130,7 +131,7 @@ public sealed class DatabaseGaugeSampler : BackgroundService
             _failing = new HashSet<string>();
             return;
         }
-        foreach (var (source, failure) in failures.Where(failure => !_failing.Contains(failure.Key)))
+        foreach (var (source, failure) in failures.Where(entry => !_failing.Contains(entry.Key)))
             _logger.LogError(failure,
                 "Reading the database gauges of {GaugeSource} failed; they report nothing until it works again",
                 source);

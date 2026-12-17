@@ -137,6 +137,9 @@ public sealed class DatabaseGaugeTests(PostgresFixture database) : IDisposable
     [Fact]
     public void Two_sources_or_gauges_of_one_name_are_refused_at_start()
     {
+        // A source can't take the name a failed connection is reported under, or one would hide the other.
+        Assert.Throws<InvalidOperationException>(() =>
+            Sampler(database.DataSource, new FakeSource("<connection>", "a_gauge")));
         Assert.Throws<InvalidOperationException>(() =>
             Sampler(database.DataSource, new FakeSource("same", "a_gauge"), new FakeSource("same", "b_gauge")));
         Assert.Throws<InvalidOperationException>(() =>
