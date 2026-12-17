@@ -453,3 +453,16 @@ developer got wrong, and the check that would have caught it.
   a description) is letters only, or is checked against the field's validation; a hex GUID holds ten digits in a row
   about one time in five, which DEC-032 refuses as a phone number. *(CI on PR #135, 2026-12-17:
   `OwnerRoleGrantTests` failed with 422 in about one full run in three; it had been passed off as unrelated twice)*
+  The same holds for a name that reaches a metric label or a span name: `MetricTags` refuses a digit run and span
+  names are redacted. *(ST-082 slice 3, 2026-12-17: `JobRunnerTests` and then `TraceContextTests` built job types
+  from a uuid; the second was missed after the first was fixed, and failed in the full run)*
+- **A test of telemetry reads what reaches an exporter, not what a listener sees.** Check: for each counter an alert
+  needs at 0, or each attribute that must not leave, one test builds a real OpenTelemetry provider (in-memory exporter
+  or the API's capture) and asserts on the exported data; a `MeterListener` test alone passes while the zeros are
+  written before the provider listens. *(ST-082 slice 3, 2026-12-17: slice 2's zeros, written in constructors, were
+  missing from the local Prometheus; `MetricCapture` had shown them)*
+- **A detector reports "clean" only when it saw what it checks.** Check: for each check that can report "no leak"
+  or "healthy", ask what it reports when its subject is missing from what it read (the item absent, the field
+  renamed, the text masked before it looked); count that as an error, and a test feeds an answer without the
+  subject. *(security review of ST-082 slice 3, 2026-12-17: S-20 and S-22, the privacy canary counted a run clean
+  when the branch was not in the answer, and a marker the redactor masks would never be seen)*

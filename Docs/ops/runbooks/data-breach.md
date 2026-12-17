@@ -23,8 +23,9 @@ Names and phone numbers go in the private on-call sheet, not in this repository.
 ## 1. Detect (minute 0)
 
 Inputs:
-- **Privacy canary** alert (P1, `ReqSec/05 §5.3`): a seeded private address string seen in a public response or a
-  log.
+- **Privacy canary** alert (P1, `ReqSec/05 §5.3`): a seeded private address string, or a point within 200 m of the
+  seeded branch's private location, seen in a public response or a log (how it works and what to check first:
+  [alerts.md](alerts.md#privacy-canary-hit)). Rotate the marker once contained.
 - Anomaly alerts: spikes in contact reveals (`GRIEVANCE_CONTACT_REVEALED`), evidence views, 403/404 on admin routes,
   failed staff sign-ins, unusual export or query volume.
 - A report from a user (a PRIVACY grievance), a staff member, a researcher or a vendor (DigitalOcean, Cloudflare,

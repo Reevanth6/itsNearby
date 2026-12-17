@@ -30,6 +30,7 @@ public sealed class TelemetryCollection
 public sealed class TelemetryTests
 {
     private const string ProbePath = "/telemetry-probe";
+    private const string ClientProbePath = "/telemetry-client-probe";
     private static readonly Guid SeededUserId = Guid.Parse("0193b2c4-5d6e-7f80-9a1b-2c3d4e5f6a7b");
 
     // Every spelling the redactor must catch; none may leave the process.
@@ -101,6 +102,25 @@ public sealed class TelemetryTests
         Assert.DoesNotContain("98450", string.Join("\n", span.TagObjects.Select(tag => $"{tag.Value}")));
     }
 
+    [Fact]
+    public async Task A_client_span_and_an_unlisted_tag_leave_redacted_with_no_query_or_path()
+    {
+        // S-13, S-14: a call out whose URL holds search text and a phone, and a tag no list names.
+        var capture = new Capture();
+        await using var factory = TelemetryFactory(capture);
+
+        await factory.CreateClient().GetAsync(ClientProbePath);
+
+        var server = await capture.ServerSpanAsync(SpanHygieneProcessor.UnmatchedRoute, "{*path:nonfile}");
+        Assert.Equal(LogRedactor.Redacted, server.GetTagItem("contact"));
+        var client = capture.Spans.Single(
+            span => span.Kind == ActivityKind.Client && span.ParentSpanId == server.SpanId);
+        var exported = string.Join(" ", client.TagObjects.Select(tag => $"{tag.Key}={tag.Value}")
+            .Append(client.DisplayName));
+        Assert.All(Seeds, seed => Assert.DoesNotContain(seed, exported));
+        Assert.Null(client.GetTagItem("url.path"));
+    }
+
     private static WebApplicationFactory<Program> TelemetryFactory(Capture capture)
     {
         var factory = new ApiFactory(settings: new Dictionary<string, string?>
@@ -126,6 +146,12 @@ public sealed class TelemetryTests
         {
             app.Use(async (context, nextMiddleware) =>
             {
+                if (context.Request.Path == ClientProbePath)
+                {
+                    await CallOutAsync();
+                    context.Response.StatusCode = StatusCodes.Status204NoContent;
+                    return;
+                }
                 if (context.Request.Path != ProbePath)
                 {
                     await nextMiddleware(context);
@@ -138,6 +164,21 @@ public sealed class TelemetryTests
             });
             next(app);
         };
+
+        /// <summary>Nothing listens on port 1: the call fails at once, and its span is still exported.</summary>
+        private static async Task CallOutAsync()
+        {
+            Activity.Current?.SetTag("contact", "ravi contact text");
+            using var client = new HttpClient();
+            try
+            {
+                await client.GetAsync("http://127.0.0.1:1/search/9845012345?q=SEEDQUERY&lat=12.971234");
+            }
+            catch (HttpRequestException)
+            {
+                // Expected: only the span matters.
+            }
+        }
 
         private static void LogEverySeed(ILogger logger)
         {

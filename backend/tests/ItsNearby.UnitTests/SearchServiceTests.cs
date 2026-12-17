@@ -320,6 +320,18 @@ public sealed class SearchServiceTests
     }
 
     [Fact]
+    public async Task The_privacy_canarys_search_is_answered_and_never_sampled()
+    {
+        // ST-082 design §11: the canary's searches stay out of the interpretation samples.
+        store.Documents = Offers(3);
+
+        var outcome = await SearchAsync(Near() with { IsCanary = true }, sampleEverything: true);
+
+        Assert.NotNull(outcome.Result);
+        Assert.Equal(0, connections.OpenCount);
+    }
+
+    [Fact]
     public async Task Searches_outside_the_sample_write_nothing()
     {
         await SearchAsync(Near());

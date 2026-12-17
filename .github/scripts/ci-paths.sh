@@ -3,7 +3,7 @@
 # Rules and the reasons for them: Skill/devops/references/ci-paths.md.
 set -euo pipefail
 
-jobs=(backend migrations local-stack perf web mobile)
+jobs=(backend migrations local-stack perf observability web mobile)
 declare -A need
 for job in "${jobs[@]}"; do need[$job]=false; done
 
@@ -94,6 +94,8 @@ while IFS= read -r file; do
     perf/*) need[perf]=true ;;
     infra/db/*) run_everything ;;
     infra/terraform/*) ;; # no CI job plans or applies it yet
+    infra/observability/*|infra/scripts/observability-check.sh) need[observability]=true ;;
+    infra/docker-compose.yml) need[local-stack]=true; need[perf]=true; need[observability]=true ;;
     infra/*) need[local-stack]=true; need[perf]=true ;;
     *) run_everything ;; # backend/, .github/, and anything no rule names
   esac

@@ -9,7 +9,7 @@ namespace ItsNearby.Modules.Support;
 /// ST-080 C-6 and S-8: a refused contact reveal is noticed while it happens. The counter has no labels; who was
 /// refused is in the log line beside it, never in a label (design §5).
 /// </summary>
-public sealed class GrievanceMetrics
+public sealed class GrievanceMetrics : IStartsAtZero
 {
     public const string MeterName = "ItsNearby.Support";
     public const string ContactRevealsRefused = "grievance_contact_reveals_refused_total";
@@ -20,8 +20,9 @@ public sealed class GrievanceMetrics
     {
         _revealsRefused = meters.Create(MeterName).CreateCounter<long>(ContactRevealsRefused, "{reveal}",
             "Grievance contact reveals refused at the hourly limit (ST-080 C-6).");
-        _revealsRefused.Add(0);
     }
+
+    public void RecordZeros() => _revealsRefused.Add(0);
 
     public void RecordRevealRefused() => _revealsRefused.Add(1);
 }

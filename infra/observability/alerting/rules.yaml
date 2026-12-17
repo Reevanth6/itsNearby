@@ -1,0 +1,599 @@
+# ST-082 slice 3 (design Docs/design/ST-082-observability.md §6, §11, §13): alert rules as Grafana provisioning.
+# ReqSec/05 §5.3 R0 rows plus the design's rows. Slice 4 applies this with Terraform; until then CI loads it into
+# grafana/otel-lgtm (infra/scripts/observability-check.sh). datasourceUid "prometheus" is the local Prometheus; slice 4
+# points it at the Grafana Cloud Mimir data source. Metric names as Prometheus shows OTLP metrics (design §12): a
+# counter without _total gets one (dead_letter_count_total). Rules aggregate across replicas (max or sum), and texts
+# carry the rule, severity, count and a runbook link only (security review S-9): no ids, no log lines.
+# Not here yet: DB saturation (DigitalOcean metrics, slice 4) and cost budget (vendor prices); see the runbook.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: itsnearby-p1
+    folder: itsNearby
+    interval: 1m
+    rules:
+      - uid: itsnearby-api-down
+        title: API down
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'min(probe_success{job=~"(.+/)?itsnearby-public-health"})'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: lt, params: [1] } }]
+        for: 2m
+        noDataState: Alerting
+        execErrState: Error
+        labels: { severity: P1, team: itsnearby }
+        annotations:
+          summary: 'The public health probe has failed for 2 minutes.'
+          runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#api-down
+      - uid: itsnearby-error-rate
+        title: Error rate
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?itsnearby-api",http_response_status_code=~"5.."}[5m])) / sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?itsnearby-api"}[5m]))'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [0.02] } }]
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: P1, team: itsnearby }
+        annotations:
+          summary: 'More than 2 % of API requests answered 5xx for 5 minutes.'
+          runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#error-rate
+      - uid: itsnearby-error-budget-burn
+        title: Error budget burn
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: '(sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?itsnearby-api",http_response_status_code=~"5.."}[1h])) / sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?itsnearby-api"}[1h]))) and on() ((sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?itsnearby-api",http_response_status_code=~"5.."}[5m])) / sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?itsnearby-api"}[5m]))) > 0.0144)'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [0.0144] } }]
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: P1, team: itsnearby }
+        annotations:
+          summary: 'The 99.9 % availability SLO is burning 2 % of its 30-day budget an hour.'
+          runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#error-budget-burn
+      - uid: itsnearby-outbox-backlog-critical
+        title: Outbox backlog critical
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'max(outbox_oldest_pending_seconds{job=~"(.+/)?itsnearby-worker"})'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [1800] } }]
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: P1, team: itsnearby }
+        annotations:
+          summary: 'The oldest unpublished outbox event is older than 30 minutes.'
+          runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#outbox-backlog-critical
+      - uid: itsnearby-otp-gateway
+        title: OTP gateway
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: '(sum(increase(otp_sends_total{job=~"(.+/)?itsnearby-api",result="accepted"}[10m])) / sum(increase(otp_sends_total{job=~"(.+/)?itsnearby-api"}[10m]))) and on() (sum(increase(otp_sends_total{job=~"(.+/)?itsnearby-api"}[10m])) >= 5)'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: lt, params: [0.8] } }]
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: P1, team: itsnearby }
+        annotations:
+          summary: 'Fewer than 80 % of OTP sends were accepted in 10 minutes.'
+          runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#otp-gateway
+      - uid: itsnearby-otp-vendor-errors
+        title: OTP gateway vendor errors
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: '(sum(increase(external_calls_total{job=~"(.+/)?itsnearby-api",adapter="otp",outcome=~"failure|timeout"}[10m])) / sum(increase(external_calls_total{job=~"(.+/)?itsnearby-api",adapter="otp"}[10m]))) and on() (sum(increase(external_calls_total{job=~"(.+/)?itsnearby-api",adapter="otp"}[10m])) >= 5)'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [0.2] } }]
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: P1, team: itsnearby }
+        annotations:
+          summary: 'More than 20 % of calls to the OTP vendor failed (5xx) or timed out in 10 minutes.'
+          runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#otp-vendor-errors
+      - uid: itsnearby-otp-spend-spike
+        title: OTP spend spike
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'sum(increase(otp_sends_total{job=~"(.+/)?itsnearby-api",result="accepted"}[1h])) / clamp_min(sum(increase(otp_sends_total{job=~"(.+/)?itsnearby-api",result="accepted"}[7d] offset 1h)) / 168, 10)'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [3] } }]
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: P1, team: itsnearby }
+        annotations:
+          summary: 'Accepted OTP sends in the last hour are more than 3 times the hourly baseline.'
+          runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#otp-spend-spike
+      - uid: itsnearby-privacy-canary-hit
+        title: Privacy canary hit
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'sum(increase(privacy_canary_hits_total[15m]))'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: P1, team: itsnearby }
+        annotations:
+          summary: 'The privacy canary saw its marker or private point: start the breach runbook at step 1.'
+          runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#privacy-canary-hit
+  - orgId: 1
+    name: itsnearby-p2
+    folder: itsNearby
+    interval: 1m
+    rules:
+      - uid: itsnearby-search-p95
+        title: Search p95
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{job=~"(.+/)?itsnearby-api",http_route="/v1/search"}[5m])))'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [0.8] } }]
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: P2, team: itsnearby }
+        annotations:
+          summary: 'Search p95 above 800 ms for 10 minutes.'
+          runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#search-p95
+      - uid: itsnearby-outbox-backlog
+        title: Outbox backlog
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'max(outbox_oldest_pending_seconds{job=~"(.+/)?itsnearby-worker"})'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [300] } }]
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: P2, team: itsnearby }
+        annotations:
+          summary: 'The oldest unpublished outbox event is older than 5 minutes.'
+          runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#outbox-backlog
+      - uid: itsnearby-dead-letters
+        title: Dead letters
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'sum(increase(dead_letter_count_total{job=~"(.+/)?itsnearby-worker"}[15m]))'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: P2, team: itsnearby }
+        annotations:
+          summary: 'Jobs reached the dead letters in the last 15 minutes.'
+          runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#dead-letters
+      - uid: itsnearby-stuck-job
+        title: Stuck job
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: '(sum by (type) (increase(job_runs_total{job=~"(.+/)?itsnearby-worker",outcome="succeeded",period="10m"}[20m])) < 1) or (sum by (type) (increase(job_runs_total{job=~"(.+/)?itsnearby-worker",outcome="succeeded",period="1h"}[2h])) < 1) or (sum by (type) (increase(job_runs_total{job=~"(.+/)?itsnearby-worker",outcome="succeeded",period="1d"}[2d])) < 1)'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: lt, params: [1] } }]
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: P2, team: itsnearby }
+        annotations:
+          summary: 'A scheduled job has had no successful run in two of its periods.'
+          runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#stuck-job
+      - uid: itsnearby-privacy-canary-silent
+        title: Privacy canary not running
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'sum(increase(privacy_canary_runs_total{job=~"(.+/)?itsnearby-worker",outcome=~"clean|hit"}[30m]))'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: lt, params: [1] } }]
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: P2, team: itsnearby }
+        annotations:
+          summary: 'The privacy canary has had no successful run in 30 minutes.'
+          runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#privacy-canary-silent
+      - uid: itsnearby-audit-partitions
+        title: Audit partitions
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'max(audit_partition_months_ahead{job=~"(.+/)?itsnearby-worker"})'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: lt, params: [2] } }]
+        for: 1h
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: P2, team: itsnearby }
+        annotations:
+          summary: 'Fewer than 2 months of audit log partitions exist ahead.'
+          runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#audit-partitions
+      - uid: itsnearby-taxonomy-stale
+        title: Taxonomy stale
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'max(taxonomy_snapshot_age_seconds{job=~"(.+/)?itsnearby-api"})'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [900] } }]
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: P2, team: itsnearby }
+        annotations:
+          summary: 'An API process serves a taxonomy older than 3 reload periods (15 minutes).'
+          runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#taxonomy-stale
+      - uid: itsnearby-grievance-sla
+        title: Grievance SLA
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'max by (kind) (grievance_sla_breached{job=~"(.+/)?itsnearby-worker"})'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: P2, team: itsnearby }
+        annotations:
+          summary: 'Grievances are past their acknowledge or resolve date.'
+          runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#grievance-sla
+      - uid: itsnearby-database-gauges-stale
+        title: Database gauges stale
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'max(database_gauges_sample_age_seconds{job=~"(.+/)?itsnearby-worker"})'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [300] } }]
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: P2, team: itsnearby }
+        annotations:
+          summary: 'The worker has not read its database gauges for 5 minutes.'
+          runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#database-gauges-stale
+      - uid: itsnearby-readiness-stuck
+        title: Readiness stuck
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'max(readiness_checks_pending{job=~"(.+/)?itsnearby-api"})'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: P2, team: itsnearby }
+        annotations:
+          summary: 'An API process has stayed at starting for 10 minutes.'
+          runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#readiness-stuck
+      - uid: itsnearby-search-refused
+        title: Search refused
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'sum(increase(search_refused_total{job=~"(.+/)?itsnearby-api"}[15m]))'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: P2, team: itsnearby }
+        annotations:
+          summary: 'Searches were refused as too busy in the last 15 minutes.'
+          runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#search-refused
+  - orgId: 1
+    name: itsnearby-p3
+    folder: itsNearby
+    interval: 1m
+    rules:
+      - uid: itsnearby-reveal-limit
+        title: Reveal limit
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'sum(increase(grievance_contact_reveals_refused_total{job=~"(.+/)?itsnearby-api"}[1h]))'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: P3, team: itsnearby }
+        annotations:
+          summary: 'Grievance contact reveals were refused at the hourly limit.'
+          runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#reveal-limit
+      - uid: itsnearby-search-probe-fallbacks
+        title: Search probe fallbacks
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'sum(increase(search_probe_fallbacks_total{job=~"(.+/)?itsnearby-api"}[1h]))'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: P3, team: itsnearby }
+        annotations:
+          summary: 'Search radius probes ran out of time and fell back in the last hour.'
+          runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#search-probe-fallbacks
+      - uid: itsnearby-search-best-effort-skipped
+        title: Search best-effort work skipped
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'sum(increase(search_best_effort_skipped_total{job=~"(.+/)?itsnearby-api"}[1h]))'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: P3, team: itsnearby }
+        annotations:
+          summary: 'Best-effort search writes were skipped in the last hour.'
+          runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#search-best-effort-skipped
+      - uid: itsnearby-postgres-jit-on
+        title: Postgres JIT on
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'max(postgres_jit_on{job=~"(.+/)?itsnearby-worker"})'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
+        for: 15m
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: P3, team: itsnearby }
+        annotations:
+          summary: 'JIT is on for the app database sessions (ADR-16).'
+          runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#postgres-jit-on

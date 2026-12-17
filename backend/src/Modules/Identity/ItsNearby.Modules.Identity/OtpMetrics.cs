@@ -9,7 +9,7 @@ namespace ItsNearby.Modules.Identity;
 /// <c>otp_sends_total{result="accepted"}</c> times the per-message price, which lives with the vendor contract, not
 /// here. Labels are the result and the channel, never the phone.
 /// </summary>
-public sealed class OtpMetrics
+public sealed class OtpMetrics : IStartsAtZero
 {
     public const string MeterName = "ItsNearby.Identity";
     public const string SendsTotal = "otp_sends_total";
@@ -40,7 +40,13 @@ public sealed class OtpMetrics
         _sends = meter.CreateCounter<long>(SendsTotal, "{message}", "OTP sends, by result and channel.");
         _verifies = meter.CreateCounter<long>(VerifiesTotal, "{check}",
             "OTP code checks (sign-in and step-up), by result and channel.");
-        // Every send result starts at 0 per channel, so a rule on the first increase of any of them sees it.
+    }
+
+    /// <summary>
+    /// Every send result starts at 0 per channel, so a rule on the first increase of any of them sees it.
+    /// </summary>
+    public void RecordZeros()
+    {
         foreach (var channel in OtpChannels.All)
             foreach (var result in (string[])[Accepted, NotAccepted, Failed])
                 _sends.Add(0, TagsOf(result, channel));
