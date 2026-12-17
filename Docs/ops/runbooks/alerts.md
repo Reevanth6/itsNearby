@@ -115,7 +115,8 @@ like no leak. Silent when the canary is not configured in that environment.
 1. Security dashboard, "Privacy canary runs and errors": which surface errs.
 2. Errors on every surface: Cloudflare challenging the worker (the bypass for the canary's header), the public base URL,
    or the seeded branch unpublished. Errors on `profile_signed_in` only: the canary account's refresh chain broke
-   (the worker logs "no session"); seed it again (below).
+   (the worker logs "no session"); seed it again (below). "refresh failed (HttpRequestException)" can also mean the
+   refresh answer was over 1 MB.
 3. A stuck-job alert for `platform.privacy-canary` means the job is not running at all.
 4. While the API is down every surface errs, so this rule follows `api-down`; handle that first.
 
@@ -156,7 +157,8 @@ digest carries the count only; who it was is in the log (security dashboard, beh
 **Database gauges stale (P2).** The worker has not read its database gauges for 5 minutes, or exports nothing at all,
 so outbox, job, partition and SLA alerts are blind. It is the rule that fires when the worker is down or its telemetry
 stops: it alerts on no data, and no other worker rule does.
-1. Is the worker running, and exporting (its logs, the OTLP endpoint)? Is the database reachable from it?
+1. Is the worker running, and exporting (its logs, the OTLP endpoint)? Is the database reachable from it? Where the
+   worker is off on purpose (an environment scaled down), silence this rule there for that time.
 2. The sampler logs one error per outage and one line when it recovers.
 3. Restart the worker if the database is fine.
 

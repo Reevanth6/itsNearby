@@ -64,6 +64,7 @@ public sealed class JobMetrics : IStartsAtZero
                 "infra/observability/alerting/rules.yaml and to JobMetrics.AlertedPeriods.");
     }
 
+    // Arrays, not collection expressions: a collection expression typed as the returned span may live on the stack.
     private ReadOnlySpan<KeyValuePair<string, object?>> TagsOf(string jobType, string outcome) =>
         _periods.TryGetValue(jobType, out var period)
             ? new[]

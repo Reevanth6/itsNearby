@@ -70,7 +70,9 @@ public sealed class CanaryAccountSession(NpgsqlDataSource dataSource, FieldEncry
 
     /// <summary>
     /// Records what the API answered, without cancellation (see <see cref="AccessTokenAsync"/>). <c>touch_row</c>
-    /// keeps <c>updated_at</c> and <c>version</c>; the canary job is the only writer.
+    /// keeps <c>updated_at</c> and <c>version</c>; the canary job is the only writer. In a shutdown it can wait at most
+    /// the connection string's open and command timeouts (Npgsql's defaults are 15 s and 30 s; the worker's code sets
+    /// neither): a later stop than the host's limit costs less than a lost token, which needs a hand re-seed.
     /// </summary>
     private async Task SaveAsync(string? rotated)
     {
