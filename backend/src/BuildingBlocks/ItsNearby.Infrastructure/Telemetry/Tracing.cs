@@ -120,6 +120,7 @@ public sealed class SpanHygieneProcessor : BaseProcessor<Activity>
 /// </summary>
 public sealed class ExceptionEventRedaction : IDisposable
 {
+    // Every source: the recorder must see Npgsql's and ASP.NET Core's exceptions; it samples nothing, so it is cheap.
     private readonly ActivityListener listener = new()
     {
         ShouldListenTo = _ => true,

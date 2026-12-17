@@ -1,11 +1,10 @@
 using System.Globalization;
 using System.Text.Json;
 using Dapper;
+using ItsNearby.Infrastructure.Telemetry;
 using ItsNearby.SharedKernel;
 using Microsoft.Extensions.Logging;
 using Npgsql;
-
-using ItsNearby.Infrastructure.Telemetry;
 
 namespace ItsNearby.Infrastructure;
 

@@ -418,3 +418,6 @@ developer got wrong, and the check that would have caught it.
   spaces, dashes and the 0, 91 and 0091 prefixes, and `PostgresException.Message` is never logged (it includes the
   DETAIL row values; log `SqlState: MessageText`). *(ST-082 slice 1 build, 2026-12-17: both leaked in the first
   redactor tests)*
+- **A fallback changes what a doc promised.** Check: where a value falls back (`given ?? current`), the doc of every
+  caller that passes it says what happens when it is missing, and a test pins that case. *(architect review of
+  ST-082 slice 1, 2026-12-17: a delivery with no stored traceparent linked to the dispatch span, unlike its doc)*

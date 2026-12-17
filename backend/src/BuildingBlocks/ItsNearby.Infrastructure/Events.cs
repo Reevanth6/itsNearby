@@ -48,7 +48,8 @@ public static class EventDeliveries
     /// <summary>
     /// The delivery of one event to one consumer. The dedup key keeps an event dispatched again (an operator clearing
     /// its published_at, a replay) from queueing a second job while the first is queued or running; the inbox
-    /// covers a later one. The job carries the event's traceparent, so its span links to the request (ST-082).
+    /// covers a later one. The job carries the event's traceparent, so its span links to the request (ST-082); with
+    /// none stored, it links to the dispatch span that enqueued it.
     /// </summary>
     public static NewJob NewJobFor(IEventConsumer consumer, Guid eventId, Guid correlationId, string? traceparent) =>
         new(JobTypeFor(consumer), new EventDeliveryPayload(eventId), DedupKey: $"{JobTypeFor(consumer)}:{eventId}",

@@ -68,7 +68,8 @@ public static class TelemetryServices
         if (host.IsWebHost)
             builder.Services.AddSingleton<DistributedContextPropagator>(new UntrustedInboundPropagator());
         // The ASP.NET Core instrumentation re-reads the request's headers unless the propagator is W3C trace context
-        // alone; with it, the request's span stays the one the propagator above started.
+        // alone; with it, the request's span stays the one the propagator above started. The setting is process-wide
+        // and deliberate: every host in the process wants the same one.
         Sdk.SetDefaultTextMapPropagator(new TraceContextPropagator());
         builder.Services.AddOpenTelemetry()
             .ConfigureResource(resource => resource.AddService(host.ServiceName, serviceVersion: VersionOf())

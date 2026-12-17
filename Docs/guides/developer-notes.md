@@ -785,6 +785,9 @@ Remove a story's section once its items are done.
   without `UserIdHashKey` (the worker logs user ids too). ST-084 must set all three in the API's and the
   worker's configuration. Elsewhere a missing key becomes a random key per process (hashes don't join across
   restarts). `TelemetryHostingTests` cover each refusal.
+- **Open from the slice 1 architect review:** `JsonLogFormatter` stamps lines with `DateTimeOffset.UtcNow` at
+  format time, not through `IClock`/`TimeProvider`, so tests can't pin it; inject one in slice 2. A test that pins
+  the instrumentation tags `SpanHygieneProcessor` removes is also still to add (a package bump could add a URL tag).
 - **Logs.** Outside Development both hosts write one JSON object per line (`JsonLogFormatter`); Development keeps
   the plain console, unredacted. Every value goes through `LogRedaction`: fields named like an address, a contact,
   `q`/`query`, `code`, `otp*`, a token or a secret become `[redacted]`; `*UserId` fields become HMAC-SHA256 hex;
