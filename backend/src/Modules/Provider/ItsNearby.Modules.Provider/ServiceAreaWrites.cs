@@ -158,12 +158,16 @@ public static class ServiceAreaWrites
             """, new { branchId = write.BranchId, srid = options.MetricSrid }, write.Transaction,
             cancellationToken: ct));
 
-    /// <summary>The branch's areas as its owner reads them back, in the order they were sent.</summary>
+    /// <summary>
+    /// The branch's areas as its owner reads them back, by kind: radius, localities, polygon (at most one of each).
+    /// Not the order sent: one save's rows share <c>created_at</c> and UUIDv7 ids are ordered only to the ms.
+    /// </summary>
     public static async Task<IReadOnlyList<ServiceAreaDto>> ReadAsync(NpgsqlConnection connection,
         NpgsqlTransaction? transaction, BranchRow branch, CancellationToken ct) =>
         (await connection.QueryAsync<ServiceAreaRow>(new CommandDefinition("""
             SELECT kind, radius_m AS radiusM, locality_ids AS localityIds
-            FROM provider.service_areas WHERE branch_id = @branchId ORDER BY created_at, id
+            FROM provider.service_areas WHERE branch_id = @branchId
+            ORDER BY array_position(ARRAY['RADIUS', 'LOCALITIES', 'POLYGON'], kind)
             """, new { branchId = branch.Id }, transaction, cancellationToken: ct)))
         .Select(row => new ServiceAreaDto(row.Kind, row.RadiusM / 1000.0, row.LocalityIds,
             row.Kind == ServiceAreaKinds.Radius ? branch.LocalityId : null))

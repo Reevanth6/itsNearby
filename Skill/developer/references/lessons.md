@@ -415,3 +415,8 @@ developer got wrong, and the check that would have caught it.
   with the fact missing and asserts the refusal, not a 500. Dapper reads a NULL into a non-nullable property as its
   default (`false`, `0`), so a NULL flag passes silently. *(architect review of ST-051 slice 3, 2026-12-17: a
   locality boundary cleared between the check and the clip gave a NULL shape that read as "not outside")*
+- **A UUIDv7 id or `created_at` doesn't order the rows of one save.** Check: grep the diff for `ORDER BY id` and
+  `ORDER BY created_at`; rows written in one transaction share `now()`, and `Guid.CreateVersion7()` is ordered only
+  to the millisecond, so order by a column that says the order (a position, a kind's rank), and a test sends the
+  rows out of that order. *(CI on PR #130, ST-051 slice 3, 2026-12-17: contacts came back in a different order on
+  the runner; the local runs had passed by luck)*

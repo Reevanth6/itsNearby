@@ -480,6 +480,10 @@ on one branch (the lock). Unit tests for the request rules and the GeoJSON check
     `NOT NULL` coverage.
   - A radius that follows its anchor can't be clipped to nothing: a patch refuses a public point outside `BLR`
     (DB-02.3) and every gazetteer locality's centre lies inside it, so the circle always holds its own anchor.
+  - Both reads have a fixed order, not the order sent: areas by kind (radius, localities, polygon), contacts by
+    kind (phones, WhatsApp, email), the primary first, then by value. One save's rows share `created_at` (the
+    transaction's time) and UUIDv7 ids are ordered only to the millisecond, so neither keeps the order sent (CI on
+    PR #130).
   - Areas and contacts touch the branch through one `BranchRows.TouchAsync`, which also sets the staff review
     reason when one is given and returns the new version (`RETURNING version`), so the answer's version is never
     read separately.

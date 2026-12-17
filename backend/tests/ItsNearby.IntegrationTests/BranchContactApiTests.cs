@@ -88,9 +88,11 @@ public sealed class BranchContactApiTests(PostgresFixture database) : BranchApiT
         var businessId = await host.CreateDraftAsync(owner);
         var branch = await CreatedAsync(await host.PostAsync(Branches, owner, ServiceArea(businessId, Home())));
 
+        // Read back in a fixed order, not the order sent (UUIDv7 ids are ordered only to the millisecond): phones,
+        // WhatsApp, email; the primary first within a kind, then by value.
         var response = await PutAsync(host, owner, branch, "contacts", Contacts(
-            Contact("PHONE", Mobiles[0]), Contact("PHONE", "+918041234567", false), Contact("WHATSAPP", Mobiles[0]),
-            Contact("EMAIL", "ravi@example.com")));
+            Contact("EMAIL", "ravi@example.com"), Contact("PHONE", "+918041234567", false),
+            Contact("WHATSAPP", Mobiles[0]), Contact("PHONE", Mobiles[0])));
         var saved = await ProviderApiTestHost.JsonAsync(response);
         var read = await ReadAsync(host, owner, branch.GetProperty("id").GetGuid());
 

@@ -47,12 +47,16 @@ public sealed class BranchContactService(IDbConnectionFactory database, BranchAc
         return Result<BranchContactsDto>.Ok(new BranchContactsDto(saved, version));
     }
 
-    /// <summary>The branch's contacts in the order they were sent (ids are time-ordered, UUIDv7).</summary>
+    /// <summary>
+    /// The branch's contacts in a fixed order: phones, WhatsApp, email; the primary first within a kind, then by
+    /// value. Not the order sent: one save's rows share <c>created_at</c> and UUIDv7 ids are ordered only to the ms.
+    /// </summary>
     public static async Task<IReadOnlyList<BranchContactDto>> ReadAsync(NpgsqlConnection connection,
         NpgsqlTransaction? transaction, Guid branchId, CancellationToken ct) =>
         (await connection.QueryAsync<BranchContactDto>(new CommandDefinition("""
             SELECT kind, value, is_primary AS isPrimary FROM provider.branch_contacts
-            WHERE branch_id = @branchId ORDER BY id
+            WHERE branch_id = @branchId
+            ORDER BY array_position(ARRAY['PHONE', 'WHATSAPP', 'EMAIL'], kind), is_primary DESC, value
             """, new { branchId }, transaction, cancellationToken: ct))).ToList();
 
     /// <summary>

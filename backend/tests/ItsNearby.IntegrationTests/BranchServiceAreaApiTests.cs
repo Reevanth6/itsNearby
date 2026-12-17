@@ -231,7 +231,8 @@ public sealed class BranchServiceAreaApiTests(PostgresFixture database) : Branch
         var first = await SetAsync(host, owner, branch, Areas(Radius(5)));
         branch = await ReadAsync(host, owner, branch.GetProperty("id").GetGuid());
 
-        var second = await SetAsync(host, owner, branch, Areas(Radius(2), Square(AtTheShop, 1)));
+        // Read back by kind (radius, localities, polygon), not in the order sent: ids are ordered only to the ms.
+        var second = await SetAsync(host, owner, branch, Areas(Square(AtTheShop, 1), Radius(2)));
 
         Assert.Equal(first.GetProperty("version").GetInt32() + 1, second.GetProperty("version").GetInt32());
         Assert.Equal(["RADIUS", "POLYGON"], second.GetProperty("areas").EnumerateArray()
