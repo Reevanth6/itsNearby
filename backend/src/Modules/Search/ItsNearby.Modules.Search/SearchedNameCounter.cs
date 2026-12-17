@@ -55,7 +55,7 @@ internal sealed class SearchedNameCounter(
             .OrderBy(name => name.Kind, StringComparer.Ordinal).ToList();
         if (names.Count == 0) return;
         var row = RowOf(day, localityId, names);
-        await writer.WriteAsync(NotCounted, logger, (connection, limit) =>
+        await writer.WriteAsync(BestEffortWork.SearchedName, NotCounted, logger, (connection, limit) =>
             connection.ExecuteAsync(new CommandDefinition(CountSql, row, cancellationToken: limit)), ct);
     }
 

@@ -21,7 +21,7 @@ namespace ItsNearby.Worker;
 /// Lease renewal (every 30 s, ARC-04.6) arrives with the first long-running job type; today's jobs take milliseconds.
 /// </summary>
 public sealed class JobRunner(string queue, NpgsqlDataSource dataSource, IEnumerable<IJobHandler> handlers,
-    IClock clock, IIdGenerator ids, ILogger<JobRunner> logger) : BackgroundService
+    IClock clock, IIdGenerator ids, JobMetrics metrics, ILogger<JobRunner> logger) : BackgroundService
 {
     internal static readonly TimeSpan LeaseDuration = TimeSpan.FromMinutes(5);
     private const double BackoffBaseSeconds = 5;
@@ -146,10 +146,12 @@ public sealed class JobRunner(string queue, NpgsqlDataSource dataSource, IEnumer
         {
             // Another worker reclaimed the expired lease and owns the job now: drop this run's writes.
             logger.LogWarning("Job {JobId} lost its lease; its writes are rolled back", job.Id);
+            metrics.RecordRun(job.Type, JobRunOutcomes.LeaseLost);
             return;
         }
         await RecordAttemptAsync(connection, transaction, job, startedAt, "SUCCEEDED", error: null);
         await transaction.CommitAsync(ct);
+        metrics.RecordRun(job.Type, JobRunOutcomes.Succeeded);
     }
 
     /// <summary>Retries later with backoff, or after the last attempt marks the job DEAD and dead-letters it.</summary>
@@ -161,7 +163,7 @@ public sealed class JobRunner(string queue, NpgsqlDataSource dataSource, IEnumer
         var backoffSeconds = Math.Min(Math.Pow(2, job.Attempts) * BackoffBaseSeconds, MaxBackoffSeconds)
             + Random.Shared.Next(0, MaxJitterSeconds);
         // Both statements only touch a job this worker still leases; the dead letter is written only with DEAD.
-        await connection.ExecuteAsync(new CommandDefinition("""
+        var deadLetters = await connection.ExecuteAsync(new CommandDefinition("""
             WITH failed AS (
               UPDATE platform.jobs
               SET status = CASE WHEN @isLastAttempt THEN 'DEAD' ELSE 'QUEUED' END,
@@ -178,6 +180,9 @@ public sealed class JobRunner(string queue, NpgsqlDataSource dataSource, IEnumer
         }, transaction));
         await RecordAttemptAsync(connection, transaction, job, startedAt, "FAILED", exception.Message);
         await transaction.CommitAsync(CancellationToken.None);
+        // Counted once committed, so a failed commit can't count a dead letter that isn't there.
+        metrics.RecordRun(job.Type, deadLetters == 1 ? JobRunOutcomes.Dead : JobRunOutcomes.Failed);
+        if (deadLetters == 1) metrics.RecordDeadLetter();
     }
 
     private Task RecordAttemptAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, LeasedJob job,

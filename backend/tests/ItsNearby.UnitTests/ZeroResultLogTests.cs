@@ -253,7 +253,8 @@ public sealed class ZeroResultLogTests
     {
         var options = new SearchOptions { RecordTimeoutMs = 50 };
         options.ZeroResults.MaxLocalityDistanceKm = maxLocalityDistanceKm;
-        return new ZeroResultLog(new BestEffortWriter(connections, options), new UuidV7Generator(),
+        var writer = new BestEffortWriter(connections, options, new SearchMetrics(TestMeters.Factory));
+        return new ZeroResultLog(writer, new UuidV7Generator(),
             new SettableClock(), vocabularies, options, logger);
     }
 

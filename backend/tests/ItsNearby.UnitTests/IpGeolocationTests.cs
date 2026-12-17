@@ -4,6 +4,7 @@ using System.Net;
 using ItsNearby.Adapters;
 using ItsNearby.Adapters.DbIp;
 using ItsNearby.Adapters.Fakes;
+using ItsNearby.Adapters.Resilience;
 using ItsNearby.SharedKernel;
 using MaxMind.Db;
 using Microsoft.Extensions.Configuration;
@@ -14,7 +15,8 @@ namespace ItsNearby.UnitTests;
 
 /// <summary>
 /// LOC-01.7, 03 §1.7, DEC-013: the fake IP geolocator, and DB-IP Lite read from a test database written by
-/// <see cref="MmdbFixture"/> (the API side) and downloaded monthly (the worker side).
+/// <see cref="MmdbFixture"/> (the API side) and downloaded monthly (the worker side). Each download is one call in
+/// <c>external_calls_total</c> (ARC-06.1, ST-082).
 /// </summary>
 public sealed class IpGeolocationTests : IDisposable
 {
@@ -26,8 +28,17 @@ public sealed class IpGeolocationTests : IDisposable
 
     private readonly string _directory = Directory.CreateTempSubdirectory("itsnearby-ip-").FullName;
     private readonly ManualClock _clock = new();
+    private readonly MetricCapture _metrics = MetricCapture.ForStaticMeter(ExternalCallMetrics.MeterName);
 
-    public void Dispose() => Directory.Delete(_directory, recursive: true);
+    public void Dispose()
+    {
+        _metrics.Dispose();
+        Directory.Delete(_directory, recursive: true);
+    }
+
+    private string[] Downloads() => _metrics.All(ExternalCallMetrics.CounterName)
+        .Where(call => call.HasTags(("adapter", DbIpDatabaseRefresher.AdapterName)))
+        .Select(call => (string)call.Tags["outcome"]!).ToArray();
 
     [Theory]
     [InlineData("127.0.0.1")]
@@ -259,6 +270,7 @@ public sealed class IpGeolocationTests : IDisposable
         Assert.False(isSecondDownload);
         Assert.Equal(["https://download.db-ip.com/free/dbip-city-lite-2026-12.mmdb.gz"], server.RequestedUrls);
         Assert.Equal(["dbip-city-lite-2026-12.mmdb"], FileNames());
+        Assert.Equal([ExternalCallOutcomes.Success], Downloads());
         using var geolocator = GeolocatorFor(_directory);
         Assert.Equal("Bengaluru", (await LookupAsync(geolocator, BengaluruAddress))?.City);
     }
@@ -271,6 +283,7 @@ public sealed class IpGeolocationTests : IDisposable
 
         Assert.False(await refresher.RefreshAsync(CancellationToken.None));
         Assert.False(Directory.Exists(directory));
+        Assert.Equal([ExternalCallOutcomes.Success], Downloads()); // a 404 is DB-IP's answer
     }
 
     [Fact]
@@ -280,6 +293,7 @@ public sealed class IpGeolocationTests : IDisposable
 
         await Assert.ThrowsAsync<HttpRequestException>(() => refresher.RefreshAsync(CancellationToken.None));
         Assert.Empty(FileNames());
+        Assert.Equal([ExternalCallOutcomes.Failure], Downloads());
     }
 
     [Fact]
@@ -308,6 +322,7 @@ public sealed class IpGeolocationTests : IDisposable
 
         await Assert.ThrowsAsync<TimeoutException>(() => refresher.RefreshAsync(CancellationToken.None));
         Assert.Empty(FileNames());
+        Assert.Equal([ExternalCallOutcomes.Timeout], Downloads());
     }
 
     [Fact]
@@ -318,6 +333,7 @@ public sealed class IpGeolocationTests : IDisposable
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => refresher.RefreshAsync(shutdown.Token));
         Assert.Empty(FileNames());
+        Assert.Empty(Downloads());
     }
 
     [Fact]

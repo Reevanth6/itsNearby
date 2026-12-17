@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Net.Sockets;
 using System.Text;
+using ItsNearby.Adapters.Resilience;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
@@ -11,6 +12,9 @@ public sealed class ClamAvOptions
 {
     public const string Section = "Adapters:MalwareScanner";
     public const string ProviderName = "ClamAv";
+
+    /// <summary>The <c>external_calls_total</c> adapter label (ARC-06.1).</summary>
+    public const string AdapterName = "scanner.clamav";
 
     public string Host { get; set; } = "";
     public int Port { get; set; } = 3310;
@@ -53,10 +57,14 @@ public sealed class ClamAvScanner(ClamAvOptions options, ILogger<ClamAvScanner> 
             await using var connection = client.GetStream();
             await SendAsync(connection, content, timeout.Token);
             reply = await ReadReplyAsync(connection, timeout.Token);
+            ExternalCallMetrics.Record(ClamAvOptions.AdapterName, ExternalCallOutcomes.Success);
         }
         catch (Exception error) when (error is SocketException or IOException
                                           || (error is OperationCanceledException && !ct.IsCancellationRequested))
         {
+            ExternalCallMetrics.Record(ClamAvOptions.AdapterName, error is OperationCanceledException
+                ? ExternalCallOutcomes.Timeout
+                : ExternalCallOutcomes.Failure);
             logger.LogWarning("The malware scanner could not be reached or did not answer in time: {Reason}",
                 error.GetType().Name);
             return ScanVerdict.Error;

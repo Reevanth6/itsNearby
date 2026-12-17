@@ -3,6 +3,7 @@ using Dapper;
 using ItsNearby.Contracts;
 using ItsNearby.Infrastructure;
 using ItsNearby.SharedKernel;
+using ItsNearby.UnitTests;
 using ItsNearby.Worker;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -354,7 +355,7 @@ public sealed class OutboxDispatcherTests(PostgresFixture database)
         foreach (var queue in consumers.Select(consumer => consumer.Queue).Distinct())
         {
             var runner = new JobRunner(queue, database.DataSource, handlers.Values, _clock, new UuidV7Generator(),
-                NullLogger<JobRunner>.Instance);
+                new JobMetrics(TestMeters.Factory, []), NullLogger<JobRunner>.Instance);
             while (await runner.RunNextAsync(handlers, CancellationToken.None)) { }
         }
     }

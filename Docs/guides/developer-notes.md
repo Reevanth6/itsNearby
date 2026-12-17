@@ -776,7 +776,7 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
-### ST-082 observability (slice 1 telemetry core, in progress, 2026-12-17)
+### ST-082 observability (slices 1 and 2, in progress, 2026-12-17)
 
 - **Settings (`Telemetry:*`).** `OtlpEndpoint` (base URL; `v1/traces`, `v1/logs`, `v1/metrics` are added),
   `OtlpHeaders` (the OTLP auth header, `Authorization=Basic …`, from the secret store), `TraceSampleRatio` (1.0 by
@@ -785,13 +785,14 @@ Remove a story's section once its items are done.
   without `UserIdHashKey` (the worker logs user ids too). ST-084 must set all three in the API's and the
   worker's configuration. Elsewhere a missing key becomes a random key per process (hashes don't join across
   restarts). `TelemetryHostingTests` cover each refusal.
-- **Open from the slice 1 architect review:** `JsonLogFormatter` stamps lines with `DateTimeOffset.UtcNow` at
-  format time, not through `IClock`/`TimeProvider`, so tests can't pin it; inject one in slice 2. A test that pins
-  the instrumentation tags `SpanHygieneProcessor` removes is also still to add (a package bump could add a URL tag).
+- **Open from the slice 1 architect review:** a test that pins the instrumentation tags `SpanHygieneProcessor`
+  removes is still to add (a package bump could add a URL tag). The JSON log timestamp now comes from `IClock`.
 - **Logs.** Outside Development both hosts write one JSON object per line (`JsonLogFormatter`); Development keeps
   the plain console, unredacted. Every value goes through `LogRedaction`: fields named like an address, a contact,
   `q`/`query`, `code`, `otp*`, a token or a secret become `[redacted]`; `*UserId` fields become HMAC-SHA256 hex;
-  `lat`/`lon` fields are rounded; text is masked for phones, emails and coordinate pairs. The message is rendered
+  `lat`/`lon` fields are rounded; text is masked for phones, emails and coordinate pairs. One exception
+  (`LogRedaction.HostFields`): `Microsoft.Hosting.Lifetime`'s `address` ("Now listening on") is kept, still
+  passed through the text masks. The message is rendered
   again from the redacted values. A log template may not name a phone, an email or a dropped field
   (`LogTemplateTests`); name a masked value `{MaskedPhone}`.
 - **Exceptions leave as text only:** `exception.type` on an exported log record is `RedactedException` (the
@@ -811,10 +812,20 @@ Remove a story's section once its items are done.
 - **Local:** `docker compose -f infra/docker-compose.yml --profile observability up -d otel-lgtm`, Grafana on
   http://localhost:3301 (anonymous admin, loopback only), OTLP/HTTP on `http://localhost:4328/`. Set
   `Telemetry__OtlpEndpoint` on a host to send there.
-- **Open (later slices):** the metrics of design §5 (slice 2); alerts, dashboards and the privacy canary
-  (slice 3); Grafana Cloud (slice 4, after the owner's region, DPA and retention choices). The Next.js server's
-  OTel SDK (NFR-09) is not in slice 1. No log scan for personal data existed to wire into CI; the T-11 scan over a
-  full test run's log output is still to be built.
+- **Metrics (slice 2, design §12).** Meters are named `ItsNearby.<Module>` and made through `IMeterFactory`;
+  register a class that owns instruments with `AddInstrumentsAtStart<T>()` so its zero-valued series exist before
+  the first event. A database gauge is an `IDatabaseGaugeSource` registered in the worker only; the
+  `DatabaseGaugeSampler` reads it every 60 s in a read-only transaction with a 5 s statement timeout, and its
+  callback reads memory. Never query the database from an instrument callback. Tests read instruments with
+  `MetricCapture` (UnitTests, linked into IntegrationTests), scoped to one host's `IMeterFactory`.
+- **Open (slice 2):** OTP spend in INR needs the vendor's per-message price (`otp_sends_total{result="accepted"}`
+  × price); the push sender is a fake, so no notification metric; the series estimate in design §12 is counted from
+  the code, slice 3 reads the real figure; no perf run was recorded (the change is counters on the search path,
+  and the perf stack is the shared compose project).
+- **Open (later slices):** alerts, dashboards and the privacy canary (slice 3); Grafana Cloud (slice 4, after the
+  owner's region, DPA and retention choices; S-13, S-14). The Next.js server's OTel SDK (NFR-09) is not built. No
+  log scan for personal data existed to wire into CI; the T-11 scan over a full test run's log output is still to
+  be built.
 
 ### ST-051 branch creation (in progress, 2026-12-16)
 

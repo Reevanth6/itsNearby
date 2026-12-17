@@ -1,5 +1,6 @@
 using ItsNearby.Infrastructure;
 using ItsNearby.SharedKernel;
+using ItsNearby.UnitTests;
 using ItsNearby.Worker;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,6 +23,7 @@ public sealed class JobQueuesTests
             .AddSingleton(dataSource)
             .AddSingleton<IClock, SystemClock>()
             .AddSingleton<IIdGenerator, UuidV7Generator>()
+            .AddSingleton(new JobMetrics(TestMeters.Factory, []))
             .AddSingleton<ILogger<JobRunner>>(NullLogger<JobRunner>.Instance);
 
         queues.AddRunners(services);

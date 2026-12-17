@@ -15,15 +15,20 @@ public sealed record OtpMessage(Guid ChallengeId, string Phone, string Code, str
 /// PENDING again (SEND_FAILED → resend → SENT).
 /// </summary>
 public sealed class OtpDispatch(IOtpSender sender, IDbConnectionFactory database, OtpOptions options,
-    ILogger<OtpDispatch> logger)
+    OtpMetrics metrics, ILogger<OtpDispatch> logger)
 {
-    // TODO(R0, ST-010 follow-up with the real vendor, ARC-06.1): retry, circuit breaker and the
-    // external_calls_total metric belong in a resilience decorator in ItsNearby.Adapters.
+    /// <summary>The <c>external_calls_total</c> adapter label of the OTP sender (ARC-06.1).</summary>
+    public const string AdapterName = "otp";
+
+    // TODO(R0, ST-010 follow-up with the real vendor, ARC-06.1): retry and a circuit breaker belong in a resilience
+    // decorator in ItsNearby.Adapters; external_calls_total is counted here until then (ST-082).
 
     public async Task<bool> SendAsync(OtpMessage message, CancellationToken ct)
     {
         var result = await TrySendAsync(message, ct);
         var isSent = result is { Accepted: true };
+        metrics.RecordSend(result is null ? OtpMetrics.Failed : isSent ? OtpMetrics.Accepted : OtpMetrics.NotAccepted,
+            message.Channel);
         await using var connection = await database.OpenAsync(ct);
         await connection.ExecuteAsync(new CommandDefinition("""
             UPDATE identity.otp_challenges
@@ -48,11 +53,16 @@ public sealed class OtpDispatch(IOtpSender sender, IDbConnectionFactory database
         timeout.CancelAfter(TimeSpan.FromSeconds(options.SendTimeoutSeconds));
         try
         {
-            return await sender.SendAsync(message.Phone, message.Code, message.Locale,
+            var answer = await sender.SendAsync(message.Phone, message.Code, message.Locale,
                 Enum.Parse<OtpChannel>(message.Channel, ignoreCase: true), timeout.Token);
+            ExternalCallMetrics.Record(AdapterName, ExternalCallOutcomes.Success);
+            return answer;
         }
         catch (Exception exception) when (!ct.IsCancellationRequested)
         {
+            ExternalCallMetrics.Record(AdapterName, exception is OperationCanceledException
+                ? ExternalCallOutcomes.Timeout
+                : ExternalCallOutcomes.Failure);
             // Provider error or our timeout; a cancelled request is not swallowed. Never log the code, and
             // only the masked phone (ARC-06.4, ARC-09.1); the vendor's error by its status only, as its text can
             // quote the number or the message (ST-082, security review S-3).

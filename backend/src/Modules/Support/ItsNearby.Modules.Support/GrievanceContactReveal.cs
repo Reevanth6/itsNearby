@@ -17,7 +17,7 @@ namespace ItsNearby.Modules.Support;
 internal sealed class GrievanceContactReveal(
     IDbConnectionFactory database, IIdGenerator ids, IClock clock, GrievanceOptions options,
     GrievanceConflicts conflicts, FieldEncryptor encryptor, IAuditLog audit, IAuditActors actors,
-    ILogger<GrievanceContactReveal> logger)
+    GrievanceMetrics metrics, ILogger<GrievanceContactReveal> logger)
 {
     private const int MinReasonLength = 10;
     private const int MaxReasonLength = 500;
@@ -46,6 +46,7 @@ internal sealed class GrievanceContactReveal(
         {
             // S-8, C-6: bulk reading is noticed while it happens. The staff id only, never a contact.
             logger.LogError("Grievance contact reveals refused at the hourly limit for staff {StaffUserId}", caller);
+            metrics.RecordRevealRefused();
             return Result<GrievanceContactDto>.Fail(StaffGrievanceErrors.TooManyReveals);
         }
         await audit.WriteAsync(connection, transaction, new AuditEntry(AuditActions.GrievanceContactRevealed,

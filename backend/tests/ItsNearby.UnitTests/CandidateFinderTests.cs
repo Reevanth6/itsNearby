@@ -10,10 +10,17 @@ namespace ItsNearby.UnitTests;
 /// cells are read at once and counted from what was read, wider ones are counted together before one is read, and
 /// everything runs over one connection. A database too busy to answer in time refuses the search.
 /// </summary>
-public sealed class CandidateFinderTests
+public sealed class CandidateFinderTests : IDisposable
 {
     private readonly FakeDocumentStore store = new();
     private readonly MessageLogger<CandidateFinder> logger = new();
+    private readonly MetricCapture metrics = new();
+
+    public void Dispose() => metrics.Dispose();
+
+    /// <summary>ST-082 slice 2 (from ST-084): what the search counted: (probe fallbacks, refusals).</summary>
+    private (double, double) Counted() =>
+        (metrics.Sum(SearchMetrics.ProbeFallbacks), metrics.Sum(SearchMetrics.Refused));
 
     [Theory]
     [InlineData(10, 0, 5)]  // 10 first-party results in the first ring: stop there
@@ -31,6 +38,7 @@ public sealed class CandidateFinderTests
         Assert.Equal(IdsWithin(expectedRadiusKm), ring.Candidates.Select(candidate => candidate.Id).Order());
         Assert.Equal(expectedRadiusKm == 5 ? [5] : [5, 10], store.ReadRadiiKm);
         Assert.Empty(store.CountedRadiiKm);
+        Assert.Equal((0, 0), Counted());
     }
 
     [Theory]
@@ -143,6 +151,7 @@ public sealed class CandidateFinderTests
         Assert.Equal((1, 1), (store.OpenedCount, store.DisposedCount));
         // perf/lib/log-readers.sh counts "Search probe passed" in the API log: keep the text in step with it.
         Assert.Equal(["Search probe passed 20 ms; searching at 10 km"], logger.Messages);
+        Assert.Equal((1, 0), Counted());
     }
 
     [Fact]
@@ -297,8 +306,12 @@ public sealed class CandidateFinderTests
         (options.ProbeTimeoutMs, options.ReadTimeoutMs) = (50, 100);
 
     /// <summary>One warning, without a stack trace: while the database is busy there is one for every search.</summary>
-    private void AssertRefusedBecause(string reason) => Assert.Equal([new LoggedEntry(LogLevel.Warning,
-        $"Search refused, the database is too busy: {reason}", HasException: false)], logger.Entries);
+    private void AssertRefusedBecause(string reason)
+    {
+        Assert.Equal([new LoggedEntry(LogLevel.Warning, $"Search refused, the database is too busy: {reason}",
+            HasException: false)], logger.Entries);
+        Assert.Equal((0, 1), Counted());
+    }
 
     /// <summary>The ring of a search the database has time for.</summary>
     private async Task<SearchRing> FindAsync(SearchPlan plan, int? fixedRadiusKm = null)
@@ -308,5 +321,5 @@ public sealed class CandidateFinderTests
         return ring;
     }
 
-    private CandidateFinder Finder() => new(store, store.Options, logger);
+    private CandidateFinder Finder() => new(store, store.Options, new SearchMetrics(metrics.Factory), logger);
 }

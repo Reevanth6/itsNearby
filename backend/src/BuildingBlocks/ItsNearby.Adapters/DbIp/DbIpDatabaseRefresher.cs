@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Net;
+using ItsNearby.Adapters.Resilience;
 using ItsNearby.SharedKernel;
 using MaxMind.Db;
 using Microsoft.Extensions.Logging;
@@ -18,6 +19,9 @@ public sealed class DbIpDatabaseRefresher(IHttpClientFactory httpClientFactory, 
 {
     /// <summary>The named client, created per run so the factory can rotate its handler (ARC-06).</summary>
     public const string HttpClientName = "DbIp";
+
+    /// <summary>The <c>external_calls_total</c> adapter label (ARC-06.1): one per download, check included.</summary>
+    public const string AdapterName = "ipdb.dbip";
 
     private const string CityDatabaseTypePrefix = "DBIP-City";
 
@@ -45,7 +49,8 @@ public sealed class DbIpDatabaseRefresher(IHttpClientFactory httpClientFactory, 
         deadline.CancelAfter(TimeSpan.FromSeconds(options.DownloadTimeoutSeconds));
         try
         {
-            return await DownloadAsync(url, file, deadline.Token);
+            return await ExternalCallMetrics.MeasureAsync(AdapterName, () => DownloadAsync(url, file, deadline.Token),
+                ct);
         }
         catch (OperationCanceledException exception) when (!ct.IsCancellationRequested)
         {

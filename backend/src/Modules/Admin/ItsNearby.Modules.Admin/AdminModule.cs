@@ -1,4 +1,5 @@
 using ItsNearby.Infrastructure;
+using ItsNearby.Infrastructure.Telemetry;
 using ItsNearby.Modules.Admin.Contracts;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
@@ -24,7 +25,8 @@ public sealed class AdminModule : IModule
     /// <summary>The worker's part: the audit writer for jobs and consumers, and the audit log's months.</summary>
     public static void RegisterJobs(IServiceCollection services, IConfiguration configuration) =>
         services.AddSingleton(OptionsOf(configuration)).AddSingleton<IAuditLog, AuditLog>()
-            .AddSingleton<IJobHandler, AuditPartitionMaintenance>().AddSingleton(AuditPartitionMaintenance.Schedule);
+            .AddSingleton<IJobHandler, AuditPartitionMaintenance>().AddSingleton(AuditPartitionMaintenance.Schedule)
+            .AddSingleton<IDatabaseGaugeSource, AuditPartitionGauge>();
 
     private static AdminOptions OptionsOf(IConfiguration configuration)
     {

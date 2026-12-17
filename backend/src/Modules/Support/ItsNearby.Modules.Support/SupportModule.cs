@@ -1,4 +1,5 @@
 using ItsNearby.Infrastructure;
+using ItsNearby.Infrastructure.Telemetry;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,7 +20,8 @@ public sealed class SupportModule : IModule
             .AddGuestKeys(configuration).AddSingleton<TicketNumbers>().AddSingleton<GrievanceLimits>()
             .AddSingleton<GrievanceIntake>().AddSingleton<GrievanceLookup>().AddSingleton<GrievanceConflicts>()
             .AddSingleton<StaffGrievanceQueue>().AddSingleton<GrievanceActionWriter>()
-            .AddSingleton<StaffGrievanceActions>().AddSingleton<GrievanceContactReveal>();
+            .AddSingleton<StaffGrievanceActions>().AddSingleton<GrievanceContactReveal>()
+            .AddInstrumentsAtStart<GrievanceMetrics>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder app)
@@ -33,7 +35,7 @@ public sealed class SupportModule : IModule
     {
         services.AddSingleton(OptionsOf(configuration))
             .AddSingleton<IJobHandler, GrievanceRetentionJob>().AddSingleton(GrievanceRetentionJob.Schedule)
-            .AddEventConsumer<GrievanceAccountPurge>();
+            .AddEventConsumer<GrievanceAccountPurge>().AddSingleton<IDatabaseGaugeSource, GrievanceSlaGauge>();
     }
 
     private static GrievanceOptions OptionsOf(IConfiguration configuration)

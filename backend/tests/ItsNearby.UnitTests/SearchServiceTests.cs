@@ -374,7 +374,8 @@ public sealed class SearchServiceTests
     {
         options ??= Options();
         store.Options = options;
-        var interpretationLog = new QueryInterpretationLog(new BestEffortWriter(connections, options),
+        var metrics = new SearchMetrics(TestMeters.Factory);
+        var interpretationLog = new QueryInterpretationLog(new BestEffortWriter(connections, options, metrics),
             new UuidV7Generator(), options, logger)
         {
             NextSample = () => sampleEverything ? 0 : 1
@@ -382,7 +383,7 @@ public sealed class SearchServiceTests
         var collaborators = new SearchCollaborators(options, Tokens(clock, options), new SearchRanker(options),
             new SearchResults(options, new TestFlags()), interpretationLog, clock, branchCards);
         return new SearchService(Vocabularies, new SearchQueryOptions(),
-            new CandidateFinder(store, options, NullLogger<CandidateFinder>.Instance), collaborators);
+            new CandidateFinder(store, options, metrics, NullLogger<CandidateFinder>.Instance), collaborators);
     }
 
     private static readonly QueryVocabularyCache Vocabularies =
