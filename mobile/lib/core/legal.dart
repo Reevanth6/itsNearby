@@ -52,9 +52,22 @@ class LegalPolicies {
       _text(json['type']),
       (
         version: _text(json['version']),
-        effectiveDate: effectiveDate == null ? null : DateTime.parse(effectiveDate),
+        effectiveDate: effectiveDate == null ? null : _dateOf(effectiveDate),
       ),
     );
+  }
+
+  static final _plainDate = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$');
+
+  /// A calendar date as the API means it: `yyyy-MM-dd` only, so no time zone can move it a day.
+  static DateTime _dateOf(String text) {
+    final parts = _plainDate.firstMatch(text);
+    if (parts == null) throw FormatException('Not a plain date', text);
+    final (year, month, day) = (int.parse(parts[1]!), int.parse(parts[2]!), int.parse(parts[3]!));
+    final date = DateTime(year, month, day);
+    // DateTime rolls 2026-02-31 over to 3 March: a date that doesn't exist is an error, not another day.
+    if (date.month != month || date.day != day) throw FormatException('Not a real date', text);
+    return date;
   }
 
   static String _text(Object? value) =>

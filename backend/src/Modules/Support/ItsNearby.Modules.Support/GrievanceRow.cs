@@ -74,6 +74,19 @@ internal static class ContactMasks
         return at > 0 ? $"{email[0]}***{email[at..]}" : "***";
     }
 
-    /// <summary>The last 4 digits, as Identity masks phones.</summary>
-    public static string? Phone(string? phoneE164) => phoneE164 is null ? null : $"+91XXXXXX{phoneE164[^4..]}";
+    private const int ShownDigits = 4;
+    private const string IndianPrefix = "+91";
+
+    /// <summary>
+    /// The last 4 digits, as Identity masks phones (C-9): <c>+91XXXXXX1234</c>. Intake stores only Indian mobiles
+    /// today; any other number keeps only its <c>+</c>, since a country code's length can't be told without a phone
+    /// library, and a value too short to hide anything is masked whole rather than failing the read.
+    /// </summary>
+    public static string? Phone(string? phoneE164)
+    {
+        if (phoneE164 is null) return null;
+        var prefix = phoneE164.StartsWith(IndianPrefix, StringComparison.Ordinal) ? IndianPrefix : "+";
+        var hidden = phoneE164.Length - prefix.Length - ShownDigits;
+        return hidden <= 0 ? "***" : $"{prefix}{new string('X', hidden)}{phoneE164[^ShownDigits..]}";
+    }
 }

@@ -404,3 +404,9 @@ developer got wrong, and the check that would have caught it.
 - **A link across clients is pinned where the target lives.** Check: when one client links to another's anchor,
   route or id, the owning side has a test asserting it and a comment naming the linking file. *(architect review of
   ST-080 slice 4, 2026-12-17: Android linked to the web's `#check-title` with nothing on the web side to keep it)*
+- **Who a ticket is about includes who raised it.** Check: a rule that keeps staff off a case about staff looks at
+  the raiser as well as the target, with a test for a staff member's own case that names no target. *(security
+  review of ST-080, C-7, 2026-12-17: a moderator's own account complaint with no target went to their peers)*
+- **A calendar date is read as a date, never as a timestamp.** Check: a field the API sends as `yyyy-MM-dd` is
+  parsed by its parts and rebuilt to check it exists (no 31 February), with tests for a timestamp and an impossible date; a timestamp in UTC can show the day
+  before in India. *(architect review of ST-080 slice 4, 2026-12-17: `DateTime.parse` took any ISO text)*

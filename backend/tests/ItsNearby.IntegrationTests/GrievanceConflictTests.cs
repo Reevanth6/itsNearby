@@ -67,6 +67,28 @@ public sealed class GrievanceConflictTests(PostgresFixture database) : IAsyncLif
         Assert.Equal(HttpStatusCode.OK, contentCase.StatusCode);
     }
 
+    [Fact]
+    public async Task A_staff_members_own_account_grievance_with_no_target_is_for_an_admin()
+    {
+        // C-7: raised by a moderator while signed in, about their own account, with no target.
+        await using var host = new ProviderApiTestHost(database);
+        var steps = new GrievanceStaffSteps(host, database);
+        var raiser = await steps.Staff.StaffAsync();
+        var peer = await steps.Staff.StaffAsync();
+        var admin = await steps.Staff.AdminAsync();
+        var ownAccount = await steps.RaiseAsync("ACCOUNT", accessToken: raiser.Token);
+        var ownContent = await steps.RaiseAsync("CONTENT", accessToken: raiser.Token);
+
+        var byPeer = await steps.ActAsync(peer.Token, ownAccount, "acknowledge", version: 1);
+        var byAdmin = await steps.ActAsync(admin.Token, ownAccount, "acknowledge");
+        var contentByPeer = await steps.ActAsync(peer.Token, ownContent, "acknowledge");
+
+        Assert.Equal(HttpStatusCode.Forbidden, byPeer.StatusCode);
+        Assert.Equal("forbidden", await AuthTestHost.ErrorCodeOf(byPeer));
+        Assert.Equal(HttpStatusCode.OK, byAdmin.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, contentByPeer.StatusCode);
+    }
+
     private static async Task<Guid> TargetOfAsync(GrievanceStaffSteps steps, string targetType)
     {
         if (targetType == "BUSINESS") return Guid.Parse(MainBusiness);

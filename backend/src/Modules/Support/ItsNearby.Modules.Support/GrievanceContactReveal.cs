@@ -2,6 +2,7 @@ using Dapper;
 using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Admin.Contracts;
 using ItsNearby.SharedKernel;
+using Microsoft.Extensions.Logging;
 
 namespace ItsNearby.Modules.Support;
 
@@ -15,7 +16,8 @@ namespace ItsNearby.Modules.Support;
 /// </summary>
 internal sealed class GrievanceContactReveal(
     IDbConnectionFactory database, IIdGenerator ids, IClock clock, GrievanceOptions options,
-    GrievanceConflicts conflicts, FieldEncryptor encryptor, IAuditLog audit, IAuditActors actors)
+    GrievanceConflicts conflicts, FieldEncryptor encryptor, IAuditLog audit, IAuditActors actors,
+    ILogger<GrievanceContactReveal> logger)
 {
     private const int MinReasonLength = 10;
     private const int MaxReasonLength = 500;
@@ -41,7 +43,11 @@ internal sealed class GrievanceContactReveal(
         if (row.AssignedTo != caller)
             return Result<GrievanceContactDto>.Fail(StaffGrievanceErrors.NotHeldByCaller);
         if (!await TakeRevealAsync(scope, caller, id, ct))
+        {
+            // S-8, C-6: bulk reading is noticed while it happens. The staff id only, never a contact.
+            logger.LogError("Grievance contact reveals refused at the hourly limit for staff {StaffUserId}", caller);
             return Result<GrievanceContactDto>.Fail(StaffGrievanceErrors.TooManyReveals);
+        }
         await audit.WriteAsync(connection, transaction, new AuditEntry(AuditActions.GrievanceContactRevealed,
             AuditCategories.Privacy, AuditTargets.Grievance, id, actors.CurrentUser(caller),
             actors.CurrentCorrelationId())

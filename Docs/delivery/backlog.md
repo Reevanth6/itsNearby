@@ -117,7 +117,7 @@ Last updated: 2026-12-11
 
 | ID | Story | Requirement refs | Status | Branch / PR | Tests / coverage | Notes |
 |---|---|---|---|---|---|---|
-| ST-070 | Reviews: one per branch, moderation states, photos ≤ 3 | REV-01..03 | TODO | | | |
+| ST-070 | Reviews: one per branch, moderation states, photos ≤ 3 | REV-01..03 | TODO | | | Must add the REVIEW → business lookup to `GrievanceConflicts`, with a test (ST-080 security C-8). |
 | ST-071 | Reports ("Report wrong info" in one tap), moderation queue | REP-*, OPS-01 | TODO | | | Must check that a grievance decision's `linkedModerationCaseId` names a real case (DEC-048). |
 | ST-072 | Saved businesses and saved locations (synced when signed in) | ENG-01/02 | TODO | | | Open from ST-024 (architect): a guest list can hold places beyond the server's LOC-02.1 / API-30.2 limits, so the merge at sign-in handles them place by place (ask, or say what wasn't merged), never failing the whole sync or dropping places silently. On Android, a failed read of the kept location starts afresh and the next choice writes over the saved places still in the Keystore: accept it, or write no saved places until a read has succeeded. See the developer notes' ST-024 section. From ST-032: `GET /v1/search` answers 400 to `savedLocationId` until saved places are on the server; resolve it to the place's point then. From ST-033 (DEC-020): the guest-to-account merge (ENG-02.1) also offers the device's recent searches, into `engagement.search_history`. Also from ST-033: the data export (ID-05.3) gains the user's search history through `Engagement.Contracts`, with the saved locations (TODO in `DeletionProcessing.cs`; architect review of the ST-033 commit). |
 

@@ -47,6 +47,24 @@ void main() {
       },
     ),
     (
+      'a timestamp for a date',
+      {
+        'policies': [
+          {'type': 'TERMS', 'version': '1.0', 'effectiveDate': '2026-12-01T18:30:00Z'},
+        ],
+        'grievanceOfficer': officer,
+      },
+    ),
+    (
+      'a date that does not exist',
+      {
+        'policies': [
+          {'type': 'TERMS', 'version': '1.0', 'effectiveDate': '2026-02-31'},
+        ],
+        'grievanceOfficer': officer,
+      },
+    ),
+    (
       'the same policy twice',
       {
         'policies': [
