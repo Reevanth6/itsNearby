@@ -437,3 +437,18 @@ developer got wrong, and the check that would have caught it.
   to the millisecond, so order by a column that says the order (a position, a kind's rank), and a test sends the
   rows out of that order. *(CI on PR #130, ST-051 slice 3, 2026-12-17: contacts came back in a different order on
   the runner; the local runs had passed by luck)*
+- **A limit that two hosts share is held by a test of both shipped settings.** Check: where a value in one host's
+  appsettings must stay under a value in another's (an API limit that feeds a worker limit), a test loads both
+  shipped files and asserts the relation; a doc comment on each side holds nothing. *(architect review of ST-051
+  slice 4b, 2026-12-17: `MaxBranchesPerBusiness` had to stay under `MaxDocumentsPerEvent`, and only comments said so)*
+- **A rule a later story must follow is a test, not a comment.** Check: grep the diff's comments for "must", "a
+  later story" and "keep"; each rule there gets a test that fails when the next writer breaks it, such as an
+  architecture test that lists the files writing a table. *(architect review of ST-051 slice 4b, 2026-12-17: 0054
+  relied on every writer of `business_categories` also updating the business row, and only its comment said so)*
+- **Test cleanup removes every row the code under test writes.** Check: for a test base's cleanup, follow the code
+  under test into every table it writes, its state and bookkeeping tables included, and delete from each; a row left
+  in the shared database changes what the next run sees. *(architect review of ST-051 slice 4b, 2026-12-17: the
+  publication tests left `search.search_index_state` rows behind)*
+- **A race test waits on its own sessions.** Check: a helper that waits until the second session blocks asks for
+  sessions blocked by the first connection's PID (`pg_blocking_pids`), never for any lock wait in the shared
+  database, where a parallel test's wait passes it. *(architect review of ST-051 slice 4b, 2026-12-17)*

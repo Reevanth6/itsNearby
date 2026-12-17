@@ -8,8 +8,9 @@ namespace ItsNearby.IntegrationTests;
 /// ST-051 slice 4a: what the publication tests share (API-40.13, API-40.14; design §16.2). A ready branch is a
 /// service provider's of a verified business (a claim decision's state, set directly), with a phone and an area,
 /// created by one user and run by its OWNER, another. The database is shared, and other tests (the availability
-/// refresh) read every public branch, so each test's businesses are hidden when it ends, and their branches' search
-/// rows (slice 4b) deleted.
+/// refresh) read every public branch, so each test's businesses are hidden when it ends, and every search row their
+/// branches got (slice 4b) deleted: the documents, the open-now rows and the index state, which would otherwise let a
+/// rerun's equal version skip its document.
 /// </summary>
 public abstract class BranchPublicationTestBase(PostgresFixture database) : BranchServiceAreaTestBase(database),
     IAsyncLifetime
@@ -28,6 +29,9 @@ public abstract class BranchPublicationTestBase(PostgresFixture database) : Bran
             DELETE FROM search.search_documents WHERE business_id = ANY(@ids);
             DELETE FROM search.branch_availability
             WHERE branch_id IN (SELECT id FROM provider.branches WHERE business_id = ANY(@ids));
+            DELETE FROM search.search_index_state
+            WHERE aggregate_type = 'BRANCH'
+              AND aggregate_id IN (SELECT id FROM provider.branches WHERE business_id = ANY(@ids));
             """, new { ids = businessesMade.ToArray() });
     }
 

@@ -489,7 +489,8 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
   events can change more (a business with many offers, ST-060) returns none for that event and queues
   batched jobs instead, as `CategoryReindexJob` does. The BRANCH source's widest event, `ProviderVerified`, changes
   every public branch of a business, so `ShopLocation:MaxBranchesPerBusiness` (the API's, 50) must stay under
-  `Search:Indexing:MaxDocumentsPerEvent` (the worker's, 200; architect, ST-051 design §20). Raising the first past
+  `Search:Indexing:MaxDocumentsPerEvent` (the worker's, 200; architect, ST-051 design §20).
+  `SearchIndexingRegistrationTests` reads both shipped appsettings and fails if it doesn't. Raising the first past
   the second needs ST-060's batched job (paging by `id`, one transaction per batch) first.
 - An event over the cap, or a `TaxonomyChanged` naming no categories, fails the same way on every attempt: its
   delivery job retries with backoff until DEAD and its documents stay stale until a rebuild. Today a dead
@@ -925,7 +926,16 @@ Remove a story's section once its items are done.
     queue) rewrites the branch's `search.branch_availability` row on `BranchUpdated`. ST-053's hours and live-status
     writes either send `BranchUpdated` or call the same writer (its backlog row).
   - **Tests that publish or index a branch must remove its search rows:** the search tests share the database.
-    `BranchPublicationTestBase.DisposeAsync` deletes its businesses' documents and availability rows.
+    `BranchPublicationTestBase.DisposeAsync` deletes its businesses' documents, availability rows and
+    `search_index_state` rows.
+  - **A new writer of `provider.business_categories` must update the business row in the same transaction.** A
+    branch's document version is the branch's and the business's versions added, so a categories change that
+    left the business row alone would never reach search. `SearchSourceVersionTests` (architecture) fails for any
+    file but `BusinessDraftService` that writes the table: check the new writer, then add it there. A SQL data fix
+    in a migration isn't scanned and must do the same.
+  - **`BranchNames` is a contract of both modules:** Search's document title and Provider's card use it. Changing the
+    rule is a contract change (ARC-08.4): change `BranchNamesTests` first, and run a BRANCH rebuild after the deploy,
+    since stored titles keep the old rule until each branch's next event.
 - **`provider.branch_location_changes` is append-only** (`platform.forbid_mutation`): a test can't delete its rows,
   so tests never delete the branches or businesses they make. Use new users and businesses in each test, as
   the branch API tests (`BranchApiTestBase`) do.

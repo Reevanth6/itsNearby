@@ -69,9 +69,7 @@ public sealed class SearchIndexingRegistrationTests
     public void The_shipped_worker_settings_run_the_indexer_queue_four_at_a_time()
     {
         // ARC-04.7 search-index(4); the dispatcher refuses to start if a consumer's queue isn't run.
-        var settings = new ConfigurationBuilder()
-            .AddJsonFile(Path.Combine(AppContext.BaseDirectory, "worker-appsettings.json"), optional: false)
-            .Build();
+        var settings = ShippedSettings("worker-appsettings.json");
         var services = WorkerServices();
         SearchModule.RegisterIndexing(services, settings);
         ProviderModule.RegisterBranchAvailability(services);
@@ -86,6 +84,24 @@ public sealed class SearchIndexingRegistrationTests
         Assert.Equal((200, 200), (options.BatchSize, options.MaxDocumentsPerEvent));
         var coverage = provider.GetRequiredService<SearchCoverageOptions>();
         Assert.Equal((500, 32643), (coverage.SimplifyMetres, coverage.MetricSrid));
+    }
+
+    [Fact]
+    public void A_business_may_have_fewer_branches_than_one_event_may_reindex()
+    {
+        // Design §20, architect review of 5e94a65: a ProviderVerified delivery rewrites every public branch of the
+        // business at once, and above the worker's limit it fails every retry. The two limits live in two hosts.
+        var services = WorkerServices();
+        SearchModule.RegisterIndexing(services, ShippedSettings("worker-appsettings.json"));
+        using var provider = services.BuildServiceProvider();
+        var maxDocumentsPerEvent = provider.GetRequiredService<SearchIndexingOptions>().MaxDocumentsPerEvent;
+
+        var maxBranchesPerBusiness = ShopLocationOptions.From(ShippedSettings("api-appsettings.json"))
+            .MaxBranchesPerBusiness;
+
+        Assert.True(maxBranchesPerBusiness < maxDocumentsPerEvent,
+            $"ShopLocation:MaxBranchesPerBusiness ({maxBranchesPerBusiness}) must stay under "
+            + $"Search:Indexing:MaxDocumentsPerEvent ({maxDocumentsPerEvent}).");
     }
 
     [Fact]
@@ -131,6 +147,10 @@ public sealed class SearchIndexingRegistrationTests
         .AddSingleton<IIdGenerator, UuidV7Generator>()
         .AddSingleton<IClock, SystemClock>()
         .AddSingleton<JobScheduler>();
+
+    private static IConfiguration ShippedSettings(string linkedFileName) => new ConfigurationBuilder()
+        .AddJsonFile(Path.Combine(AppContext.BaseDirectory, linkedFileName), optional: false)
+        .Build();
 
     private static IConfiguration Settings(params (string Key, string Value)[] values) =>
         new ConfigurationBuilder()

@@ -935,3 +935,17 @@ Taken into the build. Where this section and §17 differ, this section holds.
   - the view's NULL cases;
   - the worker's registrations, built with `ValidateOnBuild`;
   - the seeded-run check in `perf/test`.
+- **After the code review (architect review of 5e94a65, APPROVE WITH CHANGES):**
+  - `BranchNames` is a contract of both modules: Search's document title and Provider's card depend on the same rule.
+    Changing it is a contract change for both (ARC-08.4): its tests change first, and stored titles need a BRANCH
+    rebuild.
+  - The limits above are now held by a test that reads both hosts' shipped appsettings.
+  - A business's categories reach search only through the business's version. `BusinessDraftService`, the one
+    writer, updates the business row in the same transaction. An architecture test fails for any other file that
+    writes `provider.business_categories`, and an API test checks that a categories-only change raises the
+    version. A trigger on the table was weighed and not taken: the draft service already raises the version in the
+    same request, so a trigger would raise it twice.
+  - `BusinessBranchesSql` takes no `LIMIT`: a limit of `MaxDocumentsPerEvent + 1` would make the indexer's error
+    report that number instead of the business's real count. Its comment names the test that holds the bound.
+  - The test cleanup also deletes the branches' `search_index_state` rows, and the race test waits for a session
+    blocked by its own first connection.

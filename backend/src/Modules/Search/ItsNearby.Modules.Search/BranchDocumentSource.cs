@@ -57,7 +57,8 @@ public sealed class BranchDocumentSource(SearchCoverageOptions coverage) : ISear
         SELECT branch_id FROM provider.v_public_branches WHERE branch_id > @afterId ORDER BY branch_id LIMIT @limit
         """;
 
-    // At most ShopLocation:MaxBranchesPerBusiness, under Search:Indexing:MaxDocumentsPerEvent (design §20).
+    // At most ShopLocation:MaxBranchesPerBusiness rows, which SearchIndexingRegistrationTests keeps under the
+    // worker's Search:Indexing:MaxDocumentsPerEvent (design §20).
     private const string BusinessBranchesSql = """
         SELECT branch_id FROM provider.v_public_branches WHERE business_id = @businessId
         """;
