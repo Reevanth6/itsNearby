@@ -28,7 +28,7 @@ public sealed record LocatedPlan(BranchPlan Plan, GeoPoint? Point, GeoPoint? Geo
 /// branch or change limit. A DRAFT branch is never public; the events a published branch's changes need come with
 /// publishing (slice 4).
 /// </summary>
-public sealed class BranchService(IDbConnectionFactory database, ProviderScope scope, AddressGeocoder geocoder,
+public sealed class BranchService(IDbConnectionFactory database, BranchAccess access, AddressGeocoder geocoder,
     BranchDependencies dependencies)
 {
     private ShopLocationOptions Options => dependencies.Options;
@@ -47,7 +47,7 @@ public sealed class BranchService(IDbConnectionFactory database, ProviderScope s
         await using var transaction = await connection.BeginTransactionAsync(ct);
         var business = await ProviderScope.BusinessAsync(connection, transaction, request.BusinessId!.Value,
             BusinessLock.ForUpdate, ct);
-        if (business is null || !await scope.AllowsAsync(connection, transaction,
+        if (business is null || !await access.Scope.AllowsAsync(connection, transaction,
                 new ScopeCheck(caller, business, null, ProviderPermissions.BusinessProfileEdit), ct))
             return Result<ProviderBranchDto>.Fail(ProviderErrors.BranchNotFound);
         if (await BranchRows.CountAsync(connection, transaction, business.Id, ct) >= Options.MaxBranchesPerBusiness)
@@ -69,7 +69,7 @@ public sealed class BranchService(IDbConnectionFactory database, ProviderScope s
     public async Task<Result<ProviderBranchDto>> GetAsync(Guid caller, Guid branchId, CancellationToken ct)
     {
         await using var connection = await database.OpenAsync(ct);
-        return await ReadAllowedAsync(connection, caller, branchId, ct) is null
+        return await access.ReadAllowedAsync(connection, caller, branchId, ct) is null
             ? Result<ProviderBranchDto>.Fail(ProviderErrors.BranchNotFound)
             : Result<ProviderBranchDto>.Ok(await ReadDtoAsync(connection, branchId, ct));
     }
@@ -79,7 +79,7 @@ public sealed class BranchService(IDbConnectionFactory database, ProviderScope s
     {
         BranchRow? current;
         await using (var reading = await database.OpenAsync(ct))
-            current = await ReadAllowedAsync(reading, update.Caller, update.BranchId, ct);
+            current = await access.ReadAllowedAsync(reading, update.Caller, update.BranchId, ct);
         if (current is null) return Result<ProviderBranchDto>.Fail(ProviderErrors.BranchNotFound);
         var plan = BranchRequestRules.ForUpdate(update.Request, current.BeforePatch(), Options);
         if (!plan.IsSuccess) return Result<ProviderBranchDto>.Fail(plan.Error);
@@ -88,13 +88,15 @@ public sealed class BranchService(IDbConnectionFactory database, ProviderScope s
 
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
-        var locked = await LockForUpdateAsync(connection, transaction, update, current.BusinessId, ct);
+        var locked = await access.LockAsync(connection, transaction,
+            new BranchVersionedWrite(update.Caller, update.BranchId, update.Version), current.BusinessId, ct);
         if (!locked.IsSuccess) return Result<ProviderBranchDto>.Fail(locked.Error);
         var write = new BranchWrite(connection, transaction, update.BranchId, update.Caller);
-        var placed = await PlaceAsync(write, located.Value, locked.Value, ct);
+        var placed = await PlaceAsync(write, located.Value, locked.Value.Branch, ct);
         if (!placed.IsSuccess) return Result<ProviderBranchDto>.Fail(placed.Error);
         await UpdateTextsAsync(write, located.Value, ct);
         await WriteLocationAsync(write, placed.Value, ct);
+        await ServiceAreaWrites.FollowAnchorAsync(write, ct);
         if (located.Value.Plan.PrivateAddress is { } address)
             await dependencies.PrivateAddresses.SaveAsync(connection, transaction, update.BranchId, address, ct);
         await transaction.CommitAsync(ct);
@@ -106,37 +108,8 @@ public sealed class BranchService(IDbConnectionFactory database, ProviderScope s
     {
         await using var connection = await database.OpenAsync(ct);
         var business = await ProviderScope.BusinessAsync(connection, null, businessId, BusinessLock.None, ct);
-        return business is not null && await scope.AllowsAsync(connection, null,
+        return business is not null && await access.Scope.AllowsAsync(connection, null,
             new ScopeCheck(caller, business, null, ProviderPermissions.BusinessProfileEdit), ct);
-    }
-
-    /// <summary>The branch, unlocked, if the caller may edit it; else null, the caller's 404.</summary>
-    private async Task<BranchRow?> ReadAllowedAsync(NpgsqlConnection connection, Guid caller, Guid branchId,
-        CancellationToken ct)
-    {
-        var branch = await BranchRows.ReadAsync(connection, null, branchId, ct);
-        var business = branch is null
-            ? null
-            : await ProviderScope.BusinessAsync(connection, null, branch.BusinessId, BusinessLock.None, ct);
-        return business is not null && await scope.AllowsAsync(connection, null,
-            new ScopeCheck(caller, business, branchId, ProviderPermissions.BranchProfileEdit), ct)
-            ? branch
-            : null;
-    }
-
-    // Business first, then branch (CS-45); FOR SHARE on the business, so patches to sibling branches run side by side.
-    private async Task<Result<BranchRow>> LockForUpdateAsync(NpgsqlConnection connection,
-        NpgsqlTransaction transaction, BranchUpdate update, Guid businessId, CancellationToken ct)
-    {
-        var business = await ProviderScope.BusinessAsync(connection, transaction, businessId, BusinessLock.ForShare,
-            ct);
-        var branch = await BranchRows.ReadAsync(connection, transaction, update.BranchId, ct);
-        if (business is null || branch is null || !await scope.AllowsAsync(connection, transaction,
-                new ScopeCheck(update.Caller, business, branch.Id, ProviderPermissions.BranchProfileEdit), ct))
-            return Result<BranchRow>.Fail(ProviderErrors.BranchNotFound);
-        return branch.Version == update.Version
-            ? Result<BranchRow>.Ok(branch)
-            : Result<BranchRow>.Fail(ProviderErrors.BranchVersionConflict);
     }
 
     /// <summary>
@@ -231,6 +204,7 @@ public sealed class BranchService(IDbConnectionFactory database, ProviderScope s
         var privateAddress = branch.LocationType == LocationTypes.ServiceAreaOnly
             ? await dependencies.PrivateAddresses.ReadAsync(connection, branchId, ct)
             : null;
-        return branch.ToDto(privateAddress);
+        return branch.ToDto(privateAddress, await ServiceAreaWrites.ReadAsync(connection, null, branch, ct),
+            await BranchContactService.ReadAsync(connection, null, branchId, ct));
     }
 }

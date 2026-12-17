@@ -7,7 +7,7 @@ using static ItsNearby.IntegrationTests.ProfileSeed;
 namespace ItsNearby.IntegrationTests;
 
 /// <summary>
-/// ST-051 slice 1: what the branch API tests share (API-40.6, API-40.7). Koramangala (seeded, no boundary yet:
+/// ST-051: what the branch API tests share (API-40.6 to API-40.9). Koramangala (seeded, no boundary yet:
 /// DEC-014) is centred at 12.9352, 77.6245. The geocoder is a <see cref="SettableGeocoder"/>, so each test says what
 /// the server's own geocode of an address finds.
 /// </summary>
@@ -43,6 +43,16 @@ public abstract class BranchApiTestBase(PostgresFixture database)
             pincode = "560034"
         };
 
+    protected static object Hybrid(string businessId, object publicLocation) => new
+    {
+        businessId,
+        name = "Ravi Plumbing and Sanitary",
+        locationType = "HYBRID",
+        publicLocation,
+        localityId = Koramangala,
+        pincode = "560034"
+    };
+
     protected static object ServiceArea(string businessId, object privateAddress, string? localityId = Koramangala) =>
         new { businessId, name = "Ravi Plumbing", locationType = "SERVICE_AREA_ONLY", privateAddress, localityId };
 
@@ -71,6 +81,12 @@ public abstract class BranchApiTestBase(PostgresFixture database)
     private protected static Task<HttpResponseMessage> PatchAsync(ProviderApiTestHost host, string token,
         JsonElement branch, object body) =>
         host.SendAsync(HttpMethod.Patch, $"{Branches}/{branch.GetProperty("id").GetString()}", token, body,
+            new Dictionary<string, string> { ["If-Match"] = $"\"{branch.GetProperty("version").GetInt32()}\"" });
+
+    /// <summary>A PUT of one of the branch's sets (service-areas, contacts) at the version it was read.</summary>
+    private protected static Task<HttpResponseMessage> PutAsync(ProviderApiTestHost host, string token,
+        JsonElement branch, string set, object body) =>
+        host.SendAsync(HttpMethod.Put, $"{Branches}/{branch.GetProperty("id").GetString()}/{set}", token, body,
             new Dictionary<string, string> { ["If-Match"] = $"\"{branch.GetProperty("version").GetInt32()}\"" });
 
     private protected static async Task<JsonElement> PatchedAsync(ProviderApiTestHost host, string token,

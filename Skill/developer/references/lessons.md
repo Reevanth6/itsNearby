@@ -410,3 +410,19 @@ developer got wrong, and the check that would have caught it.
 - **A calendar date is read as a date, never as a timestamp.** Check: a field the API sends as `yyyy-MM-dd` is
   parsed by its parts and rebuilt to check it exists (no 31 February), with tests for a timestamp and an impossible date; a timestamp in UTC can show the day
   before in India. *(architect review of ST-080 slice 4, 2026-12-17: `DateTime.parse` took any ISO text)*
+- **One request moves a row's version once.** Check: in each transaction, count the UPDATE statements on every
+  table with the `touch_row` trigger, which bumps `version` per statement; fold a flag or side column into the one
+  touch, and a test asserts the version moved by exactly 1 on the path that sets the flag too. *(ST-051 slice 3,
+  2026-12-16: the 4th phone change set its staff flag and touched the branch in two UPDATEs, so the answer's ETag
+  skipped a version; found by its integration test)*
+- **A check made before the transaction can be stale inside it.** Check: for each fact a service checks on an
+  unlocked read and then relies on in SQL under the lock, ask what the SQL returns when that fact is gone (a NULL
+  from an aggregate, an empty join); make that answer a refusal with `coalesce`, and a test calls the write directly
+  with the fact missing and asserts the refusal, not a 500. Dapper reads a NULL into a non-nullable property as its
+  default (`false`, `0`), so a NULL flag passes silently. *(architect review of ST-051 slice 3, 2026-12-17: a
+  locality boundary cleared between the check and the clip gave a NULL shape that read as "not outside")*
+- **A UUIDv7 id or `created_at` doesn't order the rows of one save.** Check: grep the diff for `ORDER BY id` and
+  `ORDER BY created_at`; rows written in one transaction share `now()`, and `Guid.CreateVersion7()` is ordered only
+  to the millisecond, so order by a column that says the order (a position, a kind's rank), and a test sends the
+  rows out of that order. *(CI on PR #130, ST-051 slice 3, 2026-12-17: contacts came back in a different order on
+  the runner; the local runs had passed by luck)*

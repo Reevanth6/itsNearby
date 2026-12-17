@@ -77,8 +77,9 @@ public sealed record PrivateAddressDto(string Line1, string? Line2, string? Land
     double? Lon);
 
 /// <summary>
-/// API-40.6/40.7: a branch as the people who run it see it. <see cref="PrivateAddress"/> only for those who may edit
-/// the branch (security review ST-051 S-3); <see cref="IsLocationApproximate"/> until the owner confirms by GPS.
+/// API-40.6/40.7: a branch as the people who run it see it, with its areas and contacts (design §15.1).
+/// <see cref="PrivateAddress"/> only for those who may edit the branch (security review ST-051 S-3);
+/// <see cref="IsLocationApproximate"/> until the owner confirms by GPS.
 /// </summary>
 public sealed record ProviderBranchDto(
     Guid Id,
@@ -96,6 +97,8 @@ public sealed record ProviderBranchDto(
     bool IsLocationApproximate,
     LocationReviewDto? LocationReview,
     PrivateAddressDto? PrivateAddress,
+    IReadOnlyList<ServiceAreaDto> ServiceAreas,
+    IReadOnlyList<BranchContactDto> Contacts,
     int Version);
 
 /// <summary>The 01 §4.4 shop-location limits ("ShopLocation"), provisional, with the branch limit (OD-12).</summary>

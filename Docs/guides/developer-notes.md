@@ -794,6 +794,33 @@ Remove a story's section once its items are done.
     review of slice 2).
   - `IProviderRoles.HoldsLocationRoleAsync` is the "may set a shop's location somewhere" check. It counts
     BRANCH_MANAGER, which security S-7 didn't name; the security delta on this slice should confirm it.
+- **Slice 3 (service areas, contacts, the phone rule; design §15, DEC-050).** Migration 0052.
+  - **Nothing is public yet:** no `BranchUpdated` event is written for a new set of areas or contacts. Slice 4's
+    publish must index the coverage, and the search document source must read it (07 SD-3).
+  - **LOCALITIES areas are refused in practice** (422 `locality_boundary_missing`) until locality boundaries are
+    loaded (DEC-014). The client copy should steer owners to a distance; the error message already says so.
+  - **`branches.contact_review_reason`** (`PHONE_CHANGE_LIMIT`) is set but nothing reads it yet. Slice 5's staff
+    list must show it beside `location_review_reason`, and clearing it is a staff action there.
+  - **`provider.branch_contact_changes` is append-only** too, and keeps `previous_phones` (public numbers) and
+    `actor_user_id`. ST-086 adds both columns' table, the `BRANCH_PHONES_CHANGED` action and the `BRANCH` audit
+    target to 03 §2/§3.11, and the table to the DB-01.4 retained-records list.
+  - **`previous_phones` retention is an open security-privacy question** (architect review of slice 3,
+    2026-12-17): the old numbers are kept with no end date. Ask security-privacy for the DPDP retention and any
+    deletion path before launch, and record the answer in `Docs/security/reviews/ST-051.md` and design §15.5.
+  - **API-40.9's and API-40.8's error copy is English only** and some messages name enum values (`PHONE`,
+    `WHATSAPP`). Hand the messages to ux-localization for client copy keys (EN + KN, DEC-031) when the provider
+    screens for areas and contacts are built.
+  - **Slice 4 writes the outbox events** for area and contact saves (`BranchUpdated`), in the same transaction as
+    `BranchRows.TouchAsync`.
+  - **The contacts' read order is fixed** (phones, WhatsApp, email; primary first; then value), and fully settled
+    only while a branch has no repeated `(kind, value)`. The request rules refuse repeats, but the table has no
+    unique constraint, and report corrections or staff edits (sources other than `PROVIDER`) could add one. A
+    unique index on `(branch_id, kind, value)` would make it a guarantee (architect NIT, 4582177, optional). A new
+    contact or area kind must also be added to the `array_position` lists in both reads, or it sorts last.
+  - **The branch-phone OTP** (`verifiedAt`, API-40.9) is ST-053's; every contact is saved unverified.
+  - **The radius follows its anchor** inside `BranchService.UpdateAsync` (`ServiceAreaWrites.FollowAnchorAsync`).
+    Any later code that moves a branch's public point or locality (staff clearing a pending location in slice 5)
+    must call it as well, in the same transaction.
 - **`provider.branch_location_changes` is append-only** (`platform.forbid_mutation`): a test can't delete its rows,
   so tests never delete the branches or businesses they make. Use new users and businesses in each test, as
   the branch API tests (`BranchApiTestBase`) do.
@@ -1213,6 +1240,19 @@ Remove a story's section once its items are done.
   - NIT `GrievanceForm.tsx:118`: narrow with `if (grievance === null) return;` instead of `as NewGrievance`.
   - Follow-ups: a UX review of the new screens (a `<main>` inside a layout that may have one; WCAG on the forms), a
     security check of S-2, S-4 and the device-id guest limits, and the LEG-01 and LEG-04 coverage-map rows.
+- **Open review items on ST-080's DEC-048 and slice 4** (architect hook APPROVE on the merge of main into ST-051
+  slice 3, 979736f, 2026-12-17; the code is main's, #127 and #128):
+  - `mobile/lib/l10n/app_en.arb`: the Legal screen's 7 keys (`legal`, `legalUnavailable`, `policyVersion`,
+    `policyVersionSince`, `grievanceOfficer`, `raiseGrievance`, `checkGrievanceTicket`) have no `app_kn.arb`
+    entries. Add Kannada drafts (DEC-031), or record that the legal screens are English only under DEC-047 Q1.
+  - `GrievanceContactReveal.cs:41`: the new `FOR UPDATE` on the ticket has no race test. Hold the row from a
+    second connection, reassign, and check the reveal is refused `grievance_not_held` (CS-48).
+  - NIT `web/src/lib/grievance-admin-api.ts:241`: one `switch (error.code)` instead of an `if` and a ternary.
+  - Follow-ups: ux-localization on the Legal screen's copy; security-privacy sign-off of the holder rule (S-8).
+  - From the merge of #129 and #131 (architect hook, 5e6bf19, 2026-12-17): `legal_screen_test.dart:54` no longer
+    opens the links in `kn`, while `legal_screen.dart:91` still builds the URL from the app's language, so nothing
+    checks a Kannada user's link (the web sends `/kn/legal/*` to `/en/` by 308, slice 3a). Keep a `kn` case, or
+    build English URLs on purpose and say so. NIT `GrievanceRow.cs:77`: move `ContactMasks`' two constants to the top.
 - **Open review items on ST-052 AD-03** (architect hook on the merge of main into ST-051, bafbb9b, 2026-12-16; the
   code is main's):
   - `CaseEscalation.cs:23-29` reads the claim's business before taking the business lock. A link in between is

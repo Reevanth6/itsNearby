@@ -69,6 +69,7 @@ public static class AuditTargets
     public const string DeletionRequest = "DELETION_REQUEST";
     public const string Claim = "CLAIM";
     public const string Business = "BUSINESS";
+    public const string Branch = "BRANCH";
     public const string Evidence = "EVIDENCE";
     public const string StaffFactor = "STAFF_FACTOR";
     public const string Grievance = "GRIEVANCE";
@@ -130,6 +131,9 @@ public static class AuditActions
     public const string GrievanceDecided = "GRIEVANCE_DECIDED";
     public const string GrievanceContactRevealed = "GRIEVANCE_CONTACT_REVEALED";
 
+    /// <summary>01 §4.5 (DEC-050): a verified branch's public numbers changed; counts only, never a number.</summary>
+    public const string BranchPhonesChanged = "BRANCH_PHONES_CHANGED";
+
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
         AuthLogin, AuthStepUp, RoleGranted, RoleRevoked, ClaimDecided, ClaimAppealDecided, EvidenceViewed,
@@ -137,6 +141,6 @@ public static class AuditActions
         ClaimCreated, ClaimSubmitted, ClaimWithdrawn, ClaimResponded, ClaimAppealed, ClaimExpired, EvidenceAttached,
         EvidencePurged, BusinessArchived, StaffFactorEnrolled, StaffFactorLocked, StaffFactorRevoked,
         StaffEnrolmentCodeIssued, CaseAssigned, RoleGrantSkipped, CaseEscalated, ClaimLinked, GrievanceAssigned,
-        GrievanceAcknowledged, GrievanceDecided, GrievanceContactRevealed
+        GrievanceAcknowledged, GrievanceDecided, GrievanceContactRevealed, BranchPhonesChanged
     };
 }
