@@ -32,6 +32,18 @@ public sealed class BranchUpdatedEventTests(PostgresFixture database) : BranchPu
     }
 
     [Fact]
+    public async Task Saving_the_same_contacts_again_sends_nothing()
+    {
+        // Architect review of 2bbfacb: Search reindexes only for a change.
+        await using var host = Host();
+        var published = await PublishedBranchAsync(host);
+
+        await PutOkAsync(host, published.Owner.Token, published.Branch, "contacts", PhoneContacts());
+
+        Assert.Single(await EventsAsync(published.BranchId));
+    }
+
+    [Fact]
     public async Task A_change_to_the_private_address_alone_sends_nothing()
     {
         // LOC-05: Search never hears of the private address, not even that it changed.

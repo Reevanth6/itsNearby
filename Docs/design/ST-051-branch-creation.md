@@ -545,12 +545,17 @@ on one branch (the lock). Unit tests for the request rules and the GeoJSON check
   `BranchRows` already reads `archived_at IS NULL`, and it no longer counts toward the branch limit (PROV-04.2). Its
   rows stay as history (PROV-04.3); only staff see them.
 - **Audit:** `BRANCH_PUBLISHED`, `BRANCH_UNPUBLISHED`, `BRANCH_ARCHIVED`, category GENERAL, target BRANCH, diff
-  `{from, to, reasonCode}`, in the transaction.
+  `{from, to, reasonCode}`, in the transaction. GENERAL, not OWNERSHIP: OWNERSHIP feeds
+  `admin.security_audit_events` and is for who controls a listing (claims, phone changes); the owner showing or
+  hiding their own branch is not that (architect review of 2bbfacb).
+- **The business stays PUBLISHED** when its last branch is hidden or archived. Nothing public follows from it,
+  since `v_public_branches` lists branches; a later publish of any branch needs no business step.
 - **`BranchUpdated` (EVT-09):** `{branchId, businessId, changedFields, status, sourceVersion}` in the write's
   transaction (ARC-04), whenever the branch is PUBLISHED before or after the write: publish, unpublish and archive
   (`status`), and a patch, service areas or contacts on a published branch (`name`, `nameKn`, `location`,
-  `locality`, `serviceAreas`, `contacts`). A change to the private address alone sends nothing, and
-  `changedFields` never names it. `sourceVersion` is the branch's new `version`. Nothing consumes it until 4b.
+  `locality`, `serviceAreas`, `contacts`; contacts only when the saved set differs). A change to the private address
+  alone sends nothing, and `changedFields` never names it. `sourceVersion` is the branch's new `version`. Nothing
+  consumes it until 4b.
 - **Answer:** publish and unpublish `200 {branch: ProviderBranchDto, warnings: []}` with the new ETag, `no-store`;
   archive `204`, as there is nothing left to read.
 - **Tests:** the 404/403 matrix; 428 and 412; each `errors[]` code and several at once; each transition and each

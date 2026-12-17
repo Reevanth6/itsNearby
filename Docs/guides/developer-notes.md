@@ -845,6 +845,11 @@ Remove a story's section once its items are done.
     when that test changes.
   - **A raw SQL `UPDATE` of a branch in a test moves its `version`** (`platform.touch_row`): read the branch again
     before sending `If-Match`.
+  - **Open product question (architect follow-up on 2bbfacb):** SM-04 lets any branch be ARCHIVED, so an owner can
+    archive a branch staff SUSPENDED, which takes it out of staff workflows. Ask the product owner whether archive
+    should refuse a SUSPENDED branch (slice 5 builds the staff side).
+  - **A re-save of the same service areas still sends `BranchUpdated`** (`serviceAreas`): the coverage is rebuilt
+    and compared nowhere. The reindex it causes is idempotent; contacts compare before and after.
   - **`Error.Errors`** (SharedKernel) puts a 03 §4.2 `errors[]` of `{field, code, message}` in problem+json only
     when set. Any endpoint that lists several failures can use it.
 - **`provider.branch_location_changes` is append-only** (`platform.forbid_mutation`): a test can't delete its rows,

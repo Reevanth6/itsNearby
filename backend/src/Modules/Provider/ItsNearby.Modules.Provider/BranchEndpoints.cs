@@ -104,7 +104,10 @@ public static class BranchEndpoints
             contacts => WithETag(context, contacts.Version, Results.Ok(contacts)));
     }
 
-    /// <summary>API-40.13, API-40.14 (design §16.2): each at the version the caller read.</summary>
+    /// <summary>
+    /// API-40.13, API-40.14 (design §16.2): each at the version the caller read. 03 §4 marks only publish Idem: a
+    /// retried unpublish or archive gets 412 or 404, and the client reads the branch again.
+    /// </summary>
     private static void MapPublication(RouteGroupBuilder branches)
     {
         branches.MapPost("/{branchId:guid}/publish", PublishAsync).WithName("PublishMyBranch").RequireIdempotencyKey()

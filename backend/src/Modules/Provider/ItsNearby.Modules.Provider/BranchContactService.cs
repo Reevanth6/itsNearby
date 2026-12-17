@@ -43,10 +43,11 @@ public sealed class BranchContactService(IDbConnectionFactory database, BranchAc
         var isFlagged = IsCountedPhoneChange(locked.Value.Business, previous, contacts.Value)
             && await RecordPhoneChangeAsync(write, locked.Value.Business, previous, contacts.Value, ct);
         var version = await BranchRows.TouchAsync(write, isFlagged ? ContactReviewReasons.PhoneChangeLimit : null, ct);
-        if (locked.Value.Branch.IsPublished)
+        var saved = await ReadAsync(connection, transaction, write.BranchId, ct);
+        // EVT-09: Search hears of a published branch's contacts only when they changed (both reads share one order).
+        if (locked.Value.Branch.IsPublished && !previous.SequenceEqual(saved))
             await dependencies.Recorders.Events.WriteUpdatedAsync(write, new BranchChange(locked.Value.Business.Id,
                 [BranchChangedFields.Contacts], locked.Value.Branch.Status, version), ct);
-        var saved = await ReadAsync(connection, transaction, write.BranchId, ct);
         await transaction.CommitAsync(ct);
         return Result<BranchContactsDto>.Ok(new BranchContactsDto(saved, version));
     }
