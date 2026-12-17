@@ -40,7 +40,13 @@ internal sealed class RateLimiterDisposal : IStartupFilter, IAsyncDisposable
     {
         if (_pipeline is null)
             return; // The host never started.
-        foreach (var limiter in LimitersIn(_pipeline))
+        var limiters = LimitersIn(_pipeline);
+        // The API always uses rate limiting, so none found means ASP.NET Core now keeps its limiters elsewhere.
+        if (limiters.Count == 0)
+            throw new InvalidOperationException(
+                "BUG-018: no rate limiter was found in the test host's pipeline, so none was disposed. "
+                + "Check where this ASP.NET Core version's RateLimitingMiddleware keeps its limiters.");
+        foreach (var limiter in limiters)
             await limiter.DisposeAsync();
     }
 
