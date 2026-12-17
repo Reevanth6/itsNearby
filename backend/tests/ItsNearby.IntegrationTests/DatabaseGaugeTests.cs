@@ -62,7 +62,23 @@ public sealed class DatabaseGaugeTests(PostgresFixture database) : IDisposable
         Assert.Equal([90d], Observed(DatabaseGaugeSampler.SampleAgeGauge));
         var error = Assert.Single(_logger.Entries);
         Assert.Equal(LogLevel.Error, error.Level);
-        Assert.Contains("failing", error.Exception!.Message);
+        Assert.Contains("failing", error.Message);
+    }
+
+    [Fact]
+    public async Task A_second_source_that_starts_failing_during_an_outage_is_logged_too()
+    {
+        var first = new FakeSource("first", "first_gauge") { Failure = new InvalidOperationException("first") };
+        var second = new FakeSource("second", "second_gauge");
+        var sampler = Sampler(database.DataSource, first, second);
+        await sampler.SampleAsync(CancellationToken.None);
+        await sampler.SampleAsync(CancellationToken.None);
+
+        second.Failure = new InvalidOperationException("second");
+        await sampler.SampleAsync(CancellationToken.None);
+        await sampler.SampleAsync(CancellationToken.None);
+
+        Assert.Equal(["first", "second"], _logger.Entries.Select(entry => entry.Exception!.Message));
     }
 
     [Fact]

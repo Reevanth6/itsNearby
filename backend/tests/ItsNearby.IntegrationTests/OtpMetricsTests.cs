@@ -1,5 +1,6 @@
 using System.Diagnostics.Metrics;
 using System.Net;
+using Dapper;
 using ItsNearby.Adapters.Resilience;
 using ItsNearby.Modules.Identity;
 using ItsNearby.UnitTests;
@@ -41,6 +42,24 @@ public sealed class OtpMetricsTests(PostgresFixture database) : IDisposable
             metrics.All(OtpMetrics.VerifiesTotal)
                 .Select(check => ((string)check.Tags["result"]!, (string)check.Tags["channel"]!)));
         Assert.Equal([ExternalCallOutcomes.Success], OtpCalls());
+    }
+
+    [Fact]
+    public async Task A_check_whose_sign_in_is_rolled_back_is_not_counted()
+    {
+        // CS-47: a suspended user's right code is VERIFIED inside the transaction, which is then rolled back.
+        await using var host = new AuthTestHost(database);
+        var phone = AuthTestHost.NewPhone();
+        await host.SignInAsync(phone);
+        await using (var connection = await database.DataSource.OpenConnectionAsync())
+            await connection.ExecuteAsync("UPDATE identity.users SET status = 'SUSPENDED' WHERE phone_e164 = @phone",
+                new { phone });
+        var challengeId = await host.StartChallengeAsync(phone);
+        using var metrics = new MetricCapture(host.Services.GetRequiredService<IMeterFactory>());
+        var verify = await host.VerifyAsync(challengeId, host.LatestCodeFor(phone));
+
+        Assert.Equal(HttpStatusCode.Forbidden, verify.StatusCode);
+        Assert.Empty(metrics.All(OtpMetrics.VerifiesTotal));
     }
 
     [Theory]

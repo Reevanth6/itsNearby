@@ -33,7 +33,9 @@ public sealed class DatabaseGaugeSampler : BackgroundService
     private readonly IClock _clock;
     private readonly ILogger<DatabaseGaugeSampler> _logger;
     private Snapshot _latest = new(new Dictionary<string, IReadOnlyList<GaugeReading>>(), LastCompleteAt: null);
+    private const string ConnectionFailure = "connection";
     private int _failedSamplesInRow;
+    private IReadOnlySet<string> _failing = new HashSet<string>();
 
     public DatabaseGaugeSampler(NpgsqlDataSource dataSource, IEnumerable<IDatabaseGaugeSource> sources,
         IMeterFactory meters, IClock clock, ILogger<DatabaseGaugeSampler> logger)
@@ -75,7 +77,7 @@ public sealed class DatabaseGaugeSampler : BackgroundService
     {
         var now = _clock.UtcNow;
         var readings = new Dictionary<string, IReadOnlyList<GaugeReading>>();
-        Exception? failure = null;
+        var failures = new Dictionary<string, Exception>();
         try
         {
             await using var connection = await _dataSource.OpenConnectionAsync(stoppingToken);
@@ -87,7 +89,7 @@ public sealed class DatabaseGaugeSampler : BackgroundService
                 }
                 catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
                 {
-                    failure ??= new InvalidOperationException($"Database gauges '{source.Name}' failed.", exception);
+                    failures[source.Name] = exception;
                 }
             }
         }
@@ -97,10 +99,10 @@ public sealed class DatabaseGaugeSampler : BackgroundService
         }
         catch (Exception exception)
         {
-            failure = exception;
+            failures[ConnectionFailure] = exception;
         }
-        Volatile.Write(ref _latest, new Snapshot(readings, failure is null ? now : _latest.LastCompleteAt));
-        Report(failure);
+        Volatile.Write(ref _latest, new Snapshot(readings, failures.Count == 0 ? now : _latest.LastCompleteAt));
+        Report(failures);
     }
 
     private static async Task<IReadOnlyList<GaugeReading>> ReadAsync(NpgsqlConnection connection,
@@ -113,19 +115,26 @@ public sealed class DatabaseGaugeSampler : BackgroundService
         return await source.ReadAsync(connection, transaction, now, ct);
     }
 
-    /// <summary>BUG-016: one error when sampling starts to fail, one line when it works again.</summary>
-    private void Report(Exception? failure)
+    /// <summary>
+    /// BUG-016: one error when a source (or the connection) starts to fail, even while another already fails, and
+    /// one line when every source works again.
+    /// </summary>
+    private void Report(IReadOnlyDictionary<string, Exception> failures)
     {
-        if (failure is null)
+        if (failures.Count == 0)
         {
             if (_failedSamplesInRow > 0)
                 _logger.LogInformation("Database gauges are read again after {FailedSamples} failed samples",
                     _failedSamplesInRow);
             _failedSamplesInRow = 0;
+            _failing = new HashSet<string>();
             return;
         }
-        if (_failedSamplesInRow == 0)
-            _logger.LogError(failure, "Reading the database gauges failed; they report nothing until it works again");
+        foreach (var (source, failure) in failures.Where(failure => !_failing.Contains(failure.Key)))
+            _logger.LogError(failure,
+                "Reading the database gauges of {GaugeSource} failed; they report nothing until it works again",
+                source);
+        _failing = failures.Keys.ToHashSet();
         _failedSamplesInRow++;
     }
 

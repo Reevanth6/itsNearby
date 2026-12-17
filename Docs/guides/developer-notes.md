@@ -818,7 +818,8 @@ Remove a story's section once its items are done.
   `DatabaseGaugeSampler` reads it every 60 s in a read-only transaction with a 5 s statement timeout, and its
   callback reads memory. Never query the database from an instrument callback. Tests read instruments with
   `MetricCapture` (UnitTests, linked into IntegrationTests), scoped to one host's `IMeterFactory`.
-- **Open (slice 2):** OTP spend in INR needs the vendor's per-message price (`otp_sends_total{result="accepted"}`
+- **Open (slice 2):** the `LogRedaction.HostFields` exception ("Now listening on" keeps its address) needs a
+  security-privacy sign-off before merge (architect, 2026-12-17). OTP spend in INR needs the vendor's per-message price (`otp_sends_total{result="accepted"}`
   × price); the push sender is a fake, so no notification metric; the series estimate in design §12 is counted from
   the code, slice 3 reads the real figure; no perf run was recorded (the change is counters on the search path,
   and the perf stack is the shared compose project).

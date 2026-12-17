@@ -40,11 +40,10 @@ public sealed class OtpMetrics
         _sends = meter.CreateCounter<long>(SendsTotal, "{message}", "OTP sends, by result and channel.");
         _verifies = meter.CreateCounter<long>(VerifiesTotal, "{check}",
             "OTP code checks (sign-in and step-up), by result and channel.");
+        // Every send result starts at 0 per channel, so a rule on the first increase of any of them sees it.
         foreach (var channel in OtpChannels.All)
-        {
-            _sends.Add(0, TagsOf(Accepted, channel));
-            _sends.Add(0, TagsOf(Failed, channel));
-        }
+            foreach (var result in (string[])[Accepted, NotAccepted, Failed])
+                _sends.Add(0, TagsOf(result, channel));
     }
 
     public void RecordSend(string result, string channel) => _sends.Add(1, TagsOf(result, channel));
