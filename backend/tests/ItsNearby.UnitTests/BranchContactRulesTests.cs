@@ -6,7 +6,7 @@ namespace ItsNearby.UnitTests;
 
 /// <summary>
 /// ST-051 slice 3: API-40.9's request checks (01 §4.4; design §15.3), the public numbers 01 §4.5's phone rule
-/// compares (DEC-049), and the "BranchContacts" limits.
+/// compares (DEC-050), and the "BranchContacts" limits.
 /// </summary>
 public sealed class BranchContactRulesTests
 {

@@ -2,7 +2,7 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
-## DEC-049 ST-051: the 01 §4.5 phone-change rule built with branch contacts   (2026-12-16)
+## DEC-050 ST-051: the 01 §4.5 phone-change rule built with branch contacts   (2026-12-16)
 Status: APPROVED (by owner)
 Question: 01 §4.5 says a VERIFIED branch's phone change takes effect at once, is audited, and more than 3 changes in
 30 days flag the branch for moderator review. ST-051's design (§7) set contacts without it. Build it with ST-051
@@ -14,8 +14,25 @@ Rationale / citations: owner decision. 01 §4.5 (PROV-05), API-40.9, OPS-01.1, A
 Affects: ST-051 slices 3 and 5 (migration 0052, the staff list), ST-053 (the OTP only), ST-086 (the new table,
 column and reason in 03 §2).
 Revisit when: moderators have measured how often the flag fires on real branches.
-Numbering: written as DEC-048 on the slice 3 branch (commits 185310c, 05acda8); renumbered DEC-049 on merging
-main, where DEC-048 is ST-080's holder rule.
+Numbering: written as DEC-048 on the slice 3 branch (commits 185310c, 05acda8), then DEC-049; renumbered DEC-050
+on merging main, where DEC-048 is ST-080's holder rule and DEC-049 is ST-082's observability decision.
+
+## DEC-049 ST-082: observability on the built-in logging, Grafana Cloud with staging, no collector   (2026-12-17)
+Status: APPROVED (by owner)
+Question: the six questions of the ST-082 design (`Docs/design/ST-082-observability.md` §9, after the architect and
+security reviews).
+Decision:
+1. Logging stays on `Microsoft.Extensions.Logging` with the OpenTelemetry exporter, not Serilog (ARC-09.1 amended).
+2. Slices 1–3 are built against the local `otel-lgtm` container; Grafana Cloud is connected in slice 4 with ST-084.
+   Before then the owner settles the region (India, or processing abroad accepted and named in the Privacy Notice),
+   accepts Grafana's data processing agreement and chooses how logs are kept 30 days hot and 90 days archived.
+3. P1 alerts page the owner's phone until there is an on-call rota; P2 goes to a team channel. The grievance SLA
+   alert stays P2. The phone and channel are given in slice 4.
+4. The uptime probe is Grafana Synthetic Monitoring.
+5. No collector: production keeps a flat 20 % of traces; errors are still logged and counted.
+6. Logs identify a user by a keyed hash of the user id (05 §5.1 wins over ARC-09.1's UUID).
+Consequences: no full trace for most failing requests until a collector is added; slice 4 is blocked on the owner's
+vendor choices.
 
 ## DEC-048 ST-080: only the ticket's holder reveals contacts; moderation case links unchecked for now   (2026-12-17)
 Status: APPROVED (by owner)

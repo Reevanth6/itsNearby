@@ -1,4 +1,4 @@
--- ST-051 slice 3 (design Docs/design/ST-051-branch-creation.md §15; DEC-049): 01 §4.5's phone rule. A VERIFIED
+-- ST-051 slice 3 (design Docs/design/ST-051-branch-creation.md §15; DEC-050): 01 §4.5's phone rule. A VERIFIED
 -- branch's phone change takes effect at once and is audited; the 4th in 30 days flags the branch for staff. Listed
 -- for the 03 §2 update in ST-086. Service areas and contacts themselves use migration 0032's tables as they are.
 

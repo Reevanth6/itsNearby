@@ -14,7 +14,7 @@ public sealed record BranchContactDependencies(IIdGenerator Ids, BranchContactOp
     IAuditActors Actors);
 
 /// <summary>
-/// A branch's contacts (ST-051 slice 3: API-40.9; design §15.1, §15.3) and 01 §4.5's phone rule (DEC-049). The
+/// A branch's contacts (ST-051 slice 3: API-40.9; design §15.1, §15.3) and 01 §4.5's phone rule (DEC-050). The
 /// permission is checked first on a short read (API-04.2); then the request; then, in one transaction, the business
 /// and the branch are locked (CS-45), the permission and version checked again, and the set replaced. On a VERIFIED
 /// business a changed set of public numbers takes effect at once, is audited, and is counted under the branch lock,
@@ -60,7 +60,7 @@ public sealed class BranchContactService(IDbConnectionFactory database, BranchAc
             """, new { branchId }, transaction, cancellationToken: ct))).ToList();
 
     /// <summary>
-    /// DEC-049: only a verified business's change counts, and only one that replaces numbers it had; a branch's first
+    /// DEC-050: only a verified business's change counts, and only one that replaces numbers it had; a branch's first
     /// numbers, an email change, or the same numbers in another order are not a change.
     /// </summary>
     private static bool IsCountedPhoneChange(ScopedBusiness business, IReadOnlyList<BranchContactDto> previous,
@@ -132,7 +132,7 @@ public sealed class BranchContactService(IDbConnectionFactory database, BranchAc
         }, ct);
 }
 
-/// <summary><c>branches.contact_review_reason</c> values (migration 0052, DEC-049).</summary>
+/// <summary><c>branches.contact_review_reason</c> values (migration 0052, DEC-050).</summary>
 public static class ContactReviewReasons
 {
     public const string PhoneChangeLimit = "PHONE_CHANGE_LIMIT";

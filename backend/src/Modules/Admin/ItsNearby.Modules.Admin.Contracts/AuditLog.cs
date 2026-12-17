@@ -131,7 +131,7 @@ public static class AuditActions
     public const string GrievanceDecided = "GRIEVANCE_DECIDED";
     public const string GrievanceContactRevealed = "GRIEVANCE_CONTACT_REVEALED";
 
-    /// <summary>01 §4.5 (DEC-049): a verified branch's public numbers changed; counts only, never a number.</summary>
+    /// <summary>01 §4.5 (DEC-050): a verified branch's public numbers changed; counts only, never a number.</summary>
     public const string BranchPhonesChanged = "BRANCH_PHONES_CHANGED";
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
