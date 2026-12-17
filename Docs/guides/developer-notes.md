@@ -932,7 +932,9 @@ Remove a story's section once its items are done.
     branch's document version is the branch's and the business's versions added, so a categories change that
     left the business row alone would never reach search. `SearchSourceVersionTests` (architecture) fails for any
     file but `BusinessDraftService` that writes the table: check the new writer, then add it there. A SQL data fix
-    in a migration isn't scanned and must do the same.
+    in a migration isn't scanned and must do the same. Today only drafts' categories change; the story that lets a
+    published business change them adds a test that the change rewrites its branches' documents (architect review
+    of e8ee69b).
   - **`BranchNames` is a contract of both modules:** Search's document title and Provider's card use it. Changing the
     rule is a contract change (ARC-08.4): change `BranchNamesTests` first, and run a BRANCH rebuild after the deploy,
     since stored titles keep the old rule until each branch's next event.
