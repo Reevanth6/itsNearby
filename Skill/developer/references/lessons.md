@@ -91,9 +91,12 @@ developer got wrong, and the check that would have caught it.
 - **A script that tests "the stack" proves it reached the stack.** Check: a script that calls a published port first
   checks who owns it (or calls inside the compose network); `localhost` reaches whichever process listens first.
   *(BUG-004, 2026-12-12)*
-- **A wrapper may not dispose what it wraps.** Check: for each object built from others (a chained limiter, a
-  composite, a decorator), read whether it owns them; if not, keep each part in a field and dispose it too.
-  *(ST-050 slice 1 architect review, 2026-12-13)*
+- **A holder may not dispose what it holds: a wrapper its parts, a framework what you give it.** Check: for each
+  limiter, timer or client built from parts or handed to another object (a chained limiter, a decorator,
+  `RateLimiterOptions.GlobalLimiter`), read whether the holder disposes it, and if not, who does. Enforced by:
+  `ApiHostReleaseTests` (ApiTests, IntegrationTests), which fail when a disposed test host stays in memory.
+  *(ST-050 slice 1 architect review, 2026-12-13; BUG-018, 2026-12-18: two undisposed rate limiters kept every API
+  test host alive, about 18 GB in a full run)*
 - **A test that turns off a database safeguard turns it off for one transaction only.** Check: a `SET` that relaxes
   triggers, constraints or roles in test code is `SET LOCAL` inside an explicit transaction, so a failure can't
   return a pooled connection without it. *(ST-050 slice 1 architect review, 2026-12-13)*
@@ -453,3 +456,8 @@ developer got wrong, and the check that would have caught it.
   a description) is letters only, or is checked against the field's validation; a hex GUID holds ten digits in a row
   about one time in five, which DEC-032 refuses as a phone number. *(CI on PR #135, 2026-12-17:
   `OwnerRoleGrantTests` failed with 422 in about one full run in three; it had been passed off as unrelated twice)*
+- **A failure is called unrelated only once it is explained.** Check: when a test fails in a full run and passes
+  alone, read its error, then the test process's memory over the run (Task Manager or `dotnet-counters`) and the
+  machine's free memory, before running it again; a timeout after minutes is starvation first, a flake last.
+  *(CI on PR #135, 2026-12-17: a random name read as a phone; BUG-018, 2026-12-18: sign-in tests timed out after
+  minutes in a full local run, and the next full run's test process reached about 18 GB)*
