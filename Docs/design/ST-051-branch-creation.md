@@ -511,6 +511,8 @@ on one branch (the lock). Unit tests for the request rules and the GeoJSON check
   `MOVED`, `DUPLICATE`, `OTHER`. They go into the audit row; no free text is taken.
 - **A phone-change flag doesn't block publishing:** 01 §4.5 lets the change take effect at once; staff review it
   afterwards (slice 5). A location under review does block it (§5).
+- **An owner may archive a SUSPENDED branch** (asked after slice 4a's review): SM-04's "any → ARCHIVED" stands; the
+  rows stay as history for staff.
 
 ### 16.2 Slice 4a: publish, unpublish, archive
 

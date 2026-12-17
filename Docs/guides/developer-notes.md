@@ -885,9 +885,8 @@ Remove a story's section once its items are done.
     when that test changes.
   - **A raw SQL `UPDATE` of a branch in a test moves its `version`** (`platform.touch_row`): read the branch again
     before sending `If-Match`.
-  - **Open product question (architect follow-up on 2bbfacb):** SM-04 lets any branch be ARCHIVED, so an owner can
-    archive a branch staff SUSPENDED, which takes it out of staff workflows. Ask the product owner whether archive
-    should refuse a SUSPENDED branch (slice 5 builds the staff side).
+  - **An owner may archive a branch staff SUSPENDED** (DEC-051 item 4, owner 2026-12-17). Slice 5's staff pages
+    must still find an archived branch's history, including its suspension.
   - **A re-save of the same service areas still sends `BranchUpdated`** (`serviceAreas`): the coverage is rebuilt
     and compared nowhere. The reindex it causes is idempotent; contacts compare before and after.
   - **`Error.Errors`** (SharedKernel) puts a 03 §4.2 `errors[]` of `{field, code, message}` in problem+json only
