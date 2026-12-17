@@ -32,6 +32,31 @@ public static class ProviderEvents
     /// notification consumes it (ST-070), naming only the listing (security ST-052 S-13).
     /// </summary>
     public const string ClaimLinked = "ClaimLinked";
+
+    /// <summary>
+    /// What a public branch shows changed, or it became public or stopped being public (EVT-09, ST-051 design §16.2):
+    /// Search reindexes it and the web refreshes its profile. Never sent for a draft or for the private address.
+    /// </summary>
+    public const string BranchUpdated = "BranchUpdated";
+}
+
+/// <summary>
+/// BranchUpdated (EVT-09): ids, what changed (<see cref="BranchChangedFields"/>), the branch's status after the write
+/// and its <c>version</c>, so a consumer can ignore an event older than what it already has. Never a value.
+/// </summary>
+public sealed record BranchUpdatedPayload(Guid BranchId, Guid BusinessId, IReadOnlyList<string> ChangedFields,
+    string Status, int SourceVersion);
+
+/// <summary>The names <see cref="BranchUpdatedPayload.ChangedFields"/> uses: public fields only (LOC-05).</summary>
+public static class BranchChangedFields
+{
+    public const string Status = "status";
+    public const string Name = "name";
+    public const string NameKn = "nameKn";
+    public const string Location = "location";
+    public const string Locality = "locality";
+    public const string ServiceAreas = "serviceAreas";
+    public const string Contacts = "contacts";
 }
 
 /// <summary>BusinessCreated: ids only (ARC-09.1).</summary>

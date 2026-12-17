@@ -84,13 +84,20 @@ public static class Problems
     public static IResult ToResult(HttpContext ctx, Error error) =>
         Results.Json(Body(ctx, error), statusCode: error.Status, contentType: ContentType);
 
-    private static object Body(HttpContext ctx, Error error) => new
+    private static object Body(HttpContext ctx, Error error)
     {
-        type = $"https://errors.itsnearby.app/{error.Code}",
-        title = error.Code.Replace('_', ' '),
-        status = error.Status,
-        code = error.Code,
-        detail = error.Message,
-        correlationId = ctx.CorrelationId()
-    };
+        var type = $"https://errors.itsnearby.app/{error.Code}";
+        var title = error.Code.Replace('_', ' ');
+        var correlationId = ctx.CorrelationId();
+        // errors[] only when the error lists its checks, so every other answer keeps its shape (API-01.5).
+        return error.Errors is { } errors
+            ? new
+            {
+                type, title, status = error.Status, code = error.Code, detail = error.Message, correlationId, errors
+            }
+            : (object)new
+            {
+                type, title, status = error.Status, code = error.Code, detail = error.Message, correlationId
+            };
+    }
 }

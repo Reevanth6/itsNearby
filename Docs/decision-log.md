@@ -2,6 +2,24 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-051 ST-051 slice 4: publishing needs a verified business; reason codes; the phone flag doesn't block   (2026-12-17)
+Status: APPROVED (by owner)
+Question: (1) API-40.13 refuses to publish for an unverified business, while SM-04 parks the branch as
+PENDING_VERIFICATION and publishes it once verified: which? (2) Is API-40.14's `reason` free text or a code? (3) Does a
+branch flagged `PHONE_CHANGE_LIMIT` stay unpublishable until staff clear it?
+Decision:
+1. **Refuse with 422** (`business_not_verified` in the publish check); `PENDING_VERIFICATION` stays unused. The
+   owner added: for the first days the platform loads listings from its own data and publishes them unverified,
+   and their owners verify later. That is ST-083 (pilot-locality seed data, unclaimed listings with attribution);
+   those listings are published by the import, not through API-40.13, and are claimed through the claim flow.
+2. **Fixed reason codes:** unpublish `TEMPORARILY_CLOSED`, `UPDATING_DETAILS`, `OTHER`; archive
+   `CLOSED_PERMANENTLY`, `MOVED`, `DUPLICATE`, `OTHER`. Audited; no free text.
+3. **The phone flag doesn't block publishing;** a location under review still does (design §5).
+Rationale / citations: owner, 2026-12-17, on the recommendations. API-40.13, API-40.14, SM-04, 01 §4.5, ST-083.
+Affects: ST-051 slice 4 (design §16), ST-083 (publishes unclaimed listings unverified), ST-053 and ST-054 (the
+reason choices on the provider screens, EN + KN), ST-086 (SM-04 and API-40.14 in 03).
+Revisit when: ST-083's import is designed.
+
 ## DEC-050 ST-051: the 01 §4.5 phone-change rule built with branch contacts   (2026-12-16)
 Status: APPROVED (by owner)
 Question: 01 §4.5 says a VERIFIED branch's phone change takes effect at once, is audited, and more than 3 changes in

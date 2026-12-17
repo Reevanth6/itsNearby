@@ -7,7 +7,10 @@ namespace ItsNearby.Modules.Provider;
 
 /// <summary>What <see cref="BranchService"/> needs besides its stores (CS-13: four parameters at most).</summary>
 public sealed record BranchDependencies(IIdGenerator Ids, IClock Clock, ShopLocationOptions Options,
-    PrivateAddresses PrivateAddresses);
+    BranchWriters Writers);
+
+/// <summary>The private address's sealed store, and <c>BranchUpdated</c> for a published branch's patch.</summary>
+public sealed record BranchWriters(PrivateAddresses PrivateAddresses, BranchEventWriter Events);
 
 /// <summary>An API-40.7 PATCH: who, which branch, the version they read, and the change.</summary>
 public sealed record BranchUpdate(Guid Caller, Guid BranchId, int Version, UpdateBranchRequest Request);
@@ -25,8 +28,8 @@ public sealed record LocatedPlan(BranchPlan Plan, GeoPoint? Point, GeoPoint? Geo
 /// (API-04.2, security S-5). Then it checks the request and finds the point, holding no connection while the
 /// geocoder answers. Then it locks the business, then the branch (architect review §11, CS-45), checks the permission
 /// again on the locked rows, and checks the location in the same transaction, so two saves can't both pass the
-/// branch or change limit. A DRAFT branch is never public; the events a published branch's changes need come with
-/// publishing (slice 4).
+/// branch or change limit. A DRAFT branch is never public; a published branch's patch sends <c>BranchUpdated</c>
+/// naming the public fields it changed (design §16.2).
 /// </summary>
 public sealed class BranchService(IDbConnectionFactory database, BranchAccess access, AddressGeocoder geocoder,
     BranchDependencies dependencies)
@@ -60,7 +63,7 @@ public sealed class BranchService(IDbConnectionFactory database, BranchAccess ac
         await InsertAsync(write, business.Id, located.Value, ct);
         await WriteLocationAsync(write, placed.Value, ct);
         if (located.Value.Plan.PrivateAddress is { } address)
-            await dependencies.PrivateAddresses.SaveAsync(connection, transaction, branchId, address, ct);
+            await dependencies.Writers.PrivateAddresses.SaveAsync(connection, transaction, branchId, address, ct);
         await transaction.CommitAsync(ct);
         return Result<ProviderBranchDto>.Ok(await ReadDtoAsync(connection, branchId, ct));
     }
@@ -96,11 +99,26 @@ public sealed class BranchService(IDbConnectionFactory database, BranchAccess ac
         if (!placed.IsSuccess) return Result<ProviderBranchDto>.Fail(placed.Error);
         await UpdateTextsAsync(write, located.Value, ct);
         await WriteLocationAsync(write, placed.Value, ct);
-        await ServiceAreaWrites.FollowAnchorAsync(write, ct);
+        var areasFollowed = await ServiceAreaWrites.FollowAnchorAsync(write, ct) > 0;
         if (located.Value.Plan.PrivateAddress is { } address)
-            await dependencies.PrivateAddresses.SaveAsync(connection, transaction, update.BranchId, address, ct);
+            await dependencies.Writers.PrivateAddresses.SaveAsync(connection, transaction, update.BranchId, address,
+                ct);
+        if (locked.Value.Branch.IsPublished) await WriteUpdatedAsync(write, locked.Value, areasFollowed, ct);
         await transaction.CommitAsync(ct);
         return Result<ProviderBranchDto>.Ok(await ReadDtoAsync(connection, update.BranchId, ct));
+    }
+
+    /// <summary>
+    /// <c>BranchUpdated</c> for a published branch's patch (design §16.2): the public fields that changed, compared on
+    /// the row as it now is; a patch of the private address alone names none, so nothing is sent.
+    /// </summary>
+    private async Task WriteUpdatedAsync(BranchWrite write, LockedBranch locked, bool areasFollowed,
+        CancellationToken ct)
+    {
+        var after = (await BranchRows.ReadAsync(write.Connection, write.Transaction, write.BranchId, ct))!;
+        var changed = BranchEventWriter.ChangedByPatch(locked.Branch, after, areasFollowed);
+        await dependencies.Writers.Events.WriteUpdatedAsync(write,
+            new BranchChange(locked.Business.Id, changed, after.Status, after.Version), ct);
     }
 
     /// <summary>The first check of a create, unlocked; the transaction checks again on the locked business.</summary>
@@ -197,12 +215,13 @@ public sealed class BranchService(IDbConnectionFactory database, BranchAccess ac
     private Task WriteLocationAsync(BranchWrite write, PlacedLocation? placed, CancellationToken ct) =>
         placed is null ? Task.CompletedTask : BranchLocationWrites.WriteAsync(write, placed, dependencies, ct);
 
-    private async Task<ProviderBranchDto> ReadDtoAsync(NpgsqlConnection connection, Guid branchId,
+    /// <summary>The branch as its owner reads it, after a permission check made by the caller.</summary>
+    internal async Task<ProviderBranchDto> ReadDtoAsync(NpgsqlConnection connection, Guid branchId,
         CancellationToken ct)
     {
         var branch = (await BranchRows.ReadAsync(connection, null, branchId, ct))!;
         var privateAddress = branch.LocationType == LocationTypes.ServiceAreaOnly
-            ? await dependencies.PrivateAddresses.ReadAsync(connection, branchId, ct)
+            ? await dependencies.Writers.PrivateAddresses.ReadAsync(connection, branchId, ct)
             : null;
         return branch.ToDto(privateAddress, await ServiceAreaWrites.ReadAsync(connection, null, branch, ct),
             await BranchContactService.ReadAsync(connection, null, branchId, ct));

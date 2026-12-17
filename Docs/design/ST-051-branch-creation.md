@@ -491,3 +491,83 @@ on one branch (the lock). Unit tests for the request rules and the GeoJSON check
     with no end date. Whether DPDP needs a retention period or a deletion path for them (they are a business's
     published numbers, but often a person's mobile) is to be decided and recorded in the ST-051 security review;
     until then they stay, as the location changes do.
+
+## 16. Slice 4 plan: publishing, events, search and the web refresh (2026-12-17)
+
+§8 with §13's changes and the owner's DEC-051. Slice 4 is three PRs, each to 100 % coverage with its own reviews:
+
+| Part | What | Branch |
+|---|---|---|
+| 4a | Publish, unpublish, archive (API-40.13, API-40.14); `BranchUpdated` (EVT-09) from every write to a public branch; archive deletes the private address (S-3) | `st-051-slice4-publish` |
+| 4b | The branch search document source (DEC-018), coverage generalised into the document, `isLocationApproximate` on `v_public_branches`, the card and the profile (UX §12) | `st-051-slice4b-search` |
+| 4c | The web refresh: a consumer records the branch, a worker job calls `POST /api/revalidate` through an adapter, the web route (S-8) | `st-051-slice4c-revalidate` |
+
+### 16.1 The owner's answers (DEC-051)
+
+- **An unverified business can't publish (API-40.13):** the publish check lists `business_not_verified`; SM-04's
+  `PENDING_VERIFICATION` stays unused. Listings the platform loads itself for the first days are ST-083's: they are
+  published unverified as unclaimed listings, and their owners claim and verify them later.
+- **Reasons are codes:** unpublish `TEMPORARILY_CLOSED`, `UPDATING_DETAILS`, `OTHER`; archive `CLOSED_PERMANENTLY`,
+  `MOVED`, `DUPLICATE`, `OTHER`. They go into the audit row; no free text is taken.
+- **A phone-change flag doesn't block publishing:** 01 §4.5 lets the change take effect at once; staff review it
+  afterwards (slice 5). A location under review does block it (§5).
+
+### 16.2 Slice 4a: publish, unpublish, archive
+
+- **Endpoints:** `POST /v1/provider/branches/{id}/publish` (Idempotency-Key, as API-40.13) and `…/unpublish`,
+  `…/archive` with `{reason}`. All three take `If-Match` (428 without, 412 when stale), as every branch write.
+- **Who:** `business.profile.edit` (the OWNER). A caller who may read the branch but not publish it (its
+  BRANCH_MANAGER, a draft's creator) gets `403 forbidden`, since they already know it exists (ID-03.1); anyone else
+  `404`. Permission first on a short unlocked read, then the body, then again under the locks.
+- **Locks (CS-45):** the business `FOR NO KEY UPDATE`, then the branch `FOR NO KEY UPDATE`. Publish may move the
+  business from DRAFT to PUBLISHED in the same transaction, and taking `FOR SHARE` first and upgrading later could
+  deadlock two publishes of sibling branches, so the stronger lock is taken at once. Verification is read under it.
+- **The publish check (API-40.13),** every failure listed in `errors[]` of a `422 invalid_state_transition`, as
+  03 §4.2's `{field, code, message}`:
+
+  | Field | Code | When |
+  |---|---|---|
+  | `business` | `business_not_verified` | the business isn't VERIFIED |
+  | `business` | `business_not_publishable` | the business is HIDDEN or ARCHIVED, or SUSPENDED by staff |
+  | `status` | `branch_not_publishable` | the branch is SUSPENDED (only staff lift a suspension) |
+  | `contacts` | `public_phone_missing` | no public PHONE contact |
+  | `publicLocation` | `public_location_missing` | a STOREFRONT or HYBRID branch with no public point |
+  | `serviceAreas` | `service_area_missing` | a SERVICE_AREA_ONLY or HYBRID branch with no service area |
+  | `publicLocation` | `location_under_review` | `location_review_reason` is set (§5; cleared by staff in slice 5) |
+
+  Hours missing is a warning, `hours_missing`, in the answer's `warnings`. `Error` gains an optional `errors` list
+  that problem+json writes only when set, so no other answer changes. Publishing a branch that is already
+  PUBLISHED changes nothing and answers 200.
+- **Transitions (SM-04):** DRAFT or HIDDEN → PUBLISHED (publish; sets `published_at`; a DRAFT business becomes
+  PUBLISHED with it); PUBLISHED → HIDDEN (unpublish; anything else → 422 `invalid_state_transition`); any →
+  ARCHIVED (archive; sets `archived_at`, deletes the `branch_private_addresses` row, S-3).
+- **An archived branch is gone from the provider API:** every endpoint answers `404 not_found` for it, as
+  `BranchRows` already reads `archived_at IS NULL`, and it no longer counts toward the branch limit (PROV-04.2). Its
+  rows stay as history (PROV-04.3); only staff see them.
+- **Audit:** `BRANCH_PUBLISHED`, `BRANCH_UNPUBLISHED`, `BRANCH_ARCHIVED`, category GENERAL, target BRANCH, diff
+  `{from, to, reasonCode}`, in the transaction.
+- **`BranchUpdated` (EVT-09):** `{branchId, businessId, changedFields, status, sourceVersion}` in the write's
+  transaction (ARC-04), whenever the branch is PUBLISHED before or after the write: publish, unpublish and archive
+  (`status`), and a patch, service areas or contacts on a published branch (`name`, `nameKn`, `location`,
+  `locality`, `serviceAreas`, `contacts`). A change to the private address alone sends nothing, and
+  `changedFields` never names it. `sourceVersion` is the branch's new `version`. Nothing consumes it until 4b.
+- **Answer:** publish and unpublish `200 {branch: ProviderBranchDto, warnings: []}` with the new ETag, `no-store`;
+  archive `204`, as there is nothing left to read.
+- **Tests:** the 404/403 matrix; 428 and 412; each `errors[]` code and several at once; each transition and each
+  refused one; the business published with its first branch; the private address deleted on archive; an archived
+  branch answering 404; the event's fields on each write and none for a draft or a private-address change; the
+  audit rows. Races (CS-48): publish against a revocation of the business's verification; two publishes of sibling
+  branches of a DRAFT business (one publishes the business, neither deadlocks); publish against a patch at one
+  version.
+
+### 16.3 Slices 4b and 4c (planned with 4a's review)
+
+- **4b:** `BranchDocumentSource` reads `v_public_branches` in the indexing transaction and listens to
+  `BranchUpdated` (an event older than the document's `sourceVersion` is ignored). The coverage reaches the
+  document simplified by `Search:Coverage:SimplifyMetres` in UTM 43N. `isLocationApproximate` (location source
+  `GEOCODED_ADDRESS`, not confirmed by GPS) is added to the view, the card and the profile; web and Android show
+  "~{km} km". search-relevance reviews it, with a perf run, since it is the first real document source.
+- **4c:** a `BranchUpdated` consumer records the branch to refresh in its transaction; a worker job outside any
+  transaction calls the web's `POST /api/revalidate` through an adapter (timeout, retries, circuit breaker; it
+  gives up after its retries and the 300 s cache catches up). The secret comes from the secret store and is
+  compared in constant time; the route revalidates that profile path only (S-8).

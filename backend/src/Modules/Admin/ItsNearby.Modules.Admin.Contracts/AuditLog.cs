@@ -134,6 +134,11 @@ public static class AuditActions
     /// <summary>01 §4.5 (DEC-050): a verified branch's public numbers changed; counts only, never a number.</summary>
     public const string BranchPhonesChanged = "BRANCH_PHONES_CHANGED";
 
+    /// <summary>API-40.13, API-40.14 (ST-051 design §16.2): a branch's owner published, hid or archived it.</summary>
+    public const string BranchPublished = "BRANCH_PUBLISHED";
+    public const string BranchUnpublished = "BRANCH_UNPUBLISHED";
+    public const string BranchArchived = "BRANCH_ARCHIVED";
+
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
         AuthLogin, AuthStepUp, RoleGranted, RoleRevoked, ClaimDecided, ClaimAppealDecided, EvidenceViewed,
@@ -141,6 +146,7 @@ public static class AuditActions
         ClaimCreated, ClaimSubmitted, ClaimWithdrawn, ClaimResponded, ClaimAppealed, ClaimExpired, EvidenceAttached,
         EvidencePurged, BusinessArchived, StaffFactorEnrolled, StaffFactorLocked, StaffFactorRevoked,
         StaffEnrolmentCodeIssued, CaseAssigned, RoleGrantSkipped, CaseEscalated, ClaimLinked, GrievanceAssigned,
-        GrievanceAcknowledged, GrievanceDecided, GrievanceContactRevealed, BranchPhonesChanged
+        GrievanceAcknowledged, GrievanceDecided, GrievanceContactRevealed, BranchPhonesChanged, BranchPublished,
+        BranchUnpublished, BranchArchived
     };
 }

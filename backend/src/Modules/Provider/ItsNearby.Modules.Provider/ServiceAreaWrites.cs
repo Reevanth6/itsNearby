@@ -133,11 +133,11 @@ public static class ServiceAreaWrites
 
     /// <summary>
     /// Design §15.2: a radius stays drawn around its anchor. Called by every branch patch, in its transaction, after
-    /// the location is written; it changes nothing when the anchor didn't move. The clip can't come out empty: the
-    /// patch refuses a point outside the region (DB-02.3) and every gazetteer locality lies inside it, so the buffer
-    /// always holds its own anchor.
+    /// the location is written; it changes nothing when the anchor didn't move, and returns the areas it moved. The
+    /// clip can't come out empty: the patch refuses a point outside the region (DB-02.3) and every gazetteer locality
+    /// lies inside it, so the buffer always holds its own anchor.
     /// </summary>
-    public static Task FollowAnchorAsync(BranchWrite write, CancellationToken ct) =>
+    public static Task<int> FollowAnchorAsync(BranchWrite write, CancellationToken ct) =>
         write.Connection.ExecuteAsync(new CommandDefinition($"""
             WITH {Anchor}, {Region}
             UPDATE provider.service_areas area
