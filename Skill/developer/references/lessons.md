@@ -449,3 +449,7 @@ developer got wrong, and the check that would have caught it.
 - **An exception to redaction is a security change.** Check: any new allowlist entry in `LogRedaction` (a field
   kept that a rule would drop) goes to security-privacy before merge, and the commit says so. *(architect review
   of ST-082 slice 2, 2026-12-17: the "Now listening on" address was kept without a security sign-off)*
+- **Random test data obeys the same rules as user input.** Check: a test value made unique with a random id (a name,
+  a description) is letters only, or is checked against the field's validation; a hex GUID holds ten digits in a row
+  about one time in five, which DEC-032 refuses as a phone number. *(CI on PR #135, 2026-12-17:
+  `OwnerRoleGrantTests` failed with 422 in about one full run in three; it had been passed off as unrelated twice)*
