@@ -812,6 +812,11 @@ Remove a story's section once its items are done.
     screens for areas and contacts are built.
   - **Slice 4 writes the outbox events** for area and contact saves (`BranchUpdated`), in the same transaction as
     `BranchRows.TouchAsync`.
+  - **The contacts' read order is fixed** (phones, WhatsApp, email; primary first; then value), and fully settled
+    only while a branch has no repeated `(kind, value)`. The request rules refuse repeats, but the table has no
+    unique constraint, and report corrections or staff edits (sources other than `PROVIDER`) could add one. A
+    unique index on `(branch_id, kind, value)` would make it a guarantee (architect NIT, 4582177, optional). A new
+    contact or area kind must also be added to the `array_position` lists in both reads, or it sorts last.
   - **The branch-phone OTP** (`verifiedAt`, API-40.9) is ST-053's; every contact is saved unverified.
   - **The radius follows its anchor** inside `BranchService.UpdateAsync` (`ServiceAreaWrites.FollowAnchorAsync`).
     Any later code that moves a branch's public point or locality (staff clearing a pending location in slice 5)

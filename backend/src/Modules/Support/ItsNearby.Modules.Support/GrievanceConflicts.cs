@@ -14,7 +14,8 @@ internal sealed record GrievanceParties(Guid? RaisedBy, string Category, string?
 /// - about them (target USER);
 /// - about a business, branch or file of a business they hold a role on.
 ///
-/// An ACCOUNT or PRIVACY grievance about a staff member is for a platform admin only. Reviews are not built yet: a
+/// An ACCOUNT or PRIVACY grievance about a staff member, or raised by one, is for a platform admin only (C-7): a
+/// moderator never handles a peer's own complaint. Reviews are not built yet: a
 /// REVIEW target is matched to its business when they are (the reviews story adds it here). Every read uses the
 /// caller's connection and transaction (CS-45), and each answer reads the live role rows (S-4).
 /// </summary>
@@ -48,7 +49,14 @@ internal sealed class GrievanceConflicts(IStaffQueries staff, IBranchBusinesses 
             _ => Task.FromResult<Guid?>(null)
         };
 
-    private async Task<bool> IsAboutStaffAsync(SupportScope scope, GrievanceParties ticket, CancellationToken ct) =>
-        ticket is { Category: "ACCOUNT" or "PRIVACY", TargetType: "USER", TargetId: { } userId }
-        && await staff.HoldsRoleAsync(scope.Connection, scope.Transaction, userId, StaffRoles, ct);
+    private async Task<bool> IsAboutStaffAsync(SupportScope scope, GrievanceParties ticket, CancellationToken ct)
+    {
+        if (ticket.Category is not ("ACCOUNT" or "PRIVACY")) return false;
+        if (ticket is { TargetType: "USER", TargetId: { } userId } && await IsStaffAsync(scope, userId, ct))
+            return true;
+        return ticket.RaisedBy is { } raiser && await IsStaffAsync(scope, raiser, ct);
+    }
+
+    private Task<bool> IsStaffAsync(SupportScope scope, Guid userId, CancellationToken ct) =>
+        staff.HoldsRoleAsync(scope.Connection, scope.Transaction, userId, StaffRoles, ct);
 }
