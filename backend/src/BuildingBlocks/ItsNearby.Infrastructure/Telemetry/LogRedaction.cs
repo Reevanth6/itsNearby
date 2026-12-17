@@ -22,10 +22,24 @@ public sealed class LogRedaction(UserIdHasher userIds)
     /// <summary>The key MEL gives the message template among a record's values.</summary>
     public const string OriginalFormat = "{OriginalFormat}";
 
+    /// <summary>
+    /// Fields named like a dropped one that hold the host's own data, by the category that logs them: the hosting
+    /// lifetime's "Now listening on: {address}" is the server's listen URL. Only text is kept, and it still goes
+    /// through the patterns; any other value of such a field is dropped as usual.
+    /// </summary>
+    private static readonly HashSet<(string Category, string Field)> HostFields =
+        [("Microsoft.Hosting.Lifetime", "address")];
+
     /// <summary>A record's values, redacted, in their order; the template stays as it is.</summary>
-    public List<KeyValuePair<string, object?>> RedactValues(IEnumerable<KeyValuePair<string, object?>> values) =>
-        values.Select(value => new KeyValuePair<string, object?>(value.Key,
-            value.Key == OriginalFormat ? value.Value : RedactValue(value.Key, value.Value))).ToList();
+    public List<KeyValuePair<string, object?>> RedactValues(IEnumerable<KeyValuePair<string, object?>> values,
+        string? category = null) =>
+        values.Select(value => new KeyValuePair<string, object?>(value.Key, value.Key switch
+        {
+            OriginalFormat => value.Value,
+            _ when category is not null && HostFields.Contains((category, value.Key)) && value.Value is string text =>
+                LogRedactor.Redact(text),
+            _ => RedactValue(value.Key, value.Value)
+        })).ToList();
 
     /// <summary>One value, by its field's name and then by its text.</summary>
     public object? RedactValue(string name, object? value)
@@ -75,7 +89,7 @@ public sealed class LogRedaction(UserIdHasher userIds)
     public RedactedLogRecord Redact(string category, IEnumerable<KeyValuePair<string, object?>>? values,
         string? formatted, IExternalScopeProvider? scopeProvider, Exception? exception)
     {
-        var attributes = RedactValues(values ?? []);
+        var attributes = RedactValues(values ?? [], category);
         return new RedactedLogRecord(ModuleOf(category), MessageOf(attributes, formatted),
             attributes.Where(value => value.Key != OriginalFormat).ToList(), RedactScopes(scopeProvider),
             exception is null ? null : LogRedactor.RedactException(exception));

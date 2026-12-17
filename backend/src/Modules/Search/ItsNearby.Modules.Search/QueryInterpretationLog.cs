@@ -35,7 +35,8 @@ internal sealed class QueryInterpretationLog(
             confidence = (float)interpretation.IntentConfidence,
             resultCounts = JsonSerializer.Serialize(ResultCountsOf(results, radiusKm), RowJson)
         };
-        await writer.WriteAsync("Could not keep a query interpretation sample", logger, (connection, limit) =>
+        const string failure = "Could not keep a query interpretation sample";
+        await writer.WriteAsync(BestEffortWork.InterpretationSample, failure, logger, (connection, limit) =>
             connection.ExecuteAsync(new CommandDefinition("""
                 INSERT INTO search.query_interpretations
                   (id, raw_query, normalized, detected_locale, interpreted, confidence, result_counts)

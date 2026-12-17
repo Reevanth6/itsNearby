@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using ItsNearby.Adapters;
+using ItsNearby.Adapters.Resilience;
 using ItsNearby.Adapters.Scanning;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -10,10 +11,19 @@ namespace ItsNearby.UnitTests;
 
 /// <summary>
 /// DEC-032: the clamd INSTREAM protocol, against a stand-in clamd on a loopback port. A real clamd needs minutes and
-/// a gigabyte to load its signatures, which a test run can't spare; the protocol is what this adapter owns.
+/// a gigabyte to load its signatures, which a test run can't spare; the protocol is what this adapter owns. Each scan
+/// that reaches out is counted in <c>external_calls_total</c> (ARC-06.1, ST-082).
 /// </summary>
-public sealed class ClamAvScannerTests
+public sealed class ClamAvScannerTests : IDisposable
 {
+    private readonly MetricCapture metrics = MetricCapture.ForStaticMeter(ExternalCallMetrics.MeterName);
+
+    public void Dispose() => metrics.Dispose();
+
+    private string[] Outcomes() => metrics.All(ExternalCallMetrics.CounterName)
+        .Where(call => call.HasTags(("adapter", ClamAvOptions.AdapterName)))
+        .Select(call => (string)call.Tags["outcome"]!).ToArray();
+
     [Theory]
     [InlineData("stream: OK", ScanVerdict.Clean)]
     [InlineData("stream: Eicar-Test-Signature FOUND", ScanVerdict.Infected)]
@@ -28,6 +38,7 @@ public sealed class ClamAvScannerTests
 
         Assert.Equal(expected, verdict);
         Assert.Equal(content, await clamd.ReceivedAsync); // sent in 64 KB chunks, then a zero length
+        Assert.Equal([ExternalCallOutcomes.Success], Outcomes());
     }
 
     [Fact]
@@ -42,6 +53,7 @@ public sealed class ClamAvScannerTests
 
         Assert.Equal(ScanVerdict.Error,
             await ScannerFor(port).ScanAsync(new MemoryStream([1, 2, 3]), CancellationToken.None));
+        Assert.Equal([ExternalCallOutcomes.Failure], Outcomes());
     }
 
     [Fact]
@@ -51,6 +63,7 @@ public sealed class ClamAvScannerTests
 
         Assert.Equal(ScanVerdict.Error,
             await ScannerFor(clamd.Port, timeoutSeconds: 1).ScanAsync(new MemoryStream([1]), CancellationToken.None));
+        Assert.Equal([ExternalCallOutcomes.Timeout], Outcomes());
     }
 
     [Fact]
@@ -62,6 +75,7 @@ public sealed class ClamAvScannerTests
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             ScannerFor(clamd.Port).ScanAsync(new MemoryStream([1]), cancelled.Token));
+        Assert.Empty(Outcomes());
     }
 
     [Fact]

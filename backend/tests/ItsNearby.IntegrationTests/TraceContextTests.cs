@@ -3,6 +3,7 @@ using Dapper;
 using ItsNearby.Infrastructure;
 using ItsNearby.Infrastructure.Telemetry;
 using ItsNearby.SharedKernel;
+using ItsNearby.UnitTests;
 using ItsNearby.Worker;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -70,6 +71,28 @@ public sealed class TraceContextTests : IDisposable
         Assert.NotEqual(requestContext.TraceId, dispatch.TraceId);
         var delivery = Assert.Single(_spans, span => span.DisplayName == $"job {EventDeliveries.JobTypeFor(consumer)}");
         Assert.Equal(requestContext.SpanId, Assert.Single(delivery.Links).Context.SpanId);
+    }
+
+    [Fact]
+    public async Task A_delivery_of_an_event_stored_without_a_traceparent_links_to_the_dispatch_span()
+    {
+        // NewJob's documented fallback (architect review of slice 1): an event written with telemetry off, or before
+        // migration 0053, has no traceparent; its delivery job takes the dispatch span's, so the two still join up.
+        var eventType = $"Test.{Guid.CreateVersion7():N}";
+        var consumer = new QuietConsumer(eventType);
+        var eventId = await WriteEventAsync(eventType);
+
+        await CreateDispatcher(consumer).DispatchBatchAsync(CancellationToken.None);
+        await RunAllAsync(new EventDeliveryJob(consumer), consumer.Queue);
+
+        Assert.Null(await ReadAsync<string>(
+            "SELECT traceparent FROM platform.outbox_events WHERE id = @eventId", new { eventId }));
+        var dispatch = Assert.Single(_spans, span => span.DisplayName == "outbox dispatch");
+        Assert.Equal(dispatch.Id, await ReadAsync<string>(
+            "SELECT traceparent FROM platform.jobs WHERE payload->>'eventId' = @eventId",
+            new { eventId = eventId.ToString() }));
+        var delivery = Assert.Single(_spans, span => span.DisplayName == $"job {EventDeliveries.JobTypeFor(consumer)}");
+        Assert.Equal(dispatch.SpanId, Assert.Single(delivery.Links).Context.SpanId);
     }
 
     [Fact]
@@ -151,7 +174,9 @@ public sealed class TraceContextTests : IDisposable
         .Build());
 
     private JobRunner RunnerFor(IJobHandler handler, string queue) =>
-        new(queue, _database.DataSource, [handler], _clock, new UuidV7Generator(), NullLogger<JobRunner>.Instance);
+        new(queue, _database.DataSource, [handler], _clock, new UuidV7Generator(),
+            new JobMetrics(TestMeters.Factory, []),
+            NullLogger<JobRunner>.Instance);
 
     private async Task RunAllAsync(IJobHandler handler, string queue)
     {

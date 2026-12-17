@@ -2,6 +2,7 @@ using System.Net;
 using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
+using ItsNearby.Adapters.Resilience;
 using Microsoft.Extensions.Configuration;
 
 namespace ItsNearby.Adapters.Storage;
@@ -14,6 +15,9 @@ public sealed class S3StorageOptions
 {
     public const string Section = "Adapters:ObjectStorage";
     public const string ProviderName = "S3";
+
+    /// <summary>The <c>external_calls_total</c> adapter label (ARC-06.1).</summary>
+    public const string AdapterName = "storage.s3";
 
     /// <summary>The S3 endpoint, e.g. http://localhost:9000 or https://blr1.digitaloceanspaces.com.</summary>
     public string ServiceUrl { get; set; } = "";
@@ -47,7 +51,8 @@ public sealed class S3StorageOptions
 
 /// <summary>
 /// Private storage over the S3 API. Presigned URLs are signed locally, so creating one makes no network call. Calls
-/// that reach storage have a timeout and the SDK's own retries (ARC-06).
+/// that reach storage have a timeout and the SDK's own retries (ARC-06), and each is counted in
+/// <c>external_calls_total</c>; a 404 or 409 is storage's answer, so it counts as a success.
 /// </summary>
 public sealed class S3ObjectStorage : IObjectStorage, IDisposable
 {
@@ -90,23 +95,24 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
     }
 
     public async Task CopyAsync(string sourceKey, string destinationKey, CancellationToken ct) =>
-        await _client.CopyObjectAsync(_options.Bucket, sourceKey, _options.Bucket, destinationKey, ct);
+        await CallAsync(() => _client.CopyObjectAsync(_options.Bucket, sourceKey, _options.Bucket, destinationKey, ct),
+            ct);
 
     public async Task PutAsync(string key, byte[] content, string contentType, CancellationToken ct)
     {
         using var stream = new MemoryStream(content, writable: false);
-        await _client.PutObjectAsync(new PutObjectRequest
+        await CallAsync(() => _client.PutObjectAsync(new PutObjectRequest
         {
             BucketName = _options.Bucket, Key = key, InputStream = stream, ContentType = contentType,
             AutoCloseStream = false
-        }, ct);
+        }, ct), ct);
     }
 
     public async Task<StoredObject?> GetInfoAsync(string key, CancellationToken ct)
     {
         try
         {
-            var metadata = await _client.GetObjectMetadataAsync(_options.Bucket, key, ct);
+            var metadata = await CallAsync(() => _client.GetObjectMetadataAsync(_options.Bucket, key, ct), ct);
             return new StoredObject(metadata.ContentLength, metadata.Headers.ContentType);
         }
         catch (AmazonS3Exception error) when (error.StatusCode == HttpStatusCode.NotFound)
@@ -117,7 +123,7 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
 
     public async Task<Stream> OpenReadAsync(string key, CancellationToken ct)
     {
-        var response = await _client.GetObjectAsync(_options.Bucket, key, ct);
+        var response = await CallAsync(() => _client.GetObjectAsync(_options.Bucket, key, ct), ct);
         return new OwnedResponseStream(response);
     }
 
@@ -134,7 +140,7 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
     }
 
     public async Task DeleteAsync(string key, CancellationToken ct) =>
-        await _client.DeleteObjectAsync(_options.Bucket, key, ct);
+        await CallAsync(() => _client.DeleteObjectAsync(_options.Bucket, key, ct), ct);
 
     public void Dispose() => _client.Dispose();
 
@@ -143,7 +149,7 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
         if (_isBucketReady || !_options.CreateBucketIfMissing) return;
         try
         {
-            await _client.PutBucketAsync(_options.Bucket, ct);
+            await CallAsync(() => _client.PutBucketAsync(_options.Bucket, ct), ct);
         }
         catch (AmazonS3Exception error) when (error.StatusCode == HttpStatusCode.Conflict)
         {
@@ -151,6 +157,12 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
         }
         _isBucketReady = true;
     }
+
+    private static Task<T> CallAsync<T>(Func<Task<T>> call, CancellationToken ct) =>
+        ExternalCallMetrics.MeasureAsync(S3StorageOptions.AdapterName, call, ct, IsAnswer);
+
+    private static bool IsAnswer(Exception exception) =>
+        exception is AmazonS3Exception { StatusCode: HttpStatusCode.NotFound or HttpStatusCode.Conflict };
 
     /// <summary>The object's body; disposing it disposes the response that owns it.</summary>
     private sealed class OwnedResponseStream(GetObjectResponse response) : Stream

@@ -166,8 +166,9 @@ public sealed class SearchedNameCounterTests
     private SearchedNameCounter Counter()
     {
         var options = new SearchOptions { RecordTimeoutMs = 50 };
-        return new SearchedNameCounter(new BestEffortWriter(connections, options), new UuidV7Generator(),
-            new SettableClock(), vocabularies, new ZeroResultLog(new BestEffortWriter(connections, options),
+        var writer = new BestEffortWriter(connections, options, new SearchMetrics(TestMeters.Factory));
+        return new SearchedNameCounter(writer, new UuidV7Generator(),
+            new SettableClock(), vocabularies, new ZeroResultLog(writer,
                 new UuidV7Generator(), new SettableClock(), vocabularies, options,
                 NullLogger<ZeroResultLog>.Instance), options, logger);
     }

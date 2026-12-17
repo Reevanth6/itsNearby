@@ -147,7 +147,8 @@ public sealed class SearchHistoryRecorderTests
     private Task RecordAsync(SearchParameters parameters, SearchQuery query, CancellationToken ct = default,
         Guid? userId = null, bool isGuest = false)
     {
-        var writer = new BestEffortWriter(connections, new SearchOptions { RecordTimeoutMs = 50 });
+        var writer = new BestEffortWriter(connections, new SearchOptions { RecordTimeoutMs = 50 },
+            new SearchMetrics(TestMeters.Factory));
         return new SearchHistoryRecorder(history, writer, logger).RecordAsync(isGuest ? null : userId ?? User,
             parameters, query, ct);
     }

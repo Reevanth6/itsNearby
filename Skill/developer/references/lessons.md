@@ -437,6 +437,22 @@ developer got wrong, and the check that would have caught it.
   to the millisecond, so order by a column that says the order (a position, a kind's rank), and a test sends the
   rows out of that order. *(CI on PR #130, ST-051 slice 3, 2026-12-17: contacts came back in a different order on
   the runner; the local runs had passed by luck)*
+- **Count an event once its transaction commits.** Check: for every metric recorded inside a `DbScope` or an
+  open transaction, ask what the count says when the caller rolls back; record after `CommitAsync` (return what to
+  count to the caller), and a test rolls one back and asserts no count. *(architect review of ST-082 slice 2,
+  2026-12-17: `otp_verifies_total` counted a verified code whose sign-in was rolled back)*
+- **"Log once per outage" is per thing that fails.** Check: where a loop logs only the first failure, ask what a
+  second part that starts failing during the outage logs; key the "already said" state by source, and a test makes
+  a second source fail mid-outage and asserts its error. *(architect review of ST-082 slice 2, 2026-12-17: the
+  gauge sampler logged nothing when a second source failed while the first still did; the next review found the
+  connection's key could clash with a source's name, so the constructor now refuses that name)*
+- **An exception to redaction is a security change.** Check: any new allowlist entry in `LogRedaction` (a field
+  kept that a rule would drop) goes to security-privacy before merge, and the commit says so. *(architect review
+  of ST-082 slice 2, 2026-12-17: the "Now listening on" address was kept without a security sign-off)*
+- **Random test data obeys the same rules as user input.** Check: a test value made unique with a random id (a name,
+  a description) is letters only, or is checked against the field's validation; a hex GUID holds ten digits in a row
+  about one time in five, which DEC-032 refuses as a phone number. *(CI on PR #135, 2026-12-17:
+  `OwnerRoleGrantTests` failed with 422 in about one full run in three; it had been passed off as unrelated twice)*
 - **A limit that two hosts share is held by a test of both shipped settings.** Check: where a value in one host's
   appsettings must stay under a value in another's (an API limit that feeds a worker limit), a test loads both
   shipped files and asserts the relation; a doc comment on each side holds nothing. *(architect review of ST-051

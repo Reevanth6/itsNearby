@@ -111,7 +111,7 @@ public sealed class LogRedactionTests
     public void The_json_console_writes_one_redacted_object_with_the_ids()
     {
         // ARC-09.1: correlationId, traceId, spanId, module and the hashed userId on every line.
-        var formatter = new JsonLogFormatter(redaction);
+        var formatter = new JsonLogFormatter(redaction, new SettableClock());
         var scopes = new LoggerExternalScopeProvider();
         using var source = new ActivitySource(nameof(LogRedactionTests));
         using var listener = SampleAll(source.Name);
@@ -141,12 +141,46 @@ public sealed class LogRedactionTests
     }
 
     [Fact]
+    public void The_json_console_stamps_each_line_with_the_hosts_clock()
+    {
+        // ST-082 slice 1 review: the timestamp comes from IClock, so it can be pinned.
+        var output = new StringWriter();
+        var clock = new SettableClock { UtcNow = new DateTimeOffset(2026, 12, 17, 9, 30, 0, TimeSpan.Zero) };
+
+        new JsonLogFormatter(redaction, clock).Write(new LogEntry<string>(LogLevel.Information, "Program", default,
+            "started", null, (state, _) => state), null, output);
+
+        Assert.Equal("2026-12-17T09:30:00+00:00",
+            JsonDocument.Parse(output.ToString()).RootElement.GetProperty("timestamp").GetString());
+    }
+
+    [Fact]
+    public void The_hosts_listen_address_is_kept_and_an_address_elsewhere_is_dropped()
+    {
+        // The hosting lifetime's "Now listening on: {address}" is the server's own URL; any other address field is
+        // still dropped by name, and the kept one still goes through the patterns.
+        var listening = Template("Now listening on: {address}", ("address", "http://[::]:8080"));
+        var phoneAsAddress = Template("Now listening on: {address}", ("address", "9845012345"));
+
+        var kept = redaction.Redact("Microsoft.Hosting.Lifetime", listening, null, null, null);
+        var masked = redaction.Redact("Microsoft.Hosting.Lifetime", phoneAsAddress, null, null, null);
+        var elsewhere = redaction.Redact("ItsNearby.Modules.Provider.BranchService", listening, null, null, null);
+        var notText = redaction.Redact("Microsoft.Hosting.Lifetime",
+            Template("Now listening on: {address}", ("address", 8080)), null, null, null);
+
+        Assert.Equal("Now listening on: http://[::]:8080", kept.Message);
+        Assert.Equal("Now listening on: +91XXXXXX2345", masked.Message);
+        Assert.Equal("Now listening on: [redacted]", elsewhere.Message);
+        Assert.Equal("Now listening on: [redacted]", notText.Message);
+    }
+
+    [Fact]
     public void The_json_console_writes_a_record_outside_a_span_and_without_values()
     {
         var output = new StringWriter();
 
-        new JsonLogFormatter(redaction).Write(new LogEntry<string>(LogLevel.Information, "Program", default,
-            "raw 9845012345", null, (state, _) => state), null, output);
+        new JsonLogFormatter(redaction, new SettableClock()).Write(new LogEntry<string>(LogLevel.Information,
+            "Program", default, "raw 9845012345", null, (state, _) => state), null, output);
 
         var line = JsonDocument.Parse(output.ToString()).RootElement;
         Assert.Equal("raw +91XXXXXX2345", line.GetProperty("message").GetString());

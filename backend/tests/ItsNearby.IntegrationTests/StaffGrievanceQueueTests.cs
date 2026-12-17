@@ -1,6 +1,8 @@
+using System.Diagnostics.Metrics;
 using System.Net;
 using System.Text.Json;
 using ItsNearby.Modules.Support;
+using ItsNearby.UnitTests;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -116,6 +118,7 @@ public sealed class StaffGrievanceQueueTests(PostgresFixture database)
         var moderator = await steps.Staff.StaffAsync();
         var colleague = await steps.Staff.StaffAsync();
         var grievance = await steps.RaiseAsync();
+        using var metrics = new MetricCapture(host.Auth.Services.GetRequiredService<IMeterFactory>());
 
         var notTaken = await RevealAsync(host, moderator.Token, grievance, "Need to reply about the removal.");
         Assert.Equal(HttpStatusCode.OK,
@@ -146,6 +149,8 @@ public sealed class StaffGrievanceQueueTests(PostgresFixture database)
             """, new { grievance.Id }));
         Assert.Equal(HttpStatusCode.TooManyRequests, again.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+        // ST-082: only the refusal at the limit is counted, not the other refusals.
+        Assert.Equal(1, metrics.Sum(GrievanceMetrics.ContactRevealsRefused));
     }
 
     [Fact]
@@ -162,6 +167,7 @@ public sealed class StaffGrievanceQueueTests(PostgresFixture database)
             (await steps.ActAsync(moderator.Token, grievance, "assign", new { reassign = false })).StatusCode);
         var logs = new RecordingLogger();
         var request = new RevealContactRequest("Need to reply about the removal.");
+        using var metrics = new MetricCapture(host.Auth.Services.GetRequiredService<IMeterFactory>());
 
         // One scope per call, as two requests would have.
         var answers = await Task.WhenAll(Task.Run(RevealInOwnScopeAsync), Task.Run(RevealInOwnScopeAsync));
@@ -171,6 +177,7 @@ public sealed class StaffGrievanceQueueTests(PostgresFixture database)
         var alert = Assert.Single(logs.Entries, entry => entry.Level == LogLevel.Error);
         Assert.Contains(moderator.UserId.ToString(), alert.Message);
         Assert.DoesNotContain("example.com", alert.Message);
+        Assert.Equal(1, metrics.Sum(GrievanceMetrics.ContactRevealsRefused));
         Assert.Equal(1, await steps.ScalarAsync<int>("""
             SELECT count(*)::int FROM admin.audit_events
             WHERE action = 'GRIEVANCE_CONTACT_REVEALED' AND target_id = @Id

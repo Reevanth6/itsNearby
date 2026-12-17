@@ -68,6 +68,10 @@ IpDatabaseRefreshJob.Register(builder.Services, builder.Configuration);
 // ARC-04.7: one job runner per unit of each queue's concurrency (Jobs:Queues).
 JobQueues.Read(builder.Configuration).AddRunners(builder.Services);
 builder.Services.AddHostedService<RecurringJobScheduler>();
+// ST-082 slice 2: the job runners' counters, and the database gauges, read only here (architect review A-4).
+builder.Services.AddSingleton<JobMetrics>();
+builder.Services.AddSingleton<IDatabaseGaugeSource, PlatformGauges>();
+builder.Services.AddHostedService<DatabaseGaugeSampler>();
 
 // ST-091: only the staff-factor command needs the pepper (it hashes enrolment codes).
 if (isStaffFactorCommand) IdentityModule.RegisterStaffFactorCommands(builder.Services, builder.Configuration);

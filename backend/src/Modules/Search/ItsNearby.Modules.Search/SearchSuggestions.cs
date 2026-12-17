@@ -171,7 +171,7 @@ internal sealed class SearchSuggester(
 /// the vocabulary's suggestions answer alone.
 /// </summary>
 internal sealed class RecentSearchSuggestions(
-    ISearchHistory history, SearchOptions options, ILogger<RecentSearchSuggestions> logger)
+    ISearchHistory history, SearchOptions options, SearchMetrics metrics, ILogger<RecentSearchSuggestions> logger)
 {
     /// <summary>
     /// The caller, when they meet the default policy (a live session and the required consents, DEC-006): the
@@ -191,11 +191,13 @@ internal sealed class RecentSearchSuggestions(
             // probe fallback, because perf/lib/log-readers.sh counts "suggestions answer without" to fail a run that
             // skipped recents, and a quieter log level must not hide them.
             logger.LogWarning("Checking the caller's consents timed out; suggestions answer without recents");
+            metrics.RecordSkipped(BestEffortWork.Recents);
             return null;
         }
         catch (Exception exception) when (!context.RequestAborted.IsCancellationRequested)
         {
             logger.LogWarning(exception, "Checking the caller's consents failed; suggestions answer without recents");
+            metrics.RecordSkipped(BestEffortWork.Recents);
             return null;
         }
     }
@@ -214,11 +216,13 @@ internal sealed class RecentSearchSuggestions(
         {
             // As above: Warning without the stack trace, counted by perf/lib/log-readers.sh.
             logger.LogWarning("Reading recent searches timed out; suggestions answer without them");
+            metrics.RecordSkipped(BestEffortWork.Recents);
             return [];
         }
         catch (Exception exception) when (!ct.IsCancellationRequested)
         {
             logger.LogWarning(exception, "Reading recent searches failed; suggestions answer without them");
+            metrics.RecordSkipped(BestEffortWork.Recents);
             return [];
         }
         var wordStart = " " + normalizedText;

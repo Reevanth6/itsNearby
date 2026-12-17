@@ -1,4 +1,5 @@
 using ItsNearby.Infrastructure;
+using ItsNearby.Infrastructure.Telemetry;
 using ItsNearby.Modules.Search.Contracts;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
@@ -28,6 +29,7 @@ public sealed class SearchModule : IModule
         var searchOptions = new SearchOptions();
         configuration.GetSection(SearchOptions.Section).Bind(searchOptions);
         searchOptions.EnsureValid();
+        services.AddInstrumentsAtStart<SearchMetrics>();
         services.AddSingleton(queryOptions).AddSingleton(searchOptions).AddSingleton<QueryVocabularyCache>()
             .AddSingleton<QueryInterpreter>().AddSingleton<SearchTokens>().AddSingleton<SearchRanker>()
             .AddSingleton<SearchResults>().AddSingleton<BestEffortWriter>().AddSingleton<QueryInterpretationLog>()

@@ -22,7 +22,8 @@ public sealed class TaxonomyModule : IModule
         options.EnsureValid();
 
         services.AddSingleton(options);
-        services.AddSingleton<ITaxonomySource, TaxonomyStore>().AddSingleton<TaxonomyCache>();
+        // The cache reports its snapshot's age (ST-082); the hosts already have the meter factory.
+        services.AddMetrics().AddSingleton<ITaxonomySource, TaxonomyStore>().AddSingleton<TaxonomyCache>();
         services.AddSingleton<ISearchVocabularySource, TaxonomySearchVocabulary>();
         services.AddSingleton<LocalityDirectory>();
     }

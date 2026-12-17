@@ -41,7 +41,7 @@ public sealed class JobQueues
                 services.AddSingleton<IHostedService>(provider => new JobRunner(queue,
                     provider.GetRequiredService<NpgsqlDataSource>(), provider.GetServices<IJobHandler>(),
                     provider.GetRequiredService<IClock>(), provider.GetRequiredService<IIdGenerator>(),
-                    provider.GetRequiredService<ILogger<JobRunner>>()));
+                    provider.GetRequiredService<JobMetrics>(), provider.GetRequiredService<ILogger<JobRunner>>()));
         }
     }
 

@@ -1,6 +1,7 @@
 using Dapper;
 using ItsNearby.Infrastructure;
 using ItsNearby.SharedKernel;
+using ItsNearby.UnitTests;
 using ItsNearby.Worker;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -10,12 +11,19 @@ namespace ItsNearby.IntegrationTests;
 
 /// <summary>
 /// ARC-04.6 job runner (ST-015). Each test uses its own job type, and a runner leases only the types it has
-/// handlers for, so tests never see each other's jobs.
+/// handlers for, so tests never see each other's jobs. ST-082 slice 2: what each run adds to
+/// <c>job_runs_total</c> and <c>dead_letter_count</c>, read from the runner's own meters.
 /// </summary>
 [Collection(PostgresCollection.Name)]
-public sealed class JobRunnerTests(PostgresFixture database)
+public sealed class JobRunnerTests(PostgresFixture database) : IDisposable
 {
     private readonly TestClock _clock = new();
+    private readonly MetricCapture _metrics = new();
+
+    public void Dispose() => _metrics.Dispose();
+
+    private double RunsOf(IJobHandler handler, string outcome) => _metrics.Sum(JobMetrics.JobRunsTotal,
+        (JobMetrics.TypeTag, handler.JobType), (JobMetrics.OutcomeTag, outcome));
 
     [Fact]
     public async Task A_successful_job_commits_its_writes_with_SUCCEEDED_and_records_the_attempt()
@@ -29,6 +37,8 @@ public sealed class JobRunnerTests(PostgresFixture database)
         Assert.Equal(("SUCCEEDED", 1, null), (job.Status, job.Attempts, job.LockedBy));
         Assert.True(await HasMarkerAsync(jobId));
         Assert.Equal("SUCCEEDED", await ReadAttemptOutcomeAsync(jobId));
+        Assert.Equal(1, RunsOf(handler, JobRunOutcomes.Succeeded));
+        Assert.Equal(0, _metrics.Sum(JobMetrics.DeadLetterCount));
     }
 
     [Fact]
@@ -46,6 +56,8 @@ public sealed class JobRunnerTests(PostgresFixture database)
         Assert.InRange(delay, TimeSpan.FromSeconds(9.99), TimeSpan.FromSeconds(10 + JobRunner.MaxJitterSeconds));
         Assert.False(await HasMarkerAsync(jobId));
         Assert.Equal("FAILED", await ReadAttemptOutcomeAsync(jobId));
+        Assert.Equal((1, 0, 0), (RunsOf(handler, JobRunOutcomes.Failed), RunsOf(handler, JobRunOutcomes.Dead),
+            _metrics.Sum(JobMetrics.DeadLetterCount)));
     }
 
     [Fact]
@@ -61,6 +73,8 @@ public sealed class JobRunnerTests(PostgresFixture database)
         await using var connection = await database.DataSource.OpenConnectionAsync();
         Assert.Equal("still broken", await connection.ExecuteScalarAsync<string>(
             "SELECT error FROM platform.dead_letters WHERE source = 'JOB' AND source_id = @jobId", new { jobId }));
+        Assert.Equal((1, 0, 1), (RunsOf(handler, JobRunOutcomes.Dead), RunsOf(handler, JobRunOutcomes.Failed),
+            _metrics.Sum(JobMetrics.DeadLetterCount)));
     }
 
     [Fact]
@@ -138,6 +152,20 @@ public sealed class JobRunnerTests(PostgresFixture database)
         var job = await ReadJobAsync(jobId);
         Assert.Equal(("RUNNING", "other-worker"), (job.Status, job.LockedBy));
         Assert.False(await HasMarkerAsync(jobId));
+        Assert.Equal((1, 0), (RunsOf(handler, JobRunOutcomes.LeaseLost), RunsOf(handler, JobRunOutcomes.Succeeded)));
+    }
+
+    [Fact]
+    public void Each_scheduled_type_and_the_dead_letters_count_from_zero_when_the_worker_starts()
+    {
+        // A missed-job rule needs a success series to exist before the first success (design §11).
+        _ = new JobMetrics(_metrics.Factory, [new RecurringJob("test.scheduled", TimeSpan.FromHours(1))]);
+
+        Assert.Equal([0d], _metrics.All(JobMetrics.DeadLetterCount).Select(measurement => measurement.Value));
+        var start = Assert.Single(_metrics.All(JobMetrics.JobRunsTotal));
+        Assert.Equal(0, start.Value);
+        Assert.True(start.HasTags((JobMetrics.TypeTag, "test.scheduled"),
+            (JobMetrics.OutcomeTag, JobRunOutcomes.Succeeded)));
     }
 
     [Fact]
@@ -181,7 +209,8 @@ public sealed class JobRunnerTests(PostgresFixture database)
         await using var unreachable = NpgsqlDataSource.Create(
             "Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=1");
         var logger = new ErrorCountingLogger(errorsToWaitFor: 2);
-        var runner = new JobRunner(Jobs.DefaultQueue, unreachable, [], _clock, new UuidV7Generator(), logger);
+        var runner = new JobRunner(Jobs.DefaultQueue, unreachable, [], _clock, new UuidV7Generator(),
+            new JobMetrics(TestMeters.Factory, []), logger);
 
         await runner.StartAsync(CancellationToken.None);
         await logger.WaitAsync(TimeSpan.FromSeconds(30));
@@ -284,7 +313,8 @@ public sealed class JobRunnerTests(PostgresFixture database)
     private JobRunner CreateRunner(params IJobHandler[] handlers) => CreateRunner(Jobs.DefaultQueue, handlers);
 
     private JobRunner CreateRunner(string queue, params IJobHandler[] handlers) =>
-        new(queue, database.DataSource, handlers, _clock, new UuidV7Generator(), NullLogger<JobRunner>.Instance);
+        new(queue, database.DataSource, handlers, _clock, new UuidV7Generator(), new JobMetrics(_metrics.Factory, []),
+            NullLogger<JobRunner>.Instance);
 
     private static Dictionary<string, IJobHandler> Handlers(params IJobHandler[] handlers) =>
         handlers.ToDictionary(handler => handler.JobType);

@@ -6,6 +6,7 @@ using ItsNearby.Modules.Admin;
 using ItsNearby.Modules.Admin.Contracts;
 using ItsNearby.Modules.Identity;
 using ItsNearby.SharedKernel;
+using ItsNearby.UnitTests;
 using ItsNearby.Worker;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -273,7 +274,7 @@ public sealed class AccountDeletionProcessingTests(PostgresFixture database)
     {
         await using var handlers = new IdentityJobs(host);
         var runner = new JobRunner(Jobs.DefaultQueue, database.DataSource, handlers.ByType.Values, host.Clock,
-            new UuidV7Generator(), NullLogger<JobRunner>.Instance);
+            new UuidV7Generator(), new JobMetrics(TestMeters.Factory, []), NullLogger<JobRunner>.Instance);
         while (await runner.RunNextAsync(handlers.ByType, CancellationToken.None)) { }
     }
 

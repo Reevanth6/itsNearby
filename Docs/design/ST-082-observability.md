@@ -312,7 +312,7 @@ devops owns the Grafana Cloud stack, the probe (Q4) and the paging test.
 - The Next.js server gets the OTel SDK too (NFR-09), with the same URL rules.
 
 **Metrics (A-4, A-6, A-8)**
-- Names follow ARC-04.10 and ARC-06.1 exactly, including `external_calls_total{vendor,result}`; the dashboards and
+- Names follow ARC-04.10 and ARC-06.1 exactly, including `external_calls_total{adapter,outcome}` (ARC-06.1's labels; this line said `{vendor,result}` until slice 2, §12); the dashboards and
   metrics of 05 §5.2 and ARC-09.2 are listed in slice 2's plan.
 - Database gauges come only from the worker, from a sampler every 60 s that stores the value (the callback reads
   memory) and logs once per outage; rules take `max()` across replicas. The taxonomy age comes from each API process.
@@ -341,3 +341,45 @@ devops owns the Grafana Cloud stack, the probe (Q4) and the paging test.
 - A write-only OTLP token per environment in the secret store, separate from Terraform's admin token; both on the
   rotation list. Slice 4 waits for the owner's region, DPA and retention choices (§9a) and updates the breach runbook.
 - The local `otel-lgtm` ports bind to 127.0.0.1.
+
+## 12. Slice 2: metrics as built (2026-12-17)
+
+§5's dotted names were replaced by §11's rule: the names are ReqSec's where it gives one (ARC-04.10, ARC-06.1),
+otherwise snake_case with the unit. OTLP into Mimir adds `_total` to a counter that lacks it, so `dead_letter_count`
+is queried as `dead_letter_count_total`. Labels never hold an id.
+
+| Metric | Kind, labels | Process | Notes |
+|---|---|---|---|
+| `outbox_pending_count`, `outbox_oldest_pending_seconds` | gauge | worker | ARC-04.10, sampled every 60 s |
+| `job_queue_depth{queue}`, `job_oldest_age_seconds{queue}` | gauge | worker | ARC-04.10; due jobs, configured queues report 0 |
+| `dead_letter_count` | counter | worker | ARC-04.10; alert on `increase()` |
+| `job_runs_total{type,outcome}` | counter | worker | outcome succeeded, failed, dead, lease_lost; missed job reads `succeeded` |
+| `database_gauges_sample_age_seconds` | gauge | worker | staleness of every database gauge |
+| `postgres_jit_on` | gauge | worker | 1 when `jit` is on; logs a warning once per change to on |
+| `audit_partition_months_ahead` | gauge | worker | reads 1 at a month's start until the daily job runs: its rule waits an hour |
+| `grievance_sla_breached{kind}` | gauge | worker | kind acknowledge, resolve |
+| `external_calls_total{adapter,outcome}` | counter | both | ARC-06.1; outcome success, timeout, failure; adapters otp, storage.s3, scanner.clamav, ipdb.dbip |
+| `otp_sends_total{result,channel}`, `otp_verifies_total{result,channel}` | counter | API | verify result is `verified` or the error code |
+| `search_best_effort_skipped_total{work}` | counter | API | ST-033 |
+| `search_probe_fallbacks_total`, `search_refused_total` | counter | API | ST-084 |
+| `taxonomy_snapshot_age_seconds` | gauge | API | per process |
+| `grievance_contact_reveals_refused_total` | counter | API | staff id stays in the log |
+| `readiness_checks_pending` | gauge | API | above 0 for long means readiness is stuck at `starting` |
+
+Database gauges are read only by the worker's sampler (one connection, a read-only transaction per source with a
+5 s statement timeout); callbacks read memory; one error per outage and one line when it recovers. Rules take `max()`
+across worker replicas.
+
+**Active series per process (estimate).** API: the request-duration histogram dominates, about 83 route templates
+× about 3 methods/status pairs each × 16 series (14 buckets, sum, count) ≈ 4,000; runtime and Npgsql about 100; the
+custom counters above about 60. About 4,200 per API replica. Worker: job runs about 30 types × 4 outcomes = 120,
+gauges about 15, external calls about 12, runtime and Npgsql about 100: about 250. Two API replicas and one worker stay
+near 9,000, under the free tier's 10k; the histogram is the first thing to trim (fewer buckets) if it grows. This is
+counted from the code, not measured: slice 3 reads the real count from Mimir.
+
+**For slice 3's dashboards (05 §5.2, ARC-09.2).** Available now: request rate, latency and errors per route; Npgsql
+pool; runtime; outbox age (index lag); dead letters; job runs; OTP send and verify success, vendor errors; external
+calls per adapter; search refusals, probe fallbacks, best-effort skips; taxonomy age; grievance SLA. Not yet
+emitted: zero-result and partial-result rates (`search_events` today), slow queries and WAL (database exporter),
+import queue age, media/AI cost, notification delivery and spend (push sender is a fake), OTP spend (needs the
+vendor price: `otp_sends_total{result="accepted"}` × price), client crash-free sessions, V2 metrics.

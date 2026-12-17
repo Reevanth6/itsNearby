@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using ItsNearby.SharedKernel;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Logging.Console;
@@ -71,7 +72,7 @@ public sealed class RedactedException(Exception original, string redactedText)
 /// The JSON console outside Development (ARC-09.1): one object per line with <c>correlationId</c>, <c>traceId</c>,
 /// <c>spanId</c>, <c>module</c> and the hashed <c>userId</c>, through the same <see cref="LogRedaction"/> as OTLP.
 /// </summary>
-public sealed class JsonLogFormatter(LogRedaction redaction) : ConsoleFormatter(FormatterName)
+public sealed class JsonLogFormatter(LogRedaction redaction, IClock clock) : ConsoleFormatter(FormatterName)
 {
     public const string FormatterName = "itsnearby-json";
 
@@ -86,14 +87,15 @@ public sealed class JsonLogFormatter(LogRedaction redaction) : ConsoleFormatter(
             logEntry.Formatter(logEntry.State, null), scopeProvider, logEntry.Exception);
         using var buffer = new MemoryStream();
         using (var json = new Utf8JsonWriter(buffer))
-            WriteRecord(json, logEntry.LogLevel, logEntry.Category, redacted);
+            WriteRecord(json, logEntry.LogLevel, logEntry.Category, redacted, clock.UtcNow);
         textWriter.WriteLine(Encoding.UTF8.GetString(buffer.ToArray()));
     }
 
-    private static void WriteRecord(Utf8JsonWriter json, LogLevel level, string category, RedactedLogRecord redacted)
+    private static void WriteRecord(Utf8JsonWriter json, LogLevel level, string category, RedactedLogRecord redacted,
+        DateTimeOffset timestamp)
     {
         json.WriteStartObject();
-        json.WriteString("timestamp", DateTimeOffset.UtcNow);
+        json.WriteString("timestamp", timestamp);
         json.WriteString("level", level.ToString());
         json.WriteString("category", category);
         json.WriteString(RedactingLogProcessor.ModuleAttribute, redacted.Module);

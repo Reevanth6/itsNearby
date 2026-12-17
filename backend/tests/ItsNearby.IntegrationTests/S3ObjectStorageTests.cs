@@ -4,16 +4,21 @@ using System.Text;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 using ItsNearby.Adapters;
+using ItsNearby.Adapters.Resilience;
 using ItsNearby.Adapters.Storage;
+using ItsNearby.UnitTests;
 
 namespace ItsNearby.IntegrationTests;
 
 /// <summary>
 /// DEC-032: the S3 adapter against SeaweedFS, the store compose runs locally (ADR-15), in a container of its own so
-/// the shared stack is never touched.
+/// the shared stack is never touched. Each call that reaches storage is counted in <c>external_calls_total</c>
+/// (ARC-06.1, ST-082); only these tests use the S3 adapter.
 /// </summary>
 public sealed class S3ObjectStorageTests : IAsyncLifetime
 {
+    private readonly MetricCapture _metrics = MetricCapture.ForStaticMeter(ExternalCallMetrics.MeterName);
+
     private const int S3Port = 8333;
     private const string Credentials = """
         {"identities":[{"name":"tests","credentials":[{"accessKey":"tests","secretKey":"tests-secret"}],
@@ -31,7 +36,15 @@ public sealed class S3ObjectStorageTests : IAsyncLifetime
 
     public Task InitializeAsync() => _seaweed.StartAsync();
 
-    public async Task DisposeAsync() => await _seaweed.DisposeAsync();
+    public async Task DisposeAsync()
+    {
+        _metrics.Dispose();
+        await _seaweed.DisposeAsync();
+    }
+
+    private string[] Calls() => _metrics.All(ExternalCallMetrics.CounterName)
+        .Where(call => call.HasTags(("adapter", S3StorageOptions.AdapterName)))
+        .Select(call => (string)call.Tags["outcome"]!).ToArray();
 
     [Fact]
     public async Task A_signed_upload_is_stored_read_and_deleted()
@@ -64,6 +77,21 @@ public sealed class S3ObjectStorageTests : IAsyncLifetime
         await storage.DeleteAsync("evidence/a/b", CancellationToken.None);
         Assert.Null(await storage.GetInfoAsync("evidence/a/b", CancellationToken.None));
         Assert.Null(await storage.TryOpenReadAsync("evidence/a/b", CancellationToken.None));
+        // Bucket, info, read, copy, info, read, delete, and the two 404s, which are storage's answers.
+        Assert.Equal(Enumerable.Repeat(ExternalCallOutcomes.Success, 9), Calls());
+    }
+
+    [Fact]
+    public async Task A_call_storage_does_not_answer_is_counted_as_a_failure()
+    {
+        using var storage = new S3ObjectStorage(new S3StorageOptions
+        {
+            ServiceUrl = "http://127.0.0.1:1", Bucket = "evidence", AccessKey = "key", SecretKey = "secret"
+        });
+
+        await Assert.ThrowsAnyAsync<Exception>(() => storage.DeleteAsync("file", CancellationToken.None));
+
+        Assert.Equal([ExternalCallOutcomes.Failure], Calls());
     }
 
     [Fact]

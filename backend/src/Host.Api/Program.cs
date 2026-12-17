@@ -27,6 +27,8 @@ builder.Services.AddSingleton<OutboxWriter>();
 builder.Services.AddSingleton<JobScheduler>();
 builder.Services.AddSingleton<SqlMigrator>();
 builder.Services.AddItsNearbyAdapters(config, builder.Environment);
+// ST-082 slice 2: a replica stuck at /health/ready "starting" shows in its metrics.
+builder.Services.AddInstrumentsAtStart<ReadinessMetrics>();
 
 builder.Services.AddExceptionHandler<ProblemExceptionHandler>();
 // 03 §4.2: a value that doesn't bind (a non-GUID id, `shortcuts=yes`) is a 400 validation_failed problem in every

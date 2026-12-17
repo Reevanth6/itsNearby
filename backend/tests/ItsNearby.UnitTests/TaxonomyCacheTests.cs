@@ -4,11 +4,43 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ItsNearby.UnitTests;
 
-/// <summary>ARC-01.4, DEC-010: one in-memory taxonomy snapshot, reloaded after its TTL, one reload at a time.</summary>
-public sealed class TaxonomyCacheTests
+/// <summary>
+/// ARC-01.4, DEC-010: one in-memory taxonomy snapshot, reloaded after its TTL, one reload at a time; its age is the
+/// <c>taxonomy_snapshot_age_seconds</c> gauge (ST-034, ST-082).
+/// </summary>
+public sealed class TaxonomyCacheTests : IDisposable
 {
     private readonly ManualClock clock = new();
     private readonly CountingSource source = new();
+    private readonly MetricCapture metrics = new();
+
+    public void Dispose() => metrics.Dispose();
+
+    private double[] SnapshotAge() =>
+        metrics.Observe(TaxonomyCache.SnapshotAgeGauge).Select(measurement => measurement.Value).ToArray();
+
+    [Fact]
+    public async Task The_snapshot_age_grows_while_reloads_fail_and_restarts_after_one_succeeds()
+    {
+        // ST-034: a process whose reloads keep failing serves an old taxonomy; its age shows it, not only its log.
+        var cache = CacheWith(new TaxonomyOptions { CacheSeconds = 300, ReloadRetrySeconds = 30 });
+        var beforeFirstLoad = SnapshotAge();
+        await cache.GetAsync(CancellationToken.None);
+        clock.Advance(TimeSpan.FromSeconds(300));
+        source.Failure = new InvalidOperationException("database down");
+        await cache.GetAsync(CancellationToken.None);
+        clock.Advance(TimeSpan.FromSeconds(30));
+        await cache.GetAsync(CancellationToken.None);
+        var duringOutage = SnapshotAge();
+        source.Failure = null;
+        clock.Advance(TimeSpan.FromSeconds(30));
+        await cache.GetAsync(CancellationToken.None);
+        clock.Advance(TimeSpan.FromSeconds(5));
+
+        Assert.Empty(beforeFirstLoad);
+        Assert.Equal([330d], duringOutage);
+        Assert.Equal([5d], SnapshotAge());
+    }
 
     [Fact]
     public async Task The_snapshot_is_reused_until_it_expires_then_reloaded()
@@ -204,7 +236,7 @@ public sealed class TaxonomyCacheTests
     }
 
     private TaxonomyCache CacheWith(TaxonomyOptions options) =>
-        new(source, clock, options, NullLogger<TaxonomyCache>.Instance);
+        new(source, clock, options, metrics.Factory, NullLogger<TaxonomyCache>.Instance);
 
     private sealed class ManualClock : IClock
     {

@@ -1,5 +1,6 @@
 using ItsNearby.Infrastructure;
 using ItsNearby.SharedKernel;
+using ItsNearby.UnitTests;
 using ItsNearby.Worker;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -142,7 +143,9 @@ public sealed class WorkerOutageTests(PostgresFixture database)
     }
 
     private JobRunner CreateRunner(NpgsqlDataSource dataSource, TimeProvider? waitTimeProvider = null) =>
-        new(Jobs.DefaultQueue, dataSource, [], new TestClock(), new UuidV7Generator(), _logger.For<JobRunner>())
+        new(Jobs.DefaultQueue, dataSource, [], new TestClock(), new UuidV7Generator(),
+            new JobMetrics(TestMeters.Factory, []),
+            _logger.For<JobRunner>())
         {
             WaitTimeProvider = waitTimeProvider ?? TimeProvider.System
         };

@@ -87,6 +87,23 @@ public sealed partial class MonthlyPartitions
                 """, ct);
     }
 
+    /// <summary>
+    /// How many months after the current one have their partition, counting on from the current month until one is
+    /// missing (ST-090's alert gauge): 2 when maintenance is up to date (<see cref="MonthsAhead"/> months exist), and
+    /// -1 when the current month itself is missing, so its writes fail.
+    /// </summary>
+    public async Task<int> MonthsReadyAheadAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        var names = (await connection.QueryAsync<AttachedMonth>(new CommandDefinition(MonthsSql,
+                new { schema, table }, transaction, cancellationToken: ct)))
+            .Select(month => month.Name).ToHashSet(StringComparer.Ordinal);
+        var month = MonthsFrom(now)[0];
+        var monthsReady = 0;
+        while (names.Contains(NameOf(month.AddMonths(monthsReady)))) monthsReady++;
+        return monthsReady - 1;
+    }
+
     private string AttachSql(string name, DateTimeOffset monthStart)
     {
         var from = monthStart.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);

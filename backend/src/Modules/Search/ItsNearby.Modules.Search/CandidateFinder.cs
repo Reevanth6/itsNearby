@@ -13,7 +13,7 @@ internal sealed record SearchRing(int RadiusKm, IReadOnlyList<SearchCandidate> C
 /// rings are counted together first (the probe), and only the one that is enough is read.
 /// </summary>
 internal sealed class CandidateFinder(
-    ISearchDocumentStore store, SearchOptions options, ILogger<CandidateFinder> logger)
+    ISearchDocumentStore store, SearchOptions options, SearchMetrics metrics, ILogger<CandidateFinder> logger)
 {
     /// <summary>
     /// The candidates within <paramref name="fixedRadiusKm"/>, or without one in the first ring of the ladder that is
@@ -32,6 +32,7 @@ internal sealed class CandidateFinder(
         {
             // Expected while the database is busy, and then for many searches: no stack trace.
             logger.LogWarning("Search refused, the database is too busy: {Reason}", tooBusy.Message);
+            metrics.RecordRefused();
             return null;
         }
     }
@@ -77,6 +78,7 @@ internal sealed class CandidateFinder(
             // perf/lib/log-readers.sh counts "Search probe passed": a search perf run with too many fails.
             logger.LogWarning("Search probe passed {ProbeTimeoutMs} ms; searching at {RadiusKm} km",
                 options.ProbeTimeoutMs, fallbackKm);
+            metrics.RecordProbeFallback();
             return widestRead.RadiusKm == fallbackKm ? widestRead : await ReadAsync(reader, fallbackKm, ct);
         }
     }
