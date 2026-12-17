@@ -963,6 +963,17 @@ Remove a story's section once its items are done.
     in a migration isn't scanned and must do the same. Today only drafts' categories change; the story that lets a
     published business change them adds a test that the change rewrites its branches' documents (architect review
     of e8ee69b).
+  - **One batch of 200 branches reindexes in under 2 s** (search-relevance §18, measured 2026-12-17 on the laptop):
+    200 SERVICE_AREA_ONLY branches with 25 km radii, loaded by the source and written by the writer in one
+    transaction, took 1.3 to 1.7 s over three rounds. Each document covered 1,743 km² in 95 cells. The index-lag
+    target is 60 s and the job lease 5 minutes.
+  - **Open: the perf and relevance runs for 4b are not recorded.** The local stack's database still records
+    `0037_locality_slugs.sql` and `0038_sitemap_pairs.sql` (the ST-042 note below), so the rebuilt API stops at
+    `0043_locality_slugs.sql` and the relevance run of 2026-12-17 ended before measuring. It applied 0037 to 0043
+    (`identity_staff_factors`) to that database on the way, and the `api` container is stopped. After the reset in
+    section 2, run `bash perf/relevance/run.sh`, then `bash perf/run.sh search search-signed-in search-filters
+    search-availability --control "$(git merge-base origin/main HEAD)"`. That run is also the first of the
+    seeded-run check on a real stack: see whether the worker's backlog at start trips it (architect follow-up).
   - **`BranchNames` is a contract of both modules:** Search's document title and Provider's card use it. Changing the
     rule is a contract change (ARC-08.4): change `BranchNamesTests` first, and run a BRANCH rebuild after the deploy,
     since stored titles keep the old rule until each branch's next event.
