@@ -61,7 +61,10 @@ public sealed record PublishFacts
 /// </summary>
 internal static class PublishFactsSql
 {
-    /// <summary>The <see cref="PublishFacts"/> columns, over <c>branch</c> and its <c>business</c>.</summary>
+    /// <summary>
+    /// The <see cref="PublishFacts"/> columns, over <c>branch</c> and its <c>business</c>. API-40.6b's list splits its
+    /// rows on the first, <c>verificationStatus</c>: keep it first.
+    /// </summary>
     public const string Columns = """
         business.verification_status AS verificationStatus,
                business.publication_status AS publicationStatus,

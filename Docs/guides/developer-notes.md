@@ -827,6 +827,10 @@ Remove a story's section once its items are done.
 - **`ProviderBranchDto` gained `regularHours`, `specialHours` (from today, IST) and `liveStatus`** on every answer
   that returns a branch. Live status shows only for a MANAGED business, as in public; a draft business never has one.
 - **The special-hours read has no cap** until slice a2's 60-row limit (DEC-054 item 6).
+- **The branch read takes its schedule outside the branch's snapshot** (`BranchService.ReadDtoAsync` then
+  `BranchSchedules.ReadAsync`; architect hook on e422d69, MINOR, no change asked): after a write, the schedule can
+  come from a moment later than the `version`. Slice a2's hours and live-status writes return this DTO: read both in
+  the write's transaction there.
 
 ### ST-060 offers (slice 1 built on `st-060-slice1`, 2026-12-18)
 

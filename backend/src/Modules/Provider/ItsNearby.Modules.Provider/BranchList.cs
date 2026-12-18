@@ -1,3 +1,4 @@
+using System.Data;
 using Dapper;
 using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Taxonomy.Contracts;
@@ -67,12 +68,15 @@ public sealed class BranchListService(IDbConnectionFactory database, BranchListS
         List<ListedBranch> rows;
         await using (var connection = await database.OpenAsync(ct))
         {
+            // One snapshot, as the preview's: the visibility and the list read the same moment (API-04.2).
+            await using var snapshot = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
             var business = await ProviderScope.BusinessAsync(connection, null, businessId, BusinessLock.None, ct);
             var visibility = business is null
                 ? BranchVisibility.None
                 : await sources.Scope.VisibleBranchesAsync(connection, caller, business, ct);
             if (visibility.IsNone) return Result<ProviderBranchListDto>.Fail(ProviderErrors.NotFound);
             rows = await ReadAsync(connection, businessId, visibility, ct);
+            await snapshot.CommitAsync(ct);
         }
         var listed = new ListContext(await sources.Vocabulary.GetAsync(ct), locale, sources.Clock.UtcNow);
         return Result<ProviderBranchListDto>.Ok(new ProviderBranchListDto(
