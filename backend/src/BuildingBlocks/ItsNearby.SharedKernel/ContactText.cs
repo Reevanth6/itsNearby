@@ -8,8 +8,8 @@ namespace ItsNearby.SharedKernel;
 /// DEC-032 (security review ST-050 S-4, ST-040 S-3; here for the audit log too, ST-090): a business's public text
 /// may not hold a phone number or an email, which a guest would otherwise see before signing in (ADR-12). The
 /// text is normalised first, so other spellings of the same number count: full-width and compatibility forms
-/// (NFKC), digits of any script, and spaces, dots, dashes, slashes and brackets between digits ("98450 12345",
-/// "೯೮೪೫೦೧೨೩೪೫", "９８４５０１２３４５").
+/// (NFKC), digits of any script, and anything that is not a letter between digits, invisible characters too
+/// ("98450 12345", "98450_12345", "೯೮೪೫೦೧೨೩೪೫", "９８４５０１２３４５").
 /// </summary>
 public static partial class ContactText
 {
@@ -20,7 +20,7 @@ public static partial class ContactText
     public static bool HasContactDetails(string? text)
     {
         if (string.IsNullOrWhiteSpace(text)) return false;
-        var normalised = AsciiDigits(text.Normalize(NormalizationForm.FormKC));
+        var normalised = Normalised(text);
         return DigitRunRegex().IsMatch(SeparatorsBetweenDigitsRegex().Replace(normalised, ""))
                || EmailRegex().IsMatch(normalised) || SpelledEmailRegex().IsMatch(normalised);
     }
@@ -31,7 +31,7 @@ public static partial class ContactText
     /// </summary>
     public static string Mask(string text)
     {
-        var normalised = AsciiDigits(text.Normalize(NormalizationForm.FormKC));
+        var normalised = Normalised(text);
         var withoutEmails = SpelledEmailRegex().Replace(EmailRegex().Replace(normalised, EmailToken), EmailToken);
         // Only a run that holds ten digits is replaced, with the separators HasContactDetails ignores, so whatever it
         // calls a phone number is masked. A date alone keeps its eight digits and stays; a date followed by a time
@@ -45,6 +45,8 @@ public static partial class ContactText
         MessagingHosts.Any(host => website.Host.Equals(host, StringComparison.OrdinalIgnoreCase)
                                    || website.Host.EndsWith("." + host, StringComparison.OrdinalIgnoreCase));
 
+    private static string Normalised(string text) => AsciiDigits(text.Normalize(NormalizationForm.FormKC));
+
     /// <summary>Every decimal digit, of any script, as its ASCII digit; other characters unchanged.</summary>
     public static string AsciiDigits(string text)
     {
@@ -56,8 +58,12 @@ public static partial class ContactText
         return builder.ToString();
     }
 
-    [GeneratedRegex(@"(?<=\d)[\s.\-/()\[\]]+(?=[\d(\[])")]
+    // Anything that is neither a letter (with its marks) nor a digit joins the digits on either side: spaces, dots,
+    // dashes, slashes, brackets, and also commas, underscores, stars, colons and invisible format characters such as
+    // the zero-width space and joiners (security review ST-060 C-1).
+    [GeneratedRegex(@"(?<=\d)[^\p{L}\p{M}\d]+(?=\d)")]
     private static partial Regex SeparatorsBetweenDigitsRegex();
+
 
     /// <summary>What <see cref="Mask"/> puts in place of a phone number.</summary>
     public const string PhoneToken = "[phone]";
@@ -67,8 +73,8 @@ public static partial class ContactText
 
     private const int PhoneDigits = 10;
 
-    // Digits joined by the separators of SeparatorsBetweenDigitsRegex, "/" included.
-    [GeneratedRegex(@"\d(?:[\s.\-/()\[\]]*\d)*")]
+    // Digits joined by the separators of SeparatorsBetweenDigitsRegex.
+    [GeneratedRegex(@"\d(?:[^\p{L}\p{M}\d]*\d)*")]
     private static partial Regex SpacedDigitRunRegex();
 
     // Ten digits in a row: an Indian mobile, or a landline with its STD code.

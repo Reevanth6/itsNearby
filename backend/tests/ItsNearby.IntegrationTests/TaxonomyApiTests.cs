@@ -199,6 +199,9 @@ public sealed class TaxonomyApiTests(PostgresFixture database)
         Assert.Equal(["FIXED", "STARTING_AT", "HOURLY", "QUOTE"], StringsOf(profile.GetProperty("allowedPriceTypes")));
         Assert.Equal(JsonValueKind.Null, profile.GetProperty("requiredCredential").ValueKind);
         Assert.False(profile.GetProperty("isStockTracked").GetBoolean());
+        // ST-060, owner Q9: Dance takes class batches, so its sub-category does; fans don't (the platform default).
+        Assert.True(profile.GetProperty("areBatchesAllowed").GetBoolean());
+        Assert.False(fans.GetProperty("profile").GetProperty("areBatchesAllowed").GetBoolean());
         Assert.Empty(plumbing.GetProperty("ancestors").EnumerateArray()); // a root category since ST-023
         Assert.Equal("SERVICE_AREA_ONLY",
             plumbing.GetProperty("profile").GetProperty("typicalLocationType").GetString());

@@ -1,0 +1,146 @@
+using System.Net;
+using System.Text.Json;
+using Dapper;
+
+namespace ItsNearby.IntegrationTests;
+
+/// <summary>
+/// ST-060 slice 1: what the offer API tests share (API-50.3 to API-50.5). Offers can't be deleted (migration 0055's
+/// guard), so every test makes its own business and branch, as the branch tests do.
+/// </summary>
+public abstract class OfferApiTestBase(PostgresFixture database) : BranchApiTestBase(database)
+{
+    protected const string Offers = "/v1/provider/offers";
+
+    /// <summary>A branch and who may write its offers: its draft's creator, and the OWNER once there is one.</summary>
+    private protected sealed record OfferBranch(SignedInProvider Creator, SignedInProvider Owner, Guid BusinessId,
+        Guid BranchId)
+    {
+        public string BusinessIdText => BusinessId.ToString();
+    }
+
+    /// <summary>A service-area branch of a draft business: its creator writes offers (S-13's open draft).</summary>
+    private protected async Task<OfferBranch> DraftBranchAsync(ProviderApiTestHost host)
+    {
+        var creator = await host.SignInAsUserAsync();
+        var businessId = await host.CreateDraftAsync(creator.Token);
+        var branch = await CreatedAsync(await host.PostAsync(Branches, creator.Token, ServiceArea(businessId, Home())));
+        return new OfferBranch(creator, creator, Guid.Parse(businessId), branch.GetProperty("id").GetGuid());
+    }
+
+    /// <summary>
+    /// A branch of a VERIFIED, MANAGED business run by its OWNER (S-14), as a claim approval leaves it.
+    /// </summary>
+    private protected async Task<OfferBranch> ManagedBranchAsync(ProviderApiTestHost host)
+    {
+        var draft = await DraftBranchAsync(host);
+        var owner = await host.SignInAsUserAsync();
+        await GrantAsync(owner.UserId, "OWNER", draft.BusinessIdText, null);
+        await ExecuteAsync("""
+            UPDATE provider.businesses SET verification_status = 'VERIFIED', management_status = 'MANAGED'
+            WHERE id = @id
+            """, new { id = draft.BusinessId });
+        return draft with { Owner = owner };
+    }
+
+    /// <summary>A second branch of the same business, made by its creator while the draft is open.</summary>
+    private protected async Task<Guid> SiblingBranchAsync(ProviderApiTestHost host, OfferBranch branch)
+    {
+        var sibling = await CreatedAsync(await host.PostAsync(Branches, branch.Creator.Token,
+            ServiceArea(branch.BusinessIdText, Home())));
+        return sibling.GetProperty("id").GetGuid();
+    }
+
+    protected async Task<Guid> CategoryAsync(string slug)
+    {
+        await using var connection = await Database.DataSource.OpenConnectionAsync();
+        return await connection.QuerySingleAsync<Guid>("SELECT id FROM taxonomy.categories WHERE slug = @slug",
+            new { slug });
+    }
+
+    /// <summary>A fan with a fixed price and stock: a product of a stock-tracked category (SF_P, 0015).</summary>
+    protected async Task<Dictionary<string, object?>> FanAsync(Guid branchId, string name = "Havells ceiling fan",
+        string? brand = "Havells", string? model = "Festiva 1200") => new()
+        {
+            ["branchId"] = branchId,
+            ["newItem"] = new Dictionary<string, object?>
+            {
+                ["categoryId"] = await CategoryAsync("fans"), ["kind"] = "PRODUCT", ["name"] = name, ["brand"] = brand,
+                ["model"] = model
+            },
+            ["priceType"] = "FIXED",
+            ["priceAmount"] = 2499,
+            ["stockStatus"] = "IN_STOCK"
+        };
+
+    /// <summary>
+    /// A dance class: a service of the Classes &amp; learning cluster, which takes batches (owner Q9).
+    /// </summary>
+    protected async Task<Dictionary<string, object?>> DanceClassAsync(Guid branchId, string name = "Bharatanatyam") =>
+        new()
+        {
+            ["branchId"] = branchId,
+            ["newItem"] = new Dictionary<string, object?>
+            {
+                ["categoryId"] = await CategoryAsync("dance-classes"), ["kind"] = "SERVICE", ["name"] = name
+            },
+            ["priceType"] = "FIXED",
+            ["priceAmount"] = 1500,
+            ["priceUnit"] = "month",
+            ["priceUnitKn"] = "ತಿಂಗಳು"
+        };
+
+    private protected static Task<HttpResponseMessage> CreateAsync(ProviderApiTestHost host, string token,
+        object body) => host.PostAsync(Offers, token, body);
+
+    private protected static async Task<JsonElement> CreatedOfferAsync(ProviderApiTestHost host, string token,
+        object body) => await CreatedAsync(await CreateAsync(host, token, body));
+
+    private protected static Task<HttpResponseMessage> GetAsync(ProviderApiTestHost host, string token, Guid offerId) =>
+        host.SendAsync(HttpMethod.Get, $"{Offers}/{offerId}", token);
+
+    private protected static async Task<JsonElement> OfferAsync(ProviderApiTestHost host, string token, Guid offerId)
+    {
+        var response = await GetAsync(host, token, offerId);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await ProviderApiTestHost.JsonAsync(response);
+    }
+
+    /// <summary>A PATCH at the version the offer was read (If-Match), unless a version is given.</summary>
+    private protected static Task<HttpResponseMessage> PatchOfferAsync(ProviderApiTestHost host, string token,
+        JsonElement offer, object body, int? version = null) =>
+        host.SendAsync(HttpMethod.Patch, $"{Offers}/{offer.GetProperty("id").GetGuid()}", token, body,
+            new Dictionary<string, string>
+            {
+                ["If-Match"] = $"\"{version ?? offer.GetProperty("version").GetInt32()}\""
+            });
+
+    private protected static async Task<JsonElement> PatchedOfferAsync(ProviderApiTestHost host, string token,
+        JsonElement offer, object body)
+    {
+        var response = await PatchOfferAsync(host, token, offer, body);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await ProviderApiTestHost.JsonAsync(response);
+    }
+
+    /// <summary>The field codes of a problem's <c>errors[]</c>, by field.</summary>
+    protected static async Task<Dictionary<string, string>> FieldErrorsAsync(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        return (await ProviderApiTestHost.JsonAsync(response)).GetProperty("errors").EnumerateArray()
+            .ToDictionary(error => error.GetProperty("field").GetString()!, error => error.GetProperty("code")
+                .GetString()!);
+    }
+
+    protected async Task ExecuteAsync(string sql, object? parameters = null)
+    {
+        await using var connection = await Database.DataSource.OpenConnectionAsync();
+        await connection.ExecuteAsync(sql, parameters);
+    }
+
+    protected async Task<T> ScalarAsync<T>(string sql, object? parameters = null)
+    {
+        await using var connection = await Database.DataSource.OpenConnectionAsync();
+        return (await connection.ExecuteScalarAsync<T>(sql, parameters))!;
+    }
+}

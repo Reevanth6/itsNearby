@@ -812,6 +812,46 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
+### ST-060 offers (slice 1 built on `st-060-slice1`, 2026-12-18)
+
+- **Migration 0055** (Catalog tables, `category_profiles.are_batches_allowed`). Until it merges, a local database that
+  ran an earlier copy of the file must be recreated (section 2).
+- **Offers and their histories can't be deleted** (0055's guard triggers, §23.4.1 of the design): only a REMOVED offer
+  past 30 days that was never suspended, with its histories first. Tests make their own business and branch each time
+  (`OfferApiTestBase`) and never clean offers up; a schema test that needs a row writes it in a transaction it rolls
+  back (`CatalogSchemaTests`).
+- **Every write under `/v1/provider/` now counts against a per-user bucket** (`RateLimits:ProviderWritesPerUserPerMinute`,
+  120, in each API process; S-5). A test that makes more provider writes than that as one user within a minute must
+  raise it in its host's settings, as `OfferAccessTests` lowers it.
+- **The test host's clock stands still** (`AuthTestHost.Clock`, a `TestClock`): every write of one test shares one
+  `now`, so confirmations and histories of several requests carry the same time. Advance the clock between requests
+  when a test reads their order (`OfferPatchTests`).
+- **The draft creator's access is one rule** (`ProviderScope`, S-13): a never-published business, neither VERIFIED nor
+  REVOKED, nobody owning it, and never on a PUBLISHED branch. A test that wants a creator to keep access must leave the
+  business as a draft; anything else needs an OWNER role.
+- **`ProviderPermissions` lives in `Provider.Contracts`** (B-6), with the two catalog permissions Catalog passes to
+  `ICatalogBranchAccess`. CATALOG_EDITOR holds only those, on its own branch.
+- **Offer endpoints read their JSON body themselves** (`OfferBodies`, 64 KiB counted as read, S-11), after the
+  permission check. A new offer endpoint takes no bound body parameter, or a stranger's bad body would answer 400 before
+  the 404 (architect lesson "on a resource id, check permission before anything else answers").
+- **The freshness rule is `OfferFreshness` in `Taxonomy.Contracts`** (B-6). Search's in-stock filter states FRESH again
+  in SQL; `SearchFilterTests` pins that both agree at the window's end. Change both together.
+- **Slice 1 edits drafts only.** `publish: true` is 400 and a PATCH of a non-DRAFT offer is 422 until slice 2 sends
+  `OfferingChanged` (EVT-15) for published offers; slice 2 lifts both.
+- **`ContactText` joins digits across any non-letter** (security code review C-1, 2026-12-18): commas, underscores,
+  stars, colons and invisible characters count as separators, in the detector and in `Mask`. Public text of every
+  module is checked by it, so "₹1,999/₹2,499/₹3,999" (twelve digits joined) is now refused as a phone; a provider
+  writes ranges with words ("₹1,999 to ₹2,499"). An audit note's date followed by a time is masked whole.
+- **Open from the security code review, for slice 2** (`Docs/security/reviews/ST-060.md`, "Code review (slice 1)"):
+  C-4 `ClaimantDeletion` still archives drafts by `DRAFT AND <> 'VERIFIED'` (use the creator rule's condition); C-5 an
+  identity PATCH leaves the old item unreferenced, and those count toward `MaxItemsPerBusiness` until the purge sweeps
+  unreferenced provider items of every business; C-7 `freshness=` lists read every offer of the branch (narrow the
+  first pass or put the windows in SQL). C-8 is accepted: an existing but foreign offer id costs a few more queries
+  than a missing one (ids are UUIDv7 and not public before slice 4).
+- **Slice 3 carries search-relevance's Q6 conditions** (design §23.7): BRANCH documents keep the business's own
+  categories, and three corpus queries (an out-of-category service offer against real plumbers, many offers of one
+  branch in a category, "toothbrush") are added before slice 3 closes.
+
 ### ST-082 observability (slices 1 to 3, in progress, 2026-12-17)
 
 - **Settings (`Telemetry:*`).** `OtlpEndpoint` (base URL; `v1/traces`, `v1/logs`, `v1/metrics` are added),
@@ -992,8 +1032,8 @@ Remove a story's section once its items are done.
     business, owner, phone, area, then API-40.13); it hides each test's businesses when the test ends, because
     `BranchAvailabilityRefreshTests` expects only its seeded branches in `v_public_branches` of the shared
     database. Any new test that leaves a branch public must do the same. `BranchLocationApiTests` still sets `status = 'PUBLISHED'` with
-    SQL on an unverified business, which the publish check would refuse; leave it, or move it to the base class
-    when that test changes.
+    SQL on an unverified business, which the publish check would refuse; since ST-060 (A-19) a creator can't edit a
+    PUBLISHED branch, so that test grants its creator OWNER first. Move it to the base class when it changes next.
   - **A raw SQL `UPDATE` of a branch in a test moves its `version`** (`platform.touch_row`): read the branch again
     before sending `If-Match`.
   - **An owner may archive a branch staff SUSPENDED** (DEC-051 item 4, owner 2026-12-17). Slice 5's staff pages

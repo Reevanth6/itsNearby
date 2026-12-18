@@ -31,8 +31,19 @@ public sealed class BusinessClaimRulesTests
     [InlineData("meera at gmail dot com")]
     [InlineData("meera (at) gmail (dot) com")]
     [InlineData("meera[at]gmail[dot]com")]
-    public void Contact_details_are_found_in_any_spelling(string text) =>
+    [InlineData("98450_12345")]
+    [InlineData("98450,12345")]
+    [InlineData("98450*12345")]
+    [InlineData("98450:12345")]
+    [InlineData("98450\u200B12345")]
+    [InlineData("98450\u200D12345")]
+    public void Contact_details_are_found_in_any_spelling(string text)
+    {
+        // Security code review ST-060 C-1: any non-letter between digits, invisible ones too; and what is found is
+        // masked (developer lesson "a mask matches all that its detector does").
         Assert.True(ContactText.HasContactDetails(text));
+        Assert.DoesNotContain("12345", ContactText.Mask($"note {text} end"));
+    }
 
     [Theory]
     [InlineData("Sharma Plumbing since 1998")]

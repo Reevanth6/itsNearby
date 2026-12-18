@@ -54,6 +54,7 @@ public sealed class ProviderModule : IModule
     {
         services.AddSingleton<IBranchCardSource, BranchCardReader>();
         services.AddSingleton<IBranchBusinesses, BranchBusinesses>(); // ST-080: grievance conflicts
+        services.AddSingleton<ICatalogBranchAccess, CatalogBranchAccess>(); // ST-060: offer writes
     }
 
     /// <summary>

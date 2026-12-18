@@ -25,6 +25,7 @@ public sealed class TaxonomyModule : IModule
         // The cache reports its snapshot's age (ST-082); the hosts already have the meter factory.
         services.AddMetrics().AddSingleton<ITaxonomySource, TaxonomyStore>().AddSingleton<TaxonomyCache>();
         services.AddSingleton<ISearchVocabularySource, TaxonomySearchVocabulary>();
+        services.AddSingleton<ICategoryRuleSource, CategoryRuleSource>(); // ST-060: offers' category rules
         services.AddSingleton<LocalityDirectory>();
     }
 

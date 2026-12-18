@@ -99,7 +99,8 @@ public sealed class BranchPublicationService(IDbConnectionFactory database, Bran
         if (branch is null) return Result<BranchRow>.Fail(ProviderErrors.BranchNotFound);
         var business = await ProviderScope.BusinessAsync(connection, null, branch.BusinessId, BusinessLock.None, ct);
         return business is not null && await access.Scope.AllowsAsync(connection, null,
-            new ScopeCheck(request.Caller, business, branch.Id, ProviderPermissions.BusinessProfileEdit), ct)
+            new ScopeCheck(request.Caller, business, branch.Id, ProviderPermissions.BusinessProfileEdit,
+                branch.Status), ct)
             ? Result<BranchRow>.Ok(branch)
             : Result<BranchRow>.Fail(ProviderErrors.BranchPublicationForbidden);
     }

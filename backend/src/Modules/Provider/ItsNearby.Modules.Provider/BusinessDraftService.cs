@@ -21,10 +21,11 @@ public sealed class BusinessDraftService(IDbConnectionFactory database, ISearchV
 {
     private const string BusinessAggregate = "Business";
 
-    // The caller's own draft: the one access a draft creator has (API-40.4).
+    // The caller's own draft: the one access a draft creator has (API-40.4). A verification, even one later revoked,
+    // ends it for good (security review ST-060 S-13, the same condition as ProviderScope's creator rule).
     private const string OwnDraft = """
         business.id = @businessId AND business.created_by = @caller AND business.publication_status = 'DRAFT'
-        AND business.verification_status <> 'VERIFIED' AND business.archived_at IS NULL
+        AND business.verification_status NOT IN ('VERIFIED', 'REVOKED') AND business.archived_at IS NULL
         """;
 
     private const string SelectDraft = $"""

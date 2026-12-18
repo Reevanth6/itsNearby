@@ -652,7 +652,8 @@ R0 is 2027-01-01: slices 1–4 make offers usable and searchable; 5 and 6 can fo
    business's own (a kirana sells toothbrushes, a hardware shop paint), with restricted and directory-only refused.
    *Note (added by the architect review):* this lets a business appear in searches for categories outside its own;
    **search-relevance is to be consulted before the owner answers**. Security sees category stuffing as a moderation
-   and relevance matter, bounded by the S-5 caps.
+   and relevance matter, bounded by the S-5 caps. *Search-relevance (2026-12-18, before slice 1 closed, as DEC-052
+   asks): AGREE WITH CONDITIONS*, nothing needed in slice 1; the conditions are slice 3's (§23.7).
 7. **Service details.** *Recommendation:* editing a service's description, attributes or batches confirms its
    service details (sets the timestamp), as setting a price confirms the price.
 8. **Stock to publish a product.** *Recommendation:* a stock-tracked product needs a stock status to be published;
@@ -1209,3 +1210,63 @@ in the snapshot's lag → paused by the second pass.
 (≥ 30); `Catalog:MaxValidityDays` 365; `Catalog:Purge:BatchSize` 500; `Catalog:MaxBatchesPerOffer` ≤ 10 (B-9);
 `RateLimits:ProviderWritesPerUserPerMinute` 120; `Search:Query:MaxModelCandidates` 50. All provisional, all checked at
 host start, each with a test that reaches it.
+
+### 23.7 Slice 1 as built (branch `st-060-slice1`, 2026-12-18)
+
+What the build settled that the sections above left open; listed for ST-086 where it touches 03.
+
+- **Q6, search-relevance's answer (AGREE WITH CONDITIONS, 2026-12-18).** Any visible category that takes offers is
+  right: a priced, fresh offer is stronger proof than the shop's category (01 §3.3), and a BRANCH document's
+  `category_ids` stay the business's own (0054), so an out-of-category offer never makes its branch a
+  POTENTIAL_SELLER card (SRCH-05.1 unchanged); the relevance corpus already has 4 such offers. One risk: an offer that
+  matches a query only by its category is still an EXACT_OFFER and ranks above providers, so a stuffed SERVICE offer
+  ("plumbing" at a FIXED price from a kirana) would come before real plumbers. **Conditions, slice 3:** (1) a BRANCH
+  document's `category_ids` are never merged with its offers' categories (test: an offer in Personal care for a
+  Groceries kirana leaves the branch document unchanged, and "toothbrush" returns the kirana as EXACT_OFFER); (2) corpus
+  queries before slice 3 closes: "plumber" and "ಪ್ಲಂಬರ್" with an out-of-category SERVICE offer from a non-plumber
+  against local plumbers graded 3; a branch with many offers in one category against single-offer shops ("personal
+  care" browse); "toothbrush" and "tooth brush" with the kirana's offer in the top 3. If either of the first two drops
+  the score or puts a grade-0/1 offer first, search-relevance proposes the fix in slice 3 (an offer that matches only
+  by category stops being EXACT_OFFER, or a per-branch cap on a page). Later, no requirement yet: a moderation report
+  of distinct categories per branch, and an admin limit if stuffing shows in the pilot.
+- **Slice 1 writes drafts only.** `publish: true` on create → 400 `not_available` (field `publish`), and PATCH edits a
+  DRAFT only (any other status → 422 `invalid_state_transition`), until slice 2 brings publishing and EVT-15: a change
+  to a published offer must send `OfferingChanged`.
+- **Histories from slice 1.** A create or PATCH that states a price, stock or service details writes the price history
+  (SET, CHANGED, RECONFIRMED), the stock confirmation or the service confirmation in its transaction, so slice 2's
+  confirm finds every offer's history from its first write.
+- **Identity key (§9.1 as built).** The `name:` form carries the identity attributes too (`name:brand|name|categoryId|
+  kind|key=value…`): without them a change of an identity attribute on an item with no brand and model would find the
+  same item and be lost.
+- **Where attributes live (§9.4 as built).** `newItem.attributes` takes the category's identity attributes only
+  (`not_identity_attribute`), `attributes` the others only (`identity_attribute`); a required attribute must be in one
+  of the two. TEXT values are 1–100 characters with the contact and link checks (S-3); NUMBER and UNIT_NUMBER values
+  are at most the amount ceiling with two decimals (security code review C-2); an unknown key is named only as
+  `attributes` (C-3).
+- **Titles.** When the item found by its key has another name (or Kannada name) than `newItem.name` (`nameKn`), the
+  offer keeps the sent one as `titleOverride` (`titleOverrideKn`), unless the body sets the override itself.
+- **MRP** is taken on a product's FIXED or STARTING_AT price (any type with an amount; QUOTE refuses it).
+- **A hidden or unknown category** is 422 `category_not_available` (top-level) on create and PATCH, before any field
+  rule, as directory-only and restricted are.
+- **Provider freshness and management.** Provider answers treat only an UNMANAGED business as "not managed" (all its
+  facts STALE); a draft's NEVER_MANAGED business reads its own confirmations, so the creator's editor shows FRESH,
+  AGING and UNKNOWN as they are. Public answers (slice 4) keep search's rule (MANAGED only).
+- **Field codes added (for ST-086, beside §23.5):** `required`, `invalid`, `too_short`, `too_long`, `too_many`,
+  `out_of_range`, `contact_details_not_allowed`, `link_not_allowed`, `read_only`, `only_one`, `unknown_attribute`,
+  `identity_attribute`, `not_identity_attribute`, `kind_not_allowed`; all inside `errors[]` of 400 `validation_failed`.
+  A body whose fields don't read (wrong JSON type, a later story's field) is answered with those errors first; the
+  shape and value rules run once it reads.
+- **The body (S-11).** Offer endpoints read their body themselves, at most 64 KiB counted as it arrives (413
+  `payload_too_large`); a create reads it, checks `branchId` (404 to a stranger, before the Idempotency-Key), then the
+  key; a PATCH checks the offer, then If-Match, then reads it. A stranger's body over 64 KiB gets 413: its branch can't
+  be read, and the answer names nothing.
+- **S-11's access log.** No request is logged with its query string: the ASP.NET Core request logs stay at Warning in
+  both hosts (`ShippedLogLevelTests`), and spans drop `url.query` (ST-082 S-4); nothing to add.
+- **The per-user write limit (S-5)** runs after authorization (the user is known only then) and before idempotency, on
+  every POST, PUT, PATCH and DELETE under `/v1/provider/`; a guest's write is left to the endpoint.
+- **A-15.** `are_batches_allowed` reaches the snapshot, `GET /v1/categories/{id}`'s profile and `ICategoryRuleSource`.
+  There is no admin profile editor and no producer of `TaxonomyChanged` yet, so nothing else carries it.
+- **The draft creator (S-13)** is one rule in `ProviderScope` for branch and catalog permissions; `BusinessDraftService`'s
+  own-draft condition also ends at REVOKED.
+- **NFKC turns `²` into `2`**, so a unit "m²" is stored "m2" (08 G-1's list keeps `²` for clients that send it raw).
+

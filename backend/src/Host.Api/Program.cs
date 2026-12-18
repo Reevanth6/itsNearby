@@ -77,6 +77,9 @@ builder.Services.AddRateLimiter(o =>
     };
 });
 
+// 03 §4.3 writes per signed-in user (security review ST-060 S-5).
+builder.Services.AddProviderWriteLimit(config);
+
 foreach (var module in ModuleCatalog.All)
     module.RegisterServices(builder.Services, config);
 
@@ -98,6 +101,7 @@ app.UseRateLimiter();
 app.UseAuthentication(); // 03 §1.4 step 5: JWT access tokens (ADR-08), registered by the Identity module
 app.UseUserLogScope();   // ST-082: the caller's user id on every log record, hashed when it leaves the process
 app.UseAuthorization();  // step 6
+app.UseProviderWriteLimit(); // step 4's per-user bucket, once the user is known (ST-060 S-5)
 app.UseIdempotencyBuffering(); // step 7: Idempotency-Key endpoints re-read the body (API-03)
 
 app.MapOpenApi("/openapi/{documentName}.json").AllowAnonymous();

@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Search;
+using ItsNearby.Modules.Taxonomy.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 using static ItsNearby.IntegrationTests.JsonResponses;
 
@@ -100,6 +101,38 @@ public sealed class SearchFilterTests(PostgresFixture database) : SearchApiTestB
         Assert.Equal([rice.Id], IdsOf(unfiltered));
         Assert.Equal("AGING", ResultsOf(unfiltered)[0].GetProperty("stock").GetProperty("freshness").GetString());
         Assert.Empty(ResultsOf(inStock));
+    }
+
+    [Fact]
+    public async Task The_in_stock_filter_and_the_freshness_rule_agree_at_the_window_s_exact_end()
+    {
+        // ST-060 A-14, B-6: SearchSql.PassesFilters states FRESH in SQL; OfferFreshness (Taxonomy.Contracts) states
+        // it in C#. At the 72 h stock window of fans, to the microsecond Postgres keeps, both say the same.
+        var clock = new TestClock();
+        if (clock.UtcNow.Ticks % TimeSpan.TicksPerMicrosecond is var spare and > 0)
+            clock.Advance(TimeSpan.FromTicks(TimeSpan.TicksPerMicrosecond - spare));
+        var window = TimeSpan.FromHours(72);
+        var atTheEnd = OfferAt(1) with
+        {
+            StockStatus = "IN_STOCK",
+            StockConfirmedAt = clock.UtcNow - window
+        };
+        var justPast = OfferAt(2) with
+        {
+            StockStatus = "IN_STOCK",
+            StockConfirmedAt = clock.UtcNow - window - TimeSpan.FromMicroseconds(1)
+        };
+        await SeedAsync([atTheEnd, justPast]);
+        await using var api = new DatabaseApiFactory(Database.ConnectionString, UnhurriedSearch.Settings(),
+            new TestHostOverrides(Clock: clock));
+
+        var inStock = IdsOf(await SearchAsync(api.CreateClient(), Near("ceiling fan", "&inStockOnly=true")));
+        var fresh = new[] { atTheEnd, justPast }.Where(offer => OfferFreshness.StateOf(
+            new FreshnessFact(offer.StockConfirmedAt, window, true), clock.UtcNow) == OfferFreshnessState.Fresh)
+            .Select(offer => offer.Id);
+
+        Assert.Equal([atTheEnd.Id], inStock);
+        Assert.Equal(inStock, fresh);
     }
 
     [Fact]

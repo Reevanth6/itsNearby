@@ -107,7 +107,7 @@ Last updated: 2026-12-11
 
 | ID | Story | Requirement refs | Status | Branch / PR | Tests / coverage | Notes |
 |---|---|---|---|---|---|---|
-| ST-060 | Offers CRUD: price types and free-text unit, stock, batches info, confirmations, freshness states | CAT-01..06, 01 §5, 08 G-1/G-3 | IN_PROGRESS | st-060-design | | Design `Docs/design/ST-060-offers.md` (six slices); architect reviews (§22, §22b) and security review `Docs/security/reviews/ST-060.md` (S-1..S-16, one HIGH: S-13) all APPROVE WITH CHANGES, every finding applied (§23); waiting for the owner's answers to §21 (Q1–Q20). DEC-018: publish `OfferingChanged` (EVT-15) and add the offer document source the search indexer reads (ST-030), so offers are searchable. From the ST-030 review: decide the retention of `search.search_index_state` rows for purged offers (they are never removed today). From ST-032: the search doesn't use the exact-model path on `identity_key` (07 SD-5) yet; add it once offers carry brand and model. From the ST-034 review (DEC-024): give the perf documents (`perf/data/search-documents.sql`) a shop's shape, offers at their branch's point and about 100 a branch (ADR-02), as a new dataset version; today every offer has a point of its own and 72 % of the documents are branches. |
+| ST-060 | Offers CRUD: price types and free-text unit, stock, batches info, confirmations, freshness states | CAT-01..06, 01 §5, 08 G-1/G-3 | IN_PROGRESS | st-060-design (merged #141), st-060-slice1 | Slice 1 built: migration 0055, draft offers API-50.3–50.5, the narrowed creator rule (S-13), `ICatalogBranchAccess`, `OfferFreshness`, the per-user write limit; new `OfferApiTests`, `OfferPatchTests`, `OfferLimitTests`, `OfferAccessTests`, `OfferRaceTests`, `CatalogSchemaTests` and unit tests. Backend coverage **100 %** (14,197/14,197 lines, 6,088/6,088 branches, 3,342 tests, 2026-12-18). | Design `Docs/design/ST-060-offers.md` APPROVED (DEC-052); slice 1 as built in §23.7, its security code review APPROVE WITH CHANGES (C-1, C-2, C-3, C-6 and part of C-4 fixed; C-4 rest, C-5, C-7 for slice 2; C-8 accepted), and search-relevance AGREES WITH CONDITIONS on Q6 (slice 3). Next: slice 2 (publish, pause, remove, confirm, EVT-15, `v_public_offers`, expiry, purge); the ST-030, ST-032 and ST-034 follow-ups stay with slices 3 and 6. |
 | ST-061 | Offer promotions with expiry | CAT-07 | TODO | | | |
 | ST-062 | **One-tap daily "All still correct ✓" confirmation** (in-app for R0) | idea 2, 01 §5.4 | TODO | | | Push version in R3 |
 | ST-063 | **Provider impact card:** "N people called you this week" (k ≥ 10 rule) | idea 3, ANA-01 | TODO | | | |
@@ -152,6 +152,7 @@ Last updated: 2026-12-11
 
 | Date | Change |
 |---|---|
+| 2026-12-18 | ST-060 slice 1 built on `st-060-slice1` (draft offers, migration 0055, S-13 creator rule, per-user provider write limit); security code review APPROVE WITH CHANGES; Q6 checked with search-relevance |
 | 2026-12-18 | ST-060 → IN_PROGRESS (`st-060-design`): design reviewed by the architect (twice) and security-privacy, all APPROVE WITH CHANGES; findings applied, owner questions Q1–Q20 open |
 | 2026-12-17 | ST-051 slice 4a merged (#134); the owner allows archiving a SUSPENDED branch (DEC-051 item 4) |
 | 2026-12-17 | ST-051 slice 3 merged (#130); slice 4a (publish, hide, archive, `BranchUpdated`: DEC-051) built on `st-051-slice4-publish` |

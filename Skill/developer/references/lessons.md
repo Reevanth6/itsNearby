@@ -508,7 +508,9 @@ developer got wrong, and the check that would have caught it.
 - **A detector matches every spelling of what it looks for, not the one in use today.** Check: for each name or
   pattern a detector matches, list the other spellings (a prefix inside a longer name, another separator, a WKT
   `POINT(lon lat)`) and test each. *(security review S-28 of the ST-082 canary hardening, 2026-12-18: only
-  `distance…` at the start of a name and comma-separated pairs were read)*
+  `distance…` at the start of a name and comma-separated pairs were read; security code review C-1 of ST-060 slice 1,
+  2026-12-18: `ContactText` joined digits only across spaces, dots, dashes, slashes and brackets, so `98450_12345`,
+  `98450,12345` and a zero-width space in the number passed every public text field)*
 - **A detector that fails closed says where it does, at the line that does it.** Check: where a check counts more
   than its rule names (a whole answer read, a wider pattern), a comment there names the rule, says it is deliberate
   and names the test that shows a new field the day it arrives. *(architect review of the ST-082 canary hardening,
@@ -538,3 +540,19 @@ developer got wrong, and the check that would have caught it.
   `TimeoutException`, `ExternalCallRejectedException`), and a test shows another exception still fails the job.
   *(architect review of ST-051 slice 4c, 2026-12-18: `catch (Exception)` would have logged a coding error as the
   web's failure)*
+- **A number a provider types into a public field can be a phone number.** Check: each free numeric value that is
+  shown publicly (an attribute, a quantity that becomes public) has a range and a decimal limit, and a test sends
+  `9845012345` and expects a refusal. *(security code review C-2 of ST-060 slice 1, 2026-12-18: NUMBER attributes took
+  any decimal)*
+- **An error names the field only by a name the server chose.** Check: where a field name in `errors[]` is built from
+  the request (a map key), use it only when it matched a known name; otherwise name the parent field, and a test sends
+  a key holding a phone number and finds it nowhere in the answer. *(security code review C-3 of ST-060 slice 1,
+  2026-12-18: an unknown attribute key came back as `attributes.<key>`)*
+- **Text from JSON may be unreadable.** Check: a body read as a `JsonDocument` is checked for strings and names
+  `GetString` can read (an escaped lone surrogate parses, then throws), and a test sends an escaped `D800` as a value
+  and as a name and expects 400, not 500. *(security code review C-6 of ST-060 slice 1, 2026-12-18)*
+- **A rule narrowed in one place is narrowed wherever its condition is written.** Check: when a permission or a
+  "this is a draft" condition changes, grep the SQL and code for the old condition (`verification_status <>
+  'VERIFIED'`, `publication_status = 'DRAFT'`) and change or list each copy, with a test per copy. *(security code
+  review C-4 of ST-060 slice 1, 2026-12-18: the creator rule was narrowed in `ProviderScope`, but the geocode
+  look-up's draft query kept the old one)*

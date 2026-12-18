@@ -162,10 +162,14 @@ public static class ProfileBuilder
     private static DateTimeOffset? Utc(DateTime? timestamp) => timestamp is { } value ? Utc(value) : null;
 }
 
-/// <summary>The <c>businesses.verification_status</c> value that makes a verified provider (03 §3.2).</summary>
+/// <summary>
+/// The <c>businesses.verification_status</c> values read here: a verified provider, and one whose verification was
+/// withdrawn, which ends a draft creator's access for good (03 §3.2, ST-060 S-13).
+/// </summary>
 public static class VerificationStatuses
 {
     public const string Verified = "VERIFIED";
+    public const string Revoked = "REVOKED";
 }
 
 /// <summary>The <c>businesses.management_status</c> values the profile tells apart (03 §3.2, D036, D037).</summary>
