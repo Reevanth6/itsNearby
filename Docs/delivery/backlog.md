@@ -12,7 +12,7 @@ Last updated: 2026-12-11
 
 | Release | Target | Stories | Done | In test | In progress | Pending |
 |---|---|---|---|---|---|---|
-| R0 MVP (web + Android) | 2027-01-01 | 56 | 12 | 11 (ST-013, ST-014, ST-020, ST-021, ST-022, ST-023, ST-024, ST-030, ST-031, ST-032, ST-033) | 2 (ST-034, ST-035) | 29 |
+| R0 MVP (web + Android) | 2027-01-01 | 56 | 12 | 11 (ST-013, ST-014, ST-020, ST-021, ST-022, ST-023, ST-024, ST-030, ST-031, ST-032, ST-033) | 3 (ST-034, ST-035, ST-060) | 28 |
 | R1 | Jan 2027 | 7 | 0 | 0 | 0 | 7 |
 | R2 | Feb 2027 | 5 | 0 | 0 | 0 | 5 |
 | R3 | Mar 2027 | 5 | 0 | 0 | 0 | 5 |
@@ -107,7 +107,7 @@ Last updated: 2026-12-11
 
 | ID | Story | Requirement refs | Status | Branch / PR | Tests / coverage | Notes |
 |---|---|---|---|---|---|---|
-| ST-060 | Offers CRUD: price types and free-text unit, stock, batches info, confirmations, freshness states | CAT-01..06, 01 §5, 08 G-1/G-3 | TODO | | | DEC-018: publish `OfferingChanged` (EVT-15) and add the offer document source the search indexer reads (ST-030), so offers are searchable. From the ST-030 review: decide the retention of `search.search_index_state` rows for purged offers (they are never removed today). From ST-032: the search doesn't use the exact-model path on `identity_key` (07 SD-5) yet; add it once offers carry brand and model. From the ST-034 review (DEC-024): give the perf documents (`perf/data/search-documents.sql`) a shop's shape, offers at their branch's point and about 100 a branch (ADR-02), as a new dataset version; today every offer has a point of its own and 72 % of the documents are branches. |
+| ST-060 | Offers CRUD: price types and free-text unit, stock, batches info, confirmations, freshness states | CAT-01..06, 01 §5, 08 G-1/G-3 | IN_PROGRESS | st-060-design | | Design `Docs/design/ST-060-offers.md` (six slices); architect reviews (§22, §22b) and security review `Docs/security/reviews/ST-060.md` (S-1..S-16, one HIGH: S-13) all APPROVE WITH CHANGES, every finding applied (§23); waiting for the owner's answers to §21 (Q1–Q20). DEC-018: publish `OfferingChanged` (EVT-15) and add the offer document source the search indexer reads (ST-030), so offers are searchable. From the ST-030 review: decide the retention of `search.search_index_state` rows for purged offers (they are never removed today). From ST-032: the search doesn't use the exact-model path on `identity_key` (07 SD-5) yet; add it once offers carry brand and model. From the ST-034 review (DEC-024): give the perf documents (`perf/data/search-documents.sql`) a shop's shape, offers at their branch's point and about 100 a branch (ADR-02), as a new dataset version; today every offer has a point of its own and 72 % of the documents are branches. |
 | ST-061 | Offer promotions with expiry | CAT-07 | TODO | | | |
 | ST-062 | **One-tap daily "All still correct ✓" confirmation** (in-app for R0) | idea 2, 01 §5.4 | TODO | | | Push version in R3 |
 | ST-063 | **Provider impact card:** "N people called you this week" (k ≥ 10 rule) | idea 3, ANA-01 | TODO | | | |
@@ -152,6 +152,7 @@ Last updated: 2026-12-11
 
 | Date | Change |
 |---|---|
+| 2026-12-18 | ST-060 → IN_PROGRESS (`st-060-design`): design reviewed by the architect (twice) and security-privacy, all APPROVE WITH CHANGES; findings applied, owner questions Q1–Q20 open |
 | 2026-12-17 | ST-051 slice 4a merged (#134); the owner allows archiving a SUSPENDED branch (DEC-051 item 4) |
 | 2026-12-17 | ST-051 slice 3 merged (#130); slice 4a (publish, hide, archive, `BranchUpdated`: DEC-051) built on `st-051-slice4-publish` |
 | 2026-12-17 | ST-051 slice 2 merged (#125); slice 3 (service areas, contacts, the phone rule: DEC-050) built on `st-051-slice3-service-areas` |
