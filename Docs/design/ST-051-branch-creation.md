@@ -1192,8 +1192,19 @@ answers 400 beyond it. → Developer, slice 4c.
   instance. The developer notes and ST-084's backlog row say that a second instance needs a shared cache handler
   (or a call to each instance) first, that Cloudflare must not cache profile HTML, and that the route stays off the
   public edge (S-11).
-- **Through an outage (architect §23):** on the default queue. The first jobs each take at most 3 attempts of 5 s;
-  then the circuit is open and a job completes at once, with `rejected` counted and one warning logged. A test
-  covers the open circuit.
+- **Through an outage (architect §23), on its own queue (changed while building):** the first jobs each take at
+  most 3 attempts of 5 s; then the circuit is open and a job completes at once, with `rejected` counted and one
+  warning logged. A test covers the open circuit. The worker's default queue has one runner, so a 15 s job there
+  would hold up every other default job and event delivery each time the circuit half-opens. The jobs therefore
+  run on a queue of their own, `web-revalidate`, with one runner (`Jobs:Queues`); the consumer stays on the default
+  queue, as it only inserts. `Register` refuses to start when `Jobs:Queues` has no `web-revalidate` entry, since
+  jobs on a queue without a runner are never leased.
+- **Settings:** `Adapters:WebRevalidator:Provider` (`Fake` by default, `Http`) and `Adapters:WebRevalidator:Http`
+  (`BaseUrl`, `Secret`, `TimeoutMilliseconds` 5000, `Retries` 2, `FailuresToOpen` 5, `OpenForSeconds` 60), by the
+  adapter convention (`Adapters:{Name}:Provider`). These replace §22.5's `WebRevalidation:*` names.
+- **Built (2026-12-18):** `WebRevalidation.cs` (Provider), `HttpWebRevalidator` and `WebRevalidationOptions`
+  (Adapters), the route in `web/src/app/api/revalidate/route.ts` with its checks in `web/src/lib/revalidate.ts`.
+  Tests: `HttpWebRevalidatorTests`, `WebRevalidationTests` and `route.test.ts`. One change from §22.4: the route
+  lower-cases the branch id, so an upper-case id still matches the profile's tag.
 - **The route (S-12):** it reads at most 1 KiB of body after the header check.
 - **Logs:** the worker's shipped settings put `System.Net.Http.HttpClient.web-revalidate` at Warning.

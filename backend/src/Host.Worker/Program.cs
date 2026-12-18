@@ -68,6 +68,8 @@ PlatformJobs.Register(builder.Services, builder.Configuration);
 IpDatabaseRefreshJob.Register(builder.Services, builder.Configuration);
 // ST-082 slice 3: the privacy canary, when PrivacyCanary:BaseUrl is configured (design §11).
 PrivacyCanaryJob.Register(builder.Services, builder.Configuration);
+// ST-051 slice 4c: the web profile refresh on BranchUpdated and ProviderVerified (DEC-046; design §22, §25).
+WebRevalidation.Register(builder.Services, builder.Configuration, builder.Environment);
 // ARC-04.7: one job runner per unit of each queue's concurrency (Jobs:Queues).
 JobQueues.Read(builder.Configuration).AddRunners(builder.Services);
 builder.Services.AddHostedService<RecurringJobScheduler>();

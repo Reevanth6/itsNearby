@@ -110,6 +110,16 @@ public interface IMalwareScanner
     Task<ScanVerdict> ScanAsync(Stream content, CancellationToken ct);
 }
 
+/// <summary>
+/// Asks the web to refresh a branch's cached profile now instead of within 300 s (DEC-041, DEC-046; ST-051 design
+/// §22). Worker only: the API never calls it.
+/// </summary>
+public interface IWebRevalidator
+{
+    /// <summary>Throws when the web didn't confirm the refresh; the web's cache then catches up by itself.</summary>
+    Task RevalidateBranchAsync(Guid branchId, CancellationToken ct);
+}
+
 public static class AdapterRegistration
 {
     /// <summary>

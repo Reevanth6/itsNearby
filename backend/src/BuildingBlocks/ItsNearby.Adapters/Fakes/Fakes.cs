@@ -142,3 +142,12 @@ public sealed class FakeMalwareScanner : IMalwareScanner
         return text.Contains(EicarTestString, StringComparison.Ordinal) ? ScanVerdict.Infected : ScanVerdict.Clean;
     }
 }
+
+/// <summary>
+/// For local runs without a web (ST-051 design §22.5): the refresh is skipped and the web's 300 s cache catches up.
+/// It keeps nothing, so a long local run doesn't grow (CS-42); tests use their own recording double.
+/// </summary>
+public sealed class FakeWebRevalidator : IWebRevalidator
+{
+    public Task RevalidateBranchAsync(Guid branchId, CancellationToken ct) => Task.CompletedTask;
+}
