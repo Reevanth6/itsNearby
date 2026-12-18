@@ -8,7 +8,7 @@ namespace ItsNearby.SharedKernel;
 /// DEC-032 (security review ST-050 S-4, ST-040 S-3; here for the audit log too, ST-090): a business's public text
 /// may not hold a phone number or an email, which a guest would otherwise see before signing in (ADR-12). The
 /// text is normalised first, so other spellings of the same number count: full-width and compatibility forms
-/// (NFKC), digits of any script, and anything that is not a letter between digits, invisible characters too
+/// (NFKC), digits of any script, and separators between digits, invisible ones too
 /// ("98450 12345", "98450_12345", "೯೮೪೫೦೧೨೩೪೫", "９８４５０１２３４５").
 /// </summary>
 public static partial class ContactText
@@ -58,12 +58,15 @@ public static partial class ContactText
         return builder.ToString();
     }
 
-    // Anything that is neither a letter (with its marks) nor a digit joins the digits on either side: spaces, dots,
-    // dashes, slashes, brackets, and also commas, underscores, stars, colons and invisible format characters such as
-    // the zero-width space and joiners (security review ST-060 C-1).
-    [GeneratedRegex(@"(?<=\d)[^\p{L}\p{M}\d]+(?=\d)")]
-    private static partial Regex SeparatorsBetweenDigitsRegex();
+    // What joins the digits on either side (security code review ST-060 C-1): a run of spaces, dots, dashes, slashes,
+    // brackets, underscores, stars or invisible format characters (the zero-width space and joiners); or one comma or
+    // colon straight between two digits ("98450,12345", "98450:12345"). A comma or colon with a space after it ends
+    // the run, so lists and times stay text: "1,500, 2,000, 3,500", "10:00-13:00, 16:00-20:00" (architect review of
+    // the slice).
+    private const string Separator = @"(?:[\s.\-/()\[\]_*\p{Cf}]+|[,:])";
 
+    [GeneratedRegex(@"(?<=\d)" + Separator + @"(?=\d)")]
+    private static partial Regex SeparatorsBetweenDigitsRegex();
 
     /// <summary>What <see cref="Mask"/> puts in place of a phone number.</summary>
     public const string PhoneToken = "[phone]";
@@ -74,7 +77,7 @@ public static partial class ContactText
     private const int PhoneDigits = 10;
 
     // Digits joined by the separators of SeparatorsBetweenDigitsRegex.
-    [GeneratedRegex(@"\d(?:[^\p{L}\p{M}\d]*\d)*")]
+    [GeneratedRegex(@"\d(?:" + Separator + @"?\d)*")]
     private static partial Regex SpacedDigitRunRegex();
 
     // Ten digits in a row: an Indian mobile, or a landline with its STD code.

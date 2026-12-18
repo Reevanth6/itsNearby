@@ -1246,6 +1246,10 @@ What the build settled that the sections above left open; listed for ST-086 wher
 - **Titles.** When the item found by its key has another name (or Kannada name) than `newItem.name` (`nameKn`), the
   offer keeps the sent one as `titleOverride` (`titleOverrideKn`), unless the body sets the override itself.
 - **MRP** is taken on a product's FIXED or STARTING_AT price (any type with an amount; QUOTE refuses it).
+- **The `freshness` list filter reads every offer of the branch** (at most `Catalog:MaxOffersPerBranch`, each row's
+  JSON parsed) on every page, since the windows are per category and the rule is C#'s; the plain list reads a page.
+  Bounded, but its cost grows with the branch (architect review, CS-42; security code review C-7). Slice 2 or ST-062
+  adds a SQL first pass on the `*_confirmed_at` columns against each category's window, then reads the page's rows.
 - **A hidden or unknown category** is 422 `category_not_available` (top-level) on create and PATCH, before any field
   rule, as directory-only and restricted are.
 - **Provider freshness and management.** Provider answers treat only an UNMANAGED business as "not managed" (all its

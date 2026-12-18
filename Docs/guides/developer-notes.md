@@ -838,10 +838,12 @@ Remove a story's section once its items are done.
   in SQL; `SearchFilterTests` pins that both agree at the window's end. Change both together.
 - **Slice 1 edits drafts only.** `publish: true` is 400 and a PATCH of a non-DRAFT offer is 422 until slice 2 sends
   `OfferingChanged` (EVT-15) for published offers; slice 2 lifts both.
-- **`ContactText` joins digits across any non-letter** (security code review C-1, 2026-12-18): commas, underscores,
-  stars, colons and invisible characters count as separators, in the detector and in `Mask`. Public text of every
-  module is checked by it, so "₹1,999/₹2,499/₹3,999" (twelve digits joined) is now refused as a phone; a provider
-  writes ranges with words ("₹1,999 to ₹2,499"). An audit note's date followed by a time is masked whole.
+- **`ContactText` joins more spellings of a number** (security code review C-1, architect review, 2026-12-18): a run
+  of spaces, dots, dashes, slashes, brackets, underscores, stars or invisible characters (zero-width space and
+  joiners), or one comma or colon straight between two digits, in the detector and in `Mask` alike. A comma or colon
+  followed by a space ends the run, so "1,500, 2,000, 3,500" and "10:00-13:00, 16:00-20:00" stay text, while
+  "98450,12345" is a phone. Public text of every module is checked by it. An audit note's date followed by a time is
+  masked whole.
 - **Open from the security code review, for slice 2** (`Docs/security/reviews/ST-060.md`, "Code review (slice 1)"):
   C-4 `ClaimantDeletion` still archives drafts by `DRAFT AND <> 'VERIFIED'` (use the creator rule's condition); C-5 an
   identity PATCH leaves the old item unreferenced, and those count toward `MaxItemsPerBusiness` until the purge sweeps

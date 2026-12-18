@@ -51,10 +51,21 @@ public sealed class BusinessClaimRulesTests
     [InlineData("Pincode 560034")]
     [InlineData("Taps at home, done right")]
     [InlineData("ಶರ್ಮಾ ಪ್ಲಂಬಿಂಗ್ ೧೯೯೮")]
+    [InlineData("Batches 10:00-13:00, 16:00-20:00")]
+    [InlineData("Prices 1,500, 2,000, 3,500")]
+    [InlineData("Sizes 1200, 1400, 900")]
     [InlineData(null)]
     [InlineData("")]
     public void Ordinary_text_is_not_contact_details(string? text) =>
         Assert.False(ContactText.HasContactDetails(text));
+
+    [Theory]
+    [InlineData("Batches 10:00-13:00, 16:00-20:00")]
+    [InlineData("Prices 1,500, 2,000, 3,500")]
+    [InlineData("Sizes 1200, 1400, 900")]
+    public void Lists_and_times_keep_their_numbers_when_masked(string text) =>
+        // Architect review of ST-060 slice 1: a comma or colon followed by a space ends a digit run.
+        Assert.Equal(text, ContactText.Mask(text));
 
     [Theory]
     [InlineData("9876543210")]

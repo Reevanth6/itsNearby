@@ -33,7 +33,7 @@ public sealed record CatalogBranch(
 /// Provider's permission check for Catalog (ARC-02.1, ST-060 design §10, security review S-1). Each reads on the
 /// caller's connection and transaction, so a write that holds its locks sees the roles as they are and never waits for
 /// a second pooled connection (CS-45). A caller who may not act on the branch, an archived branch and a missing one
-/// all answer null: the caller's 404 (API-04.2).
+/// all answer null: the caller's 404 (API-04.2). The connection is Postgres's (Npgsql), the only store (ADR-03).
 /// </summary>
 public interface ICatalogBranchAccess
 {
