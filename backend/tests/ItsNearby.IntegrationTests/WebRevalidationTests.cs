@@ -111,6 +111,30 @@ public sealed class WebRevalidationTests(PostgresFixture database) : BranchPubli
     }
 
     [Fact]
+    public async Task A_timeout_also_completes_the_job()
+    {
+        var revalidator = new RecordingRevalidator { Failure = new TimeoutException("web-revalidate") };
+
+        await new WebRevalidationJob(revalidator, logger).HandleAsync(Execution(Guid.CreateVersion7()),
+            CancellationToken.None);
+
+        Assert.Contains("TimeoutException", Assert.Single(logger.Messages), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_defect_that_is_no_web_failure_fails_the_job_instead_of_a_warning()
+    {
+        // Architect review of 651ff107: only the web call's failures are the web's.
+        var revalidator = new RecordingRevalidator { Failure = new InvalidOperationException("a bad address") };
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            new WebRevalidationJob(revalidator, logger).HandleAsync(Execution(Guid.CreateVersion7()),
+                CancellationToken.None));
+
+        Assert.Empty(logger.Messages);
+    }
+
+    [Fact]
     public async Task A_shutdown_during_the_call_stops_the_job_so_it_runs_again()
     {
         using var stopping = new CancellationTokenSource();
@@ -196,12 +220,19 @@ public sealed class WebRevalidationTests(PostgresFixture database) : BranchPubli
         Assert.Throws<NotSupportedException>(() => Registered(settings, Environments.Development));
     }
 
-    [Fact]
-    public void A_worker_without_the_refresh_queue_refuses_to_start()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("0")]
+    [InlineData("-1")]
+    [InlineData("one")]
+    public void A_worker_without_a_runner_for_the_refresh_queue_refuses_to_start(string? concurrency)
     {
-        // Jobs on a queue that no runner serves are never leased (design §25).
-        var refusal = Assert.Throws<InvalidOperationException>(() =>
-            Registered(Settings(("Jobs:Queues:default", "1")), Environments.Development));
+        // Jobs on a queue that no runner serves are never leased (design §25; architect review of 651ff107).
+        var settings = concurrency is null
+            ? Settings(("Jobs:Queues:default", "1"))
+            : Settings(("Jobs:Queues:web-revalidate", concurrency));
+
+        var refusal = Assert.Throws<InvalidOperationException>(() => Registered(settings, Environments.Development));
 
         Assert.Contains("'web-revalidate'", refusal.Message, StringComparison.Ordinal);
     }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Dapper;
 using ItsNearby.Adapters;
 using ItsNearby.Adapters.Fakes;
@@ -37,9 +38,7 @@ public static class WebRevalidation
     public static IServiceCollection Register(IServiceCollection services, IConfiguration configuration,
         IHostEnvironment environment)
     {
-        if (configuration[$"{QueuesSection}:{QueueName}"] is null)
-            throw new InvalidOperationException(
-                $"{QueuesSection} must run the '{QueueName}' queue, or the web refresh jobs are never run.");
+        EnsureQueueRuns(configuration);
         var provider = configuration[ProviderSetting] ?? FakeProvider;
         if (provider == FakeProvider)
         {
@@ -57,6 +56,20 @@ public static class WebRevalidation
             throw new NotSupportedException($"Adapter 'WebRevalidator' provider '{provider}' is not implemented.");
         }
         return services.AddEventConsumer<WebRevalidationConsumer>().AddSingleton<IJobHandler, WebRevalidationJob>();
+    }
+
+    /// <summary>
+    /// Jobs on a queue no runner serves are never leased (design §25). The worker's JobQueues reads the same section;
+    /// Provider can't reference the host, so the check is here, at least one runner as JobQueues requires.
+    /// </summary>
+    private static void EnsureQueueRuns(IConfiguration configuration)
+    {
+        var concurrency = configuration[$"{QueuesSection}:{QueueName}"];
+        if (!int.TryParse(concurrency, NumberStyles.None, CultureInfo.InvariantCulture, out var runners)
+            || runners < 1)
+            throw new InvalidOperationException(
+                $"{QueuesSection} must run the '{QueueName}' queue with at least one runner, or the web refresh " +
+                "jobs are never run.");
     }
 
     private static void AddHttpRevalidator(IServiceCollection services, IConfiguration configuration,
@@ -122,10 +135,11 @@ public sealed class WebRevalidationConsumer(JobScheduler jobs) : IEventConsumer
 
 /// <summary>
 /// Calls the web for one branch. It writes nothing, so the job runner's open transaction holds no lock during the
-/// call, only a pooled connection and the job's lease (design §22.3). When the adapter gives up (its retries spent,
-/// a 401, or the circuit open) the job completes: a retry later would land after the web's 300 s cache had caught up,
+/// call, only a pooled connection and the job's lease (design §22.3). When the web call fails (its retries spent, a
+/// 401, or the circuit open) the job completes: a retry later would land after the web's 300 s cache had caught up,
 /// and <c>external_calls_total</c> has counted the failure. The log names the branch and the failure's type, never
-/// the secret or the URL.
+/// the secret or the URL. Any other exception is a defect, not the web's failure, and fails the job (architect
+/// review of 651ff107).
 /// </summary>
 public sealed class WebRevalidationJob(IWebRevalidator revalidator, ILogger<WebRevalidationJob> logger) : IJobHandler
 {
@@ -140,11 +154,16 @@ public sealed class WebRevalidationJob(IWebRevalidator revalidator, ILogger<WebR
         {
             await revalidator.RevalidateBranchAsync(branchId, ct);
         }
-        catch (Exception exception) when (!ct.IsCancellationRequested)
+        catch (Exception exception) when (IsWebFailure(exception) && !ct.IsCancellationRequested)
         {
             logger.LogWarning(
                 "The web did not refresh branch {BranchId}'s profile ({Failure}); its cache catches up within 300 s",
                 branchId, VendorFailures.Describe(exception));
         }
     }
+
+    /// <summary>What <see cref="ExternalCall"/> lets through when the web refuses, fails or is slow, or the
+    /// circuit is open.</summary>
+    private static bool IsWebFailure(Exception exception) =>
+        exception is HttpRequestException or TimeoutException or ExternalCallRejectedException;
 }

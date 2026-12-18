@@ -15,6 +15,7 @@ public sealed class HttpWebRevalidator(IHttpClientFactory httpClients, WebRevali
     : IWebRevalidator
 {
     private readonly ExternalCall calls = new(WebRevalidationOptions.AdapterName, options.Calls, clock);
+    private readonly Uri routeUri = options.RouteUri;
 
     public Task RevalidateBranchAsync(Guid branchId, CancellationToken ct) =>
         calls.RunAsync(attemptCt => PostAsync(branchId, attemptCt), ct);
@@ -22,12 +23,12 @@ public sealed class HttpWebRevalidator(IHttpClientFactory httpClients, WebRevali
     private async Task<bool> PostAsync(Guid branchId, CancellationToken ct)
     {
         using var http = httpClients.CreateClient(WebRevalidationOptions.HttpClientName);
-        using var request = new HttpRequestMessage(HttpMethod.Post, options.RouteUri);
+        using var request = new HttpRequestMessage(HttpMethod.Post, routeUri);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", options.Secret);
         request.Content = JsonContent.Create(new RevalidationRequest(branchId));
         using var response = await http.SendAsync(request, ct);
         response.EnsureSuccessStatusCode();
-        return true;
+        return true; // ExternalCall.RunAsync needs a result; the 204 carries none.
     }
 
     private sealed record RevalidationRequest(Guid BranchId);

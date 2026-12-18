@@ -1052,12 +1052,14 @@ Remove a story's section once its items are done.
   - **The worker alone calls the web.** `WebRevalidation.Register` (Provider) runs in the worker's `Program.cs`:
     `WebRevalidationConsumer` (`provider-web-revalidate`, default queue) queues one `provider.web-revalidate` job
     per branch on `BranchUpdated`, and per public branch on `ProviderVerified`, with no dedup key (architect §23).
-    The jobs run on their own queue, `web-revalidate`, with one runner: the worker refuses to start if
-    `Jobs:Queues` doesn't list it.
+    The jobs run on their own queue, `web-revalidate`, with one runner: the worker refuses to start unless
+    `Jobs:Queues:web-revalidate` is a whole number of at least 1.
   - **A refresh that fails completes the job.** The adapter (`HttpWebRevalidator`, `ExternalCall`) tries 3 times
     at 5 s on a 5xx, a 429, a timeout or a lost connection; a 401 or 400 fails at once and leaves the circuit
     closed. The job then logs one warning (branch id and failure type only) and completes: the web's 300 s cache
-    catches up by itself. Watch `external_calls_total{adapter="web-revalidate"}` for a web that refuses the secret.
+    catches up by itself. Any other exception is a defect and fails the job. Watch
+    `external_calls_total{adapter="web-revalidate"}` for a web that refuses the secret; an alert on its failure rate
+    is still to add to ST-082's alerts as code (architect review of 651ff107, 2026-12-18).
   - **Every environment runs the fake** (`Adapters:WebRevalidator:Provider=Fake`); Production refuses it. To try
     the real call locally, set the same 32-byte-or-longer value as `REVALIDATE_SECRET` in the web's `.env.local`
     and as `Adapters__WebRevalidator__Http__Secret` on the worker, with `Adapters__WebRevalidator__Provider=Http`
