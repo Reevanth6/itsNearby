@@ -1,0 +1,1180 @@
+# ST-053 Provider dashboard (web): business, branches, hours, live status: design
+
+Story: ST-053 (SCR-WP-01, SCR-WP-04..08; 02 §8; 01 §4.6, §4.7, PROV-05, PROV-06, D012, D036, INV-06, LOC-05.2).
+APIs: API-40.1, API-40.3, API-40.4 (ST-050), API-40.6..40.9 and API-40.13/40.14 (ST-051), and new here: API-40.10
+(hours), API-40.11 (special hours), API-40.12 (live status), API-40.15 (operational status). Schema: 03 §3.2
+(`provider.branch_hours`, `branch_special_hours`, `branch_live_status`, `live_status_history`, all in 0032).
+The backlog row's follow-ups: hours, special-hours and live-status writes touch the branch's `updated_at` (ST-040,
+architect); phone-shaped text in special-hours notes (ST-040 security S-3); each such write rewrites the branch's
+`search.branch_availability` row through `BranchAvailabilityWriter` (ST-040 slice 2), with its lock order checked
+against the indexer's; the contacts form makes an email public only by explicit choice (ST-041 security S-5).
+
+Status: DRAFT (2026-12-18), for the architect, security-privacy, ux-localization and product-owner reviews. No code
+before the reviews and the owner's answers (§9). Branch `st-053-provider-dashboard`.
+
+Out of scope, with the story that owns it (or a question, §9):
+- SCR-WP-02/03, the onboarding wizard and claim status on the web: no story names them (§9 q1).
+- SCR-WP-09/10, the catalog list and offer editor: ST-060's design hands them to ST-053; they need ST-060's API, so
+  they come as a later slice after ST-060 merges (§9 q2).
+- KPI tiles on the overview (impressions, views, call and directions clicks): the analytics API (ANA-01/02) doesn't
+  exist; the overview shows the verification state, the attention list and the free-tier card (§9 q3).
+- SCR-WP-11..26 (imports, media, freshness, reviews, reports, analytics, team, ownership, notifications, plan,
+  billing): their own stories (ST-062, ST-070, ST-071, ST-201..203 and V2).
+- Android provider mode: ST-054, which reuses every endpoint added here.
+
+## 1. What exists today
+
+- **Web:** `web/src/app/(console)/provider/page.tsx` is a placeholder list. No provider client code exists in web or
+  mobile. The console shell (`(console)/layout.tsx`) and the admin pages (session from the OTP cookie, staff factor,
+  `StaffRefusalNotice`) are the patterns to follow; `lib/auth.ts` gives `getWithSession` and `sendWithSession`.
+- **Backend, built:** businesses (API-40.1/40.3/40.4, drafts, claims, evidence; ST-050), branches (create, read,
+  patch, geocode, service areas, contacts, publish, unpublish, archive; ST-051), the public profile with hours,
+  special hours and live status read (ST-040), `BranchAvailabilityWriter` and `BranchAvailabilityConsumer`
+  (open-now rows on `BranchUpdated`; ST-040 slice 2, ST-051 slice 4b).
+- **Backend, missing:** API-40.10, 40.11, 40.12 (writes to the 0032 tables: only tests insert hours today, and
+  ST-051's publish check treats missing hours as a warning), API-40.15, and a list of a business's branches (§3.1).
+
+## 2. Slices
+
+| Slice | What | Needs |
+|---|---|---|
+| a | Backend: hours, special hours, live status (set and clear), operational status, the branch list; each write in one transaction with the branch touch, `BranchUpdated` for a public branch, the availability row and an audit row where 03 §3.11 lists one | — |
+| b | Web shell: sign-in gate, business switcher, branch switcher, role badge, breadcrumb, "View public listing"; SCR-WP-01 overview (verification state, attention list, free-tier card); SCR-WP-04 business profile and operational status | a (operational status) |
+| c | Web SCR-WP-05/06: branch list, add branch (owner), branch details: location (GPS on a tap, or the address looked up), service areas, contacts, publish, unpublish, archive, the privacy preview | ST-051 API |
+| d | Web SCR-WP-07/08: weekly hours, holidays and special hours, emergency hours, live status with its expiry | a |
+| e | Web SCR-WP-09/10: catalog list and offer editor | ST-060 merged |
+
+Each slice is its own PR to 100 % coverage, with its own reviews. EN and KN copy in every web slice (NFR-11.4; KN
+drafts under DEC-031).
+
+## 3. Slice a: the backend
+
+### 3.1 `GET /v1/provider/businesses/{id}/branches` (new, needs an API id: §9 q4)
+Whoever holds any role on the business, or its draft's creator; others 404 (API-04.2). Each branch the caller may
+see: an owner sees all, a branch manager only their branches (`IProviderRoles`). Fields: `id, name, nameKn, status,
+locationType, localityName, version, isPublishable` (the publish checklist's verdict without its list), `locationReview`
+(`reason` only) and `liveStatus` (`status, expiresAt, isCurrent`). No private address, no coordinates. Archived
+branches left out. Not paged: `Provider:MaxBranchesPerBusiness` bounds it.
+
+### 3.2 API-40.10 `PUT /v1/provider/branches/{id}/hours`
+- Body `{ regular: [{ scheduleKind, dayOfWeek, opensAt, closesAt }] }`, with If-Match on the branch's version (02 §8:
+  every mutating form uses optimistic concurrency; 03 has none here, §9 q5). Replaces every row of the kinds sent.
+- Rules (01 §4.6): `scheduleKind` OPENING, SERVICE or EMERGENCY; `dayOfWeek` 1..7 (ISO); `HH:mm`, `24:00` allowed
+  as a close (ST-040's `24:00` note); at most 3 intervals per day and kind; `opensAt ≠ closesAt`; an interval whose
+  close is before its open runs overnight into the next day; no two intervals of one kind overlap, the overnight
+  part counted against the next day's. `OPEN_24H` is one interval `00:00–24:00`. A day with no interval is closed.
+- `branch.hours.edit`: OWNER and BRANCH_MANAGER of the branch (03 §4.5). 400 `validation_failed` with `errors[]`
+  naming each bad interval.
+
+### 3.3 API-40.11 special hours
+- `POST /v1/provider/branches/{id}/special-hours` `{ dateFrom, dateTo, kind, opensAt?, closesAt?, note? }` → 201
+  with the row; `DELETE …/special-hours/{sid}` → 204. `dateFrom` today or later (IST), `dateTo` at most 365 days
+  ahead, `dateTo ≥ dateFrom`; CLOSED has no times, the other kinds need both (the 0032 check). The note ≤ 200,
+  refused when phone-shaped (ST-040 S-3; the masking rule's pattern), §9 q6.
+- Ranges of one branch may not overlap (a holiday and a special opening on one date is ambiguous): 409
+  `conflict` naming the other row. A past row stays as history; a delete of a past row is refused (409).
+
+### 3.4 API-40.12 live status
+- `PUT …/live-status` `{ status, durationHours, note? }` → 200 `{ status, setAt, expiresAt }`, the server's clock.
+  `DELETE …/live-status` clears it (204). Each set and clear appends to `live_status_history` (cleared with a
+  `cleared_reason` of `PROVIDER`). Refused for an UNMANAGED business (409 `invalid_state_transition`, D037).
+- Durations: 03's `1|2|4|8|12|24` against 01's "1, 2, 4 h or until today's hours end, max 12 h" and 02's "1 h, 4 h,
+  until closing, 24 h": §9 q7. The schema allows up to 24 h. Until the answer, the build takes 03's list in config
+  (`Provider:LiveStatus:Durations`) and leaves "until closing" out.
+- `branch.status.set`: OWNER, BRANCH_MANAGER, and CATALOG_EDITOR when delegated (01 §4.7), if 03 §4.5 grants it.
+
+### 3.5 API-40.15 operational status
+`POST /v1/provider/businesses/{id}/operational-status` `{ status, reason, reopensOn? }` with If-Match on the business.
+ACTIVE, TEMPORARILY_CLOSED (optional `reopensOn`, today or later) or PERMANENTLY_CLOSED (reason required). SUSPENDED
+is staff-only and refused here; a SUSPENDED business can't change it. Audited (03 §3.11). Every public branch of the
+business gets `BranchUpdated` (search shows "Temporarily closed" and leaves it out of Open now, 01 §4.6) through the
+outbox, in batches as ST-051's business events do (§9 q8).
+
+### 3.6 Each write
+One transaction: the business `FOR SHARE` then the branch `FOR NO KEY UPDATE` (ST-051's order), the change, a touch of
+`branches.updated_at` (ST-040, architect), `BranchUpdated` naming `hours`, `specialHours` or `liveStatus` when the
+branch is public, and the availability row through `BranchAvailabilityWriter` in the same transaction (§9 q9: or
+leave it to the consumer on `BranchUpdated`, which already rewrites it). Idempotency-Key on the POSTs. No audit row
+for hours or live status (03 §3.11 lists none; `live_status_history` is the record), §9 q10.
+
+## 4. Slice b: the shell, the overview and the business profile
+
+- `/provider` reads API-40.1. No business: "Create or claim your business" (links to SCR-WP-02 once it exists, §9
+  q1). One business: its overview. Several: the switcher, kept in the URL (`/provider/b/{businessId}`), never in
+  storage.
+- The role badge shows the caller's roles on the business; pages and actions the role can't use are hidden, and the
+  API stays the enforcement (an action the API refuses shows the refusal, `ProviderRefusalNotice` after
+  `StaffRefusalNotice`).
+- **Overview (SCR-WP-01):** the verification state, the attention list (unpublishable branches with their missing
+  checks, a flagged location waiting for staff, an expired live status, missing hours), and "Your listing is free
+  forever" (ENT-01). No KPI tiles (§9 q3).
+- **Business profile (SCR-WP-04):** name, Kannada name, description (≤ 2000), categories, website (https); edits of
+  an unverified business are marked "Not published". Operational state with `ConfirmSheet` for Permanently closed,
+  and "These are separate from closing your account" (D036). Logo: ST-203 (media), not here.
+- 409/412 on a stale version: "This was changed by someone else – reload to see the latest" (02 §8 says 409; the API
+  answers 412 `version_conflict`).
+
+## 5. Slice c: branches
+
+- **List (SCR-WP-05):** §3.1 with the status, the publish checklist's verdict and "Add branch" for an owner.
+- **Details (SCR-WP-06):** name, location model, the location by GPS (the browser's geolocation only on a tap,
+  foreground, D029; accuracy shown; refused over 100 m) or by the address looked up (API-40.6a, its 20-a-day limit
+  shown), service areas (radius, or localities with boundaries), contacts (phones, WhatsApp, email; the email public
+  only when the owner ticks "Show this email publicly", ST-041 S-5), publish with the checklist, unpublish and archive
+  with reasons. A waiting location shows "Waiting for our team to check this location" and the old point stays public.
+- **Privacy preview (LOC-05.2):** built from the provider DTO by the same allowlist the public profile uses; a
+  service-area branch shows "No address or map shown publicly" and its covered localities only. "View public
+  listing" opens the public profile for a published branch (§9 q11).
+
+## 6. Slice d: hours and live status
+
+- Weekly grid per kind (opening; service and emergency when the branch has them), up to 3 intervals a day,
+  overnight marked "next day", "Closed" and "Open 24 hours" per day, copy Monday to the weekdays.
+- Holidays and special hours: a list from today, add (date range, closed or special hours, note), delete; "Apply to
+  all branches" (02 SCR-WP-07) calls API-40.11 per branch the caller may edit, and says which failed (§9 q12).
+- Live status: three large buttons, the durations of §3.4, "Expires at {time}" from the server, and after expiry
+  "Not recently confirmed (last: Available, 3 h ago)" (INV-06). No offline queue on the web (that is SCR-MP-04's).
+
+## 7. Concurrency, privacy and security
+
+- Every write: If-Match or a natural key, one transaction, ST-051's lock order. Two hours saves at one version: one
+  412. A live-status set and a clear at once: one wins, history records both.
+- The branch list and the dashboard never read `branch_private_addresses` except API-40.7 for OWNER and
+  BRANCH_MANAGER (unchanged).
+- Notes (special hours, live status) are public text: length limits and the phone-shaped refusal (§9 q6).
+- The session cookie, the consent gate and the staff factor stay as they are; the provider pages need no staff
+  factor.
+
+## 8. Tests
+
+Per slice: unit rules (intervals, overlap, overnight, dates in IST, durations), integration (each endpoint, the
+BOLA matrix of every new route with another business's ids → 404, the If-Match and idempotency paths, the event and
+availability row, the race of two writes), web component and page tests at 100 %, EN and KN keys present, axe on
+each page; guards broken and caught.
+
+## 9. Questions for the reviews
+
+1. **PO:** SCR-WP-02/03 (onboarding and claim status on the web): in ST-053 as a slice, or a new story? Without them
+   a new provider can't start on the web.
+2. **PO:** SCR-WP-09/10 as slice e of ST-053 after ST-060, or with ST-060's own web work?
+3. **PO:** the overview without KPI tiles until ANA-01/02's API exists?
+4. **PO/architect:** the branch list (§3.1) has no API id in 03 §4; name it (API-40.6b?) and record it for ST-086.
+5. **Architect:** If-Match on API-40.10 (02 §8 says every form uses optimistic concurrency; 03 has none).
+6. **Security:** phone-shaped notes refused (ST-040 S-3) or masked; which pattern.
+7. **PO:** live status durations and the maximum (01: 1/2/4 h, until today's hours end, max 12 h; 02: 1 h, 4 h,
+   until closing, 24 h; 03 and the schema: 1–24 h). Is "until closing" in R0?
+8. **Architect:** API-40.15's fan-out to every public branch: the outbox in one transaction or batched jobs.
+9. **Architect:** the availability row written in the transaction (the backlog row) or left to the consumer on
+   `BranchUpdated` (as publishing does now).
+10. **Security:** an audit row for hours, special hours, live status and operational status (03 §3.11).
+11. **UX:** the privacy preview and "View public listing" for a draft branch, which has no public page.
+12. **UX/PO:** "Apply to all branches" for holidays in R0, and its partial-failure copy.
+
+## 10. Architect review (2026-12-18)
+
+Reviewer: architect. Read against: ReqSec/03 §3.2, §3.11, §4.2, §4.4, §4.5, §5 (events), §6 (SM-03, SM-11),
+API-40.1..40.16; ReqSec/01 §2 (ID-03 permission matrix, AC-ID-03.a), §4.6, §4.7; ReqSec/02 §8;
+infra/db/migrations/0001 (touch_row, forbid_mutation), 0032; Provider: ProviderScope, BranchAccess, BranchRows,
+BranchService, BranchEvents (BranchEventWriter), BranchPublicationService, BranchReaders (BranchAvailabilityReader),
+WebRevalidation; Search: BranchAvailability (writer, refresh job), BranchAvailabilityConsumer, SearchIndexer,
+SearchDocumentWriter, BranchDocumentSource; developer-notes ST-040 and ST-051; ST-040 design §follow-ups; architect
+and developer lessons.
+
+### Verdict: APPROVE WITH CHANGES
+
+### Summary
+
+The slicing, the scope cuts and the per-write shape (business `FOR SHARE` → branch `FOR NO KEY UPDATE` → change →
+event in the same transaction) are right and match ST-051. No blocker in the design as such, but several points would
+become blockers or rework if coded as written: (1) the availability row should **not** be written in the request
+transaction through Search's `BranchAvailabilityWriter`; the `BranchUpdated`/outbox consumer path already does it
+(q9); (2) 03 §5 already names the two events this story produces, `LiveStatusChanged` (EVT-11) and
+`BusinessOperationalStatusChanged` (EVT-13); the design substitutes `BranchUpdated` for both, and for operational
+status a per-branch fan-out inside the API transaction (q8); (3) the live-status write as specified fails for 24 h
+durations against `ck_live_exp`; (4) API-40.15 has nowhere to store `reopensOn`/`reason` and no audit action in
+§3.11, although the design says it does; (5) AC-ID-03.a names `PUT …/hours` itself and expects 403 + `AUTHZ_DENIED`,
+which contradicts the 404 rule the design and ST-051 use; (6) the editors have no provider read of hours, special
+hours and live status (a draft branch has no public profile); (7) the privacy preview is planned client-side from the
+provider DTO, which 02 §8 rules out.
+
+Concurrency traced (design level; no code yet): 0 in-process locks, 0 caches/singletons with state; transactions:
+hours PUT, special-hours POST/DELETE, live-status PUT/DELETE (each: business FOR SHARE → branch FOR NO KEY UPDATE →
+child rows → touch → outbox), operational status (business FOR NO KEY UPDATE → outbox, no branch locks), and the
+consumers (availability: `branch_availability` FOR UPDATE in id order → `hours_patterns` → `search_documents`;
+indexer: `search_index_state` → plain provider reads → `branch_availability` FOR SHARE → documents). No cycle is
+possible in either q9 option because no search-side writer ever waits on a provider row lock (all provider reads in
+Search's sources and `BranchAvailabilityReader` are plain MVCC SELECTs; grep shows no `FOR SHARE/UPDATE` there). The
+in-transaction option still couples request latency and provider lock hold time to the search queue (F1).
+
+### Findings (most severe first)
+
+**F1 [MAJOR] §3.6 / q9: the availability row written in the request transaction through `BranchAvailabilityWriter`.**
+The writer is Search-module code (`Search/BranchAvailability.cs`); Provider calling it needs a new Search.Contracts
+surface and makes a provider request write `search.branch_availability`, `search.hours_patterns` and every
+`search.search_documents` row of the branch (the `UPDATE … WHERE document.branch_id = …` includes offer documents once
+Catalog lands: thousands of rows for a big shop, on every live-status tap). The API transaction would then hold the
+business `FOR SHARE` and the branch while it waits behind the daily refresh batch (200 rows `FOR UPDATE`, 1.3–1.7 s
+measured) or an indexer delivery holding the row `FOR SHARE`; a claim decision or publish on the business waits in
+turn. No deadlock (see summary), but ARC-02.1/02.3, ARC-04 (async side effects via outbox), ADR-05 (OpenSearch later
+needs the async path anyway) and the owner's "search speed first" all point the other way. → Leave it to
+`BranchAvailabilityConsumer` (outbox, `search-index` queue), as publishing does; the cost is index lag (target 60 s).
+Update the backlog row's follow-up and developer-notes ST-051 line "ST-053's hours and live-status writes either send
+`BranchUpdated` or call the same writer". (ARC-02.1, ARC-04, CS-45, CS-47)
+
+**F2 [MAJOR] §3.4, §3.5, §3.6 / q8: event names and shape differ from 03 §5.** 03 has EVT-11 `LiveStatusChanged`
+(branchId, status, setAt, expiresAt or cleared; consumer Search) and EVT-13 `BusinessOperationalStatusChanged`
+(businessId, from, to, reasonCode; consumers Search, Notifications P1). → (a) Hours and special hours: `BranchUpdated`
+with new `BranchChangedFields.Hours`/`SpecialHours` (contract snapshot updated). (b) Live status: `LiveStatusChanged`,
+consumed by `BranchAvailabilityConsumer` and `WebRevalidationConsumer` only; the indexer has nothing to re-derive
+(the document's `live_available_until` is written by the availability writer), so `BranchUpdated` would buy a
+pointless branch-document reindex per tap. (c) Operational status: **one** `BusinessOperationalStatusChanged` in the
+API transaction (aggregate Business), and the consumers fan out to the business's public branches exactly as they do
+for `ProviderVerified` today (`BranchDocumentSource.DocumentsChangedByAsync`, `WebRevalidationConsumer`; add it to
+`BranchAvailabilityConsumer`, which today handles only `BranchUpdated` and must list the business's public branches).
+Bounded by `MaxBranchesPerBusiness` = 50 ≤ `MaxDocumentsPerEvent` = 200, so one delivery is fine now; write in the
+design that the future offer source must answer this event with batched jobs (like `CategoryReindexJob`), because a
+business's offer documents will exceed 200. Note the business `version` moves, and the branch document's source
+version is branch + business version, so the reindex is required, not optional. (03 §5, ARC-04, CS-42)
+
+**F3 [MAJOR] §3.6: the `updated_at` touch on every live-status write.** `platform.touch_row` sets `version + 1`
+(0001), so each live-status set/clear moves the branch version: an owner's open hours or branch-details form
+(If-Match on the branch version) gets 412 whenever a manager taps "Busy" on the phone, and with `BranchUpdated` each
+tap reindexes the branch. The touch was asked by ST-040's follow-up only so `lastUpdatedAt` moves when a row is
+**deleted**. → Keep the touch for hours (PUT replaces rows) and special-hours DELETE/POST; do **not** touch the branch
+for live status: `lastUpdatedAt` already takes `branch_live_status.set_at` (ST-040 design row 103), and a clear not
+moving "last updated" is acceptable (record that in the design and amend the ST-040 follow-up). Every write response
+returns the new branch version (ETag) so the web keeps its If-Match current. (CS-47, 02 §8)
+
+**F4 [MAJOR] §3.4: 24 h live status will violate `ck_live_exp`.** `set_at` defaults to `now()` (transaction start);
+if the service computes `expiresAt = clock.UtcNow + duration` after `BEGIN`, a 24 h set has
+`expires_at > set_at + 24h` by milliseconds and fails with 23514 (and any app/DB clock skew breaks shorter ones the
+other way round in tests). → Compute both in one statement on the database clock:
+`INSERT … (set_at, expires_at) VALUES (now(), now() + make_interval(hours => @durationHours)) ON CONFLICT (branch_id)
+DO UPDATE … RETURNING set_at, expires_at`, and return those values ("the server's clock"). Test the 24 h case.
+
+**F5 [MAJOR] §3.4: `live_status_history` shape vs SM-11, and its lifetime.** SM-11 (03 §6) says a row goes to history
+when it leaves the current table: "set again resets", expiry "row deleted to history with `cleared_reason=EXPIRED`",
+cleared by provider, forced clear on UNMANAGED. The design writes history "on each set and clear", which records a
+clear without a clear time (the table has no `cleared_at`; `expires_at` is NOT NULL). → Follow SM-11: on a set over an
+existing row, insert the old row with `cleared_reason = 'REPLACED'`; on DELETE, insert it with `'PROVIDER'`. Decide
+and record the expiry part: ST-040's profile and the overview's "Not recently confirmed (last: Available, 3 h ago)"
+read the **expired row in `branch_live_status`** (INV-06), so an EXPIRED sweep (which `ix_live_expires` was made
+for) would break them unless they then read history (which has no index on `branch_id`). Recommendation: no sweep in
+ST-053, expired rows stay current, deviation from SM-11 recorded in the decision log. Also: name the
+`cleared_reason` values (a CHECK in the new migration); the table is append-only (`forbid_mutation` on UPDATE OR
+DELETE) and unbounded with no retention, and `set_by` is a user id: ask security-privacy how account deletion
+(EVT-04) treats `set_by` in an append-only table (lesson: find what deletes the rows). (03 SM-11, INV-06, DPDP)
+
+**F6 [MAJOR] §3.5: API-40.15 has no storage and no audit action.** `provider.businesses` (0032) has no `reopens_on`
+and no operational reason column; 01 §4.6 and SCR-WP-04 show "optional reopening date" publicly. 03 §3.11's audit
+list has **no** operational-status action, although the design says "Audited (03 §3.11)". → New additive migration
+(0056: `reopens_on date`, `operational_reason_code text` with a CHECK), a new audit action (e.g.
+`BUSINESS_OPERATIONAL_STATUS_CHANGED`, category GENERAL) and EVT-13's `reasonCode`, all recorded for ST-086. Make
+`reason` a code from a list, with any free text in the audit row only (public text otherwise needs the DEC-032
+check). State the transitions from SM-03: `ACTIVE ↔ TEMPORARILY_CLOSED`, `ACTIVE|TEMPORARILY_CLOSED →
+PERMANENTLY_CLOSED`; PERMANENTLY_CLOSED → ACTIVE is **not** in SM-03 (one-way for the owner; the ConfirmSheet must
+say so), SUSPENDED staff-only. SM-03 says "(evidence/owner or moderator report)" and `evidence_references` has a
+`case_type 'OPERATIONAL_STATUS'`, and SCR-WP-04 calls it a "request": ask the PO whether an owner's PERMANENTLY_CLOSED
+is immediate or reviewed. Say whether `reopensOn` reopens automatically (recommend not in R0: displayed only, and the
+attention list prompts the owner after the date). Lock: business `FOR NO KEY UPDATE` (`BusinessLock.ForUpdate`), no
+branch locks, so it can't invert the branch writes' order; If-Match on the business version (02 §8; 03 shows none →
+record).
+
+**F7 [MAJOR] §3.2–§3.4, §7: permissions and the 403/404 answer.** AC-ID-03.a (01) names this exact endpoint: "staff
+assigned to branch A, `PUT /v1/provider/branches/{B}/hours` → `403` … and an audit `AUTHZ_DENIED` event". ST-051 (and
+this design) answer 404 for anyone who may not edit the branch; `AUTHZ_DENIED` exists nowhere in code or §3.11. →
+Put it to the PO/security as a question (same-business staff → 403 + `AUTHZ_DENIED`, cross-business → 404 per
+API-04.2), or record a decision that the 404 rule supersedes the AC. Code consequences to list in §3: add
+`branch.hours.edit` and `branch.status.set` to `ProviderPermissions`; `ProviderScope.Grants` maps BRANCH_MANAGER only
+to `branch.profile.edit` today, so `branch.*` must be generalised; `BranchAccess.ReadAllowedAsync` and the short
+`LockAsync` hard-code `BranchProfileEdit` and must take the endpoint's permission (else the first check and the locked
+check disagree); CATALOG_EDITOR "if delegated" needs `role_assignments.permissions` (exists in 03 §3.1) carried on
+`ProviderRole` (Identity.Contracts has only `Role, BranchId`). Nothing grants delegated permissions until API-40.16,
+so either plumb it now (additive, tested with a seeded row; CATALOG_EDITOR rows always carry `branch_id`, `ck_scope`)
+or leave a TODO naming the team story. (ID-03, API-04.2)
+
+**F8 [MAJOR] §3, §6: no provider read for the hours, special-hours and live-status editors.** API-40.10/40.11/40.12
+are writes only; the public profile (ST-040) answers 404 for a DRAFT or HIDDEN branch and hides live status for a
+closed or unmanaged business. → Add `hours` (all kinds), `specialHours` (from today, IST) and `liveStatus` (incl.
+`isCurrent`, `setAt`, `expiresAt`) to `ProviderBranchDto` (API-40.7 GET), which already carries the `version` the
+forms send as If-Match; record in 03 via ST-086.
+
+**F9 [MAJOR] §5 privacy preview (LOC-05.2, q11).** 02 §8 requires the preview "rendered from the **public projection
+API**, so a privacy leak would be visible in testing". Rebuilding it in the web from the provider DTO duplicates the
+allowlist in TypeScript, and a leak in the server's public projection would not show. → A provider-scoped
+`GET /v1/provider/branches/{id}/public-preview` that runs the server's public profile builder (`ProfileBuilder`) on
+the branch whatever its status and returns exactly the public DTO; draft branches then have a preview too (answers
+q11's architecture half). Escalate to security-privacy. (LOC-05.2, ARC-02.5)
+
+**F10 [MINOR] §3.2: "Replaces every row of the kinds sent" cannot remove a kind.** A branch dropping its EMERGENCY
+schedule sends no EMERGENCY intervals, so its rows stay. → PUT replaces the whole weekly schedule (all kinds), as PUT
+reads in 03; or add an explicit `kinds[]`. Spell out the Sunday→Monday wrap of an overnight interval in the overlap
+rule, and that a close of `00:00` after a later open equals `24:00`. Bind `24:00` as `TimeSpan`/text, not `TimeOnly`
+(developer-notes: `TimeOnly` can't hold it).
+
+**F11 [MINOR] §3.1 branch list.** (a) The overview's attention list shows "unpublishable branches with their missing
+checks" and "missing hours", but the list returns `isPublishable` without the list → return the checklist's error
+codes (`publishBlockers[]`) and `hasHours`. (b) One set-based query for all branches (no `PublishFactsAsync` per
+branch: N+1). (c) Say what a CATALOG_EDITOR sees (their branches; slice e needs it). (d) q4: name it
+`GET /v1/provider/businesses/{id}/branches` and give it the next free id in 03 §4.10 (API-40.6b is fine, or 40.7a as
+the list beside the read); record for ST-086. `liveStatus` suppressed for UNMANAGED, as everywhere.
+
+**F12 [MINOR] §3.3 special hours.** The overlap check is check-then-insert: it is race-safe only because both POSTs
+hold the branch `FOR NO KEY UPDATE` (§3.6); say so (an `EXCLUDE USING gist` with `btree_gist` is the alternative).
+Define "past" as `date_to < today (IST)`: a running closure must stay deletable, or an owner can't reopen early. Cap
+future rows per branch (config) so the list and the 8-day availability read stay bounded. `DELETE …/{sid}` must match
+`sid` to `{id}` (404 otherwise, in the BOLA matrix). Idempotency-Key on the POSTs matches 02 §8 but 03 marks "—":
+record.
+
+**F13 [MINOR] §3.3/§3.4 notes, q6.** The rule exists: DEC-032 (ST-050) refuses phone, email or chat-link text in a
+business's public text with `422 contact_details_not_allowed`, implemented in `SharedKernel/ContactText.cs`. → Reuse
+it for both notes (refuse, don't mask); live-status note ≤ 140 (0032), special-hours note ≤ 200. Per the architect
+lessons, test it with Kannada/Devanagari digits, spaces, dashes, a trailing line break.
+
+**F14 [MINOR] §3.4.** Live status on a TEMPORARILY/PERMANENTLY_CLOSED or SUSPENDED business is never shown
+(`ProfileBuilder.IsClosed`): refuse it with the UNMANAGED case. Repeated identical taps: a set with the same status
+and duration within a short window could be a no-op, or put the route under a per-user rate limit (03 §4.3), since
+each set writes history, an outbox row, an availability rewrite and a web revalidation job.
+
+**F15 [MINOR] §2 slicing.** Slice a carries five endpoints, the list, permission plumbing, a migration and three
+consumer changes: split it, e.g. a1 = permissions, hours, special hours, branch list, provider read (F8, F10–F12);
+a2 = live status, operational status, migration 0056, EVT-11/EVT-13 and their consumers (F2–F6). Slice c needs the
+branch list, so it depends on a (a1), not only on ST-051.
+
+**F16 [NIT] §3.4.** UNMANAGED refusal: 03 §4.2 has `invalid_state_transition` as **422**, not 409.
+
+### Answers to the §9 questions
+
+- **q4 (branch list id):** `GET /v1/provider/businesses/{id}/branches`, next free id in §4.10 (API-40.6b acceptable),
+  with the F11 fields; record for ST-086.
+- **q5 (If-Match on API-40.10):** Yes, on the **branch** version (hours are part of the branch aggregate; the per-row
+  `version` of `branch_hours` is meaningless under a replace). 428 when missing, 412 when stale, the response carries
+  the new version. Not on live status (last writer wins is the intended semantics, F3) and not on special-hours POST
+  (Idempotency-Key + overlap check); special-hours DELETE needs none.
+- **q8 (operational-status fan-out):** neither N `BranchUpdated` in the API transaction nor Provider-side batch jobs:
+  one EVT-13 `BusinessOperationalStatusChanged` in the transaction; Search, the availability consumer and web
+  revalidation fan out on their own deliveries as for `ProviderVerified` (≤ 50 branches now); the future offer source
+  batches (F2).
+- **q9 (availability row in the transaction or by the consumer):** the consumer (F1).
+- **q6 (security):** reuse DEC-032's `ContactText` and `contact_details_not_allowed` (F13).
+- **q10 (security):** an audit row for operational status, yes (privileged, public effect; needs the new action, F6).
+  Hours and special hours: none beyond the event is needed for ARC-05; live status: `live_status_history` is the
+  record. `AUTHZ_DENIED` is the separate question in F7.
+- **q11 (UX):** the preview endpoint of F9 makes a draft's preview possible; "View public listing" only for a
+  published branch.
+- **q12 (UX/PO):** a client loop over API-40.11 is fine at ≤ 50 branches, each call its own transaction and its own
+  Idempotency-Key; no bulk endpoint needed.
+- **q7 (PO):** architecturally, keep the durations in config as planned; "until closing" needs the server to compute
+  the end from today's intervals (cap at the 24 h CHECK) and is cheap to add later.
+
+### Follow-ups (non-blocking)
+
+- At code review, trace the new consumer registrations to the **worker** host's `Program.cs` (EVT-11/EVT-13 in
+  `BranchAvailabilityConsumer`, `WebRevalidationConsumer`, `BranchDocumentSource`) (architect lesson on host
+  registrations).
+- Race tests (CS-48): two hours PUTs at one version (one 412); special-hours overlapping POSTs (one 409); set vs clear
+  of live status (history has both, current row matches the winner); operational status vs a sibling branch write
+  (no deadlock, business version moved once).
+- developer-notes ST-051: "`hours_missing` is always a warning until ST-052 adds the hours endpoint" names the wrong
+  story; update when slice a lands, with the F1 decision.
+- ST-086: record the branch-list endpoint, the ProviderBranchDto additions, If-Match on API-40.10/40.15, Idempotency
+  on the POSTs, migration 0056 columns, the audit action, `cleared_reason` values and the SM-11 deviation.
+
+## 11. Security review (2026-12-18)
+
+In `Docs/security/reviews/ST-053.md`: APPROVE WITH CHANGES, S-1..S-7 MEDIUM, S-8..S-11 LOW.
+
+## 12. UX review (2026-12-18)
+
+Design: `Docs/design/ST-053-provider-dashboard.md` (DRAFT 2026-12-18). Reviewer: ux-localization.
+Sources checked: ReqSec/02 §0.2 (UX-INV-04/06/08/09/11/12), §1.1–1.4, §2, §3, §4.3, §8, SCR-MP-01/02/04, §11;
+ReqSec/01 §4.1, §4.4, §4.6, §4.7, INV-06, LOC-05.x, ENT-01; ReqSec/03 SM-03, API-40.12, API-21.1, 0032 tables;
+web `app/(console)/layout.tsx`, `app/(console)/provider/page.tsx`, `components/admin/StaffRefusalNotice.tsx`,
+`components/admin/branches/*`, `components/profile/*`, `lib/i18n.ts`, `lib/copy-profile.ts`, `lib/hours-text.ts`.
+Lessons file: no lessons recorded yet; nothing to check against.
+
+### Verdict: APPROVE WITH CHANGES
+
+The slicing, the role handling (hide plus handle the server's refusal, UX-INV-11), the no-KPI overview and the
+"Not recently confirmed" handling are right. One BLOCKER (the privacy preview's source) and the MAJORs below must
+be folded into the design before slices b–d are coded. Slice a (backend) can start; nothing below changes its
+contract except B1 (a preview read) and the minor note on the live-status note field.
+
+### Findings
+
+#### BLOCKER
+
+**B1 SCR-WP-06 privacy preview: built in the browser from the provider DTO (§5) → render it from the server's
+public projector (LOC-05.2/05.3, UX-INV-04, 02 §8).** 02 §8 says the preview is "rendered from the public projection
+API, so a privacy leak would be visible in testing". A client-side copy of the allowlist can drift from the real
+projector, and then a panel labelled "what customers will see" says something untrue about privacy: a trust/privacy
+mislabel. Fix: a read such as `GET /v1/provider/branches/{id}/public-preview` (roles as API-40.7) that runs the
+same `PublicBranchDto` builder as API-21.1 on the branch's current state, draft or published, and the web renders it
+with the public profile components (`ProfileView` parts: `ProfileLocation`, `ProfileHours`, `ContactActions` in a
+non-clickable preview mode). Add the endpoint to the LOC-05.3 privacy regression set (no `point`, no address, no
+private address for SERVICE_AREA_ONLY). If the architect refuses a new read, drop the word "exactly" and label the
+panel "Preview" with no claim of identity; the BLOCKER stands until one of the two is chosen.
+
+#### MAJOR
+
+**M1 Shell: no locale for the dashboard (UX-I18N-01, NFR-11.4, D013).** `(console)/layout.tsx` hard-codes
+`<html lang="en">` and has a TODO naming ST-053; `/provider/*` has no `[locale]` segment and the design never says
+how the language is chosen. Fix, in slice b: resolve account language → `Accept-Language` → `en`; a language
+switch in the shell ("ಕನ್ನಡ" / "English", reuse `nav.otherLanguage`) that saves to the account; `<html lang="kn">`
+when Kannada; the Kannada font stack and line-height ≥ 1.5 (UX-DS-10/11). The admin console stays English. All
+provider copy through `t()`; no page-local English label maps like `components/admin/branches/labels.ts`.
+
+**M2 SCR-WP-04 Permanently closed: the consequences and irreversibility are not specified.** SM-03 has no
+`PERMANENTLY_CLOSED → ACTIVE`; the public profile turns Call and Directions off (`profile.permanentlyClosedBody`);
+every public branch is affected. The ConfirmSheet must say all three, plus D036's "not your account". Copy below
+(`wp.profile.closeSheet.*`). The reason is a required field inside the sheet, the destructive button names the
+action, initial focus is on the safe button. Also say in the design what the API answers to `ACTIVE` from
+PERMANENTLY_CLOSED (expected: refused, 409 `invalid_state_transition`) and show that state read-only with "Contact
+support to reopen".
+
+**M3 ConfirmSheet does not exist in web yet (02 §1.2).** No component in `web/src/components`. Specify it in slice
+b: native `<dialog>` opened with `showModal()`, `aria-labelledby` the title, `aria-describedby` the body, focus
+trapped, Esc and Cancel close, focus returns to the trigger, initial focus on the safe action, buttons ≥ 44×44 px
+and wrapping (no truncation in Kannada), never `window.confirm()`. Use it for: Permanently closed, Archive branch,
+Unpublish branch. Deleting a holiday row does not need a sheet: delete with a 10 s "Undo" in a `role="status"`
+line instead (cheaper for the user, same safety).
+
+**M4 SCR-WP-01 verification state can dead-end (PROV-02/03; q1).** Without SCR-WP-02/03 a REJECTED,
+INFO_REQUESTED or DRAFT business has no next step on the web. Each state needs a next action even if it points
+elsewhere: DRAFT "Not submitted yet" → "Finish and submit in the itsNearby app"; PENDING "Being checked, usually
+within 3 working days" (PROV-03.5, PROVISIONAL); INFO_REQUESTED/REJECTED show the reason note the API gives
+(PROV-03.1) and "Respond in the itsNearby app" until SCR-WP-03 exists; SUSPENDED "Contact support" with editing
+controls read-only. Raise with PO alongside q1.
+
+**M5 Unsaved input on 412, 401 and navigation (UX-ST-08, 02 §8).** The hours grid can hold 21+ intervals of edits.
+On 412 do not reload over the user's input: show the banner "This was changed by someone else…" with "Reload the
+latest" (which warns "Your unsaved changes will be lost") and keep the form until they choose. On 401: silent
+refresh once, then sign-in with the form kept (sessionStorage for the form state of that page only, cleared on
+save or sign-out). A `beforeunload` prompt and an in-app "You have unsaved changes" guard on the switchers.
+
+**M6 SCR-WP-07 weekly hours grid: accessible structure not specified (WCAG 2.2 AA, UX-A11Y-01/04/06/09).** Spec
+below (§Per-screen, SCR-WP-07). Key points: per-day `fieldset`/`legend`, a three-way choice per day (Closed / Open
+at set times / Open 24 hours) instead of an empty-row-means-closed convention, native time inputs with visible
+labels, a spoken and visible echo of each interval in the UI language ("9:00 AM – 1:00 AM next day"), an error
+summary that receives focus on save, no drag interactions (2.5.7).
+
+**M7 SCR-WP-08: an expired status must never keep its "current" look on the dashboard either (INV-06,
+UX-INV-08, UX-DS-03).** A provider leaves the tab open; at `expiresAt` the selected button must lose its pressed
+state and the panel switch to `trust.notRecentlyConfirmed` without a reload. Use the server's `isCurrent` from the
+last read, and a client timer only to flip to expired at the server's `expiresAt` (the documented offline
+exception in spirit); refetch on window focus. Same rule for the list's `liveStatus` column on SCR-WP-05 and the
+attention list.
+
+**M8 "Apply to all branches" (q12) needs a selection step and a per-branch result.** See the answer to q12 below.
+
+#### MINOR
+
+- **N1 Description limit conflict:** 01 §4.1 says ≤ 1000, 02 §8 and the design ≤ 2000. Ask PO; the counter copy
+  takes `{max}` from config either way.
+- **N2 Emergency details:** 02 SCR-MP-04 has "emergency availability toggle with hours/phone"; the design has
+  hours only. Either add an emergency phone (contacts kind) or record that R0 has none. UX copy explains that
+  emergency hours show as "Emergency service" separately (01 §4.6).
+- **N3 Live-status note:** API-40.12 takes `note?` but `PublicBranchDto.liveStatus` has no note, so nobody would
+  see it. Leave the note out of the UI in R0 (a field whose audience is unknown misleads); if it is ever shown
+  publicly, label it "Shown to customers".
+- **N4 Special-hours note** is public (`ProfileHours` renders it): label the field "Note for customers (optional)"
+  with the hint not to type phone numbers, and map the phone-shaped refusal (q6) to a field error.
+- **N5 404 and 403 on a branch or business URL:** API-04.2 answers 404 for another business's ids; the UI shows
+  one message for both ("We can't find this branch, or you don't have access to it") so the page never confirms
+  existence.
+- **N6 Attention list "expired live status":** statuses expire by design every few hours; listing every expiry
+  makes the list permanent noise. Show it only for a branch whose status expired within the last 24 h, as an
+  information row that does not count toward the "{n} things need attention" total.
+- **N7 Web GPS on a desktop:** the browser's location on a home PC places the shop at home. Label the button "I'm
+  at my shop now – use my location" (02 SCR-MP-02 wording) with the hint "Use this only when you're at your shop";
+  show the accuracy; >100 m refused with the 02 copy; denied permission → "Location is blocked in your browser. Use
+  your address instead." (D029, UX-INV-12: read only on the tap.)
+- **N8 Analytics:** fire `live_status_set` (02 §3, scoped ids, no note text, no GPS). No other provider events are
+  named for these screens; add none ad hoc.
+- **N9 Times and dates:** 12-hour with localised AM/PM (UX-I18N-07) through `lib/hours-text.ts`; `24:00` shown as
+  "Midnight" / "ಮಧ್ಯರಾತ್ರಿ"; "today" in IST; weekday and month names from `Intl` for `kn-IN`; Western numerals.
+- **N10 Past special-hours rows** can't be deleted (§3.3): don't offer Delete on them; show them under a collapsed
+  "Past" heading, not mixed with upcoming rows.
+- **N11 Live status while the business is TEMPORARILY_CLOSED or the branch is a draft:** customers see "Temporarily
+  closed" or nothing. Disable the buttons with the reason ("Your business is marked temporarily closed. Customers
+  see that instead of a status.") rather than accept a status no one sees.
+- **N12 Role badge and status chips:** text plus icon, not colour alone (UX-DS-01); the badge reads "Your role:
+  Owner" to screen readers.
+- **N13 Copy keys:** the repo uses camelCase segments without a surface prefix (`results.countMore`,
+  `trust.notRecentlyConfirmed`), while 02 §2.1 asks for a surface (`wp`). Use `wp.<screen>.<element>` with the
+  repo's camelCase segments, in a new `lib/copy-provider.ts` spread into `i18n.ts` like `copy-profile.ts` (typed, so
+  a missing Kannada key fails the type check). Reuse `trust.*`, `live.*`, `hours.*`, `err.*`, `results.slow`; do not
+  duplicate them under `wp.*`.
+
+### Answers to §9
+
+**q11 (privacy preview and "View public listing" for a draft branch).** Show the preview for drafts: before
+publishing is exactly when the provider needs it. Rendered from the server projector (B1) with the heading
+"Preview – this branch isn't published, so customers can't see it yet". "View public listing" is not shown as a
+link for a draft (a link to a 404 is a broken promise); in its place the line "Not published" with "Publish"
+when the checklist passes. For a published branch with a location waiting for staff, the preview shows the old
+public point/address (what customers really see) and the note "Waiting for our team to check this location.
+Customers still see the previous location." For an unverified business whose edits are in the private draft
+(PROV-02.1), the preview shows the public listing as it is, with "Your changes are not published yet" above it.
+
+**q12 ("Apply to all branches" in R0, partial-failure copy).** Yes for R0 from the user's side: a holiday such as
+Diwali hits every branch, and 02 §8 lists it. But not as a blind "all":
+1. After filling the holiday, a checkbox "Also add to other branches" reveals a list of the branches the caller may
+   edit, all ticked, each with its name and locality ("Add to {n} branches"). A branch manager sees only their
+   branches, so the wording is never "all branches" for them.
+2. Each branch gets its own Idempotency-Key, kept for retries, so "Try again" never adds a row twice.
+3. Result, in a `role="status"` region, then focus moved to its heading:
+   - all ok: "Added to all {n} branches."
+   - partial: "Added to {done} of {total} branches." then a list of the others, each with its reason:
+     "already has a holiday or special hours on these dates" (409, with "View" linking to that branch's list),
+     "you can't edit this branch" (403/404), "couldn't reach itsNearby" (network/5xx); and "Try again for these"
+     for the retryable ones only.
+   - none: same list, heading "Not added to any branch."
+4. The current branch's row is created first and reported separately, so the user always knows whether the page
+   they're on has it.
+
+**q3 (overview without KPI tiles), user's view.** Agree. No tiles is better than tiles with "0" or "—": a new
+provider reading "0 profile views" concludes the product doesn't work, and a placeholder tile is clutter. Don't add
+a "coming soon" tile either. When ANA-01/02 lands, the tiles follow 02 §8 with the definitions on hover/focus, the
+word "clicks" (UX-INV-06), "<5" for low samples (UX-AN-04). The free-tier card and the attention list carry the
+page meanwhile.
+
+**q7 (live-status durations), user's view.** Shopkeepers think "till I close" and "for an hour or two", not "8 h"
+or "24 h". Recommend: 1 h, 2 h (default), 4 h, and "Until closing ({time})" when today's hours give a close within
+the maximum; maximum 12 h (01 §4.7). A 24 h status is almost always stale by the evening, which works against
+INV-06. Whatever the list, each option shows its end time ("2 hours – until 6:30 PM"), because the end time is
+what the provider actually decides. If "until closing" is out of R0, show 1/2/4/8/12 h with end times and keep the
+config list short; the UI must not offer 24 h even though the schema allows it. Overnight shops: "until closing"
+uses the next day's close time and says "until 2:00 AM (tomorrow)".
+
+### Per-screen spec
+
+Common to every screen (02 §1.4):
+
+| State | Behaviour | Key |
+|---|---|---|
+| Loading | Skeleton of the final layout; after 8 s "Still loading… slow connection" + Try again | `results.slow`, `wp.common.retry` |
+| Error | Mapped message, Try again for reads, "Details" with the reference id | `wp.common.loadFailed`, `results.details`, `results.reference` |
+| Offline | Banner; all Save/Set buttons disabled with the reason; no queue on the web | `wp.common.offline` |
+| Permission / not found | One message for 403 and 404; link to the dashboard; role cache refreshed | `wp.common.noAccess`, `wp.common.backToDashboard` |
+| Signed out | Sign-in gate keeping returnTo; form state kept (M5) | `wp.common.signIn`, `wp.common.signedOut` |
+| Stale (version) | 412 banner, form kept (M5) | `wp.common.changedElsewhere`, `wp.common.reloadLatest` |
+| Rate limited | Countdown (429) | `results.tryAgainIn` |
+| Unsaved changes | Guard on navigation and switchers | `wp.common.unsaved` |
+
+Shell: business switcher (in the URL), branch switcher (scoped), role badge, breadcrumb, language switch, "View
+public listing" (published branches only). Landmarks: `header`, `nav` (aria-label "Business menu"), `main`; skip
+link; page `h1` is the page name, the business name sits in the switcher.
+
+#### SCR-WP-01 Overview
+
+States: no business → empty state with "Create or claim your business" (points to the app until SCR-WP-02, q1);
+several → switcher; one → overview. Suspended → read-only banner. Sections in order: verification card (M4),
+"Needs your attention" list (each row a link to the fixing page, `ul` with a count in the heading), free-tier card
+(ENT-01, UX-INV-09: never hidden). No KPI tiles (q3).
+
+#### SCR-WP-04 Business profile
+
+Fields: name, Kannada name, description with a live counter (`aria-live="polite"` only when within 10% of the
+limit), categories, website (https). Unverified: each changed field and the page carry "Not published" with the
+reason line (two variants: a new draft business vs a claimed existing listing). Operational status: a radio group
+(Open / Temporarily closed with optional reopen date / Permanently closed → ConfirmSheet, M2) and the line
+"These are separate from closing your account" (D036). Logo out of scope (ST-203).
+
+#### SCR-WP-05 Branches
+
+A table on wide screens, a list of cards under 600 px; columns: name (link), status chip (Published / Draft – not
+published), location type, locality (never an address for SERVICE_AREA_ONLY), ready-to-publish verdict, live
+status (M7). Empty: owner → "No branches yet…" + Add branch; branch manager with none → "You don't manage any
+branch of this business yet." Add branch only for the owner (hidden otherwise; the API still decides).
+
+#### SCR-WP-06 Branch details
+
+Sections with `h2`: Location type, Location (GPS on tap, N7; or address with the look-ups-left line), Service area
+(localities with boundaries only; `locality_boundary_missing` mapped to a field error), Contacts (email public only
+when ticked, default unticked), Publish checklist (each missing item a link to its field), Privacy preview (B1,
+q11), Unpublish / Archive (ConfirmSheet with a required reason). Private address field with lock icon and
+"Private – never shown to customers". A waiting location shows the waiting line.
+
+#### SCR-WP-07 Hours, holidays, emergency
+
+Weekly grid, one section per kind present (Opening; Service; Emergency) with `h2`, not tabs. Per day:
+- `fieldset` with `legend` = weekday name (Intl, UI language).
+- Radio group: "Closed" / "Open at set times" / "Open 24 hours". Only "Open at set times" shows intervals.
+- Each interval: two native `input type="time"` with visible labels "Opens" / "Closes", inside a group labelled
+  "{day}, time range {n}"; below them a text echo in the UI language from `hours-text`, with "next day" when the
+  close is before the open; a "Remove" button labelled "Remove {day} {from}–{to}".
+- "Add hours for {day}" button; at 3 it is disabled with the visible hint "Up to 3 time ranges a day".
+- "Copy Monday's hours to Tuesday–Friday" (and "…to all days") above the grid; after use, a `role="status"` line
+  "Copied to Tuesday–Friday" with Undo (WCAG 3.3.7 redundant entry).
+- Errors: inline under the interval, `aria-describedby`, `aria-invalid`; on Save failure an error summary at the top
+  with links to each field receives focus. Messages: same time, overlap (naming the other range), incomplete.
+- Save is one button for the whole kind; success line in `role="status"`.
+- 200% zoom / 320 px: each day stacks; no horizontal scroll; Kannada labels wrap.
+
+Holidays and special hours: upcoming list (date range, kind, hours, note) with Delete + Undo (N10); add form: from
+date, to date (≤ 365 days ahead, error copy), kind radio (Closed all day / Different hours / Emergencies only), times
+when not closed, note for customers (N4), "Also add to other branches" (q12).
+
+#### SCR-WP-08 Live status
+
+Order: current state line, duration choice, the three status buttons, Clear.
+- Current line: active → "{status} until {time}" (`live.*` wording + `wp.status.until`); none → "No status set.
+  Customers see only your hours."; expired → `trust.notRecentlyConfirmed` treatment, amber outline + clock icon +
+  text "Not recently confirmed (last: {status}, {time})" (01 §4.7, INV-06).
+- Duration: radio group "For how long?" with end times (q7); default 2 h.
+- Buttons: three large buttons (≥ 44 px high, full width on mobile), each icon + text, `aria-pressed="true"` on the
+  current one only while it is current (M7). A tap sets the status immediately with the chosen duration (one step;
+  correction is just another tap). While sending: the button shows busy, others disabled. Result in `role="status"`:
+  "Status set: Busy until 6:30 PM. After this time customers see “Not recently confirmed”." The time is the
+  server's `expiresAt`.
+- Clear: secondary button "Clear status", no sheet; result "Status cleared".
+- Disabled states: offline, temporarily closed business, draft branch (N11), unmanaged (API refuses; show
+  `err` mapping).
+
+### Copy (EN + KN drafts, DEC-031: drafts until a fluent reader confirms)
+
+Reused, not redefined: `trust.notRecentlyConfirmed`, `trust.verifiedProvider`, `live.AVAILABLE|BUSY|UNAVAILABLE`,
+`hours.title`, `hours.special`, `hours.allDay`, `hours.closedDay`, `hours.emergencyOnly`, `hours.notProvided`,
+`profile.temporarilyClosed`, `profile.permanentlyClosed`, `card.servesYourArea`, `results.slow`, `results.details`,
+`results.reference`, `results.tryAgainIn`, `nav.otherLanguage`, `err.NETWORK`, `err.GENERIC`.
+
+| Key | EN | KN (draft) |
+|---|---|---|
+| wp.common.retry | Try again | ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ |
+| wp.common.loadFailed | We couldn't load this. Try again. | ಇದನ್ನು ತರಲಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ. |
+| wp.common.offline | You're offline – changes can't be saved now. | ನೀವು ಆಫ್‌ಲೈನ್‌ನಲ್ಲಿದ್ದೀರಿ – ಈಗ ಬದಲಾವಣೆಗಳನ್ನು ಉಳಿಸಲು ಆಗುವುದಿಲ್ಲ. |
+| wp.common.noAccess | We can't find this page, or you don't have access to it. | ಈ ಪುಟ ಸಿಗುತ್ತಿಲ್ಲ, ಅಥವಾ ಇದನ್ನು ನೋಡಲು ನಿಮಗೆ ಅನುಮತಿ ಇಲ್ಲ. |
+| wp.common.backToDashboard | Back to your dashboard | ನಿಮ್ಮ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್‌ಗೆ ಹಿಂತಿರುಗಿ |
+| wp.common.signIn | Sign in to manage your business | ನಿಮ್ಮ ವ್ಯಾಪಾರವನ್ನು ನಿರ್ವಹಿಸಲು ಸೈನ್ ಇನ್ ಮಾಡಿ |
+| wp.common.signedOut | You were signed out. Sign in again – what you typed is kept. | ನೀವು ಸೈನ್ ಔಟ್ ಆಗಿದ್ದೀರಿ. ಮತ್ತೆ ಸೈನ್ ಇನ್ ಮಾಡಿ – ನೀವು ಟೈಪ್ ಮಾಡಿದ್ದು ಉಳಿದಿರುತ್ತದೆ. |
+| wp.common.changedElsewhere | This was changed by someone else – reload to see the latest. | ಇದನ್ನು ಬೇರೆಯವರು ಬದಲಾಯಿಸಿದ್ದಾರೆ – ಇತ್ತೀಚಿನದನ್ನು ನೋಡಲು ಮರುಲೋಡ್ ಮಾಡಿ. |
+| wp.common.reloadLatest | Reload the latest (your unsaved changes will be lost) | ಇತ್ತೀಚಿನದನ್ನು ಮರುಲೋಡ್ ಮಾಡಿ (ಉಳಿಸದ ಬದಲಾವಣೆಗಳು ಹೋಗುತ್ತವೆ) |
+| wp.common.unsaved | You have unsaved changes. Leave anyway? | ಉಳಿಸದ ಬದಲಾವಣೆಗಳಿವೆ. ಆದರೂ ಹೊರಡಬೇಕೇ? |
+| wp.common.save | Save | ಉಳಿಸಿ |
+| wp.common.saved | Saved | ಉಳಿಸಲಾಗಿದೆ |
+| wp.common.cancel | Cancel | ರದ್ದುಮಾಡಿ |
+| wp.common.undo | Undo | ಹಿಂದಕ್ಕೆ |
+| wp.common.notPublished | Not published | ಪ್ರಕಟಿಸಿಲ್ಲ |
+| wp.shell.viewPublic | View public listing | ಸಾರ್ವಜನಿಕ ಪಟ್ಟಿ ನೋಡಿ |
+| wp.shell.business | Business | ವ್ಯಾಪಾರ |
+| wp.shell.branch | Branch | ಶಾಖೆ |
+| wp.shell.role | Your role: {role} | ನಿಮ್ಮ ಪಾತ್ರ: {role} |
+| wp.shell.role.OWNER | Owner | ಮಾಲೀಕರು |
+| wp.shell.role.BRANCH_MANAGER | Branch manager | ಶಾಖಾ ವ್ಯವಸ್ಥಾಪಕರು |
+| wp.shell.role.CATALOG_EDITOR | Catalog editor | ಕ್ಯಾಟಲಾಗ್ ಸಂಪಾದಕರು |
+| wp.overview.noBusiness | Create or claim your business | ನಿಮ್ಮ ವ್ಯಾಪಾರವನ್ನು ಸೇರಿಸಿ ಅಥವಾ ಹಕ್ಕು ಸಾಧಿಸಿ |
+| wp.overview.verification.DRAFT | Not submitted yet. Finish and submit in the itsNearby app. | ಇನ್ನೂ ಸಲ್ಲಿಸಿಲ್ಲ. itsNearby ಆ್ಯಪ್‌ನಲ್ಲಿ ಪೂರ್ಣಗೊಳಿಸಿ ಸಲ್ಲಿಸಿ. |
+| wp.overview.verification.PENDING | Being checked. This usually takes up to 3 working days. | ಪರಿಶೀಲನೆ ನಡೆಯುತ್ತಿದೆ. ಸಾಮಾನ್ಯವಾಗಿ 3 ಕೆಲಸದ ದಿನಗಳವರೆಗೆ ಬೇಕಾಗುತ್ತದೆ. |
+| wp.overview.verification.INFO_REQUESTED | We need more information: {note} | ನಮಗೆ ಇನ್ನಷ್ಟು ಮಾಹಿತಿ ಬೇಕು: {note} |
+| wp.overview.verification.REJECTED | Not approved: {note} | ಅನುಮೋದನೆ ಆಗಿಲ್ಲ: {note} |
+| wp.overview.verification.SUSPENDED | Your business is suspended. Contact support. | ನಿಮ್ಮ ವ್ಯಾಪಾರವನ್ನು ತಡೆಹಿಡಿಯಲಾಗಿದೆ. ಸಹಾಯ ತಂಡವನ್ನು ಸಂಪರ್ಕಿಸಿ. |
+| wp.overview.respondInApp | Respond in the itsNearby app | itsNearby ಆ್ಯಪ್‌ನಲ್ಲಿ ಉತ್ತರಿಸಿ |
+| wp.overview.attention.title | Needs your attention ({count}) | ನಿಮ್ಮ ಗಮನ ಬೇಕು ({count}) |
+| wp.overview.attention.none | Nothing needs your attention. | ಗಮನ ಬೇಕಾದದ್ದು ಏನೂ ಇಲ್ಲ. |
+| wp.overview.attention.notPublishable | {branch}: not ready to publish – {count, plural, one {# item} other {# items}} missing | {branch}: ಪ್ರಕಟಿಸಲು ಇನ್ನೂ ಸಿದ್ಧವಿಲ್ಲ – {count} ವಿಷಯ ಬಾಕಿ |
+| wp.overview.attention.locationWaiting | {branch}: waiting for our team to check the location | {branch}: ಸ್ಥಳವನ್ನು ನಮ್ಮ ತಂಡ ಪರಿಶೀಲಿಸಬೇಕಿದೆ |
+| wp.overview.attention.noHours | {branch}: add opening hours | {branch}: ತೆರೆಯುವ ಸಮಯ ಸೇರಿಸಿ |
+| wp.overview.attention.statusExpired | {branch}: your status expired {time} – set it again | {branch}: ನಿಮ್ಮ ಸ್ಥಿತಿಯ ಅವಧಿ {time} ಮುಗಿದಿದೆ – ಮತ್ತೆ ಹೊಂದಿಸಿ |
+| wp.overview.free.title | Your listing is free forever | ನಿಮ್ಮ ಪಟ್ಟಿ ಎಂದೆಂದಿಗೂ ಉಚಿತ |
+| wp.overview.free.body | Your listing, branches, hours, status and catalog don't need any payment. | ನಿಮ್ಮ ಪಟ್ಟಿ, ಶಾಖೆಗಳು, ಸಮಯ, ಸ್ಥಿತಿ ಮತ್ತು ಕ್ಯಾಟಲಾಗ್‌ಗೆ ಯಾವುದೇ ಪಾವತಿ ಬೇಕಿಲ್ಲ. |
+| wp.profile.title | Business profile | ವ್ಯಾಪಾರದ ವಿವರ |
+| wp.profile.name | Business name | ವ್ಯಾಪಾರದ ಹೆಸರು |
+| wp.profile.nameKn | Name in Kannada | ಕನ್ನಡದಲ್ಲಿ ಹೆಸರು |
+| wp.profile.description | Description | ವಿವರಣೆ |
+| wp.profile.counter | {count} of {max} characters | {max} ರಲ್ಲಿ {count} ಅಕ್ಷರಗಳು |
+| wp.profile.website | Website (starts with https://) | ವೆಬ್‌ಸೈಟ್ (https:// ಇಂದ ಆರಂಭವಾಗಬೇಕು) |
+| wp.profile.draftNew | Not published – customers will see this after your business is verified. | ಪ್ರಕಟಿಸಿಲ್ಲ – ನಿಮ್ಮ ವ್ಯಾಪಾರ ಪರಿಶೀಲನೆಯಾದ ನಂತರ ಗ್ರಾಹಕರಿಗೆ ಕಾಣಿಸುತ್ತದೆ. |
+| wp.profile.draftClaim | Not published – customers see the current listing until your claim is approved. | ಪ್ರಕಟಿಸಿಲ್ಲ – ನಿಮ್ಮ ಹಕ್ಕು ಅನುಮೋದನೆಯಾಗುವವರೆಗೆ ಗ್ರಾಹಕರಿಗೆ ಈಗಿನ ಪಟ್ಟಿಯೇ ಕಾಣಿಸುತ್ತದೆ. |
+| wp.profile.state.title | Is your business open? | ನಿಮ್ಮ ವ್ಯಾಪಾರ ತೆರೆದಿದೆಯೇ? |
+| wp.profile.state.ACTIVE | Open for business | ವ್ಯಾಪಾರ ನಡೆಯುತ್ತಿದೆ |
+| wp.profile.state.reopensOn | Reopens on (optional) | ಮತ್ತೆ ತೆರೆಯುವ ದಿನಾಂಕ (ಐಚ್ಛಿಕ) |
+| wp.profile.state.notAccount | These are separate from closing your account. | ಇವು ನಿಮ್ಮ ಖಾತೆಯನ್ನು ಮುಚ್ಚುವುದಕ್ಕಿಂತ ಬೇರೆ. |
+| wp.profile.state.permanentReadOnly | Marked permanently closed. Contact support to reopen. | ಶಾಶ್ವತವಾಗಿ ಮುಚ್ಚಲಾಗಿದೆ ಎಂದು ಗುರುತಿಸಲಾಗಿದೆ. ಮತ್ತೆ ತೆರೆಯಲು ಸಹಾಯ ತಂಡವನ್ನು ಸಂಪರ್ಕಿಸಿ. |
+| wp.profile.closeSheet.title | Mark {business} as permanently closed? | {business} ಅನ್ನು ಶಾಶ್ವತವಾಗಿ ಮುಚ್ಚಲಾಗಿದೆ ಎಂದು ಗುರುತಿಸಬೇಕೇ? |
+| wp.profile.closeSheet.body | Customers will see “Permanently closed” on {count, plural, one {your branch} other {all # branches}}, and calls and directions will be turned off. You can't undo this yourself – contact support to reopen. | ಗ್ರಾಹಕರಿಗೆ ನಿಮ್ಮ ಎಲ್ಲ {count} ಶಾಖೆಗಳಲ್ಲಿ “ಶಾಶ್ವತವಾಗಿ ಮುಚ್ಚಲಾಗಿದೆ” ಎಂದು ಕಾಣಿಸುತ್ತದೆ, ಕರೆ ಮತ್ತು ದಾರಿ ಬಂದ್ ಆಗುತ್ತವೆ. ಇದನ್ನು ನೀವೇ ರದ್ದುಮಾಡಲು ಆಗುವುದಿಲ್ಲ – ಮತ್ತೆ ತೆರೆಯಲು ಸಹಾಯ ತಂಡವನ್ನು ಸಂಪರ್ಕಿಸಿ. |
+| wp.profile.closeSheet.account | This doesn't close your itsNearby account. | ಇದರಿಂದ ನಿಮ್ಮ itsNearby ಖಾತೆ ಮುಚ್ಚುವುದಿಲ್ಲ. |
+| wp.profile.closeSheet.reason | Reason (required) | ಕಾರಣ (ಕಡ್ಡಾಯ) |
+| wp.profile.closeSheet.keep | Keep it open | ತೆರೆದೇ ಇರಲಿ |
+| wp.profile.closeSheet.confirm | Mark as permanently closed | ಶಾಶ್ವತವಾಗಿ ಮುಚ್ಚಲಾಗಿದೆ ಎಂದು ಗುರುತಿಸಿ |
+| wp.branches.title | Branches | ಶಾಖೆಗಳು |
+| wp.branches.add | Add branch | ಶಾಖೆ ಸೇರಿಸಿ |
+| wp.branches.empty | No branches yet. Add your first branch so customers can find you. | ಇನ್ನೂ ಶಾಖೆಗಳಿಲ್ಲ. ಗ್ರಾಹಕರು ನಿಮ್ಮನ್ನು ಹುಡುಕಲು ಮೊದಲ ಶಾಖೆಯನ್ನು ಸೇರಿಸಿ. |
+| wp.branches.emptyManager | You don't manage any branch of this business yet. | ಈ ವ್ಯಾಪಾರದ ಯಾವುದೇ ಶಾಖೆಯನ್ನು ನೀವು ಇನ್ನೂ ನಿರ್ವಹಿಸುತ್ತಿಲ್ಲ. |
+| wp.branches.status.PUBLISHED | Published | ಪ್ರಕಟಿಸಲಾಗಿದೆ |
+| wp.branches.status.DRAFT | Draft – not published | ಕರಡು – ಪ್ರಕಟಿಸಿಲ್ಲ |
+| wp.branches.ready | Ready to publish | ಪ್ರಕಟಿಸಲು ಸಿದ್ಧ |
+| wp.branches.notReady | Not ready to publish | ಪ್ರಕಟಿಸಲು ಇನ್ನೂ ಸಿದ್ಧವಿಲ್ಲ |
+| wp.branch.type.STOREFRONT | Shop – customers visit | ಅಂಗಡಿ – ಗ್ರಾಹಕರು ಬರುತ್ತಾರೆ |
+| wp.branch.type.SERVICE_AREA_ONLY | Service at the customer's place | ಗ್ರಾಹಕರ ಸ್ಥಳಕ್ಕೆ ಸೇವೆ |
+| wp.branch.type.HYBRID | Both | ಎರಡೂ |
+| wp.branch.gps | I'm at my shop now – use my location | ನಾನು ಈಗ ನನ್ನ ಅಂಗಡಿಯಲ್ಲಿದ್ದೇನೆ – ನನ್ನ ಸ್ಥಳ ಬಳಸಿ |
+| wp.branch.gpsHint | Use this only when you're at your shop. | ನೀವು ಅಂಗಡಿಯಲ್ಲಿದ್ದಾಗ ಮಾತ್ರ ಇದನ್ನು ಬಳಸಿ. |
+| wp.branch.gpsAccuracy | Accurate to about {m} m | ಸುಮಾರು {m} ಮೀ. ನಿಖರತೆ |
+| wp.branch.gpsTooFar | Move closer to your shop entrance and try again. | ಅಂಗಡಿಯ ಬಾಗಿಲಿನ ಹತ್ತಿರ ಹೋಗಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ. |
+| wp.branch.gpsBlocked | Location is blocked in your browser. Use your address instead. | ನಿಮ್ಮ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಸ್ಥಳ ಬಳಕೆ ತಡೆಯಲಾಗಿದೆ. ಬದಲಿಗೆ ನಿಮ್ಮ ವಿಳಾಸ ಬಳಸಿ. |
+| wp.branch.useAddress | Use my address instead | ಬದಲಿಗೆ ನನ್ನ ವಿಳಾಸ ಬಳಸಿ |
+| wp.branch.lookupsLeft | {count} address look-ups left today | ಇಂದು ಇನ್ನೂ {count} ವಿಳಾಸ ಹುಡುಕಾಟಗಳು ಬಾಕಿ ಇವೆ |
+| wp.branch.locationWaiting | Waiting for our team to check this location. Customers still see the previous location. | ಈ ಸ್ಥಳವನ್ನು ನಮ್ಮ ತಂಡ ಪರಿಶೀಲಿಸಬೇಕಿದೆ. ಅಲ್ಲಿಯವರೆಗೆ ಗ್ರಾಹಕರಿಗೆ ಹಿಂದಿನ ಸ್ಥಳವೇ ಕಾಣಿಸುತ್ತದೆ. |
+| wp.branch.privateAddress | Private – never shown to customers | ಖಾಸಗಿ – ಗ್ರಾಹಕರಿಗೆ ಎಂದಿಗೂ ತೋರಿಸುವುದಿಲ್ಲ |
+| wp.branch.boundaryMissing | We can't use {locality} yet. Choose a nearby area. | {locality} ಅನ್ನು ಸದ್ಯ ಬಳಸಲು ಆಗುವುದಿಲ್ಲ. ಹತ್ತಿರದ ಪ್ರದೇಶವನ್ನು ಆರಿಸಿ. |
+| wp.branch.emailPublic | Show this email to customers | ಈ ಇಮೇಲ್ ಅನ್ನು ಗ್ರಾಹಕರಿಗೆ ತೋರಿಸಿ |
+| wp.branch.publish | Publish branch | ಶಾಖೆಯನ್ನು ಪ್ರಕಟಿಸಿ |
+| wp.branch.checklist | Before you publish | ಪ್ರಕಟಿಸುವ ಮೊದಲು |
+| wp.branch.unpublish | Hide from customers | ಗ್ರಾಹಕರಿಂದ ಮರೆಮಾಡಿ |
+| wp.branch.archive | Archive branch | ಶಾಖೆಯನ್ನು ಆರ್ಕೈವ್ ಮಾಡಿ |
+| wp.preview.title | What customers will see | ಗ್ರಾಹಕರಿಗೆ ಕಾಣುವುದು |
+| wp.preview.draft | Preview – this branch isn't published, so customers can't see it yet. | ಮುನ್ನೋಟ – ಈ ಶಾಖೆ ಇನ್ನೂ ಪ್ರಕಟವಾಗಿಲ್ಲ, ಆದ್ದರಿಂದ ಗ್ರಾಹಕರಿಗೆ ಕಾಣಿಸುವುದಿಲ್ಲ. |
+| wp.preview.noAddress | No address or map shown publicly | ಸಾರ್ವಜನಿಕವಾಗಿ ವಿಳಾಸ ಅಥವಾ ನಕ್ಷೆ ತೋರಿಸುವುದಿಲ್ಲ |
+| wp.preview.pendingEdits | Your changes are not published yet. | ನಿಮ್ಮ ಬದಲಾವಣೆಗಳು ಇನ್ನೂ ಪ್ರಕಟವಾಗಿಲ್ಲ. |
+| wp.hours.opening | Opening hours | ತೆರೆಯುವ ಸಮಯ |
+| wp.hours.service | Service hours | ಸೇವಾ ಸಮಯ |
+| wp.hours.emergency | Emergency service hours | ತುರ್ತು ಸೇವಾ ಸಮಯ |
+| wp.hours.emergencyHint | Shown to customers as “Emergency service”, separately from your opening hours. | ಗ್ರಾಹಕರಿಗೆ ನಿಮ್ಮ ತೆರೆಯುವ ಸಮಯದಿಂದ ಬೇರೆಯಾಗಿ “ತುರ್ತು ಸೇವೆ” ಎಂದು ಕಾಣಿಸುತ್ತದೆ. |
+| wp.hours.dayClosed | Closed | ಮುಚ್ಚಿರುತ್ತದೆ |
+| wp.hours.daySetTimes | Open at set times | ನಿಗದಿತ ಸಮಯದಲ್ಲಿ ತೆರೆದಿರುತ್ತದೆ |
+| wp.hours.opens | Opens | ತೆರೆಯುವುದು |
+| wp.hours.closes | Closes | ಮುಚ್ಚುವುದು |
+| wp.hours.nextDay | next day | ಮರುದಿನ |
+| wp.hours.midnight | Midnight | ಮಧ್ಯರಾತ್ರಿ |
+| wp.hours.range | {day}, time range {n} | {day}, ಸಮಯ ಅವಧಿ {n} |
+| wp.hours.add | Add hours for {day} | {day} ಕ್ಕೆ ಸಮಯ ಸೇರಿಸಿ |
+| wp.hours.remove | Remove {day} {from}–{to} | {day} {from}–{to} ತೆಗೆದುಹಾಕಿ |
+| wp.hours.max | Up to 3 time ranges a day | ದಿನಕ್ಕೆ ಗರಿಷ್ಠ 3 ಸಮಯ ಅವಧಿಗಳು |
+| wp.hours.copyWeekdays | Copy Monday's hours to Tuesday–Friday | ಸೋಮವಾರದ ಸಮಯವನ್ನು ಮಂಗಳವಾರ–ಶುಕ್ರವಾರಕ್ಕೆ ನಕಲಿಸಿ |
+| wp.hours.copyAll | Copy Monday's hours to every day | ಸೋಮವಾರದ ಸಮಯವನ್ನು ಎಲ್ಲ ದಿನಗಳಿಗೂ ನಕಲಿಸಿ |
+| wp.hours.copied | Copied to {days} | {days} ಕ್ಕೆ ನಕಲಿಸಲಾಗಿದೆ |
+| wp.hours.errSame | Opening and closing times can't be the same. | ತೆರೆಯುವ ಮತ್ತು ಮುಚ್ಚುವ ಸಮಯ ಒಂದೇ ಆಗಿರಬಾರದು. |
+| wp.hours.errOverlap | This overlaps {from}–{to}. | ಇದು {from}–{to} ಸಮಯದ ಜೊತೆ ಸೇರಿಕೊಳ್ಳುತ್ತದೆ. |
+| wp.hours.errIncomplete | Enter both an opening and a closing time. | ತೆರೆಯುವ ಮತ್ತು ಮುಚ್ಚುವ ಎರಡೂ ಸಮಯ ನಮೂದಿಸಿ. |
+| wp.hours.errSummary | {count, plural, one {Fix 1 problem} other {Fix # problems}} before saving | ಉಳಿಸುವ ಮೊದಲು {count} ತಪ್ಪುಗಳನ್ನು ಸರಿಪಡಿಸಿ |
+| wp.hours.saved | Hours saved | ಸಮಯ ಉಳಿಸಲಾಗಿದೆ |
+| wp.special.add | Add a holiday or special hours | ರಜೆ ಅಥವಾ ವಿಶೇಷ ಸಮಯ ಸೇರಿಸಿ |
+| wp.special.from | First day | ಮೊದಲ ದಿನ |
+| wp.special.to | Last day | ಕೊನೆಯ ದಿನ |
+| wp.special.kind.CLOSED | Closed all day | ದಿನವಿಡೀ ಮುಚ್ಚಿರುತ್ತದೆ |
+| wp.special.kind.SPECIAL_HOURS | Different hours | ಬೇರೆ ಸಮಯ |
+| wp.special.kind.EMERGENCY_ONLY | Emergencies only | ತುರ್ತು ಸೇವೆ ಮಾತ್ರ |
+| wp.special.note | Note for customers (optional) | ಗ್ರಾಹಕರಿಗೆ ಸೂಚನೆ (ಐಚ್ಛಿಕ) |
+| wp.special.noteHint | Customers see this note. Don't add phone numbers – they're shown under Contacts. | ಈ ಸೂಚನೆ ಗ್ರಾಹಕರಿಗೆ ಕಾಣಿಸುತ್ತದೆ. ಫೋನ್ ಸಂಖ್ಯೆ ಹಾಕಬೇಡಿ – ಅವು 'ಸಂಪರ್ಕ' ವಿಭಾಗದಲ್ಲಿ ಕಾಣಿಸುತ್ತವೆ. |
+| wp.special.errPhone | Remove the phone number from the note. | ಸೂಚನೆಯಿಂದ ಫೋನ್ ಸಂಖ್ಯೆಯನ್ನು ತೆಗೆದುಹಾಕಿ. |
+| wp.special.errTooFar | Choose a date within the next year. | ಮುಂದಿನ ಒಂದು ವರ್ಷದೊಳಗಿನ ದಿನಾಂಕ ಆರಿಸಿ. |
+| wp.special.errPast | Choose today or a later date. | ಇಂದಿನ ಅಥವಾ ನಂತರದ ದಿನಾಂಕ ಆರಿಸಿ. |
+| wp.special.errOverlap | This overlaps your entry for {dates}. Change the dates or delete that entry first. | ಇದು {dates} ರ ನಮೂದಿನ ದಿನಾಂಕಗಳ ಜೊತೆ ಸೇರಿಕೊಳ್ಳುತ್ತದೆ. ದಿನಾಂಕ ಬದಲಿಸಿ ಅಥವಾ ಆ ನಮೂದನ್ನು ಮೊದಲು ಅಳಿಸಿ. |
+| wp.special.deleted | Deleted {dates} | {dates} ಅಳಿಸಲಾಗಿದೆ |
+| wp.special.past | Past | ಹಿಂದಿನವು |
+| wp.special.otherBranches | Also add to other branches | ಇತರ ಶಾಖೆಗಳಿಗೂ ಸೇರಿಸಿ |
+| wp.special.addToCount | Add to {count, plural, one {1 branch} other {# branches}} | {count} ಶಾಖೆಗಳಿಗೆ ಸೇರಿಸಿ |
+| wp.special.allDone | Added to all {count} branches. | ಎಲ್ಲ {count} ಶಾಖೆಗಳಿಗೂ ಸೇರಿಸಲಾಗಿದೆ. |
+| wp.special.partDone | Added to {done} of {total} branches. | {total} ಶಾಖೆಗಳಲ್ಲಿ {done} ಕ್ಕೆ ಸೇರಿಸಲಾಗಿದೆ. |
+| wp.special.noneDone | Not added to any branch. | ಯಾವುದೇ ಶಾಖೆಗೆ ಸೇರಿಸಲಾಗಿಲ್ಲ. |
+| wp.special.failConflict | {branch}: already has a holiday or special hours on these dates | {branch}: ಈ ದಿನಾಂಕಗಳಿಗೆ ಈಗಾಗಲೇ ರಜೆ ಅಥವಾ ವಿಶೇಷ ಸಮಯ ಇದೆ |
+| wp.special.failAccess | {branch}: you can't edit this branch | {branch}: ಈ ಶಾಖೆಯನ್ನು ಬದಲಿಸಲು ನಿಮಗೆ ಅನುಮತಿ ಇಲ್ಲ |
+| wp.special.failNetwork | {branch}: couldn't reach itsNearby | {branch}: itsNearby ಅನ್ನು ಸಂಪರ್ಕಿಸಲಾಗಲಿಲ್ಲ |
+| wp.special.retryFailed | Try again for these | ಇವುಗಳಿಗೆ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ |
+| wp.status.title | Your status right now | ಈಗಿನ ನಿಮ್ಮ ಸ್ಥಿತಿ |
+| wp.status.AVAILABLE | Available | ಲಭ್ಯ |
+| wp.status.BUSY | Busy | ಕಾರ್ಯನಿರತ |
+| wp.status.UNAVAILABLE | Unavailable | ಲಭ್ಯವಿಲ್ಲ |
+| wp.status.until | {status} until {time} | {time} ವರೆಗೆ {status} |
+| wp.status.none | No status set. Customers see only your hours. | ಸ್ಥಿತಿ ಹೊಂದಿಸಿಲ್ಲ. ಗ್ರಾಹಕರಿಗೆ ನಿಮ್ಮ ಸಮಯ ಮಾತ್ರ ಕಾಣಿಸುತ್ತದೆ. |
+| wp.status.expired | Not recently confirmed (last: {status}, {time}) | ಇತ್ತೀಚೆಗೆ ದೃಢೀಕರಿಸಿಲ್ಲ (ಕೊನೆಯದು: {status}, {time}) |
+| wp.status.howLong | For how long? | ಎಷ್ಟು ಹೊತ್ತು? |
+| wp.status.hours | {count, plural, one {1 hour} other {# hours}} – until {time} | {count} ಗಂಟೆ – {time} ವರೆಗೆ |
+| wp.status.untilClosing | Until closing ({time}) | ಮುಚ್ಚುವವರೆಗೆ ({time}) |
+| wp.status.tomorrow | {time} (tomorrow) | {time} (ನಾಳೆ) |
+| wp.status.set | Status set: {status} until {time}. After this time customers see “Not recently confirmed”. | ಸ್ಥಿತಿ: {time} ವರೆಗೆ {status}. ಈ ಸಮಯದ ನಂತರ ಗ್ರಾಹಕರಿಗೆ “ಇತ್ತೀಚೆಗೆ ದೃಢೀಕರಿಸಿಲ್ಲ” ಎಂದು ಕಾಣಿಸುತ್ತದೆ. |
+| wp.status.clear | Clear status | ಸ್ಥಿತಿ ತೆರವುಗೊಳಿಸಿ |
+| wp.status.cleared | Status cleared | ಸ್ಥಿತಿ ತೆರವುಗೊಳಿಸಲಾಗಿದೆ |
+| wp.status.closedBusiness | Your business is marked temporarily closed. Customers see that instead of a status. | ನಿಮ್ಮ ವ್ಯಾಪಾರವನ್ನು ತಾತ್ಕಾಲಿಕವಾಗಿ ಮುಚ್ಚಲಾಗಿದೆ ಎಂದು ಗುರುತಿಸಲಾಗಿದೆ. ಗ್ರಾಹಕರಿಗೆ ಸ್ಥಿತಿಯ ಬದಲು ಅದೇ ಕಾಣಿಸುತ್ತದೆ. |
+| wp.status.draftBranch | Publish this branch first. Customers can't see a status on an unpublished branch. | ಮೊದಲು ಈ ಶಾಖೆಯನ್ನು ಪ್ರಕಟಿಸಿ. ಪ್ರಕಟವಾಗದ ಶಾಖೆಯ ಸ್ಥಿತಿ ಗ್ರಾಹಕರಿಗೆ ಕಾಣಿಸುವುದಿಲ್ಲ. |
+| a11y.wp.statusButton | Set status to {status} for {duration} | {duration} ಗೆ ಸ್ಥಿತಿಯನ್ನು {status} ಎಂದು ಹೊಂದಿಸಿ |
+| a11y.wp.attentionLink | Fix: {item} | ಸರಿಪಡಿಸಿ: {item} |
+
+Kannada notes for the fluent reader: ICU plurals are flattened in KN (Kannada nouns here don't inflect by count
+after a numeral in this register; confirm). "ಹಕ್ಕು ಸಾಧಿಸಿ" for claim follows `profile.claim`. "ಕರಡು" for draft,
+"ಆರ್ಕೈವ್" and "ಡ್ಯಾಶ್‌ಬೋರ್ಡ್" kept as loanwords. Check that `{status}` (e.g. "ಕಾರ್ಯನಿರತ") reads naturally in
+`wp.status.until` and `wp.status.expired`.
+
+### Accessibility summary (WCAG 2.2 AA, 02 §11)
+
+- Weekly grid: see SCR-WP-07; fieldset/legend per day, radio per day mode, native time inputs, text echo, error
+  summary with focus, no dragging, reflow at 320 px and 200% text.
+- Live status buttons: real `<button>`s, `aria-pressed` only while current, icon + text, ≥ 44 px, busy state while
+  sending, result in a polite live region, the status's colour never the only cue; the expired treatment uses the
+  `trust.notRecentlyConfirmed` amber outline + clock icon + text (UX-DS-01).
+- ConfirmSheet: see M3; destructive button named by action; reason field labelled and required with an inline error.
+- All forms: labels, `aria-invalid`, `aria-describedby` to the error (UX-A11Y-09); focus visible and not hidden by
+  the sticky shell header (2.4.11); targets ≥ 24 px (2.5.8) and ≥ 44 px for primary actions (UX-DS-13).
+- axe on every page in both languages, and one manual Kannada screen-reader pass of SCR-WP-07/08 (UX-A11Y-07).
+
+## 13. Product owner (2026-12-18)
+
+Design: `Docs/design/ST-053-provider-dashboard.md` (DRAFT, 2026-12-18). Reviewer: product owner, 2026-12-18.
+Nothing here is recorded in `Docs/decision-log.md` yet. The owner decides first; each PROVISIONAL or PROPOSED item
+below becomes one DEC entry (or one entry with numbered items, as DEC-052 did) after the owner answers.
+
+Sources read: the design; backlog rows ST-050..054, ST-060, ST-062, ST-063, ST-070, ST-081, ST-086 and the "Later
+releases" table; 06 ADR-01; 01 §4.1–§4.7, §11.1, OD-07; 00 OD-07; 02 §4.3, §8, SCR-MP-01..04; 03 API-40.x, DB-02.4,
+SM-11, the 0032 DDL; `Docs/design/ST-050-business-claims.md` (out of scope); `Docs/design/ST-060-offers.md` (out of
+scope, §19); decision log DEC-053 back to DEC-030 (DEC-031, DEC-045, DEC-051, DEC-052, DEC-053 apply here).
+
+Release: R0 (2027-01-01) for every slice. ADR-01 R0 names "create or claim a business", "hours, holidays, live status
+with expiry", "manual entry" of the catalog, "owner and branch manager" roles, and "Next.js web" as a client.
+
+### Summary
+
+| Q | Topic | Class | Recommended answer |
+|---|---|---|---|
+| 1 | SCR-WP-02/03 onboarding wizard and claim status | **Specified** (scope); slice order is a PO recommendation | In ST-053, as a new slice **f**, P0. A provider can't start without it. Build it right after b. |
+| 2 | SCR-WP-09/10 catalog list and offer editor | **Specified** | Slice **e** of ST-053, after ST-060 slices 1–4 merge. It covers only what those slices deliver. CSV export is a **Gap**, left out of R0 (PROPOSED). |
+| 3 | Overview without KPI tiles | **Specified** (ADR-01 puts provider analytics in R2) | Yes. No tiles, no zero or "coming soon" tiles. ST-063's impact card adds a call count later. |
+| 4 | API id for the branch list | **Gap** | **API-40.6b** `GET /v1/provider/businesses/{id}/branches`, recorded for ST-086. PROPOSED. |
+| 7 | Live-status durations and maximum | **Provisional** (OD-07, a known conflict in ST-086); "until closing" is **Specified** in 01 and 02 | 1 h, 2 h (default), 4 h, plus "Until closing", with a maximum of 12 h. All configurable. "Until closing" is in R0. The API needs a way to ask for it (PROPOSED, for the architect). |
+| 12 | Holidays: "Apply to all branches" | **Specified** (02 SCR-WP-07); partial-failure behaviour is a **Gap** | In R0. One call per branch, each permission-checked. A result list names the branches that failed, and Retry re-sends only those. PROPOSED for the failure behaviour. |
+
+---
+
+### Q1. SCR-WP-02 onboarding wizard and SCR-WP-03 claim status: in ST-053, or a new story?
+
+**Class: Specified** for scope. The slice and its order are my recommendation.
+
+Evidence:
+- The design (§ out of scope) says "no story names them". The documents say otherwise:
+  - The ST-053 backlog row cites **`SCR-WP-*`**.
+  - The ST-050 design hands "the provider dashboard (ST-053)" its screens. ST-050 built the API only: API-40.1–40.4,
+    API-40.18–40.23 and API-60.1 evidence upload.
+  - ST-054, the Android twin, cites `SCR-MP-*`, which includes SCR-MP-02/03.
+  - 00 §6 maps PROV-01..07 to SCR-WP-02..08.
+  - Every SCR-WP screen other than 02/03 already has an owner: ST-053, ST-060, ST-062, ST-070, ST-071, ST-201..203,
+    ST-205, R1/R4 stories. Only 02/03 would be orphaned.
+- ADR-01 R0 lists "create or claim a business" with Next.js web as a client. J03 (claim) is an R0 journey.
+- 02 SCR-WP-02/03: "Same fields and rules as SCR-MP-02/03, laid out in a multi-column form. Evidence viewer: the
+  provider can see their own uploads only."
+
+Recommended answer:
+- Add slice **f** to ST-053: the SCR-WP-02 wizard (`/provider/onboarding`) and SCR-WP-03 claim status
+  (`/provider/claims/{id}`). No new story.
+- **Priority P0.** It is the only way a provider gets in on the web, and the Android app may not be publicly
+  installable on day one (marketing strategy §3).
+- **Order: a → b → f → c → d → e.**
+  - The wizard's steps 1–4 and 7–8 need only ST-050's API: search/duplicate check, basics, evidence, review and
+    submit.
+  - Steps 5–6 (location, contacts, hours) reuse the components c and d build. Until those land, the wizard saves the
+    draft and the step links to the branch pages. A draft's creator already has `branch.profile.edit` (ST-051).
+  - If the owner prefers, f can follow c and d so the wizard ships whole. Either order keeps f inside R0.
+- Copy the rules from SCR-MP-02/03, with these adaptations:
+  - "Search by name, phone **or map**" becomes name or phone only. ADR-13 removed the map.
+  - There is no offline draft on the web. The server draft autosaves each step.
+  - The wizard must work at 360 px (UX-WEB-11), the marketing strategy's field case.
+- **Appeal** on a rejected claim is shown. API-40.23 and the appeal decision (DEC-045) are built and live in R0, even
+  though ADR-01 lists "appeals" under R3. Treat that R3 entry as the appeals *workflow* (ST-304); the owner should
+  confirm. This is **Provisional**: confirm with the owner.
+- The reviewer's identity is never shown (API-40.21). A conflicting claim shows only "Another claim is under review
+  for this business. Our team will contact you."
+
+### Q2. SCR-WP-09/10 (catalog list and offer editor): slice e of ST-053 after ST-060?
+
+**Class: Specified.**
+
+Evidence:
+- The ST-060 design's out-of-scope list, approved with the design by DEC-052, says: "Screens: the provider catalog
+  list and offer editor (SCR-WP-09/10, SCR-MP-06; ST-053, ST-054)".
+- ST-060 §19 lists what ST-053 gets: the error codes, the category profile, If-Match and the five freshness states.
+- DEC-052 item 8: ST-060 slices 1–4 are R0; slices 5–6 (copy to branches, exact-model search) come after R0.
+
+Recommended answer:
+- Yes: slice **e** of ST-053, started once ST-060 slices 1–4 have merged. ST-060 itself stays API-only.
+- Slice e builds only what slices 1–4 deliver:
+  - manual add and edit;
+  - the price types the category profile allows;
+  - stock;
+  - batches as information;
+  - the confirmation stamps on price and stock edits (CAT-06);
+  - the five freshness states shown to the provider;
+  - the attribute editor from the category's attribute definitions;
+  - filters for category, stock, freshness and published.
+- Each of the following is left out, behind a flag, or not built (R0 cut rule):
+  - "From template" and "Import file" in the empty state: ST-202 / ST-201, R2. The empty state shows Manual only.
+  - Photos: ST-203.
+  - Promotion and the "has promotion" filter: ST-061.
+  - "Duplicate to branches": ST-060 slice 5, after R0.
+  - Bulk "Reconfirm" and the freshness centre: ST-062.
+- **Gap: "Export CSV (own branch data)"** (02 SCR-WP-09) has no API. **PROPOSED — needs human PO approval:** leave
+  it out of R0 and add it to the R2 import story (ST-201), which builds the CSV format.
+
+### Q3. The overview without KPI tiles until ANA-01/02's API exists?
+
+**Class: Specified.** ADR-01 overrides 02.
+
+Evidence:
+- 02 SCR-WP-01 lists KPI tiles (ANA-02).
+- ADR-01 puts "provider analytics" in **R2** (ST-205). The R0 cut rule says later features' UI stays hidden.
+- 01 §11.1 (ANA-01.2) requires k-anonymity (k = 10) and a daily aggregation job, which nothing builds in R0.
+
+Recommended answer:
+- Yes: no KPI tiles in R0.
+- No zero-valued tiles and no greyed "coming soon" tiles either. A "0 call clicks" tile would be a false statement
+  (INV-06 spirit).
+- The R0 overview has:
+  - the verification state;
+  - the attention list:
+    - unpublishable branches with their missing checks;
+    - a location waiting for staff;
+    - an expired live status ("Not recently confirmed");
+    - missing hours;
+    - a claim waiting for information (NeedsInfo);
+  - "Your listing is free forever" (ENT-01).
+- When ST-063 (provider impact card, "N people called you this week", k ≥ 10, R0 backlog) is built, its card joins
+  this overview. Note that on ST-063's row.
+
+### Q4. An API id for the business's branch list (§3.1)
+
+**Class: Gap.** 03 §4 has no endpoint listing a business's branches. API-40.1 gives only `branchCount`.
+
+Recommended answer. **PROPOSED — needs human PO approval:**
+- **API-40.6b** `GET /v1/provider/businesses/{id}/branches`. It follows the sub-ID rule: API-40.6a already extends
+  the branch group.
+- Contract as the design's §3.1:
+  - Access: any role on the business, or the draft's creator. Everyone else gets 404.
+  - A branch manager sees only their branches.
+  - Archived branches are left out. Staff see those in ST-081's Business 360 (DEC-053 item 3).
+  - No private address and no coordinates (LOC-05).
+  - Not paged: bounded by PROV-04.2's 50.
+- Record it for ST-086, the 03 additions. The architect confirms the field list. The tester adds it to the BOLA
+  matrix.
+
+### Q7. Live-status durations and maximum; is "until closing" in R0?
+
+**Class: Provisional** (OD-07). It is one of ST-086's "8 value conflicts (live-status TTL …)", still awaiting the
+owner. "Until closing" is **Specified**: 01 and 02 both list it, and only 03 omits it.
+
+The sources disagree:
+
+| Source | Choices | Default | Max |
+|---|---|---|---|
+| 01 §4.7 (PROV-06) | 1 h, 2 h, 4 h, until end of today's hours | 2 h (PROVISIONAL, OD-07) | 12 h |
+| 00 OD-07 | — | 2 h | — |
+| 02 SCR-MP-04 (and SCR-WP-08 "as in MP-04") | 1 h, 4 h, until closing, 24 h | — | 24 h (provisional) |
+| 03 API-40.12 | `durationHours` 1\|2\|4\|8\|12\|24 | — | — |
+| 03 DB-02.4 | 1/2/4/8/12/24 | 4 h (provisional) | 24 h |
+| 0032 schema | — | — | CHECK ≤ 24 h |
+
+How to resolve it:
+- For behaviour, 01 ranks above 02, and 03 is authoritative for names, not values.
+- 01's shorter maximum also serves INV-06 best: stale status is never shown as current.
+- 00 OD-07 agrees with 01's default.
+
+Recommended answer. **PROVISIONAL, pending the owner's OD-07 / ST-086 answer:**
+- Choices: **1 h, 2 h (preselected), 4 h, "Until closing"**. The maximum is **12 h**, enforced by the server.
+- Config: `Provider:LiveStatus:Durations` = [1, 2, 4], `DefaultHours` = 2, `MaxHours` = 12. Keep the schema's 24 h
+  CHECK as the outer bound. A later owner answer then changes config, not code.
+- **"Until closing" is in R0.** `expiresAt` is the end of the current open interval for the day in Asia/Kolkata, by
+  01 §4.6's open-now order (special hours over weekly hours; an overnight interval ends the next day). It is capped
+  at 12 h.
+  - The option is offered only while the branch is open now with known hours. Otherwise it is disabled, with "Add
+    your hours to use this" or "Your shop is closed now".
+  - The answer shows the real `expiresAt`, including a capped one.
+- API shape: API-40.12 has no way to ask for "until closing". **PROPOSED — needs human PO approval, then the
+  architect's shape:**
+  - Add `until: "CLOSING"` as the alternative to `durationHours`. Send exactly one of the two, or get 400.
+  - The server computes the expiry. Closed now or no hours gives 422 with a new code, e.g. `branch_not_open_now`.
+  - `durationHours` outside the configured list gives 400 `validation_failed`.
+  - Record both for ST-086.
+- ST-054 (Android, SCR-MP-04) uses the same list from the same config, so the two clients don't differ. Recommended:
+  the web reads the choices from the API, through a small config read or the branch DTO, rather than hard-coding
+  them.
+- The design's interim (03's list, no "until closing") contradicts both 01 and 02. Don't build it.
+
+### Q12. Holidays: "Apply to all branches" in R0, and its partial failure
+
+**Class: Specified** for the feature: 02 SCR-WP-07, "bulk holiday import ('Apply to all branches', permission-checked
+per branch)". Nothing defers it, and ADR-01 R0 has holidays and multi-branch owners (PROV-04.2). "Import" here means
+apply-to-all, not file import (CSV import is ST-201, R2). **Gap** for the partial-failure behaviour and copy.
+
+Recommended answer:
+- **In R0** on the web (SCR-WP-07). Android (ST-054) may leave it out; SCR-MP-04 doesn't list it.
+- **PROPOSED — needs human PO approval:**
+  - The holiday form offers "Also apply to other branches" as a checklist:
+    - an owner sees all non-archived branches;
+    - a branch manager sees only the branches they may edit;
+    - every listed branch is preselected, and branches the caller can't edit are never listed.
+  - The client calls API-40.11 once per branch, each with its own Idempotency-Key. It is **not atomic**, and no bulk
+    endpoint is added in R0.
+  - The result lists every branch with "Added" or the reason it failed: an overlapping range (409 `conflict`),
+    permission removed (404), or a network error. **Retry failed** re-sends only those, with the same keys.
+  - Copy for ux-localization (EN + KN): "Added to 4 of 5 branches. Not added to Indiranagar: it already has a
+    holiday on these dates."
+  - Revisit with a server bulk endpoint if a business with more than 20 branches complains.
+
+---
+
+### Acceptance criteria per slice
+
+Applies to every web slice:
+- EN and KN keys exist for every string. KN text is a draft under DEC-031, marked for ST-106's review.
+- Kannada names (`nameKn`) show where set, with the English name as fallback.
+- Dates and times are in IST, in the page's locale.
+- axe has no serious or critical findings.
+- Pages work at 360 px.
+- The API is the enforcement. The UI hides what the role can't do.
+
+#### Slice a: backend (API-40.10, 40.11, 40.12, 40.15, API-40.6b)
+
+- **AC-a1 (hours)** Given an owner and a branch at version v, when they PUT hours with If-Match v and Monday
+  09:00–13:00 plus 16:00–21:00, then the answer is 200 with version v+1. The public profile and the branch's
+  availability row show those hours, and `BranchUpdated` naming `hours` is written to the outbox in the same
+  transaction when the branch is public.
+- **AC-a2 (overnight)** Given Friday 20:00–02:00, when Saturday also has 01:00–05:00, then the answer is 400
+  `validation_failed`, with `errors[]` naming Saturday's interval as an overlap with Friday's overnight part.
+- **AC-a3 (limits)** Given 4 intervals on one day and kind, or opensAt = closesAt, or "25:00", then each answers 400
+  `validation_failed` naming the interval. "24:00" is accepted as a close.
+- **AC-a4 (stale)** Given two saves at the same version, then exactly one gets 200 and the other 412
+  `version_conflict`. A save without If-Match gets 428.
+- **AC-a5 (special hours)** Given today in IST, when a CLOSED holiday is added for today, then `openNow = false` in
+  search and on the profile even though weekly hours say open (AC-PROV-05, PROV-05.1).
+- **AC-a6 (special-hours errors)** Each of these is refused:
+  - `dateFrom` yesterday: 400.
+  - `dateTo` 366 days ahead: 400.
+  - CLOSED with times, or SPECIAL_HOURS without both: 400.
+  - A range overlapping an existing one: 409 `conflict`.
+  - Deleting a past row: 409.
+  - A note of 201 characters: 400.
+  - A note holding a phone number in any form (spaces, +91, Kannada digits ೯೮೪…): 422 `contact_details_not_allowed`.
+- **AC-a7 (live status set)** Given a managed business, when a branch manager sets AVAILABLE for 2 h, then the answer
+  is 200 `{ status, setAt, expiresAt = setAt + 2 h }` from the server clock. A client-sent time is ignored. History
+  gets a row.
+- **AC-a8 (live status expiry)** Given AVAILABLE expired 10 minutes ago, then the public `liveStatus.isCurrent =
+  false` and the "Available now" filter excludes the branch (AC-PROV-06, INV-06).
+- **AC-a9 (live status errors)** Each of these is refused:
+  - A duration not in the configured list (e.g. 24 under Q7's answer): 400 `validation_failed`.
+  - "Until closing" while closed or with no hours: 422.
+  - Any set on an UNMANAGED business: 409 `invalid_state_transition` (D037).
+  - Concurrently, a set and a clear: one wins, and history holds both.
+- **AC-a10 (operational status)** Given an owner, when TEMPORARILY_CLOSED with `reopensOn` next week, then the answer
+  is 200 and audited. Every public branch gets `BranchUpdated`, and search shows "Temporarily closed" and leaves the
+  branches out of Open now (01 §4.6). SUSPENDED requested by a provider gets 400. Any change on a SUSPENDED business
+  gets 409. PERMANENTLY_CLOSED without a reason gets 400.
+- **AC-a11 (BOLA)** Given a user with a role on business A only, when they call any new route with business B's or
+  branch B's ids, then 404, and nothing is written. A branch manager writing hours of another branch of the same
+  business gets 404.
+- **AC-a12 (branch list)**
+  - Given an owner with 3 branches, one archived, then API-40.6b lists 2. Each has status, `isPublishable`,
+    `liveStatus` and `locationReview.reason`, and none has a private address or coordinates.
+  - A branch manager sees only their branch.
+
+#### Slice b: shell, overview (SCR-WP-01), business profile (SCR-WP-04)
+
+- **AC-b1** Given a signed-in user with no business, when they open `/provider`, then they see "Create or claim your
+  business" linking to the onboarding wizard (slice f).
+- **AC-b2** Given a user with two businesses, when they switch, then the URL becomes `/provider/b/{id}`, a reload
+  keeps it, and nothing is put in storage.
+- **AC-b3** Given an owner, the overview shows the verification state, the attention list (Q3) and "Your listing is
+  free forever". No KPI tiles are rendered.
+- **AC-b4** Given a branch whose live status expired, the attention list shows it as "Not recently confirmed (last:
+  Available, 3 h ago)", never as Available.
+- **AC-b5** Given an unverified business, when the profile is edited, then the change saves and is marked "Not
+  published". The public profile is unchanged (AC-PROV-02).
+- **AC-b6 (error)** Given someone else saved first, when the owner saves, then the 412 shows "This was changed by
+  someone else – reload to see the latest", and the reload keeps nothing silently.
+- **AC-b7 (error)** A description of 2001 characters, an `http://` website, or a phone number in the description each
+  shows the field's error from the API (400 / 422 `contact_details_not_allowed`). The form is not cleared.
+- **AC-b8** Given an owner choosing Permanently closed, then a `ConfirmSheet` requires a reason and says "These are
+  separate from closing your account" (D036).
+- **AC-b9 (role)** Given a branch manager, the business profile is read-only, and the operational status and "Add
+  branch" are not shown.
+- **AC-b10 (kn)** Given the `kn` locale, then every label, the role badge, the state chips (`common.state.*`) and the
+  refusal notices render from KN keys. The business's Kannada name heads the page when set.
+
+#### Slice c: branches (SCR-WP-05/06)
+
+- **AC-c1** Given an owner, the branch list shows each branch's status and publish verdict, and "Add branch". A
+  branch manager sees only their branches and no "Add branch".
+- **AC-c2** Given the owner taps "I'm at my shop now", then the browser asks for location only then (D029). Accuracy
+  ≤ 100 m saves the point. Worse than 100 m shows "Move closer to your shop entrance and try again" and saves
+  nothing.
+- **AC-c3** Given "Use my address instead", then the point comes from the geocoder, the branch shows "Confirm your
+  shop location" and "~" distances. The 21st lookup in a day shows the limit message (429).
+- **AC-c4** Given a point outside Bengaluru, then "Outside Bengaluru service area" (422
+  `coverage_outside_service_region`).
+- **AC-c5** Given a locality with no boundary, then it can't be chosen (422 `locality_boundary_missing`).
+- **AC-c6 (privacy)** Given a SERVICE_AREA_ONLY branch with a private address, then the privacy preview shows "No
+  address or map shown publicly" and the covered localities only. The preview's data has no address field; a test
+  scans it.
+- **AC-c7 (S-5)** Given a new email contact, then it is private unless "Show this email publicly" is ticked.
+- **AC-c8 (publish error)** Given a business not verified, or no phone, when the owner publishes, then 422 lists each
+  failing check in the user's language, and the branch stays DRAFT.
+- **AC-c9** Unpublish and archive offer only DEC-051's reason codes. Archive needs a `ConfirmSheet`.
+- **AC-c10** Given a location waiting for staff, then the page shows "Waiting for our team to check this location"
+  and the old point stays public.
+- **AC-c11 (kn)** Given `kn`, then the location buttons, accuracy text, privacy preview text, the reason-code choices
+  and the publish checklist items render in Kannada. A branch's `nameKn` can be entered and shows in the list.
+
+#### Slice d: hours and live status (SCR-WP-07/08)
+
+- **AC-d1** Given the weekly grid, when Monday is 09:00–21:00 and "Copy to weekdays" is used, then Tuesday–Friday get
+  the same intervals on save.
+- **AC-d2** Given Friday 20:00–02:00, then the grid marks the close "next day".
+- **AC-d3** Given a 4th interval on a day, then "Add interval" is disabled.
+- **AC-d4 (error)** Given overlapping intervals, then saving shows the API's `errors[]` against each interval, and the
+  grid keeps the input.
+- **AC-d5** Given "Open 24 hours" on Sunday, then it saves as 00:00–24:00 and reads back as "Open 24 hours".
+- **AC-d6** Given a holiday for 26 January, CLOSED, then it is listed from today onward. Delete removes a future one;
+  past ones have no delete.
+- **AC-d7 (Q12)** Given an owner of 5 branches applying a holiday to all, with one already holding a holiday on those
+  dates, then the result says "Added to 4 of 5 branches" and names the failed branch and its reason. **Retry failed**
+  re-sends only that one.
+- **AC-d8 (Q12)** A branch manager sees only their branches in the checklist.
+- **AC-d9 (live status)** Given the status page, then three large buttons (Available / Busy / Unavailable), the
+  durations 1 h, 2 h (preselected), 4 h and "Until closing" (Q7), and after setting, "Expires at {time}" from the
+  server's `expiresAt`.
+- **AC-d10** Given the branch is closed now or has no hours, then "Until closing" is disabled with its reason.
+- **AC-d11** Given the status expired, then the page shows "Not recently confirmed (last: Available, 3 h ago)" and no
+  button shows as active (INV-06).
+- **AC-d12 (error)** Given an UNMANAGED business, then the status controls are not offered. A refused set shows the
+  API's refusal.
+- **AC-d13 (error)** Given the network fails, then "Couldn't save – try again" appears and nothing is queued (no
+  offline queue on the web).
+- **AC-d14 (kn)** Given `kn`, then day names, "next day", "Closed", "Open 24 hours", the status buttons, durations,
+  "Expires at {time}" (time in the kn locale's format) and the partial-failure summary render from KN keys.
+
+#### Slice e: catalog (SCR-WP-09/10), and slice f: onboarding (SCR-WP-02/03), for completeness
+
+- **AC-e1** Given a category whose profile allows FIXED and QUOTE only, then the editor offers only those. QUOTE
+  hides the amount.
+- **AC-e2 (error)** Saving a price type the category refuses shows `price_type_not_allowed`. Every ST-060 §19 code
+  has EN and KN copy.
+- **AC-e3** Given an empty catalog, then the empty state offers Manual only. Template and Import are hidden (R0 cut
+  rule).
+- **AC-f1** Given a new user creating a business with a phone already listed, then "This may already be listed"
+  appears with Claim (AC-PROV-01, 409 `duplicate_business_suspected`). "None of these – create new" proceeds with
+  `acknowledgeDuplicates`.
+- **AC-f2** Given a submitted claim without evidence, then 422 `evidence_required` shows "Add at least one document".
+- **AC-f3** Given a claim in NeedsInfo, then the status page shows the request, and "Upload more evidence" responds
+  (API-40.22).
+- **AC-f4** Given a rejected claim within 30 days, then the reason code's text and Appeal show. Past the window or
+  appealed once, Appeal is gone (422 `appeal_not_allowed`).
+- **AC-f5** Given another open claim on the business, then only "Another claim is under review for this business.
+  Our team will contact you." is shown, with no claimant details.
+- **AC-f6 (kn)** Given `kn`, then the wizard's steps, field errors, the claim timeline states and the reason codes
+  render from KN keys. A business name typed in Kannada is accepted and shown.
+
+### Hand-offs
+
+- **Architect:**
+  - Q4's endpoint fields.
+  - Q7's `until: "CLOSING"` shape and its error code.
+  - How the clients read the duration list.
+  - Design questions 5, 8 and 9, which are not mine.
+- **Security-privacy:** design questions 6 and 10. The privacy preview's allowlist test (AC-c6).
+- **UX-localization:**
+  - The Q12 partial-failure copy.
+  - The disabled "Until closing" reasons.
+  - Design question 11.
+  - The KN drafts.
+- **Tester:** these ACs go to the coverage map. Add API-40.6b to the BOLA matrix.
+- **Backlog, after the owner answers:**
+  - ST-053's row gains slices e and f and cites SCR-WP-01..10.
+  - ST-063's row notes the overview card.
+  - ST-086 gains API-40.6b, the "until closing" field and the OD-07 resolution.
+  - ST-201 gains CSV export, if Q2's gap answer is approved.
