@@ -17,11 +17,15 @@ Decision:
 3. **ST-081's Business 360** (SCR-AD-13) lists every branch of a business, archived ones included, with its status,
    suspension, archive, location and phone change history and slice 5's decisions. Slice 5 lists flagged branches only.
 4. **ST-070** owns the in-app notification inbox, as ST-052 and DEC-047 said; its backlog row now says so.
+5. **Security S-15: every OWNER is told of each phone change and each flagged location** (owner, 2026-12-18), so a
+   real owner notices a takeover. Slice 5 writes `BranchPhonesChanged` (every phone change of a branch) and
+   `BranchLocationFlagged` (a location newly flagged) to the outbox: ids, counts and the reason code only, no phone,
+   point or address. ST-070 delivers them in-app (EN + KN) to the business's OWNERs. The remedies stay as item 1.
 Rationale / citations: owner, 2026-12-18, on the product owner's recommendations (design §30). 01 §4.5, §4.9, §10,
 §12 (OPS-01); 02 §4.4 SCR-AD-13; API-90.7, API-90.14, API-90.15; DEC-047 Q8; DEC-050.
 Affects: ST-051 slice 5 (design §26–§31), ST-070 (the inbox and this message), ST-071, ST-081 (Business 360, the
 takeover remedies), ST-086 (the new event in 03).
-Revisit when: security review ST-051 S-15 (telling owners of every phone change, a takeover path) is decided.
+Revisit when: ST-070 is designed (recipients, wording), or a takeover path is asked for after launch.
 
 ## DEC-051 ST-051 slice 4: publishing needs a verified business; reason codes; the phone flag doesn't block   (2026-12-17)
 Status: APPROVED (by owner)

@@ -1672,6 +1672,9 @@ replaces `byOwner`. The location list leaves out SERVICE_AREA_ONLY branches; nei
 - Every location decision also writes a new outbox event, `BranchLocationReviewDecided` (branch and business ids,
   the decision, the staff reason code, the flag's reason; no point, address, phone or note), for ST-070's in-app
   message (DEC-052). No consumer yet. A phone CLEAR writes none.
+- **Security S-15 (DEC-052 item 5):** every phone change writes `BranchPhonesChanged` (branch and business ids, the
+  number of phones before and after, whether it raised the flag) and a newly flagged location writes
+  `BranchLocationFlagged` (ids, the flag's reason); never a phone, point or address. ST-070 tells every OWNER.
 - Conflict of interest (S-14; 01 "Platform staff vs business roles", J10): an ACTIVE role on the business, a pending
   claim on it (as `CaseParticipants`), or being the actor of any change on this branch in the last 30 days.
 - Refusal order (F8): the staff policy; `Idempotency-Key` missing → 400; `If-Match` missing → 428 at the endpoint;
@@ -1696,9 +1699,6 @@ as checked. Leave it in the list and tell a Platform Admin." The OSM link per S-
 noreferrer`). ADR-13 note: an outbound OSM link in the staff console only, never a customer surface.
 
 **Open, not in this slice:**
-- **S-15 (owner, before launch):** neither decision ends a hijack, and a one-time phone change is never flagged.
-  Security recommends telling every OWNER of each phone change and flagged location, and a "suspected takeover" path.
-  Put to the owner with this design.
 - **S-19 (before launch):** keep `previous_phones` 90 days, then blank them by a retention job (period to OD-11 and
   legal). Developer notes.
 - **Service-area-only branches** have no review rule for their locality or private point (architect follow-up):
