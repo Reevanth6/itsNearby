@@ -1,7 +1,8 @@
 # ST-082 Observability and alerts: design
 
 Status: APPROVED design (DEC-049, 2026-12-17). Architect review §10 and security review
-`Docs/security/reviews/ST-082.md` applied in §11, which overrides §2–§8 where they differ.
+`Docs/security/reviews/ST-082.md` applied in §11, which overrides §2–§8 where they differ. §12 and §13 record slices 2
+and 3 as built and override §11 where they differ (the canary's log side is in process, not a Loki rule).
 
 Requirements: ARC-09.1 (traces, metrics and logs; JSON logs with ids; PII redaction), ARC-09.2 (dashboards),
 ARC-09.3 (health, built), NFR-06 (critical alerts page within 5 minutes), NFR-09, `ReqSec/05 §5.3` (the alert table),
@@ -377,9 +378,84 @@ gauges about 15, external calls about 12, runtime and Npgsql about 100: about 25
 near 9,000, under the free tier's 10k; the histogram is the first thing to trim (fewer buckets) if it grows. This is
 counted from the code, not measured: slice 3 reads the real count from Mimir.
 
+**Measured (slice 3, 2026-12-17).** One API process against the local `otel-lgtm` 0.43.0 Prometheus, after a short
+load (30 rounds of 13 routes, about 400 requests): **590 active series**. Of these, 24 route and status pairs took
+17 series each (15 buckets, sum, count: 408); the rest, about 180, are runtime, Kestrel, rate limiting, HttpClient
+and our gauges. So an API process is about 180 + 17 × (route and status pairs seen): about 4,400 at 250 pairs, close
+to the estimate. The worker was not run against the shared database (it would take its jobs); its estimate stands.
+This load also showed that slice 2's counters at 0 never reached the exporter (§13).
+
 **For slice 3's dashboards (05 §5.2, ARC-09.2).** Available now: request rate, latency and errors per route; Npgsql
 pool; runtime; outbox age (index lag); dead letters; job runs; OTP send and verify success, vendor errors; external
 calls per adapter; search refusals, probe fallbacks, best-effort skips; taxonomy age; grievance SLA. Not yet
 emitted: zero-result and partial-result rates (`search_events` today), slow queries and WAL (database exporter),
 import queue age, media/AI cost, notification delivery and spend (push sender is a fake), OTP spend (needs the
 vendor price: `otp_sends_total{result="accepted"}` × price), client crash-free sessions, V2 metrics.
+
+## 13. Slice 3: alerts, dashboards and the canary as built (2026-12-17)
+
+**Alerts** (`infra/observability/alerting/rules.yaml`, 23 rules; runbook `Docs/ops/runbooks/alerts.md`). P1: API down
+(probe, slice 4), error rate, error budget burn (99.9 % SLO, 2 % of the budget an hour = 1.44 % 5xx over 1 h and
+5 min), outbox backlog over 30 min, OTP gateway (accepted under 80 %) and OTP vendor errors (failure or timeout over
+20 %, `external_calls_total{adapter="otp"}`), OTP spend spike (3 × the 7-day hourly average, floor 10), privacy canary
+hit. P2: search p95, outbox backlog over 5 min, dead letters (`increase(dead_letter_count_total[15m])`), stuck job,
+privacy canary not running (no clean or hit run in 30 min), audit partitions, taxonomy stale (900 s, 3 × the 300 s
+reload), grievance SLA, database gauges stale, readiness stuck, refused searches. P3: refused reveals, probe
+fallbacks, best-effort skips, JIT on. Not yet: DB saturation (DigitalOcean metrics) and cost budget (vendor prices).
+Rules aggregate across replicas and match services by `job=~"(.+/)?itsnearby-…"`, which fits both the local
+Prometheus (`job` = service name) and Grafana Cloud (`namespace/name`). `datasourceUid: prometheus` is the local one;
+slice 4 points it at Grafana Cloud's.
+
+- **Stuck job:** `job_runs_total` gains a `period` label (`10m`, `1h`, `1d`) on scheduled types; the rule is "no
+  `succeeded` increase in two periods" per period. A schedule with another period stops the worker at start
+  (`JobMetrics.PeriodOf`), so it can't go unwatched.
+- **Notifications** (`notifications.yaml`): placeholder webhook contact points (`example.invalid`) for P1, P2 and P3;
+  the policy routes by `severity`; P2 has the mute timing `itsnearby-outside-working-hours` (outside 09:00-19:00 IST
+  Monday to Saturday, all Sunday); P3 groups for 24 h (digest). One template carries rule, severity, summary, count
+  (query A) and the runbook link.
+- **Dashboards** (`dashboards/`): golden signals (with the SLO), search, outbox and jobs, OTP and cost, and security
+  in its own folder `itsNearby-security`, whose Loki panel slice 4 limits to a role (S-9).
+- **CI:** `infra/scripts/observability-check.sh` loads all of it into a throwaway `grafana/otel-lgtm` of compose's
+  version, checks counts, and fails on a refused file or a rule whose query errors on evaluation; job
+  `observability` in `ci.yml`, run for `infra/observability/`, the script and compose changes.
+
+**Counters at 0 (a slice 2 fix).** Zeros written while the hosted services were built came before the
+OpenTelemetry provider listened and were lost (seen against the local Prometheus: `search_refused_total` and the OTP
+counters were missing). `IStartsAtZero.RecordZeros()` now runs in `AddInstrumentsAtStart`'s start, after the
+provider's; the job metrics use it too. `MetricsTests` reads a real exporter.
+
+**Privacy canary** (as §11, with these choices):
+- **Log side in process, not a Loki rule.** Both hosts hold the marker (secret store) and `CanaryLogWatch` searches
+  every record after redaction, as it leaves for the console and OTLP, counting `privacy_canary_hits_total{surface=
+  "log"}`. No rule, dashboard or query holds the marker or its hash (S-8), and a leak is counted before it reaches
+  Loki. A record written to both outputs counts twice.
+- **Signed-in surface:** the seeded account's refresh tokens rotate, so the newest is kept AES-GCM encrypted in
+  `platform.privacy_canary_session` (migration 0054, one row) and each run refreshes it through the public endpoint.
+  A refused refresh breaks the chain until a new seed is configured (runbook). Once the API has answered, reading
+  the answer and saving the new token ignore a shutdown, and no database connection is held across the call
+  (architect review of slice 3); a stop during the call itself can still lose the token (S-24, runbook).
+- **Search:** starts `SearchOffsetMeters` (default 1 km) north of the private point, so the echoed origin is outside
+  the 200 m radius. In list answers coordinates are read only inside objects naming the canary branch; the marker
+  anywhere.
+- **Keeping it out of data:** `X-Canary-Key` (SHA-256, fixed-time compare) marks the request; search skips history,
+  zero-result counts, searched names and interpretation samples. The guest limit still applies (a run is 3-5
+  requests every 10 minutes).
+- Metrics: `privacy_canary_hits_total{surface}`, `privacy_canary_runs_total{outcome}` (clean, hit, error),
+  `privacy_canary_errors_total{surface}`. A 4xx or 5xx, an answer that isn't JSON or over 1 MB, a timeout or a failed
+  call is an error. The 1 MB is counted as the bytes arrive, so an answer that declares no length is bounded too; the
+  refresh answer, which the client reads whole, by the client's buffer limit. The job logs only surface and outcome; its HttpClient logs nothing.
+
+**Security leftovers:** S-13, S-14 (every text tag and span name through the redaction, client `url.path` dropped,
+database spans named `postgres`; tests with a real Npgsql query and an outgoing `?q=` call), S-18 (the host field
+exception now also matches the exact template), S-19 (`MetricTags.Of` turns a value that isn't a short lower-case word,
+or holds a uuid or more than 4 digits in a row, into `refused`).
+
+**Span hygiene cost (measured, architect review of slice 3).** `SpanHygieneProcessor.OnEnd` runs on the request
+path as each span ends. The whole step (tags dropped, every text tag redacted, the name set) took 10.7 µs per server
+span and 6.3 µs per database or outgoing-call span. That is 100,000 spans of each kind with the instrumentations'
+usual tags, a Release build, an i5-8350U laptop and a throwaway timing program. A request spends 10.7 µs plus 6.3 µs
+per query or call: 74 µs at ten, under 0.03 % of NFR-02's 300 ms. A k6 run would not show it: compose's API, which
+the perf runs use, sets no `Telemetry__OtlpEndpoint`, so tracing and this step are off there.
+
+**Worker liveness.** `database-gauges-stale` alerts on no data (`noDataState: Alerting`), so it fires when the
+worker stops exporting at all. Every other worker rule reads no data as OK.

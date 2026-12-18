@@ -1,0 +1,81 @@
+# ST-082 slice 3 (design §6, §9a Q3, §11): who hears of an alert, and when. P1 pages at once (NFR-06: within
+# 5 minutes); P2 tells the team in working hours only (mute timing below); P3 is a daily digest. The contact points are
+# placeholders (example.invalid): the owner gives the phone and the team channel at slice 4 (DEC-049 Q3), which
+# replaces them from the secret store, never in this file. Every message is the itsnearby.* templates: rule, severity,
+# count and a runbook link, nothing from a log line or a label value beyond the rule's own (security review S-9).
+apiVersion: 1
+
+templates:
+  - orgId: 1
+    name: itsnearby
+    template: |
+      {{ define "itsnearby.title" }}[{{ .CommonLabels.severity }}] {{ .CommonLabels.alertname }}{{ end }}
+      {{ define "itsnearby.message" }}{{ range .Alerts.Firing }}{{ .Labels.alertname }} ({{ .Labels.severity }}): {{ .Annotations.summary }} Count {{ with .Values.A }}{{ printf "%.4g" . }}{{ end }}. {{ .Annotations.runbook_url }}
+      {{ end }}{{ if .Alerts.Resolved }}Resolved: {{ len .Alerts.Resolved }}.{{ end }}{{ end }}
+
+contactPoints:
+  - orgId: 1
+    name: itsnearby-p1-pager
+    receivers:
+      - uid: itsnearby-p1-pager
+        type: webhook
+        settings:
+          url: https://example.invalid/itsnearby/p1
+          title: '{{ template "itsnearby.title" . }}'
+          message: '{{ template "itsnearby.message" . }}'
+        disableResolveMessage: false
+  - orgId: 1
+    name: itsnearby-p2-team
+    receivers:
+      - uid: itsnearby-p2-team
+        type: webhook
+        settings:
+          url: https://example.invalid/itsnearby/p2
+          title: '{{ template "itsnearby.title" . }}'
+          message: '{{ template "itsnearby.message" . }}'
+  - orgId: 1
+    name: itsnearby-p3-digest
+    receivers:
+      - uid: itsnearby-p3-digest
+        type: webhook
+        settings:
+          url: https://example.invalid/itsnearby/p3
+          title: '{{ template "itsnearby.title" . }}'
+          message: '{{ template "itsnearby.message" . }}'
+
+muteTimes:
+  - orgId: 1
+    name: itsnearby-outside-working-hours
+    time_intervals:
+      # Working hours are 09:00-19:00 IST, Monday to Saturday; everything else is muted for P2.
+      - times:
+          - start_time: '00:00'
+            end_time: '09:00'
+          - start_time: '19:00'
+            end_time: '24:00'
+        weekdays: ['monday:saturday']
+        location: Asia/Kolkata
+      - weekdays: ['sunday']
+        location: Asia/Kolkata
+
+policies:
+  - orgId: 1
+    receiver: itsnearby-p3-digest
+    group_by: ['alertname', 'severity']
+    routes:
+      - receiver: itsnearby-p1-pager
+        object_matchers: [['severity', '=', 'P1']]
+        group_wait: 30s
+        group_interval: 5m
+        repeat_interval: 1h
+      - receiver: itsnearby-p2-team
+        object_matchers: [['severity', '=', 'P2']]
+        mute_time_intervals: [itsnearby-outside-working-hours]
+        group_wait: 1m
+        group_interval: 15m
+        repeat_interval: 4h
+      - receiver: itsnearby-p3-digest
+        object_matchers: [['severity', '=', 'P3']]
+        group_wait: 10m
+        group_interval: 24h
+        repeat_interval: 24h

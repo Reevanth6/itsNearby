@@ -6,6 +6,7 @@ using ItsNearby.Modules.Search;
 using ItsNearby.Modules.Support;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using OpenTelemetry.Metrics;
 
 namespace ItsNearby.UnitTests;
 
@@ -25,6 +26,7 @@ public sealed class MetricsTests : IDisposable
     public void Search_counters_start_at_zero_for_every_work_and_count_each_event()
     {
         var search = new SearchMetrics(metrics.Factory);
+        search.RecordZeros();
         search.RecordSkipped(BestEffortWork.ZeroResultCount);
         search.RecordProbeFallback();
         search.RecordRefused();
@@ -41,6 +43,7 @@ public sealed class MetricsTests : IDisposable
     public void Otp_counters_are_labelled_by_result_and_lower_case_channel_and_never_by_phone()
     {
         var otp = new OtpMetrics(metrics.Factory);
+        otp.RecordZeros();
         otp.RecordSend(OtpMetrics.NotAccepted, OtpChannels.WhatsApp);
         otp.RecordVerify(IdentityErrors.OtpExpired, OtpChannels.Sms);
         otp.RecordVerify(IdentityErrors.OtpInvalid, channel: null);
@@ -60,7 +63,9 @@ public sealed class MetricsTests : IDisposable
     [Fact]
     public void Refused_contact_reveals_start_at_zero_and_carry_no_label()
     {
-        new GrievanceMetrics(metrics.Factory).RecordRevealRefused();
+        var grievances = new GrievanceMetrics(metrics.Factory);
+        grievances.RecordZeros();
+        grievances.RecordRevealRefused();
 
         var reveals = metrics.All(GrievanceMetrics.ContactRevealsRefused);
         Assert.Equal([0d, 1d], reveals.Select(measurement => measurement.Value));
@@ -97,6 +102,47 @@ public sealed class MetricsTests : IDisposable
         Assert.Equal([0d],
             capture.All(GrievanceMetrics.ContactRevealsRefused).Select(measurement => measurement.Value));
     }
+
+    [Fact]
+    public async Task The_zeros_reach_the_exporter_because_they_are_written_after_the_provider_starts()
+    {
+        // Found in slice 3 against the local Prometheus: zeros written while the hosted services were built came
+        // before the OpenTelemetry provider listened, and were lost. Broken check: zeros back in the constructor.
+        var exported = new List<Metric>();
+        var builder = Host.CreateApplicationBuilder();
+        builder.Services.AddOpenTelemetry().WithMetrics(meters => meters.AddMeter(GrievanceMetrics.MeterName)
+            .AddInMemoryExporter(exported));
+        builder.Services.AddInstrumentsAtStart<GrievanceMetrics>();
+        using var host = builder.Build();
+
+        await host.StartAsync();
+        host.Services.GetRequiredService<MeterProvider>().ForceFlush();
+        await host.StopAsync();
+
+        var reveals = Assert.Single(exported, metric => metric.Name == GrievanceMetrics.ContactRevealsRefused);
+        var points = new List<long>();
+        foreach (ref readonly var point in reveals.GetMetricPoints()) points.Add(point.GetSumLong());
+        Assert.Equal([0L], points);
+    }
+
+    [Theory]
+    [InlineData("succeeded", "succeeded")]
+    [InlineData("adapters.ip-database-refresh", "adapters.ip-database-refresh")]
+    [InlineData("1d", "1d")]
+    [InlineData("9845012345", MetricTags.Refused)]
+    [InlineData("0190a0b0-1c2d-7e3f-8a4b-5c6d7e8f9a0b", MetricTags.Refused)]
+    [InlineData("12.971234", MetricTags.Refused)]
+    [InlineData("Ravi Kumar", MetricTags.Refused)]
+    [InlineData("", MetricTags.Refused)]
+    public void A_label_holds_a_word_from_code_and_anything_else_is_refused(string value, string label)
+    {
+        // S-19: a net under the rule that label values come only from constants and fixed sets.
+        Assert.Equal(label, MetricTags.Of("type", value).Value);
+    }
+
+    [Fact]
+    public void A_label_longer_than_a_word_from_code_is_refused() =>
+        Assert.Equal(MetricTags.Refused, MetricTags.Of("type", new string('a', 65)).Value);
 
     private sealed class Check(bool isReady) : IReadinessCheck
     {

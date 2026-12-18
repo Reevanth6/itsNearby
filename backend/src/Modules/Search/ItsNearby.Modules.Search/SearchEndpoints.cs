@@ -1,5 +1,6 @@
 using System.Globalization;
 using ItsNearby.Infrastructure;
+using ItsNearby.Infrastructure.Telemetry;
 using ItsNearby.Modules.Search.Contracts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -76,7 +77,8 @@ public static class SearchEndpoints
     /// An answered first page goes to a signed-in user's history (<see cref="SearchHistoryRecorder"/>) and, when it
     /// found nothing, to the anonymous zero-result counts (<see cref="ZeroResultLog"/>), and, when it was understood
     /// as a catalog name, to the anonymous counts of searched names (<see cref="SearchedNameCounter"/>); all best
-    /// effort.
+    /// effort. The privacy canary's searches (ST-082 design §11) go to none of them, so search data and insights are
+    /// not skewed by them.
     /// </summary>
     private static async Task<IResult> SearchAsync([AsParameters] SearchParameters parameters, HttpContext context,
         [AsParameters] SearchEndpointServices services)
@@ -85,6 +87,7 @@ public static class SearchEndpoints
         var isSignedIn = context.User.Identities.Any(identity => identity.IsAuthenticated);
         var request = services.Reader.Read(parameters, isSignedIn);
         if (!request.IsSuccess) return Problems.ToResult(context, request.Error);
+        var query = CanaryRequests.IsCanary(context) ? request.Value with { IsCanary = true } : request.Value;
 
         // ST-041: the caller check runs beside ranking; it never throws but when the request is aborted, and every
         // path awaits it, so its connection never outlives the request (architect review ST-041, CS-41). Two rules
@@ -94,7 +97,7 @@ public static class SearchEndpoints
         var contactViewer = services.Viewers.ViewerOfAsync(context);
         try
         {
-            return await AnswerAsync(parameters, context, services, request.Value, contactViewer);
+            return await AnswerAsync(parameters, context, services, query, contactViewer);
         }
         finally
         {
@@ -110,6 +113,7 @@ public static class SearchEndpoints
         var result = outcome.Result;
         var viewer = await contactViewer;
         services.Viewers.RecordPhonesShown(viewer, result.Results.Count(card => card.PrimaryPhone is not null));
+        if (query.IsCanary) return Answer(services, query, result);
         // Each is bounded (BestEffortWriter); at the same time, so the answer waits for the slower one, not for both.
         await Task.WhenAll(
             services.History.RecordAsync(viewer, parameters, query, context.RequestAborted),
@@ -117,9 +121,12 @@ public static class SearchEndpoints
             // The client's address as the rate limiter sees it: forwarded only by a trusted proxy (03 §1.4 step 1).
             services.SearchedNames.RecordAsync(context.Connection.RemoteIpAddress, parameters, query, result,
                 context.RequestAborted));
-        return Results.Ok(new SearchResponse(result.Query, result.Location, result.Results, result.NextCursor,
-            services.Reader.StateOf(query), result.Meta, result.Notices));
+        return Answer(services, query, result);
     }
+
+    private static IResult Answer(SearchEndpointServices services, SearchQuery query, SearchResult result) =>
+        Results.Ok(new SearchResponse(result.Query, result.Location, result.Results, result.NextCursor,
+            services.Reader.StateOf(query), result.Meta, result.Notices));
 
     private static IResult RefusalOf(HttpContext context, SearchError error)
     {

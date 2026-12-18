@@ -260,6 +260,49 @@ public sealed class ZeroResultSearchTests(PostgresFixture database)
         Assert.Empty(await CountsOfAsync(purged));
     }
 
+    [Fact]
+    public async Task The_privacy_canarys_searches_are_answered_but_neither_counted_nor_kept_in_history()
+    {
+        // ST-082 design §11: the canary's requests carry a secret header; insights and history must not see them.
+        await using var host = Host(("PrivacyCanary:Marker", "cnry-7Rk2Wq9Lm4Xz8Pv3Ts6Hd1Jb"),
+            ("PrivacyCanary:RequestKey", CanaryKey));
+        var (canaryWord, guessWord) = (UniqueWord(), UniqueWord());
+        var signedIn = await host.SignInWithConsentsAsync(AuthTestHost.NewPhone());
+        await TurnOnHistoryAsync(StaffFactorSteps.UserIdOf(signedIn));
+
+        await CanarySearchAsync(host, null, $"/v1/search?q={canaryWord}&{NearKoramangala}", CanaryKey);
+        await CanarySearchAsync(host, AuthTestHost.AccessTokenOf(signedIn),
+            $"/v1/search?q={canaryWord}&{NearKoramangala}", CanaryKey);
+        await CanarySearchAsync(host, null, $"/v1/search?q={guessWord}&{NearKoramangala}", "a-guessed-key");
+
+        Assert.Empty(await CountsOfAsync(canaryWord));
+        Assert.Single(await CountsOfAsync(guessWord));
+        Assert.Empty(await QueryAsync<string>(
+            "SELECT query_text FROM engagement.search_history WHERE query_text LIKE @word || '%'",
+            new { word = canaryWord }));
+    }
+
+    private const string CanaryKey = "integration-test-canary-request-key-0123456789";
+
+    private async Task TurnOnHistoryAsync(Guid userId)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await connection.ExecuteAsync("""
+            INSERT INTO engagement.search_history_settings (user_id, is_recording_enabled) VALUES (@userId, true)
+            ON CONFLICT (user_id) DO UPDATE SET is_recording_enabled = true
+            """, new { userId });
+    }
+
+    private static async Task CanarySearchAsync(AuthTestHost host, string? token, string url, string key)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.Add("X-Canary-Key", key);
+        if (token is not null)
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        var response = await host.Client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
     /// <summary>
     /// With time for every search and its count, guests who may search in bursts, and every locality shown however few
     /// its searches or days (<see cref="ZeroResultReportHidingTests"/> test the hiding rule at its real settings).

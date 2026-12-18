@@ -159,7 +159,7 @@ public sealed class TelemetryHostingTests
             .SetTag("user_agent.original", "Agent").SetTag("http.request.header.authorization", "Bearer x")
             .SetTag("http.response.status_code", 200).SetStatus(ActivityStatusCode.Error, "for 9845012345");
 
-        new SpanHygieneProcessor().OnEnd(span);
+        Hygiene().OnEnd(span);
 
         Assert.Equal(
             [
@@ -181,8 +181,8 @@ public sealed class TelemetryHostingTests
         using var client = source.StartActivity("GET", ActivityKind.Client)!;
         client.SetTag("url.full", "https://photon/api?q=12 MG Road").SetTag("server.address", "photon");
 
-        new SpanHygieneProcessor().OnEnd(server);
-        new SpanHygieneProcessor().OnEnd(client);
+        Hygiene().OnEnd(server);
+        Hygiene().OnEnd(client);
 
         Assert.Equal(("GET (unmatched)", SpanHygieneProcessor.UnmatchedRoute),
             (server.DisplayName, server.GetTagItem("url.path")));
@@ -190,6 +190,34 @@ public sealed class TelemetryHostingTests
             client.GetTagItem("url.full")));
         Assert.Null(client.StatusDescription);
     }
+
+    [Fact]
+    public void Every_other_text_tag_and_the_name_are_redacted_and_a_client_span_loses_its_path()
+    {
+        // S-13, S-14: a tag no list names (our own, or one a package bump adds) still leaves redacted.
+        using var source = new ActivitySource("hygiene-tags");
+        using var listener = SampleAll(source.Name);
+        using var client = source.StartActivity("GET 9845012345", ActivityKind.Client)!;
+        client.SetTag("url.path", "/search").SetTag("contact", "ravi contact text").SetTag("note", "call 9845012345")
+            .SetTag("lat", "12.971234").SetTag("retries", 2);
+        using var database = source.StartActivity("SELECT 'seed' FROM provider.branches", ActivityKind.Client)!;
+        database.SetTag("db.system.name", "postgresql").SetTag("db.namespace", "itsnearby");
+
+        Hygiene().OnEnd(client);
+        Hygiene().OnEnd(database);
+
+        Assert.Equal(
+            [
+                new("contact", LogRedactor.Redacted), new("note", "call +91XXXXXX2345"), new("lat", 12.971),
+                new("retries", 2)
+            ],
+            client.TagObjects.ToList());
+        Assert.Equal("GET +91XXXXXX2345", client.DisplayName);
+        Assert.Equal(SpanHygieneProcessor.DatabaseSpanName, database.DisplayName);
+        Assert.Equal("itsnearby", database.GetTagItem("db.namespace"));
+    }
+
+    private static SpanHygieneProcessor Hygiene() => new(new LogRedaction(new UserIdHasher(new byte[32])));
 
     [Fact]
     public void The_current_span_is_written_as_a_traceparent_and_worker_spans_link_to_valid_ones()

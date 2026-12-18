@@ -15,31 +15,40 @@ public sealed record RedactedLogRecord(string Module, string Message,
 /// The one redaction step both log outputs take (ST-082 design §11, architect review A-1 (a), (b)): the OTLP log
 /// processor (<see cref="RedactingLogProcessor"/>) and the JSON console (<see cref="JsonLogFormatter"/>). Values are
 /// redacted by their field's name first (dropped, rounded, user id hashed), then by <see cref="LogRedactor"/>'s
-/// patterns; the message is rendered again from the redacted values, so a dropped value can't survive in it.
+/// patterns; the message is rendered again from the redacted values, so a dropped value can't survive in it. When the
+/// privacy canary is configured, every redacted record is shown to its <see cref="CanaryLogWatch"/>.
 /// </summary>
-public sealed class LogRedaction(UserIdHasher userIds)
+public sealed class LogRedaction(UserIdHasher userIds, CanaryLogWatch? canaryWatch = null)
 {
     /// <summary>The key MEL gives the message template among a record's values.</summary>
     public const string OriginalFormat = "{OriginalFormat}";
 
     /// <summary>
-    /// Fields named like a dropped one that hold the host's own data, by the category that logs them: the hosting
-    /// lifetime's "Now listening on: {address}" is the server's listen URL. Only text is kept, and it still goes
-    /// through the patterns; any other value of such a field is dropped as usual.
+    /// Fields named like a dropped one that hold the host's own data, by the category and the exact template that log
+    /// them: the hosting lifetime's "Now listening on: {address}" is the server's listen URL. Only text is kept, and
+    /// it still goes through the patterns; any other value of such a field is dropped as usual. The template is part
+    /// of the match (security review S-18), so other code that names its logger after the hosting lifetime can't
+    /// keep an address it logs.
     /// </summary>
-    private static readonly HashSet<(string Category, string Field)> HostFields =
-        [("Microsoft.Hosting.Lifetime", "address")];
+    private static readonly HashSet<(string Category, string Template, string Field)> HostFields =
+        [("Microsoft.Hosting.Lifetime", "Now listening on: {address}", "address")];
 
     /// <summary>A record's values, redacted, in their order; the template stays as it is.</summary>
     public List<KeyValuePair<string, object?>> RedactValues(IEnumerable<KeyValuePair<string, object?>> values,
-        string? category = null) =>
-        values.Select(value => new KeyValuePair<string, object?>(value.Key, value.Key switch
+        string? category = null)
+    {
+        var all = values.ToList();
+        var template = all.FirstOrDefault(value => value.Key == OriginalFormat).Value as string;
+        return all.Select(value => new KeyValuePair<string, object?>(value.Key, value.Key switch
         {
             OriginalFormat => value.Value,
-            _ when category is not null && HostFields.Contains((category, value.Key)) && value.Value is string text =>
-                LogRedactor.Redact(text),
+            _ when IsHostField(category, template, value.Key) && value.Value is string text => LogRedactor.Redact(text),
             _ => RedactValue(value.Key, value.Value)
         })).ToList();
+    }
+
+    private static bool IsHostField(string? category, string? template, string field) =>
+        category is not null && template is not null && HostFields.Contains((category, template, field));
 
     /// <summary>One value, by its field's name and then by its text.</summary>
     public object? RedactValue(string name, object? value)
@@ -90,9 +99,11 @@ public sealed class LogRedaction(UserIdHasher userIds)
         string? formatted, IExternalScopeProvider? scopeProvider, Exception? exception)
     {
         var attributes = RedactValues(values ?? [], category);
-        return new RedactedLogRecord(ModuleOf(category), MessageOf(attributes, formatted),
+        var record = new RedactedLogRecord(ModuleOf(category), MessageOf(attributes, formatted),
             attributes.Where(value => value.Key != OriginalFormat).ToList(), RedactScopes(scopeProvider),
             exception is null ? null : LogRedactor.RedactException(exception));
+        canaryWatch?.Inspect(record);
+        return record;
     }
 
     /// <summary>

@@ -1,0 +1,13 @@
+# ST-082 slice 3 (design §6, §12): the dashboards, one folder per directory under dashboards/. itsNearby-security
+# holds the only log panel; slice 4 gives that folder to the owner and on-call role only (security review S-9).
+# Mounted by infra/scripts/observability-check.sh at /etc/itsnearby/dashboards.
+apiVersion: 1
+providers:
+  - name: itsnearby
+    orgId: 1
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /etc/itsnearby/dashboards
+      foldersFromFilesStructure: true

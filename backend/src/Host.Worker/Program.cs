@@ -11,6 +11,7 @@ using ItsNearby.Modules.Search;
 using ItsNearby.Modules.Support;
 using ItsNearby.SharedKernel;
 using ItsNearby.Worker;
+using ItsNearby.Worker.PrivacyCanary;
 
 // ST-091, ST-052: `staff-factor ...` and `staff-role ...` run one ops command and exit; their words aren't
 // configuration, so they aren't passed on.
@@ -65,11 +66,13 @@ IdentityModule.RegisterJobs(builder.Services, builder.Configuration);
 PlatformJobs.Register(builder.Services, builder.Configuration);
 // DEC-013: the daily check for the month's IP database, when the API uses DB-IP (LOC-01.7).
 IpDatabaseRefreshJob.Register(builder.Services, builder.Configuration);
+// ST-082 slice 3: the privacy canary, when PrivacyCanary:BaseUrl is configured (design §11).
+PrivacyCanaryJob.Register(builder.Services, builder.Configuration);
 // ARC-04.7: one job runner per unit of each queue's concurrency (Jobs:Queues).
 JobQueues.Read(builder.Configuration).AddRunners(builder.Services);
 builder.Services.AddHostedService<RecurringJobScheduler>();
 // ST-082 slice 2: the job runners' counters, and the database gauges, read only here (architect review A-4).
-builder.Services.AddSingleton<JobMetrics>();
+builder.Services.AddInstrumentsAtStart<JobMetrics>();
 builder.Services.AddSingleton<IDatabaseGaugeSource, PlatformGauges>();
 builder.Services.AddHostedService<DatabaseGaugeSampler>();
 

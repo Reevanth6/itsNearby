@@ -33,6 +33,7 @@ jobs:
       migrations: ${{ steps.paths.outputs.migrations }}
       local-stack: ${{ steps.paths.outputs.local-stack }}
       perf: ${{ steps.paths.outputs.perf }}
+      observability: ${{ steps.paths.outputs.observability }}
       web: ${{ steps.paths.outputs.web }}
       mobile: ${{ steps.paths.outputs.mobile }}
     steps:
@@ -113,6 +114,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false } # no job pushes; keep the token out of .git/config
       - run: bash infra/scripts/local-stack-smoke.sh
+
+  # ST-082 slice 3: the alert rules, notification policy and dashboards in infra/observability load into the
+  # grafana/otel-lgtm version compose pins, and every rule's query evaluates (architect review A-9).
+  observability:
+    needs: changes
+    if: needs.changes.outputs.observability == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false } # no job pushes; keep the token out of .git/config
+      - run: bash infra/scripts/observability-check.sh
 
   # ST-003: perf harness tests (100 % gate), then k6 smoke runs gated on the NFR targets.
   # CI runners are noisy and not comparable with local runs (PERF_ENVIRONMENT=ci-github); records are
@@ -308,7 +321,7 @@ jobs:
   # One check that says whether the run passed: a job a change didn't need is skipped, which is fine; a job that
   # failed or was cancelled fails this one. Make this the required check if main gets branch protection.
   ci-passed:
-    needs: [changes, backend, migrations, local-stack, perf, web, mobile, mobile-device]
+    needs: [changes, backend, migrations, local-stack, perf, observability, web, mobile, mobile-device]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

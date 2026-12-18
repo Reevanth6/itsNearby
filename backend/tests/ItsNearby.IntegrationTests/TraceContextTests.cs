@@ -33,7 +33,7 @@ public sealed class TraceContextTests : IDisposable
         _database = database;
         _tracing = Sdk.CreateTracerProviderBuilder().SetSampler(new TelemetrySampler(1.0))
             .AddSource(TraceContexts.SourceName).AddNpgsql()
-            .AddProcessor(new SpanHygieneProcessor())
+            .AddProcessor(new SpanHygieneProcessor(new LogRedaction(new UserIdHasher(new byte[32]))))
             .AddProcessor(new SimpleActivityExportProcessor(new CapturingExporter(_spans)))
             .Build();
     }
@@ -47,7 +47,7 @@ public sealed class TraceContextTests : IDisposable
     [Fact]
     public async Task An_event_carries_its_request_trace_to_the_dispatch_and_the_delivery_spans()
     {
-        var eventType = $"Test.{Guid.CreateVersion7():N}";
+        var eventType = "Test." + UniqueLetters();
         var consumer = new QuietConsumer(eventType);
         string requestTraceparent;
         Guid eventId;
@@ -78,7 +78,7 @@ public sealed class TraceContextTests : IDisposable
     {
         // NewJob's documented fallback (architect review of slice 1): an event written with telemetry off, or before
         // migration 0053, has no traceparent; its delivery job takes the dispatch span's, so the two still join up.
-        var eventType = $"Test.{Guid.CreateVersion7():N}";
+        var eventType = "Test." + UniqueLetters();
         var consumer = new QuietConsumer(eventType);
         var eventId = await WriteEventAsync(eventType);
 
@@ -165,6 +165,25 @@ public sealed class TraceContextTests : IDisposable
         Assert.Contains(databaseSpans, span => span.Status == ActivityStatusCode.Error);
     }
 
+    [Fact]
+    public async Task A_database_span_is_named_postgres_and_holds_no_literal_or_table_of_its_query()
+    {
+        // S-13: Npgsql names a span by its database or its query summary, which names tables and can quote text.
+        using (TraceContexts.Source.StartActivity("request", ActivityKind.Server))
+        {
+            await using var connection = await _database.DataSource.OpenConnectionAsync();
+            await connection.ExecuteAsync("SELECT 'SeedShopLiteral' AS shop FROM platform.jobs LIMIT 0");
+        }
+
+        var databaseSpans = _spans.Where(span => span.Kind == ActivityKind.Client).ToList();
+        var exported = string.Join(" ", databaseSpans.SelectMany(span => span.TagObjects
+            .Select(tag => $"{tag.Key}={tag.Value}").Append(span.DisplayName)));
+        Assert.NotEmpty(databaseSpans);
+        Assert.All(databaseSpans, span => Assert.Equal(SpanHygieneProcessor.DatabaseSpanName, span.DisplayName));
+        Assert.DoesNotContain("SeedShopLiteral", exported);
+        Assert.DoesNotContain("platform.jobs", exported);
+    }
+
     private OutboxDispatcher CreateDispatcher(params IEventConsumer[] consumers) =>
         new(_database.DataSource, consumers, Queues(), new JobScheduler(new UuidV7Generator(), _clock),
             NullLogger<OutboxDispatcher>.Instance);
@@ -224,7 +243,7 @@ public sealed class TraceContextTests : IDisposable
 
     private sealed class QuietJobHandler : IJobHandler
     {
-        public string JobType { get; } = $"test.trace.{Guid.CreateVersion7():N}";
+        public string JobType { get; } = "test.trace." + UniqueLetters();
 
         public Task HandleAsync(JobExecution job, CancellationToken ct) =>
             job.Connection.ExecuteAsync(new CommandDefinition("SELECT 1", transaction: job.Transaction,
@@ -233,7 +252,7 @@ public sealed class TraceContextTests : IDisposable
 
     private sealed class FailingJobHandler : IJobHandler
     {
-        public string JobType { get; } = $"test.trace.{Guid.CreateVersion7():N}";
+        public string JobType { get; } = "test.trace." + UniqueLetters();
 
         public Task HandleAsync(JobExecution job, CancellationToken ct) =>
             throw new InvalidOperationException("The test handler fails.");
@@ -248,4 +267,9 @@ public sealed class TraceContextTests : IDisposable
             return ExportResult.Success;
         }
     }
+
+    // Letters only: span names are redacted (SpanHygieneProcessor, S-13) and a uuid's text holds digit runs the
+    // redactor masks, so the test could not find its own span by name.
+    private static string UniqueLetters() => string.Concat(Guid.NewGuid().ToString("N")
+        .Select(digit => (char)('a' + Convert.ToInt32(digit.ToString(), 16))));
 }

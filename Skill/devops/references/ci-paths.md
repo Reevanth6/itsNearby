@@ -13,7 +13,9 @@ at the top of `ci.yml` in step.
 | `web/` | web | The web's e2e runs against its own build, with the API stubbed or absent |
 | `mobile/` | mobile, mobile-device | |
 | `perf/` | perf | |
-| `infra/` other than `infra/db/` and `infra/terraform/` (compose, scripts) | local-stack, perf | Both start the compose stack |
+| `infra/observability/`, `infra/scripts/observability-check.sh` | observability | Loads the alert rules and dashboards into a throwaway Grafana (ST-082) |
+| `infra/docker-compose.yml` | local-stack, perf, observability | The stack, and the `otel-lgtm` version the observability check uses |
+| `infra/` other than the rows above, `infra/db/` and `infra/terraform/` (scripts) | local-stack, perf | Both start the compose stack |
 | `infra/terraform/` | none | No CI job plans or applies it yet; give it a rule when one does |
 | `Docs/`, `ReqSec/`, `Skill/`, `.claude/`, `.githooks/`, any `*.md`, `LICENSE`, `.gitignore`, `.gitattributes` | none | Nothing CI runs reads them (`.editorconfig` is not here: the build enforces it, ST-089) |
 

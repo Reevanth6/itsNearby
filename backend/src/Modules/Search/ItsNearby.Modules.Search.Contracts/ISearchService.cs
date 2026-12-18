@@ -204,6 +204,14 @@ public sealed record SearchQuery
     public int Limit { get; init; } = 20;
 
     public bool IsSignedIn { get; init; }
+
+    /// <summary>
+    /// The privacy canary's own search (ST-082 design §11): answered as any other, but kept out of the interpretation
+    /// samples, as the endpoint keeps it out of history and the anonymous counts. Not part of the request's
+    /// fingerprint.
+    /// </summary>
+    [JsonIgnore]
+    public bool IsCanary { get; init; }
 }
 
 /// <summary>

@@ -14,7 +14,7 @@ namespace ItsNearby.Modules.Search;
 /// </list>
 /// Every series exists at 0 from the start (<see cref="MetricRegistration.AddInstrumentsAtStart{T}"/>).
 /// </summary>
-public sealed class SearchMetrics
+public sealed class SearchMetrics : IStartsAtZero
 {
     public const string MeterName = "ItsNearby.Search";
     public const string BestEffortSkipped = "search_best_effort_skipped_total";
@@ -35,6 +35,10 @@ public sealed class SearchMetrics
             "Searches whose radius probe ran out of time and fell back to a fixed radius (07 SR-7).");
         _refused = meter.CreateCounter<long>(Refused, "{search}",
             "Searches refused as too busy (DEC-025).");
+    }
+
+    public void RecordZeros()
+    {
         foreach (var work in BestEffortWork.All) _skipped.Add(0, MetricTags.Of(WorkTag, work));
         _probeFallbacks.Add(0);
         _refused.Add(0);
