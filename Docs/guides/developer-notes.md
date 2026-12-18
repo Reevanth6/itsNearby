@@ -954,8 +954,6 @@ Remove a story's section once its items are done.
 - **Slice 3 (service areas, contacts, the phone rule; design §15, DEC-050).** Migration 0052.
   - **LOCALITIES areas are refused in practice** (422 `locality_boundary_missing`) until locality boundaries are
     loaded (DEC-014). The client copy should steer owners to a distance; the error message already says so.
-  - **`branches.contact_review_reason`** (`PHONE_CHANGE_LIMIT`) is set but nothing reads it yet. Slice 5's staff
-    list must show it beside `location_review_reason`, and clearing it is a staff action there.
   - **`provider.branch_contact_changes` is append-only** too, and keeps `previous_phones` (public numbers) and
     `actor_user_id`. ST-086 adds both columns' table, the `BRANCH_PHONES_CHANGED` action and the `BRANCH` audit
     target to 03 §2/§3.11, and the table to the DB-01.4 retained-records list.
@@ -973,8 +971,8 @@ Remove a story's section once its items are done.
     contact or area kind must also be added to the `array_position` lists in both reads, or it sorts last.
   - **The branch-phone OTP** (`verifiedAt`, API-40.9) is ST-053's; every contact is saved unverified.
   - **The radius follows its anchor** inside `BranchService.UpdateAsync` (`ServiceAreaWrites.FollowAnchorAsync`).
-    Any later code that moves a branch's public point or locality (staff clearing a pending location in slice 5)
-    must call it as well, in the same transaction.
+    Any other code that moves a branch's public point or locality must call it as well, in the same transaction,
+    as slice 5's staff decision does.
 - **Slice 4a (publish, hide, archive; design §16.2, DEC-051).** No migration.
   - **`BranchUpdated` (EVT-09)** is written on every write to a branch that is published before or after it.
     Slice 4b's search indexer and availability consumer take it; slice 4c's web revalidation is still to come.
@@ -983,7 +981,7 @@ Remove a story's section once its items are done.
     publish check already refuses its branches (`business_not_publishable`).
   - **An archived branch answers 404 on every provider endpoint** (`BranchRows` reads `archived_at IS NULL`) and
     its private address row is deleted (S-3). Its other rows stay as history; ST-081's Business 360 is where staff
-    will see them (DEC-052).
+    will see them (DEC-053).
   - **Lock order (CS-45):** publish locks the business `FOR NO KEY UPDATE` from the start, because it may write
     the business; every other branch write takes it `FOR SHARE`. Code that writes the business while a branch
     write may wait must keep business-then-branch order.
@@ -998,7 +996,7 @@ Remove a story's section once its items are done.
   - **A raw SQL `UPDATE` of a branch in a test moves its `version`** (`platform.touch_row`): read the branch again
     before sending `If-Match`.
   - **An owner may archive a branch staff SUSPENDED** (DEC-051 item 4, owner 2026-12-17). ST-081's Business 360
-    must show an archived branch's history, including its suspension (DEC-052).
+    must show an archived branch's history, including its suspension (DEC-053).
   - **A re-save of the same service areas still sends `BranchUpdated`** (`serviceAreas`): the coverage is rebuilt
     and compared nowhere. The reindex it causes is idempotent; contacts compare before and after.
   - **`Error.Errors`** (SharedKernel) puts a 03 §4.2 `errors[]` of `{field, code, message}` in problem+json only
@@ -1096,6 +1094,42 @@ Remove a story's section once its items are done.
     header compared through SHA-256 digests and `timingSafeEqual` before any body is read, at most 1 KiB of body
     (S-12), a UUID branch id lower-cased to match the profile's `branch:{id}` tag, `Cache-Control: no-store`. A
     secret must be ASCII: a header can't carry other characters.
+- **Slice 5 (the staff lists of flagged branches; design §26–§31, DEC-053, security S-13 to S-20).** Migration
+  0055 (`0055_branch_review_since.sql`): a local database that ran it must be recreated if the file changes before
+  the merge.
+  - **Every status but DRAFT now waits** (F1): a far move of a HIDDEN or SUSPENDED branch goes to the pending
+    columns like a published one's, so unpublish, move, publish no longer skips the check. A DRAFT is still flagged
+    in place. Clearing or rejecting a HIDDEN branch's waiting point sends no `BranchUpdated`: only a PUBLISHED
+    branch's decision does (`BranchEventWriter.ChangedByPatch`).
+  - **The flag's time is kept on a re-flag.** `location_review_since` and `contact_review_since` are set with
+    `coalesce(…, now())`, so a branch keeps its place in the oldest-first list. Every writer of either reason must
+    set or clear its time too: the 0055 checks refuse a reason without its time (and the reverse).
+  - **0055 replaces `ck_point_by_type`:** a DRAFT or an ARCHIVED branch may have no point. Rejecting a draft flagged
+    in place removes its point, address, source, accuracy and `location_confirmed_at`, and keeps its locality and
+    pincode; publishing it then needs a new point, as before.
+  - **The pending columns move together** (`ck_branches_pending_together`: point, locality, pincode and source, all
+    or none), and a SERVICE_AREA_ONLY branch has none of them and no location flag. Archive clears both flags, both
+    times and the six pending columns.
+  - **Clearing a waiting point moves the radius** (`ServiceAreaWrites.FollowAnchorAsync`) and re-checks the region
+    and the pending locality under the lock: 422 `coverage_outside_service_region` when either is gone.
+  - **Conflict of interest is checked in the decider, not by role** (S-13): staff with an ACTIVE role on the
+    business, a pending claim on it, or a location or phone change of the branch in the last 30 days get 403
+    `conflict_of_interest`, before the version check.
+  - **Three new events with no consumer yet** (`BranchLocationFlagged`, `BranchLocationReviewDecided`,
+    `BranchPhonesChanged`; Provider.Contracts). ST-070 adds the owner's notices on them (DEC-053 item 5, S-15);
+    until then they are dispatched to no one. They carry ids, counts and codes only, never a phone or a point.
+  - **The S-19 retention job for `previous_phones` is still to build** (see slice 3 above); the staff list shows
+    the numbers of the last 5 changes.
+  - **A service-area-only branch has no location review rule** (01 §4.5): its locality and radius change freely.
+    Only its phone changes reach a staff list.
+  - **`actorRole` is the role held now, read once per page** (`IProviderRoles.HoldingsAsync`), never who made the
+    change (S-17): `OWNER`, `BRANCH_MANAGER` of this branch, or `NONE` (no role, another branch's manager, staff).
+  - **The item pages read `GET /v1/admin/branch-{locations,contacts}/{branchId}`**, the list's own SQL filtered
+    by id, so an item and its list row can't differ.
+  - **A point saved before 0051 may have no `location_source`:** the console shows "Not recorded".
+  - **The note is stored with phones masked** (`[phone]`) in `admin.audit_events.reason_text`.
+  - **The console copy for HIDDEN and SUSPENDED branches and the reason codes' labels are the web's own**, not yet
+    reviewed by ux-localization, and English only like the rest of the admin console.
 - **`provider.branch_location_changes` is append-only** (`platform.forbid_mutation`): a test can't delete its rows,
   so tests never delete the branches or businesses they make. Use new users and businesses in each test, as
   the branch API tests (`BranchApiTestBase`) do.

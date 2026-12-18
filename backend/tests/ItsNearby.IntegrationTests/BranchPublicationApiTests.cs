@@ -126,8 +126,6 @@ public sealed class BranchPublicationApiTests(PostgresFixture database) : Branch
     [InlineData("UPDATE provider.businesses SET verification_status = 'REVOKED' WHERE id = @id", true,
         "business_not_verified")]
     [InlineData("UPDATE provider.branches SET status = 'SUSPENDED' WHERE id = @id", false, "branch_not_publishable")]
-    [InlineData("UPDATE provider.branches SET location_review_reason = 'CHANGE_LIMIT' WHERE id = @id", false,
-        "location_under_review")]
     [InlineData("DELETE FROM provider.service_areas WHERE branch_id = @id", false, "service_area_missing")]
     [InlineData("UPDATE provider.branch_contacts SET is_public = false WHERE branch_id = @id", false,
         "public_phone_missing")]
@@ -141,6 +139,23 @@ public sealed class BranchPublicationApiTests(PostgresFixture database) : Branch
         var current = await ReadAsync(host, ready.Owner.Token, ready.BranchId);
 
         await AssertErrorsAsync(await PublishAsync(host, ready.Owner.Token, current), code);
+    }
+
+    [Fact]
+    public async Task A_location_under_review_is_checked_under_the_locks()
+    {
+        // Design §5: a shop's flagged point keeps its branch unpublished. A service-area branch can't be flagged
+        // (0055, security S-18), so a hybrid's is set here as staff tools would find it.
+        await using var host = Host();
+        Geocoder.Answer = AtTheShop;
+        var ready = await ReadyBranchAsync(host, businessId => Hybrid(businessId, Gps(AtTheShop)));
+        await ExecuteAsync("""
+            UPDATE provider.branches SET location_review_reason = 'CHANGE_LIMIT', location_review_since = now()
+            WHERE id = @id
+            """, ready.BranchId);
+
+        await AssertErrorsAsync(await PublishAsync(host, ready.Owner.Token,
+            await ReadAsync(host, ready.Owner.Token, ready.BranchId)), "location_under_review");
     }
 
     [Fact]

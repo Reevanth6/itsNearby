@@ -70,8 +70,18 @@ public sealed record UpdateBranchRequest(
 
 public sealed record LocationDto(double Lat, double Lon, string? AddressText);
 
-/// <summary>A location staff must check first, and why (design §13).</summary>
-public sealed record LocationReviewDto(string Reason, LocationDto? Pending);
+/// <summary>
+/// A location waiting for staff (design §13, §31; architect F10): the point, its address text, and the locality,
+/// pincode and source that wait with it. The branch's public fields stay as they were until staff decide.
+/// </summary>
+public sealed record PendingLocationDto(double Lat, double Lon, string? AddressText, Guid? LocalityId,
+    string? Pincode, string? Source);
+
+/// <summary>
+/// A location staff must check first, and why (design §13). <see cref="Pending"/> is null for a draft, whose flagged
+/// point is its public one.
+/// </summary>
+public sealed record LocationReviewDto(string Reason, PendingLocationDto? Pending);
 
 public sealed record PrivateAddressDto(string Line1, string? Line2, string? Landmark, string Pincode, double? Lat,
     double? Lon);

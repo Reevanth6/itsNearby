@@ -2,7 +2,7 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
-## DEC-052 ST-051 slice 5: what staff do with a flagged branch, telling the owner, where history lives   (2026-12-18)
+## DEC-053 ST-051 slice 5: what staff do with a flagged branch, telling the owner, where history lives   (2026-12-18)
 Status: APPROVED (by owner)
 Question: (1) Beyond "mark as checked", what can staff do about a branch flagged for a 4th phone change in 30 days?
 (2) Is the owner told when staff accept or reject a new shop location? (3) Where do staff see a branch's full

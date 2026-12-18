@@ -25,9 +25,22 @@ public sealed record BranchRow
     public double? PendingLat { get; init; }
     public double? PendingLon { get; init; }
     public string? PendingAddressText { get; init; }
+    public Guid? PendingLocalityId { get; init; }
+    public string? PendingPincode { get; init; }
+    public string? PendingLocationSource { get; init; }
+    public string? ContactReviewReason { get; init; }
     public int Version { get; init; }
 
     public bool IsPublished => Status == BranchStatuses.Published;
+
+    /// <summary>
+    /// A draft has nothing public to protect: its flagged point is stored as its public one. Every other status keeps
+    /// its public point while a flagged one waits (design §31, architect F1).
+    /// </summary>
+    public bool IsDraft => Status == BranchStatuses.Draft;
+
+    /// <summary>A flagged point waits in the pending columns (design §31: the decisions act on this).</summary>
+    public bool HasPendingLocation => PendingLat is not null;
 
     public BranchBeforePatch BeforePatch() =>
         new(Name, NameKn, LocationType, PublicAddressText, LocalityId, Pincode);
@@ -39,10 +52,13 @@ public sealed record BranchRow
         LocationConfirmedAt is { } confirmed ? new DateTimeOffset(DateTime.SpecifyKind(confirmed, DateTimeKind.Utc))
             : null,
         LocationSource == LocationSources.GeocodedAddress,
-        LocationReviewReason is { } reason
-            ? new LocationReviewDto(reason, LocationOf(PendingLat, PendingLon, PendingAddressText))
-            : null,
+        LocationReviewReason is { } reason ? new LocationReviewDto(reason, PendingOf()) : null,
         privateAddress, serviceAreas, contacts, Version);
+
+    private PendingLocationDto? PendingOf() => PendingLat is { } latitude && PendingLon is { } longitude
+        ? new PendingLocationDto(latitude, longitude, PendingAddressText, PendingLocalityId, PendingPincode,
+            PendingLocationSource)
+        : null;
 
     private static LocationDto? LocationOf(double? lat, double? lon, string? addressText) =>
         lat is { } latitude && lon is { } longitude ? new LocationDto(latitude, longitude, addressText) : null;
@@ -71,7 +87,10 @@ public static class BranchRows
                branch.location_review_reason AS locationReviewReason,
                ST_Y(branch.pending_public_point::geometry) AS pendingLat,
                ST_X(branch.pending_public_point::geometry) AS pendingLon,
-               branch.pending_public_address_text AS pendingAddressText, branch.version
+               branch.pending_public_address_text AS pendingAddressText,
+               branch.pending_locality_id AS pendingLocalityId, branch.pending_pincode AS pendingPincode,
+               branch.pending_location_source AS pendingLocationSource,
+               branch.contact_review_reason AS contactReviewReason, branch.version
         FROM provider.branches branch
         WHERE branch.id = @branchId AND branch.archived_at IS NULL
         """;
@@ -92,13 +111,16 @@ public static class BranchRows
 
     /// <summary>
     /// A change to a branch's own rows (areas, contacts) moves the branch's version once (API-01.3): one UPDATE, which
-    /// also sets the staff review reason when one is given. A reason already set stays until staff clear it. Returns
+    /// also sets the staff review reason when one is given. A reason already set stays until staff clear it, and so
+    /// does the time it went up: a flag raised again keeps its place in the staff list (design §26.2, 0055). Returns
     /// the branch's new version; a branch that isn't there throws rather than answering version 0.
     /// </summary>
     public static Task<int> TouchAsync(BranchWrite write, string? contactReviewReason, CancellationToken ct) =>
         write.Connection.QuerySingleAsync<int>(new CommandDefinition("""
             UPDATE provider.branches
-            SET updated_at = now(), contact_review_reason = coalesce(@reason, contact_review_reason)
+            SET updated_at = now(), contact_review_reason = coalesce(@reason, contact_review_reason),
+                contact_review_since = CASE WHEN @reason IS NULL THEN contact_review_since
+                                            ELSE coalesce(contact_review_since, now()) END
             WHERE id = @branchId
             RETURNING version
             """, new { reason = contactReviewReason, branchId = write.BranchId }, write.Transaction,

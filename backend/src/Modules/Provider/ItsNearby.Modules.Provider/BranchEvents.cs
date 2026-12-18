@@ -34,6 +34,15 @@ public sealed class BranchEventWriter(OutboxWriter outbox, IAuditActors actors)
                 actors.CurrentCorrelationId(), actorUserId: write.Caller);
 
     /// <summary>
+    /// Another branch event (ST-051 slice 5: <c>BranchLocationFlagged</c>, <c>BranchLocationReviewDecided</c>,
+    /// <c>BranchPhonesChanged</c>), in the write's transaction (ARC-04.1). Its payload holds ids, counts and codes
+    /// only.
+    /// </summary>
+    public Task WriteAsync(BranchWrite write, string type, object payload, CancellationToken ct) =>
+        outbox.WriteAsync(write.Connection, write.Transaction, type, BranchAggregate, write.BranchId, payload,
+            actors.CurrentCorrelationId(), actorUserId: write.Caller);
+
+    /// <summary>
     /// The public fields a patch changed (LOC-05: never the private address). A location left pending for staff
     /// changes nothing public, so it isn't named; the radius that followed a moved anchor is.
     /// </summary>

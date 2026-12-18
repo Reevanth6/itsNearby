@@ -27,4 +27,12 @@ describe("provider and admin consoles (ARC-07.3)", () => {
     expect(screen.getByRole("heading", { name: "Admin console" })).toBeVisible();
     expect(screen.getByText("Verification queue (claims)")).toBeVisible();
   });
+
+  it("admin home links to the branches to check (ST-051 slice 5, UX §29)", () => {
+    render(<AdminHome />);
+
+    expect(
+      screen.getByRole("link", { name: "Branches to check (shop locations and phone changes)" }),
+    ).toHaveAttribute("href", "/admin/branches");
+  });
 });

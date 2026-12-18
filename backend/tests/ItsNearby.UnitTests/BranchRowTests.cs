@@ -56,23 +56,38 @@ public sealed class BranchRowTests
             LocationReviewReason = LocationReviewReasons.MovedFar,
             PendingLat = 12.97,
             PendingLon = 77.64,
-            PendingAddressText = "1, 100 Feet Road"
+            PendingAddressText = "1, 100 Feet Road",
+            PendingLocalityId = Guid.Parse("00000000-0000-0000-0000-0000000000a2"),
+            PendingPincode = "560038",
+            PendingLocationSource = LocationSources.GeocodedAddress
         };
 
         var branch = waiting.ToDto(null, [], []);
 
+        // Design §31 (architect F10): the locality, pincode and source wait with the point; the public ones stay.
         Assert.True(waiting.IsPublished);
-        Assert.Equal(new LocationReviewDto(LocationReviewReasons.MovedFar, new LocationDto(12.97, 77.64,
-            "1, 100 Feet Road")), branch.LocationReview);
+        Assert.False(waiting.IsDraft);
+        Assert.True(waiting.HasPendingLocation);
+        Assert.Equal(new LocationReviewDto(LocationReviewReasons.MovedFar, new PendingLocationDto(12.97, 77.64,
+            "1, 100 Feet Road", Guid.Parse("00000000-0000-0000-0000-0000000000a2"), "560038",
+            LocationSources.GeocodedAddress)), branch.LocationReview);
+        Assert.Equal(Row.LocalityId, branch.LocalityId);
+        Assert.Equal("560034", branch.Pincode);
     }
 
     [Fact]
     public void A_review_of_a_draft_point_has_nothing_pending()
     {
-        var branch = (Row with { LocationReviewReason = LocationReviewReasons.GpsUnchecked, PendingLat = 12.9 })
-            .ToDto(null, [], []);
+        var flagged = Row with { LocationReviewReason = LocationReviewReasons.GpsUnchecked, PendingLon = 77.6 };
+
+        var branch = flagged.ToDto(null, [], []);
 
         Assert.Equal(new LocationReviewDto(LocationReviewReasons.GpsUnchecked, null), branch.LocationReview);
+        Assert.True(flagged.IsDraft);
+        Assert.False(flagged.HasPendingLocation);
+        // A latitude without its longitude is no point either.
+        var halfPoint = flagged with { PendingLat = 12.9, PendingLon = null };
+        Assert.Null(halfPoint.ToDto(null, [], []).LocationReview!.Pending);
     }
 
     [Fact]

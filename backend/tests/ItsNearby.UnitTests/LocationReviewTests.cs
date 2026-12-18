@@ -14,7 +14,7 @@ public sealed class LocationReviewTests
         IsInLocality: true, MetresMoved: null, RecentChanges: 0);
 
     private static string? ReasonOf(LocationFacts facts, string source = LocationSources.OwnerGps,
-        bool isPublished = false) => LocationChecks.ReviewReasonOf(facts, source, isPublished, Options);
+        bool isDraft = true) => LocationChecks.ReviewReasonOf(facts, source, isDraft, Options);
 
     [Fact]
     public void A_gps_point_at_its_address_needs_no_check()
@@ -48,14 +48,15 @@ public sealed class LocationReviewTests
     }
 
     [Fact]
-    public void A_published_shop_moved_far_waits_for_staff_before_anything_else()
+    public void A_shop_past_draft_moved_far_waits_for_staff_before_anything_else()
     {
-        // Security review ST-051 S-1: the change limit and the address check come after.
+        // Security review ST-051 S-1: the change limit and the address check come after. Design §31 (architect F1):
+        // every status but DRAFT, so a hidden shop moved far is checked too; a draft has nothing public to protect.
         var movedFar = AtTheShop with { MetresMoved = 301, RecentChanges = 5, MetresFromAddress = 900 };
 
-        Assert.Equal(LocationReviewReasons.MovedFar, ReasonOf(movedFar, isPublished: true));
-        Assert.Equal(LocationReviewReasons.ChangeLimit, ReasonOf(movedFar, isPublished: false));
-        Assert.Null(ReasonOf(AtTheShop with { MetresMoved = 300 }, isPublished: true));
+        Assert.Equal(LocationReviewReasons.MovedFar, ReasonOf(movedFar, isDraft: false));
+        Assert.Equal(LocationReviewReasons.ChangeLimit, ReasonOf(movedFar, isDraft: true));
+        Assert.Null(ReasonOf(AtTheShop with { MetresMoved = 300 }, isDraft: false));
     }
 
     [Fact]

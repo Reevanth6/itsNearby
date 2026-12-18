@@ -1626,7 +1626,7 @@ One inconsistency for the owner: ST-052 and DEC-047 say notification delivery co
 
 ## 31. Slice 5: changes after the reviews and the owner's answers (2026-12-18)
 
-The owner's answers (DEC-052): q6 the phone flag's only action is "mark as checked"; suspending, locking an account
+The owner's answers (DEC-053): q6 the phone flag's only action is "mark as checked"; suspending, locking an account
 and putting back a phone are ST-081's and ST-071's. q7 the owner is told a location decision: slice 5 writes the
 event, ST-070 delivers the in-app message. q8 a branch's full history (archived and suspended included) is ST-081's
 Business 360. ST-070 owns the in-app notification inbox (its backlog row says so now).
@@ -1671,8 +1671,8 @@ replaces `byOwner`. The location list leaves out SERVICE_AREA_ONLY branches; nei
   (`location`, `locality`, `serviceAreas` as they changed); other statuses send none.
 - Every location decision also writes a new outbox event, `BranchLocationReviewDecided` (branch and business ids,
   the decision, the staff reason code, the flag's reason; no point, address, phone or note), for ST-070's in-app
-  message (DEC-052). No consumer yet. A phone CLEAR writes none.
-- **Security S-15 (DEC-052 item 5):** every phone change writes `BranchPhonesChanged` (branch and business ids, the
+  message (DEC-053). No consumer yet. A phone CLEAR writes none.
+- **Security S-15 (DEC-053 item 5):** every phone change writes `BranchPhonesChanged` (branch and business ids, the
   number of phones before and after, whether it raised the flag) and a newly flagged location writes
   `BranchLocationFlagged` (ids, the flag's reason); never a phone, point or address. ST-070 tells every OWNER.
 - Conflict of interest (S-14; 01 "Platform staff vs business roles", J10): an ACTIVE role on the business, a pending
@@ -1703,3 +1703,28 @@ noreferrer`). ADR-13 note: an outbound OSM link in the staff console only, never
   legal). Developer notes.
 - **Service-area-only branches** have no review rule for their locality or private point (architect follow-up):
   for security, later.
+
+## 32. Slice 5 as built (2026-12-18)
+
+Built as §31, with these differences:
+- **Single-item reads.** `GET /v1/admin/branch-locations/{branchId}` and `GET /v1/admin/branch-contacts/{branchId}`
+  answer one item in its list item's shape, from the list's own SQL filtered by id (404 when not flagged now,
+  archived, or, on locations, SERVICE_AREA_ONLY). The item pages read them instead of paging the list.
+- **0055 also replaces `ck_point_by_type`:** a DRAFT or ARCHIVED branch may have no point, because REJECT of a draft
+  flagged in place removes its point and archiving it must still succeed.
+- **REJECT removes the point in place only for a DRAFT.** A non-draft flagged in place (a row from before slice 5)
+  only loses the flag.
+- **CLEAR answers 422 `coverage_outside_service_region`** after the 412 check when the waiting point is outside `BLR`
+  or its pending locality is no longer public.
+- **`BranchPhonesChanged` is written for each counted change** (a verified business replacing phones it had, the
+  changes the 30-day rule counts), not for a first phone or an unverified business's change.
+- **Conflict of interest by authorship** counts the branch's location and phone changes in 30 days (the two change
+  tables), the changes that can raise these flags.
+- **Audit:** `actor_role` is `MODERATOR` or `PLATFORM_ADMIN`; the diff is `{count, status, flagReason, movedMetres}`.
+- **A point without a source** (saved before 0051) is accepted by the console and shown "Not recorded".
+- **The console's own copy** where UX §29 gave none: HIDDEN and SUSPENDED branches, the reason codes' labels, and
+  `actorRole` as "The owner", "A branch manager", "No role now". The phone page always sends `PHONES_CONFIRMED`.
+  For ux-localization's next pass.
+- **Guard breaks:** the lists' `location_type <> 'SERVICE_AREA_ONLY'` filter can't be broken by a test, as
+  `ck_branches_service_area_no_pending` already refuses a location flag on such a branch; it stays as a second
+  guard. The note rule's `|| reasonCode == OTHER` was removed: OTHER is a REJECT code, so it never changed the answer.

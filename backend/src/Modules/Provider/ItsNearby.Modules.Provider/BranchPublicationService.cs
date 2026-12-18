@@ -146,19 +146,36 @@ public sealed class BranchPublicationService(IDbConnectionFactory database, Bran
     /// </summary>
     private async Task ChangeStatusAsync(BranchWrite write, LockedBranch locked, StatusMove move, CancellationToken ct)
     {
-        var version = await write.Connection.QuerySingleAsync<int>(new CommandDefinition("""
-            UPDATE provider.branches
-            SET status = @status,
-                published_at = CASE WHEN @status = 'PUBLISHED' THEN now() ELSE published_at END,
-                archived_at = CASE WHEN @status = 'ARCHIVED' THEN now() ELSE archived_at END
-            WHERE id = @branchId
-            RETURNING version
-            """, new { status = move.Status, branchId = write.BranchId }, write.Transaction, cancellationToken: ct));
+        var version = await write.Connection.QuerySingleAsync<int>(new CommandDefinition(
+            move.Status == BranchStatuses.Archived ? ArchiveSql : ChangeStatusSql,
+            new { status = move.Status, branchId = write.BranchId }, write.Transaction, cancellationToken: ct));
         await AuditAsync(write, locked, move, ct);
         if (locked.Branch.IsPublished || move.Status == BranchStatuses.Published)
             await dependencies.Recorders.Events.WriteUpdatedAsync(write,
                 new BranchChange(locked.Business.Id, [BranchChangedFields.Status], move.Status, version), ct);
     }
+
+    private const string ChangeStatusSql = """
+        UPDATE provider.branches
+        SET status = @status, published_at = CASE WHEN @status = 'PUBLISHED' THEN now() ELSE published_at END
+        WHERE id = @branchId
+        RETURNING version
+        """;
+
+    /// <summary>
+    /// An archived branch leaves the staff lists: its flags and whatever location waited are cleared with the archive
+    /// (design §31, architect F3), so nobody decides a branch that answers 404 everywhere.
+    /// </summary>
+    private const string ArchiveSql = """
+        UPDATE provider.branches
+        SET status = @status, archived_at = now(),
+            location_review_reason = NULL, location_review_since = NULL,
+            contact_review_reason = NULL, contact_review_since = NULL,
+            pending_public_point = NULL, pending_public_address_text = NULL, pending_location_source = NULL,
+            pending_location_accuracy_m = NULL, pending_locality_id = NULL, pending_pincode = NULL
+        WHERE id = @branchId
+        RETURNING version
+        """;
 
     private Task AuditAsync(BranchWrite write, LockedBranch locked, StatusMove move, CancellationToken ct) =>
         dependencies.Recorders.Audit.WriteAsync(write.Connection, write.Transaction, new AuditEntry(

@@ -538,3 +538,7 @@ developer got wrong, and the check that would have caught it.
   `TimeoutException`, `ExternalCallRejectedException`), and a test shows another exception still fails the job.
   *(architect review of ST-051 slice 4c, 2026-12-18: `catch (Exception)` would have logged a coding error as the
   web's failure)*
+- **A test of a filter by id has another row the filter must leave out.** Check: a test that reads one item by id
+  (a single-item GET, a lookup) arranges a second row that would also match without the id condition, and asserts
+  the right one comes back. *(guard break of ST-051 slice 5, 2026-12-18: the item GET's test still passed with
+  `branch.id = @branchId` removed, because the database held one flagged branch)*

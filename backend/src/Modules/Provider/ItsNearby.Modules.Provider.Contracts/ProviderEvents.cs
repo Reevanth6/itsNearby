@@ -38,7 +38,43 @@ public static class ProviderEvents
     /// Search reindexes it and the web refreshes its profile. Never sent for a draft or for the private address.
     /// </summary>
     public const string BranchUpdated = "BranchUpdated";
+
+    /// <summary>
+    /// A branch's new location waits for staff (ST-051 slice 5, DEC-053 item 5, security S-15): ST-070 tells the
+    /// business's OWNERs, so a real owner notices a takeover. Every write that stores a flagged location sends one.
+    /// </summary>
+    public const string BranchLocationFlagged = "BranchLocationFlagged";
+
+    /// <summary>
+    /// Staff accepted or rejected a flagged location (ST-051 slice 5, DEC-053 item 2): ST-070 tells the owner.
+    /// </summary>
+    public const string BranchLocationReviewDecided = "BranchLocationReviewDecided";
+
+    /// <summary>
+    /// A verified branch's public phone numbers changed (01 §4.5, DEC-050; DEC-053 item 5, security S-15): ST-070
+    /// tells the business's OWNERs, so a real owner notices a takeover.
+    /// </summary>
+    public const string BranchPhonesChanged = "BranchPhonesChanged";
 }
+
+/// <summary>
+/// BranchLocationFlagged: ids and the flag's reason; never a point, an address or a phone (ARC-09.1).
+/// </summary>
+public sealed record BranchLocationFlaggedPayload(Guid BranchId, Guid BusinessId, string Reason);
+
+/// <summary>
+/// BranchLocationReviewDecided: ids, the decision (<c>CLEAR</c> or <c>REJECT</c>), the staff member's reason code and
+/// the flag's reason; never a point, an address, a phone or the staff note (ARC-09.1, DEC-053 item 2).
+/// </summary>
+public sealed record BranchLocationReviewDecidedPayload(Guid BranchId, Guid BusinessId, string Decision,
+    string ReasonCode, string FlagReason);
+
+/// <summary>
+/// BranchPhonesChanged: ids, how many public numbers the branch had before and has after, and whether this change
+/// passed the 30-day limit, so the branch waits for staff; never a number (ARC-09.1).
+/// </summary>
+public sealed record BranchPhonesChangedPayload(Guid BranchId, Guid BusinessId, int PhonesBefore, int PhonesAfter,
+    bool IsFlagged);
 
 /// <summary>
 /// BranchUpdated (EVT-09): ids, what changed (<see cref="BranchChangedFields"/>), the branch's status after the write
