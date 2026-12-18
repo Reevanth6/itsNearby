@@ -9,10 +9,11 @@ namespace ItsNearby.Worker.PrivacyCanary;
 /// <summary>
 /// The privacy canary (ST-082 design §7, §11; LEG-03, T-11): every 10 minutes it reads the seeded SERVICE_AREA_ONLY
 /// branch through the public base URL, as a user would (the guest profile, a search started near it, suggestions, and
-/// the signed-in profile through the seeded account), and counts a hit when an answer holds the marker or a coordinate
-/// within 200 m of the private point. A refusal, a 5xx, a timeout or an answer that isn't JSON is a canary error, never
-/// "no leak". It logs only the surface and the result, never an answer, a URL or the marker; its HTTP client logs
-/// nothing. Off unless <c>PrivacyCanary:BaseUrl</c> is configured.
+/// the signed-in profile through the seeded account), and counts a hit when an answer holds the marker, a coordinate
+/// within 200 m of the private point or a distance to the branch. A refusal, a 5xx, a timeout, an answer that isn't
+/// JSON or one without what the check reads (the branch absent from its profile or the search, security review S-22)
+/// is a canary error, never "no leak". It logs only the surface and the result, never an answer, a URL or the marker;
+/// its HTTP client logs nothing. Off unless <c>PrivacyCanary:BaseUrl</c> is configured.
 /// </summary>
 public sealed class PrivacyCanaryJob(IHttpClientFactory clients, PrivacyCanaryOptions options,
     PrivacyCanaryMetrics metrics, ILogger<PrivacyCanaryJob> logger, CanaryAccountSession? account = null)
@@ -88,11 +89,12 @@ public sealed class PrivacyCanaryJob(IHttpClientFactory clients, PrivacyCanaryOp
             if (!response.IsSuccessStatusCode)
                 return Error(surface, $"status {(int)response.StatusCode}");
             if (await ReadAnswerAsync(response.Content, ct) is not { } answer) return Error(surface, "answer too long");
-            var result = _scanner.Scan(answer, surface is CanarySurfaces.Profile or CanarySurfaces.SignedInProfile);
-            return result switch
+            return _scanner.Scan(answer, AnswerOn(surface)) switch
             {
                 CanaryScanResult.Hit => Hit(surface),
                 CanaryScanResult.NotJson => Error(surface, "answer is not JSON"),
+                CanaryScanResult.SubjectMissing => Error(surface, surface == CanarySurfaces.Suggestions
+                    ? "answer holds no suggestions list" : "branch not in answer"),
                 _ => CanaryRunOutcomes.Clean
             };
         }
@@ -117,6 +119,13 @@ public sealed class PrivacyCanaryJob(IHttpClientFactory clients, PrivacyCanaryOp
         }
         return Encoding.UTF8.GetString(text.GetBuffer(), 0, (int)text.Length);
     }
+
+    private static CanaryAnswer AnswerOn(string surface) => surface switch
+    {
+        CanarySurfaces.Search => CanaryAnswer.Search,
+        CanarySurfaces.Suggestions => CanaryAnswer.Suggestions,
+        _ => CanaryAnswer.Profile
+    };
 
     private string Hit(string surface)
     {

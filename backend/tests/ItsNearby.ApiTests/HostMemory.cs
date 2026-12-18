@@ -17,6 +17,7 @@ internal static class HostMemory
     {
         for (var round = 0; round < MaxRounds; round++)
         {
+            // CS-42 keeps forced collections out of code, but only a collection proves a host was released.
             GC.Collect();
             GC.WaitForPendingFinalizers();
             GC.Collect();

@@ -426,9 +426,9 @@ provider's; the job metrics use it too. `MetricsTests` reads a real exporter.
 
 **Privacy canary** (as §11, with these choices):
 - **Log side in process, not a Loki rule.** Both hosts hold the marker (secret store) and `CanaryLogWatch` searches
-  every record after redaction, as it leaves for the console and OTLP, counting `privacy_canary_hits_total{surface=
-  "log"}`. No rule, dashboard or query holds the marker or its hash (S-8), and a leak is counted before it reaches
-  Loki. A record written to both outputs counts twice.
+  every record as it leaves for the console and OTLP, counting `privacy_canary_hits_total{surface="log"}` (since
+  §14 each text just before the patterns, and spans too). No rule, dashboard or query holds the marker or its hash
+  (S-8), and a leak is counted before it reaches Loki. A record written to both outputs counts twice.
 - **Signed-in surface:** the seeded account's refresh tokens rotate, so the newest is kept AES-GCM encrypted in
   `platform.privacy_canary_session` (migration 0054, one row) and each run refreshes it through the public endpoint.
   A refused refresh breaks the chain until a new seed is configured (runbook). Once the API has answered, reading
@@ -459,3 +459,29 @@ the perf runs use, sets no `Telemetry__OtlpEndpoint`, so tracing and this step a
 
 **Worker liveness.** `database-gauges-stale` alerts on no data (`noDataState: Alerting`), so it fires when the
 worker stops exporting at all. Every other worker rule reads no data as OK.
+
+## 14. Canary hardening (security review of slice 3, 2026-12-18)
+
+- **Watch before the patterns (S-20).** `CanaryLogWatch` reads each text of a log record (values, scopes, the
+  message or its template, exception messages) in `LogRedaction.RedactText`, before the phone, email and coordinate
+  patterns run, so a marker they would mask is still counted. A value dropped, rounded or hashed by name never
+  leaves and is not read. The start also refuses a marker the patterns change (a run of 10 digits), so a step that
+  redacts without the watch still leaves it whole.
+- **Spans watched (S-21).** `SpanHygieneProcessor` passes text tags, the span name and the status description
+  through the same `RedactText`, on the `trace` surface; `ExceptionEventRedaction` does so for the exception on a
+  recorded span. Only text tags are redacted and read. The Next.js server's logs are not watched until its OTel SDK
+  is built (NFR-09).
+- **The subject must be there (S-22).** A profile answer must name the branch and a search answer must hold an
+  object naming it; otherwise the surface errs ("branch not in answer"), never clean. Suggestions (API-20.2) list
+  categories, brands, localities and recent searches and never name a branch, so that check reads only the marker,
+  and errs when the answer holds no `suggestions` list. Its limit (S-29): it asks only for `SearchText`, so a clean
+  answer proves that this one answer doesn't repeat the marker, not that the marker never reached the search
+  vocabulary.
+- **Distance (S-23, S-28, LOC-05.1).** Any property whose name holds `distance`, with any value, in the branch's
+  object (or in what it holds) is a hit: the search starts a known distance away, so a distance places the private
+  point. A point in text is read with a comma or a space between its numbers (WKT's `POINT(lon lat)` too).
+- **Search text (S-26).** The start refuses a `SearchText` that holds the marker; the breach runbook's containment
+  step rotates the marker and the request key.
+- **Cost.** The watch adds one case-insensitive search per text that leaves: below the noise of a 1,000,000-call
+  timing (4.9 µs bare, 4.6 µs watched, a 152-character text with digits, Release), and nothing when the canary is
+  not configured.

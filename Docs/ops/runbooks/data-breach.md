@@ -43,6 +43,9 @@ Stop further access before investigating in depth. As fits the cause:
 - **Flags off** for the affected feature; roll back to the previous image if a release caused it (NFR-10, ≤ 15 min).
 - **Revoke access:** the staff member's roles and sessions; every session of an affected account (refresh-token
   families); API keys and database passwords that may be exposed (rotate them in the DigitalOcean secret store).
+- **Privacy canary secrets** (`PrivacyCanary:Marker` and `RequestKey`): rotate both after any canary hit and after a
+  tabletop that used them, and re-seed the branch's private address line with the new marker (alerts runbook, "The
+  privacy canary"); whoever saw the leak now knows the old marker (security review of ST-082, S-8, S-26).
 - **Field-encryption keys** (`FieldEncryption`, `key_version` on each encrypted column): if a key may be exposed, add
   a new key, make it `CurrentKeyVersion`, and deploy. New writes use it at once. Rows written under the old key stay
   readable only while that key is configured: there is no re-encryption job yet, so plan one before removing the old

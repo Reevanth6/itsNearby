@@ -100,10 +100,12 @@ days (at least 10 an hour): SMS pumping or a client retry loop costs money.
 ## privacy-canary-hit
 
 **Privacy canary hit (P1).** The privacy canary saw its seeded branch's private address marker, or a point within
-200 m of its private location, in a public answer (profile, search, suggestions, signed-in profile) or in a log record
-leaving a process. Treat it as a personal-data breach: **start `data-breach.md` at step 1 now.**
-1. Security dashboard, "Privacy canary hits by surface": which surface. A `log` hit means a log line held the marker
-   after redaction.
+200 m of its private location, or a distance to it, in a public answer (profile, search, suggestions, signed-in
+profile), or in a log record or span leaving a process. Treat it as a personal-data breach: **start `data-breach.md`
+at step 1 now.**
+1. Security dashboard, "Privacy canary hits by surface": which surface. A `log` or `trace` hit means a log line or a
+   span held the marker on its way out (counted before the redaction's patterns, which may have masked part of it;
+   the rest of the line still left).
 2. Contain first (breach runbook step 2): the flag or release that changed that surface.
 3. Rotate the marker and re-seed the canary branch once contained (design §11): the old marker is now known to
    whoever saw the leak.
@@ -114,7 +116,10 @@ leaving a process. Treat it as a personal-data breach: **start `data-breach.md` 
 like no leak. Silent when the canary is not configured in that environment.
 1. Security dashboard, "Privacy canary runs and errors": which surface errs.
 2. Errors on every surface: Cloudflare challenging the worker (the bypass for the canary's header), the public base URL,
-   or the seeded branch unpublished. Errors on `profile_signed_in` only: the canary account's refresh chain broke
+   or the seeded branch unpublished. "branch not in answer" on `search` (or `profile`): the search no longer finds the
+   branch (ranking, `SearchText`, the branch renamed or unpublished) or the answer renamed its id field; the check
+   reads nothing until it does, so fix `SearchText` or the seed. "answer holds no suggestions list": the
+   suggestions answer changed shape. Errors on `profile_signed_in` only: the canary account's refresh chain broke
    (the worker logs "no session"); seed it again (below). "refresh failed (HttpRequestException)" can also mean the
    refresh answer was over 1 MB.
 3. A stuck-job alert for `platform.privacy-canary` means the job is not running at all.
@@ -203,17 +208,20 @@ managed database's configuration (ST-084).
 What it is (design §7, §11): a worker job every 10 minutes reads one seeded `SERVICE_AREA_ONLY` branch through the
 public base URL as a user would, and a hit is its private address marker or a point within 200 m of its private
 location. Its requests carry the `X-Canary-Key` header, so its searches stay out of search history, zero-result counts,
-searched names and interpretation samples. Both hosts look for the marker in every log record as it leaves.
+searched names and interpretation samples. Both hosts look for the marker in every log record and span as it leaves
+(not the Next.js server's logs). Suggestions never name a branch, so on that surface only the marker is looked for,
+and only in the suggestions for `SearchText`: a clean result there doesn't prove the marker never reached the search
+vocabulary (security review S-29).
 
 Settings (`PrivacyCanary:*`, from the secret store, one set per environment, never in the repo):
 
 | Setting | Host | What |
 |---|---|---|
-| `Marker` | API, worker | 24-128 letters, digits or hyphens, random; written into the branch's private address line |
+| `Marker` | API, worker | 24-128 letters, digits or hyphens, random, with no run of 10 digits (the log redaction would mask it; refused at start); written into the branch's private address line |
 | `RequestKey` | API, worker | at least 32 bytes; the header value the API recognises |
 | `BaseUrl` | worker | the public API URL users reach (through Cloudflare) |
 | `BranchId`, `PrivateLatitude`, `PrivateLongitude` | worker | the seeded branch and its private point |
-| `SearchText` | worker | text that finds the branch in search and suggestions |
+| `SearchText` | worker | text that finds the branch in search and suggestions; must not hold the marker (refused at start) |
 | `SearchOffsetMeters` | worker | where the search starts, north of the point (default 1000, 400-5000) |
 | `AccountRefreshToken` | worker | first refresh token of the seeded canary account (signed-in profile); optional |
 

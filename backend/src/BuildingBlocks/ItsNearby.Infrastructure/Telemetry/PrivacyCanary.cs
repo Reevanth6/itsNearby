@@ -13,8 +13,8 @@ namespace ItsNearby.Infrastructure.Telemetry;
 /// <c>PrivacyCanary:*</c> (ST-082 design §7, §11; LEG-03, T-11). Off unless <c>Marker</c> is set. The marker is the
 /// text seeded into the canary branch's private address; it and the request key come from the secret store, one per
 /// environment, and are never in the repo, a rule or a log. <see cref="Probe"/> is what the worker's job needs to read
-/// the public routes; the API needs only the marker (log watch) and the request key (to keep the canary's searches out
-/// of search data).
+/// the public routes; the API needs only the marker (log and trace watch) and the request key (to keep the canary's
+/// searches out of search data).
 /// </summary>
 public sealed partial record PrivacyCanaryOptions(string Marker, string RequestKey, CanaryProbeOptions? Probe)
 {
@@ -35,10 +35,14 @@ public sealed partial record PrivacyCanaryOptions(string Marker, string RequestK
         if (marker is null && requestKey is null && baseUrl is null) return null;
         if (marker is null || !MarkerPattern().IsMatch(marker))
             throw Invalid("Marker", "must be 24 to 128 letters, digits or hyphens");
+        // Security review S-20: the watch reads text before the patterns run, but a marker they would mask (ten
+        // digits in a row) is refused too, so a step that redacts without the watch still leaves it whole.
+        if (LogRedactor.Redact(marker) != marker)
+            throw Invalid("Marker", "must be left as it is by the log redaction (no phone-like run of digits)");
         if (requestKey is null) throw Invalid("RequestKey", "is required with the marker");
         SecretRules.EnsureStrong($"{Section}:RequestKey", requestKey);
         return new PrivacyCanaryOptions(marker, requestKey,
-            baseUrl is null ? null : CanaryProbeOptions.From(section, baseUrl));
+            baseUrl is null ? null : CanaryProbeOptions.From(section, baseUrl, marker));
     }
 
     internal static InvalidOperationException Invalid(string key, string rule) =>
@@ -67,7 +71,7 @@ public sealed record CanaryProbeOptions(Uri BaseUrl, Guid BranchId, double Priva
     private const int MaxSearchOffsetMeters = 5000;
     private const int MaxRequestTimeoutSeconds = 30;
 
-    internal static CanaryProbeOptions From(IConfigurationSection section, string baseUrl)
+    internal static CanaryProbeOptions From(IConfigurationSection section, string baseUrl, string marker)
     {
         if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var url) || url.Scheme is not ("http" or "https"))
             throw PrivacyCanaryOptions.Invalid("BaseUrl", "must be an absolute http or https URL");
@@ -77,6 +81,9 @@ public sealed record CanaryProbeOptions(Uri BaseUrl, Guid BranchId, double Priva
         var longitude = NumberOf(section, "PrivateLongitude", -180, 180);
         var searchText = PrivacyCanaryOptions.NullIfBlank(section["SearchText"])
             ?? throw PrivacyCanaryOptions.Invalid("SearchText", "is required: the text that finds the branch");
+        // Security review S-26: the search text is sent in every canary request's query, so it never holds the marker.
+        if (searchText.Contains(marker, StringComparison.OrdinalIgnoreCase))
+            throw PrivacyCanaryOptions.Invalid("SearchText", "must not hold the marker");
         // The search starts this far from the private point: an origin inside the hit radius would be echoed back
         // in the response's location and read as a leak.
         var offset = WholeNumberOf(section, "SearchOffsetMeters", DefaultSearchOffsetMeters,
@@ -109,8 +116,9 @@ public sealed record CanaryProbeOptions(Uri BaseUrl, Guid BranchId, double Priva
 /// <summary>
 /// The canary's counters (design §11): <c>privacy_canary_hits_total{surface}</c> (any increase pages, P1),
 /// <c>privacy_canary_runs_total{outcome}</c> (no clean or hit run in 30 min is P2) and
-/// <c>privacy_canary_errors_total{surface}</c> (a refusal, a 5xx, a timeout or an answer that isn't JSON). Labels are
-/// the fixed surfaces and outcomes below. The API counts the log surface; the worker the rest.
+/// <c>privacy_canary_errors_total{surface}</c> (a refusal, a 5xx, a timeout, an answer that isn't JSON or one without
+/// what the check reads). Labels are the fixed surfaces and outcomes below. Each host counts its own log and trace
+/// surfaces; the worker's job the rest.
 /// </summary>
 public sealed class PrivacyCanaryMetrics : IStartsAtZero
 {
@@ -163,7 +171,10 @@ public static class CanarySurfaces
     /// <summary>A log record leaving the API or the worker (the Loki side, done before export).</summary>
     public const string Log = "log";
 
-    public static readonly IReadOnlyList<string> All = [Profile, SignedInProfile, Search, Suggestions, Log];
+    /// <summary>A span leaving the API or the worker (the Tempo side, before export; security review S-21).</summary>
+    public const string Trace = "trace";
+
+    public static readonly IReadOnlyList<string> All = [Profile, SignedInProfile, Search, Suggestions, Log, Trace];
 }
 
 /// <summary>How a canary run ended.</summary>
@@ -200,20 +211,18 @@ public sealed class CanaryRequests(PrivacyCanaryOptions options)
 }
 
 /// <summary>
-/// The log side of the canary (design §11, security review S-8): every record as it leaves the process, after
-/// redaction, is searched for the marker, and a find counts <c>privacy_canary_hits_total{surface="log"}</c>. The marker
-/// is held only here and in the worker's job, never in a Loki rule, so no rule or dashboard can disclose it. A record
-/// written to both outputs (console and OTLP) is counted once for each.
+/// The log and trace side of the canary (design §11, security review S-8, S-20, S-21): every text a log record or a
+/// span takes out of the process is searched for the marker just before the redaction's patterns run, so a marker
+/// they would mask (an email's name, a phone-like run) is still seen; a find counts
+/// <c>privacy_canary_hits_total</c> on the <c>log</c> or <c>trace</c> surface. A value dropped, rounded or hashed by
+/// its field's name never leaves and is not searched. Each text that holds the marker (a value, a template, a
+/// message) counts once per output: a record written to both outputs (console and OTLP) counts for each. The marker
+/// is held only here and in the worker's job, never in a Loki rule, so no rule or dashboard can disclose it.
 /// </summary>
 public sealed class CanaryLogWatch(PrivacyCanaryOptions options, PrivacyCanaryMetrics metrics)
 {
-    public void Inspect(RedactedLogRecord record)
+    public void Inspect(string text, string surface)
     {
-        if (Holds(record.Message) || Holds(record.Exception)
-            || record.Attributes.Concat(record.Scopes).Any(value => Holds(value.Value as string)))
-            metrics.RecordHit(CanarySurfaces.Log);
+        if (text.Contains(options.Marker, StringComparison.OrdinalIgnoreCase)) metrics.RecordHit(surface);
     }
-
-    private bool Holds(string? text) =>
-        text is not null && text.Contains(options.Marker, StringComparison.OrdinalIgnoreCase);
 }

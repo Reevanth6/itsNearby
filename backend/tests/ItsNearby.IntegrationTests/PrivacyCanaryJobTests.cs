@@ -59,15 +59,18 @@ public sealed class PrivacyCanaryJobTests(PostgresFixture database) : IAsyncLife
     public async Task A_marker_or_a_near_point_on_any_surface_is_a_hit_on_that_surface()
     {
         _api.Answers["/v1/branches/" + BranchId] =
-            () => Json("""{"name":"Canary Bakery","location":{"lat":12.9351,"lon":77.6241}}""");
-        _api.Answers["/v1/search/suggestions"] = () => Json($$"""{"items":[{"text":"{{Marker}}"}]}""");
+            () => Json($$$"""{"id":"{{{BranchId}}}","location":{"lat":12.9351,"lon":77.6241}}""");
+        _api.Answers["/v1/search/suggestions"] = () => Json($$"""{"suggestions":[{"text":"{{Marker}}"}]}""");
 
         await RunAsync();
+        // S-23: a distance on the branch's card places it, as the search starts a known 1000 m away.
+        _api.Answers["/v1/search"] = () => Json($$"""{"results":[{"branchId":"{{BranchId}}","distanceKm":1.02}]}""");
+        await RunAsync();
 
-        Assert.Equal(1, Runs(CanaryRunOutcomes.Hit));
-        Assert.Equal(1, Hits(CanarySurfaces.Profile));
-        Assert.Equal(1, Hits(CanarySurfaces.Suggestions));
-        Assert.Equal(0, Hits(CanarySurfaces.Search));
+        Assert.Equal(2, Runs(CanaryRunOutcomes.Hit));
+        Assert.Equal(2, Hits(CanarySurfaces.Profile));
+        Assert.Equal(2, Hits(CanarySurfaces.Suggestions));
+        Assert.Equal(1, Hits(CanarySurfaces.Search));
         Assert.Contains(_logger.Entries, entry => entry.Level == LogLevel.Critical
             && entry.Message.Contains(CanarySurfaces.Profile, StringComparison.Ordinal));
         AssertLogsHoldNoSecret();
@@ -93,6 +96,30 @@ public sealed class PrivacyCanaryJobTests(PostgresFixture database) : IAsyncLife
         Assert.Contains(_logger.Messages, message => message.Contains("status 429", StringComparison.Ordinal));
         Assert.Contains(_logger.Messages, message => message.Contains("timed out", StringComparison.Ordinal));
         Assert.Contains(_logger.Messages, message => message.Contains("answer too long", StringComparison.Ordinal));
+        AssertLogsHoldNoSecret();
+    }
+
+    [Fact]
+    public async Task An_answer_without_the_branch_or_without_its_list_is_a_canary_error_never_a_clean_run()
+    {
+        // S-22: the branch dropped out of the search (ranking, the search text or a field's name changed), the
+        // profile answer is some other branch's, and suggestions came back in another shape.
+        _api.Answers["/v1/branches/" + BranchId] = () => Json("""{"name":"Canary Bakery"}""");
+        _api.Answers["/v1/search"] =
+            () => Json("""{"results":[{"branchId":"0193b2c4-0000-7000-8000-000000000001"}]}""");
+        _api.Answers["/v1/search/suggestions"] = () => Json("""{"items":[]}""");
+
+        await RunAsync();
+
+        Assert.Equal(1, Runs(CanaryRunOutcomes.Error));
+        Assert.Equal(0, Runs(CanaryRunOutcomes.Clean));
+        Assert.Equal(1, Errors(CanarySurfaces.Profile));
+        Assert.Equal(1, Errors(CanarySurfaces.Search));
+        Assert.Equal(1, Errors(CanarySurfaces.Suggestions));
+        Assert.Equal(2, _logger.Messages.Count(message =>
+            message.Contains("branch not in answer", StringComparison.Ordinal)));
+        Assert.Contains(_logger.Messages,
+            message => message.Contains("answer holds no suggestions list", StringComparison.Ordinal));
         AssertLogsHoldNoSecret();
     }
 
