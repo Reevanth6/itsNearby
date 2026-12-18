@@ -89,7 +89,8 @@ public sealed record PrivateAddressDto(string Line1, string? Line2, string? Land
 /// <summary>
 /// API-40.6/40.7: a branch as the people who run it see it, with its areas and contacts (design §15.1).
 /// <see cref="PrivateAddress"/> only for those who may edit the branch (security review ST-051 S-3);
-/// <see cref="IsLocationApproximate"/> until the owner confirms by GPS.
+/// <see cref="IsLocationApproximate"/> until the owner confirms by GPS. The hours, the special hours from today and
+/// the live status are what the ST-053 editors start from (design §14, architect F8).
 /// </summary>
 public sealed record ProviderBranchDto(
     Guid Id,
@@ -109,6 +110,9 @@ public sealed record ProviderBranchDto(
     PrivateAddressDto? PrivateAddress,
     IReadOnlyList<ServiceAreaDto> ServiceAreas,
     IReadOnlyList<BranchContactDto> Contacts,
+    IReadOnlyList<RegularHoursDto> RegularHours,
+    IReadOnlyList<ProviderSpecialHoursDto> SpecialHours,
+    BranchLiveStatusDto? LiveStatus,
     int Version);
 
 /// <summary>The 01 §4.4 shop-location limits ("ShopLocation"), provisional, with the branch limit (OD-12).</summary>

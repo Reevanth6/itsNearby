@@ -32,6 +32,8 @@ public sealed class ProviderModule : IModule
             .AddSingleton<PrivateAddresses>().AddSingleton<BranchEventWriter>().AddSingleton<BranchWriters>()
             .AddSingleton<BranchRecorders>().AddSingleton<BranchDependencies>().AddSingleton<BranchAccess>()
             .AddSingleton<BranchService>().AddSingleton<AddressLookup>()
+            .AddSingleton<BranchListSources>().AddSingleton<BranchListService>() // ST-053: API-40.6b
+            .AddSingleton<BranchPreviewSources>().AddSingleton<BranchPreviewService>() // ST-053: the preview
             .AddSingleton(ServiceAreaOptions.From(configuration)).AddSingleton<ServiceAreaDependencies>()
             .AddSingleton<ServiceAreaService>()
             .AddSingleton(BranchContactOptions.From(configuration)).AddSingleton<BranchContactDependencies>()

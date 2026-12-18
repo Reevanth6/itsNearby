@@ -64,7 +64,8 @@ public static class ProfileEndpoints
         return Results.Ok(ProfileBuilder.Business(rows, vocabulary, Locale(lang), now));
     }
 
-    private static string Locale(string? lang) => lang == "kn" ? "kn" : "en";
+    /// <summary>The answer's language: Kannada when asked for, else English (D013).</summary>
+    internal static string Locale(string? lang) => lang == "kn" ? "kn" : "en";
 
     private static async ValueTask<object?> AddNoStoreAsync(EndpointFilterInvocationContext invocation,
         EndpointFilterDelegate next)

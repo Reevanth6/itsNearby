@@ -11,6 +11,13 @@ public static class ProviderPermissions
 {
     public const string BusinessProfileEdit = "business.profile.edit";
     public const string BranchProfileEdit = "branch.profile.edit";
+
+    /// <summary>API-40.10, API-40.11: weekly and special hours (ST-053 design §14, security review S-1).</summary>
+    public const string BranchHoursEdit = "branch.hours.edit";
+
+    /// <summary>API-40.12: the live status (ST-053 design §14, security review ST-053 S-1).</summary>
+    public const string BranchStatusSet = "branch.status.set";
+
     public const string CatalogOfferEdit = "catalog.offer.edit";
     public const string CatalogStockConfirm = "catalog.stock.confirm";
 }

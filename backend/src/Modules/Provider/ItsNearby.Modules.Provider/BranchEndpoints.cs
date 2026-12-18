@@ -7,9 +7,10 @@ using Microsoft.AspNetCore.Routing;
 namespace ItsNearby.Modules.Provider;
 
 /// <summary>
-/// The branch endpoints of ST-051 (API-40.6, API-40.6a, API-40.7, API-40.8, API-40.9, API-40.13, API-40.14). The
-/// fallback policy requires a signed-in user with current consents; the services then check the business or branch
-/// (API-04.2). The answers hold a private address for those who may see it, so none is stored by a browser or proxy.
+/// The branch endpoints of ST-051 (API-40.6, API-40.6a, API-40.7, API-40.8, API-40.9, API-40.13, API-40.14) and
+/// ST-053's public preview. The fallback policy requires a signed-in user with current consents; the services then
+/// check the business or branch (API-04.2). The answers hold a private address for those who may see it, so none is
+/// stored by a browser or proxy.
 /// </summary>
 public static class BranchEndpoints
 {
@@ -33,6 +34,13 @@ public static class BranchEndpoints
                 Respond(context, await service.GetAsync(Caller(context), branchId, context.RequestAborted),
                     branch => WithVersion(context, branch, Results.Ok(branch))))
             .WithName("GetMyBranch").Produces<ProviderBranchDto>().ProducesProblem(StatusCodes.Status404NotFound);
+
+        // ST-053 design §14, security review ST-053 S-4: what customers would see, draft or published.
+        branches.MapGet("/{branchId:guid}/public-preview", async (Guid branchId, string? lang, HttpContext context,
+                BranchPreviewService preview) =>
+                Respond(context, await preview.PreviewAsync(Caller(context), branchId, ProfileEndpoints.Locale(lang),
+                    context.RequestAborted), Results.Ok))
+            .WithName("PreviewMyBranch").Produces<PublicBranchDto>().ProducesProblem(StatusCodes.Status404NotFound);
 
         branches.MapPatch("/{branchId:guid}", UpdateAsync).WithName("UpdateMyBranch")
             .Produces<ProviderBranchDto>().ProducesProblem(StatusCodes.Status400BadRequest)

@@ -75,7 +75,8 @@ public sealed class BranchService(IDbConnectionFactory database, BranchAccess ac
     public async Task<Result<ProviderBranchDto>> GetAsync(Guid caller, Guid branchId, CancellationToken ct)
     {
         await using var connection = await database.OpenAsync(ct);
-        return await access.ReadAllowedAsync(connection, caller, branchId, ct) is null
+        return await access.ReadAllowedAsync(connection, caller, branchId, ProviderPermissions.BranchProfileEdit, ct)
+            is null
             ? Result<ProviderBranchDto>.Fail(ProviderErrors.BranchNotFound)
             : Result<ProviderBranchDto>.Ok(await ReadDtoAsync(connection, branchId, ct));
     }
@@ -85,7 +86,8 @@ public sealed class BranchService(IDbConnectionFactory database, BranchAccess ac
     {
         BranchRow? current;
         await using (var reading = await database.OpenAsync(ct))
-            current = await access.ReadAllowedAsync(reading, update.Caller, update.BranchId, ct);
+            current = await access.ReadAllowedAsync(reading, update.Caller, update.BranchId,
+                ProviderPermissions.BranchProfileEdit, ct);
         if (current is null) return Result<ProviderBranchDto>.Fail(ProviderErrors.BranchNotFound);
         var plan = BranchRequestRules.ForUpdate(update.Request, current.BeforePatch(), Options);
         if (!plan.IsSuccess) return Result<ProviderBranchDto>.Fail(plan.Error);
@@ -94,8 +96,9 @@ public sealed class BranchService(IDbConnectionFactory database, BranchAccess ac
 
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
-        var locked = await access.LockAsync(connection, transaction,
-            new BranchVersionedWrite(update.Caller, update.BranchId, update.Version), current.BusinessId, ct);
+        var locked = await access.LockAsync(connection, transaction, BranchLockRequest.Shared(
+            new BranchVersionedWrite(update.Caller, update.BranchId, update.Version), current.BusinessId,
+            ProviderPermissions.BranchProfileEdit), ct);
         if (!locked.IsSuccess) return Result<ProviderBranchDto>.Fail(locked.Error);
         var write = new BranchWrite(connection, transaction, update.BranchId, update.Caller);
         var placed = await PlaceAsync(write, located.Value, locked.Value.Branch, ct);
@@ -216,6 +219,7 @@ public sealed class BranchService(IDbConnectionFactory database, BranchAccess ac
             ? await dependencies.Writers.PrivateAddresses.ReadAsync(connection, branchId, ct)
             : null;
         return branch.ToDto(privateAddress, await ServiceAreaWrites.ReadAsync(connection, null, branch, ct),
-            await BranchContactService.ReadAsync(connection, null, branchId, ct));
+            await BranchContactService.ReadAsync(connection, null, branchId, ct),
+            await BranchSchedules.ReadAsync(connection, branchId, dependencies.Clock.UtcNow, ct));
     }
 }

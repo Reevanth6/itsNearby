@@ -95,7 +95,8 @@ public sealed class BranchPublicationService(IDbConnectionFactory database, Bran
     private async Task<Result<BranchRow>> CheckCallerAsync(BranchVersionedWrite request, CancellationToken ct)
     {
         await using var connection = await database.OpenAsync(ct);
-        var branch = await access.ReadAllowedAsync(connection, request.Caller, request.BranchId, ct);
+        var branch = await access.ReadAllowedAsync(connection, request.Caller, request.BranchId,
+            ProviderPermissions.BranchProfileEdit, ct);
         if (branch is null) return Result<BranchRow>.Fail(ProviderErrors.BranchNotFound);
         var business = await ProviderScope.BusinessAsync(connection, null, branch.BusinessId, BusinessLock.None, ct);
         return business is not null && await access.Scope.AllowsAsync(connection, null,
@@ -111,22 +112,9 @@ public sealed class BranchPublicationService(IDbConnectionFactory database, Bran
             BusinessLock.ForShare, ProviderPermissions.BusinessProfileEdit), ct);
 
     private static Task<PublishFacts> PublishFactsAsync(BranchWrite write, LockedBranch locked, CancellationToken ct) =>
-        write.Connection.QuerySingleAsync<PublishFacts>(new CommandDefinition("""
-            SELECT business.verification_status AS verificationStatus,
-                   business.publication_status AS publicationStatus,
-                   business.operational_status AS operationalStatus,
-                   branch.status AS branchStatus, branch.location_type AS locationType,
-                   branch.public_point IS NOT NULL AS hasPublicPoint,
-                   branch.location_review_reason IS NOT NULL AS isLocationUnderReview,
-                   (SELECT count(*)::int FROM provider.branch_contacts contact
-                    WHERE contact.branch_id = branch.id AND contact.kind = 'PHONE' AND contact.is_public)
-                     AS publicPhones,
-                   (SELECT count(*)::int FROM provider.service_areas area
-                    WHERE area.branch_id = branch.id) AS serviceAreas,
-                   (SELECT count(*)::int FROM provider.branch_hours hours
-                    WHERE hours.branch_id = branch.id) AS hoursRows
-            FROM provider.branches branch
-            JOIN provider.businesses business ON business.id = branch.business_id
+        write.Connection.QuerySingleAsync<PublishFacts>(new CommandDefinition($"""
+            SELECT {PublishFactsSql.Columns}
+            {PublishFactsSql.BranchAndBusiness}
             WHERE branch.id = @branchId AND business.id = @businessId
             """, new { branchId = write.BranchId, businessId = locked.Business.Id }, write.Transaction,
             cancellationToken: ct));

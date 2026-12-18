@@ -1254,3 +1254,16 @@ for 403 and 404.
 
 **Not here:** the branch-phone OTP (DEC-054 item 8), KPI tiles (ST-205, R2; ST-063's card later), the catalog's CSV
 export (ST-201), the live-status note on screen.
+
+## 15. Slice a1 as built (2026-12-18)
+
+Built as §14, with these differences:
+- **Live status shows only for a MANAGED business** in the provider read and the list, as in public
+  (`ProfileBuilder.LiveStatus`); a draft business (NEVER_MANAGED) never has one.
+- **The list has no LIMIT:** PROV-04.2's branch limit bounds it. `publishBlockers` are given for every status.
+- **The special-hours read has no cap** until slice a2's 60-row limit.
+- **The preview takes `?lang=`**, as the public profile does, and runs its permission check and read in one
+  REPEATABLE READ snapshot.
+- **Guards no test can break:** the preview SQL's SERVICE_AREA_ONLY case (`ck_point_by_type` forbids the row; the
+  builder's own check, broken and caught, backs it), and the snapshot isolation (no hook to interleave a second
+  transaction).

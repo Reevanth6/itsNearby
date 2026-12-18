@@ -1,4 +1,3 @@
-using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.SharedKernel;
 using Npgsql;
 
@@ -14,7 +13,15 @@ public sealed record LockedBranch(BranchRow Branch, ScopedBusiness Business);
 /// A write's locks: the version read, the business, how the business is held, and the permission needed.
 /// </summary>
 public sealed record BranchLockRequest(BranchVersionedWrite Write, Guid BusinessId, BusinessLock BusinessLock,
-    string Permission);
+    string Permission)
+{
+    /// <summary>
+    /// The business <c>FOR SHARE</c>, then the branch <c>FOR NO KEY UPDATE</c> (CS-45): sibling branches' writes run
+    /// side by side, and a claim decision's update of the business waits.
+    /// </summary>
+    public static BranchLockRequest Shared(BranchVersionedWrite write, Guid businessId, string permission) =>
+        new(write, businessId, BusinessLock.ForShare, permission);
+}
 
 /// <summary>
 /// Who may edit a branch, checked twice (ST-051 design §13, security review ST-051 S-5): first on a short unlocked
@@ -26,28 +33,22 @@ public sealed class BranchAccess(ProviderScope scope)
 {
     public ProviderScope Scope => scope;
 
-    /// <summary>The branch, unlocked, if the caller may edit it; else null, the caller's 404.</summary>
+    /// <summary>
+    /// The branch, unlocked, if the caller holds <paramref name="permission"/> on it (the endpoint's own, ST-053
+    /// design §14); else null, the caller's 404.
+    /// </summary>
     public async Task<BranchRow?> ReadAllowedAsync(NpgsqlConnection connection, Guid caller, Guid branchId,
-        CancellationToken ct)
+        string permission, CancellationToken ct)
     {
         var branch = await BranchRows.ReadAsync(connection, null, branchId, ct);
         var business = branch is null
             ? null
             : await ProviderScope.BusinessAsync(connection, null, branch.BusinessId, BusinessLock.None, ct);
         return business is not null && await scope.AllowsAsync(connection, null,
-            new ScopeCheck(caller, business, branchId, ProviderPermissions.BranchProfileEdit, branch!.Status), ct)
+            new ScopeCheck(caller, business, branchId, permission, branch!.Status), ct)
             ? branch
             : null;
     }
-
-    /// <summary>
-    /// The business <c>FOR SHARE</c>, then the branch <c>FOR NO KEY UPDATE</c> (CS-45): sibling branches' writes run
-    /// side by side, and a claim decision's update of the business waits. 404 unless still allowed, 412 when stale.
-    /// </summary>
-    public Task<Result<LockedBranch>> LockAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        BranchVersionedWrite write, Guid businessId, CancellationToken ct) =>
-        LockAsync(connection, transaction,
-            new BranchLockRequest(write, businessId, BusinessLock.ForShare, ProviderPermissions.BranchProfileEdit), ct);
 
     /// <summary>
     /// The business as asked, then the branch <c>FOR NO KEY UPDATE</c>, always in that order (CS-45). Publishing
