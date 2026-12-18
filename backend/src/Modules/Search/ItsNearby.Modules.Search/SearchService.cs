@@ -53,7 +53,7 @@ internal sealed class SearchService(
             page.NextCursor is null ? null : collaborators.Tokens.WriteCursor(SearchTokens.RequestHashOf(query),
                 scope.RadiusKm, rankedAt, page.NextCursor, page.ReturnedCount), mayViewContacts), vocabulary,
             rankedAt);
-        if (cursor is null && interpretation is not null)
+        if (cursor is null && interpretation is not null && !query.IsCanary)
             await collaborators.InterpretationLog.MaybeRecordAsync(interpretation, ranked, scope.RadiusKm, ct);
         return SearchOutcome.Of(result);
     }

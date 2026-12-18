@@ -15,7 +15,44 @@ namespace ItsNearby.Infrastructure.Telemetry;
 /// </summary>
 public static class MetricTags
 {
-    public static KeyValuePair<string, object?> Of(string name, string value) => new(name, value);
+    /// <summary>What a label holds in place of a value that isn't a word from code.</summary>
+    public const string Refused = "refused";
+
+    private const int MaxValueLength = 64;
+    private const int MaxDigitRun = 4;
+
+    /// <summary>
+    /// A label. Its value must be a constant or come from a fixed set in code (a schedule's type, a queue name, an
+    /// enum), never from a request, a row or an exception (security review S-19, developer notes). As a net, a value
+    /// that isn't a short lower-case word (<c>a-z 0-9 _ . -</c>), or that holds a uuid or a run of more than
+    /// <see cref="MaxDigitRun"/> digits (a phone, an id, a coordinate), leaves as <see cref="Refused"/>.
+    /// </summary>
+    public static KeyValuePair<string, object?> Of(string name, string value) =>
+        new(name, IsWordFromCode(value) ? value : Refused);
+
+    private static bool IsWordFromCode(string value)
+    {
+        if (value.Length is 0 or > MaxValueLength || Guid.TryParse(value, out _)) return false;
+        var digitRun = 0;
+        foreach (var character in value)
+        {
+            var isAllowed = character is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '_' or '.' or '-';
+            digitRun = character is >= '0' and <= '9' ? digitRun + 1 : 0;
+            if (!isAllowed || digitRun > MaxDigitRun) return false;
+        }
+        return true;
+    }
+}
+
+/// <summary>
+/// Instruments whose series are written at 0 when the host starts, so a rule on <c>increase()</c> sees the first
+/// event and a rule on "no success" has a series to read (ST-082 slice 3). The zeros go out from
+/// <see cref="MetricRegistration.AddInstrumentsAtStart{T}"/>'s start, after the OpenTelemetry provider's: a measurement
+/// made before the provider listens is lost, and hosted services are all built before any starts.
+/// </summary>
+public interface IStartsAtZero
+{
+    void RecordZeros();
 }
 
 /// <summary>One of the worker's database gauges: its name, unit and what it says.</summary>
@@ -49,20 +86,23 @@ public static class MetricRegistration
 {
     /// <summary>
     /// Registers <typeparamref name="T"/> and makes it when the host starts, not at its first use: its instruments
-    /// then exist from the start, gauges report and counters report 0 (so <c>increase()</c> sees their first event).
-    /// Adds the meter factory too, which the hosts already have (<c>AddMetrics</c> adds it once).
+    /// then exist from the start, gauges report and, for an <see cref="IStartsAtZero"/>, counters report 0 (so
+    /// <c>increase()</c> sees their first event). The zeros are written in this service's start, which runs after the
+    /// OpenTelemetry provider's (registered first by <c>AddItsNearbyTelemetry</c>); written while the hosted services
+    /// are built, they were lost (found in slice 3 against the local Prometheus). Adds the meter factory too, which
+    /// the hosts already have (<c>AddMetrics</c> adds it once).
     /// </summary>
     public static IServiceCollection AddInstrumentsAtStart<T>(this IServiceCollection services) where T : class =>
-        services.AddMetrics().AddSingleton<T>().AddSingleton<IHostedService>(provider =>
-        {
-            // Hosted services are made when the host starts, before any request.
-            provider.GetRequiredService<T>();
-            return new InstrumentsAtStart();
-        });
+        services.AddMetrics().AddSingleton<T>()
+            .AddSingleton<IHostedService>(provider => new InstrumentsAtStart(() => provider.GetRequiredService<T>()));
 
-    private sealed class InstrumentsAtStart : IHostedService
+    private sealed class InstrumentsAtStart(Func<object> instruments) : IHostedService
     {
-        public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task StartAsync(CancellationToken cancellationToken)
+        {
+            if (instruments() is IStartsAtZero startsAtZero) startsAtZero.RecordZeros();
+            return Task.CompletedTask;
+        }
 
         public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }

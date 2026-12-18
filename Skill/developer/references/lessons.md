@@ -456,6 +456,40 @@ developer got wrong, and the check that would have caught it.
   a description) is letters only, or is checked against the field's validation; a hex GUID holds ten digits in a row
   about one time in five, which DEC-032 refuses as a phone number. *(CI on PR #135, 2026-12-17:
   `OwnerRoleGrantTests` failed with 422 in about one full run in three; it had been passed off as unrelated twice)*
+  The same holds for a name that reaches a metric label or a span name: `MetricTags` refuses a digit run and span
+  names are redacted. *(ST-082 slice 3, 2026-12-17: `JobRunnerTests` and then `TraceContextTests` built job types
+  from a uuid; the second was missed after the first was fixed, and failed in the full run)*
+- **A test of telemetry reads what reaches an exporter, not what a listener sees.** Check: for each counter an alert
+  needs at 0, or each attribute that must not leave, one test builds a real OpenTelemetry provider (in-memory exporter
+  or the API's capture) and asserts on the exported data; a `MeterListener` test alone passes while the zeros are
+  written before the provider listens. *(ST-082 slice 3, 2026-12-17: slice 2's zeros, written in constructors, were
+  missing from the local Prometheus; `MetricCapture` had shown them)*
+- **A detector reports "clean" only when it saw what it checks.** Check: for each check that can report "no leak"
+  or "healthy", ask what it reports when its subject is missing from what it read (the item absent, the field
+  renamed, the text masked before it looked); count that as an error, and a test feeds an answer without the
+  subject. *(security review of ST-082 slice 3, 2026-12-17: S-20 and S-22, the privacy canary counted a run clean
+  when the branch was not in the answer, and a marker the redactor masks would never be seen)*
+- **Keep what the other side has already done, through a shutdown.** Check: after each remote call that changes
+  state there (a token rotated, a payment taken, a message sent), the steps that read its answer and record it take
+  `CancellationToken.None`. A test cancels inside the stub's answer, buffered so the client hands it over, and asserts
+  the result was kept. *(architect review of ST-082 slice 3, 2026-12-18: a shutdown after the refresh answer lost the
+  rotated token, and the next run's replay broke the canary account's chain)*
+- **A size limit holds on the bytes read, not on the length an answer declares.** Check: every limit on an answer's
+  size is applied while reading (a capped read, or `MaxResponseContentBufferSize` for a call the client reads whole),
+  and a test sends an answer that declares no length. *(architect review and security review S-25 of ST-082 slice 3,
+  2026-12-18: `MaxAnswerBytes` was checked against `Content-Length` only, so a chunked answer was read whole)*
+- **No pooled connection waits on the network.** Check: between `OpenConnectionAsync` and the connection's disposal,
+  no `await` calls HTTP or another remote service: read, return the connection, call, then open one to save. A test
+  gives the code a one-connection pool and opens a connection inside the stub's answer. *(architect review of ST-082
+  slice 3, 2026-12-18: the canary held its connection across the refresh call, CS-45)*
+- **A step that runs for every request, span or log record is a hot-path change.** Check: the change records what
+  the step costs, set against the NFR budget: a perf run when the perf setup runs the step, otherwise a timing of the
+  step itself in the design. *(architect review of ST-082 slice 3, 2026-12-18: span redaction was added to every span
+  with no measurement; perf runs keep tracing off, so only a timing of the step shows its cost)*
+- **Every process that can stop has a rule that fires on no data.** Check: for each process that exports metrics, at
+  least one rule on a series only it exports has `noDataState: Alerting`; a rule on a counter's increase reads a
+  stopped exporter as no data, not as zero. *(architect review of ST-082 slice 3, 2026-12-18: every worker rule read
+  no data as OK, so a dead worker paged nobody)*
 - **A failure is called unrelated only once it is explained.** Check: when a test fails in a full run and passes
   alone, read its error, then the test process's memory over the run (Task Manager or `dotnet-counters`) and the
   machine's free memory, before running it again; a timeout after minutes is starvation first, a flake last.

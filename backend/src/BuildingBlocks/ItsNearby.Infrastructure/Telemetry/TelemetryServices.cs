@@ -48,6 +48,7 @@ public static class TelemetryServices
             isEndpointRequiredInProduction: host.IsWebHost);
         builder.Services.AddSingleton(options);
         builder.Services.AddSingleton(new UserIdHasher(options.UserIdHashKey));
+        AddPrivacyCanary(builder);
         builder.Services.AddSingleton<LogRedaction>();
         // The JSON console's timestamps; the hosts register the same clock.
         builder.Services.TryAddSingleton<IClock, SystemClock>();
@@ -84,7 +85,7 @@ public static class TelemetryServices
                 .AddAspNetCoreInstrumentation(aspNet => aspNet.Filter = IsTraced)
                 .AddHttpClientInstrumentation()
                 .AddNpgsql()
-                .AddProcessor(new SpanHygieneProcessor())
+                .AddProcessor(provider => new SpanHygieneProcessor(provider.GetRequiredService<LogRedaction>()))
                 .AddOtlpExporter(exporter => Configure(exporter, options, endpoint, "v1/traces")))
             .WithMetrics(metrics => metrics.AddAspNetCoreInstrumentation().AddHttpClientInstrumentation()
                 .AddRuntimeInstrumentation().AddMeter("ItsNearby.*")
@@ -103,6 +104,18 @@ public static class TelemetryServices
                     logs.IncludeScopes = false;
                     logs.IncludeFormattedMessage = true;
                 });
+    }
+
+    /// <summary>
+    /// The privacy canary's shared parts (design §11), when <c>PrivacyCanary:Marker</c> is set: its options and
+    /// counters, the log watch every redacted record passes, and the request key the API recognises. The worker's job
+    /// is registered by the worker.
+    /// </summary>
+    private static void AddPrivacyCanary(IHostApplicationBuilder builder)
+    {
+        if (PrivacyCanaryOptions.From(builder.Configuration) is not { } canary) return;
+        builder.Services.AddSingleton(canary).AddInstrumentsAtStart<PrivacyCanaryMetrics>()
+            .AddSingleton<CanaryLogWatch>().AddSingleton<CanaryRequests>();
     }
 
     /// <summary>Health probes run every few seconds and would fill the trace quota with nothing.</summary>

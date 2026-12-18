@@ -798,7 +798,7 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
-### ST-082 observability (slices 1 and 2, in progress, 2026-12-17)
+### ST-082 observability (slices 1 to 3, in progress, 2026-12-17)
 
 - **Settings (`Telemetry:*`).** `OtlpEndpoint` (base URL; `v1/traces`, `v1/logs`, `v1/metrics` are added),
   `OtlpHeaders` (the OTLP auth header, `Authorization=Basic …`, from the secret store), `TraceSampleRatio` (1.0 by
@@ -807,8 +807,10 @@ Remove a story's section once its items are done.
   without `UserIdHashKey` (the worker logs user ids too). ST-084 must set all three in the API's and the
   worker's configuration. Elsewhere a missing key becomes a random key per process (hashes don't join across
   restarts). `TelemetryHostingTests` cover each refusal.
-- **Open from the slice 1 architect review:** a test that pins the instrumentation tags `SpanHygieneProcessor`
-  removes is still to add (a package bump could add a URL tag). The JSON log timestamp now comes from `IClock`.
+- **Spans (slice 3, S-13, S-14):** `SpanHygieneProcessor` passes every text tag and the span name through
+  `LogRedaction` (drop by name, coordinates, phones, emails), drops `url.path` on client spans and names database spans
+  `postgres`. A tag a package bump adds therefore leaves redacted, not raw; `TelemetryTests` and `TraceContextTests`
+  send a real outgoing `?q=` call and a real Npgsql query through it.
 - **Logs.** Outside Development both hosts write one JSON object per line (`JsonLogFormatter`); Development keeps
   the plain console, unredacted. Every value goes through `LogRedaction`: fields named like an address, a contact,
   `q`/`query`, `code`, `otp*`, a token or a secret become `[redacted]`; `*UserId` fields become HMAC-SHA256 hex;
@@ -840,13 +842,32 @@ Remove a story's section once its items are done.
   `DatabaseGaugeSampler` reads it every 60 s in a read-only transaction with a 5 s statement timeout, and its
   callback reads memory. Never query the database from an instrument callback. Tests read instruments with
   `MetricCapture` (UnitTests, linked into IntegrationTests), scoped to one host's `IMeterFactory`.
-- **Open (slice 2):** the `LogRedaction.HostFields` exception ("Now listening on" keeps its address) needs a
-  security-privacy sign-off before merge (architect, 2026-12-17). OTP spend in INR needs the vendor's per-message price (`otp_sends_total{result="accepted"}`
-  × price); the push sender is a fake, so no notification metric; the series estimate in design §12 is counted from
-  the code, slice 3 reads the real figure; no perf run was recorded (the change is counters on the search path,
+- **Counters at 0 go out in the host's start (slice 3).** A class whose counters must exist at 0 implements
+  `IStartsAtZero` and is registered with `AddInstrumentsAtStart<T>()`; never write zeros in a constructor: hosted
+  services are all built before the OpenTelemetry provider starts, so those zeros never reached the exporter (seen
+  against the local Prometheus). `MetricsTests` reads a real in-memory exporter to prove it.
+- **Metric labels (S-19):** a label's value is a constant or comes from a fixed set in code (schedule types, queue
+  names, enums), never a request, a row or an exception. `MetricTags.Of` turns anything that isn't a short lower-case
+  word (`a-z 0-9 _ . -`, up to 64), or that holds a uuid or more than 4 digits in a row, into `refused`. So a test's job
+  type must be letters only (`JobRunnerTests`), not `test.{Guid:N}`.
+- **Stuck job periods:** `job_runs_total` carries `period` (`10m`, `1h`, `1d`) for scheduled types; a schedule with any
+  other period stops the worker at start until a rule for it is added to `infra/observability/alerting/rules.yaml` and
+  `JobMetrics.AlertedPeriods`.
+- **Alerts and dashboards (slice 3):** `infra/observability/` holds Grafana provisioning files only (rules,
+  notification policy, placeholder contact points, P2 mute timing, template, dashboards); slice 4 applies them with
+  Terraform and replaces `datasourceUid: prometheus` and the placeholder webhooks. Check a change with
+  `bash infra/scripts/observability-check.sh` (throwaway container on 127.0.0.1:3398; needs Docker and Python 3).
+  Runbook: `Docs/ops/runbooks/alerts.md`.
+- **Privacy canary (slice 3):** `PrivacyCanary:*` settings, seeding and rotation are in the alerts runbook. Off
+  unless `Marker` is set; the worker's job needs `BaseUrl` too. The API also needs `Marker` (log watch) and
+  `RequestKey` (to keep canary searches out of search data). Migration 0054 adds `platform.privacy_canary_session`.
+- **Open (slice 2):** OTP spend in INR needs the vendor's per-message price (`otp_sends_total{result="accepted"}`
+  × price); the push sender is a fake, so no notification metric; one API process measured 590 active
+  series under a short load (design §12), the worker's figure is still an estimate; no perf run was recorded (the change is counters on the search path,
   and the perf stack is the shared compose project).
-- **Open (later slices):** alerts, dashboards and the privacy canary (slice 3); Grafana Cloud (slice 4, after the
-  owner's region, DPA and retention choices; S-13, S-14). The Next.js server's OTel SDK (NFR-09) is not built. No
+- **Open (later slices):** Grafana Cloud (slice 4, after the owner's region, DPA and retention choices): datasource
+  uid, contact points, the probe (api-down has no data until then and is set to alert on no data), the security
+  folder's role, Cloudflare's bypass for the canary header, DB saturation and cost alerts. The Next.js server's OTel SDK (NFR-09) is not built. No
   log scan for personal data existed to wire into CI; the T-11 scan over a full test run's log output is still to
   be built.
 

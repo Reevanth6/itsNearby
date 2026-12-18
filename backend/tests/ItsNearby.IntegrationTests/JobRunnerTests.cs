@@ -159,14 +159,28 @@ public sealed class JobRunnerTests(PostgresFixture database) : IDisposable
     public void Each_scheduled_type_and_the_dead_letters_count_from_zero_when_the_worker_starts()
     {
         // A missed-job rule needs a success series to exist before the first success (design §11).
-        _ = new JobMetrics(_metrics.Factory, [new RecurringJob("test.scheduled", TimeSpan.FromHours(1))]);
+        new JobMetrics(_metrics.Factory, [new RecurringJob("test.scheduled", TimeSpan.FromHours(1))]).RecordZeros();
 
         Assert.Equal([0d], _metrics.All(JobMetrics.DeadLetterCount).Select(measurement => measurement.Value));
         var start = Assert.Single(_metrics.All(JobMetrics.JobRunsTotal));
         Assert.Equal(0, start.Value);
         Assert.True(start.HasTags((JobMetrics.TypeTag, "test.scheduled"),
-            (JobMetrics.OutcomeTag, JobRunOutcomes.Succeeded)));
+            (JobMetrics.OutcomeTag, JobRunOutcomes.Succeeded), (JobMetrics.PeriodTag, "1h")));
     }
+
+    [Theory]
+    [InlineData(10, "10m")]
+    [InlineData(60, "1h")]
+    [InlineData(1440, "1d")]
+    public void A_schedules_period_is_the_label_its_stuck_job_rule_reads(int minutes, string period) =>
+        Assert.Equal(period, JobMetrics.PeriodOf(TimeSpan.FromMinutes(minutes)));
+
+    [Theory]
+    [InlineData(30)]
+    [InlineData(360)]
+    [InlineData(2880)]
+    public void A_schedule_with_a_period_no_rule_reads_stops_the_worker(int minutes) =>
+        Assert.Throws<InvalidOperationException>(() => JobMetrics.PeriodOf(TimeSpan.FromMinutes(minutes)));
 
     [Fact]
     public async Task A_shutdown_during_a_job_keeps_its_lease_for_another_worker()
@@ -385,7 +399,9 @@ public sealed class JobRunnerTests(PostgresFixture database) : IDisposable
     private sealed class TestHandler(bool writeMarker = false, string? failWith = null, Func<Task>? onHandle = null)
         : IJobHandler
     {
-        public string JobType { get; } = $"test.{Guid.NewGuid():N}";
+        // Letters only: a metric label refuses a run of digits (MetricTags, S-19), which a uuid's text has.
+        public string JobType { get; } = "test." + string.Concat(Guid.NewGuid().ToString("N")
+            .Select(digit => (char)('a' + Convert.ToInt32(digit.ToString(), 16))));
 
         public int CallCount { get; private set; }
 

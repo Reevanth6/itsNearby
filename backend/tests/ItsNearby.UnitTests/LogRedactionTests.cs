@@ -167,11 +167,15 @@ public sealed class LogRedactionTests
         var elsewhere = redaction.Redact("ItsNearby.Modules.Provider.BranchService", listening, null, null, null);
         var notText = redaction.Redact("Microsoft.Hosting.Lifetime",
             Template("Now listening on: {address}", ("address", 8080)), null, null, null);
+        // S-18: the hosting lifetime's category with another template is not the host's listen URL.
+        var otherTemplate = redaction.Redact("Microsoft.Hosting.Lifetime",
+            Template("Shop at {address}", ("address", "12 MG Road")), null, null, null);
 
         Assert.Equal("Now listening on: http://[::]:8080", kept.Message);
         Assert.Equal("Now listening on: +91XXXXXX2345", masked.Message);
         Assert.Equal("Now listening on: [redacted]", elsewhere.Message);
         Assert.Equal("Now listening on: [redacted]", notText.Message);
+        Assert.Equal("Shop at [redacted]", otherTemplate.Message);
     }
 
     [Fact]

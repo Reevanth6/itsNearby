@@ -78,13 +78,20 @@ public sealed class UntrustedInboundPropagator : DistributedContextPropagator
 }
 
 /// <summary>
-/// What a span may carry when it leaves (security review S-4, S-5, S-6): no full URL or query (search text,
-/// coordinates, ticket numbers), the route template as the path, no client address or user agent, no SQL text, no
-/// header; a status description is redacted like a log message.
+/// What a span may carry when it leaves (security review S-4, S-5, S-6, S-13, S-14): no full URL or query (search
+/// text, coordinates, ticket numbers), the route template as a server span's path and no path at all on a client span
+/// (a vendor's path can hold an address or a key), no client address or user agent, no SQL text or summary, no header.
+/// Every other text tag, the span's name and its status description go through the log redaction (drop by name,
+/// coordinates rounded, phones and emails masked), so a tag a package bump adds can't leave unredacted. A database
+/// span is named <see cref="DatabaseSpanName"/>, never by its statement.
 /// </summary>
-public sealed class SpanHygieneProcessor : BaseProcessor<Activity>
+public sealed class SpanHygieneProcessor(LogRedaction redaction) : BaseProcessor<Activity>
 {
     public const string UnmatchedRoute = "(unmatched)";
+
+    public const string DatabaseSpanName = "postgres";
+
+    private static readonly string[] DatabaseSystemTags = ["db.system", "db.system.name"];
 
     private static readonly string[] RemovedTags =
     [
@@ -102,13 +109,33 @@ public sealed class SpanHygieneProcessor : BaseProcessor<Activity>
                            || RemovedTagPrefixes.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal)))
             .ToList();
         foreach (var name in tagNames) data.SetTag(name, null);
+        if (data.Kind == ActivityKind.Client) data.SetTag("url.path", null);
+        RedactTextTags(data);
+        data.DisplayName = NameOf(data);
+        if (data.StatusDescription is { } description) data.SetStatus(data.Status, LogRedactor.Redact(description));
+    }
+
+    private void RedactTextTags(Activity data)
+    {
+        var textTags = data.TagObjects.Where(tag => tag.Value is string).ToList();
+        foreach (var tag in textTags)
+        {
+            var redacted = redaction.RedactValue(tag.Key, tag.Value);
+            if (!Equals(redacted, tag.Value)) data.SetTag(tag.Key, redacted);
+        }
+    }
+
+    private static string NameOf(Activity data)
+    {
         if (data.Kind == ActivityKind.Server)
         {
             var route = data.GetTagItem("http.route") as string ?? UnmatchedRoute;
             data.SetTag("url.path", route);
-            data.DisplayName = $"{data.GetTagItem("http.request.method")} {route}";
+            return $"{data.GetTagItem("http.request.method")} {route}";
         }
-        if (data.StatusDescription is { } description) data.SetStatus(data.Status, LogRedactor.Redact(description));
+        return DatabaseSystemTags.Any(name => data.GetTagItem(name) is not null)
+            ? DatabaseSpanName
+            : LogRedactor.Redact(data.DisplayName);
     }
 }
 
