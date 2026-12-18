@@ -89,8 +89,19 @@ public sealed class ProfileBuilderTests
     {
         var profile = ProfileBuilder.Branch(Rows(Branch("STOREFRONT")), Vocabulary, "en", Now);
 
-        Assert.Equal(new PublicLocation(12.97, 77.64, "12 CMH Road"), profile.PublicLocation);
+        Assert.Equal(new PublicLocation(12.97, 77.64, "12 CMH Road", IsApproximate: false), profile.PublicLocation);
         Assert.Null(profile.ServiceArea);
+    }
+
+    [Fact]
+    public void A_storefront_found_from_its_address_says_its_location_is_approximate()
+    {
+        // 01 §4.4, ST-051 UX §12: a point geocoded from the address shows its distance as "~".
+        var branch = Branch("STOREFRONT") with { IsLocationApproximate = true };
+
+        var profile = ProfileBuilder.Branch(Rows(branch), Vocabulary, "en", Now);
+
+        Assert.Equal(new PublicLocation(12.97, 77.64, "12 CMH Road", IsApproximate: true), profile.PublicLocation);
     }
 
     [Fact]

@@ -55,7 +55,8 @@ class ResultCardView extends StatelessWidget {
           Semantics(
             container: true,
             button: true,
-            label: [card.title, priceLine, stockLine, place, ...labels].nonNulls.join(', '),
+            // "~2.4 km" is said "About 2.4 km" (ST-051 UX §19); the visible text isn't read.
+            label: [card.title, priceLine, stockLine, place?.spoken, ...labels].nonNulls.join(', '),
             // The card's own semantics are left out below, so its tap is given here for TalkBack.
             onTap: openProfile,
             child: ExcludeSemantics(
@@ -82,7 +83,7 @@ class ResultCardView extends StatelessWidget {
                               ? null
                               : _confirmed(strings, stock.confirmedAt, stock.freshness),
                         ),
-                      if (place != null) Text(place),
+                      if (place != null) Text(place.shown),
                       if (ratingLine != null) Text(ratingLine),
                       if (card.disclaimer case final disclaimer?) Text(disclaimer, style: muted),
                       if (labels.isNotEmpty)

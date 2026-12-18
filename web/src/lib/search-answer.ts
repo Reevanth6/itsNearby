@@ -63,6 +63,11 @@ export type ResultCard = {
   branchId: string;
   /** Straight-line; always null for a service-area-only provider (LOC-05.1). */
   distanceKm: number | null;
+  /**
+   * The shop's point came from its address, not its owner's GPS, so the distance is shown as
+   * "~2.4 km" (01 §4.4, ST-051 UX §12). False whenever there is no distance.
+   */
+  isLocationApproximate: boolean;
   /** A service area covers the origin: "Serves your area" in place of a distance. */
   coversYourArea: boolean;
   categories: CardCategory[];
@@ -174,6 +179,7 @@ function cardOf(value: unknown): ResultCard | null {
     model: textOrNull(card.model),
     branchId: card.branchId,
     distanceKm: distanceOf(card),
+    isLocationApproximate: distanceOf(card) !== null && card.isLocationApproximate === true,
     coversYourArea: card.coversYourArea === true,
     categories: (card.categories as CardCategory[]).map(({ id: categoryId, name }) => ({
       id: categoryId,
@@ -217,6 +223,7 @@ function hasValidDetails(card: Fields): boolean {
   return (
     isOneOf(LOCATION_TYPES, card.locationType) &&
     isOptional(card.distanceKm, isNonNegativeNumber) &&
+    isOptional(card.isLocationApproximate, (value) => typeof value === "boolean") &&
     isOptional(card.coversYourArea, (value) => typeof value === "boolean") &&
     Array.isArray(card.categories) &&
     card.categories.every(isCategory) &&

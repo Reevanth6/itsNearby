@@ -86,15 +86,29 @@ public sealed class BranchCardReader(IDbConnectionFactory database, ISearchVocab
         var liveStatus = isClosed
             ? null
             : ProfileBuilder.LiveStatus(batch.LiveStatusOf(branch.BranchId), branch.ManagementStatus, now);
-        return new BranchCard(branch.BranchId,
-            locale == "kn" ? branch.NameKn ?? branch.Name : branch.Name,
+        return new BranchCard(branch.BranchId, CardNameOf(branch, locale),
             ProfileBuilder.LocalityName(branch.LocalityId, vocabulary, locale),
             hours.IsOpenAt(now, isClosed), todayHours,
             liveStatus is null
                 ? null
                 : new CardLiveStatus(liveStatus.Status, liveStatus.SetAt, liveStatus.ExpiresAt, liveStatus.IsCurrent),
             branch.ManagementStatus, branch.OperationalStatus, branch.LocationType, branch.Slug,
-            batch.PrimaryPhones.GetValueOrDefault(branch.BranchId));
+            batch.PrimaryPhones.GetValueOrDefault(branch.BranchId), branch.IsLocationApproximate);
+    }
+
+    /// <summary>
+    /// ST-051 UX §19, design §21: the business named with the branch. In Kannada each part takes its Kannada name
+    /// where it has one (D013). Which parts to show is judged in one script: Kannada when both parts have Kannada
+    /// names, English otherwise, so a branch with no Kannada name isn't shown after its business's Kannada name.
+    /// </summary>
+    internal static string CardNameOf(BranchStatusRow branch, string locale)
+    {
+        if (locale != "kn") return BranchNames.Combine(branch.BusinessName, branch.Name, BranchNames.CardJoiner);
+        var parts = branch.BusinessNameKn is { } businessNameKn && branch.NameKn is { } branchNameKn
+            ? BranchNames.PartsToShow(businessNameKn, branchNameKn)
+            : BranchNames.PartsToShow(branch.BusinessName, branch.Name);
+        return BranchNames.Show(parts, branch.BusinessNameKn ?? branch.BusinessName, branch.NameKn ?? branch.Name,
+            BranchNames.CardJoiner);
     }
 }
 
@@ -118,9 +132,10 @@ internal sealed record BranchBatch(
     IReadOnlyDictionary<Guid, string> PrimaryPhones)
 {
     private const string BranchesSql = """
-        SELECT branch_id AS branchId, name, name_kn AS nameKn, locality_id AS localityId,
+        SELECT branch_id AS branchId, name, name_kn AS nameKn, business_name AS businessName,
+               business_name_kn AS businessNameKn, locality_id AS localityId,
                operational_status AS operationalStatus, management_status AS managementStatus,
-               location_type AS locationType, slug::text AS slug
+               location_type AS locationType, slug::text AS slug, is_location_approximate AS isLocationApproximate
         FROM provider.v_public_branches WHERE branch_id = ANY(@branchIds);
 
         SELECT branch_id AS branchId, schedule_kind AS scheduleKind, day_of_week::int AS dayOfWeek,
@@ -181,12 +196,18 @@ internal sealed record BranchBatch(
     private static DateTime DayStart(DateOnly date) => date.ToDateTime(TimeOnly.MinValue);
 }
 
-/// <summary>A public branch's name, locality and the statuses its hours and live status depend on.</summary>
+/// <summary>
+/// A public branch's and its business's names, its locality, whether its point is approximate (ST-051 UX §12), and
+/// the statuses its hours and live status depend on.
+/// </summary>
 public sealed record BranchStatusRow
 {
     public Guid BranchId { get; init; }
     public required string Name { get; init; }
     public string? NameKn { get; init; }
+    public required string BusinessName { get; init; }
+    public string? BusinessNameKn { get; init; }
+    public bool IsLocationApproximate { get; init; }
     public Guid? LocalityId { get; init; }
     public required string OperationalStatus { get; init; }
     public required string ManagementStatus { get; init; }

@@ -41,6 +41,7 @@ describe("an answer as 03 §4.7 says", () => {
           model: "Hill Briz",
           branchId: "0193d000-0000-7000-8000-000000000001",
           distanceKm: 1.24,
+          isLocationApproximate: false,
           coversYourArea: false,
           categories: [FANS],
           price: {
@@ -66,6 +67,7 @@ describe("an answer as 03 §4.7 says", () => {
           model: null,
           branchId: "0193d000-0000-7000-8000-000000000002",
           distanceKm: null,
+          isLocationApproximate: false,
           coversYourArea: true,
           categories: [PLUMBING],
           price: null,
@@ -86,6 +88,7 @@ describe("an answer as 03 §4.7 says", () => {
           model: null,
           branchId: "0193d000-0000-7000-8000-000000000003",
           distanceKm: 0.85,
+          isLocationApproximate: false,
           coversYourArea: false,
           categories: [FANS],
           price: null,
@@ -228,6 +231,7 @@ describe("one odd card is left out, and the rest are shown", () => {
     ["a negative distance", offerCard({ distanceKm: -1 })],
     ["a distance that is not finite", offerCard({ distanceKm: Number.NaN })],
     ["a coverage flag that is not a boolean", providerCard({ coversYourArea: "yes" })],
+    ["an approximate flag that is not a boolean", offerCard({ isLocationApproximate: "yes" })],
     ["categories that are not a list", offerCard({ categories: null })],
     ["a category without a name", offerCard({ categories: [{ id: FANS.id }] })],
     ["a category that is not an object", offerCard({ categories: ["Fans"] })],
@@ -296,6 +300,12 @@ describe("a service-area provider never shows a distance (LOC-05.1)", () => {
     expect(warn).toHaveBeenCalledWith(
       "A service-area provider's card carried a distance; it is not shown",
     );
+  });
+
+  it("says no distance is approximate when it shows none", () => {
+    const provider = providerCard({ distanceKm: 0.4, isLocationApproximate: true });
+
+    expect(searchPageOf(searchAnswer([provider]))?.cards[0].isLocationApproximate).toBe(false);
   });
 
   it("keeps the distance to a hybrid provider's shop", () => {

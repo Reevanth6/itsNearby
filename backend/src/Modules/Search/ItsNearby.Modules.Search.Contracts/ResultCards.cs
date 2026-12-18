@@ -56,6 +56,13 @@ public sealed record ResultCard
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? DistanceKm { get; init; }
 
+    /// <summary>
+    /// Beside <see cref="DistanceKm"/> only: true when the storefront's point came from a geocoded address, not the
+    /// owner's GPS, so clients show "~2.4 km" (01 §4.4, ST-051 UX §12). From the profile, as the name is.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? IsLocationApproximate { get; init; }
+
     /// <summary>True when a service area covers the origin and no distance is shown ("Serves your area").</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? CoversYourArea { get; init; }

@@ -513,3 +513,19 @@ developer got wrong, and the check that would have caught it.
   than its rule names (a whole answer read, a wider pattern), a comment there names the rule, says it is deliberate
   and names the test that shows a new field the day it arrives. *(architect review of the ST-082 canary hardening,
   2026-12-18: the profile's distance check read the whole answer with no word that this was on purpose)*
+- **A limit that two hosts share is held by a test of both shipped settings.** Check: where a value in one host's
+  appsettings must stay under a value in another's (an API limit that feeds a worker limit), a test loads both
+  shipped files and asserts the relation; a doc comment on each side holds nothing. *(architect review of ST-051
+  slice 4b, 2026-12-17: `MaxBranchesPerBusiness` had to stay under `MaxDocumentsPerEvent`, and only comments said so)*
+- **A rule a later story must follow is a test, not a comment.** Check: grep the diff's comments for "must", "a
+  later story" and "keep"; each rule there gets a test that fails when the next writer breaks it, such as an
+  architecture test that lists the files writing a table. *(architect review of ST-051 slice 4b, 2026-12-17: 0054
+  relied on every writer of `business_categories` also updating the business row, and only its comment said so)*
+- **Test cleanup removes every row the code under test writes.** Check: for a test base's cleanup, follow the code
+  under test into every table it writes, its state and bookkeeping tables included, and delete from each; a row left
+  in the shared database changes what the next run sees. *(architect review of ST-051 slice 4b, 2026-12-17: the
+  publication tests left `search.search_index_state` rows behind)*
+- **A race test waits on its own sessions, with the helper that exists.** Check: a race test waits with
+  `DatabaseLocks.WaitUntilBlockedByAsync` (sessions blocked by the first connection's PID), never for any lock wait
+  in the shared database, where a parallel test's wait passes it; grep the test project for a helper before writing
+  one. *(architect review of ST-051 slice 4b, 2026-12-17: the fix first added a private copy of that helper)*

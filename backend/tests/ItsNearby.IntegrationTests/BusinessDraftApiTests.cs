@@ -197,10 +197,7 @@ public sealed class BusinessDraftApiTests(PostgresFixture database) : IAsyncLife
         await using var host = new ProviderApiTestHost(database);
         var creator = await host.SignInAsync();
         var id = await host.CreateDraftAsync(creator);
-        var categories = await ProviderApiTestHost.JsonAsync(await host.Auth.Client.GetAsync("/v1/categories"));
-        var other = categories.GetProperty("items").EnumerateArray()
-            .Select(category => category.GetProperty("id").GetString())
-            .First(categoryId => categoryId != Plumbing);
+        var other = await CategoryOtherThanPlumbingAsync(host);
 
         var changed = await host.SendAsync(HttpMethod.Patch, $"/v1/provider/businesses/{id}", creator,
             new { primaryCategoryId = other }, IfMatch("1"));
@@ -209,6 +206,25 @@ public sealed class BusinessDraftApiTests(PostgresFixture database) : IAsyncLife
         Assert.Equal(other, draft.GetProperty("primaryCategoryId").GetString());
         Assert.Equal([other],
             draft.GetProperty("categoryIds").EnumerateArray().Select(item => item.GetString()));
+    }
+
+    [Fact]
+    public async Task A_change_to_the_categories_alone_raises_the_business_version()
+    {
+        // ST-051 slice 4b (0054, design §21): a branch's search document is rewritten only when its branch's or its
+        // business's version grows, and the business's categories live in another table.
+        await using var host = new ProviderApiTestHost(database);
+        var creator = await host.SignInAsync();
+        var id = await host.CreateDraftAsync(creator);
+        var other = await CategoryOtherThanPlumbingAsync(host);
+
+        var changed = await host.SendAsync(HttpMethod.Patch, $"/v1/provider/businesses/{id}", creator,
+            new { categoryIds = new[] { Plumbing, other } }, IfMatch("1"));
+
+        var draft = await ProviderApiTestHost.JsonAsync(changed);
+        Assert.Equal([Plumbing, other],
+            draft.GetProperty("categoryIds").EnumerateArray().Select(item => item.GetString()));
+        Assert.Equal(2, draft.GetProperty("version").GetInt32());
     }
 
     public static TheoryData<object> BadDuplicateChecks => new()
@@ -311,6 +327,14 @@ public sealed class BusinessDraftApiTests(PostgresFixture database) : IAsyncLife
         object body) =>
         await ProviderApiTestHost.JsonAsync(await host.SendAsync(HttpMethod.Post,
             "/v1/provider/businesses/duplicate-check", caller, body));
+
+    private static async Task<string> CategoryOtherThanPlumbingAsync(ProviderApiTestHost host)
+    {
+        var categories = await ProviderApiTestHost.JsonAsync(await host.Auth.Client.GetAsync("/v1/categories"));
+        return categories.GetProperty("items").EnumerateArray()
+            .Select(category => category.GetProperty("id").GetString()!)
+            .First(categoryId => categoryId != Plumbing);
+    }
 
     private static Dictionary<string, string> IfMatch(string version) => new() { ["If-Match"] = $"\"{version}\"" };
 }

@@ -75,7 +75,8 @@ public sealed class ProfilePrivacyTests(PostgresFixture database) : IAsyncLifeti
         Assert.Equal(Sorted([.. always, "serviceArea"]), NamesOf(serviceArea));
         Assert.Equal(Sorted([.. always, "publicLocation", "staleDataNotice"]), NamesOf(closed));
 
-        Assert.Equal(["addressText", "lat", "lon"], NamesOf(storefront.GetProperty("publicLocation")));
+        Assert.Equal(["addressText", "isApproximate", "lat", "lon"],
+            NamesOf(storefront.GetProperty("publicLocation")));
         Assert.Equal(["approxRadiusKm", "localityNames", "summary"], NamesOf(serviceArea.GetProperty("serviceArea")));
         Assert.Equal(["expiresAt", "isCurrent", "setAt", "status"], NamesOf(storefront.GetProperty("liveStatus")));
         Assert.Equal(["id", "name", "nameKn"], NamesOf(storefront.GetProperty("categories")[0]));

@@ -49,9 +49,7 @@ public class ModuleBoundaryTests
         // SQL names are lower snake_case, which keeps out C# members such as provider.GetRequiredService.
         var qualifiedName = new Regex($@"\b(?:{string.Join('|', otherSchemas)})\.[a-z_][a-z0-9_]*\b");
 
-        var crossModuleNames = Directory
-            .EnumerateFiles(SourceDirectoryOf(module), "*.cs", SearchOption.AllDirectories)
-            .Where(path => !IsBuildOutput(path))
+        var crossModuleNames = SourceTree.CSharpFilesUnder(SourceDirectoryOf(module))
             .SelectMany(path => qualifiedName.Matches(File.ReadAllText(path)).Select(match => match.Value))
             .Where(name => !name.Split('.')[1].StartsWith("v_public_", StringComparison.Ordinal)
                 && name != "admin.audit_events")
@@ -80,15 +78,6 @@ public class ModuleBoundaryTests
     private static Assembly AssemblyOf(string module) =>
         ModuleCatalog.All.Single(m => m.GetType().Namespace!.EndsWith($".{module}")).GetType().Assembly;
 
-    private static string SourceDirectoryOf(string module)
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!Directory.Exists(Path.Combine(directory.FullName, "src", "Modules")))
-            directory = directory.Parent ?? throw new DirectoryNotFoundException("backend/src/Modules not found.");
-        return Path.Combine(directory.FullName, "src", "Modules", module, $"ItsNearby.Modules.{module}");
-    }
-
-    private static bool IsBuildOutput(string path) =>
-        path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) is var parts
-        && (parts.Contains("bin") || parts.Contains("obj"));
+    private static string SourceDirectoryOf(string module) =>
+        Path.Combine(SourceTree.SourceRoot(), "Modules", module, $"ItsNearby.Modules.{module}");
 }

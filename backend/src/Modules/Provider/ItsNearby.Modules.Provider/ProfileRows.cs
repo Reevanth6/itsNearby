@@ -15,6 +15,10 @@ public sealed record PublicBranchRow
     public double? Lat { get; init; }
     public double? Lon { get; init; }
     public string? PublicAddressText { get; init; }
+
+    /// <summary>The point came from a geocoded address, not the owner's GPS (01 §4.4, ST-051 UX §12).</summary>
+    public bool IsLocationApproximate { get; init; }
+
     public Guid? LocalityId { get; init; }
     public required string VerificationStatus { get; init; }
     public DateTime? VerifiedAt { get; init; }

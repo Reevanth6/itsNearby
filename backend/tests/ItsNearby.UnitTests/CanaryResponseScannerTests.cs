@@ -147,7 +147,7 @@ public sealed class CanaryResponseScannerTests
             Scanner().Scan(Json(Results(Card(distanceKm: null))), CanaryAnswer.Search));
         Assert.Equal(CanaryScanResult.Clean, Scanner().Scan(Json(suggestions), CanaryAnswer.Suggestions));
         Assert.Equal(CanaryScanResult.Hit, Scanner().Scan(
-            Json(Profile(new PublicLocation(Latitude + 0.0001, Longitude, AddressText: null))), CanaryAnswer.Profile));
+            Json(Profile(new PublicLocation(Latitude + 0.0001, Longitude, AddressText: null, IsApproximate: false))), CanaryAnswer.Profile));
         Assert.Equal(CanaryScanResult.Hit, Scanner().Scan(Json(Results(Card(distanceKm: 1.02))), CanaryAnswer.Search));
     }
 

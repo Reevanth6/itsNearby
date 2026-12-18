@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:intl/intl.dart';
 
 import '../../../core/search/search_page.dart';
@@ -7,6 +9,7 @@ import '../../../l10n/generated/app_localizations.dart';
 // once, for the card and for its accessible name.
 
 const _metresPerKm = 1000;
+const _minApproximateKm = 0.1;
 
 // "1,50,000" in both languages, as the web: Indian grouping, at most two decimals.
 final _rupees = NumberFormat('#,##,##0.##', 'en_IN');
@@ -20,12 +23,28 @@ String distanceText(AppLocalizations strings, num distanceKm) {
   return strings.resultsKm(_oneDecimal(distanceKm));
 }
 
-/// A distance, or "Serves your area" (LOC-05.1); null when neither is known.
-String? placeText(AppLocalizations strings, ResultCard card) {
-  final distanceKm = card.distanceKm;
-  if (distanceKm != null) return distanceText(strings, distanceKm);
-  return card.coversYourArea ? strings.cardServesYourArea : null;
+/// What a card shows of where a provider is, and what TalkBack says of it.
+typedef PlaceText = ({String shown, String spoken});
+
+/// ST-051 UX §12/§19: "~2.4 km" to a point found from an address, always in kilometres to one
+/// decimal and never under 0.1, since the point may be a locality's centre. TalkBack would read
+/// "~" as "tilde", so it says "About 2.4 km".
+PlaceText approximateDistanceText(AppLocalizations strings, num distanceKm) {
+  final km = _oneDecimal(math.max(_minApproximateKm, distanceKm));
+  return (shown: strings.resultsKmApprox(km), spoken: strings.resultsKmApproxSpoken(km));
 }
+
+/// A distance, or "Serves your area" (LOC-05.1); null when neither is known.
+PlaceText? placeText(AppLocalizations strings, ResultCard card) {
+  final distanceKm = card.distanceKm;
+  if (distanceKm != null) {
+    if (card.isLocationApproximate) return approximateDistanceText(strings, distanceKm);
+    return _sayAsShown(distanceText(strings, distanceKm));
+  }
+  return card.coversYourArea ? _sayAsShown(strings.cardServesYourArea) : null;
+}
+
+PlaceText _sayAsShown(String text) => (shown: text, spoken: text);
 
 /// 01 §5.2: "from" and "per hour" are said, and a quote never shows a number.
 String priceText(AppLocalizations strings, CardPrice price) => switch (price.type) {

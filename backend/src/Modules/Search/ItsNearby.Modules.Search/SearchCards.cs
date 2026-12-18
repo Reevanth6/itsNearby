@@ -66,13 +66,15 @@ internal static class SearchCards
     /// name, slug, management status). An offer card's name is its branch's. A potential seller's card shows no hours
     /// or live status, nor contacts (03 §4.7). Nothing here is a point or an address (LOC-05.1); the primary phone and
     /// Directions are for a caller who may view contacts only (ADR-12, API-21.0, ST-041), and only to a branch the
-    /// profile says has a public location, which is newer than the document's (LOC-05).
+    /// profile says has a public location, which is newer than the document's (LOC-05). Whether the location is
+    /// approximate goes beside a distance only, so never on a service-area-only card (ST-051 UX §12).
     /// </summary>
     public static ResultCard WithBranch(ResultCard card, ResultKind kind, BranchCard branch, bool mayViewContacts)
     {
         var named = card with
         {
             Name = branch.Name,
+            IsLocationApproximate = card.DistanceKm is null ? null : branch.IsLocationApproximate,
             Slug = branch.Slug,
             LocalityName = branch.LocalityName,
             ManagementStatus = branch.ManagementStatus,

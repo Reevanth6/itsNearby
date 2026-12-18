@@ -1,6 +1,7 @@
 using Dapper;
 using ItsNearby.Adapters;
 using ItsNearby.Adapters.Resilience;
+using ItsNearby.Modules.Taxonomy.Contracts;
 using ItsNearby.SharedKernel;
 using Microsoft.Extensions.Logging;
 using Npgsql;
@@ -81,7 +82,7 @@ public sealed record LocationQuestion(GeoPoint Point, GeoPoint? GeocodedAddress,
 public static class LocationChecks
 {
     /// <summary>The service region every point must fall in (DB-02.3).</summary>
-    public const string ServiceRegion = "BLR";
+    public const string ServiceRegion = ServiceRegions.Bengaluru;
 
     private const int ChangeWindowDays = 30;
 

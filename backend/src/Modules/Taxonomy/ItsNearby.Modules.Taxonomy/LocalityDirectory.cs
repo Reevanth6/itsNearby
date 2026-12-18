@@ -1,5 +1,6 @@
 using Dapper;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Taxonomy.Contracts;
 
 namespace ItsNearby.Modules.Taxonomy;
 
@@ -14,7 +15,7 @@ public sealed record NearestLocality(bool IsInServiceRegion, LocalityItem? Local
 public sealed class LocalityDirectory(IDbConnectionFactory database)
 {
     /// <summary>OD-02: the service region whose boundary decides LOC-01.6 and LOC-01.7.</summary>
-    public const string ServiceRegionCode = "BLR";
+    public const string ServiceRegionCode = ServiceRegions.Bengaluru;
 
     /// <summary>DEC-014: the broad kinds an approximate (IP-based) point is named by.</summary>
     private static readonly string[] BroadAreaKinds = ["SUBURB", "TOWN"];

@@ -17,6 +17,8 @@
 #     runs of it compare from here.
 # After each phase's measured runs, a plan pass keeps the plans each scenario's statements ran with (07 SR-3) in its
 # record ("Plan pass" below; not with --rates, as the plans don't depend on the rate).
+# Exits 1 when a scenario fails the gate or a phase can't be recorded, as when the indexer rewrote a seeded document
+# during it (ST-051 design §18); 2 on a usage error or when another perf run holds the lock.
 # Env: PERF_ENVIRONMENT (default "local"; CI sets "ci-github") names the machine profile, since only
 #      runs on the same environment are compared. PERF_SEARCH_DOCUMENTS overrides the profile's number of synthetic
 #      search documents (40 000 for smoke, 5 lakh for baseline and --rates; DEC-022), e.g. 2000000 for the 05 §9
@@ -275,6 +277,7 @@ clean_up() {
   if [[ "$are_documents_loaded" == true ]]; then
     remove_provider_branches "$synthetic_business_slug_prefix"
     remove_search_documents "$synthetic_document_id_prefix"
+    remove_seed_index_states "$synthetic_document_id_prefix" "$synthetic_seed_last_prefix"
   fi
   if [[ -n "$control_worktree" ]]; then
     # Leave the stack running this checkout's code, as a run without --control does.
@@ -330,6 +333,7 @@ fi
 are_documents_loaded=true
 remove_provider_branches "$synthetic_business_slug_prefix"
 remove_search_documents "$synthetic_document_id_prefix"
+remove_seed_index_states "$synthetic_document_id_prefix" "$synthetic_seed_last_prefix"
 echo "Loading $document_count synthetic search documents (perf/data/search-documents.sql)..."
 psql_in_stack -v document_count="$document_count" < "$search_documents_sql"
 # ST-040 slice 2: a search drops a card whose branch isn't public (07 SR-2 step 4), so the documents need branches.
@@ -534,9 +538,12 @@ record_scenario() {
 # Records every measured scenario of a phase: record_phase <phase> <git sha> [control|change|step]. With a role the
 # runs join the --control or --rates session. A run that wasn't measured, crossed a k6 threshold (exit 99) or failed the
 # gate (NFR target, > 10 % regression, errors, probe fallbacks, skipped work) is listed in failed_scenarios; a control
-# run never is: it measures the parent. With --rates nothing reads the list: report_steady_rates ends the run.
+# run never is: it measures the parent. With --rates nothing reads the list: report_steady_rates ends the run. When
+# the indexer rewrote a seeded document during the phase, nothing is recorded and the run exits 1 (ST-051 design
+# §18).
 record_phase() {
   local phase="$1" phase_sha="$2" role="${3:-}" scenario record_exit_code
+  refuse_reindexed_seed "$synthetic_document_id_prefix" "$synthetic_seed_last_prefix" || exit 1
   local phase_directory="$repo_root/perf/out/$phase" judging_arguments=()
   if [[ -n "$role" ]]; then judging_arguments+=(--role "$role" --session "$session"); fi
   if [[ -n "$accepted_regression" ]]; then judging_arguments+=(--accept-regression "$accepted_regression"); fi

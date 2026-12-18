@@ -114,6 +114,7 @@ void main() {
     expect(offer.model, '9W');
     expect(offer.branchId, 'branch-1');
     expect(offer.distanceKm, 1.24);
+    expect(offer.isLocationApproximate, isFalse);
     expect(offer.coversYourArea, isFalse);
     expect(offer.categories.single.name, 'Lighting');
     expect(offer.categories.single.id, 'cat-1');
@@ -206,6 +207,7 @@ void main() {
       'an unknown location type': _offer({'locationType': 'MOBILE'}),
       'a negative distance': _offer({'distanceKm': -0.1}),
       'coversYourArea not a flag': _provider({'coversYourArea': 'yes'}),
+      'isLocationApproximate not a flag': _offer({'isLocationApproximate': 'yes'}),
       'categories not a list': _offer({'categories': 'Lighting'}),
       'a category without a name': _offer({
         'categories': [
@@ -293,6 +295,7 @@ void main() {
           _potential({
             'brand': 'Philips',
             'model': '9W',
+            'isLocationApproximate': true,
             'price': {'type': 'FIXED', 'amount': 99, 'freshness': 'FRESH'},
             'stock': {'status': 'IN_STOCK', 'freshness': 'FRESH'},
             'rating': {
@@ -309,6 +312,7 @@ void main() {
     // The rest stays.
     expect(card.title, 'Corner Store');
     expect(card.distanceKm, 0.4);
+    expect(card.isLocationApproximate, isTrue);
     expect(card.disclaimer, 'Product availability not confirmed');
     expect(card.rating!.count, 2);
     expect(card.isVerifiedProvider, isTrue);
@@ -326,14 +330,29 @@ void main() {
     final card = searchPageOf(
       _answer(
         results: [
-          _provider({'distanceKm': 2.5}),
+          _provider({'distanceKm': 2.5, 'isLocationApproximate': true}),
         ],
       ),
     )!.cards.single;
 
     expect(card.distanceKm, isNull);
+    // No distance, so none is said to be approximate (ST-051 UX §12).
+    expect(card.isLocationApproximate, isFalse);
     expect(card.coversYourArea, isTrue);
     expect(reported.single.exception.toString(), contains('distance'));
+  });
+
+  test('a distance to a point found from an address is approximate (01 §4.4)', () {
+    final card = searchPageOf(
+      _answer(
+        results: [
+          _offer({'isLocationApproximate': true}),
+        ],
+      ),
+    )!.cards.single;
+
+    expect(card.distanceKm, 1.24);
+    expect(card.isLocationApproximate, isTrue);
   });
 
   test('a quote never shows a figure, whatever came with it (01 §5.2)', () {
