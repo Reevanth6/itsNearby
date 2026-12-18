@@ -9,8 +9,8 @@ architect); phone-shaped text in special-hours notes (ST-040 security S-3); each
 `search.branch_availability` row through `BranchAvailabilityWriter` (ST-040 slice 2), with its lock order checked
 against the indexer's; the contacts form makes an email public only by explicit choice (ST-041 security S-5).
 
-Status: DRAFT (2026-12-18), for the architect, security-privacy, ux-localization and product-owner reviews. No code
-before the reviews and the owner's answers (§9). Branch `st-053-provider-dashboard`.
+Status: APPROVED design (DEC-054, 2026-12-18). Reviewed: architect §10, security §11 (`Docs/security/reviews/ST-053.md`),
+UX §12, product owner §13, each APPROVE WITH CHANGES; §14 holds the changes and overrides §1–§9 where they differ. Branch `st-053-provider-dashboard`.
 
 Out of scope, with the story that owns it (or a question, §9):
 - SCR-WP-02/03, the onboarding wizard and claim status on the web: no story names them (§9 q1).
@@ -1178,3 +1178,78 @@ Applies to every web slice:
   - ST-063's row notes the overview card.
   - ST-086 gains API-40.6b, the "until closing" field and the OD-07 resolution.
   - ST-201 gains CSV export, if Q2's gap answer is approved.
+
+## 14. Changes after the reviews and the owner's answers (2026-12-18; binding, overrides §1–§9)
+
+The owner accepted every recommendation (DEC-054). Status: APPROVED design.
+
+**Slices:** a1 (permissions, the branch list API-40.6b, the provider read of hours, special hours and live status in
+`ProviderBranchDto`, the public preview read), a2 (API-40.10, 40.11, 40.12, 40.15, migration 0056), b (shell,
+overview, business profile, the console's language), f (onboarding and claim status, DEC-054 item 1), c (branches),
+d (hours and live status), e (catalog, after ST-060's slices 1–4). Order: a1 → a2 → b → f → c → d → e.
+
+**Permissions (security S-1, S-7; architect F7):**
+- New permissions `branch.hours.edit` and `branch.status.set` in `ProviderScope.Grants`, each named; OWNER all
+  branches, BRANCH_MANAGER their own branches only; never a `branch.` prefix match (it would grant
+  `branch.staff.manage`). CATALOG_EDITOR gets nothing in R0 (delegation, API-40.16, isn't built).
+- `BranchAccess` takes the endpoint's permission instead of `BranchProfileEdit`.
+- Operational status: OWNER only (or a draft's creator while the business has no owner); refused for a SUSPENDED or
+  UNMANAGED business.
+- No permission, or another business's id, is 404 (DEC-054 item 7). A special-hours `{sid}` must belong to the
+  path's branch, else 404 (S-2). The 404 matrix covers every new route; the LOC-05.3 scanner runs over API-40.6b
+  and the preview read.
+
+**The branch list API-40.6b (architect F11, S-1):** one set-based query; the caller's visible branches (owner all,
+branch manager their own); `id, name, nameKn, status, locationType, localityName, version, publishBlockers[]`
+(codes), `hasHours`, `locationReview.reason`, `liveStatus {status, expiresAt, isCurrent}`; no address, no point.
+
+**Provider read and preview (architect F8, F9; security S-4; UX B1):** `ProviderBranchDto` (API-40.7 GET) adds the
+regular hours, the special hours from today, and the live status. A new
+`GET /v1/provider/branches/{id}/public-preview` runs the public profile's `ProfileBuilder` on the branch, draft or
+published, so the preview is exactly what customers would see; the web renders it with the public profile's
+components, headed "Preview – this branch isn't published" for a draft. No "View public listing" for a draft.
+
+**Hours, API-40.10 (architect F10, S-6):** If-Match on the branch version; a full replace of every schedule kind
+(an empty list removes the kind); Sunday's overnight interval is checked against Monday; `24:00` only as a close; at
+most 63 intervals a branch. Audited (DEC-054 item 4).
+
+**Special hours, API-40.11 (architect F12, F13; S-5, S-6):** the overlap check runs under the branch lock; at most
+60 rows ending today or later; a row that has started can be deleted (it ends early: its `date_to` becomes
+yesterday, or it is deleted if it starts today), a row wholly in the past can't (409); the note is refused with
+`422 contact_details_not_allowed` for contact details or a line break. Audited.
+
+**Live status, API-40.12 (architect F3, F4, F5, F14; S-6; DEC-054 item 2):**
+- Durations from config: 1, 2 (default), 4 h, or `until: "CLOSING"` (the open period's end, capped at 12 h; 422
+  `invalid_state_transition` when the branch isn't open now). `set_at` and `expires_at` are computed in SQL
+  (`now()`, `now() + make_interval(...)`), never in the app.
+- It doesn't touch the branch row (no version bump, no reindex); the profile's `lastUpdatedAt` reads `set_at`.
+- Replacing or clearing copies the old row into `live_status_history` with `cleared_reason` REPLACED or PROVIDER
+  (a CHECK in 0056). No EXPIRED sweep: INV-06's "Not recently confirmed" reads the expired current row (a recorded
+  deviation from SM-11). The history's retention and its `set_by` on account deletion go to security with ST-086.
+- Refused for an UNMANAGED or not-ACTIVE business, and past 30 changes a branch an hour (429).
+- Writes EVT-11 `LiveStatusChanged`, not `BranchUpdated`.
+
+**Operational status, API-40.15 (architect F2, F6; S-6, S-7; DEC-054 item 3):** migration 0056 adds the reason code
+and `reopens_on`; each change writes `business_status_history` and an audit row; the business `FOR NO KEY UPDATE`
+and no branch locks; PERMANENTLY_CLOSED is one-way for the owner; at most 10 changes a business a day. Writes one
+EVT-13 `BusinessOperationalStatusChanged`; the consumers fan out to the business's branches (at most 50), as for
+`ProviderVerified`. `reopens_on` is shown, it doesn't reopen the business by itself.
+
+**Open-now rows (architect F1):** never written in the request. `BranchAvailabilityConsumer` learns EVT-11 and
+EVT-13 and keeps doing `BranchUpdated`. Hours and special-hours writes send `BranchUpdated` (`hours`,
+`specialHours`) for a public branch and touch the branch.
+
+**Contacts (security S-3):** API-40.9 gains `isPublic`, default false for an email; 0056 sets existing emails private.
+The web's tick "Show this email publicly" sets it (ST-041 S-5). This is slice a2's.
+
+**Web (UX M1–M8, S-10, S-11):** the console takes the account's language, then the browser's, then English, with a
+switch and the Kannada font (`(console)/layout.tsx` stops hard-coding `lang="en"`); copy in `lib/copy-provider.ts`
+(`wp.<screen>.<element>`); a `ConfirmSheet` (native `<dialog>`) for permanently closing, archiving and unpublishing;
+each business state has a next step on the overview; typed input survives a 412, a 401 and leaving the page; the
+live status loses its current look on expiry without a reload and refreshes on focus; "Also add to other branches"
+with a checklist and a result per branch (DEC-054); the storefront GPS has its own helper (full precision with
+accuracy, only on a tap, never stored, put in the URL or logged); sign-out discards answers in flight; one message
+for 403 and 404.
+
+**Not here:** the branch-phone OTP (DEC-054 item 8), KPI tiles (ST-205, R2; ST-063's card later), the catalog's CSV
+export (ST-201), the live-status note on screen.
