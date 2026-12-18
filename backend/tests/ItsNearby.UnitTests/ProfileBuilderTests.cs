@@ -94,6 +94,36 @@ public sealed class ProfileBuilderTests
     }
 
     [Fact]
+    public void A_signed_in_reader_gets_directions_to_a_storefront_and_none_without_its_point()
+    {
+        // ST-053 design §14 (the preview of a draft): a storefront draft may have no point yet (0055
+        // ck_point_by_type); its preview then shows no location and offers no Directions.
+        var withPoint = ProfileBuilder.Branch(Rows(Branch("STOREFRONT")) with { Contacts = [] }, Vocabulary, "en", Now);
+        var withoutPoint = ProfileBuilder.Branch(
+            Rows(Branch("STOREFRONT") with { Lat = null, Lon = null }) with { Contacts = [] }, Vocabulary, "en", Now);
+        var halfPoint = ProfileBuilder.Branch(Rows(Branch("HYBRID") with { Lon = null }) with { Contacts = [] },
+            Vocabulary, "en", Now);
+
+        Assert.True(withPoint.DirectionsAvailable);
+        Assert.Null(withoutPoint.PublicLocation);
+        Assert.False(withoutPoint.DirectionsAvailable);
+        Assert.Null(halfPoint.PublicLocation);
+        Assert.False(halfPoint.DirectionsAvailable);
+    }
+
+    [Fact]
+    public void A_service_area_providers_point_is_never_shown_even_if_a_row_holds_one()
+    {
+        // LOC-05, ST-053 security review S-4: the preview reads base tables; the builder still drops the point.
+        var branch = Branch("SERVICE_AREA_ONLY") with { Lat = 12.97, Lon = 77.64, PublicAddressText = "4, 2nd Cross" };
+
+        var profile = ProfileBuilder.Branch(Rows(branch) with { Contacts = [] }, Vocabulary, "en", Now);
+
+        Assert.Null(profile.PublicLocation);
+        Assert.False(profile.DirectionsAvailable);
+    }
+
+    [Fact]
     public void A_storefront_found_from_its_address_says_its_location_is_approximate()
     {
         // 01 §4.4, ST-051 UX §12: a point geocoded from the address shows its distance as "~".

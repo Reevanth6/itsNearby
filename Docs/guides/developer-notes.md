@@ -812,11 +812,34 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
+### ST-053 provider dashboard (slice a1 built, 2026-12-18)
+
+- **`BranchAccess` takes the endpoint's permission; there is no default.** Pass `BranchProfileEdit`,
+  `BranchHoursEdit` or `BranchStatusSet` to `ReadAllowedAsync` and `BranchLockRequest.Shared(...)`. Slice a2's hours,
+  special-hours and live-status endpoints pass their own. `ProviderScope.Grants` names each permission a role gets;
+  a prefix match would hand a branch manager `branch.staff.manage` (security ST-053 S-1).
+- **Who sees which branches is `ProviderScope.VisibleBranchesAsync`:** an owner all, an open draft's creator all
+  until someone owns it, a branch manager or catalog editor their own, anyone else none (404).
+- **`PreviewBranchSql` (ProfileStore) must stay in step with `provider.v_public_branches`:** the preview reads the
+  base tables so a draft has one. `BranchPreviewApiTests.A_published_branchs_preview_is_its_public_profile_exactly`
+  pins them together as exact JSON; change the view, then the preview.
+- **`PublishFactsSql` (BranchPublication) is shared** by the publish check and API-40.6b's `publishBlockers`.
+- **`ProviderBranchDto` gained `regularHours`, `specialHours` (from today, IST) and `liveStatus`** on every answer
+  that returns a branch. Live status shows only for a MANAGED business, as in public; a draft business never has one.
+- **The special-hours read has no cap** until slice a2's 60-row limit (DEC-054 item 6).
+- **The branch read takes its schedule outside the branch's snapshot** (`BranchService.ReadDtoAsync` then
+  `BranchSchedules.ReadAsync`; architect hook on e422d69, MINOR, no change asked): after a write, the schedule can
+  come from a moment later than the `version`. Slice a2's hours and live-status writes return this DTO: read both in
+  the write's transaction there.
+- **Open NIT (architect hook on 5d65996, optional):** the list's and the preview's REPEATABLE READ snapshots could
+  also be `READ ONLY`, to state the intent.
+
 ### ST-060 offers (slice 1 merged in PR #143; slice 2 built on `st-060-slice2`, 2026-12-18)
 
 - **Migration 0057** (slice 2: `catalog.v_public_offers`, `management_changed_at` appended to
   `provider.v_public_branches`, BRIN indexes on the histories' times, `ix_offers_removed`). Until it merges, a local
-  database that ran an earlier copy of the file must be recreated (section 2).
+  database that ran an earlier copy of the file must be recreated (section 2). ST-053's design (§14) also names its
+  slice a2 migration 0057: whichever merges second renumbers (ST-060 slice 3's planned 0058 moves with it).
 - **`catalog.v_public_offers` depends on `provider.v_public_branches`** (design §3, B follow-up). `CREATE OR REPLACE
   VIEW` may only append columns, which keeps Catalog's view working; a Provider migration that drops, renames or
   retypes a column of `v_public_branches` must drop and recreate `catalog.v_public_offers` in the same file, or the
@@ -1069,8 +1092,8 @@ Remove a story's section once its items are done.
   - **Lock order (CS-45):** publish locks the business `FOR NO KEY UPDATE` from the start, because it may write
     the business; every other branch write takes it `FOR SHARE`. Code that writes the business while a branch
     write may wait must keep business-then-branch order.
-  - **`hours_missing` is always a warning** until ST-052 adds the hours endpoint; tests insert
-    `provider.branch_hours` rows directly.
+  - **`hours_missing` is always a warning** (API-40.13). Until ST-053 slice a2 adds the hours endpoint (API-40.10),
+    tests insert `provider.branch_hours` rows directly.
   - **Tests that need a published branch** use `BranchPublicationTestBase.PublishedBranchAsync` (verified
     business, owner, phone, area, then API-40.13); it hides each test's businesses when the test ends, because
     `BranchAvailabilityRefreshTests` expects only its seeded branches in `v_public_branches` of the shared

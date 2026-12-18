@@ -64,6 +64,87 @@ public sealed class ProviderScopeTests
             Check(ProviderPermissions.BranchProfileEdit, BranchId)));
     }
 
+    [Theory]
+    [InlineData(ProviderPermissions.BranchHoursEdit)]
+    [InlineData(ProviderPermissions.BranchStatusSet)]
+    public async Task Hours_and_live_status_go_to_owners_and_to_branch_managers_on_their_own_branch(
+        string permission)
+    {
+        // ST-053 design §14, security review ST-053 S-1: each granted by name.
+        ProviderRole[] manager = [new ProviderRole(ProviderRoleNames.BranchManager, BranchId)];
+
+        Assert.True(await AllowsAsync([new ProviderRole(ProviderRoleNames.Owner, null)], Check(permission, BranchId)));
+        Assert.True(await AllowsAsync(manager, Check(permission, BranchId)));
+        Assert.False(await AllowsAsync(manager, Check(permission, OtherBranchId)));
+        Assert.False(await AllowsAsync(manager, Check(permission)));
+    }
+
+    [Theory]
+    [InlineData(ProviderPermissions.BranchHoursEdit)]
+    [InlineData(ProviderPermissions.BranchStatusSet)]
+    public async Task A_catalog_editor_gets_neither_hours_nor_live_status(string permission)
+    {
+        // S-1: not in R0; 01 §4.7's "if delegated" waits for API-40.16.
+        Assert.False(await AllowsAsync([new ProviderRole(ProviderRoleNames.CatalogEditor, BranchId)],
+            Check(permission, BranchId)));
+    }
+
+    [Theory]
+    [InlineData("branch.staff.manage")]
+    [InlineData("branch.hours")]
+    [InlineData("branch.")]
+    public async Task A_branch_manager_holds_no_branch_permission_it_isnt_named_for(string permission)
+    {
+        // S-1: never a prefix match on "branch."; only an OWNER holds what isn't named.
+        Assert.False(await AllowsAsync([new ProviderRole(ProviderRoleNames.BranchManager, BranchId)],
+            Check(permission, BranchId)));
+    }
+
+    private static Task<BranchVisibility> VisibleAsync(ProviderRole[] roles, bool hasOwner = true,
+        ScopedBusiness? business = null) =>
+        new ProviderScope(new FakeRoles(roles, hasOwner)).VisibleBranchesAsync(null!, Caller,
+            business ?? Draft with { CreatedBy = null }, CancellationToken.None);
+
+    [Fact]
+    public async Task An_owner_lists_every_branch_and_a_branch_role_only_its_own()
+    {
+        // API-40.6b, security review ST-053 S-1.
+        var owner = await VisibleAsync([new ProviderRole(ProviderRoleNames.Owner, null),
+            new ProviderRole(ProviderRoleNames.BranchManager, BranchId)]);
+        var staff = await VisibleAsync([new ProviderRole(ProviderRoleNames.BranchManager, BranchId),
+            new ProviderRole(ProviderRoleNames.CatalogEditor, OtherBranchId),
+            new ProviderRole(ProviderRoleNames.CatalogEditor, BranchId)]);
+
+        Assert.Equal(BranchVisibility.All, owner);
+        Assert.False(staff.IsAll);
+        Assert.Equal([BranchId, OtherBranchId], staff.BranchIds);
+        Assert.False(staff.IsNone);
+    }
+
+    [Fact]
+    public async Task Anyone_without_a_branch_role_lists_nothing()
+    {
+        // 03 §2 ck_scope gives every branch role a branch; one without, or a role this check doesn't know, sees none.
+        var unknownRole = await VisibleAsync([new ProviderRole("VIEWER", BranchId)]);
+        var branchless = await VisibleAsync([new ProviderRole(ProviderRoleNames.BranchManager, null)]);
+        var noRole = await VisibleAsync([]);
+
+        Assert.All(new[] { unknownRole, branchless, noRole }, visibility => Assert.True(visibility.IsNone));
+        Assert.False(BranchVisibility.All.IsNone);
+    }
+
+    [Fact]
+    public async Task A_drafts_creator_lists_every_branch_until_someone_owns_it()
+    {
+        // S-1 and S-13: the creator rule of every other check.
+        Assert.Equal(BranchVisibility.All, await VisibleAsync([], hasOwner: false, business: Draft));
+        Assert.True((await VisibleAsync([], hasOwner: true, business: Draft)).IsNone);
+        Assert.True((await VisibleAsync([], hasOwner: false,
+            business: Draft with { VerificationStatus = "VERIFIED" })).IsNone);
+        Assert.Equal([BranchId], (await VisibleAsync([new ProviderRole(ProviderRoleNames.BranchManager, BranchId)],
+            hasOwner: true, business: Draft)).BranchIds);
+    }
+
     [Fact]
     public async Task A_role_this_check_does_not_know_grants_nothing()
     {

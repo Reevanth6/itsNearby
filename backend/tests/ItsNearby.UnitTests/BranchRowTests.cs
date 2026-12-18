@@ -24,10 +24,28 @@ public sealed class BranchRowTests
         Version = 3
     };
 
+    private static readonly BranchSchedule NoSchedule = new([], [], null);
+
+    [Fact]
+    public void The_editors_hours_special_hours_and_live_status_are_carried_as_read()
+    {
+        // ST-053 design §14, architect F8: API-40.7 GET carries what the hours and live-status editors start from.
+        var schedule = new BranchSchedule([new RegularHoursDto("OPENING", 1, "09:00", "24:00")],
+            [new ProviderSpecialHoursDto(Guid.Parse("00000000-0000-0000-0000-0000000000e1"), new DateOnly(2026, 12, 25),
+                new DateOnly(2026, 12, 25), "CLOSED", null, null, "Christmas")],
+            new BranchLiveStatusDto("BUSY", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddHours(2), false));
+
+        var branch = Row.ToDto(null, [], [], schedule);
+
+        Assert.Same(schedule.RegularHours, branch.RegularHours);
+        Assert.Same(schedule.SpecialHours, branch.SpecialHours);
+        Assert.Same(schedule.LiveStatus, branch.LiveStatus);
+    }
+
     [Fact]
     public void A_gps_location_is_confirmed_in_utc_and_not_approximate()
     {
-        var branch = Row.ToDto(null, [], []);
+        var branch = Row.ToDto(null, [], [], NoSchedule);
 
         Assert.Equal(new LocationDto(12.935, 77.624, "12, 80 Feet Road"), branch.PublicLocation);
         Assert.Equal(new DateTimeOffset(2026, 12, 16, 5, 0, 0, TimeSpan.Zero), branch.LocationConfirmedAt);
@@ -41,7 +59,7 @@ public sealed class BranchRowTests
     {
         // Design §12: the app shows "~{km} km" for it.
         var branch = (Row with { LocationSource = LocationSources.GeocodedAddress, LocationConfirmedAt = null })
-            .ToDto(null, [], []);
+            .ToDto(null, [], [], NoSchedule);
 
         Assert.True(branch.IsLocationApproximate);
         Assert.Null(branch.LocationConfirmedAt);
@@ -62,7 +80,7 @@ public sealed class BranchRowTests
             PendingLocationSource = LocationSources.GeocodedAddress
         };
 
-        var branch = waiting.ToDto(null, [], []);
+        var branch = waiting.ToDto(null, [], [], NoSchedule);
 
         // Design §31 (architect F10): the locality, pincode and source wait with the point; the public ones stay.
         Assert.True(waiting.IsPublished);
@@ -80,14 +98,14 @@ public sealed class BranchRowTests
     {
         var flagged = Row with { LocationReviewReason = LocationReviewReasons.GpsUnchecked, PendingLon = 77.6 };
 
-        var branch = flagged.ToDto(null, [], []);
+        var branch = flagged.ToDto(null, [], [], NoSchedule);
 
         Assert.Equal(new LocationReviewDto(LocationReviewReasons.GpsUnchecked, null), branch.LocationReview);
         Assert.True(flagged.IsDraft);
         Assert.False(flagged.HasPendingLocation);
         // A latitude without its longitude is no point either.
         var halfPoint = flagged with { PendingLat = 12.9, PendingLon = null };
-        Assert.Null(halfPoint.ToDto(null, [], []).LocationReview!.Pending);
+        Assert.Null(halfPoint.ToDto(null, [], [], NoSchedule).LocationReview!.Pending);
     }
 
     [Fact]
@@ -104,7 +122,7 @@ public sealed class BranchRowTests
             LocationConfirmedAt = null
         };
 
-        var branch = row.ToDto(address, [], []);
+        var branch = row.ToDto(address, [], [], NoSchedule);
 
         Assert.False(row.IsPublished);
         Assert.Null(branch.PublicLocation);

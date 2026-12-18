@@ -42,6 +42,14 @@ public static class ProviderEndpoints
                     WithVersion(context)))
             .WithName("GetMyBusiness").Produces<BusinessDto>().ProducesProblem(StatusCodes.Status404NotFound);
 
+        // API-40.6b (ST-053 design §14, DEC-054 item 9): the branches the caller may see, for the dashboard.
+        provider.MapGet("/businesses/{businessId:guid}/branches", async (Guid businessId, string? lang,
+                HttpContext context, BranchListService branches) =>
+                Respond(context, await branches.ListAsync(Caller(context), businessId, ProfileEndpoints.Locale(lang),
+                    context.RequestAborted), Results.Ok))
+            .WithName("ListMyBusinessBranches").Produces<ProviderBranchListDto>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         provider.MapPatch("/businesses/{businessId:guid}", UpdateBusinessAsync).WithName("UpdateMyBusiness")
             .Produces<BusinessDto>().ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status412PreconditionFailed)
