@@ -65,7 +65,7 @@ public static class WebRevalidation
     private static void EnsureQueueRuns(IConfiguration configuration)
     {
         var concurrency = configuration[$"{QueuesSection}:{QueueName}"];
-        if (!int.TryParse(concurrency, NumberStyles.None, CultureInfo.InvariantCulture, out var runners)
+        if (!int.TryParse(concurrency, NumberStyles.Integer, CultureInfo.InvariantCulture, out var runners)
             || runners < 1)
             throw new InvalidOperationException(
                 $"{QueuesSection} must run the '{QueueName}' queue with at least one runner, or the web refresh " +

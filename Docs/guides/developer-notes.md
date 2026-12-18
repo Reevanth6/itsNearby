@@ -1053,7 +1053,8 @@ Remove a story's section once its items are done.
     `WebRevalidationConsumer` (`provider-web-revalidate`, default queue) queues one `provider.web-revalidate` job
     per branch on `BranchUpdated`, and per public branch on `ProviderVerified`, with no dedup key (architect §23).
     The jobs run on their own queue, `web-revalidate`, with one runner: the worker refuses to start unless
-    `Jobs:Queues:web-revalidate` is a whole number of at least 1.
+    `Jobs:Queues:web-revalidate` is a whole number of at least 1. That check copies `JobQueues.Read`'s rule because Provider can't reference
+    the worker; once a shared building block can hold it, one helper should serve both (architect, d781e7d).
   - **A refresh that fails completes the job.** The adapter (`HttpWebRevalidator`, `ExternalCall`) tries 3 times
     at 5 s on a 5xx, a 429, a timeout or a lost connection; a 401 or 400 fails at once and leaves the circuit
     closed. The job then logs one warning (branch id and failure type only) and completes: the web's 300 s cache
