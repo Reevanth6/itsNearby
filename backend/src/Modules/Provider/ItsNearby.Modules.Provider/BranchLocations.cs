@@ -141,13 +141,15 @@ public static class LocationChecks
         }, transaction, cancellationToken: ct));
 
     /// <summary>
-    /// Why staff must check this location first, or null. A published point moved far comes first (S-1), then a
-    /// change past the monthly limit, then a GPS point that doesn't match its address (S-2).
+    /// Why staff must check this location first, or null. A point moved far comes first (S-1), for every status but
+    /// DRAFT: a hidden or suspended shop is checked too, or unpublishing, moving and publishing again would skip the
+    /// check (design §31, architect F1). Then a change past the monthly limit, then a GPS point that doesn't match
+    /// its address (S-2).
     /// </summary>
-    public static string? ReviewReasonOf(LocationFacts facts, string source, bool isPublished,
+    public static string? ReviewReasonOf(LocationFacts facts, string source, bool isDraft,
         ShopLocationOptions options)
     {
-        if (isPublished && facts.MetresMoved > options.AddressMismatchReviewMeters)
+        if (!isDraft && facts.MetresMoved > options.AddressMismatchReviewMeters)
             return LocationReviewReasons.MovedFar;
         if (facts.RecentChanges >= options.BranchLocationChangesPer30Days) return LocationReviewReasons.ChangeLimit;
         if (source != LocationSources.OwnerGps) return null;

@@ -139,6 +139,13 @@ public static class AuditActions
     public const string BranchUnpublished = "BRANCH_UNPUBLISHED";
     public const string BranchArchived = "BRANCH_ARCHIVED";
 
+    /// <summary>ST-051 slice 5 (design §31): staff accepted or rejected a flagged location (MODERATION).</summary>
+    public const string BranchLocationCleared = "BRANCH_LOCATION_CLEARED";
+    public const string BranchLocationRejected = "BRANCH_LOCATION_REJECTED";
+
+    /// <summary>ST-051 slice 5 (design §31, security S-16): a phone flag marked as checked (OWNERSHIP).</summary>
+    public const string BranchContactReviewCleared = "BRANCH_CONTACT_REVIEW_CLEARED";
+
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
         AuthLogin, AuthStepUp, RoleGranted, RoleRevoked, ClaimDecided, ClaimAppealDecided, EvidenceViewed,
@@ -147,6 +154,6 @@ public static class AuditActions
         EvidencePurged, BusinessArchived, StaffFactorEnrolled, StaffFactorLocked, StaffFactorRevoked,
         StaffEnrolmentCodeIssued, CaseAssigned, RoleGrantSkipped, CaseEscalated, ClaimLinked, GrievanceAssigned,
         GrievanceAcknowledged, GrievanceDecided, GrievanceContactRevealed, BranchPhonesChanged, BranchPublished,
-        BranchUnpublished, BranchArchived
+        BranchUnpublished, BranchArchived, BranchLocationCleared, BranchLocationRejected, BranchContactReviewCleared
     };
 }

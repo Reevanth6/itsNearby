@@ -96,9 +96,9 @@ public sealed class BranchContactService(IDbConnectionFactory database, BranchAc
     }
 
     /// <summary>
-    /// 01 §4.5: the change is kept (append-only), counted and audited, with counts and the reason only, never a
-    /// number (OPS-01.1). True when it passed the limit: the branch then waits for staff, its numbers still public
-    /// ("effective immediately").
+    /// 01 §4.5: the change is kept (append-only), counted, audited and announced (<c>BranchPhonesChanged</c>), with
+    /// counts and the reason only, never a number (OPS-01.1). True when it passed the limit: the branch then waits
+    /// for staff, its numbers still public ("effective immediately").
     /// </summary>
     private async Task<bool> RecordPhoneChangeAsync(BranchWrite write, ScopedBusiness business,
         IReadOnlyList<BranchContactDto> previous, IReadOnlyList<BranchContactDto> next, CancellationToken ct)
@@ -118,13 +118,18 @@ public sealed class BranchContactService(IDbConnectionFactory database, BranchAc
             windowDays = options.ChangeWindowDays
         }, write.Transaction, cancellationToken: ct));
         var isOverLimit = changesInWindow > options.PhoneChangesPer30Days;
+        var (phonesBefore, phonesAfter) =
+            (BranchContactRules.PhoneNumbersOf(previous).Count, BranchContactRules.PhoneNumbersOf(next).Count);
         await AuditAsync(write, business.Id, new
         {
-            from = BranchContactRules.PhoneNumbersOf(previous).Count,
-            to = BranchContactRules.PhoneNumbersOf(next).Count,
+            from = phonesBefore,
+            to = phonesAfter,
             count = changesInWindow,
             reasonCode = isOverLimit ? ContactReviewReasons.PhoneChangeLimit : null
         }, ct);
+        // DEC-053 item 5: the business's owners hear of every phone change, so a one-time takeover is noticed (S-15).
+        await dependencies.Recorders.Events.WriteAsync(write, ProviderEvents.BranchPhonesChanged,
+            new BranchPhonesChangedPayload(write.BranchId, business.Id, phonesBefore, phonesAfter, isOverLimit), ct);
         return isOverLimit;
     }
 

@@ -5,6 +5,9 @@ namespace ItsNearby.Modules.Identity.Contracts;
 /// <summary>A business role a user holds (03 §4.5): OWNER on every branch, or a role on one branch.</summary>
 public sealed record ProviderRole(string Role, Guid? BranchId);
 
+/// <summary>A business role someone holds (03 §4.5): who, on which business, and on which branch if one.</summary>
+public sealed record ProviderRoleHolding(Guid UserId, Guid BusinessId, string Role, Guid? BranchId);
+
 /// <summary>The business roles, as <c>identity.role_assignments</c> names them (03 §4.5).</summary>
 public static class ProviderRoleNames
 {
@@ -41,4 +44,11 @@ public interface IProviderRoles
     /// </summary>
     Task<bool> AnyWithoutOwnerAsync(DbConnection connection, IReadOnlyCollection<Guid> businessIds,
         CancellationToken ct);
+
+    /// <summary>
+    /// The ACTIVE roles any of the users holds on any of the businesses, in one query (ST-051 slice 5: a staff list
+    /// page shows the role each change's author holds now; security S-17). Empty when none.
+    /// </summary>
+    Task<IReadOnlyList<ProviderRoleHolding>> HoldingsAsync(DbConnection connection, IReadOnlyCollection<Guid> userIds,
+        IReadOnlyCollection<Guid> businessIds, CancellationToken ct);
 }
