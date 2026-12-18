@@ -74,6 +74,8 @@ public sealed partial class CanaryResponseScanner(string marker, CanaryProbeOpti
         using (document)
         {
             var root = document.RootElement;
+            // A profile is read whole: a distance or a point anywhere in it counts, even in nested content added
+            // later (LOC-05.1 fails closed); the real-type test shows such a field the day it is added.
             return answer switch
             {
                 CanaryAnswer.Profile => Read(IsBranch(root) ? [root] : []),

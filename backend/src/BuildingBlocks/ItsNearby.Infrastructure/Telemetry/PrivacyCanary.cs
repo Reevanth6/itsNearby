@@ -215,9 +215,9 @@ public sealed class CanaryRequests(PrivacyCanaryOptions options)
 /// span takes out of the process is searched for the marker just before the redaction's patterns run, so a marker
 /// they would mask (an email's name, a phone-like run) is still seen; a find counts
 /// <c>privacy_canary_hits_total</c> on the <c>log</c> or <c>trace</c> surface. A value dropped, rounded or hashed by
-/// its field's name never leaves and is not searched. Each text that holds the marker counts once, and a record
-/// written to both outputs (console and OTLP) once for each. The marker is held only here and in the worker's job,
-/// never in a Loki rule, so no rule or dashboard can disclose it.
+/// its field's name never leaves and is not searched. Each text that holds the marker (a value, a template, a
+/// message) counts once per output: a record written to both outputs (console and OTLP) counts for each. The marker
+/// is held only here and in the worker's job, never in a Loki rule, so no rule or dashboard can disclose it.
 /// </summary>
 public sealed class CanaryLogWatch(PrivacyCanaryOptions options, PrivacyCanaryMetrics metrics)
 {

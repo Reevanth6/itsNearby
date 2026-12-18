@@ -509,3 +509,7 @@ developer got wrong, and the check that would have caught it.
   pattern a detector matches, list the other spellings (a prefix inside a longer name, another separator, a WKT
   `POINT(lon lat)`) and test each. *(security review S-28 of the ST-082 canary hardening, 2026-12-18: only
   `distance…` at the start of a name and comma-separated pairs were read)*
+- **A detector that fails closed says where it does, at the line that does it.** Check: where a check counts more
+  than its rule names (a whole answer read, a wider pattern), a comment there names the rule, says it is deliberate
+  and names the test that shows a new field the day it arrives. *(architect review of the ST-082 canary hardening,
+  2026-12-18: the profile's distance check read the whole answer with no word that this was on purpose)*

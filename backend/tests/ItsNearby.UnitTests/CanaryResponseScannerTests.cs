@@ -35,6 +35,7 @@ public sealed class CanaryResponseScannerTests
     [InlineData("""{"name":"Bakery","text":"near 12.9351 77.6241 here"}""", true)]
     [InlineData("""{"name":"Bakery","geometry":"POINT(77.6241 12.9351)"}""", true)]
     [InlineData("""{"name":"Bakery","geometry":"POINT(77.6241 12.9400)"}""", false)]
+    [InlineData("""{"name":"Bakery","text":"rated 4.5 12.93 times"}""", false)]
     [InlineData("""{"name":"Bakery","text":"near 12.9400, 77.6241 here"}""", false)]
     [InlineData("""{"name":"Bakery","lat":12.935}""", false)]
     [InlineData("""{"name":"Bakery","lat":null,"lon":77.624}""", false)]
