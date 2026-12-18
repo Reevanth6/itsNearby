@@ -495,3 +495,17 @@ developer got wrong, and the check that would have caught it.
   machine's free memory, before running it again; a timeout after minutes is starvation first, a flake last.
   *(CI on PR #135, 2026-12-17: a random name read as a phone; BUG-018, 2026-12-18: sign-in tests timed out after
   minutes in a full local run, and the next full run's test process reached about 18 GB)*
+- **A "never leaves" test feeds the value where only the guard under test stops it.** Check: break the guard (drop
+  the tag removal, keep the statement as the span's name) and see the test fail; if it still passes, the value
+  never reached that path (a parameter is not SQL text), so assert the guard's own effect too (no SQL tag, every
+  database span named `postgres`). *(security review S-31 of the ST-082 canary hardening, 2026-12-18: the S-13 test
+  searched a literal that Dapper sends as a parameter, so no break of the span clean-up could fail it)*
+- **A checker of our own answers is tested on our own types, serialised as the API serialises them.** Check: a test
+  that reads an answer by field names (a canary, a scanner, a contract check) builds that answer from the real DTO
+  with the API's JSON options, clean and with the field that must trip it, besides hand-written JSON. *(security
+  review S-30 of the ST-082 canary hardening, 2026-12-18: the scanner's tests were hand-written JSON, so a renamed
+  field would show only as production errors)*
+- **A detector matches every spelling of what it looks for, not the one in use today.** Check: for each name or
+  pattern a detector matches, list the other spellings (a prefix inside a longer name, another separator, a WKT
+  `POINT(lon lat)`) and test each. *(security review S-28 of the ST-082 canary hardening, 2026-12-18: only
+  `distance…` at the start of a name and comma-separated pairs were read)*

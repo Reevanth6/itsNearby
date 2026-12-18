@@ -11,19 +11,46 @@ public enum CanaryScanResult
     Hit,
 
     /// <summary>Not JSON (a Cloudflare challenge page, a proxy's error): a canary error, never "no leak".</summary>
-    NotJson
+    NotJson,
+
+    /// <summary>
+    /// JSON without what the check reads (the branch absent from a profile or a search, a suggestions answer without
+    /// its list): a canary error, never "no leak" (security review S-22).
+    /// </summary>
+    SubjectMissing
+}
+
+/// <summary>Which public answer is read, and so what it must hold for a clean result to mean anything.</summary>
+public enum CanaryAnswer
+{
+    /// <summary>The branch's profile: the whole answer is the branch, and names it.</summary>
+    Profile,
+
+    /// <summary>A search near the branch: at least one object names it.</summary>
+    Search,
+
+    /// <summary>
+    /// Suggestions for the branch's search text: a list of categories, brands, localities and recent searches
+    /// (API-20.2), which never names a branch, so only the marker can be read; the answer must hold that list.
+    /// </summary>
+    Suggestions
 }
 
 /// <summary>
-/// Reads one public answer for the canary branch's secrets (design §11, T-11): the marker anywhere in the text, or any
-/// coordinate within <see cref="CanaryProbeOptions.HitRadiusMeters"/> of the private point, whether as a
-/// <c>lat</c>/<c>lon</c> pair of properties, a two-number array (either order) or a pair written in text. In a list
-/// answer (search, suggestions) coordinates are read only inside the objects that name the canary branch, so a real
-/// shop that opens next door is not a leak; the marker is looked for everywhere.
+/// Reads one public answer for the canary branch's secrets (design §11, T-11, LOC-05): the marker anywhere in the
+/// text; any coordinate within <see cref="CanaryProbeOptions.HitRadiusMeters"/> of the private point, whether as a
+/// <c>lat</c>/<c>lon</c> pair of properties, a two-number array (either order) or a pair written in text (a comma or
+/// a space between, so WKT's <c>POINT(lon lat)</c> too); and any property whose name holds <c>distance</c>, as a
+/// SERVICE_AREA_ONLY branch has none (LOC-05.1) and one from a known origin gives its point away (security review
+/// S-23, S-28). In a search answer coordinates and distances are read
+/// only inside the objects that name the canary branch, so a real shop that opens next door is not a leak; the marker
+/// is looked for everywhere. An answer without what the check reads is <see cref="CanaryScanResult.SubjectMissing"/>.
 /// </summary>
 public sealed partial class CanaryResponseScanner(string marker, CanaryProbeOptions probe)
 {
     private const double EarthRadiusMeters = 6_371_000;
+    private const string DistanceName = "distance";
+    private const string SuggestionsList = "suggestions";
 
     private static readonly string[] LatitudeNames = ["lat", "latitude"];
     private static readonly string[] LongitudeNames = ["lon", "lng", "longitude"];
@@ -31,8 +58,8 @@ public sealed partial class CanaryResponseScanner(string marker, CanaryProbeOpti
     private readonly string _branchId = probe.BranchId.ToString("D");
 
     /// <param name="body">The answer's text.</param>
-    /// <param name="isTheBranch">True when the whole answer is the canary branch (its profile).</param>
-    public CanaryScanResult Scan(string body, bool isTheBranch)
+    /// <param name="answer">Which answer it is.</param>
+    public CanaryScanResult Scan(string body, CanaryAnswer answer)
     {
         if (body.Contains(marker, StringComparison.OrdinalIgnoreCase)) return CanaryScanResult.Hit;
         JsonDocument document;
@@ -46,23 +73,54 @@ public sealed partial class CanaryResponseScanner(string marker, CanaryProbeOpti
         }
         using (document)
         {
-            var isLeak = isTheBranch ? HoldsPoint(document.RootElement) : BranchHoldsPoint(document.RootElement);
-            return isLeak ? CanaryScanResult.Hit : CanaryScanResult.Clean;
+            var root = document.RootElement;
+            return answer switch
+            {
+                CanaryAnswer.Profile => Read(IsBranch(root) ? [root] : []),
+                CanaryAnswer.Search => Read(BranchObjectsIn(root).ToList()),
+                _ => HoldsSuggestionsList(root) ? CanaryScanResult.Clean : CanaryScanResult.SubjectMissing
+            };
         }
     }
 
-    /// <summary>Finds each object that names the branch and reads it (and what it holds) for the point.</summary>
-    private bool BranchHoldsPoint(JsonElement element) => element.ValueKind switch
+    private CanaryScanResult Read(IReadOnlyList<JsonElement> branchObjects)
     {
-        JsonValueKind.Object when NamesTheBranch(element) => HoldsPoint(element),
-        JsonValueKind.Object => element.EnumerateObject().Any(property => BranchHoldsPoint(property.Value)),
-        JsonValueKind.Array => element.EnumerateArray().Any(BranchHoldsPoint),
-        _ => false
+        if (branchObjects.Count == 0) return CanaryScanResult.SubjectMissing;
+        return branchObjects.Any(branch => HoldsPoint(branch) || HoldsDistance(branch))
+            ? CanaryScanResult.Hit
+            : CanaryScanResult.Clean;
+    }
+
+    /// <summary>Each object that names the branch, outermost first; what it holds is read with it.</summary>
+    private IEnumerable<JsonElement> BranchObjectsIn(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.Object when IsBranch(element) => [element],
+        JsonValueKind.Object => element.EnumerateObject().SelectMany(property => BranchObjectsIn(property.Value)),
+        JsonValueKind.Array => element.EnumerateArray().SelectMany(BranchObjectsIn),
+        _ => []
     };
 
-    private bool NamesTheBranch(JsonElement element) => element.EnumerateObject().Any(property =>
-        property.Value.ValueKind == JsonValueKind.String
-        && string.Equals(property.Value.GetString(), _branchId, StringComparison.OrdinalIgnoreCase));
+    /// <summary>An object with a text property that is the branch's id, whatever the property is called.</summary>
+    private bool IsBranch(JsonElement element) => element.ValueKind == JsonValueKind.Object
+        && element.EnumerateObject().Any(property => property.Value.ValueKind == JsonValueKind.String
+            && string.Equals(property.Value.GetString(), _branchId, StringComparison.OrdinalIgnoreCase));
+
+    private static bool HoldsSuggestionsList(JsonElement root) => root.ValueKind == JsonValueKind.Object
+        && root.EnumerateObject().Any(property => property.NameEquals(SuggestionsList)
+            && property.Value.ValueKind == JsonValueKind.Array);
+
+    /// <summary>
+    /// Any property whose name holds <c>distance</c> (<c>distanceKm</c>, <c>approxDistance</c>), whatever its value,
+    /// here or in what this holds (security review S-28).
+    /// </summary>
+    private static bool HoldsDistance(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.Object => element.EnumerateObject().Any(property =>
+            property.Name.Contains(DistanceName, StringComparison.OrdinalIgnoreCase)
+            || HoldsDistance(property.Value)),
+        JsonValueKind.Array => element.EnumerateArray().Any(HoldsDistance),
+        _ => false
+    };
 
     private bool HoldsPoint(JsonElement element) => element.ValueKind switch
     {
@@ -127,6 +185,6 @@ public sealed partial class CanaryResponseScanner(string marker, CanaryProbeOpti
 
     private static double Radians(double degrees) => degrees * Math.PI / 180;
 
-    [GeneratedRegex(@"(-?\d{1,3}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)")]
+    [GeneratedRegex(@"(-?\d{1,3}\.\d+)\s*[,\s]\s*(-?\d{1,3}\.\d+)")]
     private static partial Regex CoordinatePair();
 }

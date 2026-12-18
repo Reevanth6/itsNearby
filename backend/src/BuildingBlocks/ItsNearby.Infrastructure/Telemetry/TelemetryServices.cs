@@ -108,8 +108,8 @@ public static class TelemetryServices
 
     /// <summary>
     /// The privacy canary's shared parts (design §11), when <c>PrivacyCanary:Marker</c> is set: its options and
-    /// counters, the log watch every redacted record passes, and the request key the API recognises. The worker's job
-    /// is registered by the worker.
+    /// counters, the watch every text of a log record or a span passes on its way out, and the request key the API
+    /// recognises. The worker's job is registered by the worker.
     /// </summary>
     private static void AddPrivacyCanary(IHostApplicationBuilder builder)
     {

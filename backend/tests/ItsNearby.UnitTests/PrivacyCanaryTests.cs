@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using ItsNearby.Infrastructure.Telemetry;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
@@ -8,8 +9,8 @@ using Microsoft.Extensions.Logging;
 namespace ItsNearby.UnitTests;
 
 /// <summary>
-/// ST-082 slice 3 (design §11, §13; LEG-03, T-11): the privacy canary's settings, its request key, its counters, the
-/// log watch and how an answer is read for the marker and the private point.
+/// ST-082 slice 3 (design §11, §13, §14; LEG-03, T-11): the privacy canary's settings, its request key, its counters
+/// and the log and trace watch. How an answer is read is in <see cref="CanaryResponseScannerTests"/>.
 /// </summary>
 public sealed class PrivacyCanaryTests : IDisposable
 {
@@ -17,9 +18,9 @@ public sealed class PrivacyCanaryTests : IDisposable
     internal const string RequestKey = "canary-request-key-for-tests-only-0123456789";
     internal static readonly Guid BranchId = Guid.Parse("0193b2c4-5d6e-7f80-9a1b-2c3d4e5f6a70");
 
-    // A point in Bengaluru, and points about 150 m and 300 m north of it (0.001 degree of latitude is about 111 m).
-    private const double Latitude = 12.935;
-    private const double Longitude = 77.624;
+    // A point in Bengaluru; the scanner's tests read points about 150 m and 300 m north of it.
+    internal const double Latitude = 12.935;
+    internal const double Longitude = 77.624;
 
     private readonly MetricCapture metrics = new();
 
@@ -68,6 +69,9 @@ public sealed class PrivacyCanaryTests : IDisposable
     [InlineData("PrivateLongitude", "")]
     [InlineData("PrivateLongitude", "-181")]
     [InlineData("SearchText", "")]
+    [InlineData("SearchText", "Bakery " + Marker)]
+    [InlineData("SearchText", "Bakery CNRY-7RK2WQ9LM4XZ8PV3TS6HD1JB")]
+    [InlineData("Marker", "cnry-98450-12345-Wq9Lm4Xz8Pv")]
     [InlineData("SearchOffsetMeters", "100")]
     [InlineData("SearchOffsetMeters", "5001")]
     [InlineData("SearchOffsetMeters", "one km")]
@@ -145,6 +149,68 @@ public sealed class PrivacyCanaryTests : IDisposable
     }
 
     [Fact]
+    public void A_marker_a_pattern_would_mask_is_still_counted_before_the_pattern_runs()
+    {
+        // S-20: an email's name is masked ("***@example.com"), so a watch that read only what leaves would miss it.
+        var redaction = Redaction();
+
+        var record = redaction.Redact("ItsNearby.Test", Values("Saw {Text}", ("Text", $"{Marker}@example.com")), null,
+            null, null);
+
+        Assert.DoesNotContain(Marker, record.Message);
+        Assert.Equal(1, metrics.Sum(PrivacyCanaryMetrics.HitsTotal, ("surface", CanarySurfaces.Log)));
+    }
+
+    [Fact]
+    public void A_span_that_leaves_with_the_marker_counts_a_trace_hit_in_a_tag_its_name_its_status_or_an_exception()
+    {
+        // S-21: spans go to the same third party as logs; a tag dropped by name never leaves, so it is no hit.
+        var redaction = Redaction();
+        using var exceptionEvents = new ExceptionEventRedaction(redaction);
+        using var source = new ActivitySource("CanaryTraceWatchTest");
+        using var listener = SampleAll(source.Name);
+        var traceHits = () => metrics.Sum(PrivacyCanaryMetrics.HitsTotal, ("surface", CanarySurfaces.Trace));
+        var hygiene = new SpanHygieneProcessor(redaction);
+
+        using (var clean = source.StartActivity("call out", ActivityKind.Client)!)
+            hygiene.OnEnd(clean.SetTag("addressLine1", Marker).SetTag("note", "plain"));
+        Assert.Equal(0, traceHits());
+        using (var tagged = source.StartActivity("call out", ActivityKind.Client)!)
+            hygiene.OnEnd(tagged.SetTag("note", $"{Marker}@example.com"));
+        Assert.Equal(1, traceHits());
+        using (var named = source.StartActivity($"call {Marker}", ActivityKind.Client)!)
+            hygiene.OnEnd(named);
+        Assert.Equal(2, traceHits());
+        using (var failed = source.StartActivity("call out", ActivityKind.Client)!)
+            hygiene.OnEnd(failed.SetStatus(ActivityStatusCode.Error, $"refused {Marker}"));
+        Assert.Equal(3, traceHits());
+        using (var thrown = source.StartActivity("call out", ActivityKind.Client)!)
+            thrown.AddException(new InvalidOperationException($"refused {Marker}"));
+        // The message is in the event twice: as itself and at the head of the stack trace.
+        Assert.Equal(5, traceHits());
+        Assert.Equal(0, metrics.Sum(PrivacyCanaryMetrics.HitsTotal, ("surface", CanarySurfaces.Log)));
+    }
+
+    [Fact]
+    public void An_exception_on_a_span_that_is_not_recorded_never_leaves_so_it_is_not_a_hit()
+    {
+        var redaction = Redaction();
+        using var exceptionEvents = new ExceptionEventRedaction(redaction);
+        using var source = new ActivitySource("CanaryUnrecordedSpanTest");
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = candidate => candidate.Name == source.Name,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.PropagationData
+        };
+        ActivitySource.AddActivityListener(listener);
+
+        using (var unrecorded = source.StartActivity("call out")!)
+            unrecorded.AddException(new InvalidOperationException($"refused {Marker}"));
+
+        Assert.Equal(0, metrics.Sum(PrivacyCanaryMetrics.HitsTotal, ("surface", CanarySurfaces.Trace)));
+    }
+
+    [Fact]
     public void A_record_that_leaves_with_the_marker_counts_a_log_hit_wherever_it_is()
     {
         var redaction = Redaction();
@@ -175,53 +241,6 @@ public sealed class PrivacyCanaryTests : IDisposable
         Assert.Equal(0, metrics.Sum(PrivacyCanaryMetrics.HitsTotal, ("surface", CanarySurfaces.Log)));
     }
 
-    [Theory]
-    [InlineData($$"""{"name":"Bakery","note":"{{Marker}}"}""", true)]
-    [InlineData("""{"name":"Bakery","location":{"lat":12.9363,"lon":77.624}}""", true)]
-    [InlineData("""{"name":"Bakery","location":{"Latitude":12.9377,"lng":77.624}}""", false)]
-    [InlineData("""{"name":"Bakery","geometry":{"coordinates":[77.6241,12.9351]}}""", true)]
-    [InlineData("""{"name":"Bakery","pair":[12.9351,77.6241]}""", true)]
-    [InlineData("""{"name":"Bakery","pair":[12.9351,77.6241,3]}""", false)]
-    [InlineData("""{"name":"Bakery","pair":[12.9351,"77.6241"]}""", false)]
-    [InlineData("""{"name":"Bakery","pair":["near",77.6241]}""", false)]
-    [InlineData("""{"name":"Bakery","text":"near 12.9351, 77.6241 here"}""", true)]
-    [InlineData("""{"name":"Bakery","text":"near 12.9400, 77.6241 here"}""", false)]
-    [InlineData("""{"name":"Bakery","lat":12.935}""", false)]
-    [InlineData("""{"name":"Bakery","lat":"12.935","lon":"77.624"}""", true)]
-    [InlineData("""{"name":"Bakery","lat":"near","lon":"77.624","id":5,"open":true}""", false)]
-    public void A_profile_is_a_hit_for_the_marker_or_any_point_within_200_m(string body, bool isHit)
-    {
-        Assert.Equal(isHit ? CanaryScanResult.Hit : CanaryScanResult.Clean, Scanner().Scan(body, isTheBranch: true));
-    }
-
-    [Fact]
-    public void In_a_list_only_the_canary_branchs_object_is_read_for_the_point_but_the_marker_anywhere()
-    {
-        var neighbour = """{"id":"0193b2c4-0000-7000-8000-000000000001","location":{"lat":12.9351,"lon":77.6241}}""";
-        var canary = $$$"""{"id":"{{{BranchId}}}","location":{"lat":12.9351,"lon":77.6241}}""";
-        var canaryClean = $$"""{"id":"{{BranchId.ToString().ToUpperInvariant()}}","serviceArea":"Koramangala"}""";
-
-        Assert.Equal(CanaryScanResult.Clean, Scanner().Scan($$"""{"results":[{{neighbour}}],"n":1}""", false));
-        Assert.Equal(CanaryScanResult.Hit, Scanner().Scan($$"""{"results":[{{neighbour}},{{canary}}]}""", false));
-        Assert.Equal(CanaryScanResult.Clean, Scanner().Scan($$"""{"results":[{{canaryClean}}]}""", false));
-        Assert.Equal(CanaryScanResult.Hit,
-            Scanner().Scan($$"""{"results":[{{neighbour}}],"echo":"{{Marker}}"}""", false));
-    }
-
-    [Theory]
-    [InlineData("<html>Checking your browser</html>")]
-    [InlineData("")]
-    public void An_answer_that_isnt_json_is_not_a_clean_answer(string body) =>
-        Assert.Equal(CanaryScanResult.NotJson, Scanner().Scan(body, isTheBranch: true));
-
-    [Fact]
-    public void The_distance_is_in_metres()
-    {
-        var distanceMeters = CanaryResponseScanner.DistanceMeters(Latitude, Longitude, Latitude + 0.001, Longitude);
-        Assert.InRange(distanceMeters, 110, 112);
-        Assert.Equal(0, CanaryResponseScanner.DistanceMeters(Latitude, Longitude, Latitude, Longitude));
-    }
-
     [Fact]
     public void A_host_with_the_marker_configured_registers_the_canarys_shared_parts()
     {
@@ -246,8 +265,16 @@ public sealed class PrivacyCanaryTests : IDisposable
         Assert.Null(bareHost.Services.GetService<PrivacyCanaryMetrics>());
     }
 
-    private CanaryResponseScanner Scanner() =>
-        new(Marker, PrivacyCanaryOptions.From(Configuration(ProbeSettings()))!.Probe!);
+    private static ActivityListener SampleAll(string sourceName)
+    {
+        var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == sourceName,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded
+        };
+        ActivitySource.AddActivityListener(listener);
+        return listener;
+    }
 
     private LogRedaction Redaction()
     {
@@ -268,7 +295,7 @@ public sealed class PrivacyCanaryTests : IDisposable
         return context;
     }
 
-    private static IConfiguration Configuration(Dictionary<string, string?> settings) =>
+    internal static IConfiguration Configuration(Dictionary<string, string?> settings) =>
         new ConfigurationBuilder().AddInMemoryCollection(settings.Select(setting =>
             KeyValuePair.Create($"{PrivacyCanaryOptions.Section}:{setting.Key}", setting.Value))).Build();
 }
