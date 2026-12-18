@@ -4,13 +4,13 @@ using System.Text.Json;
 namespace ItsNearby.IntegrationTests;
 
 /// <summary>
-/// ST-060 slice 1: who may write offers (design §10, 03 §4.5, API-04.2; security review S-1, S-2, S-13, S-14), the
-/// BOLA matrix, and the per-user write limit (03 §4.3, S-5).
+/// ST-060 slices 1 and 2: who may write offers (design §10, 03 §4.5, API-04.2; security review S-1, S-2, S-13,
+/// S-14), the BOLA matrix, and the per-user write limit (03 §4.3, S-5).
 /// </summary>
 [Collection(PostgresCollection.Name)]
 public sealed class OfferAccessTests(PostgresFixture database) : OfferApiTestBase(database)
 {
-    /// <summary>Every offer endpoint of slice 1, as a stranger would call it (S-1, the matrix of §10).</summary>
+    /// <summary>Every offer endpoint, as a stranger would call it (S-1, the matrix of §10).</summary>
     private static async Task<List<HttpResponseMessage>> EveryEndpointAsync(ProviderApiTestHost host, string token,
         Guid branchId, JsonElement offer, object createBody)
     {
@@ -25,7 +25,17 @@ public sealed class OfferAccessTests(PostgresFixture database) : OfferApiTestBas
             // before anything else answers").
             await host.SendAsync(HttpMethod.Patch, path, token, new { priceAmount = "not a number" }),
             await CreateAsync(host, token, createBody),
-            await host.SendAsync(HttpMethod.Post, Offers, token, createBody)
+            await host.SendAsync(HttpMethod.Post, Offers, token, createBody),
+            // Slice 2: each transition with and without If-Match, and a confirm with and without its key, with a body
+            // that would be refused, all before any 428, 400 or 412.
+            await TransitionAsync(host, token, offer, "publish"),
+            await TransitionAsync(host, token, offer, "publish", sendsVersion: false),
+            await TransitionAsync(host, token, offer, "pause"),
+            await TransitionAsync(host, token, offer, "pause", sendsVersion: false),
+            await TransitionAsync(host, token, offer, "delete"),
+            await TransitionAsync(host, token, offer, "delete", sendsVersion: false),
+            await ConfirmAsync(host, token, offerId, new { fields = new[] { "PRICE" } }),
+            await host.SendAsync(HttpMethod.Post, $"{path}/confirm", token, new { fields = "PRICE" })
         ];
     }
 

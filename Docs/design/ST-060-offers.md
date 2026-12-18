@@ -1279,3 +1279,62 @@ What the build settled that the sections above left open; listed for ST-086 wher
   own-draft condition also ends at REVOKED.
 - **NFKC turns `²` into `2`**, so a unit "m²" is stored "m2" (08 G-1's list keeps `²` for clients that send it raw).
 
+
+### 23.8 Slice 2 as built (branch `st-060-slice2`, 2026-12-18)
+
+What the build settled that the sections above left open; listed for ST-086 where it touches 03.
+
+- **Migration 0057.** `catalog.v_public_offers` names the offer's id `offer_id` (as `v_public_branches` names
+  `branch_id`) and joins `v_public_branches` on the branch **and** the offer's own business (S-1); its columns are
+  §3's list plus `currency` and S-9's `management_changed_at`. `v_public_branches` gains `management_changed_at` as its
+  last column (`CREATE OR REPLACE`, so its readers don't change). Three BRIN indexes on the histories' times serve the
+  retention steps, and `ix_offers_removed (id) WHERE status = 'REMOVED' AND suspended_at IS NULL` the purge's cursor.
+- **Publish (API-50.8).** `422 invalid_state_transition` names each failed check in `errors[]`: `status`
+  `owner_required` (a draft's creator, S-2), `categoryId` `category_not_available` (hidden, directory-only or
+  restricted), else `priceType` `price_type_not_allowed`, `stockStatus` `stock_missing`, `validUntil`
+  `valid_until_passed`, and `price` `price_not_recently_confirmed`, which applies only while the offer is EXPIRED
+  (A-11: its price confirmed strictly after `expired_at`); once republished, an old expiry never counts again.
+  `published_at` is the latest publish. `publish: true` on create runs the same checks and creates nothing on a failure.
+- **Pause and DELETE** are allowed to a role holder of a business that isn't VERIFIED and MANAGED (S-14); publish,
+  PATCH and confirm are not. SUSPENDED answers 422 to every transition, PATCH and confirm (S-4). A removed offer's
+  event is `status` with status REMOVED and the version the removal moved to.
+- **PATCH** edits DRAFT, PUBLISHED, PAUSED and EXPIRED offers. A published offer stays publishable: a PATCH that would
+  leave a stock-tracked product without a stock status is `400` `stockStatus` `required`.
+- **Confirm (API-50.6).** The endpoint checks the offer with `catalog.stock.confirm` before the body (64 KiB) and the
+  Idempotency-Key; the service then locks the branch that check found and reads the offer again under it (a removal
+  in between is the same 404). Body: `fields` a non-empty list of `PRICE`, `STOCK`, `SERVICE_DETAILS` (a repeat counts
+  once); `stockStatus` and `stockQuantity` only with `STOCK` (else `invalid`); a null `stockStatus` keeps the stored
+  one, a null `stockQuantity` clears it. Field codes on `fields`: `stock_not_applicable_to_service`,
+  `stock_not_tracked`, `kind_not_allowed` (SERVICE_DETAILS on a product); `stockStatus` `required` when STOCK has no
+  status sent or stored. `If-Match` is optional; when sent, any value but the current version (an unreadable one
+  included) is 412. **A draft's creator may confirm** its draft's offers, as its create and PATCH already confirm what
+  they state: S-14 limits role holders to a VERIFIED, MANAGED business, and the creator's path is S-13's (§23.3).
+- **OfferingChanged (EVT-15).** `changedFields` is computed from the offer read before and after the write in its
+  transaction: `status`, `title` (title, Kannada title, the item's brand or model), `category`, `price`, `stock`,
+  `serviceDetails` (each when stated, since a confirmation changes freshness, not a value), `validity`,
+  `description`, `attributes` (the offer's or the item's, compared as JSON), `batches`. A create that publishes names
+  `status`. A write that changes only the SKU or the quantity sends nothing. The envelope's actor is the writer, its
+  correlation id the request's.
+- **The expiry job** is built as §8 and A-8 say, dated by the worker's clock; its schedule comes from
+  `Catalog:Expiry:IntervalMinutes`, checked at the worker's start with the other `CatalogJobOptions`.
+- **The purge** runs one batch of one step per job, in §23.4.1's order (archived branches' offers → removed offers and
+  their histories → unreferenced provider items → old confirmations → old price-history actors), and queues the next
+  batch or step without a dedup key; each step keeps a keyset cursor where it can keep rows, so a page of kept rows
+  never stalls it. Provider's archived branches come through `IArchivedBranchSource` (Provider.Contracts, a plain read
+  on the job's connection). The item sweep covers every business's provider items with no offer (security code review
+  C-5), with no grace period: an offer write reads the item it will point at `FOR KEY SHARE`, so an item about to be
+  used is skipped, never deleted under it. Host start refuses a retention less than a day above its trigger's floor
+  (30, 90 days; security code review C-10: the job's clock and the database's may differ).
+- **Security code review leftovers.** C-4: `ClaimantDeletion` archives drafts by the creator rule's condition
+  (never VERIFIED or REVOKED). C-5: the item sweep above. C-7: the `freshness` filter runs in SQL on a page, with the
+  windows and stock rule of the branch's categories passed as arrays (a first pass reads only the categories);
+  `OfferListTests` pins it against `OfferFreshness` at the window's exact end.
+- **The k6 `provider-offer-update` scenario** gives each virtual user its own draft business, branch and offer. They
+  stay drafts: a creator can't publish (S-2) and no owner can be made through the API, so the measure leaves out the
+  `OfferingChanged` row a published offer's write adds (perf README, "Still to come"). Not yet run: the perf stack
+  replaces the shared compose stack's containers (developer notes).
+- **Not built in slice 2: the category-rule pause (§23.4.3, Q18).** Its trigger, `TaxonomyChanged`, has no producer
+  yet (no admin profile editor, §23.7 A-15), so a consumer here could only be run by tests. It is left for the story
+  that builds the profile editor or the first producer of `TaxonomyChanged`; until then a category's rules change only
+  by migration, and such a migration must say what happens to the published offers it makes refusable. Recorded for
+  the owner (backlog row).

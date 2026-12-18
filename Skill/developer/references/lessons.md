@@ -534,7 +534,9 @@ developer got wrong, and the check that would have caught it.
 - **Test cleanup removes every row the code under test writes.** Check: for a test base's cleanup, follow the code
   under test into every table it writes, its state and bookkeeping tables included, and delete from each; a row left
   in the shared database changes what the next run sees. *(architect review of ST-051 slice 4b, 2026-12-17: the
-  publication tests left `search.search_index_state` rows behind)*
+  publication tests left `search.search_index_state` rows behind; full coverage run of ST-060 slice 2, 2026-12-18: the
+  offer tests left PUBLISHED businesses named as another test's draft, which then met them in its duplicate check and
+  in the availability refresh's public branches; `OfferApiTestBase` now archives them when a test ends)*
 - **A race test waits on its own sessions, with the helper that exists.** Check: a race test waits with
   `DatabaseLocks.WaitUntilBlockedByAsync` (sessions blocked by the first connection's PID), never for any lock wait
   in the shared database, where a parallel test's wait passes it; grep the test project for a helper before writing
@@ -581,4 +583,8 @@ developer got wrong, and the check that would have caught it.
   number the full run uses today, with a wide margin; a slice that adds many tests checks it. *(full coverage run of
   ST-060 slice 1 merged with main, 2026-12-18: `AuthTestHost.NewPhone` wrapped after 1,000 numbers and 13 account
   tests found another user's consents)*
-
+- **A cut-off one clock computes and another clock checks keeps a margin between them.** Check: where a job selects
+  rows by a cut-off from the app's clock and a trigger or constraint refuses rows by the database's `now()` (a
+  retention floor, an expiry), the configured value is refused at start unless it sits a margin (a day) away from the
+  database's limit, with a test at the limit itself. *(security code review C-10 of ST-060 slice 2, 2026-12-18: a
+  retention equal to the trigger's floor would have stalled the purge on a few seconds of clock skew)*

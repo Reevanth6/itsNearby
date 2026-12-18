@@ -1,3 +1,4 @@
+using ItsNearby.Modules.Taxonomy.Contracts;
 using ItsNearby.SharedKernel;
 
 namespace ItsNearby.Modules.Catalog;
@@ -16,7 +17,7 @@ public static class BusinessStates
 public sealed record OfferListFilter(string? Status, string? Freshness, string? Query, string? Cursor, int? Limit);
 
 /// <summary>
-/// The checks of a list's filters and of a body's shape, and the freshness filter itself (design §9.2).
+/// The checks of a list's filters and of a body's shape, and the windows of the freshness filter (design §9.2).
 /// </summary>
 public static class OfferListFilters
 {
@@ -43,20 +44,23 @@ public static class OfferListFilters
         "%" + query.Trim().Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_") + "%";
 
     /// <summary>
-    /// STALE_PRICE: the price isn't FRESH (AGING, STALE, UNKNOWN or EXPIRED); STALE_STOCK: a product's tracked stock
-    /// isn't FRESH. What the provider should reconfirm.
+    /// The windows the SQL freshness filter compares against (C-7): for each of the branch's categories, its price and
+    /// stock windows and whether it tracks stock, as <see cref="OfferDtos"/> reads them (the default windows and no
+    /// stock tracking for a category that is no longer visible).
     /// </summary>
-    public static bool Matches(ProviderOfferDto offer, string? freshness) => freshness switch
+    public static CategoryWindows WindowsOf(IReadOnlyList<Guid> categoryIds, CategoryRuleBook book)
     {
-        OfferFreshnessFilters.StalePrice => offer.Price.Freshness != Taxonomy.Contracts.OfferFreshness.FreshLabel,
-        OfferFreshnessFilters.StaleStock => offer.Stock is { } stock
-                                            && stock.Freshness != Taxonomy.Contracts.OfferFreshness.FreshLabel,
-        _ => true
-    };
+        var rules = categoryIds.Select(book.Find).ToList();
+        var windows = rules.Select(rule => rule?.Freshness ?? book.DefaultFreshness).ToList();
+        return new CategoryWindows([.. categoryIds], [.. windows.Select(window => window.PriceFreshFor)],
+            [.. windows.Select(window => window.StockFreshFor)],
+            [.. rules.Select(rule => rule?.IsStockTracked == true)], book.DefaultFreshness.PriceFreshFor,
+            book.DefaultFreshness.StockFreshFor);
+    }
 
     /// <summary>
     /// The body's shape (design §9.1): a create names its branch and exactly one of <c>catalogItemId</c> and
-    /// <c>newItem</c>, and can't publish yet (slice 2); a PATCH names at most one of the two.
+    /// <c>newItem</c>; a PATCH names at most one of the two.
     /// </summary>
     public static void CheckShape(OfferInput input, bool isCreate, FieldCheck check)
     {
@@ -66,6 +70,5 @@ public static class OfferListFilters
         if (!isCreate) return;
         if (input.BranchId.Value is null) check.Fail("branchId", FieldCodes.Required);
         if (!namesItem && !hasNewItem) check.Fail("catalogItemId", FieldCodes.Required);
-        if (input.Publish) check.Fail("publish", FieldCodes.NotAvailable);
     }
 }

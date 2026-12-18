@@ -812,10 +812,27 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
-### ST-060 offers (slice 1 built on `st-060-slice1`, 2026-12-18)
+### ST-060 offers (slice 1 merged in PR #143; slice 2 built on `st-060-slice2`, 2026-12-18)
 
-- **Migration 0056** (Catalog tables; it was 0055 until main took that number for ST-051 slice 5, `category_profiles.are_batches_allowed`). Until it merges, a local database that
-  ran an earlier copy of the file must be recreated (section 2).
+- **Migration 0057** (slice 2: `catalog.v_public_offers`, `management_changed_at` appended to
+  `provider.v_public_branches`, BRIN indexes on the histories' times, `ix_offers_removed`). Until it merges, a local
+  database that ran an earlier copy of the file must be recreated (section 2).
+- **`catalog.v_public_offers` depends on `provider.v_public_branches`** (design §3, B follow-up). `CREATE OR REPLACE
+  VIEW` may only append columns, which keeps Catalog's view working; a Provider migration that drops, renames or
+  retypes a column of `v_public_branches` must drop and recreate `catalog.v_public_offers` in the same file, or the
+  migration fails on the dependency.
+- **Every write to an offer that is PUBLISHED before or after it sends `OfferingChanged`** (EVT-15) in its
+  transaction, through `OfferRecorder`. A new offer write goes through it too, or Search (slice 3) never hears of the
+  change. Nothing consumes the event before slice 3: the dispatcher marks it published, so slice 3's deploy rebuilds
+  the OFFER documents once (design §20, B-12).
+- **The offer jobs run in the worker** (`CatalogModule.RegisterJobs`): `catalog.expire-offers` every
+  `Catalog:Expiry:IntervalMinutes` (5) and the daily `catalog.purge-offers`, both on the `default` queue (concurrency
+  1), so a long purge chain delays the queue's other small jobs between its batches. Host start refuses a removed-offer
+  retention under 31 days or a history retention under 91: a day above the floors migration 0056's triggers hold as
+  constants, since the job's cut-offs use the worker's clock and the triggers the database's (security C-10).
+- **The purge deletes rows other tests may leave** (unreferenced provider items, removed offers past 180 days, old
+  confirmations), across the whole shared test database. A test that needs an orphaned item or an old history row to
+  stay must not run the purge, and `OfferJobTests` reads only its own rows.
 - **Offers and their histories can't be deleted** (0056's guard triggers, §23.4.1 of the design): only a REMOVED offer
   past 30 days that was never suspended, with its histories first. Tests make their own business and branch each time
   (`OfferApiTestBase`) and never clean offers up; a schema test that needs a row writes it in a transaction it rolls
@@ -836,8 +853,6 @@ Remove a story's section once its items are done.
   the 404 (architect lesson "on a resource id, check permission before anything else answers").
 - **The freshness rule is `OfferFreshness` in `Taxonomy.Contracts`** (B-6). Search's in-stock filter states FRESH again
   in SQL; `SearchFilterTests` pins that both agree at the window's end. Change both together.
-- **Slice 1 edits drafts only.** `publish: true` is 400 and a PATCH of a non-DRAFT offer is 422 until slice 2 sends
-  `OfferingChanged` (EVT-15) for published offers; slice 2 lifts both.
 - **`ContactText` joins digits across anything that is not a letter** (security code review C-1, two architect
   reviews, 2026-12-18): every punctuation mark, dash, space and invisible character between digits counts, in the
   detector and in `Mask` alike, so no unlisted separator lets a number through. The cost is accepted and stated
@@ -852,12 +867,24 @@ Remove a story's section once its items are done.
   stored row is rewritten or hidden. Before launch, a one-off query over the public texts (business and branch names
   and descriptions) with the new rule shows whether any exist; the provider screens (ST-053) explain the refusal with
   the "write numbers with words between them" hint (ux-localization).
-- **Open from the security code review, for slice 2** (`Docs/security/reviews/ST-060.md`, "Code review (slice 1)"):
-  C-4 `ClaimantDeletion` still archives drafts by `DRAFT AND <> 'VERIFIED'` (use the creator rule's condition); C-5 an
-  identity PATCH leaves the old item unreferenced, and those count toward `MaxItemsPerBusiness` until the purge sweeps
-  unreferenced provider items of every business; C-7 `freshness=` lists read every offer of the branch (narrow the
-  first pass or put the windows in SQL). C-8 is accepted: an existing but foreign offer id costs a few more queries
-  than a missing one (ids are UUIDv7 and not public before slice 4).
+- **C-8 of the slice 1 security review is accepted**: an existing but foreign offer id costs a few more queries than a
+  missing one (ids are UUIDv7 and not public before slice 4). C-4, C-5 and C-7 are fixed in slice 2 (design §23.8).
+- **Open from the slice 2 security code review, for slices 3 and 4** (`Docs/security/reviews/ST-060.md`): C-9
+  `v_public_offers` still returns stock for a business that isn't MANAGED (and confirmations older than
+  `management_changed_at`) and the `name:` form of `identity_key`: apply S-9 and §13.2's rule once in the view, or in
+  every reader with its contract test and the LOC-05.3 scanner. C-12: archived branches' offers become REMOVED with no
+  `OfferingChanged`, so slice 3's OFFER documents must leave on the branch's or business's archive itself (test it).
+  C-11 (the Idempotency hash leaves out If-Match) is accepted, for ST-086.
+- **Offer tests that make a business public archive it when they end** (`OfferApiTestBase.DisposeAsync`): a public
+  business left behind showed in other tests' public lists and duplicate checks.
+- **The `freshness` list filter is SQL now** (C-7): `OfferRows.ListAsync` states `OfferFreshness`'s "not FRESH" again,
+  with each category's windows passed as arrays. Change both together; `OfferListTests` pins them at the window's end.
+- **`provider-offer-update` (k6) has not been run yet**: `perf/run.sh` brings up the compose stack from this checkout,
+  which replaces the shared stack's containers, so it waits for a time nobody else uses the stack. Its offers stay
+  drafts (a creator can't publish, S-2), so it leaves out the `OfferingChanged` row of a published offer's write.
+- **The category-rule pause (design §23.4.3, Q18) is not built**: `TaxonomyChanged` has no producer yet. The story
+  that adds the admin profile editor (or any producer) builds it; until then category rules change only by migration,
+  and such a migration must say what happens to the PUBLISHED offers it makes refusable (design §23.8).
 - **Slice 3 carries search-relevance's Q6 conditions** (design §23.7): BRANCH documents keep the business's own
   categories, and three corpus queries (an out-of-category service offer against real plumbers, many offers of one
   branch in a category, "toothbrush") are added before slice 3 closes.

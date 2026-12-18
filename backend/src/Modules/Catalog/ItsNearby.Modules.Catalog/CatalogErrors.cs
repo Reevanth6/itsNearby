@@ -49,10 +49,20 @@ public static class CatalogErrors
         "This price type isn't allowed for this category or kind of offer.");
 
     /// <summary>
-    /// Design §9.3: an offer under moderation, or (slice 1) one that isn't a draft, can't be edited here.
+    /// Design §8, §9.3; S-4: a SUSPENDED offer is moderation's: the provider can't edit, confirm, publish or remove it.
     /// </summary>
-    public static readonly Error NotEditable = Unprocessable(ErrorCodes.InvalidStateTransition,
-        "This offer can't be edited in its current status.");
+    public static readonly Error Suspended = Unprocessable(ErrorCodes.InvalidStateTransition,
+        "This offer is suspended by moderation, so it can't be changed here.");
+
+    /// <summary>Design §8: only a PUBLISHED offer can be paused (a PAUSED one answers as it is).</summary>
+    public static readonly Error NotPausable = Unprocessable(ErrorCodes.InvalidStateTransition,
+        "Only a published offer can be paused.");
+
+    /// <summary>Design §8: publishing failed its checks, each named in <c>errors[]</c>.</summary>
+    public static Error PublishBlocked(IReadOnlyList<FieldError> errors) =>
+        new(ErrorCodes.InvalidStateTransition, "This offer can't be published yet.",
+            StatusCodes.Status422UnprocessableEntity)
+        { Errors = errors };
 
     public static Error OfferLimitReached(int limit) => Unprocessable(OfferLimitReachedCode,
         $"A branch can have at most {limit} offers.");

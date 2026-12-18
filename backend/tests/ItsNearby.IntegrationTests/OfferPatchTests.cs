@@ -145,9 +145,9 @@ public sealed class OfferPatchTests(PostgresFixture database) : OfferApiTestBase
     }
 
     [Fact]
-    public async Task Only_a_draft_is_edited_here_and_a_removed_offer_is_gone()
+    public async Task A_suspended_offer_is_moderation_s_and_a_removed_offer_is_gone()
     {
-        // Design §9.3: SUSPENDED is moderation's; a published offer's change needs EVT-15 (slice 2).
+        // Design §9.3: SUSPENDED is moderation's; a PUBLISHED, PAUSED or EXPIRED offer is edited (slice 2).
         await using var host = Host();
         var branch = await DraftBranchAsync(host);
         var offer = await CreatedOfferAsync(host, branch.Creator.Token, await FanAsync(branch.BranchId));
@@ -164,8 +164,8 @@ public sealed class OfferPatchTests(PostgresFixture database) : OfferApiTestBase
 
         await AssertProblemAsync(await PatchInStatusAsync("SUSPENDED"), HttpStatusCode.UnprocessableEntity,
             "invalid_state_transition");
-        await AssertProblemAsync(await PatchInStatusAsync("PUBLISHED"), HttpStatusCode.UnprocessableEntity,
-            "invalid_state_transition");
+        foreach (var editable in new[] { "PUBLISHED", "PAUSED", "EXPIRED" })
+            Assert.Equal(HttpStatusCode.OK, (await PatchInStatusAsync(editable)).StatusCode);
         await AssertProblemAsync(await PatchInStatusAsync("REMOVED"), HttpStatusCode.NotFound, "not_found");
     }
 
