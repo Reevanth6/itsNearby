@@ -9,7 +9,9 @@ namespace ItsNearby.Modules.Catalog;
 /// SM-05's one stored move the clock makes (ST-060 design §8, A-8, A-11): PUBLISHED offers whose <c>valid_until</c>
 /// has passed become EXPIRED, dated (<c>expired_at</c>, which a later publish compares the price's confirmation
 /// against), each with <c>OfferingChanged</c>, in one transaction per batch. Public answers don't wait for it:
-/// <c>v_public_offers</c> filters on <c>valid_until</c> when read.
+/// <c>v_public_offers</c> filters on <c>valid_until</c> when read, by the database's clock, so an offer past its end
+/// is hidden there up to one interval (plus any skew from the worker's clock) before its row and event say EXPIRED.
+/// Search's offer documents (slice 3) must filter on <c>valid_until</c> too, not wait for this event.
 /// <para>
 /// Locks (§14): offer rows only, <c>FOR NO KEY UPDATE SKIP LOCKED</c>, in <c>ix_offers_expiry</c>'s order, so it never
 /// waits and can't be part of a lock cycle; an offer an edit holds is taken by a later run. A full batch queues the

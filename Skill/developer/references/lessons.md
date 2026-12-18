@@ -588,3 +588,13 @@ developer got wrong, and the check that would have caught it.
   retention floor, an expiry), the configured value is refused at start unless it sits a margin (a day) away from the
   database's limit, with a test at the limit itself. *(security code review C-10 of ST-060 slice 2, 2026-12-18: a
   retention equal to the trigger's floor would have stalled the purge on a few seconds of clock skew)*
+- **What a filter hands its handler is read as possibly missing.** Check: a handler that reads `HttpContext.Items`
+  (or any value an earlier filter or middleware leaves) uses `TryGetValue` and a type test, answers as the filter
+  would (the 404) when it is missing, and a test calls the handler with empty items. *(architect review of ST-060
+  slice 2, 2026-12-18: the confirm and create handlers cast `Items[...]!`, a 500 if the filter were dropped or
+  reordered)*
+- **A job that queues its own next batch says what two overlapping chains do.** Check: for a recurring job whose
+  continuations carry no dedup key, the class comment states what happens when a chain outlives its window and the
+  next starts (idempotent steps, `SKIP LOCKED`, nothing taken twice), or the window is carried in the payload and an
+  older chain stops. *(architect review of ST-060 slice 2, 2026-12-18: the daily purge's chains could overlap with no
+  word on why that is safe)*

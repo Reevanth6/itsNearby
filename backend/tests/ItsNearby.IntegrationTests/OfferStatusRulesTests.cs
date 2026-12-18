@@ -218,6 +218,23 @@ public sealed class OfferStatusRulesTests
             (windows.DefaultPriceWindow, windows.DefaultStockWindow));
     }
 
+    [Fact]
+    public async Task A_handler_whose_access_filter_did_not_run_answers_404_not_500()
+    {
+        // Architect review of slice 2: the confirm's branch and body, and a create's body, come from the access
+        // filter through HttpContext.Items; without them the handler answers as to a stranger.
+        var context = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        var onlyBody = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        onlyBody.Items["catalog.offer-body"] = JsonDocument.Parse("{}").RootElement;
+
+        var confirm = await OfferEndpoints.ConfirmAsync(Guid.NewGuid(), context, null!);
+        var confirmWithoutBranch = await OfferEndpoints.ConfirmAsync(Guid.NewGuid(), onlyBody, null!);
+        var create = await OfferEndpoints.CreateAsync(context, null!);
+
+        Assert.All(new[] { confirm, confirmWithoutBranch, create }, result => Assert.Equal(404,
+            Assert.IsAssignableFrom<Microsoft.AspNetCore.Http.IStatusCodeHttpResult>(result).StatusCode));
+    }
+
     private static List<string> Codes(IEnumerable<ItsNearby.SharedKernel.FieldError> errors) =>
         errors.Select(error => $"{error.Field} {error.Code}").ToList();
 }

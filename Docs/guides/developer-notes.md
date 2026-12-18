@@ -875,6 +875,13 @@ Remove a story's section once its items are done.
   every reader with its contract test and the LOC-05.3 scanner. C-12: archived branches' offers become REMOVED with no
   `OfferingChanged`, so slice 3's OFFER documents must leave on the branch's or business's archive itself (test it).
   C-11 (the Idempotency hash leaves out If-Match) is accepted, for ST-086.
+- **An offer past its `valid_until` is hidden by `v_public_offers` before the expiry job marks it** (up to one
+  interval, 5 minutes, plus any skew between the worker's clock and the database's). Slice 3's offer documents must
+  filter on `valid_until` at read time, as search already does (03 §3.13), not wait for the EXPIRED event (architect
+  review of slice 2).
+- **Architect follow-ups of slice 2, not done:** a partial index on the archive dates for `ArchivedBranchSource` once
+  archived branches are many (ADR-02); a PATCH of a PUBLISHED offer may set a past `validUntil` only if field rules
+  allow it (they require a future date, S-11), so the expiry job is the only path that ends an offer.
 - **Offer tests that make a business public archive it when they end** (`OfferApiTestBase.DisposeAsync`): a public
   business left behind showed in other tests' public lists and duplicate checks.
 - **The `freshness` list filter is SQL now** (C-7): `OfferRows.ListAsync` states `OfferFreshness`'s "not FRESH" again,

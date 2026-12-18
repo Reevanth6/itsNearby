@@ -24,6 +24,12 @@ namespace ItsNearby.Modules.Catalog;
 /// <c>SKIP LOCKED</c> and never waiting; Provider is read through its contract with no lock. A row skipped because an
 /// edit held it is taken by a later batch or the next day's run. Nothing is left in Search: an offer leaves its
 /// document when it stops being public (slice 3).
+/// <para>
+/// A chain that runs past a day overlaps the next window's, which starts again at step 1 (the continuations carry no
+/// dedup key). That costs repeated reads, never a wrong delete: every step selects only rows its rule still allows,
+/// locks them <c>SKIP LOCKED</c>, so two chains never take the same row, and deleting or nulling what is already gone
+/// changes nothing (architect review of slice 2).
+/// </para>
 /// </summary>
 public sealed class OfferPurgeJob(CatalogJobOptions options, IArchivedBranchSource archivedBranches, JobScheduler jobs,
     IClock clock) : IJobHandler

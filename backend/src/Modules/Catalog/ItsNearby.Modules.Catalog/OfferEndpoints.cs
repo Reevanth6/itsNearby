@@ -107,15 +107,33 @@ public static class OfferEndpoints
     private static OfferTransition TransitionOf(HttpContext context, Guid offerId) =>
         new(Caller(context), offerId, VersionOf(context.Request.Headers.IfMatch.ToString()));
 
-    private static async Task<IResult> ConfirmAsync(Guid offerId, HttpContext context, OfferConfirmation service)
+    internal static async Task<IResult> ConfirmAsync(Guid offerId, HttpContext context, OfferConfirmation service)
     {
+        if (!TryItem<Guid>(context, BranchItem, out var branchId) || !TryItem<JsonElement>(context, BodyItem,
+                out var body))
+            return Problems.ToResult(context, CatalogErrors.NotFound);
         var ifMatch = context.Request.Headers.IfMatch.Count == 0
             ? IfMatch.None
             : new IfMatch(true, VersionOf(context.Request.Headers.IfMatch.ToString()));
-        var confirm = new OfferConfirm(Caller(context), offerId, (Guid)context.Items[BranchItem]!, ifMatch,
-            (JsonElement)context.Items[BodyItem]!);
+        var confirm = new OfferConfirm(Caller(context), offerId, branchId, ifMatch, body);
         return Respond(context, await service.ConfirmAsync(confirm, context.RequestAborted),
             offer => WithETag(context, offer, Results.Ok(offer)));
+    }
+
+    /// <summary>
+    /// What a filter left for the handler. Only the access filter puts it there, after its check, so a handler that
+    /// finds nothing (the filter dropped or reordered) answers the same 404 as a stranger, never a 500 (architect
+    /// review of slice 2).
+    /// </summary>
+    private static bool TryItem<T>(HttpContext context, string key, out T value)
+    {
+        if (context.Items.TryGetValue(key, out var item) && item is T typed)
+        {
+            value = typed;
+            return true;
+        }
+        value = default!;
+        return false;
     }
 
     /// <summary>
@@ -142,9 +160,11 @@ public static class OfferEndpoints
         Respond(context, await service.ListAsync(Caller(context), branchId,
             new OfferListFilter(status, freshness, q, cursor, limit), context.RequestAborted), Results.Ok);
 
-    private static async Task<IResult> CreateAsync(HttpContext context, OfferService service) =>
-        Respond(context, await service.CreateAsync(Caller(context), (JsonElement)context.Items[BodyItem]!,
-            context.RequestAborted), offer => Results.Json(offer, statusCode: StatusCodes.Status201Created));
+    internal static async Task<IResult> CreateAsync(HttpContext context, OfferService service) =>
+        TryItem<JsonElement>(context, BodyItem, out var body)
+            ? Respond(context, await service.CreateAsync(Caller(context), body, context.RequestAborted),
+                offer => Results.Json(offer, statusCode: StatusCodes.Status201Created))
+            : Problems.ToResult(context, CatalogErrors.NotFound);
 
     // API-01.3: a PATCH names the version read, as If-Match; without one it is 428, but only for one who may edit.
     private static async Task<IResult> UpdateAsync(Guid offerId, HttpContext context, OfferService service)

@@ -2,6 +2,7 @@ using ItsNearby.Infrastructure;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace ItsNearby.Modules.Catalog;
 
@@ -30,7 +31,9 @@ public sealed class CatalogModule : IModule
     public static void RegisterJobs(IServiceCollection services, IConfiguration configuration)
     {
         var options = CatalogJobOptions.From(configuration);
-        services.AddSingleton(options).AddSingleton<OfferEventWriter>()
+        // TryAdd: a host that also registers the module's API services has the writer already.
+        services.TryAddSingleton<OfferEventWriter>();
+        services.AddSingleton(options)
             .AddSingleton<IJobHandler, OfferExpiryJob>().AddSingleton(OfferExpiryJob.ScheduleOf(options))
             .AddSingleton<IJobHandler, OfferPurgeJob>().AddSingleton(OfferPurgeJob.Schedule);
     }
