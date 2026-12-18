@@ -27,6 +27,25 @@ Affects: ST-051 slice 5 (design §26–§31), ST-070 (the inbox and this message
 takeover remedies), ST-086 (the new event in 03).
 Revisit when: ST-070 is designed (recipients, wording), or a takeover path is asked for after launch.
 
+## DEC-052 ST-060: offers design, every recommendation in §21 accepted   (2026-12-18)
+Status: APPROVED (by owner)
+Question: the 20 questions of the ST-060 design (`Docs/design/ST-060-offers.md` §21), after two architect reviews
+and the security review (`Docs/security/reviews/ST-060.md`).
+Decision: the owner accepted every recommendation in §21 as written, including:
+1. Public answers show FRESH, AGING and STALE (UNKNOWN as STALE, expired offers never listed); providers see all five.
+2. A fact turns stale at twice its window; stock keeps the seeded 72-hour window.
+3. HOURLY prices are always per hour, enforced by the API (a change to 08 G-1; the table CHECK still allows a unit).
+4. Restricted categories refuse offers until ST-064; when a category later becomes directory-only, restricted or
+   hidden, its published offers are paused (`TaxonomyChanged`).
+5. Removed offers are purged after 180 days with their histories, through a guarded trigger; offers ever suspended
+   are kept; confirmation history is kept 365 days.
+6. No audit rows for a business's own offer edits; offers record who created, changed and removed them.
+7. Staff roles are revoked when the last owner leaves or verification is revoked, built with revocation; until then
+   staff write offers only to a verified, managed business.
+8. R0 scope: slices 1-4 before 2027-01-01; slices 5-6 (copy to branches, exact-model search) after.
+Consequences: Q6 (offers in any visible category) is checked with search-relevance before slice 1 closes; the
+requirements text changes (G-1 unit, money as numbers, new error codes) go to ST-086.
+
 ## DEC-051 ST-051 slice 4: publishing needs a verified business; reason codes; the phone flag doesn't block   (2026-12-17)
 Status: APPROVED (by owner)
 Question: (1) API-40.13 refuses to publish for an unverified business, while SM-04 parks the branch as
