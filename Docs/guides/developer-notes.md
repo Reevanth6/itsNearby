@@ -248,6 +248,13 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
   Manager, or `dotnet-counters monitor -n testhost`; `dotnet tool install --tool-path <folder> dotnet-counters`).
   With the fix, 74 sign-in tests kept the process between about 100 and 255 MB, where it grew steadily to
   1.46 GB without it.
+- **Open (architect review of the merge of #138 into ST-051 slice 4b, 2026-12-18):** `RateLimiterDisposal.DisposeAsync`
+  throws when it finds no limiter, from inside the service provider's disposal. A throwing dispose stops the
+  provider there, so the singletons after it (Npgsql data sources, file watchers, logging) are never disposed, and
+  every test's teardown fails far from the cause (MINOR, CS-40). Record the case instead (a static count, or a log)
+  and have `ApiHostReleaseTests` assert on it. NIT: name the ASP.NET Core version the walk was checked against in
+  its message. Follow-ups: a small shared test-support project instead of linking ApiTests files into
+  IntegrationTests; the guard checks only `factory.Services`, not other parts of a host.
 
 **Run what CI runs**
 - Full gate, the same as CI: `powershell -NoProfile -ExecutionPolicy Bypass -File backend/scripts/coverage.ps1`.
