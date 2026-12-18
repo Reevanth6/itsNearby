@@ -115,9 +115,9 @@ public sealed class LiveStatusApiTests(PostgresFixture database) : ProviderDashb
     [Theory]
     [InlineData("management_status = 'NEVER_MANAGED'")]
     [InlineData("operational_status = 'TEMPORARILY_CLOSED'")]
-    public async Task A_business_nobody_manages_or_that_is_closed_can_neither_set_nor_clear(string businessState)
+    public async Task A_business_nobody_manages_or_that_is_closed_cannot_set_but_can_clear(string businessState)
     {
-        // D037, architect F14: no one would see the status.
+        // D037, architect F14: no one would see a new status; a status left from before can still be taken down.
         await using var host = Host();
         var ready = await ManagedBranchAsync(host);
         await SetLiveStatusAsync(ready.BranchId, "BUSY", setMinutesAgo: 1, endsInMinutes: 30);
@@ -128,8 +128,8 @@ public sealed class LiveStatusApiTests(PostgresFixture database) : ProviderDashb
         var clear = await host.SendAsync(HttpMethod.Delete, LiveStatusPath(ready.BranchId), ready.Owner.Token);
 
         await AssertProblemAsync(set, HttpStatusCode.UnprocessableEntity, "invalid_state_transition");
-        await AssertProblemAsync(clear, HttpStatusCode.UnprocessableEntity, "invalid_state_transition");
-        Assert.Empty(await HistoryAsync(ready.BranchId));
+        Assert.Equal(HttpStatusCode.NoContent, clear.StatusCode);
+        Assert.Equal([("BUSY", "PROVIDER", ready.BranchId)], await HistoryAsync(ready.BranchId));
     }
 
     [Fact]

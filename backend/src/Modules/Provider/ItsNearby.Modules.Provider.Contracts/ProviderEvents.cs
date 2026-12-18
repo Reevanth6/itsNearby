@@ -72,7 +72,8 @@ public static class ProviderEvents
 
 /// <summary>
 /// LiveStatusChanged (EVT-11, 03 §5): the branch, and the status with its server times, or <see cref="IsCleared"/>
-/// with no status; never who set it or a note (ARC-09.1).
+/// with no status; never who set it or a note (ARC-09.1). <see cref="IsCleared"/> is true exactly when
+/// <see cref="Status"/> is null, and then <see cref="SetAt"/> and <see cref="ExpiresAt"/> are null too.
 /// </summary>
 public sealed record LiveStatusChangedPayload(Guid BranchId, string? Status, DateTimeOffset? SetAt,
     DateTimeOffset? ExpiresAt, bool IsCleared);

@@ -1274,7 +1274,8 @@ Built as §14 (migration 0057, `0057_provider_dashboard_writes.sql`), with these
 - **State refusals answer 422 `invalid_state_transition`** (architect F16), and a 61st future special-hours row
   422 `special_hours_limit_reached`.
 - **Live status takes no note** (DEC-054 item 5 keeps it off the R0 screen); the column stays NULL. Clearing with
-  nothing set answers 204 and writes nothing; set and clear both need a MANAGED, ACTIVE business.
+  nothing set answers 204 and writes nothing. A set needs a MANAGED, ACTIVE business; a clear works in any state
+  (commit hook review), so a status left from before a closure or a loss of management can still be taken down.
 - **The live-status hourly limit is a counter row per branch** (`provider.live_status_write_counts`, a fixed UTC
   hour); `Retry-After` is the bound (3600 s; 86400 s for the business's daily limit).
 - **The special-hours audit diff is `{status, kind}`** (the audit allowlist has no dates); the hours diff is

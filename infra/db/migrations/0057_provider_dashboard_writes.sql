@@ -4,7 +4,9 @@
 --   businesses.operational_reason_code  the code an owner gave for the last operational change (API-40.15), from a
 --                                       list, never free text (S-7); NULL until a change is made through the API.
 --   businesses.reopens_on               the date a temporarily closed business says it reopens (01 §4.6): shown,
---                                       never acted on by itself (DEC-054 item 3).
+--                                       never acted on by itself (DEC-054 item 3). Every write of
+--                                       operational_status (a later staff SUSPEND included) must set or clear it
+--                                       too, or ck_business_reopens_on refuses the write.
 --   live_status_history.cleared_reason  why a status left the current table: REPLACED by a new set, or cleared by
 --                                       the PROVIDER (SM-11 as amended by DEC-054: no EXPIRED sweep in R0).
 --   provider.live_status_write_counts   S-6's 30 live-status changes a branch an hour, counted in the database so

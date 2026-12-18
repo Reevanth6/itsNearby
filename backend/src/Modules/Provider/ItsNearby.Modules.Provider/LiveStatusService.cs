@@ -38,7 +38,7 @@ public sealed class LiveStatusService(IDbConnectionFactory database, BranchAcces
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
         var locked = await LockAsync(new BranchWrite(connection, transaction, target.BranchId, target.Caller),
-            businessId.Value, ct);
+            businessId.Value, isClearing: false, ct);
         if (!locked.IsSuccess) return Result<LiveStatusDto>.Fail(locked.Error);
         var write = locked.Value;
         DateTimeOffset? closesAt = null;
@@ -65,8 +65,9 @@ public sealed class LiveStatusService(IDbConnectionFactory database, BranchAcces
 
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
+        // A clear works in any business state, so a status left from before a closure can still be taken down.
         var locked = await LockAsync(new BranchWrite(connection, transaction, target.BranchId, target.Caller),
-            businessId.Value, ct);
+            businessId.Value, isClearing: true, ct);
         if (!locked.IsSuccess) return Result<bool>.Fail(locked.Error);
         var write = locked.Value;
         var cleared = await connection.ExecuteAsync(new CommandDefinition("""
@@ -94,7 +95,10 @@ public sealed class LiveStatusService(IDbConnectionFactory database, BranchAcces
         "Live status can be set only while the business is open and managed.",
         StatusCodes.Status422UnprocessableEntity);
 
-    /// <summary>Security S-6 (DEC-054 item 6): the branch's changes this hour are used up.</summary>
+    /// <summary>
+    /// Security S-6 (DEC-054 item 6): the branch's changes this hour are used up. A property, not a static, because
+    /// the limit in the message comes from configuration.
+    /// </summary>
     public Error TooManyWrites => new(ErrorCodes.RateLimited,
         $"A branch's status can change {Limits.WritesPerHour} times an hour. Try again later.",
         StatusCodes.Status429TooManyRequests);
@@ -106,15 +110,19 @@ public sealed class LiveStatusService(IDbConnectionFactory database, BranchAcces
             ProviderPermissions.BranchStatusSet, ct))?.BusinessId;
     }
 
-    /// <summary>The locks and the permission again (CS-45), then the business's state on the locked row.</summary>
-    private async Task<Result<BranchWrite>> LockAsync(BranchWrite write, Guid businessId, CancellationToken ct)
+    /// <summary>
+    /// The locks and the permission again (CS-45), then, unless clearing, the business's state on the locked row.
+    /// </summary>
+    private async Task<Result<BranchWrite>> LockAsync(BranchWrite write, Guid businessId, bool isClearing,
+        CancellationToken ct)
     {
         var locked = await access.LockAnyVersionAsync(write.Connection, write.Transaction,
             BranchLockTarget.Shared(write.Caller, write.BranchId, businessId, ProviderPermissions.BranchStatusSet),
             ct);
         if (locked is null) return Result<BranchWrite>.Fail(ProviderErrors.BranchNotFound);
         var business = locked.Business;
-        return business.ManagementStatus == ManagementStatuses.Managed
+        return isClearing
+               || business.ManagementStatus == ManagementStatuses.Managed
                && business.OperationalStatus == OperationalStatuses.Active
             ? Result<BranchWrite>.Ok(write)
             : Result<BranchWrite>.Fail(NotShown);
