@@ -1068,6 +1068,33 @@ Remove a story's section once its items are done.
   - **`BranchNames` is a contract of both modules:** Search's document title and Provider's card use it. Changing the
     rule is a contract change (ARC-08.4): change `BranchNamesTests` first, and run a BRANCH rebuild after the deploy,
     since stored titles keep the old rule until each branch's next event.
+- **Slice 4c (the web profile refresh; design §22–§25, DEC-046, security S-8, S-10 to S-12).** No migration.
+  - **The worker alone calls the web.** `WebRevalidation.Register` (Provider) runs in the worker's `Program.cs`:
+    `WebRevalidationConsumer` (`provider-web-revalidate`, default queue) queues one `provider.web-revalidate` job
+    per branch on `BranchUpdated`, and per public branch on `ProviderVerified`, with no dedup key (architect §23).
+    The jobs run on their own queue, `web-revalidate`, with one runner: the worker refuses to start unless
+    `Jobs:Queues:web-revalidate` is a whole number of at least 1. That check copies `JobQueues.Read`'s rule because Provider can't reference
+    the worker; once a shared building block can hold it, one helper should serve both (architect, d781e7d).
+  - **A refresh that fails completes the job.** The adapter (`HttpWebRevalidator`, `ExternalCall`) tries 3 times
+    at 5 s on a 5xx, a 429, a timeout or a lost connection; a 401 or 400 fails at once and leaves the circuit
+    closed. The job then logs one warning (branch id and failure type only) and completes: the web's 300 s cache
+    catches up by itself. Any other exception is a defect and fails the job. Watch
+    `external_calls_total{adapter="web-revalidate"}` for a web that refuses the secret; an alert on its failure rate
+    is still to add to ST-082's alerts as code (architect review of 651ff107, 2026-12-18).
+  - **Every environment runs the fake** (`Adapters:WebRevalidator:Provider=Fake`); Production refuses it. To try
+    the real call locally, set the same 32-byte-or-longer value as `REVALIDATE_SECRET` in the web's `.env.local`
+    and as `Adapters__WebRevalidator__Http__Secret` on the worker, with `Adapters__WebRevalidator__Provider=Http`
+    and `Adapters__WebRevalidator__Http__BaseUrl=http://localhost:3000`. A secret starting `local-dev-` is refused outside
+    Development, and Production needs an https `BaseUrl` (S-10).
+  - **The web without `REVALIDATE_SECRET` keeps serving pages** and answers every refresh with 401, logging one
+    configuration error per process. ST-084's deploy check must set it (backlog row).
+  - **One web instance only (R0).** `revalidateTag` clears the cache of the instance that answers. A second web
+    instance needs a shared Next.js cache handler, or a refresh call to each instance, first. Cloudflare must not
+    cache profile HTML, and `/api/revalidate` stays off the public edge (S-11; ST-084's backlog row).
+  - **The route is `web/src/app/api/revalidate/route.ts`**, with its checks in `web/src/lib/revalidate.ts`: the
+    header compared through SHA-256 digests and `timingSafeEqual` before any body is read, at most 1 KiB of body
+    (S-12), a UUID branch id lower-cased to match the profile's `branch:{id}` tag, `Cache-Control: no-store`. A
+    secret must be ASCII: a header can't carry other characters.
 - **`provider.branch_location_changes` is append-only** (`platform.forbid_mutation`): a test can't delete its rows,
   so tests never delete the branches or businesses they make. Use new users and businesses in each test, as
   the branch API tests (`BranchApiTestBase`) do.

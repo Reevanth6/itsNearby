@@ -529,3 +529,12 @@ developer got wrong, and the check that would have caught it.
   `DatabaseLocks.WaitUntilBlockedByAsync` (sessions blocked by the first connection's PID), never for any lock wait
   in the shared database, where a parallel test's wait passes it; grep the test project for a helper before writing
   one. *(architect review of ST-051 slice 4b, 2026-12-17: the fix first added a private copy of that helper)*
+- **A startup check reads the value, not only that the setting exists.** Check: for each setting a startup check
+  guards, a test gives it `"0"`, a negative and a non-number, and each must stop the start, as the setting's own
+  reader would. *(architect review of ST-051 slice 4c, 2026-12-18: the refresh queue's check passed a concurrency of
+  "0", whose jobs would never run)*
+- **A job that tolerates a vendor's failure catches only the failures its adapter lets through.** Check: a
+  `catch` that turns a vendor failure into a warning names the exception types (`HttpRequestException`,
+  `TimeoutException`, `ExternalCallRejectedException`), and a test shows another exception still fails the job.
+  *(architect review of ST-051 slice 4c, 2026-12-18: `catch (Exception)` would have logged a coding error as the
+  web's failure)*

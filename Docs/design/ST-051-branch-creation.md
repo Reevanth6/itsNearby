@@ -949,3 +949,262 @@ Taken into the build. Where this section and §17 differ, this section holds.
     report that number instead of the business's real count. Its comment names the test that holds the bound.
   - The test cleanup also deletes the branches' `search_index_state` rows, and the race test waits for a session
     blocked by its own first connection.
+
+## 22. Slice 4c plan: the web profile refresh (2026-12-18)
+
+§16.3's 4c in detail. Branch `st-051-slice4c-revalidate`; no migration. The architect and security-privacy review
+it first (§22.7). DEC-041 and DEC-046 (4): a branch's web profile refreshes when the branch changes, instead of
+waiting up to 300 s for its cache (ARC-07.1). The 300 s cache stays the fallback for every failure.
+
+### 22.1 What refreshes, and what the web caches today
+
+- The profile page `/{locale}/b/{slug}-{uuid}` is dynamic. Its one API read, API-21.1 `GET /v1/branches/{id}?lang=`,
+  is cached 300 s by `guestRead` with the tag `branch:{id}` (`web/src/lib/profile-api.ts`, `branchTag`), one entry
+  per language. Revalidating that tag refreshes both languages and every slug spelling of the URL, so the route
+  revalidates the tag, not a path: a path names one language and one slug, and a slug change would leave the old one
+  (S-8's "that profile path only" holds: the tag is that branch's reads and nothing else).
+- A not-public branch is cached as `notFound` under the same tag, so publishing a branch shows its page at once, and
+  hiding or archiving one turns it into a 404 at once.
+- City and category pages (`category-listing`, `sitemap` tags, 300 s and 1 h) are left to their caches: they list
+  many branches, and refreshing them per branch event would invalidate them on every edit in the city.
+
+### 22.2 Events (Provider)
+
+- `BranchUpdated` (EVT-09): its aggregate is the branch: refresh that branch.
+- `ProviderVerified` (EVT-07): the profile shows the verification badge, so refresh every branch of the business
+  that is `PUBLISHED` and not archived (at most `MaxBranchesPerBusiness`, 50; a branch that isn't public answers 404
+  either way and gains nothing). Revoking a verification publishes no event today (4b has the same gap for search;
+  developer notes); the 300 s cache covers it.
+
+### 22.3 Backend
+
+- **`WebRevalidationConsumer`** (Provider, `IEventConsumer`, its own consumer name and delivery): in the delivery's
+  transaction it enqueues one job per branch, `provider.web-revalidate` with payload `{branchId}` and the dedup key
+  `web-revalidate:{branchId}`, so a burst of edits to one branch while its job waits is one call (the job reads
+  nothing at run time, so the later edits are covered by the same refresh). It makes no HTTP call: a slow web never
+  holds a delivery's transaction or its inbox row (architect §11 MAJOR, CS-45). For `ProviderVerified` it reads the
+  business's branches from `provider.branches` (its own table) in the same transaction.
+- **`IWebRevalidator`** (ItsNearby.Adapters, ARC-06): `RevalidateBranchAsync(Guid branchId, ct)`.
+  - `HttpWebRevalidator`: `POST {WebRevalidation:BaseUrl}/api/revalidate`, JSON `{"branchId": "<uuid>"}`, header
+    `Authorization: Bearer <WebRevalidation:Secret>`, through `ExternalCall` ("web-revalidate": attempt timeout
+    `WebRevalidation:TimeoutSeconds` 5, 2 retries on transient failures, the circuit breaker, `external_calls_total`).
+    The `HttpClient` comes from `IHttpClientFactory`. A 2xx is success; 401 and 400 are not transient (a wrong
+    secret, a bad id) and fail at once without opening the circuit.
+  - `FakeWebRevalidator`: records branch ids, for tests and for local runs without a web.
+  - Selection as the other adapters: `Adapters:WebRevalidator` = `Http` or `Fake`; `Fake` is refused in Production
+    (ARC-06.3), and `Http` needs a `BaseUrl` and a secret of at least 32 bytes (S-8), checked at startup.
+- **`WebRevalidationJob`** (`IJobHandler`, registered in the worker only; the adapter too): calls the adapter.
+  - It runs in the job runner's transaction, which holds no lock: the handler writes nothing, so the open
+    transaction holds a pooled connection and the job's lease, as `MediaObjectDeletionJob` and the IP database
+    refresh already do. §8's "outside any transaction" meant outside the delivery's.
+  - **It gives up after the adapter's retries:** when `ExternalCall` throws (timeout, 5xx after its retries, 401,
+    or the circuit open) the handler logs a warning (the branch id and `VendorFailures.Describe`, never the secret
+    or the URL) and completes. The job is not retried: by the next backoff the 300 s cache has nearly caught up,
+    and 10 attempts over up to 30 minutes each would pile up behind a web that is down (lesson: what a retrying
+    loop does while what it depends on is down). The failure shows in `external_calls_total{adapter="web-revalidate",
+    outcome!="success"}` and `job_runs_total` stays `succeeded`.
+- Hosts: the consumer, the job and the adapter are registered in the worker only; the API publishes the events and
+  needs none of them. A test builds each host and checks it (lesson: trace a new entry point to the host's
+  registrations).
+
+### 22.4 The web route (`web/src/app/api/revalidate/route.ts`, S-8)
+
+- `POST` only (other methods 405 from Next.js). Not under `[locale]`, and outside the middleware's matcher.
+- The secret is `REVALIDATE_SECRET`, a server-only environment variable (never `NEXT_PUBLIC_`). Missing or shorter
+  than 32 bytes: every request answers 401 and the route logs one configuration error at its first request (the
+  process doesn't stop: the site must keep serving pages; ST-084's deploy check sets it).
+- Check order: the `Authorization` header against `Bearer <secret>` first, compared in constant time (SHA-256 of
+  both, then `crypto.timingSafeEqual`, so the lengths never differ); a mismatch → 401 with no body. Then the body:
+  JSON with `branchId` a UUID, else 400. Then `revalidateTag(branchTag(branchId))` → 204.
+- Logs: never the header, the secret or the body; a 401 logs nothing (an attacker can't fill the log).
+- `Cache-Control: no-store` on every answer.
+
+### 22.5 Configuration and environments
+
+- Worker: `WebRevalidation:BaseUrl`, `WebRevalidation:Secret` (secret store), `WebRevalidation:TimeoutSeconds` (5),
+  `Adapters:WebRevalidator`. Shipped `worker-appsettings.json`: `Fake`; Production sets `Http` (ST-084 adds the
+  secret to both the worker and the web; DevOps).
+- Local compose has no web container, so the worker keeps the fake. A developer running `pnpm dev` can set
+  `Adapters__WebRevalidator=Http` and a local secret on both sides (developer notes).
+
+### 22.6 Tests and breaks
+
+- Integration: a published branch's `BranchUpdated` enqueues one job with its id; a second event while it waits
+  adds none (dedup); `ProviderVerified` enqueues one per public branch, none for a draft or archived one; the job
+  calls the fake with the id; a failing adapter completes the job and records the failure; the job and consumer are
+  registered in the worker and not the API.
+- `HttpWebRevalidator` against a stub server: the path, body and header; a 401 isn't retried and doesn't open the
+  circuit; a 503 is retried twice; the timeout.
+- Web (Vitest): 401 for a missing, wrong or same-length-wrong header, and for any request when the secret is unset
+  or short; 400 for a bad body or id; 204 and one `revalidateTag("branch:<id>")` for a good one; nothing logged with
+  the secret or the header.
+- Each guard broken once and caught (the developer skill's rule).
+
+### 22.7 Questions for the reviews
+
+1. Giving up after `ExternalCall`'s retries by completing the job, instead of letting the job runner retry: is a
+   counted failure without a dead letter acceptable here?
+2. `ProviderVerified` refreshing all of the business's public branches (≤ 50 jobs in one delivery).
+3. The tag instead of a path (§22.1), and leaving city pages to their cache.
+4. Security: the route's check order, the 401 on a missing secret instead of failing the web's start, and the
+   header as the only carrier of the secret.
+
+## 23. Architect review (slice 4c design, 2026-12-18)
+
+**Verdict: APPROVE WITH CHANGES**
+
+**Summary.** The plan answers §11's MAJOR: the delivery only inserts job rows, and the HTTP call runs in a job whose
+transaction writes nothing, so it holds no row lock, only a pooled connection and the job's lease, as
+`MediaObjectDeletionJob` and the IP database refresh already do. Boundaries hold: the consumer is in Provider and
+reads only `provider.branches`; the adapter sits behind `IWebRevalidator` with `ExternalCall` (timeout, retries,
+circuit breaker, `external_calls_total`; ARC-06). The tag is the right unit (q3). Resources traced:
+- per job, one pooled connection and one empty transaction, held for at most 3 attempts of 5 s plus the retry
+  delays, well inside the 5-minute lease; no row or advisory lock;
+- one `HttpClient` per call, from `IHttpClientFactory`;
+- no static, cache or singleton state beyond the adapter's circuit breaker, which is already locked (CS-43);
+- across processes, the job lease is the only exclusivity, and two worker replicas calling the web twice is harmless.
+
+Four MINORs remain: the dedup key's RUNNING window, where the adapter is registered, more than one web instance, and
+the pace through an outage.
+
+**Findings (most severe first)**
+
+- **[MINOR] §22.3: the dedup key drops an edit that arrives while the job runs (CS-47).** `ux_jobs_dedup_active`
+  covers QUEUED and RUNNING. If an edit commits while a job for the same branch is RUNNING, the new job is not
+  inserted. If a page request lands after the web's `revalidateTag` and before the edit commits, the cache refills
+  with the old answer and stays stale for up to 300 s. → Drop the dedup key: one job per event. Edits are
+  user-paced, and `ProviderVerified` is at most 50 jobs. Or keep it and show the window can't happen; it can.
+- **[MINOR] §22.3: registration and the secret, worker only (ARC-06.3).** `AddItsNearbyAdapters` runs in both
+  hosts, so the adapter can't be added there without the API checking a secret it never uses. → Add a worker-only
+  `WebRevalidation.Register(services, configuration)`, called from the worker's `Program.cs`, in the shape of
+  `PrivacyCanaryJob.Register`. In it:
+  - read and check the options while registering: with `Http`, a `BaseUrl` and `SecretRules.EnsureStrong` on the
+    secret; `Fake` refused in Production;
+  - register the consumer, the job and the adapter together, so a consumer never queues jobs that nothing handles.
+
+  Test it by building the real worker host, not a hand-made container (lessons "A secret is checked when the host
+  starts", "A secret is checked where it is used", "A command or job is tested as the host that runs it is built").
+- **[MINOR] §22.1: more than one web instance (CS-46).** Next.js 15 keeps its data cache per instance unless a
+  shared cache handler is configured, so `revalidateTag` clears only the instance that answered the call. The other
+  instances keep their copy for up to 300 s. → State that R0 runs one web instance and that the refresh is per
+  instance. Add a line to ST-084's notes: before the web runs a second instance, configure a shared cache handler
+  (Valkey) or call every instance. Also: Cloudflare must not cache the profile's HTML at the edge, or the refresh
+  never reaches users.
+- **[MINOR] §22.3: the pace through a web outage (lesson: for a loop that polls or retries, ask what it does while
+  what it depends on is down).**
+  - The design should say what happens: the first `FailuresToOpen` jobs each take 3 attempts of 5 s on a default
+    queue runner, then the circuit answers at once; each job logs one warning, at the rate of edits; nothing piles
+    up in `platform.jobs` and nothing is dead-lettered.
+  - → Test that a job with the circuit open completes without an HTTP call and records `rejected`.
+  - → Choose the default queue knowingly: a 15 s job can hold one of its runners while the circuit closes. That is
+    acceptable at its concurrency; say so.
+
+**Answers to §22.7**
+
+1. **Completing the job after the adapter's retries:** yes. The job writes nothing, a later retry would land after
+   the 300 s cache had caught up anyway, and the failure is counted in `external_calls_total`, which ST-082 can alert
+   on. It isn't a swallowed exception (CS-15): the handler logs it, and the design says why.
+2. **`ProviderVerified` refreshing every public branch:** yes. The jobs are inserts in the delivery transaction,
+   bounded by `MaxBranchesPerBusiness` (50).
+3. **The tag instead of a path:** yes. The tag covers both languages and any slug, and nothing else; leaving the city
+   pages to their cache is right.
+
+**Follow-ups (non-blocking)**
+
+- The named `HttpClient`'s request logs: set `System.Net.Http.HttpClient.web-revalidate` to Warning in the worker's
+  shipped settings, or the factory logs every call at Information (developer lesson: a library that logs per call
+  starts at Warning).
+- Revoking a verification publishes no event, which also affects 4b's search source (developer notes). ST-052 or
+  ST-081 owns it.
+
+## 24. Security review (slice 4c design, 2026-12-18)
+
+The same text is in `Docs/security/reviews/ST-051.md`.
+
+**Date:** 2026-12-18 · **Reviewer:** security-privacy role · **Scope:** design review before code of
+`Docs/design/ST-051-branch-creation.md` §22, with the architect's §23 (branch `st-051-slice4c-revalidate`). It
+follows S-8 through.
+
+**Verdict: APPROVE WITH CHANGES.** No CRITICAL, HIGH or MEDIUM finding. S-8's controls are all in the design. Three
+LOW findings follow (S-10 to S-12).
+
+**What changes, and who can reach it**
+
+- **The worker** calls the web's `POST /api/revalidate` with a branch id. This is the only caller, and it presents a
+  shared secret.
+- **Anyone on the internet** can reach the route as long as the web is public. Without the secret they get 401 and
+  nothing happens.
+- **No personal data** moves: the call carries a branch id, and the refreshed answer is the public profile it
+  already was (LOC-05 is unchanged; the API's allowlist decides what the page shows).
+
+**Threats, controls and tests**
+
+| Threat (STRIDE) | Control | Test |
+|---|---|---|
+| Forged refresh (S) | Bearer secret of at least 32 bytes from the secret store, compared in constant time; 401 before the body is read (S-8) | Missing, wrong and same-length-wrong header → 401, `revalidateTag` not called |
+| Secret disclosure (I) | Header only, never a query string; never logged by the route or the worker; not `NEXT_PUBLIC_`; HTTPS in Production (S-10) | Vitest spies on the console for the secret and header; worker startup refuses an `http://` base URL in Production |
+| Refresh flood (D) | Invalidation is lazy: a refreshed tag refills only on the next page view, so N calls cost at most what N expired caches cost; 401s are cheap; the route kept off the public edge (S-11) | One good call → one `revalidateTag`, no API read |
+| Oversized or malformed body (D) | Read at most 1 KiB after authentication, then parse; else 400 (S-12) | 2 KiB body → 400 with no parse |
+| Silent off-switch (R) | A missing or short secret answers 401 and logs one configuration error. The worker counts every 401 in `external_calls_total`. ST-084's deploy check fails without the secret | Route with no secret → 401 and one error line, not one per request |
+
+**Findings**
+
+**S-10 [LOW] The secret travels over HTTPS in Production.** `WebRevalidation:BaseUrl` must be `https://` in
+Production, or the worker refuses to start. A private network address may be allowed later by a named exception in
+configuration, decided with ST-084. → Developer, slice 4c.
+
+**S-11 [LOW] The route stays off the public edge.** The worker should call the web by an internal address, and
+Cloudflare (or the load balancer) should answer `/api/revalidate` from the internet with 403. The secret then guards
+a route that only the worker can reach. → DevOps, ST-084. Until then, the 401 and the rate of 401s (the web's access
+log) are the control.
+
+**S-12 [LOW] Bound the body before parsing.** The route reads at most 1 KiB of body, after the header check, and
+answers 400 beyond it. → Developer, slice 4c.
+
+**Answer to §22.7 q4**
+
+- **Check order:** approved. The header comes first. The compare runs over SHA-256 digests with `timingSafeEqual`,
+  so length doesn't leak. Then the body, then the tag.
+- **A missing secret:** 401 for every request plus one configuration error is right. Stopping the web would take
+  the whole site down over a cache refresh, and a missing secret fails safe, since nothing can be forced. ST-084's
+  deploy check makes it visible before launch.
+- **The header as the only carrier:** approved. Never in the URL, where proxies and access logs would keep it.
+
+**Follow-ups (non-blocking)**
+
+- Rotation: accept a second, previous secret (`REVALIDATE_SECRET_PREVIOUS`) during a change, so the worker and the
+  web can be updated one at a time. ST-084's runbook.
+- The web's server reads go to the API as guest requests with the visitor's forwarded IP (`server-api.ts`), so
+  refills after a refresh count against the visitor who views the page, never against the web's own address.
+
+## 25. Slice 4c: changes after the reviews (2026-12-18)
+
+- **No dedup key (architect §23):** one job per event. A job for an edit that commits while another is running is
+  not lost.
+- **Worker-only registration (architect §23):** `WebRevalidation.Register(services, configuration, environment)`,
+  called from the worker's `Program.cs`, registers the consumer, the job, the options and the adapter together. It
+  checks the options while registering:
+  - `Http` needs a `BaseUrl` and passes `SecretRules.EnsureStrong` on the secret;
+  - `Fake` is refused in Production;
+  - in Production the `BaseUrl` must be `https://` (S-10).
+  A test builds the real worker host with each setting. The API registers none of it.
+- **One web instance (architect §23):** the refresh clears the cache of the instance that answers. R0 runs one web
+  instance. The developer notes and ST-084's backlog row say that a second instance needs a shared cache handler
+  (or a call to each instance) first, that Cloudflare must not cache profile HTML, and that the route stays off the
+  public edge (S-11).
+- **Through an outage (architect §23), on its own queue (changed while building):** the first jobs each take at
+  most 3 attempts of 5 s; then the circuit is open and a job completes at once, with `rejected` counted and one
+  warning logged. A test covers the open circuit. The worker's default queue has one runner, so a 15 s job there
+  would hold up every other default job and event delivery each time the circuit half-opens. The jobs therefore
+  run on a queue of their own, `web-revalidate`, with one runner (`Jobs:Queues`); the consumer stays on the default
+  queue, as it only inserts. `Register` refuses to start when `Jobs:Queues` has no `web-revalidate` entry, since
+  jobs on a queue without a runner are never leased.
+- **Settings:** `Adapters:WebRevalidator:Provider` (`Fake` by default, `Http`) and `Adapters:WebRevalidator:Http`
+  (`BaseUrl`, `Secret`, `TimeoutMilliseconds` 5000, `Retries` 2, `FailuresToOpen` 5, `OpenForSeconds` 60), by the
+  adapter convention (`Adapters:{Name}:Provider`). These replace §22.5's `WebRevalidation:*` names.
+- **Built (2026-12-18):** `WebRevalidation.cs` (Provider), `HttpWebRevalidator` and `WebRevalidationOptions`
+  (Adapters), the route in `web/src/app/api/revalidate/route.ts` with its checks in `web/src/lib/revalidate.ts`.
+  Tests: `HttpWebRevalidatorTests`, `WebRevalidationTests` and `route.test.ts`. One change from §22.4: the route
+  lower-cases the branch id, so an upper-case id still matches the profile's tag.
+- **The route (S-12):** it reads at most 1 KiB of body after the header check.
+- **Logs:** the worker's shipped settings put `System.Net.Http.HttpClient.web-revalidate` at Warning.
