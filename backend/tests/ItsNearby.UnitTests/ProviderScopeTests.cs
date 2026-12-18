@@ -12,7 +12,7 @@ public sealed class ProviderScopeTests
     private static readonly Guid BranchId = Guid.Parse("00000000-0000-0000-0000-0000000000c1");
     private static readonly Guid OtherBranchId = Guid.Parse("00000000-0000-0000-0000-0000000000c2");
     private static readonly ScopedBusiness Draft = new(Guid.Parse("00000000-0000-0000-0000-0000000000b1"), Caller,
-        "UNVERIFIED", "DRAFT", "NEVER_MANAGED");
+        "UNVERIFIED", "DRAFT", "NEVER_MANAGED", "ACTIVE", 1);
 
     private sealed class FakeRoles(IReadOnlyList<ProviderRole> roles, bool hasOwner) : IProviderRoles
     {

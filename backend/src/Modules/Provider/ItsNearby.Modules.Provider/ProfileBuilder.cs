@@ -184,9 +184,14 @@ public static class ManagementStatuses
     public const string Unmanaged = "UNMANAGED";
 }
 
-/// <summary>The <c>businesses.operational_status</c> values that close a business (03 §3.2, D036).</summary>
+/// <summary>
+/// The <c>businesses.operational_status</c> values (03 §3.2, D036): the two that close a business, ACTIVE, and
+/// SUSPENDED, which only staff set (API-40.15).
+/// </summary>
 public static class OperationalStatuses
 {
+    public const string Active = "ACTIVE";
+    public const string Suspended = "SUSPENDED";
     public const string TemporarilyClosed = "TEMPORARILY_CLOSED";
     public const string PermanentlyClosed = "PERMANENTLY_CLOSED";
 }

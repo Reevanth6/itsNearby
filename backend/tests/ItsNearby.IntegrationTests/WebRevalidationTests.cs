@@ -65,6 +65,36 @@ public sealed class WebRevalidationTests(PostgresFixture database) : BranchPubli
     }
 
     [Fact]
+    public async Task A_live_status_queues_a_refresh_for_its_branch_only_while_it_is_public()
+    {
+        // ST-053 slice a2: EVT-11 is written for a draft branch too, whose profile the web never shows.
+        await using var host = Host();
+        var published = await PublishedBranchAsync(host);
+
+        await DeliverAsync(ProviderEvents.LiveStatusChanged, published.BranchId);
+        Assert.Single(await JobsForAsync(published.BranchId));
+
+        await ExecuteAsync("UPDATE provider.branches SET status = 'DRAFT' WHERE id = @id", published.BranchId);
+        await DeliverAsync(ProviderEvents.LiveStatusChanged, published.BranchId);
+        await ExecuteAsync("UPDATE provider.branches SET status = 'PUBLISHED', archived_at = now() WHERE id = @id",
+            published.BranchId);
+        await DeliverAsync(ProviderEvents.LiveStatusChanged, published.BranchId);
+
+        Assert.Single(await JobsForAsync(published.BranchId));
+    }
+
+    [Fact]
+    public async Task A_businesss_operational_status_queues_a_refresh_for_each_public_branch()
+    {
+        await using var host = Host();
+        var published = await PublishedBranchAsync(host);
+
+        await DeliverAsync(ProviderEvents.BusinessOperationalStatusChanged, published.BusinessId);
+
+        Assert.Single(await JobsForAsync(published.BranchId));
+    }
+
+    [Fact]
     public async Task The_job_asks_the_web_to_refresh_its_branch()
     {
         var revalidator = new RecordingRevalidator();
@@ -164,8 +194,11 @@ public sealed class WebRevalidationTests(PostgresFixture database) : BranchPubli
         var consumer = Assert.IsType<WebRevalidationConsumer>(Assert.Single(provider.GetServices<IEventConsumer>()));
         Assert.Equal((WebRevalidationConsumer.Name, Jobs.DefaultQueue),
             (consumer.ConsumerName, consumer.Queue));
-        Assert.Equal([ProviderEvents.BranchUpdated, ProviderEvents.ProviderVerified],
-            consumer.EventTypes.Order(StringComparer.Ordinal));
+        Assert.Equal(new HashSet<string>
+        {
+            ProviderEvents.BranchUpdated, ProviderEvents.ProviderVerified, ProviderEvents.LiveStatusChanged,
+            ProviderEvents.BusinessOperationalStatusChanged
+        }, consumer.EventTypes);
         Assert.Equal(["event." + WebRevalidationConsumer.Name, WebRevalidationJob.JobTypeName],
             provider.GetServices<IJobHandler>().Select(handler => handler.JobType).Order(StringComparer.Ordinal));
     }

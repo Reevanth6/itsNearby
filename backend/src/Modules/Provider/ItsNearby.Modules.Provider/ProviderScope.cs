@@ -7,10 +7,11 @@ namespace ItsNearby.Modules.Provider;
 
 /// <summary>
 /// A business as the permission check needs it: who created it, whether it was ever published, whether it is verified,
-/// and whether anyone manages it (security review ST-060 S-13, S-14).
+/// whether anyone manages it (security review ST-060 S-13, S-14), and its operational status and version (ST-053
+/// slice a2: API-40.12 and API-40.15).
 /// </summary>
 public sealed record ScopedBusiness(Guid Id, Guid? CreatedBy, string VerificationStatus, string PublicationStatus,
-    string ManagementStatus);
+    string ManagementStatus, string OperationalStatus, int Version);
 
 /// <summary>The <c>businesses.publication_status</c> value the creator rule reads (03 §3.2).</summary>
 public static class BusinessPublicationStatuses
@@ -146,7 +147,8 @@ public sealed class ProviderScope(IProviderRoles roles)
         connection.QuerySingleOrDefaultAsync<ScopedBusiness>(new CommandDefinition(
             """
             SELECT id, created_by AS createdBy, verification_status AS verificationStatus,
-                   publication_status AS publicationStatus, management_status AS managementStatus
+                   publication_status AS publicationStatus, management_status AS managementStatus,
+                   operational_status AS operationalStatus, version
             FROM provider.businesses WHERE id = @businessId AND archived_at IS NULL
             """ + LockClauseOf(businessLock), new { businessId }, transaction, cancellationToken: ct));
 
@@ -160,7 +162,8 @@ public sealed class ProviderScope(IProviderRoles roles)
         connection.QuerySingleOrDefaultAsync<ScopedBusiness>(new CommandDefinition(
             """
             SELECT id, created_by AS createdBy, verification_status AS verificationStatus,
-                   publication_status AS publicationStatus, management_status AS managementStatus
+                   publication_status AS publicationStatus, management_status AS managementStatus,
+                   operational_status AS operationalStatus, version
             FROM provider.businesses
             WHERE id = (SELECT business_id FROM provider.branches WHERE id = @branchId) AND archived_at IS NULL
             """ + LockClauseOf(businessLock), new { branchId }, transaction, cancellationToken: ct));

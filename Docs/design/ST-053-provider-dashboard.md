@@ -1267,3 +1267,22 @@ Built as §14, with these differences:
 - **Guards no test can break:** the preview SQL's SERVICE_AREA_ONLY case (`ck_point_by_type` forbids the row; the
   builder's own check, broken and caught, backs it), and the snapshot isolation (no hook to interleave a second
   transaction).
+
+## 16. Slice a2 as built (2026-12-19)
+
+Built as §14 (migration 0057, `0057_provider_dashboard_writes.sql`), with these differences:
+- **State refusals answer 422 `invalid_state_transition`** (architect F16), and a 61st future special-hours row
+  422 `special_hours_limit_reached`.
+- **Live status takes no note** (DEC-054 item 5 keeps it off the R0 screen); the column stays NULL. Clearing with
+  nothing set answers 204 and writes nothing; set and clear both need a MANAGED, ACTIVE business.
+- **The live-status hourly limit is a counter row per branch** (`provider.live_status_write_counts`, a fixed UTC
+  hour); `Retry-After` is the bound (3600 s; 86400 s for the business's daily limit).
+- **The special-hours audit diff is `{status, kind}`** (the audit allowlist has no dates); the hours diff is
+  `{from, to, kind[]}`.
+- **EVT-11 is written for drafts too**; the web refresh filters to published branches. EVT-13 also reaches the
+  search document source and the web refresh. EVT-11 payload: `{branchId, status, setAt, expiresAt, isCleared}`.
+- **TEMPORARILY_CLOSED to TEMPORARILY_CLOSED is allowed** (a new reason or date); ACTIVE to ACTIVE is refused.
+  Operational reason codes: REOPENED; RENOVATION, HOLIDAY, SEASONAL, PERSONAL, OTHER; CLOSED_BY_OWNER, MOVED, OTHER.
+- **An hours PUT always moves the version** and sends `BranchUpdated[hours]` for a published branch, even with no
+  change.
+- **Contacts:** a phone or WhatsApp number sent with `isPublic: false` is 400.

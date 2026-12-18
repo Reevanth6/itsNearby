@@ -61,7 +61,7 @@ public sealed class BranchContactService(IDbConnectionFactory database, BranchAc
     public static async Task<IReadOnlyList<BranchContactDto>> ReadAsync(NpgsqlConnection connection,
         NpgsqlTransaction? transaction, Guid branchId, CancellationToken ct) =>
         (await connection.QueryAsync<BranchContactDto>(new CommandDefinition("""
-            SELECT kind, value, is_primary AS isPrimary FROM provider.branch_contacts
+            SELECT kind, value, is_primary AS isPrimary, is_public AS isPublic FROM provider.branch_contacts
             WHERE branch_id = @branchId
             ORDER BY array_position(ARRAY['PHONE', 'WHATSAPP', 'EMAIL'], kind), is_primary DESC, value
             """, new { branchId }, transaction, cancellationToken: ct))).ToList();
@@ -86,14 +86,15 @@ public sealed class BranchContactService(IDbConnectionFactory database, BranchAc
         foreach (var contact in contacts)
             await write.Connection.ExecuteAsync(new CommandDefinition("""
                 INSERT INTO provider.branch_contacts (id, branch_id, kind, value, is_primary, is_public, source)
-                VALUES (@id, @branchId, @Kind, @Value, @IsPrimary, true, 'PROVIDER')
+                VALUES (@id, @branchId, @Kind, @Value, @IsPrimary, @IsPublic, 'PROVIDER')
                 """, new
             {
                 id = dependencies.Ids.NewId(),
                 branchId = write.BranchId,
                 contact.Kind,
                 contact.Value,
-                contact.IsPrimary
+                contact.IsPrimary,
+                contact.IsPublic
             }, write.Transaction, cancellationToken: ct));
     }
 
