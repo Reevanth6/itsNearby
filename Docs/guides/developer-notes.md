@@ -893,6 +893,20 @@ Remove a story's section once its items are done.
     starts until that day's maintenance, so slice 3's alert needs `for: 1h`. `MetricCapture.ForStaticMeter` reads
     the process-wide `external_calls_total` meter: a test that reads it filters by adapter labels only it uses, or
     runs in a serial collection.
+- **Open from the architect review of slice 3's merged code** (the pre-commit hook read it when main was merged into
+  `st-051-slice4b-search`, 2026-12-18; APPROVE WITH CHANGES, left for ST-082 to fix):
+  - [MINOR] `infra/observability/alerting/rules.yaml`, `itsnearby-privacy-canary-silent`: `noDataState: OK`, so where
+    the canary isn't configured (no `PrivacyCanary:BaseUrl`, no `privacy_canary_runs_total` series) or the worker
+    exports nothing, the rule never fires and the LEG-03/T-11 control goes quiet. Set `noDataState: Alerting`, as
+    `itsnearby-api-down` and `itsnearby-database-gauges-stale` do, and exempt environments without a canary in the
+    notification policy or Terraform (design §11).
+  - [NIT] `itsnearby-security.json`'s description says "no log lines", but panel 11 is a Loki logs panel: say the
+    panel is limited to the security folder's roles (S-9).
+  - Follow-ups: `CanaryLogWatch` counts one leak once per output (console and OTLP), so the runbook should say a 2
+    on the "log" surface is one leak; decide whether `SearchEndpoints` should skip `RecordPhonesShown` for canary
+    searches; an architecture test that every job type and queue name passes `IsWordFromCode`, since a value with
+    capitals becomes the label "refused"; the stuck-job rule needs the old process's series inside its 2-day window
+    after a deploy (revisit if instance labels or retention change in slice 4).
 - **Open (later slices):** Grafana Cloud (slice 4, after the owner's region, DPA and retention choices): datasource
   uid, contact points, the probe (api-down has no data until then and is set to alert on no data), the security
   folder's role, Cloudflare's bypass for the canary header, DB saturation and cost alerts. The Next.js server's OTel SDK (NFR-09) is not built. No
