@@ -831,6 +831,8 @@ Remove a story's section once its items are done.
   `BranchSchedules.ReadAsync`; architect hook on e422d69, MINOR, no change asked): after a write, the schedule can
   come from a moment later than the `version`. Slice a2's hours and live-status writes return this DTO: read both in
   the write's transaction there.
+- **Open NIT (architect hook on 5d65996, optional):** the list's and the preview's REPEATABLE READ snapshots could
+  also be `READ ONLY`, to state the intent.
 
 ### ST-060 offers (slice 1 built on `st-060-slice1`, 2026-12-18)
 
