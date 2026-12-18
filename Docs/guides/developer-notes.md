@@ -844,7 +844,14 @@ Remove a story's section once its items are done.
   (design §23.7): ten or more digits joined only by punctuation read as a phone, so "1,500, 2,000, 3,500" and
   "10:00-13:00, 16:00-20:00" are refused in public text of every module; written with words ("1,500 to 2,000",
   "10:00-13:00 and 16:00-20:00") they pass. ST-053's editor should say so beside the refusal (`BusinessClaimRulesTests`
-  pins both sides). An audit note's date followed by a time is masked whole.
+  pins both sides). An audit note's date followed by a time is masked whole, and a punctuation-separated number list
+  in an audit note becomes one `[phone]` (ST-090's reader should know).
+- **Text saved before this rule may be refused on its next save** (architect review of e35b9ca, MINOR, 2026-12-18): a
+  business or branch text that passed the older separator list (a description with "10:00-13:00, 16:00-20:00") is
+  checked again only when that field is sent again, and is then refused with `contact_details_not_allowed`. No
+  stored row is rewritten or hidden. Before launch, a one-off query over the public texts (business and branch names
+  and descriptions) with the new rule shows whether any exist; the provider screens (ST-053) explain the refusal with
+  the "write numbers with words between them" hint (ux-localization).
 - **Open from the security code review, for slice 2** (`Docs/security/reviews/ST-060.md`, "Code review (slice 1)"):
   C-4 `ClaimantDeletion` still archives drafts by `DRAFT AND <> 'VERIFIED'` (use the creator rule's condition); C-5 an
   identity PATCH leaves the old item unreferenced, and those count toward `MaxItemsPerBusiness` until the purge sweeps

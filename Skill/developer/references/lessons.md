@@ -564,3 +564,7 @@ developer got wrong, and the check that would have caught it.
   'VERIFIED'`, `publication_status = 'DRAFT'`) and change or list each copy, with a test per copy. *(security code
   review C-4 of ST-060 slice 1, 2026-12-18: the creator rule was narrowed in `ProviderScope`, but the geocode
   look-up's draft query kept the old one)*
+- **A stricter validator meets the rows the old one let in.** Check: when a shared validation rule gets stricter, name
+  what happens to stored values that passed the old rule (refused on their next save, flagged, or rewritten), write
+  it in the developer notes, and query the stored data for them before the change ships. *(architect review of the
+  ST-060 slice 1 contact-text fix, 2026-12-18)*
