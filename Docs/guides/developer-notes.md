@@ -242,7 +242,9 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 - `ApiFactory` and `DatabaseApiFactory` register `RateLimiterDisposal` (`ItsNearby.ApiTests`, linked into
   IntegrationTests), which finds the pipeline's limiters and disposes them with the host's services. A new
   `WebApplicationFactory` registers it too. `ApiHostReleaseTests`, in both projects, fail when a disposed host
-  stays in memory, for this or any other reason.
+  stays in memory, for this or any other reason, and when `RateLimiterDisposal` found no limiter (its
+  `DisposedLimiterCount`). It does not throw from `DisposeAsync`: at the end of a failing test's `await using`,
+  that exception would replace the test's own failure.
 - In production a process has one host, so the limiters end with the process; nothing to change there.
 - A timeout in a long run that passes alone: read the test process's memory before calling it a flake (Task
   Manager, or `dotnet-counters monitor -n testhost`; `dotnet tool install --tool-path <folder> dotnet-counters`).
@@ -822,7 +824,10 @@ Remove a story's section once its items are done.
 - **Spans (slice 3, S-13, S-14):** `SpanHygieneProcessor` passes every text tag and the span name through
   `LogRedaction` (drop by name, coordinates, phones, emails), drops `url.path` on client spans and names database spans
   `postgres`. A tag a package bump adds therefore leaves redacted, not raw; `TelemetryTests` and `TraceContextTests`
-  send a real outgoing `?q=` call and a real Npgsql query through it.
+  send a real outgoing `?q=` call and a real Npgsql query through it, and `ApiTraceExportTests` a real search through
+  the API's own exporter path. OpenTelemetry's ASP.NET Core instrumentation also masks `url.query` values itself, so a
+  test of our removal only fails with `OTEL_DOTNET_EXPERIMENTAL_ASPNETCORE_DISABLE_URL_QUERY_REDACTION=true` set. Only
+  text tags are redacted and watched: a number or an array tag leaves as it is.
 - **Logs.** Outside Development both hosts write one JSON object per line (`JsonLogFormatter`); Development keeps
   the plain console, unredacted. Every value goes through `LogRedaction`: fields named like an address, a contact,
   `q`/`query`, `code`, `otp*`, a token or a secret become `[redacted]`; `*UserId` fields become HMAC-SHA256 hex;
@@ -871,8 +876,23 @@ Remove a story's section once its items are done.
   `bash infra/scripts/observability-check.sh` (throwaway container on 127.0.0.1:3398; needs Docker and Python 3).
   Runbook: `Docs/ops/runbooks/alerts.md`.
 - **Privacy canary (slice 3):** `PrivacyCanary:*` settings, seeding and rotation are in the alerts runbook. Off
-  unless `Marker` is set; the worker's job needs `BaseUrl` too. The API also needs `Marker` (log watch) and
-  `RequestKey` (to keep canary searches out of search data). Migration 0054 adds `platform.privacy_canary_session`.
+  unless `Marker` is set; the worker's job needs `BaseUrl` too. The API also needs `Marker` (log and trace watch)
+  and `RequestKey` (to keep canary searches out of search data). Migration 0054 adds
+  `platform.privacy_canary_session`.
+- **Canary watch (S-20, S-21, 2026-12-18).** `CanaryLogWatch` reads each text of a log record or a span in
+  `LogRedaction.RedactText`, just before the patterns, so a marker an email or phone mask would hide is still
+  counted (`log` or `trace` surface). Text that leaves the process goes through `RedactText`, never
+  `LogRedactor.Redact` directly, or the watch doesn't see it. Each text holding the marker counts once: an exception
+  on a span counts twice (its message, and the head of its stack trace). `ExceptionEventRedaction` watches only
+  recorded spans. The start refuses a marker the patterns would change and a `SearchText` holding the marker
+  (S-26). The added cost is below a timing's noise: 4.9 µs bare against 4.6 µs watched per 152-character text with
+  digits, 1,000,000 calls, Release (a throwaway timing test).
+- **Canary answers (S-22, S-23, 2026-12-18).** A profile must name the branch (its `id`) and a search answer must
+  hold an object naming it (`branchId`), or the surface errs ("branch not in answer"): a renamed field or a search
+  text that no longer finds the branch shows as errors and pages P2, never as clean runs. Suggestions never name a
+  branch (API-20.2), so that check reads only the marker, once the answer holds its `suggestions` list. Any
+  property whose name holds `distance` in the branch's object is a hit (LOC-05.1, S-28), and a point written with
+  a space (`POINT(lon lat)`) is read like one with a comma.
 - **Open (slice 2):** OTP spend in INR needs the vendor's per-message price (`otp_sends_total{result="accepted"}`
   × price); the push sender is a fake, so no notification metric; one API process measured 590 active
   series under a short load (design §12), the worker's figure is still an estimate; no perf run was recorded (the change is counters on the search path,
@@ -909,7 +929,7 @@ Remove a story's section once its items are done.
     after a deploy (revisit if instance labels or retention change in slice 4).
 - **Open (later slices):** Grafana Cloud (slice 4, after the owner's region, DPA and retention choices): datasource
   uid, contact points, the probe (api-down has no data until then and is set to alert on no data), the security
-  folder's role, Cloudflare's bypass for the canary header, DB saturation and cost alerts. The Next.js server's OTel SDK (NFR-09) is not built. No
+  folder's role, Cloudflare's bypass for the canary header, DB saturation and cost alerts. The Next.js server's OTel SDK (NFR-09) is not built, so its logs are not watched by the canary. No
   log scan for personal data existed to wire into CI; the T-11 scan over a full test run's log output is still to
   be built.
 

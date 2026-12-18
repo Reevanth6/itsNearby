@@ -88,13 +88,19 @@ public static partial class LogRedactor
     /// A <see cref="PostgresException"/> keeps its SQLSTATE and constraint, never <c>Detail</c> or <c>Where</c>, which
     /// quote row values that no pattern can recognise (a name, an address).
     /// </summary>
-    public static string RedactException(Exception exception)
+    public static string RedactException(Exception exception) => RedactException(exception, Redact);
+
+    /// <summary>
+    /// As <see cref="RedactException(Exception)"/>, each message through <paramref name="redactText"/> (the redaction
+    /// with the privacy canary's watch in front of the patterns, security review S-20).
+    /// </summary>
+    public static string RedactException(Exception exception, Func<string, string> redactText)
     {
         var text = new StringBuilder();
         for (var current = exception; current is not null; current = current.InnerException)
         {
             if (text.Length > 0) text.Append(" ---> ");
-            text.Append(current.GetType().FullName).Append(": ").Append(RedactMessage(current));
+            text.Append(current.GetType().FullName).Append(": ").Append(redactText(MessageTextOf(current)));
             if (current is PostgresException postgres)
                 text.Append(" (SQLSTATE ").Append(postgres.SqlState).Append(", constraint ")
                     .Append(postgres.ConstraintName ?? "none").Append(')');
@@ -108,9 +114,12 @@ public static partial class LogRedactor
     /// An exception's message, redacted. A <see cref="PostgresException"/>'s message adds its <c>Detail</c>, so only
     /// its SQLSTATE and message text are taken.
     /// </summary>
-    public static string RedactMessage(Exception exception) => Redact(exception is PostgresException postgres
+    public static string RedactMessage(Exception exception) => Redact(MessageTextOf(exception));
+
+    /// <summary>The text of an exception's message that may leave the process, before the patterns.</summary>
+    public static string MessageTextOf(Exception exception) => exception is PostgresException postgres
         ? $"{postgres.SqlState}: {postgres.MessageText}"
-        : exception.Message);
+        : exception.Message;
 
     /// <summary>A coordinate value rounded to 3 decimals; anything else that isn't a number is dropped.</summary>
     public static object RoundCoordinate(object value) => value switch

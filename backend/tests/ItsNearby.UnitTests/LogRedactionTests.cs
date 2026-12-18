@@ -63,9 +63,9 @@ public sealed class LogRedactionTests
         var values = redaction.RedactValues(Template("Claim {Contact} at {Lat:0.0000} for {Note}",
             ("Contact", "ravi contact"), ("Lat", 12.971234), ("Note", "9845012345")));
 
-        Assert.Equal("Claim [redacted] at 12.9710 for +91XXXXXX2345", LogRedaction.MessageOf(values, "ignored"));
-        Assert.Equal("raw +91XXXXXX2345", LogRedaction.MessageOf([], "raw 9845012345"));
-        Assert.Equal("", LogRedaction.MessageOf([], null));
+        Assert.Equal("Claim [redacted] at 12.9710 for +91XXXXXX2345", redaction.MessageOf(values, "ignored"));
+        Assert.Equal("raw +91XXXXXX2345", redaction.MessageOf([], "raw 9845012345"));
+        Assert.Equal("", redaction.MessageOf([], null));
     }
 
     [Fact]

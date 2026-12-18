@@ -16,7 +16,8 @@ public sealed record RedactedLogRecord(string Module, string Message,
 /// processor (<see cref="RedactingLogProcessor"/>) and the JSON console (<see cref="JsonLogFormatter"/>). Values are
 /// redacted by their field's name first (dropped, rounded, user id hashed), then by <see cref="LogRedactor"/>'s
 /// patterns; the message is rendered again from the redacted values, so a dropped value can't survive in it. When the
-/// privacy canary is configured, every redacted record is shown to its <see cref="CanaryLogWatch"/>.
+/// privacy canary is configured, every text that leaves is shown to its <see cref="CanaryLogWatch"/> just before the
+/// patterns run (security review S-20), and the template as it is.
 /// </summary>
 public sealed class LogRedaction(UserIdHasher userIds, CanaryLogWatch? canaryWatch = null)
 {
@@ -42,7 +43,7 @@ public sealed class LogRedaction(UserIdHasher userIds, CanaryLogWatch? canaryWat
         return all.Select(value => new KeyValuePair<string, object?>(value.Key, value.Key switch
         {
             OriginalFormat => value.Value,
-            _ when IsHostField(category, template, value.Key) && value.Value is string text => LogRedactor.Redact(text),
+            _ when IsHostField(category, template, value.Key) && value.Value is string text => RedactText(text),
             _ => RedactValue(value.Key, value.Value)
         })).ToList();
     }
@@ -50,8 +51,10 @@ public sealed class LogRedaction(UserIdHasher userIds, CanaryLogWatch? canaryWat
     private static bool IsHostField(string? category, string? template, string field) =>
         category is not null && template is not null && HostFields.Contains((category, template, field));
 
-    /// <summary>One value, by its field's name and then by its text.</summary>
-    public object? RedactValue(string name, object? value)
+    /// <summary>
+    /// One value, by its field's name and then by its text; <paramref name="surface"/> is where the canary counts it.
+    /// </summary>
+    public object? RedactValue(string name, object? value, string surface = CanarySurfaces.Log)
     {
         if (value is null) return null;
         if (LogRedactor.IsDroppedField(name)) return LogRedactor.Redacted;
@@ -59,24 +62,37 @@ public sealed class LogRedaction(UserIdHasher userIds, CanaryLogWatch? canaryWat
         if (LogRedactor.IsUserIdField(name)) return userIds.HashOf(value);
         return value switch
         {
-            string text => LogRedactor.Redact(text),
+            string text => RedactText(text, surface),
             bool or byte or short or ushort or int or uint or double or float or Guid or DateTime or DateTimeOffset
                 or TimeSpan or Enum => value,
             // A list's items are redacted as its text; a long or a decimal can hold a whole phone number.
             IEnumerable items =>
-                LogRedactor.Redact(string.Join(", ", items.Cast<object?>().Select(LogTemplate.TextOf))),
-            _ => LogRedactor.Redact(LogTemplate.TextOf(value))
+                RedactText(string.Join(", ", items.Cast<object?>().Select(LogTemplate.TextOf)), surface),
+            _ => RedactText(LogTemplate.TextOf(value), surface)
         };
+    }
+
+    /// <summary>
+    /// Text through the patterns, shown first to the canary's watch, which counts a marker on
+    /// <paramref name="surface"/> even where a pattern would mask it (security review S-20).
+    /// </summary>
+    public string RedactText(string text, string surface = CanarySurfaces.Log)
+    {
+        canaryWatch?.Inspect(text, surface);
+        return LogRedactor.Redact(text);
     }
 
     /// <summary>
     /// The message from the redacted values: the template rendered again when there is one, else the formatted text
     /// with the patterns applied.
     /// </summary>
-    public static string MessageOf(IReadOnlyList<KeyValuePair<string, object?>> redactedValues, string? formatted)
+    public string MessageOf(IReadOnlyList<KeyValuePair<string, object?>> redactedValues, string? formatted)
     {
-        var template = redactedValues.FirstOrDefault(value => value.Key == OriginalFormat).Value as string;
-        return template is null ? LogRedactor.Redact(formatted ?? "") : LogTemplate.Render(template, redactedValues);
+        if (redactedValues.FirstOrDefault(value => value.Key == OriginalFormat).Value is not string template)
+            return RedactText(formatted ?? "");
+        // The template leaves as it is, so the watch reads it too.
+        canaryWatch?.Inspect(template, CanarySurfaces.Log);
+        return LogTemplate.Render(template, redactedValues);
     }
 
     /// <summary>The scopes open on this call, each value redacted (A-1 (b)); a scope that isn't a list of values
@@ -89,7 +105,7 @@ public sealed class LogRedaction(UserIdHasher userIds, CanaryLogWatch? canaryWat
             if (scope is IEnumerable<KeyValuePair<string, object?>> values)
                 scopes.AddRange(redaction.RedactValues(values).Where(value => value.Key != OriginalFormat));
             else if (scope is not null)
-                scopes.Add(new("scope", LogRedactor.Redact(LogTemplate.TextOf(scope))));
+                scopes.Add(new("scope", redaction.RedactText(LogTemplate.TextOf(scope))));
         }, this);
         return scopes;
     }
@@ -101,8 +117,7 @@ public sealed class LogRedaction(UserIdHasher userIds, CanaryLogWatch? canaryWat
         var attributes = RedactValues(values ?? [], category);
         var record = new RedactedLogRecord(ModuleOf(category), MessageOf(attributes, formatted),
             attributes.Where(value => value.Key != OriginalFormat).ToList(), RedactScopes(scopeProvider),
-            exception is null ? null : LogRedactor.RedactException(exception));
-        canaryWatch?.Inspect(record);
+            exception is null ? null : LogRedactor.RedactException(exception, text => RedactText(text)));
         return record;
     }
 

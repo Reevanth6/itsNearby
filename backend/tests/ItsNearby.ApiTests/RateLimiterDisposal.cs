@@ -4,6 +4,7 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ItsNearby.ApiTests;
 
@@ -18,7 +19,8 @@ namespace ItsNearby.ApiTests;
 /// <para>
 /// The middleware gives no way to its limiters, so this remembers the pipeline as it is built and, at the end, looks
 /// through its middleware for them. <c>ApiHostReleaseTests</c> (here and in ItsNearby.IntegrationTests, where this
-/// file is linked) fail when a disposed host stays in memory, for this or any other reason.
+/// file is linked) fail when a disposed host stays in memory, for this or any other reason, and when this found no
+/// limiter to dispose.
 /// </para>
 /// </summary>
 internal sealed class RateLimiterDisposal : IStartupFilter, IAsyncDisposable
@@ -27,6 +29,17 @@ internal sealed class RateLimiterDisposal : IStartupFilter, IAsyncDisposable
         BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
 
     private RequestDelegate? _pipeline;
+
+    /// <summary>
+    /// How many limiters the disposal found and disposed; null until the services of a host that started are
+    /// disposed. None found is not thrown here: an exception from <c>DisposeAsync</c> at the end of a failing test's
+    /// <c>await using</c> would replace that test's own failure, so <c>ApiHostReleaseTests</c> asserts it instead.
+    /// </summary>
+    public int? DisposedLimiterCount { get; private set; }
+
+    /// <summary>The one a test host's services made.</summary>
+    public static RateLimiterDisposal Of(IServiceProvider services) =>
+        services.GetServices<IStartupFilter>().OfType<RateLimiterDisposal>().Single();
 
     /// <summary>Adds nothing to the pipeline: the step hands back what follows it, and keeps a reference.</summary>
     public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
@@ -41,13 +54,11 @@ internal sealed class RateLimiterDisposal : IStartupFilter, IAsyncDisposable
         if (_pipeline is null)
             return; // The host never started.
         var limiters = LimitersIn(_pipeline);
-        // The API always uses rate limiting, so none found means ASP.NET Core now keeps its limiters elsewhere.
-        if (limiters.Count == 0)
-            throw new InvalidOperationException(
-                "BUG-018: no rate limiter was found in the test host's pipeline, so none was disposed. "
-                + "Check where this ASP.NET Core version's RateLimitingMiddleware keeps its limiters.");
+        // Let go of the host, so a test that reads the count after the host is disposed doesn't keep it.
+        _pipeline = null;
         foreach (var limiter in limiters)
             await limiter.DisposeAsync();
+        DisposedLimiterCount = limiters.Count;
     }
 
     /// <summary>

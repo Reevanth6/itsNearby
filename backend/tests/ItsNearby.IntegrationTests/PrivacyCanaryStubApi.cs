@@ -20,10 +20,14 @@ internal sealed class PrivacyCanaryStubApi(Guid branchId) : HttpMessageHandler
 
     public Dictionary<string, Func<HttpResponseMessage>> Answers { get; } = new()
     {
-        ["/v1/branches/" + branchId] = () => Json("""{"name":"Canary Bakery","serviceArea":"Koramangala"}"""),
-        ["/v1/search"] = () => Json(
-            $$$"""{"location":{"lat":12.944,"lon":77.624},"results":[{"id":"{{{branchId}}}"}]}"""),
-        ["/v1/search/suggestions"] = () => Json("""{"items":[{"text":"Canary Bakery"}]}""")
+        ["/v1/branches/" + branchId] = () => Json(
+            $$$"""{"id":"{{{branchId}}}","name":"Canary Bakery","serviceArea":{"summary":"Koramangala"}}"""),
+        ["/v1/search"] = () => Json($$$"""
+            {"location":{"lat":12.944,"lon":77.624},"results":[{"branchId":"{{{branchId}}}","coversYourArea":true}]}
+            """),
+        ["/v1/search/suggestions"] = () => Json("""
+            {"suggestions":[{"text":"Bakery","kind":"CATEGORY","id":null,"locale":"en"}],"didYouMean":null}
+            """)
     };
 
     public HttpStatusCode RefreshStatus { get; set; } = HttpStatusCode.OK;

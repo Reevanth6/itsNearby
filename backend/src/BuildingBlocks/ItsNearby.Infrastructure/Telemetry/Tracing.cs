@@ -83,7 +83,8 @@ public sealed class UntrustedInboundPropagator : DistributedContextPropagator
 /// (a vendor's path can hold an address or a key), no client address or user agent, no SQL text or summary, no header.
 /// Every other text tag, the span's name and its status description go through the log redaction (drop by name,
 /// coordinates rounded, phones and emails masked), so a tag a package bump adds can't leave unredacted. A database
-/// span is named <see cref="DatabaseSpanName"/>, never by its statement.
+/// span is named <see cref="DatabaseSpanName"/>, never by its statement. With the privacy canary configured, each of
+/// those texts is shown to its watch first, on the <c>trace</c> surface (security review S-21).
 /// </summary>
 public sealed class SpanHygieneProcessor(LogRedaction redaction) : BaseProcessor<Activity>
 {
@@ -112,7 +113,8 @@ public sealed class SpanHygieneProcessor(LogRedaction redaction) : BaseProcessor
         if (data.Kind == ActivityKind.Client) data.SetTag("url.path", null);
         RedactTextTags(data);
         data.DisplayName = NameOf(data);
-        if (data.StatusDescription is { } description) data.SetStatus(data.Status, LogRedactor.Redact(description));
+        if (data.StatusDescription is { } description)
+            data.SetStatus(data.Status, redaction.RedactText(description, CanarySurfaces.Trace));
     }
 
     private void RedactTextTags(Activity data)
@@ -120,12 +122,12 @@ public sealed class SpanHygieneProcessor(LogRedaction redaction) : BaseProcessor
         var textTags = data.TagObjects.Where(tag => tag.Value is string).ToList();
         foreach (var tag in textTags)
         {
-            var redacted = redaction.RedactValue(tag.Key, tag.Value);
+            var redacted = redaction.RedactValue(tag.Key, tag.Value, CanarySurfaces.Trace);
             if (!Equals(redacted, tag.Value)) data.SetTag(tag.Key, redacted);
         }
     }
 
-    private static string NameOf(Activity data)
+    private string NameOf(Activity data)
     {
         if (data.Kind == ActivityKind.Server)
         {
@@ -135,7 +137,7 @@ public sealed class SpanHygieneProcessor(LogRedaction redaction) : BaseProcessor
         }
         return DatabaseSystemTags.Any(name => data.GetTagItem(name) is not null)
             ? DatabaseSpanName
-            : LogRedactor.Redact(data.DisplayName);
+            : redaction.RedactText(data.DisplayName, CanarySurfaces.Trace);
     }
 }
 
@@ -143,25 +145,35 @@ public sealed class SpanHygieneProcessor(LogRedaction redaction) : BaseProcessor
 /// A span's exception event leaves with the redacted message and the stack frames only (security review S-3). Npgsql
 /// records each failed command's exception on its span (<see cref="Activity.AddException"/>) with the message as
 /// Postgres wrote it, which quotes the refused value; events can't be changed once added, so this listener supplies
-/// the event's tags as it is added. It samples nothing itself. One per host, disposed with it.
+/// the event's tags as it is added. It samples nothing itself. One per host, disposed with it. Given the host's
+/// <see cref="LogRedaction"/>, the privacy canary's watch reads the message of an exception on a recorded span, which
+/// is one that leaves (security review S-21).
 /// </summary>
 public sealed class ExceptionEventRedaction : IDisposable
 {
-    // Every source: the recorder must see Npgsql's and ASP.NET Core's exceptions; it samples nothing, so it is cheap.
-    private readonly ActivityListener listener = new()
-    {
-        ShouldListenTo = _ => true,
-        Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.None,
-        SampleUsingParentId = (ref ActivityCreationOptions<string> _) => ActivitySamplingResult.None,
-        ExceptionRecorder = (_, exception, ref tags) =>
-        {
-            tags.Add("exception.type", exception.GetType().FullName);
-            tags.Add("exception.message", LogRedactor.RedactMessage(exception));
-            tags.Add("exception.stacktrace", LogRedactor.RedactException(exception));
-        }
-    };
+    private readonly ActivityListener listener;
 
-    public ExceptionEventRedaction() => ActivitySource.AddActivityListener(listener);
+    public ExceptionEventRedaction(LogRedaction? redaction = null)
+    {
+        // Every source: the recorder must see Npgsql's and ASP.NET Core's exceptions; it samples nothing, so it is
+        // cheap.
+        listener = new ActivityListener
+        {
+            ShouldListenTo = _ => true,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.None,
+            SampleUsingParentId = (ref ActivityCreationOptions<string> _) => ActivitySamplingResult.None,
+            ExceptionRecorder = (span, exception, ref tags) =>
+            {
+                Func<string, string> redactText = span.Recorded && redaction is not null
+                    ? text => redaction.RedactText(text, CanarySurfaces.Trace)
+                    : LogRedactor.Redact;
+                tags.Add("exception.type", exception.GetType().FullName);
+                tags.Add("exception.message", redactText(LogRedactor.MessageTextOf(exception)));
+                tags.Add("exception.stacktrace", LogRedactor.RedactException(exception, redactText));
+            }
+        };
+        ActivitySource.AddActivityListener(listener);
+    }
 
     public void Dispose() => listener.Dispose();
 }
