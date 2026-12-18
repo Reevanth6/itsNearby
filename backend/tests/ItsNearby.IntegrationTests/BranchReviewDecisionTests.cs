@@ -268,8 +268,12 @@ public sealed class BranchReviewDecisionTests(PostgresFixture database) : Branch
 
         await AssertProblemAsync(await DecideAsync(host, second.Token, Locations, decided.BranchId, Clear(), version),
             HttpStatusCode.NotFound, "not_found");
+        // A branch archived before slice 5 kept its flag; the decider reads only a live branch's business, so it
+        // answers 404 and writes nothing.
         await AssertProblemAsync(await DecideAsync(host, second.Token, Locations, archived.BranchId, Clear(),
             archivedVersion + 1), HttpStatusCode.NotFound, "not_found");
+        Assert.Equal(archivedVersion + 1, await VersionAsync(archived.BranchId));
+        Assert.Empty(await DecisionAuditsAsync(archived.BranchId, "BRANCH_LOCATION_CLEARED"));
     }
 
     [Fact]
