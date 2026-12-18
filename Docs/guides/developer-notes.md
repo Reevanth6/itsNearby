@@ -959,9 +959,10 @@ Remove a story's section once its items are done.
   - **`provider.branch_contact_changes` is append-only** too, and keeps `previous_phones` (public numbers) and
     `actor_user_id`. ST-086 adds both columns' table, the `BRANCH_PHONES_CHANGED` action and the `BRANCH` audit
     target to 03 §2/§3.11, and the table to the DB-01.4 retained-records list.
-  - **`previous_phones` retention is an open security-privacy question** (architect review of slice 3,
-    2026-12-17): the old numbers are kept with no end date. Ask security-privacy for the DPDP retention and any
-    deletion path before launch, and record the answer in `Docs/security/reviews/ST-051.md` and design §15.5.
+  - **`previous_phones` are kept with no end date yet** (architect review of slice 3, 2026-12-17). Security's
+    answer (review ST-051 S-19, 2026-12-18): keep the numbers 90 days, then a retention job blanks them and keeps the
+    row, holding them while a phone flag or support case is open; the period is provisional (OD-11, legal). Build it
+    before launch; the 30-day count needs only the rows.
   - **API-40.9's and API-40.8's error copy is English only** and some messages name enum values (`PHONE`,
     `WHATSAPP`). Hand the messages to ux-localization for client copy keys (EN + KN, DEC-031) when the provider
     screens for areas and contacts are built.
@@ -981,8 +982,8 @@ Remove a story's section once its items are done.
     `v_public_branches` needs both. Nothing sets a business HIDDEN or ARCHIVED yet; when something does, the
     publish check already refuses its branches (`business_not_publishable`).
   - **An archived branch answers 404 on every provider endpoint** (`BranchRows` reads `archived_at IS NULL`) and
-    its private address row is deleted (S-3). Its other rows stay as history; slice 5's staff pages are the only
-    place to see them.
+    its private address row is deleted (S-3). Its other rows stay as history; ST-081's Business 360 is where staff
+    will see them (DEC-052).
   - **Lock order (CS-45):** publish locks the business `FOR NO KEY UPDATE` from the start, because it may write
     the business; every other branch write takes it `FOR SHARE`. Code that writes the business while a branch
     write may wait must keep business-then-branch order.
@@ -996,8 +997,8 @@ Remove a story's section once its items are done.
     when that test changes.
   - **A raw SQL `UPDATE` of a branch in a test moves its `version`** (`platform.touch_row`): read the branch again
     before sending `If-Match`.
-  - **An owner may archive a branch staff SUSPENDED** (DEC-051 item 4, owner 2026-12-17). Slice 5's staff pages
-    must still find an archived branch's history, including its suspension.
+  - **An owner may archive a branch staff SUSPENDED** (DEC-051 item 4, owner 2026-12-17). ST-081's Business 360
+    must show an archived branch's history, including its suspension (DEC-052).
   - **A re-save of the same service areas still sends `BranchUpdated`** (`serviceAreas`): the coverage is rebuilt
     and compared nowhere. The reindex it causes is idempotent; contacts compare before and after.
   - **`Error.Errors`** (SharedKernel) puts a 03 §4.2 `errors[]` of `{field, code, message}` in problem+json only

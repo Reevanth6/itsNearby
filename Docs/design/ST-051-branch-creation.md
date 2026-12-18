@@ -1208,3 +1208,498 @@ answers 400 beyond it. → Developer, slice 4c.
   lower-cases the branch id, so an upper-case id still matches the profile's tag.
 - **The route (S-12):** it reads at most 1 KiB of body after the header check.
 - **Logs:** the worker's shipped settings put `System.Net.Http.HttpClient.web-revalidate` at Warning.
+
+## 26. Slice 5 plan: the staff checks of flagged branches (2026-12-18)
+
+Branch `st-051-slice5-staff`. §8a, as planned with DEC-046, with what slices 1–3 left for this slice (developer
+notes): the phone-change flag of DEC-050 beside the location flag, and the radius that follows its anchor. For the
+architect, security, UX and product-owner reviews (§26.8) before any code.
+
+### 26.1 What exists, and a gap found while planning
+
+- `branches.location_review_reason` (`MOVED_FAR`, `GPS_FAR_FROM_ADDRESS`, `GPS_UNCHECKED`, `CHANGE_LIMIT`; 0051) and
+  the `pending_public_point`, `pending_public_address_text`, `pending_location_source` and
+  `pending_location_accuracy_m` columns. A **PUBLISHED** branch whose new point is flagged keeps its old point and
+  the new one waits in `pending_*` (`BranchService.PlaceAsync`, `IsPending`). A **DRAFT** branch's flagged point is
+  written to the public columns with the reason set, and the publish check refuses it (`location_under_review`).
+- `branches.contact_review_reason` (`PHONE_CHANGE_LIMIT`; 0052): the 4th phone change in 30 days on a VERIFIED
+  business. The phones are public at once (01 §4.5, "effective immediately"); the flag asks staff to look.
+- The append-only `branch_location_changes` and `branch_contact_changes` (with `previous_phones`).
+- Partial indexes `ix_branches_location_review` and `ix_branches_contact_review` on `(updated_at, id)`.
+- **Gap (slice 1's code): a waiting point's locality and pincode don't wait.** `BranchService.UpdateTextsAsync`
+  writes `locality_id` and `pincode` at once, and `ServiceAreaWrites.FollowAnchorAsync` then moves a radius drawn
+  around the locality's centre. So when a published shop is moved far (`MOVED_FAR`), its public locality, its
+  pincode and a locality-anchored radius change before staff look, while its point waits. That is the hijack S-1 was
+  to stop, in part, and it makes a REJECT leave the branch with the old point in the new locality. Fixed here
+  (§26.2).
+- **Ordering:** both indexes order by `updated_at`, which every write to the branch moves (`platform.touch_row`): an
+  owner's unrelated edit would send a flagged branch to the back of the list. A flag needs its own "since".
+
+### 26.2 Migration 0055 (`0055_branch_review_since.sql`)
+
+```sql
+ALTER TABLE provider.branches
+  ADD COLUMN location_review_since timestamptz,
+  ADD COLUMN contact_review_since timestamptz,
+  ADD COLUMN pending_locality_id uuid REFERENCES taxonomy.localities (id),
+  ADD COLUMN pending_pincode text CONSTRAINT ck_branches_pending_pincode CHECK (pending_pincode ~ '^[1-9][0-9]{5}$'),
+  ADD CONSTRAINT ck_branches_location_review_since
+    CHECK ((location_review_reason IS NULL) = (location_review_since IS NULL)) NOT VALID,
+  ADD CONSTRAINT ck_branches_contact_review_since
+    CHECK ((contact_review_reason IS NULL) = (contact_review_since IS NULL)) NOT VALID;
+UPDATE provider.branches SET location_review_since = updated_at WHERE location_review_reason IS NOT NULL;
+UPDATE provider.branches SET contact_review_since = updated_at WHERE contact_review_reason IS NOT NULL;
+ALTER TABLE provider.branches VALIDATE CONSTRAINT ck_branches_location_review_since,
+  VALIDATE CONSTRAINT ck_branches_contact_review_since;
+CREATE INDEX ix_branches_location_review_since ON provider.branches (location_review_since, id)
+  WHERE location_review_reason IS NOT NULL;
+CREATE INDEX ix_branches_contact_review_since ON provider.branches (contact_review_since, id)
+  WHERE contact_review_reason IS NOT NULL;
+DROP INDEX provider.ix_branches_location_review;
+DROP INDEX provider.ix_branches_contact_review;
+```
+
+The foreign key follows `branches.locality_id`'s (to check). Additive: old code never reads the new columns, and no
+flagged branch exists outside test databases before launch. (The pincode check copies `branches.pincode`'s, to
+check against 0032.)
+
+- **Writers:** the location writes and the contact write set `*_since = coalesce(*_since, now)` when they set a
+  reason (a flag raised again keeps its place in the list), and clear it with the reason.
+- **A waiting locality (the gap):** when the point goes to `pending_*`, the new `locality_id` and `pincode` go to
+  `pending_locality_id` and `pending_pincode`, and the public ones stay. `FollowAnchorAsync` then has nothing to
+  follow until staff clear the flag. A later owner patch while the flag is up replaces every `pending_*` column
+  together. The owner's read (API-40.7) shows the pending values as today's `locationUnderReview` does (to check
+  what it shows now).
+
+### 26.3 The lists (`GET`, Provider module, `AdminBranchReviewEndpoints`)
+
+Both: `StaffAccess.ModeratorOrPlatformAdmin` (a live staff role and the staff factor, ST-091), `Cache-Control:
+no-store`, oldest flag first, keyset cursor on `(since, id)` signed as the verification queue's, 50 a page,
+archived branches left out (their flag no longer matters: the branch answers 404 everywhere).
+
+- `GET /v1/admin/branch-locations?cursor=` (§8a). Each item:
+  - `branchId`, `branchName`, `businessId`, `businessName`, `status`, `locationType`, `version`;
+  - `reason`, `flaggedSince`;
+  - `current`: the public point (`lat`, `lon`), `addressText`, `localityName`, `pincode`, `source` (null for a
+    draft that has never had an unflagged point);
+  - `proposed`: the waiting point, `addressText`, `localityName`, `pincode`, `source`, `accuracyM` (for a DRAFT, the
+    flagged public columns);
+  - `distanceMetres` between them (null without both);
+  - `recentChanges`: the last 5 rows of `branch_location_changes` (`occurredAt`, `source`, `movedMetres`,
+    `reason`, `byOwner`: whether the actor still holds the business's OWNER role, never a name or phone).
+  - A SERVICE_AREA_ONLY branch never has a public point, and its private address and point are never shown here
+    (LOC-05, DB-02.1): to check whether any rule can flag one; if none can, the list can't hold one.
+- `GET /v1/admin/branch-contacts?cursor=`. Each item: the branch and business fields above, `reason`,
+  `flaggedSince`, the branch's current public phones, and the last 5 `branch_contact_changes` (`occurredAt`,
+  `previousPhones`, `byOwner`) with the count in the last 30 days.
+
+Public points and public phones only: staff see what the public sees, plus what the owner proposed for the public.
+Coordinates at full precision (they are, or will be, public), never logged (ARC-09.1).
+
+### 26.4 The decisions (`POST`, with `Idempotency-Key` and `If-Match: <branch version>`)
+
+- `POST /v1/admin/branch-locations/{branchId}/decision {decision: "CLEAR" | "REJECT", note?: string ≤ 500}`.
+  - **CLEAR:** a PUBLISHED branch takes the waiting point, address text, source, accuracy, locality and pincode;
+    `location_confirmed_at` as the owner's write would set it (`OWNER_GPS` → now); then `FollowAnchorAsync`; the
+    flag and every `pending_*` column cleared; one `BranchUpdated` naming `publicLocation` (and `serviceAreas` when
+    a radius moved), so search and the web refresh follow. A DRAFT branch keeps its point and loses the flag, and
+    can be published; no event (a draft's writes send none, slice 4a).
+  - **REJECT:** a PUBLISHED branch drops every `pending_*` column and keeps its public location; no event (nothing
+    public changed). A DRAFT branch's flagged point, address text, source and accuracy are cleared too, so the
+    owner must set a location again; its locality and pincode stay (they are the owner's address, not the point).
+  - Both: the flag and `location_review_since` cleared; `admin.audit_events` in the transaction (ARC-05), new
+    actions `BRANCH_LOCATION_CLEARED` and `BRANCH_LOCATION_REJECTED`, category `MODERATION`, target `BRANCH`,
+    `ReasonCode` = the flag's reason, `ReasonText` = the note (masked by the audit writer), diff: status, reason,
+    `movedMetres` (no coordinates, no address).
+- `POST /v1/admin/branch-contacts/{branchId}/decision {decision: "CLEAR", note?}`: clears `contact_review_reason`
+  and `contact_review_since`; audit `BRANCH_CONTACT_REVIEW_CLEARED`, `MODERATION`, diff: the 30-day count. No event:
+  the phones were public already. What staff do with a hijacked phone is §26.8 q6.
+- **Who and in what order** (as `VerificationDecider`): 404 `not_found` for no branch, an archived one or one not
+  flagged now; 403 `conflict_of_interest` when the caller holds any role on the business
+  (`IStaffQueries.HoldsBusinessRoleAsync`, OPS-01.3); 428 without `If-Match`; 412 `version_conflict` when the
+  version moved (the owner patched again: staff must look at the new proposal). Locks: the business `FOR SHARE`,
+  then the branch `FOR NO KEY UPDATE` (the order every branch write uses, slice 4a), checks after the locks.
+  State, event and audit commit together (CS-47).
+- **The owner** sees the outcome on their branch read (no flag, the new or the old location). A notification to the
+  owner is not in this slice (§26.8 q7).
+
+### 26.5 The admin console (`web/src/app/(console)/admin/branches/`)
+
+English only, as the console. "Branches to check" on the admin home, beside the verification queue.
+
+- `/admin/branches`: two tables, "Shop locations" and "Phone changes", oldest first, "Show more" by cursor; the
+  verification queue page's states (loading, empty "Nothing to check", refusal through `RefusalNotice`, guest
+  sign-in link).
+- `/admin/branches/locations/{branchId}` and `/admin/branches/contacts/{branchId}`: the item, the decision buttons
+  with a note field, and the answer (done, 412 "The owner changed it since you opened it; reload", 403 "You can't
+  decide your own business's branch").
+- **No map (ADR-13):** coordinates as text, the distance in metres, and a link per point that opens
+  openstreetmap.org at the point in a new tab (§26.8 q3).
+
+### 26.6 Concurrency and privacy
+
+- Resources: one connection and one transaction per request; no cache, lock or background work beyond the row locks.
+- Race: an owner's patch and a staff decision on one branch: both lock the branch row, the second sees the other's
+  version (412 for staff, or the owner's write lands on a cleared flag and is checked afresh). A test holds the
+  owner's transaction and checks the decision waits, then answers 412 (CS-48).
+- Two staff deciding one branch: the second gets 412 (version) or 404 (no longer flagged).
+- Logs: ids and reason codes only; no point, address, phone or note.
+
+### 26.7 Tests and breaks
+
+- Unit: the decision rules (order of refusals), the DTO's distance and null cases.
+- Integration: each list's order and paging, archived and unflagged left out, a draft's and a published branch's
+  CLEAR and REJECT (columns, `BranchUpdated` or none, audit row), the radius moved by CLEAR, the waiting locality
+  and pincode (the gap's fix: public row unchanged until CLEAR), `*_since` kept on a second flag, conflict of
+  interest, 404/412/428, the race above, the staff factor (403 without it), BOLA (a provider token gets 403/404).
+- Web: both pages and their states, the decision form, the refusals (Vitest, 100 %).
+- Breaks: every guard above.
+
+### 26.8 Questions for the reviews
+
+1. **Architect:** the `*_since` columns and indexes (0055); moving the locality and pincode into `pending_*` (the gap)
+   and its effect on `FollowAnchorAsync`; the endpoints in Provider beside the verification queue; If-Match plus
+   Idempotency-Key on a decision.
+2. **Security:** staff seeing the proposed point and address text (public data, proposed) and the previous phones;
+   `byOwner` instead of an actor id; the conflict-of-interest rule; the audit's contents; and slice 3's open question
+   on how long `previous_phones` is kept (developer notes): this list is what reads it.
+3. **Architect and security:** an openstreetmap.org link per point in the console. ADR-13 forbids an in-app map and
+   any Google Maps API; a link that leaves the console for OSM's own site draws nothing in it.
+4. **UX:** the console pages' wording and states (English only).
+5. **Search-relevance (no review needed unless asked):** CLEAR sends `BranchUpdated`, which reindexes the branch.
+6. **Product owner:** the phone flag's only action is CLEAR. Should staff also be able to hide the branch, or should
+   a hijack go to a support case (D038's support-reviewed exception), or is that a later story?
+7. **Product owner:** should the owner be told the decision (a notification, `NOT`), and in which story?
+8. **Product owner:** the developer notes say slice 5's staff pages are the only place to see an archived branch's
+   history, including a suspension (DEC-051 item 4). This plan shows flagged branches only. Is a staff branch
+   history page in this slice, or in the admin story that builds branch search for staff?
+
+## 27. Architect review (slice 5 design, 2026-12-18)
+
+**Verdict: APPROVE WITH CHANGES**
+
+**Summary.** The slice is the right size, and its shape (Provider endpoints beside the verification queue, a `*_since` column per flag, the staff decision under the branch-write lock order) fits the module. I checked its claims against the code, and four need correcting before the build:
+- **The gap is narrower than §26.1 says.** A pending patch does write `locality_id` and `pincode` to the public row at once (`BranchService.cs:100`, `:201-213`, which runs before `BranchLocationWrites.WriteAsync`). But only `locality_id` is public: `v_public_branches` has no pincode (0054:25). No radius moves while a point waits. `FollowAnchorAsync` anchors a HYBRID branch on `public_point`, which waits too (`ServiceAreaWrites.cs:24`). A STOREFRONT can't have service areas (`ServiceAreaRules.cs:29`). A SERVICE_AREA_ONLY branch is never flagged, since `PlaceAsync` needs a `publicLocation`.
+- **The status split is wrong.** HIDDEN and SUSPENDED branches fall through it, and through them there is a way around the MOVED_FAR rule (F1).
+- **The migration's foreign key and pincode check don't match 0032** (F2).
+- **The list's cursor isn't signed today** (F6).
+
+On question 1: the `*_since` columns, moving the locality into `pending_*`, the Provider placement, and If-Match plus Idempotency-Key are all sound, with F2 to F8 applied. On question 3: the openstreetmap.org link is allowed (Follow-ups).
+
+What I traced, per request:
+- **Resources:** one pooled connection, one transaction and two row locks (the business `FOR SHARE`, then the branch `FOR NO KEY UPDATE`). This is the order used by patch, contacts and service areas (`BranchAccess.cs:43-49`) and by publish (business `FOR NO KEY UPDATE`, then branch). The claim decider takes the business row last, so it can't hold a branch while waiting for the business. No deadlock pair found. Locks end at commit or rollback on every path.
+- **No in-memory state:** no in-process lock, cache, static or background task.
+- **Across processes:** API replicas meet only at the row locks. The worker sees the decision only through the outbox after commit.
+- **Idempotency:** the key is reserved and stored on separate short connections, before and after the handler. They are not nested inside its transaction.
+- **Migration:** `SqlMigrator` applies files in ordinal filename order, each in its own transaction with a 30 s `lock_timeout`, and records them by full name (`Database.cs:78`). The two 0054 files (and the two 0051 files) already run in a fixed order, and 0055 is free.
+
+### Findings (most severe first)
+
+- **F1 [MAJOR] §26.4; `BranchService.cs:179`, `BranchLocations.cs:150`: decide by "has a pending point", not by status. Also close the bypass through HIDDEN.**
+  - **The bypass:** `isPublished` is `Status == PUBLISHED`, so a HIDDEN or SUSPENDED branch's new point is written to the public columns, and MOVED_FAR is never checked. An owner (or a hijacker with the OWNER role) can unpublish, move the shop any distance, and publish again with no staff check. The change limit only catches the 4th move. This is a hole in S-1 that already exists.
+  - **What the plan misses:** a PUBLISHED branch with a waiting point that is then unpublished is HIDDEN with `pending_*` set, and the plan handles only PUBLISHED and DRAFT. A REJECT that clears the public point of a flagged HIDDEN storefront breaks `ck_point_by_type` (0032:71-73) and answers 500.
+  - **Required change:**
+    - Every status except DRAFT takes the waiting-point path. MOVED_FAR applies to every status except DRAFT.
+    - CLEAR and REJECT branch on `pending_public_point IS NOT NULL`. The "flagged in place" path is DRAFT only.
+    - `BranchUpdated` is sent only when the branch is PUBLISHED, as §16.2 already says.
+    - Add tests for HIDDEN with a waiting point (CLEAR and REJECT), and for unpublish, move far, publish (expect `location_under_review`).
+    - Send this to security-privacy before the build. (S-1, LOC-05, CS-47)
+- **F2 [MAJOR] §26.2 migration 0055: the foreign key and the pincode check.**
+  - **Foreign key:** `branches.locality_id` has no foreign key (0032:57), and no provider table references `taxonomy.*` today. Provider reads localities only through `taxonomy.v_public_localities` (ARC-02.3). A cross-module foreign key would be the first. Drop it: the patch already checks the locality through the view (`BranchService.cs:142-144`).
+  - **Pincode:** 0032's check is `'^5[0-9]{5}$'` (Bengaluru), not `'^[1-9][0-9]{5}$'`. Copy 0032's pattern.
+  - **New check:** these columns are set and cleared together. Add `CHECK (num_nulls(pending_public_point, pending_locality_id, pending_pincode, pending_location_source) IN (0, 4))` next to `ck_branches_pending_has_reason`. (ARC-02, ARC-08.4, ReqSec/03 names)
+- **F3 [MAJOR] §26.2 "Writers": every path that sets or clears a reason must also set or clear its `*_since`, or the new checks answer 500 (23514).** Paths to cover:
+  - `WritePublicSql`: the owner's own unflagged patch clears the reason and the waiting columns, so it must also clear `location_review_since`, `pending_locality_id` and `pending_pincode` (`BranchLocationWrites.cs:46-54`).
+  - `WritePendingSql`.
+  - `BranchRows.TouchAsync`: `contact_review_since` follows `coalesce(@reason, …)` (`BranchRows.cs:98-105`).
+  - Both decisions.
+  - Archive: clear both flags and the waiting columns too, so the partial index and the "archived left out" filter agree. Today archive leaves them (`BranchPublicationService.cs:153`).
+  - Required: one integration test per path, including an owner patch that clears its own flag. (CS-47)
+- **F4 [MINOR] §26.1: correct the gap text.** Only the public locality changes early. The pincode is not public. No radius moves while a point waits; the radius moves on CLEAR, for HYBRID only. Moving the locality and pincode into `pending_*` is still right: it stops a public relabel, and REJECT then leaves a consistent row. Required change: the REJECT test asserts both the locality and the pincode.
+- **F5 [MINOR] §26.4 CLEAR's event: use `BranchEventWriter.ChangedByPatch(before, after, areasFollowed)`** (`BranchEvents.cs:40-52`). It names `location`, `locality` and `serviceAreas`. `publicLocation` is not a `BranchChangedFields` value, and CLEAR changes the locality too. (EVT-09)
+- **F6 [MINOR] §26.3: "signed as the verification queue's" is wrong.** The verification queue's cursor is a plain `ticks_id` (`VerificationQueue.cs:204-217`), with no signature. Use the same format and say so (staff-only keyset, invalid cursor → 400 `invalid_cursor`), or decide to sign both.
+- **F7 [MINOR] §26.3: the per-row reads must not run once per row.** `recentChanges` (the last 5) and `byOwner` should not be read per row. Use one `LATERAL` (or window) query per page for the changes. Make one `Identity.Contracts` call with the set of actor ids, inside the list's connection. (repeat of lesson: Ask once for a set)
+- **F8 [MINOR] §26.4: the error order should match how it will be built.** 1. The staff policy (401/403). 2. `Idempotency-Key` missing → 400. 3. 428 at the endpoint, before the service, as `AdminVerificationEndpoints.cs:94`. 4. Body validation (400). 5. Under the locks: 404 (no branch, archived, or not flagged now), then 403 `conflict_of_interest`, then 412. A second staff member, or an owner whose patch cleared the flag, gets 404, so the console shows 404 as "Already decided or changed; reload", not as an error.
+- **F9 [MINOR] §26.4: define what If-Match plus Idempotency-Key does, and the answer.** The idempotency hash covers the method, the path and the body only, not If-Match (`Idempotency.cs:189-198`). Only 2xx answers are stored, after commit, outside the transaction. The decision's safety comes from If-Match and the "flagged now" check, not from the key: a crash between commit and storing the key makes a retry answer 404 or 412 instead of the stored 200, and nothing is applied twice. Required: the console makes one key per opened version of an item, never one per page. Define the answer (200 with the branch's new `version` in the body, since ETag isn't replayed, or 204).
+- **F10 [MINOR] §26.2 "the owner's read":** today `LocationReviewDto(Reason, Pending)` carries only the waiting point and address text (`Branches.cs:74`, `BranchRows.cs:42-44`). The owner sees the old `localityId` and `pincode` with the new point. Required: add the waiting `localityId`, `pincode` and `source` to `locationReview`. State that a patch's defaults come from the public row (`BranchRequestRules.cs:44-46`), so a waiting point is replaced only by a new `publicLocation`. Test a name-only patch while a point waits (the waiting columns are kept) and a `localityId`-only patch (400).
+- **F11 [MINOR] `BranchService.cs:100-101`: a patch with a location moves `version` by 2.** `UpdateTextsAsync` and the location write are two UPDATEs, and `trg_branches_touch` bumps the version on each (0001:30, 0032:76). This slice rewrites both statements, so fold the locality and pincode (public or waiting) into the location write as one UPDATE. The decision must be one UPDATE on `branches`; `FollowAnchorAsync` updates `service_areas` only. Add a test that asserts +1. (repeat of lesson: One request moves a row's version once)
+- **F12 [MINOR] §26.2 migration mechanics:**
+  - `NOT VALID` then `VALIDATE` buys nothing here: the migrator runs the file in one transaction, which already holds ACCESS EXCLUSIVE from the `ALTER TABLE`. Add the columns, backfill, then add the checks (validated).
+  - The backfill fires the touch trigger, bumping `version` and `updated_at` on every flagged row, twice for a branch with both flags. Use one `UPDATE … SET location_review_since = CASE …, contact_review_since = CASE … WHERE either reason IS NOT NULL`. `updated_at` in `SET` reads the old value, so the "since" is right. Harmless before launch; say so in the file.
+  - The two `DROP INDEX` statements are fine: nothing in the code names the old indexes.
+- **F13 [MINOR] §26.6: name the race tests.** Planned: owner patch against decision. Add decision against decision (the second gets 404); decision against publish (publish's business `FOR NO KEY UPDATE` makes the decision wait); decision against unpublish (F1's HIDDEN path). Each uses `DatabaseLocks.WaitUntilBlockedByAsync` to prove the wait, and says what the business `FOR SHARE` holds off: a claim decision's or publish's lock on the business row, so the business and the conflict-of-interest check stay stable. (CS-48, repeat of lesson: A lock is named for what it blocks)
+
+### Follow-ups (non-blocking)
+
+- **Question 3 (the OSM link): allowed.** ADR-13 forbids an in-app map, map SDKs, tiles and any Google Maps API. A plain outbound link to openstreetmap.org draws nothing in the console and calls no API. Use `https://www.openstreetmap.org/?mlat=…&mlon=…#map=18/…/…` with invariant-culture numbers, `target="_blank"` and `rel="noopener noreferrer"`. Security confirms sending a point and a staff IP to OSM is acceptable. Record it as an ADR-13 note: staff console only, never a customer surface (customers keep the Directions deep link).
+- **Service-area-only branches are never reviewed.** Changes to their locality and private point have no review rule, and their radius follows the locality at once. Security should decide whether that needs a flag; it is outside this slice.
+- **`previous_phones` retention (question 2):** the contact list's 30-day count and last 5 changes read `branch_contact_changes`. A later purge must keep 30 days at least, and the list's test must run with it. (repeat of lesson: For a rule that is computed from stored rows)
+- **Optional check:** `status = 'DRAFT' OR location_review_reason IS NULL OR pending_public_point IS NOT NULL` would pin F1 in the schema. Only test databases hold rows that break it.
+- **Question 8 (the staff history page):** answered by the product owner. An archived branch's flags are cleared by archive (F3), so this list never shows them.
+
+## 28. Security review (slice 5 design, 2026-12-18)
+
+**APPROVE WITH CHANGES** (`Docs/security/reviews/ST-051.md`, "Slice 5"). No CRITICAL or HIGH finding.
+
+- **S-13 (MEDIUM, slice 5):** the waiting locality and pincode also clear when the owner patches back to a near
+  point. A check keeps the pending point, locality and pincode together. CLEAR checks the region again and follows the
+  anchor. Nothing public reads `pending_*`.
+- **S-14 (MEDIUM, slice 5):** conflict of interest also covers a pending claim and authorship of the flagged changes
+  in the window. Cite 01 "Platform staff vs business roles" and J10, not OPS-01.3.
+- **S-15 (MEDIUM, product owner before launch):** the decisions protect the public point, not the account. A
+  one-time phone hijack is never flagged. Recommended: tell the owners of every phone change and flagged location,
+  and add a "suspected takeover" path that can hide the branch and restore the phones. Until then, the console tells
+  staff to escalate, not mark as checked.
+- **S-16 (LOW):** each decision takes a staff reason code (OPS-01.3). File the phone clear under `OWNERSHIP`.
+- **S-17 (LOW):** send `actorRole` (OWNER, BRANCH_MANAGER or NONE, as now) instead of `byOwner`.
+- **S-18 (LOW):** in 0055, a service-area-only branch can have no pending point, pending address text, pending
+  locality or location flag. The LOC-05.3 scanner covers both lists.
+- **S-19 (LOW, before launch):** keep `previous_phones` 90 days, then blank them and keep the row. They are held
+  while a phone flag or support case is open. The period goes to OD-11 and legal.
+- **S-20 (LOW):** the OSM link is allowed: numbers only, `noopener noreferrer`, nothing embedded.
+
+Q2 (what staff see, the audit) and q3 (the OSM link) are answered in the review.
+
+## 29. UX review (slice 5 design, 2026-12-18)
+
+**Verdict: APPROVE WITH CHANGES.** The plan in §26.5 matches the console's conventions: client-rendered pages, the verification queue's states, `RefusalNotice`, captioned tables and "Show more". Five changes are needed before code. Most come from reusing verification code whose copy is about claims, and from what happens to the page after a decision. The console is English only. Strings go in a new `components/admin/branches/labels.ts`, as `verification/labels.ts` does, with the same `TODO(R0, ST-053)` for `t()`.
+
+**Findings**
+
+- **[MAJOR] `RefusalNotice` speaks of claims and cases (`verification/labels.ts` REFUSAL_TEXT, RETRY_LABELS).** Used as it is, a 412 would say "The claim changed since you opened it. Reload the case", and a 403 would say "You are part of this claim…". Wrong words about the thing being decided mislead staff. → Give `RefusalNotice` a `texts` prop (and retry labels), or move it to `components/admin/` with a text map for each page. Use the branch copy in the table below. The sign-in and authenticator links stay as they are.
+- **[MAJOR] After a decision, reloading the item answers 404.** Once the flag is cleared, the item is no longer "flagged now" (§26.4). The verification page's `reload()` after a decision would replace the success message with "not found". → On a 2xx, don't re-read. Replace the form with the outcome: a heading "Decision saved" with `tabIndex={-1}`, and move focus to it. Under it, one sentence on what changed (copy below) and the link "Back to branches to check". The 404 copy is only for opening an item that someone else already decided.
+- **[MAJOR] "CLEAR" and "REJECT" are not labels.** "Clear" could mean clear the location, and REJECT does different things to a draft and to a published branch (§26.4). → Name the action by its outcome, change the wording for drafts, and confirm before sending (as "Link the claim" in `CaseActions` does). Use radio buttons in a fieldset with the legend "Decision". The first press of "Save decision" shows a `role="status"` sentence describing the consequence and turns the button into "Confirm". Changing the choice or the note resets the confirmation. A CLEAR on a published branch goes live at once, and neither choice can be undone from the console.
+- **[MAJOR] One page, two tables, independent states.** §26.5 gives one empty message, "Nothing to check", for the page. → Each table is its own `<section aria-labelledby>` with an `<h2>`, and has its own loading, empty, refusal and "Show more" state. A refusal or an empty list in one must not hide the other. A page-level "Nothing to check" appears only when both lists are empty.
+- **[MAJOR] Phone changes: the only action needs to say what it doesn't do.** The phones are already public (§26.1). Staff must not think "Mark as checked" approves or hides anything. → Use the label and consequence text below. If the product owner adds a hide or support-case action (§26.8 q6), this page is reviewed again.
+- **[MINOR] The reason labels from §12 need fixing.** "Address not checked" is wrong: for `GPS_UNCHECKED` it is the GPS that wasn't checked, because the address lookup was down. "4th change this month" is wrong too, because the window is 30 days. "Moved over 300 m" hard-codes a configurable limit: the distance goes in its own column. Use the labels below. An unknown code shows as itself (`labelOf`).
+- **[MINOR] The note: staff-only, and required where it matters.** The API allows an optional note (§26.4), while §12 asked for a required one. The owner never sees it (no notification, §26.8 q7). → Label it "Note for the audit log (staff only)". Make it required, at least 10 characters, for "Keep the current location" and "Remove the flagged location", and optional otherwise. Allow at most 500 characters. Add the hint "Don't paste phone numbers or addresses." The error sits under the field (`aria-invalid` and `aria-describedby`, as `DecisionForm` does).
+- **[MINOR] Two points without a map (ADR-13).** Show the points in a comparison table, not as prose. The coordinates are text with 5 decimals (about 1 m). The distance is "{n} m" under 1,000 m and "{n.n} km" from 1,000 m. Each OSM link has visible text naming the point and the new tab, with `target="_blank" rel="noopener noreferrer"`. A visible "(opens in a new tab)" serves sighted users and screen readers alike. There is no icon-only link and no aria-label that differs from the visible text (WCAG 2.5.3). URL: `https://www.openstreetmap.org/?mlat={lat}&mlon={lon}#map=18/{lat}/{lon}`. A point that is null shows "None" and no link.
+- **[MINOR] `byOwner` is false for a manager and for a former owner alike.** → Show "The owner" or "Not the current owner", never "Someone else".
+- **[MINOR] Draft and published branches need context at the top of the item.** A one-line note says what customers see now (copy below), so staff know what they are deciding.
+- **[MINOR] Admin home link.** Add `<li><Link href="/admin/branches">Branches to check (shop locations and phone changes)</Link></li>` after the verification queue.
+
+**Accessibility (WCAG 2.1 AA)**
+
+- Each table has a `<caption>`, `<th scope="col">` headers, and the branch cell as `<th scope="row">` containing the link, as on the queue page.
+- Loading states use `aria-busy="true"` text. Refusals use `role="alert"`. "Decision saved" and the confirmation sentence use `role="status"`.
+- After "Show more", focus stays on the button, or moves to the first new row when the button disappears. When the button is pressed while a load is running, it is disabled and reads "Loading…".
+- The decision button is disabled while sending and reads "Saving…".
+- Nothing is shown by colour alone. Reasons, draft or published status, and the source of each point are all words.
+- Dates use `en-IN`, `Asia/Kolkata`, `dateStyle: "medium"`, `timeStyle: "short"`, as the queue's `DUE` does.
+
+**Copy (English, exact)**
+
+Lists page `/admin/branches`
+
+| Element | Copy |
+|---|---|
+| h1 | Branches to check |
+| Intro | Shop locations and phone changes that need a staff check, oldest first. |
+| Guest | [Sign in] to check branches. |
+| Session loading | Loading… |
+| h2 / caption (1) | Shop locations / Shop locations waiting for a check, oldest first |
+| Columns (1) | Branch · Business · Status · Reason · Moved · Flagged on · Changes in 30 days |
+| Loading / empty (1) | Loading shop locations… / No shop locations to check. |
+| h2 / caption (2) | Phone changes / Phone changes waiting for a check, oldest first |
+| Columns (2) | Branch · Business · Phones now shown · Flagged on · Changes in 30 days |
+| Loading / empty (2) | Loading phone changes… / No phone changes to check. |
+| Both empty | Nothing to check. |
+| More | Show more / Loading… |
+| Moved, null | Not measured |
+
+Labels
+
+| Code | Label |
+|---|---|
+| `MOVED_FAR` | Moved far from the current location |
+| `GPS_FAR_FROM_ADDRESS` | Phone GPS far from the address |
+| `GPS_UNCHECKED` | Phone GPS not checked (address lookup was down) |
+| `CHANGE_LIMIT` | 4th location change in 30 days |
+| `PHONE_CHANGE_LIMIT` | 4th phone change in 30 days |
+| `PUBLISHED` / `DRAFT` | Published / Draft (not published) |
+| `OWNER_GPS` | Owner's phone GPS (±{accuracyM} m) |
+| `GEOCODED_ADDRESS` | Looked up from the address |
+| `byOwner` true / false | The owner / Not the current owner |
+
+Location item `/admin/branches/locations/{branchId}`
+
+| Element | Copy |
+|---|---|
+| Back link | Back to branches to check |
+| h1 | {branchName}, {businessName} |
+| Facts (`dl`) | Reason: {label} · Flagged on: {date} · Status: {status} |
+| Context, published | Customers see the current location until you decide. |
+| Context, draft | This branch isn't published. It can't be published until you decide. |
+| h2 / caption | Locations / The current and the proposed location |
+| Table columns | (blank) · Current location · Proposed location |
+| Table rows | Address · Locality · Pincode · Coordinates · Source · Map |
+| Map links | Open the current location in OpenStreetMap (opens in a new tab) / Open the proposed location in OpenStreetMap (opens in a new tab) |
+| No point | None |
+| Distance (below the table) | The proposed location is {distance} from the current one. |
+| h2 / caption | Recent location changes / The last 5 location changes |
+| Columns | When · Source · Moved · Reason · Made by |
+| Fieldset legend | Decision |
+| Published: CLEAR / REJECT | Use the proposed location / Keep the current location |
+| Draft: CLEAR / REJECT | Accept the location / Remove the flagged location |
+| Note | Note for the audit log (staff only) (required / optional) · hint: Don't paste phone numbers or addresses. |
+| Note errors | Choose a decision. / Say why, in at least 10 characters. |
+| Button | Save decision → Confirm → Saving… |
+| Confirm: use the proposed location | Customers will see the proposed location straight away, and search will update. Press Confirm to save. |
+| Confirm: keep the current location | The proposed location will be dropped and customers keep seeing the current one. Press Confirm to save. |
+| Confirm: accept (draft) | The owner can publish the branch with this location. Press Confirm to save. |
+| Confirm: remove (draft) | The flagged location will be removed. The owner must set a location again before publishing. Press Confirm to save. |
+| Done (h2, focused) | Decision saved |
+| Done line | The proposed location is now shown. / The current location stays. / The owner can now publish the branch. / The flagged location was removed. |
+
+Phone item `/admin/branches/contacts/{branchId}`
+
+| Element | Copy |
+|---|---|
+| h1 | {branchName}, {businessName} |
+| Facts | Reason: 4th phone change in 30 days · Flagged on: {date} · Changes in 30 days: {n} |
+| Context | These phones are already shown to customers. Marking this as checked only removes it from the list. |
+| h2 / caption | Phones / The phones customers see now |
+| h2 / caption | Recent phone changes / The last 5 phone changes |
+| Columns | When · Phones before the change · Made by |
+| Button | Mark as checked → Confirm → Saving… |
+| Confirm | The phones stay as they are, and this branch leaves the list. Press Confirm to save. |
+| Done | Decision saved. This branch is no longer in the list. |
+
+Refusals (branch text map for `RefusalNotice`)
+
+| Refusal | Copy |
+|---|---|
+| `changed` (412) | The owner changed this branch since you opened it. Reload it and decide again. Button: Reload the branch |
+| `conflict-of-interest` (403) | You hold a role on this business, so you can't decide its branch. |
+| `forbidden` (403) | You don't have the role for this. Ask a Platform Admin. (as now) |
+| `factor-required` | [Enter your authenticator code] to continue. (as now) |
+| `not-found` (404) | This branch no longer needs a check. Someone may have decided it, or the owner archived it or changed it back. |
+| `invalid` (400/422) | Something in the form isn't valid. Check the decision and the note. |
+| `unavailable` | The service isn't answering. Try again in a moment. Button: Try again |
+| `signed-out` | [Sign in] to continue. (as now) |
+
+A 428 (missing `If-Match`) is a bug in the page, not something staff can fix: map it to `unavailable` and log it.
+
+**Checked against lessons.md:** no lessons recorded yet. Nothing here touches customer trust labels. No private address, private point or service-area branch appears (§26.3).
+
+## 30. Product owner (slice 5 design, 2026-12-18)
+
+Sources read: §8a, §16.1, §26; DEC-046, DEC-047, DEC-050, DEC-051; ReqSec/01 §1 (ID-04.3, INV-08), §4.4, §4.5, §4.9, §7 (RPT-02.2, RPT-02.3), §10 (NOT), §12 (OPS-01.x); 02 §4.4 (SCR-AD-*); 03 API-90.7, API-90.14, API-90.15, API-90.16; 06 ADR-01; ST-052 and ST-090 designs; backlog ST-053, ST-070, ST-071, ST-081, ST-408; developer notes (slices 3 and 4a).
+
+**Q6. Should staff be able to do more than CLEAR a phone-change flag (hide the branch, open a support case under D038's exception), or is that a later story?**
+Recommendation: in slice 5 the phone flag's only action is CLEAR, as §26.4 plans. For a branch that looks hijacked, staff use actions that already belong to other R0 stories:
+- **Suspend the branch or business:** API-90.14 (`POST /v1/admin/branches/{id}/suspend`, admin with step-up, reason code and typed reason, OPS-01.3, RPT-02.3). This is ST-081's.
+- **Lock a compromised account:** API-90.15. Also ST-081's.
+- **Put back a correct phone:** the moderation "edit factual field" correction (RPT-02.2, RPT-02.3, API-90.7 `APPLY_CORRECTION`, contact source `REPORT_CORRECTION`). This is ST-071's.
+
+The flag's detail page should say in plain words what to do when the change looks wrong ("suspend the branch from the business page"). Once ST-081 builds Business 360 (SCR-AD-13), the page links there. CLEAR stays a separate step for when staff are satisfied.
+
+D038's support-reviewed exception does not apply. It covers ownership transfer only (01 §4.9, ID-04.3, V2-OWN-03), it is R4 (ST-408) behind `ownership.supportException`, and it needs four-eyes review (OPS-01.4). Using it for a phone dispute would bend INV-08.
+
+Classification: **Gap → PROPOSED, needs the owner.** 01 §4.5 asks only for a "moderator review flag" and names no action. DEC-050 decided the flag, not the remedies.
+Release and story: R0. CLEAR is ST-051 slice 5. Suspension and account lock are ST-081 (whose notes already require a suspension to send `BranchUpdated`). Phone correction is ST-071. Add one note to ST-081: SCR-AD-13 must show a branch's open review flags, and the slice 5 detail page links to it.
+
+**Q7. Should the owner be told the staff decision (NOT), and in which story?**
+Recommendation: yes for location decisions, no for the phone flag.
+- **Location (CLEAR or REJECT):** slice 5 writes an outbox event in the decision transaction (for example `BranchLocationReviewDecided`: branch id, decision, reason code). It carries no coordinates, address, phone or staff note (01 §10.2 Privacy). ST-052 (`ClaimLinked`) and DEC-047 Q8 set the same pattern: the event is written now and delivery comes later. A REJECT matters most, because the owner must set the location again and a draft can't be published until they do.
+- **Delivery:** the in-app message (01 §10.2 step 3, category `MODERATION`, EN and KN templates) comes with the story that builds notification delivery. ST-052 and DEC-047 name ST-070 for that, but ST-070's backlog row lists only reviews. The owner should confirm which story owns the in-app inbox and record it on that row. Push is R3 (ST-302) and SMS/WhatsApp are R3 (ST-303), so neither is R0.
+- **Until delivery exists:** the owner sees the result on their branch read (the flag gone, the new or the old point) and in ST-053's dashboard. ST-053 should show "location not accepted, set it again" after a REJECT, in EN and KN.
+- **Phone CLEAR:** no message. Nothing changed for the owner. A suspension is notified by ST-081's action, not here.
+
+Classification: **Gap → PROPOSED, needs the owner.** NOT-01/02 define the pipeline and the `MODERATION` category, but no document says this decision is notified. The outbox-now, deliver-later split is the owner's own precedent (DEC-047 Q8).
+Release and story: R0. The event and its payload test are ST-051 slice 5. The in-app delivery belongs to the story the owner names as owning notification delivery (ST-070 on current records; the backlog row needs correcting). Push is R3 (ST-302). The new event name goes into 03 through ST-086.
+
+**Q8. Is a staff branch history page (including archived and suspended branches, DEC-051 item 4) in slice 5, or in the admin story that builds staff branch search?**
+Recommendation: not in slice 5. Slice 5 lists flagged branches only and leaves archived ones out (§26.3). The history page belongs to ST-081. OPS-01 puts "user/business lookup & suspension" and the "audit log viewer" in the admin console. 02 §4.4 gives them SCR-AD-13 Business 360 (lifecycle, management state) and SCR-AD-18. The ST-090 design moved the audit viewer (API-90.16) to ST-081, and ST-081 owns suspension (API-90.14).
+
+Add to ST-081's acceptance criteria:
+- Business 360 lists every branch of a business, archived ones included (PROV-04.3, "history retained").
+- Each branch shows its status, suspension and archive history from the audit rows, its `branch_location_changes` and `branch_contact_changes`, and its slice 5 decisions.
+- A service-area branch's private address is shown only under OPS-01.2's `SENSITIVE_DATA_VIEWED` audit, as LOC-05 requires.
+
+Then change the developer-notes lines that say slice 5's pages are "the only place" to see this so they name ST-081.
+
+Classification: **Specified** for where it belongs (OPS-01, SCR-AD-13, SCR-AD-18, ST-090 design §3). **Provisional** for archived branches being included: PROV-04.3 and DEC-051 item 4 imply it, but no screen spec says so. That detail needs the owner's confirmation.
+Release and story: R0, ST-081 (Epic 8).
+
+One inconsistency for the owner: ST-052 and DEC-047 say notification delivery comes with ST-070, but ST-070's backlog row covers only reviews. No R0 story row clearly owns the in-app notification inbox.
+
+## 31. Slice 5: changes after the reviews and the owner's answers (2026-12-18)
+
+The owner's answers (DEC-052): q6 the phone flag's only action is "mark as checked"; suspending, locking an account
+and putting back a phone are ST-081's and ST-071's. q7 the owner is told a location decision: slice 5 writes the
+event, ST-070 delivers the in-app message. q8 a branch's full history (archived and suspended included) is ST-081's
+Business 360. ST-070 owns the in-app notification inbox (its backlog row says so now).
+
+**The waiting location (architect F1, F4, F10, F11; security S-13, S-18):**
+- **Every status but DRAFT waits.** A HIDDEN or SUSPENDED branch's flagged point goes to `pending_*` like a
+  PUBLISHED one's, and MOVED_FAR is checked for every status but DRAFT. That closes the unpublish, move, publish
+  bypass of S-1 (architect F1; a hole since slice 1). A DRAFT's flagged point stays in the public columns, as now.
+- **The locality and pincode wait with the point** in `pending_locality_id` and `pending_pincode`. Corrected gap
+  (F4): only the public locality changed early (the pincode isn't public), and no radius moved while a point waited.
+- **One UPDATE per request** (F11): the texts and the location (public or waiting) are one statement, so a patch
+  moves `version` by 1. A test asserts it.
+- **The owner's read** (`locationReview`) adds the waiting `localityId`, `pincode` and `source` (F10). A patch's
+  defaults come from the public row, so only a new `publicLocation` replaces a waiting one; a `localityId`-only patch
+  while a point waits is refused (400).
+
+**Migration 0055 (F2, F12, S-13, S-18):** `location_review_since`, `contact_review_since`, `pending_locality_id`
+(no foreign key: Provider reads localities through `taxonomy.v_public_localities`, ARC-02.3) and `pending_pincode`
+(`'^5[0-9]{5}$'`, as 0032). Columns first, one backfill `UPDATE` with `CASE` for both "since" columns (it moves
+`version` once, harmless before launch), then the checks, validated: each reason with its "since"; `num_nulls(
+pending_public_point, pending_locality_id, pending_pincode, pending_location_source) IN (0, 4)`; a SERVICE_AREA_ONLY
+branch has no pending column and no location flag. The new `(since, id)` partial indexes replace the two
+`(updated_at, id)` ones.
+
+**Writers (F3):** `WritePublicSql` (an owner's patch that ends their own flag clears every pending column and the
+"since"), `WritePendingSql`, `BranchRows.TouchAsync` (the contact "since"), both decisions, and archive, which now
+clears both flags and the waiting columns. One integration test per path.
+
+**The lists (F6, F7, S-17, S-18):** the cursor is the verification queue's plain `ticks_id` keyset, not signed
+(staff only; a bad cursor → 400 `invalid_cursor`). One query per page reads the last 5 changes (`LATERAL`), and one
+`Identity.Contracts` call takes the page's actor ids. `actorRole` (`OWNER`, `BRANCH_MANAGER` or `NONE`, as now)
+replaces `byOwner`. The location list leaves out SERVICE_AREA_ONLY branches; neither reader touches
+`branch_private_addresses`.
+
+**The decisions (F5, F8, F9, S-13, S-14, S-16):**
+- Body: `{decision, reasonCode, note?}`. Location: CLEAR with `LOCATION_CONFIRMED` or `OWNER_CONFIRMED`; REJECT with
+  `LOCATION_NOT_CONFIRMED`, `SUSPECTED_TAKEOVER` or `OTHER`. Phones: CLEAR with `PHONES_CONFIRMED`. The note (≤ 500)
+  is required for every REJECT and for `OTHER`, at least 10 characters (UX §29).
+- CLEAR and REJECT act on `pending_public_point IS NOT NULL`; the "flagged in place" path is DRAFT's only. CLEAR
+  checks again under the lock that the point is in `BLR` and the locality public, writes the location in one UPDATE,
+  then `FollowAnchorAsync`. A PUBLISHED branch's CLEAR sends `BranchUpdated` from `BranchEventWriter.ChangedByPatch`
+  (`location`, `locality`, `serviceAreas` as they changed); other statuses send none.
+- Every location decision also writes a new outbox event, `BranchLocationReviewDecided` (branch and business ids,
+  the decision, the staff reason code, the flag's reason; no point, address, phone or note), for ST-070's in-app
+  message (DEC-052). No consumer yet. A phone CLEAR writes none.
+- Conflict of interest (S-14; 01 "Platform staff vs business roles", J10): an ACTIVE role on the business, a pending
+  claim on it (as `CaseParticipants`), or being the actor of any change on this branch in the last 30 days.
+- Refusal order (F8): the staff policy; `Idempotency-Key` missing → 400; `If-Match` missing → 428 at the endpoint;
+  the body → 400; then, under the locks, 404 (no branch, archived, or not flagged now), 403 `conflict_of_interest`,
+  412 `version_conflict`.
+- The answer is 200 `{branchId, version}` (F9). If-Match and the "flagged now" check make a decision safe; the key
+  only replays a stored 200. The console makes one key per opened version of an item.
+- Audit: location decisions `BRANCH_LOCATION_CLEARED` and `BRANCH_LOCATION_REJECTED` under `MODERATION`; the phone
+  clear `BRANCH_CONTACT_REVIEW_CLEARED` under `OWNERSHIP`, beside `BRANCH_PHONES_CHANGED`. `ReasonCode` is the staff
+  code; the diff holds the flag's reason, the status, `movedMetres` and the 30-day count; the note goes through the
+  masking writer.
+
+**Races (F13):** owner patch against decision (412), decision against decision (404), decision against publish (the
+decision waits on publish's business lock), decision against unpublish (the HIDDEN path). Each proves the wait with
+`DatabaseLocks.WaitUntilBlockedByAsync`. The business `FOR SHARE` holds off a claim decision's and publish's lock on
+the business row, so the business and the conflict check stay stable.
+
+**The console (UX §29, S-15, S-20):** UX §29's copy and structure as given: two independent sections, outcome-named
+choices with a confirm step, a focused "Decision saved" instead of a reload, a branch text map for `RefusalNotice`,
+the staff reason codes as a choice. The phone page adds, until ST-081: "If this looks like a takeover, don't mark it
+as checked. Leave it in the list and tell a Platform Admin." The OSM link per S-20 (numbers only, `noopener
+noreferrer`). ADR-13 note: an outbound OSM link in the staff console only, never a customer surface.
+
+**Open, not in this slice:**
+- **S-15 (owner, before launch):** neither decision ends a hijack, and a one-time phone change is never flagged.
+  Security recommends telling every OWNER of each phone change and flagged location, and a "suspected takeover" path.
+  Put to the owner with this design.
+- **S-19 (before launch):** keep `previous_phones` 90 days, then blank them by a retention job (period to OD-11 and
+  legal). Developer notes.
+- **Service-area-only branches** have no review rule for their locality or private point (architect follow-up):
+  for security, later.

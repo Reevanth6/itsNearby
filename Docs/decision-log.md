@@ -2,6 +2,27 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-052 ST-051 slice 5: what staff do with a flagged branch, telling the owner, where history lives   (2026-12-18)
+Status: APPROVED (by owner)
+Question: (1) Beyond "mark as checked", what can staff do about a branch flagged for a 4th phone change in 30 days?
+(2) Is the owner told when staff accept or reject a new shop location? (3) Where do staff see a branch's full
+history, archived and suspended branches included? (4) Which story owns the in-app notification inbox?
+Decision:
+1. **Mark as checked only** in slice 5. Suspending a branch or locking an account (API-90.14, API-90.15) is ST-081's;
+   putting back a correct phone is ST-071's moderation correction (RPT-02.2, API-90.7). D038's support exception
+   doesn't apply (ownership transfer only, R4). The phone page tells staff to escalate a suspected takeover.
+2. **Yes, delivered later:** slice 5 writes `BranchLocationReviewDecided` to the outbox on every location decision
+   (ids, decision, reason codes; no point, address, phone or note). ST-070 delivers the in-app message (EN + KN). No
+   message for a phone flag cleared.
+3. **ST-081's Business 360** (SCR-AD-13) lists every branch of a business, archived ones included, with its status,
+   suspension, archive, location and phone change history and slice 5's decisions. Slice 5 lists flagged branches only.
+4. **ST-070** owns the in-app notification inbox, as ST-052 and DEC-047 said; its backlog row now says so.
+Rationale / citations: owner, 2026-12-18, on the product owner's recommendations (design §30). 01 §4.5, §4.9, §10,
+§12 (OPS-01); 02 §4.4 SCR-AD-13; API-90.7, API-90.14, API-90.15; DEC-047 Q8; DEC-050.
+Affects: ST-051 slice 5 (design §26–§31), ST-070 (the inbox and this message), ST-071, ST-081 (Business 360, the
+takeover remedies), ST-086 (the new event in 03).
+Revisit when: security review ST-051 S-15 (telling owners of every phone change, a takeover path) is decided.
+
 ## DEC-051 ST-051 slice 4: publishing needs a verified business; reason codes; the phone flag doesn't block   (2026-12-17)
 Status: APPROVED (by owner)
 Question: (1) API-40.13 refuses to publish for an unverified business, while SM-04 parks the branch as
