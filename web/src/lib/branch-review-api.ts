@@ -56,6 +56,7 @@ export type ContactItem = {
   businessId: string;
   businessName: string;
   status: string;
+  locationType: string;
   version: number;
   reason: string;
   flaggedSince: string;
@@ -209,6 +210,7 @@ function hasBranchFields(value: Record<string, unknown>): boolean {
     isText(value.businessId) &&
     isText(value.businessName) &&
     isText(value.status) &&
+    isText(value.locationType) &&
     isNumber(value.version) &&
     isText(value.reason) &&
     isText(value.flaggedSince) &&
@@ -248,7 +250,6 @@ function isLocationItem(value: unknown): value is LocationItem {
   return (
     isObject(value) &&
     hasBranchFields(value) &&
-    isText(value.locationType) &&
     (value.current === null || isPoint(value.current)) &&
     (value.proposed === null || isProposedPoint(value.proposed)) &&
     isNumberOrNull(value.distanceMetres) &&

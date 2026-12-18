@@ -118,8 +118,8 @@ public static class BranchRows
     public static Task<int> TouchAsync(BranchWrite write, string? contactReviewReason, CancellationToken ct) =>
         write.Connection.QuerySingleAsync<int>(new CommandDefinition("""
             UPDATE provider.branches
-            SET updated_at = now(), contact_review_reason = coalesce(@reason, contact_review_reason),
-                contact_review_since = CASE WHEN @reason IS NULL THEN contact_review_since
+            SET updated_at = now(), contact_review_reason = coalesce(@reason::text, contact_review_reason),
+                contact_review_since = CASE WHEN @reason::text IS NULL THEN contact_review_since
                                             ELSE coalesce(contact_review_since, now()) END
             WHERE id = @branchId
             RETURNING version

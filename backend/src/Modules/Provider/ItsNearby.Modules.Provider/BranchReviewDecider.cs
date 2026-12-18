@@ -171,7 +171,7 @@ public sealed class BranchReviewDecider(IDbConnectionFactory database, BranchRev
         FlagKind flag, CancellationToken ct)
     {
         var businessId = await write.Connection.ExecuteScalarAsync<Guid?>(new CommandDefinition(
-            "SELECT business_id FROM provider.branches WHERE id = @branchId", new { branchId = write.BranchId },
+            "SELECT business_id FROM provider.branches WHERE id = @branchId AND archived_at IS NULL", new { branchId = write.BranchId },
             write.Transaction, cancellationToken: ct));
         var business = businessId is { } id
             ? await ProviderScope.BusinessAsync(write.Connection, write.Transaction, id, BusinessLock.ForShare, ct)

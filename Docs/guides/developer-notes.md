@@ -1130,6 +1130,10 @@ Remove a story's section once its items are done.
   - **The note is stored with phones masked** (`[phone]`) in `admin.audit_events.reason_text`.
   - **The console copy for HIDDEN and SUSPENDED branches and the reason codes' labels are the web's own**, not yet
     reviewed by ux-localization, and English only like the rest of the admin console.
+  - **Open from the architect hook on 1b4351f (optional NIT):** `ActorRoles.Of` scans the page's holdings for every
+    change (50 items × 5 changes × the holdings); fine at this size, a lookup keyed by user and business would make
+    the cost plain. Events with no consumer are marked published by the outbox and pile up nowhere. 0055's columns
+    and checks, and the changed `ck_point_by_type`, go into 03 §2 with ST-086.
 - **`provider.branch_location_changes` is append-only** (`platform.forbid_mutation`): a test can't delete its rows,
   so tests never delete the branches or businesses they make. Use new users and businesses in each test, as
   the branch API tests (`BranchApiTestBase`) do.

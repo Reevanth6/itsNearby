@@ -52,6 +52,7 @@ export function aContact(change: Partial<ContactItem> = {}): ContactItem {
     businessId: "business-2",
     businessName: "Ravi Hardware",
     status: "PUBLISHED",
+    locationType: "STOREFRONT",
     version: 4,
     reason: "PHONE_CHANGE_LIMIT",
     flaggedSince: "2026-12-17T04:00:00Z",
