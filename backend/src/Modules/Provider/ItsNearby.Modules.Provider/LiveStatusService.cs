@@ -121,9 +121,9 @@ public sealed class LiveStatusService(IDbConnectionFactory database, BranchAcces
             ct);
         if (locked is null) return Result<BranchWrite>.Fail(ProviderErrors.BranchNotFound);
         var business = locked.Business;
-        return isClearing
-               || business.ManagementStatus == ManagementStatuses.Managed
-               && business.OperationalStatus == OperationalStatuses.Active
+        var isShown = business.ManagementStatus == ManagementStatuses.Managed
+                      && business.OperationalStatus == OperationalStatuses.Active;
+        return isClearing || isShown
             ? Result<BranchWrite>.Ok(write)
             : Result<BranchWrite>.Fail(NotShown);
     }

@@ -130,6 +130,10 @@ public sealed class LiveStatusApiTests(PostgresFixture database) : ProviderDashb
         await AssertProblemAsync(set, HttpStatusCode.UnprocessableEntity, "invalid_state_transition");
         Assert.Equal(HttpStatusCode.NoContent, clear.StatusCode);
         Assert.Equal([("BUSY", "PROVIDER", ready.BranchId)], await HistoryAsync(ready.BranchId));
+        // EVT-11 still goes out, so the open-now row drops the old status.
+        var cleared = Assert.Single(await PayloadsAsync("LiveStatusChanged", ready.BranchId));
+        Assert.True(cleared.GetProperty("isCleared").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, cleared.GetProperty("status").ValueKind);
     }
 
     [Fact]
