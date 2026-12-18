@@ -209,12 +209,15 @@ public sealed class BranchLocationApiTests(PostgresFixture database) : BranchApi
     {
         // Security review ST-051 S-1: a takeover can't move a live shop at once.
         await using var host = Host();
-        var owner = await host.SignInAsync();
+        var signedIn = await host.SignInAsUserAsync();
+        var owner = signedIn.Token;
         var businessId = await host.CreateDraftAsync(owner);
         Geocoder.Answer = TwoKilometresNorth;
         var branch = await CreatedAsync(await host.PostAsync(Branches, owner,
             Storefront(businessId, Gps(TwoKilometresNorth))));
         var branchId = branch.GetProperty("id").GetGuid();
+        // A draft's creator never edits a PUBLISHED branch (ST-060 A-19), so the creator owns it first.
+        await GrantAsync(signedIn.UserId, "OWNER", businessId, null);
         await SetStatusAsync(branchId, "PUBLISHED");
         Geocoder.Answer = AtTheShop;
 

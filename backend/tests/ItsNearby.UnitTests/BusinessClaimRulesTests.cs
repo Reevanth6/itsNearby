@@ -31,8 +31,25 @@ public sealed class BusinessClaimRulesTests
     [InlineData("meera at gmail dot com")]
     [InlineData("meera (at) gmail (dot) com")]
     [InlineData("meera[at]gmail[dot]com")]
-    public void Contact_details_are_found_in_any_spelling(string text) =>
+    [InlineData("98450_12345")]
+    [InlineData("98450,12345")]
+    [InlineData("98450*12345")]
+    [InlineData("98450:12345")]
+    [InlineData("98450, 12345")]
+    [InlineData("98450: 12345")]
+    [InlineData("98450 , 12345")]
+    [InlineData("98450–12345")]
+    [InlineData("98450—12345")]
+    [InlineData("98450·12345")]
+    [InlineData("98450\u200B12345")]
+    [InlineData("98450\u200D12345")]
+    public void Contact_details_are_found_in_any_spelling(string text)
+    {
+        // Security code review ST-060 C-1: any non-letter between digits, invisible ones too; and what is found is
+        // masked (developer lesson "a mask matches all that its detector does").
         Assert.True(ContactText.HasContactDetails(text));
+        Assert.DoesNotContain("12345", ContactText.Mask($"note {text} end"));
+    }
 
     [Theory]
     [InlineData("Sharma Plumbing since 1998")]
@@ -40,10 +57,32 @@ public sealed class BusinessClaimRulesTests
     [InlineData("Pincode 560034")]
     [InlineData("Taps at home, done right")]
     [InlineData("ಶರ್ಮಾ ಪ್ಲಂಬಿಂಗ್ ೧೯೯೮")]
+    [InlineData("Prices 1,500 to 2,000 and 3,500")]
+    [InlineData("Open 10:00-13:00 and 16:00-20:00")]
     [InlineData(null)]
     [InlineData("")]
     public void Ordinary_text_is_not_contact_details(string? text) =>
         Assert.False(ContactText.HasContactDetails(text));
+
+    [Theory]
+    [InlineData("Prices 1,500 to 2,000 and 3,500")]
+    [InlineData("Open 10:00-13:00 and 16:00-20:00")]
+    public void Numbers_split_by_words_keep_their_text_when_masked(string text) =>
+        Assert.Equal(text, ContactText.Mask(text));
+
+    [Theory]
+    [InlineData("Prices 1,500, 2,000, 3,500")]
+    [InlineData("Open 10:00-13:00, 16:00-20:00")]
+    public void Ten_digits_joined_only_by_punctuation_read_as_a_phone_by_design(string text) =>
+        // Accepted cost (ST-060 design §23.7, architect review of slice 1): no separator may let a number through.
+        Assert.True(ContactText.HasContactDetails(text));
+
+    [Theory]
+    [InlineData("Call 98450,12345, thanks", "Call [phone], thanks")]
+    [InlineData("Call 98450, 12345 today", "Call [phone] today")]
+    [InlineData("Call 98450 , 12345", "Call [phone]")]
+    public void A_number_split_by_punctuation_is_masked_and_the_text_after_it_kept(string text, string masked) =>
+        Assert.Equal(masked, ContactText.Mask(text));
 
     [Theory]
     [InlineData("9876543210")]

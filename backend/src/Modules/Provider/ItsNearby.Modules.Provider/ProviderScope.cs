@@ -1,18 +1,22 @@
 using Dapper;
 using ItsNearby.Modules.Identity.Contracts;
+using ItsNearby.Modules.Provider.Contracts;
 using Npgsql;
 
 namespace ItsNearby.Modules.Provider;
 
-/// <summary>The 03 §4.5 permissions this module checks so far (ST-051).</summary>
-public static class ProviderPermissions
-{
-    public const string BusinessProfileEdit = "business.profile.edit";
-    public const string BranchProfileEdit = "branch.profile.edit";
-}
+/// <summary>
+/// A business as the permission check needs it: who created it, whether it was ever published, whether it is verified,
+/// and whether anyone manages it (security review ST-060 S-13, S-14).
+/// </summary>
+public sealed record ScopedBusiness(Guid Id, Guid? CreatedBy, string VerificationStatus, string PublicationStatus,
+    string ManagementStatus);
 
-/// <summary>A business as the permission check needs it: who created it, and whether it is verified.</summary>
-public sealed record ScopedBusiness(Guid Id, Guid? CreatedBy, string VerificationStatus);
+/// <summary>The <c>businesses.publication_status</c> value the creator rule reads (03 §3.2).</summary>
+public static class BusinessPublicationStatuses
+{
+    public const string Draft = "DRAFT";
+}
 
 /// <summary>
 /// How a write holds the business while it works: <see cref="ForUpdate"/> to count its branches; <see cref="ForShare"/>
@@ -27,32 +31,59 @@ public enum BusinessLock
     ForUpdate
 }
 
-/// <summary>One check: may the caller do this to the business, or to one of its branches.</summary>
-public sealed record ScopeCheck(Guid Caller, ScopedBusiness Business, Guid? BranchId, string Permission);
+/// <summary>
+/// One check: may the caller do this to the business, or to one of its branches. <paramref name="BranchStatus"/> is
+/// the branch's status when the check is about one (the creator rule's defence in depth, ST-060 A-19).
+/// </summary>
+public sealed record ScopeCheck(Guid Caller, ScopedBusiness Business, Guid? BranchId, string Permission,
+    string? BranchStatus = null);
+
+/// <summary>What the check found: whether the caller may act, and whether only as a draft's creator.</summary>
+public sealed record ScopeAnswer(bool IsAllowed, bool IsDraftCreator)
+{
+    public static readonly ScopeAnswer Refused = new(false, false);
+}
 
 /// <summary>
-/// The 03 §4.5 permission check (ST-051 design §3, §13; security review ST-051 S-5). OWNER holds every permission on
-/// the business and its branches; BRANCH_MANAGER holds <c>branch.*</c> on its own branch. A draft's creator holds the
-/// business and branch permissions while nobody owns the business and it isn't verified (API-40.6): once a claim is
-/// approved and an OWNER exists, the creator's access ends. Roles are read on the caller's connection and
-/// transaction, after the row is locked, so a role revoked a moment earlier counts. Anything not allowed is the
-/// caller's 404 (API-04.2): the check says no, and the caller answers as for a missing row.
+/// The 03 §4.5 permission check (ST-051 design §3, §13; security review ST-051 S-5; ST-060 design §10). OWNER holds
+/// every permission on the business and its branches; BRANCH_MANAGER holds <c>branch.profile.edit</c> and the two
+/// catalog permissions on its own branch; CATALOG_EDITOR only the catalog ones on its branch (ST-060 S-2;
+/// <c>permissions[]</c> overrides wait for ST-102). A draft's creator holds every permission only while the business
+/// has never been published, isn't VERIFIED or REVOKED, and nobody owns it (API-40.6, ST-060 S-13): once a claim is
+/// approved, or the business was ever public, the creator's access ends for good; and never on a PUBLISHED branch
+/// (defence in depth, A-19). Roles are read on the caller's connection and transaction, after the row is locked, so a
+/// role revoked a moment earlier counts. Anything not allowed is the caller's 404 (API-04.2).
 /// </summary>
 public sealed class ProviderScope(IProviderRoles roles)
 {
+    private static readonly string[] CreatorEndingVerifications =
+        [VerificationStatuses.Verified, VerificationStatuses.Revoked];
+
     public async Task<bool> AllowsAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
+        ScopeCheck check, CancellationToken ct) => (await CheckAsync(connection, transaction, check, ct)).IsAllowed;
+
+    /// <summary>The check, saying also whether the caller is allowed only as the draft's creator.</summary>
+    public async Task<ScopeAnswer> CheckAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
         ScopeCheck check, CancellationToken ct)
     {
         var held = await roles.RolesOnAsync(connection, transaction, check.Caller, check.Business.Id, ct);
-        if (held.Any(role => Grants(role, check))) return true;
-        return check.Business.CreatedBy == check.Caller
-            && check.Business.VerificationStatus != VerificationStatuses.Verified
-            && !await roles.HasOwnerAsync(connection, transaction, check.Business.Id, ct);
+        if (held.Any(role => Grants(role, check))) return new ScopeAnswer(true, false);
+        var isCreator = IsCreatorOfOpenDraft(check)
+                        && !await roles.HasOwnerAsync(connection, transaction, check.Business.Id, ct);
+        return isCreator ? new ScopeAnswer(true, true) : ScopeAnswer.Refused;
     }
+
+    // S-13: the one condition for "a draft", for branch and catalog permissions alike.
+    private static bool IsCreatorOfOpenDraft(ScopeCheck check) =>
+        check.Business.CreatedBy == check.Caller
+        && check.Business.PublicationStatus == BusinessPublicationStatuses.Draft
+        && !CreatorEndingVerifications.Contains(check.Business.VerificationStatus)
+        && check.BranchStatus != BranchStatuses.Published;
 
     /// <summary>
     /// Security review ST-051 S-7, design §14: whether the caller is in a branch-location flow somewhere, as an OWNER
-    /// or BRANCH_MANAGER of any business, or as the creator of a draft nobody owns yet (the creator rule above). The
+    /// or BRANCH_MANAGER of any business, or as the creator of an open draft nobody owns yet (the creator rule above,
+    /// security review ST-060 C-4: never published, neither VERIFIED nor REVOKED). The
     /// drafts read are bounded like the creator's own list (API-40.1, <see cref="BusinessDraftService.MaximumDrafts"/>,
     /// newest first), and Identity answers for all of them in one query.
     /// </summary>
@@ -61,10 +92,15 @@ public sealed class ProviderScope(IProviderRoles roles)
         if (await roles.HoldsLocationRoleAsync(connection, caller, ct)) return true;
         var drafts = (await connection.QueryAsync<Guid>(new CommandDefinition("""
             SELECT id FROM provider.businesses
-            WHERE created_by = @caller AND archived_at IS NULL AND verification_status <> @verified
+            WHERE created_by = @caller AND archived_at IS NULL AND publication_status = @draft
+              AND verification_status <> ALL(@ending)
             ORDER BY id DESC
             LIMIT @limit
-            """, new { caller, verified = VerificationStatuses.Verified, limit = BusinessDraftService.MaximumDrafts },
+            """, new
+        {
+            caller, draft = BusinessPublicationStatuses.Draft, ending = CreatorEndingVerifications,
+            limit = BusinessDraftService.MaximumDrafts
+        },
             cancellationToken: ct))).ToList();
         return drafts.Count > 0 && await roles.AnyWithoutOwnerAsync(connection, drafts, ct);
     }
@@ -77,9 +113,25 @@ public sealed class ProviderScope(IProviderRoles roles)
         Guid businessId, BusinessLock businessLock, CancellationToken ct) =>
         connection.QuerySingleOrDefaultAsync<ScopedBusiness>(new CommandDefinition(
             """
-            SELECT id, created_by AS createdBy, verification_status AS verificationStatus
+            SELECT id, created_by AS createdBy, verification_status AS verificationStatus,
+                   publication_status AS publicationStatus, management_status AS managementStatus
             FROM provider.businesses WHERE id = @businessId AND archived_at IS NULL
             """ + LockClauseOf(businessLock), new { businessId }, transaction, cancellationToken: ct));
+
+    /// <summary>
+    /// The business of a branch, found from the branch row in the same statement and locked as asked (a branch never
+    /// changes business), or null when either is missing or the business is archived. What a write that knows only
+    /// the branch takes first, before the branch itself (CS-45).
+    /// </summary>
+    public static Task<ScopedBusiness?> BusinessOfBranchAsync(NpgsqlConnection connection,
+        NpgsqlTransaction transaction, Guid branchId, BusinessLock businessLock, CancellationToken ct) =>
+        connection.QuerySingleOrDefaultAsync<ScopedBusiness>(new CommandDefinition(
+            """
+            SELECT id, created_by AS createdBy, verification_status AS verificationStatus,
+                   publication_status AS publicationStatus, management_status AS managementStatus
+            FROM provider.businesses
+            WHERE id = (SELECT business_id FROM provider.branches WHERE id = @branchId) AND archived_at IS NULL
+            """ + LockClauseOf(businessLock), new { branchId }, transaction, cancellationToken: ct));
 
     private static string LockClauseOf(BusinessLock businessLock) => businessLock switch
     {
@@ -88,11 +140,23 @@ public sealed class ProviderScope(IProviderRoles roles)
         _ => ""
     };
 
+    private static readonly string[] CatalogPermissions =
+        [ProviderPermissions.CatalogOfferEdit, ProviderPermissions.CatalogStockConfirm];
+
+    private static readonly string[] BranchManagerPermissions =
+        [ProviderPermissions.BranchProfileEdit, .. CatalogPermissions];
+
+    // A branch role grants only on its own branch; the roles were read for this business, so a role row naming a
+    // branch of another business never matches (S-1).
     private static bool Grants(ProviderRole role, ScopeCheck check) => role.Role switch
     {
         ProviderRoleNames.Owner => true,
-        ProviderRoleNames.BranchManager => check.Permission == ProviderPermissions.BranchProfileEdit
-                                           && check.BranchId is { } branchId && role.BranchId == branchId,
+        ProviderRoleNames.BranchManager =>
+            BranchManagerPermissions.Contains(check.Permission) && IsOwnBranch(role, check),
+        ProviderRoleNames.CatalogEditor => CatalogPermissions.Contains(check.Permission) && IsOwnBranch(role, check),
         _ => false
     };
+
+    private static bool IsOwnBranch(ProviderRole role, ScopeCheck check) =>
+        check.BranchId is { } branchId && role.BranchId == branchId;
 }

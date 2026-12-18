@@ -200,10 +200,18 @@ developer got wrong, and the check that would have caught it.
   slice 1, 2026-12-14: the audit diff checked only top-level names, so a phone number nested under `to` would have
   been stored)*
 - **A mask changes only what it matches, and matches all that its detector does.** Check: a test runs ordinary text
-  through the mask (a date, a reference number) and sees it unchanged, and runs every spelling the detector's tests
-  refuse through the mask and sees each masked. *(architect review of ST-090 slice 1, 2026-12-14: removing separators
-  across the whole note turned "12/12/2026 10:30" into a phone number; the fix then stopped masking "98450/12345",
-  which the detector still refused)*
+  through the mask (a date, a reference number, a price list, batch times) and sees it unchanged, and runs every
+  spelling the detector's tests refuse through the mask and sees each masked; when a detector is widened after a
+  review, the ordinary text next to the new rule gets a test, passing or pinned as an accepted refusal, in the same
+  change. *(architect review of ST-090 slice 1, 2026-12-14: removing separators across the whole note turned
+  "12/12/2026 10:30" into a phone number; the fix then stopped masking "98450/12345", which the detector still refused;
+  architect review of ST-060 slice 1, 2026-12-18: the C-1 fix joined digits across any comma or colon, so
+  "1,500, 2,000, 3,500" read as a phone, untested)*
+- **A security filter's denylist is not swapped for an allowlist without re-running every bypass.** Check: when a
+  filter that refuses "anything but X" is narrowed to "only these", run every refused spelling the reviews named plus
+  the characters next to them (an en dash, ", ", a middle dot) and see each still refused; if ordinary text must pass,
+  record the accepted cost instead of narrowing. *(architect review of the ST-060 slice 1 fix, 2026-12-18: an allowlist
+  of separators let "98450, 12345" and "98450–12345" through again)*
 - **A clean-up after a cut removes only what the code itself put there.** Check: when a value is cut and a partial
   marker trimmed, a test puts the same character in the writer's own text and sees it kept. *(architect review of
   ST-090 slice 1, 2026-12-14: trimming from the last "[" would have dropped a moderator's note from their own "[")*
@@ -508,7 +516,9 @@ developer got wrong, and the check that would have caught it.
 - **A detector matches every spelling of what it looks for, not the one in use today.** Check: for each name or
   pattern a detector matches, list the other spellings (a prefix inside a longer name, another separator, a WKT
   `POINT(lon lat)`) and test each. *(security review S-28 of the ST-082 canary hardening, 2026-12-18: only
-  `distance…` at the start of a name and comma-separated pairs were read)*
+  `distance…` at the start of a name and comma-separated pairs were read; security code review C-1 of ST-060 slice 1,
+  2026-12-18: `ContactText` joined digits only across spaces, dots, dashes, slashes and brackets, so `98450_12345`,
+  `98450,12345` and a zero-width space in the number passed every public text field)*
 - **A detector that fails closed says where it does, at the line that does it.** Check: where a check counts more
   than its rule names (a whole answer read, a wider pattern), a comment there names the rule, says it is deliberate
   and names the test that shows a new field the day it arrives. *(architect review of the ST-082 canary hardening,
@@ -538,6 +548,26 @@ developer got wrong, and the check that would have caught it.
   `TimeoutException`, `ExternalCallRejectedException`), and a test shows another exception still fails the job.
   *(architect review of ST-051 slice 4c, 2026-12-18: `catch (Exception)` would have logged a coding error as the
   web's failure)*
+- **A number a provider types into a public field can be a phone number.** Check: each free numeric value that is
+  shown publicly (an attribute, a quantity that becomes public) has a range and a decimal limit, and a test sends
+  `9845012345` and expects a refusal. *(security code review C-2 of ST-060 slice 1, 2026-12-18: NUMBER attributes took
+  any decimal)*
+- **An error names the field only by a name the server chose.** Check: where a field name in `errors[]` is built from
+  the request (a map key), use it only when it matched a known name; otherwise name the parent field, and a test sends
+  a key holding a phone number and finds it nowhere in the answer. *(security code review C-3 of ST-060 slice 1,
+  2026-12-18: an unknown attribute key came back as `attributes.<key>`)*
+- **Text from JSON may be unreadable.** Check: a body read as a `JsonDocument` is checked for strings and names
+  `GetString` can read (an escaped lone surrogate parses, then throws), and a test sends an escaped `D800` as a value
+  and as a name and expects 400, not 500. *(security code review C-6 of ST-060 slice 1, 2026-12-18)*
+- **A rule narrowed in one place is narrowed wherever its condition is written.** Check: when a permission or a
+  "this is a draft" condition changes, grep the SQL and code for the old condition (`verification_status <>
+  'VERIFIED'`, `publication_status = 'DRAFT'`) and change or list each copy, with a test per copy. *(security code
+  review C-4 of ST-060 slice 1, 2026-12-18: the creator rule was narrowed in `ProviderScope`, but the geocode
+  look-up's draft query kept the old one)*
+- **A stricter validator meets the rows the old one let in.** Check: when a shared validation rule gets stricter, name
+  what happens to stored values that passed the old rule (refused on their next save, flagged, or rewritten), write
+  it in the developer notes, and query the stored data for them before the change ships. *(architect review of the
+  ST-060 slice 1 contact-text fix, 2026-12-18)*
 - **A test of a filter by id has another row the filter must leave out.** Check: a test that reads one item by id
   (a single-item GET, a lookup) arranges a second row that would also match without the id condition, and asserts
   the right one comes back. *(guard break of ST-051 slice 5, 2026-12-18: the item GET's test still passed with
@@ -546,3 +576,9 @@ developer got wrong, and the check that would have caught it.
   and `coalesce(@name`; each reads `@name::<type>`, so the statement doesn't depend on another use of the
   parameter for its type. *(architect review of ST-051 slice 5, 2026-12-18: `TouchAsync`'s `CASE WHEN @reason IS
   NULL` was typed only by the `coalesce` beside it)*
+- **A test helper that hands out unique values has room for every run to come.** Check: a helper that makes "new"
+  phones, names or ids from a counter with a modulus or a short range asserts (or comments) its range against the
+  number the full run uses today, with a wide margin; a slice that adds many tests checks it. *(full coverage run of
+  ST-060 slice 1 merged with main, 2026-12-18: `AuthTestHost.NewPhone` wrapped after 1,000 numbers and 13 account
+  tests found another user's consents)*
+

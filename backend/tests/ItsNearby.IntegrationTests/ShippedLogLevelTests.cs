@@ -22,4 +22,16 @@ public sealed class ShippedLogLevelTests
 
         Assert.True(level >= LogLevel.Warning, $"{settingsFile} logs Npgsql at {level}.");
     }
+
+    [Fact]
+    public void The_api_keeps_its_request_lines_and_their_query_strings_out_of_the_log()
+    {
+        // Security review ST-060 S-11: ASP.NET Core's request logs ("Request starting … ?q=…") are Information, so at
+        // Warning no access log keeps a provider's query string (a search for an offer, a SKU).
+        var settings = new ConfigurationBuilder()
+            .AddJsonFile(Path.Combine(AppContext.BaseDirectory, "api-appsettings.json"), optional: false)
+            .Build();
+
+        Assert.Equal(nameof(LogLevel.Warning), settings["Logging:LogLevel:Microsoft.AspNetCore"]);
+    }
 }

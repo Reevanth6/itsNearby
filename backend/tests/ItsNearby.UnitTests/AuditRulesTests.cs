@@ -81,7 +81,7 @@ public sealed class AuditRulesTests
 
     [Theory]
     [InlineData("Seen on 12/12/2026, ref 2024-12-14 at 10:30", "Seen on 12/12/2026, ref 2024-12-14 at 10:30")]
-    [InlineData("Seen 12/12/2026 10:30", "Seen [phone]:30")]
+    [InlineData("Seen 12/12/2026 10:30", "Seen [phone]")] // a colon joins digits too (ST-060 C-1)
     [InlineData("Call 98450/12345", "Call [phone]")]
     [InlineData("Call ９８４５０-１２３４５ please", "Call [phone] please")]
     [InlineData("mail meera@example.com or meera at gmail dot com", "mail [email] or [email]")]
