@@ -267,12 +267,12 @@ public sealed class SearchRankingTests
     }
 
     [Theory]
-    [InlineData("IN_STOCK", FreshnessState.Fresh, true)]
-    [InlineData("LOW_STOCK", FreshnessState.Fresh, true)]
-    [InlineData("OUT_OF_STOCK", FreshnessState.Fresh, false)]
-    [InlineData("IN_STOCK", FreshnessState.Aging, false)]
-    [InlineData(null, FreshnessState.Fresh, false)]
-    public void Availability_is_confirmed_only_by_fresh_stock_that_is_in(string? stockStatus, FreshnessState state,
+    [InlineData("IN_STOCK", OfferFreshnessState.Fresh, true)]
+    [InlineData("LOW_STOCK", OfferFreshnessState.Fresh, true)]
+    [InlineData("OUT_OF_STOCK", OfferFreshnessState.Fresh, false)]
+    [InlineData("IN_STOCK", OfferFreshnessState.Aging, false)]
+    [InlineData(null, OfferFreshnessState.Fresh, false)]
+    public void Availability_is_confirmed_only_by_fresh_stock_that_is_in(string? stockStatus, OfferFreshnessState state,
         bool isConfirmed)
     {
         // 03 §4.7 availabilityConfirmed.
@@ -281,14 +281,14 @@ public sealed class SearchRankingTests
     }
 
     [Theory]
-    [InlineData(1, true, FreshnessState.Fresh)]     // a day old, 3-day window
-    [InlineData(72, true, FreshnessState.Fresh)]    // exactly the window
-    [InlineData(100, true, FreshnessState.Aging)]   // up to twice the window
-    [InlineData(144, true, FreshnessState.Aging)]
-    [InlineData(145, true, FreshnessState.Stale)]
-    [InlineData(1, false, FreshnessState.Stale)]    // an unmanaged listing is never current
+    [InlineData(1, true, OfferFreshnessState.Fresh)]     // a day old, 3-day window
+    [InlineData(72, true, OfferFreshnessState.Fresh)]    // exactly the window
+    [InlineData(100, true, OfferFreshnessState.Aging)]   // up to twice the window
+    [InlineData(144, true, OfferFreshnessState.Aging)]
+    [InlineData(145, true, OfferFreshnessState.Stale)]
+    [InlineData(1, false, OfferFreshnessState.Stale)]    // an unmanaged listing is never current
     public void A_fact_is_fresh_within_its_window_aging_up_to_twice_it_then_stale(int ageHours, bool isManaged,
-        FreshnessState expected)
+        OfferFreshnessState expected)
     {
         // 01 §5.4.
         var state = FreshnessLabels.StateOf(Now.AddHours(-ageHours).UtcDateTime, TimeSpan.FromHours(72), Now,
@@ -300,9 +300,10 @@ public sealed class SearchRankingTests
     [Fact]
     public void A_fact_never_confirmed_is_stale_and_each_state_has_its_label()
     {
-        Assert.Equal(FreshnessState.Stale, FreshnessLabels.StateOf(null, TimeSpan.FromHours(72), Now, true));
+        Assert.Equal(OfferFreshnessState.Stale, FreshnessLabels.StateOf(null, TimeSpan.FromHours(72), Now, true));
         Assert.Equal(["FRESH", "AGING", "STALE"],
-            new[] { FreshnessState.Fresh, FreshnessState.Aging, FreshnessState.Stale }.Select(FreshnessLabels.Of));
+            new[] { OfferFreshnessState.Fresh, OfferFreshnessState.Aging, OfferFreshnessState.Stale }
+                .Select(FreshnessLabels.Of));
     }
 
     private RankedResult Single(SearchCandidate candidate, RankingContext context) =>

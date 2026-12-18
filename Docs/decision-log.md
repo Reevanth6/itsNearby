@@ -45,6 +45,9 @@ Decision: the owner accepted every recommendation in §21 as written, including:
 8. R0 scope: slices 1-4 before 2027-01-01; slices 5-6 (copy to branches, exact-model search) after.
 Consequences: Q6 (offers in any visible category) is checked with search-relevance before slice 1 closes; the
 requirements text changes (G-1 unit, money as numbers, new error codes) go to ST-086.
+Q6 checked (2026-12-18, ST-060 slice 1): search-relevance AGREES WITH CONDITIONS. Nothing changes in slice 1; slice 3
+keeps BRANCH documents' categories the business's own and adds corpus queries for an out-of-category service offer
+ranking above real providers ("plumber"), many offers of one branch in one category, and "toothbrush" (design §23.7).
 
 ## DEC-051 ST-051 slice 4: publishing needs a verified business; reason codes; the phone flag doesn't block   (2026-12-17)
 Status: APPROVED (by owner)

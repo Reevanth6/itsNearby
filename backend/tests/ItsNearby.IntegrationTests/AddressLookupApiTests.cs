@@ -136,8 +136,11 @@ public sealed class AddressLookupApiTests(PostgresFixture database) : BranchApiT
     [InlineData("owned by someone else")]
     [InlineData("archived")]
     [InlineData("verified")]
+    [InlineData("revoked")]
+    [InlineData("published once")]
     public async Task A_creator_whose_only_draft_has_moved_on_is_refused(string whatHappened)
     {
+        // Revoked and published once: security review ST-060 C-4, the creator rule's one condition (S-13).
         await using var host = Host();
         var creator = await host.SignInAsync();
         var businessId = await host.CreateDraftAsync(creator);
@@ -149,6 +152,14 @@ public sealed class AddressLookupApiTests(PostgresFixture database) : BranchApiT
             if (whatHappened == "verified")
                 await connection.ExecuteAsync(
                     "UPDATE provider.businesses SET verification_status = 'VERIFIED' WHERE id = @id::uuid",
+                    new { id = businessId });
+            if (whatHappened == "revoked")
+                await connection.ExecuteAsync(
+                    "UPDATE provider.businesses SET verification_status = 'REVOKED' WHERE id = @id::uuid",
+                    new { id = businessId });
+            if (whatHappened == "published once")
+                await connection.ExecuteAsync(
+                    "UPDATE provider.businesses SET publication_status = 'HIDDEN' WHERE id = @id::uuid",
                     new { id = businessId });
         }
         if (whatHappened == "owned by someone else")

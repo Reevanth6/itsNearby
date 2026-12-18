@@ -156,7 +156,8 @@ public sealed class TaxonomySnapshot
             PickFlag(profile => profile.IsDirectoryOnly, fallback.IsDirectoryOnly),
             PickFlag(profile => profile.AreReviewsEnabled, fallback.AreReviewsEnabled),
             Pick(profile => profile.ReviewDimensions, fallback.ReviewDimensions),
-            PickFlag(profile => profile.ArePromotionsAllowed, fallback.ArePromotionsAllowed));
+            PickFlag(profile => profile.ArePromotionsAllowed, fallback.ArePromotionsAllowed),
+            PickFlag(profile => profile.AreBatchesAllowed, fallback.AreBatchesAllowed));
     }
 
     /// <summary>
@@ -225,7 +226,8 @@ public sealed class TaxonomySnapshot
         row.IsDirectoryOnly ?? throw Incomplete(nameof(row.IsDirectoryOnly)),
         row.AreReviewsEnabled ?? throw Incomplete(nameof(row.AreReviewsEnabled)),
         row.ReviewDimensions ?? throw Incomplete(nameof(row.ReviewDimensions)),
-        row.ArePromotionsAllowed ?? throw Incomplete(nameof(row.ArePromotionsAllowed)));
+        row.ArePromotionsAllowed ?? throw Incomplete(nameof(row.ArePromotionsAllowed)),
+        row.AreBatchesAllowed ?? throw Incomplete(nameof(row.AreBatchesAllowed)));
 
     private static InvalidOperationException Incomplete(string field) =>
         new($"The default behaviour profile has no {field} (migration 0013).");
@@ -257,7 +259,8 @@ public sealed class TaxonomySnapshot
         bool IsDirectoryOnly,
         bool AreReviewsEnabled,
         string[] ReviewDimensions,
-        bool ArePromotionsAllowed);
+        bool ArePromotionsAllowed,
+        bool AreBatchesAllowed);
 
     private static IReadOnlyList<SearchableText> SearchTextsOf(CategoryRow category, IEnumerable<string> aliases) =>
         new[] { category.NameEn, category.NameKn }.OfType<string>().Concat(aliases)

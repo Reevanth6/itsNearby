@@ -1,3 +1,4 @@
+using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.SharedKernel;
 using Npgsql;
 
@@ -34,7 +35,7 @@ public sealed class BranchAccess(ProviderScope scope)
             ? null
             : await ProviderScope.BusinessAsync(connection, null, branch.BusinessId, BusinessLock.None, ct);
         return business is not null && await scope.AllowsAsync(connection, null,
-            new ScopeCheck(caller, business, branchId, ProviderPermissions.BranchProfileEdit), ct)
+            new ScopeCheck(caller, business, branchId, ProviderPermissions.BranchProfileEdit, branch!.Status), ct)
             ? branch
             : null;
     }
@@ -60,7 +61,7 @@ public sealed class BranchAccess(ProviderScope scope)
             request.BusinessLock, ct);
         var branch = await BranchRows.ReadAsync(connection, transaction, request.Write.BranchId, ct);
         if (business is null || branch is null || !await scope.AllowsAsync(connection, transaction,
-                new ScopeCheck(request.Write.Caller, business, branch.Id, request.Permission), ct))
+                new ScopeCheck(request.Write.Caller, business, branch.Id, request.Permission, branch.Status), ct))
             return Result<LockedBranch>.Fail(ProviderErrors.BranchNotFound);
         return branch.Version == request.Write.Version
             ? Result<LockedBranch>.Ok(new LockedBranch(branch, business))

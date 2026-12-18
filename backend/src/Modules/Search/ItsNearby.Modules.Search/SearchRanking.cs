@@ -15,39 +15,20 @@ public sealed record RankingFeatures(double Match, double Geo, double Freshness,
         + (weights.Quality * Quality);
 }
 
-/// <summary>01 §5.4: a fact's freshness, by its age against its category's window.</summary>
-public enum FreshnessState
-{
-    /// <summary>Confirmed within the window.</summary>
-    Fresh,
-
-    /// <summary>Up to twice the window: "Confirmed 9 days ago — may have changed".</summary>
-    Aging,
-
-    /// <summary>Older, never confirmed, or an unmanaged listing: never shown as current.</summary>
-    Stale
-}
-
-/// <summary>The labels the API uses for <see cref="FreshnessState"/>.</summary>
+/// <summary>
+/// Search's reading of the one freshness rule (<see cref="OfferFreshness"/>, ST-060 design §7, B-6): a document's
+/// timestamps are UTC <see cref="DateTime"/>s, and search shows only the public states (FRESH, AGING, STALE).
+/// </summary>
 public static class FreshnessLabels
 {
-    public static string Of(FreshnessState state) => state switch
-    {
-        FreshnessState.Fresh => "FRESH",
-        FreshnessState.Aging => "AGING",
-        _ => "STALE"
-    };
+    public static string Of(OfferFreshnessState state) => OfferFreshness.LabelOf(state);
 
-    /// <summary>
-    /// 01 §5.4. Fields are independent: stale stock and a fresh price show each as it is (CAT-06).
-    /// </summary>
-    public static FreshnessState StateOf(DateTime? confirmedAtUtc, TimeSpan window, DateTimeOffset at,
-        bool isManaged)
-    {
-        if (!isManaged || confirmedAtUtc is not { } confirmedAt) return FreshnessState.Stale;
-        var age = at - new DateTimeOffset(confirmedAt, TimeSpan.Zero);
-        return age <= window ? FreshnessState.Fresh : age <= window * 2 ? FreshnessState.Aging : FreshnessState.Stale;
-    }
+    /// <summary>01 §5.4. Fields are independent: stale stock and a fresh price show each as it is (CAT-06).</summary>
+    public static OfferFreshnessState StateOf(DateTime? confirmedAtUtc, TimeSpan window, DateTimeOffset at,
+        bool isManaged) =>
+        OfferFreshness.PublicStateOf(new FreshnessFact(
+            confirmedAtUtc is { } confirmedAt ? new DateTimeOffset(confirmedAt, TimeSpan.Zero) : null, window,
+            isManaged), at);
 }
 
 /// <summary>A ranked result: the document, its kind, its features and score, and its place in the order.</summary>
@@ -103,8 +84,8 @@ internal sealed class SearchRanker(SearchOptions options)
     }
 
     /// <summary>True only when the stock is fresh and IN_STOCK or LOW_STOCK (03 §4.7 availabilityConfirmed).</summary>
-    public static bool IsAvailabilityConfirmed(SearchCandidate candidate, FreshnessState stockFreshness) =>
-        stockFreshness == FreshnessState.Fresh
+    public static bool IsAvailabilityConfirmed(SearchCandidate candidate, OfferFreshnessState stockFreshness) =>
+        stockFreshness == OfferFreshnessState.Fresh
         && SearchDocumentValues.AvailableStockStatuses.Contains(candidate.StockStatus);
 
     private RankedResult RankedResultOf(SearchCandidate candidate, ResultKind kind, RankingContext context)
@@ -144,7 +125,7 @@ internal sealed class SearchRanker(SearchOptions options)
         var isManaged = candidate.ManagementStatus == SearchDocumentValues.Managed;
         if (!isManaged) return 0;
         var windows = FreshnessWindowsOf(candidate, context.Vocabulary);
-        var states = new List<FreshnessState>();
+        var states = new List<OfferFreshnessState>();
         if (candidate.PriceType is not null)
             states.Add(FreshnessLabels.StateOf(candidate.PriceConfirmedAt, windows.PriceFreshFor, context.RankedAt,
                 isManaged));
@@ -157,8 +138,8 @@ internal sealed class SearchRanker(SearchOptions options)
         if (states.Count == 0) return signals.UnconfirmedFreshness;
         return states.Average(state => state switch
         {
-            FreshnessState.Fresh => 1,
-            FreshnessState.Aging => signals.AgingFreshness,
+            OfferFreshnessState.Fresh => 1,
+            OfferFreshnessState.Aging => signals.AgingFreshness,
             _ => 0
         });
     }
