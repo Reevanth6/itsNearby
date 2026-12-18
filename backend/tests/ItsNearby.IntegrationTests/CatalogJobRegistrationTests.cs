@@ -3,6 +3,8 @@ using ItsNearby.Modules.Catalog;
 using ItsNearby.Modules.Provider;
 using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.SharedKernel;
+using ItsNearby.UnitTests;
+using ItsNearby.Worker;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -38,6 +40,18 @@ public sealed class CatalogJobRegistrationTests
             options.ExpiryBatchSize, options.PurgeBatchSize));
         // ARC-04.8: both schedules pass the worker's startup check against its job retention (7 days).
         RecurringJob.EnsureValid(provider.GetServices<RecurringJob>(), handlers, TimeSpan.FromDays(7));
+        // The stuck job alert reads each schedule's period (ST-082): the worker refused to start in CI's local stack
+        // when the expiry job's 5 minutes had no rule. The rule itself is checked by its own test below.
+        _ = new JobMetrics(TestMeters.Factory, provider.GetServices<RecurringJob>());
+    }
+
+    [Fact]
+    public void The_stuck_job_rule_reads_every_period_the_worker_accepts()
+    {
+        var rules = File.ReadAllText(Path.Combine(PostgresFixture.MigrationsDirectory, "..", "..", "observability",
+            "alerting", "rules.yaml"));
+
+        Assert.All(JobMetrics.AlertedPeriods, period => Assert.Contains($"period=\"{period}\"", rules));
     }
 
     [Fact]

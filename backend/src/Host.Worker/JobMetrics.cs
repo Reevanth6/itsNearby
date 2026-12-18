@@ -25,7 +25,7 @@ public sealed class JobMetrics : IStartsAtZero
     public const string PeriodTag = "period";
 
     /// <summary>The periods the stuck job rule covers; a schedule with another period refuses to start.</summary>
-    public static readonly IReadOnlyList<string> AlertedPeriods = ["10m", "1h", "1d"];
+    public static readonly IReadOnlyList<string> AlertedPeriods = ["5m", "10m", "1h", "1d"];
 
     private readonly Counter<long> _deadLetters;
     private readonly Counter<long> _runs;
@@ -53,7 +53,7 @@ public sealed class JobMetrics : IStartsAtZero
     public void RecordDeadLetter() => _deadLetters.Add(1);
 
     /// <summary>
-    /// "10m", "1h" or "1d"; throws for a period no rule reads, so a new one is added to the rule first.
+    /// "5m", "10m", "1h" or "1d"; throws for a period no rule reads, so a new one is added to the rule first.
     /// </summary>
     public static string PeriodOf(TimeSpan interval)
     {

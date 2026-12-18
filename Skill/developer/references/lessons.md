@@ -282,7 +282,10 @@ developer got wrong, and the check that would have caught it.
   (the worker's `dotnet ItsNearby.Worker.dll <command>`) against the test database, so its own registrations and
   configuration build the service; a test that registers services by hand doesn't count. *(architect review of
   ST-052 slice 2b, 2026-12-15: the worker never registered `IDbConnectionFactory`, so `staff-factor` from ST-091 and
-  the new `staff-role` failed on first real use; their tests built their own containers)*
+  the new `staff-role` failed on first real use; their tests built their own containers; CI's local stack on PR #146,
+  ST-060 slice 2, 2026-12-19: the worker refused to start, as no stuck-job rule read the expiry job's 5-minute
+  period, and the registration test never built `JobMetrics`). Enforced by: `CatalogJobRegistrationTests` builds
+  `JobMetrics` from the shipped schedules, and checks the stuck-job rule reads every accepted period.
 - **A test of a rule over a set has a set where the rule's answer differs.** Check: for "only", "last", "all" or
   "any" rules, the test data holds at least two members and one case where a looser rule ("any" for "all") gives
   another answer; and a test that changes shared rows puts them back in a `finally` and checks one of its own rows
