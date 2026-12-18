@@ -4,7 +4,7 @@ using Npgsql;
 namespace ItsNearby.IntegrationTests;
 
 /// <summary>
-/// ST-060 slice 1, migration 0055: the Catalog tables' constraints, the guarded histories and offer rows (design §3,
+/// ST-060 slice 1, migration 0056: the Catalog tables' constraints, the guarded histories and offer rows (design §3,
 /// §23.4.1; S-4, S-7, S-15), and <c>category_profiles.are_batches_allowed</c> (owner Q9, A-15). Every write is in a
 /// transaction that is rolled back.
 /// </summary>

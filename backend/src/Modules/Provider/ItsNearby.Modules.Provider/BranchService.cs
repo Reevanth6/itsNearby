@@ -62,7 +62,9 @@ public sealed class BranchService(IDbConnectionFactory database, BranchAccess ac
         var placed = await PlaceAsync(write, located.Value, before: null, ct);
         if (!placed.IsSuccess) return Result<ProviderBranchDto>.Fail(placed.Error);
         await InsertAsync(write, business.Id, located.Value, ct);
-        await WriteLocationAsync(write, placed.Value, ct);
+        if (placed.Value is not null)
+            await BranchLocationWrites.WriteAsync(write, FieldsWriteOf(business.Id, located.Value, placed.Value),
+                dependencies, ct);
         if (located.Value.Plan.PrivateAddress is { } address)
             await dependencies.Writers.PrivateAddresses.SaveAsync(connection, transaction, branchId, address, ct);
         await transaction.CommitAsync(ct);
@@ -98,8 +100,9 @@ public sealed class BranchService(IDbConnectionFactory database, BranchAccess ac
         var write = new BranchWrite(connection, transaction, update.BranchId, update.Caller);
         var placed = await PlaceAsync(write, located.Value, locked.Value.Branch, ct);
         if (!placed.IsSuccess) return Result<ProviderBranchDto>.Fail(placed.Error);
-        await UpdateTextsAsync(write, located.Value, ct);
-        await WriteLocationAsync(write, placed.Value, ct);
+        // One UPDATE of the branch, so its version moves once (design §31, architect F11).
+        await BranchLocationWrites.WriteAsync(write,
+            FieldsWriteOf(locked.Value.Business.Id, located.Value, placed.Value), dependencies, ct);
         var areasFollowed = await ServiceAreaWrites.FollowAnchorAsync(write, ct) > 0;
         if (located.Value.Plan.PrivateAddress is { } address)
             await dependencies.Writers.PrivateAddresses.SaveAsync(connection, transaction, update.BranchId, address,
@@ -177,10 +180,11 @@ public sealed class BranchService(IDbConnectionFactory database, BranchAccess ac
         var facts = await LocationChecks.FactsAsync(write.Connection, write.Transaction,
             new LocationQuestion(point, located.GeocodedAddress, before?.Id, located.LocalityId!.Value), Options, ct);
         if (!facts.IsInRegion) return Result<PlacedLocation?>.Fail(ProviderErrors.CoverageOutsideServiceRegion);
-        var isPublished = before?.IsPublished == true;
-        var reason = LocationChecks.ReviewReasonOf(facts, location.Source, isPublished, Options);
+        // Design §31, architect F1: only a draft (or a new branch) stores a flagged point as its public one.
+        var isDraft = before is null || before.IsDraft;
+        var reason = LocationChecks.ReviewReasonOf(facts, location.Source, isDraft, Options);
         return Result<PlacedLocation?>.Ok(new PlacedLocation(point, location, reason,
-            IsPending: isPublished && reason is not null, IsChange: before is not null, facts.MetresMoved));
+            IsPending: !isDraft && reason is not null, IsChange: before is not null, facts.MetresMoved));
     }
 
     private static Task InsertAsync(BranchWrite write, Guid businessId, LocatedPlan located, CancellationToken ct) =>
@@ -199,22 +203,9 @@ public sealed class BranchService(IDbConnectionFactory database, BranchAccess ac
             located.Plan.Texts.Pincode
         }, write.Transaction, cancellationToken: ct));
 
-    private static Task UpdateTextsAsync(BranchWrite write, LocatedPlan located, CancellationToken ct) =>
-        write.Connection.ExecuteAsync(new CommandDefinition("""
-            UPDATE provider.branches
-            SET name = @Name, name_kn = @NameKn, locality_id = @localityId, pincode = @Pincode
-            WHERE id = @branchId
-            """, new
-        {
-            branchId = write.BranchId,
-            located.Plan.Texts.Name,
-            located.Plan.Texts.NameKn,
-            localityId = located.LocalityId,
-            located.Plan.Texts.Pincode
-        }, write.Transaction, cancellationToken: ct));
-
-    private Task WriteLocationAsync(BranchWrite write, PlacedLocation? placed, CancellationToken ct) =>
-        placed is null ? Task.CompletedTask : BranchLocationWrites.WriteAsync(write, placed, dependencies, ct);
+    private static BranchFieldsWrite FieldsWriteOf(Guid businessId, LocatedPlan located, PlacedLocation? placed) =>
+        new(businessId, new BranchFields(located.Plan.Texts.Name, located.Plan.Texts.NameKn, located.LocalityId,
+            located.Plan.Texts.Pincode), placed);
 
     /// <summary>The branch as its owner reads it, after a permission check made by the caller.</summary>
     internal async Task<ProviderBranchDto> ReadDtoAsync(NpgsqlConnection connection, Guid branchId,

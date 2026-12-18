@@ -57,7 +57,7 @@ public sealed record ProfileRow
     public string[]? ReviewDimensions { get; init; }
     public bool? ArePromotionsAllowed { get; init; }
 
-    /// <summary>08 G-3, owner Q9 (migration 0055): whether SERVICE offers may list class batches.</summary>
+    /// <summary>08 G-3, owner Q9 (migration 0056): whether SERVICE offers may list class batches.</summary>
     public bool? AreBatchesAllowed { get; init; }
 }
 

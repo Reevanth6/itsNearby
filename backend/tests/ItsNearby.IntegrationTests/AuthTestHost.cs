@@ -43,10 +43,11 @@ internal sealed class AuthTestHost : IAsyncDisposable
 
     /// <summary>
     /// A phone no other test in this run uses, so per-phone limits never collide. From the fake range of
-    /// CS §6 (+91 99999 000xx), widened to 3 digits because one run needs more than 100 numbers. Each run
-    /// starts with an empty database (one container per run), so the counter restarting is fine.
+    /// CS §6 (+91 99999 xxxxx), widened to 5 digits: a full run signs in more than 1,000 users since ST-060, and a
+    /// number handed out twice gave a "new" user the first one's consents. Each run starts with an empty database (one
+    /// container per run), so the counter restarting is fine.
     /// </summary>
-    public static string NewPhone() => $"+919999900{Interlocked.Increment(ref _nextPhone) % 1000:D3}";
+    public static string NewPhone() => $"+9199999{Interlocked.Increment(ref _nextPhone) % 100_000:D5}";
 
     public Task<HttpResponseMessage> RequestChallengeAsync(string phone, string? deviceId = null,
         string? channel = null) =>

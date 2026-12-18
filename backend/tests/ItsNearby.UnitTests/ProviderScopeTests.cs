@@ -29,6 +29,11 @@ public sealed class ProviderScopeTests
 
         public Task<bool> AnyWithoutOwnerAsync(DbConnection connection, IReadOnlyCollection<Guid> businessIds,
             CancellationToken ct) => throw new NotSupportedException();
+
+        // The staff lists' role read (ST-051 slice 5) is an integration test.
+        public Task<IReadOnlyList<ProviderRoleHolding>> HoldingsAsync(DbConnection connection,
+            IReadOnlyCollection<Guid> userIds, IReadOnlyCollection<Guid> businessIds, CancellationToken ct) =>
+            throw new NotSupportedException();
     }
 
     private static Task<bool> AllowsAsync(ProviderRole[] roles, ScopeCheck check, bool hasOwner = true) =>

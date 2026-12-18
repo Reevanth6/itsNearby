@@ -568,3 +568,17 @@ developer got wrong, and the check that would have caught it.
   what happens to stored values that passed the old rule (refused on their next save, flagged, or rewritten), write
   it in the developer notes, and query the stored data for them before the change ships. *(architect review of the
   ST-060 slice 1 contact-text fix, 2026-12-18)*
+- **A test of a filter by id has another row the filter must leave out.** Check: a test that reads one item by id
+  (a single-item GET, a lookup) arranges a second row that would also match without the id condition, and asserts
+  the right one comes back. *(guard break of ST-051 slice 5, 2026-12-18: the item GET's test still passed with
+  `branch.id = @branchId` removed, because the database held one flagged branch)*
+- **A parameter that may be null carries its type in the SQL.** Check: grep the diff's SQL for `@name IS NULL`
+  and `coalesce(@name`; each reads `@name::<type>`, so the statement doesn't depend on another use of the
+  parameter for its type. *(architect review of ST-051 slice 5, 2026-12-18: `TouchAsync`'s `CASE WHEN @reason IS
+  NULL` was typed only by the `coalesce` beside it)*
+- **A test helper that hands out unique values has room for every run to come.** Check: a helper that makes "new"
+  phones, names or ids from a counter with a modulus or a short range asserts (or comments) its range against the
+  number the full run uses today, with a wide margin; a slice that adds many tests checks it. *(full coverage run of
+  ST-060 slice 1 merged with main, 2026-12-18: `AuthTestHost.NewPhone` wrapped after 1,000 numbers and 13 account
+  tests found another user's consents)*
+

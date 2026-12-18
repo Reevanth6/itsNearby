@@ -5,7 +5,7 @@ using Dapper;
 namespace ItsNearby.IntegrationTests;
 
 /// <summary>
-/// ST-060 slice 1: what the offer API tests share (API-50.3 to API-50.5). Offers can't be deleted (migration 0055's
+/// ST-060 slice 1: what the offer API tests share (API-50.3 to API-50.5). Offers can't be deleted (migration 0056's
 /// guard), so every test makes its own business and branch, as the branch tests do.
 /// </summary>
 public abstract class OfferApiTestBase(PostgresFixture database) : BranchApiTestBase(database)

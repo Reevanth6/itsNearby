@@ -48,4 +48,18 @@ public sealed class ProviderRoles : IProviderRoles
             owner = ProviderRoleNames.Owner,
             active = RoleAssignmentStatus.Active
         }, cancellationToken: ct));
+
+    public async Task<IReadOnlyList<ProviderRoleHolding>> HoldingsAsync(DbConnection connection,
+        IReadOnlyCollection<Guid> userIds, IReadOnlyCollection<Guid> businessIds, CancellationToken ct) =>
+        (await connection.QueryAsync<ProviderRoleHolding>(new CommandDefinition("""
+            SELECT user_id AS userId, business_id AS businessId, role, branch_id AS branchId
+            FROM identity.role_assignments
+            WHERE user_id = ANY(@userIds) AND business_id = ANY(@businessIds) AND status = @active
+            ORDER BY user_id, business_id, role, branch_id
+            """, new
+        {
+            userIds = userIds.ToArray(),
+            businessIds = businessIds.ToArray(),
+            active = RoleAssignmentStatus.Active
+        }, cancellationToken: ct))).ToList();
 }

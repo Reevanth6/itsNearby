@@ -37,7 +37,9 @@ public sealed class ProviderModule : IModule
             .AddSingleton(BranchContactOptions.From(configuration)).AddSingleton<BranchContactDependencies>()
             .AddSingleton<BranchContactService>()
             .AddSingleton<BranchPublicationDependencies>().AddSingleton<BranchPublicationService>()
-            .AddSingleton<CaseEscalation>().AddSingleton<ClaimLinking>();
+            .AddSingleton<CaseEscalation>().AddSingleton<ClaimLinking>()
+            .AddSingleton<BranchReviewQueue>().AddSingleton<BranchReviewDependencies>()
+            .AddSingleton<BranchReviewDecider>();
         ContactViewers.Register(services, configuration);
         RegisterBranchAvailability(services);
         RegisterBranchCards(services);
@@ -76,6 +78,7 @@ public sealed class ProviderModule : IModule
         ProviderEndpoints.Map(app);
         BranchEndpoints.Map(app);
         AdminVerificationEndpoints.Map(app);
+        AdminBranchReviewEndpoints.Map(app);
         SitemapBranchEndpoints.Map(app);
     }
 }

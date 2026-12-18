@@ -12,7 +12,7 @@ public sealed class CatalogOptions
     public const string Section = "Catalog";
 
     /// <summary>
-    /// <c>ck_batches_array</c> (migration 0055) holds at most this many; a larger setting would be a 500.
+    /// <c>ck_batches_array</c> (migration 0056) holds at most this many; a larger setting would be a 500.
     /// </summary>
     public const int BatchesTableLimit = 10;
 
