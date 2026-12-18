@@ -4,7 +4,7 @@ The tester **reports** bugs here and **verifies** them once they are fixed. The 
 
 **Rule:** a bug is closed only after the tester has verified the fix **and** an automated regression test exists.
 
-Last updated: 2026-12-10
+Last updated: 2026-12-18
 
 ## Summary
 
@@ -12,8 +12,8 @@ Last updated: 2026-12-10
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 0 |
 | S2 major | 0 | 0 | 1 |
-| S3 minor | 9 | 0 | 5 |
-| S4 cosmetic | 2 | 0 | 0 |
+| S3 minor | 8 | 2 | 5 |
+| S4 cosmetic | 0 | 2 | 0 |
 
 ## Lifecycle
 
@@ -37,6 +37,7 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-018 | Every API test host stays in memory after its test: a full integration run's test process reaches about 18 GB | S3 | IN_PROGRESS | ST-001 | CS-40, CS-42 (test harness) | 2026-12-18, backend tests on st-082-alerts 9f76a1b (developer, during ST-082 slice 3) | fix/bug-018-test-hosts-not-released | `ApiTests/ApiHostReleaseTests`, `IntegrationTests/ApiHostReleaseTests` | |
 | BUG-017 | The e2e journey "the home offers All categories last" fails whenever a local API answers on port 5080 | S4 | FIXED | ST-022 | ARC-08.1 (test harness) | 2026-12-12, web main e92dc27 (tester session) | PR #73 (72f1e74) | web `lib/api.test.ts`, `e2e/categories.spec.ts` | |
 | BUG-013 | A search from within about 10 km of the 180° line or a pole answers 500 | S3 | IN_PROGRESS | ST-034 | LOC-01.6, API-20.1 | 2026-12-10, API 21a4941, while tuning search (developer) | st-034-search-tuning, PR #39 | `IntegrationTests/SearchLocationCellTests::A_search_from_the_edge_of_the_map_is_answered`, `UnitTests/LocationCellsTests` | |
 | BUG-012 | "electrical shop" misses shops named "… Electricals": a name's word form doesn't match, and "shop" is required | S3 | NEW | ST-032 | NFR-05, SRCH-01 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
@@ -78,6 +79,34 @@ Verification: <date, client, result>
 ```
 
 ## Bug details
+
+### BUG-018: Every API test host stays in memory after its test
+Severity: S3        Status: IN_PROGRESS        Story: ST-001
+IDs violated: CS-40, CS-42 (test harness: what is created is disposed with its owner; no unbounded growth)
+Client / version: backend tests on st-082-alerts 9f76a1b and main 236ed32; Windows 11, 32 GB
+Role / language / location: none
+Steps to reproduce:
+  1. Run `backend/scripts/coverage.ps1`, or `dotnet test` on `ItsNearby.IntegrationTests`.
+  2. Watch the `testhost` process's memory (Task Manager, or `dotnet-counters monitor -n testhost`).
+Expected: memory stays level; each test's host is released once the test disposes it (CS-40, CS-42).
+Actual: memory grows by about 20 MB a test host and is never returned. About 45 minutes into a full run the
+  second-generation heap held 16.4 GB with 1,811 live timers (working set 18 GB), and the machine had under 1 GB free.
+  74 sign-in tests alone grew the process from 0.1 to 1.46 GB. A heap dump after 41 of them held 42
+  `WebApplication`s; the oldest was reachable from the timer queue through a `DefaultPartitionedRateLimiter`'s timer
+  and the execution context captured when that host started.
+Why it matters: full local runs took 49 minutes to 1 h 43 min, against about 16 minutes on CI, and one had four
+  sign-in tests time out after 2 to 4 minutes, which were taken for flaky tests. CI's growth wasn't measured.
+Cause: ASP.NET Core never disposes the rate limiters in a host's pipeline: the API's `GlobalLimiter` (`Program.cs`)
+  and the rate-limiting middleware's own limiter for endpoint policies. Each runs a timer, which holds the host.
+  Production has one host a process, so it isn't affected.
+Evidence: `dotnet-counters` and a heap dump (`dotnet-dump`, `gcroot`) of the test process, 2026-12-18.
+Fix: `RateLimiterDisposal` (`ItsNearby.ApiTests`, linked into IntegrationTests) disposes the pipeline's limiters
+  with the host's services; `ApiFactory` and `DatabaseApiFactory` register it. Test code only.
+Regression test: `ApiTests/ApiHostReleaseTests::A_disposed_api_host_is_released` and
+  `IntegrationTests/ApiHostReleaseTests::A_disposed_api_host_is_released`: 3 of 3 hosts stayed in memory without the
+  fix, and with either of the two limiters left undisposed. With the fix, the 74 sign-in tests kept the process
+  between about 100 and 255 MB.
+Verification:
 
 ### BUG-017: The e2e journey "the home offers All categories last" fails whenever a local API answers on port 5080
 Severity: S4        Status: FIXED        Story: ST-022

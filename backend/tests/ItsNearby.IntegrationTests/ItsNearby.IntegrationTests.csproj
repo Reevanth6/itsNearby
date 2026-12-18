@@ -9,6 +9,8 @@
     <ProjectReference Include="..\..\src\Host.Worker\ItsNearby.Worker.csproj" />
     <Compile Include="..\ItsNearby.UnitTests\ImageBytes.cs" Link="ImageBytes.cs" />
     <Compile Include="..\ItsNearby.UnitTests\MetricCapture.cs" Link="MetricCapture.cs" />
+    <Compile Include="..\ItsNearby.ApiTests\HostMemory.cs" Link="HostMemory.cs" />
+    <Compile Include="..\ItsNearby.ApiTests\RateLimiterDisposal.cs" Link="RateLimiterDisposal.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- JobQueuesTests checks the worker's shipped settings pass its own start-up checks;
