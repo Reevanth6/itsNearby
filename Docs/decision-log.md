@@ -2,6 +2,36 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-054 ST-053: the provider dashboard's scope, live status, closing a business, audit, limits   (2026-12-18)
+Status: APPROVED (by owner, "Agree to all")
+Question: The open questions of the ST-053 design reviews (design §10–§13, security review ST-053).
+Decision:
+1. **Onboarding and claim status on the web (SCR-WP-02/03) are ST-053's**, as slice f after slice b. A rejected
+   claim shows "Appeal" (the API exists; DEC-045 routes appeals through the verification decision), although ADR-01
+   lists appeals under R3.
+2. **Live status lasts 1 h, 2 h (default), 4 h or "until closing", at most 12 h** (01 §4.7 over 02 and 03; OD-07
+   stays provisional, values in config). 24 h is never offered; the schema's 24 h check stays as the outer bound.
+   "Until closing" ends at the close of the open period (special hours first, overnight allowed), capped at 12 h,
+   and is refused when the branch isn't open now.
+3. **Permanently closed is the owner's at once, and one-way for the owner** (03 SM-03): a confirm step says it
+   affects every branch and needs support to undo; no step-up OTP in R0; the reason is a code from a list.
+4. **Audit rows** for operational status, special hours and weekly hours; none for live status, whose history table
+   is the record.
+5. **A special-hours note with contact details is refused** (`422 contact_details_not_allowed`, DEC-032's
+   `ContactText`), line breaks too. The live-status note isn't public and stays off the R0 screen.
+6. **Limits, provisional, in config:** 63 hour intervals and 60 future special-hours rows a branch; 30 live-status
+   changes a branch an hour; 10 operational-status changes a business a day.
+7. **A caller without the permission on a branch gets 404**, as on every branch route (API-04.2), not AC-ID-03.a's
+   403 with an `AUTHZ_DENIED` row; ST-086 rewords AC-ID-03.a.
+8. **No branch-phone OTP in R0** (DEC-050 left it to ST-053): branch phones stay unverified, and SMS spend low.
+9. The branch list is **API-40.6b** `GET /v1/provider/businesses/{id}/branches` (for ST-086). The catalog's
+   "Export CSV" (SCR-WP-09) is not in R0; it goes with ST-201's imports (R2). The business description limit is
+   **2000** characters (02 SCR-WP-04, API-40.3), over 01's 1000; ST-086 aligns 01.
+Rationale / citations: owner, 2026-12-18, on the recommendations in design §10–§13 and security review ST-053 (S-5 to
+S-9). 01 §4.6, §4.7, INV-06, OD-07; 02 §8; 03 SM-03, SM-11, API-40.x; ADR-01; DEC-032; DEC-045; DEC-050.
+Affects: ST-053 (all slices; slice f added), ST-054 (the same rules on Android), ST-086 (03 and 01 text), ST-201.
+Revisit when: OD-07 is closed, or after launch from how providers use live status and closures.
+
 ## DEC-053 ST-051 slice 5: what staff do with a flagged branch, telling the owner, where history lives   (2026-12-18)
 Status: APPROVED (by owner)
 Question: (1) Beyond "mark as checked", what can staff do about a branch flagged for a 4th phone change in 30 days?

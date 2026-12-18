@@ -38,7 +38,8 @@ public sealed class ServiceAreaService(IDbConnectionFactory database, BranchAcce
     private async Task<Result<CheckedAreas>> CheckAsync(ServiceAreaUpdate update, CancellationToken ct)
     {
         await using var connection = await database.OpenAsync(ct);
-        var current = await access.ReadAllowedAsync(connection, update.Write.Caller, update.Write.BranchId, ct);
+        var current = await access.ReadAllowedAsync(connection, update.Write.Caller, update.Write.BranchId,
+            ProviderPermissions.BranchProfileEdit, ct);
         if (current is null) return Result<CheckedAreas>.Fail(ProviderErrors.BranchNotFound);
         var planned = ServiceAreaRules.Check(update.Request, current.LocationType, Options);
         if (!planned.IsSuccess) return Result<CheckedAreas>.Fail(planned.Error);
@@ -66,7 +67,8 @@ public sealed class ServiceAreaService(IDbConnectionFactory database, BranchAcce
     {
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
-        var locked = await access.LockAsync(connection, transaction, versioned, checkedSet.Current.BusinessId, ct);
+        var locked = await access.LockAsync(connection, transaction, BranchLockRequest.Shared(versioned,
+            checkedSet.Current.BusinessId, ProviderPermissions.BranchProfileEdit), ct);
         if (!locked.IsSuccess) return Result<BranchServiceAreasDto>.Fail(locked.Error);
         var write = new BranchWrite(connection, transaction, versioned.BranchId, versioned.Caller);
         var measured = new List<MeasuredArea>();

@@ -55,6 +55,39 @@ public sealed record PublishFacts
 }
 
 /// <summary>
+/// How <see cref="PublishFacts"/> are read, once for both readers: API-40.13 under its locks, and the branch list
+/// (API-40.6b, ST-053 design §14, architect F11) for every listed branch in the same statement, so the list's
+/// <c>publishBlockers</c> are the checklist's own codes.
+/// </summary>
+internal static class PublishFactsSql
+{
+    /// <summary>
+    /// The <see cref="PublishFacts"/> columns, over <c>branch</c> and its <c>business</c>. API-40.6b's list splits its
+    /// rows on the first, <c>verificationStatus</c>: keep it first.
+    /// </summary>
+    public const string Columns = """
+        business.verification_status AS verificationStatus,
+               business.publication_status AS publicationStatus,
+               business.operational_status AS operationalStatus,
+               branch.status AS branchStatus, branch.location_type AS locationType,
+               branch.public_point IS NOT NULL AS hasPublicPoint,
+               branch.location_review_reason IS NOT NULL AS isLocationUnderReview,
+               (SELECT count(*)::int FROM provider.branch_contacts contact
+                WHERE contact.branch_id = branch.id AND contact.kind = 'PHONE' AND contact.is_public)
+                 AS publicPhones,
+               (SELECT count(*)::int FROM provider.service_areas area
+                WHERE area.branch_id = branch.id) AS serviceAreas,
+               (SELECT count(*)::int FROM provider.branch_hours hours
+                WHERE hours.branch_id = branch.id) AS hoursRows
+        """;
+
+    public const string BranchAndBusiness = """
+        FROM provider.branches branch
+        JOIN provider.businesses business ON business.id = branch.business_id
+        """;
+}
+
+/// <summary>
 /// API-40.13's checklist (design §16.2, DEC-051): every check that fails, so the owner fixes them all at once. A phone
 /// change waiting for staff doesn't block publishing (01 §4.5: it takes effect at once); a location under review does.
 /// </summary>

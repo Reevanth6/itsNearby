@@ -19,19 +19,14 @@ public static class ProfileBuilder
         DateTimeOffset now)
     {
         var branch = rows.Branch;
-        var isStorefront = branch.LocationType != LocationTypes.ServiceAreaOnly;
         var hasServiceArea = branch.LocationType != LocationTypes.Storefront;
-        // ck_point_by_type: a published STOREFRONT or HYBRID branch has a point; the view lists published ones only.
+        var location = PublicLocationOf(branch);
         return new PublicBranchDto(branch.BranchId, branch.BusinessId, branch.Slug, branch.Name, branch.NameKn,
             branch.BusinessName, branch.BusinessNameKn, branch.Description, Categories(rows.Categories, vocabulary),
-            branch.LocationType,
-            isStorefront
-                ? new PublicLocation(branch.Lat!.Value, branch.Lon!.Value, branch.PublicAddressText,
-                    branch.IsLocationApproximate)
-                : null,
+            branch.LocationType, location,
             hasServiceArea ? ServiceArea(branch, rows.ServiceAreas, vocabulary, locale) : null,
             Contacts(rows.Contacts), rows.Contacts is null ? ContactAccess.SignInRequired : ContactAccess.Available,
-            DirectionsAvailable: rows.Contacts is not null && isStorefront,
+            DirectionsAvailable: rows.Contacts is not null && location is not null,
             Hours(rows.WeeklyHours, rows.SpecialHours, branch.OperationalStatus, now),
             IsClosed(branch.OperationalStatus) ? null : LiveStatus(rows.LiveStatus, branch.ManagementStatus, now),
             branch.VerificationStatus == VerificationStatuses.Verified, Utc(branch.VerifiedAt),
@@ -41,6 +36,16 @@ public static class ProfileBuilder
                 : null,
             new RatingSummary(null, 0, NoRatings), [], [], LastUpdatedAt(rows));
     }
+
+    /// <summary>
+    /// LOC-05: a storefront's or hybrid's point and address, never a service-area provider's. A published one always
+    /// has a point (ck_point_by_type); a draft in the preview (ST-053 design §14) may have none yet, and then shows no
+    /// location and no Directions.
+    /// </summary>
+    private static PublicLocation? PublicLocationOf(PublicBranchRow branch) =>
+        branch.LocationType != LocationTypes.ServiceAreaOnly && branch is { Lat: { } lat, Lon: { } lon }
+            ? new PublicLocation(lat, lon, branch.PublicAddressText, branch.IsLocationApproximate)
+            : null;
 
     /// <summary>
     /// API-21.0: none for the guest variant. For a signed-in caller, whatever the operational status (DEC-034).

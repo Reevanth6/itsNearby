@@ -46,14 +46,15 @@ public sealed record BranchRow
         new(Name, NameKn, LocationType, PublicAddressText, LocalityId, Pincode);
 
     public ProviderBranchDto ToDto(PrivateAddressDto? privateAddress, IReadOnlyList<ServiceAreaDto> serviceAreas,
-        IReadOnlyList<BranchContactDto> contacts) => new(Id, BusinessId, Name, NameKn,
+        IReadOnlyList<BranchContactDto> contacts, BranchSchedule schedule) => new(Id, BusinessId, Name, NameKn,
         LocationType, Status, LocationOf(PublicLat, PublicLon, PublicAddressText), LocalityId, Pincode,
         LocationSource, LocationAccuracyM,
         LocationConfirmedAt is { } confirmed ? new DateTimeOffset(DateTime.SpecifyKind(confirmed, DateTimeKind.Utc))
             : null,
         LocationSource == LocationSources.GeocodedAddress,
         LocationReviewReason is { } reason ? new LocationReviewDto(reason, PendingOf()) : null,
-        privateAddress, serviceAreas, contacts, Version);
+        privateAddress, serviceAreas, contacts, schedule.RegularHours, schedule.SpecialHours, schedule.LiveStatus,
+        Version);
 
     private PendingLocationDto? PendingOf() => PendingLat is { } latitude && PendingLon is { } longitude
         ? new PendingLocationDto(latitude, longitude, PendingAddressText, PendingLocalityId, PendingPincode,

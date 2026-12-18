@@ -28,14 +28,16 @@ public sealed class BranchContactService(IDbConnectionFactory database, BranchAc
     {
         BranchRow? current;
         await using (var reading = await database.OpenAsync(ct))
-            current = await access.ReadAllowedAsync(reading, update.Write.Caller, update.Write.BranchId, ct);
+            current = await access.ReadAllowedAsync(reading, update.Write.Caller, update.Write.BranchId,
+                ProviderPermissions.BranchProfileEdit, ct);
         if (current is null) return Result<BranchContactsDto>.Fail(ProviderErrors.BranchNotFound);
         var contacts = BranchContactRules.Check(update.Request);
         if (!contacts.IsSuccess) return Result<BranchContactsDto>.Fail(contacts.Error);
 
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
-        var locked = await access.LockAsync(connection, transaction, update.Write, current.BusinessId, ct);
+        var locked = await access.LockAsync(connection, transaction,
+            BranchLockRequest.Shared(update.Write, current.BusinessId, ProviderPermissions.BranchProfileEdit), ct);
         if (!locked.IsSuccess) return Result<BranchContactsDto>.Fail(locked.Error);
         var write = new BranchWrite(connection, transaction, update.Write.BranchId, update.Write.Caller);
         var previous = await ReadAsync(connection, transaction, write.BranchId, ct);
