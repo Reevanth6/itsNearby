@@ -1181,10 +1181,11 @@ Applies to every web slice:
 
 ## 14. Changes after the reviews and the owner's answers (2026-12-18; binding, overrides §1–§9)
 
-The owner accepted every recommendation (DEC-054). Status: APPROVED design.
+The owner accepted every recommendation (DEC-054). Status: APPROVED design. The reviews' "0056" is **0057**:
+ST-060 slice 1 (#143) took 0056.
 
 **Slices:** a1 (permissions, the branch list API-40.6b, the provider read of hours, special hours and live status in
-`ProviderBranchDto`, the public preview read), a2 (API-40.10, 40.11, 40.12, 40.15, migration 0056), b (shell,
+`ProviderBranchDto`, the public preview read), a2 (API-40.10, 40.11, 40.12, 40.15, migration 0057), b (shell,
 overview, business profile, the console's language), f (onboarding and claim status, DEC-054 item 1), c (branches),
 d (hours and live status), e (catalog, after ST-060's slices 1–4). Order: a1 → a2 → b → f → c → d → e.
 
@@ -1224,12 +1225,12 @@ yesterday, or it is deleted if it starts today), a row wholly in the past can't 
   (`now()`, `now() + make_interval(...)`), never in the app.
 - It doesn't touch the branch row (no version bump, no reindex); the profile's `lastUpdatedAt` reads `set_at`.
 - Replacing or clearing copies the old row into `live_status_history` with `cleared_reason` REPLACED or PROVIDER
-  (a CHECK in 0056). No EXPIRED sweep: INV-06's "Not recently confirmed" reads the expired current row (a recorded
+  (a CHECK in 0057). No EXPIRED sweep: INV-06's "Not recently confirmed" reads the expired current row (a recorded
   deviation from SM-11). The history's retention and its `set_by` on account deletion go to security with ST-086.
 - Refused for an UNMANAGED or not-ACTIVE business, and past 30 changes a branch an hour (429).
 - Writes EVT-11 `LiveStatusChanged`, not `BranchUpdated`.
 
-**Operational status, API-40.15 (architect F2, F6; S-6, S-7; DEC-054 item 3):** migration 0056 adds the reason code
+**Operational status, API-40.15 (architect F2, F6; S-6, S-7; DEC-054 item 3):** migration 0057 adds the reason code
 and `reopens_on`; each change writes `business_status_history` and an audit row; the business `FOR NO KEY UPDATE`
 and no branch locks; PERMANENTLY_CLOSED is one-way for the owner; at most 10 changes a business a day. Writes one
 EVT-13 `BusinessOperationalStatusChanged`; the consumers fan out to the business's branches (at most 50), as for
@@ -1239,7 +1240,7 @@ EVT-13 `BusinessOperationalStatusChanged`; the consumers fan out to the business
 EVT-13 and keeps doing `BranchUpdated`. Hours and special-hours writes send `BranchUpdated` (`hours`,
 `specialHours`) for a public branch and touch the branch.
 
-**Contacts (security S-3):** API-40.9 gains `isPublic`, default false for an email; 0056 sets existing emails private.
+**Contacts (security S-3):** API-40.9 gains `isPublic`, default false for an email; 0057 sets existing emails private.
 The web's tick "Show this email publicly" sets it (ST-041 S-5). This is slice a2's.
 
 **Web (UX M1–M8, S-10, S-11):** the console takes the account's language, then the browser's, then English, with a
