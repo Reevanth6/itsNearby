@@ -219,6 +219,31 @@ describe("perf/run.sh --rates", { concurrency: true }, () => {
     assert.doesNotMatch(dockerCalls, /stop worker/);
   });
 
+  it("records nothing and fails when the indexer rewrote a seeded document (ST-051 design §18)", async (context) => {
+    const run = await createCheckout(context);
+    await letK6Measure(run, "steady-10", { p95: 240 });
+
+    const result = await runPerfScript(run, ["search", "--rates", "10"], {
+      DOCKER_SEED_INDEX_STATE_COUNT: "3",
+    });
+
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /The indexer rewrote 3 seeded search documents during the run/);
+    assert.equal(existsSync(path.join(run.checkout, "perf", "history", "search")), false);
+    const dockerCalls = await readFile(run.dockerCallsFile, "utf8");
+    // The synthetic documents and the branches behind their offers; the rows go on loading and on exit.
+    const range =
+      "aggregate_id BETWEEN '00000000-0000-7000-9000-000000000000' AND '00000000-0000-7000-9001-";
+    assert.equal(
+      dockerCalls.split(`SELECT count(*) FROM search.search_index_state WHERE ${range}`).length,
+      2,
+    );
+    assert.equal(
+      dockerCalls.split(`DELETE FROM search.search_index_state WHERE ${range}`).length,
+      3,
+    );
+  });
+
   it("fails when a rate couldn't be recorded, naming it, and still reports the others", async (context) => {
     const run = await createCheckout(context);
     await letK6Measure(run, "steady-10", { p95: 240 });

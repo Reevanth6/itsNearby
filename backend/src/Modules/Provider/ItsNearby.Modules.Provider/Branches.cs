@@ -123,7 +123,11 @@ public sealed class ShopLocationOptions
     /// </summary>
     public double OutsideLocalityConfidence { get; set; } = 0.3;
 
-    /// <summary>PROV-04.2 PROVISIONAL (OD-12): branches per business, archived ones not counted.</summary>
+    /// <summary>
+    /// PROV-04.2 PROVISIONAL (OD-12): branches per business, archived ones not counted. Keep it under the worker's
+    /// <c>Search:Indexing:MaxDocumentsPerEvent</c> (200): a <c>ProviderVerified</c> delivery rewrites every public
+    /// branch's search document at once, and fails every retry above that (ST-051 design §20).
+    /// </summary>
     public int MaxBranchesPerBusiness { get; set; } = 50;
 
     public static ShopLocationOptions From(IConfiguration configuration)

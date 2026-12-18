@@ -18,6 +18,8 @@ public sealed class SearchIndexingOptions
     /// <summary>
     /// The most documents one event may change (<see cref="ISearchDocumentSource.DocumentsChangedByAsync"/>): its
     /// delivery rewrites them in one transaction, under the same limits as a batch job. Above it the delivery fails.
+    /// A <c>ProviderVerified</c> changes every public branch of the business, so the API's
+    /// <c>ShopLocation:MaxBranchesPerBusiness</c> (50) must stay under it (ST-051 design §20).
     /// </summary>
     public int MaxDocumentsPerEvent { get; set; } = 200;
 

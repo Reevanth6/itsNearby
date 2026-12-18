@@ -81,6 +81,43 @@ count_search_documents() {
   psql_in_stack -tA -c "SELECT count(*) FROM search.search_documents WHERE $(id_prefix_condition "$1")"
 }
 
+# The last id prefix of each seed's range: perf/run.sh's offers belong to branches ...-9001-<n>
+# (perf/data/search-documents.sql), the relevance seed's to its own documents.
+synthetic_seed_last_prefix="00000000-0000-7000-9001"
+relevance_seed_last_prefix="$relevance_seed_id_prefix"
+
+# The SQL condition selecting the search_index_state rows whose ids lie from the prefix $1 to the prefix $2.
+index_state_range_condition() {
+  echo "aggregate_id BETWEEN '$1-000000000000' AND '$2-ffffffffffff'"
+}
+
+# ST-051 design §18: the indexer writes a search_index_state row for every document it writes or deletes, and the
+# seeds write none, so a row in the seed's range (prefix $1 to prefix $2) means a document source rewrote a seeded
+# document during the run: a rebuild, a category reindex, or an event the worker found waiting in the outbox. The run
+# then measured other documents. Prints why and fails, also when the rows can't be counted.
+refuse_reindexed_seed() {
+  local reindexed_count
+  if ! reindexed_count="$(psql_in_stack -tA -c \
+    "SELECT count(*) FROM search.search_index_state WHERE $(index_state_range_condition "$1" "$2")")"; then
+    echo "Could not count search.search_index_state's rows, so whether the indexer rewrote seeded documents is" \
+      "unknown; nothing recorded." >&2
+    return 1
+  fi
+  if [[ "$reindexed_count" != 0 ]]; then
+    echo "The indexer rewrote $reindexed_count seeded search documents during the run (search.search_index_state" \
+      "holds their ids): a rebuild, a category reindex or a waiting event ran, so the run measured other" \
+      "documents; nothing recorded (Docs/guides/developer-notes.md)." >&2
+    return 1
+  fi
+}
+
+# Deletes the search_index_state rows from the prefix $1 to the prefix $2, so the next run's check starts clean.
+# Never fails, as it also runs on exit.
+remove_seed_index_states() {
+  psql_in_stack -c "DELETE FROM search.search_index_state WHERE $(index_state_range_condition "$1" "$2")" \
+    >/dev/null || true
+}
+
 # Writes the line $1 into the API container's log (its main process's standard output), as a marker the log readers
 # (perf/lib/log-readers.sh) count after. Needs sh in the API image (aspnet:10.0 has it; a chiseled image would not),
 # and exec must run as the main process's user to open its output (both run as USER $APP_UID, backend/Dockerfile).

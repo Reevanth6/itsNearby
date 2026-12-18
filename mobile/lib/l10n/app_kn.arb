@@ -120,6 +120,8 @@
   "resultsRadiusAuto": "ಸ್ವಯಂ",
   "resultsKm": "{km} ಕಿ.ಮೀ",
   "resultsMetres": "{metres} ಮೀ",
+  "resultsKmApprox": "~{km} ಕಿ.ಮೀ",
+  "resultsKmApproxSpoken": "ಸುಮಾರು {km} ಕಿ.ಮೀ",
   "cardServesYourArea": "ನಿಮ್ಮ ಪ್ರದೇಶಕ್ಕೆ ಸೇವೆ ನೀಡುತ್ತಾರೆ",
   "cardRating": "5 ರಲ್ಲಿ {average}, itsNearby ವಿಮರ್ಶೆಗಳು: {count}",
   "cardConfirmedNow": "ಈಗಷ್ಟೇ ದೃಢೀಕರಿಸಲಾಗಿದೆ",

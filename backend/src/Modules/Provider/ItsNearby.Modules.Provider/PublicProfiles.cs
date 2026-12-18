@@ -45,8 +45,10 @@ public sealed record PublicCategory(Guid Id, string Name, string? NameKn);
 
 /// <summary>
 /// A storefront's public point and address: <c>STOREFRONT</c> and <c>HYBRID</c> branches only (LOC-05).
+/// <see cref="IsApproximate"/>: the point came from a geocoded address, not the owner's GPS, so a distance to it is
+/// shown as "~" (01 §4.4, ST-051 UX §12).
 /// </summary>
-public sealed record PublicLocation(double Lat, double Lon, string? AddressText);
+public sealed record PublicLocation(double Lat, double Lon, string? AddressText, bool IsApproximate);
 
 /// <summary>
 /// Where a service-area provider works, generalized (LOC-05): locality names and a radius in whole km, never the

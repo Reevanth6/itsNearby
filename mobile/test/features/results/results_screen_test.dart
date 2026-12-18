@@ -89,6 +89,23 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('a distance to a point found from an address shows "~" and TalkBack hears "About" '
+      '(ST-051 UX §12/§19)', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final app = await ResultsApp.open(
+      tester,
+      answer: (_) => resultsPage([
+        resultCard(1, changes: {'distanceKm': 2.43, 'isLocationApproximate': true}),
+      ]),
+    );
+
+    await app.search('bulb');
+
+    expect(find.text('~2.4 km'), findsOneWidget);
+    expect(find.bySemanticsLabel('Bulb 1, About 2.4 km'), findsOneWidget);
+    semantics.dispose();
+  });
+
   testWidgets('stale stock says so in place of its status, and an unmanaged listing says it '
       '(01 §3.3)', (tester) async {
     final app = await ResultsApp.open(

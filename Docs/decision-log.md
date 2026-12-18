@@ -15,6 +15,8 @@ Decision:
 2. **Fixed reason codes:** unpublish `TEMPORARILY_CLOSED`, `UPDATING_DETAILS`, `OTHER`; archive
    `CLOSED_PERMANENTLY`, `MOVED`, `DUPLICATE`, `OTHER`. Audited; no free text.
 3. **The phone flag doesn't block publishing;** a location under review still does (design §5).
+4. **An owner may archive a branch staff SUSPENDED** (owner, 2026-12-17, after the architect's follow-up on PR #134):
+   SM-04's "any → ARCHIVED" stands as built. The archived rows stay as history for staff (PROV-04.3).
 Rationale / citations: owner, 2026-12-17, on the recommendations. API-40.13, API-40.14, SM-04, 01 §4.5, ST-083.
 Affects: ST-051 slice 4 (design §16), ST-083 (publishes unclaimed listings unverified), ST-053 and ST-054 (the
 reason choices on the provider screens, EN + KN), ST-086 (SM-04 and API-40.14 in 03).

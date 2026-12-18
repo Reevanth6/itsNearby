@@ -76,6 +76,32 @@ describe("an offer", () => {
   });
 });
 
+describe("a shop whose point was found from its address (ST-051 UX §12/§19)", () => {
+  it("shows ~ before its distance, and a screen reader hears 'About'", () => {
+    const card = show(offerCard({ distanceKm: 2.43, isLocationApproximate: true }));
+
+    expect(card).toHaveAccessibleName(
+      "Crompton ceiling fan 1200 mm, ₹1,899, In stock, About 2.4 km, " +
+        "Provider confirmed, Verified business",
+    );
+    expect(screen.getByText("~2.4 km")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByText("About 2.4 km")).toHaveClass("visually-hidden");
+  });
+
+  it("in Kannada", () => {
+    show(offerCard({ distanceKm: 2.43, isLocationApproximate: true }), "kn");
+
+    expect(screen.getByText("~2.4 ಕಿ.ಮೀ")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByText("ಸುಮಾರು 2.4 ಕಿ.ಮೀ")).toHaveClass("visually-hidden");
+  });
+
+  it("shows an exact distance with nothing hidden", () => {
+    show(offerCard({ isLocationApproximate: false }));
+
+    expect(screen.getByText("1.2 km")).not.toHaveAttribute("aria-hidden");
+  });
+});
+
 describe("a provider", () => {
   it("that serves the area shows that, and never a distance (LOC-05.1)", () => {
     const card = show(providerCard({ distanceKm: undefined }));

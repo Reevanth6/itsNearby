@@ -1,7 +1,14 @@
 import Link from "next/link";
 import { profilePath } from "@/lib/branch-path";
 import { format, t, type CopyKey, type Locale } from "@/lib/i18n";
-import { confirmedAtText, confirmedText, placeText, priceText, stockText } from "@/lib/result-text";
+import {
+  confirmedAtText,
+  confirmedText,
+  placeText,
+  priceText,
+  stockText,
+  type PlaceText,
+} from "@/lib/result-text";
 import type { ResultCard as Card, CardPrice } from "@/lib/search-answer";
 import { CardActions } from "./CardActions";
 
@@ -27,11 +34,12 @@ export function ResultCard({ ref, locale, card, now, rankPosition }: ResultCardP
   const labels = trustLabelsOf(card).map((key) => t(locale, key));
   const kind = [card.brand, card.model, ...card.categories.map((category) => category.name)];
   const profileHref = profilePath(locale, card.branchId, card.slug);
+  // Read as one (02 §2.1 a11y.result_card): what it is, its price, where, and its labels.
+  const spokenCard = present([card.title, price, stock, place?.spoken ?? null, ...labels]);
 
   return (
     <li ref={ref} className="result">
-      {/* Read as one (02 §2.1 a11y.result_card): what it is, its price, where, and its labels. */}
-      <article aria-label={present([card.title, price, stock, place, ...labels]).join(", ")}>
+      <article aria-label={spokenCard.join(", ")}>
         <h3>
           <Link href={profileHref}>{card.title}</Link>
         </h3>
@@ -47,7 +55,7 @@ export function ResultCard({ ref, locale, card, now, rankPosition }: ResultCardP
             now={now}
           />
         )}
-        {place !== null && <p>{place}</p>}
+        {place !== null && <Place place={place} />}
         {card.rating !== null && <p>{format(t(locale, "card.rating"), card.rating)}</p>}
         {card.disclaimer !== null && <p className="muted">{card.disclaimer}</p>}
         {labels.length > 0 && (
@@ -65,6 +73,20 @@ export function ResultCard({ ref, locale, card, now, rankPosition }: ResultCardP
         />
       </article>
     </li>
+  );
+}
+
+/**
+ * Where the provider is. "~2.4 km" is hidden from screen readers, which hear its spoken twin
+ * instead (ST-051 UX §19), as ContactActions does with its hidden names.
+ */
+function Place({ place }: { place: PlaceText }) {
+  if (place.spoken === place.shown) return <p>{place.shown}</p>;
+  return (
+    <p>
+      <span aria-hidden="true">{place.shown}</span>
+      <span className="visually-hidden">{place.spoken}</span>
+    </p>
   );
 }
 

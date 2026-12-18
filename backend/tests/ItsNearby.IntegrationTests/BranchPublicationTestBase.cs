@@ -8,7 +8,9 @@ namespace ItsNearby.IntegrationTests;
 /// ST-051 slice 4a: what the publication tests share (API-40.13, API-40.14; design §16.2). A ready branch is a
 /// service provider's of a verified business (a claim decision's state, set directly), with a phone and an area,
 /// created by one user and run by its OWNER, another. The database is shared, and other tests (the availability
-/// refresh) read every public branch, so each test's businesses are hidden when it ends.
+/// refresh) read every public branch, so each test's businesses are hidden when it ends, and every search row their
+/// branches got (slice 4b) deleted: the documents, the open-now rows and the index state, which would otherwise let a
+/// rerun's equal version skip its document.
 /// </summary>
 public abstract class BranchPublicationTestBase(PostgresFixture database) : BranchServiceAreaTestBase(database),
     IAsyncLifetime
@@ -22,15 +24,24 @@ public abstract class BranchPublicationTestBase(PostgresFixture database) : Bran
     public async Task DisposeAsync()
     {
         await using var connection = await Database.DataSource.OpenConnectionAsync();
-        await connection.ExecuteAsync(
-            "UPDATE provider.businesses SET publication_status = 'HIDDEN' WHERE id = ANY(@ids)",
-            new { ids = businessesMade.ToArray() });
+        await connection.ExecuteAsync("""
+            UPDATE provider.businesses SET publication_status = 'HIDDEN' WHERE id = ANY(@ids);
+            DELETE FROM search.search_documents WHERE business_id = ANY(@ids);
+            DELETE FROM search.branch_availability
+            WHERE branch_id IN (SELECT id FROM provider.branches WHERE business_id = ANY(@ids));
+            DELETE FROM search.search_index_state
+            WHERE aggregate_type = 'BRANCH'
+              AND aggregate_id IN (SELECT id FROM provider.branches WHERE business_id = ANY(@ids));
+            """, new { ids = businessesMade.ToArray() });
     }
 
     protected static object PhoneContacts(string number = Mobile) =>
         new { contacts = new[] { new { kind = "PHONE", value = number, isPrimary = true } } };
 
-    /// <summary>A ready branch; a service provider's unless <paramref name="branchOf"/> gives another body.</summary>
+    /// <summary>
+    /// A ready branch; a service provider's unless <paramref name="branchOf"/> gives another body. A branch with a
+    /// service area covers 2 km; a storefront has none.
+    /// </summary>
     private protected async Task<ReadyBranch> ReadyBranchAsync(ProviderApiTestHost host,
         Func<string, object>? branchOf = null)
     {
@@ -44,7 +55,8 @@ public abstract class BranchPublicationTestBase(PostgresFixture database) : Bran
         await GrantAsync(owner.UserId, "OWNER", businessId, null);
         await ExecuteAsync("UPDATE provider.businesses SET verification_status = 'VERIFIED' WHERE id = @id",
             Guid.Parse(businessId));
-        await SetAsync(host, owner.Token, await ReadAsync(host, owner.Token, branchId), Areas(Radius(2)));
+        if (created.GetProperty("locationType").GetString() != "STOREFRONT")
+            await SetAsync(host, owner.Token, await ReadAsync(host, owner.Token, branchId), Areas(Radius(2)));
         await PutOkAsync(host, owner.Token, await ReadAsync(host, owner.Token, branchId), "contacts", PhoneContacts());
         return new ReadyBranch(creator, owner, Guid.Parse(businessId), await ReadAsync(host, owner.Token, branchId));
     }

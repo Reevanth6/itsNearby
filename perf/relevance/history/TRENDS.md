@@ -4,6 +4,7 @@ One row per corpus run, newest first. Written by `perf/relevance/evaluate.mjs`; 
 
 | Date | Git sha | Corpus | Queries (judged by a person) | Pass rate (reference) | nDCG@10 | Verdict | Note |
 |---|---|---|---|---|---|---|---|
+| 2026-12-17 | 205f6ce | 2552b1153e21 | 219 (0) | 98.2 % (98.2 %) | 0.784 | ok | ST-051 slice 4b: the BRANCH document source and the card name; the seeded corpus must not move |
 | 2026-12-13 | cef46ac | 2552b1153e21 | 219 (0) | 98.2 % (98.2 %) | 0.784 | ok |  |
 | 2026-12-12 | 4377407 | 2552b1153e21 | 219 (0) | 98.2 % (89.5 %) | 0.784 | ok | ST-034 migration 0030: query vocabulary for words no document holds |
 | 2026-12-12 | 513ebdc | 2552b1153e21 | 219 (0) | 89.5 % (none) | 0.703 | warn: first run of corpus version 2552b1153e21: nothing to compare with; pass rate 89.5 % is under the NFR-05 90 % | ST-035 queryPlace: after the code, with eh-053/eh-054 grading the city-wide fan installer (e7efe36) |

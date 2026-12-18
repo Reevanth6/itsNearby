@@ -20,8 +20,8 @@ public sealed class ProfileStore(IDbConnectionFactory database)
                business_name AS businessName, business_name_kn AS businessNameKn, description, slug::text AS slug,
                location_type AS locationType,
                ST_Y(public_point::geometry) AS lat, ST_X(public_point::geometry) AS lon,
-               public_address_text AS publicAddressText, locality_id AS localityId,
-               verification_status AS verificationStatus, verified_at AS verifiedAt,
+               public_address_text AS publicAddressText, is_location_approximate AS isLocationApproximate,
+               locality_id AS localityId, verification_status AS verificationStatus, verified_at AS verifiedAt,
                operational_status AS operationalStatus, management_status AS managementStatus,
                data_stale_since AS dataStaleSince, greatest(branch_updated_at, business_updated_at) AS updatedAt
         FROM provider.v_public_branches WHERE branch_id = @branchId;
