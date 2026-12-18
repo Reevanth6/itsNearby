@@ -38,6 +38,8 @@ internal sealed class ApiFactory(
         // The in-memory test server has no client IP. Tests that need one (per-IP rate limits) set it here.
         if (clientIpAddress is not null)
             builder.ConfigureServices(services => services.AddSingleton<IStartupFilter>(new ClientIpStartupFilter(clientIpAddress)));
+        // BUG-018: by type, so the host's services make it and dispose it with themselves.
+        builder.ConfigureServices(services => services.AddSingleton<IStartupFilter, RateLimiterDisposal>());
     }
 
     private sealed class ClientIpStartupFilter(IPAddress clientIpAddress) : IStartupFilter

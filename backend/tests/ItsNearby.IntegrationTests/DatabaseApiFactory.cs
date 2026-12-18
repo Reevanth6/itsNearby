@@ -1,6 +1,7 @@
 extern alias api;
 using System.Net;
 using ItsNearby.Adapters;
+using ItsNearby.ApiTests;
 using ItsNearby.SharedKernel;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -53,6 +54,8 @@ internal sealed class DatabaseApiFactory(
             if (overrides?.Geocoder is { } geocoder) services.AddSingleton(geocoder);
             if (overrides?.ClientIpAddress is { } clientIpAddress)
                 services.AddSingleton<IStartupFilter>(new ClientIpStartupFilter(clientIpAddress));
+            // BUG-018: by type, so the host's services make it and dispose it with themselves.
+            services.AddSingleton<IStartupFilter, RateLimiterDisposal>();
         });
     }
 

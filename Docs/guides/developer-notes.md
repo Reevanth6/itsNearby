@@ -230,6 +230,23 @@ which: the merge keeps the best share, so a `?? throw` whose null side a unit te
 integration test hits stays at 1 of 2. Put the test of the rare side in the project that runs the common one (a
 test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTransactionTests` does).
 
+**A disposed test host must leave memory** (BUG-018, 2026-12-18)
+- ASP.NET Core never disposes the rate limiters in a host's pipeline: the API's `GlobalLimiter` (`Program.cs`) and
+  the rate-limiting middleware's own limiter for endpoint policies. Each runs a timer, and the timer holds the host:
+  its pipeline, its services and its copy of the search vocabulary, about 20 MB. Until BUG-018 every test's API
+  host stayed in memory, and a full integration run's test process reached about 18 GB. On a 32 GB laptop with
+  Docker's VM holding about 15 GB, that left under 1 GB free and the machine paging. Such runs took 49 minutes to
+  1 h 43 min (about 16 minutes on CI), and one had four sign-in tests time out after 2 to 4 minutes.
+- `ApiFactory` and `DatabaseApiFactory` register `RateLimiterDisposal` (`ItsNearby.ApiTests`, linked into
+  IntegrationTests), which finds the pipeline's limiters and disposes them with the host's services. A new
+  `WebApplicationFactory` registers it too. `ApiHostReleaseTests`, in both projects, fail when a disposed host
+  stays in memory, for this or any other reason.
+- In production a process has one host, so the limiters end with the process; nothing to change there.
+- A timeout in a long run that passes alone: read the test process's memory before calling it a flake (Task
+  Manager, or `dotnet-counters monitor -n testhost`; `dotnet tool install --tool-path <folder> dotnet-counters`).
+  With the fix, 74 sign-in tests kept the process between about 100 and 255 MB, where it grew steadily to
+  1.46 GB without it.
+
 **Run what CI runs**
 - Full gate, the same as CI: `powershell -NoProfile -ExecutionPolicy Bypass -File backend/scripts/coverage.ps1`.
   It needs Docker running, builds and tests **Release**, and fails below 100 % line or branch
