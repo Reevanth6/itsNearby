@@ -202,10 +202,16 @@ developer got wrong, and the check that would have caught it.
 - **A mask changes only what it matches, and matches all that its detector does.** Check: a test runs ordinary text
   through the mask (a date, a reference number, a price list, batch times) and sees it unchanged, and runs every
   spelling the detector's tests refuse through the mask and sees each masked; when a detector is widened after a
-  review, the ordinary text next to the new rule gets that test in the same change. *(architect review of ST-090 slice
-  1, 2026-12-14: removing separators across the whole note turned "12/12/2026 10:30" into a phone number; the fix then
-  stopped masking "98450/12345", which the detector still refused; architect review of ST-060 slice 1, 2026-12-18: the
-  C-1 fix joined digits across any comma or colon, so "1,500, 2,000, 3,500" read as a phone)*
+  review, the ordinary text next to the new rule gets a test, passing or pinned as an accepted refusal, in the same
+  change. *(architect review of ST-090 slice 1, 2026-12-14: removing separators across the whole note turned
+  "12/12/2026 10:30" into a phone number; the fix then stopped masking "98450/12345", which the detector still refused;
+  architect review of ST-060 slice 1, 2026-12-18: the C-1 fix joined digits across any comma or colon, so
+  "1,500, 2,000, 3,500" read as a phone, untested)*
+- **A security filter's denylist is not swapped for an allowlist without re-running every bypass.** Check: when a
+  filter that refuses "anything but X" is narrowed to "only these", run every refused spelling the reviews named plus
+  the characters next to them (an en dash, ", ", a middle dot) and see each still refused; if ordinary text must pass,
+  record the accepted cost instead of narrowing. *(architect review of the ST-060 slice 1 fix, 2026-12-18: an allowlist
+  of separators let "98450, 12345" and "98450–12345" through again)*
 - **A clean-up after a cut removes only what the code itself put there.** Check: when a value is cut and a partial
   marker trimmed, a test puts the same character in the writer's own text and sees it kept. *(architect review of
   ST-090 slice 1, 2026-12-14: trimming from the last "[" would have dropped a moderator's note from their own "[")*

@@ -35,6 +35,12 @@ public sealed class BusinessClaimRulesTests
     [InlineData("98450,12345")]
     [InlineData("98450*12345")]
     [InlineData("98450:12345")]
+    [InlineData("98450, 12345")]
+    [InlineData("98450: 12345")]
+    [InlineData("98450 , 12345")]
+    [InlineData("98450–12345")]
+    [InlineData("98450—12345")]
+    [InlineData("98450·12345")]
     [InlineData("98450\u200B12345")]
     [InlineData("98450\u200D12345")]
     public void Contact_details_are_found_in_any_spelling(string text)
@@ -51,21 +57,32 @@ public sealed class BusinessClaimRulesTests
     [InlineData("Pincode 560034")]
     [InlineData("Taps at home, done right")]
     [InlineData("ಶರ್ಮಾ ಪ್ಲಂಬಿಂಗ್ ೧೯೯೮")]
-    [InlineData("Batches 10:00-13:00, 16:00-20:00")]
-    [InlineData("Prices 1,500, 2,000, 3,500")]
-    [InlineData("Sizes 1200, 1400, 900")]
+    [InlineData("Prices 1,500 to 2,000 and 3,500")]
+    [InlineData("Open 10:00-13:00 and 16:00-20:00")]
     [InlineData(null)]
     [InlineData("")]
     public void Ordinary_text_is_not_contact_details(string? text) =>
         Assert.False(ContactText.HasContactDetails(text));
 
     [Theory]
-    [InlineData("Batches 10:00-13:00, 16:00-20:00")]
-    [InlineData("Prices 1,500, 2,000, 3,500")]
-    [InlineData("Sizes 1200, 1400, 900")]
-    public void Lists_and_times_keep_their_numbers_when_masked(string text) =>
-        // Architect review of ST-060 slice 1: a comma or colon followed by a space ends a digit run.
+    [InlineData("Prices 1,500 to 2,000 and 3,500")]
+    [InlineData("Open 10:00-13:00 and 16:00-20:00")]
+    public void Numbers_split_by_words_keep_their_text_when_masked(string text) =>
         Assert.Equal(text, ContactText.Mask(text));
+
+    [Theory]
+    [InlineData("Prices 1,500, 2,000, 3,500")]
+    [InlineData("Open 10:00-13:00, 16:00-20:00")]
+    public void Ten_digits_joined_only_by_punctuation_read_as_a_phone_by_design(string text) =>
+        // Accepted cost (ST-060 design §23.7, architect review of slice 1): no separator may let a number through.
+        Assert.True(ContactText.HasContactDetails(text));
+
+    [Theory]
+    [InlineData("Call 98450,12345, thanks", "Call [phone], thanks")]
+    [InlineData("Call 98450, 12345 today", "Call [phone] today")]
+    [InlineData("Call 98450 , 12345", "Call [phone]")]
+    public void A_number_split_by_punctuation_is_masked_and_the_text_after_it_kept(string text, string masked) =>
+        Assert.Equal(masked, ContactText.Mask(text));
 
     [Theory]
     [InlineData("9876543210")]

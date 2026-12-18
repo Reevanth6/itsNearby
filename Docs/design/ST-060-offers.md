@@ -1250,6 +1250,11 @@ What the build settled that the sections above left open; listed for ST-086 wher
   JSON parsed) on every page, since the windows are per category and the rule is C#'s; the plain list reads a page.
   Bounded, but its cost grows with the branch (architect review, CS-42; security code review C-7). Slice 2 or ST-062
   adds a SQL first pass on the `*_confirmed_at` columns against each category's window, then reads the page's rows.
+- **Contact text (DEC-032, security code review C-1).** Any run of non-letters between digits joins them, so ten or
+  more digits joined only by punctuation read as a phone: "1,500, 2,000, 3,500" and "10:00-13:00, 16:00-20:00" are
+  refused in public text, while "1,500 to 2,000" passes. Accepted: an allowlist of separators that let lists through
+  also let "98450, 12345" and "98450–12345" through (architect review of the fix). ST-053's editor explains the
+  refusal; the owner may revisit it with real provider text.
 - **A hidden or unknown category** is 422 `category_not_available` (top-level) on create and PATCH, before any field
   rule, as directory-only and restricted are.
 - **Provider freshness and management.** Provider answers treat only an UNMANAGED business as "not managed" (all its
