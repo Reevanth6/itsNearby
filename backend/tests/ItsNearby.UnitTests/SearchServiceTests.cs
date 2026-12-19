@@ -18,6 +18,7 @@ public sealed class SearchServiceTests
     private readonly FakeDocumentStore store = new();
     private readonly SettableClock clock = new();
     private readonly TestBranchCards branchCards = new();
+    private readonly TestOfferCardPrices offerPrices = new();
     private readonly FakeConnections connections = new() { Failure = new NpgsqlException("The database is down.") };
     private readonly MessageLogger<QueryInterpretationLog> logger = new();
 
@@ -218,6 +219,24 @@ public sealed class SearchServiceTests
     }
 
     [Fact]
+    public async Task A_page_reads_the_price_details_of_its_offers_only_and_its_cards_show_them()
+    {
+        // ST-060 design §13.6, A-13: one read for the page's offers, never for a branch's card.
+        var offers = Offers(2).Select(offer => offer with { PriceType = "STARTING_AT", PriceAmount = 299 }).ToList();
+        var branch = Branch(distanceKm: 0.5, matchesTitle: true);
+        store.Documents = [.. offers, branch];
+        offerPrices.Prices[offers[0].Id] = new OfferPriceDetails(999, "month", null, null);
+
+        var page = (await SearchAsync(Near())).Result!;
+
+        var request = Assert.Single(offerPrices.Requests);
+        Assert.Equal(offers.Select(offer => offer.Id).Order(), request.Order());
+        Assert.Equal((999m, "month"), (page.Results.Single(card => card.OfferId == offers[0].Id).Price!.MaxAmount,
+            page.Results.Single(card => card.OfferId == offers[0].Id).Price!.Unit));
+        Assert.Contains(page.Results, card => card.BranchId == branch.BranchId && card.OfferId is null);
+    }
+
+    [Fact]
     public async Task A_guests_page_reads_no_phones_and_asks_for_sign_in()
     {
         // ADR-12, API-21.0 (ST-041): the cards' read is asked for no phone.
@@ -393,7 +412,7 @@ public sealed class SearchServiceTests
             NextSample = () => sampleEverything ? 0 : 1
         };
         var collaborators = new SearchCollaborators(options, Tokens(clock, options), new SearchRanker(options),
-            new SearchResults(options, new TestFlags()), interpretationLog, clock, branchCards);
+            new SearchResults(options, new TestFlags()), interpretationLog, clock, branchCards, offerPrices);
         return new SearchService(Vocabularies, new SearchQueryOptions(),
             new CandidateFinder(store, options, metrics, NullLogger<CandidateFinder>.Instance), collaborators);
     }

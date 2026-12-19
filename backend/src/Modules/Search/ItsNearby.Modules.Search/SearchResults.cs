@@ -10,7 +10,12 @@ namespace ItsNearby.Modules.Search;
 /// </summary>
 internal sealed record SearchAnswer(
     SearchQuery Query, QueryInterpretation? Interpretation, SearchScope Scope, IReadOnlyList<RankedResult> Results,
-    IReadOnlyDictionary<Guid, BranchCard> Branches, string? NextCursor, bool MayViewContacts = false);
+    IReadOnlyDictionary<Guid, BranchCard> Branches, string? NextCursor, bool MayViewContacts = false)
+{
+    /// <summary>The page's offers' price details by offer id (ST-060 design §13.6); none when not read.</summary>
+    public IReadOnlyDictionary<Guid, OfferPriceDetails> OfferPrices { get; init; } =
+        new Dictionary<Guid, OfferPriceDetails>();
+}
 
 /// <summary>
 /// The response (03 §4.7) from a page's answer: the query summary (SRCH-03.3), where results were looked for
@@ -35,7 +40,7 @@ internal sealed class SearchResults(SearchOptions options, IFeatureFlags flags)
         if (!new GeoPoint(answer.Scope.Origin.Lat, answer.Scope.Origin.Lon).IsInBengaluruBox)
             notices.Add(OutsideCoverageNotice); // LOC-01.6: search still runs
         if (isThirdPartyOn) notices.Add(ThirdPartyUnavailableNotice);
-        var cardContext = new CardContext(lang, vocabulary, rankedAt);
+        var cardContext = new CardContext(lang, vocabulary, rankedAt, answer.OfferPrices);
         return new SearchResult(
             SummaryOf(answer, vocabulary),
             location,

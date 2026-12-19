@@ -621,3 +621,16 @@ developer got wrong, and the check that would have caught it.
   size fails without that setup. *(CI on ST-060 slice 2 after merging main, 2026-12-19:
   `OutboxDispatcherTests.A_consumer_receives_the_whole_envelope_once...` found its event outside the batch, behind
   the `OfferingChanged` and other events earlier API tests leave pending)*
+- **A fan-out through a public view also reaches what has left the view.** Check: where an event's handler finds the
+  rows to rewrite or delete through a `v_public_*` view, the lookup also takes the rows already written from them
+  (the documents, the cache entries), and a test makes the parent leave the view (suspend, archive, unpublish) and
+  sees the derived rows go. *(security code review of ST-060 slice 3, 2026-12-19, C-13: a SUSPENDED business's
+  branch and offer documents were never deleted, because the view no longer listed its branches)*
+- **Reads run side by side multiply the connections a request holds.** Check: before a `Task.WhenAll` over reads that
+  each open a pooled connection, count the connections one request then holds against the admission limit and the
+  pool size (DEC-025), and run them one after the other unless a measurement says the latency matters. *(security
+  code review of ST-060 slice 3, 2026-12-19, C-16)*
+- **A condition the design gives a slice is a test in that slice.** Check: before review, list each numbered
+  condition the design sets for the slice (§23.7's Q6 conditions here) and name the test that holds each, even when
+  today's code meets it without trying. *(search-relevance review of ST-060 slice 3, 2026-12-19: no test held Q6's
+  first condition)*

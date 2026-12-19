@@ -68,19 +68,28 @@ internal static class SearchCards
     /// Directions are for a caller who may view contacts only (ADR-12, API-21.0, ST-041), and only to a branch the
     /// profile says has a public location, which is newer than the document's (LOC-05). Whether the location is
     /// approximate goes beside a distance only, so never on a service-area-only card (ST-051 UX §12).
+    /// ST-060 design §23.4.4 (S-16): the profile's location type wins too, so a branch that became service-area-only
+    /// shows no distance before its offers' documents are rewritten (lesson: a privacy decision reads the hydrated
+    /// source). S-9: an offer of a business that isn't MANAGED shows no stock, by the profile's management status.
     /// </summary>
     public static ResultCard WithBranch(ResultCard card, ResultKind kind, BranchCard branch, bool mayViewContacts)
     {
+        var isServiceAreaOnly = branch.LocationType == SearchDocumentValues.ServiceAreaOnly;
+        var distanceKm = isServiceAreaOnly ? null : card.DistanceKm;
         var named = card with
         {
             Name = branch.Name,
-            IsLocationApproximate = card.DistanceKm is null ? null : branch.IsLocationApproximate,
+            LocationType = isServiceAreaOnly ? branch.LocationType : card.LocationType,
+            DistanceKm = distanceKm,
+            IsLocationApproximate = distanceKm is null ? null : branch.IsLocationApproximate,
             Slug = branch.Slug,
             LocalityName = branch.LocalityName,
             ManagementStatus = branch.ManagementStatus,
             OperationalStatus = branch.OperationalStatus
         };
         if (kind == ResultKind.PotentialSeller) return named;
+        if (kind == ResultKind.ExactOffer && branch.ManagementStatus != SearchDocumentValues.Managed)
+            named = named with { Stock = null, AvailabilityConfirmed = false };
 
         return named with
         {
@@ -133,19 +142,33 @@ internal static class SearchCards
             Title = NameIn(context.Lang, candidate.Title, candidate.TitleKn),
             Brand = candidate.Brand,
             Model = candidate.Model,
-            Price = candidate.PriceType is { } priceType
-                ? new CardPrice(
-                    priceType, priceType == SearchDocumentValues.QuotePrice ? null : candidate.PriceAmount, Currency,
-                    AsUtc(candidate.PriceConfirmedAt),
-                    FreshnessLabels.Of(FreshnessLabels.StateOf(candidate.PriceConfirmedAt, windows.PriceFreshFor,
-                        context.RankedAt, isManaged)))
-                : null,
+            Price = candidate.PriceType is { } priceType ? PriceOf(priceType, candidate, windows, context) : null,
             Stock = candidate.StockStatus is { } stockStatus
                 ? new CardStock(stockStatus, AsUtc(candidate.StockConfirmedAt), FreshnessLabels.Of(stockFreshness))
                 : null,
             AvailabilityConfirmed = SearchRanker.IsAvailabilityConfirmed(candidate, stockFreshness)
         };
     }
+
+    /// <summary>
+    /// A QUOTE has no number at all (01 §5.2); the other types take the page's price details when the document still
+    /// has them (§13.6), the unit in Kannada for a <c>kn</c> request when the provider gave one.
+    /// </summary>
+    private static CardPrice PriceOf(string priceType, SearchCandidate candidate, CategoryFreshness windows,
+        CardContext context)
+    {
+        var freshness = FreshnessLabels.Of(FreshnessLabels.StateOf(candidate.PriceConfirmedAt, windows.PriceFreshFor,
+            context.RankedAt, candidate.ManagementStatus == SearchDocumentValues.Managed));
+        if (priceType == SearchDocumentValues.QuotePrice)
+            return new CardPrice(priceType, null, Currency, AsUtc(candidate.PriceConfirmedAt), freshness);
+
+        var details = context.OfferPrices?.GetValueOrDefault(candidate.Id);
+        return new CardPrice(priceType, candidate.PriceAmount, Currency, AsUtc(candidate.PriceConfirmedAt), freshness,
+            details?.MaxAmount, UnitIn(context.Lang, details), details?.MinHours);
+    }
+
+    private static string? UnitIn(string lang, OfferPriceDetails? details) =>
+        details?.Unit is { } unit ? NameIn(lang, unit, details.UnitKn) : null;
 
     private static IReadOnlyList<CardCategory> CategoriesOf(SearchCandidate candidate, CardContext context) =>
         candidate.CategoryIds
@@ -158,5 +181,9 @@ internal static class SearchCards
         utc is { } value ? new DateTimeOffset(value, TimeSpan.Zero) : null;
 }
 
-/// <summary>What every card of a page shares: the language, the vocabulary for names and windows, the moment.</summary>
-internal sealed record CardContext(string Lang, QueryVocabulary Vocabulary, DateTimeOffset RankedAt);
+/// <summary>
+/// What every card of a page shares: the language, the vocabulary for names and windows, the moment, and the page's
+/// offers' price details (none when a page has no offers).
+/// </summary>
+internal sealed record CardContext(string Lang, QueryVocabulary Vocabulary, DateTimeOffset RankedAt,
+    IReadOnlyDictionary<Guid, OfferPriceDetails>? OfferPrices = null);

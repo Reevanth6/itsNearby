@@ -124,7 +124,7 @@ public sealed class BranchAvailabilityConsumerTests(PostgresFixture database) : 
         new BranchAvailabilityWriter(new BranchAvailabilityReader(), new BranchAvailabilityOptions()), clock);
 
     private SearchIndexer Indexer() => new(
-        new SearchDocumentWriter([new BranchDocumentSource(new SearchCoverageOptions())]),
+        new SearchDocumentWriter([new BranchDocumentSource(new BranchPlaces(new SearchCoverageOptions()))]),
         new JobScheduler(new UuidV7Generator(), clock), new SearchIndexingOptions());
 
     private static EventDelivery Delivery(Guid aggregateId, NpgsqlConnection connection,

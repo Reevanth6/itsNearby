@@ -58,6 +58,55 @@ public sealed class SearchCardsTests
         Assert.Null(card.Price);
     }
 
+    [Theory]
+    [InlineData("en", "month")]
+    [InlineData("kn", "ತಿಂಗಳು")]
+    public void A_price_shows_its_range_its_unit_in_the_requests_language_and_its_minimum_hours(string lang,
+        string unit)
+    {
+        // ST-060 design §13.6 (A-12): the page's price details, read for its offers only.
+        var range = Offer() with { PriceType = "STARTING_AT", PriceAmount = 299 };
+        var hourly = Offer() with { PriceType = "HOURLY", PriceAmount = 400 };
+        var context = new CardContext(lang, TestVocabulary.Prepared, Now, new Dictionary<Guid, OfferPriceDetails>
+        {
+            [range.Id] = new(999, "month", "ತಿಂಗಳು", null),
+            [hourly.Id] = new(null, null, null, 2)
+        });
+
+        var rangePrice = CardOf(range, context).Price!;
+        var hourlyPrice = CardOf(hourly, context).Price!;
+
+        Assert.Equal((299m, 999m, unit), (rangePrice.Amount, rangePrice.MaxAmount, rangePrice.Unit));
+        Assert.Equal((400m, (string?)null, 2), (hourlyPrice.Amount, hourlyPrice.Unit, hourlyPrice.MinHours));
+    }
+
+    [Fact]
+    public void A_unit_without_kannada_is_shown_in_english_and_an_offer_without_details_shows_none()
+    {
+        var withUnit = Offer() with { PriceType = "FIXED", PriceAmount = 1500 };
+        var withoutDetails = Offer() with { PriceType = "FIXED", PriceAmount = 80 };
+        var context = new CardContext("kn", TestVocabulary.Prepared, Now, new Dictionary<Guid, OfferPriceDetails>
+        {
+            [withUnit.Id] = new(null, "session", null, null)
+        });
+
+        Assert.Equal("session", CardOf(withUnit, context).Price!.Unit);
+        Assert.Equal(new CardPrice("FIXED", 80, "INR", null, "STALE"), CardOf(withoutDetails, context).Price);
+    }
+
+    [Fact]
+    public void A_quote_shows_no_price_details_even_when_the_document_has_some()
+    {
+        // 01 §5.2: "Price on request" carries no number at all.
+        var quote = Offer() with { PriceType = "QUOTE", PriceAmount = 999 };
+        var context = English with
+        {
+            OfferPrices = new Dictionary<Guid, OfferPriceDetails> { [quote.Id] = new(1999, "visit", null, 2) }
+        };
+
+        Assert.Equal(new CardPrice("QUOTE", null, "INR", null, "STALE"), CardOf(quote, context).Price);
+    }
+
     [Fact]
     public void A_quote_has_no_amount_and_a_price_never_confirmed_is_stale()
     {
@@ -216,6 +265,44 @@ public sealed class SearchCardsTests
         Assert.Equal((false, 2), (card.OpenNow, card.TodayHours!.Count));
         Assert.Equal(new ResultCardHours("16:00", "21:00"), card.TodayHours[1]);
         Assert.Equal(new ResultCardLiveStatus("BUSY", Now.AddHours(-1), Now.AddHours(1), true), card.LiveStatus);
+    }
+
+    [Fact]
+    public void A_branch_the_profile_says_is_service_area_only_shows_no_distance_whatever_its_document_says()
+    {
+        // ST-060 design §23.4.4 (S-16): an offer document still at the storefront point before its reindex.
+        var offer = Offer(distanceKm: 1.4) with { LocationType = "STOREFRONT" };
+        var branch = TestBranchCards.CardOf(offer.BranchId) with
+        {
+            LocationType = "SERVICE_AREA_ONLY",
+            IsLocationApproximate = true
+        };
+
+        var card = SearchCards.WithBranch(CardOf(offer), ResultKind.ExactOffer, branch, mayViewContacts: true);
+
+        Assert.Equal(("SERVICE_AREA_ONLY", (double?)null, (bool?)null, false),
+            (card.LocationType, card.DistanceKm, card.IsLocationApproximate, card.DirectionsAvailable));
+    }
+
+    [Fact]
+    public void An_offer_of_a_business_that_isnt_managed_shows_no_stock()
+    {
+        // Security S-9: by the profile's management status, newer than the document's.
+        var offer = Offer() with
+        {
+            ManagementStatus = "MANAGED",
+            StockStatus = "IN_STOCK",
+            StockConfirmedAt = Now.AddHours(-1).UtcDateTime
+        };
+        var managed = SearchCards.WithBranch(CardOf(offer), ResultKind.ExactOffer,
+            TestBranchCards.CardOf(offer.BranchId), mayViewContacts: false);
+
+        var unmanaged = SearchCards.WithBranch(CardOf(offer), ResultKind.ExactOffer,
+            TestBranchCards.CardOf(offer.BranchId, "UNMANAGED"), mayViewContacts: false);
+
+        Assert.Equal(("IN_STOCK", true), (managed.Stock!.Status, managed.AvailabilityConfirmed));
+        Assert.Equal(((CardStock?)null, false, "UNMANAGED"),
+            (unmanaged.Stock, unmanaged.AvailabilityConfirmed, unmanaged.ManagementStatus));
     }
 
     [Fact]

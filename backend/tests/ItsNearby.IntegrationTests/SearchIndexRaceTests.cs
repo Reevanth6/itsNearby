@@ -54,6 +54,52 @@ public sealed class SearchIndexRaceTests(PostgresFixture database) : SearchIndex
     }
 
     [Fact]
+    public async Task A_writer_waiting_on_a_state_row_that_a_deletion_removes_inserts_it_again_and_writes()
+    {
+        // ST-060 design §13.4, CS-48: the first delivery deletes the document and its state row while the second waits
+        // on that row; once the first commits, the second's INSERT … ON CONFLICT inserts the row again and writes
+        // the source's facts, as they are by then.
+        var facts = Offer() with { SourceVersion = 3 };
+        Offers.Put(facts);
+        var indexer = Indexer();
+        await DeliverAsync(indexer, OfferChanged, facts.Id);
+        Offers.Remove(facts.Id);
+        var firstHasLoaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Offers.HoldNextLoad(async () =>
+        {
+            firstHasLoaded.SetResult();
+            await release.Task;
+        });
+        await using var firstConnection = await DataSource.OpenConnectionAsync();
+        await using var firstTransaction = await firstConnection.BeginTransactionAsync();
+
+        var removal = indexer.HandleAsync(Delivery(OfferChanged, facts.Id, firstConnection, firstTransaction),
+            CancellationToken.None);
+        bool isSecondWaiting;
+        Task secondDelivery;
+        try
+        {
+            await firstHasLoaded.Task.WaitAsync(TimeSpan.FromSeconds(20));
+            secondDelivery = DeliverAsync(indexer, OfferChanged, facts.Id);
+            isSecondWaiting = await DatabaseLocks.WaitUntilBlockedByAsync(DataSource, firstConnection.ProcessID);
+            Offers.Put(facts with { Title = "Back again", SourceVersion = 4 });
+        }
+        finally
+        {
+            release.TrySetResult();
+            await removal;
+            await firstTransaction.CommitAsync();
+        }
+        await secondDelivery;
+
+        Assert.True(isSecondWaiting);
+        Assert.Equal(("Back again", 4L), ((await ReadDocumentAsync(facts.Id)).Title,
+            (await ReadDocumentAsync(facts.Id)).SourceVersion));
+        Assert.Equal(4L, (await ReadIndexStateAsync(DocKinds.Offer, facts.Id)).SourceVersion);
+    }
+
+    [Fact]
     public async Task A_writer_locks_its_documents_in_key_order()
     {
         // CS-45: a writer waiting for one document holds no lock on a later one, so writers can't deadlock.
