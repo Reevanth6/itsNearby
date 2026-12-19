@@ -163,6 +163,10 @@ public static class AuditActions
     public const string BusinessRenameRequested = "BUSINESS_RENAME_REQUESTED";
     public const string BusinessRenameWithdrawn = "BUSINESS_RENAME_WITHDRAWN";
 
+    /// <summary>ST-053 slice b0b (design §21.3): staff decided a rename; field codes and a reason code.</summary>
+    public const string BusinessRenameApproved = "BUSINESS_RENAME_APPROVED";
+    public const string BusinessRenameRejected = "BUSINESS_RENAME_REJECTED";
+
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
         AuthLogin, AuthStepUp, RoleGranted, RoleRevoked, ClaimDecided, ClaimAppealDecided, EvidenceViewed,
@@ -173,6 +177,6 @@ public static class AuditActions
         GrievanceAcknowledged, GrievanceDecided, GrievanceContactRevealed, BranchPhonesChanged, BranchPublished,
         BranchUnpublished, BranchArchived, BranchLocationCleared, BranchLocationRejected, BranchContactReviewCleared,
         BranchHoursChanged, SpecialHoursChanged, BusinessOperationalStatusChanged, BusinessProfileChanged,
-        BusinessRenameRequested, BusinessRenameWithdrawn
+        BusinessRenameRequested, BusinessRenameWithdrawn, BusinessRenameApproved, BusinessRenameRejected
     };
 }

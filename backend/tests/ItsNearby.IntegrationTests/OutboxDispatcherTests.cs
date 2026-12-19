@@ -18,10 +18,20 @@ namespace ItsNearby.IntegrationTests;
 /// types it has handlers for, so tests never see each other's work.
 /// </summary>
 [Collection(PostgresCollection.Name)]
-public sealed class OutboxDispatcherTests(PostgresFixture database)
+public sealed class OutboxDispatcherTests(PostgresFixture database) : IAsyncLifetime
 {
     private const string OtherQueue = "test-other";
     private readonly TestClock _clock = new();
+
+    /// <summary>
+    /// Before each test, every event still pending is marked published. Other classes of the collection leave theirs
+    /// pending, and a dispatch takes the oldest 100, so past 100 of them a test's own event would miss its batch
+    /// (ST-053 b0b's coverage run). The collection runs one test at a time, so nothing else is dispatching.
+    /// </summary>
+    public Task InitializeAsync() =>
+        ExecuteAsync("UPDATE platform.outbox_events SET published_at = now() WHERE published_at IS NULL", new { });
+
+    public Task DisposeAsync() => Task.CompletedTask;
 
     [Fact]
     public async Task An_event_gets_one_delivery_job_per_consumer_on_its_queue_and_is_marked_published()

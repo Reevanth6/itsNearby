@@ -1982,3 +1982,42 @@ decision, §21.3) comes next, in its own PR. Differences:
     so the list and `ProviderScope` follow one creator rule (§18 F1, security S-20).
   - API-40.4 can't clear a field: a JSON null keeps the value, as since ST-050. 0058's header now says so.
   - Two more guards broken and caught: the owned-draft filter, and the private-draft rule (18 in all).
+
+## 24. Slice b0b as built (2026-12-19)
+
+Built as §21.3 with §22.1–§22.4 and DEC-056 (migration 0061, `0061_business_previous_name.sql`): the staff list of
+waiting renames, one item of it, the decision, and the console pages `/admin/business-renames` and
+`/admin/business-renames/{businessId}`. Differences from §21.3:
+- **The previous names are kept (DEC-056, security S-24).** APPROVE copies the public names to
+  `previous_display_name` and `previous_display_name_kn`, with `previous_name_replaced_at`, before it replaces them.
+  Only the last pair is kept. The staff item shows them as `previous`; no provider or public answer does.
+- **The business row is locked `FOR NO KEY UPDATE`, not `FOR UPDATE`**, as the owner's PATCH locks it (§23). The
+  published branches' ids are read after it by `BranchEventWriter.WritePublishedBranchesAsync`, the PATCH's fan-out
+  (§22.1 A2).
+- **The decision takes no If-Match.** `requestedAt` in the body is its fencing token (§21.3), and the owner's other
+  edits (a description, the hours) don't make it stale. It takes an Idempotency-Key, as slice 5's decisions do.
+- **The order of refusals** after the body's checks (400): 404 unless a rename waits on a business not archived,
+  403 `conflict_of_interest` (a business role, a claim waiting for a decision, or being the requester), 409 `conflict`
+  for a business no longer VERIFIED, then 409 `conflict` for a stale `requestedAt`. A party never learns more than
+  that, and a stale token doesn't hide the conflict.
+- **A business no longer VERIFIED has its rename dropped** (§22.3): the four pending columns are cleared and that is
+  committed with the 409. No audit row and no event: nothing was decided and nothing public changed. The owner's
+  `BUSINESS_RENAME_REQUESTED` row is the only trace of the dropped name.
+- **The list and the item share one DTO and one query** (slice 5's rule: the item is the list's query for one id). The
+  list therefore carries the categories and localities too: the localities in the same query, the category names from
+  the taxonomy vocabulary in memory, so a page is still one query. Localities are those of published shops; a
+  service-area-only branch's are left out (LOC-05).
+- **The note follows slice 5's rules**: optional on APPROVE, at least 10 characters on every REJECT, at most 500, and
+  stored through the masking writer.
+- **The console reuses slice 5's pieces** (`ReviewSection`, `AuditNote`, `StaffRefusalNotice`, the form's
+  confirm step); `ReviewSection` takes the page's refusal copy. The item page has its own frame and hook
+  (`useRenameItem`), because the branch ones are keyed by a branch and its version.
+- **A 409 reads as "changed" on the console** for both reasons: a reload then shows what waits now, or that nothing
+  does.
+- **Guards broken and caught (22):** the 404 when nothing waits and for an archived business; the three conflict
+  rules (requester, role, waiting claim); the drop of a business no longer VERIFIED and its commit; the stale
+  `requestedAt`, alone and in the race; APPROVE keeping the previous names and fanning out; the audit's action, the
+  admin role and the renamed fields; `requestedAt` required; the list's VERIFIED-only, archived and order rules; no
+  service-area locality; published shops' localities only; the previous names in the item; and 0061's check. The
+  first 404 break rewrote the condition to an equivalent one, and two others didn't build; all three were redone.
+  The published-shops break passed until a test case was added (a draft shop in another locality).

@@ -68,6 +68,12 @@ public static class ProviderEvents
     /// the business, and Search and the web fan out to its public branches, as for <c>ProviderVerified</c>.
     /// </summary>
     public const string BusinessOperationalStatusChanged = "BusinessOperationalStatusChanged";
+
+    /// <summary>
+    /// Staff approved or rejected a verified business's rename (ST-053 slice b0b, design §21.3, DEC-055): ST-070 tells
+    /// the owner. No consumer until then; the outbox marks it published, as <c>BranchLocationReviewDecided</c>.
+    /// </summary>
+    public const string BusinessRenameDecided = "BusinessRenameDecided";
 }
 
 /// <summary>
@@ -84,6 +90,12 @@ public sealed record LiveStatusChangedPayload(Guid BranchId, string? Status, Dat
 /// </summary>
 public sealed record BusinessOperationalStatusChangedPayload(Guid BusinessId, string From, string To,
     string ReasonCode);
+
+/// <summary>
+/// BusinessRenameDecided: the business, the decision (<c>APPROVE</c> or <c>REJECT</c>) and the staff member's reason
+/// code; never a name, the staff note or who asked (ARC-09.1).
+/// </summary>
+public sealed record BusinessRenameDecidedPayload(Guid BusinessId, string Decision, string ReasonCode);
 
 /// <summary>
 /// BranchLocationFlagged: ids and the flag's reason; never a point, an address or a phone (ARC-09.1).

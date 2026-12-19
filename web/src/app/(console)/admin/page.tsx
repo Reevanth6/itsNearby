@@ -12,6 +12,11 @@ export default function AdminHome() {
         <li>
           <Link href="/admin/branches">Branches to check (shop locations and phone changes)</Link>
         </li>
+        <li>
+          <Link href="/admin/business-renames">
+            Names to check (new names of verified businesses)
+          </Link>
+        </li>
         <li>Taxonomy management</li>
         <li>Reports and moderation</li>
         <li>Audit log</li>

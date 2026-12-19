@@ -595,3 +595,8 @@ developer got wrong, and the check that would have caught it.
   JSON null and asserts what is stored; when null means "keep", no comment, migration header or doc says the field
   can be cleared. *(architect hook review of ST-053 b0a c5ce6afc, 2026-12-19: 0058 said the owner clears the Kannada
   name, and API-40.4 had no way to)*
+- **A test that dispatches a shared queue's oldest N rows owns the queue first.** Check: a test that runs one batch
+  of a `LIMIT n` claim over shared rows (outbox, jobs) clears or ages what other tests left before it writes its own
+  row, and the clear is proven by seeding more than n rows. *(full coverage run of ST-053 b0b, 2026-12-19: the new
+  rename tests left more pending outbox events, and `OutboxDispatcherTests` found its event outside the dispatcher's
+  100-row batch; 150 seeded events made 8 of its 16 tests fail)*
