@@ -12,14 +12,17 @@ public static class BranchContactKinds
     public const string Email = "EMAIL";
 }
 
-/// <summary>One contact of an API-40.9 request.</summary>
-public sealed record ContactInput(string? Kind, string? Value, bool IsPrimary);
+/// <summary>
+/// One contact of an API-40.9 request. <paramref name="IsPublic"/> (security review ST-053 S-3, ST-041 S-5): an email
+/// is private unless sent as public; a phone or WhatsApp number is always public (PROV-05), so false is refused.
+/// </summary>
+public sealed record ContactInput(string? Kind, string? Value, bool IsPrimary, bool? IsPublic = null);
 
 /// <summary>API-40.9: the branch's whole set of contacts, replacing the one it has.</summary>
 public sealed record SetContactsRequest(IReadOnlyList<ContactInput?>? Contacts);
 
-/// <summary>A contact as its owner reads it back; every one is public (design §15.3).</summary>
-public sealed record BranchContactDto(string Kind, string Value, bool IsPrimary);
+/// <summary>A contact as its owner reads it back, with whether customers see it (security review ST-053 S-3).</summary>
+public sealed record BranchContactDto(string Kind, string Value, bool IsPrimary, bool IsPublic);
 
 /// <summary>API-40.9's answer, with the branch's new version (also the ETag).</summary>
 public sealed record BranchContactsDto(IReadOnlyList<BranchContactDto> Contacts, int Version);
@@ -74,6 +77,8 @@ public static partial class BranchContactRules
         var contacts = sent.Select(contact => contact!).ToList();
         if (contacts.Any(contact => contact.Kind is null || !MaxPerKind.ContainsKey(contact.Kind)))
             return Fail("kind must be PHONE, WHATSAPP or EMAIL.");
+        if (contacts.Any(contact => contact.Kind != BranchContactKinds.Email && contact.IsPublic == false))
+            return Fail("Phones and the WhatsApp number are always public: send isPublic only for the email.");
         if (contacts.FirstOrDefault(contact => !IsValueOfKind(contact.Kind!, contact.Value)) is { } invalid)
             return Fail(invalid.Kind == BranchContactKinds.Email
                 ? "That email address isn't valid."
@@ -90,7 +95,8 @@ public static partial class BranchContactRules
         if (contacts.Any(contact => contact.Kind == BranchContactKinds.WhatsApp && !phones.Contains(contact.Value)))
             return Fail("The WhatsApp number must be one of the branch's phones.");
         return Result<IReadOnlyList<BranchContactDto>>.Ok(contacts
-            .Select(contact => new BranchContactDto(contact.Kind!, contact.Value!, contact.IsPrimary)).ToList());
+            .Select(contact => new BranchContactDto(contact.Kind!, contact.Value!, contact.IsPrimary,
+                contact.IsPublic ?? contact.Kind != BranchContactKinds.Email)).ToList());
     }
 
     /// <summary>The public numbers customers call or message: phones and the WhatsApp number (DEC-050).</summary>

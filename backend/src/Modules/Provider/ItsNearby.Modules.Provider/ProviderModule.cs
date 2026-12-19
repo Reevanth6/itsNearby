@@ -41,7 +41,12 @@ public sealed class ProviderModule : IModule
             .AddSingleton<BranchPublicationDependencies>().AddSingleton<BranchPublicationService>()
             .AddSingleton<CaseEscalation>().AddSingleton<ClaimLinking>()
             .AddSingleton<BranchReviewQueue>().AddSingleton<BranchReviewDependencies>()
-            .AddSingleton<BranchReviewDecider>();
+            .AddSingleton<BranchReviewDecider>()
+            // ST-053 slice a2: hours, special hours, live status and the business's operational status.
+            .AddSingleton(ProviderDashboardOptions.From(configuration)).AddSingleton<BranchScheduleDependencies>()
+            .AddSingleton<BranchHoursService>().AddSingleton<SpecialHoursService>().AddSingleton<LiveStatusService>()
+            .AddSingleton<OperationalStatusRecorders>().AddSingleton<OperationalStatusDependencies>()
+            .AddSingleton<OperationalStatusService>();
         ContactViewers.Register(services, configuration);
         RegisterBranchAvailability(services);
         RegisterBranchCards(services);
@@ -81,6 +86,7 @@ public sealed class ProviderModule : IModule
         ProfileEndpoints.Map(app);
         ProviderEndpoints.Map(app);
         BranchEndpoints.Map(app);
+        BranchScheduleEndpoints.Map(app);
         AdminVerificationEndpoints.Map(app);
         AdminBranchReviewEndpoints.Map(app);
         SitemapBranchEndpoints.Map(app);

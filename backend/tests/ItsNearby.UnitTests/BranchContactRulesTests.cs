@@ -129,6 +129,28 @@ public sealed class BranchContactRulesTests
     }
 
     [Fact]
+    public void An_email_is_private_unless_sent_as_public_and_every_number_is_public()
+    {
+        // Security review ST-053 S-3, ST-041 S-5: the web's "Show this email publicly" tick starts unticked.
+        var unticked = Check(Phone(), WhatsApp(), Email()).Value!;
+        var ticked = Check(Phone(), Email() with { IsPublic = true }).Value!;
+        var numbersSentAsPublic = Check(Phone() with { IsPublic = true }, WhatsApp() with { IsPublic = true }).Value!;
+
+        Assert.Equal([true, true, false], unticked.Select(contact => contact.IsPublic));
+        Assert.True(ticked[1].IsPublic);
+        Assert.Equal([true, true], numbersSentAsPublic.Select(contact => contact.IsPublic));
+        Assert.False(Check(Phone(), Email() with { IsPublic = false }).Value![1].IsPublic);
+    }
+
+    [Fact]
+    public void A_phone_or_whatsapp_number_marked_private_is_refused()
+    {
+        // PROV-05: a branch's numbers are public; a private one would silently vanish from the profile.
+        Assert.Contains("always public", MessageOf(Check(Phone() with { IsPublic = false })));
+        Assert.Contains("always public", MessageOf(Check(Phone(), WhatsApp() with { IsPublic = false })));
+    }
+
+    [Fact]
     public void The_public_numbers_are_the_phones_and_the_whatsapp_number_not_the_email()
     {
         var contacts = Check(Phone(), Phone(OtherMobile, false), WhatsApp(), Email()).Value!;

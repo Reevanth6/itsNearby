@@ -812,7 +812,7 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
-### ST-053 provider dashboard (slice a1 built, 2026-12-18)
+### ST-053 provider dashboard (slices a1 and a2 built, 2026-12-19)
 
 - **`BranchAccess` takes the endpoint's permission; there is no default.** Pass `BranchProfileEdit`,
   `BranchHoursEdit` or `BranchStatusSet` to `ReadAllowedAsync` and `BranchLockRequest.Shared(...)`. Slice a2's hours,
@@ -826,20 +826,38 @@ Remove a story's section once its items are done.
 - **`PublishFactsSql` (BranchPublication) is shared** by the publish check and API-40.6b's `publishBlockers`.
 - **`ProviderBranchDto` gained `regularHours`, `specialHours` (from today, IST) and `liveStatus`** on every answer
   that returns a branch. Live status shows only for a MANAGED business, as in public; a draft business never has one.
-- **The special-hours read has no cap** until slice a2's 60-row limit (DEC-054 item 6).
+- **Slice a2 (the writes; design §14, §16; migration 0057).** A local database that ran 0057 must be recreated if
+  the file changes before the merge.
+  - **`ck_business_reopens_on`:** `reopens_on` may be set only while TEMPORARILY_CLOSED. A later staff write that
+    moves a business to SUSPENDED or ACTIVE (ST-081) must clear it in the same UPDATE, or it fails the check.
+  - **Live status reaches `branch_availability` only for a MANAGED business** (D037). `ReadyBranchAsync` leaves the
+    business NEVER_MANAGED: tests of live status call `SetManagementAsync` first.
+  - **Live-status times come from the transaction's `now()`**, the same moment for `set_at`, `expires_at` and the
+    "until closing" end; never compute them in C#. The hourly limit is a counter row per branch
+    (`provider.live_status_write_counts`, a fixed UTC hour), and `Retry-After` is its upper bound.
+  - **The hours write reads the returned DTO inside its transaction** (`ReadDtoAsync` on the same connection): it
+    relies on Npgsql running commands in the connection's open transaction.
+  - **An hours PUT always moves the version and sends `BranchUpdated[hours]`**, even when nothing changed.
+  - **EVT-11 is written for draft branches too**; `WebRevalidationConsumer` refreshes only published ones, and
+    `BranchDocumentSource` ignores it (live status lives in the availability row).
+  - **API-40.9 contacts take `isPublic`:** an email is private unless set, a phone or WhatsApp number can't be
+    private (400). 0057 made every existing email private.
+  - **For ST-086 (03):** API-40.9's `isPublic`, `special_hours_limit_reached`, the three audit actions
+    (BRANCH_HOURS_CHANGED, SPECIAL_HOURS_CHANGED, BUSINESS_OPERATIONAL_STATUS_CHANGED), 0057's columns, check and
+    table, and the operational reason codes.
 - **The branch read takes its schedule outside the branch's snapshot** (`BranchService.ReadDtoAsync` then
   `BranchSchedules.ReadAsync`; architect hook on e422d69, MINOR, no change asked): after a write, the schedule can
   come from a moment later than the `version`. Slice a2's hours and live-status writes return this DTO: read both in
-  the write's transaction there.
+  the write's transaction there (slice a2's hours write does).
 - **Open NIT (architect hook on 5d65996, optional):** the list's and the preview's REPEATABLE READ snapshots could
   also be `READ ONLY`, to state the intent.
 
 ### ST-060 offers (slice 1 merged in PR #143; slice 2 built on `st-060-slice2`, 2026-12-18)
 
-- **Migration 0057** (slice 2: `catalog.v_public_offers`, `management_changed_at` appended to
+- **Migration 0058** (slice 2: `catalog.v_public_offers`, `management_changed_at` appended to
   `provider.v_public_branches`, BRIN indexes on the histories' times, `ix_offers_removed`). Until it merges, a local
-  database that ran an earlier copy of the file must be recreated (section 2). ST-053's design (§14) also names its
-  slice a2 migration 0057: whichever merges second renumbers (ST-060 slice 3's planned 0058 moves with it).
+  database that ran an earlier copy of the file must be recreated (section 2). Renumbered from 0057 on
+  2026-12-19, when ST-053 slice a2 merged its own 0057; ST-060 slice 3's migration is now 0059.
 - **`catalog.v_public_offers` depends on `provider.v_public_branches`** (design §3, B follow-up). `CREATE OR REPLACE
   VIEW` may only append columns, which keeps Catalog's view working; a Provider migration that drops, renames or
   retypes a column of `v_public_branches` must drop and recreate `catalog.v_public_offers` in the same file, or the
@@ -1092,8 +1110,8 @@ Remove a story's section once its items are done.
   - **Lock order (CS-45):** publish locks the business `FOR NO KEY UPDATE` from the start, because it may write
     the business; every other branch write takes it `FOR SHARE`. Code that writes the business while a branch
     write may wait must keep business-then-branch order.
-  - **`hours_missing` is always a warning** (API-40.13). Until ST-053 slice a2 adds the hours endpoint (API-40.10),
-    tests insert `provider.branch_hours` rows directly.
+  - **`hours_missing` is always a warning** (API-40.13). Older tests insert `provider.branch_hours` rows directly;
+    new ones can use API-40.10 (ST-053 slice a2).
   - **Tests that need a published branch** use `BranchPublicationTestBase.PublishedBranchAsync` (verified
     business, owner, phone, area, then API-40.13); it hides each test's businesses when the test ends, because
     `BranchAvailabilityRefreshTests` expects only its seeded branches in `v_public_branches` of the shared

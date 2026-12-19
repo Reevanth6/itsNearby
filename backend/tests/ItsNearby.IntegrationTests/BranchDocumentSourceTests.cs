@@ -182,6 +182,24 @@ public sealed class BranchDocumentSourceTests(PostgresFixture database) : Branch
     }
 
     [Fact]
+    public async Task A_businesss_operational_status_rewrites_each_of_its_public_branchs_documents()
+    {
+        // ST-053 slice a2 (design §14): EVT-13's aggregate is the business, fanned out as EVT-07's.
+        await using var host = Host();
+        var first = await PublishedBranchAsync(host);
+        var second = await SecondPublishedBranchAsync(host, first);
+        await DeliverAsync(ProviderEvents.BranchUpdated, first.BranchId);
+        await DeliverAsync(ProviderEvents.BranchUpdated, second);
+
+        await ExecuteAsync("UPDATE provider.businesses SET operational_status = 'TEMPORARILY_CLOSED' WHERE id = @id",
+            first.BusinessId);
+        await DeliverAsync(ProviderEvents.BusinessOperationalStatusChanged, first.BusinessId);
+
+        Assert.Equal("TEMPORARILY_CLOSED", (await DocumentAsync(first.BranchId)).OperationalStatus);
+        Assert.Equal("TEMPORARILY_CLOSED", (await DocumentAsync(second)).OperationalStatus);
+    }
+
+    [Fact]
     public async Task A_rebuild_lists_public_branches_in_id_order_after_its_cursor()
     {
         // ST-030 rebuild: pages through the view by branch id; a draft branch isn't listed.

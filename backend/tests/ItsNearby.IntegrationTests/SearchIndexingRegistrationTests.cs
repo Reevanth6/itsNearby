@@ -30,7 +30,8 @@ public sealed class SearchIndexingRegistrationTests
         var indexer = Assert.IsType<SearchIndexer>(Assert.Single(provider.GetServices<IEventConsumer>()));
         Assert.Equal(new HashSet<string>
         {
-            ProviderEvents.BranchUpdated, ProviderEvents.ProviderVerified, TaxonomyEvents.TaxonomyChanged
+            ProviderEvents.BranchUpdated, ProviderEvents.ProviderVerified,
+            ProviderEvents.BusinessOperationalStatusChanged, TaxonomyEvents.TaxonomyChanged
         }, indexer.EventTypes);
         Assert.IsType<BranchDocumentSource>(Assert.Single(provider.GetServices<ISearchDocumentSource>()));
         Assert.Equal(["event.search-indexer", "search.rebuild", "search.reindex-categories"],
@@ -117,8 +118,12 @@ public sealed class SearchIndexingRegistrationTests
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
 
         var consumer = Assert.IsType<BranchAvailabilityConsumer>(Assert.Single(provider.GetServices<IEventConsumer>()));
-        Assert.Equal(("search-availability", SearchIndexer.QueueName, ProviderEvents.BranchUpdated),
-            (consumer.ConsumerName, consumer.Queue, Assert.Single(consumer.EventTypes)));
+        Assert.Equal(("search-availability", SearchIndexer.QueueName), (consumer.ConsumerName, consumer.Queue));
+        Assert.Equal(new HashSet<string>
+        {
+            ProviderEvents.BranchUpdated, ProviderEvents.LiveStatusChanged,
+            ProviderEvents.BusinessOperationalStatusChanged
+        }, consumer.EventTypes);
         Assert.Equal(["event.search-availability", "search.branch-availability-refresh"],
             provider.GetServices<IJobHandler>().Select(handler => handler.JobType).Order(StringComparer.Ordinal));
         Assert.Equal(TimeSpan.FromDays(1), Assert.Single(provider.GetServices<RecurringJob>()).Interval);

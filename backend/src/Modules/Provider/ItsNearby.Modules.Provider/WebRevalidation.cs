@@ -95,7 +95,9 @@ public sealed record WebRevalidationPayload(Guid BranchId);
 /// Queues one refresh job per branch in the delivery's transaction and calls nothing itself, so a slow web never holds
 /// a delivery (architect §11, CS-45). No dedup key: an edit that commits while an earlier job for the branch runs gets
 /// its own refresh (architect §23). <c>BranchUpdated</c>'s aggregate is the branch; <c>ProviderVerified</c>'s is the
-/// business, whose badge shows on each public branch (at most <c>MaxBranchesPerBusiness</c>).
+/// business, whose badge shows on each public branch (at most <c>MaxBranchesPerBusiness</c>). ST-053 slice a2: a live
+/// status (EVT-11) refreshes its branch when public, and a business's operational status (EVT-13), like a
+/// verification, its public branches.
 /// </summary>
 public sealed class WebRevalidationConsumer(JobScheduler jobs) : IEventConsumer
 {
@@ -107,10 +109,17 @@ public sealed class WebRevalidationConsumer(JobScheduler jobs) : IEventConsumer
         ORDER BY id
         """;
 
+    private const string PublicBranchSql = """
+        SELECT id FROM provider.branches WHERE id = @branchId AND status = 'PUBLISHED' AND archived_at IS NULL
+        """;
+
     public string ConsumerName => Name;
 
-    public IReadOnlySet<string> EventTypes { get; } =
-        new HashSet<string> { ProviderEvents.BranchUpdated, ProviderEvents.ProviderVerified };
+    public IReadOnlySet<string> EventTypes { get; } = new HashSet<string>
+    {
+        ProviderEvents.BranchUpdated, ProviderEvents.ProviderVerified, ProviderEvents.LiveStatusChanged,
+        ProviderEvents.BusinessOperationalStatusChanged
+    };
 
     public string Queue => Jobs.DefaultQueue;
 
@@ -127,8 +136,13 @@ public sealed class WebRevalidationConsumer(JobScheduler jobs) : IEventConsumer
     {
         var changeEvent = delivery.Event;
         if (changeEvent.Type == ProviderEvents.BranchUpdated) return [changeEvent.AggregateId];
-        var branchIds = await delivery.Connection.QueryAsync<Guid>(new CommandDefinition(PublicBranchesOfBusinessSql,
-            new { businessId = changeEvent.AggregateId }, delivery.Transaction, cancellationToken: ct));
+        // EVT-11 is written for a draft branch too, whose profile the web never shows.
+        var query = changeEvent.Type == ProviderEvents.LiveStatusChanged
+            ? new CommandDefinition(PublicBranchSql, new { branchId = changeEvent.AggregateId }, delivery.Transaction,
+                cancellationToken: ct)
+            : new CommandDefinition(PublicBranchesOfBusinessSql, new { businessId = changeEvent.AggregateId },
+                delivery.Transaction, cancellationToken: ct);
+        var branchIds = await delivery.Connection.QueryAsync<Guid>(query);
         return branchIds.AsList();
     }
 }

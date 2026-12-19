@@ -146,6 +146,15 @@ public static class AuditActions
     /// <summary>ST-051 slice 5 (design §31, security S-16): a phone flag marked as checked (OWNERSHIP).</summary>
     public const string BranchContactReviewCleared = "BRANCH_CONTACT_REVIEW_CLEARED";
 
+    /// <summary>
+    /// ST-053 (DEC-054 item 4, security ST-053 S-8): a branch's weekly hours replaced (API-40.10), a special-hours row
+    /// added, ended or deleted (API-40.11), and a business's operational status changed (API-40.15). Counts, kinds
+    /// and codes only: never the times, the dates' note or free text.
+    /// </summary>
+    public const string BranchHoursChanged = "BRANCH_HOURS_CHANGED";
+    public const string SpecialHoursChanged = "SPECIAL_HOURS_CHANGED";
+    public const string BusinessOperationalStatusChanged = "BUSINESS_OPERATIONAL_STATUS_CHANGED";
+
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
         AuthLogin, AuthStepUp, RoleGranted, RoleRevoked, ClaimDecided, ClaimAppealDecided, EvidenceViewed,
@@ -154,6 +163,7 @@ public static class AuditActions
         EvidencePurged, BusinessArchived, StaffFactorEnrolled, StaffFactorLocked, StaffFactorRevoked,
         StaffEnrolmentCodeIssued, CaseAssigned, RoleGrantSkipped, CaseEscalated, ClaimLinked, GrievanceAssigned,
         GrievanceAcknowledged, GrievanceDecided, GrievanceContactRevealed, BranchPhonesChanged, BranchPublished,
-        BranchUnpublished, BranchArchived, BranchLocationCleared, BranchLocationRejected, BranchContactReviewCleared
+        BranchUnpublished, BranchArchived, BranchLocationCleared, BranchLocationRejected, BranchContactReviewCleared,
+        BranchHoursChanged, SpecialHoursChanged, BusinessOperationalStatusChanged
     };
 }
