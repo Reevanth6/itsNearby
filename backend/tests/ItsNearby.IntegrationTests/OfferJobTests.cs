@@ -76,6 +76,38 @@ public sealed class OfferJobTests(PostgresFixture database) : OfferApiTestBase(d
     }
 
     [Fact]
+    public async Task Expiry_skips_a_source_a_copy_holds_and_the_copy_keeps_what_it_read()
+    {
+        // ST-060 §23.12 item 3: a copy holds its sources FOR SHARE; here it is held further on, at their items. The
+        // job skips the source without waiting; the copy, as read, drops the past validUntil; a later run expires it.
+        await using var host = Host();
+        var (branch, sibling) = await ManagedPairAsync(host);
+        var offer = await PublishedFanAsync(host, branch, "Havells");
+        await ExecuteAsync("UPDATE catalog.offers SET valid_until = now() - interval '1 minute' WHERE id = @offer",
+            new { offer });
+        await using var itemHolder = await Database.DataSource.OpenConnectionAsync();
+        await using var holding = await itemHolder.BeginTransactionAsync();
+        await itemHolder.ExecuteAsync("""
+            SELECT 1 FROM catalog.catalog_items
+            WHERE id = (SELECT catalog_item_id FROM catalog.offers WHERE id = @offer) FOR UPDATE
+            """, new { offer }, holding);
+
+        var copy = CopyOffersAsync(host, branch.Owner.Token, CopyBody(branch.BranchId, sibling, offer));
+        Assert.True(await DatabaseLocks.WaitUntilBlockedByAsync(Database.DataSource, itemHolder.ProcessID));
+        var held = RunAsync(ExpiryJob(new TestClock()), new { });
+        var finished = await Task.WhenAny(held, Task.Delay(TimeSpan.FromSeconds(10))) == held;
+        await holding.RollbackAsync();
+        await held;
+        var whileHeld = await StatusAsync(offer);
+        var copied = Assert.Single((await CreatedAsync(await copy)).GetProperty("items").EnumerateArray());
+        await RunAsync(ExpiryJob(new TestClock()), new { });
+
+        Assert.True(finished, "The expiry job waited for a source a copy holds.");
+        Assert.Equal(("PUBLISHED", "EXPIRED"), (whileHeld, await StatusAsync(offer)));
+        Assert.Equal(JsonValueKind.Null, copied.GetProperty("validUntil").ValueKind);
+    }
+
+    [Fact]
     public async Task The_purge_deletes_what_its_retentions_allow_and_keeps_the_rest()
     {
         // Q10, S-4, S-7, S-15: a removed offer past 180 days goes with its histories; 179 days, or ever suspended,
