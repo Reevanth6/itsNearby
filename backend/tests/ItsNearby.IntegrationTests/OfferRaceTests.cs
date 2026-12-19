@@ -171,4 +171,79 @@ public sealed class OfferRaceTests(PostgresFixture database) : OfferApiTestBase(
         Assert.Equal(offer.GetProperty("version").GetInt32() + 2, await ScalarAsync<int>(
             "SELECT version FROM catalog.offers WHERE id = @id", new { id = offer.GetProperty("id").GetGuid() }));
     }
+
+    [Fact]
+    public async Task A_publish_waits_for_a_verification_revocation_and_is_then_refused()
+    {
+        // §14, S-14: the publish reads the business FOR SHARE, so a decision's UPDATE and the publish take turns, and
+        // the publish that waited sees the business no longer VERIFIED.
+        await using var host = Host();
+        var branch = await ManagedBranchAsync(host);
+        var draft = await CreatedOfferAsync(host, branch.Owner.Token, await FanAsync(branch.BranchId));
+        await using var revoker = await Database.DataSource.OpenConnectionAsync();
+        await using var revoking = await revoker.BeginTransactionAsync();
+        await revoker.ExecuteAsync("UPDATE provider.businesses SET verification_status = 'REVOKED' WHERE id = @id",
+            new { id = branch.BusinessId }, revoking);
+
+        var publish = TransitionAsync(host, branch.Owner.Token, draft, "publish");
+        Assert.True(await DatabaseLocks.WaitUntilBlockedByAsync(Database.DataSource, revoker.ProcessID));
+        await revoking.CommitAsync();
+
+        await AssertProblemAsync(await publish, HttpStatusCode.UnprocessableEntity, "business_unmanaged");
+        Assert.Equal("DRAFT", await ScalarAsync<string>("SELECT status FROM catalog.offers WHERE id = @id",
+            new { id = draft.GetProperty("id").GetGuid() }));
+        Assert.Empty(await OfferEventsAsync(draft.GetProperty("id").GetGuid()));
+    }
+
+    [Fact]
+    public async Task A_confirm_waits_for_an_edit_of_the_same_offer_and_confirms_what_it_left()
+    {
+        // §14: the confirm takes the offer FOR NO KEY UPDATE after the branch, so it runs after the edit that holds it.
+        await using var host = Host();
+        var branch = await ManagedBranchAsync(host);
+        var offer = await CreatedOfferAsync(host, branch.Owner.Token, await FanAsync(branch.BranchId));
+        var offerId = offer.GetProperty("id").GetGuid();
+        await using var editor = await Database.DataSource.OpenConnectionAsync();
+        await using var editing = await editor.BeginTransactionAsync();
+        await editor.ExecuteAsync("""
+            UPDATE catalog.offers SET stock_status = 'OUT_OF_STOCK' WHERE id = @offerId
+            """, new { offerId }, editing);
+
+        var confirm = ConfirmAsync(host, branch.Owner.Token, offerId, new { fields = new[] { "STOCK" } });
+        Assert.True(await DatabaseLocks.WaitUntilBlockedByAsync(Database.DataSource, editor.ProcessID));
+        await editing.CommitAsync();
+
+        Assert.Equal(HttpStatusCode.OK, (await confirm).StatusCode);
+        Assert.Equal("OUT_OF_STOCK", await ScalarAsync<string>("""
+            SELECT stock_status FROM catalog.offer_stock_confirmations WHERE offer_id = @offerId
+            ORDER BY confirmed_at DESC, id DESC LIMIT 1
+            """, new { offerId }));
+    }
+
+    [Fact]
+    public async Task An_offer_removed_while_a_publish_and_a_confirm_wait_answers_both_404()
+    {
+        // The unlocked check passed; the offer is read again under the branch lock, so a removal that committed
+        // meanwhile is the same 404 as a missing offer (S-1), and nothing is written.
+        await using var host = Host();
+        var branch = await ManagedBranchAsync(host);
+        var offer = await CreatedOfferAsync(host, branch.Owner.Token, await FanAsync(branch.BranchId));
+        var offerId = offer.GetProperty("id").GetGuid();
+        await using var remover = await Database.DataSource.OpenConnectionAsync();
+        await using var removing = await remover.BeginTransactionAsync();
+        await remover.ExecuteAsync("""
+            SELECT 1 FROM provider.branches WHERE id = @branchId FOR NO KEY UPDATE;
+            UPDATE catalog.offers SET status = 'REMOVED', removed_at = now() WHERE id = @offerId;
+            """, new { branchId = branch.BranchId, offerId }, removing);
+
+        var publish = TransitionAsync(host, branch.Owner.Token, offer, "publish");
+        var confirm = ConfirmAsync(host, branch.Owner.Token, offerId, new { fields = new[] { "PRICE" } });
+        Assert.True(await DatabaseLocks.WaitUntilWaitingAsync(Database.DataSource, remover.ProcessID, 2));
+        await removing.CommitAsync();
+
+        await AssertProblemAsync(await publish, HttpStatusCode.NotFound, "not_found");
+        await AssertProblemAsync(await confirm, HttpStatusCode.NotFound, "not_found");
+        Assert.Equal(1, await ScalarAsync<int>(
+            "SELECT count(*)::int FROM catalog.offer_price_history WHERE offer_id = @offerId", new { offerId }));
+    }
 }

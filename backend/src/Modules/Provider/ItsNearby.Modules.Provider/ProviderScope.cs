@@ -76,6 +76,10 @@ public sealed record BusinessReader(IReadOnlyList<ProviderRole> Roles, bool IsDr
 /// </summary>
 public sealed class ProviderScope(IProviderRoles roles)
 {
+    /// <summary>
+    /// The verifications that end the creator's rule for good (S-13); also <see cref="ClaimantDeletion"/>'s "a
+    /// draft" (security code review C-4).
+    /// </summary>
     internal static readonly string[] CreatorEndingVerifications =
         [VerificationStatuses.Verified, VerificationStatuses.Revoked];
 

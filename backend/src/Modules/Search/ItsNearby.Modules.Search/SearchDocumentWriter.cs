@@ -49,7 +49,7 @@ public sealed class SearchDocumentWriter
             .ToList();
         if (indexedDocuments.Count == 0) return;
 
-        await LockIndexStatesAsync(indexedDocuments, transaction, ct);
+        await IndexLocks.LockIndexStatesAsync(indexedDocuments, transaction, ct);
         var loaded =
             new List<(ISearchDocumentSource Source, List<Guid> Ids, IReadOnlyList<SearchDocumentFacts> Facts)>();
         foreach (var documentsOfKind in indexedDocuments.GroupBy(document => document.DocKind))
@@ -60,8 +60,8 @@ public sealed class SearchDocumentWriter
         }
 
         // All of the batch's branches in one sorted step, as the availability writer locks them (CS-45, design §12).
-        await LockBranchAvailabilityAsync(loaded.SelectMany(kind => kind.Facts).Select(fact => fact.BranchId),
-            transaction, ct);
+        await IndexLocks.LockBranchAvailabilityAsync(
+            loaded.SelectMany(kind => kind.Facts).Select(fact => fact.BranchId), transaction, ct);
         var writtenVersions = new List<(SearchDocumentKey Document, long SourceVersion)>();
         foreach (var (source, ids, facts) in loaded)
         {
@@ -87,47 +87,9 @@ public sealed class SearchDocumentWriter
         var removedIds = ids.Except(facts.Select(fact => fact.Id)).ToArray();
         if (facts.Count > 0) await UpsertAsync(docKind, facts, transaction, ct);
         if (removedIds.Length > 0) await DeleteAsync(docKind, removedIds, transaction, ct);
-        return facts.Select(fact => (new SearchDocumentKey(docKind, fact.Id), fact.SourceVersion))
-            .Concat(removedIds.Select(id => (new SearchDocumentKey(docKind, id), 0L)));
+        // A removed document's state row went with it (DeleteAsync), so only the written ones are recorded.
+        return facts.Select(fact => (new SearchDocumentKey(docKind, fact.Id), fact.SourceVersion));
     }
-
-    /// <summary>
-    /// Shares the lock on the branches' <c>search.branch_availability</c> rows, inserting a placeholder for a branch
-    /// without one, in branch id order (ST-040 slice 2, design §12). The availability writer locks them for update
-    /// before it writes their documents, so the values the upsert copies from them can't change before this
-    /// transaction ends, and a branch's first availability write either waits for these documents or comes first.
-    /// A placeholder is written for any branch of the batch, public or not: one of a branch that isn't public has no
-    /// pattern, so its documents fail closed, and the next daily refresh deletes it.
-    /// </summary>
-    private static Task LockBranchAvailabilityAsync(IEnumerable<Guid> branchIds, IndexingTransaction transaction,
-        CancellationToken ct) =>
-        transaction.Connection.ExecuteAsync(new CommandDefinition("""
-            INSERT INTO search.branch_availability (branch_id, open_periods, periods_until, computed_at)
-            SELECT branch_id, '{}', now(), now() - interval '1 millisecond'
-            FROM unnest(@branchIds::uuid[]) AS ids(branch_id) ORDER BY branch_id
-            ON CONFLICT (branch_id) DO NOTHING;
-
-            SELECT branch_id FROM search.branch_availability WHERE branch_id = ANY(@branchIds::uuid[])
-            ORDER BY branch_id FOR SHARE;
-            """, new { branchIds = branchIds.Distinct().ToArray() }, transaction.Transaction, cancellationToken: ct));
-
-    /// <summary>
-    /// Inserts missing state rows and locks existing ones, in key order so concurrent writers can't deadlock (CS-45).
-    /// A row inserted here is locked too: another inserter of the key waits for this transaction.
-    /// </summary>
-    private static Task LockIndexStatesAsync(List<SearchDocumentKey> documents, IndexingTransaction transaction,
-        CancellationToken ct) =>
-        transaction.Connection.ExecuteAsync(new CommandDefinition("""
-            INSERT INTO search.search_index_state AS state (aggregate_type, aggregate_id, source_version, indexed_at)
-            SELECT document.kind, document.id, 0, now()
-            FROM unnest(@kinds::text[], @ids::uuid[]) AS document(kind, id)
-            ORDER BY document.kind, document.id
-            ON CONFLICT (aggregate_type, aggregate_id) DO UPDATE SET indexed_at = state.indexed_at
-            """, new
-        {
-            kinds = documents.Select(document => document.DocKind).ToArray(),
-            ids = documents.Select(document => document.Id).ToArray()
-        }, transaction.Transaction, cancellationToken: ct));
 
     private static Task RecordIndexStatesAsync(List<(SearchDocumentKey Document, long SourceVersion)> writtenVersions,
         Guid? eventId, IndexingTransaction transaction, CancellationToken ct) =>
@@ -145,11 +107,19 @@ public sealed class SearchDocumentWriter
             versions = writtenVersions.Select(written => written.SourceVersion).ToArray()
         }, transaction.Transaction, cancellationToken: ct));
 
+    /// <summary>
+    /// Deletes the documents and their index state rows together (ST-060 design §13.4), so the state table holds one
+    /// row a live document and a purged offer leaves nothing in search. Safe: the state row only makes writers of one
+    /// document take turns, and every writer reads the source's current facts after its lock, so no older event can
+    /// bring the document back. A writer waiting on the row inserts it again once this commits
+    /// (<c>INSERT … ON CONFLICT</c>).
+    /// </summary>
     private static Task DeleteAsync(string docKind, Guid[] ids, IndexingTransaction transaction,
         CancellationToken ct) =>
-        transaction.Connection.ExecuteAsync(new CommandDefinition(
-            "DELETE FROM search.search_documents WHERE doc_kind = @docKind AND id = ANY(@ids)",
-            new { docKind, ids }, transaction.Transaction, cancellationToken: ct));
+        transaction.Connection.ExecuteAsync(new CommandDefinition("""
+            DELETE FROM search.search_documents WHERE doc_kind = @docKind AND id = ANY(@ids);
+            DELETE FROM search.search_index_state WHERE aggregate_type = @docKind AND aggregate_id = ANY(@ids);
+            """, new { docKind, ids }, transaction.Transaction, cancellationToken: ct));
 
     private static Task UpsertAsync(string docKind, IReadOnlyList<SearchDocumentFacts> facts,
         IndexingTransaction transaction, CancellationToken ct) =>
@@ -168,7 +138,8 @@ public sealed class SearchDocumentWriter
         INSERT INTO search.search_documents AS document (
           id, doc_kind, branch_id, business_id, catalog_item_id, category_ids, region_code, location_type,
           public_point, coverage, coverage_area_km2, geohash6, geohash7, title, title_kn, brand, model, identity_key,
-          tsv, trigram_text, search_text_translit, price_type, price_amount, price_confirmed_at, stock_status,
+          tsv, trigram_text, search_text_translit, price_type, price_amount, price_max_amount, price_unit,
+          price_unit_kn, price_min_hours, price_confirmed_at, stock_status,
           stock_confirmed_at, service_confirmed_at, valid_until, is_verified_provider, rating_avg, review_count,
           management_status, operational_status, quality_score, is_searchable, source_version, hours_pattern_id,
           hours_override_dates, live_available_until)
@@ -180,6 +151,7 @@ public sealed class SearchDocumentWriter
             || setweight(to_tsvector('public.itsnearby_simple', searchable.category_text), 'B')
             || setweight(to_tsvector('public.itsnearby_simple', searchable.detail_text), 'C'),
           searchable.title_text, searchable.translit_text, facts.price_type, facts.price_amount,
+          facts.price_max_amount, facts.price_unit, facts.price_unit_kn, facts.price_min_hours,
           facts.price_confirmed_at, facts.stock_status, facts.stock_confirmed_at, facts.service_confirmed_at,
           facts.valid_until, facts.is_verified_provider, facts.rating_avg, facts.review_count,
           facts.management_status, facts.operational_status, facts.quality_score,
@@ -191,7 +163,8 @@ public sealed class SearchDocumentWriter
           id uuid, branch_id uuid, business_id uuid, catalog_item_id uuid, category_ids uuid[], region_code text,
           location_type text, public_point jsonb, coverage_geo_json text, title text, title_kn text,
           title_transliterated text, brand text, model text, identity_key text, description text,
-          attributes_text text, price_type text, price_amount numeric(12, 2), price_confirmed_at timestamptz,
+          attributes_text text, price_type text, price_amount numeric(12, 2), price_max_amount numeric(12, 2),
+          price_unit text, price_unit_kn text, price_min_hours smallint, price_confirmed_at timestamptz,
           stock_status text, stock_confirmed_at timestamptz, service_confirmed_at timestamptz, valid_until timestamptz,
           is_verified_provider boolean, rating_avg numeric(3, 2), review_count int, management_status text,
           operational_status text, quality_score real, is_published boolean, source_version bigint)
@@ -211,7 +184,8 @@ public sealed class SearchDocumentWriter
               WHERE term.category_id = ANY(facts.category_ids))), '') AS category_text,
             search.normalize_search_text(concat_ws(' ', facts.description, facts.attributes_text))
               AS detail_text) AS searchable
-        -- Locked FOR SHARE by LockBranchAvailabilityAsync, so these are the branch's latest values (design §12).
+        -- Locked FOR SHARE by IndexLocks.LockBranchAvailabilityAsync, so these are the branch's latest values
+        -- (design §12).
         LEFT JOIN search.branch_availability AS availability ON availability.branch_id = facts.branch_id
         ORDER BY facts.id
         ON CONFLICT (id) DO UPDATE SET
@@ -224,7 +198,9 @@ public sealed class SearchDocumentWriter
           brand = EXCLUDED.brand, model = EXCLUDED.model, identity_key = EXCLUDED.identity_key, tsv = EXCLUDED.tsv,
           trigram_text = EXCLUDED.trigram_text, search_text_translit = EXCLUDED.search_text_translit,
           price_type = EXCLUDED.price_type,
-          price_amount = EXCLUDED.price_amount, price_confirmed_at = EXCLUDED.price_confirmed_at,
+          price_amount = EXCLUDED.price_amount, price_max_amount = EXCLUDED.price_max_amount,
+          price_unit = EXCLUDED.price_unit, price_unit_kn = EXCLUDED.price_unit_kn,
+          price_min_hours = EXCLUDED.price_min_hours, price_confirmed_at = EXCLUDED.price_confirmed_at,
           stock_status = EXCLUDED.stock_status, stock_confirmed_at = EXCLUDED.stock_confirmed_at,
           service_confirmed_at = EXCLUDED.service_confirmed_at, valid_until = EXCLUDED.valid_until,
           is_verified_provider = EXCLUDED.is_verified_provider, rating_avg = EXCLUDED.rating_avg,

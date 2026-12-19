@@ -138,18 +138,23 @@ public sealed class SearchIndexerTests(PostgresFixture database) : SearchIndexin
     }
 
     [Fact]
-    public async Task A_document_its_source_no_longer_has_is_deleted()
+    public async Task A_document_its_source_no_longer_has_is_deleted_with_its_index_state()
     {
+        // ST-060 design §13.4: the state table holds one row a live document, so a purged offer leaves nothing.
         var facts = Offer() with { SourceVersion = 3 };
         Offers.Put(facts);
         var indexer = Indexer();
         await DeliverAsync(indexer, OfferChanged, facts.Id);
+        var stateBefore = await ReadIndexStateAsync(DocKinds.Offer, facts.Id);
 
         Offers.Remove(facts.Id);
-        var removal = await DeliverAsync(indexer, OfferChanged, facts.Id);
+        await DeliverAsync(indexer, OfferChanged, facts.Id);
 
         Assert.Null(await TryReadDocumentAsync(facts.Id));
-        Assert.Equal((3L, (Guid?)removal.Id), await ReadIndexStateAsync(DocKinds.Offer, facts.Id));
+        Assert.Equal(3L, stateBefore.SourceVersion);
+        Assert.Empty(await QueryAsync<Guid>("""
+            SELECT aggregate_id FROM search.search_index_state WHERE aggregate_type = 'OFFER' AND aggregate_id = @id
+            """, new { id = facts.Id }));
     }
 
     [Theory]

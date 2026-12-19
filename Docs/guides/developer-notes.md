@@ -287,6 +287,10 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
   Locally, with coverage on, it went from 1 s to 4 s, and the racing test itself from about 0.2 s to 2–6 s, because
   its own waiter couldn't run. If timing tests turn flaky again (a private repo's runners may have 2 vCPU), give the
   racing test its own `DisableParallelization` collection rather than raising timeouts (devops).
+- **Integration tests leave outbox events pending** (every API test that writes one; nothing dispatches them). A test
+  that runs `OutboxDispatcher.DispatchBatchAsync` once must clear them first, as `OutboxDispatcherTests` now does
+  in its setup (all integration tests share one collection, so they run one at a time): the batch takes the 100
+  oldest, and on CI after ST-060 slice 2 merged main the test's own event fell outside it (2026-12-19).
 - **Seen flaky on CI (2026-12-12, PR #65, passed on re-run):**
   `CandidateFinderTests.A_count_that_goes_on_after_it_was_abandoned_ends_with_the_search_refused`. It expects a
   read limit of 100 ms to refuse the search before a count held for 300 ms ends, but got the 50 km ring. On a busy
@@ -508,7 +512,8 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
   document source that lists the event's type names the documents it changes (of any kind); the writer rewrites
   them from their sources in the delivery's transaction. Sources are registered in `SearchModule.RegisterIndexing`
   and read their modules' `v_public_*` views (the architecture test refuses any other cross-module SQL). The BRANCH
-  source (ST-051 slice 4b, `BranchDocumentSource`) is the first; ST-060 adds the OFFER one.
+  source (ST-051 slice 4b, `BranchDocumentSource`) and the OFFER source (ST-060 slice 3, `OfferDocumentSource`) share
+  `BranchPlaces` for a branch's public place.
 - Lock, then read: the writer locks each document's `search_index_state` row in key order and only then asks the
   source, so two writers of one document take turns and the later one reads the later state (READ COMMITTED gives
   each statement a fresh snapshot). A source must read through the `IndexingTransaction`'s connection and must not
@@ -517,7 +522,8 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
   that its delivery fails and is retried until it is dead. The delivery holds every document's lock until it
   commits, so a large fan-out would block other writers and could outlive the 5-minute job lease. A source whose
   events can change more (a business with many offers, ST-060) returns none for that event and queues
-  batched jobs instead, as `CategoryReindexJob` does. The BRANCH source's widest event, `ProviderVerified`, changes
+  batched jobs instead, as `CategoryReindexJob` does, and the OFFER source (ST-060 slice 3) does through
+  `search.reindex-branch-offers`. The BRANCH source's widest event, `ProviderVerified`, changes
   every public branch of a business, so `ShopLocation:MaxBranchesPerBusiness` (the API's, 50) must stay under
   `Search:Indexing:MaxDocumentsPerEvent` (the worker's, 200; architect, ST-051 design §20).
   `SearchIndexingRegistrationTests` reads both shipped appsettings and fails if it doesn't. Raising the first past
@@ -914,10 +920,73 @@ Remove a story's section once its items are done.
 - **Open NIT (architect hook on 5d65996, optional):** the list's and the preview's REPEATABLE READ snapshots could
   also be `READ ONLY`, to state the intent.
 
-### ST-060 offers (slice 1 built on `st-060-slice1`, 2026-12-18)
+### ST-060 offers (slice 1 merged in PR #143; slice 2 merged in PR #146; slice 3 on `st-060-slice3`, PR #147, 2026-12-19)
 
-- **Migration 0056** (Catalog tables; it was 0055 until main took that number for ST-051 slice 5, `category_profiles.are_batches_allowed`). Until it merges, a local database that
-  ran an earlier copy of the file must be recreated (section 2).
+- **Migration 0060** (slice 3: four card price columns on `search_documents`, `ix_sd_business`,
+  `search.branch_offer_reindex`, the one-off delete of orphaned `search_index_state` rows; 0059 until 2026-12-19).
+  Until it merges, a local database that ran an earlier copy must be recreated (section 2).
+- **The worker now indexes real OFFER documents** (`OfferDocumentSource`, slice 3), so a `search.rebuild` of the OFFER
+  kind deletes every OFFER document whose id isn't in `catalog.v_public_offers`, seeded perf and relevance documents
+  included (B-2). Don't start an OFFER rebuild against a stack that holds `perf/data` or `perf/relevance` seeds until
+  dataset v5 seeds matching Catalog rows. Search tests that seed OFFER documents use a test source, not the worker.
+- **A branch's offer documents follow it through jobs, not the delivery** (design §23.4.2, §23.9): `BranchUpdated`
+  with `status`, `location` or `serviceAreas`, `ProviderVerified` and `BusinessOperationalStatusChanged` queue
+  `search.reindex-branch-offers`, coalesced on `search.branch_offer_reindex`. A location or status change also makes
+  the branch's offer documents unsearchable in that delivery until the job rewrites them, so offers briefly leave
+  search after such an edit (accepted, S-16). A test that checks an offer document after a branch change must run the
+  reindex job (`OfferIndexingTestBase.RunReindexJobsAsync`).
+- **Search writers lock in one order** (`IndexLocks`, §23.9): generation row → index state rows (key order) →
+  availability rows (branch order) → documents. A new writer of search documents follows it, or two writers can
+  deadlock.
+- **A deleted search document takes its index state row with it** (§13.4). A test that read the state row of a
+  removed document now finds none (`SearchIndexerTests`).
+- **`management_changed_at` is never written** (S-9; §23.9). The offer source already drops confirmations made at or
+  before it, and cards drop stock for a business that isn't MANAGED, but the cut-off only works once the story that
+  makes a business UNMANAGED or reclaims one sets the column and sends an event the offer source follows (B-5's
+  `BusinessManagementChanged`, 03 §1.3). That story must also add the event to `OfferDocumentSource.EventTypes`,
+  raise `business_version` in the same transaction (so the documents are rewritten), and carry S-9's test (confirm,
+  the owner deletes the account, reclaim: price and stock read STALE). Security review C-14 accepted the gap for
+  slice 3 only because no code yet makes a business UNMANAGED or lets a VERIFIED one be claimed.
+- **A business event finds its branches through the view and the documents** (security review C-13): both search
+  sources add the branches the business's documents are on to `v_public_branches`'s, because the view leaves a
+  SUSPENDED business out. A new source that fans out per business must do the same, or a suspension leaves its
+  documents searchable.
+- **A dead branch offer reindex chain leaves the branch's offers hidden** until the branch's next qualifying event
+  (security review C-15): the stale restart runs only on a request. It fails closed (offers missing, nothing leaked).
+  ST-084 should alert on failed or dead `search.reindex-branch-offers` jobs; the runbook
+  (`Docs/ops/runbooks/st-060-offer-search-deploy.md`) lists the hidden branches and the fix. Open from the architect
+  review of slice 3: a race test of two `BranchUpdated` deliveries for one branch while a batch holds its generation
+  row (only the sequential coalescing is tested), and search-relevance to confirm that offer documents carrying the
+  business's badge and management status don't change how branches and offers mix in ranking.
+- **Slices 3 and 4 deploy together**, with the OFFER rebuild and count check of
+  `Docs/ops/runbooks/st-060-offer-search-deploy.md` (A-4, B-12).
+- **Not done in slice 3, waiting on the shared stack:** perf dataset v5 with real catalog rows and a branch-heavy
+  profile, the control run of `main` on it, the 20,000-confirmation HOT measurement, the seed guard on document
+  counts (A-13, B-2, B-10; design §17), the k6 `provider-offer-update` run, and search-relevance's three corpus
+  queries (Q6). `perf/run.sh` and `perf/relevance/run.sh` bring up the compose project `itsnearby` from the checkout
+  on the shared stack's ports, which replaces the containers another session uses. They need either a perf stack
+  that runs apart (its own compose project and ports) or a window the owner gives.
+
+- **Migration 0059** (slice 2: `catalog.v_public_offers`, `management_changed_at` appended to
+  `provider.v_public_branches`, BRIN indexes on the histories' times, `ix_offers_removed`). Until it merges, a local
+  database that ran an earlier copy of the file must be recreated (section 2). Renumbered from 0057, then
+  0058, on 2026-12-19, as ST-053 slices a2 and b0a merged their own; ST-060 slice 3's migration is now 0060.
+- **`catalog.v_public_offers` depends on `provider.v_public_branches`** (design §3, B follow-up). `CREATE OR REPLACE
+  VIEW` may only append columns, which keeps Catalog's view working; a Provider migration that drops, renames or
+  retypes a column of `v_public_branches` must drop and recreate `catalog.v_public_offers` in the same file, or the
+  migration fails on the dependency.
+- **Every write to an offer that is PUBLISHED before or after it sends `OfferingChanged`** (EVT-15) in its
+  transaction, through `OfferRecorder`. A new offer write goes through it too, or Search (slice 3) never hears of the
+  change. Nothing consumes the event before slice 3: the dispatcher marks it published, so slice 3's deploy rebuilds
+  the OFFER documents once (design §20, B-12).
+- **The offer jobs run in the worker** (`CatalogModule.RegisterJobs`): `catalog.expire-offers` every
+  `Catalog:Expiry:IntervalMinutes` (5) and the daily `catalog.purge-offers`, both on the `default` queue (concurrency
+  1), so a long purge chain delays the queue's other small jobs between its batches. Host start refuses a removed-offer
+  retention under 31 days or a history retention under 91: a day above the floors migration 0056's triggers hold as
+  constants, since the job's cut-offs use the worker's clock and the triggers the database's (security C-10).
+- **The purge deletes rows other tests may leave** (unreferenced provider items, removed offers past 180 days, old
+  confirmations), across the whole shared test database. A test that needs an orphaned item or an old history row to
+  stay must not run the purge, and `OfferJobTests` reads only its own rows.
 - **Offers and their histories can't be deleted** (0056's guard triggers, §23.4.1 of the design): only a REMOVED offer
   past 30 days that was never suspended, with its histories first. Tests make their own business and branch each time
   (`OfferApiTestBase`) and never clean offers up; a schema test that needs a row writes it in a transaction it rolls
@@ -938,8 +1007,6 @@ Remove a story's section once its items are done.
   the 404 (architect lesson "on a resource id, check permission before anything else answers").
 - **The freshness rule is `OfferFreshness` in `Taxonomy.Contracts`** (B-6). Search's in-stock filter states FRESH again
   in SQL; `SearchFilterTests` pins that both agree at the window's end. Change both together.
-- **Slice 1 edits drafts only.** `publish: true` is 400 and a PATCH of a non-DRAFT offer is 422 until slice 2 sends
-  `OfferingChanged` (EVT-15) for published offers; slice 2 lifts both.
 - **`ContactText` joins digits across anything that is not a letter** (security code review C-1, two architect
   reviews, 2026-12-18): every punctuation mark, dash, space and invisible character between digits counts, in the
   detector and in `Mask` alike, so no unlisted separator lets a number through. The cost is accepted and stated
@@ -954,15 +1021,35 @@ Remove a story's section once its items are done.
   stored row is rewritten or hidden. Before launch, a one-off query over the public texts (business and branch names
   and descriptions) with the new rule shows whether any exist; the provider screens (ST-053) explain the refusal with
   the "write numbers with words between them" hint (ux-localization).
-- **Open from the security code review, for slice 2** (`Docs/security/reviews/ST-060.md`, "Code review (slice 1)"):
-  C-4 `ClaimantDeletion` still archives drafts by `DRAFT AND <> 'VERIFIED'` (use the creator rule's condition); C-5 an
-  identity PATCH leaves the old item unreferenced, and those count toward `MaxItemsPerBusiness` until the purge sweeps
-  unreferenced provider items of every business; C-7 `freshness=` lists read every offer of the branch (narrow the
-  first pass or put the windows in SQL). C-8 is accepted: an existing but foreign offer id costs a few more queries
-  than a missing one (ids are UUIDv7 and not public before slice 4).
+- **C-8 of the slice 1 security review is accepted**: an existing but foreign offer id costs a few more queries than a
+  missing one (ids are UUIDv7 and not public before slice 4). C-4, C-5 and C-7 are fixed in slice 2 (design §23.8).
+- **Open from the slice 2 security code review, for slice 4** (`Docs/security/reviews/ST-060.md`): C-9
+  `v_public_offers` still returns stock for a business that isn't MANAGED (and confirmations older than
+  `management_changed_at`) and the `name:` form of `identity_key`. Slice 3 applies both rules in search (the offer
+  source and the cards); slice 4's public reads must apply them too, with their contract tests and the LOC-05.3
+  scanner. C-12 is met for archived branches in slice 3 (their `BranchUpdated` removes the offer documents); a public
+  business's archive comes with ST-081 and its event. C-11 (the Idempotency hash leaves out If-Match) is accepted,
+  for ST-086.
+- **An offer past its `valid_until` is hidden by `v_public_offers` before the expiry job marks it** (up to one
+  interval, 5 minutes, plus any skew between the worker's clock and the database's). Search's offer documents carry
+  `valid_until` and the candidate SQL filters on it at read time (`SearchSql.PassesFilters`, 03 §3.13), so they don't
+  wait for the EXPIRED event (architect review of slice 2).
+- **Architect follow-ups of slice 2, not done:** a partial index on the archive dates for `ArchivedBranchSource` once
+  archived branches are many (ADR-02); a PATCH of a PUBLISHED offer may set a past `validUntil` only if field rules
+  allow it (they require a future date, S-11), so the expiry job is the only path that ends an offer.
+- **Offer tests that make a business public archive it when they end** (`OfferApiTestBase.DisposeAsync`): a public
+  business left behind showed in other tests' public lists and duplicate checks.
+- **The `freshness` list filter is SQL now** (C-7): `OfferRows.ListAsync` states `OfferFreshness`'s "not FRESH" again,
+  with each category's windows passed as arrays. Change both together; `OfferListTests` pins them at the window's end.
+- **`provider-offer-update` (k6) has not been run yet** (see slice 3's perf item above). Its offers stay drafts (a
+  creator can't publish, S-2), so it leaves out the `OfferingChanged` row of a published offer's write.
+- **The category-rule pause (design §23.4.3, Q18) is not built**: `TaxonomyChanged` has no producer yet. The story
+  that adds the admin profile editor (or any producer) builds it; until then category rules change only by migration,
+  and such a migration must say what happens to the PUBLISHED offers it makes refusable (design §23.8).
 - **Slice 3 carries search-relevance's Q6 conditions** (design §23.7): BRANCH documents keep the business's own
-  categories, and three corpus queries (an out-of-category service offer against real plumbers, many offers of one
-  branch in a category, "toothbrush") are added before slice 3 closes.
+  categories (they do: `BranchPlaces` reads the business's `category_ids`), and three corpus queries (an
+  out-of-category service offer against real plumbers, many offers of one branch in a category, "toothbrush") are
+  added before slice 3 closes. They wait with the perf work (the relevance run uses the same stack).
 
 ### ST-082 observability (slices 1 to 3, in progress, 2026-12-17)
 

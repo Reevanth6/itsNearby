@@ -45,17 +45,33 @@ internal sealed class SearchService(
         var page = PageOf(ranked, query, cursor);
         // The caller check ran beside ranking; phones come in the cards' own round trip (architect review ST-041).
         var mayViewContacts = await contactViewer is not null;
-        var branches = await collaborators.BranchCards.ReadAsync(new BranchCardRequest(
-            page.Results.Select(result => result.Candidate.BranchId).Distinct().ToList(), query.Lang, now,
-            mayViewContacts), ct);
+        var (branches, offerPrices) = await CardDetailsOfAsync(page.Results, query.Lang, now, mayViewContacts, ct);
         var result = collaborators.Results.ResultOf(new SearchAnswer(query, interpretation, scope,
             ShownResults(page.Results, branches), branches,
             page.NextCursor is null ? null : collaborators.Tokens.WriteCursor(SearchTokens.RequestHashOf(query),
-                scope.RadiusKm, rankedAt, page.NextCursor, page.ReturnedCount), mayViewContacts), vocabulary,
-            rankedAt);
+                scope.RadiusKm, rankedAt, page.NextCursor, page.ReturnedCount), mayViewContacts)
+        {
+            OfferPrices = offerPrices
+        }, vocabulary, rankedAt);
         if (cursor is null && interpretation is not null && !query.IsCanary)
             await collaborators.InterpretationLog.MaybeRecordAsync(interpretation, ranked, scope.RadiusKm, ct);
         return SearchOutcome.Of(result);
+    }
+
+    /// <summary>
+    /// The page's branch details from the Provider module, then its offers' price details (ST-060 design §13.6). One
+    /// after the other, so a search holds one pooled connection at a time and DEC-025's admission limit stays the
+    /// bound on connections (security review C-16); the price read is a primary-key read of at most a page's offers.
+    /// </summary>
+    private async Task<(IReadOnlyDictionary<Guid, BranchCard>, IReadOnlyDictionary<Guid, OfferPriceDetails>)>
+        CardDetailsOfAsync(IReadOnlyList<RankedResult> results, string lang, DateTimeOffset now, bool mayViewContacts,
+            CancellationToken ct)
+    {
+        var branches = await collaborators.BranchCards.ReadAsync(new BranchCardRequest(
+            results.Select(result => result.Candidate.BranchId).Distinct().ToList(), lang, now, mayViewContacts), ct);
+        var offerPrices = await collaborators.OfferPrices.ReadAsync(results
+            .Where(result => result.Kind == ResultKind.ExactOffer).Select(result => result.Candidate.Id).ToList(), ct);
+        return (branches, offerPrices);
     }
 
     /// <summary>
@@ -142,7 +158,8 @@ internal sealed class SearchService(
 /// <summary>What the search service uses besides the vocabulary and the documents.</summary>
 internal sealed record SearchCollaborators(
     SearchOptions Options, SearchTokens Tokens, SearchRanker Ranker, SearchResults Results,
-    QueryInterpretationLog InterpretationLog, IClock Clock, IBranchCardSource BranchCards);
+    QueryInterpretationLog InterpretationLog, IClock Clock, IBranchCardSource BranchCards,
+    IOfferCardPrices OfferPrices);
 
 /// <summary>Search's refusals (03 §4.2 codes).</summary>
 internal static class SearchErrors

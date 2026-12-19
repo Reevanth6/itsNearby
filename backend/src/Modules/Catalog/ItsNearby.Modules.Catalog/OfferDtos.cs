@@ -1,4 +1,5 @@
 using System.Text.Json;
+using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.Modules.Taxonomy.Contracts;
 
 namespace ItsNearby.Modules.Catalog;
@@ -6,7 +7,15 @@ namespace ItsNearby.Modules.Catalog;
 /// <summary>
 /// What a provider answer's freshness is computed with: the rules, the moment, and the business's state.
 /// </summary>
-public sealed record FreshnessContext(CategoryRuleBook Rules, DateTimeOffset Now, bool IsManaged);
+public sealed record FreshnessContext(CategoryRuleBook Rules, DateTimeOffset Now, bool IsManaged)
+{
+    /// <summary>
+    /// Provider answers treat only an UNMANAGED business as "not managed" (design §23.7): a draft's NEVER_MANAGED
+    /// business reads its own confirmations.
+    /// </summary>
+    public static FreshnessContext Of(CategoryRuleBook rules, DateTimeOffset now, CatalogBranch branch) =>
+        new(rules, now, branch.BusinessManagementStatus != BusinessStates.Unmanaged);
+}
 
 /// <summary>
 /// <see cref="ProviderOfferDto"/> from a row (design §9.2). Freshness is computed now, by the one rule

@@ -15,7 +15,9 @@ namespace ItsNearby.IntegrationTests;
 /// <summary>
 /// ARC-04.3..04.5 (ST-030): the dispatcher queues one delivery job per consumer and event, and the job runner
 /// delivers it through the inbox. Each test uses its own event type and consumers, and a runner leases only the job
-/// types it has handlers for, so tests never see each other's work.
+/// types it has handlers for, so tests never see each other's work. Each test starts with no pending event: a
+/// dispatch takes the 100 oldest, and the events other test classes leave pending (every API test that writes an
+/// outbox event) would otherwise fill the batch before this test's own event.
 /// </summary>
 [Collection(PostgresCollection.Name)]
 public sealed class OutboxDispatcherTests(PostgresFixture database) : IAsyncLifetime
@@ -24,10 +26,8 @@ public sealed class OutboxDispatcherTests(PostgresFixture database) : IAsyncLife
     private readonly TestClock _clock = new();
 
     /// <summary>
-    /// Before each test, every event still pending is marked published. Other classes of the collection leave theirs
-    /// pending, and a dispatch takes the oldest 100, so past 100 of them a test's own event would miss its batch
-    /// (ST-053 b0b's coverage run). The collection runs one test at a time, so nothing else is dispatching; that holds
-    /// only while every class on the database is in it, which <see cref="PostgresCollectionTests"/> checks.
+    /// The collection runs one test at a time, so no other test's event is pending for its own dispatch here. That
+    /// holds only while every class on the database is in it, which <see cref="PostgresCollectionTests"/> checks.
     /// </summary>
     public Task InitializeAsync() =>
         ExecuteAsync("UPDATE platform.outbox_events SET published_at = now() WHERE published_at IS NULL", new { });

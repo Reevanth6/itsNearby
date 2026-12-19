@@ -8,9 +8,24 @@ namespace ItsNearby.IntegrationTests;
 /// ST-060 slice 1: what the offer API tests share (API-50.3 to API-50.5). Offers can't be deleted (migration 0056's
 /// guard), so every test makes its own business and branch, as the branch tests do.
 /// </summary>
-public abstract class OfferApiTestBase(PostgresFixture database) : BranchApiTestBase(database)
+public abstract class OfferApiTestBase(PostgresFixture database) : BranchApiTestBase(database), IAsyncLifetime
 {
     protected const string Offers = "/v1/provider/offers";
+
+    /// <summary>The businesses a test made public, archived when it ends.</summary>
+    private readonly List<Guid> _publicBusinesses = [];
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    /// <summary>
+    /// A business a test made public would show in other tests' public lists and duplicate checks (lesson "test cleanup
+    /// removes every row the code under test writes"), so it is archived: it leaves every public view.
+    /// </summary>
+    public Task DisposeAsync() => _publicBusinesses.Count == 0
+        ? Task.CompletedTask
+        : ExecuteAsync("""
+            UPDATE provider.businesses SET publication_status = 'ARCHIVED', archived_at = now() WHERE id = ANY(@ids)
+            """, new { ids = _publicBusinesses.ToArray() });
 
     /// <summary>A branch and who may write its offers: its draft's creator, and the OWNER once there is one.</summary>
     private protected sealed record OfferBranch(SignedInProvider Creator, SignedInProvider Owner, Guid BusinessId,
@@ -41,6 +56,21 @@ public abstract class OfferApiTestBase(PostgresFixture database) : BranchApiTest
             WHERE id = @id
             """, new { id = draft.BusinessId });
         return draft with { Owner = owner };
+    }
+
+    /// <summary>
+    /// A managed branch made public (business and branch PUBLISHED), so its published offers reach
+    /// <c>catalog.v_public_offers</c>.
+    /// </summary>
+    private protected async Task<OfferBranch> PublicBranchAsync(ProviderApiTestHost host)
+    {
+        var branch = await ManagedBranchAsync(host);
+        _publicBusinesses.Add(branch.BusinessId);
+        await ExecuteAsync("""
+            UPDATE provider.businesses SET publication_status = 'PUBLISHED' WHERE id = @businessId;
+            UPDATE provider.branches SET status = 'PUBLISHED', published_at = now() WHERE id = @branchId;
+            """, new { businessId = branch.BusinessId, branchId = branch.BranchId });
+        return branch;
     }
 
     /// <summary>A second branch of the same business, made by its creator while the draft is open.</summary>
@@ -121,6 +151,59 @@ public abstract class OfferApiTestBase(PostgresFixture database) : BranchApiTest
         var response = await PatchOfferAsync(host, token, offer, body);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return await ProviderApiTestHost.JsonAsync(response);
+    }
+
+    /// <summary>API-50.8 at the version the offer was read (If-Match), unless one is given; none when null.</summary>
+    private protected static Task<HttpResponseMessage> TransitionAsync(ProviderApiTestHost host, string token,
+        JsonElement offer, string action, int? version = null, bool sendsVersion = true)
+    {
+        var offerId = offer.GetProperty("id").GetGuid();
+        var (method, path) = action == "delete"
+            ? (HttpMethod.Delete, $"{Offers}/{offerId}")
+            : (HttpMethod.Post, $"{Offers}/{offerId}/{action}");
+        return host.SendAsync(method, path, token, null, sendsVersion
+            ? new Dictionary<string, string>
+            {
+                ["If-Match"] = $"\"{version ?? offer.GetProperty("version").GetInt32()}\""
+            }
+            : null);
+    }
+
+    /// <summary>A transition that must succeed with the offer in its answer.</summary>
+    private protected static async Task<JsonElement> TransitionedAsync(ProviderApiTestHost host, string token,
+        JsonElement offer, string action)
+    {
+        var response = await TransitionAsync(host, token, offer, action);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await ProviderApiTestHost.JsonAsync(response);
+    }
+
+    /// <summary>API-50.6 with a fresh Idempotency-Key unless one is given, and If-Match only when given.</summary>
+    private protected static Task<HttpResponseMessage> ConfirmAsync(ProviderApiTestHost host, string token,
+        Guid offerId, object body, string? key = null, string? ifMatch = null)
+    {
+        var headers = new Dictionary<string, string> { ["Idempotency-Key"] = key ?? Guid.NewGuid().ToString() };
+        if (ifMatch is not null) headers["If-Match"] = ifMatch;
+        return host.SendAsync(HttpMethod.Post, $"{Offers}/{offerId}/confirm", token, body, headers);
+    }
+
+    /// <summary>
+    /// The OfferingChanged events of an offer, oldest first: status, changed fields (joined by commas), version.
+    /// </summary>
+    protected async Task<List<(string Status, string Fields, int Version)>> OfferEventsAsync(Guid offerId)
+    {
+        await using var connection = await Database.DataSource.OpenConnectionAsync();
+        var payloads = await connection.QueryAsync<string>("""
+            SELECT payload::text FROM platform.outbox_events
+            WHERE type = 'OfferingChanged' AND aggregate_id = @offerId ORDER BY id
+            """, new { offerId });
+        return payloads.Select(payload =>
+        {
+            var root = JsonDocument.Parse(payload).RootElement;
+            return (root.GetProperty("status").GetString()!,
+                string.Join(",", root.GetProperty("changedFields").EnumerateArray().Select(field => field.GetString())),
+                root.GetProperty("sourceVersion").GetInt32());
+        }).ToList();
     }
 
     /// <summary>The field codes of a problem's <c>errors[]</c>, by field.</summary>

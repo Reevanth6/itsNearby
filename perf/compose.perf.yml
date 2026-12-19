@@ -16,6 +16,9 @@ services:
       Identity__Otp__SendsPerPhonePerHour: "1000000"
       Identity__Otp__SendsPerPhonePerDay: "1000000"
       Identity__Sessions__AccessTokenMinutes: "30"
+      # provider-offer-update (ST-060 slice 2): one virtual user writes many times a second; the per-user write limit
+      # (03 §4.3, 120 a minute) stays on, so its cost is measured, but doesn't refuse the run.
+      RateLimits__ProviderWritesPerUserPerMinute: "1000000"
   # 07 SR-3: plans saved with each perf run. auto_explain is loaded into every session but logs
   # nothing (its log_min_duration defaults to -1) until run.sh's plan pass switches it on with ALTER
   # SYSTEM after the measured run, so measured runs pay nothing for it. Its settings stay off this

@@ -129,6 +129,20 @@ public sealed record SearchDocumentFacts
 
     public string? PriceType { get; init; }
     public decimal? PriceAmount { get; init; }
+
+    /// <summary>
+    /// A STARTING_AT range's upper end ("₹299–₹999", 01 §5.2): card only, never filtered or sorted on.
+    /// </summary>
+    public decimal? PriceMaxAmount { get; init; }
+
+    /// <summary>The provider's free-text unit ("month", 08 G-1) and its Kannada: card only.</summary>
+    public string? PriceUnit { get; init; }
+
+    public string? PriceUnitKn { get; init; }
+
+    /// <summary>An HOURLY price's minimum hours (01 §5.2, A-12): card only.</summary>
+    public short? PriceMinHours { get; init; }
+
     public DateTimeOffset? PriceConfirmedAt { get; init; }
     public string? StockStatus { get; init; }
     public DateTimeOffset? StockConfirmedAt { get; init; }

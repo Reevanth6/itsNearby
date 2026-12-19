@@ -68,7 +68,7 @@ consumers are now visibly late. Same checks, at once; escalate to the owner if t
 
 ## stuck-job
 
-**Stuck job (P2).** A scheduled job type had no successful run in two of its periods (every 10 minutes, hourly or
+**Stuck job (P2).** A scheduled job type had no successful run in two of its periods (every 5 or 10 minutes, hourly or
 daily), read from `job_runs_total` (not from job rows, which the purge removes). The alert names the job type.
 1. Outbox and jobs dashboard: are its runs failing (then see dead-letters) or not running at all?
 2. Is the worker up and the scheduler logging "Recurring job check failed"?

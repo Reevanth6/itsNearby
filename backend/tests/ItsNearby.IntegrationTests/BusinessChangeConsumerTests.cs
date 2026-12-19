@@ -69,7 +69,7 @@ public sealed class BusinessChangeConsumerTests(PostgresFixture database) : Prov
     }
 
     private static SearchIndexer Indexer() =>
-        new(new SearchDocumentWriter([new BranchDocumentSource(new SearchCoverageOptions())]),
+        new(new SearchDocumentWriter([new BranchDocumentSource(new BranchPlaces(new SearchCoverageOptions()))]),
             new JobScheduler(new UuidV7Generator(), new TestClock()), new SearchIndexingOptions());
 
     /// <summary>Delivers the stored event in a transaction of its own, as its delivery job does.</summary>
