@@ -375,11 +375,14 @@ developer got wrong, and the check that would have caught it.
 - **Copy promises only what is built.** Check: for each sentence that says we will tell, send, notify or reply,
   name the code that does it today. If none does yet, say where the user can see it instead (the status page), or
   leave the sentence out until the story that sends it ships. *(UX review of ST-080 slice 3a, 2026-12-16: the
-  officer page and the Terms promised to tell complainants the outcome and the reason, which only ST-070 will send)*
+  officer page and the Terms promised to tell complainants the outcome and the reason, which only ST-070 will send;
+  UX review of ST-053 slice b, 2026-12-19, U7, U9, U14: copy sent providers to an app flow not built, promised typed
+  text survives a sign-in that drops it, and said verification shows the listing)*
 - **A form's errors move focus, and a result that replaces the form takes it.** Check: after a failed submit, focus
   is on the first invalid control, and its error is in that control's `aria-describedby` (not only a fieldset's).
   After a success that removes the form, focus is on the new heading (`tabIndex={-1}`). A test asserts `toHaveFocus`.
-  *(UX review of ST-080 slice 3a, 2026-12-16)*
+  *(UX review of ST-080 slice 3a, 2026-12-16; UX review of ST-053 slice b, 2026-12-19, U10: a permanent closure
+  removed the form and left focus nowhere)*
 - **"One message for every miss" covers every status a miss can get.** Check: list each status the API can answer
   for a lookup that doesn't match (404, 400 for a malformed key, 403) and map them all to the same text, with a test.
   *(architect review of ST-080 slice 3a, 2026-12-16: a malformed ticket number got "check the details", a second
@@ -665,3 +668,25 @@ developer got wrong, and the check that would have caught it.
   attribute) matches subtypes (`IsAssignableTo`) and inherited members, and its summary names what it misses.
   *(architect hook review of ST-053 b0b 7b104bf1, 2026-12-19: `PostgresCollectionTests` matched the fixture type
   exactly and didn't say which classes it would miss)*
+- **A web test of a changed state renders again, into a receiver that is still there.** Check: each `rerender` in
+  a component test gets a newly built element (`rerender(tree())`, never a constant), and each "drops a late answer"
+  test leaves mounted whatever the answer would have changed, then asserts its old value. Break the guard and watch
+  the test fail. *(self-check of ST-053 slice b, 2026-12-19: a late-save test re-rendered a constant element and two
+  late-answer tests unmounted the whole tree, so none of the three tested what it named)*
+- **A new web screen meets the screen checklist in every state, not only when loaded.** Check: for each state
+  (signed out, loading, slow, refused, empty, loaded) a test or a look at 320 px confirms a header with the language
+  switch, its own `<title>`, a skeleton rather than a word while loading, 48 px targets (`globals.css`), and no
+  control that navigates on change (WCAG 3.2.2: a select waits for a button). A status line's `role="status"` region
+  is in the page before its text arrives. *(UX review of ST-053 slice b, 2026-12-19, U11, U12, U16–U19, U21)*
+- **Copy that shows a number, a time or a name handles each value it can get.** Check: a test for 0, 1 and many of
+  each count (in both languages' plurals), a time from `Intl` in the page's language with no wait made up when the
+  API sends none, and a name in the page's language, with the API asked for that field if it lacks it.
+  *(UX review of ST-053 slice b, 2026-12-19, U13, U15, U22, U23: "all 1 branches", every old status counted, raw
+  seconds, English names on a Kannada page)*
+- **Every field and code the API can refuse has a place on the form.** Check: list the `errors[].field` values the
+  endpoint's rules can send; each is shown under its control, and any other is said by the general line, with a test
+  for one of each. *(UX review of ST-053 slice b, 2026-12-19, U20: a refused reopening date showed nothing)*
+- **A change to a shared helper is tested through every caller.** Check: before running only the story's tests, grep
+  the helper's callers (`grep -rn "Helper(" src`) and run the test classes of each. *(ST-053 slice b, 2026-12-20:
+  `ProviderErrors.ContactDetails` gained `errors[]` for the business form, and the special-hours note's tests,
+  which expected none, failed only in the full coverage run)*

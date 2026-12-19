@@ -339,6 +339,17 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 - The location chip's accessible name contains "search location", so `getByRole("button", { name: "Search" })`
   matches two buttons: use `exact: true` for the search form's button.
 
+**Web component tests: re-renders and dialogs** (ST-053 slice b, 2026-12-19)
+- **`rerender(sameElement)` renders nothing.** React skips an element it has seen, so a test that changes a mocked
+  `useSession` and calls `rerender(tree)` with the same object tests the old state. Build the tree in a function
+  (`const tree = () => (...)`, `rerender(tree())`). The shell's switch and sign-out tests failed until the tree was
+  built again for each render.
+- **jsdom has `<dialog>` but no `showModal()` or `close()`.** Define both on `HTMLDialogElement.prototype` in the
+  test (`ConfirmSheet.test.tsx`), and in `afterEach` call `cleanup()` before deleting them: the file's `afterEach`
+  runs before the setup file's, so the unmount would otherwise call a missing `close()`.
+- **A "drops the late answer" test must keep the receiver mounted.** React 19 ignores a set on an unmounted
+  component, so unmounting the whole tree proves nothing; unmount only the form, and check the shell's state.
+
 **Mobile category lists are auto-disposed** (ST-022, CS-42)
 - `categoriesProvider` is `autoDispose` because every search text is its own key. A test that reads it must keep it
   alive while it loads (`container.listen`), or the provider is dropped before it answers; `readKeptAlive` in
@@ -827,7 +838,29 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
-### ST-053 provider dashboard (slices a1, a2 and b0a built, b0b on `st-053-slice-b0b`, 2026-12-19)
+### ST-053 provider dashboard (slices a1, a2, b0a and b0b built, b on `st-053-slice-b`, 2026-12-19)
+
+- **Slice b (design §25): the web pages `/provider`, `/provider/b/{id}` and `…/profile`.**
+  - **Provider copy goes through `tp()` (`web/src/lib/copy-provider.ts`), in both languages.**
+    `copy-provider.test.ts` fails on a key missing in Kannada, on placeholders that differ, and on an English literal
+    between tags in a non-test `.tsx` of `components/provider`. The Kannada drafts wait for a fluent reader
+    (DEC-031).
+  - **The language is `ProviderLocaleProvider`'s** (`(console)/provider/layout.tsx`): no words until the session is
+    known, then the account's language. It sets `<html lang>` and puts back `en` when it unmounts. The admin pages
+    stay English.
+  - **API field errors:** `BusinessFieldRules` names every refusal in `errors[{field, code}]` (`ProviderFieldCodes`),
+    and the web's `ApiError.fieldErrors` carries them. A new rule must name its field, or the form shows only the
+    general line.
+  - **A save's answer is dropped once its form has gone**, so the shell can keep an old version after a save
+    finished on another page; the next save then gets a 412 and the reload (design §25).
+  - **The Kannada table in `copy-provider.ts` is `// prettier-ignore`, wrapped by hand.** Prettier counts Kannada
+    vowel signs as zero width, so it would leave lines past 100 columns that self-check then lists. Split a long
+    Kannada string with `" +` yourself; the ignore comment must be alone on its line, or Prettier ignores it.
+  - **Slice b is not shown to providers until slice f lands** (UX §26 U7): the verification note and the claim status
+    are f's. "Contact support" links to the grievance page (owner, 2026-12-20).
+  - **Not built in b:** the unsaved-changes guard on leaving a page; the attention rows are plain text until slice c's
+    branch pages (U4); the INFO_REQUESTED line waits for slice f; UX U28 (the status legend repeats the heading) and
+    U29 (the sheet's description leaves out the account line) wait for slice c's screen-reader pass.
 
 - **Slice b0b (design §24; DEC-056; migration 0061).** A local database that ran 0061 must be recreated if the file
   changes before the merge (section 2).
