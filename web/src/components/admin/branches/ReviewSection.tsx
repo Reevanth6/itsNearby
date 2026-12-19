@@ -93,6 +93,9 @@ type Props<T> = {
   keyOf: (item: T) => string;
   /** One row: the branch cell is a `th scope="row"` holding the link, which takes `linkRef`. */
   renderRow: (item: T, linkRef: Ref<HTMLAnchorElement> | undefined) => ReactNode;
+  /** The refusals in the words of what the list holds; the branch checks' by default. */
+  refusalTexts?: Readonly<Record<BranchRefusal, string>>;
+  retryLabels?: Readonly<Partial<Record<BranchRefusal, string>>>;
 };
 
 export function ReviewSection<T>(props: Props<T>) {
@@ -107,6 +110,7 @@ export function ReviewSection<T>(props: Props<T>) {
 
 function SectionBody<T>(props: Props<T> & { listing: Listing<T> }) {
   const { listing, list, returnTo } = props;
+  const texts = props.refusalTexts ?? BRANCH_REFUSAL_TEXT;
   const moreButton = useRef<HTMLButtonElement>(null);
   const firstNewLink = useRef<HTMLAnchorElement>(null);
 
@@ -124,8 +128,8 @@ function SectionBody<T>(props: Props<T> & { listing: Listing<T> }) {
       <StaffRefusalNotice
         refusal={listing.refusal}
         returnTo={returnTo}
-        texts={BRANCH_REFUSAL_TEXT}
-        retryLabels={BRANCH_RETRY_LABELS}
+        texts={texts}
+        retryLabels={props.retryLabels ?? BRANCH_RETRY_LABELS}
         onRetry={list.reload}
       />
     );
@@ -156,7 +160,7 @@ function SectionBody<T>(props: Props<T> & { listing: Listing<T> }) {
         <StaffRefusalNotice
           refusal={listing.moreRefusal}
           returnTo={returnTo}
-          texts={BRANCH_REFUSAL_TEXT}
+          texts={texts}
           retryLabels={{}}
         />
       )}

@@ -407,7 +407,9 @@ developer got wrong, and the check that would have caught it.
   its exit code; a filtered grep that prints nothing proves nothing, since the table lists only files short of 100 %.
   And a race test that clicks twice must check that the guard let the second click through. *(CI on PR #126,
   2026-12-16: a "busy" guard swallowed the second click, the late-action branch never ran, and an empty grep looked
-  like a pass)*
+  like a pass; ST-053 b0b, 2026-12-19: the whole web suite's `--coverage` before push exited non-zero on two branches
+  of the rename item page that its own test run hadn't shown, so the run that counts is the whole suite's, by its
+  exit code)*
 - **A permission that reads the row decides under the row's lock.** Check: when an action allows or refuses on a
   column another action can change (the holder, the status), the read that decides is `FOR UPDATE` in the same
   transaction as the effect, and every new refusal's test pins its error code. *(architect review of DEC-048,
@@ -620,7 +622,9 @@ developer got wrong, and the check that would have caught it.
   marks done every other pending row the shared database may hold, and a check with more leftovers than the batch
   size fails without that setup. *(CI on ST-060 slice 2 after merging main, 2026-12-19:
   `OutboxDispatcherTests.A_consumer_receives_the_whole_envelope_once...` found its event outside the batch, behind
-  the `OfferingChanged` and other events earlier API tests leave pending)*
+  the `OfferingChanged` and other events earlier API tests leave pending; the full coverage run of ST-053 b0b found
+  the same, 150 seeded events made 8 of its 16 tests fail; architect hook review of ST-053 b0b cba4c659: the clear is
+  global, so it is safe only while one test runs at a time, which `PostgresCollectionTests` now checks)*
 - **A fan-out through a public view also reaches what has left the view.** Check: where an event's handler finds the
   rows to rewrite or delete through a `v_public_*` view, the lookup also takes the rows already written from them
   (the documents, the cache entries), and a test makes the parent leave the view (suspend, archive, unpublish) and
@@ -655,3 +659,22 @@ developer got wrong, and the check that would have caught it.
   the route to `ConsentGateTests.Only_account_management_skips_the_gate_and_only_guest_endpoints_are_public`, with
   its story and API id, and runs that test before the full gate. *(ST-060 slice 4, 2026-12-19: the full run failed
   on the two offer reads missing from the list)*
+- **A refusal that changes state is a privileged write: it audits and announces like a decision.** Check: for each
+  error path that commits (a drop, a clear, an expiry found on the way), the same transaction writes the audit row
+  (ARC-05) and the event a later story needs, and its test asserts both. *(architect hook review of ST-053 b0b
+  cba4c659, 2026-12-19: a decision on a business no longer VERIFIED cleared the owner's rename with no audit row and
+  no event, and the test asserted there was none)*
+- **Two refusals with one status get two codes when the client does different things next.** Check: for each status
+  an endpoint answers for more than one reason, list what the client does for each; when they differ, each reason has
+  its own problem `code` and the client test maps each. *(architect hook review of ST-053 b0b cba4c659, 2026-12-19:
+  a dropped rename and a changed one were both 409 `conflict`, so the console told staff to reload a rename that no
+  longer existed)*
+- **A new value of an event field goes into the contract as a named constant.** Check: when a payload field gains a
+  value, the `*.Contracts` project lists every value as a constant with a summary of what a consumer does for it,
+  and the design's event entry names them all. *(architect hook review of ST-053 b0b 7b104bf1, 2026-12-19:
+  `BusinessRenameDecided.decision` gained `DROP`, written only in a comment, so ST-070 could have read it as a
+  REJECT)*
+- **A reflection guard says what it cannot see.** Check: a test that scans the assembly for a rule (a collection, an
+  attribute) matches subtypes (`IsAssignableTo`) and inherited members, and its summary names what it misses.
+  *(architect hook review of ST-053 b0b 7b104bf1, 2026-12-19: `PostgresCollectionTests` matched the fixture type
+  exactly and didn't say which classes it would miss)*

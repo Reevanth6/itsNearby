@@ -26,7 +26,8 @@ public sealed class OutboxDispatcherTests(PostgresFixture database) : IAsyncLife
     private readonly TestClock _clock = new();
 
     /// <summary>
-    /// The collection runs one test at a time, so no other test's event is pending for its own dispatch here.
+    /// The collection runs one test at a time, so no other test's event is pending for its own dispatch here. That
+    /// holds only while every class on the database is in it, which <see cref="PostgresCollectionTests"/> checks.
     /// </summary>
     public Task InitializeAsync() =>
         ExecuteAsync("UPDATE platform.outbox_events SET published_at = now() WHERE published_at IS NULL", new { });
