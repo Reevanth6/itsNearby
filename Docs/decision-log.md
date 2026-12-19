@@ -2,6 +2,20 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-055 ST-053: renaming a verified business waits for staff review   (2026-12-19)
+Status: APPROVED (by owner, "Wait for staff review", against the recommendation)
+Question: Security review ST-053 S-13. 03 §4 API-40.4 makes a verified, published business's edits public at once.
+A rename would keep the Verified provider badge, so a shop verified under one name could take another, better-known
+name. Should a rename go public at once, or wait for staff review?
+Decision: A change of `displayName` or `displayNameKn` on a VERIFIED business is held for staff review and is not
+public until approved. The business's other fields (description, website, categories) still publish at once, as 03
+§4 says. An unverified business's rename is part of its draft, as today.
+Rationale / citations: 03 §4 API-40.4 ("subject to moderation filters"); 01 PROV-03 (verification covers the
+business as named); security review ST-053 S-13; D004/D016 (no listing hijack).
+Affects: Provider (API-40.4 PATCH and GET, a pending rename, migration), Admin (a review list and decision, audit),
+web (the profile shows a pending rename; an admin page), design ST-053 §21, tests.
+Revisit when: staff review time for renames is measured after launch, or re-verification (PROV-03.4) is built.
+
 ## DEC-054 ST-053: the provider dashboard's scope, live status, closing a business, audit, limits   (2026-12-18)
 Status: APPROVED (by owner, "Agree to all")
 Question: The open questions of the ST-053 design reviews (design §10–§13, security review ST-053).

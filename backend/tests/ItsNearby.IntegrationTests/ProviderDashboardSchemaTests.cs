@@ -57,6 +57,33 @@ public sealed class ProviderDashboardSchemaTests(PostgresFixture database) : Pro
         Assert.Equal(PostgresErrorCodes.ForeignKeyViolation, noBranch?.SqlState);
     }
 
+    /// <summary>ST-053 slice b0: migration 0058 (design §21.1, §22.1 A1; DEC-055).</summary>
+    [Theory]
+    [InlineData("pending_display_name = 'Sharma Pipes'", "ck_business_name_review_together")]
+    [InlineData("pending_display_name = 'Sharma Pipes', name_review_since = now()",
+        "ck_business_name_review_together")]
+    [InlineData("pending_display_name_kn = 'ಶರ್ಮಾ'", "ck_business_name_review_together")]
+    [InlineData("name_review_since = now(), name_review_requested_by = id", "ck_business_name_review_together")]
+    [InlineData("pending_display_name = 'S', name_review_since = now(), name_review_requested_by = id",
+        "ck_business_pending_name_length")]
+    [InlineData("pending_display_name = 'Sharma Pipes', name_review_since = now(), name_review_requested_by = id",
+        null)]
+    [InlineData("""
+        pending_display_name = 'Sharma Pipes', pending_display_name_kn = 'ಶರ್ಮಾ ಪೈಪ್ಸ್',
+        name_review_since = now(), name_review_requested_by = id, verification_status = 'REVOKED'
+        """, null)]
+    public async Task A_waiting_name_comes_with_its_time_and_requester_and_does_not_need_a_verified_business(
+        string change, string? constraint)
+    {
+        // The last case: no check ties a waiting name to VERIFIED, so a revoke never fails on one (architect A1).
+        await using var host = Host();
+        var ready = await ReadyBranchAsync(host);
+
+        var error = await ErrorOfAsync($"UPDATE provider.businesses SET {change} WHERE id = @id", ready.BusinessId);
+
+        Assert.Equal(constraint, error?.ConstraintName);
+    }
+
     /// <summary>The statement's failure, or null when it succeeded (rolled back either way).</summary>
     private async Task<PostgresException?> ErrorOfAsync(string sql, Guid id)
     {

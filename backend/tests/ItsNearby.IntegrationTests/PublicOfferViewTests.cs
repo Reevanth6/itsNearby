@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace ItsNearby.IntegrationTests;
 
 /// <summary>
-/// ST-060 slice 2, migration 0058: <c>catalog.v_public_offers</c>, the one allowlist every public reader of offers
+/// ST-060 slice 2, migration 0059: <c>catalog.v_public_offers</c>, the one allowlist every public reader of offers
 /// uses (03 §3.15; design §3, §18; S-1, S-9, S-13), and <c>management_changed_at</c> in <c>v_public_branches</c>.
 /// Each excluded row has the state the filter reads, with one value failing (developer lesson "a filter's test gives
 /// the rows it must drop the state the filter reads").

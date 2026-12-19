@@ -127,6 +127,12 @@ public static class BranchChangedFields
 
     /// <summary>API-40.11: a special-hours row added, ended or deleted (ST-053 design §14).</summary>
     public const string SpecialHours = "specialHours";
+
+    /// <summary>
+    /// API-40.4 (ST-053 design §17.2, architect §18 F2): the business's public fields changed: its name, Kannada name,
+    /// description, website or categories. Sent for each published branch; the branch's own version doesn't move.
+    /// </summary>
+    public const string Business = "business";
 }
 
 /// <summary>BusinessCreated: ids only (ARC-09.1).</summary>

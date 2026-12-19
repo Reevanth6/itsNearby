@@ -42,7 +42,11 @@ public sealed record BusinessDto(
     string ManagementStatus,
     int Version);
 
-/// <summary>API-40.1: a business the caller works on; until ST-052 grants roles, a draft they created.</summary>
+/// <summary>
+/// API-40.1: a business the caller works on: one where they hold an ACTIVE role, or an open draft they created
+/// (<c>DRAFT_CREATOR</c>). <see cref="OperationalStatus"/> lets the dashboard's switcher mark a closed business
+/// (ST-053 design §17.2).
+/// </summary>
 public sealed record MyBusinessDto(
     Guid Id,
     string Name,
@@ -50,6 +54,7 @@ public sealed record MyBusinessDto(
     string VerificationStatus,
     string PublicationStatus,
     string ManagementStatus,
+    string OperationalStatus,
     int BranchCount);
 
 /// <summary>The checked values of a create or a full update, ready to store.</summary>

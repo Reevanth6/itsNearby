@@ -79,11 +79,11 @@ Out of scope, with the story that owns it:
 
 Every other name follows 03 exactly. Additions are listed in §3 for ST-086 to copy into 03.
 
-## 3. Data model (migrations 0056, 0058 and 0059)
+## 3. Data model (migrations 0056, 0059 and 0060)
 
 The next free number was 0055 when this was written; ST-051 slice 5 took it on `main` (2026-12-18), so every number
 here and in the reviews below is one higher than first written: slice 1 adds 0056 (Catalog tables), slice 2 adds
-0058 (`v_public_offers`), slice 3 adds 0059 (search). (Renumbered 2026-12-19: ST-053 slice a2 took 0057; the reviews below keep the numbers they were written with.) Each is forward-only and additive (ARC-08.4); an applied migration is never edited, so each slice brings its own.
+0059 (`v_public_offers`), slice 3 adds 0060 (search). (Renumbered 2026-12-19: ST-053 slice a2 took 0057 and slice b0a 0058; the reviews below keep the numbers they were written with.) Each is forward-only and additive (ARC-08.4); an applied migration is never edited, so each slice brings its own.
 §23 adds columns and changes CHECKs and triggers listed here (A-3, A-7, A-11, S-6, S-15).
 
 **0056 (Catalog, slice 1):**
@@ -121,7 +121,7 @@ here and in the reviews below is one higher than first written: slice 1 adds 005
 - `taxonomy.category_profiles.are_batches_allowed boolean` (NULL inherits; the platform default row `false`), set
   `true` on the Classes & learning cluster's root categories (owner Q9). The default-complete CHECK gains it.
 
-**`catalog.v_public_offers` (slice 2, migration 0058, 03 §3.15):** the allowlist every public reader uses, written once (developer
+**`catalog.v_public_offers` (slice 2, migration 0059, 03 §3.15):** the allowlist every public reader uses, written once (developer
 lesson "every statement of a read batch applies the same visibility rule, written once"): offers `PUBLISHED`,
 `valid_until IS NULL OR valid_until > now()`, the item active, **and** the branch in `provider.v_public_branches`
 (a Catalog view reading Provider's public view, ARC-02.3). Columns: offer id, `branch_id`, `business_id`,
@@ -1284,7 +1284,7 @@ What the build settled that the sections above left open; listed for ST-086 wher
 
 What the build settled that the sections above left open; listed for ST-086 where it touches 03.
 
-- **Migration 0058** (0057 until ST-053 slice a2 took that number). `catalog.v_public_offers` names the offer's id `offer_id` (as `v_public_branches` names
+- **Migration 0059** (0057 until ST-053 slice a2 took that number, then 0058 until slice b0a did). `catalog.v_public_offers` names the offer's id `offer_id` (as `v_public_branches` names
   `branch_id`) and joins `v_public_branches` on the branch **and** the offer's own business (S-1); its columns are
   §3's list plus `currency` and S-9's `management_changed_at`. `v_public_branches` gains `management_changed_at` as its
   last column (`CREATE OR REPLACE`, so its readers don't change). Three BRIN indexes on the histories' times serve the

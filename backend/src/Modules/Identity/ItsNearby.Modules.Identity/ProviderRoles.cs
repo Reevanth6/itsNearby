@@ -49,6 +49,18 @@ public sealed class ProviderRoles : IProviderRoles
             active = RoleAssignmentStatus.Active
         }, cancellationToken: ct));
 
+    public async Task<IReadOnlySet<Guid>> OwnedAmongAsync(DbConnection connection,
+        IReadOnlyCollection<Guid> businessIds, CancellationToken ct) =>
+        (await connection.QueryAsync<Guid>(new CommandDefinition("""
+            SELECT DISTINCT business_id FROM identity.role_assignments
+            WHERE business_id = ANY(@businessIds) AND role = @owner AND status = @active
+            """, new
+        {
+            businessIds = businessIds.ToArray(),
+            owner = ProviderRoleNames.Owner,
+            active = RoleAssignmentStatus.Active
+        }, cancellationToken: ct))).ToHashSet();
+
     public async Task<IReadOnlyList<ProviderRoleHolding>> HoldingsAsync(DbConnection connection,
         IReadOnlyCollection<Guid> userIds, IReadOnlyCollection<Guid> businessIds, CancellationToken ct) =>
         (await connection.QueryAsync<ProviderRoleHolding>(new CommandDefinition("""
@@ -62,4 +74,14 @@ public sealed class ProviderRoles : IProviderRoles
             businessIds = businessIds.ToArray(),
             active = RoleAssignmentStatus.Active
         }, cancellationToken: ct))).ToList();
+
+    public async Task<IReadOnlyList<ProviderRoleHolding>> BusinessesWithRolesAsync(DbConnection connection,
+        Guid userId, int limit, CancellationToken ct) =>
+        (await connection.QueryAsync<ProviderRoleHolding>(new CommandDefinition("""
+            SELECT user_id AS userId, business_id AS businessId, role, branch_id AS branchId
+            FROM identity.role_assignments
+            WHERE user_id = @userId AND business_id IS NOT NULL AND status = @active
+            ORDER BY business_id, role, branch_id
+            LIMIT @limit
+            """, new { userId, active = RoleAssignmentStatus.Active, limit }, cancellationToken: ct))).ToList();
 }

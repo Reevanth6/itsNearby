@@ -1287,3 +1287,698 @@ Built as §14 (migration 0057, `0057_provider_dashboard_writes.sql`), with these
 - **An hours PUT always moves the version** and sends `BranchUpdated[hours]` for a published branch, even with no
   change.
 - **Contacts:** a phone or WhatsApp number sent with `isPublic: false` is 400.
+
+## 17. Slice b plan (2026-12-19; for review before code)
+
+### 17.1 A gap found while planning
+
+ST-050 built API-40.1 and API-40.4 for **a draft's creator only**:
+- `BusinessDraftService.ListMineAsync` lists the caller's own open drafts (`created_by = caller AND
+  publication_status = 'DRAFT'`). Its doc comment still says "until ST-052 grants roles", and ST-052 is DONE.
+- `GetAsync` and `UpdateAsync` read the business through `SelectDraft`, the creator's draft.
+
+So an owner whose claim was approved sees **no business** on `/provider`. A branch manager can't open the profile.
+Nobody can edit a verified business. 03 §4 says otherwise:
+- API-40.1 lists "businesses where caller has any role".
+- API-40.4 is "P(business.profile.edit) or draft creator". "Changes on verified published business publish
+  immediately (subject to moderation filters); on unverified business remain draft (PROV-02)".
+
+§1 called these "built", and no review caught it. Slice b can't meet AC-b2, b3, b5 or b9 without them, so slice b
+starts with a backend part, **b0**, in its own PR. **Class: Specified** (03 §4 API-40.1, API-40.4); no owner
+decision is needed unless a reviewer disagrees with 17.2's choices.
+
+### 17.2 Slice b0: backend
+
+**API-40.1 `GET /v1/provider/businesses`:**
+- The caller's ACTIVE roles' businesses, plus the open drafts they created and nobody owns.
+- One row a business. `roles[]` holds the caller's role names: `DRAFT_CREATOR` for an open draft's creator, as today.
+- New field `operationalStatus`, so the switcher can mark a closed business.
+- Archived businesses are left out.
+- Bounded by the existing `MaximumDrafts` (50), renamed `MaximumListed`. Ordered by name, then id, so the switcher is
+  stable.
+- **New `IProviderRoles.BusinessesWithRolesAsync(connection, userId, ct)`** in Identity.Contracts. It returns
+  `(businessId, role)` pairs for ACTIVE roles, so Provider never reads Identity's tables (ARC-02.1).
+
+**API-40.4 `GET /v1/provider/businesses/{id}`:**
+- For anyone with any ACTIVE role on the business, or an open draft's creator. Others get 404 (DEC-054 item 7).
+- A branch manager and a catalog editor get the same DTO; the web shows it read-only (AC-b9).
+- New fields:
+  - `operationalStatus`, `operationalReasonCode` and `reopensOn` (0057);
+  - `branchCount`, for the close sheet's "{count} branches";
+  - `permissions[]`: the caller's business-level permissions (`business.profile.edit`, `branch.create`, …), from
+    `ProviderScope.Grants`.
+- The web hides what the caller can't do (02 §8); the API stays the enforcement.
+- `ETag` = version, as today.
+
+**API-40.4 `PATCH`:**
+- `business.profile.edit` (an OWNER, or an open draft's creator while nobody owns it), with If-Match. Same field
+  rules as today (`BusinessFieldRules`: description ≤ 2000, https website, `contact_details_not_allowed`).
+- **Refused for a SUSPENDED or PERMANENTLY_CLOSED business** (422 `invalid_state_transition`), as API-40.15 does.
+- **Unverified business:** behaves as today. Nothing is public, so nothing is sent.
+- **Verified and published:** the change is public at once (03 §4). In the same transaction, one `BranchUpdated`
+  goes out for each PUBLISHED branch (at most `MaxBranchesPerBusiness`, 50), with
+  `changedFields: ["business"]`, `status` and the branch's version.
+  - The existing consumers already rebuild a branch's search document (title from the business's name, categories)
+    and refresh its web page on `BranchUpdated`.
+  - No new event, and no change to 03 §5.
+  - Branch versions don't move: the business version moved.
+- **Audit:** `BUSINESS_PROFILE_CHANGED` with the changed field names only, never values (ARC-09.1, as the hours
+  audit). Written for a verified business only; a draft's edits stay unaudited, as today.
+- **Locks:**
+  - The business `FOR UPDATE` (as today), then the published branches' ids read under the business lock.
+  - No branch row locks: the outbox rows only name the branches.
+  - A concurrent branch publish takes the business `FOR SHARE` (`BranchPublicationService`), so it waits. A branch
+    published after the edit has its own `BranchPublished`.
+- **Categories on a verified business:** the change publishes too, and the same `BranchUpdated` carries it. The
+  primary category must stay among `categoryIds`, as today.
+
+**Out of b0:** PROV-02.1's "private draft revision" for a claimant of an existing listing. A claimant has no role
+until approval, so there is nothing for them to edit in R0. The web's `wp.profile.draftClaim` line is not used in
+slice b. It goes to the PO as a follow-up, not a new story.
+
+### 17.3 Slice b: web
+
+**Language (UX M1, §14):**
+- The provider pages are client-rendered, so the language is chosen in the browser by `useConsoleLocale()`:
+  1. the account's `preferredLocale` once the session is known;
+  2. otherwise the browser's languages (`navigator.languages`, `kn` before `en`);
+  3. otherwise English.
+- `ProviderShell` sets `document.documentElement.lang`, and the copy follows. `(console)/layout.tsx` keeps
+  `lang="en"` for the server's frame, so the admin pages stay English and unchanged. Its TODO moves to the admin
+  pages, which this story doesn't localise (UX M1: "The admin console stays English").
+- The switch "ಕನ್ನಡ" / "English" (`nav.otherLanguage`) sends `PATCH /v1/me {preferredLocale}`. On a failure it still
+  switches this tab and says the choice wasn't saved.
+- The Kannada font stack and line height come from the customer site's `:lang(kn)` rules, which already exist.
+
+**Copy:**
+- `web/src/lib/copy-provider.ts`: the `wp.*` keys from §12, EN and KN (DEC-031 drafts).
+- `tp(locale, key, vars)` with the same `{name}` and `{count, plural, …}` handling as `t()`.
+- A unit test checks that every key has both languages and that no other provider file holds an English literal
+  (the CS rule "copy through `t()`").
+
+**API client (`web/src/lib/provider-api.ts`):**
+- `readMyBusinesses`, `readBusiness`, `readBusinessBranches` (API-40.6b), `updateBusiness` (If-Match) and
+  `setOperationalStatus`.
+- Each returns an outcome union (`found`, `signed-out`, `not-found`, `conflict`, `invalid{field, code}`, `rate-limited{retryAfterSeconds}`,
+  `unavailable`), as `admin-api.ts` does. 403 and 404 are both `not-found` (one message, §12).
+
+**Routes (client-rendered, under `(console)/provider`):**
+- `/provider`:
+  - no business: the empty state, with "Create or claim your business" pointing to the app until slice f;
+  - one business: `router.replace` to `/provider/b/{id}`;
+  - several: the list to choose from.
+- `/provider/b/[businessId]`: the overview (SCR-WP-01).
+- `/provider/b/[businessId]/profile`: the business profile (SCR-WP-04).
+- The business id is only in the URL, never in storage (AC-b2).
+
+**Components (`web/src/components/provider/`):**
+- `ProviderShell`: header with the business switcher, the role badge, the language switch and a skip link; `nav`
+  "Business menu"; `main`.
+- `ProviderRefusalNotice`: signed out with returnTo, not found, offline.
+- `ConfirmSheet`: native `<dialog>` with `showModal()`, `aria-labelledby` and `aria-describedby`, Esc and Cancel to
+  close, focus back to the trigger, the safe action focused first, buttons ≥ 44 px that wrap. Never `window.confirm`.
+- `Overview`: the verification card for each state, the attention list built from API-40.6b, and the free-tier card.
+  - Attention items: not publishable (blocker count), location waiting, no hours, status expired. Each links to its
+    branch page, which slice c builds; until then the link goes to the branch preview read.
+  - An expired status reads "Not recently confirmed (last: {status}, {time})" (AC-b4).
+- `BusinessProfileForm`:
+  - The fields: name, Kannada name, description with a counter, categories as read-only names with "Change in the
+    app" until the taxonomy picker exists, website.
+  - "Not published" on a draft.
+  - A 412 keeps the typed values and shows `wp.common.changedElsewhere` with a reload.
+  - A 401 keeps them and asks the user to sign in again.
+  - A field error from the API is shown under its field.
+- `OperationalStatusForm`: the radio group, the optional reopening date and the reason code. Permanently closed goes
+  through the `ConfirmSheet`, which needs a reason. When the business is permanently closed, the form is read-only
+  with "Contact support to reopen".
+
+**Not in b:** the branch switcher (slice c, with the branch pages), "View public listing" (slice c), and the
+verification note (`{note}` in INFO_REQUESTED and REJECTED), which comes with slice f's claim status. Slice b shows
+the state lines without the note, under keys of their own.
+
+### 17.4 Tests
+
+- **b0:**
+  - Integration tests for API-40.1 with roles (owner, branch manager, revoked role, draft creator, another user's
+    business), each with its `roles[]`.
+  - GET for each role, and 404 for anyone else.
+  - PATCH: an owner on a verified business sends one `BranchUpdated` for each published branch and none for a draft
+    branch, writes the audit row, and refuses a branch manager, a suspended or permanently closed business, and a
+    stale version.
+  - The 404 matrix and the LOC-05.3 scanner over the new fields.
+- **b (Vitest):**
+  - each component's states (loading, error, offline, not found, signed out);
+  - the language resolution and switch;
+  - `ConfirmSheet`'s focus and Esc;
+  - the profile form's 412, 401 and field errors;
+  - the attention list's rules;
+  - the KN render.
+- 100 % line and branch coverage on both.
+
+### 17.5 Questions for the reviews
+
+1. Architect: fanning `BranchUpdated[business]` out from the PATCH (≤ 50 outbox rows in the request), against a new
+   event that the consumers fan out, as EVT-13 does.
+2. Architect: `IProviderRoles.BusinessesWithRolesAsync` as the boundary for API-40.1's role list.
+3. Security: `permissions[]` in the business read. Does showing a caller their own permissions leak anything? Is
+   refusing a PATCH on a SUSPENDED or PERMANENTLY_CLOSED business enough?
+4. UX: the language chosen in the browser (account, then browser, then English), with `<html lang>` set by script.
+   A Kannada user sees the English skeleton for a moment on the first load.
+
+## 18. Architect review of §17 (2026-12-19)
+
+**Verdict: APPROVE WITH CHANGES.**
+
+**Summary.** The gap is real.
+- `OwnDraft` (`BusinessDraftService.cs:26`) requires `created_by = caller`, `publication_status = 'DRAFT'` and an
+  unverified business.
+- So after ST-052's approval, the owner loses API-40.1 and API-40.4 the moment they gain the OWNER role.
+
+b0 follows 03 §4 and needs no new ADR or event.
+
+What I traced:
+- **Transaction.** One transaction in the PATCH. The business is locked `FOR UPDATE`, and no branch row locks are
+  taken. Up to 50 outbox rows and 1 audit row are written, all before commit. There are no external calls.
+- **Lock order.**
+  - Publish takes the business `FOR UPDATE` (`BranchPublicationService.cs:31`), not `FOR SHARE` as §17.2 says.
+  - Unpublish and archive take it `FOR SHARE` (`:117`).
+  - Both conflict with the PATCH's `FOR UPDATE`, so they run one after the other.
+  - The PATCH locks only the business row, so it can't form a cycle with a branch write: business first, then
+    branch (CS-45).
+  - Under READ COMMITTED, the published branches are read in a statement after the lock is granted. They therefore
+    include a publish that committed while the PATCH waited. A publish that waits for the PATCH reads the new name
+    itself and sends `BranchPublished`.
+- **Search.** `BranchDocumentSource` re-reads `v_public_branches` and uses `branch_version + business_version` as the
+  source version (`BranchDocumentSource.cs:81`). A business-only change therefore raises the document's version, and
+  the writer doesn't skip it.
+- **Consumers.** None filters on `changedFields`, so `BranchUpdated[business]` reaches the search source, the web
+  refresh (published branches only, deduplicated by branch) and the open-now consumer, which harmlessly rewrites
+  the same row.
+- **Web.** No resources beyond React effects, a `<dialog>`, and `online`/`offline` listeners (F7).
+
+**§17.5 q1: fan out in the request, or a business event fanned out by the consumers?** Fan out in the request,
+as §17.2 says:
+- 03 §5 already names `BranchUpdated` (EVT-09) as what Search and the web refresh consume.
+- The per-branch deduplication in the web refresh and the search writer stays the only path.
+- 50 outbox rows in a short transaction cost little.
+
+A business-level event would need a new name in 03 §5. It would also need a fan-out in each of three consumers,
+which is the pattern EVT-13 needed only because an operational change has its own payload. Write the rows in one
+`INSERT … SELECT` if `OutboxWriter` allows it, else in a loop (F4).
+
+**§17.5 q2: `IProviderRoles.BusinessesWithRolesAsync`.** Yes. It matches `RolesOnAsync` and `HasOwnerAsync`,
+Provider keeps reading only Identity.Contracts (ARC-02.1), and no `v_public_*` view of role assignments exists to
+join instead. It must be bounded (F5).
+
+### Findings (most severe first)
+
+- **[MAJOR] F1 One access rule (`BusinessDraftService.cs:26`, `ProviderScope`).**
+  - The "open draft's creator" rule is written twice: in `OwnDraft`'s SQL, and in `ProviderScope` (which API-40.6b,
+    API-40.15 and the branch writes use).
+  - §17.2 adds role holders to the list, GET and PATCH. If b0 widens `OwnDraft` with its own SQL, the two rules will
+    drift.
+  - Required:
+    - API-40.1, the GET and the PATCH all decide access through `ProviderScope`. The GET needs "any role, or an open
+      draft's creator while nobody owns it"; the PATCH needs `business.profile.edit`.
+    - The PATCH checks again in its transaction, on the business row it locked (CS-47).
+    - `OwnDraft` survives only where a query must find drafts: API-40.1's list of drafts.
+  - (CS-17, repeat of lesson: A rule narrowed in one place is narrowed wherever its condition is written; and of
+    lesson: A check made before the transaction can be stale inside it)
+- **[MAJOR] F2 `changedFields: ["business"]` is not a known name (`ProviderEvents.cs:115`).**
+  - `BranchChangedFields` lists the public fields `BranchUpdated` may name (LOC-05).
+  - Add `Business = "business"`, with its doc ("the business's public fields changed: name, Kannada name,
+    description, website, categories").
+  - A test in the search source and the web refresh shows that an event naming only `business` rebuilds the
+    document and refreshes the page. (03 §5 EVT-09)
+- **[MINOR] F3 The lock text, and a race test (`ST-053-provider-dashboard.md` §17.2).**
+  - Correct "a concurrent branch publish takes the business `FOR SHARE`": publish takes `FOR UPDATE`, and unpublish
+    and archive take `FOR SHARE`.
+  - Add a race test: hold a publish's transaction open, start the PATCH, release the publish. The branch's search
+    document then ends with the new name, and exactly one of `BranchUpdated[business]` or `BranchPublished` carries
+    it in the order the commits happened. (CS-48)
+- **[MINOR] F4 The outbox rows.**
+  - Write the 50 rows in one statement if `OutboxWriter` allows it, and say so in the code. If not, write them in a
+    loop and say why.
+  - Either way, count the rows in the test with the most published branches the test base can make: at least two
+    published branches and one draft branch. (CS-42)
+- **[MINOR] F5 Bound the role list (`IProviderRoles.BusinessesWithRolesAsync`).**
+  - It takes a limit, so the Identity query is never unbounded.
+  - Provider orders the union of roles and drafts by `display_name, id`, then applies `MaximumListed`.
+  - Test: a user with two roles on one business gets one row with both roles. (CS-42)
+- **[MINOR] F6 A stricter check meets old rows (`BusinessFieldRules.Check` on `Merge`).**
+  - A verified business can carry text the rules now refuse: a listing imported or approved before
+    `contact_details_not_allowed` (ST-041), or an `http://` website. A PATCH of only the website would then fail on
+    the description.
+  - Keep the whole check, so no edit republishes refused text, but test it. A verified business whose stored
+    description has a phone number gets 422 naming `description` on a website-only PATCH.
+  - The web shows that error under the description, even though the user didn't touch it (AC-b7).
+  - (repeat of lesson: A stricter validator meets the rows the old one let in)
+- **[MINOR] F7 Web cleanup (CS-41).**
+  - Every read effect in the new pages drops a late answer (the `isCurrent` pattern of the admin pages).
+  - The `online`/`offline` listeners and the `<dialog>`'s `cancel`/`close` listeners are removed on unmount.
+  - Sign-out drops answers in flight (§14).
+  - A test unmounts a page with a read pending and checks nothing is set afterwards.
+- **[NIT] F8 The audit diff.** `BUSINESS_PROFILE_CHANGED` carries `{fields[]}` (field names only). Add the key to
+  the audit diff allowlist in `Admin.Contracts/AuditLog.cs`, with a test that a value never reaches it.
+
+**Follow-ups (non-blocking):**
+- `BranchAvailabilityConsumer` could skip an event whose only changed field is `business`. Leave it: the rewrite is
+  idempotent and cheap.
+- PROV-02.1's draft revision for a claimant of an existing listing goes to the PO, as §17.2 says.
+
+## 19. Security review of §17 (2026-12-19)
+
+**Full review:** `Docs/security/reviews/ST-053.md`, "Slice b plan review".
+
+Reviewer: security-privacy. Scope: design §17 (slice b0, the backend; slice b, the web) with the architect's §18.
+
+**Verdict: APPROVE WITH CHANGES.** S-12 and S-13 must be built into b0. S-14–S-16 are LOW. S-13 also needs an
+owner's choice.
+
+#### What changes, and who can reach it
+
+- **API-40.1:**
+  - Today it lists only a draft's creator's own drafts.
+  - After b0 it lists every business where the caller holds an ACTIVE role, plus their open drafts that nobody owns.
+- **API-40.4 GET:**
+  - Today only a draft's creator can read it.
+  - After b0, any ACTIVE role holder can: an owner, a branch manager or a catalog editor.
+- **API-40.4 PATCH:**
+  - Needs `business.profile.edit`: an OWNER, or an open draft's creator.
+  - On a verified, published business the change is **public at once** (03 §4).
+  - Refused for SUSPENDED and PERMANENTLY_CLOSED.
+- **Web:** the console's language, the profile form, the confirm sheet. No new storage.
+
+#### Threats, controls and tests
+
+| Threat | Control | Test |
+|---|---|---|
+| BOLA on the three routes (API-04.2) | `ProviderScope` decides (§18 F1). Another business's id is 404, and so is a revoked role. The PATCH checks again on the locked row | The 404 matrix gains API-40.1 (never lists it), GET and PATCH. Revoke the role between GET and PATCH: 404 and nothing written (S-16) |
+| Privilege: a branch manager or catalog editor editing the business (E) | PATCH needs `business.profile.edit`. `Grants` gives it to no branch role (business-level check, `BranchId` null) | A branch manager's and a catalog editor's PATCH is 404. Their GET has `permissions: []` (S-14) |
+| Personal data shown to branch staff (I) | `legalName` only to holders of `business.profile.edit` (S-12) | A branch manager's GET has no `legalName` key |
+| A verified listing renamed into someone else's (S, listing hijack in reverse) | The contact filter. The audit keeps the old and new name. The owner chooses whether a rename waits for review (S-13) | PATCH of the name on a verified business: audit row with both names, `BranchUpdated[business]` for each published branch |
+| Contact details or a messaging link put public by an edit (I, DEC-032) | `BusinessFieldRules.Check` on the merged fields (name, Kannada name, description, website https and no messaging link), as for drafts. Old rows are checked too (§18 F6) | 422 `contact_details_not_allowed` for a phone in full-width digits in the description of a verified business. 400 for an `http://` website |
+| Values in the audit or events (I, ARC-09.1) | `BUSINESS_PROFILE_CHANGED`: changed field names, plus the display name before and after (public text, S-13). Never the description, website or legal name. `BranchUpdated` carries names only | Assert the audit diff's keys. grep the outbox payloads for the seeded description |
+| Typed text kept over a 401 (I) | In React state only, never in web storage. Dropped at sign-out with answers in flight (S-11) | Sign out with a form open: nothing in `localStorage`/`sessionStorage`, and the form clears |
+
+#### Findings
+
+**S-12 [MEDIUM] b0: the legal name to branch staff (DPDP data minimisation).**
+- A sole proprietor's legal name is their own name, and it isn't public: API-21.1 never shows it.
+- §17.2 gives every role holder the same DTO.
+- Fix: the GET sends `legalName` only when the caller holds `business.profile.edit`. For anyone else the key is left
+  out, not sent as null, so a client can't tell "none" from "hidden".
+- Test: a branch manager's GET has no `legalName` key.
+- Owner: developer, b0.
+
+**S-13 [MEDIUM] b0: renaming a verified business (the verified badge on a new name).**
+- 03 §4 makes a verified business's edits public at once, "subject to moderation filters".
+- A rename keeps the **Verified provider** badge. An owner verified as one shop could take a better-known name, and
+  ownership verification wouldn't cover it.
+- R0 has no re-verification yet (PROV-03.4's freeze isn't built; `verification_status` has no frozen value), so
+  b0 has nothing that holds the rename.
+- Fix in b0, whatever the owner chooses:
+  - `BUSINESS_PROFILE_CHANGED` keeps `displayName {from, to}` and `displayNameKn {from, to}` when they change. These
+    are public text, not personal data, so staff can see a rename.
+  - Every other field is listed by name only.
+- **Owner's choice (Gap; no decision found in `Docs/decision-log.md` for renames):**
+  - (a) A rename goes public at once (03 §4 as written), and the audit row is the control. This is my
+    recommendation for R0.
+  - (b) A rename of a verified business waits for staff review.
+- Owner: owner (choice); developer (audit).
+
+**S-14 [LOW] b0: `permissions[]` (q3).**
+- Showing callers their own permissions leaks nothing: they hold them, and the API still decides.
+- But `Grants` answers `true` for an OWNER and *any* string (`ProviderScope.cs:196`).
+- Fix: compute `permissions[]` over a fixed list of business-level permission names (`business.profile.edit`,
+  `branch.create`, `business.operational.set` if one exists, else `business.profile.edit` covers it), each checked
+  through `ProviderScope.CheckAsync`. Never echo a role's whole grant.
+- Test: owner, draft creator, branch manager (`[]`) and catalog editor (`[]`).
+- Owner: developer, b0.
+
+**S-15 [LOW] b0: the states a PATCH is refused in (q3).**
+- SUSPENDED and PERMANENTLY_CLOSED are enough for R0. REVOKED and REJECTED businesses have no OWNER role (SM-03), and
+  an UNMANAGED one has nobody with the permission. Each of these is 404 through `ProviderScope`, which the test
+  should show.
+- When PROV-03.4's re-verification freeze is built, the PATCH must also be refused while frozen. The developer
+  notes record this against that story, to be added when it is written.
+- Owner: developer, b0.
+
+**S-16 [LOW] b0: the matrix and revocation.**
+- Add API-40.1, GET and PATCH to the BOLA 404 matrix. An answer of every route is `Cache-Control: no-store`, as for
+  the rest of `/v1/provider` (S-11).
+- Revocation tests:
+  - A role revoked while the PATCH waits for the business lock gives 404, and nothing is written (the
+    `ArchivedWhileWaitingAsync` pattern).
+  - A revoked role's business is gone from API-40.1 at once.
+- Owner: developer, b0.
+
+#### Answers
+
+- **§17.5 q3:**
+  - `permissions[]` leaks nothing, given S-14.
+  - Refusing SUSPENDED and PERMANENTLY_CLOSED is enough, given S-15.
+  - The legal name is the real exposure (S-12).
+- **§17.5 q4 (language), security view:**
+  - `PATCH /v1/me {preferredLocale}` already exists (API-10.8) and validates `en`/`kn`.
+  - Reading `navigator.languages` sends nothing anywhere.
+  - No finding.
+
+#### Still open for the owner
+
+- S-13: whether renaming a verified business goes public at once (recommended for R0, with the audit row) or waits for
+  staff review. A search of `Docs/decision-log.md` for renames and re-verification found no decision.
+- **Settled 2026-12-19 by DEC-055:** the owner chose (b). A rename waits for staff review (design §21).
+
+## 20. UX review of §17 (2026-12-19)
+
+Reviewer: ux-localization. Scope: §17.3 (the web) and §17.5 q4.
+
+**Verdict: APPROVE WITH CHANGES.** U1 is MAJOR; the rest are MINOR. The copy below is EN with KN drafts (DEC-031:
+drafts until a fluent reader confirms).
+
+**§17.5 q4 (the language chosen in the browser):** yes, on two conditions:
+- The provider pages show no text until the language is known (U1).
+- The browser's languages are used only before sign-in.
+
+Kannada through `:lang(kn)` needs a rule that doesn't exist yet (U2).
+
+### Findings
+
+- **[MAJOR] U1 No flash of English for a Kannada user (UX-I18N-01, NFR-11.4).**
+  - Every provider page first waits for `restoreSession()` anyway, so it doesn't need to render English text first.
+  - Until the session is known, `ProviderShell` renders the skeleton of the final layout, with no words. The accessible
+    name is the existing `aria-busy="true"` region only.
+  - Then it uses the account's language. A signed-out visitor gets the browser's (`kn` first if listed), on the
+    sign-in gate.
+  - Test: with `preferredLocale: "kn"` and an English browser, the first text rendered is Kannada.
+- **[MINOR] U2 The Kannada line height (UX-DS-11).**
+  - §17.3 says the customer site's `:lang(kn)` rules exist. They don't: `globals.css` has only the font stack.
+  - Add `html:lang(kn) { line-height: 1.6; }` to `globals.css`. It improves the customer site's Kannada pages too, and
+    the change is safe: conjuncts gain room and nothing loses it.
+  - Bundling Noto Sans Kannada (it is named, not loaded) stays a follow-up for the whole web, outside this story.
+- **[MINOR] U3 Verification lines without the note (§17.3 "Not in b").** New keys are used until slice f brings the
+  note. Each one names where to act.
+
+  | Key | EN | KN (draft) |
+  |---|---|---|
+  | wp.overview.verification.INFO_REQUESTED.short | We need more information. See the details and reply in the itsNearby app. | ನಮಗೆ ಇನ್ನಷ್ಟು ಮಾಹಿತಿ ಬೇಕು. ವಿವರ ನೋಡಿ, itsNearby ಆ್ಯಪ್‌ನಲ್ಲಿ ಉತ್ತರಿಸಿ. |
+  | wp.overview.verification.REJECTED.short | Not approved. See why in the itsNearby app. | ಅನುಮೋದನೆ ಆಗಿಲ್ಲ. ಕಾರಣವನ್ನು itsNearby ಆ್ಯಪ್‌ನಲ್ಲಿ ನೋಡಿ. |
+  | wp.overview.verification.VERIFIED | Verified – customers see your listing. | ಪರಿಶೀಲಿಸಲಾಗಿದೆ – ಗ್ರಾಹಕರಿಗೆ ನಿಮ್ಮ ಪಟ್ಟಿ ಕಾಣಿಸುತ್ತದೆ. |
+
+- **[MINOR] U4 The attention list's links (§12 SCR-WP-01: "each row a link to the fixing page").**
+  - The preview read fixes nothing, so slice b's rows are plain text with the branch name.
+  - Slice c turns them into links to the branch pages.
+  - The count heading and the `ul` stay.
+- **[MINOR] U5 Copy that §12 lacks.**
+  - The radio labels reuse `profile.temporarilyClosed` and `profile.permanentlyClosed`.
+  - Every reason in the sheet and in the temporary-closure form is a radio group with a visible legend, never a
+    `<select>` (easier at 200 % and with TalkBack in Chrome).
+
+  | Key | EN | KN (draft) |
+  |---|---|---|
+  | wp.profile.state.reasonLegend | Why? | ಯಾಕೆ? |
+  | wp.profile.reason.RENOVATION | Renovation or repairs | ನವೀಕರಣ ಅಥವಾ ದುರಸ್ತಿ |
+  | wp.profile.reason.HOLIDAY | Holiday | ರಜೆ |
+  | wp.profile.reason.SEASONAL | Closed for the season | ಈ ಋತುವಿನಲ್ಲಿ ಮುಚ್ಚಿದೆ |
+  | wp.profile.reason.PERSONAL | Personal reasons | ವೈಯಕ್ತಿಕ ಕಾರಣಗಳು |
+  | wp.profile.reason.CLOSED_BY_OWNER | I have closed the business | ನಾನು ವ್ಯಾಪಾರವನ್ನು ಮುಚ್ಚಿದ್ದೇನೆ |
+  | wp.profile.reason.MOVED | Moved to a new place | ಹೊಸ ಸ್ಥಳಕ್ಕೆ ಸ್ಥಳಾಂತರಗೊಂಡಿದೆ |
+  | wp.profile.reason.OTHER | Other | ಬೇರೆ |
+  | wp.profile.state.save | Save business status | ವ್ಯಾಪಾರದ ಸ್ಥಿತಿ ಉಳಿಸಿ |
+  | wp.profile.categoriesReadOnly | To change your categories, contact support. | ನಿಮ್ಮ ವರ್ಗಗಳನ್ನು ಬದಲಾಯಿಸಲು ಸಹಾಯ ತಂಡವನ್ನು ಸಂಪರ್ಕಿಸಿ. |
+  | wp.profile.readOnly | Only the owner can change these details. | ಈ ವಿವರಗಳನ್ನು ಮಾಲೀಕರು ಮಾತ್ರ ಬದಲಾಯಿಸಬಹುದು. |
+  | wp.shell.languageNotSaved | Language changed on this device only – we couldn't save it to your account. | ಈ ಸಾಧನದಲ್ಲಿ ಮಾತ್ರ ಭಾಷೆ ಬದಲಾಗಿದೆ – ನಿಮ್ಮ ಖಾತೆಗೆ ಉಳಿಸಲು ಆಗಲಿಲ್ಲ. |
+  | wp.shell.chooseBusiness | Choose a business | ವ್ಯಾಪಾರವನ್ನು ಆರಿಸಿ |
+  | wp.shell.skipToContent | Skip to content | ಮುಖ್ಯ ವಿಷಯಕ್ಕೆ ಹೋಗಿ |
+  | wp.shell.menu | Business menu | ವ್ಯಾಪಾರದ ಮೆನು |
+  | wp.shell.overview | Overview | ಸಾರಾಂಶ |
+
+  - "Change in the app" (§17.3) is replaced by `wp.profile.categoriesReadOnly`. The Android provider mode may not be
+    installable at launch (PO §13).
+- **[MINOR] U6 Field errors after a 422 on a field the user didn't touch (architect F6).**
+  - The error summary at the top receives focus and links to the description, so a screen-reader user hears why the
+    website change wasn't saved.
+  - No field-error copy exists on the web yet, so these keys are new:
+
+  | Key | EN | KN (draft) |
+  |---|---|---|
+  | wp.error.contactDetails | Remove phone numbers, emails and chat links – add them as contacts instead. | ಫೋನ್ ಸಂಖ್ಯೆ, ಇಮೇಲ್ ಮತ್ತು ಚಾಟ್ ಲಿಂಕ್‌ಗಳನ್ನು ತೆಗೆಯಿರಿ – ಅವನ್ನು ಸಂಪರ್ಕಗಳಾಗಿ ಸೇರಿಸಿ. |
+  | wp.error.tooLong | Use at most {max} characters. | ಗರಿಷ್ಠ {max} ಅಕ್ಷರಗಳನ್ನು ಬಳಸಿ. |
+  | wp.error.websiteHttps | Enter a web address that starts with https:// | https:// ಇಂದ ಆರಂಭವಾಗುವ ವೆಬ್ ವಿಳಾಸ ನಮೂದಿಸಿ |
+  | wp.error.invalid | Check this field. | ಈ ಮಾಹಿತಿಯನ್ನು ಪರಿಶೀಲಿಸಿ. |
+  | wp.error.summary | Your changes weren't saved. Fix {count, plural, one {# field} other {# fields}}: | ಬದಲಾವಣೆಗಳನ್ನು ಉಳಿಸಲಾಗಿಲ್ಲ. {count} ಮಾಹಿತಿಯನ್ನು ಸರಿಪಡಿಸಿ: |
+
+Every other point in §17.3 matches §12: the shell landmarks, `ConfirmSheet` (M3), the 412 and 401 states, the
+free-tier card that is never hidden, and no KPI tiles.
+
+## 21. Renames wait for staff review (DEC-055, 2026-12-19; plan, for review before code)
+
+The owner chose S-13 (b): a change of `displayName` or `displayNameKn` on a VERIFIED business waits for staff review.
+This overrides §17.2's "verified and published: the change is public at once" **for the two names only**. The
+description, website and categories still publish at once. The design follows ST-051 slice 5's flagged-branch checks
+(pending columns on the row, a staff list, a decision; DEC-053), so nothing new in kind is built.
+
+### 21.1 Data (migration `0058_business_rename_review.sql`)
+
+New columns on `provider.businesses`:
+- `pending_display_name` and `pending_display_name_kn`: the names waiting for review. Same length checks as the
+  public names; a Kannada name may wait alone.
+- `name_review_since`: when the rename was asked for. It orders the staff list and is the decision's fencing token.
+- `name_review_requested_by`: the user who asked (uuid, no FK, as `created_by`).
+
+Rules:
+- Checks:
+  - `ck_business_name_review_together`: `name_review_since` and `name_review_requested_by` are both set exactly when
+    a pending name is.
+  - `ck_business_name_review_verified`: a pending name only on a VERIFIED business.
+- Index `ix_business_name_review (name_review_since, id) WHERE name_review_since IS NOT NULL` for the staff list.
+- Only verified businesses' names wait. A draft's rename is written straight to `display_name`, as today.
+
+### 21.2 API-40.4 PATCH on a VERIFIED business
+
+- **The names given differ from the public ones:** they go to the pending columns, `name_review_since = now()`, and
+  `name_review_requested_by = caller`. A new rename replaces a waiting one and restarts its time.
+- **The names given equal the public ones while a rename waits:** the owner withdraws it, and the pending columns are
+  cleared.
+- **Other fields** publish at once, with `BranchUpdated[business]` for each published branch (§17.2).
+  - A PATCH that changes only the names sends no event: nothing public changed.
+- **Field checks:**
+  - `BusinessFieldRules` checks the merged fields, with the pending name in place of the public one, so a refused name
+    never waits.
+  - A name equal to another business's name is not refused. The duplicate check is API-40.2's, at creation.
+- **Audit:**
+  - `BUSINESS_RENAME_REQUESTED` with `displayName {from, to}` and/or `displayNameKn {from, to}`; `from` is the public
+    name.
+  - `BUSINESS_RENAME_WITHDRAWN`.
+  - The other fields' `BUSINESS_PROFILE_CHANGED` (names only, S-13).
+- **GET** adds `pendingName {displayName, displayNameKn, requestedAt}`, or null. Under S-12 it goes only to holders of
+  `business.profile.edit`, because staff may refuse it and branch staff don't need it.
+
+### 21.3 Staff: the rename list and decision (API-90.x, `ModeratorOrPlatformAdmin`, with the staff factor)
+
+- `GET /v1/admin/business-renames`:
+  - waiting renames, oldest first, cursor-paged on `(name_review_since, id)`;
+  - each row: `businessId`, the public names, the pending names, `requestedAt`, and the business's
+    `verificationStatus` and `branchCount`;
+  - never the requester's phone.
+- `GET /v1/admin/business-renames/{businessId}`: the same row with the business's categories and locality names
+  (public facts only), so staff can judge the name.
+- `POST /v1/admin/business-renames/{businessId}/decision` `{decision: APPROVE | REJECT, reasonCode, requestedAt}`.
+  `requestedAt` is the `name_review_since` staff saw. A different or cleared one gives 409 `conflict` ("The owner
+  changed or withdrew this rename"), and nothing is written.
+  - **APPROVE:**
+    - the pending names become the public names, and the pending columns are cleared;
+    - `BranchUpdated[business]` for each published branch;
+    - audit `BUSINESS_RENAME_APPROVED`;
+    - event `BusinessRenameDecided {businessId, decision, reasonCode}`. It has no consumer until ST-070's owner
+      notice, and the outbox marks it published, as `BranchLocationReviewDecided` (DEC-053).
+  - **REJECT:**
+    - the pending columns are cleared and the public name stays;
+    - audit `BUSINESS_RENAME_REJECTED` with the reason code;
+    - the same event.
+  - Reason codes:
+    - APPROVE: `MATCHES_BUSINESS`, `MINOR_CHANGE`;
+    - REJECT: `MISLEADING`, `IMPERSONATION`, `CONTACT_OR_PROMOTION`, `OTHER`.
+  - The staff member can't decide a rename of a business they hold a role on, claim, or asked for
+    (`name_review_requested_by`). That is 403 `conflict_of_interest`, the rule and error of ST-051 slice 5's branch
+    checks (`BranchReviewDecider.IsPartySql`, 01 "Platform staff vs business roles", J10, security ST-051 S-14).
+- **Locks:** the business `FOR UPDATE`; then the published branches' ids, as in §17.2. Same order as the owner's
+  PATCH (business only), so there is no deadlock.
+- **Owner's view:** until ST-070's notice, the profile shows the outcome only by its absence. A rejected name is gone
+  and the public name stays. `BUSINESS_RENAME_REJECTED`'s reason reaches the owner with ST-070. A gap, recorded in the
+  developer notes, against ST-070.
+
+### 21.4 Web
+
+- **Slice b's profile form:**
+  - A waiting rename shows under the name fields: "Waiting for our team to check the new name: {name}. Customers see
+    {current} until then." (`wp.profile.renamePending`).
+  - "Withdraw" sends the public names back.
+  - The fields stay editable.
+- **Slice b adds `/admin/business-renames`:** a list and a decision form, built from the `/admin/branches` components
+  (`FlaggedItemPage`, `ReviewSection`, `StaffRefusalNotice`), in English like the rest of the admin console.
+
+| Key | EN | KN (draft) |
+|---|---|---|
+| wp.profile.renamePending | Waiting for our team to check the new name: {name}. Customers see {current} until then. | ಹೊಸ ಹೆಸರು {name} ಅನ್ನು ನಮ್ಮ ತಂಡ ಪರಿಶೀಲಿಸಬೇಕಿದೆ. ಅಲ್ಲಿಯವರೆಗೆ ಗ್ರಾಹಕರಿಗೆ {current} ಕಾಣಿಸುತ್ತದೆ. |
+| wp.profile.renameWithdraw | Keep the current name | ಈಗಿನ ಹೆಸರನ್ನೇ ಇಡಿ |
+| wp.profile.renameNote | A verified business's new name is checked by our team before customers see it. | ಪರಿಶೀಲಿಸಿದ ವ್ಯಾಪಾರದ ಹೊಸ ಹೆಸರನ್ನು ಗ್ರಾಹಕರು ನೋಡುವ ಮೊದಲು ನಮ್ಮ ತಂಡ ಪರಿಶೀಲಿಸುತ್ತದೆ. |
+
+### 21.5 Slices
+
+- **b0 (backend):** §17.2 with §18–§20, and §21.1–§21.3, migration 0058.
+- **b (web):** §17.3, §20 and §21.4.
+
+### 21.6 Tests
+
+- **The PATCH:**
+  - a rename on a verified business waits;
+  - the public profile and the search document keep the old name;
+  - a second rename replaces the first, and sending the public name withdraws it;
+  - names-only sends no event;
+  - a draft's rename is immediate.
+- **The decision:**
+  - approve publishes the new name, with one `BranchUpdated` per published branch;
+  - reject keeps the old name;
+  - a stale `requestedAt` gives 409;
+  - a staff member with a role on the business gets 404;
+  - with no staff factor the answer is the factor refusal;
+  - each outcome writes its audit row.
+- **Race:** the owner's PATCH and the staff decision at once, forced with two sessions (CS-48). Either the decision
+  wins and the PATCH then starts a new rename, or the PATCH wins and the decision gets 409.
+- The schema checks: a pending name without a time; a pending name on an unverified business.
+- 100 % line and branch coverage.
+
+### 21.7 Questions for the reviews
+
+1. Architect: pending columns on `businesses` (the slice 5 pattern) rather than a `business_name_changes` table.
+   History is the audit rows, as DEC-053 chose for branches.
+2. Security: the reason codes; the self-review rule, which needs the requester id (§21.3); and what the staff list
+   may show.
+
+## 22. Reviews of §21 (2026-12-19)
+
+### 22.1 Architect
+
+**Verdict: APPROVE WITH CHANGES.**
+
+**Locks and transactions traced:**
+- Two writers, the owner's PATCH and the staff decision. Each takes only the business row `FOR UPDATE`, then reads
+  the published branches' ids, in one transaction, with no external calls. They run one after the other and can't
+  deadlock.
+- `name_review_since` is the decision's fencing token. A PATCH that commits first changes or clears it, and the
+  decision then gets 409. A decision that commits first clears it, and the PATCH then starts a new rename against the
+  new public name.
+- `BranchDocumentSource` reads only the public `display_name` (`v_public_branches`), so a waiting name never reaches
+  search. A names-only PATCH moves `business_version` (the touch trigger), so it changes the document's source version
+  without sending an event. The next event rebuilds the document with the same text: harmless.
+
+**q1:** pending columns on `businesses`, as slice 5 does for branches. History lives in the audit rows (DEC-053). A
+table would add a join to the owner's GET and give nothing R0 reads.
+
+**Findings:**
+- **[MAJOR] A1 No CHECK that ties a pending name to VERIFIED (§21.1 `ck_business_name_review_verified`).**
+  - Nothing writes `verification_status = 'REVOKED'` today. When re-verification (PROV-03.4) or a staff revoke is
+    built, that write would fail on any business with a waiting rename, unless it remembers to clear it. That is the
+    trap `ck_business_reopens_on` set for a staff SUSPEND (slice a2's hook review).
+  - Instead:
+    - Drop the check.
+    - The staff list shows only VERIFIED businesses' waiting renames.
+    - A decision on a business that is no longer VERIFIED gives 409, and its pending columns are cleared in the same
+      write.
+    - The 0058 header says that a write that unverifies a business should clear them.
+  - (CS-47; repeat of lesson: A rule a later story must follow is a test, not a comment. So add a schema test that
+    revoking a business with a waiting rename succeeds.)
+- **[MINOR] A2 One fan-out (CS-17).** The PATCH and the APPROVE send `BranchUpdated[business]` through one helper,
+  `BusinessChangeEvents.WritePublishedBranchesAsync`, so §18 F4's single statement and the count test cover both.
+- **[MINOR] A3 The owner's open form after a decision.** A decision moves the business version, so an owner's form
+  open at the time gets 412 on save. The web keeps the typed text (§17.3), so nothing is lost. Test it once in
+  slice b.
+- **[NIT] A4** Call the cursor `(requestedAt, businessId)` in the API, as slice 5 names its own.
+
+### 22.2 Security
+
+**Verdict: APPROVE WITH CHANGES.**
+
+**Answers to q2:**
+- **Reason codes:** fine. `IMPERSONATION` should lead to more than a refusal: a re-verification once PROV-03.4 exists.
+  Until then staff can suspend the business (ST-052), and the developer notes record that against PROV-03.4's story.
+- **Requester id:** keep it. ST-051 slice 5's conflict rule needs it, and it is a staff-only column, never in a
+  provider or public answer. It is cleared with the pending names, so no history of who asked is kept outside the
+  audit row, which already holds the actor.
+- **The staff list:** public facts only. The requester is shown as "the owner", never as a name or phone. No legal
+  name (S-12 applies to staff too: they don't need it to judge a public name).
+
+**Findings:**
+- **S-17 [LOW] A rename hides behind a description change.**
+  - A PATCH with a new name and a new description publishes the description at once, and the name waits.
+  - The description can still say "formerly X, now Y", but the contact filter and the audit row
+    (`BUSINESS_PROFILE_CHANGED` names `description`) already cover what R0 can.
+  - No change. Report abuse goes through ST-071.
+- **S-18 [LOW] No limit on renames is needed.** A business has at most one waiting rename, and a new one replaces it,
+  so an owner can't flood the staff list. A replaced rename restarts its time, so an owner who keeps renaming only
+  delays their own review. Say so in the code.
+- **S-19 [LOW] The pending name in the owner's GET.** It goes only to holders of `business.profile.edit` (§21.2), so a
+  branch manager never sees a name staff may refuse.
+  - Test: a branch manager's GET has no `pendingName` key.
+
+### 22.3 Changes to §21 (binding)
+
+- §21.1: drop `ck_business_name_review_verified` (A1).
+- The staff list and decision act only on VERIFIED businesses: 409 otherwise, and the pending names are cleared.
+- One fan-out helper (A2).
+- The cursor is named `(requestedAt, businessId)` (A4).
+- The tests add:
+  - revoking a business with a waiting rename succeeds;
+  - a branch manager's GET has no `pendingName` key;
+  - the 412 after a decision (slice b).
+
+### 22.4 Correction while building b0 (2026-12-19)
+
+S-13 asked the audit row to keep `displayName {from, to}`. The audit diff can't hold it. `AuditDiff`
+(`Admin/AuditLog.cs`) takes only ids, statuses, codes and counts, and refuses a name or free text (OPS-01.1,
+ARC-09.1). Since DEC-055, every rename waits for staff review, so staff see it before customers do. The audit no longer
+needs the names:
+- `BUSINESS_PROFILE_CHANGED`, `BUSINESS_RENAME_REQUESTED`, `BUSINESS_RENAME_WITHDRAWN`, `BUSINESS_RENAME_APPROVED`
+  and `BUSINESS_RENAME_REJECTED` carry `fields` as codes: `DISPLAY_NAME`, `DISPLAY_NAME_KN`, `LEGAL_NAME`,
+  `DESCRIPTION`, `WEBSITE` and `CATEGORIES`. `fields` is a new allowlisted diff key, and its values must be codes.
+- The decisions add their reason code.
+- The names are held only in the business row: the public and the pending ones.
+
+## 23. Slice b0a as built (2026-12-19)
+
+Built as §17.2 with §18–§22 (migration 0058, `0058_business_rename_review.sql`). b0b (the staff rename list and
+decision, §21.3) comes next, in its own PR. Differences:
+- **The business row is locked `FOR NO KEY UPDATE`, not `FOR UPDATE`**, as `ProviderScope.BusinessAsync` locks it.
+  It still conflicts with a publish's `FOR UPDATE` and an unpublish's or archive's `FOR SHARE`, so §18's order holds.
+  It doesn't block the `KEY SHARE` that a foreign-key check takes when a row pointing to the business is inserted
+  (developer lessons: a lock on a parent row is `FOR NO KEY UPDATE` unless it must stop child rows).
+- **The answer is read in the PATCH's transaction**, from the row it changed, so the ETag and the body match.
+- **The refusal for SUSPENDED and PERMANENTLY_CLOSED is 422 `invalid_state_transition`**, as §17.2 says.
+- **The fan-out is a loop of one outbox row per published branch** (§18 F4): `OutboxWriter` writes one event a call,
+  and a business has at most 50 branches. `BranchEventWriter.WritePublishedBranchesAsync` is the one helper that b0b's
+  APPROVE will call too (§22.1 A2).
+- **`permissions[]` holds `business.profile.edit` or nothing.** No other business-level permission name exists: it
+  covers branch creation and the operational status (S-14).
+- **The audit rows carry field codes** (§22.4). A PATCH that renames and changes another field writes both rows, with
+  one correlation id.
+- **`IProviderRoles.BusinessesWithRolesAsync` takes a limit** of 500 role rows (§18 F5), ten for each listed business.
+- **A legal-name change is never public:** it is audited, and it sends no `BranchUpdated`.
+- **Guards broken and caught (16):** the edit permission, the version check, the SUSPENDED and PERMANENTLY_CLOSED
+  refusal, the `canEdit` gate on `legalName` and on `pendingName`, the planner's verified branch (unit and API),
+  `IsPublicChange` both ways, the published-only fan-out, the `FOR NO KEY UPDATE` lock, `MaximumListed`, a value in the
+  audit diff, the search source dropping the business's text, the web refresh skipping `BranchUpdated`, and one
+  correlation id for both audit rows of a PATCH.
+- **Found by the coverage run:** a GET of a business closed with a reopening date answered 500, because the row read
+  `reopens_on` (a `date`) into `DateTime`. It is `DateOnly` now, and
+  `BusinessProfileReadTests.A_closed_business_reads_with_its_reason_and_reopening_date_and_its_branch_count` reads it.
+- **`BusinessDraftService` reads a created draft back by id only.** The draft creator's rule was its last copy outside
+  `ProviderScope` (§18 F1), and the re-read after an insert can't miss.
+- **After the architect hook review of c5ce6afc (APPROVE WITH CHANGES):**
+  - Only a private draft (DRAFT and never verified) is changed at once. Any other business, a REVOKED one with an
+    active role included, keeps its public names while a rename waits, and is audited (security S-21).
+  - API-40.1 leaves out a creator's draft that someone owns, through `IProviderRoles.OwnedAmongAsync` (one query),
+    so the list and `ProviderScope` follow one creator rule (§18 F1, security S-20).
+  - API-40.4 can't clear a field: a JSON null keeps the value, as since ST-050. 0058's header now says so.
+  - Two more guards broken and caught: the owned-draft filter, and the private-draft rule (18 in all).
