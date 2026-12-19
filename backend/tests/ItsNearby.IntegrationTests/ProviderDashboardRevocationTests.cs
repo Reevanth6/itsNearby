@@ -57,6 +57,22 @@ public sealed class ProviderDashboardRevocationTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task A_live_status_cleared_while_the_business_is_archived_stays()
+    {
+        await using var host = Host();
+        var ready = await ReadyBranchAsync(host);
+        await SetLiveStatusAsync(ready.BranchId, "BUSY", setMinutesAgo: 1, endsInMinutes: 30);
+
+        var response = await ArchivedWhileWaitingAsync(ready.BusinessId,
+            () => host.SendAsync(HttpMethod.Delete, LiveStatusPath(ready.BranchId), ready.Owner.Token));
+
+        await AssertNotFoundAsync(response, "No such branch.");
+        Assert.Equal(1, await ScalarAsync<int>(
+            "SELECT count(*)::int FROM provider.branch_live_status WHERE branch_id = @id", ready.BranchId));
+        Assert.Empty(await PayloadsAsync("LiveStatusChanged", ready.BranchId));
+    }
+
+    [Fact]
     public async Task An_operational_status_set_while_the_business_is_archived_is_refused()
     {
         await using var host = Host();
