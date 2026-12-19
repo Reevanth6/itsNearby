@@ -831,8 +831,8 @@ Remove a story's section once its items are done.
   - **PROV-02.1's private draft revision** for a claimant of an existing listing is not built (§17.2: a claimant has
     no role until approval). It is a follow-up for the product owner, not a new story; `wp.profile.draftClaim` stays
     unused in slice b.
-  - **Only an open draft is changed at once** (`BusinessProfileRow.IsOpenDraft`: DRAFT and never verified). Any other
-    business, a revoked or a listed one too, keeps its public names while a rename waits, and is audited.
+  - **Only a private draft is changed at once** (`BusinessProfileRow.IsPrivateDraft`: DRAFT and never verified). Any
+    other business, a revoked or a listed one too, keeps its public names while a rename waits, and is audited.
   - **API-40.4 can't clear a field:** a JSON null keeps the stored value, as in ST-050 (0058's header).
   - **The audit holds field codes, never values** (§22.4): `fields` is an allowlisted diff key whose values are codes
     (`DISPLAY_NAME`, `DESCRIPTION`, …). `AuditDiff` refuses a name or free text, so don't try to add the old and new

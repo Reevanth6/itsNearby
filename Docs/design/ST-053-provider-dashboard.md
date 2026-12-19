@@ -1976,9 +1976,9 @@ decision, §21.3) comes next, in its own PR. Differences:
 - **`BusinessDraftService` reads a created draft back by id only.** The draft creator's rule was its last copy outside
   `ProviderScope` (§18 F1), and the re-read after an insert can't miss.
 - **After the architect hook review of c5ce6afc (APPROVE WITH CHANGES):**
-  - Only an open draft (DRAFT and never verified) is changed at once. Any other business, a REVOKED one with an
+  - Only a private draft (DRAFT and never verified) is changed at once. Any other business, a REVOKED one with an
     active role included, keeps its public names while a rename waits, and is audited (security S-21).
   - API-40.1 leaves out a creator's draft that someone owns, through `IProviderRoles.OwnedAmongAsync` (one query),
     so the list and `ProviderScope` follow one creator rule (§18 F1, security S-20).
   - API-40.4 can't clear a field: a JSON null keeps the value, as since ST-050. 0058's header now says so.
-  - Two more guards broken and caught: the owned-draft filter, and the open-draft rule (18 in all).
+  - Two more guards broken and caught: the owned-draft filter, and the private-draft rule (18 in all).

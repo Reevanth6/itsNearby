@@ -63,11 +63,12 @@ internal sealed record BusinessProfileRow
             cancellationToken: ct));
 
     /// <summary>
-    /// A draft nobody verified yet (ProviderScope's creator rule's business facts): private, so a PATCH stores every
-    /// field at once, unaudited. Any other business, verified, revoked or listed, is reviewed (DEC-055) and audited
-    /// (architect hook review of c5ce6afc).
+    /// A draft nobody verified yet: private, so a PATCH stores every field at once, unaudited, whoever may edit it.
+    /// Unlike ProviderScope's creator rule, ownership doesn't matter here: no customer sees the draft either way. Any
+    /// other business, verified, revoked or listed, is reviewed (DEC-055) and audited (architect hook review of
+    /// c5ce6afc and 267e00ac).
     /// </summary>
-    public bool IsOpenDraft => PublicationStatus == BusinessPublicationStatuses.Draft
+    public bool IsPrivateDraft => PublicationStatus == BusinessPublicationStatuses.Draft
                                && !ProviderScope.CreatorEndingVerifications.Contains(VerificationStatus);
 
     /// <summary>The row as <see cref="ProviderScope"/> checks it.</summary>

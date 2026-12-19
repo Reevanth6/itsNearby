@@ -97,8 +97,9 @@ public sealed class BusinessProfileService(IDbConnectionFactory database, Provid
     /// API-40.4 PATCH at the version read (If-Match). In one transaction (CS-47): the business locked <c>FOR NO KEY
     /// UPDATE</c> and no branch (the lock order of every branch write, CS-45), the permission and version checked again
     /// on the locked row, the merged fields checked, one UPDATE (the version moves once), the categories, the audit
-    /// rows and, once the business is past its open draft and its public fields changed, <c>BranchUpdated[business]</c>
-    /// for each published branch. The answer is read in the same transaction, from the row it changed.
+    /// rows and, once the business is past its private draft and its public fields changed,
+    /// <c>BranchUpdated[business]</c> for each published branch. The answer is read in the same transaction, from the
+    /// row it changed.
     /// </summary>
     public async Task<Result<ProviderBusinessDto>> UpdateAsync(BusinessProfileUpdate update, CancellationToken ct)
     {
@@ -136,7 +137,7 @@ public sealed class BusinessProfileService(IDbConnectionFactory database, Provid
         var fields = BusinessFieldRules.Check(Merge(current, waiting, update.Request),
             await dependencies.Vocabulary.GetAsync(ct));
         if (!fields.IsSuccess) return Result<PlannedChange>.Fail(fields.Error);
-        var namesNeedReview = !row.IsOpenDraft;
+        var namesNeedReview = !row.IsPrivateDraft;
         return Result<PlannedChange>.Ok(new PlannedChange(row.Id,
             BusinessProfilePlanner.Plan(current, waiting, fields.Value, namesNeedReview), namesNeedReview));
     }
@@ -188,7 +189,7 @@ public sealed class BusinessProfileService(IDbConnectionFactory database, Provid
         }, write.Transaction, cancellationToken: ct));
     }
 
-    /// <summary>The audit rows of a business past its open draft (design §22.4): field codes only, never a value.
+    /// <summary>The audit rows of a business past its private draft (design §22.4): field codes only, never a value.
     /// </summary>
     private async Task AuditAsync(BusinessWrite write, BusinessProfilePlan plan, CancellationToken ct)
     {
