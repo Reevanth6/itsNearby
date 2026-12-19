@@ -125,6 +125,26 @@ public static class OfferRows
     }
 
     /// <summary>
+    /// A copy's sources (design §23.12): the named offers of the branch and business, REMOVED ones too (named as 422,
+    /// S-4), locked <c>FOR SHARE</c> in id order (§14). An id missing from the answer is not the caller's: the 404.
+    /// </summary>
+    public static Task<IReadOnlyList<OfferRow>> SourcesAsync(OfferWrite write, OfferOwnership source,
+        IReadOnlyList<Guid> offerIds, CancellationToken ct) =>
+        QueryAsync(write.Connection, new CommandDefinition(SelectOffer + """
+             WHERE offer.id = ANY(@offerIds) AND offer.branch_id = @BranchId AND offer.business_id = @BusinessId
+             ORDER BY offer.id
+             FOR SHARE OF offer
+            """, new { offerIds = offerIds.ToArray(), source.BranchId, source.BusinessId }, write.Transaction,
+            cancellationToken: ct));
+
+    /// <summary>The offers a copy just wrote, as the write left them, for its answer.</summary>
+    public static Task<IReadOnlyList<OfferRow>> WrittenAsync(OfferWrite write, Guid branchId,
+        IReadOnlyList<Guid> offerIds, CancellationToken ct) =>
+        QueryAsync(write.Connection, new CommandDefinition(SelectOffer + """
+             WHERE offer.id = ANY(@offerIds) AND offer.branch_id = @branchId
+            """, new { offerIds = offerIds.ToArray(), branchId }, write.Transaction, cancellationToken: ct));
+
+    /// <summary>
     /// A page of a branch's offers, newest first (UUIDv7 ids), never REMOVED. The <c>freshness</c> filter is applied
     /// here, so a page reads only its own rows (C-7). It states <see cref="Taxonomy.Contracts.OfferFreshness"/>'s
     /// "not FRESH" again: expired, an unmanaged business, never confirmed, or older than the window; and for stock,
@@ -203,6 +223,20 @@ public static class OfferRows
               AND (item.owner_business_id = @businessId OR item.owner_business_id IS NULL)
             FOR KEY SHARE
             """, new { itemId, businessId }, transaction, cancellationToken: ct));
+
+    /// <summary>
+    /// The items of <see cref="UsableItemAsync"/>'s rule among these, in one statement, held <c>FOR KEY SHARE</c> in
+    /// id order (design §14, §23.12); an item missing from the answer is not usable now.
+    /// </summary>
+    public static async Task<IReadOnlyList<ItemRow>> UsableItemsAsync(OfferWrite write, IReadOnlyList<Guid> itemIds,
+        Guid businessId, CancellationToken ct) =>
+        (await write.Connection.QueryAsync<ItemRow>(new CommandDefinition($"""
+            SELECT {ItemColumns} FROM catalog.catalog_items item
+            WHERE item.id = ANY(@itemIds) AND item.is_active
+              AND (item.owner_business_id = @businessId OR item.owner_business_id IS NULL)
+            ORDER BY item.id
+            FOR KEY SHARE
+            """, new { itemIds = itemIds.ToArray(), businessId }, write.Transaction, cancellationToken: ct))).ToList();
 
     /// <summary>
     /// The business's own item with this identity key (S-1: never by the key alone), held <c>FOR KEY SHARE</c> so the

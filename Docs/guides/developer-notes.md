@@ -925,8 +925,18 @@ Remove a story's section once its items are done.
 - **Open NIT (architect hook on 5d65996, optional):** the list's and the preview's REPEATABLE READ snapshots could
   also be `READ ONLY`, to state the intent.
 
-### ST-060 offers (slices 1–3 merged in PRs #143, #146, #147; slice 4 on `st-060-slice4`, 2026-12-19)
+### ST-060 offers (slices 1–4 merged in PRs #143, #146, #147, #149; slice 5 on `st-060-slice5`, 2026-12-19)
 
+- **A copy (slice 5, `OfferCopier`) is a create of each source**: `OfferCopier.InputOf` builds the `OfferInput` a
+  create would send, and `OfferService.Checked` and `OfferPlanner` check it. A new create rule therefore applies to
+  copies too; a new offer column must be added to `InputOf` (copied) or left out on purpose (design §23.12 item 6),
+  and `OfferCopyTests.A_copy_makes_drafts_of_the_same_items_without_the_branchs_own_facts` extended.
+- **Open from the slice 5 security code review** (C-21): create (`POST /v1/provider/offers`) and confirm have no
+  test that a replay after the caller's role is revoked answers 404, as copy now has; for ST-084's BOLA matrix.
+- **`ICatalogBranchAccess.LockAsync` reports the business it found through the branch before locking the branch**
+  (Provider's `CatalogBranchAccess`). `branches.business_id` is never updated today, so they agree; a later path that
+  moves a branch must lock the business it leaves and re-read the branch's business after the branch lock, or a
+  write waiting on that branch would see the old business (found while building slice 5).
 - **The public offer reads (slice 4) read only the public views** (`PublicOfferStore`): `catalog.v_public_offers`
   and `provider.v_public_branches`. A new field in `OfferCard` or `OfferDetailDto` (or their nested records) fails
   `ArchitectureTests/OfferContractTests` until it is added to that test's list, on purpose (ARC-02.5); check it

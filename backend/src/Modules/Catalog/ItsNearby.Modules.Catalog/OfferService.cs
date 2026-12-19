@@ -152,10 +152,16 @@ public sealed class OfferService(IDbConnectionFactory database, OfferAccess acce
             rows.Count > pageSize ? items[^1].Id.ToString() : null));
     }
 
-    private Result<OfferRequest> Checked(Result<OfferInput> read, bool isCreate)
+    private Result<OfferRequest> Checked(Result<OfferInput> read, bool isCreate) =>
+        Checked(read, isCreate, new FieldCheck(Options, dependencies.Clock.UtcNow));
+
+    /// <summary>
+    /// A body's fields on their own (design §4–§6), before the planner checks them against the category; a copy's too
+    /// (§23.12).
+    /// </summary>
+    internal static Result<OfferRequest> Checked(Result<OfferInput> read, bool isCreate, FieldCheck check)
     {
         if (!read.IsSuccess) return Result<OfferRequest>.Fail(read.Error);
-        var check = new FieldCheck(Options, dependencies.Clock.UtcNow);
         OfferListFilters.CheckShape(read.Value, isCreate, check);
         var fields = OfferFieldRules.Check(read.Value, check);
         if (!fields.IsSuccess) return Result<OfferRequest>.Fail(fields.Error);
