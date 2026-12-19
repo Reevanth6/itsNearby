@@ -301,6 +301,11 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
   lost: `coverage.ps1` stops at the first line a test writes to stderr when its output is redirected with `*>`, so
   run it without a redirect. If it fails again, keep the assertion message and look at what the test's
   `created_at = family_started_at` delete assumes (BUG candidate; ST-010).
+- **Seen flaky locally (2026-12-19, the coverage run after merging main into ST-053 b0b, passed alone and in the next
+  full run):** `SearchLocationCellTests.Every_point_of_a_ring_is_in_its_cells_and_every_covering_area_in_the_origins_cell`
+  (Npgsql's 30 s read timeout) and `SearchHistoryApiTests.With_one_connection_a_signed_in_users_search_is_still_kept`
+  (its 3 s `RecordTimeoutMs` with a pool of 1). The next run's testhost stayed between about 390 and 600 MB, so not
+  a leak. If either fails again, look at what else was loading the laptop (Defender, another build) before re-running.
 - Update the coverage figure in the backlog row **after** the last fix; a figure measured before review fixes is
   wrong (it happened on ST-020).
 - CI measures coverage on Linux; locally it is Windows. Code whose path depends on the system (file moves,
@@ -444,6 +449,10 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 - To prove a database race really happened, wait until one connection blocks on the other's lock:
   `DatabaseLocks.WaitUntilBlockedByAsync` (polls `pg_blocking_pids`), not a fixed delay. `SearchIndexRaceTests` and
   `OutboxDispatcherTests` use it.
+- **Tests leave their outbox events pending, and a dispatch takes the oldest 100.** Nothing dispatches in most test
+  hosts, so a test that runs `OutboxDispatcher.DispatchBatchAsync` once must first mark the backlog published, as
+  `OutboxDispatcherTests.InitializeAsync` does; otherwise its own event misses the batch once over 100 pile up
+  (ST-053 b0b, 2026-12-19).
 - Let a failed racing thread end the test's waits with its own exception, and stop the racing threads in a
   `finally` before disposing what they use, bounded and without throwing, so cleanup can't replace that exception
   (`IpGeolocationTests`' `WaitForCityAsync` and `StopLookupsAsync`). A wait that only times out hides the defect
@@ -818,7 +827,35 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
-### ST-053 provider dashboard (slices a1 and a2 built, b0a on `st-053-slice-b0`, 2026-12-19)
+### ST-053 provider dashboard (slices a1, a2 and b0a built, b0b on `st-053-slice-b0b`, 2026-12-19)
+
+- **Slice b0b (design §24; DEC-056; migration 0061).** A local database that ran 0061 must be recreated if the file
+  changes before the merge (section 2).
+  - **The staff rename list and decision act only on VERIFIED businesses.** A waiting rename on a REVOKED or listed
+    unverified business is never listed; a decision on one clears the four pending columns, writes a
+    `BUSINESS_RENAME_DROPPED` audit row (reason `NOT_VERIFIED`) and a `BusinessRenameDecided` event with decision
+    `DROP`, commits, and answers 409 `rename_dropped` (§24, architect hook review of b0b).
+  - **`requestedAt` is the decision's fencing token**, sent back exactly as read (microseconds). The decision takes
+    no If-Match: the owner's other edits don't stale it. A client that rounds the time gets 409.
+  - **The previous names (DEC-056) are staff-only.** `previous_display_name`, `previous_display_name_kn` and
+    `previous_name_replaced_at` must never reach a provider or public answer; only `BusinessRenameQueue` reads them.
+    A later approved rename overwrites them. ST-081's Business 360 should show them, and re-verification (PROV-03.4)
+    may want them (DEC-056, revisit).
+  - **`BusinessRenameDecided` has no consumer** until ST-070's owner notice; the outbox marks it published, as
+    `BranchLocationReviewDecided` (DEC-053). On ST-070's backlog row.
+  - **The console reads 409 `rename_dropped` as "not-found"** (nothing waits now, as after another staff member's
+    decision) and any other 409 as "changed" (reload to see what waits).
+  - **`OutboxDispatcherTests` marks every pending outbox event published before each test.** That is safe only while
+    every test class on the shared database is in the one serial collection; `PostgresCollectionTests` fails if one
+    is not.
+  - **Security code review of b0b (ST-053.md, 2026-12-19): APPROVE, LOW follow-ups.** S-24 is resolved by DEC-056.
+    - S-25: a rename on a business that is published but not VERIFIED (a revoked one) waits where no staff member
+      sees it until a staff decision drops it (now audited). Nothing writes REVOKED today. When PROV-03.4 or a staff
+      revoke is built, drop the rename in that write (with the same audit row and event), or list it for staff. On
+      ST-081's backlog row.
+    - S-27: the `BusinessRenameDecided` outbox row carries the deciding staff member's `actor_user_id`, as every
+      outbox row does; ST-070's notice shows the owner only the reason code's label. ST-086's data inventory (05 §4)
+      lists the previous-name columns (staff-only, kept until the next approved rename or erasure).
 
 - **Slice b0a (design §17–§23; DEC-055; migration 0058).** A local database that ran 0058 must be recreated if the
   file changes before the merge (section 2).
@@ -828,7 +865,8 @@ Remove a story's section once its items are done.
   - **A later unverify must clear all four pending-name columns** (`pending_display_name`, `pending_display_name_kn`,
     `name_review_since`, `name_review_requested_by`). No CHECK ties them to VERIFIED (architect §22.1 A1), so nothing
     fails if a re-verification (PROV-03.4) or a staff revoke forgets; the waiting name would just sit there. b0b's
-    staff list and decision act only on VERIFIED businesses either way. On ST-081's backlog row.
+    staff list and decision act only on VERIFIED businesses either way (b0b drops a rename it meets on any other).
+    On ST-081's backlog row.
   - **PROV-03.4's re-verification freeze:** when it is built, API-40.4's PATCH must be refused while frozen too
     (security S-15), and a rename rejected as `IMPERSONATION` should start a re-verification (§22.2). Until then staff
     can suspend the business (ST-052).
@@ -846,8 +884,6 @@ Remove a story's section once its items are done.
   - **Security code review of b0a (ST-053.md, 2026-12-19): APPROVE, LOW follow-ups.** S-20 and S-21 were fixed with
     the architect hook review of c5ce6afc (design §23); still open:
     - S-22: the audit's `fields` key accepts any code-shaped word; allow only the six field codes when it next changes.
-    - S-24, for b0b: once staff approve a rename, the old public name is kept nowhere (field codes only, §22.4).
-      Decide in b0b whether to keep it or record the risk as accepted.
   - **A names-only PATCH of a verified business sends no event**, but moves the business version, so the branch's
     search source version moves too; the next event rebuilds the same text (architect §22.1, harmless).
 

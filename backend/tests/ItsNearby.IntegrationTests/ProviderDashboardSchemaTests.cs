@@ -84,6 +84,29 @@ public sealed class ProviderDashboardSchemaTests(PostgresFixture database) : Pro
         Assert.Equal(constraint, error?.ConstraintName);
     }
 
+    /// <summary>ST-053 slice b0b: migration 0061 (DEC-056).</summary>
+    [Theory]
+    [InlineData("previous_display_name = 'Sharma Pipes'", "ck_business_previous_name_together")]
+    [InlineData("previous_name_replaced_at = now()", "ck_business_previous_name_together")]
+    [InlineData("previous_display_name_kn = 'ಶರ್ಮಾ'", "ck_business_previous_name_together")]
+    [InlineData("previous_display_name_kn = 'ಶರ್ಮಾ', previous_name_replaced_at = now()",
+        "ck_business_previous_name_together")]
+    [InlineData("previous_display_name = 'S', previous_name_replaced_at = now()", "ck_business_previous_name_length")]
+    [InlineData("previous_display_name = 'Sharma Pipes', previous_display_name_kn = repeat('ಶ', 121), "
+                + "previous_name_replaced_at = now()", "ck_business_previous_name_kn_length")]
+    [InlineData("previous_display_name = 'Sharma Pipes', previous_name_replaced_at = now()", null)]
+    [InlineData("previous_display_name = 'Sharma Pipes', previous_display_name_kn = 'ಶರ್ಮಾ ಪೈಪ್ಸ್', "
+                + "previous_name_replaced_at = now()", null)]
+    public async Task A_previous_name_comes_with_the_time_it_was_replaced(string change, string? constraint)
+    {
+        await using var host = Host();
+        var ready = await ReadyBranchAsync(host);
+
+        var error = await ErrorOfAsync($"UPDATE provider.businesses SET {change} WHERE id = @id", ready.BusinessId);
+
+        Assert.Equal(constraint, error?.ConstraintName);
+    }
+
     /// <summary>The statement's failure, or null when it succeeded (rolled back either way).</summary>
     private async Task<PostgresException?> ErrorOfAsync(string sql, Guid id)
     {

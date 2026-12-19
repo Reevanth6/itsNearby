@@ -48,7 +48,10 @@ public sealed class ProviderModule : IModule
             .AddSingleton<OperationalStatusRecorders>().AddSingleton<OperationalStatusDependencies>()
             .AddSingleton<OperationalStatusService>()
             // ST-053 slice b0: the business for everyone who runs it (API-40.1, API-40.4; DEC-055).
-            .AddSingleton<BusinessProfileDependencies>().AddSingleton<BusinessProfileService>();
+            .AddSingleton<BusinessProfileDependencies>().AddSingleton<BusinessProfileService>()
+            // ST-053 slice b0b: the staff review of renames (design §21.3, DEC-055).
+            .AddSingleton<BusinessRenameQueue>().AddSingleton<BusinessRenameDependencies>()
+            .AddSingleton<BusinessRenameDecider>();
         ContactViewers.Register(services, configuration);
         RegisterBranchAvailability(services);
         RegisterBranchCards(services);
@@ -91,6 +94,7 @@ public sealed class ProviderModule : IModule
         BranchScheduleEndpoints.Map(app);
         AdminVerificationEndpoints.Map(app);
         AdminBranchReviewEndpoints.Map(app);
+        AdminBusinessRenameEndpoints.Map(app);
         SitemapBranchEndpoints.Map(app);
     }
 }

@@ -2,6 +2,19 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-056 ST-053 b0b: the name a business had before its last approved rename is kept, for staff   (2026-12-19)
+Status: APPROVED (by owner, "Keep the last one", the recommendation)
+Question: Security review ST-053 S-24. The audit rows of a rename hold field codes only (design §22.4), so once
+staff approve a rename the old public name is kept nowhere. Keep the replaced name, accept the risk for R0, or keep a
+full history?
+Decision: On APPROVE, the replaced public names and the time they were replaced are kept on the business row, in
+staff-only columns (migration 0061). A later approved rename overwrites them: only the last one is kept. They never
+appear in a provider or public answer.
+Rationale / citations: security review ST-053 S-24 (an impersonation follow-up needs the earlier name); architect
+§22.1 (pending columns rather than a history table, DEC-053's pattern); ARC-09.1 (no names in the audit diff).
+Affects: Provider (the rename decision, migration 0061), the staff rename item's read, design ST-053 §24, tests.
+Revisit when: Business 360 (ST-081) shows a business's history, or re-verification (PROV-03.4) is built.
+
 ## DEC-055 ST-053: renaming a verified business waits for staff review   (2026-12-19)
 Status: APPROVED (by owner, "Wait for staff review", against the recommendation)
 Question: Security review ST-053 S-13. 03 §4 API-40.4 makes a verified, published business's edits public at once.
