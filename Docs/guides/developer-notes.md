@@ -812,7 +812,38 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
-### ST-053 provider dashboard (slices a1 and a2 built, 2026-12-19)
+### ST-053 provider dashboard (slices a1 and a2 built, b0a on `st-053-slice-b0`, 2026-12-19)
+
+- **Slice b0a (design §17–§23; DEC-055; migration 0058).** A local database that ran 0058 must be recreated if the
+  file changes before the merge (section 2).
+  - **API-40.1 and API-40.4 live in `BusinessProfileService`** now; `BusinessDraftService` keeps create, the
+    duplicate check and claims. Access is `ProviderScope`'s alone (architect §18 F1): `ReaderOfAsync` for a read,
+    `AllowsAsync(business.profile.edit)` for a PATCH, checked again on the row the PATCH locked.
+  - **A later unverify must clear all four pending-name columns** (`pending_display_name`, `pending_display_name_kn`,
+    `name_review_since`, `name_review_requested_by`). No CHECK ties them to VERIFIED (architect §22.1 A1), so nothing
+    fails if a re-verification (PROV-03.4) or a staff revoke forgets; the waiting name would just sit there. b0b's
+    staff list and decision act only on VERIFIED businesses either way. On ST-081's backlog row.
+  - **PROV-03.4's re-verification freeze:** when it is built, API-40.4's PATCH must be refused while frozen too
+    (security S-15), and a rename rejected as `IMPERSONATION` should start a re-verification (§22.2). Until then staff
+    can suspend the business (ST-052).
+  - **ST-070 must show the owner a rejected rename's reason.** Until its notice exists, the owner sees a rejection
+    only as the waiting name gone (§21.3).
+  - **PROV-02.1's private draft revision** for a claimant of an existing listing is not built (§17.2: a claimant has
+    no role until approval). It is a follow-up for the product owner, not a new story; `wp.profile.draftClaim` stays
+    unused in slice b.
+  - **Only a private draft is changed at once** (`BusinessProfileRow.IsPrivateDraft`: DRAFT and never verified). Any
+    other business, a revoked or a listed one too, keeps its public names while a rename waits, and is audited.
+  - **API-40.4 can't clear a field:** a JSON null keeps the stored value, as in ST-050 (0058's header).
+  - **The audit holds field codes, never values** (§22.4): `fields` is an allowlisted diff key whose values are codes
+    (`DISPLAY_NAME`, `DESCRIPTION`, …). `AuditDiff` refuses a name or free text, so don't try to add the old and new
+    names. `BusinessProfileApiTests.No_field_value_reaches_the_audit_or_the_events` scans the rows and the events.
+  - **Security code review of b0a (ST-053.md, 2026-12-19): APPROVE, LOW follow-ups.** S-20 and S-21 were fixed with
+    the architect hook review of c5ce6afc (design §23); still open:
+    - S-22: the audit's `fields` key accepts any code-shaped word; allow only the six field codes when it next changes.
+    - S-24, for b0b: once staff approve a rename, the old public name is kept nowhere (field codes only, §22.4).
+      Decide in b0b whether to keep it or record the risk as accepted.
+  - **A names-only PATCH of a verified business sends no event**, but moves the business version, so the branch's
+    search source version moves too; the next event rebuilds the same text (architect §22.1, harmless).
 
 - **`BranchAccess` takes the endpoint's permission; there is no default.** Pass `BranchProfileEdit`,
   `BranchHoursEdit` or `BranchStatusSet` to `ReadAllowedAsync` and `BranchLockRequest.Shared(...)`. Slice a2's hours,

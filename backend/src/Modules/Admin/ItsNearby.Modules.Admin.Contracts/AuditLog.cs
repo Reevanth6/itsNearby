@@ -155,6 +155,14 @@ public static class AuditActions
     public const string SpecialHoursChanged = "SPECIAL_HOURS_CHANGED";
     public const string BusinessOperationalStatusChanged = "BUSINESS_OPERATIONAL_STATUS_CHANGED";
 
+    /// <summary>
+    /// ST-053 slice b0 (API-40.4, DEC-055, design §22.4): a verified business's profile changed, and a rename asked
+    /// for or withdrawn. The changed fields as codes only, never a value.
+    /// </summary>
+    public const string BusinessProfileChanged = "BUSINESS_PROFILE_CHANGED";
+    public const string BusinessRenameRequested = "BUSINESS_RENAME_REQUESTED";
+    public const string BusinessRenameWithdrawn = "BUSINESS_RENAME_WITHDRAWN";
+
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
         AuthLogin, AuthStepUp, RoleGranted, RoleRevoked, ClaimDecided, ClaimAppealDecided, EvidenceViewed,
@@ -164,6 +172,7 @@ public static class AuditActions
         StaffEnrolmentCodeIssued, CaseAssigned, RoleGrantSkipped, CaseEscalated, ClaimLinked, GrievanceAssigned,
         GrievanceAcknowledged, GrievanceDecided, GrievanceContactRevealed, BranchPhonesChanged, BranchPublished,
         BranchUnpublished, BranchArchived, BranchLocationCleared, BranchLocationRejected, BranchContactReviewCleared,
-        BranchHoursChanged, SpecialHoursChanged, BusinessOperationalStatusChanged
+        BranchHoursChanged, SpecialHoursChanged, BusinessOperationalStatusChanged, BusinessProfileChanged,
+        BusinessRenameRequested, BusinessRenameWithdrawn
     };
 }

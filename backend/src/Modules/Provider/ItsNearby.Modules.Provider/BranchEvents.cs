@@ -1,6 +1,8 @@
+using Dapper;
 using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Admin.Contracts;
 using ItsNearby.Modules.Provider.Contracts;
+using Npgsql;
 
 namespace ItsNearby.Modules.Provider;
 
@@ -41,6 +43,29 @@ public sealed class BranchEventWriter(OutboxWriter outbox, IAuditActors actors)
     public Task WriteAsync(BranchWrite write, string type, object payload, CancellationToken ct) =>
         outbox.WriteAsync(write.Connection, write.Transaction, type, BranchAggregate, write.BranchId, payload,
             actors.CurrentCorrelationId(), actorUserId: write.Caller);
+
+    /// <summary>
+    /// <c>BranchUpdated[business]</c> for each PUBLISHED branch of the business (ST-053 design §17.2, architect §18 q1,
+    /// F4), at each branch's own version, in the caller's transaction. The caller holds the business row locked, so a
+    /// publish or unpublish waits for it and the list is the one that commits. One row an event, written in a loop:
+    /// <see cref="OutboxWriter"/> writes one event a call, and a business has at most
+    /// <c>Provider:MaxBranchesPerBusiness</c> branches (50), so the transaction stays short.
+    /// </summary>
+    public async Task WritePublishedBranchesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        Guid businessId, Guid caller, CancellationToken ct)
+    {
+        var published = await connection.QueryAsync<PublishedBranch>(new CommandDefinition("""
+            SELECT id, version FROM provider.branches
+            WHERE business_id = @businessId AND status = @published
+            ORDER BY id
+            """, new { businessId, published = BranchStatuses.Published }, transaction, cancellationToken: ct));
+        foreach (var branch in published)
+            await WriteUpdatedAsync(new BranchWrite(connection, transaction, branch.Id, caller),
+                new BranchChange(businessId, [BranchChangedFields.Business], BranchStatuses.Published,
+                    branch.Version), ct);
+    }
+
+    private sealed record PublishedBranch(Guid Id, int Version);
 
     /// <summary>
     /// The public fields a patch changed (LOC-05: never the private address). A location left pending for staff

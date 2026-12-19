@@ -563,7 +563,8 @@ developer got wrong, and the check that would have caught it.
   "this is a draft" condition changes, grep the SQL and code for the old condition (`verification_status <>
   'VERIFIED'`, `publication_status = 'DRAFT'`) and change or list each copy, with a test per copy. *(security code
   review C-4 of ST-060 slice 1, 2026-12-18: the creator rule was narrowed in `ProviderScope`, but the geocode
-  look-up's draft query kept the old one)*
+  look-up's draft query kept the old one; architect hook review of ST-053 b0a, 2026-12-19: API-40.1's draft query
+  left out "nobody owns it")*
 - **A stricter validator meets the rows the old one let in.** Check: when a shared validation rule gets stricter, name
   what happens to stored values that passed the old rule (refused on their next save, flagged, or rewritten), write
   it in the developer notes, and query the stored data for them before the change ships. *(architect review of the
@@ -581,4 +582,16 @@ developer got wrong, and the check that would have caught it.
   number the full run uses today, with a wide margin; a slice that adds many tests checks it. *(full coverage run of
   ST-060 slice 1 merged with main, 2026-12-18: `AuthTestHost.NewPhone` wrapped after 1,000 numbers and 13 account
   tests found another user's consents)*
-
+- **A row type's field for a `date` or `time` column is `DateOnly` or `TimeSpan`, and a test reads it with a value.**
+  Check: for each new Dapper row property, look up its column's type in the migrations; a `date` read into
+  `DateTime` fails only when the value is set, so a test reads a row where it is. *(coverage run of ST-053 b0a,
+  2026-12-19: `BusinessProfileRow.ReopensOn` was `DateTime?`, and API-40.4's GET of a business closed with a reopening
+  date answered 500; no test had set the date)*
+- **A rule keyed on one status value says what every other value does.** Check: for each `status == X` that picks a
+  path (`== VERIFIED` for "reviewed"), list the enum's other values, say which path each takes and why, and test the
+  one a later story can produce (REVOKED). *(architect hook review of ST-053 b0a c5ce6afc, 2026-12-19: a REVOKED
+  business with an active owner took the draft path, so a rename went public unreviewed and unaudited)*
+- **A comment that a field "may be cleared" names how a client clears it.** Check: for each PATCH field, a test sends
+  JSON null and asserts what is stored; when null means "keep", no comment, migration header or doc says the field
+  can be cleared. *(architect hook review of ST-053 b0a c5ce6afc, 2026-12-19: 0058 said the owner clears the Kannada
+  name, and API-40.4 had no way to)*

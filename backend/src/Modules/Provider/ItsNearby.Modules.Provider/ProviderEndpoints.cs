@@ -24,8 +24,8 @@ public static class ProviderEndpoints
 
     private static void MapBusinesses(RouteGroupBuilder provider)
     {
-        provider.MapGet("/businesses", async (HttpContext context, BusinessDraftService drafts) =>
-                Results.Ok(new { items = await drafts.ListMineAsync(Caller(context), context.RequestAborted) }))
+        provider.MapGet("/businesses", async (HttpContext context, BusinessProfileService profiles) =>
+                Results.Ok(new { items = await profiles.ListAsync(Caller(context), context.RequestAborted) }))
             .WithName("ListMyBusinesses");
 
         provider.MapPost("/businesses/duplicate-check", CheckDuplicatesAsync).WithName("CheckDuplicateBusinesses")
@@ -37,10 +37,10 @@ public static class ProviderEndpoints
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
         provider.MapGet("/businesses/{businessId:guid}", async (Guid businessId, HttpContext context,
-                BusinessDraftService drafts) =>
-                Respond(context, await drafts.GetAsync(Caller(context), businessId, context.RequestAborted),
+                BusinessProfileService profiles) =>
+                Respond(context, await profiles.GetAsync(Caller(context), businessId, context.RequestAborted),
                     WithVersion(context)))
-            .WithName("GetMyBusiness").Produces<BusinessDto>().ProducesProblem(StatusCodes.Status404NotFound);
+            .WithName("GetMyBusiness").Produces<ProviderBusinessDto>().ProducesProblem(StatusCodes.Status404NotFound);
 
         // API-40.6b (ST-053 design §14, DEC-054 item 9): the branches the caller may see, for the dashboard.
         provider.MapGet("/businesses/{businessId:guid}/branches", async (Guid businessId, string? lang,
@@ -51,8 +51,9 @@ public static class ProviderEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         provider.MapPatch("/businesses/{businessId:guid}", UpdateBusinessAsync).WithName("UpdateMyBusiness")
-            .Produces<BusinessDto>().ProducesProblem(StatusCodes.Status404NotFound)
+            .Produces<ProviderBusinessDto>().ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status412PreconditionFailed)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .ProducesProblem(StatusCodes.Status428PreconditionRequired);
     }
 
@@ -154,16 +155,16 @@ public static class ProviderEndpoints
 
     // API-01.3: a PATCH of a versioned resource names the version read, as If-Match; without one it is 428.
     private static async Task<IResult> UpdateBusinessAsync(Guid businessId, UpdateBusinessRequest request,
-        HttpContext context, BusinessDraftService drafts)
+        HttpContext context, BusinessProfileService profiles)
     {
         if (VersionOf(context.Request.Headers.IfMatch.ToString()) is not { } version)
             return Problems.ToResult(context, new Error(ErrorCodes.PreconditionRequired,
                 "Send If-Match with the version you read.", StatusCodes.Status428PreconditionRequired));
-        var update = new DraftUpdate(Caller(context), businessId, version, request);
-        return Respond(context, await drafts.UpdateAsync(update, context.RequestAborted), WithVersion(context));
+        var update = new BusinessProfileUpdate(Caller(context), businessId, version, request);
+        return Respond(context, await profiles.UpdateAsync(update, context.RequestAborted), WithVersion(context));
     }
 
-    private static Func<BusinessDto, IResult> WithVersion(HttpContext context) => business =>
+    private static Func<ProviderBusinessDto, IResult> WithVersion(HttpContext context) => business =>
     {
         context.Response.Headers.ETag = ETagOf(business.Version);
         return Results.Ok(business);
