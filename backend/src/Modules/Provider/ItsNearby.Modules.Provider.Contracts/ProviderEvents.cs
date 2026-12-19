@@ -70,8 +70,10 @@ public static class ProviderEvents
     public const string BusinessOperationalStatusChanged = "BusinessOperationalStatusChanged";
 
     /// <summary>
-    /// Staff approved or rejected a verified business's rename (ST-053 slice b0b, design §21.3, DEC-055): ST-070 tells
-    /// the owner. No consumer until then; the outbox marks it published, as <c>BranchLocationReviewDecided</c>.
+    /// Staff approved or rejected a verified business's rename, or met a business no longer verified and dropped it
+    /// (ST-053 slice b0b, design §21.3, §24, DEC-055): ST-070 tells the owner, handling each of
+    /// <see cref="BusinessRenameOutcomes"/>. No consumer until then; the outbox marks it published, as
+    /// <c>BranchLocationReviewDecided</c>.
     /// </summary>
     public const string BusinessRenameDecided = "BusinessRenameDecided";
 }
@@ -92,11 +94,30 @@ public sealed record BusinessOperationalStatusChangedPayload(Guid BusinessId, st
     string ReasonCode);
 
 /// <summary>
-/// BusinessRenameDecided: the business, the decision (<c>APPROVE</c> or <c>REJECT</c> with the staff member's reason
-/// code, or <c>DROP</c> with <c>NOT_VERIFIED</c> for a business no longer verified); never a name, the staff note or
-/// who asked (ARC-09.1).
+/// BusinessRenameDecided: the business, the decision (one of <see cref="BusinessRenameOutcomes"/>) and its reason code;
+/// never a name, the staff note or who asked (ARC-09.1).
 /// </summary>
 public sealed record BusinessRenameDecidedPayload(Guid BusinessId, string Decision, string ReasonCode);
+
+/// <summary>
+/// The three values of <see cref="BusinessRenameDecidedPayload.Decision"/> (architect hook review of ST-053 b0b): a
+/// consumer handles each one, and treats any other as a fault, never as one of these.
+/// </summary>
+public static class BusinessRenameOutcomes
+{
+    /// <summary>The new names are public; the reason code is the staff member's.</summary>
+    public const string Approve = "APPROVE";
+
+    /// <summary>The current names stay; the reason code is the staff member's.</summary>
+    public const string Reject = "REJECT";
+
+    /// <summary>The business is no longer verified, so the rename was dropped; the reason code is
+    /// <see cref="NotVerifiedReason"/>.</summary>
+    public const string Drop = "DROP";
+
+    /// <summary>The reason code of <see cref="Drop"/>.</summary>
+    public const string NotVerifiedReason = "NOT_VERIFIED";
+}
 
 /// <summary>
 /// BranchLocationFlagged: ids and the flag's reason; never a point, an address or a phone (ARC-09.1).

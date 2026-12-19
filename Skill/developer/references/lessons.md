@@ -611,3 +611,12 @@ developer got wrong, and the check that would have caught it.
   its own problem `code` and the client test maps each. *(architect hook review of ST-053 b0b cba4c659, 2026-12-19:
   a dropped rename and a changed one were both 409 `conflict`, so the console told staff to reload a rename that no
   longer existed)*
+- **A new value of an event field goes into the contract as a named constant.** Check: when a payload field gains a
+  value, the `*.Contracts` project lists every value as a constant with a summary of what a consumer does for it,
+  and the design's event entry names them all. *(architect hook review of ST-053 b0b 7b104bf1, 2026-12-19:
+  `BusinessRenameDecided.decision` gained `DROP`, written only in a comment, so ST-070 could have read it as a
+  REJECT)*
+- **A reflection guard says what it cannot see.** Check: a test that scans the assembly for a rule (a collection, an
+  attribute) matches subtypes (`IsAssignableTo`) and inherited members, and its summary names what it misses.
+  *(architect hook review of ST-053 b0b 7b104bf1, 2026-12-19: `PostgresCollectionTests` matched the fixture type
+  exactly and didn't say which classes it would miss)*

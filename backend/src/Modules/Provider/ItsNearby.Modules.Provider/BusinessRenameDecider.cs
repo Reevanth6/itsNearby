@@ -156,7 +156,7 @@ public sealed class BusinessRenameDecider(IDbConnectionFactory database, Busines
     {
         /// <summary>A business no longer VERIFIED: no staff reason and no note, only why it was dropped.</summary>
         public static readonly RenameOutcome Dropped = new(AuditActions.BusinessRenameDropped,
-            BusinessRenameDecisions.Drop, BusinessRenameDecisions.NotVerifiedReason, null);
+            BusinessRenameOutcomes.Drop, BusinessRenameOutcomes.NotVerifiedReason, null);
 
         /// <summary>A checked request (ProblemOf): its decision and reason code are set.</summary>
         public static RenameOutcome Decided(RenameDecisionRequest request) => new(

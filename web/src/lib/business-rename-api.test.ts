@@ -131,7 +131,7 @@ describe("the decision", () => {
 });
 
 describe("renameRefusalOf", () => {
-  it("reads 409 as changed: the rename changed or went, or the business is unverified", () => {
+  it("reads 409 as changed, except rename_dropped, which reads as not-found", () => {
     expect(renameRefusalOf(new ApiError(409, "conflict", null))).toBe("changed");
     expect(renameRefusalOf(new ApiError(409, "rename_dropped", null))).toBe("not-found");
   });

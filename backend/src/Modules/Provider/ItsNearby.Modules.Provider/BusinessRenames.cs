@@ -1,3 +1,4 @@
+using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.SharedKernel;
 using Microsoft.AspNetCore.Http;
 
@@ -33,15 +34,8 @@ public sealed record RenameReviewItemDto(Guid BusinessId, RenameNamesDto Current
 /// <summary>The decisions and staff reason codes of design §21.3, and the checks of a request.</summary>
 public static class BusinessRenameDecisions
 {
-    public const string Approve = "APPROVE";
-    public const string Reject = BranchReviewDecisions.Reject;
-
-    /// <summary>
-    /// Not a request's decision: the event's and the audit's for a rename dropped because the business is no longer
-    /// VERIFIED (architect §22.1 A1, b0b review), with <see cref="NotVerifiedReason"/> as its reason code.
-    /// </summary>
-    public const string Drop = "DROP";
-    public const string NotVerifiedReason = "NOT_VERIFIED";
+    public const string Approve = BusinessRenameOutcomes.Approve;
+    public const string Reject = BusinessRenameOutcomes.Reject;
 
     public static readonly IReadOnlyDictionary<string, IReadOnlySet<string>> Reasons =
         new Dictionary<string, IReadOnlySet<string>>(StringComparer.Ordinal)

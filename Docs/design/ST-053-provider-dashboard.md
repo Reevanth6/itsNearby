@@ -1797,6 +1797,9 @@ Rules:
     - the pending columns are cleared and the public name stays;
     - audit `BUSINESS_RENAME_REJECTED` with the reason code;
     - the same event.
+  - **The event's decision is `APPROVE`, `REJECT` or `DROP`** (§24: `DROP` with reason `NOT_VERIFIED` for a business
+    no longer verified; `BusinessRenameOutcomes` in the Provider contracts). ST-070's consumer handles all three and
+    treats any other value as a fault.
   - Reason codes:
     - APPROVE: `MATCHES_BUSINESS`, `MINOR_CHANGE`;
     - REJECT: `MISLEADING`, `IMPERSONATION`, `CONTACT_OR_PROMOTION`, `OTHER`.
