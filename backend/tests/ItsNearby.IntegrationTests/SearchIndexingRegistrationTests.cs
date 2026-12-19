@@ -1,4 +1,5 @@
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Catalog.Contracts;
 using ItsNearby.Modules.Provider;
 using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.Modules.Search;
@@ -17,27 +18,34 @@ namespace ItsNearby.IntegrationTests;
 public sealed class SearchIndexingRegistrationTests
 {
     [Fact]
-    public void The_worker_gets_the_indexer_its_jobs_and_the_branch_source()
+    public void The_worker_gets_the_indexer_its_jobs_and_the_branch_and_offer_sources()
     {
-        // DEC-018, design §17.2: the branch source's events reach the indexer beside the taxonomy's.
+        // DEC-018, design §17.2: the branch source's events reach the indexer beside the taxonomy's. ST-060 slice 3
+        // (B follow-up "registrations"): the offer source, one instance, and the branch offer reindex job.
         var services = WorkerServices();
 
         SearchModule.RegisterIndexing(services, Settings(("Search:Indexing:BatchSize", "50"),
-            ("Search:Indexing:MaxDocumentsPerEvent", "20"), ("Search:Coverage:SimplifyMetres", "750"),
-            ("Search:Coverage:MetricSrid", "32644")));
+            ("Search:Indexing:MaxDocumentsPerEvent", "20"), ("Search:Indexing:BranchReindexStaleMinutes", "45"),
+            ("Search:Coverage:SimplifyMetres", "750"), ("Search:Coverage:MetricSrid", "32644")));
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
 
         var indexer = Assert.IsType<SearchIndexer>(Assert.Single(provider.GetServices<IEventConsumer>()));
         Assert.Equal(new HashSet<string>
         {
             ProviderEvents.BranchUpdated, ProviderEvents.ProviderVerified,
-            ProviderEvents.BusinessOperationalStatusChanged, TaxonomyEvents.TaxonomyChanged
+            ProviderEvents.BusinessOperationalStatusChanged, TaxonomyEvents.TaxonomyChanged,
+            CatalogEvents.OfferingChanged
         }, indexer.EventTypes);
-        Assert.IsType<BranchDocumentSource>(Assert.Single(provider.GetServices<ISearchDocumentSource>()));
-        Assert.Equal(["event.search-indexer", "search.rebuild", "search.reindex-categories"],
+        var sources = provider.GetServices<ISearchDocumentSource>().ToList();
+        Assert.Equal([DocKinds.Branch, DocKinds.Offer], sources.Select(source => source.DocKind).Order());
+        Assert.Same(provider.GetRequiredService<OfferDocumentSource>(),
+            sources.Single(source => source.DocKind == DocKinds.Offer));
+        Assert.Equal(["event.search-indexer", "search.rebuild", "search.reindex-branch-offers",
+                "search.reindex-categories"],
             provider.GetServices<IJobHandler>().Select(handler => handler.JobType).Order(StringComparer.Ordinal));
         var options = provider.GetRequiredService<SearchIndexingOptions>();
-        Assert.Equal((50, 20), (options.BatchSize, options.MaxDocumentsPerEvent));
+        Assert.Equal((50, 20, 45),
+            (options.BatchSize, options.MaxDocumentsPerEvent, options.BranchReindexStaleMinutes));
         var coverage = provider.GetRequiredService<SearchCoverageOptions>();
         Assert.Equal((750, 32644), (coverage.SimplifyMetres, coverage.MetricSrid));
     }
@@ -58,6 +66,7 @@ public sealed class SearchIndexingRegistrationTests
     [Theory]
     [InlineData("BatchSize")]
     [InlineData("MaxDocumentsPerEvent")]
+    [InlineData("BranchReindexStaleMinutes")]
     public void A_size_under_one_is_refused_at_start(string setting)
     {
         var refusal = Assert.Throws<InvalidOperationException>(() =>
@@ -82,7 +91,8 @@ public sealed class SearchIndexingRegistrationTests
 
         Assert.Equal(4, queues.ConcurrencyByQueue[SearchIndexer.QueueName]);
         var options = provider.GetRequiredService<SearchIndexingOptions>();
-        Assert.Equal((200, 200), (options.BatchSize, options.MaxDocumentsPerEvent));
+        Assert.Equal((200, 200, 30), (options.BatchSize, options.MaxDocumentsPerEvent,
+            options.BranchReindexStaleMinutes));
         var coverage = provider.GetRequiredService<SearchCoverageOptions>();
         Assert.Equal((500, 32643), (coverage.SimplifyMetres, coverage.MetricSrid));
     }

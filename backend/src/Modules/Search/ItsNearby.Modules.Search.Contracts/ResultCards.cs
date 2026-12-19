@@ -148,14 +148,20 @@ public sealed record ResultCardLiveStatus(
 
 /// <summary>
 /// A price (01 §5.2): FIXED, STARTING_AT ("from"), HOURLY or QUOTE (no amount, "Price on request"), in INR, with when
-/// it was last confirmed and its freshness: FRESH, AGING or STALE (01 §5.4).
+/// it was last confirmed and its freshness: FRESH, AGING or STALE (01 §5.4). ST-060 slice 3 (design §13.6), additive:
+/// <see cref="MaxAmount"/> ends a STARTING_AT range ("₹299–₹999"), <see cref="Unit"/> is the provider's own unit in the
+/// request's language where one exists ("₹1,500 / month"), <see cref="MinHours"/> an HOURLY price's minimum. None of
+/// them on a QUOTE.
 /// </summary>
 public sealed record CardPrice(
     string Type,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? Amount,
     string Currency,
     DateTimeOffset? ConfirmedAt,
-    string Freshness);
+    string Freshness,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? MaxAmount = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Unit = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? MinHours = null);
 
 /// <summary>Stock of a product offer and its freshness: a STALE stock is never shown as "In stock" (01 §3.3).</summary>
 public sealed record CardStock(string Status, DateTimeOffset? ConfirmedAt, string Freshness);

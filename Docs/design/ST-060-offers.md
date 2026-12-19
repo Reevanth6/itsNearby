@@ -134,7 +134,7 @@ branch's `branch_version`, `business_version`, `management_status`. **Not:** `sk
 §5), `import_job_id`, any actor id, anything of the branch's location (readers that need it take it from
 `v_public_branches` themselves, §13).
 
-**0059 (Search, slice 3):** `ALTER TABLE search.search_documents ADD COLUMN price_max_amount numeric(12,2),
+**0060 (Search, slice 3):** `ALTER TABLE search.search_documents ADD COLUMN price_max_amount numeric(12,2),
 ADD COLUMN price_unit text, ADD COLUMN price_unit_kn text, ADD COLUMN price_min_hours smallint` (no index, so
 freshness and price writes stay HOT-able; A-12), and a one-off `DELETE` of `search_index_state` rows whose document
 no longer exists (§13.4), under `SET LOCAL lock_timeout` as 0034 does. No new index: `ix_sd_branch (branch_id)`
@@ -472,7 +472,7 @@ branch, runs a search before the job, and sees no card from it.
 The writer deletes a document's state row **in the same statement batch** that deletes the document, for every kind.
 It is safe: the state row only serialises writers of a document, and every writer reads the source's current facts,
 so no older event can bring a deleted document back. A writer waiting on the row when it is deleted is retried by
-`INSERT … ON CONFLICT` and inserts a new row (race test, CS-48). 0059 deletes today's orphans once. With this, a
+`INSERT … ON CONFLICT` and inserts a new row (race test, CS-48). 0060 deletes today's orphans once. With this, a
 purged offer (owner Q10) leaves nothing in search, and the table holds one row per live document.
 
 ### 13.5 The exact-model path (07 SR-4, SD-5; ST-032 follow-up; slice 6)
@@ -621,8 +621,8 @@ the number of `v_public_offers` rows equals the number of OFFER documents (A-4, 
 | Slice | What | Migration | Reviews |
 |---|---|---|---|
 | 1 | Catalog tables, with the guarded history and offer triggers (§23.4.1), attribution columns (S-6), `expired_at` and `suspended_at`; `category_profiles.are_batches_allowed` through Taxonomy's snapshot, `GET /v1/categories/{id}`, the admin profile editor and `TaxonomyChanged` (A-15); `ProviderScope`: the catalog permissions exactly (S-2), the draft-creator rule narrowed for branch and catalog permissions alike (S-13), permission names in `Provider.Contracts` (B-6); `ICatalogBranchAccess` (S-1); the VERIFIED-and-MANAGED rule for role holders (S-14); `ICategoryRuleSource`; `OfferFreshness` in `Taxonomy.Contracts` with the boundary test against search's in-stock SQL (B-6, A-14); create (draft only), get, list, patch; price, unit, stock, batches, attributes and contact-text validation (S-3, S-11); item find-or-create with the A-2 key and the item cap; branch limit; per-user write limit on every `/v1/provider/*` write (S-5); start-time checks of every setting (B-9) | 0056 | architect, security |
-| 2 | Publish (no publish by a draft creator, S-2; "recently confirmed", A-11), pause, DELETE (not of SUSPENDED, S-4); confirm (API-50.6); the histories; `OfferingChanged` (EVT-15); `v_public_offers` and `management_changed_at` in `v_public_branches`; the expiry job (A-8); the purge and history retention (§23.4.1, S-7); the category-change pause (§23.4.3, if the owner agrees to Q18); the `provider-offer-update` k6 scenario across several users | 0058 | architect, security (S-12) |
-| 3 | `OfferDocumentSource` (reindex only for `status`, `location`, `serviceAreas` and `ProviderVerified`, A-6/B-5); coalesced `BranchOffersReindexJob` (§23.4.2, S-5); the location-change window closed (§23.4.4, S-16/B-3); index-state retention; search columns incl. minimum hours; card `maxAmount`, `unit`, `minHours`, no stock for non-MANAGED (S-9); perf dataset v5 with real catalog rows and a branch-heavy profile, control run, HOT measurement, seed guard on document counts (A-13, B-2, B-10); runbook: OFFER rebuild after deploy and the count check (A-4). Deploys together with slice 4 (B-12) | 0059 | architect, search-relevance, security (LOC-05) |
+| 2 | Publish (no publish by a draft creator, S-2; "recently confirmed", A-11), pause, DELETE (not of SUSPENDED, S-4); confirm (API-50.6); the histories; `OfferingChanged` (EVT-15); `v_public_offers` and `management_changed_at` in `v_public_branches`; the expiry job (A-8); the purge and history retention (§23.4.1, S-7); the category-change pause (§23.4.3, if the owner agrees to Q18); the `provider-offer-update` k6 scenario across several users | 0059 | architect, security (S-12) |
+| 3 | `OfferDocumentSource` (reindex only for `status`, `location`, `serviceAreas` and `ProviderVerified`, A-6/B-5); coalesced `BranchOffersReindexJob` (§23.4.2, S-5); the location-change window closed (§23.4.4, S-16/B-3); index-state retention; search columns incl. minimum hours; card `maxAmount`, `unit`, `minHours`, no stock for non-MANAGED (S-9); perf dataset v5 with real catalog rows and a branch-heavy profile, control run, HOT measurement, seed guard on document counts (A-13, B-2, B-10); runbook: OFFER rebuild after deploy and the count check (A-4). Deploys together with slice 4 (B-12) | 0060 | architect, search-relevance, security (LOC-05) |
 | 4 | Public reads: API-21.2, API-21.3, `offersPreview` (S-8, S-10, A-21); the LOC-05.3 scanner and DTO contract tests; freshness after a reclaim (S-9). Deploys together with slice 3 | — | architect, security |
 | 5 | Copy to branches (API-50.11), all ids in one business, no SUSPENDED or REMOVED source (S-1, S-4) | — | architect, security (S-12) |
 | 6 | Exact-model path (§13.5, as corrected by A-16 and B-8) | index change on `ix_sd_identity` only if `datcollate` isn't `C` | architect, search-relevance, perf |
@@ -1338,3 +1338,96 @@ What the build settled that the sections above left open; listed for ST-086 wher
   that builds the profile editor or the first producer of `TaxonomyChanged`; until then a category's rules change only
   by migration, and such a migration must say what happens to the published offers it makes refusable. Recorded for
   the owner (backlog row).
+
+### 23.9 Slice 3 as built (branch `st-060-slice3`, 2026-12-19)
+
+What the build settled that the sections above left open; listed for ST-086 where it touches 03.
+
+- **Migration 0060** (0059 until ST-053 slice b0a's 0058 moved slice 2's view to 0059). The four card columns on `search_documents` (no index), `search.branch_offer_reindex` with a
+  `running_since` column §23.4.2 didn't have, and the one-off `DELETE` of orphaned `search_index_state` rows under
+  `SET LOCAL lock_timeout`, and `ix_sd_business` on `search_documents (business_id)` (see the events below). The
+  reindex row's CHECKs: `requested_generation > 0`, and a running generation between 1
+  and the requested one exactly when `running_since` is set (`SearchOfferSchemaTests`).
+- **A chain that died doesn't block its branch.** §23.4.2 left a dead chain's `running_generation` set for ever, so no
+  later request would start one. A request now also starts a chain when the running one hasn't run a batch for
+  `Search:Indexing:BranchReindexStaleMinutes` (30; each batch refreshes `running_since`). The replaced chain's next
+  batch reads another generation under the row lock and stops, so two chains never both rewrite a branch.
+  `BranchOfferReindexTests.A_request_restarts_a_chain_gone_silent_and_the_old_chains_batch_then_stops`.
+- **The events.** `OfferingChanged` rewrites its offer in the delivery. `BranchUpdated` queues the branch's reindex
+  and hides its offer documents only when `changedFields` holds `status`, `location` or `serviceAreas` (A-6, B-5);
+  a payload with no `changedFields` fails the delivery (retried, never "no change"). `ProviderVerified` **and
+  `BusinessOperationalStatusChanged`** (EVT-13, which ST-053 slice a2 added after this design: offer documents carry
+  the operational status) queue a reindex for each branch of the business, without hiding. "Each branch" is the
+  view's public branches **and** the branches the business's documents are on: `v_public_branches` leaves a
+  SUSPENDED business out, so the view alone would find none and leave its documents searchable (security review
+  C-13). Both sources do this, so a suspension deletes the branch and offer documents
+  (`OfferDocumentSourceTests.A_suspended_business_loses_its_branch_and_offer_documents`); the index makes the lookup
+  a key read. The archive of a public branch sends `BranchUpdated` with `status`, so its offers'
+  documents are hidden in that delivery and deleted by the reindex (security C-12, test). A public business can't be
+  archived yet (only drafts are, which were never public); ST-081 brings that and its event.
+- **Lock order** (`IndexLocks`): generation row → index state rows in key order → availability rows in branch order →
+  documents. The hiding takes the state rows of the branch's own document **and** its offers' documents in one
+  sorted statement, so the delivery's later write of the BRANCH document re-takes a lock it already holds; taking the
+  offers' rows first and the branch's after would invert the key order against a category reindex, which locks both
+  kinds in one statement. The availability row is taken before the documents, as every writer does, so the
+  availability consumer (row → documents) can't wait on it in a cycle.
+- **The offer source** (`OfferDocumentSource`) reads `v_public_offers`, then the batch's distinct branches through
+  `BranchPlaces`, the reader the branch source now uses too (one generalisation a branch). An offer whose branch
+  left the view between the two reads is left out, so it is deleted. Facts as §13.2, with the description and its
+  Kannada together as C text, the attribute values in key order, and S-9's rule applied here: a price, stock or
+  service confirmation at or before the business's `management_changed_at` is written as null, so the card shows it
+  STALE. `identity_key` only with both brand and model (security C-9's second half).
+- **`management_changed_at` is never written today** (0032 created it; no Provider write sets it), so S-9's cut-off
+  is empty until the story that makes a business UNMANAGED or reclaims one sets it and sends an event the offer
+  source follows (B-5's `BusinessManagementChanged`). Setting it on a claim approval was considered and not done: a
+  first approval would discard the confirmations of the draft's own creator, who is normally the claimant.
+- **Index state retention (§13.4)** is in the writer: a deleted document's state row goes in the same command, and a
+  writer waiting on that row inserts it again once the deletion commits
+  (`SearchIndexRaceTests.A_writer_waiting_on_a_state_row_that_a_deletion_removes_inserts_it_again_and_writes`).
+- **Cards.** `CardPrice` gains `maxAmount`, `unit` (Kannada for a `kn` request when given, else English) and
+  `minHours`, never on a QUOTE. They come from `IOfferCardPrices`, one primary-key read of the page's offers after
+  the branch cards' read (one after the other, so a search holds one pooled connection at a time and DEC-025's
+  admission limit stays the bound on connections; security review C-16), so `SearchSql.CandidateColumns` is unchanged (A-13). In `WithBranch` a profile saying
+  SERVICE_AREA_ONLY clears the distance and the approximate flag and sets the card's location type (§23.4.4), and an
+  offer card of a business the profile says isn't MANAGED has no stock and `availabilityConfirmed` false (S-9).
+  C-9's first half is therefore met in each reader (search here, slice 4's public reads with their contract tests),
+  not in the view.
+- **Q6 condition (1)** (§23.7): an offer outside its business's categories leaves the branch document's categories
+  as they were, and the offer document alone carries its own
+  (`OfferDocumentSourceTests.An_offer_outside_its_businesss_categories_leaves_the_branch_document_as_it_was`).
+- **Not in this slice:** perf dataset v5, the control run, the HOT measurement and the k6 runs (A-13, B-2, B-10;
+  §17), and search-relevance's corpus queries (§23.7, Q6: an out-of-category offer, many offers from one branch, "toothbrush",
+  and a match in an offer's description alone; drafted in §23.10). `perf/run.sh` and `perf/relevance/run.sh` run
+  under the fixed compose project `itsnearby` on the shared stack's ports, so they would replace the containers
+  another session uses; they wait until the perf stack can run apart (developer notes) or the owner gives a window.
+  The deploy runbook (`Docs/ops/runbooks/st-060-offer-search-deploy.md`) holds the OFFER rebuild and the count check
+  (A-4, B-12).
+
+### 23.10 Search-relevance review of slice 3 (2026-12-19)
+
+Code and corpus read only (the harness waits for a perf stack apart from the shared one). **APPROVE WITH CHANGES.**
+Held: an offer document carries only its own category and the branch document the business's; title, Kannada
+title, transliteration, brand and model are A text, categories B, description and attributes C, as for branches;
+`identity_key` stays out of the tsv; no ranking input changed (D010), and the price read comes after ranking.
+
+| # | Severity | Finding | Done |
+|---|---|---|---|
+| R-1 | MAJOR | No test held Q6 condition (1). | Added (§23.9). |
+| R-2 | MAJOR | The Q6 corpus queries are neither added nor run. | **Open, gate before the slice 3+4 deploy**: entries below, with before and after runs. |
+| R-3 | MAJOR (measure first) | A match in an offer's description or attributes alone makes it EXACT_OFFER, ranked above every branch (`SearchSql`), a wider stuffing route than categories ("tap repair" in an atta offer's description). | **Open with R-2**: a description-only query joins the corpus; if it fails, a C-only or category-only match leaves the EXACT_OFFER tier, or a page caps results per branch (§23.7's options). |
+| R-4 | MINOR | `perf/relevance/seed.sql` builds an offer's detail text from the description alone, so NFR-05 can't see a regression in how the writer joins description, Kannada description and attributes. | **Open with dataset v5**: mirror the writer's text and give a few seed offers attributes. |
+| R-5 | NIT | The Kannada description isn't transliterated, so a `kn-Latn` query can't match it. | Accepted (Kannada work deferred). |
+| R-6 | NIT | Every attribute value enters the text, booleans and numbers too. | Accepted: C weight, little noise. |
+
+The drafted corpus additions (corpus version bump; a clean reference run is committed with them):
+
+- **Out-of-category SERVICE offer.** A "Tap and pipe fitting" offer (plumbing, FIXED ₹99) on the Jayanagar Lakshmi
+  kirana; query `plumber` from beside it: Manjunatha's plumbing branch 3, its tap-repair offer 2, the city-wide
+  providers 2 and 1, the kirana offer 1. The run fails if the kirana offer is first (the pass metric alone can't
+  see it; read the top 3). The kirana offer gets grade 1 on the other `plumber` queries too.
+- **Many offers from one branch.** Eight personal-care offers on the Koramangala Annapoorna supermarket and a
+  single-category Sri Ganesh Fancy store with one offer; query `personal care products`: the fancy store and its soap
+  on page 1, not ranks 1–10 all Annapoorna (a low nDCG@10 is the signal for a per-branch cap).
+- **"toothbrush" from a pure kirana.** A Colgate toothbrush offer (personal care) on the Lakshmi kirana; `toothbrush`
+  and `tooth brush` from beside it: the kirana's offer first as EXACT_OFFER, the kirana branch never as a Personal
+  care provider or potential seller (condition 1 end to end).

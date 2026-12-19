@@ -35,6 +35,7 @@ public sealed class SearchModule : IModule
             .AddSingleton<SearchResults>().AddSingleton<BestEffortWriter>().AddSingleton<QueryInterpretationLog>()
             .AddSingleton<SearchCollaborators>()
             .AddSingleton<ISearchDocumentStore, PostgresSearchDocumentStore>().AddSingleton<CandidateFinder>()
+            .AddSingleton<IOfferCardPrices, PostgresOfferCardPrices>()
             .AddSingleton<ISearchService, SearchService>().AddSingleton<SearchRequestReader>()
             .AddSingleton<RecentSearchSuggestions>().AddSingleton<SearchSuggester>()
             .AddSingleton<SearchHistoryRecorder>().AddSingleton<ZeroResultLog>().AddSingleton<SearchedNameCounter>()
@@ -55,7 +56,8 @@ public sealed class SearchModule : IModule
 
     /// <summary>
     /// The worker's search indexing (ST-030, DEC-018): the indexer, which consumes outbox events on the search-index
-    /// queue, its category reindex and rebuild jobs, and the branch document source (ST-051).
+    /// queue, its category reindex and rebuild jobs, the branch document source (ST-051), and the offer document
+    /// source with its branch offer reindex (ST-060 slice 3).
     /// </summary>
     public static void RegisterIndexing(IServiceCollection services, IConfiguration configuration)
     {
@@ -65,10 +67,12 @@ public sealed class SearchModule : IModule
         var coverage = new SearchCoverageOptions();
         configuration.GetSection(SearchCoverageOptions.Section).Bind(coverage);
         coverage.EnsureValid();
-        // ST-060 adds the offer source here: AddSingleton<ISearchDocumentSource, …>().
-        services.AddSingleton(coverage).AddSingleton<ISearchDocumentSource, BranchDocumentSource>();
+        services.AddSingleton(coverage).AddSingleton<BranchPlaces>().AddSingleton<BranchOfferReindexRequests>()
+            .AddSingleton<ISearchDocumentSource, BranchDocumentSource>().AddSingleton<OfferDocumentSource>()
+            .AddSingleton<ISearchDocumentSource>(provider => provider.GetRequiredService<OfferDocumentSource>());
         services.AddSingleton(options).AddSingleton<SearchDocumentWriter>()
             .AddSingleton<IJobHandler, CategoryReindexJob>().AddSingleton<IJobHandler, SearchRebuildJob>()
+            .AddSingleton<IJobHandler, BranchOffersReindexJob>()
             .AddEventConsumer<SearchIndexer>();
     }
 

@@ -19,7 +19,7 @@ namespace ItsNearby.IntegrationTests;
 [Collection(PostgresCollection.Name)]
 public sealed class BranchDocumentSourceTests(PostgresFixture database) : BranchPublicationTestBase(database)
 {
-    private readonly BranchDocumentSource source = new(new SearchCoverageOptions());
+    private readonly BranchDocumentSource source = new(new BranchPlaces(new SearchCoverageOptions()));
 
     [Fact]
     public async Task A_service_providers_document_names_its_business_and_holds_no_point_or_private_address()
