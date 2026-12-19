@@ -640,5 +640,5 @@ developer got wrong, and the check that would have caught it.
   slice 3, 2026-12-19: a dead branch offer reindex left a quiet branch's offers hidden with no limit)*
 - **An index built without `CONCURRENTLY` names the deploy order that keeps it short.** Check: a migration's plain
   `CREATE INDEX` on a table that can grow says, in the migration and the runbook, which step it must run before, and
-  what an environment past that step does instead. *(architect review of ST-060 slice 3, 2026-12-19: 0059's
+  what an environment past that step does instead. *(architect review of ST-060 slice 3, 2026-12-19: 0060's
   `ix_sd_business` is quick only before the first OFFER rebuild)*

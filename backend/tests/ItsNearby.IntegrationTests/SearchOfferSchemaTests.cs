@@ -4,7 +4,7 @@ using Npgsql;
 namespace ItsNearby.IntegrationTests;
 
 /// <summary>
-/// ST-060 slice 3, migration 0059 (design §3, §23.4.2): the branch offer reindex row's checks, which hold for a write
+/// ST-060 slice 3, migration 0060 (design §3, §23.4.2): the branch offer reindex row's checks, which hold for a write
 /// that skips the job's rules, and the card's price columns on the search documents. Each write is rolled back.
 /// </summary>
 [Collection(PostgresCollection.Name)]

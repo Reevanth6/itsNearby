@@ -1,6 +1,6 @@
 # Runbook: deploying ST-060 slices 3 and 4 (offers in search and on profiles)
 
-Slices 3 (offer search documents, migration 0059) and 4 (public offer reads) **deploy together** (design
+Slices 3 (offer search documents, migration 0060) and 4 (public offer reads) **deploy together** (design
 `Docs/design/ST-060-offers.md` §20, B-12): nothing about offers is public until both are live.
 
 ## Why a rebuild is needed
@@ -11,12 +11,12 @@ published before the deploy therefore have no search document until a rebuild wr
 
 ## Steps
 
-1. Deploy the migration, the worker and the API as usual. Migration 0059 takes a short lock on
+1. Deploy the migration, the worker and the API as usual. Migration 0060 takes a short lock on
    `search.search_documents`; after 5 s waiting it rolls back and the next deploy runs it again. It also builds
    `ix_sd_business` without `CONCURRENTLY`, which blocks writes to the table while it builds: quick while the table
-   holds only branch documents, so **0059 runs before the first OFFER rebuild** (step 3), in every environment. An
-   environment that already holds offer documents without 0059 builds the index `CONCURRENTLY` in a migration of its
-   own first, and 0059's `CREATE INDEX` is then skipped by hand (ARC-08.4).
+   holds only branch documents, so **0060 runs before the first OFFER rebuild** (step 3), in every environment. An
+   environment that already holds offer documents without 0060 builds the index `CONCURRENTLY` in a migration of its
+   own first, and 0060's `CREATE INDEX` is then skipped by hand (ARC-08.4).
 2. Wait until every worker replica runs the new build (a dispatcher in an older worker skips the new consumer).
 3. Start the OFFER rebuild once (developer notes, "The search indexer"):
 

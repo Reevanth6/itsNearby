@@ -889,11 +889,11 @@ Remove a story's section once its items are done.
 - **Open NIT (architect hook on 5d65996, optional):** the list's and the preview's REPEATABLE READ snapshots could
   also be `READ ONLY`, to state the intent.
 
-### ST-060 offers (slice 1 merged in PR #143; slice 2 on `st-060-slice2`, PR #146; slice 3 on `st-060-slice3`, 2026-12-19)
+### ST-060 offers (slice 1 merged in PR #143; slice 2 merged in PR #146; slice 3 on `st-060-slice3`, PR #147, 2026-12-19)
 
-- **Migration 0059** (slice 3: four card price columns on `search_documents`, `search.branch_offer_reindex`, the
-  one-off delete of orphaned `search_index_state` rows). Until it merges, a local database that ran an earlier copy
-  must be recreated (section 2). Slice 3 is built on slice 2's branch: merge PR #146 first.
+- **Migration 0060** (slice 3: four card price columns on `search_documents`, `ix_sd_business`,
+  `search.branch_offer_reindex`, the one-off delete of orphaned `search_index_state` rows; 0059 until 2026-12-19).
+  Until it merges, a local database that ran an earlier copy must be recreated (section 2).
 - **The worker now indexes real OFFER documents** (`OfferDocumentSource`, slice 3), so a `search.rebuild` of the OFFER
   kind deletes every OFFER document whose id isn't in `catalog.v_public_offers`, seeded perf and relevance documents
   included (B-2). Don't start an OFFER rebuild against a stack that holds `perf/data` or `perf/relevance` seeds until

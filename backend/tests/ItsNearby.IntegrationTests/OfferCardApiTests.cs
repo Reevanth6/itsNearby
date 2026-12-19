@@ -2,7 +2,7 @@ namespace ItsNearby.IntegrationTests;
 
 /// <summary>
 /// ST-060 slice 3 <c>GET /v1/search</c> (API-20.1) end to end: an offer card's price details from the columns of
-/// migration 0059 (design §13.6; A-12, A-13).
+/// migration 0060 (design §13.6; A-12, A-13).
 /// </summary>
 [Collection(PostgresCollection.Name)]
 public sealed class OfferCardApiTests(PostgresFixture database) : SearchApiTestBase(database)
@@ -13,7 +13,7 @@ public sealed class OfferCardApiTests(PostgresFixture database) : SearchApiTestB
     public async Task An_offer_card_shows_its_range_and_unit_from_the_document_in_the_requests_language(string lang,
         string unit)
     {
-        // ST-060 design §13.6 (A-12, A-13): the columns of migration 0059, read for the page's offers only.
+        // ST-060 design §13.6 (A-12, A-13): the columns of migration 0060, read for the page's offers only.
         var offer = OfferAt(2) with
         {
             PriceType = "STARTING_AT",

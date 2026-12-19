@@ -16,7 +16,7 @@ public sealed class OfferDocumentSourceTests(PostgresFixture database) : OfferIn
     public async Task A_published_class_has_its_branchs_area_its_own_price_details_and_no_point()
     {
         // §13.2: the item's category, the offer's title and price columns with the range, unit and minimum hours
-        // (§3's 0059 columns); the branch's place (a service-area branch: no point, LOC-05.1); the version is the
+        // (§3's 0060 columns); the branch's place (a service-area branch: no point, LOC-05.1); the version is the
         // offer's, the branch's and the business's together.
         await using var host = Host();
         var branch = await PublicBranchAsync(host);
