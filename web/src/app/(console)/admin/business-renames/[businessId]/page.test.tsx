@@ -119,6 +119,28 @@ describe("NameCheckPage", () => {
     expect(api.findRename).toHaveBeenCalledTimes(1);
   });
 
+  it("says the current name stays after a reject", async () => {
+    await renderPage();
+    fireEvent.click(screen.getByRole("radio", { name: "Keep the current name" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Reason" }), {
+      target: { value: "MISLEADING" },
+    });
+    fireEvent.change(screen.getByRole("textbox", { name: /Note for the audit log/ }), {
+      target: { value: "Uses a word customers would misread." },
+    });
+    await click("Save decision");
+    await click("Confirm");
+    expect(api.decideRename.mock.calls[0][2].decision).toBe("REJECT");
+    expect(screen.getByText("The current name stays.")).toBeVisible();
+  });
+
+  it("waits for the session before it reads anything", async () => {
+    auth.session = { status: "unknown", user: null };
+    await renderPage();
+    expect(screen.getByRole("main")).toHaveAttribute("aria-busy", "true");
+    expect(api.findRename).not.toHaveBeenCalled();
+  });
+
   it("keeps the key for a retry of the same rename after the service didn't answer", async () => {
     api.decideRename.mockResolvedValueOnce({ status: "refused", refusal: "unavailable" });
     await renderPage();

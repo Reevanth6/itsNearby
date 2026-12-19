@@ -407,7 +407,9 @@ developer got wrong, and the check that would have caught it.
   its exit code; a filtered grep that prints nothing proves nothing, since the table lists only files short of 100 %.
   And a race test that clicks twice must check that the guard let the second click through. *(CI on PR #126,
   2026-12-16: a "busy" guard swallowed the second click, the late-action branch never ran, and an empty grep looked
-  like a pass)*
+  like a pass; ST-053 b0b, 2026-12-19: the whole web suite's `--coverage` before push exited non-zero on two branches
+  of the rename item page that its own test run hadn't shown, so the run that counts is the whole suite's, by its
+  exit code)*
 - **A permission that reads the row decides under the row's lock.** Check: when an action allows or refuses on a
   column another action can change (the holder, the status), the read that decides is `FOR UPDATE` in the same
   transaction as the effect, and every new refusal's test pins its error code. *(architect review of DEC-048,
