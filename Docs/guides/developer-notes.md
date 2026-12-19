@@ -925,7 +925,27 @@ Remove a story's section once its items are done.
 - **Open NIT (architect hook on 5d65996, optional):** the list's and the preview's REPEATABLE READ snapshots could
   also be `READ ONLY`, to state the intent.
 
-### ST-060 offers (slice 1 merged in PR #143; slice 2 merged in PR #146; slice 3 on `st-060-slice3`, PR #147, 2026-12-19)
+### ST-060 offers (slices 1–3 merged in PRs #143, #146, #147; slice 4 on `st-060-slice4`, 2026-12-19)
+
+- **The public offer reads (slice 4) read only the public views** (`PublicOfferStore`): `catalog.v_public_offers`
+  and `provider.v_public_branches`. A new field in `OfferCard` or `OfferDetailDto` (or their nested records) fails
+  `ArchitectureTests/OfferContractTests` until it is added to that test's list, on purpose (ARC-02.5); check it
+  against LOC-05 and the security review before adding it.
+- **Provider reads offers through `Catalog.Contracts.IOfferCardSource`** (the profile's and the provider preview's
+  `offersPreview`), after its own reads, so one request holds one pooled connection at a time. Provider must never
+  reference the Catalog implementation project: Catalog already references `Provider.Contracts`, and the
+  architecture tests forbid it.
+- **API-21.2 orders by the first 200 characters of the shown title** (`PublicOfferStore.MaxSortTitleChars`), and the
+  cursor cap is computed from it. A change to the title limits (0056, `OfferFieldRules`) or to the cursor's JSON
+  must keep `PublicOfferApiTests.A_cursor_longer_than_any_this_endpoint_writes_is_refused` true at its boundary.
+- **Open from the slice 4 security code review** (`Docs/security/reviews/ST-060.md`): C-18, no test fails if the
+  guest offer reads lose the global guest limiter (for ST-084: a test that no anonymous endpoint but health and
+  metrics disables rate limiting, or S-10's 429 on the 61st read a minute); C-20, `OfferCard.Images` and
+  `PublicBranchDto.Media` are `IReadOnlyList<object>` until the media story gives them named records with
+  contract-test rows.
+- **The provider's public preview shows `offersPreview` only once the branch is public** (`v_public_offers` lists no
+  offer of a draft branch): "exactly what customers see". ST-053's preview screen should say "Offers appear here once
+  the branch is published" rather than "No products listed yet".
 
 - **Migration 0060** (slice 3: four card price columns on `search_documents`, `ix_sd_business`,
   `search.branch_offer_reindex`, the one-off delete of orphaned `search_index_state` rows; 0059 until 2026-12-19).
@@ -963,8 +983,8 @@ Remove a story's section once its items are done.
   review of slice 3: a race test of two `BranchUpdated` deliveries for one branch while a batch holds its generation
   row (only the sequential coalescing is tested), and search-relevance to confirm that offer documents carrying the
   business's badge and management status don't change how branches and offers mix in ranking.
-- **Slices 3 and 4 deploy together**, with the OFFER rebuild and count check of
-  `Docs/ops/runbooks/st-060-offer-search-deploy.md` (A-4, B-12).
+- **Slices 3 and 4 deploy together** (slice 3 is merged and waits for slice 4), with the OFFER rebuild and count check
+  of `Docs/ops/runbooks/st-060-offer-search-deploy.md` (A-4, B-12).
 - **Not done in slice 3, waiting on the shared stack:** perf dataset v5 with real catalog rows and a branch-heavy
   profile, the control run of `main` on it, the 20,000-confirmation HOT measurement, the seed guard on document
   counts (A-13, B-2, B-10; design §17), the k6 `provider-offer-update` run, and search-relevance's three corpus
@@ -1031,9 +1051,10 @@ Remove a story's section once its items are done.
 - **Open from the slice 2 security code review, for slice 4** (`Docs/security/reviews/ST-060.md`): C-9
   `v_public_offers` still returns stock for a business that isn't MANAGED (and confirmations older than
   `management_changed_at`) and the `name:` form of `identity_key`. Slice 3 applies both rules in search (the offer
-  source and the cards); slice 4's public reads must apply them too, with their contract tests and the LOC-05.3
-  scanner. C-12 is met for archived branches in slice 3 (their `BranchUpdated` removes the offer documents); a public
-  business's archive comes with ST-081 and its event. C-11 (the Idempotency hash leaves out If-Match) is accepted,
+  source and the cards), and slice 4's public reads apply the first (`PublicOfferApiTests`, S-9 and the unmanaged
+  business) and expose no identity key at all (`OfferContractTests`). C-12 is met for archived branches in slice 3
+  (their `BranchUpdated` removes the offer documents); a public business's archive comes with ST-081 and its
+  event. C-11 (the Idempotency hash leaves out If-Match) is accepted,
   for ST-086.
 - **An offer past its `valid_until` is hidden by `v_public_offers` before the expiry job marks it** (up to one
   interval, 5 minutes, plus any skew between the worker's clock and the database's). Search's offer documents carry

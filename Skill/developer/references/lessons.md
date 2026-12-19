@@ -646,6 +646,19 @@ developer got wrong, and the check that would have caught it.
   `CREATE INDEX` on a table that can grow says, in the migration and the runbook, which step it must run before, and
   what an environment past that step does instead. *(architect review of ST-060 slice 3, 2026-12-19: 0060's
   `ix_sd_business` is quick only before the first OFFER rebuild)*
+- **A value read back from a client's token is untrusted input to every layer it reaches.** Check: a cursor, a
+  state token or any value the server wrote and the client returns is checked against what the server could have
+  written (length, character set, well-formed text) and against what the store refuses (a NUL in Postgres `text`),
+  with a test for each that answers 400, never 500. *(security code review of ST-060 slice 4, 2026-12-19, C-17: a
+  forged cursor title with `\u0000` reached Postgres)*
+- **A rule that discounts a value discounts everything computed from it.** Check: where a reader treats a stored
+  value as none (S-9's confirmations before a management change), every ORDER BY, filter and count over that value
+  applies the same rule, with a test where the discounted value would otherwise win. *(security code review of
+  ST-060 slice 4, 2026-12-19, C-19: the profile's preview was ordered by confirmations it showed as none)*
+- **A new guest endpoint is named in the list of guest endpoints.** Check: a change that adds `AllowAnonymous` adds
+  the route to `ConsentGateTests.Only_account_management_skips_the_gate_and_only_guest_endpoints_are_public`, with
+  its story and API id, and runs that test before the full gate. *(ST-060 slice 4, 2026-12-19: the full run failed
+  on the two offer reads missing from the list)*
 - **A refusal that changes state is a privileged write: it audits and announces like a decision.** Check: for each
   error path that commits (a drop, a clear, an expiry found on the way), the same transaction writes the audit row
   (ARC-05) and the event a later story needs, and its test asserts both. *(architect hook review of ST-053 b0b

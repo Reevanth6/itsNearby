@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using ItsNearby.Modules.Catalog.Contracts;
 
 namespace ItsNearby.Modules.Provider;
 
@@ -6,8 +7,8 @@ namespace ItsNearby.Modules.Provider;
 /// API-21.1 <c>PublicBranchDto</c>: an allowlist of named fields (ARC-02.5). Never a private address, a pincode,
 /// who set a status, the legal name or a moderation reason (security review ST-040). A <c>SERVICE_AREA_ONLY</c>
 /// branch has no <see cref="PublicLocation"/> and never a distance (LOC-05). Contacts are for a caller who passed
-/// the default policy only (API-21.0, ADR-12, ST-041); media and offers are empty until their stories (ST-060 and the
-/// media story) give them their types.
+/// the default policy only (API-21.0, ADR-12, ST-041). <see cref="OffersPreview"/> holds up to 10 of the branch's
+/// public offers, built by Catalog (ST-060 design §12); media stays empty until the media story.
 /// </summary>
 public sealed record PublicBranchDto(
     Guid Id,
@@ -34,7 +35,7 @@ public sealed record PublicBranchDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] StaleDataNotice? StaleDataNotice,
     RatingSummary RatingSummary,
     IReadOnlyList<object> Media,
-    IReadOnlyList<object> OffersPreview,
+    IReadOnlyList<OfferCard> OffersPreview,
     DateTimeOffset LastUpdatedAt);
 
 /// <summary>A public contact (API-21.1): <c>PHONE</c>, <c>WHATSAPP</c> or <c>EMAIL</c>.</summary>

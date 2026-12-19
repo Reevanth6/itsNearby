@@ -1431,3 +1431,46 @@ The drafted corpus additions (corpus version bump; a clean reference run is comm
 - **"toothbrush" from a pure kirana.** A Colgate toothbrush offer (personal care) on the Lakshmi kirana; `toothbrush`
   and `tooth brush` from beside it: the kirana's offer first as EXACT_OFFER, the kirana branch never as a Personal
   care provider or potential seller (condition 1 end to end).
+
+### 23.11 Slice 4 as built (branch `st-060-slice4`, 2026-12-19)
+
+What the build settled that §12 left open; listed for ST-086 where it touches 03.
+
+- **No migration.** Every read goes through `catalog.v_public_offers` and `provider.v_public_branches` (ARC-02.3);
+  `PublicOfferStore` holds the reads, each on one pooled connection; the detail reads its offer and branch in one
+  repeatable-read snapshot, so a branch leaving the view between the two can't answer half.
+- **`IOfferCardSource`** (Catalog.Contracts, the name §12 gives) has the preview only; Provider references
+  Catalog.Contracts, not Catalog (no cycle: Catalog references other modules' Contracts only, and Catalog.Contracts
+  only `ItsNearby.Contracts`). The profile reads its preview **after** its own read, and the provider's
+  public-preview after its snapshot closes, so a request holds one pooled connection at a time (as search's card
+  details, C-16). The public-preview shows the
+  offers customers see, so a draft branch's is `[]` until it is public (`v_public_offers` lists none before).
+- **API-21.2's order** is the title shown in the request's language (`coalesce(title_kn, title)` for `kn`), then the
+  id, both `COLLATE "C"` so every replica and the cursor agree whatever the database's locale (A-21). The page orders
+  by the title's **first 200 characters** (`PublicOfferStore.MaxSortTitleChars`, `left()`): 0056 bounds every title
+  to 200 except a platform item's Kannada name, which nothing bounds, and the cursor must stay bounded. The cursor is
+  base64url JSON `{title, id}`, unsigned (both are in the answer already); one longer than
+  `200 × 12 + 64` bytes decoded (a non-BMP character is two `\uXXXX` in the web JSON) is refused unread, and so is
+  anything that isn't JSON of a title and a non-empty id, or whose title has a NUL (Postgres refuses it in `text`)
+  or more than 200 code points (`invalid_cursor`; security code review C-17). `limit` 1 to 50, default 20, else
+  `validation_failed`. A malformed, unknown or non-public branch id is `404 not_found`, as API-21.1.
+- **API-21.3:** an offer not in `v_public_offers`, or a malformed id, is `404 not_found`. `price.mrp` on a product's
+  detail only (owner Q17), `serviceDetails` on a service's only, stock on a product's only (V2-LIF-03.1), each
+  whatever the row holds. The branch block's `name` is `BranchNames.Combine(business, branch, " – ")` (the card's
+  joiner; Kannada names when both are given for `kn`), `localityName` the branch's public locality from the search
+  vocabulary in the request's language, never the private address's.
+- **The preview's order** is the newest **counted** confirmation (price, stock or service details after
+  `management_changed_at`), never-confirmed last, then id (security code review C-19).
+- **Freshness** is `OfferFreshness.PublicStateOf` at read time with S-9's cut-off: a confirmation at or before
+  `management_changed_at` is passed as none, so it reads STALE with `confirmedAt` null, the same rule as slice 3's
+  documents. A business that isn't MANAGED shows no stock and STALE prices.
+- **QUOTE** cards copy the row: 0056's `ck_price_semantics`, `ck_unit_needs_amount` and `ck_min_hours_hourly`
+  already hold that a QUOTE has no amount, range, unit or minimum hours (AC-CAT-02), so the reader doesn't repeat it.
+- **`images` is `[]`** until the media story; **no price history** (P1).
+- **Answers are `no-store`** (freshness is computed per read) and under the global guest limiter (S-10).
+- **Tests:** `PublicOfferApiTests` (paging, the Kannada order across pages, every refusal, the cursor cap at its
+  boundary, 404s, the detail of a product and of a class, QUOTE, S-9 after a reclaim, an unmanaged business),
+  `PublicOfferPreviewTests` (ten newest confirmations, none, the provider's preview, the LOC-05.3 scanner over a
+  service-area provider whose private address is in another locality, the card and detail allowlists) and
+  `OfferContractTests` (the DTOs' fields by reflection, ARC-02.5) and `PublicOfferReadingTests` (a category no
+  longer visible, the stock matrix, minimum hours, a locality's name in each language).
