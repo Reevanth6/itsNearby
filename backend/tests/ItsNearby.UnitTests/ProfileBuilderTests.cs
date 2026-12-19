@@ -73,8 +73,8 @@ public sealed class ProfileBuilderTests
             LiveStatus = new LiveStatusRow { Status = "AVAILABLE", SetAt = Utc(-10), ExpiresAt = Utc(+60) },
         };
 
-        Assert.Null(ProfileBuilder.Branch(rows, Vocabulary, "en", Now).LiveStatus);
-        Assert.NotNull(ProfileBuilder.Branch(rows with { Branch = Branch("STOREFRONT") }, Vocabulary, "en", Now)
+        Assert.Null(ProfileBuilder.Branch(rows, Vocabulary, "en", Now, []).LiveStatus);
+        Assert.NotNull(ProfileBuilder.Branch(rows with { Branch = Branch("STOREFRONT") }, Vocabulary, "en", Now, [])
             .LiveStatus);
     }
 
@@ -87,7 +87,7 @@ public sealed class ProfileBuilderTests
     [Fact]
     public void A_storefront_has_its_location_and_no_service_area()
     {
-        var profile = ProfileBuilder.Branch(Rows(Branch("STOREFRONT")), Vocabulary, "en", Now);
+        var profile = ProfileBuilder.Branch(Rows(Branch("STOREFRONT")), Vocabulary, "en", Now, []);
 
         Assert.Equal(new PublicLocation(12.97, 77.64, "12 CMH Road", IsApproximate: false), profile.PublicLocation);
         Assert.Null(profile.ServiceArea);
@@ -98,11 +98,13 @@ public sealed class ProfileBuilderTests
     {
         // ST-053 design §14 (the preview of a draft): a storefront draft may have no point yet (0055
         // ck_point_by_type); its preview then shows no location and offers no Directions.
-        var withPoint = ProfileBuilder.Branch(Rows(Branch("STOREFRONT")) with { Contacts = [] }, Vocabulary, "en", Now);
+        var withPoint = ProfileBuilder.Branch(Rows(Branch("STOREFRONT")) with { Contacts = [] }, Vocabulary, "en",
+            Now, []);
         var withoutPoint = ProfileBuilder.Branch(
-            Rows(Branch("STOREFRONT") with { Lat = null, Lon = null }) with { Contacts = [] }, Vocabulary, "en", Now);
+            Rows(Branch("STOREFRONT") with { Lat = null, Lon = null }) with { Contacts = [] }, Vocabulary, "en",
+            Now, []);
         var halfPoint = ProfileBuilder.Branch(Rows(Branch("HYBRID") with { Lon = null }) with { Contacts = [] },
-            Vocabulary, "en", Now);
+            Vocabulary, "en", Now, []);
 
         Assert.True(withPoint.DirectionsAvailable);
         Assert.Null(withoutPoint.PublicLocation);
@@ -117,7 +119,7 @@ public sealed class ProfileBuilderTests
         // LOC-05, ST-053 security review S-4: the preview reads base tables; the builder still drops the point.
         var branch = Branch("SERVICE_AREA_ONLY") with { Lat = 12.97, Lon = 77.64, PublicAddressText = "4, 2nd Cross" };
 
-        var profile = ProfileBuilder.Branch(Rows(branch) with { Contacts = [] }, Vocabulary, "en", Now);
+        var profile = ProfileBuilder.Branch(Rows(branch) with { Contacts = [] }, Vocabulary, "en", Now, []);
 
         Assert.Null(profile.PublicLocation);
         Assert.False(profile.DirectionsAvailable);
@@ -129,7 +131,7 @@ public sealed class ProfileBuilderTests
         // 01 §4.4, ST-051 UX §12: a point geocoded from the address shows its distance as "~".
         var branch = Branch("STOREFRONT") with { IsLocationApproximate = true };
 
-        var profile = ProfileBuilder.Branch(Rows(branch), Vocabulary, "en", Now);
+        var profile = ProfileBuilder.Branch(Rows(branch), Vocabulary, "en", Now, []);
 
         Assert.Equal(new PublicLocation(12.97, 77.64, "12 CMH Road", IsApproximate: true), profile.PublicLocation);
     }
@@ -145,7 +147,7 @@ public sealed class ProfileBuilderTests
         };
 
         var profile = ProfileBuilder.Branch(Rows(Branch("SERVICE_AREA_ONLY")) with { ServiceAreas = areas },
-            Vocabulary, "en", Now);
+            Vocabulary, "en", Now, []);
 
         Assert.Null(profile.PublicLocation);
         var area = profile.ServiceArea!;
@@ -160,7 +162,7 @@ public sealed class ProfileBuilderTests
         var areas = new[] { new ServiceAreaRow { Kind = "LOCALITIES", LocalityIds = LocalityIds[..2] } };
 
         var area = ProfileBuilder.Branch(Rows(Branch("SERVICE_AREA_ONLY")) with { ServiceAreas = areas },
-            Vocabulary, "kn", Now).ServiceArea!;
+            Vocabulary, "kn", Now, []).ServiceArea!;
 
         Assert.Equal(["ಇಂದಿರಾನಗರ", "HAL"], area.LocalityNames);
         Assert.Equal("ಇಂದಿರಾನಗರ, HAL", area.Summary);
@@ -174,15 +176,16 @@ public sealed class ProfileBuilderTests
         var areas = new[] { new ServiceAreaRow { Kind = "RADIUS", RadiusM = 500 } };
         var hybrid = Branch("HYBRID") with { LocalityId = LocalityIds[3] };
 
-        var profile = ProfileBuilder.Branch(Rows(hybrid) with { ServiceAreas = areas }, Vocabulary, "en", Now);
+        var profile = ProfileBuilder.Branch(Rows(hybrid) with { ServiceAreas = areas }, Vocabulary, "en", Now, []);
 
         Assert.NotNull(profile.PublicLocation);
         Assert.Equal(["Ulsoor"], profile.ServiceArea!.LocalityNames);
         Assert.Equal(1, profile.ServiceArea.ApproxRadiusKm);
 
         var unknownLocality = Branch("SERVICE_AREA_ONLY") with { LocalityId = Guid.CreateVersion7() };
-        Assert.Empty(ProfileBuilder.Branch(Rows(unknownLocality), Vocabulary, "en", Now).ServiceArea!.LocalityNames);
-        Assert.Empty(ProfileBuilder.Branch(Rows(Branch("SERVICE_AREA_ONLY")), Vocabulary, "en", Now)
+        Assert.Empty(ProfileBuilder.Branch(Rows(unknownLocality), Vocabulary, "en", Now, []).ServiceArea!
+            .LocalityNames);
+        Assert.Empty(ProfileBuilder.Branch(Rows(Branch("SERVICE_AREA_ONLY")), Vocabulary, "en", Now, [])
             .ServiceArea!.LocalityNames);
     }
 
@@ -197,7 +200,7 @@ public sealed class ProfileBuilderTests
         };
 
         var profile = ProfileBuilder.Branch(Rows(Branch("STOREFRONT")) with { Categories = links }, Vocabulary, "en",
-            Now);
+            Now, []);
 
         Assert.Equal([new PublicCategory(Plumbing, "Plumbing", "ಪ್ಲಂಬಿಂಗ್"),
             new PublicCategory(Electrician, "Electrician", "ಎಲೆಕ್ಟ್ರಿಷಿಯನ್")], profile.Categories);
@@ -210,15 +213,15 @@ public sealed class ProfileBuilderTests
         var unmanaged = Branch("STOREFRONT") with { ManagementStatus = "UNMANAGED", DataStaleSince = Utc(-600) };
 
         Assert.Equal(new StaleDataNotice(Now.AddMinutes(-600)),
-            ProfileBuilder.Branch(Rows(unmanaged), Vocabulary, "en", Now).StaleDataNotice);
-        Assert.Null(ProfileBuilder.Branch(Rows(Branch("STOREFRONT")), Vocabulary, "en", Now).StaleDataNotice);
+            ProfileBuilder.Branch(Rows(unmanaged), Vocabulary, "en", Now, []).StaleDataNotice);
+        Assert.Null(ProfileBuilder.Branch(Rows(Branch("STOREFRONT")), Vocabulary, "en", Now, []).StaleDataNotice);
     }
 
     [Fact]
     public void Every_reader_gets_the_guest_contact_variant_and_empty_reviews_media_and_offers()
     {
         // API-21.0 until ST-041; reviews ST-070; offers ST-060.
-        var profile = ProfileBuilder.Branch(Rows(Branch("STOREFRONT")), Vocabulary, "en", Now);
+        var profile = ProfileBuilder.Branch(Rows(Branch("STOREFRONT")), Vocabulary, "en", Now, []);
 
         Assert.Empty(profile.Contacts);
         Assert.Equal("SIGN_IN_REQUIRED", profile.ContactAccess);
@@ -244,7 +247,7 @@ public sealed class ProfileBuilderTests
 
         var rows = Rows(Branch("STOREFRONT")) with { WeeklyHours = weekly, SpecialHours = special };
 
-        var hours = ProfileBuilder.Branch(rows, Vocabulary, "en", Now).Hours;
+        var hours = ProfileBuilder.Branch(rows, Vocabulary, "en", Now, []).Hours;
 
         Assert.Equal([new PublicWeeklyHours("OPENING", 1, "00:00", "24:00")], hours.Regular);
         Assert.Equal([new PublicSpecialHours(new DateOnly(2026, 12, 25), new DateOnly(2026, 12, 25), "SPECIAL_HOURS",
@@ -257,9 +260,9 @@ public sealed class ProfileBuilderTests
     [Fact]
     public void A_branch_without_hours_says_so_and_a_closed_business_is_closed()
     {
-        var unknown = ProfileBuilder.Branch(Rows(Branch("STOREFRONT")), Vocabulary, "en", Now).Hours;
+        var unknown = ProfileBuilder.Branch(Rows(Branch("STOREFRONT")), Vocabulary, "en", Now, []).Hours;
         var closedBranch = Branch("STOREFRONT") with { OperationalStatus = "PERMANENTLY_CLOSED" };
-        var closed = ProfileBuilder.Branch(Rows(closedBranch), Vocabulary, "en", Now).Hours;
+        var closed = ProfileBuilder.Branch(Rows(closedBranch), Vocabulary, "en", Now, []).Hours;
 
         Assert.Null(unknown.OpenNow);
         Assert.Null(unknown.NextChange);
@@ -277,12 +280,12 @@ public sealed class ProfileBuilderTests
             SpecialHours = [Special(branchId, "2026-12-25", "CLOSED") with { UpdatedAt = Utc(-20) }],
         };
 
-        Assert.Equal(Now.AddMinutes(-20), ProfileBuilder.Branch(rows, Vocabulary, "en", Now).LastUpdatedAt);
+        Assert.Equal(Now.AddMinutes(-20), ProfileBuilder.Branch(rows, Vocabulary, "en", Now, []).LastUpdatedAt);
         var withStatus = rows with
         {
             LiveStatus = new LiveStatusRow { Status = "AVAILABLE", SetAt = Utc(-5), ExpiresAt = Utc(+60) },
         };
-        Assert.Equal(Now.AddMinutes(-5), ProfileBuilder.Branch(withStatus, Vocabulary, "en", Now).LastUpdatedAt);
+        Assert.Equal(Now.AddMinutes(-5), ProfileBuilder.Branch(withStatus, Vocabulary, "en", Now, []).LastUpdatedAt);
     }
 
     [Fact]

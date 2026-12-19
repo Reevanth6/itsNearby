@@ -1,5 +1,6 @@
 using System.Data;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Catalog.Contracts;
 using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.Modules.Taxonomy.Contracts;
 using ItsNearby.SharedKernel;
@@ -7,7 +8,8 @@ using ItsNearby.SharedKernel;
 namespace ItsNearby.Modules.Provider;
 
 /// <summary>What <see cref="BranchPreviewService"/> builds with besides the database (CS-13).</summary>
-public sealed record BranchPreviewSources(BranchAccess Access, ISearchVocabularySource Vocabulary, IClock Clock);
+public sealed record BranchPreviewSources(BranchAccess Access, ISearchVocabularySource Vocabulary, IClock Clock,
+    IOfferCardSource OfferCards);
 
 /// <summary>
 /// <c>GET /v1/provider/branches/{id}/public-preview</c> (ST-053 design §14, architect F9, security review ST-053 S-4,
@@ -34,6 +36,8 @@ public sealed class BranchPreviewService(IDbConnectionFactory database, BranchPr
             await snapshot.CommitAsync(ct);
         }
         var vocabulary = await sources.Vocabulary.GetAsync(ct);
-        return Result<PublicBranchDto>.Ok(ProfileBuilder.Branch(rows, vocabulary, locale, now));
+        // The offers customers would see (ST-060 §12): none until the branch is public, as on its profile.
+        var offers = await sources.OfferCards.PreviewAsync(branchId, locale, ct);
+        return Result<PublicBranchDto>.Ok(ProfileBuilder.Branch(rows, vocabulary, locale, now, offers));
     }
 }

@@ -34,21 +34,26 @@ public abstract class OfferApiTestBase(PostgresFixture database) : BranchApiTest
         public string BusinessIdText => BusinessId.ToString();
     }
 
-    /// <summary>A service-area branch of a draft business: its creator writes offers (S-13's open draft).</summary>
-    private protected async Task<OfferBranch> DraftBranchAsync(ProviderApiTestHost host)
+    /// <summary>
+    /// A service-area branch of a draft business, at <see cref="BranchApiTestBase.Home"/> unless a private address is
+    /// given: its creator writes offers (S-13's open draft).
+    /// </summary>
+    private protected async Task<OfferBranch> DraftBranchAsync(ProviderApiTestHost host, object? privateAddress = null)
     {
         var creator = await host.SignInAsUserAsync();
         var businessId = await host.CreateDraftAsync(creator.Token);
-        var branch = await CreatedAsync(await host.PostAsync(Branches, creator.Token, ServiceArea(businessId, Home())));
+        var branch = await CreatedAsync(await host.PostAsync(Branches, creator.Token,
+            ServiceArea(businessId, privateAddress ?? Home())));
         return new OfferBranch(creator, creator, Guid.Parse(businessId), branch.GetProperty("id").GetGuid());
     }
 
     /// <summary>
     /// A branch of a VERIFIED, MANAGED business run by its OWNER (S-14), as a claim approval leaves it.
     /// </summary>
-    private protected async Task<OfferBranch> ManagedBranchAsync(ProviderApiTestHost host)
+    private protected async Task<OfferBranch> ManagedBranchAsync(ProviderApiTestHost host,
+        object? privateAddress = null)
     {
-        var draft = await DraftBranchAsync(host);
+        var draft = await DraftBranchAsync(host, privateAddress);
         var owner = await host.SignInAsUserAsync();
         await GrantAsync(owner.UserId, "OWNER", draft.BusinessIdText, null);
         await ExecuteAsync("""
@@ -62,9 +67,10 @@ public abstract class OfferApiTestBase(PostgresFixture database) : BranchApiTest
     /// A managed branch made public (business and branch PUBLISHED), so its published offers reach
     /// <c>catalog.v_public_offers</c>.
     /// </summary>
-    private protected async Task<OfferBranch> PublicBranchAsync(ProviderApiTestHost host)
+    private protected async Task<OfferBranch> PublicBranchAsync(ProviderApiTestHost host,
+        object? privateAddress = null)
     {
-        var branch = await ManagedBranchAsync(host);
+        var branch = await ManagedBranchAsync(host, privateAddress);
         _publicBusinesses.Add(branch.BusinessId);
         await ExecuteAsync("""
             UPDATE provider.businesses SET publication_status = 'PUBLISHED' WHERE id = @businessId;

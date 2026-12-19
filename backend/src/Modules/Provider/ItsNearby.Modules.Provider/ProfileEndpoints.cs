@@ -1,4 +1,5 @@
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Catalog.Contracts;
 using ItsNearby.Modules.Taxonomy.Contracts;
 using ItsNearby.SharedKernel;
 using Microsoft.AspNetCore.Builder;
@@ -48,7 +49,9 @@ public static class ProfileEndpoints
         services.Viewers.RecordPhonesShown(viewer,
             rows.Contacts?.Count(contact => contact.Kind != ContactKinds.Email) ?? 0);
         var vocabulary = await services.VocabularySource.GetAsync(context.RequestAborted);
-        return Results.Ok(ProfileBuilder.Branch(rows, vocabulary, Locale(lang), now));
+        // After the profile's read, so one request holds one pooled connection at a time.
+        var offers = await services.OfferCards.PreviewAsync(id, Locale(lang), context.RequestAborted);
+        return Results.Ok(ProfileBuilder.Branch(rows, vocabulary, Locale(lang), now, offers));
     }
 
     private static async Task<IResult> GetBusinessAsync(string businessId, string? lang, HttpContext context,
@@ -77,7 +80,8 @@ public static class ProfileEndpoints
 
 /// <summary>What the branch profile endpoint reads with (CS-12: one parameter for them).</summary>
 internal sealed record BranchProfileServices(
-    ProfileStore Store, ISearchVocabularySource VocabularySource, IClock Clock, ContactViewers Viewers);
+    ProfileStore Store, ISearchVocabularySource VocabularySource, IClock Clock, ContactViewers Viewers,
+    IOfferCardSource OfferCards);
 
 /// <summary><c>provider.branch_contacts.kind</c> values: a phone and a WhatsApp number are both phones.</summary>
 internal static class ContactKinds
