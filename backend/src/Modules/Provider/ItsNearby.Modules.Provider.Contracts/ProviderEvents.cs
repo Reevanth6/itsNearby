@@ -55,7 +55,35 @@ public static class ProviderEvents
     /// tells the business's OWNERs, so a real owner notices a takeover.
     /// </summary>
     public const string BranchPhonesChanged = "BranchPhonesChanged";
+
+    /// <summary>
+    /// A branch's live status was set or cleared (EVT-11, API-40.12; ST-053 design §14, architect F2): Search rewrites
+    /// the branch's open-now row and the web refreshes its profile. Not <c>BranchUpdated</c>: nothing the branch
+    /// document holds changes, and the branch's version doesn't move (architect F3).
+    /// </summary>
+    public const string LiveStatusChanged = "LiveStatusChanged";
+
+    /// <summary>
+    /// A business's operational status changed (EVT-13, API-40.15; ST-053 design §14, architect F2): its aggregate is
+    /// the business, and Search and the web fan out to its public branches, as for <c>ProviderVerified</c>.
+    /// </summary>
+    public const string BusinessOperationalStatusChanged = "BusinessOperationalStatusChanged";
 }
+
+/// <summary>
+/// LiveStatusChanged (EVT-11, 03 §5): the branch, and the status with its server times, or <see cref="IsCleared"/>
+/// with no status; never who set it or a note (ARC-09.1). <see cref="IsCleared"/> is true exactly when
+/// <see cref="Status"/> is null, and then <see cref="SetAt"/> and <see cref="ExpiresAt"/> are null too.
+/// </summary>
+public sealed record LiveStatusChangedPayload(Guid BranchId, string? Status, DateTimeOffset? SetAt,
+    DateTimeOffset? ExpiresAt, bool IsCleared);
+
+/// <summary>
+/// BusinessOperationalStatusChanged (EVT-13, 03 §5): the business, the statuses before and after, and the owner's
+/// reason code; never free text or who made it (ARC-09.1).
+/// </summary>
+public sealed record BusinessOperationalStatusChangedPayload(Guid BusinessId, string From, string To,
+    string ReasonCode);
 
 /// <summary>
 /// BranchLocationFlagged: ids and the flag's reason; never a point, an address or a phone (ARC-09.1).
@@ -93,6 +121,12 @@ public static class BranchChangedFields
     public const string Locality = "locality";
     public const string ServiceAreas = "serviceAreas";
     public const string Contacts = "contacts";
+
+    /// <summary>API-40.10: the weekly hours (ST-053 design §14).</summary>
+    public const string Hours = "hours";
+
+    /// <summary>API-40.11: a special-hours row added, ended or deleted (ST-053 design §14).</summary>
+    public const string SpecialHours = "specialHours";
 }
 
 /// <summary>BusinessCreated: ids only (ARC-09.1).</summary>

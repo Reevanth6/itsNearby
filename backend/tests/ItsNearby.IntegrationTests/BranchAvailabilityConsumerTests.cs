@@ -13,10 +13,11 @@ namespace ItsNearby.IntegrationTests;
 /// ST-051 slice 4b (design §17.4, architect review §20): a changed branch's <c>search.branch_availability</c> row is
 /// rewritten when its <c>BranchUpdated</c> arrives, so a newly published branch passes the open-now filter before
 /// the daily refresh. The consumer and the indexer run on the same queue in either order, or at once: the document
-/// ends with the row's values every time (CS-45, CS-46, CS-48).
+/// ends with the row's values every time (CS-45, CS-46, CS-48). ST-053 slice a2 (design §14, architect F1): a live
+/// status (EVT-11) and a business's operational status (EVT-13) rewrite the rows too.
 /// </summary>
 [Collection(PostgresCollection.Name)]
-public sealed class BranchAvailabilityConsumerTests(PostgresFixture database) : BranchPublicationTestBase(database)
+public sealed class BranchAvailabilityConsumerTests(PostgresFixture database) : ProviderDashboardTestBase(database)
 {
     private readonly TestClock clock = new();
 
@@ -83,6 +84,42 @@ public sealed class BranchAvailabilityConsumerTests(PostgresFixture database) : 
         Assert.Equal(row.HoursPatternId, await DocumentPatternAsync(published.BranchId));
     }
 
+    [Fact]
+    public async Task A_live_status_set_or_cleared_rewrites_its_branchs_row()
+    {
+        await using var host = Host();
+        var published = await PublishedBranchAsync(host);
+        await SetManagementAsync(published.BusinessId, "MANAGED"); // D037: a status shows for a managed business
+        await DeliverAsync(Consumer(), published.BranchId);
+        Assert.Null((await RowAsync(published.BranchId)).LiveAvailableUntil);
+
+        await SetLiveStatusAsync(published.BranchId, "AVAILABLE", setMinutesAgo: 0, endsInMinutes: 60);
+        await DeliverAsync(Consumer(), published.BranchId, ProviderEvents.LiveStatusChanged);
+        var set = (await RowAsync(published.BranchId)).LiveAvailableUntil;
+        await ExecuteAsync("DELETE FROM provider.branch_live_status WHERE branch_id = @id", published.BranchId);
+        await DeliverAsync(Consumer(), published.BranchId, ProviderEvents.LiveStatusChanged);
+
+        Assert.NotNull(set);
+        Assert.Null((await RowAsync(published.BranchId)).LiveAvailableUntil);
+    }
+
+    [Fact]
+    public async Task A_businesss_operational_status_rewrites_its_public_branchs_rows()
+    {
+        // EVT-13's aggregate is the business; a closed business's branch has no pattern, so it is never open.
+        await using var host = Host();
+        var published = await PublishedBranchAsync(host);
+        await AddServiceHoursAsync(published.BranchId);
+        await DeliverAsync(Consumer(), published.BranchId);
+        Assert.NotNull((await RowAsync(published.BranchId)).HoursPatternId);
+
+        await ExecuteAsync("UPDATE provider.businesses SET operational_status = 'TEMPORARILY_CLOSED' WHERE id = @id",
+            published.BusinessId);
+        await DeliverAsync(Consumer(), published.BusinessId, ProviderEvents.BusinessOperationalStatusChanged);
+
+        Assert.Null((await RowAsync(published.BranchId)).HoursPatternId);
+    }
+
     private BranchAvailabilityConsumer Consumer() => new(
         new BranchAvailabilityWriter(new BranchAvailabilityReader(), new BranchAvailabilityOptions()), clock);
 
@@ -90,16 +127,18 @@ public sealed class BranchAvailabilityConsumerTests(PostgresFixture database) : 
         new SearchDocumentWriter([new BranchDocumentSource(new SearchCoverageOptions())]),
         new JobScheduler(new UuidV7Generator(), clock), new SearchIndexingOptions());
 
-    private static EventDelivery Delivery(Guid branchId, NpgsqlConnection connection, NpgsqlTransaction transaction) =>
-        new(new IntegrationEvent(Guid.CreateVersion7(), ProviderEvents.BranchUpdated, 1, ProviderEvents.Module,
-            branchId, DateTimeOffset.UtcNow, Guid.CreateVersion7(), CausationId: null, ActorUserId: null, "{}"),
+    private static EventDelivery Delivery(Guid aggregateId, NpgsqlConnection connection,
+        NpgsqlTransaction transaction, string eventType = ProviderEvents.BranchUpdated) =>
+        new(new IntegrationEvent(Guid.CreateVersion7(), eventType, 1, ProviderEvents.Module,
+            aggregateId, DateTimeOffset.UtcNow, Guid.CreateVersion7(), CausationId: null, ActorUserId: null, "{}"),
             connection, transaction);
 
-    private async Task DeliverAsync(IEventConsumer consumer, Guid branchId)
+    private async Task DeliverAsync(IEventConsumer consumer, Guid aggregateId,
+        string eventType = ProviderEvents.BranchUpdated)
     {
         await using var connection = await Database.DataSource.OpenConnectionAsync();
         await using var transaction = await connection.BeginTransactionAsync();
-        await consumer.HandleAsync(Delivery(branchId, connection, transaction), CancellationToken.None);
+        await consumer.HandleAsync(Delivery(aggregateId, connection, transaction, eventType), CancellationToken.None);
         await transaction.CommitAsync();
     }
 
@@ -113,7 +152,8 @@ public sealed class BranchAvailabilityConsumerTests(PostgresFixture database) : 
     {
         await using var connection = await Database.DataSource.OpenConnectionAsync();
         return await connection.QuerySingleAsync<AvailabilityRow>("""
-            SELECT periods_until AS periodsUntil, hours_pattern_id AS hoursPatternId
+            SELECT periods_until AS periodsUntil, hours_pattern_id AS hoursPatternId,
+                   live_available_until AS liveAvailableUntil
             FROM search.branch_availability WHERE branch_id = @branchId
             """, new { branchId });
     }
@@ -125,5 +165,6 @@ public sealed class BranchAvailabilityConsumerTests(PostgresFixture database) : 
     {
         public DateTimeOffset PeriodsUntil { get; init; }
         public int? HoursPatternId { get; init; }
+        public DateTimeOffset? LiveAvailableUntil { get; init; }
     }
 }

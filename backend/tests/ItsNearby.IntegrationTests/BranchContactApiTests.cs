@@ -104,10 +104,14 @@ public sealed class BranchContactApiTests(PostgresFixture database) : BranchApiT
         Assert.Equal([Mobiles[0], "+918041234567", Mobiles[0], "ravi@example.com"],
             saved.GetProperty("contacts").EnumerateArray().Select(contact => contact.GetProperty("value").GetString()));
         Assert.Equal(saved.GetProperty("contacts").GetRawText(), read.GetProperty("contacts").GetRawText());
+        // Security review ST-053 S-3: the email, sent without isPublic, is private; the numbers are public.
+        Assert.Equal([true, true, true, false],
+            saved.GetProperty("contacts").EnumerateArray().Select(contact => contact.GetProperty("isPublic")
+                .GetBoolean()));
         await using var connection = await Database.DataSource.OpenConnectionAsync();
-        Assert.Equal(4, await connection.ExecuteScalarAsync<int>("""
-            SELECT count(*)::int FROM provider.branch_contacts
-            WHERE branch_id = @id AND is_public AND source = 'PROVIDER' AND verified_at IS NULL
+        Assert.Equal(["PHONE", "PHONE", "WHATSAPP"], await connection.QueryAsync<string>("""
+            SELECT kind FROM provider.branch_contacts
+            WHERE branch_id = @id AND is_public AND source = 'PROVIDER' AND verified_at IS NULL ORDER BY kind
             """, new { id = branch.GetProperty("id").GetGuid() }));
     }
 

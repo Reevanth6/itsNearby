@@ -21,6 +21,23 @@ public sealed record BranchLockRequest(BranchVersionedWrite Write, Guid Business
     /// </summary>
     public static BranchLockRequest Shared(BranchVersionedWrite write, Guid businessId, string permission) =>
         new(write, businessId, BusinessLock.ForShare, permission);
+
+    /// <summary>The same locks and check, without the version.</summary>
+    public BranchLockTarget Target => new(Write.Caller, Write.BranchId, BusinessId, BusinessLock, Permission);
+}
+
+/// <summary>
+/// The locks of a write that names no version (ST-053: special hours and live status, architect §10 q5): who, which
+/// branch of which business, how the business is held, and the permission needed.
+/// </summary>
+public sealed record BranchLockTarget(Guid Caller, Guid BranchId, Guid BusinessId, BusinessLock BusinessLock,
+    string Permission)
+{
+    /// <summary>
+    /// The business <c>FOR SHARE</c>, then the branch <c>FOR NO KEY UPDATE</c> (CS-45), as every branch write.
+    /// </summary>
+    public static BranchLockTarget Shared(Guid caller, Guid branchId, Guid businessId, string permission) =>
+        new(caller, branchId, businessId, BusinessLock.ForShare, permission);
 }
 
 /// <summary>
@@ -58,14 +75,26 @@ public sealed class BranchAccess(ProviderScope scope)
     public async Task<Result<LockedBranch>> LockAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         BranchLockRequest request, CancellationToken ct)
     {
-        var business = await ProviderScope.BusinessAsync(connection, transaction, request.BusinessId,
-            request.BusinessLock, ct);
-        var branch = await BranchRows.ReadAsync(connection, transaction, request.Write.BranchId, ct);
-        if (business is null || branch is null || !await scope.AllowsAsync(connection, transaction,
-                new ScopeCheck(request.Write.Caller, business, branch.Id, request.Permission, branch.Status), ct))
-            return Result<LockedBranch>.Fail(ProviderErrors.BranchNotFound);
-        return branch.Version == request.Write.Version
-            ? Result<LockedBranch>.Ok(new LockedBranch(branch, business))
+        var locked = await LockAnyVersionAsync(connection, transaction, request.Target, ct);
+        if (locked is null) return Result<LockedBranch>.Fail(ProviderErrors.BranchNotFound);
+        return locked.Branch.Version == request.Write.Version
+            ? Result<LockedBranch>.Ok(locked)
             : Result<LockedBranch>.Fail(ProviderErrors.BranchVersionConflict);
+    }
+
+    /// <summary>
+    /// The same locks, in the same order, and the same check on the locked rows, for a write that names no version;
+    /// null when the caller may not, the caller's 404.
+    /// </summary>
+    public async Task<LockedBranch?> LockAnyVersionAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        BranchLockTarget target, CancellationToken ct)
+    {
+        var business = await ProviderScope.BusinessAsync(connection, transaction, target.BusinessId,
+            target.BusinessLock, ct);
+        var branch = await BranchRows.ReadAsync(connection, transaction, target.BranchId, ct);
+        return business is not null && branch is not null && await scope.AllowsAsync(connection, transaction,
+            new ScopeCheck(target.Caller, business, branch.Id, target.Permission, branch.Status), ct)
+            ? new LockedBranch(branch, business)
+            : null;
     }
 }
