@@ -11,6 +11,7 @@ import {
 // calls only say what an answer means.
 
 const RENAMES_PATH = "/v1/admin/business-renames";
+const RENAME_DROPPED = "rename_dropped";
 
 export type RenameNames = { displayName: string; displayNameKn: string | null };
 
@@ -80,11 +81,14 @@ export function decideRename(
 }
 
 /**
- * The branch pages' refusals, and 409: the owner changed or withdrew the rename, or the business
- * is no longer verified. Either way a reload shows what waits now.
+ * The branch pages' refusals, and 409. `rename_dropped`: the business is no longer verified, so
+ * its rename was dropped and nothing waits, as after someone else's decision (design §24). Any
+ * other 409: the owner changed or withdrew the rename, and a reload shows what waits now.
  */
 export function renameRefusalOf(error: unknown): BranchRefusal {
-  if (error instanceof ApiError && error.status === 409) return "changed";
+  if (error instanceof ApiError && error.status === 409) {
+    return error.code === RENAME_DROPPED ? "not-found" : "changed";
+  }
   return branchRefusalOf(error);
 }
 

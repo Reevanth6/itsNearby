@@ -36,6 +36,13 @@ public static class BusinessRenameDecisions
     public const string Approve = "APPROVE";
     public const string Reject = BranchReviewDecisions.Reject;
 
+    /// <summary>
+    /// Not a request's decision: the event's and the audit's for a rename dropped because the business is no longer
+    /// VERIFIED (architect §22.1 A1, b0b review), with <see cref="NotVerifiedReason"/> as its reason code.
+    /// </summary>
+    public const string Drop = "DROP";
+    public const string NotVerifiedReason = "NOT_VERIFIED";
+
     public static readonly IReadOnlyDictionary<string, IReadOnlySet<string>> Reasons =
         new Dictionary<string, IReadOnlySet<string>>(StringComparer.Ordinal)
         {
@@ -77,8 +84,11 @@ public static class BusinessRenameErrors
         "The owner changed or withdrew this rename. Open it again to see the name waiting now.",
         StatusCodes.Status409Conflict);
 
+    /// <summary>Design §24: a code of its own, so the console tells a dropped rename from a changed one.</summary>
+    public const string DroppedCode = "rename_dropped";
+
     /// <summary>Architect §22.1 A1: only a VERIFIED business's rename is decided; any other is dropped.</summary>
-    public static readonly Error NotVerified = new(ErrorCodes.Conflict,
+    public static readonly Error NotVerified = new(DroppedCode,
         "This business is no longer verified, so its rename was dropped. Nothing else changed.",
         StatusCodes.Status409Conflict);
 }

@@ -133,6 +133,7 @@ describe("the decision", () => {
 describe("renameRefusalOf", () => {
   it("reads 409 as changed: the rename changed or went, or the business is unverified", () => {
     expect(renameRefusalOf(new ApiError(409, "conflict", null))).toBe("changed");
+    expect(renameRefusalOf(new ApiError(409, "rename_dropped", null))).toBe("not-found");
   });
 
   it("reads the rest as the branch checks do", () => {

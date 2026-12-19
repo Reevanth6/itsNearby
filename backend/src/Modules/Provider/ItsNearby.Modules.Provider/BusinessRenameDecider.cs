@@ -19,9 +19,9 @@ public sealed record BusinessRenameDecision(Guid Caller, Guid BusinessId, Rename
 /// Staff decisions on waiting renames (ST-053 design §21.3, §22.1, §22.3, §24; DEC-055, DEC-056). The request is
 /// checked first; then, in one transaction, the business row is locked <c>FOR NO KEY UPDATE</c>, as the owner's PATCH
 /// locks it (design §23), so the two run one after the other and can't deadlock. Under the lock, in this order: 404
-/// unless a rename waits, 403 for a conflict of interest, 409 for a business no longer VERIFIED (its rename is dropped
-/// and that is committed), 409 for a stale <c>requestedAt</c>. Then one UPDATE, the fan-out of an APPROVE, the audit
-/// row and the event, all committed together (CS-47).
+/// unless a rename waits, 403 for a conflict of interest, 409 <c>rename_dropped</c> for a business no longer VERIFIED
+/// (its rename is dropped, audited and announced, and that is committed), 409 for a stale <c>requestedAt</c>. Then one
+/// UPDATE, the fan-out of an APPROVE, the audit row and the event, all committed together (CS-47).
 /// </summary>
 public sealed class BusinessRenameDecider(IDbConnectionFactory database, BusinessRenameDependencies dependencies)
 {
@@ -80,8 +80,10 @@ public sealed class BusinessRenameDecider(IDbConnectionFactory database, Busines
             return Result<RenameDecisionDto>.Fail(BusinessRenameErrors.ConflictOfInterest);
         if (renamed.VerificationStatus != VerificationStatuses.Verified)
         {
-            // Architect §22.1 A1: a rename waits only on a VERIFIED business, so one left on any other is dropped.
+            // Architect §22.1 A1, b0b review: a rename waits only on a VERIFIED business, so one left on any other is
+            // dropped, with its audit row and event (ARC-05), so ST-070 can tell the owner.
             await UpdateAsync(write, ClearSql, ct);
+            await RecordAsync(write, renamed, RenameOutcome.Dropped, ct);
             await transaction.CommitAsync(ct);
             return Result<RenameDecisionDto>.Fail(BusinessRenameErrors.NotVerified);
         }
@@ -95,7 +97,7 @@ public sealed class BusinessRenameDecider(IDbConnectionFactory database, Busines
         if (isApprove)
             await dependencies.BranchEvents.WritePublishedBranchesAsync(connection, transaction, decision.BusinessId,
                 decision.Caller, ct);
-        await RecordAsync(write, renamed, isApprove, ct);
+        await RecordAsync(write, renamed, RenameOutcome.Decided(decision.Request), ct);
         await transaction.CommitAsync(ct);
         return Result<RenameDecisionDto>.Ok(new RenameDecisionDto(decision.BusinessId, version));
     }
@@ -118,14 +120,14 @@ public sealed class BusinessRenameDecider(IDbConnectionFactory database, Busines
             cancellationToken: ct));
 
     /// <summary>
-    /// ARC-05, OPS-01.1/01.3: the audit row (MODERATION) with the staff member's reason code and role, the note through
-    /// the masking writer, and the names' field codes (design §22.4: never a name); then <c>BusinessRenameDecided</c>
-    /// for ST-070's message to the owner, with one correlation id.
+    /// ARC-05, OPS-01.1/01.3: the audit row (MODERATION) with the reason code and the staff member's role, the note
+    /// through the masking writer, and the names' field codes (design §22.4: never a name); then
+    /// <c>BusinessRenameDecided</c> for ST-070's message to the owner, with one correlation id.
     /// </summary>
-    private async Task RecordAsync(RenameWrite write, RenamedBusiness renamed, bool isApprove, CancellationToken ct)
+    private async Task RecordAsync(RenameWrite write, RenamedBusiness renamed, RenameOutcome outcome,
+        CancellationToken ct)
     {
         var recorders = dependencies.Recorders;
-        var request = write.Decision.Request;
         var isAdmin = await dependencies.Staff.HoldsRoleAsync(write.Connection, write.Transaction,
             write.Decision.Caller, [StaffAccess.PlatformAdmin], ct);
         var actor = recorders.Actors.CurrentUser(write.Decision.Caller) with
@@ -134,21 +136,35 @@ public sealed class BusinessRenameDecider(IDbConnectionFactory database, Busines
         };
         var correlationId = recorders.Actors.CurrentCorrelationId();
         await recorders.Audit.WriteAsync(write.Connection, write.Transaction, new AuditEntry(
-            isApprove ? AuditActions.BusinessRenameApproved : AuditActions.BusinessRenameRejected,
-            AuditCategories.Moderation, AuditTargets.Business, renamed.Id, actor, correlationId)
+            outcome.Action, AuditCategories.Moderation, AuditTargets.Business, renamed.Id, actor, correlationId)
         {
             BusinessId = renamed.Id,
-            ReasonCode = request.ReasonCode,
-            ReasonText = request.Note,
+            ReasonCode = outcome.ReasonCode,
+            ReasonText = outcome.Note,
             Diff = new { fields = renamed.RenamedFields() }
         }, ct);
         await recorders.Outbox.WriteAsync(write.Connection, write.Transaction, ProviderEvents.BusinessRenameDecided,
             BusinessAggregate, renamed.Id,
-            new BusinessRenameDecidedPayload(renamed.Id, request.Decision!, request.ReasonCode!), correlationId,
+            new BusinessRenameDecidedPayload(renamed.Id, outcome.Decision, outcome.ReasonCode), correlationId,
             actorUserId: write.Decision.Caller);
     }
 
     private static DateTimeOffset Utc(DateTime time) => new(DateTime.SpecifyKind(time, DateTimeKind.Utc));
+
+    /// <summary>What is recorded: the audit action, the event's decision, the reason code and the staff note.</summary>
+    private sealed record RenameOutcome(string Action, string Decision, string ReasonCode, string? Note)
+    {
+        /// <summary>A business no longer VERIFIED: no staff reason and no note, only why it was dropped.</summary>
+        public static readonly RenameOutcome Dropped = new(AuditActions.BusinessRenameDropped,
+            BusinessRenameDecisions.Drop, BusinessRenameDecisions.NotVerifiedReason, null);
+
+        /// <summary>A checked request (ProblemOf): its decision and reason code are set.</summary>
+        public static RenameOutcome Decided(RenameDecisionRequest request) => new(
+            request.Decision == BusinessRenameDecisions.Approve
+                ? AuditActions.BusinessRenameApproved
+                : AuditActions.BusinessRenameRejected,
+            request.Decision!, request.ReasonCode!, request.Note);
+    }
 
     private sealed record RenameWrite(NpgsqlConnection Connection, NpgsqlTransaction Transaction,
         BusinessRenameDecision Decision);

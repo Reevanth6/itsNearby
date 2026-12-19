@@ -92,8 +92,9 @@ public sealed record BusinessOperationalStatusChangedPayload(Guid BusinessId, st
     string ReasonCode);
 
 /// <summary>
-/// BusinessRenameDecided: the business, the decision (<c>APPROVE</c> or <c>REJECT</c>) and the staff member's reason
-/// code; never a name, the staff note or who asked (ARC-09.1).
+/// BusinessRenameDecided: the business, the decision (<c>APPROVE</c> or <c>REJECT</c> with the staff member's reason
+/// code, or <c>DROP</c> with <c>NOT_VERIFIED</c> for a business no longer verified); never a name, the staff note or
+/// who asked (ARC-09.1).
 /// </summary>
 public sealed record BusinessRenameDecidedPayload(Guid BusinessId, string Decision, string ReasonCode);
 

@@ -1997,12 +1997,15 @@ waiting renames, one item of it, the decision, and the console pages `/admin/bus
 - **The decision takes no If-Match.** `requestedAt` in the body is its fencing token (§21.3), and the owner's other
   edits (a description, the hours) don't make it stale. It takes an Idempotency-Key, as slice 5's decisions do.
 - **The order of refusals** after the body's checks (400): 404 unless a rename waits on a business not archived,
-  403 `conflict_of_interest` (a business role, a claim waiting for a decision, or being the requester), 409 `conflict`
-  for a business no longer VERIFIED, then 409 `conflict` for a stale `requestedAt`. A party never learns more than
+  403 `conflict_of_interest` (a business role, a claim waiting for a decision, or being the requester), 409
+  `rename_dropped` for a business no longer VERIFIED, then 409 `conflict` for a stale `requestedAt`. A party never learns more than
   that, and a stale token doesn't hide the conflict.
-- **A business no longer VERIFIED has its rename dropped** (§22.3): the four pending columns are cleared and that is
-  committed with the 409. No audit row and no event: nothing was decided and nothing public changed. The owner's
-  `BUSINESS_RENAME_REQUESTED` row is the only trace of the dropped name.
+- **A business no longer VERIFIED has its rename dropped** (§22.3): the four pending columns are cleared, a
+  `BUSINESS_RENAME_DROPPED` audit row (MODERATION, the field codes, reason `NOT_VERIFIED`, the staff member as actor)
+  and a `BusinessRenameDecided` event with decision `DROP` are written, and all of it is committed with the 409. The
+  architect's hook review of b0b asked for that trace (ARC-05), so ST-070 can tell the owner. Dropping the rename in
+  the write that unverifies the business would keep a GET from ever writing, but nothing writes REVOKED yet; that
+  write (PROV-03.4 or a staff revoke) should drop it with the same row and event (S-25, ST-081's row).
 - **The list and the item share one DTO and one query** (slice 5's rule: the item is the list's query for one id). The
   list therefore carries the categories and localities too: the localities in the same query, the category names from
   the taxonomy vocabulary in memory, so a page is still one query. Localities are those of published shops; a
@@ -2012,8 +2015,9 @@ waiting renames, one item of it, the decision, and the console pages `/admin/bus
 - **The console reuses slice 5's pieces** (`ReviewSection`, `AuditNote`, `StaffRefusalNotice`, the form's
   confirm step); `ReviewSection` takes the page's refusal copy. The item page has its own frame and hook
   (`useRenameItem`), because the branch ones are keyed by a branch and its version.
-- **A 409 reads as "changed" on the console** for both reasons: a reload then shows what waits now, or that nothing
-  does.
+- **The drop has its own code, `rename_dropped`** (b0b review), and the console reads it as "not-found": nothing
+  waits now, as after another staff member's decision. Any other 409 reads as "changed", and a reload shows what
+  waits now.
 - **Guards broken and caught (22):** the 404 when nothing waits and for an archived business; the three conflict
   rules (requester, role, waiting claim); the drop of a business no longer VERIFIED and its commit; the stale
   `requestedAt`, alone and in the race; APPROVE keeping the previous names and fanning out; the audit's action, the

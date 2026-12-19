@@ -26,7 +26,8 @@ public sealed class OutboxDispatcherTests(PostgresFixture database) : IAsyncLife
     /// <summary>
     /// Before each test, every event still pending is marked published. Other classes of the collection leave theirs
     /// pending, and a dispatch takes the oldest 100, so past 100 of them a test's own event would miss its batch
-    /// (ST-053 b0b's coverage run). The collection runs one test at a time, so nothing else is dispatching.
+    /// (ST-053 b0b's coverage run). The collection runs one test at a time, so nothing else is dispatching; that holds
+    /// only while every class on the database is in it, which <see cref="PostgresCollectionTests"/> checks.
     /// </summary>
     public Task InitializeAsync() =>
         ExecuteAsync("UPDATE platform.outbox_events SET published_at = now() WHERE published_at IS NULL", new { });

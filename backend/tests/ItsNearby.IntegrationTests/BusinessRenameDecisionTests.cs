@@ -181,10 +181,11 @@ public sealed class BusinessRenameDecisionTests(PostgresFixture database) : Busi
     }
 
     [Fact]
-    public async Task A_business_no_longer_verified_has_its_rename_dropped_with_409()
+    public async Task A_business_no_longer_verified_has_its_rename_dropped_audited_and_announced_with_409()
     {
-        // Architect §22.1 A1: the decision acts only on VERIFIED; the drop is committed, and nothing is decided.
-        // Security S-26: a staff member with a role is refused first and drops nothing.
+        // Architect §22.1 A1 and the b0b review (ARC-05): the decision acts only on VERIFIED; the drop is committed
+        // with its own audit row and event, and nothing is decided. Security S-26: a staff member with a role is
+        // refused first and drops nothing.
         await using var host = Host();
         var waiting = await WaitingRenameAsync(host);
         var steps = new VerificationSteps(host, Database);
@@ -198,16 +199,26 @@ public sealed class BusinessRenameDecisionTests(PostgresFixture database) : Busi
         await AssertProblemAsync(await DecideAsync(host, withRole.Token, waiting.BusinessId,
             Approve(waiting.RequestedAt)), HttpStatusCode.Forbidden, "conflict_of_interest");
         Assert.Equal(NewName, (await NamesAsync(waiting.BusinessId)).PendingDisplayName);
+        Assert.Empty(await RenameAuditsAsync(waiting.BusinessId, "BUSINESS_RENAME_DROPPED"));
         await AssertProblemAsync(await DecideAsync(host, moderator.Token, waiting.BusinessId,
-            Approve(waiting.RequestedAt)), HttpStatusCode.Conflict, "conflict");
+            Reject(waiting.RequestedAt)), HttpStatusCode.Conflict, "rename_dropped");
 
         var names = await NamesAsync(waiting.BusinessId);
         Assert.True(names.IsClear);
         Assert.Equal((waiting.PublicName, null), (names.DisplayName, names.PreviousDisplayName));
+        var dropped = Assert.Single(await RenameAuditsAsync(waiting.BusinessId, "BUSINESS_RENAME_DROPPED"));
+        Assert.Equal(("MODERATION", "BUSINESS", moderator.UserId, "MODERATOR", "NOT_VERIFIED", null),
+            (dropped.Category, dropped.TargetType, dropped.ActorId, dropped.ActorRole, dropped.ReasonCode,
+                dropped.ReasonText));
+        Assert.Equal("{\"fields\": [\"DISPLAY_NAME\", \"DISPLAY_NAME_KN\"]}", dropped.Diff);
         foreach (var action in new[] { "BUSINESS_RENAME_APPROVED", "BUSINESS_RENAME_REJECTED",
                      "BUSINESS_RENAME_WITHDRAWN" })
             Assert.Empty(await RenameAuditsAsync(waiting.BusinessId, action));
-        Assert.Empty(await DecidedEventsAsync(waiting.BusinessId));
+        var decided = Assert.Single(await DecidedEventsAsync(waiting.BusinessId));
+        Assert.Equal(new Dictionary<string, string>
+        {
+            ["businessId"] = waiting.BusinessId.ToString(), ["decision"] = "DROP", ["reasonCode"] = "NOT_VERIFIED"
+        }, JsonSerializer.Deserialize<Dictionary<string, string>>(decided));
         Assert.Equal(before, (await EventsAsync(waiting.Ready.BranchId)).Count);
     }
 

@@ -78,10 +78,10 @@ export const RENAME_REFUSAL_TEXT: Readonly<Record<BranchRefusal, string>> = {
     "You hold a role on this business, claim it, or asked for this name, so another staff " +
     "member must decide.",
   "not-found":
-    "This business has no new name waiting. Someone may have decided it, or the owner withdrew it.",
+    "This business has no new name waiting. Someone may have decided it, the owner withdrew it, " +
+    "or the business is no longer verified, so its new name was dropped.",
   changed:
-    "The owner changed or withdrew this name since you opened it, or the business is no " +
-    "longer verified. Reload it to see what waits now.",
+    "The owner changed or withdrew this name since you opened it. Reload it to see what waits now.",
   invalid: "Something in the form isn't valid. Check the decision and the note.",
   unavailable: "The service isn't answering. Try again in a moment.",
 };

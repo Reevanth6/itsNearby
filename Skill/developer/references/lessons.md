@@ -599,4 +599,15 @@ developer got wrong, and the check that would have caught it.
   of a `LIMIT n` claim over shared rows (outbox, jobs) clears or ages what other tests left before it writes its own
   row, and the clear is proven by seeding more than n rows. *(full coverage run of ST-053 b0b, 2026-12-19: the new
   rename tests left more pending outbox events, and `OutboxDispatcherTests` found its event outside the dispatcher's
-  100-row batch; 150 seeded events made 8 of its 16 tests fail)*
+  100-row batch; 150 seeded events made 8 of its 16 tests fail; architect hook review of ST-053 b0b cba4c659: the
+  clear is global, so it is safe only while one test runs at a time, which `PostgresCollectionTests` now checks)*
+- **A refusal that changes state is a privileged write: it audits and announces like a decision.** Check: for each
+  error path that commits (a drop, a clear, an expiry found on the way), the same transaction writes the audit row
+  (ARC-05) and the event a later story needs, and its test asserts both. *(architect hook review of ST-053 b0b
+  cba4c659, 2026-12-19: a decision on a business no longer VERIFIED cleared the owner's rename with no audit row and
+  no event, and the test asserted there was none)*
+- **Two refusals with one status get two codes when the client does different things next.** Check: for each status
+  an endpoint answers for more than one reason, list what the client does for each; when they differ, each reason has
+  its own problem `code` and the client test maps each. *(architect hook review of ST-053 b0b cba4c659, 2026-12-19:
+  a dropped rename and a changed one were both 409 `conflict`, so the console told staff to reload a rename that no
+  longer existed)*

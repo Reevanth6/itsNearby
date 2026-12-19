@@ -821,8 +821,9 @@ Remove a story's section once its items are done.
 - **Slice b0b (design §24; DEC-056; migration 0061).** A local database that ran 0061 must be recreated if the file
   changes before the merge (section 2).
   - **The staff rename list and decision act only on VERIFIED businesses.** A waiting rename on a REVOKED or listed
-    unverified business is never listed; a decision on one clears the four pending columns, commits, and answers
-    409 `conflict` with no audit row or event (§24). The owner's `BUSINESS_RENAME_REQUESTED` row is the only trace.
+    unverified business is never listed; a decision on one clears the four pending columns, writes a
+    `BUSINESS_RENAME_DROPPED` audit row (reason `NOT_VERIFIED`) and a `BusinessRenameDecided` event with decision
+    `DROP`, commits, and answers 409 `rename_dropped` (§24, architect hook review of b0b).
   - **`requestedAt` is the decision's fencing token**, sent back exactly as read (microseconds). The decision takes
     no If-Match: the owner's other edits don't stale it. A client that rounds the time gets 409.
   - **The previous names (DEC-056) are staff-only.** `previous_display_name`, `previous_display_name_kn` and
@@ -831,12 +832,16 @@ Remove a story's section once its items are done.
     may want them (DEC-056, revisit).
   - **`BusinessRenameDecided` has no consumer** until ST-070's owner notice; the outbox marks it published, as
     `BranchLocationReviewDecided` (DEC-053). On ST-070's backlog row.
-  - **The console's 409 reads as "changed"** for both of its causes (owner changed or withdrew it, business no longer
-    verified); reloading shows which.
+  - **The console reads 409 `rename_dropped` as "not-found"** (nothing waits now, as after another staff member's
+    decision) and any other 409 as "changed" (reload to see what waits).
+  - **`OutboxDispatcherTests` marks every pending outbox event published before each test.** That is safe only while
+    every test class on the shared database is in the one serial collection; `PostgresCollectionTests` fails if one
+    is not.
   - **Security code review of b0b (ST-053.md, 2026-12-19): APPROVE, LOW follow-ups.** S-24 is resolved by DEC-056.
     - S-25: a rename on a business that is published but not VERIFIED (a revoked one) waits where no staff member
-      sees it, and its drop writes no audit row. Nothing writes REVOKED today. When PROV-03.4 or a staff revoke is
-      built, refuse that PATCH or list it for staff, and audit the drop. On ST-081's backlog row.
+      sees it until a staff decision drops it (now audited). Nothing writes REVOKED today. When PROV-03.4 or a staff
+      revoke is built, drop the rename in that write (with the same audit row and event), or list it for staff. On
+      ST-081's backlog row.
     - S-27: the `BusinessRenameDecided` outbox row carries the deciding staff member's `actor_user_id`, as every
       outbox row does; ST-070's notice shows the owner only the reason code's label. ST-086's data inventory (05 §4)
       lists the previous-name columns (staff-only, kept until the next approved rename or erasure).
