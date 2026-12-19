@@ -41,6 +41,7 @@ public sealed record OfferRow
     public string Batches { get; init; } = "[]";
     public DateTime? ValidUntil { get; init; }
     public DateTime? PublishedAt { get; init; }
+    public DateTime? ExpiredAt { get; init; }
     public int Version { get; init; }
     public DateTime CreatedAt { get; init; }
     public DateTime UpdatedAt { get; init; }
@@ -48,8 +49,24 @@ public sealed record OfferRow
     public OfferOwnership Ownership => new(BranchId, BusinessId);
 }
 
-/// <summary>Which offers of a branch a list reads (design §9.2).</summary>
-public sealed record OfferListQuery(Guid BranchId, string? Status, string? TextPattern, Guid? Before, int? Take);
+/// <summary>Which offers of a branch a list reads (design §9.2), a page of <c>Take</c> rows.</summary>
+public sealed record OfferListQuery(Guid BranchId, string? Status, string? TextPattern, Guid? Before, int Take)
+{
+    /// <summary>The <c>freshness</c> filter with the windows it compares against; null for none.</summary>
+    public FreshnessQuery? Freshness { get; init; }
+}
+
+/// <summary>
+/// The freshness filter in SQL (security code review C-7): the filter, the moment, the business's state, and each
+/// category's windows and stock rule (Taxonomy's snapshot, passed in: no Catalog SQL reads Taxonomy's tables,
+/// ARC-02.3). A category missing from the lists reads the default windows and no stock tracking, as
+/// <see cref="OfferDtos"/> reads a category that is no longer visible.
+/// </summary>
+public sealed record FreshnessQuery(string Filter, DateTimeOffset Now, bool IsManaged, CategoryWindows Windows);
+
+/// <summary>Per category: its id, price and stock windows, and whether it tracks stock; then the defaults.</summary>
+public sealed record CategoryWindows(Guid[] CategoryIds, TimeSpan[] PriceWindows, TimeSpan[] StockWindows,
+    bool[] AreStockTracked, TimeSpan DefaultPriceWindow, TimeSpan DefaultStockWindow);
 
 /// <summary>
 /// The reads of <c>catalog.offers</c> and <c>catalog.catalog_items</c> (ST-060 slice 1). Catalog's own tables only
@@ -72,7 +89,8 @@ public static class OfferRows
                offer.stock_quantity AS stockQuantity, offer.stock_confirmed_at AS stockConfirmedAt,
                offer.service_details_confirmed_at AS serviceDetailsConfirmedAt, offer.attributes::text AS attributes,
                offer.batches::text AS batches, offer.valid_until AS validUntil, offer.published_at AS publishedAt,
-               offer.version, offer.created_at AS createdAt, offer.updated_at AS updatedAt,
+               offer.expired_at AS expiredAt, offer.version, offer.created_at AS createdAt,
+               offer.updated_at AS updatedAt,
                {ItemColumns},
                offer.price_type AS type, offer.price_amount AS amount, offer.price_max_amount AS maxAmount,
                offer.price_unit AS unit, offer.price_unit_kn AS unitKn, offer.price_min_hours::int AS minHours,
@@ -107,12 +125,22 @@ public static class OfferRows
     }
 
     /// <summary>
-    /// A branch's offers, newest first (UUIDv7 ids), never REMOVED. <c>Take</c> null reads every one, which the branch
-    /// limit bounds (<c>Catalog:MaxOffersPerBranch</c>), for a filter on freshness that SQL can't apply (design §9.2).
+    /// A page of a branch's offers, newest first (UUIDv7 ids), never REMOVED. The <c>freshness</c> filter is applied
+    /// here, so a page reads only its own rows (C-7). It states <see cref="Taxonomy.Contracts.OfferFreshness"/>'s
+    /// "not FRESH" again: expired, an unmanaged business, never confirmed, or older than the window; and for stock,
+    /// only an offer that has stock as <see cref="OfferDtos"/> shows it. <c>OfferListTests</c> pins that both agree
+    /// at the window's exact end. Change both together.
     /// </summary>
     public static Task<IReadOnlyList<OfferRow>> ListAsync(NpgsqlConnection connection, OfferListQuery query,
-        CancellationToken ct) =>
-        QueryAsync(connection, new CommandDefinition(SelectOffer + $"""
+        CancellationToken ct)
+    {
+        var freshness = query.Freshness;
+        var windows = freshness?.Windows;
+        return QueryAsync(connection, new CommandDefinition(SelectOffer + $"""
+             LEFT JOIN unnest(@categoryIds::uuid[], @priceWindows::interval[], @stockWindows::interval[],
+                              @areStockTracked::boolean[])
+               AS window_of (category_id, price_window, stock_window, is_stock_tracked)
+               ON window_of.category_id = item.category_id
              WHERE offer.branch_id = @BranchId AND offer.status <> '{OfferStatuses.Removed}'
                AND (@Status::text IS NULL OR offer.status = @Status)
                AND (@before::uuid IS NULL OR offer.id < @before)
@@ -121,10 +149,43 @@ public static class OfferRows
                     OR coalesce(offer.title_override_kn, item.canonical_name_kn) ILIKE @TextPattern ESCAPE '\'
                     OR item.brand ILIKE @TextPattern ESCAPE '\' OR item.model ILIKE @TextPattern ESCAPE '\'
                     OR offer.sku ILIKE @TextPattern ESCAPE '\')
+               AND (@filter::text IS NULL
+                    OR (@filter = '{OfferFreshnessFilters.StalePrice}'
+                        AND (NOT @isManaged OR offer.valid_until <= @now::timestamptz
+                             OR offer.price_confirmed_at IS NULL
+                             OR offer.price_confirmed_at < @now::timestamptz
+                                - coalesce(window_of.price_window, @defaultPriceWindow::interval)))
+                    OR (@filter = '{OfferFreshnessFilters.StaleStock}'
+                        AND item.kind = '{ItemKinds.Product}'
+                        AND (coalesce(window_of.is_stock_tracked, false) OR offer.stock_status IS NOT NULL)
+                        AND (NOT @isManaged OR offer.valid_until <= @now::timestamptz
+                             OR offer.stock_confirmed_at IS NULL
+                             OR offer.stock_confirmed_at < @now::timestamptz
+                                - coalesce(window_of.stock_window, @defaultStockWindow::interval))))
              ORDER BY offer.id DESC
              LIMIT @Take
-            """, new { query.BranchId, query.Status, query.TextPattern, before = query.Before, query.Take },
-            cancellationToken: ct));
+            """, new
+        {
+            query.BranchId, query.Status, query.TextPattern, before = query.Before, query.Take,
+            filter = freshness?.Filter, now = freshness?.Now, isManaged = freshness?.IsManaged ?? true,
+            categoryIds = windows?.CategoryIds ?? [], priceWindows = windows?.PriceWindows ?? [],
+            stockWindows = windows?.StockWindows ?? [], areStockTracked = windows?.AreStockTracked ?? [],
+            defaultPriceWindow = windows?.DefaultPriceWindow, defaultStockWindow = windows?.DefaultStockWindow
+        }, cancellationToken: ct));
+    }
+
+    /// <summary>
+    /// The categories of a branch's offers (at most <c>Catalog:MaxOffersPerBranch</c> rows read, nothing parsed): the
+    /// freshness filter's first pass, so it passes only their windows (C-7).
+    /// </summary>
+    public static async Task<IReadOnlyList<Guid>> CategoriesAsync(NpgsqlConnection connection, Guid branchId,
+        CancellationToken ct) =>
+        (await connection.QueryAsync<Guid>(new CommandDefinition($"""
+            SELECT DISTINCT item.category_id
+            FROM catalog.offers offer
+            JOIN catalog.catalog_items item ON item.id = offer.catalog_item_id
+            WHERE offer.branch_id = @branchId AND offer.status <> '{OfferStatuses.Removed}'
+            """, new { branchId }, cancellationToken: ct))).ToList();
 
     private static async Task<IReadOnlyList<OfferRow>> QueryAsync(NpgsqlConnection connection,
         CommandDefinition command) =>

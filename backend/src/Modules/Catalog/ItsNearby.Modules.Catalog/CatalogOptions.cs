@@ -4,8 +4,8 @@ namespace ItsNearby.Modules.Catalog;
 
 /// <summary>
 /// The provisional limits of offers (ST-060 design §16, §23.6), each read and checked when the host starts (lesson "a
-/// value marked PROVISIONAL lives in configuration"; B-9). The retention and purge settings come with slice 2's jobs,
-/// which read them.
+/// value marked PROVISIONAL lives in configuration"; B-9). The worker's retention and job settings are
+/// <see cref="CatalogJobOptions"/>.
 /// </summary>
 public sealed class CatalogOptions
 {

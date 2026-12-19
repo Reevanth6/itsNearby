@@ -32,9 +32,9 @@ public sealed record NewItem(Guid Id, Guid BusinessId, ItemIdentityParts Parts, 
     string AttributesJson, string IdentityKey);
 
 /// <summary>
-/// The writes of an offer (ST-060 slice 1): the offer row in one statement (one request moves its version once), and
-/// its histories, in the caller's transaction (CS-47). Locks follow design §14: the caller already holds the business
-/// and the branch; then the offer, then items and histories (inserts).
+/// The writes of an offer (ST-060 slices 1 and 2): the offer row in one statement (one request moves its version
+/// once), and its histories, in the caller's transaction (CS-47). Locks follow design §14: the caller already holds
+/// the business and the branch; then the offer, then items and histories (inserts).
 /// </summary>
 public static class OfferWrites
 {
@@ -99,20 +99,63 @@ public static class OfferWrites
                              AND id IS DISTINCT FROM @exceptOfferId)
             """, new { branchId, sku, exceptOfferId }, write.Transaction, cancellationToken: ct));
 
-    /// <summary>A new DRAFT offer (slice 1 creates drafts only, design §20).</summary>
+    /// <summary>
+    /// A new offer, DRAFT or, when the create publishes it and its checks passed, PUBLISHED (§8, §9.1).
+    /// </summary>
     public static Task InsertAsync(OfferWrite write, OfferIds ids, OfferValues values, Confirmations confirmations,
-        CancellationToken ct) =>
+        string status, CancellationToken ct) =>
         write.Connection.ExecuteAsync(new CommandDefinition($"""
             INSERT INTO catalog.offers (id, business_id, branch_id, catalog_item_id, title_override, title_override_kn,
               description, description_kn, sku, status, price_type, price_amount, price_max_amount, price_unit,
               price_unit_kn, price_min_hours, mrp_amount, price_confirmed_at, stock_status, stock_quantity,
-              stock_confirmed_at, service_details_confirmed_at, attributes, batches, valid_until, created_by,
-              updated_by)
+              stock_confirmed_at, service_details_confirmed_at, attributes, batches, valid_until, published_at,
+              created_by, updated_by)
             VALUES (@OfferId, @BusinessId, @BranchId, @CatalogItemId, @TitleOverride, @TitleOverrideKn, @Description,
-              @DescriptionKn, @Sku, '{OfferStatuses.Draft}', @priceType, @amount, @maxAmount, @unit, @unitKn,
+              @DescriptionKn, @Sku, @status, @priceType, @amount, @maxAmount, @unit, @unitKn,
               @minHours, @mrp, @priceConfirmedAt, @StockStatus, @StockQuantity, @stockConfirmedAt,
-              @serviceConfirmedAt, @AttributesJson::jsonb, @BatchesJson::jsonb, @ValidUntil, @caller, @caller)
-            """, ParametersOf(write, ids, values, confirmations), write.Transaction, cancellationToken: ct));
+              @serviceConfirmedAt, @AttributesJson::jsonb, @BatchesJson::jsonb, @ValidUntil,
+              CASE WHEN @status = '{OfferStatuses.Published}' THEN @now END, @caller, @caller)
+            """, ParametersOf(write, ids, values, confirmations, status),
+            write.Transaction, cancellationToken: ct));
+
+    /// <summary>
+    /// Publish, pause or DELETE (design §8, API-50.8) in one UPDATE: a publish dates <c>published_at</c>, a removal
+    /// <c>removed_at</c> and who removed it (S-6). <c>touch_row</c> moves the version once; the new one is returned.
+    /// </summary>
+    public static Task<int> SetStatusAsync(OfferWrite write, Guid offerId, string status, CancellationToken ct) =>
+        write.Connection.ExecuteScalarAsync<int>(new CommandDefinition($"""
+            UPDATE catalog.offers
+            SET status = @status,
+                published_at = CASE WHEN @status = '{OfferStatuses.Published}' THEN @now ELSE published_at END,
+                removed_at = CASE WHEN @status = '{OfferStatuses.Removed}' THEN @now ELSE removed_at END,
+                removed_by = CASE WHEN @status = '{OfferStatuses.Removed}' THEN @caller ELSE removed_by END,
+                updated_by = @caller
+            WHERE id = @offerId
+            RETURNING version
+            """, new { offerId, status, now = write.Now, caller = write.Caller }, write.Transaction,
+            cancellationToken: ct));
+
+    /// <summary>
+    /// API-50.6 in one UPDATE: the named facts' confirmation times set to now, and nothing else but the stock status
+    /// and quantity a STOCK confirmation may carry (design §7).
+    /// </summary>
+    public static Task ConfirmAsync(OfferWrite write, Guid offerId, ConfirmRequest confirm, CancellationToken ct) =>
+        write.Connection.ExecuteAsync(new CommandDefinition("""
+            UPDATE catalog.offers
+            SET price_confirmed_at = CASE WHEN @isPrice THEN @now ELSE price_confirmed_at END,
+                stock_status = CASE WHEN @isStock THEN coalesce(@stockStatus, stock_status) ELSE stock_status END,
+                stock_quantity = CASE WHEN @isStock AND @isQuantitySent THEN @stockQuantity ELSE stock_quantity END,
+                stock_confirmed_at = CASE WHEN @isStock THEN @now ELSE stock_confirmed_at END,
+                service_details_confirmed_at = CASE WHEN @isServiceDetails THEN @now
+                                                    ELSE service_details_confirmed_at END,
+                updated_by = @caller
+            WHERE id = @offerId
+            """, new
+        {
+            offerId, isPrice = confirm.IsPrice, isStock = confirm.IsStock, stockStatus = confirm.StockStatus.Value,
+            isQuantitySent = confirm.StockQuantity.IsSet, stockQuantity = confirm.StockQuantity.Value,
+            isServiceDetails = confirm.IsServiceDetails, now = write.Now, caller = write.Caller
+        }, write.Transaction, cancellationToken: ct));
 
     /// <summary>
     /// A PATCH's one UPDATE: the values, the confirmation times of the facts it states (the others kept), and its
@@ -137,49 +180,54 @@ public static class OfferWrites
 
     /// <summary>
     /// The histories of what the write stated (design §4, §5, §7): the whole price, the stock, the service details,
-    /// each with its writer, source MANUAL.
+    /// each with its writer, source MANUAL, read from the offer as the write left it.
     /// </summary>
-    public static async Task RecordAsync(OfferWrite write, OfferIds ids, OfferValues values,
-        Confirmations confirmations, CancellationToken ct)
+    public static async Task RecordAsync(OfferWrite write, OfferIds ids, OfferRow after, Confirmations confirmations,
+        CancellationToken ct)
     {
-        if (confirmations.PriceChange is { } change)
-            await write.Connection.ExecuteAsync(new CommandDefinition($"""
-                INSERT INTO catalog.offer_price_history (id, offer_id, price_type, price_amount, price_max_amount,
-                  price_unit, price_unit_kn, change_kind, actor_user_id, source, occurred_at)
-                VALUES (@historyId, @OfferId, @priceType, @amount, @maxAmount, @unit, @unitKn, @change, @caller,
-                  '{CatalogSources.Manual}', @now)
-                """, new
-            {
-                historyId = ids.NewHistoryId(), ids.OfferId, priceType = values.Price.Type,
-                amount = values.Price.Amount,
-                maxAmount = values.Price.MaxAmount, unit = values.Price.Unit, unitKn = values.Price.UnitKn, change,
-                caller = write.Caller, now = write.Now
-            }, write.Transaction, cancellationToken: ct));
-        if (confirmations.StatesStock)
-            await write.Connection.ExecuteAsync(new CommandDefinition($"""
-                INSERT INTO catalog.offer_stock_confirmations (id, offer_id, branch_id, stock_status, stock_quantity,
-                  actor_user_id, source, confirmed_at)
-                VALUES (@historyId, @OfferId, @BranchId, @StockStatus, @StockQuantity, @caller,
-                  '{CatalogSources.Manual}', @now)
-                """, new
-            {
-                historyId = ids.NewHistoryId(), ids.OfferId, ids.BranchId, values.StockStatus, values.StockQuantity,
-                caller = write.Caller, now = write.Now
-            }, write.Transaction, cancellationToken: ct));
-        if (confirmations.StatesServiceDetails)
-            await write.Connection.ExecuteAsync(new CommandDefinition($"""
-                INSERT INTO catalog.offer_service_confirmations (id, offer_id, branch_id, actor_user_id, source,
-                  confirmed_at)
-                VALUES (@historyId, @OfferId, @BranchId, @caller, '{CatalogSources.Manual}', @now)
-                """, new
-            {
-                historyId = ids.NewHistoryId(), ids.OfferId, ids.BranchId, caller = write.Caller,
-                now = write.Now
-            }, write.Transaction, cancellationToken: ct));
+        if (confirmations.PriceChange is { } change) await RecordPriceAsync(write, ids, after.Price, change, ct);
+        if (confirmations.StatesStock) await RecordStockAsync(write, ids, after, ct);
+        if (confirmations.StatesServiceDetails) await RecordServiceDetailsAsync(write, ids, ct);
     }
 
+    private static Task RecordPriceAsync(OfferWrite write, OfferIds ids, OfferPrice price, string change,
+        CancellationToken ct) =>
+        write.Connection.ExecuteAsync(new CommandDefinition($"""
+            INSERT INTO catalog.offer_price_history (id, offer_id, price_type, price_amount, price_max_amount,
+              price_unit, price_unit_kn, change_kind, actor_user_id, source, occurred_at)
+            VALUES (@historyId, @OfferId, @priceType, @amount, @maxAmount, @unit, @unitKn, @change, @caller,
+              '{CatalogSources.Manual}', @now)
+            """, new
+        {
+            historyId = ids.NewHistoryId(), ids.OfferId, priceType = price.Type, amount = price.Amount,
+            maxAmount = price.MaxAmount, unit = price.Unit, unitKn = price.UnitKn, change, caller = write.Caller,
+            now = write.Now
+        }, write.Transaction, cancellationToken: ct));
+
+    private static Task RecordStockAsync(OfferWrite write, OfferIds ids, OfferRow after, CancellationToken ct) =>
+        write.Connection.ExecuteAsync(new CommandDefinition($"""
+            INSERT INTO catalog.offer_stock_confirmations (id, offer_id, branch_id, stock_status, stock_quantity,
+              actor_user_id, source, confirmed_at)
+            VALUES (@historyId, @OfferId, @BranchId, @stockStatus, @stockQuantity, @caller,
+              '{CatalogSources.Manual}', @now)
+            """, new
+        {
+            historyId = ids.NewHistoryId(), ids.OfferId, ids.BranchId, stockStatus = after.StockStatus,
+            stockQuantity = after.StockQuantity, caller = write.Caller, now = write.Now
+        }, write.Transaction, cancellationToken: ct));
+
+    private static Task RecordServiceDetailsAsync(OfferWrite write, OfferIds ids, CancellationToken ct) =>
+        write.Connection.ExecuteAsync(new CommandDefinition($"""
+            INSERT INTO catalog.offer_service_confirmations (id, offer_id, branch_id, actor_user_id, source,
+              confirmed_at)
+            VALUES (@historyId, @OfferId, @BranchId, @caller, '{CatalogSources.Manual}', @now)
+            """, new
+        {
+            historyId = ids.NewHistoryId(), ids.OfferId, ids.BranchId, caller = write.Caller, now = write.Now
+        }, write.Transaction, cancellationToken: ct));
+
     private static object ParametersOf(OfferWrite write, OfferIds ids, OfferValues values,
-        Confirmations confirmations) => new
+        Confirmations confirmations, string? status = null) => new
         {
             ids.OfferId, ids.BusinessId, ids.BranchId, values.CatalogItemId, values.TitleOverride,
             values.TitleOverrideKn, values.Description, values.DescriptionKn, values.Sku, priceType = values.Price.Type,
@@ -189,7 +237,7 @@ public static class OfferWrites
             values.StockStatus, values.StockQuantity,
             stockConfirmedAt = confirmations.StatesStock ? write.Now : (DateTimeOffset?)null,
             serviceConfirmedAt = confirmations.StatesServiceDetails ? write.Now : (DateTimeOffset?)null,
-            values.AttributesJson, values.BatchesJson, values.ValidUntil, caller = write.Caller
+            values.AttributesJson, values.BatchesJson, values.ValidUntil, caller = write.Caller, now = write.Now, status
         };
 }
 

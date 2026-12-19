@@ -89,6 +89,7 @@ The first run in a series has no baseline and is checked against the NFR targets
 | `search-availability` | As `search`, with Open now (`openNow=true`), Available now (`liveStatus=AVAILABLE`) or both (ST-040 slice 2), one set per request, tagged `filterSet`; run it at `PERF_OPEN_PERCENT` 10, 50 and 90 | As `search` | p95 ≤ 500 ms, also per filter set; probe fallbacks ≤ 1 %; skipped work ≤ 1 % |
 | `suggestions` | `GET /v1/search/suggestions?q&lang` (API-20.2, ST-033), as a guest (k6 keeps no HTTP cache, so every request reaches the API) | Prefixes of 2 to 11 characters in English, Kannada script and Kannada in Latin letters, place names, misspellings ("Did you mean") (`k6/lib/suggestion-mix.js`) | p95 ≤ 150 ms |
 | `suggestions-signed-in` | The same, signed in: adds the gate's checks and the user's recent searches (setup makes five per user) | As `suggestions` | p95 ≤ 150 ms; skipped work ≤ 1 % |
+| `provider-offer-update` | `PATCH /v1/provider/offers/{id}` and `POST …/confirm` (API-50.5, API-50.6, ST-060 slice 2; 05 NFR-02.2 "offer update"), signed in: setup gives each virtual user its own draft business, branch and offer, and each write names the version the last answer gave (If-Match) or a fresh Idempotency-Key | Alternating PATCH of the price and a PRICE and STOCK confirmation, tagged `patch` and `confirm` | p95 ≤ 300 ms |
 
 Each request is tagged with its query kind, so the record has a p95 for each kind (`byQueryKind`).
 
@@ -96,6 +97,9 @@ The signed-in scenarios sign in one user per virtual user (the profile's most) d
 
 **Still to come:**
 - `branch-profile.js` (`GET /v1/branches/{id}`, ST-040 slice 1's profile; the seeded branches above make it possible);
+- `provider-offer-update` on published offers: its offers stay drafts, since a draft's creator can't publish (ST-060
+  S-2) and no owner can be made through the API, so its writes leave out the `OfferingChanged` outbox row a published
+  offer's write adds. Seeding verified owners for its users (as `provider-branches.sql` seeds branches) closes it;
 - the 5-lakh-offer perf dataset with the `peak` and `soak` profiles (ST-034).
 
 ## Layout

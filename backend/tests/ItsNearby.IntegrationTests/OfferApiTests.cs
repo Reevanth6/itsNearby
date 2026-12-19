@@ -298,17 +298,13 @@ public sealed class OfferApiTests(PostgresFixture database) : OfferApiTestBase(d
     }
 
     [Fact]
-    public async Task A_create_must_be_shaped_right_and_can_t_publish_yet()
+    public async Task A_create_must_be_shaped_right()
     {
         await using var host = Host();
         var branch = await DraftBranchAsync(host);
-        var publishing = await FanAsync(branch.BranchId);
-        publishing["publish"] = true;
         var scheduled = await FanAsync(branch.BranchId);
         scheduled["validFrom"] = "2027-01-01T00:00:00Z";
 
-        Assert.Equal(new Dictionary<string, string> { ["publish"] = "not_available" },
-            await FieldErrorsAsync(await CreateAsync(host, branch.Creator.Token, publishing)));
         Assert.Equal(new Dictionary<string, string> { ["validFrom"] = "not_available" },
             await FieldErrorsAsync(await CreateAsync(host, branch.Creator.Token, scheduled)));
         Assert.Equal(new Dictionary<string, string> { ["catalogItemId"] = "required" },

@@ -3,7 +3,8 @@
 # Usage: perf/run.sh <scenario>... [--profile smoke|baseline | --rates <req/s>,<req/s>...] [--note "text"]
 #          [--control <git ref>] [--accept-regression "DEC-nnn: reason"]
 #   scenarios: localities, categories, category-search, reverse-geocode, search, search-signed-in, search-filters,
-#   search-availability, suggestions, suggestions-signed-in (branch-profile is still to come); a name is lowercase
+#   search-availability, suggestions, suggestions-signed-in, provider-offer-update (branch-profile is still to come);
+#   a name is lowercase
 #   words joined by hyphens and has a perf/k6/<name>.js
 #   --rates 10,20,30: find the rate a scenario gives out at (ST-034, DEC-024 "Under load"). Holds each rate for 45 s,
 #     lowest first, over the baseline's documents, records each as the profile steady-<rate>, and prints what each

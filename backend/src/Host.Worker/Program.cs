@@ -3,6 +3,7 @@ using ItsNearby.Infrastructure;
 using ItsNearby.Infrastructure.Telemetry;
 using ItsNearby.Modules.Admin;
 using ItsNearby.Modules.Analytics;
+using ItsNearby.Modules.Catalog;
 using ItsNearby.Modules.Engagement;
 using ItsNearby.Modules.Identity;
 using ItsNearby.Modules.Media;
@@ -43,6 +44,9 @@ SearchModule.RegisterIndexing(builder.Services, builder.Configuration);
 ProviderModule.RegisterBranchAvailability(builder.Services);
 // ST-050: the hourly expiry of claims whose information request went unanswered (SM-02).
 ProviderModule.RegisterJobs(builder.Services, builder.Configuration);
+// ST-060 slice 2: offers expire when their valid_until passes, and removed offers are purged daily (design §8,
+// §23.4.1).
+CatalogModule.RegisterJobs(builder.Services, builder.Configuration);
 SearchModule.RegisterAvailability(builder.Services, builder.Configuration);
 // ARC-04.8 hourly purge of the query interpretation samples (ST-032, 30 days).
 SearchModule.RegisterRetention(builder.Services, builder.Configuration);

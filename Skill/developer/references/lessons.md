@@ -282,7 +282,10 @@ developer got wrong, and the check that would have caught it.
   (the worker's `dotnet ItsNearby.Worker.dll <command>`) against the test database, so its own registrations and
   configuration build the service; a test that registers services by hand doesn't count. *(architect review of
   ST-052 slice 2b, 2026-12-15: the worker never registered `IDbConnectionFactory`, so `staff-factor` from ST-091 and
-  the new `staff-role` failed on first real use; their tests built their own containers)*
+  the new `staff-role` failed on first real use; their tests built their own containers; CI's local stack on PR #146,
+  ST-060 slice 2, 2026-12-19: the worker refused to start, as no stuck-job rule read the expiry job's 5-minute
+  period, and the registration test never built `JobMetrics`). Enforced by: `CatalogJobRegistrationTests` builds
+  `JobMetrics` from the shipped schedules, and checks the stuck-job rule reads every accepted period.
 - **A test of a rule over a set has a set where the rule's answer differs.** Check: for "only", "last", "all" or
   "any" rules, the test data holds at least two members and one case where a looser rule ("any" for "all") gives
   another answer; and a test that changes shared rows puts them back in a `finally` and checks one of its own rows
@@ -534,7 +537,9 @@ developer got wrong, and the check that would have caught it.
 - **Test cleanup removes every row the code under test writes.** Check: for a test base's cleanup, follow the code
   under test into every table it writes, its state and bookkeeping tables included, and delete from each; a row left
   in the shared database changes what the next run sees. *(architect review of ST-051 slice 4b, 2026-12-17: the
-  publication tests left `search.search_index_state` rows behind)*
+  publication tests left `search.search_index_state` rows behind; full coverage run of ST-060 slice 2, 2026-12-18: the
+  offer tests left PUBLISHED businesses named as another test's draft, which then met them in its duplicate check and
+  in the availability refresh's public branches; `OfferApiTestBase` now archives them when a test ends)*
 - **A race test waits on its own sessions, with the helper that exists.** Check: a race test waits with
   `DatabaseLocks.WaitUntilBlockedByAsync` (sessions blocked by the first connection's PID), never for any lock wait
   in the shared database, where a parallel test's wait passes it; grep the test project for a helper before writing
@@ -582,6 +587,21 @@ developer got wrong, and the check that would have caught it.
   number the full run uses today, with a wide margin; a slice that adds many tests checks it. *(full coverage run of
   ST-060 slice 1 merged with main, 2026-12-18: `AuthTestHost.NewPhone` wrapped after 1,000 numbers and 13 account
   tests found another user's consents)*
+- **A cut-off one clock computes and another clock checks keeps a margin between them.** Check: where a job selects
+  rows by a cut-off from the app's clock and a trigger or constraint refuses rows by the database's `now()` (a
+  retention floor, an expiry), the configured value is refused at start unless it sits a margin (a day) away from the
+  database's limit, with a test at the limit itself. *(security code review C-10 of ST-060 slice 2, 2026-12-18: a
+  retention equal to the trigger's floor would have stalled the purge on a few seconds of clock skew)*
+- **What a filter hands its handler is read as possibly missing.** Check: a handler that reads `HttpContext.Items`
+  (or any value an earlier filter or middleware leaves) uses `TryGetValue` and a type test, answers as the filter
+  would (the 404) when it is missing, and a test calls the handler with empty items. *(architect review of ST-060
+  slice 2, 2026-12-18: the confirm and create handlers cast `Items[...]!`, a 500 if the filter were dropped or
+  reordered)*
+- **A job that queues its own next batch says what two overlapping chains do.** Check: for a recurring job whose
+  continuations carry no dedup key, the class comment states what happens when a chain outlives its window and the
+  next starts (idempotent steps, `SKIP LOCKED`, nothing taken twice), or the window is carried in the payload and an
+  older chain stops. *(architect review of ST-060 slice 2, 2026-12-18: the daily purge's chains could overlap with no
+  word on why that is safe)*
 - **A row type's field for a `date` or `time` column is `DateOnly` or `TimeSpan`, and a test reads it with a value.**
   Check: for each new Dapper row property, look up its column's type in the migrations; a `date` read into
   `DateTime` fails only when the value is set, so a test reads a row where it is. *(coverage run of ST-053 b0a,
@@ -595,3 +615,9 @@ developer got wrong, and the check that would have caught it.
   JSON null and asserts what is stored; when null means "keep", no comment, migration header or doc says the field
   can be cleared. *(architect hook review of ST-053 b0a c5ce6afc, 2026-12-19: 0058 said the owner clears the Kannada
   name, and API-40.4 had no way to)*
+- **A test that runs one bounded batch first empties what other tests leave in it.** Check: for a test that calls a
+  batch step once (the dispatcher's 100 oldest events, a job's page) and asserts on its own row, its setup removes or
+  marks done every other pending row the shared database may hold, and a check with more leftovers than the batch
+  size fails without that setup. *(CI on ST-060 slice 2 after merging main, 2026-12-19:
+  `OutboxDispatcherTests.A_consumer_receives_the_whole_envelope_once...` found its event outside the batch, behind
+  the `OfferingChanged` and other events earlier API tests leave pending)*

@@ -69,13 +69,17 @@ public sealed class ClaimantDeletion(IIdGenerator ids, IAuditLog audit) : IEvent
                 Diff = new { from = claim.Status, to = ClaimStatuses.Withdrawn }
             }, ct);
         }
-        // A draft is never public (PROV-01); one that no claim verified has no owner but its creator. The businesses
-        // trigger (DB-00.14) sets updated_at and bumps version, so an open If-Match editor sees the change.
+        // A draft is never public (PROV-01); one that no claim verified has no owner but its creator. It is the
+        // creator rule's draft (S-13, security code review C-4): a business ever VERIFIED, or REVOKED since, is no
+        // longer the creator's to archive. The businesses trigger (DB-00.14) sets updated_at and bumps version, so an
+        // open If-Match editor sees the change.
         var archived = await connection.QueryAsync<Guid>(new CommandDefinition("""
             UPDATE provider.businesses SET publication_status = 'ARCHIVED', archived_at = now()
-            WHERE created_by = @userId AND publication_status = 'DRAFT' AND verification_status <> 'VERIFIED'
+            WHERE created_by = @userId AND publication_status = 'DRAFT'
+              AND verification_status <> ALL(@ending)
             RETURNING id
-            """, new { userId }, delivery.Transaction, cancellationToken: ct));
+            """, new { userId, ending = ProviderScope.CreatorEndingVerifications }, delivery.Transaction,
+            cancellationToken: ct));
         foreach (var businessId in archived)
             await WriteAuditAsync(deletion, new AuditEntry(AuditActions.BusinessArchived, AuditCategories.Ownership,
                 AuditTargets.Business, businessId, deletion.Actor, deletion.CorrelationId)

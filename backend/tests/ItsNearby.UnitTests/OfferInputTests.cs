@@ -285,7 +285,7 @@ public sealed class OfferInputTests
     }
 
     [Fact]
-    public void A_create_names_its_branch_and_one_item_and_cant_publish_yet()
+    public void A_create_names_its_branch_and_one_item_and_may_ask_to_publish()
     {
         Dictionary<string, string> ShapeOf(object body, bool isCreate = true)
         {
@@ -294,10 +294,9 @@ public sealed class OfferInputTests
             return check.Errors.ToDictionary(error => error.Field, error => error.Code);
         }
 
-        Assert.Equal(new Dictionary<string, string>
-        {
-            ["branchId"] = "required", ["catalogItemId"] = "required", ["publish"] = "not_available"
-        }, ShapeOf(new { publish = true }));
+        // Slice 2: publish is taken; its checks run on the planned offer (OfferLifecycleTests).
+        Assert.Equal(new Dictionary<string, string> { ["branchId"] = "required", ["catalogItemId"] = "required" },
+            ShapeOf(new { publish = true }));
         Assert.Equal("only_one",
             ShapeOf(new { catalogItemId = Guid.NewGuid(), newItem = new { name = "Fan" } },
                 isCreate: false)["newItem"]);

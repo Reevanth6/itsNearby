@@ -79,11 +79,11 @@ Out of scope, with the story that owns it:
 
 Every other name follows 03 exactly. Additions are listed in §3 for ST-086 to copy into 03.
 
-## 3. Data model (migrations 0056, 0057 and 0058)
+## 3. Data model (migrations 0056, 0059 and 0060)
 
 The next free number was 0055 when this was written; ST-051 slice 5 took it on `main` (2026-12-18), so every number
 here and in the reviews below is one higher than first written: slice 1 adds 0056 (Catalog tables), slice 2 adds
-0057 (`v_public_offers`), slice 3 adds 0058 (search). Each is forward-only and additive (ARC-08.4); an applied migration is never edited, so each slice brings its own.
+0059 (`v_public_offers`), slice 3 adds 0060 (search). (Renumbered 2026-12-19: ST-053 slice a2 took 0057 and slice b0a 0058; the reviews below keep the numbers they were written with.) Each is forward-only and additive (ARC-08.4); an applied migration is never edited, so each slice brings its own.
 §23 adds columns and changes CHECKs and triggers listed here (A-3, A-7, A-11, S-6, S-15).
 
 **0056 (Catalog, slice 1):**
@@ -121,7 +121,7 @@ here and in the reviews below is one higher than first written: slice 1 adds 005
 - `taxonomy.category_profiles.are_batches_allowed boolean` (NULL inherits; the platform default row `false`), set
   `true` on the Classes & learning cluster's root categories (owner Q9). The default-complete CHECK gains it.
 
-**`catalog.v_public_offers` (slice 2, migration 0057, 03 §3.15):** the allowlist every public reader uses, written once (developer
+**`catalog.v_public_offers` (slice 2, migration 0059, 03 §3.15):** the allowlist every public reader uses, written once (developer
 lesson "every statement of a read batch applies the same visibility rule, written once"): offers `PUBLISHED`,
 `valid_until IS NULL OR valid_until > now()`, the item active, **and** the branch in `provider.v_public_branches`
 (a Catalog view reading Provider's public view, ARC-02.3). Columns: offer id, `branch_id`, `business_id`,
@@ -134,7 +134,7 @@ branch's `branch_version`, `business_version`, `management_status`. **Not:** `sk
 §5), `import_job_id`, any actor id, anything of the branch's location (readers that need it take it from
 `v_public_branches` themselves, §13).
 
-**0058 (Search, slice 3):** `ALTER TABLE search.search_documents ADD COLUMN price_max_amount numeric(12,2),
+**0059 (Search, slice 3):** `ALTER TABLE search.search_documents ADD COLUMN price_max_amount numeric(12,2),
 ADD COLUMN price_unit text, ADD COLUMN price_unit_kn text, ADD COLUMN price_min_hours smallint` (no index, so
 freshness and price writes stay HOT-able; A-12), and a one-off `DELETE` of `search_index_state` rows whose document
 no longer exists (§13.4), under `SET LOCAL lock_timeout` as 0034 does. No new index: `ix_sd_branch (branch_id)`
@@ -472,7 +472,7 @@ branch, runs a search before the job, and sees no card from it.
 The writer deletes a document's state row **in the same statement batch** that deletes the document, for every kind.
 It is safe: the state row only serialises writers of a document, and every writer reads the source's current facts,
 so no older event can bring a deleted document back. A writer waiting on the row when it is deleted is retried by
-`INSERT … ON CONFLICT` and inserts a new row (race test, CS-48). 0058 deletes today's orphans once. With this, a
+`INSERT … ON CONFLICT` and inserts a new row (race test, CS-48). 0059 deletes today's orphans once. With this, a
 purged offer (owner Q10) leaves nothing in search, and the table holds one row per live document.
 
 ### 13.5 The exact-model path (07 SR-4, SD-5; ST-032 follow-up; slice 6)
@@ -621,8 +621,8 @@ the number of `v_public_offers` rows equals the number of OFFER documents (A-4, 
 | Slice | What | Migration | Reviews |
 |---|---|---|---|
 | 1 | Catalog tables, with the guarded history and offer triggers (§23.4.1), attribution columns (S-6), `expired_at` and `suspended_at`; `category_profiles.are_batches_allowed` through Taxonomy's snapshot, `GET /v1/categories/{id}`, the admin profile editor and `TaxonomyChanged` (A-15); `ProviderScope`: the catalog permissions exactly (S-2), the draft-creator rule narrowed for branch and catalog permissions alike (S-13), permission names in `Provider.Contracts` (B-6); `ICatalogBranchAccess` (S-1); the VERIFIED-and-MANAGED rule for role holders (S-14); `ICategoryRuleSource`; `OfferFreshness` in `Taxonomy.Contracts` with the boundary test against search's in-stock SQL (B-6, A-14); create (draft only), get, list, patch; price, unit, stock, batches, attributes and contact-text validation (S-3, S-11); item find-or-create with the A-2 key and the item cap; branch limit; per-user write limit on every `/v1/provider/*` write (S-5); start-time checks of every setting (B-9) | 0056 | architect, security |
-| 2 | Publish (no publish by a draft creator, S-2; "recently confirmed", A-11), pause, DELETE (not of SUSPENDED, S-4); confirm (API-50.6); the histories; `OfferingChanged` (EVT-15); `v_public_offers` and `management_changed_at` in `v_public_branches`; the expiry job (A-8); the purge and history retention (§23.4.1, S-7); the category-change pause (§23.4.3, if the owner agrees to Q18); the `provider-offer-update` k6 scenario across several users | 0057 | architect, security (S-12) |
-| 3 | `OfferDocumentSource` (reindex only for `status`, `location`, `serviceAreas` and `ProviderVerified`, A-6/B-5); coalesced `BranchOffersReindexJob` (§23.4.2, S-5); the location-change window closed (§23.4.4, S-16/B-3); index-state retention; search columns incl. minimum hours; card `maxAmount`, `unit`, `minHours`, no stock for non-MANAGED (S-9); perf dataset v5 with real catalog rows and a branch-heavy profile, control run, HOT measurement, seed guard on document counts (A-13, B-2, B-10); runbook: OFFER rebuild after deploy and the count check (A-4). Deploys together with slice 4 (B-12) | 0058 | architect, search-relevance, security (LOC-05) |
+| 2 | Publish (no publish by a draft creator, S-2; "recently confirmed", A-11), pause, DELETE (not of SUSPENDED, S-4); confirm (API-50.6); the histories; `OfferingChanged` (EVT-15); `v_public_offers` and `management_changed_at` in `v_public_branches`; the expiry job (A-8); the purge and history retention (§23.4.1, S-7); the category-change pause (§23.4.3, if the owner agrees to Q18); the `provider-offer-update` k6 scenario across several users | 0058 | architect, security (S-12) |
+| 3 | `OfferDocumentSource` (reindex only for `status`, `location`, `serviceAreas` and `ProviderVerified`, A-6/B-5); coalesced `BranchOffersReindexJob` (§23.4.2, S-5); the location-change window closed (§23.4.4, S-16/B-3); index-state retention; search columns incl. minimum hours; card `maxAmount`, `unit`, `minHours`, no stock for non-MANAGED (S-9); perf dataset v5 with real catalog rows and a branch-heavy profile, control run, HOT measurement, seed guard on document counts (A-13, B-2, B-10); runbook: OFFER rebuild after deploy and the count check (A-4). Deploys together with slice 4 (B-12) | 0059 | architect, search-relevance, security (LOC-05) |
 | 4 | Public reads: API-21.2, API-21.3, `offersPreview` (S-8, S-10, A-21); the LOC-05.3 scanner and DTO contract tests; freshness after a reclaim (S-9). Deploys together with slice 3 | — | architect, security |
 | 5 | Copy to branches (API-50.11), all ids in one business, no SUSPENDED or REMOVED source (S-1, S-4) | — | architect, security (S-12) |
 | 6 | Exact-model path (§13.5, as corrected by A-16 and B-8) | index change on `ix_sd_identity` only if `datcollate` isn't `C` | architect, search-relevance, perf |
@@ -1066,7 +1066,7 @@ below); everything else is stated here and **overrides** §1–§21 where they d
 | A-9 | A replayed create loses Location and ETag | The create answer carries neither (the DTO has `version`; the client reads the offer's ETag from `GET`); a test replays a create and gets the same status and body | §9.1 |
 | A-10 | Error codes not in 03 | Listed with status and placement in §23.5; `stock_not_applicable` replaced (§23.5) | §4, §5, §8, §10 |
 | A-11 | "Recently confirmed" undefined | `offers.expired_at` (set by the expiry job). Publishing from EXPIRED needs `price_confirmed_at > expired_at`; tests at both sides of the instant | §8 |
-| A-12 | Minimum hours missing from search cards | `search_documents.price_min_hours` in 0058 and `CardPrice.minHours`; Q17's "minimum hours on both" holds | §3, §13.6 |
+| A-12 | Minimum hours missing from search cards | `search_documents.price_min_hours` in 0059 and `CardPrice.minHours`; Q17's "minimum hours on both" holds | §3, §13.6 |
 | A-13 | Perf method | A control run of current `main` on dataset v5 before slice 3's code (data and code measured apart); v5 seeds matching `catalog_items` and PUBLISHED `catalog.offers` (B-2), so reindexes rewrite rather than delete and slice 4's reads can be measured; the new card columns are read for the page's cards only, not in `SearchSql.CandidateColumns` | §17 |
 | A-14 | Freshness windows from two caches | Accepted and stated: after a policy edit a search card and a profile may differ for up to `Taxonomy:CacheSeconds`. One test pins that `SearchSql.PassesFilters`' FRESH rule and `OfferFreshness` agree at the exact window boundary | §7 |
 | A-15 | `category_profiles` change in 0056 | 0056 sets the default row's `are_batches_allowed`, drops `ck_category_profiles_default_complete` and adds it again with the column; Taxonomy's snapshot load, `GET /v1/categories/{id}`, the admin profile editor (DEC-010) and `TaxonomyChanged` carry the field: slice 1's Taxonomy changes | §3, §20 |
@@ -1156,7 +1156,7 @@ below); everything else is stated here and **overrides** §1–§21 where they d
 #### 23.4.2 Coalesced branch offer reindex (S-5, A-6, B-5)
 
 `search.branch_offer_reindex (branch_id uuid PRIMARY KEY, requested_generation bigint NOT NULL,
-running_generation bigint)` (0058). The delivery of a qualifying `BranchUpdated` or `ProviderVerified` locks the
+running_generation bigint)` (0059). The delivery of a qualifying `BranchUpdated` or `ProviderVerified` locks the
 branch's row (`INSERT … ON CONFLICT DO UPDATE`), increments `requested_generation`, and queues a first job only when
 `running_generation` is null (setting it). Each job batch takes the same row first; on its last batch, if
 `requested_generation` > the generation it ran, it starts one new pass from the start, else clears
@@ -1279,3 +1279,62 @@ What the build settled that the sections above left open; listed for ST-086 wher
   own-draft condition also ends at REVOKED.
 - **NFKC turns `²` into `2`**, so a unit "m²" is stored "m2" (08 G-1's list keeps `²` for clients that send it raw).
 
+
+### 23.8 Slice 2 as built (branch `st-060-slice2`, 2026-12-18)
+
+What the build settled that the sections above left open; listed for ST-086 where it touches 03.
+
+- **Migration 0059** (0057 until ST-053 slice a2 took that number, then 0058 until slice b0a did). `catalog.v_public_offers` names the offer's id `offer_id` (as `v_public_branches` names
+  `branch_id`) and joins `v_public_branches` on the branch **and** the offer's own business (S-1); its columns are
+  §3's list plus `currency` and S-9's `management_changed_at`. `v_public_branches` gains `management_changed_at` as its
+  last column (`CREATE OR REPLACE`, so its readers don't change). Three BRIN indexes on the histories' times serve the
+  retention steps, and `ix_offers_removed (id) WHERE status = 'REMOVED' AND suspended_at IS NULL` the purge's cursor.
+- **Publish (API-50.8).** `422 invalid_state_transition` names each failed check in `errors[]`: `status`
+  `owner_required` (a draft's creator, S-2), `categoryId` `category_not_available` (hidden, directory-only or
+  restricted), else `priceType` `price_type_not_allowed`, `stockStatus` `stock_missing`, `validUntil`
+  `valid_until_passed`, and `price` `price_not_recently_confirmed`, which applies only while the offer is EXPIRED
+  (A-11: its price confirmed strictly after `expired_at`); once republished, an old expiry never counts again.
+  `published_at` is the latest publish. `publish: true` on create runs the same checks and creates nothing on a failure.
+- **Pause and DELETE** are allowed to a role holder of a business that isn't VERIFIED and MANAGED (S-14); publish,
+  PATCH and confirm are not. SUSPENDED answers 422 to every transition, PATCH and confirm (S-4). A removed offer's
+  event is `status` with status REMOVED and the version the removal moved to.
+- **PATCH** edits DRAFT, PUBLISHED, PAUSED and EXPIRED offers. A published offer stays publishable: a PATCH that would
+  leave a stock-tracked product without a stock status is `400` `stockStatus` `required`.
+- **Confirm (API-50.6).** The endpoint checks the offer with `catalog.stock.confirm` before the body (64 KiB) and the
+  Idempotency-Key; the service then locks the branch that check found and reads the offer again under it (a removal
+  in between is the same 404). Body: `fields` a non-empty list of `PRICE`, `STOCK`, `SERVICE_DETAILS` (a repeat counts
+  once); `stockStatus` and `stockQuantity` only with `STOCK` (else `invalid`); a null `stockStatus` keeps the stored
+  one, a null `stockQuantity` clears it. Field codes on `fields`: `stock_not_applicable_to_service`,
+  `stock_not_tracked`, `kind_not_allowed` (SERVICE_DETAILS on a product); `stockStatus` `required` when STOCK has no
+  status sent or stored. `If-Match` is optional; when sent, any value but the current version (an unreadable one
+  included) is 412. **A draft's creator may confirm** its draft's offers, as its create and PATCH already confirm what
+  they state: S-14 limits role holders to a VERIFIED, MANAGED business, and the creator's path is S-13's (§23.3).
+- **OfferingChanged (EVT-15).** `changedFields` is computed from the offer read before and after the write in its
+  transaction: `status`, `title` (title, Kannada title, the item's brand or model), `category`, `price`, `stock`,
+  `serviceDetails` (each when stated, since a confirmation changes freshness, not a value), `validity`,
+  `description`, `attributes` (the offer's or the item's, compared as JSON), `batches`. A create that publishes names
+  `status`. A write that changes only the SKU or the quantity sends nothing. The envelope's actor is the writer, its
+  correlation id the request's.
+- **The expiry job** is built as §8 and A-8 say, dated by the worker's clock; its schedule comes from
+  `Catalog:Expiry:IntervalMinutes`, checked at the worker's start with the other `CatalogJobOptions`.
+- **The purge** runs one batch of one step per job, in §23.4.1's order (archived branches' offers → removed offers and
+  their histories → unreferenced provider items → old confirmations → old price-history actors), and queues the next
+  batch or step without a dedup key; each step keeps a keyset cursor where it can keep rows, so a page of kept rows
+  never stalls it. Provider's archived branches come through `IArchivedBranchSource` (Provider.Contracts, a plain read
+  on the job's connection). The item sweep covers every business's provider items with no offer (security code review
+  C-5), with no grace period: an offer write reads the item it will point at `FOR KEY SHARE`, so an item about to be
+  used is skipped, never deleted under it. Host start refuses a retention less than a day above its trigger's floor
+  (30, 90 days; security code review C-10: the job's clock and the database's may differ).
+- **Security code review leftovers.** C-4: `ClaimantDeletion` archives drafts by the creator rule's condition
+  (never VERIFIED or REVOKED). C-5: the item sweep above. C-7: the `freshness` filter runs in SQL on a page, with the
+  windows and stock rule of the branch's categories passed as arrays (a first pass reads only the categories);
+  `OfferListTests` pins it against `OfferFreshness` at the window's exact end.
+- **The k6 `provider-offer-update` scenario** gives each virtual user its own draft business, branch and offer. They
+  stay drafts: a creator can't publish (S-2) and no owner can be made through the API, so the measure leaves out the
+  `OfferingChanged` row a published offer's write adds (perf README, "Still to come"). Not yet run: the perf stack
+  replaces the shared compose stack's containers (developer notes).
+- **Not built in slice 2: the category-rule pause (§23.4.3, Q18).** Its trigger, `TaxonomyChanged`, has no producer
+  yet (no admin profile editor, §23.7 A-15), so a consumer here could only be run by tests. It is left for the story
+  that builds the profile editor or the first producer of `TaxonomyChanged`; until then a category's rules change only
+  by migration, and such a migration must say what happens to the published offers it makes refusable. Recorded for
+  the owner (backlog row).

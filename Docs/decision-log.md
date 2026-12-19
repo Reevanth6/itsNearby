@@ -92,6 +92,11 @@ requirements text changes (G-1 unit, money as numbers, new error codes) go to ST
 Q6 checked (2026-12-18, ST-060 slice 1): search-relevance AGREES WITH CONDITIONS. Nothing changes in slice 1; slice 3
 keeps BRANCH documents' categories the business's own and adds corpus queries for an out-of-category service offer
 ranking above real providers ("plumber"), many offers of one branch in one category, and "toothbrush" (design §23.7).
+Contact text accepted (owner, 2026-12-18, the slice 1 rule of design §23.7): in the public-text phone check, digits
+separated by any punctuation join into one number, so "1,500, 2,000, 3,500" and "10:00-13:00, 16:00-20:00" are
+refused in public text while "1,500 to 2,000" passes; no allowlist of separators, which reopened the bypass. ST-053's
+editor shows a hint with the refusal ("write numbers with words between them"), and before launch the rule is checked
+against real provider text (a one-off query over stored public texts, developer notes ST-060).
 
 ## DEC-051 ST-051 slice 4: publishing needs a verified business; reason codes; the phone flag doesn't block   (2026-12-17)
 Status: APPROVED (by owner)
