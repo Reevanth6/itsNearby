@@ -12,7 +12,11 @@ published before the deploy therefore have no search document until a rebuild wr
 ## Steps
 
 1. Deploy the migration, the worker and the API as usual. Migration 0059 takes a short lock on
-   `search.search_documents`; after 5 s waiting it rolls back and the next deploy runs it again.
+   `search.search_documents`; after 5 s waiting it rolls back and the next deploy runs it again. It also builds
+   `ix_sd_business` without `CONCURRENTLY`, which blocks writes to the table while it builds: quick while the table
+   holds only branch documents, so **0059 runs before the first OFFER rebuild** (step 3), in every environment. An
+   environment that already holds offer documents without 0059 builds the index `CONCURRENTLY` in a migration of its
+   own first, and 0059's `CREATE INDEX` is then skipped by hand (ARC-08.4).
 2. Wait until every worker replica runs the new build (a dispatcher in an older worker skips the new consumer).
 3. Start the OFFER rebuild once (developer notes, "The search indexer"):
 
@@ -50,7 +54,23 @@ published before the deploy therefore have no search document until a rebuild wr
    SELECT type, count(*) FROM platform.jobs WHERE queue = 'search-index' AND status = 'DEAD' GROUP BY type;
    ```
 
-## A branch whose offers look stale
+## A branch whose offers look stale or are missing
+
+A dead chain after a place or status change leaves the branch's offers **unsearchable** (hidden, S-16) until a new
+chain rewrites them, and the stale restart below runs only when another change to that branch arrives (security
+review C-15, architect review of slice 3). The alert on `DEAD` `search.reindex-branch-offers` jobs (step 5, ST-084)
+is the signal; then list the branches left hidden:
+
+```sql
+SELECT document.branch_id, count(*) AS hidden_offers, reindex.running_since
+FROM search.search_documents document
+LEFT JOIN search.branch_offer_reindex reindex ON reindex.branch_id = document.branch_id
+WHERE document.doc_kind = 'OFFER' AND NOT document.is_searchable
+GROUP BY document.branch_id, reindex.running_since
+HAVING reindex.running_since IS NULL OR reindex.running_since < now() - interval '30 minutes';
+```
+
+and queue a pass for each, as below. With many branches, the OFFER rebuild (step 3) rewrites every offer instead.
 
 A branch's offers follow a change to its place or status through `search.reindex-branch-offers` jobs, coalesced on
 `search.branch_offer_reindex` (design §23.4.2). If that branch's job died, the next change to the branch starts a new

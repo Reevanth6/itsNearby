@@ -922,7 +922,11 @@ Remove a story's section once its items are done.
   documents searchable.
 - **A dead branch offer reindex chain leaves the branch's offers hidden** until the branch's next qualifying event
   (security review C-15): the stale restart runs only on a request. It fails closed (offers missing, nothing leaked).
-  ST-084 should alert on failed or dead `search.reindex-branch-offers` jobs.
+  ST-084 should alert on failed or dead `search.reindex-branch-offers` jobs; the runbook
+  (`Docs/ops/runbooks/st-060-offer-search-deploy.md`) lists the hidden branches and the fix. Open from the architect
+  review of slice 3: a race test of two `BranchUpdated` deliveries for one branch while a batch holds its generation
+  row (only the sequential coalescing is tested), and search-relevance to confirm that offer documents carrying the
+  business's badge and management status don't change how branches and offers mix in ranking.
 - **Slices 3 and 4 deploy together**, with the OFFER rebuild and count check of
   `Docs/ops/runbooks/st-060-offer-search-deploy.md` (A-4, B-12).
 - **Not done in slice 3, waiting on the shared stack:** perf dataset v5 with real catalog rows and a branch-heavy

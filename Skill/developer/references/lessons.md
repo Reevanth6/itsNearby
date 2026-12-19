@@ -634,3 +634,11 @@ developer got wrong, and the check that would have caught it.
   condition the design sets for the slice (§23.7's Q6 conditions here) and name the test that holds each, even when
   today's code meets it without trying. *(search-relevance review of ST-060 slice 3, 2026-12-19: no test held Q6's
   first condition)*
+- **What an event hides comes back without waiting for the next event.** Check: for each state a delivery sets that
+  takes something out of view until a job finishes (hidden, paused, locked), the design or runbook names how it
+  comes back when the job dies: a sweep, or an alert with the operator's query and fix. *(architect review of ST-060
+  slice 3, 2026-12-19: a dead branch offer reindex left a quiet branch's offers hidden with no limit)*
+- **An index built without `CONCURRENTLY` names the deploy order that keeps it short.** Check: a migration's plain
+  `CREATE INDEX` on a table that can grow says, in the migration and the runbook, which step it must run before, and
+  what an environment past that step does instead. *(architect review of ST-060 slice 3, 2026-12-19: 0059's
+  `ix_sd_business` is quick only before the first OFFER rebuild)*

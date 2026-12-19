@@ -114,6 +114,9 @@ public sealed class OfferDocumentSource(BranchPlaces places, BranchOfferReindexR
             return [];
         }
 
+        // A business event hides nothing: the badge and the operational status change no place. A SUSPENDED business's
+        // offers stay matched until the chain deletes them (seconds), and their cards are dropped meanwhile, because
+        // the branch profile no longer has the branch (security review C-13).
         var branchIds = await transaction.Connection.QueryAsync<Guid>(new CommandDefinition(BusinessBranchesSql,
             new { businessId = changeEvent.AggregateId }, transaction.Transaction, cancellationToken: ct));
         await reindexes.RequestAsync(branchIds.AsList(), changeEvent.CorrelationId, transaction, ct);
