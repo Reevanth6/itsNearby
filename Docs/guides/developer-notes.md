@@ -301,6 +301,11 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
   lost: `coverage.ps1` stops at the first line a test writes to stderr when its output is redirected with `*>`, so
   run it without a redirect. If it fails again, keep the assertion message and look at what the test's
   `created_at = family_started_at` delete assumes (BUG candidate; ST-010).
+- **Seen flaky locally (2026-12-19, the coverage run after merging main into ST-053 b0b, passed alone and in the next
+  full run):** `SearchLocationCellTests.Every_point_of_a_ring_is_in_its_cells_and_every_covering_area_in_the_origins_cell`
+  (Npgsql's 30 s read timeout) and `SearchHistoryApiTests.With_one_connection_a_signed_in_users_search_is_still_kept`
+  (its 3 s `RecordTimeoutMs` with a pool of 1). The next run's testhost stayed between about 390 and 600 MB, so not
+  a leak. If either fails again, look at what else was loading the laptop (Defender, another build) before re-running.
 - Update the coverage figure in the backlog row **after** the last fix; a figure measured before review fixes is
   wrong (it happened on ST-020).
 - CI measures coverage on Linux; locally it is Windows. Code whose path depends on the system (file moves,
