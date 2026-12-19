@@ -615,3 +615,9 @@ developer got wrong, and the check that would have caught it.
   JSON null and asserts what is stored; when null means "keep", no comment, migration header or doc says the field
   can be cleared. *(architect hook review of ST-053 b0a c5ce6afc, 2026-12-19: 0058 said the owner clears the Kannada
   name, and API-40.4 had no way to)*
+- **A test that runs one bounded batch first empties what other tests leave in it.** Check: for a test that calls a
+  batch step once (the dispatcher's 100 oldest events, a job's page) and asserts on its own row, its setup removes or
+  marks done every other pending row the shared database may hold, and a check with more leftovers than the batch
+  size fails without that setup. *(CI on ST-060 slice 2 after merging main, 2026-12-19:
+  `OutboxDispatcherTests.A_consumer_receives_the_whole_envelope_once...` found its event outside the batch, behind
+  the `OfferingChanged` and other events earlier API tests leave pending)*

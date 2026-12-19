@@ -15,13 +15,23 @@ namespace ItsNearby.IntegrationTests;
 /// <summary>
 /// ARC-04.3..04.5 (ST-030): the dispatcher queues one delivery job per consumer and event, and the job runner
 /// delivers it through the inbox. Each test uses its own event type and consumers, and a runner leases only the job
-/// types it has handlers for, so tests never see each other's work.
+/// types it has handlers for, so tests never see each other's work. Each test starts with no pending event: a
+/// dispatch takes the 100 oldest, and the events other test classes leave pending (every API test that writes an
+/// outbox event) would otherwise fill the batch before this test's own event.
 /// </summary>
 [Collection(PostgresCollection.Name)]
-public sealed class OutboxDispatcherTests(PostgresFixture database)
+public sealed class OutboxDispatcherTests(PostgresFixture database) : IAsyncLifetime
 {
     private const string OtherQueue = "test-other";
     private readonly TestClock _clock = new();
+
+    /// <summary>
+    /// The collection runs one test at a time, so no other test's event is pending for its own dispatch here.
+    /// </summary>
+    public Task InitializeAsync() =>
+        ExecuteAsync("UPDATE platform.outbox_events SET published_at = now() WHERE published_at IS NULL", new { });
+
+    public Task DisposeAsync() => Task.CompletedTask;
 
     [Fact]
     public async Task An_event_gets_one_delivery_job_per_consumer_on_its_queue_and_is_marked_published()

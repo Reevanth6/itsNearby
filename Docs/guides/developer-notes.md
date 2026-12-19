@@ -287,6 +287,10 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
   Locally, with coverage on, it went from 1 s to 4 s, and the racing test itself from about 0.2 s to 2–6 s, because
   its own waiter couldn't run. If timing tests turn flaky again (a private repo's runners may have 2 vCPU), give the
   racing test its own `DisableParallelization` collection rather than raising timeouts (devops).
+- **Integration tests leave outbox events pending** (every API test that writes one; nothing dispatches them). A test
+  that runs `OutboxDispatcher.DispatchBatchAsync` once must clear them first, as `OutboxDispatcherTests` now does
+  in its setup (all integration tests share one collection, so they run one at a time): the batch takes the 100
+  oldest, and on CI after ST-060 slice 2 merged main the test's own event fell outside it (2026-12-19).
 - **Seen flaky on CI (2026-12-12, PR #65, passed on re-run):**
   `CandidateFinderTests.A_count_that_goes_on_after_it_was_abandoned_ends_with_the_search_refused`. It expects a
   read limit of 100 ms to refuse the search before a count held for 300 ms ends, but got the 50 km ring. On a busy
