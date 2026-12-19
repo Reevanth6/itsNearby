@@ -58,6 +58,12 @@ public sealed record ScopeAnswer(bool IsAllowed, bool IsDraftCreator)
 }
 
 /// <summary>
+/// Who may read a business (API-40.4 GET, ST-053 design §17.2): the caller's ACTIVE roles on it, or none when the
+/// caller reads it only as the creator of an open draft nobody owns.
+/// </summary>
+public sealed record BusinessReader(IReadOnlyList<ProviderRole> Roles, bool IsDraftCreator);
+
+/// <summary>
 /// The 03 §4.5 permission check (ST-051 design §3, §13; security review ST-051 S-5; ST-060 design §10). OWNER holds
 /// every permission on the business and its branches; BRANCH_MANAGER holds <c>branch.profile.edit</c>,
 /// <c>branch.hours.edit</c>, <c>branch.status.set</c> (ST-053 security S-1) and the two catalog permissions on its own
@@ -70,7 +76,7 @@ public sealed record ScopeAnswer(bool IsAllowed, bool IsDraftCreator)
 /// </summary>
 public sealed class ProviderScope(IProviderRoles roles)
 {
-    private static readonly string[] CreatorEndingVerifications =
+    internal static readonly string[] CreatorEndingVerifications =
         [VerificationStatuses.Verified, VerificationStatuses.Revoked];
 
     public async Task<bool> AllowsAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
@@ -85,6 +91,21 @@ public sealed class ProviderScope(IProviderRoles roles)
         var isCreator = IsCreatorOfOpenDraft(check)
                         && !await roles.HasOwnerAsync(connection, transaction, check.Business.Id, ct);
         return isCreator ? new ScopeAnswer(true, true) : ScopeAnswer.Refused;
+    }
+
+    /// <summary>
+    /// API-40.4 GET (ST-053 design §17.2, architect §18 F1): any ACTIVE role on the business, or the creator rule
+    /// above; null for anyone else, the caller's 404.
+    /// </summary>
+    public async Task<BusinessReader?> ReaderOfAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
+        Guid caller, ScopedBusiness business, CancellationToken ct)
+    {
+        var held = await roles.RolesOnAsync(connection, transaction, caller, business.Id, ct);
+        if (held.Count > 0) return new BusinessReader(held, false);
+        return IsCreatorOfOpenDraft(new ScopeCheck(caller, business, null, ProviderPermissions.BusinessProfileEdit))
+               && !await roles.HasOwnerAsync(connection, transaction, business.Id, ct)
+            ? new BusinessReader([], true)
+            : null;
     }
 
     /// <summary>

@@ -46,7 +46,9 @@ public sealed class ProviderModule : IModule
             .AddSingleton(ProviderDashboardOptions.From(configuration)).AddSingleton<BranchScheduleDependencies>()
             .AddSingleton<BranchHoursService>().AddSingleton<SpecialHoursService>().AddSingleton<LiveStatusService>()
             .AddSingleton<OperationalStatusRecorders>().AddSingleton<OperationalStatusDependencies>()
-            .AddSingleton<OperationalStatusService>();
+            .AddSingleton<OperationalStatusService>()
+            // ST-053 slice b0: the business for everyone who runs it (API-40.1, API-40.4; DEC-055).
+            .AddSingleton<BusinessProfileDependencies>().AddSingleton<BusinessProfileService>();
         ContactViewers.Register(services, configuration);
         RegisterBranchAvailability(services);
         RegisterBranchCards(services);

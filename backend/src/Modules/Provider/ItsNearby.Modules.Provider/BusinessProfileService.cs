@@ -1,0 +1,243 @@
+using Dapper;
+using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Admin.Contracts;
+using ItsNearby.Modules.Identity.Contracts;
+using ItsNearby.Modules.Provider.Contracts;
+using ItsNearby.Modules.Taxonomy.Contracts;
+using ItsNearby.SharedKernel;
+using Microsoft.AspNetCore.Http;
+using Npgsql;
+
+namespace ItsNearby.Modules.Provider;
+
+/// <summary>What <see cref="BusinessProfileService"/> needs besides its stores (CS-13).</summary>
+public sealed record BusinessProfileDependencies(ISearchVocabularySource Vocabulary, IProviderRoles Roles,
+    OperationalStatusRecorders Recorders, BranchEventWriter BranchEvents);
+
+/// <summary>
+/// The business as the people who run it read and change it (API-40.1, API-40.4; ST-053 design §17.2, §21.2, as
+/// amended by §18–§22; DEC-055). Who may read or change it is <see cref="ProviderScope"/>'s answer (architect §18 F1):
+/// any ACTIVE role, or the creator of an open draft nobody owns, may read it; <c>business.profile.edit</c> may change
+/// it. Anyone else gets 404 (API-04.2).
+/// </summary>
+public sealed class BusinessProfileService(IDbConnectionFactory database, ProviderScope scope,
+    BusinessProfileDependencies dependencies)
+{
+    private const string BusinessAggregate = "Business";
+
+    /// <summary>The most businesses API-40.1 lists: nobody reaches it in normal use, but the list stays bounded.
+    /// </summary>
+    public const int MaximumListed = 50;
+
+    // Architect §18 F5: Identity's role rows are bounded too; ten roles a business at most is far above real use.
+    private const int MaximumRoleRows = MaximumListed * 10;
+
+    public static readonly Error BusinessNotFound = new(ErrorCodes.NotFound, "No such business.",
+        StatusCodes.Status404NotFound);
+
+    /// <summary>
+    /// API-40.1 (ST-053 design §17.2): the businesses where the caller holds an ACTIVE role, and their open drafts,
+    /// by name. A draft listed by its creator has no owner: an owner exists only once a claim is approved, which
+    /// verifies the business and so ends the creator rule (ST-052); API-40.4 checks the rule again on each read.
+    /// </summary>
+    public async Task<IReadOnlyList<MyBusinessDto>> ListAsync(Guid caller, CancellationToken ct)
+    {
+        await using var connection = await database.OpenAsync(ct);
+        var holdings = await dependencies.Roles.BusinessesWithRolesAsync(connection, caller, MaximumRoleRows, ct);
+        var rows = await connection.QueryAsync<ListedBusinessRow>(new CommandDefinition("""
+            SELECT business.id, business.display_name AS name, business.verification_status AS verificationStatus,
+                   business.publication_status AS publicationStatus, business.management_status AS managementStatus,
+                   business.operational_status AS operationalStatus,
+                   (SELECT count(*) FROM provider.branches branch
+                    WHERE branch.business_id = business.id AND branch.archived_at IS NULL)::int AS branchCount
+            FROM provider.businesses business
+            WHERE business.archived_at IS NULL
+              AND (business.id = ANY(@roleBusinessIds)
+                   OR (business.created_by = @caller AND business.publication_status = @draft
+                       AND business.verification_status <> ALL(@ending)))
+            ORDER BY business.display_name, business.id
+            LIMIT @limit
+            """, new
+        {
+            roleBusinessIds = holdings.Select(holding => holding.BusinessId).Distinct().ToArray(),
+            caller,
+            draft = BusinessPublicationStatuses.Draft,
+            ending = ProviderScope.CreatorEndingVerifications,
+            limit = MaximumListed
+        }, cancellationToken: ct));
+        return rows.Select(row => row.ToDto(RoleNamesOf(holdings.Where(holding => holding.BusinessId == row.Id)
+            .Select(holding => holding.Role)))).ToList();
+    }
+
+    /// <summary>API-40.4 GET: the business, for any role holder or an open draft's creator; else 404.</summary>
+    public async Task<Result<ProviderBusinessDto>> GetAsync(Guid caller, Guid businessId, CancellationToken ct)
+    {
+        await using var connection = await database.OpenAsync(ct);
+        var row = await BusinessProfileRow.ReadAsync(connection, null, businessId, ct);
+        return row is not null && await AnswerAsync(connection, null, caller, row, ct) is { } business
+            ? Result<ProviderBusinessDto>.Ok(business)
+            : Result<ProviderBusinessDto>.Fail(BusinessNotFound);
+    }
+
+    /// <summary>
+    /// API-40.4 PATCH at the version read (If-Match). In one transaction (CS-47): the business locked <c>FOR NO KEY
+    /// UPDATE</c> and no branch (the lock order of every branch write, CS-45), the permission and version checked again
+    /// on the locked row, the merged fields checked, one UPDATE (the version moves once), the categories, the audit
+    /// rows and, for a verified business whose public fields changed, <c>BranchUpdated[business]</c> for each published
+    /// branch. The answer is read in the same transaction, from the row it changed.
+    /// </summary>
+    public async Task<Result<ProviderBusinessDto>> UpdateAsync(BusinessProfileUpdate update, CancellationToken ct)
+    {
+        await using var connection = await database.OpenAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        var planned = await PlanAsync(connection, transaction, update, ct);
+        if (!planned.IsSuccess) return Result<ProviderBusinessDto>.Fail(planned.Error);
+        await ApplyAsync(new BusinessWrite(connection, transaction, update), planned.Value, ct);
+        // The row is locked and the caller holds business.profile.edit on it, so both reads find it.
+        var changed = (await BusinessProfileRow.ReadAsync(connection, transaction, update.BusinessId, ct))!;
+        var answer = (await AnswerAsync(connection, transaction, update.Caller, changed, ct))!;
+        await transaction.CommitAsync(ct);
+        return Result<ProviderBusinessDto>.Ok(answer);
+    }
+
+    /// <summary>Security S-15: staff alone lift a suspension; a permanent closure is one-way for the owner.</summary>
+    public static readonly Error NotEditable = new(ErrorCodes.InvalidStateTransition,
+        "This business can't be changed here. Contact support.", StatusCodes.Status422UnprocessableEntity);
+
+    private async Task<Result<PlannedChange>> PlanAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        BusinessProfileUpdate update, CancellationToken ct)
+    {
+        var row = await BusinessProfileRow.ReadAsync(connection, transaction, update.BusinessId, ct);
+        if (row is null || !await scope.AllowsAsync(connection, transaction,
+                new ScopeCheck(update.Caller, row.ToScoped(), null, ProviderPermissions.BusinessProfileEdit), ct))
+            return Result<PlannedChange>.Fail(BusinessNotFound);
+        if (row.Version != update.Version) return Result<PlannedChange>.Fail(ProviderErrors.VersionConflict);
+        if (row.OperationalStatus is OperationalStatuses.Suspended or OperationalStatuses.PermanentlyClosed)
+            return Result<PlannedChange>.Fail(NotEditable);
+
+        var current = row.Fields();
+        var waiting = row.Waiting();
+        // Security S-13 / architect §18 F6: the whole merged business is checked, the waiting names in place of the
+        // public ones, so no edit stores or republishes text the rules refuse.
+        var fields = BusinessFieldRules.Check(Merge(current, waiting, update.Request),
+            await dependencies.Vocabulary.GetAsync(ct));
+        if (!fields.IsSuccess) return Result<PlannedChange>.Fail(fields.Error);
+        var isVerified = row.VerificationStatus == VerificationStatuses.Verified;
+        return Result<PlannedChange>.Ok(new PlannedChange(row.Id,
+            BusinessProfilePlanner.Plan(current, waiting, fields.Value, isVerified), isVerified));
+    }
+
+    private async Task ApplyAsync(BusinessWrite write, PlannedChange change, CancellationToken ct)
+    {
+        await StoreAsync(write, change, ct);
+        if (!change.IsVerified) return;
+        await AuditAsync(write, change.Plan, ct);
+        // Architect §18 q1: the existing per-branch consumers (search, the web refresh) take the change.
+        if (change.Plan.IsPublicChange)
+            await dependencies.BranchEvents.WritePublishedBranchesAsync(write.Connection, write.Transaction,
+                change.BusinessId, write.Update.Caller, ct);
+    }
+
+    /// <summary>One UPDATE of the business row, then its categories (DEC-055: a waiting rename in its own columns).
+    /// </summary>
+    private static async Task StoreAsync(BusinessWrite write, PlannedChange change, CancellationToken ct)
+    {
+        var stored = change.Plan.Stored;
+        var pending = change.Plan.Pending;
+        await write.Connection.ExecuteAsync(new CommandDefinition("""
+            UPDATE provider.businesses
+            SET display_name = @DisplayName, display_name_kn = @DisplayNameKn, legal_name = @LegalName,
+                description = @Description, primary_category_id = @PrimaryCategoryId, website_url = @Website,
+                pending_display_name = @pendingName, pending_display_name_kn = @pendingNameKn,
+                name_review_since = CASE WHEN @pendingName::text IS NULL THEN NULL
+                                         WHEN @isRequest::boolean THEN now() ELSE name_review_since END,
+                name_review_requested_by = CASE WHEN @pendingName::text IS NULL THEN NULL
+                                                WHEN @isRequest::boolean THEN @caller ELSE name_review_requested_by END
+            WHERE id = @businessId
+            """, new
+        {
+            stored.DisplayName, stored.DisplayNameKn, stored.LegalName, stored.Description, stored.PrimaryCategoryId,
+            stored.Website, pendingName = pending?.DisplayName, pendingNameKn = pending?.DisplayNameKn,
+            isRequest = change.Plan.Rename == RenameStep.Request, caller = write.Update.Caller,
+            businessId = change.BusinessId
+        }, write.Transaction, cancellationToken: ct));
+        await write.Connection.ExecuteAsync(new CommandDefinition("""
+            DELETE FROM provider.business_categories WHERE business_id = @businessId;
+            INSERT INTO provider.business_categories (business_id, category_id, is_primary)
+            SELECT @businessId, category_id, category_id = @primaryCategoryId
+            FROM unnest(@categoryIds) AS category_id
+            """, new
+        {
+            businessId = change.BusinessId,
+            primaryCategoryId = stored.PrimaryCategoryId,
+            categoryIds = stored.CategoryIds.ToArray()
+        }, write.Transaction, cancellationToken: ct));
+    }
+
+    /// <summary>A verified business's audit rows (design §22.4): field codes only, never a value.</summary>
+    private async Task AuditAsync(BusinessWrite write, BusinessProfilePlan plan, CancellationToken ct)
+    {
+        if (plan.ChangedFields.Count > 0)
+            await WriteAuditAsync(write, AuditActions.BusinessProfileChanged, plan.ChangedFields, ct);
+        if (plan.Rename == RenameStep.Request)
+            await WriteAuditAsync(write, AuditActions.BusinessRenameRequested, plan.RenamedFields, ct);
+        if (plan.Rename == RenameStep.Withdraw)
+            await WriteAuditAsync(write, AuditActions.BusinessRenameWithdrawn, plan.RenamedFields, ct);
+    }
+
+    private Task WriteAuditAsync(BusinessWrite write, string action, IReadOnlyList<string> fields,
+        CancellationToken ct)
+    {
+        var recorders = dependencies.Recorders;
+        var businessId = write.Update.BusinessId;
+        return recorders.Audit.WriteAsync(write.Connection, write.Transaction, new AuditEntry(action,
+            AuditCategories.General, AuditTargets.Business, businessId,
+            recorders.Actors.CurrentUser(write.Update.Caller), recorders.Actors.CurrentCorrelationId())
+        {
+            BusinessId = businessId, Diff = new { fields }
+        }, ct);
+    }
+
+    /// <summary>The business as <paramref name="caller"/> may read it, or null when they have no access.</summary>
+    private async Task<ProviderBusinessDto?> AnswerAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
+        Guid caller, BusinessProfileRow row, CancellationToken ct)
+    {
+        var business = row.ToScoped();
+        var reader = await scope.ReaderOfAsync(connection, transaction, caller, business, ct);
+        if (reader is null) return null;
+        var canEdit = await scope.AllowsAsync(connection, transaction,
+            new ScopeCheck(caller, business, null, ProviderPermissions.BusinessProfileEdit), ct);
+        return row.ToDto(RoleNamesOf(reader.Roles.Select(role => role.Role)), canEdit);
+    }
+
+    private static List<string> RoleNamesOf(IEnumerable<string> roles)
+    {
+        var names = roles.Distinct().Order(StringComparer.Ordinal).ToList();
+        return names.Count == 0 ? [BusinessDraftService.DraftCreatorRole] : names;
+    }
+
+    // A new primary without a new list replaces the old primary in the list, rather than keeping it as a secondary
+    // category the user never chose. Names not sent keep the waiting ones, if any (DEC-055).
+    private static BusinessFields Merge(BusinessFields current, BusinessNames? waiting, UpdateBusinessRequest request)
+        => new(
+            request.DisplayName ?? waiting?.DisplayName ?? current.DisplayName,
+            request.DisplayNameKn ?? (waiting is null ? current.DisplayNameKn : waiting.DisplayNameKn),
+            request.LegalName ?? current.LegalName,
+            request.PrimaryCategoryId ?? current.PrimaryCategoryId,
+            request.CategoryIds ?? current.CategoryIds
+                .Where(id => request.PrimaryCategoryId is null || id != current.PrimaryCategoryId).ToList(),
+            request.Description ?? current.Description,
+            request.Website ?? current.Website);
+
+    private sealed record BusinessWrite(NpgsqlConnection Connection, NpgsqlTransaction Transaction,
+        BusinessProfileUpdate Update);
+
+    private sealed record PlannedChange(Guid BusinessId, BusinessProfilePlan Plan, bool IsVerified);
+
+    private sealed record ListedBusinessRow(Guid Id, string Name, string VerificationStatus, string PublicationStatus,
+        string ManagementStatus, string OperationalStatus, int BranchCount)
+    {
+        public MyBusinessDto ToDto(IReadOnlyList<string> roles) => new(Id, Name, roles, VerificationStatus,
+            PublicationStatus, ManagementStatus, OperationalStatus, BranchCount);
+    }
+}

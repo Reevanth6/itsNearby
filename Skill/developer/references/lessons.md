@@ -581,4 +581,8 @@ developer got wrong, and the check that would have caught it.
   number the full run uses today, with a wide margin; a slice that adds many tests checks it. *(full coverage run of
   ST-060 slice 1 merged with main, 2026-12-18: `AuthTestHost.NewPhone` wrapped after 1,000 numbers and 13 account
   tests found another user's consents)*
-
+- **A row type's field for a `date` or `time` column is `DateOnly` or `TimeSpan`, and a test reads it with a value.**
+  Check: for each new Dapper row property, look up its column's type in the migrations; a `date` read into
+  `DateTime` fails only when the value is set, so a test reads a row where it is. *(coverage run of ST-053 b0a,
+  2026-12-19: `BusinessProfileRow.ReopensOn` was `DateTime?`, and API-40.4's GET of a business closed with a reopening
+  date answered 500; no test had set the date)*

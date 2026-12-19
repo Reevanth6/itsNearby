@@ -1933,3 +1933,45 @@ table would add a join to the owner's GET and give nothing R0 reads.
   - revoking a business with a waiting rename succeeds;
   - a branch manager's GET has no `pendingName` key;
   - the 412 after a decision (slice b).
+
+### 22.4 Correction while building b0 (2026-12-19)
+
+S-13 asked the audit row to keep `displayName {from, to}`. The audit diff can't hold it. `AuditDiff`
+(`Admin/AuditLog.cs`) takes only ids, statuses, codes and counts, and refuses a name or free text (OPS-01.1,
+ARC-09.1). Since DEC-055, every rename waits for staff review, so staff see it before customers do. The audit no longer
+needs the names:
+- `BUSINESS_PROFILE_CHANGED`, `BUSINESS_RENAME_REQUESTED`, `BUSINESS_RENAME_WITHDRAWN`, `BUSINESS_RENAME_APPROVED`
+  and `BUSINESS_RENAME_REJECTED` carry `fields` as codes: `DISPLAY_NAME`, `DISPLAY_NAME_KN`, `LEGAL_NAME`,
+  `DESCRIPTION`, `WEBSITE` and `CATEGORIES`. `fields` is a new allowlisted diff key, and its values must be codes.
+- The decisions add their reason code.
+- The names are held only in the business row: the public and the pending ones.
+
+## 23. Slice b0a as built (2026-12-19)
+
+Built as §17.2 with §18–§22 (migration 0058, `0058_business_rename_review.sql`). b0b (the staff rename list and
+decision, §21.3) comes next, in its own PR. Differences:
+- **The business row is locked `FOR NO KEY UPDATE`, not `FOR UPDATE`**, as `ProviderScope.BusinessAsync` locks it.
+  It still conflicts with a publish's `FOR UPDATE` and an unpublish's or archive's `FOR SHARE`, so §18's order holds.
+  It doesn't block the `KEY SHARE` that a foreign-key check takes when a row pointing to the business is inserted
+  (developer lessons: a lock on a parent row is `FOR NO KEY UPDATE` unless it must stop child rows).
+- **The answer is read in the PATCH's transaction**, from the row it changed, so the ETag and the body match.
+- **The refusal for SUSPENDED and PERMANENTLY_CLOSED is 422 `invalid_state_transition`**, as §17.2 says.
+- **The fan-out is a loop of one outbox row per published branch** (§18 F4): `OutboxWriter` writes one event a call,
+  and a business has at most 50 branches. `BranchEventWriter.WritePublishedBranchesAsync` is the one helper that b0b's
+  APPROVE will call too (§22.1 A2).
+- **`permissions[]` holds `business.profile.edit` or nothing.** No other business-level permission name exists: it
+  covers branch creation and the operational status (S-14).
+- **The audit rows carry field codes** (§22.4). A PATCH that renames and changes another field writes both rows, with
+  one correlation id.
+- **`IProviderRoles.BusinessesWithRolesAsync` takes a limit** of 500 role rows (§18 F5), ten for each listed business.
+- **A legal-name change is never public:** it is audited, and it sends no `BranchUpdated`.
+- **Guards broken and caught (16):** the edit permission, the version check, the SUSPENDED and PERMANENTLY_CLOSED
+  refusal, the `canEdit` gate on `legalName` and on `pendingName`, the planner's verified branch (unit and API),
+  `IsPublicChange` both ways, the published-only fan-out, the `FOR NO KEY UPDATE` lock, `MaximumListed`, a value in the
+  audit diff, the search source dropping the business's text, the web refresh skipping `BranchUpdated`, and one
+  correlation id for both audit rows of a PATCH.
+- **Found by the coverage run:** a GET of a business closed with a reopening date answered 500, because the row read
+  `reopens_on` (a `date`) into `DateTime`. It is `DateOnly` now, and
+  `BusinessProfileReadTests.A_closed_business_reads_with_its_reason_and_reopening_date_and_its_branch_count` reads it.
+- **`BusinessDraftService` reads a created draft back by id only.** The draft creator's rule was its last copy outside
+  `ProviderScope` (§18 F1), and the re-read after an insert can't miss.

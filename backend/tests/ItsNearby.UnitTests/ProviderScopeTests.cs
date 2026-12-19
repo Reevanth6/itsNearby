@@ -34,6 +34,10 @@ public sealed class ProviderScopeTests
         public Task<IReadOnlyList<ProviderRoleHolding>> HoldingsAsync(DbConnection connection,
             IReadOnlyCollection<Guid> userIds, IReadOnlyCollection<Guid> businessIds, CancellationToken ct) =>
             throw new NotSupportedException();
+
+        // The dashboard's business list (API-40.1, ST-053 slice b0) is an integration test.
+        public Task<IReadOnlyList<ProviderRoleHolding>> BusinessesWithRolesAsync(DbConnection connection,
+            Guid userId, int limit, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private static Task<bool> AllowsAsync(ProviderRole[] roles, ScopeCheck check, bool hasOwner = true) =>

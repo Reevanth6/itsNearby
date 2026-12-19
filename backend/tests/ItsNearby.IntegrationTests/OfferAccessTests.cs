@@ -67,7 +67,8 @@ public sealed class OfferAccessTests(PostgresFixture database) : OfferApiTestBas
     [Fact]
     public async Task A_catalog_editor_edits_offers_of_its_branch_and_nothing_else()
     {
-        // S-2: no branch.* or business.*, and a role row's permissions[] grants nothing more until ST-102.
+        // S-2: no branch.* or business.*, and a role row's permissions[] grants nothing more until ST-102. Any role
+        // reads the business (ST-053 design §17.2), without the owner's permission or the legal name (S-12, S-14).
         await using var host = Host();
         var branch = await ManagedBranchAsync(host);
         var editor = await host.SignInAsUserAsync();
@@ -84,12 +85,18 @@ public sealed class OfferAccessTests(PostgresFixture database) : OfferApiTestBas
             new { name = "Renamed" }, new Dictionary<string, string> { ["If-Match"] = "\"1\"" });
         var business = await host.SendAsync(HttpMethod.Get, $"/v1/provider/businesses/{branch.BusinessId}",
             editor.Token);
+        var businessPatch = await host.SendAsync(HttpMethod.Patch, $"/v1/provider/businesses/{branch.BusinessId}",
+            editor.Token, new { description = "Ours now" },
+            new Dictionary<string, string> { ["If-Match"] = $"\"{business.Headers.ETag?.Tag.Trim('"')}\"" });
 
         Assert.Equal(HttpStatusCode.OK, patched.StatusCode);
         Assert.Equal(editor.UserId, await ScalarAsync<Guid>("SELECT updated_by FROM catalog.offers WHERE id = @id",
             new { id = offer.GetProperty("id").GetGuid() }));
-        foreach (var answer in new[] { branchRead, branchPatch, business })
+        foreach (var answer in new[] { branchRead, branchPatch, businessPatch })
             await AssertProblemAsync(answer, HttpStatusCode.NotFound, "not_found");
+        var read = await ProviderApiTestHost.JsonAsync(business);
+        Assert.Equal(0, read.GetProperty("permissions").GetArrayLength());
+        Assert.False(read.TryGetProperty("legalName", out _));
     }
 
     [Fact]
