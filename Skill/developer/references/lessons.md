@@ -690,3 +690,10 @@ developer got wrong, and the check that would have caught it.
   the helper's callers (`grep -rn "Helper(" src`) and run the test classes of each. *(ST-053 slice b, 2026-12-20:
   `ProviderErrors.ContactDetails` gained `errors[]` for the business form, and the special-hours note's tests,
   which expected none, failed only in the full coverage run)*
+- **A field or code a client reads is written into `ReqSec/03` in the same change.** Check: for each property added
+  to a response DTO and each new code in `errors[]` or `code`, grep `ReqSec/03` for its name; a name found only in a
+  design doc is added to the endpoint's row or to §4.2. *(architect hook review of ST-053 slice b, 2026-12-20:
+  `nameKn`, `publishedBranchCount` and the provider field codes were only in the design and the coverage map)*
+- **A list that reads one item per call is a decision, written down.** Check: for each loop or `Promise.all` that
+  calls the API once per item, the developer notes name the bound and the batch read that would replace it.
+  *(architect hook review of ST-053 slice b, 2026-12-20: the profile names up to 10 categories one call each)*

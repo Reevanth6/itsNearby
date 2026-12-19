@@ -1367,6 +1367,12 @@ V2 rules: wallet balance mutations MUST lock `credit_wallets` row (`SELECT ... F
 | 503 | `dependency_unavailable` | External failure with no fallback (e.g. OTP vendor) |
 | 500 | `internal_error` | Unhandled |
 
+**Field codes in `errors[]` (provider forms, ST-053).** A business's fields (API-40.3, API-40.4) name each refused
+field with one of these codes, which clients switch on: `too_short`, `too_long`, `invalid`, `https_required` (a
+website that isn't an `https://` address) and `contact_details_not_allowed` (with the 422 of the same name, which
+also names the field for a branch's public texts and a special-hours note). `message` is for developers: it never
+repeats the value sent, and clients show their own text per code.
+
 ### 4.3 Rate limits (Build default (provisional), OD-05, A-13)
 
 | Bucket | Limit |
@@ -1522,10 +1528,10 @@ Error/empty states: unpublished/suspended branch → `404 not_found` (suspended 
 
 | # | Method & path | Auth | Idem | Request | Response / errors |
 |---|---|---|---|---|---|
-| API-40.1 | `GET /v1/provider/businesses` | C | — | — | businesses where caller has any role `{ id, name, roles[], verificationStatus, publicationStatus, managementStatus, branchCount }` |
+| API-40.1 | `GET /v1/provider/businesses` | C | — | — | businesses where caller has any role `{ id, name, nameKn, roles[], verificationStatus, publicationStatus, managementStatus, operationalStatus, branchCount }` (`nameKn` null when the business has no Kannada name; ST-053) |
 | API-40.2 | `POST /v1/provider/businesses/duplicate-check` | C | — | `{ name, phone?, lat?, lon?, categoryId }` | `{ candidates: [{ businessId?|externalPlaceId?, name, localityName, matchScore, claimable }] }` (PROV-01) |
 | API-40.3 | `POST /v1/provider/businesses` | C | ✓ | `{ displayName(2–120), displayNameKn?, legalName?, primaryCategoryId, categoryIds[] (≤10), description?(≤2000), website?(https), acknowledgeDuplicates?: bool }` | `201 BusinessDto` in DRAFT; creator gets provisional draft-editor access (not OWNER role until verification). `409 duplicate_business_suspected` with candidates unless `acknowledgeDuplicates=true`. |
-| API-40.4 | `GET/PATCH /v1/provider/businesses/{id}` | P(business.profile.edit) or draft creator | — | PATCH partial + If-Match | Changes on verified published business publish immediately (subject to moderation filters); on unverified business remain draft (PROV-02). |
+| API-40.4 | `GET/PATCH /v1/provider/businesses/{id}` | P(business.profile.edit) or draft creator | — | PATCH partial + If-Match | Changes on verified published business publish immediately (subject to moderation filters); on unverified business remain draft (PROV-02). GET and PATCH answer `{ id, displayName, displayNameKn, legalName?, primaryCategoryId, categoryIds[], description, website, verificationStatus, publicationStatus, managementStatus, operationalStatus, operationalReasonCode, reopensOn, branchCount, publishedBranchCount, roles[], permissions[], pendingName?, version }`: `branchCount` counts the branches not archived, `publishedBranchCount` those of them customers can see (`PUBLISHED`); `legalName` and `pendingName` only for a caller who may edit (ST-053, DEC-055). |
 | API-40.5 | `POST /v1/provider/businesses/{id}/taxonomy-proposals` | P(business.profile.edit) | — | `{ proposedName, locale, parentCategoryId? }` | `201` — never added to canonical taxonomy (PROV-07) |
 | API-40.6 | `POST /v1/provider/branches` | P(business.profile.edit) / draft creator | ✓ | `BranchUpsert { businessId, name, nameKn?, locationType, publicLocation?: {lat, lon, addressText} (required STOREFRONT/HYBRID), privateAddress?: {line1, line2?, landmark?, pincode, lat?, lon?} (required SERVICE_AREA_ONLY), localityId?, pincode? }` | `201 ProviderBranchDto` (DRAFT). Validation: lat/lon inside service region, else `422 coverage_outside_service_region`; SERVICE_AREA_ONLY with publicLocation → `400 public_location_not_allowed`. |
 | API-40.6a | `POST /v1/provider/geo/geocode-address` | C, inside an onboarding / branch-location flow | — | `{ line1, landmark?, localityId, pincode }` | `200 { point, confidence, source: "GEOCODED_ADDRESS" }` via `IGeocoder` (Photon/OSM + `localities`; no Google, ADR-13.3). Rate limit 20/user/day. Branch location is saved via API-40.6/40.7 with `locationSource` (`OWNER_GPS` + `accuracyM`, or `GEOCODED_ADDRESS`). |

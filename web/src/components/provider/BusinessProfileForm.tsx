@@ -60,10 +60,12 @@ export function BusinessProfileForm({ categoryNames }: { categoryNames: string[]
 }
 
 function ReadOnlyDetails({ business, locale }: { business: ProviderBusiness; locale: Locale }) {
-  const isEditor = business.permissions.includes("business.profile.edit");
+  // An owner of a suspended or closed business holds the permission but can't edit now (canEdit);
+  // the status section on the page says why, so this line is only for a role without it.
+  const holdsEditPermission = business.permissions.includes("business.profile.edit");
   return (
     <>
-      {!isEditor && <p>{tp(locale, "wp.profile.readOnly")}</p>}
+      {!holdsEditPermission && <p>{tp(locale, "wp.profile.readOnly")}</p>}
       <dl>
         <dt>{tp(locale, "wp.profile.name")}</dt>
         <dd>{business.displayName}</dd>

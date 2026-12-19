@@ -856,6 +856,9 @@ Remove a story's section once its items are done.
   - **The Kannada table in `copy-provider.ts` is `// prettier-ignore`, wrapped by hand.** Prettier counts Kannada
     vowel signs as zero width, so it would leave lines past 100 columns that self-check then lists. Split a long
     Kannada string with `" +` yourself; the ignore comment must be alone on its line, or Prettier ignores it.
+  - **The profile names its categories one `GET /v1/categories/{id}` each** (at most 10, again on a language
+    switch; architect hook review of slice b). Fine for b. When slice c's category picker needs the list anyway,
+    read it once and name the business's categories from it, or add a batch read.
   - **Slice b is not shown to providers until slice f lands** (UX §26 U7): the verification note and the claim status
     are f's. "Contact support" links to the grievance page (owner, 2026-12-20).
   - **Not built in b:** the unsaved-changes guard on leaving a page; the attention rows are plain text until slice c's
