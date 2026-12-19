@@ -1,4 +1,5 @@
 using System.Globalization;
+using ItsNearby.Modules.Catalog.Contracts;
 using ItsNearby.Modules.Taxonomy.Contracts;
 
 namespace ItsNearby.Modules.Provider;
@@ -16,7 +17,7 @@ public static class ProfileBuilder
     private static readonly IReadOnlyList<int> NoRatings = [0, 0, 0, 0, 0];
 
     public static PublicBranchDto Branch(BranchProfileRows rows, SearchVocabulary vocabulary, string locale,
-        DateTimeOffset now)
+        DateTimeOffset now, IReadOnlyList<OfferCard> offersPreview)
     {
         var branch = rows.Branch;
         var hasServiceArea = branch.LocationType != LocationTypes.Storefront;
@@ -34,7 +35,7 @@ public static class ProfileBuilder
             branch.ManagementStatus == ManagementStatuses.Unmanaged
                 ? new StaleDataNotice(Utc(branch.DataStaleSince))
                 : null,
-            new RatingSummary(null, 0, NoRatings), [], [], LastUpdatedAt(rows));
+            new RatingSummary(null, 0, NoRatings), [], offersPreview, LastUpdatedAt(rows));
     }
 
     /// <summary>

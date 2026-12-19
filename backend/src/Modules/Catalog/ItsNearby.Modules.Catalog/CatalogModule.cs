@@ -1,4 +1,5 @@
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Catalog.Contracts;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,7 +10,8 @@ namespace ItsNearby.Modules.Catalog;
 /// <summary>
 /// Catalog: items, offers, price types, freshness, templates, imports (CAT-01..07, 03 §3.4). ST-060: offers of a branch
 /// (API-50.3–50.6, API-50.8), through Provider's branch check and Taxonomy's category rules (ARC-02.1), with
-/// <c>OfferingChanged</c> (EVT-15) and, in the worker, the expiry and purge jobs.
+/// <c>OfferingChanged</c> (EVT-15) and, in the worker, the expiry and purge jobs; the guest reads of public offers
+/// (API-21.2, API-21.3) and the profile's preview cards (<see cref="IOfferCardSource"/>).
 /// </summary>
 public sealed class CatalogModule : IModule
 {
@@ -19,9 +21,14 @@ public sealed class CatalogModule : IModule
         services.AddSingleton(CatalogOptions.From(configuration)).AddSingleton<OfferPlanner>()
             .AddSingleton<OfferEventWriter>().AddSingleton<OfferRecorder>().AddSingleton<OfferAccess>()
             .AddSingleton<OfferDependencies>().AddSingleton<OfferService>().AddSingleton<OfferLifecycle>()
-            .AddSingleton<OfferConfirmation>();
+            .AddSingleton<OfferConfirmation>().AddSingleton<PublicOfferStore>().AddSingleton<PublicOfferCards>()
+            .AddSingleton<IOfferCardSource>(provider => provider.GetRequiredService<PublicOfferCards>());
 
-    public void MapEndpoints(IEndpointRouteBuilder app) => OfferEndpoints.Map(app);
+    public void MapEndpoints(IEndpointRouteBuilder app)
+    {
+        OfferEndpoints.Map(app);
+        PublicOfferEndpoints.Map(app);
+    }
 
     /// <summary>
     /// The worker's part (design §8, §23.4.1): the expiry job every <c>Catalog:Expiry:IntervalMinutes</c> and the
