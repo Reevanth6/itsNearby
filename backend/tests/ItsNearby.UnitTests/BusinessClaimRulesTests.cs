@@ -116,44 +116,46 @@ public sealed class BusinessClaimRulesTests
     }
 
     [Theory]
-    [InlineData("M")]
-    [InlineData("Meera\nTailors")]
-    public void A_bad_name_is_refused(string name) =>
-        Assert.False(BusinessFieldRules.Check(Fields(name), Vocabulary).IsSuccess);
+    [InlineData("M", "too_short")]
+    [InlineData("Meera\nTailors", "invalid")]
+    public void A_bad_name_is_refused_under_its_field(string name, string code) =>
+        AssertRefused(Fields(name), "displayName", code);
 
     [Fact]
-    public void Each_field_has_its_limit()
+    public void Each_field_has_its_limit_and_is_named_in_the_error()
     {
+        // ST-053 design §17.3, AC-b7: the web shows each problem under its field, so errors[] names it.
         var tooLong = new string('a', 121);
-        BusinessFields[] refused =
+        (BusinessFields Fields, string Field, string Code)[] refused =
         [
-            Fields(tooLong),
-            Fields("Meera Tailors") with { DisplayNameKn = "ಮೀರಾ\nಟೈಲರ್ಸ್" },
-            Fields("Meera Tailors") with { LegalName = "Meera\nDevi" },
-            Fields("Meera Tailors") with { DisplayNameKn = tooLong },
-            Fields("Meera Tailors") with { LegalName = new string('a', 201) },
-            Fields("Meera Tailors") with { Description = new string('a', 2001) },
-            Fields("Meera Tailors") with { CategoryIds = Enumerable.Range(0, 10).Select(_ => Guid.NewGuid()).ToList() }
+            (Fields(tooLong), "displayName", "too_long"),
+            (Fields("Meera Tailors") with { DisplayNameKn = "ಮೀರಾ\nಟೈಲರ್ಸ್" }, "displayNameKn", "invalid"),
+            (Fields("Meera Tailors") with { LegalName = "Meera\nDevi" }, "legalName", "invalid"),
+            (Fields("Meera Tailors") with { DisplayNameKn = tooLong }, "displayNameKn", "too_long"),
+            (Fields("Meera Tailors") with { LegalName = new string('a', 201) }, "legalName", "too_long"),
+            (Fields("Meera Tailors") with { Description = new string('a', 2001) }, "description", "too_long"),
+            (Fields("Meera Tailors") with
+            {
+                CategoryIds = Enumerable.Range(0, 10).Select(_ => Guid.NewGuid()).ToList()
+            }, "categoryIds", "too_long"),
+            (Fields("Meera Tailors") with { Description = "Call 98450 12345" }, "description",
+                "contact_details_not_allowed")
         ];
 
-        Assert.All(refused, fields => Assert.False(BusinessFieldRules.Check(fields, Vocabulary).IsSuccess));
+        Assert.All(refused, refusal => AssertRefused(refusal.Fields, refusal.Field, refusal.Code));
     }
 
     [Fact]
-    public void An_unknown_category_is_refused()
-    {
-        var fields = Fields("Meera Tailors") with { PrimaryCategoryId = Guid.NewGuid() };
-
-        Assert.False(BusinessFieldRules.Check(fields, Vocabulary).IsSuccess);
-    }
+    public void An_unknown_category_is_refused() =>
+        AssertRefused(Fields("Meera Tailors") with { PrimaryCategoryId = Guid.NewGuid() }, "categoryIds", "invalid");
 
     [Theory]
-    [InlineData("http://meera.example")]
-    [InlineData("https://wa.me/919845012345")]
-    [InlineData("https://chat.whatsapp.com/abc")]
-    [InlineData("not a url")]
-    public void A_website_must_be_https_and_not_a_chat_link(string website) =>
-        Assert.False(BusinessFieldRules.Check(Fields("Meera Tailors", website: website), Vocabulary).IsSuccess);
+    [InlineData("http://meera.example", "https_required")]
+    [InlineData("https://wa.me/919845012345", "contact_details_not_allowed")]
+    [InlineData("https://chat.whatsapp.com/abc", "contact_details_not_allowed")]
+    [InlineData("not a url", "https_required")]
+    public void A_website_must_be_https_and_not_a_chat_link(string website, string code) =>
+        AssertRefused(Fields("Meera Tailors", website: website), "website", code);
 
     [Theory]
     [InlineData("DRAFT", "SUBMITTED", ClaimActor.Claimant)]
@@ -175,6 +177,24 @@ public sealed class BusinessClaimRulesTests
     [InlineData("IN_REVIEW", "APPROVED", ClaimActor.System)] // no claim is approved automatically (PROV-03.3)
     public void Refused_claim_moves(string from, string to, ClaimActor actor) =>
         Assert.False(ClaimStateMachine.CanMove(from, to, actor));
+
+    private static void AssertRefused(BusinessFields fields, string field, string code)
+    {
+        var result = BusinessFieldRules.Check(fields, Vocabulary);
+
+        Assert.False(result.IsSuccess);
+        var error = Assert.Single(result.Error.Errors!);
+        Assert.Equal((field, code), (error.Field, error.Code));
+        // Security review ST-053 S-29: a refusal never repeats what was sent (a phone number, a long text, a link),
+        // so a problem logged or shown elsewhere holds none of it.
+        string?[] sent = [fields.DisplayName, fields.DisplayNameKn, fields.LegalName, fields.Description,
+            fields.Website];
+        Assert.All(sent.OfType<string>().Where(text => text.Trim().Length > 0), text =>
+        {
+            Assert.DoesNotContain(text.Trim(), result.Error.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain(text.Trim(), error.Message, StringComparison.Ordinal);
+        });
+    }
 
     private static BusinessFields Fields(string name, string? website = null) =>
         new(name, null, null, Plumbing, [Plumbing], null, website);

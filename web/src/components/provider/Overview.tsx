@@ -1,0 +1,144 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { isProviderCopyKey, tp } from "@/lib/copy-provider";
+import { t, type Locale } from "@/lib/i18n";
+import {
+  readBusinessBranches,
+  type BranchSummary,
+  type ProviderBusiness,
+  type ProviderOutcome,
+} from "@/lib/provider-api";
+import { attentionOf, recentlyEndedOf } from "./attention";
+import { useProviderLocale } from "./ProviderLocale";
+import { LoadingState, SupportLink, usePageTitle } from "./ProviderParts";
+import { ProviderRefusalNotice } from "./ProviderRefusalNotice";
+import { businessName } from "./ProviderShell";
+import { useBusiness } from "./useProviderBusiness";
+
+// SCR-WP-01 (ST-053 slice b; design §12, §17.3, §20 U3/U4; AC-b3, AC-b4): the business's state,
+// what needs attention, and the free-tier card, which is never hidden (ENT-01, UX-INV-09). No KPI
+// tiles (PO §13 Q3).
+
+export function Overview() {
+  const { locale } = useProviderLocale();
+  const { business } = useBusiness();
+  const branches = useBranches(business.id, locale);
+  const heading = tp(locale, "wp.shell.overview");
+  usePageTitle(
+    tp(locale, "wp.shell.pageTitle", { page: heading, business: businessName(business, locale) }),
+  );
+  return (
+    <>
+      <h1>{heading}</h1>
+      <OperationalBanner business={business} locale={locale} />
+      <section aria-labelledby="verification">
+        <h2 id="verification">{tp(locale, "wp.overview.verification.title")}</h2>
+        <p>{verificationLine(business.verificationStatus, locale)}</p>
+        {business.verificationStatus === "REVOKED" && <SupportLink />}
+      </section>
+      <Attention branches={branches.read} onRetry={branches.reload} />
+      <section aria-labelledby="free-tier">
+        <h2 id="free-tier">{tp(locale, "wp.overview.free.title")}</h2>
+        <p>{tp(locale, "wp.overview.free.body")}</p>
+      </section>
+    </>
+  );
+}
+
+function verificationLine(status: string, locale: Locale): string {
+  const key = `wp.overview.verification.${status}`;
+  const shortKey = `${key}.short`;
+  if (isProviderCopyKey(shortKey)) return tp(locale, shortKey);
+  return isProviderCopyKey(key) ? tp(locale, key) : status;
+}
+
+/** A suspended or closed business says so first; an open one says nothing here. */
+function OperationalBanner({ business, locale }: { business: ProviderBusiness; locale: Locale }) {
+  switch (business.operationalStatus) {
+    case "SUSPENDED":
+      return (
+        <div role="note">
+          <p>{tp(locale, "wp.profile.state.suspended")}</p>
+          <SupportLink />
+        </div>
+      );
+    case "TEMPORARILY_CLOSED":
+      return <p role="note">{t(locale, "profile.temporarilyClosed")}</p>;
+    case "PERMANENTLY_CLOSED":
+      return (
+        <div role="note">
+          <p>{tp(locale, "wp.profile.state.permanentReadOnly")}</p>
+          <SupportLink />
+        </div>
+      );
+    default:
+      return null;
+  }
+}
+
+function Attention(props: {
+  branches: ProviderOutcome<BranchSummary[]> | null;
+  onRetry: () => void;
+}) {
+  const { locale } = useProviderLocale();
+  const pathname = usePathname();
+  const { branches } = props;
+  if (branches === null) return <LoadingState onRetry={props.onRetry} />;
+  if (branches.status !== "found") {
+    return <ProviderRefusalNotice refusal={branches} returnTo={pathname} onRetry={props.onRetry} />;
+  }
+  const now = new Date();
+  const rows = branches.value.flatMap((branch) =>
+    attentionOf(branch, locale).map((text) => ({ key: `${branch.id}:${text}`, text })),
+  );
+  const recent = branches.value.flatMap((branch) => {
+    const text = recentlyEndedOf(branch, now, locale);
+    return text === null ? [] : [{ key: branch.id, text }];
+  });
+  return (
+    <section aria-labelledby="attention">
+      <h2 id="attention">{tp(locale, "wp.overview.attention.title", { count: rows.length })}</h2>
+      {rows.length === 0 ? (
+        <p>{tp(locale, "wp.overview.attention.none")}</p>
+      ) : (
+        <ul>
+          {rows.map((row) => (
+            <li key={row.key}>{row.text}</li>
+          ))}
+        </ul>
+      )}
+      {recent.length > 0 && (
+        <>
+          <h3>{tp(locale, "wp.overview.attention.recent")}</h3>
+          <ul>
+            {recent.map((row) => (
+              <li key={row.key}>{row.text}</li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
+
+/**
+ * API-40.6b for the overview, read again for another business or language. The shell unmounts the
+ * page at a sign-out or another sign-in, which drops an answer still on its way.
+ */
+function useBranches(businessId: string, locale: Locale) {
+  const [read, setRead] = useState<ProviderOutcome<BranchSummary[]> | null>(null);
+  const [reloads, setReloads] = useState(0);
+  useEffect(() => {
+    setRead(null);
+    let isCurrent = true;
+    void readBusinessBranches(businessId, locale).then((next) => {
+      if (isCurrent) setRead(next);
+    });
+    return () => {
+      isCurrent = false;
+    };
+  }, [businessId, locale, reloads]);
+  return { read, reload: () => setReloads((count) => count + 1) };
+}

@@ -76,7 +76,8 @@ public sealed class SpecialHoursRulesTests
     [InlineData("Closed\tfor Diwali")]
     public void A_note_with_contact_details_or_a_control_character_is_refused(string note)
     {
-        Assert.Equal((ProviderErrors.ContactDetailsNotAllowed, (string?)null), FailureOf(Check(Closed(note: note))));
+        // Slice b (AC-b7): the refusal names the note in errors[], as every ContactDetails refusal does.
+        Assert.Equal((ProviderErrors.ContactDetailsNotAllowed, "note"), FailureOf(Check(Closed(note: note))));
     }
 
     [Fact]

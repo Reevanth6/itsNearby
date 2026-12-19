@@ -45,11 +45,12 @@ public sealed record BusinessDto(
 /// <summary>
 /// API-40.1: a business the caller works on: one where they hold an ACTIVE role, or an open draft they created
 /// (<c>DRAFT_CREATOR</c>). <see cref="OperationalStatus"/> lets the dashboard's switcher mark a closed business
-/// (ST-053 design §17.2).
+/// (ST-053 design §17.2); <see cref="NameKn"/> names it on the Kannada dashboard (ST-053 UX review U23).
 /// </summary>
 public sealed record MyBusinessDto(
     Guid Id,
     string Name,
+    string? NameKn,
     IReadOnlyList<string> Roles,
     string VerificationStatus,
     string PublicationStatus,
@@ -75,20 +76,17 @@ public static class BusinessFieldRules
     public const int MaximumLegalNameLength = 200;
     public const int MaximumDescriptionLength = 2000;
 
-    /// <summary>The fields to store, or the first problem found.</summary>
+    /// <summary>The fields to store, or the first problem found, naming its field in <c>errors[]</c>.</summary>
     public static Result<BusinessFields> Check(BusinessFields fields, SearchVocabulary vocabulary)
     {
-        var displayName = fields.DisplayName.Trim();
-        if (displayName.Length is < 2 or > MaximumNameLength)
-            return Fail($"displayName must be 2 to {MaximumNameLength} characters.");
-        if (TextProblem(fields) is { } problem) return Result<BusinessFields>.Fail(problem);
-        if (CategoryProblem(fields, vocabulary) is { } categories) return Fail(categories);
-        if (WebsiteProblem(fields.Website) is { } website) return Result<BusinessFields>.Fail(website);
+        var problem = NameProblem(fields) ?? TextProblem(fields) ?? CategoryProblem(fields, vocabulary)
+            ?? WebsiteProblem(fields.Website);
+        if (problem is not null) return Result<BusinessFields>.Fail(problem);
 
         var categoryIds = fields.CategoryIds.Append(fields.PrimaryCategoryId).Distinct().ToList();
         return Result<BusinessFields>.Ok(fields with
         {
-            DisplayName = displayName,
+            DisplayName = fields.DisplayName.Trim(),
             DisplayNameKn = Blank(fields.DisplayNameKn),
             LegalName = Blank(fields.LegalName),
             Description = Blank(fields.Description),
@@ -97,17 +95,37 @@ public static class BusinessFieldRules
         });
     }
 
+    private static Error? NameProblem(BusinessFields fields)
+    {
+        var length = fields.DisplayName.Trim().Length;
+        if (length < 2)
+            return Invalid("displayName", ProviderFieldCodes.TooShort, "displayName must be at least 2 characters.");
+        if (length > MaximumNameLength)
+            return Invalid("displayName", ProviderFieldCodes.TooLong,
+                $"displayName must be at most {MaximumNameLength} characters.");
+        // Names are one line: a line break would let text hide past what a reviewer reads (developer lessons).
+        (string Field, string? Text)[] names =
+        [
+            ("displayName", fields.DisplayName), ("displayNameKn", fields.DisplayNameKn),
+            ("legalName", fields.LegalName)
+        ];
+        return names.FirstOrDefault(name => HasLineBreak(name.Text)) is { Field: { } field }
+            ? Invalid(field, ProviderFieldCodes.Invalid, "Names must be on one line.")
+            : null;
+    }
+
     private static Error? TextProblem(BusinessFields fields)
     {
-        // Names are one line: a line break would let text hide past what a reviewer reads (developer lessons).
-        if (HasLineBreak(fields.DisplayName) || HasLineBreak(fields.DisplayNameKn) || HasLineBreak(fields.LegalName))
-            return ProviderErrors.Validation("Names must be on one line.");
-        if (fields.DisplayNameKn?.Trim().Length > MaximumNameLength)
-            return ProviderErrors.Validation($"displayNameKn must be at most {MaximumNameLength} characters.");
-        if (fields.LegalName?.Trim().Length > MaximumLegalNameLength)
-            return ProviderErrors.Validation($"legalName must be at most {MaximumLegalNameLength} characters.");
-        if (fields.Description?.Trim().Length > MaximumDescriptionLength)
-            return ProviderErrors.Validation($"description must be at most {MaximumDescriptionLength} characters.");
+        (string Field, string? Text, int Maximum)[] limits =
+        [
+            ("displayNameKn", fields.DisplayNameKn, MaximumNameLength),
+            ("legalName", fields.LegalName, MaximumLegalNameLength),
+            ("description", fields.Description, MaximumDescriptionLength)
+        ];
+        var tooLong = limits.FirstOrDefault(limit => limit.Text?.Trim().Length > limit.Maximum);
+        if (tooLong.Field is { } longField)
+            return Invalid(longField, ProviderFieldCodes.TooLong,
+                $"{longField} must be at most {tooLong.Maximum} characters.");
 
         (string Field, string? Text)[] publicTexts =
         [
@@ -119,12 +137,17 @@ public static class BusinessFieldRules
             : null;
     }
 
-    private static string? CategoryProblem(BusinessFields fields, SearchVocabulary vocabulary)
+    private static Error? CategoryProblem(BusinessFields fields, SearchVocabulary vocabulary)
     {
         var visible = vocabulary.Categories.Select(category => category.Id).ToHashSet();
         var all = fields.CategoryIds.Append(fields.PrimaryCategoryId).Distinct().ToList();
-        if (all.Count > MaximumCategories) return $"A business has at most {MaximumCategories} categories.";
-        return all.All(visible.Contains) ? null : "Every category must be one of the published categories.";
+        if (all.Count > MaximumCategories)
+            return Invalid("categoryIds", ProviderFieldCodes.TooLong,
+                $"A business has at most {MaximumCategories} categories.");
+        return all.All(visible.Contains)
+            ? null
+            : Invalid("categoryIds", ProviderFieldCodes.Invalid,
+                "Every category must be one of the published categories.");
     }
 
     private static Error? WebsiteProblem(string? website)
@@ -132,14 +155,14 @@ public static class BusinessFieldRules
         if (Blank(website) is not { } text) return null;
         if (!Uri.TryCreate(text, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps
             || text.Any(char.IsWhiteSpace))
-            return ProviderErrors.Validation("website must be an https:// address.");
+            return Invalid("website", ProviderFieldCodes.HttpsRequired, "website must be an https:// address.");
         return ContactText.IsMessagingLink(uri) ? ProviderErrors.ContactDetails("website") : null;
     }
+
+    private static Error Invalid(string field, string code, string message) =>
+        ProviderErrors.FieldValidation(field, code, message);
 
     private static bool HasLineBreak(string? text) => text is not null && text.Any(char.IsControl);
 
     private static string? Blank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
-
-    private static Result<BusinessFields> Fail(string message) =>
-        Result<BusinessFields>.Fail(ProviderErrors.Validation(message));
 }

@@ -2028,3 +2028,311 @@ waiting renames, one item of it, the decision, and the console pages `/admin/bus
   service-area locality; published shops' localities only; the previous names in the item; and 0061's check. The
   first 404 break rewrote the condition to an equivalent one, and two others didn't build; all three were redone.
   The published-shops break passed until a test case was added (a draft shop in another locality).
+
+## 25. Slice b as built (2026-12-19)
+
+Built as §17.3 with §18–§20 and the b0 reviews: `/provider`, `/provider/b/{businessId}` (SCR-WP-01) and
+`/provider/b/{businessId}/profile` (SCR-WP-04), client-rendered under `(console)/provider`. Differences from §17.3:
+- **The language lives in `ProviderLocaleProvider`** (`(console)/provider/layout.tsx`), not in the shell, so `/provider`
+  and the business pages share it. It shows the wordless skeleton until the session is known (U1), sets `<html lang>`
+  and puts it back to `en` when it unmounts, so the admin pages stay English. A switch belongs to the person who
+  made it: another sign-in starts from that person's language, and a save answered after it is dropped.
+- **Field errors come from the API (AC-b7).** `BusinessFieldRules` now names the field and a code in `errors[]` for
+  each refusal (`too_short`, `too_long`, `invalid`, `https_required`, `contact_details_not_allowed`), and the web's
+  `ApiError` carries them. A 400 that names no field reads `err.GENERIC`, so it is never shown as nothing.
+- **A 422 `invalid_state_transition` reads as "changed by someone else"**, with the reload, as a 412 does: the
+  business was suspended or closed since it was read, and the reload shows that state.
+- **The attention rows are plain text (U4)**, in a fixed order per branch: not publishable (with the count), location
+  waiting, no hours, status expired. An expired status names its last status and how long ago it ended (AC-b4); a
+  status code the page doesn't know is shown as sent.
+- **Verification lines** cover the business's statuses (UNVERIFIED, PENDING, REJECTED's `.short`, VERIFIED,
+  REVOKED). `INFO_REQUESTED` (U3) is a claim's state, not a business's, so its line waits for slice f's claim status.
+  An unknown status is shown as sent.
+- **Categories are named by `GET /v1/categories/{id}`**, one call for each (at most 10, API-40.3), in the page's
+  language. A category the taxonomy can't name now is left out.
+- **A waiting rename fills the name fields (DEC-055)**, so the owner edits on from the name they asked for. "Keep the
+  current name" sends the public names back, and keeps what else was typed.
+- **A save's answer is dropped once its form has gone** (another page of the same shell). Coming back to the profile
+  page then starts from the shell's copy; if that save had changed the version, the next save gets a 412 and the
+  reload. That is rarer and safer than letting a form that has gone replace the business of another page.
+- **A sign-out shows the gate, which drops typed text** (S-11): nothing read or typed for the last person stays in the
+  page. A 401 from a save leaves the text on the page and asks to sign in again, saying to copy it first: the
+  sign-in page doesn't bring it back (§12 M5, UX §26 U9).
+- **After the UX review (§26):**
+  - "Contact support" (U8) links to the grievance page, `/{locale}/grievance` (owner, 2026-12-20). It is shown for a
+    REVOKED, SUSPENDED or PERMANENTLY_CLOSED business, under read-only status lines, in the closing sheet and under
+    the categories.
+  - API-40.1's rows carry `nameKn` (U23), so the home list and the switcher name a business in Kannada on a Kannada
+    page, with `lang="kn"`. API-40.4's GET carries `publishedBranchCount` (U13), the branches customers can see,
+    which the closing sheet counts; with none it says nothing is shown to customers yet.
+  - U27 is not taken: an unverified business's form keeps its one "Not published" line at the top, as every field
+    on it is unpublished alike. U28 and U29 are not taken in b: the legend and the sheet's description are left for
+    the screen-reader pass with slice c's forms.
+  - Slice b stays unshown to providers until slice f lands (U7): the verification note and the claim status are f's.
+- **Security review (§ in `Docs/security/reviews/ST-053.md`):** S-28 (a second person in the same tab saw a frame of
+  the last person's business) is fixed by remounting the pages per person. S-29: the rules' messages never repeat
+  the value sent, asserted in `BusinessClaimRulesTests` and `BusinessProfileApiTests`.
+- **Not in b, as planned:** the unsaved-changes guard on leaving a page, the branch switcher and "View public
+  listing" (slice c), and the verification note (slice f).
+- **Guards broken and caught (26, web and API):** the shell's late business and late list, and its sign-out clearing;
+  the late language save, a new sign-in's own language, and a guest switch not saved; the sheet needing a reason
+  and a permanent closure going through it (AC-b8); both forms dropping an answer after they have gone; edits kept
+  after a withdrawal; the summary's focus (U6); offline disabling saving; a suspended business read-only; a 400
+  without fields said; the overview's, categories' and home's late answers; no categories asking nothing; Esc and
+  focus back in the sheet; only an expired status listed (AC-b4); the Kannada name only on a Kannada page (AC-b10,
+  which passed until an English-page case was added); 403 read as not-found; a branch's review shape; and the API's
+  field errors. One break left a syntax error and was redone. After the reviews (4 more): S-28's remount per
+  person; `nameKn` and `publishedBranchCount` each dropped from the API's SQL; and a refused website repeated in
+  the message (S-29, caught by the unit and the API test).
+
+## 26. UX review of slice b as built (2026-12-19)
+
+Reviewer: ux-localization. Scope: the uncommitted web of `st-053-slice-b`: `web/src/lib/copy-provider.ts`, every
+file in `web/src/components/provider/`, the routes under `web/src/app/(console)/provider/` and the rules appended to
+`web/src/app/globals.css`, against `ReqSec/02` SCR-WP-01 and SCR-WP-04, §12, §17.3, §20 (U1–U6, binding) and §25.
+The 12 provider test files (127 cases) pass. The developer was changing files during the review; the line numbers
+are those of the working tree at 2026-12-20 00:05. Lessons file: no lessons recorded yet.
+
+**Verdict: APPROVE WITH CHANGES.** No BLOCKER: nothing tells a customer something untrue. Fix U7–U12 (MAJOR) before
+the PR merges. U8 needs the owner to name a support channel. Fix the MINORs in this PR or record each as a
+departure in §25. KN copy below is a draft under DEC-031 until a fluent reader confirms it.
+
+### What passes
+
+- **U1:** `ProviderLocaleProvider` renders a wordless `aria-busy` skeleton until the session is known, and a
+  Kannada account's first words are Kannada (`ProviderLocale.test.tsx`, "U1: …"). `<html lang>` follows the page and
+  goes back to `en` on unmount, so the admin pages stay English.
+- **U2:** `html:lang(kn) { line-height: 1.6; }` is in `globals.css:598`.
+- **U3:** the verification lines are under their own keys, without the note. **U4:** the attention rows are plain
+  text in a `ul` under a counted `h2`.
+- **U5:** both reason groups are radio `fieldset`s with visible legends; no `<select>` anywhere for a reason.
+- **U6:** the error summary takes focus, is `role="alert"`, and links each named field to its input (`#profile-…`).
+  Fields carry `aria-invalid` and `aria-describedby`.
+- **Counter:** it is `aria-live="polite"` only from 90 % of the limit (`ANNOUNCE_FROM_SHARE`).
+- **ConfirmSheet:** a native `<dialog>` opened with `showModal()`, with `aria-labelledby` and `aria-describedby`.
+  Focus goes to the safe action first. Esc and "Keep it open" close it, and focus goes back to the trigger. The
+  destructive button names the action and needs a reason. No `window.confirm`.
+- **Overview:** the free-tier card shows in every state, including when the branch read fails. No KPI tiles.
+- **Copy:** every key has EN and KN with the same placeholders (`copy-provider.test.ts`), and no provider component
+  holds an English literal. The role badge reads "Your role: …".
+
+### Findings
+
+#### MAJOR
+
+- **[MAJOR] U7 Copy sends providers to an app flow that doesn't exist (UX-INV honesty, §12 M4, AC-b1).**
+  - `copy-provider.ts:36-37` / `:137` (`wp.overview.noBusinessBody`), `:39-40` / `:140` (`…verification.UNVERIFIED`)
+    and `:42` / `:142` (`…REJECTED.short`) say to add, claim, submit or read the reason "in the itsNearby app".
+  - The app's provider mode is a placeholder (`mobile/lib/features/provider/provider_home_screen.dart`, four
+    unlinked tiles), and ST-054 is TODO. Nobody can do any of these things in the app.
+  - Required change:
+    1. Stop naming the app (copy below).
+    2. Record in §25 and the backlog row that slice b is not shown to providers until slice f replaces these lines
+       with links to `/provider/onboarding` and `/provider/claims/{id}` (AC-b1 links to the wizard).
+    3. Until then, put U8's support line under each one, so each state has a next step (M4).
+
+  | Key | EN | KN (draft) |
+  |---|---|---|
+  | wp.overview.noBusinessBody | You don't run a business on itsNearby yet. | itsNearby ನಲ್ಲಿ ನೀವು ಇನ್ನೂ ಯಾವುದೇ ವ್ಯಾಪಾರ ನಡೆಸುತ್ತಿಲ್ಲ. |
+  | wp.overview.verification.UNVERIFIED | Not submitted for verification yet. | ಇನ್ನೂ ಪರಿಶೀಲನೆಗೆ ಸಲ್ಲಿಸಿಲ್ಲ. |
+  | wp.overview.verification.REJECTED.short | Not approved. | ಅನುಮೋದನೆ ಆಗಿಲ್ಲ. |
+
+- **[MAJOR] U8 "Contact support" with no way to contact support.**
+  - `copy-provider.ts:44` / `:144` (REVOKED), `:66` / `:163` (`categoriesReadOnly`), `:78` / `:174`
+    (`state.permanentReadOnly`) and `:79` / `:176` (`state.suspended`) are each a dead end. No support address,
+    number or page exists anywhere on the web (`lib/i18n.ts` and `lib/copy-*.ts` have none).
+  - Required change:
+    1. The owner names the channel (an email, a phone or a WhatsApp number, from config).
+    2. One component renders it as a real link (`mailto:`, `tel:` or `https://wa.me/…`) under every line that says
+       "contact support", on the overview, the profile and the sheet's body.
+    3. If the owner can't name one before merge, record it as a launch gate in `Docs/launch-readiness.md`.
+
+  | Key | EN | KN (draft) |
+  |---|---|---|
+  | wp.common.supportContact | Contact support: {contact} | ಸಹಾಯ ತಂಡವನ್ನು ಸಂಪರ್ಕಿಸಿ: {contact} |
+
+- **[MAJOR] U9 "What you typed is kept" is untrue after a 401.**
+  - `copy-provider.ts:15` / `:117` (`wp.common.signedOut`) is shown with `SignInLink` (`SaveRefusal.tsx:41-47`).
+  - That link opens `/{locale}/signin`, another root layout, so the form unmounts and the typed text is gone. §25
+    rightly keeps nothing for S-11, and no `sessionStorage` copy exists. The text is kept only while the person stays
+    on the page.
+  - Required change: say what really happens (copy below). The other way out is to open sign-in in a new tab and
+    restore the session in this one on focus. If that is chosen instead, keep the current line and add a test that
+    the text survives.
+
+  | Key | EN | KN (draft) |
+  |---|---|---|
+  | wp.common.signedOut | You were signed out. Copy anything you typed first – it isn't kept when you sign in again. | ನೀವು ಸೈನ್ ಔಟ್ ಆಗಿದ್ದೀರಿ. ನೀವು ಟೈಪ್ ಮಾಡಿದ್ದನ್ನು ಮೊದಲು ನಕಲಿಸಿಕೊಳ್ಳಿ – ಮತ್ತೆ ಸೈನ್ ಇನ್ ಮಾಡಿದಾಗ ಅದು ಉಳಿಯುವುದಿಲ್ಲ. |
+
+- **[MAJOR] U10 Focus is lost after a permanent closure, and the result isn't announced (WCAG 2.4.3, 4.1.3).**
+  - On success, `replace()` makes the business PERMANENTLY_CLOSED, and `OperationalStatusForm.tsx:63` unmounts
+    `StatusChoice`. That removes the Save button the sheet gives focus back to (`ConfirmSheet.tsx:39`), the sheet
+    itself, and the "Saved" status (`:151`).
+  - Focus falls to `<body>`. A screen-reader user hears nothing after the most serious action on the page, and the
+    read-only line appears silently.
+  - Required change:
+    1. Give the section's `h2` (`operational-status`) `tabIndex={-1}`, and move focus to it after a successful
+       change of state.
+    2. Keep one `role="status"` region at section level, outside `StatusChoice`, that says "Saved" and then shows
+       `state.permanentReadOnly`.
+    3. Test: after confirming, `document.activeElement` is the heading and the status reads "Saved".
+
+- **[MAJOR] U11 The business switcher navigates on change (WCAG 3.2.2 On Input, level A).**
+  - `ProviderShell.tsx:133` calls `router.push` on the `<select>`'s `onChange`. In Chrome and Edge on Windows, an
+    arrow key on a closed select fires `change`, so a keyboard user is taken to the next business on the first key
+    press, and can't reach a third one without loading the second.
+  - Required change: one of these.
+    - A list of links (as `ProviderHome`'s `Choose` already is), in a disclosure button labelled "Choose a
+      business".
+    - The select plus a "Go" button (`wp.shell.switchGo`: "Open" / "ತೆರೆಯಿರಿ").
+  - Keep `aria-current` on the current business.
+
+- **[MAJOR] U12 Most targets have no minimum size (UX-DS-13, NFR-11.1, §12 accessibility summary).**
+  - Only `.confirm-sheet-actions button` gets `min-height: 44px` (`globals.css:630`).
+  - These have no size rule: the profile's Save, "Save business status", the language switch, Retry, "Reload the
+    latest", "Keep the current name", the business menu links, the date input and every radio row in the status and
+    reason groups (a bare native radio is about 13 px, and its label is one text line).
+  - The rest of the site uses 48 px (`globals.css:90-545`).
+  - Required change: add rules scoped to the provider pages (for example a `provider` class on the shell's and
+    home's `main` and on the header). Then:
+    - `button`, `nav a` and `input:not([type="radio"])` get `min-height: 48px`;
+    - each radio `label` gets `display: flex; align-items: center; gap: 0.5rem; min-height: 48px`;
+    - the radio itself gets `inline-size: 1.25rem; block-size: 1.25rem`.
+  - Check at 320 px and 200 % text in Kannada.
+
+#### MINOR
+
+- **[MINOR] U13 The close sheet's KN body says "all 1 branches", and nobody handles 0 branches.**
+  - `copy-provider.ts:187` flattens the plural to "ನಿಮ್ಮ ಎಲ್ಲ {count} ಶಾಖೆಗಳಲ್ಲಿ". The EN plural (`:90-91`) says
+    "your branch" for one. `tp()` applies plurals to KN as well, so KN can carry the same choice.
+  - With `branchCount` 0, EN reads "on all 0 branches".
+  - The count should be the branches customers can see (published). A draft branch shows nobody anything. If
+    `branchCount` counts drafts, use a published count.
+  - Required change: the KN plural below, and a second key when the count is 0
+    (`OperationalStatusForm.tsx:157` picks it).
+
+  | Key | EN | KN (draft) |
+  |---|---|---|
+  | wp.profile.closeSheet.body | (unchanged) | ಗ್ರಾಹಕರಿಗೆ {count, plural, one {ನಿಮ್ಮ ಶಾಖೆಯಲ್ಲಿ} other {ನಿಮ್ಮ ಎಲ್ಲ # ಶಾಖೆಗಳಲ್ಲಿ}} “ಶಾಶ್ವತವಾಗಿ ಮುಚ್ಚಲಾಗಿದೆ” ಎಂದು ಕಾಣಿಸುತ್ತದೆ, ಕರೆ ಮತ್ತು ದಾರಿ ಬಂದ್ ಆಗುತ್ತವೆ. ಇದನ್ನು ನೀವೇ ರದ್ದುಮಾಡಲು ಆಗುವುದಿಲ್ಲ – ಮತ್ತೆ ತೆರೆಯಲು ಸಹಾಯ ತಂಡವನ್ನು ಸಂಪರ್ಕಿಸಿ. |
+  | wp.profile.closeSheet.bodyNoBranches | Your business will be marked “Permanently closed”. You can't undo this yourself – contact support to reopen. | ನಿಮ್ಮ ವ್ಯಾಪಾರವನ್ನು “ಶಾಶ್ವತವಾಗಿ ಮುಚ್ಚಲಾಗಿದೆ” ಎಂದು ಗುರುತಿಸಲಾಗುತ್ತದೆ. ಇದನ್ನು ನೀವೇ ರದ್ದುಮಾಡಲು ಆಗುವುದಿಲ್ಲ – ಮತ್ತೆ ತೆರೆಯಲು ಸಹಾಯ ತಂಡವನ್ನು ಸಂಪರ್ಕಿಸಿ. |
+
+- **[MINOR] U14 "Verified – customers see your listing" promises visibility that verification doesn't give.**
+  - `copy-provider.ts:43` / `:143`. A verified business with no published branch, or one marked closed, isn't listed
+    as open to anyone. Verified means ownership verified (glossary).
+  - This corrects §20 U3's own wording. Required change:
+
+  | Key | EN | KN (draft) |
+  |---|---|---|
+  | wp.overview.verification.VERIFIED | Verified – we've confirmed you run this business. | ಪರಿಶೀಲಿಸಲಾಗಿದೆ – ಈ ವ್ಯಾಪಾರ ನಿಮ್ಮದೆಂದು ನಾವು ದೃಢಪಡಿಸಿದ್ದೇವೆ. |
+
+- **[MINOR] U15 Every expired live status is listed and counted (§12 N6, accepted in DEC-054).**
+  - `attention.ts:50` adds a row for any `!isCurrent` status, however old, and `Overview.tsx:81` counts it in
+    "Needs your attention ({count})". Statuses expire by design, so a branch that set one last month is listed
+    forever.
+  - §25 doesn't record this as a departure.
+  - Required change:
+    - List only a status that expired within the last 24 h.
+    - Put those rows after the counted ones, as information that isn't in `{count}`. AC-b4's wording stays.
+  - Test: an expiry 25 h ago lists nothing, and one 3 h ago lists the row without raising the count.
+
+- **[MINOR] U16 Status messages are inserted together with their live region, so screen readers may miss them
+  (WCAG 4.1.3).**
+  - These elements appear with their text already in them:
+    - `role="status"` at `BusinessProfileForm.tsx:106` (offline) and `:127` ("Saved");
+    - `OperationalStatusForm.tsx:141` and `:151`;
+    - `ProviderShell.tsx:111` (`languageNotSaved`).
+  - NVDA and TalkBack often skip a region that arrives already filled. The counter's `aria-live` attribute is also
+    added at the moment it is first needed (`BusinessProfileForm.tsx:206`).
+  - Required change:
+    - Render each status container always, empty until needed, and change only its text.
+    - For the counter, keep the visible counter silent. Feed a separate, always-present, visually hidden polite
+      region that holds the counter text only from 90 %.
+
+- **[MINOR] U17 Loading is a word, with no skeleton and no slow state (§12 common states).**
+  - `ProviderShell.tsx:59`, `ProviderHome.tsx:50` and `Overview.tsx:71` show "Loading…" indefinitely.
+  - Required change:
+    - Show the final layout's skeleton, the same `provider-skeleton` with `aria-busy`.
+    - After 8 s, show `results.slow` with `wp.common.retry`, which calls the read again.
+
+- **[MINOR] U18 No language switch, skip link or header on `/provider` and on the sign-in gates.**
+  - `ProviderHome.tsx:42-66` renders a bare `main` for every state. `ProviderShell.tsx:50` and `ProviderHome.tsx:42`
+    gate a guest with one link.
+  - A guest whose browser is English can't switch to Kannada before signing in, and a person with several businesses
+    chooses one with no way to switch the language.
+  - Required change: a minimal header (the language switch, `nav.otherLanguage`) on the home page and on both gates.
+    For a guest, the switch changes this tab only (as built).
+
+- **[MINOR] U19 Every provider page has the same English `<title>` (WCAG 2.4.2).**
+  - `(console)/layout.tsx` sets "itsNearby for businesses" for all pages and both languages.
+  - Required change: each page sets `document.title` once its language and business are known.
+
+  | Key | EN | KN (draft) |
+  |---|---|---|
+  | wp.shell.pageTitle | {page} – {business} – itsNearby | {page} – {business} – itsNearby |
+
+- **[MINOR] U20 The status form doesn't say what is wrong or what is needed.**
+  - A refused reopening date now reads `err.GENERIC` "Something went wrong. Try again." (`OperationalStatusForm.tsx:144-147`).
+    The date is the problem, and trying again won't help.
+  - "Save business status" stays disabled until a reason is chosen, but the legend "Why?" (`copy-provider.ts:80`)
+    doesn't say a reason is needed. The `min` added on the date input helps, but some browsers don't enforce it on
+    typed dates.
+  - Required change:
+    - Show the API's `reopensOn` error under the date input, with `aria-invalid` and `aria-describedby`.
+    - Mark the legend as required.
+
+  | Key | EN | KN (draft) |
+  |---|---|---|
+  | wp.profile.state.reasonLegend | Why? (required) | ಯಾಕೆ? (ಕಡ್ಡಾಯ) |
+  | wp.error.reopensOnPast | Choose today or a later date. | ಇಂದಿನ ಅಥವಾ ನಂತರದ ದಿನಾಂಕ ಆರಿಸಿ. |
+
+- **[MINOR] U21 The sheet can overflow at 320 px (WCAG 1.4.10).**
+  - `.confirm-sheet { max-width: 32rem; }` (`globals.css:619`) replaces the browser's own `max-width`, which keeps a
+    dialog inside the viewport. Long Kannada lines then let the sheet grow to 512 px.
+  - Required change: `max-width: min(32rem, calc(100vw - 2rem)); overflow-wrap: anywhere;`.
+
+- **[MINOR] U22 The rate-limit line counts in raw seconds and makes up a wait.**
+  - `SaveRefusal.tsx:48-53` with `copy-provider.ts:23` / `:125`. API-40.15 allows 10 changes a day, so its
+    Retry-After can be hours ("Try again in 43200 seconds"). Without a Retry-After header, it says 60 seconds,
+    which nothing said. "1 seconds" is also possible.
+  - Required change: format the wait the way `results.tryAgainIn`'s `{time}` is, and add a line for when there is
+    no header.
+
+  | Key | EN | KN (draft) |
+  |---|---|---|
+  | wp.common.tryAgainIn | Too many changes. Try again in {time}. | ತುಂಬಾ ಬದಲಾವಣೆಗಳು. {time} ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ. |
+  | wp.common.tryLater | Too many changes. Try again later. | ತುಂಬಾ ಬದಲಾವಣೆಗಳು. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ. |
+
+- **[MINOR] U23 Other businesses are named in English on a Kannada page (AC-b10).**
+  - `ProviderShell.tsx:137` (the switcher's other options) and `ProviderHome.tsx:88` (the list) use `name`, because
+    API-40.1's `MyBusiness` has no `nameKn`.
+  - Required change: add `nameKn` to API-40.1's rows, use `businessName` for both, and mark a Kannada option with
+    `lang="kn"`.
+
+#### NIT
+
+- **[NIT] U24** `ProviderLocale.tsx:80` sets `<html lang>` in `useEffect`, after the first Kannada paint. One frame
+  then has the `en` line height, and the language is wrong for any tool reading that frame. Use `useLayoutEffect`.
+- **[NIT] U25** `ProviderLocale.tsx:51`: a signed-in account whose language this page doesn't know falls to `en`,
+  not to the browser's language (§12 M1's order). Use `browserLocale(navigator.languages)` there.
+- **[NIT] U26** `wp.error.tooShort` (`copy-provider.ts:101` / `:197`) hard-codes 2. Make it "Use at least {min}
+  characters." / "ಕನಿಷ್ಠ {min} ಅಕ್ಷರಗಳನ್ನು ಬಳಸಿ." For the fluent reader: `wp.error.summary`'s "{count}
+  ಮಾಹಿತಿಯನ್ನು" says "information" for "fields". Consider "{count} ವಿವರಗಳನ್ನು".
+- **[NIT] U27** §12 SCR-WP-04 asks for "Not published" on each changed field of an unverified business. The built
+  form has one line at the top (`BusinessProfileForm.tsx:105`). Add the per-field line, or record the departure in
+  §25.
+- **[NIT] U28** The status `fieldset`'s legend repeats its section `h2` ("Is your business open?"), so a screen
+  reader says it twice. Make the legend "Choose one" / "ಒಂದನ್ನು ಆರಿಸಿ", or name the fieldset by the heading with
+  `aria-labelledby` and drop the legend's text.
+- **[NIT] U29** The sheet's `aria-describedby` covers only the body. Add the `closeSheet.account` line's id, so "This
+  doesn't close your itsNearby account" (D036, M2) is read with it.
+
+### Verdict
+
+**APPROVE WITH CHANGES.**
+- Before merge:
+  - U7, U9, U10, U11 and U12, each with a test.
+  - U8 once the owner names a support channel. If none is named, it goes into `Docs/launch-readiness.md` as a launch
+    gate, and slice b stays unshown to providers until both U8 and slice f land.
+- U13–U23 in this PR, or each recorded in §25 with its slice.
+- The NITs at the developer's choice.
+- The KN strings stay drafts (DEC-031) until a fluent reader confirms them (ST-106).

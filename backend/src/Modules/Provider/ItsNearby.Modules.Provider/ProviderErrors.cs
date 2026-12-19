@@ -143,8 +143,30 @@ public static class ProviderErrors
     public static Error Validation(string message) =>
         new(ErrorCodes.ValidationFailed, message, StatusCodes.Status400BadRequest);
 
-    /// <summary>DEC-032: phone- or email-shaped text in a public field.</summary>
-    public static Error ContactDetails(string field) => new(ContactDetailsNotAllowed,
-        $"{field} can't hold a phone number, an email address or a chat link. Add contacts to a branch instead.",
-        StatusCodes.Status422UnprocessableEntity);
+    /// <summary>
+    /// A 400 about one field, with it in <c>errors[]</c> (03 §4.2), so a form shows the problem under that field
+    /// (ST-053 design §17.3, AC-b7).
+    /// </summary>
+    public static Error FieldValidation(string field, string code, string message) =>
+        Validation(message) with { Errors = [new FieldError(field, code, message)] };
+
+    /// <summary>DEC-032: phone- or email-shaped text in a public field, named in <c>errors[]</c>.</summary>
+    public static Error ContactDetails(string field)
+    {
+        var message = $"{field} can't hold a phone number, an email address or a chat link. "
+                      + "Add contacts to a branch instead.";
+        return new Error(ContactDetailsNotAllowed, message, StatusCodes.Status422UnprocessableEntity)
+        {
+            Errors = [new FieldError(field, ContactDetailsNotAllowed, message)]
+        };
+    }
+}
+
+/// <summary>The lower-case codes of a provider field's problem in <c>errors[]</c> (03 §4.2).</summary>
+public static class ProviderFieldCodes
+{
+    public const string TooShort = "too_short";
+    public const string TooLong = "too_long";
+    public const string Invalid = "invalid";
+    public const string HttpsRequired = "https_required";
 }

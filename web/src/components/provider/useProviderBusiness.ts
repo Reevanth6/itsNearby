@@ -1,0 +1,72 @@
+"use client";
+
+import { createContext, useContext, useEffect, useState } from "react";
+import {
+  readBusiness,
+  readMyBusinesses,
+  type MyBusiness,
+  type ProviderBusiness,
+  type ProviderOutcome,
+} from "@/lib/provider-api";
+
+// One business's pages share one read of it (ST-053 slice b; design §17.3): the shell reads it and
+// the caller's other businesses, for the switcher; a page that saves replaces it. Every read is
+// keyed on the business and the person, so a late answer after a switch or a sign-out is dropped
+// (architect §18 F7, CS-41).
+
+export type BusinessState = {
+  business: ProviderBusiness;
+  /** After a save: the API's answer, so the next save names its version. */
+  replace: (next: ProviderBusiness) => void;
+  reload: () => void;
+};
+
+export const BusinessContext = createContext<BusinessState | null>(null);
+
+/** The business the page is about; only inside the shell, once it is read. */
+export function useBusiness(): BusinessState {
+  const state = useContext(BusinessContext);
+  if (state === null) throw new Error("useBusiness outside the provider shell");
+  return state;
+}
+
+export type ShellReads = {
+  business: ProviderOutcome<ProviderBusiness> | null;
+  businesses: MyBusiness[];
+  replace: (next: ProviderBusiness) => void;
+  reload: () => void;
+};
+
+/** The business and the switcher's list, read again for another business or person. */
+export function useShellReads(businessId: string, userId: string | null): ShellReads {
+  const [business, setBusiness] = useState<ProviderOutcome<ProviderBusiness> | null>(null);
+  const [businesses, setBusinesses] = useState<MyBusiness[]>([]);
+  const [reloads, setReloads] = useState(0);
+
+  useEffect(() => {
+    setBusiness(null);
+    // Signed out: nothing read for the last person stays in the page (security S-11).
+    if (userId === null) {
+      setBusinesses([]);
+      return;
+    }
+    let isCurrent = true;
+    void readBusiness(businessId).then((next) => {
+      if (isCurrent) setBusiness(next);
+    });
+    void readMyBusinesses().then((next) => {
+      // The switcher is a convenience: without the list, the page still shows this business.
+      if (isCurrent) setBusinesses(next.status === "found" ? next.value : []);
+    });
+    return () => {
+      isCurrent = false;
+    };
+  }, [businessId, userId, reloads]);
+
+  return {
+    business,
+    businesses,
+    replace: (next) => setBusiness({ status: "found", value: next }),
+    reload: () => setReloads((count) => count + 1),
+  };
+}

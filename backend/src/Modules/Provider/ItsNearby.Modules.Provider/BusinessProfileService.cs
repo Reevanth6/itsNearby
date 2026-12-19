@@ -47,7 +47,8 @@ public sealed class BusinessProfileService(IDbConnectionFactory database, Provid
         var draftIds = await OpenDraftIdsAsync(connection, caller, ct);
         var owned = await dependencies.Roles.OwnedAmongAsync(connection, draftIds, ct);
         var rows = await connection.QueryAsync<ListedBusinessRow>(new CommandDefinition("""
-            SELECT business.id, business.display_name AS name, business.verification_status AS verificationStatus,
+            SELECT business.id, business.display_name AS name, business.display_name_kn AS nameKn,
+                   business.verification_status AS verificationStatus,
                    business.publication_status AS publicationStatus, business.management_status AS managementStatus,
                    business.operational_status AS operationalStatus,
                    (SELECT count(*) FROM provider.branches branch
@@ -250,10 +251,10 @@ public sealed class BusinessProfileService(IDbConnectionFactory database, Provid
 
     private sealed record PlannedChange(Guid BusinessId, BusinessProfilePlan Plan, bool NamesNeedReview);
 
-    private sealed record ListedBusinessRow(Guid Id, string Name, string VerificationStatus, string PublicationStatus,
-        string ManagementStatus, string OperationalStatus, int BranchCount)
+    private sealed record ListedBusinessRow(Guid Id, string Name, string? NameKn, string VerificationStatus,
+        string PublicationStatus, string ManagementStatus, string OperationalStatus, int BranchCount)
     {
-        public MyBusinessDto ToDto(IReadOnlyList<string> roles) => new(Id, Name, roles, VerificationStatus,
+        public MyBusinessDto ToDto(IReadOnlyList<string> roles) => new(Id, Name, NameKn, roles, VerificationStatus,
             PublicationStatus, ManagementStatus, OperationalStatus, BranchCount);
     }
 }
