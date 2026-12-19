@@ -132,6 +132,24 @@ public sealed class BusinessProfileApiTests(PostgresFixture database) : Business
     }
 
     [Fact]
+    public async Task A_listed_business_that_is_no_longer_verified_still_has_its_rename_reviewed()
+    {
+        // Architect hook review of c5ce6afc, security S-21: only an open draft stores a rename at once.
+        await using var host = Host();
+        var ready = await PublishedBranchAsync(host);
+        var publicName = await ScalarAsync<string>("SELECT display_name FROM provider.businesses WHERE id = @id",
+            ready.BusinessId);
+        await ExecuteAsync("UPDATE provider.businesses SET verification_status = 'REVOKED' WHERE id = @id",
+            ready.BusinessId);
+
+        var renamed = await PatchOkAsync(host, ready.Owner.Token, ready.BusinessId, new { displayName = "Famous Co" });
+
+        Assert.Equal(publicName, renamed.GetProperty("displayName").GetString());
+        Assert.Equal("Famous Co", renamed.GetProperty("pendingName").GetProperty("displayName").GetString());
+        Assert.Single(await AuditRowsAsync("BUSINESS_RENAME_REQUESTED", ready.BusinessId));
+    }
+
+    [Fact]
     public async Task A_second_rename_replaces_the_first_and_the_public_name_withdraws_it()
     {
         await using var host = Host();
@@ -189,6 +207,22 @@ public sealed class BusinessProfileApiTests(PostgresFixture database) : Business
             await BusinessVersionAsync(ready.BusinessId), new { description = "Still here" });
 
         await AssertProblemAsync(response, HttpStatusCode.UnprocessableEntity, "invalid_state_transition");
+    }
+
+    [Fact]
+    public async Task A_json_null_keeps_the_stored_value()
+    {
+        // API-40.4 has no way to clear a field (ST-050, 0058's header): null and a missing key both keep it.
+        await using var host = Host();
+        var ready = await ReadyBranchAsync(host);
+        await PatchOkAsync(host, ready.Owner.Token, ready.BusinessId,
+            new { description = "Blouses", website = "https://meera.example.in" });
+
+        var kept = await PatchOkAsync(host, ready.Owner.Token, ready.BusinessId,
+            new { description = (string?)null, website = (string?)null, displayNameKn = (string?)null });
+
+        Assert.Equal(("Blouses", "https://meera.example.in"), (kept.GetProperty("description").GetString(),
+            kept.GetProperty("website").GetString()));
     }
 
     [Fact]

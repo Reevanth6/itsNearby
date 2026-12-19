@@ -822,7 +822,7 @@ Remove a story's section once its items are done.
   - **A later unverify must clear all four pending-name columns** (`pending_display_name`, `pending_display_name_kn`,
     `name_review_since`, `name_review_requested_by`). No CHECK ties them to VERIFIED (architect §22.1 A1), so nothing
     fails if a re-verification (PROV-03.4) or a staff revoke forgets; the waiting name would just sit there. b0b's
-    staff list and decision act only on VERIFIED businesses either way.
+    staff list and decision act only on VERIFIED businesses either way. On ST-081's backlog row.
   - **PROV-03.4's re-verification freeze:** when it is built, API-40.4's PATCH must be refused while frozen too
     (security S-15), and a rename rejected as `IMPERSONATION` should start a re-verification (§22.2). Until then staff
     can suspend the business (ST-052).
@@ -831,15 +831,14 @@ Remove a story's section once its items are done.
   - **PROV-02.1's private draft revision** for a claimant of an existing listing is not built (§17.2: a claimant has
     no role until approval). It is a follow-up for the product owner, not a new story; `wp.profile.draftClaim` stays
     unused in slice b.
+  - **Only an open draft is changed at once** (`BusinessProfileRow.IsOpenDraft`: DRAFT and never verified). Any other
+    business, a revoked or a listed one too, keeps its public names while a rename waits, and is audited.
+  - **API-40.4 can't clear a field:** a JSON null keeps the stored value, as in ST-050 (0058's header).
   - **The audit holds field codes, never values** (§22.4): `fields` is an allowlisted diff key whose values are codes
     (`DISPLAY_NAME`, `DESCRIPTION`, …). `AuditDiff` refuses a name or free text, so don't try to add the old and new
     names. `BusinessProfileApiTests.No_field_value_reaches_the_audit_or_the_events` scans the rows and the events.
-  - **Security code review of b0a (ST-053.md, 2026-12-19): APPROVE, LOW follow-ups.**
-    - S-20: API-40.1's draft rule (`BusinessProfileService.ListAsync`) skips `ProviderScope`'s "nobody owns it" check.
-      It can't matter today (an owner exists only after approval, which verifies), but if a role can ever be granted
-      on an unverified draft, add the check and a test.
-    - S-21: every business that isn't VERIFIED is changed at once, unaudited and with no event. When PROV-03.4 or a
-      staff revoke can leave a published business unverified with roles still active, take that path only for DRAFT.
+  - **Security code review of b0a (ST-053.md, 2026-12-19): APPROVE, LOW follow-ups.** S-20 and S-21 were fixed with
+    the architect hook review of c5ce6afc (design §23); still open:
     - S-22: the audit's `fields` key accepts any code-shaped word; allow only the six field codes when it next changes.
     - S-24, for b0b: once staff approve a rename, the old public name is kept nowhere (field codes only, §22.4).
       Decide in b0b whether to keep it or record the risk as accepted.

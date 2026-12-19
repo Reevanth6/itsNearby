@@ -165,5 +165,4 @@ public sealed class BusinessDraftService(IDbConnectionFactory database, ISearchV
         public BusinessDto ToDto() => new(Id, DisplayName, DisplayNameKn, LegalName, PrimaryCategoryId, CategoryIds,
             Description, Website, VerificationStatus, PublicationStatus, ManagementStatus, Version);
     }
-
 }

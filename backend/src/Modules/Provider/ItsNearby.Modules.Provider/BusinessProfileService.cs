@@ -36,14 +36,16 @@ public sealed class BusinessProfileService(IDbConnectionFactory database, Provid
         StatusCodes.Status404NotFound);
 
     /// <summary>
-    /// API-40.1 (ST-053 design §17.2): the businesses where the caller holds an ACTIVE role, and their open drafts,
-    /// by name. A draft listed by its creator has no owner: an owner exists only once a claim is approved, which
-    /// verifies the business and so ends the creator rule (ST-052); API-40.4 checks the rule again on each read.
+    /// API-40.1 (ST-053 design §17.2): the businesses where the caller holds an ACTIVE role, and the open drafts they
+    /// created that nobody owns (<see cref="ProviderScope"/>'s creator rule, architect §18 F1), by name. Each part is
+    /// bounded first: the 50 first by name of their union are among the role holdings and the 50 drafts first by name.
     /// </summary>
     public async Task<IReadOnlyList<MyBusinessDto>> ListAsync(Guid caller, CancellationToken ct)
     {
         await using var connection = await database.OpenAsync(ct);
         var holdings = await dependencies.Roles.BusinessesWithRolesAsync(connection, caller, MaximumRoleRows, ct);
+        var draftIds = await OpenDraftIdsAsync(connection, caller, ct);
+        var owned = await dependencies.Roles.OwnedAmongAsync(connection, draftIds, ct);
         var rows = await connection.QueryAsync<ListedBusinessRow>(new CommandDefinition("""
             SELECT business.id, business.display_name AS name, business.verification_status AS verificationStatus,
                    business.publication_status AS publicationStatus, business.management_status AS managementStatus,
@@ -51,23 +53,35 @@ public sealed class BusinessProfileService(IDbConnectionFactory database, Provid
                    (SELECT count(*) FROM provider.branches branch
                     WHERE branch.business_id = business.id AND branch.archived_at IS NULL)::int AS branchCount
             FROM provider.businesses business
-            WHERE business.archived_at IS NULL
-              AND (business.id = ANY(@roleBusinessIds)
-                   OR (business.created_by = @caller AND business.publication_status = @draft
-                       AND business.verification_status <> ALL(@ending)))
+            WHERE business.archived_at IS NULL AND business.id = ANY(@businessIds)
             ORDER BY business.display_name, business.id
             LIMIT @limit
             """, new
         {
-            roleBusinessIds = holdings.Select(holding => holding.BusinessId).Distinct().ToArray(),
-            caller,
-            draft = BusinessPublicationStatuses.Draft,
-            ending = ProviderScope.CreatorEndingVerifications,
+            businessIds = holdings.Select(holding => holding.BusinessId)
+                .Concat(draftIds.Where(draftId => !owned.Contains(draftId))).Distinct().ToArray(),
             limit = MaximumListed
         }, cancellationToken: ct));
         return rows.Select(row => row.ToDto(RoleNamesOf(holdings.Where(holding => holding.BusinessId == row.Id)
             .Select(holding => holding.Role)))).ToList();
     }
+
+    /// <summary>The caller's open drafts (the creator rule's business facts), the first by name.</summary>
+    private static async Task<IReadOnlyList<Guid>> OpenDraftIdsAsync(NpgsqlConnection connection, Guid caller,
+        CancellationToken ct) =>
+        (await connection.QueryAsync<Guid>(new CommandDefinition("""
+            SELECT business.id FROM provider.businesses business
+            WHERE business.created_by = @caller AND business.publication_status = @draft
+              AND business.verification_status <> ALL(@ending) AND business.archived_at IS NULL
+            ORDER BY business.display_name, business.id
+            LIMIT @limit
+            """, new
+        {
+            caller,
+            draft = BusinessPublicationStatuses.Draft,
+            ending = ProviderScope.CreatorEndingVerifications,
+            limit = MaximumListed
+        }, cancellationToken: ct))).ToList();
 
     /// <summary>API-40.4 GET: the business, for any role holder or an open draft's creator; else 404.</summary>
     public async Task<Result<ProviderBusinessDto>> GetAsync(Guid caller, Guid businessId, CancellationToken ct)
@@ -83,8 +97,8 @@ public sealed class BusinessProfileService(IDbConnectionFactory database, Provid
     /// API-40.4 PATCH at the version read (If-Match). In one transaction (CS-47): the business locked <c>FOR NO KEY
     /// UPDATE</c> and no branch (the lock order of every branch write, CS-45), the permission and version checked again
     /// on the locked row, the merged fields checked, one UPDATE (the version moves once), the categories, the audit
-    /// rows and, for a verified business whose public fields changed, <c>BranchUpdated[business]</c> for each published
-    /// branch. The answer is read in the same transaction, from the row it changed.
+    /// rows and, once the business is past its open draft and its public fields changed, <c>BranchUpdated[business]</c>
+    /// for each published branch. The answer is read in the same transaction, from the row it changed.
     /// </summary>
     public async Task<Result<ProviderBusinessDto>> UpdateAsync(BusinessProfileUpdate update, CancellationToken ct)
     {
@@ -122,15 +136,15 @@ public sealed class BusinessProfileService(IDbConnectionFactory database, Provid
         var fields = BusinessFieldRules.Check(Merge(current, waiting, update.Request),
             await dependencies.Vocabulary.GetAsync(ct));
         if (!fields.IsSuccess) return Result<PlannedChange>.Fail(fields.Error);
-        var isVerified = row.VerificationStatus == VerificationStatuses.Verified;
+        var namesNeedReview = !row.IsOpenDraft;
         return Result<PlannedChange>.Ok(new PlannedChange(row.Id,
-            BusinessProfilePlanner.Plan(current, waiting, fields.Value, isVerified), isVerified));
+            BusinessProfilePlanner.Plan(current, waiting, fields.Value, namesNeedReview), namesNeedReview));
     }
 
     private async Task ApplyAsync(BusinessWrite write, PlannedChange change, CancellationToken ct)
     {
         await StoreAsync(write, change, ct);
-        if (!change.IsVerified) return;
+        if (!change.NamesNeedReview) return;
         await AuditAsync(write, change.Plan, ct);
         // Architect §18 q1: the existing per-branch consumers (search, the web refresh) take the change.
         if (change.Plan.IsPublicChange)
@@ -174,7 +188,8 @@ public sealed class BusinessProfileService(IDbConnectionFactory database, Provid
         }, write.Transaction, cancellationToken: ct));
     }
 
-    /// <summary>A verified business's audit rows (design §22.4): field codes only, never a value.</summary>
+    /// <summary>The audit rows of a business past its open draft (design §22.4): field codes only, never a value.
+    /// </summary>
     private async Task AuditAsync(BusinessWrite write, BusinessProfilePlan plan, CancellationToken ct)
     {
         if (plan.ChangedFields.Count > 0)
@@ -232,7 +247,7 @@ public sealed class BusinessProfileService(IDbConnectionFactory database, Provid
     private sealed record BusinessWrite(NpgsqlConnection Connection, NpgsqlTransaction Transaction,
         BusinessProfileUpdate Update);
 
-    private sealed record PlannedChange(Guid BusinessId, BusinessProfilePlan Plan, bool IsVerified);
+    private sealed record PlannedChange(Guid BusinessId, BusinessProfilePlan Plan, bool NamesNeedReview);
 
     private sealed record ListedBusinessRow(Guid Id, string Name, string VerificationStatus, string PublicationStatus,
         string ManagementStatus, string OperationalStatus, int BranchCount)

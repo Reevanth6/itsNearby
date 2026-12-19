@@ -46,6 +46,13 @@ public interface IProviderRoles
         CancellationToken ct);
 
     /// <summary>
+    /// Those of the businesses on which someone holds an ACTIVE OWNER role, in one query (API-40.1, ST-053 slice b0a:
+    /// a draft's creator lists only the drafts nobody owns, as <c>ProviderScope</c> decides; architect hook review).
+    /// </summary>
+    Task<IReadOnlySet<Guid>> OwnedAmongAsync(DbConnection connection, IReadOnlyCollection<Guid> businessIds,
+        CancellationToken ct);
+
+    /// <summary>
     /// The ACTIVE roles any of the users holds on any of the businesses, in one query (ST-051 slice 5: a staff list
     /// page shows the role each change's author holds now; security S-17). Empty when none.
     /// </summary>

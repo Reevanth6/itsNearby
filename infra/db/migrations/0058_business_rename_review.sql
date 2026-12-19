@@ -2,7 +2,8 @@
 -- ST-053 S-13): a verified business's new name waits for staff review, as a flagged branch's point does (0055).
 -- Listed for the 03 §2/§3.2 update in ST-086:
 --   businesses.pending_display_name, pending_display_name_kn  the names waiting for review, as a pair: the Kannada
---     name may be NULL (the owner clears it), the English one is set exactly when a rename waits.
+--     name may be NULL (a rename may name an English name alone), the English one is set exactly when a rename
+--     waits. API-40.4 has no way to clear a field: a JSON null keeps it, as in ST-050.
 --   businesses.name_review_since         when the rename was asked for: the staff list's order and the decision's
 --                                        fencing token.
 --   businesses.name_review_requested_by  who asked: the staff conflict-of-interest rule's input (01 "Platform staff

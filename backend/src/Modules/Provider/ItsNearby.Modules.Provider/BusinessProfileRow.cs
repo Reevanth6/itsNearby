@@ -62,6 +62,14 @@ internal sealed record BusinessProfileRow
             """ + (transaction is null ? "" : " FOR NO KEY UPDATE OF business"), new { businessId }, transaction,
             cancellationToken: ct));
 
+    /// <summary>
+    /// A draft nobody verified yet (ProviderScope's creator rule's business facts): private, so a PATCH stores every
+    /// field at once, unaudited. Any other business, verified, revoked or listed, is reviewed (DEC-055) and audited
+    /// (architect hook review of c5ce6afc).
+    /// </summary>
+    public bool IsOpenDraft => PublicationStatus == BusinessPublicationStatuses.Draft
+                               && !ProviderScope.CreatorEndingVerifications.Contains(VerificationStatus);
+
     /// <summary>The row as <see cref="ProviderScope"/> checks it.</summary>
     public ScopedBusiness ToScoped() => new(Id, CreatedBy, VerificationStatus, PublicationStatus, ManagementStatus,
         OperationalStatus, Version);

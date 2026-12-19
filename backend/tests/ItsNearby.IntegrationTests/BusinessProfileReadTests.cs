@@ -35,6 +35,20 @@ public sealed class BusinessProfileReadTests(PostgresFixture database) : Busines
     }
 
     [Fact]
+    public async Task A_creator_s_draft_that_someone_owns_is_not_listed_for_the_creator()
+    {
+        // Architect §18 F1 (hook review of c5ce6afc): the list follows ProviderScope's creator rule, "nobody owns it".
+        await using var host = Host();
+        var creator = await host.SignInAsUserAsync();
+        var draftId = await host.CreateDraftAsync(creator.Token, "Asha Stores");
+        var owner = await host.SignInAsUserAsync();
+        await GrantAsync(owner.UserId, "OWNER", draftId, null);
+
+        Assert.Empty(await ListAsync(host, creator.Token));
+        Assert.Equal(["OWNER"], Strings(Assert.Single(await ListAsync(host, owner.Token)).GetProperty("roles")));
+    }
+
+    [Fact]
     public async Task The_list_stops_at_fifty_businesses_by_name()
     {
         // Architect §18 F5 (CS-42): 51 open drafts, copied from one, list the first 50 by name.

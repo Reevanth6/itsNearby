@@ -75,16 +75,16 @@ public static class BusinessFieldCodes
 
 /// <summary>
 /// Plans an API-40.4 PATCH from the business as it is and the checked fields asked for (ST-053 design §21.2, DEC-055).
-/// An unverified business is a draft: everything is stored as asked. A verified one keeps its public names; a new pair
+/// An open draft is private: everything is stored as asked. Any other business keeps its public names; a new pair
 /// waits for staff review, replacing one already waiting, and asking for the public names again withdraws it.
 /// </summary>
 public static class BusinessProfilePlanner
 {
     public static BusinessProfilePlan Plan(BusinessFields current, BusinessNames? waiting, BusinessFields target,
-        bool isVerified)
+        bool namesNeedReview)
     {
         var changed = ChangedFieldsOf(current, target);
-        if (!isVerified) return new BusinessProfilePlan(target, null, RenameStep.None, [], changed);
+        if (!namesNeedReview) return new BusinessProfilePlan(target, null, RenameStep.None, [], changed);
 
         var publicNames = new BusinessNames(current.DisplayName, current.DisplayNameKn);
         var asked = new BusinessNames(target.DisplayName, target.DisplayNameKn);

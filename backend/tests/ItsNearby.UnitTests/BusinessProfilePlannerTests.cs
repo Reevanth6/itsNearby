@@ -19,7 +19,7 @@ public sealed class BusinessProfilePlannerTests
     {
         var target = Current with { DisplayName = "Sharma Pipes", Description = "Pipes" };
 
-        var plan = BusinessProfilePlanner.Plan(Current, null, target, isVerified: false);
+        var plan = BusinessProfilePlanner.Plan(Current, null, target, namesNeedReview: false);
 
         Assert.Equal(target, plan.Stored);
         Assert.Null(plan.Pending);
@@ -33,7 +33,7 @@ public sealed class BusinessProfilePlannerTests
     {
         var target = Current with { DisplayName = "Sharma Pipes", DisplayNameKn = "ಶರ್ಮಾ ಪೈಪ್ಸ್" };
 
-        var plan = BusinessProfilePlanner.Plan(Current, null, target, isVerified: true);
+        var plan = BusinessProfilePlanner.Plan(Current, null, target, namesNeedReview: true);
 
         Assert.Equal(Current, plan.Stored);
         Assert.Equal(new BusinessNames("Sharma Pipes", "ಶರ್ಮಾ ಪೈಪ್ಸ್"), plan.Pending);
@@ -49,7 +49,7 @@ public sealed class BusinessProfilePlannerTests
         var waiting = new BusinessNames("Sharma Pipes", null);
         var target = Current with { DisplayNameKn = "ಶರ್ಮಾ ನಲ್ಲಿ" };
 
-        var plan = BusinessProfilePlanner.Plan(Current, waiting, target, isVerified: true);
+        var plan = BusinessProfilePlanner.Plan(Current, waiting, target, namesNeedReview: true);
 
         Assert.Equal(new BusinessNames(Current.DisplayName, "ಶರ್ಮಾ ನಲ್ಲಿ"), plan.Pending);
         Assert.Equal(RenameStep.Request, plan.Rename);
@@ -61,7 +61,7 @@ public sealed class BusinessProfilePlannerTests
     {
         var waiting = new BusinessNames("Sharma Pipes", "ಶರ್ಮಾ ಪೈಪ್ಸ್");
 
-        var plan = BusinessProfilePlanner.Plan(Current, waiting, Current, isVerified: true);
+        var plan = BusinessProfilePlanner.Plan(Current, waiting, Current, namesNeedReview: true);
 
         Assert.Null(plan.Pending);
         Assert.Equal(RenameStep.Withdraw, plan.Rename);
@@ -75,7 +75,7 @@ public sealed class BusinessProfilePlannerTests
         var waiting = new BusinessNames("Sharma Pipes", null);
         var target = Current with { DisplayName = "Sharma Pipes", DisplayNameKn = null, Website = null };
 
-        var plan = BusinessProfilePlanner.Plan(Current, waiting, target, isVerified: true);
+        var plan = BusinessProfilePlanner.Plan(Current, waiting, target, namesNeedReview: true);
 
         Assert.Equal(waiting, plan.Pending);
         Assert.Equal(RenameStep.None, plan.Rename);
@@ -87,7 +87,7 @@ public sealed class BusinessProfilePlannerTests
     [Fact]
     public void The_public_names_with_nothing_waiting_change_nothing_about_names()
     {
-        var plan = BusinessProfilePlanner.Plan(Current, null, Current, isVerified: true);
+        var plan = BusinessProfilePlanner.Plan(Current, null, Current, namesNeedReview: true);
 
         Assert.Null(plan.Pending);
         Assert.Equal(RenameStep.None, plan.Rename);
@@ -101,11 +101,11 @@ public sealed class BusinessProfilePlannerTests
         var newPrimary = Current with { PrimaryCategoryId = Electrical };
         var newSet = Current with { CategoryIds = [Plumbing] };
 
-        Assert.Empty(BusinessProfilePlanner.Plan(Current, null, reordered, isVerified: true).ChangedFields);
+        Assert.Empty(BusinessProfilePlanner.Plan(Current, null, reordered, namesNeedReview: true).ChangedFields);
         Assert.Equal([BusinessFieldCodes.Categories],
-            BusinessProfilePlanner.Plan(Current, null, newPrimary, isVerified: true).ChangedFields);
+            BusinessProfilePlanner.Plan(Current, null, newPrimary, namesNeedReview: true).ChangedFields);
         Assert.Equal([BusinessFieldCodes.Categories],
-            BusinessProfilePlanner.Plan(Current, null, newSet, isVerified: true).ChangedFields);
+            BusinessProfilePlanner.Plan(Current, null, newSet, namesNeedReview: true).ChangedFields);
     }
 
     [Fact]
