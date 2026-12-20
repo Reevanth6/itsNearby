@@ -890,6 +890,9 @@ Remove a story's section once its items are done.
   - **SCR-MP-04 opens only from Today's "Change"**, with the options Today loaded, so it has no options states.
   - **Tests:** `live_status_changes_support.dart`'s `HeldStorage` holds the queue's reads and writes, and
     `consentsWithdrawn()` ends the account (a 403 `consent_required` on another call) without touching the queue.
+  - **A sign-in as another user that the Keystore refuses** leaves the last user signed in, with their queue already
+    forgotten and no owner: their later offline taps show as waiting but aren't stored, so they are lost on a restart.
+    Rare (the Keystore refuses a write); a fix would give the queue back to the last user when the write fails.
   - **The server-clock offset is taken from every answer's `Date`,** also a 4xx a proxy may have made. The architect
     suggested taking it only from the API's own answers, or ignoring an offset over about a day (as `_lifetimeOf`
     caps a lifetime). Not done in m2a.
