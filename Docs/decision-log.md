@@ -2,7 +2,7 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
-## DEC-057 ST-053 slice f: the web claim flow's scope, a rival claim's line, and the CSP   (2026-12-20)
+## DEC-059 ST-053 slice f: the web claim flow's scope, a rival claim's line, and the CSP   (2026-12-20)
 Status: APPROVED (by owner, 2026-12-20: each the recommendation, except the CSP, which the owner put in slice f)
 Question: The slice f plan (design ST-053 §27) and its reviews (§28) asked: ship the onboarding wizard without
 SCR-MP-02's location, contacts and hours steps? Keep AC-f5's "Another claim is under review for this business. Our team

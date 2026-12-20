@@ -724,3 +724,12 @@ developer got wrong, and the check that would have caught it.
   setting to another (`MaxOffersPerCopy ≤ MaxOffersPerBranch`), lowering the other alone still starts the host, with
   a unit test of that case, and the bounded one isn't fixed in appsettings. *(ST-060 slice 5, 2026-12-20: the full
   gate failed in two tests that set `MaxOffersPerBranch` below the copy default of 50)*
+- **A test that compares the app's clock with the database's moves the app's clock first.** Check: in an
+  integration test where one row's time comes from `TestClock` (frozen at host start) and another's from SQL
+  `now()`, the test calls `host.Auth.Clock.Advance(...)` before the second write, and the test fails when the guarded
+  comparison is removed. *(BUG-019, ST-053 f0, 2026-12-20: the denied-appeal regression test passed with the bug in,
+  because the frozen clock put the appeal before the decision)*
+- **A Dapper positional record lists its parameters in the order the SQL selects its columns.** Check: when a column
+  is added to a query read into a positional record, it is added at the same place in both, and a test reads the
+  row. *(ST-053 f0, 2026-12-20: the new `ClaimRow` fields sat in another order than their columns in the SELECT,
+  and every claim read answered 500)*

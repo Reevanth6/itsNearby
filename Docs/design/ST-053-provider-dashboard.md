@@ -1154,7 +1154,7 @@ Applies to every web slice:
   (API-40.22).
 - **AC-f4** Given a rejected claim within 30 days, then the reason code's text and Appeal show. Past the window or
   appealed once, Appeal is gone (422 `appeal_not_allowed`).
-- **AC-f5** (changed by DEC-057) Given a claim closed because another claim on the business was approved (REJECTED
+- **AC-f5** (changed by DEC-059) Given a claim closed because another claim on the business was approved (REJECTED
   `CONFLICT_RESOLVED`), then only "This business has been verified for someone else, so this claim was closed. If you
   run it, contact support." is shown, with the support link and no claimant details. While claims are open, nothing
   says another exists.
@@ -2555,10 +2555,10 @@ wizard with slices c and d.
   6. Storage: `PublicServiceUrl` for signing (A2), the compose CORS init, and the smoke PUT through an issued URL.
   7. ReqSec/03 rows for each.
 - **Slice f (web):** §27 with A3–A8, the minors, S-31–S-38 and U30–U48. The full CSP with the
-  security headers (S-33, DEC-057 item 4).
+  security headers (S-33, DEC-059 item 4).
   §27.3's two-tab line reads "two tabs attach two copies; the person removes one" (A4, A9).
-- **Q3 / AC-f5:** changed by DEC-057 to §28.5's `CONFLICT_RESOLVED` line; the create path is offered with
-  `wp.claim.approvedNoShop` until slice c (DEC-057 item 3). **Q5:** no proposed
+- **Q3 / AC-f5:** changed by DEC-059 to §28.5's `CONFLICT_RESOLVED` line; the create path is offered with
+  `wp.claim.approvedNoShop` until slice c (DEC-059 item 3). **Q5:** no proposed
   category in f, on ST-053's row. **Q7:** no viewer in f, on ST-053's row. **Q8:** analytics on ANA's story.
 
 ### 28.5 Copy for f (UX review; KN are DEC-031 drafts for the fluent reader)
@@ -2580,7 +2580,7 @@ wizard with slices c and d.
 | …SUSPECTED_FRAUD | We couldn't confirm that these documents are genuine. | ಈ ದಾಖಲೆಗಳು ಅಸಲಿ ಎಂದು ನಮಗೆ ದೃಢಪಡಿಸಲು ಆಗಲಿಲ್ಲ. |
 | …DUPLICATE | This business is already listed on itsNearby. Search for it and claim that listing. | ಈ ವ್ಯಾಪಾರ ಈಗಾಗಲೇ itsNearby ನಲ್ಲಿದೆ. ಅದನ್ನು ಹುಡುಕಿ, ಆ ಪಟ್ಟಿಯನ್ನು ಕ್ಲೇಮ್ ಮಾಡಿ. |
 | …OTHER | See the message from our team below. | ಕೆಳಗಿನ ನಮ್ಮ ತಂಡದ ಸಂದೇಶ ನೋಡಿ. |
-| …CONFLICT_RESOLVED (DEC-057) | This business has been verified for someone else, so this claim was closed. If you run it, contact support. | ಈ ವ್ಯಾಪಾರವನ್ನು ಬೇರೊಬ್ಬರಿಗೆ ಪರಿಶೀಲಿಸಲಾಗಿದೆ, ಆದ್ದರಿಂದ ಈ ಕ್ಲೇಮ್ ಮುಚ್ಚಲಾಗಿದೆ. ಇದು ನಿಮ್ಮ ವ್ಯಾಪಾರವಾದರೆ ಸಹಾಯ ತಂಡವನ್ನು ಸಂಪರ್ಕಿಸಿ. |
+| …CONFLICT_RESOLVED (DEC-059) | This business has been verified for someone else, so this claim was closed. If you run it, contact support. | ಈ ವ್ಯಾಪಾರವನ್ನು ಬೇರೊಬ್ಬರಿಗೆ ಪರಿಶೀಲಿಸಲಾಗಿದೆ, ಆದ್ದರಿಂದ ಈ ಕ್ಲೇಮ್ ಮುಚ್ಚಲಾಗಿದೆ. ಇದು ನಿಮ್ಮ ವ್ಯಾಪಾರವಾದರೆ ಸಹಾಯ ತಂಡವನ್ನು ಸಂಪರ್ಕಿಸಿ. |
 | …MORE_EVIDENCE_NEEDED | Add another document that shows you run this business. | ನೀವು ಈ ವ್ಯಾಪಾರ ನಡೆಸುತ್ತೀರಿ ಎಂದು ತೋರಿಸುವ ಇನ್ನೊಂದು ದಾಖಲೆ ಸೇರಿಸಿ. |
 | …UNREADABLE_DOCUMENT | We couldn't read one of your files. Upload a clearer copy. | ನಿಮ್ಮ ಒಂದು ಫೈಲ್ ಓದಲು ಆಗಲಿಲ್ಲ. ಸ್ಪಷ್ಟವಾದ ಪ್ರತಿಯನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ. |
 | …NAME_MISMATCH | The name on your document is different from the business name. Add a document with this name, or tell us why it differs. | ನಿಮ್ಮ ದಾಖಲೆಯಲ್ಲಿನ ಹೆಸರು ವ್ಯಾಪಾರದ ಹೆಸರಿಗಿಂತ ಬೇರೆ ಇದೆ. ಈ ಹೆಸರಿರುವ ದಾಖಲೆ ಸೇರಿಸಿ, ಅಥವಾ ಏಕೆ ಬೇರೆ ಇದೆ ಎಂದು ತಿಳಿಸಿ. |
@@ -2617,3 +2617,45 @@ wizard with slices c and d.
 For the fluent reader: "ಕ್ಲೇಮ್" is kept as a loanword ("ಹಕ್ಕು ಸಲ್ಲಿಕೆ" is the formal alternative); Karnataka's shop
 document is a registration certificate (Shops and Commercial Establishments Act), so the EN label says
 "registration". The attestation and privacy notice (S-32) and the withdraw sheet (U39) are written during the build.
+
+## 29. Slice f0 as built (2026-12-20)
+
+What §28.4's f0 list became, and where it differs from the plan.
+
+1. **`claimType` is optional on API-40.18** (A1, `ClaimService.cs`). When it's absent the server uses the type it
+   derives from the business; a value that differs is still `422`.
+2. **API-40.19b `DELETE /v1/provider/claims/{id}/evidence/{evidenceId}`** (A9, `ClaimEvidenceRemoval.cs`) answers
+   `204`. It takes the claimant lock, then the claim row `FOR UPDATE`, the order of every claim path (§5), so it
+   waits for a concurrent attach or submit and they for it. It removes an item while the claim is DRAFT, or while
+   INFO_REQUESTED when the item was attached after the latest request; otherwise `422 invalid_transition`. An item
+   a staff member has viewed (`evidence_views`) is `409 conflict`; another person's claim, or an unknown or purged
+   item, is `404`. The row is deleted and `EVIDENCE_REMOVED` audited in the same transaction. The file stays in
+   storage until Media's 30-day sweep, as for any file no row holds.
+   - The request time comes from the database's `now()` and the attach time from the app's clock. The two are hours
+     apart in real use, so a skew of seconds doesn't reorder them. The tests advance `TestClock` before the later
+     attach.
+3. **S-30:** API-40.3's `409 duplicate_business_suspected` takes a lease of API-40.2's per-user limit before it
+   lists candidates. When the limit is used up, it is `429 rate_limited`, the check's own answer. A create that finds
+   no candidates, or acknowledges them, takes no lease.
+4. **`ClaimDto` adds `respondBy`, `appealBy` and `appealClosedReason`** (U30, U36), all computed in SQL on the
+   database clock, as the rules they describe are:
+   - `respondBy` is the latest INFO_REQUESTED history time plus `InfoRequestDays`.
+   - `appealBy` is set only while `appealable`.
+   - `appealClosedReason` is set only for REJECTED and not appealable. It gives APPEALED first, then
+     BUSINESS_VERIFIED, then WINDOW_PASSED. `ClaimAppeals` composes `IsAppealableSql` from the same three parts, so
+     the reason can't disagree with `appealable`.
+5. **BUG-019** (a claim whose appeal was denied could be appealed again) is fixed: an appeal counts as used when it
+   was made after the decision or was DENIED. `VerificationDecisionTests.A_denied_appeal_is_final` failed before the
+   fix.
+6. **Storage:**
+   - `Adapters:ObjectStorage:PublicServiceUrl` (empty means `ServiceUrl`) gives `CreateSignedUploadAsync` a second,
+     sign-only client; every other call still goes to `ServiceUrl`. Compose sets `http://localhost:9000`.
+   - A one-shot `object-storage-init` (`infra/seaweedfs/init-bucket.sh`) creates the evidence bucket and sets its CORS
+     rule (`cors.xml`: PUT from `http://localhost:3000`, `Content-Type`). The API waits for it to finish.
+   - SeaweedFS answers every origin's preflight while a bucket has no rule (probed 2026-12-20), so the rule narrows
+     the local store to what Spaces will need.
+   - The smoke test signs in through the dev OTP inbox, asks API-60.1 for a URL and checks the URL names
+     `localhost:9000`. It then checks that the web's origin passes the preflight and the PUT, and that another
+     origin's preflight gets `403`.
+7. **ReqSec/03:** the rows for API-40.3, API-40.18, API-40.19b and API-40.21 are updated, and `EVIDENCE_REMOVED` is
+   added to the audit list.

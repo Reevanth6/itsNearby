@@ -838,7 +838,26 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
-### ST-053 provider dashboard (slices a1, a2, b0a and b0b built, b on `st-053-slice-b`, 2026-12-19)
+### ST-053 provider dashboard (slices a1 to b merged, b in PR #151; f0 on `st-053-slice-f0`, 2026-12-20)
+
+- **Slice f0 (design §28.4): the backend the claim wizard (slice f) needs.**
+  - **Upload URLs are signed for `Adapters:ObjectStorage:PublicServiceUrl`** when it is set (compose:
+    `http://localhost:9000`), by a second S3 client that never calls storage. SigV4 signs the host, so a URL can't be
+    rewritten to another host afterwards; the API still reaches storage at `ServiceUrl`. Staging and production
+    leave it empty (Spaces has one public host).
+  - **SeaweedFS answers every origin's CORS preflight until the bucket has a rule.** Compose's one-shot
+    `object-storage-init` (`infra/seaweedfs/init-bucket.sh`, `cors.xml`) creates `itsnearby-evidence` and limits
+    its CORS to PUT from `http://localhost:3000` with `Content-Type`; the API waits for it. The web on another port
+    or host gets a 403 preflight: add the origin to `cors.xml` and run `docker compose up object-storage-init`.
+    The smoke test PUTs through a URL API-60.1 issued, and checks another origin gets 403.
+  - **Spaces CORS and a private evidence bucket are ST-084's** (design §28.1 Q1), with the staging run.
+  - **In Git Bash, `docker run` with `/data` or `/etc/...` arguments needs `MSYS_NO_PATHCONV=1`**, or Git Bash turns
+    them into Windows paths and the container exits at once (seen 2026-12-20). Compose is not affected.
+  - **API-40.19b removes evidence** while the claim is DRAFT, or INFO_REQUESTED for items attached after the latest
+    request; a viewed item is kept (409). The request time is the database's, the attach time the app's: a test
+    that compares them advances `TestClock` first (lessons).
+  - **API-40.3's 409 with candidates takes a duplicate-check lease** (S-30), so 30 such creates an hour use up
+    API-40.2's limit too; a create that finds none takes no lease.
 
 - **Slice b (design §25): the web pages `/provider`, `/provider/b/{id}` and `…/profile`.**
   - **Provider copy goes through `tp()` (`web/src/lib/copy-provider.ts`), in both languages.**
