@@ -1,0 +1,10 @@
+<!-- ST-053 A2/Q1: the local web (http://localhost:3000) PUTs evidence straight to the bucket through a URL the API
+     signed. Without a bucket rule SeaweedFS answers every origin; this keeps it to the web's, as Spaces will. -->
+<CORSConfiguration>
+  <CORSRule>
+    <AllowedOrigin>http://localhost:3000</AllowedOrigin>
+    <AllowedMethod>PUT</AllowedMethod>
+    <AllowedHeader>Content-Type</AllowedHeader>
+    <MaxAgeSeconds>600</MaxAgeSeconds>
+  </CORSRule>
+</CORSConfiguration>

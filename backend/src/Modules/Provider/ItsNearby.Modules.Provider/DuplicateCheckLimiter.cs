@@ -22,6 +22,13 @@ public sealed class DuplicateCheckLimiter : IDisposable
     /// <summary>A lease for one check by the user; not acquired once either window is used up.</summary>
     public RateLimitLease Acquire(Guid userId) => _limiter.AttemptAcquire(userId);
 
+    /// <summary>Whether the user has a check left in both windows, taking none (a lease of 0 permits).</summary>
+    public bool HasPermitLeft(Guid userId)
+    {
+        using var probe = _limiter.AttemptAcquire(userId, permitCount: 0);
+        return probe.IsAcquired;
+    }
+
     public void Dispose()
     {
         _limiter.Dispose();

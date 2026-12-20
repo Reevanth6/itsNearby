@@ -61,22 +61,26 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
         if (await AttachProblemAsync(connection, transaction, claimId, asset.Id, ct) is { } conflict)
             return Result<ClaimEvidenceDto>.Fail(conflict);
 
-        var evidence = new ClaimEvidenceDto(ids.NewId(), request.EvidenceType!, "SUBMITTED",
-            request.Reference is not null, clock.UtcNow);
+        var evidenceId = ids.NewId();
         var reference = request.Reference is { } gstin
-            ? encryptor.Encrypt(gstin.Trim().ToUpperInvariant(), ReferenceAssociatedData(evidence.Id))
+            ? encryptor.Encrypt(gstin.Trim().ToUpperInvariant(), ReferenceAssociatedData(evidenceId))
             : null;
-        await connection.ExecuteAsync(new CommandDefinition("""
+        // The database's clock at the insert, after the claim lock (clock_timestamp, not the transaction's now()):
+        // API-40.19b compares it with an information request's time, which is the database's too (ST-053 f0).
+        var attachedAt = await connection.ExecuteScalarAsync<DateTime>(new CommandDefinition("""
             INSERT INTO provider.claim_evidence (id, claim_id, evidence_type, media_asset_id, reference_ciphertext,
               key_version, geotag_band, created_at)
-            VALUES (@id, @claimId, @evidenceType, @mediaAssetId, @ciphertext, @keyVersion, @geotagBand, @createdAt)
+            VALUES (@id, @claimId, @evidenceType, @mediaAssetId, @ciphertext, @keyVersion, @geotagBand,
+                    clock_timestamp())
+            RETURNING created_at
             """, new
         {
-            id = evidence.Id, claimId, evidenceType = evidence.EvidenceType, mediaAssetId = asset.Id,
+            id = evidenceId, claimId, evidenceType = request.EvidenceType, mediaAssetId = asset.Id,
             ciphertext = reference?.Ciphertext, keyVersion = reference?.KeyVersion,
-            geotagBand = GeotagBandOf(evidence.EvidenceType, asset, businessId),
-            createdAt = evidence.CreatedAt.UtcDateTime
+            geotagBand = GeotagBandOf(request.EvidenceType!, asset, businessId)
         }, transaction, cancellationToken: ct));
+        var evidence = new ClaimEvidenceDto(evidenceId, request.EvidenceType!, "SUBMITTED",
+            request.Reference is not null, new DateTimeOffset(DateTime.SpecifyKind(attachedAt, DateTimeKind.Utc)));
         await dependencies.Audit.WriteAsync(connection, transaction, caller,
             new ClaimAuditSubject(AuditActions.EvidenceAttached, AuditTargets.Evidence, evidence.Id, businessId)
             {

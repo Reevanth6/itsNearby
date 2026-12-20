@@ -111,6 +111,22 @@ public sealed class ClaimApiTests(PostgresFixture database) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_claim_without_a_type_takes_the_one_its_business_takes()
+    {
+        // ST-053 §28.1 A1: the web can't tell an unmanaged listing from another, so it leaves the type out.
+        await using var host = new ProviderApiTestHost(database);
+        var claimant = await host.SignInAsync();
+        var draftId = await host.CreateDraftAsync(claimant, "Asha Stores");
+
+        var unmanaged = await host.ClaimAsync(claimant, ClosedBusiness, null);
+        var draft = await host.ClaimAsync(claimant, draftId, null);
+
+        Assert.Equal(("RECLAIM_UNMANAGED", "NEW_BUSINESS_VERIFICATION"),
+            ((await ProviderApiTestHost.JsonAsync(unmanaged)).GetProperty("claimType").GetString(),
+                (await ProviderApiTestHost.JsonAsync(draft)).GetProperty("claimType").GetString()));
+    }
+
+    [Fact]
     public async Task A_second_open_claim_on_one_business_is_refused_until_the_first_is_withdrawn()
     {
         await using var host = new ProviderApiTestHost(database);

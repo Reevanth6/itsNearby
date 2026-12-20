@@ -46,10 +46,14 @@ public sealed class ClaimFollowUpApiTests(PostgresFixture database) : IAsyncLife
             new { note = "  Clearer copy attached.  ", evidenceIds = new[] { evidenceId } });
 
         Assert.Equal("Please send a clearer licence.", asked.GetProperty("infoRequested").GetString());
+        // ST-053 §28.4 (UX U36): the request expires 14 days after it was made (ClaimExpiryJob), and says so.
+        Assert.InRange(asked.GetProperty("respondBy").GetDateTimeOffset() - DateTimeOffset.UtcNow,
+            TimeSpan.FromDays(14) - TimeSpan.FromMinutes(1), TimeSpan.FromDays(14) + TimeSpan.FromMinutes(1));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var claim = await ProviderApiTestHost.JsonAsync(response);
         Assert.Equal("IN_REVIEW", claim.GetProperty("status").GetString());
         Assert.Equal(JsonValueKind.Null, claim.GetProperty("infoRequested").ValueKind);
+        Assert.Equal(JsonValueKind.Null, claim.GetProperty("respondBy").ValueKind);
         await using var connection = await database.DataSource.OpenConnectionAsync();
         Assert.Equal("Clearer copy attached.", await connection.ExecuteScalarAsync<string>(
             "SELECT note FROM provider.claim_responses WHERE claim_id = @id", new { id = Guid.Parse(claimId) }));
@@ -104,8 +108,15 @@ public sealed class ClaimFollowUpApiTests(PostgresFixture database) : IAsyncLife
         await DecideAsync(claimId, "REJECTED", "Still another shop.", decidedAgo: TimeSpan.FromMinutes(5));
         var afterAppeal = await host.PostAsync($"/v1/provider/claims/{claimId}/appeals", claimant,
             new { reason = Reason });
+        var closed = await ReadAsync(host, claimant, claimId);
 
         Assert.True(rejected.GetProperty("appealable").GetBoolean());
+        // ST-053 §28.4 (UX U30, U36): the last day to appeal while it is open, and why it closed once it has.
+        Assert.InRange(rejected.GetProperty("appealBy").GetDateTimeOffset() - DateTimeOffset.UtcNow,
+            TimeSpan.FromDays(30) - TimeSpan.FromMinutes(1), TimeSpan.FromDays(30) + TimeSpan.FromMinutes(1));
+        Assert.Equal(JsonValueKind.Null, rejected.GetProperty("appealClosedReason").ValueKind);
+        Assert.Equal(("APPEALED", JsonValueKind.Null), (closed.GetProperty("appealClosedReason").GetString(),
+            closed.GetProperty("appealBy").ValueKind));
         Assert.Equal(HttpStatusCode.Created, appeal.StatusCode);
         var claim = await ProviderApiTestHost.JsonAsync(appeal);
         Assert.Equal("APPEALED", claim.GetProperty("status").GetString());
@@ -129,17 +140,42 @@ public sealed class ClaimFollowUpApiTests(PostgresFixture database) : IAsyncLife
         var path = $"/v1/provider/claims/{claimId}/appeals";
 
         var notRejected = await host.PostAsync(path, claimant, new { reason = Reason });
+        var submitted = await ReadAsync(host, claimant, claimId);
         await DecideAsync(claimId, "REJECTED", "No.", decidedAgo: TimeSpan.FromDays(31));
         var late = await host.PostAsync(path, claimant, new { reason = Reason });
+        var lateRead = await ReadAsync(host, claimant, claimId);
         var shortReason = await host.PostAsync(path, claimant, new { reason = "too short" });
         var noReason = await host.PostAsync(path, claimant, new { });
         var stranger = await host.PostAsync(path, await host.SignInAsync(), new { reason = Reason });
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, notRejected.StatusCode);
+        Assert.Equal(JsonValueKind.Null, submitted.GetProperty("appealClosedReason").ValueKind); // not rejected
         Assert.Equal("appeal_not_allowed", await AuthTestHost.ErrorCodeOf(late));
+        Assert.Equal("WINDOW_PASSED", lateRead.GetProperty("appealClosedReason").GetString());
         Assert.Equal(HttpStatusCode.BadRequest, shortReason.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, noReason.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, stranger.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_rejected_claim_on_a_business_verified_since_says_so()
+    {
+        // ST-053 §28.4 (UX U30): once another claim has won, taking it over is a transfer (D038), not an appeal.
+        await using var host = new ProviderApiTestHost(database);
+        var claimant = await host.SignInAsync();
+        var (claimId, _) = await SubmittedClaimAsync(host, claimant);
+        await DecideAsync(claimId, "REJECTED", "The licence names another shop.");
+        var businessId = (await ReadAsync(host, claimant, claimId)).GetProperty("target").GetProperty("businessId")
+            .GetGuid();
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await connection.ExecuteAsync(
+            "UPDATE provider.businesses SET verification_status = 'VERIFIED' WHERE id = @businessId",
+            new { businessId });
+
+        var claim = await ReadAsync(host, claimant, claimId);
+
+        Assert.Equal((false, "BUSINESS_VERIFIED"), (claim.GetProperty("appealable").GetBoolean(),
+            claim.GetProperty("appealClosedReason").GetString()));
     }
 
     [Fact]

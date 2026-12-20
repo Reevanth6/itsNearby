@@ -730,6 +730,15 @@ developer got wrong, and the check that would have caught it.
   that bounds a setting by another, to confirm. *(ST-060 slice 5, 2026-12-20: the full gate failed in two tests that
   set `MaxOffersPerBranch` below the copy default of 50. Repeated in slice 6, 2026-12-20: `MaxModelCandidates` (50)
   was validated against `RankCandidateLimit` and three integration tests that lower it failed to start the host)*
+- **A test that compares the app's clock with the database's moves the app's clock first.** Check: in an
+  integration test where one row's time comes from `TestClock` (frozen at host start) and another's from SQL
+  `now()`, the test calls `host.Auth.Clock.Advance(...)` before the second write, and the test fails when the guarded
+  comparison is removed. *(BUG-019, ST-053 f0, 2026-12-20: the denied-appeal regression test passed with the bug in,
+  because the frozen clock put the appeal before the decision)*
+- **A Dapper positional record lists its parameters in the order the SQL selects its columns.** Check: when a column
+  is added to a query read into a positional record, it is added at the same place in both, and a test reads the
+  row. *(ST-053 f0, 2026-12-20: the new `ClaimRow` fields sat in another order than their columns in the SELECT,
+  and every claim read answered 500)*
 - **A design that runs on data checks the data exists.** Check: for every vocabulary, seed or setting a new path
   depends on (BRAND synonyms, a corpus field), the design names the migration or seed that holds it, found by a
   search of `infra/db/migrations`, `perf/relevance` and the test seeds, or adds one. *(search-relevance review of
@@ -750,3 +759,27 @@ developer got wrong, and the check that would have caught it.
   clear (`ArgumentOutOfRangeException.ThrowIfLessThan`), with a test, rather than relying on one caller's `if`.
   *(architect review of ST-060 slice 6, 2026-12-20: `RecordExactModel` read `KeyCounts[-1]` for 0 keys, stopped
   only by `CandidateFinder`'s `HasModelSearch`)*
+- **A broken guard counts as caught only when the build passed.** Check: a mutation that writes `if (false)` (or any
+  constant condition) is caught by the compiler's unreachable-code error, not by a test; break a guard with a
+  condition the compiler can't fold (`claimId == Guid.Empty`, another user's id), and read the run's output for
+  `error CS` before calling it caught. *(ST-053 f0, 2026-12-20: three guards were first reported caught by a build
+  error; redone, one of them survived until its test used a name nothing else matched)*
+- **A check added in front of another leaves the other a test of its own.** Check: when a new guard runs before an
+  existing one (a probe before a lease, a status check before a lock), name the case where only the later one
+  fires, usually a race, and give it a test that holds the gap open with a database lock. *(full coverage gate of
+  ST-053 f0, 2026-12-20: S-40's probe left the create's lease refusal reachable only in a race, so one branch was
+  missed; a `DateTime?` that SQL could never send null was the other)*
+- **Two times that are compared come from one clock.** Check: for each new comparison of two stored times, find where
+  each is written; when one is the app's clock and the other the database's `now()`, write both from the database
+  (`clock_timestamp()` when the write follows a lock wait), with a test where the second write waits on a lock
+  while the first is made. A margin is the fallback, never an argument that the times are far apart. *(architect
+  hook review of ST-053 f0 1b062b2a, 2026-12-20: an attach's app time was compared with a request's database time,
+  so an attach seconds after a request could count as before it)*
+- **A lock added to a path says, beside it, what the path locks after it.** Check: for each new `FOR SHARE`,
+  `FOR UPDATE` or advisory lock, the comment names the locks the same transaction takes later and the paths that
+  take this one, and says why no cycle forms (CS-45). *(architect hook review of ST-053 f0 1b062b2a, 2026-12-20: the
+  viewer's new `FOR SHARE` gave no reason it couldn't deadlock against the removal)*
+- **A local format check proves something only when it can fail.** Check: run `dotnet format --verify-no-changes`
+  from `backend/` with `--include` paths relative to `backend/` (`src/...`, `tests/...`), and once per task, put a
+  stray space in one file and see the check fail. *(CI on PR #156, ST-053 f0, 2026-12-20: every local check had
+  passed because the `--include` paths began `../backend/` and matched no file, so CI found 9 WHITESPACE errors)*

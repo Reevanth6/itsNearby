@@ -217,6 +217,27 @@ public sealed class EvidenceViewerTests(PostgresFixture database) : IAsyncLifeti
         Assert.Equal(HttpStatusCode.NotFound, fromMissingObject.StatusCode);
     }
 
+    [Fact]
+    public async Task A_view_waits_for_a_removal_in_flight_and_then_finds_nothing()
+    {
+        // Security ST-053 S-39: the claimant's removal (API-40.19b) commits first; the view, holding the row
+        // FOR SHARE, waits for it and answers 404, never a 500 from inserting a view of a deleted row.
+        await using var host = new ProviderApiTestHost(database);
+        var steps = new VerificationSteps(host, database);
+        var claim = await steps.SubmittedClaimAsync();
+        var moderator = await steps.StaffAsync();
+        await using var remover = await database.DataSource.OpenConnectionAsync();
+        await using var removal = await remover.BeginTransactionAsync();
+        await remover.ExecuteAsync("DELETE FROM provider.claim_evidence WHERE id = @evidenceId",
+            new { evidenceId = claim.EvidenceIds[0] }, removal);
+
+        var view = host.PostAsync($"{steps.EvidencePath(claim, 0)}/view", moderator.Token, new { });
+        Assert.True(await DatabaseLocks.WaitUntilBlockedByAsync(database.DataSource, remover.ProcessID));
+        await removal.CommitAsync();
+
+        Assert.Equal(HttpStatusCode.NotFound, (await view).StatusCode);
+    }
+
     private static async Task<Guid> ViewIdAsync(ProviderApiTestHost host, VerificationSteps steps,
         SubmittedClaim claim, string token)
     {

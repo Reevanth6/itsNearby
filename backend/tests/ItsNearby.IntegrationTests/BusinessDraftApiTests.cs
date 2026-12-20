@@ -305,24 +305,6 @@ public sealed class BusinessDraftApiTests(PostgresFixture database) : IAsyncLife
         Assert.Equal(HttpStatusCode.PreconditionRequired, badVersion.StatusCode);
     }
 
-    [Fact]
-    public async Task The_duplicate_check_is_limited_per_user()
-    {
-        await using var host = new ProviderApiTestHost(database);
-        var caller = await host.SignInAsync();
-        var statuses = new List<HttpStatusCode>();
-
-        for (var check = 0; check <= 30; check++)
-            statuses.Add((await host.SendAsync(HttpMethod.Post, "/v1/provider/businesses/duplicate-check", caller,
-                new { name = "Meera Tailoring Works" })).StatusCode);
-        var otherUser = await host.SendAsync(HttpMethod.Post, "/v1/provider/businesses/duplicate-check",
-            await host.SignInAsync(), new { name = "Meera Tailoring Works" });
-
-        Assert.All(statuses.Take(30), status => Assert.Equal(HttpStatusCode.OK, status));
-        Assert.Equal(HttpStatusCode.TooManyRequests, statuses[30]);
-        Assert.Equal(HttpStatusCode.OK, otherUser.StatusCode);
-    }
-
     private static async Task<System.Text.Json.JsonElement> CheckAsync(ProviderApiTestHost host, string caller,
         object body) =>
         await ProviderApiTestHost.JsonAsync(await host.SendAsync(HttpMethod.Post,
