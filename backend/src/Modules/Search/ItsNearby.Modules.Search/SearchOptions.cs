@@ -48,8 +48,8 @@ public sealed class SearchOptions
 
     /// <summary>
     /// 07 SR-7: how long after it got its connection, and read the exact-model offers (ST-060 design §23.14 item 6), a
-    /// search may still count rings. Past that it answers with the
-    /// widest ring it has read, or at <see cref="SearchExpansion.ProbeFallbackKm"/> if that is wider (DEC-025).
+    /// search may still count rings. Past that it answers with the widest ring it has read, or at
+    /// <see cref="SearchExpansion.ProbeFallbackKm"/> if that is wider (DEC-025).
     /// </summary>
     public int ProbeTimeoutMs { get; set; } = 200;
 

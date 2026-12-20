@@ -176,18 +176,25 @@ public sealed class ExactModelSearchTests(PostgresFixture database) : SearchApiT
         // AR-6: through Npgsql with bound parameters, as the reader runs it, not with literal SQL.
         var model = ModelAt(3, "Havells", "HS1200");
         await SeedAsync([model]);
-        await AddOffersOfOtherModelsAsync(model.Id, OtherModelCount);
         var plan = PlanOf([.. new[] { "havells|hs1200|", "havells|hs12000|" }.Take(keyCount)]);
-        await using var reader = (PostgresSearchDocumentReader)await OpenReaderAsync(plan, new SearchOptions());
-        var command = reader.ExactModelsCommand(50, CancellationToken.None);
-        await using var connection = await Database.DataSource.OpenConnectionAsync();
-        await connection.ExecuteAsync("SET enable_seqscan = off"); // a table this small would be scanned
+        List<string> lines;
+        try
+        {
+            await AddOffersOfOtherModelsAsync(model.Id, OtherModelCount);
+            await using var reader = (PostgresSearchDocumentReader)await OpenReaderAsync(plan, new SearchOptions());
+            var command = reader.ExactModelsCommand(50, CancellationToken.None);
+            await using var connection = await Database.DataSource.OpenConnectionAsync();
+            await connection.ExecuteAsync("SET enable_seqscan = off"); // a table this small would be scanned
 
-        var lines = (await connection.QueryAsync<string>(new CommandDefinition(
-            "EXPLAIN " + command.CommandText, command.Parameters))).ToList();
+            lines = (await connection.QueryAsync<string>(new CommandDefinition(
+                "EXPLAIN " + command.CommandText, command.Parameters))).ToList();
+        }
+        finally
+        {
+            // Other tests' plans must not see these rows or their statistics, whatever happened above.
+            await ExecuteAsync("DELETE FROM search.search_documents; ANALYZE search.search_documents;");
+        }
 
-        // Other tests' plans must not see these statistics.
-        await ExecuteAsync("DELETE FROM search.search_documents; ANALYZE search.search_documents;");
         var explained = string.Join('\n', lines);
         foreach (var expected in new[] { "ix_sd_identity_prefix", "~>=~", planNode })
         {

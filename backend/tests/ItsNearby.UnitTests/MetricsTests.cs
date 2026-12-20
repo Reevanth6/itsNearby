@@ -58,6 +58,14 @@ public sealed class MetricsTests : IDisposable
     }
 
     [Fact]
+    public void A_search_without_a_key_is_not_an_exact_model_search_to_count()
+    {
+        var search = new SearchMetrics(metrics.Factory);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => search.RecordExactModel(isHit: false, keyCount: 0));
+    }
+
+    [Fact]
     public void Otp_counters_are_labelled_by_result_and_lower_case_channel_and_never_by_phone()
     {
         var otp = new OtpMetrics(metrics.Factory);

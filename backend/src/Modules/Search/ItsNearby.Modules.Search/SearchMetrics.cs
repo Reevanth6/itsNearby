@@ -70,8 +70,13 @@ public sealed class SearchMetrics : IStartsAtZero
 
     public void RecordRefused() => _refused.Add(1);
 
-    public void RecordExactModel(bool isHit, int keyCount) => _exactModels.Add(1,
-        MetricTags.Of(OutcomeTag, isHit ? Hit : Miss), MetricTags.Of(KeysTag, KeyCounts[Math.Min(keyCount, 3) - 1]));
+    /// <summary>A search that ran the exact-model path, with at least one key (no key means the path didn't run).</summary>
+    public void RecordExactModel(bool isHit, int keyCount)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(keyCount, 1);
+        _exactModels.Add(1, MetricTags.Of(OutcomeTag, isHit ? Hit : Miss),
+            MetricTags.Of(KeysTag, KeyCounts[Math.Min(keyCount, KeyCounts.Length) - 1]));
+    }
 }
 
 /// <summary>The work <c>search_best_effort_skipped_total</c> counts.</summary>

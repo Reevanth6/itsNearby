@@ -943,7 +943,9 @@ Remove a story's section once its items are done.
   a test or a corpus judgment that assumed a title match scores 1.0 must use `SearchMatchScores.Title`. A later
   change to the scores that a cursor holds moves the purpose again (`SearchTokens.CursorPurpose`).
 - **Open from slice 6:** the index build time on dataset v6, the corpus in four steps and the perf run with a
-  `brand-model` entry need a stack apart from the shared one (design §23.15); a provider's own brand spelling
+  `brand-model` entry need a stack apart from the shared one (design §23.15). The corpus run is also
+  search-relevance's sign-off of `Match.Title` 0.95, which moves every title match, not only model queries
+  (architect review of slice 6); a provider's own brand spelling
   ("Havells India") is keyed as typed and missed by the arm (design §23.14 item 11, for the owner).
 
 - **A copy (slice 5, `OfferCopier`) is a create of each source**: `OfferCopier.InputOf` builds the `OfferInput` a

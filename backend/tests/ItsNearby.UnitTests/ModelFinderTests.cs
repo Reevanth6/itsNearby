@@ -37,6 +37,7 @@ public sealed class ModelFinderTests
     [InlineData("havells hs 1200 fan", "havells|hs1200|")]
     [InlineData("havells hs-1200", "havells|hs1200|")]
     [InlineData("HAVELLS HS1200 fan", "havells|hs1200|")]
+    // The second key is noise, and intended: the three-word window "blade hs 1200" comes after "hs 1200".
     [InlineData("havells 3 blade hs 1200", "havells|hs1200|", "havells|bladehs1200|")]
     [InlineData("hs1200 havells", "havells|hs1200|")]
     [InlineData("havells ceiling fan hs1200", "havells|hs1200|")]

@@ -60,7 +60,7 @@ BEGIN
 END $$;
 
 -- ST-060 slice 6 (design §23.14 item 9): an offer with a brand and a model carries the identity key the catalog
--- would give it (ItemIdentity.KeyOf; RelevanceDocumentKeyTests checks each in C#), and its category is the offer's.
+-- would give it (ItemIdentity.KeyOf; RelevanceSeedTests checks each in C#), and its category is the offer's.
 DO $$
 DECLARE
   wrong_keys text;

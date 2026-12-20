@@ -149,9 +149,11 @@ developer got wrong, and the check that would have caught it.
   (categories, areas) for something a reader filters, it walks the same visible subtree the reader's filter uses,
   and a test deactivates a node in the middle and expects nothing above it counted. *(architect review of ST-042,
   2026-12-13: inactive categories counted for their parents)*
-- **A comment that names an index, a table or a setting is checked against the migrations.** Check: before writing
-  "uses <index>", grep `infra/db/migrations` for its CREATE and any later DROP. *(architect review of ST-042,
-  2026-12-13: a comment named an index dropped in 0025)*
+- **A comment that names an index, a table, a setting or a test is checked against what exists.** Check: before
+  writing "uses <index>", grep `infra/db/migrations` for its CREATE and any later DROP; for a test class or method a
+  comment names (in C#, SQL or a script), grep `backend/tests` for it after the last rename. *(architect review of
+  ST-042, 2026-12-13: a comment named an index dropped in 0025; architect review of ST-060 slice 6, 2026-12-20:
+  `seed.sql` named `RelevanceDocumentKeyTests`, renamed `RelevanceSeedTests` while building)*
 - **Appending to a file starts with a look at its last byte.** Check: before `cat >>` or a script's append, see that
   the file ends with a newline (`tail -c1 file | od -c`); if not, add one first, and read the joined lines back after
   writing. *(architect review of ST-042, 2026-12-13: `.env.example` had no final newline, so a new comment joined
@@ -538,7 +540,9 @@ developer got wrong, and the check that would have caught it.
   relied on every writer of `business_categories` also updating the business row, and only its comment said so)*
 - **Test cleanup removes every row the code under test writes.** Check: for a test base's cleanup, follow the code
   under test into every table it writes, its state and bookkeeping tables included, and delete from each; a row left
-  in the shared database changes what the next run sees. *(architect review of ST-051 slice 4b, 2026-12-17: the
+  in the shared database changes what the next run sees. A test that adds rows or statistics for itself alone
+  removes them in a `finally`, so a failing step doesn't leave them for the next test (architect review of ST-060
+  slice 6, 2026-12-20: the EXPLAIN test's 5,000 rows). *(architect review of ST-051 slice 4b, 2026-12-17: the
   publication tests left `search.search_index_state` rows behind; full coverage run of ST-060 slice 2, 2026-12-18: the
   offer tests left PUBLISHED businesses named as another test's draft, which then met them in its duplicate check and
   in the availability refresh's public branches; `OfferApiTestBase` now archives them when a test ends)*
@@ -709,3 +713,8 @@ developer got wrong, and the check that would have caught it.
   test that fails without it. *(ST-060 slice 6, 2026-12-20, found in the self-check: a Python string turned
   `ESCAPE '\'` into `ESCAPE ''`, which turns escaping off and which no test saw, since compaction leaves no wildcard
   in a key; earlier in the slice one turned `\b` into a backspace)*
+- **A public method checks the input its callers guard today.** Check: for each new public or internal method that
+  indexes, divides or casts by a parameter, the method itself refuses the values that would throw something less
+  clear (`ArgumentOutOfRangeException.ThrowIfLessThan`), with a test, rather than relying on one caller's `if`.
+  *(architect review of ST-060 slice 6, 2026-12-20: `RecordExactModel` read `KeyCounts[-1]` for 0 keys, stopped
+  only by `CandidateFinder`'s `HasModelSearch`)*
