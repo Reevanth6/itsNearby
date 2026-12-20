@@ -2,6 +2,30 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-060 ST-054: Android provider mode's R0 scope, entry rule and safety choices   (2026-12-20)
+Status: APPROVED (by owner, "All recommended except 6 keep Option B for 6")
+Question: the ST-054 design's Q1–Q4 and the security review's S-1, S-9 and S-10 (design §8 and §9; reviews in
+`Docs/design/ST-054-review-*.md` and `Docs/security/reviews/ST-054.md`).
+Decision:
+1. The claim-or-create wizard (SCR-MP-02) is "Open on web" in R0; an Android wizard is ST-108 (R1), with its own
+   security design.
+2. The catalog list and offer editor (SCR-MP-05/06) are "Open on web" in R0; an Android catalog is ST-109 (R1).
+3. Provider mode opens for a business role holder, the creator of a draft business and the holder of an open claim
+   (SUBMITTED, IN_REVIEW, INFO_REQUESTED, or REJECTED within the appeal window): ARC-07.7.1, refining ARC-07.7's
+   "any provider role". `/me` says so with one boolean computed through `Provider.Contracts`; every call is still
+   decided by the API (ID-03). Any other signed-in user sees "List your business" in the account menu, opening the
+   web. Branch profile edits and operational status are "Open on web" too (Q3).
+4. A live-status change queued offline and older than `Provider:LiveStatusQueue:AskAfterMinutes` (15) when it could
+   be sent asks "Send now?" instead of sending by itself; the age is checked against the server's `Date` too.
+5. A DOCUMENT photo's location data (EXIF GPS) is removed on the phone before upload.
+6. "Sign out of all devices" (API-10.5 `allDevices`, already built) is built in ST-054, in the account menu of the
+   Android app and of the web.
+Rationale / citations: 02 §6 ("frequent, quick upkeep tasks"; heavy tasks "Open on web"); DEC-054's R0 cut; 02
+UX-NAV-01 and SCR-MC-15; 05 T-02; security S-1, S-9, S-10; architect Q4; product owner Q1–Q4.
+Affects: mobile (provider mode, the account menu, the upload), web (the account menu), Identity (MeDto), Provider
+(the claim query, API-40.12), backlog ST-054, ST-108, ST-109, ST-086.
+Revisit when: ST-108 or ST-109 starts, or providers ask for the wizard or the catalog on the phone.
+
 ## DEC-059 ST-053 slice f: the web claim flow's scope, a rival claim's line, and the CSP   (2026-12-20)
 Status: APPROVED (by owner, 2026-12-20: each the recommendation, except the CSP, which the owner put in slice f)
 Question: The slice f plan (design ST-053 §27) and its reviews (§28) asked: ship the onboarding wizard without
@@ -25,6 +49,7 @@ hardening line (CSP, nosniff).
 Affects: ST-053 slice f (web pages, `next.config.ts` or the middleware's headers), ReqSec/02 SCR-MP-02's states and
 the design's AC-f5, ST-054 (the Android twin uses the same line).
 Revisit when: slice c adds branches to the wizard; a later story adds an owner-only evidence viewer or analytics.
+
 Departures to accept (2026-12-20, security review of slice f as built; **pending the owner**):
 - **S-46, item 4.** The admin case page, `/admin/verification/{id}` and no other path, has `frame-ancestors 'self'`
   and `object-src blob:`, because the evidence panel shows a PDF in a blob frame; browsers then ignore its

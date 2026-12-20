@@ -828,3 +828,11 @@ developer got wrong, and the check that would have caught it.
   line, a test runs a different action after it and sees the line go, and the same action twice and sees the line
   cleared between (a MutationObserver's records). *(architect hook review of ST-053 slice f 5d777f1f, 2026-12-20:
   "File removed" stayed beside a later "Added")*
+- **A design's claim about an existing API is checked in its code.** Check: for each built endpoint a design
+  leans on (Idem, If-Match, a field, a limit), the design cites the file and line that does it, read for this
+  design, not the requirement's table. *(architect review of the ST-054 design, 2026-12-20: the draft said API-40.12
+  honours an Idempotency-Key; 03 marks it so, but the built endpoint reads no key)*
+- **A record number is taken when it lands on main, not when it is written.** Check: before a PR with a new
+  `DEC-nnn`, `BUG-nnn` or `ST-nnn` merges, fetch `main` and search it for that number; on a clash, renumber in the
+  branch every reference to the new record, and only those. *(ST-054, 2026-12-20: ST-054's DEC-059 and ST-053 slice
+  f's DEC-059 were written the same day on two branches; ST-054's became DEC-060 at the merge)*
