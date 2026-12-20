@@ -851,6 +851,8 @@ developer got wrong, and the check that would have caught it.
   API-40.7's read; the full suite caught it)*
 - **A protection an endpoint opts into gets a test that lists every endpoint needing it.** Check: when a guard is
   an argument or a metadata entry a new endpoint can leave out (a replay shape, a permission, a cache header), a
-  test walks `EndpointDataSource` for every endpoint that needs it by what it answers, and fails on one without
-  it. *(architect hook review of ST-053 slice c1 49fa32c7, 2026-12-21: `IdempotencyReplayShape` was opt-in, so
-  the next Idem endpoint answering a private address would have stored it)*
+  test walks `EndpointDataSource` for every endpoint that needs it by what it answers, fails on one without it,
+  and fails on one it can't classify (no declared answer), so an undeclared endpoint isn't skipped in silence.
+  *(architect hook review of ST-053 slice c1 49fa32c7, 2026-12-21: `IdempotencyReplayShape` was opt-in, so the
+  next Idem endpoint answering a private address would have stored it; review of 7d02aa5a: the first test
+  skipped an endpoint that declared no `.Produces<T>()`)*

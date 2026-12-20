@@ -864,7 +864,9 @@ Remove a story's section once its items are done.
     an Idem write commits must not fail, or the key is freed and the retry writes again.
   - **A new Idem endpoint must be marked by `RequireIdempotencyKey`** (it adds `IdempotencyKeyRequired` to the
     metadata). `BranchReplayTests` fails for any marked endpoint whose answer can hold a `PrivateAddress` and has
-    no replay shape, and counts the shaped ones (2): a new shaped endpoint changes that count.
+    no replay shape, and counts the shaped ones (2): a new shaped endpoint changes that count. It also fails for
+    a marked endpoint that declares no 2xx answer (`.Produces<T>()`, or `.Produces(204)` for none). The
+    stuck-read test waits the whole 3 s bound (an architect NIT, not taken: the bound is a constant).
   - **`lookupsLeft` counts location saves too** (API-40.6a's answer); the web takes one off after each save
     rather than asking again. `null` (an API without the field, one release) hides the line.
   - **`Permissions-Policy` is on every response** (`security-headers.ts`, S-60): geolocation for this origin only;

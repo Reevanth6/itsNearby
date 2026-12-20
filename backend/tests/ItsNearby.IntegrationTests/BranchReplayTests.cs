@@ -114,15 +114,24 @@ public sealed class BranchReplayTests(PostgresFixture database) : BranchPublicat
         // Architect review of c1 (DB-00.9, S-53): the next such endpoint can't leak by leaving the shape out.
         await using var host = new ProviderApiTestHost(Database);
         var endpoints = host.Auth.Services.GetRequiredService<EndpointDataSource>().Endpoints;
+        var idem = endpoints.Where(endpoint => endpoint.Metadata.GetMetadata<IdempotencyKeyRequired>() is not null)
+            .ToList();
 
-        var unshaped = endpoints
-            .Where(endpoint => endpoint.Metadata.GetMetadata<IdempotencyKeyRequired>() is not null)
+        // An endpoint that declares no success answer can't be checked by what it answers, so it fails here: each
+        // Idem endpoint declares its 2xx answer, a body's type or `.Produces(204)` (architect review of 7d02aa5a).
+        var undeclared = idem
+            .Where(endpoint => !endpoint.Metadata.OfType<IProducesResponseTypeMetadata>()
+                .Any(produced => produced.StatusCode / 100 == 2))
+            .Select(endpoint => endpoint.DisplayName);
+        var unshaped = idem
             .Where(endpoint => endpoint.Metadata.OfType<IProducesResponseTypeMetadata>()
                 .Any(produced => produced.Type is { } type && CanHoldPrivateAddress(type, depth: 2)))
             .Where(endpoint => endpoint.Metadata.GetMetadata<IdempotencyReplayShape>() is null)
             .Select(endpoint => endpoint.DisplayName);
         var shaped = endpoints.Count(endpoint => endpoint.Metadata.GetMetadata<IdempotencyReplayShape>() is not null);
 
+        Assert.NotEmpty(idem);
+        Assert.Empty(undeclared);
         Assert.Empty(unshaped);
         Assert.Equal(2, shaped);
     }
