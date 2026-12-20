@@ -2813,8 +2813,8 @@ What §27, §28.4, §30 and §30.1 became, and where the build departs from them
      tell an old rejection. It needs the summary to carry `appealable` (backlog ST-053, slice c's API change).
    - The NITs (U60, U62–U64) are not taken; they are open in the developer notes.
 10. **The security review of slice f, answered** (`Docs/security/reviews/ST-053.md`). S-45: console paths in any
-    letter case get the console policy. S-46: narrowed to the admin case page, and noted under DEC-059 for the
-    owner. S-47: backlog ST-092 and a note under DEC-059, pending the owner. S-48: every claims write takes the
+    letter case get the console policy. S-46: narrowed to the admin case page, and accepted by the owner under
+    DEC-059. S-47: backlog ST-092; the owner accepted the residual until then (DEC-059). S-48: every claims write takes the
     page's `CallGuard` (`useCallGuard`). S-49: only 204 and 404 count as removed. S-50: as U52. S-51: one API-60.1
     key per picked file until a ticket comes. S-52: e2e counts the policy headers; onboarding leaves storage empty
     and the URL with `step` and `business` only.

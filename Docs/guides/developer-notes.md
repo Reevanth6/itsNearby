@@ -856,7 +856,7 @@ Remove a story's section once its items are done.
     ignore letter case (`headers()` matches `/Provider` too), so the matcher lists each console path as a
     character class in any case and `isConsolePath` is `/i` (security S-45). Only the admin case page
     (`isEvidenceViewerPath`, `/admin/verification/{id}`) allows `object-src blob:` and `frame-ancestors 'self'`
-    for the PDF viewer (S-46, pending the owner under DEC-059); browsers then ignore its `X-Frame-Options`.
+    for the PDF viewer (S-46, accepted by the owner under DEC-059); browsers then ignore its `X-Frame-Options`.
     `e2e/security-headers.spec.ts` checks one policy per response, a nonce on every script, hydration, the blob
     PDF and the `connect-src` block.
   - **A new third-party origin (analytics, a map tile host, fonts) is refused by `connect-src` / `img-src`** until
