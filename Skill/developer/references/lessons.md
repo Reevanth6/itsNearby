@@ -868,3 +868,8 @@ developer got wrong, and the check that would have caught it.
   cancelled in `dispose`, as `RebuildAt`), and a widget test moves the clock past it and expects the ended wording
   with nothing else happening; reading `now` once per build is not enough. *(architect hook review of ST-054 m1,
   2026-12-20: Today kept "Busy until 2:00 PM" selected after 2:00 PM until something else rebuilt it)*
+- **A new label that contains an old one breaks the old one's locators.** Check: when a control's name contains
+  another control's whole name ("Sign out of all devices" and "Sign out"), search `web/e2e` and the tests for the old
+  name, make each locator `exact: true`, and run the E2E specs of every page that shows the new control before
+  pushing; Playwright's `name` matches a substring, Testing Library's doesn't. *(CI on ST-054 m1, PR #161,
+  2026-12-21: the sign-in E2E failed on both projects)*
