@@ -42,7 +42,10 @@ developer got wrong, and the check that would have caught it.
   *(architect review, ST-036 slice 2, 2026-12-12)*
 - **Data kept for a user is written only while that user's session is still the app's.** Check: for each write
   tagged with whose data it is, a test signs out while its request runs, lets the request answer after, and asserts
-  nothing was kept. *(architect review, ST-036 slice 3a, 2026-12-12)*
+  nothing was kept. The same holds for a call retried after a 401, and for state a notifier writes after its await:
+  check the account, since Riverpod's `ref.mounted` stays true when a provider rebuilds for another one. Machine
+  check: `today_providers_test` and `provider_api_test` each sign in another account while a call waits.
+  *(architect review, ST-036 slice 3a, 2026-12-12; security review of ST-054 m1, S-1 and S-2, 2026-12-21)*
 - **A state's `copyWith` can clear every nullable field it carries.** Check: each nullable field takes the
   `_unchanged` sentinel, and the state test clears it with null. *(architect review, ST-036 slice 3a, 2026-12-12)*
 - **A mode that changes later requests ends on every way out, not only on success.** Check: for each field that

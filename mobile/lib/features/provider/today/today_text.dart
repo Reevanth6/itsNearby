@@ -11,6 +11,7 @@ import '../../customer/profile/hours_text.dart' show inIndia;
 
 const _forbiddenStatus = 403;
 const _notFoundStatus = 404;
+const _consentRequiredCode = 'consent_required';
 const _tooManyRequestsStatus = 429;
 const _minutesPerHour = 60;
 const _secondsPerMinute = 60;
@@ -42,9 +43,11 @@ String timeAgo(AppLocalizations strings, DateTime moment, DateTime now) {
 }
 
 /// Whether [problem] says the caller can't reach the business or branch any more (AC-m1.8): the
-/// API answers 404 for another tenant's id and 403 for a role that lost the permission.
+/// API answers 404 for another tenant's id and 403 for a role that lost the permission. A 403 for
+/// missing consents is not that: the session asks for them (security ST-054 S-6, m1 S-3).
 bool isNoAccess(ApiProblem problem) =>
-    problem.status == _forbiddenStatus || problem.status == _notFoundStatus;
+    problem.status == _notFoundStatus ||
+    (problem.status == _forbiddenStatus && problem.code != _consentRequiredCode);
 
 /// The message for a live-status change that failed.
 String changeProblemText(AppLocalizations strings, ApiProblem problem) {

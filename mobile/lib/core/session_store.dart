@@ -21,6 +21,8 @@ abstract interface class SessionStore {
 
 /// The Android Keystore and the iOS Keychain, through flutter_secure_storage.
 class SecureSessionStore implements SessionStore {
+  // The default options on purpose: Android's backup rules exclude this plugin's default files
+  // (res/xml/*_rules.xml, security ST-054 S-10). A name or namespace here needs a line there too.
   SecureSessionStore({this._storage = const FlutterSecureStorage(), Random? random})
     : _random = random ?? Random.secure();
 

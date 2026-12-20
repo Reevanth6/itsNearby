@@ -158,6 +158,23 @@ void main() {
     expect(saved.expiresAt, DateTime.utc(2026, 12, 20, 14));
   });
 
+  test('a write refused while another account signs in is not sent again as it (m1 S-1)', () async {
+    const path = '/v1/provider/branches/branch-1/live-status';
+    api.answers[path] = (_) async {
+      api.userId = 'user-2';
+      await container.read(sessionProvider.notifier).verifyCode('challenge-2', '123456');
+      return const FakeResponse(401, {'code': 'unauthenticated'});
+    };
+
+    await expectLater(
+      provider.setLiveStatus('branch-1', 'BUSY', 2),
+      throwsA(isA<ApiProblem>().having((problem) => problem.status, 'status', 401)),
+    );
+
+    expect(api.requestsTo(path), hasLength(1), reason: "never with user-2's token");
+    expect(container.read(sessionProvider).account?.id, 'user-2');
+  });
+
   test('an answer it cannot read fails with an ApiProblem', () async {
     api.answers['/v1/provider/businesses'] = (_) => {
       'items': [

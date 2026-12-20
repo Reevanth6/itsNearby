@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:itsnearby/core/api_problem.dart';
 import 'package:itsnearby/core/provider/provider_models.dart';
 import 'package:itsnearby/features/provider/today/today_text.dart';
 import 'package:itsnearby/l10n/generated/app_localizations.dart';
@@ -18,6 +19,13 @@ void main() {
     expect(roleLabel(strings, null), 'Owner');
     expect(roleLabel(strings, BusinessRole.branchManager), 'Branch manager');
     expect(roleLabel(strings, BusinessRole.catalogEditor), 'Catalog editor');
+  });
+
+  test('a 403 for missing consents is not "no access" (security ST-054 S-6, m1 S-3)', () {
+    expect(isNoAccess(const ApiProblem(404, 'not_found')), isTrue);
+    expect(isNoAccess(const ApiProblem(403, 'forbidden')), isTrue);
+    expect(isNoAccess(const ApiProblem(403, 'consent_required')), isFalse);
+    expect(isNoAccess(const ApiProblem(409, 'conflict')), isFalse);
   });
 
   test('timeAgo counts minutes below an hour, then rounded hours', () {

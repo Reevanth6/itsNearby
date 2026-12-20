@@ -54,6 +54,23 @@ void main() {
     expect(container.read(quickStatusProvider('branch-1')), isA<QuickStatusSaved>());
   });
 
+  test("an answer that comes after another account signed in isn't shown to it (m1 S-2)", () async {
+    final answer = Completer<Object?>();
+    api.answers[liveStatusPath()] = (_) => answer.future;
+    final subscription = container.listen(quickStatusProvider('branch-1'), (_, _) {});
+    addTearDown(subscription.close);
+    final sending = container.read(quickStatusProvider('branch-1').notifier).set('BUSY', 2);
+    await pumpEventQueue();
+
+    api.userId = 'user-2';
+    await container.read(sessionProvider.notifier).verifyCode('challenge-2', '123456');
+    expect(container.read(quickStatusProvider('branch-1')), isA<QuickStatusIdle>());
+    answer.complete({'status': 'BUSY', 'expiresAt': '2026-12-20T08:30:00Z'});
+    await sending;
+
+    expect(container.read(quickStatusProvider('branch-1')), isA<QuickStatusIdle>());
+  });
+
   group('an answer that comes after the control has gone changes nothing', () {
     Future<void> answerAfterDispose(FutureOr<Object?> Function() answer) async {
       final gate = Completer<void>();

@@ -334,7 +334,9 @@ class SessionNotifier extends Notifier<Session> {
       } on ApiProblem catch (problem) {
         if (problem.status != _unauthorizedStatus) rethrow;
         final replacement = await _replacementFor(token);
-        if (replacement == null) rethrow;
+        // Another account took over while this call waited: its token must not carry this
+        // account's call, a write least of all (security ST-054 m1 S-1).
+        if (replacement == null || _accountId != userId) rethrow;
         return await sendWith(replacement);
       }
     } on ApiProblem catch (problem) {

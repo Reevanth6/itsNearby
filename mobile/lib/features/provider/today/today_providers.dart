@@ -112,17 +112,23 @@ class QuickStatusNotifier extends Notifier<QuickStatus> {
   /// taps can't race (the second would win on the server and the first's answer show last).
   Future<void> set(String status, int hours) async {
     if (state is QuickStatusSending) return;
+    final account = ref.read(providerAccountProvider);
     state = QuickStatusSending(status);
     try {
       final saved = await ref.read(providerApiProvider).setLiveStatus(_branchId, status, hours);
-      if (!ref.mounted) return;
+      if (!_isStillFor(account)) return;
       state = QuickStatusSaved(saved);
       // The list re-reads, so the current line and "Recently ended" show the server's state.
       ref.invalidate(branchesProvider);
     } on ApiProblem catch (problem) {
-      if (ref.mounted) state = QuickStatusFailed(problem);
+      if (_isStillFor(account)) state = QuickStatusFailed(problem);
     }
   }
+
+  /// Whether an answer for [account]'s tap may still be shown: the control is there, and no other
+  /// account signed in while it waited. A rebuild for the new account keeps this notifier mounted,
+  /// so the account is compared too (security ST-054 m1 S-2).
+  bool _isStillFor(String? account) => ref.mounted && ref.read(providerAccountProvider) == account;
 }
 
 final quickStatusProvider = NotifierProvider.autoDispose
