@@ -49,7 +49,7 @@ internal sealed class ProviderApiTestHost(PostgresFixture database,
     }
 
     /// <summary>A DRAFT claim on a business; returns the answer.</summary>
-    public Task<HttpResponseMessage> ClaimAsync(string accessToken, string businessId, string claimType) =>
+    public Task<HttpResponseMessage> ClaimAsync(string accessToken, string businessId, string? claimType) =>
         PostAsync("/v1/provider/claims", accessToken, new { claimType, businessId, relationship = "OWNER" });
 
     public static async Task<JsonElement> JsonAsync(HttpResponseMessage response) =>

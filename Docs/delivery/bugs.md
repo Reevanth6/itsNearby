@@ -4,7 +4,7 @@ The tester **reports** bugs here and **verifies** them once they are fixed. The 
 
 **Rule:** a bug is closed only after the tester has verified the fix **and** an automated regression test exists.
 
-Last updated: 2026-12-18
+Last updated: 2026-12-20
 
 ## Summary
 
@@ -12,7 +12,7 @@ Last updated: 2026-12-18
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 0 |
 | S2 major | 0 | 0 | 1 |
-| S3 minor | 8 | 2 | 5 |
+| S3 minor | 8 | 3 | 5 |
 | S4 cosmetic | 0 | 2 | 0 |
 
 ## Lifecycle
@@ -37,6 +37,7 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-019 | A claim whose appeal was denied can be appealed again, within 30 days of the denial | S3 | FIXED | ST-053 (code of ST-050/ST-052) | PROV-03.2 | 2026-12-20, main 852729fb (UX review of the ST-053 slice f plan, design §28.3 U30) | st-053-slice-f0, PR #156 | `VerificationDecisionTests.A_denied_appeal_is_final` | |
 | BUG-018 | Every API test host stays in memory after its test: a full integration run's test process reaches about 18 GB | S3 | IN_PROGRESS | ST-001 | CS-40, CS-42 (test harness) | 2026-12-18, backend tests on st-082-alerts 9f76a1b (developer, during ST-082 slice 3) | fix/bug-018-test-hosts-not-released | `ApiTests/ApiHostReleaseTests`, `IntegrationTests/ApiHostReleaseTests` | |
 | BUG-017 | The e2e journey "the home offers All categories last" fails whenever a local API answers on port 5080 | S4 | FIXED | ST-022 | ARC-08.1 (test harness) | 2026-12-12, web main e92dc27 (tester session) | PR #73 (72f1e74) | web `lib/api.test.ts`, `e2e/categories.spec.ts` | |
 | BUG-013 | A search from within about 10 km of the 180° line or a pole answers 500 | S3 | IN_PROGRESS | ST-034 | LOC-01.6, API-20.1 | 2026-12-10, API 21a4941, while tuning search (developer) | st-034-search-tuning, PR #39 | `IntegrationTests/SearchLocationCellTests::A_search_from_the_edge_of_the_map_is_answered`, `UnitTests/LocationCellsTests` | |
@@ -79,6 +80,24 @@ Verification: <date, client, result>
 ```
 
 ## Bug details
+
+### BUG-019: A claim whose appeal was denied can be appealed again, within 30 days of the denial
+Severity: S3        Status: FIXED (PR #156, 2026-12-20)        Story: ST-053 (the code is ST-050's and ST-052's)
+IDs violated: PROV-03.2 ("Appeal allowed once per rejection"), design ST-053 AC-f4
+Client / version: API on main 852729fb (read in the code; to be shown by a failing test first)
+Role / language / location: provider (claimant), platform admin (the appeal decision)
+Steps to reproduce:
+  1. A moderator rejects a claim; the claimant appeals it (API-40.23).
+  2. A platform admin denies the appeal (API-90.4, `DENY`): the claim returns to REJECTED.
+  3. Read the claim (API-40.21) and appeal again.
+Expected: `appealable` is false and a second appeal is 422 `appeal_not_allowed`.
+Actual (from the code): the denial is a final decision, so `MoveClaimAsync` (`DecisionWrites.cs:79`) sets
+  `claims.decided_at` to the denial's time; `ClaimAppeals.IsAppealableSql` (`ClaimFollowUps.cs:27-30`) looks for an
+  appeal created at or after `decided_at`, finds none, and the claim is appealable for 30 more days, again and again.
+Why it matters: an appeal goes to a platform admin each time; the rule is one appeal per rejection.
+Fix: (slice f0) the appealable rule refuses a claim with any appeal on its current rejection, a denied one included
+  (`ClaimAppeals.AppealUsedSql`). Regression test: `VerificationDecisionTests.A_denied_appeal_is_final`, which failed
+  before the fix (it moves the test clock, so the denial isn't at the appeal's own time).
 
 ### BUG-018: Every API test host stays in memory after its test
 Severity: S3        Status: IN_PROGRESS        Story: ST-001

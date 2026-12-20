@@ -142,14 +142,14 @@ the three live-status buttons carry text and an icon, never colour alone; TalkBa
   DEC-054 (Q7) recommended, or build both with 1, 2, 4 h and "Until closing" fixed?
 - **Q8 (ux-localization):** the ARB key scheme and reusing the web's EN + KN copy.
 
-## 9. Changes after the reviews (binding; owner DEC-059)
+## 9. Changes after the reviews (binding; owner DEC-060)
 
 Four reviews, each APPROVE WITH CHANGES: architect (`ST-054-review-architect.md`), security-privacy
 (`Docs/security/reviews/ST-054.md`, S-1 to S-10), ux-localization (`ST-054-review-ux.md`, B1, B2, M1–M6, N1–N8,
 the per-screen spec and the copy table) and the product owner (`ST-054-review-product-owner.md`, the ACs). Where §1–§8
 and this section differ, this section holds; where this section is silent, the review files hold.
 
-### 9.1 Scope (DEC-059)
+### 9.1 Scope (DEC-060)
 
 - R0 on Android: m1 (shell, Today, the entry rule, "Sign out of all devices"), m2 (live status, hours, special
   days), m3 (claim status, more evidence, appeal, withdraw). The wizard, the catalog, branch profile edits and the
@@ -200,7 +200,7 @@ and this section differ, this section holds; where this section is silent, the r
   changed elsewhere"; 429 and 503 keep it with `Retry-After` clamped to 1–300 s, stored as `notBefore`; 409
   `idempotency_in_progress` keeps it, 409 `idempotency_key_reused` drops it; 401 ends the session (which deletes the queue); 403 `consent_required` keeps it
   and opens the consent screen (S-6); 404 and other 4xx drop it with their copy (M5).
-- **Age (DEC-059 item 4, S-1):** an entry older than `Provider:LiveStatusQueue:AskAfterMinutes` (15) by the device
+- **Age (DEC-060 item 4, S-1):** an entry older than `Provider:LiveStatusQueue:AskAfterMinutes` (15) by the device
   clock, or by the last server `Date` seen, asks "This change is from {time}. Send it now?" instead of sending.
   A duration that has run out by either clock drops it.
 - **"Until closing"** can't be queued: it is disabled offline (it needs the server's `closesAt`).
@@ -231,7 +231,7 @@ and this section differ, this section holds; where this section is silent, the r
 
 - Dart models of provider answers are allowlists (S-4). No deep links into provider mode in ST-054 (S-7). Withdraw
   has a confirm step (S-8).
-- **Evidence upload (S-9, DEC-059 item 5):** the presigned PUT carries no bearer token, https only; the picked file's
+- **Evidence upload (S-9, DEC-060 item 5):** the presigned PUT carries no bearer token, https only; the picked file's
   cached copy is deleted after the upload; a DOCUMENT photo's EXIF GPS is removed before upload, with a test on a
   file that has it.
 - **Backup (S-10):** the manifest's `dataExtractionRules` and `fullBackupContent` exclude the secure-storage

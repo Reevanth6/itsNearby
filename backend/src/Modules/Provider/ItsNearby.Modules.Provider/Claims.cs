@@ -92,6 +92,9 @@ public sealed record RequiredEvidenceDto(string Kind, IReadOnlyList<string> AnyO
 /// API-40.21 ClaimDto, as the claimant sees it: each evidence's type and status, never its file or reference
 /// (design §6). A rejected claim carries the reviewer's note to the claimant as <c>decisionNote</c> (PROV-03.1,
 /// owner 2026-12-15); a request for information carries it as <c>infoRequested</c>. Staff-only notes never appear.
+/// The deadlines and why an appeal is closed come from the rules the server applies (ST-053 §28.4, UX U30, U36):
+/// <c>respondBy</c> while INFO_REQUESTED, <c>appealBy</c> while appealable, <c>appealClosedReason</c>
+/// (<see cref="AppealClosedReasons"/>) while REJECTED and not appealable.
 /// </summary>
 public sealed record ClaimDto(
     Guid Id,
@@ -105,8 +108,21 @@ public sealed record ClaimDto(
     string? DecisionNote,
     string? InfoRequested,
     bool Appealable,
+    DateTimeOffset? RespondBy,
+    DateTimeOffset? AppealBy,
+    string? AppealClosedReason,
     IReadOnlyList<ClaimHistoryDto> History,
     DateTimeOffset CreatedAt);
+
+/// <summary>
+/// Why a rejected claim can't be appealed (PROV-03.2): appealed once, its business verified, or too late.
+/// </summary>
+public static class AppealClosedReasons
+{
+    public const string Appealed = "APPEALED";
+    public const string BusinessVerified = "BUSINESS_VERIFIED";
+    public const string WindowPassed = "WINDOW_PASSED";
+}
 
 /// <summary>A claim in the claimant's list (API-40.21).</summary>
 public sealed record ClaimSummaryDto(Guid Id, string Status, string ClaimType, ClaimTargetDto Target,

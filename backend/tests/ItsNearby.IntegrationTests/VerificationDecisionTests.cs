@@ -305,12 +305,22 @@ public sealed class VerificationDecisionTests(PostgresFixture database) : IAsync
             new { decision = "REJECT", reasonCode = "MISMATCH", note = "The licence names another shop." });
         await host.PostAsync($"/v1/provider/claims/{claim.ClaimId}/appeals", claim.ClaimantToken,
             new { reason = "The shop has been ours since 2015, see the licence." });
+        // The test clock stands still, and the appeal's time is the database's: the denial comes after it, as live.
+        host.Auth.Clock.Advance(TimeSpan.FromMinutes(1));
 
         var denied = await steps.DecideAsync(second.Token, claim,
             new { decision = "DENY", reasonCode = "NO_NEW_EVIDENCE", note = "Nothing new was sent with the appeal." });
         var again = await steps.DecideAsync(second.Token, claim, Approve);
+        // BUG-019 (PROV-03.2, once per rejection): the denial sets decided_at again, and the claim must not read as
+        // a fresh rejection to appeal.
+        var read = await ProviderApiTestHost.JsonAsync(await host.SendAsync(HttpMethod.Get,
+            $"/v1/provider/claims/{claim.ClaimId}", claim.ClaimantToken));
+        var secondAppeal = await host.PostAsync($"/v1/provider/claims/{claim.ClaimId}/appeals", claim.ClaimantToken,
+            new { reason = "The shop has been ours since 2015, see the licence again." });
 
         Assert.Equal(HttpStatusCode.OK, denied.StatusCode);
+        Assert.False(read.GetProperty("appealable").GetBoolean());
+        Assert.Equal("appeal_not_allowed", await AuthTestHost.ErrorCodeOf(secondAppeal));
         Assert.Equal("REJECTED", await steps.ClaimStatusAsync(claim.ClaimId));
         Assert.Equal("DENIED", await steps.ScalarAsync<string>(
             "SELECT status FROM provider.claim_appeals WHERE claim_id = @ClaimId", claim));
