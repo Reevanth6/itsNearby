@@ -100,6 +100,30 @@ public sealed class LiveStatusRulesTests
             options.SpecialHours.MaxDaysAhead, options.OperationalStatus.ChangesPerDay));
         Assert.Equal([1, 2, 4], options.LiveStatus.Durations);
         Assert.Equal((12, 30), (options.LiveStatus.MaxHours, options.LiveStatus.WritesPerHour));
+        Assert.Equal((2, 15), (options.LiveStatus.DefaultDuration, options.LiveStatusQueue.AskAfterMinutes));
+    }
+
+    [Fact]
+    public void Unset_the_preselected_duration_follows_the_durations()
+    {
+        // DEC-054 item 2: 2 h when offered, else the first; changing the list alone never fails the start.
+        var withoutTwo = ProviderDashboardOptions.From(Settings(("LiveStatus:DurationsHours:0", "3"),
+            ("LiveStatus:DurationsHours:1", "6")));
+        var chosen = ProviderDashboardOptions.From(Settings(("LiveStatus:DefaultHours", "4")));
+
+        Assert.Equal((3, 4), (withoutTwo.LiveStatus.DefaultDuration, chosen.LiveStatus.DefaultDuration));
+    }
+
+    [Fact]
+    public void The_options_read_carries_the_configured_choices()
+    {
+        var options = ProviderDashboardOptions.From(Settings(("LiveStatusQueue:AskAfterMinutes", "30")));
+
+        var read = LiveStatusOptionsDto.From(options);
+
+        Assert.Equal([1, 2, 4], read.DurationsHours);
+        Assert.Equal((2, 12, true, 30), (read.DefaultHours, read.MaxHours, read.IsUntilClosingOffered,
+            read.QueuedChangeAskAfterMinutes));
     }
 
     [Fact]
@@ -121,6 +145,9 @@ public sealed class LiveStatusRulesTests
     [InlineData("LiveStatus:DurationsHours:0", "0")]
     [InlineData("LiveStatus:DurationsHours:0", "13")]
     [InlineData("LiveStatus:WritesPerHour", "0")]
+    [InlineData("LiveStatus:DefaultHours", "3")]
+    [InlineData("LiveStatusQueue:AskAfterMinutes", "0")]
+    [InlineData("LiveStatusQueue:AskAfterMinutes", "721")]
     public void An_unusable_limit_stops_the_start(string key, string value)
     {
         var refusal = Assert.Throws<InvalidOperationException>(() => ProviderDashboardOptions.From(Settings((key,

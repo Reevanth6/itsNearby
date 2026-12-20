@@ -80,7 +80,7 @@
 | Challenges per device | PROVISIONAL 10 / hour |
 | Phone lockout | after 3 locked challenges in 24 h → 1 h block |
 | Replay | A challenge is single-use: on success state → `CONSUMED`; any subsequent verify fails `OTP_INVALID` |
-| Channel | SMS primary; WhatsApp OTP fallback PROVISIONAL(OD-05) if SMS gateway reports failure; gateway outage → `503 OTP_UNAVAILABLE` with user-friendly message, guest features unaffected |
+| Channel | WhatsApp Business API authentication template (DEC-061). SMS is not used at launch; it is a deferred extension (DEC-061) that would become the fallback when WhatsApp delivery fails. Gateway outage → `503 OTP_UNAVAILABLE` with user-friendly message, guest features unaffected |
 | Bot protection | Device attestation / CAPTCHA challenge after rate threshold (vendor PROVISIONAL OD-05) |
 
 **OTP challenge state machine**
@@ -671,8 +671,8 @@ AC-ENG-03: Given stock confirmed IN_STOCK twice within 1 h, then one notificatio
 
 | Audience | Channels V1 |
 |---|---|
-| Customers | In-app inbox, push (alerts, review moderation outcomes). SMS/WhatsApp to customers only for OTP (PROVISIONAL). |
-| Providers | In-app, push, SMS, WhatsApp (D021) |
+| Customers | In-app inbox, push (alerts, review moderation outcomes). WhatsApp to customers for OTP (DEC-061). WhatsApp marketing to customers only with opt-in in its own preference category (DEC-061; the requirement and consent wording are still to be written under LEG-04). |
+| Providers | In-app, push, WhatsApp (D021), and SMS only once the DEC-061 triggers are met |
 
 Preferences per user per category: `CLAIM_STATUS`, `MODERATION`, `REPORTS`, `REVIEWS`, `CATALOG_FRESHNESS`, `IMPORT_RESULT`, `STAFF_INVITE`, `OWNERSHIP_TRANSFER`, `ALERT_MATCH`, `SYSTEM`. Security-critical (ownership transfer, staff Owner grant) cannot be fully disabled (at least in-app + one external channel).
 

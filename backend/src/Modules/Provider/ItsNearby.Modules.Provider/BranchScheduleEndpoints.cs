@@ -10,7 +10,8 @@ namespace ItsNearby.Modules.Provider;
 
 /// <summary>
 /// ST-053 slice a2's writes (design §14): a branch's weekly hours (API-40.10), special hours (API-40.11) and live
-/// status (API-40.12), and a business's operational status (API-40.15). The fallback policy requires a signed-in
+/// status (API-40.12), and a business's operational status (API-40.15); ST-054's schedule read and live-status
+/// options for the phone (design §9.2 items 3 and 4). The fallback policy requires a signed-in
 /// user with current consents; the services check the branch or business (API-04.2). Every answer is the caller's
 /// own, so none is stored by a browser or proxy.
 /// </summary>
@@ -46,6 +47,13 @@ public static class BranchScheduleEndpoints
 
         MapLiveStatus(provider);
 
+        provider.MapGet("/branches/{branchId:guid}/schedule", async (Guid branchId, HttpContext context,
+                BranchScheduleReadService service) =>
+                Respond(context, await service.ReadAsync(Caller(context), branchId, context.RequestAborted),
+                    schedule => WithETag(context, schedule.Version, Results.Ok(schedule))))
+            .WithName("GetMyBranchSchedule").Produces<BranchScheduleDto>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         provider.MapPost("/businesses/{businessId:guid}/operational-status", SetOperationalStatusAsync)
             .WithName("SetMyBusinessOperationalStatus").Produces<BusinessOperationalStatusDto>()
             .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound)
@@ -55,24 +63,58 @@ public static class BranchScheduleEndpoints
             .ProducesProblem(StatusCodes.Status429TooManyRequests);
     }
 
+    /// <summary>
+    /// API-40.12. The PUT is Idem (API-03; ST-054 design §9.2 item 1): a retry of a set that succeeded replays it,
+    /// before the precondition is checked again. Both take an optional <c>If-Match</c> with the live-status tag
+    /// (item 2); a clear needs no key, as clearing twice clears once.
+    /// </summary>
     private static void MapLiveStatus(RouteGroupBuilder provider)
     {
-        provider.MapPut("/branches/{branchId:guid}/live-status", async (Guid branchId, SetLiveStatusRequest request,
-                HttpContext context, LiveStatusService service) =>
-                RespondLimited(context, await service.SetAsync(new LiveStatusTarget(Caller(context), branchId),
-                    request, context.RequestAborted), Results.Ok, LiveStatusWindow))
-            .WithName("SetMyBranchLiveStatus").Produces<LiveStatusDto>()
+        // Configuration, the same for every caller: no branch is named, so there is nothing to check but the session.
+        provider.MapGet("/live-status-options", (ProviderDashboardOptions options) =>
+                Results.Ok(LiveStatusOptionsDto.From(options)))
+            .WithName("GetLiveStatusOptions").Produces<LiveStatusOptionsDto>();
+
+        provider.MapPut("/branches/{branchId:guid}/live-status", SetLiveStatusAsync)
+            .WithName("SetMyBranchLiveStatus").RequireIdempotencyKey().Produces<LiveStatusDto>()
             .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
-        provider.MapDelete("/branches/{branchId:guid}/live-status", async (Guid branchId, HttpContext context,
-                LiveStatusService service) =>
-                RespondLimited(context, await service.ClearAsync(new LiveStatusTarget(Caller(context), branchId),
-                    context.RequestAborted), _ => Results.NoContent(), LiveStatusWindow))
+        provider.MapDelete("/branches/{branchId:guid}/live-status", ClearLiveStatusAsync)
             .WithName("ClearMyBranchLiveStatus").Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status412PreconditionFailed)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .ProducesProblem(StatusCodes.Status429TooManyRequests);
+    }
+
+    private static async Task<IResult> SetLiveStatusAsync(Guid branchId, SetLiveStatusRequest request,
+        HttpContext context, LiveStatusService service)
+    {
+        var target = LiveStatusTargetOf(context, branchId);
+        if (!target.IsSuccess) return Problems.ToResult(context, target.Error);
+        return RespondLimited(context, await service.SetAsync(target.Value, request, context.RequestAborted),
+            Results.Ok, LiveStatusWindow);
+    }
+
+    private static async Task<IResult> ClearLiveStatusAsync(Guid branchId, HttpContext context,
+        LiveStatusService service)
+    {
+        var target = LiveStatusTargetOf(context, branchId);
+        if (!target.IsSuccess) return Problems.ToResult(context, target.Error);
+        return RespondLimited(context, await service.ClearAsync(target.Value, context.RequestAborted),
+            _ => Results.NoContent(), LiveStatusWindow);
+    }
+
+    /// <summary>The caller, the branch and the precondition its If-Match states (400 when malformed).</summary>
+    private static Result<LiveStatusTarget> LiveStatusTargetOf(HttpContext context, Guid branchId)
+    {
+        var precondition = LiveStatusTags.Parse(context.Request.Headers.IfMatch.ToString());
+        return precondition.IsSuccess
+            ? Result<LiveStatusTarget>.Ok(new LiveStatusTarget(Caller(context), branchId, precondition.Value))
+            : Result<LiveStatusTarget>.Fail(precondition.Error);
     }
 
     // API-01.3, architect §10 q5: the weekly hours are part of the branch, at the branch version the caller read.

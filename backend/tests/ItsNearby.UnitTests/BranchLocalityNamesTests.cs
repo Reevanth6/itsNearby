@@ -19,7 +19,7 @@ public sealed class BranchLocalityNamesTests
 
     private static ProviderBranchDto Branch(Guid? localityId, params ServiceAreaDto[] areas) =>
         new(Guid.NewGuid(), Guid.NewGuid(), "Ravi Plumbing", null, "SERVICE_AREA_ONLY", "DRAFT", null, localityId,
-            null, null, null, null, false, null, null, areas, [], [], [], null, 1);
+            null, null, null, null, false, null, null, areas, [], [], [], null, "none", 1);
 
     [Fact]
     public void Names_the_branchs_locality_and_each_areas_localities_in_both_languages()

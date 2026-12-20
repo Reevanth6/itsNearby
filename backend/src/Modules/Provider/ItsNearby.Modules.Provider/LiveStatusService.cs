@@ -7,9 +7,10 @@ using Microsoft.AspNetCore.Http;
 namespace ItsNearby.Modules.Provider;
 
 /// <summary>
-/// Who sets or clears which branch's live status (API-40.12): last writer wins, no version (architect F3).
+/// Who sets or clears which branch's live status (API-40.12): last writer wins, no version (architect F3), unless the
+/// caller sends the live-status tag it read (ST-054 design §9.2 item 2: the phone's offline queue).
 /// </summary>
-public sealed record LiveStatusTarget(Guid Caller, Guid BranchId);
+public sealed record LiveStatusTarget(Guid Caller, Guid BranchId, LiveStatusPrecondition Precondition);
 
 /// <summary>
 /// A branch's live status (API-40.12; ST-053 design §14, architect F3, F4, F5, F14; DEC-054 item 2; security review
@@ -38,7 +39,7 @@ public sealed class LiveStatusService(IDbConnectionFactory database, BranchAcces
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
         var locked = await LockAsync(new BranchWrite(connection, transaction, target.BranchId, target.Caller),
-            businessId.Value, isClearing: false, ct);
+            new LockRequest(businessId.Value, target.Precondition, IsClearing: false), ct);
         if (!locked.IsSuccess) return Result<LiveStatusDto>.Fail(locked.Error);
         var write = locked.Value;
         DateTimeOffset? closesAt = null;
@@ -67,7 +68,7 @@ public sealed class LiveStatusService(IDbConnectionFactory database, BranchAcces
         await using var transaction = await connection.BeginTransactionAsync(ct);
         // A clear works in any business state, so a status left from before a closure can still be taken down.
         var locked = await LockAsync(new BranchWrite(connection, transaction, target.BranchId, target.Caller),
-            businessId.Value, isClearing: true, ct);
+            new LockRequest(businessId.Value, target.Precondition, IsClearing: true), ct);
         if (!locked.IsSuccess) return Result<bool>.Fail(locked.Error);
         var write = locked.Value;
         var cleared = await connection.ExecuteAsync(new CommandDefinition("""
@@ -111,22 +112,43 @@ public sealed class LiveStatusService(IDbConnectionFactory database, BranchAcces
     }
 
     /// <summary>
-    /// The locks and the permission again (CS-45), then, unless clearing, the business's state on the locked row.
+    /// The locks and the permission again (CS-45), then the caller's precondition and, unless clearing, the business's
+    /// state on the locked rows. The tag is checked before the business's state, so a queued change made stale by a
+    /// change since is told so whatever else would refuse it.
     /// </summary>
-    private async Task<Result<BranchWrite>> LockAsync(BranchWrite write, Guid businessId, bool isClearing,
-        CancellationToken ct)
+    private async Task<Result<BranchWrite>> LockAsync(BranchWrite write, LockRequest request, CancellationToken ct)
     {
         var locked = await access.LockAnyVersionAsync(write.Connection, write.Transaction,
-            BranchLockTarget.Shared(write.Caller, write.BranchId, businessId, ProviderPermissions.BranchStatusSet),
+            BranchLockTarget.Shared(write.Caller, write.BranchId, request.BusinessId,
+                ProviderPermissions.BranchStatusSet),
             ct);
         if (locked is null) return Result<BranchWrite>.Fail(ProviderErrors.BranchNotFound);
+        if (!await MatchesAsync(write, request.Precondition, ct))
+            return Result<BranchWrite>.Fail(LiveStatusTags.Changed);
         var business = locked.Business;
         var isShown = business.ManagementStatus == ManagementStatuses.Managed
                       && business.OperationalStatus == OperationalStatuses.Active;
-        return isClearing || isShown
+        return request.IsClearing || isShown
             ? Result<BranchWrite>.Ok(write)
             : Result<BranchWrite>.Fail(NotShown);
     }
+
+    /// <summary>
+    /// ST-054 design §9.2 item 2: true without a precondition, or when the branch's current row (or its absence) has
+    /// the tag the caller read. Read under the branch lock the caller holds, which every set and clear takes first, so
+    /// the row can't change between this read and the write (CS-46).
+    /// </summary>
+    private static async Task<bool> MatchesAsync(BranchWrite write, LiveStatusPrecondition precondition,
+        CancellationToken ct)
+    {
+        if (precondition.ExpectedTag is not { } expected) return true;
+        var setAt = await write.Connection.QuerySingleOrDefaultAsync<DateTime?>(new CommandDefinition(
+            "SELECT set_at FROM provider.branch_live_status WHERE branch_id = @branchId",
+            new { branchId = write.BranchId }, write.Transaction, cancellationToken: ct));
+        return LiveStatusTags.Of(write.BranchId, setAt) == expected;
+    }
+
+    private sealed record LockRequest(Guid BusinessId, LiveStatusPrecondition Precondition, bool IsClearing);
 
     /// <summary>
     /// S-6: counts one change in the branch's current hour (a fixed window on the database's clock), under the branch
@@ -174,7 +196,8 @@ public sealed class LiveStatusService(IDbConnectionFactory database, BranchAcces
             closesAt,
             durationHours = choice.DurationHours ?? 0
         }, write.Transaction, cancellationToken: ct));
-        return new LiveStatusDto(saved.Status, Utc(saved.SetAt), Utc(saved.ExpiresAt));
+        return new LiveStatusDto(saved.Status, Utc(saved.SetAt), Utc(saved.ExpiresAt),
+            LiveStatusTags.Of(write.BranchId, saved.SetAt));
     }
 
     private static DateTimeOffset Utc(DateTime moment) => new(DateTime.SpecifyKind(moment, DateTimeKind.Utc));

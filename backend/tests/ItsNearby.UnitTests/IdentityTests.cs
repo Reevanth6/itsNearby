@@ -99,12 +99,14 @@ public sealed class IdentityTests
     {
         // ARC-02.5 / API-10.7: only these fields leave the API; never phone_e164.
         var me = new MeDto(Guid.CreateVersion7(), PhoneNumbers.Mask("+919876543210"), "Asha", "kn",
-            [new RoleDto("OWNER", Guid.CreateVersion7(), BranchId: null, ["catalog.edit"])], HasProviderAccess: true);
+            [new RoleDto("OWNER", Guid.CreateVersion7(), BranchId: null, ["catalog.edit"])], HasProviderAccess: true,
+            HasProviderOnboarding: false);
 
         var json = System.Text.Json.JsonSerializer.SerializeToElement(me,
             new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
 
-        Assert.Equal(["id", "phoneMasked", "displayName", "preferredLocale", "roles", "hasProviderAccess"],
+        Assert.Equal(["id", "phoneMasked", "displayName", "preferredLocale", "roles", "hasProviderAccess",
+                "hasProviderOnboarding"],
             json.EnumerateObject().Select(property => property.Name));
         Assert.Equal(["role", "businessId", "branchId", "permissions"],
             json.GetProperty("roles")[0].EnumerateObject().Select(property => property.Name));

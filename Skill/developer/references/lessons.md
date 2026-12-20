@@ -856,3 +856,38 @@ developer got wrong, and the check that would have caught it.
   *(architect hook review of ST-053 slice c1 49fa32c7, 2026-12-21: `IdempotencyReplayShape` was opt-in, so the
   next Idem endpoint answering a private address would have stored it; review of 7d02aa5a: the first test
   skipped an endpoint that declared no `.Produces<T>()`)*
+- **A design's claim about an existing API is checked in its code.** Check: for each built endpoint a design
+  leans on (Idem, If-Match, a field, a limit), the design cites the file and line that does it, read for this
+  design, not the requirement's table. *(architect review of the ST-054 design, 2026-12-20: the draft said API-40.12
+  honours an Idempotency-Key; 03 marks it so, but the built endpoint reads no key)*
+- **A file put back after a deliberate break is newer than the build that broke it.** Check: a break-and-test script
+  touches each restored file (`os.utime`) and ends with a `--no-incremental` build, and the new tests pass on that
+  build before any result is trusted. *(ST-054 backend, 2026-12-20: `shutil.move` restored files with their older
+  time, MSBuild kept the broken binaries, and the later checks and a test run ran on them)*
+- **A contract states the transaction it runs in.** Check: every new `*.Contracts` method that reads on a caller's
+  connection takes the caller's `DbTransaction?` and passes it to each command, and a caller inside a transaction
+  passes it; nothing relies on Npgsql running a command in the connection's open transaction by itself.
+  *(architect hook review of the ST-054 backend, 2026-12-20: `IProviderOnboarding` ran inside a sign-in's
+  transaction without being given it)*
+- **A read added to a hot path names its index.** Check: each query added to sign-in, refresh, `/me` or search names
+  in the developer notes the index it uses, read from the migrations, or adds one. *(same review: `/me` gained up to
+  three reads)*
+- **A token derived from a stored value says how it is derived.** Check: an opaque tag or cursor built from a column
+  states, where it is built, the one form of the value it is built from, so another read path can't mint a different
+  token for the same row. *(same review: the live-status tag from `DateTime.Ticks`)*
+- **An "opaque" token is opaque.** Check: a tag, cursor or id the API calls opaque is hashed, signed or random, never
+  a stored value in clear (a time, a counter, a row id), and a test asserts that value is not in it; when it reaches
+  callers with less access than the value's own readers, it is hashed with the row's id. *(security review of the
+  ST-054 backend, S-11, 2026-12-20: the live-status tag was `set_at` in ticks and reached a CATALOG_EDITOR)*
+- **A precondition's answer is pinned behind the permission.** Check: for each new `If-Match` or other
+  precondition, a test sends it, both stale and current, as every outsider of the BOLA matrix and as an unknown id,
+  and expects the same 404 and no write; a refactor that checks it first must fail that test. *(same review, S-12)*
+- **A flag computed from "the caller's rows" has an isolation test and one case per status.** Check: a test where
+  another user holds every row that would make the flag true, on the same parent row too, and the caller's flag
+  stays false; and a case for each status of the enum the rule reads, taken from the enum's own definition of
+  "open", not from the design's list. *(same review, S-13; its tests found APPEALED left out of the onboarding rule,
+  which `ClaimStatuses.Open` counts)*
+- **A record number is taken when it lands on main, not when it is written.** Check: before a PR with a new
+  `DEC-nnn`, `BUG-nnn` or `ST-nnn` merges, fetch `main` and search it for that number; on a clash, renumber in the
+  branch every reference to the new record, and only those. *(ST-054, 2026-12-20: ST-054's DEC-059 and ST-053 slice
+  f's DEC-059 were written the same day on two branches; ST-054's became DEC-060 at the merge)*

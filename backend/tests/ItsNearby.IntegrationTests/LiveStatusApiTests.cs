@@ -27,7 +27,7 @@ public sealed class LiveStatusApiTests(PostgresFixture database) : ProviderDashb
         var second = await OkAsync(await SetLiveAsync(host, ready.Owner.Token, ready.BranchId,
             new { status = "BUSY", durationHours = 1 }));
 
-        Assert.Equal(["expiresAt", "setAt", "status"], NamesOf(first));
+        Assert.Equal(["expiresAt", "setAt", "status", "tag"], NamesOf(first));
         var setAt = first.GetProperty("setAt").GetDateTimeOffset();
         Assert.InRange(setAt, DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddMinutes(1));
         Assert.Equal(TimeSpan.FromHours(2), first.GetProperty("expiresAt").GetDateTimeOffset() - setAt);
@@ -249,14 +249,6 @@ public sealed class LiveStatusApiTests(PostgresFixture database) : ProviderDashb
 
     /// <summary>03 §3.2's ISO day: 1 is Monday, 7 Sunday.</summary>
     private static int IsoDay(DayOfWeek day) => day == DayOfWeek.Sunday ? 7 : (int)day;
-
-    /// <summary>A ready branch of a business someone manages (D037), as a claim approval leaves it.</summary>
-    private async Task<ReadyBranch> ManagedBranchAsync(ProviderApiTestHost host)
-    {
-        var ready = await ReadyBranchAsync(host);
-        await SetManagementAsync(ready.BusinessId, "MANAGED");
-        return ready;
-    }
 
     private async Task<List<(string Status, string Reason, Guid SetBy)>> HistoryAsync(Guid branchId)
     {

@@ -16,7 +16,8 @@ public sealed record BranchListLiveStatusDto(string Status, DateTimeOffset Expir
 /// <summary>
 /// API-40.6b: a branch in its business's list (ST-053 design §14, architect F11, security review ST-053 S-1).
 /// <see cref="PublishBlockers"/> are API-40.13's checklist codes for the branch as it is now. No address and no point,
-/// public or private (LOC-05).
+/// public or private (LOC-05). <see cref="LiveStatusTag"/> is the tag of the raw live-status row, so a change queued
+/// from the phone's Today screen has its precondition (ST-054 design §9.2 item 2).
 /// </summary>
 public sealed record ProviderBranchSummaryDto(
     Guid Id,
@@ -29,7 +30,8 @@ public sealed record ProviderBranchSummaryDto(
     IReadOnlyList<string> PublishBlockers,
     bool HasHours,
     BranchListLocationReviewDto? LocationReview,
-    BranchListLiveStatusDto? LiveStatus);
+    BranchListLiveStatusDto? LiveStatus,
+    string LiveStatusTag);
 
 /// <summary>API-40.6b's answer: the caller's visible branches by name; not paged, PROV-04.2 bounds them.</summary>
 public sealed record ProviderBranchListDto(IReadOnlyList<ProviderBranchSummaryDto> Items);
@@ -102,7 +104,8 @@ public sealed class BranchListService(IDbConnectionFactory database, BranchListS
             row.LocationReviewReason is { } reason ? new BranchListLocationReviewDto(reason) : null,
             liveStatus is null
                 ? null
-                : new BranchListLiveStatusDto(liveStatus.Status, liveStatus.ExpiresAt, liveStatus.IsCurrent));
+                : new BranchListLiveStatusDto(liveStatus.Status, liveStatus.ExpiresAt, liveStatus.IsCurrent),
+            LiveStatusTags.Of(row.Id, liveStatusRow?.SetAt));
     }
 
     private sealed record ListContext(SearchVocabulary Vocabulary, string Locale, DateTimeOffset Now);

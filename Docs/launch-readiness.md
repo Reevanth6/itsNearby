@@ -39,7 +39,7 @@ Overall status: **NOT READY** (0 / 24 done). Last reviewed: 2026-12-01 (B4 added
 | C3 | 18+ confirmation at sign-up live (LEG-02) | Developer | NOT_STARTED | |
 | C4 | Breach runbook + EN/KN notification templates approved; tabletop done (LEG-03) | DevOps + Legal | NOT_STARTED | |
 | C5 | Privacy Notice and Terms (EN + KN) published with versioned consent (LEG-04) | Legal + Developer | NOT_STARTED | The notice names the audit log: kept 3 years, with a pseudonymous id, an IP hash and a user agent, and not removed by account deletion (security review ST-090 S-5). The claim evidence line must name every case as the upload page does (1 year after a claim is turned down, withdrawn or closed without a reply; 3 years after approval or a withdrawn verification; removed files within 30 days; the photo location check), UX U52 and security S-50 of ST-053 slice f. |
-| C6 | Licences and templates: OSM attribution, DLT SMS templates, WhatsApp templates (OD-04, OD-05) | Product owner | NOT_STARTED | |
+| C6 | Licences and templates: OSM attribution, WhatsApp templates for OTP, alerts and marketing (OD-04, OD-05, DEC-061). DLT SMS templates are deferred with SMS (DEC-061) | Product owner | NOT_STARTED | |
 
 ## D. Operations
 

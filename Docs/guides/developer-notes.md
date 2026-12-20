@@ -841,6 +841,35 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
+### ST-054 Android provider mode (design reviewed, DEC-060; backend additions on `st-054-backend`, 2026-12-20)
+
+- **API-40.12 PUT now needs an `Idempotency-Key`** (design §9.2 item 1). The web's live-status control (ST-053 slice
+  d) must send a new key for each tap, and the same key only when it retries that tap; tests go through
+  `ProviderDashboardWriteTestBase.SetLiveAsync`, which adds one. The DELETE takes none (a second clear clears
+  nothing).
+- **The live-status tag is a hash of the branch id and the raw row's `set_at`** (`LiveStatusTags`: `s` and 16
+  base64url characters, or `none`), also for a listing nobody manages, whose status the reads hide. It is a hash so a
+  CATALOG_EDITOR can't read when the status was last set (security S-11); with no key, someone who hashes every
+  microsecond of a guessed window could still find it, which the review accepted as LOW. Clients compare it, never
+  parse it. Only the provider's set and clear write `branch_live_status` today. An EXPIRED sweep
+  (ARC-04.8, dropped by ST-053 §14) would change the tag and turn every queued change for that branch into a 412:
+  decide that case with the sweep.
+- **An appealed claim counts as open for `hasProviderOnboarding`** (APPEALED, as in `ClaimStatuses.Open`), though
+  DEC-060 item 3 and design §9.1 list only SUBMITTED, IN_REVIEW, INFO_REQUESTED and an appealable REJECTED: the
+  appeal is under review again, and its claimant follows it in provider mode. S-13's tests found it missing
+  (2026-12-20); fold it into ARC-07.7.1 with ST-086. A DRAFT claim does not count.
+- **`If-Match` on API-40.12 is optional and only the phone's queue sends it.** Online taps, on the web and the phone,
+  send none, so the last tap wins as before (architect F3).
+- **`/me` and every sign-in and refresh answer run one to three more reads** for `hasProviderOnboarding`, in the
+  caller's transaction: the claim check on `ix_claims_claimant (claimant_user_id, status)`, then the creator's drafts
+  on `ix_business_created_by` (at most `MaximumDrafts`), then, only when there are drafts, Identity's owner check on
+  them (`ProviderScope.CreatedOpenDraftAsync`). All indexed (architect hook review, 2026-12-20).
+- **Tests:** `AuthTestHost.SendSignedInAsync` adds headers without validation, so a test can send a malformed one;
+  `ClaimSteps` holds the submitted-claim and decision steps the claim tests share.
+- **For ST-086 (03):** API-40.12 Idem with `liveStatusTag`/If-Match, `GET /v1/provider/live-status-options`,
+  `GET /v1/provider/branches/{id}/schedule`, MeDto `hasProviderOnboarding` (ARC-07.7.1, with APPEALED). The claim's
+  dates are ST-053 f0's `respondBy`, `appealBy` and `appealClosedReason`, which ST-054's m3 reads (design §9.2 item 5).
+
 ### ST-053 provider dashboard (slices a1 to f merged; c1 on `st-053-slice-c1`, 2026-12-20)
 
 - **Slice c1 (design §34): the branch list, Add branch, and the details' name, location and private address.**

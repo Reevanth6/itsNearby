@@ -2,6 +2,38 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-061 Messaging channel for OTP, alerts and marketing: WhatsApp Business API at launch; SMS with DLT deferred   (2026-12-20)
+Status: APPROVED (by owner)
+Question: Which channel carries OTP, transactional alerts and marketing messages at launch, given that SMS in India needs DLT registration (weeks, about ₹5,000) and that WhatsApp needs no DLT or GST? This is the vendor and DLT choice that launch item C6 and OD-05 left open.
+Decision: Use the **WhatsApp Business API** as the single outbound channel for OTP (authentication templates), alerts (utility templates) and marketing (marketing templates with opt-in), from launch. Provider: Interakt or Gupshup, to be chosen by the owner after a live price check. SMS with DLT is **deferred**, not dropped: add it only when one of these is true: a meaningful share of users lacks WhatsApp or reports non-delivery; high-volume promotional sends where SMS's lower cost wins; or a need for an SMS fallback on critical OTP. When triggered, register DLT as an individual or proprietor with PAN (no GST), register a transactional and a promotional header, get the templates approved, and route OTP and critical alerts to SMS when WhatsApp delivery fails. Gupshup is the preferred provider if one vendor for both is wanted then.
+Rationale / citations: owner decision note of 2026-12-20 ("Messaging Channel for OTP, Alerts & Marketing"). Drivers: India-only users who are online, so WhatsApp reaches them; ₹0 upfront and launch in days; no DLT or GST to start; one dashboard for all three needs; higher engagement (buttons, "Copy code" on OTP). Trade-offs accepted: users without WhatsApp can't receive OTP; marketing costs about ₹0.70–0.80 a message against about ₹0.15–0.25 for SMS; marketing needs opt-in and template approval. Prices are approximate and must be checked live before committing. Related: OD-05, 01 §1.2, launch item C6, ST-080 (consent).
+Affects: **Conflicts for the product owner to resolve before build:** (1) ReqSec 01 §1.2 says OTP is "SMS primary; WhatsApp OTP fallback", and this decision reverses that order. (2) 01 §1.2 and the notifications section allow customers only OTP over SMS or WhatsApp, with no marketing; this decision adds marketing to customers, which needs its own requirement, consent under DPDP (LEG-04) and quiet-hours rules. (3) Launch item C6 (DLT SMS templates) is replaced for launch by WhatsApp templates; DLT moves to the deferred extension. (4) The provider's channel order (push, then WhatsApp, then SMS; OD-05) still holds. Not changed by this entry: the requirement documents, the launch tracker and the backlog.
+Revisit when: the first SMS trigger above is hit, or WhatsApp template approval or delivery is refused or fails for the launch.
+
+## DEC-060 ST-054: Android provider mode's R0 scope, entry rule and safety choices   (2026-12-20)
+Status: APPROVED (by owner, "All recommended except 6 keep Option B for 6")
+Question: the ST-054 design's Q1–Q4 and the security review's S-1, S-9 and S-10 (design §8 and §9; reviews in
+`Docs/design/ST-054-review-*.md` and `Docs/security/reviews/ST-054.md`).
+Decision:
+1. The claim-or-create wizard (SCR-MP-02) is "Open on web" in R0; an Android wizard is ST-108 (R1), with its own
+   security design.
+2. The catalog list and offer editor (SCR-MP-05/06) are "Open on web" in R0; an Android catalog is ST-109 (R1).
+3. Provider mode opens for a business role holder, the creator of a draft business and the holder of an open claim
+   (SUBMITTED, IN_REVIEW, INFO_REQUESTED, or REJECTED within the appeal window): ARC-07.7.1, refining ARC-07.7's
+   "any provider role". `/me` says so with one boolean computed through `Provider.Contracts`; every call is still
+   decided by the API (ID-03). Any other signed-in user sees "List your business" in the account menu, opening the
+   web. Branch profile edits and operational status are "Open on web" too (Q3).
+4. A live-status change queued offline and older than `Provider:LiveStatusQueue:AskAfterMinutes` (15) when it could
+   be sent asks "Send now?" instead of sending by itself; the age is checked against the server's `Date` too.
+5. A DOCUMENT photo's location data (EXIF GPS) is removed on the phone before upload.
+6. "Sign out of all devices" (API-10.5 `allDevices`, already built) is built in ST-054, in the account menu of the
+   Android app and of the web.
+Rationale / citations: 02 §6 ("frequent, quick upkeep tasks"; heavy tasks "Open on web"); DEC-054's R0 cut; 02
+UX-NAV-01 and SCR-MC-15; 05 T-02; security S-1, S-9, S-10; architect Q4; product owner Q1–Q4.
+Affects: mobile (provider mode, the account menu, the upload), web (the account menu), Identity (MeDto), Provider
+(the claim query, API-40.12), backlog ST-054, ST-108, ST-109, ST-086.
+Revisit when: ST-108 or ST-109 starts, or providers ask for the wizard or the catalog on the phone.
+
 ## DEC-059 ST-053 slice f: the web claim flow's scope, a rival claim's line, and the CSP   (2026-12-20)
 Status: APPROVED (by owner, 2026-12-20: each the recommendation, except the CSP, which the owner put in slice f)
 Question: The slice f plan (design ST-053 §27) and its reviews (§28) asked: ship the onboarding wizard without

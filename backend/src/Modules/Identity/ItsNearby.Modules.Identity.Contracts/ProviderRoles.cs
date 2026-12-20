@@ -40,10 +40,10 @@ public interface IProviderRoles
 
     /// <summary>
     /// Whether any of the businesses has nobody holding an ACTIVE OWNER role, in one query (ST-051 design §14: a
-    /// draft creator's look-up checks all their drafts at once).
+    /// draft creator's look-up checks all their drafts at once), in the caller's transaction when it has one.
     /// </summary>
-    Task<bool> AnyWithoutOwnerAsync(DbConnection connection, IReadOnlyCollection<Guid> businessIds,
-        CancellationToken ct);
+    Task<bool> AnyWithoutOwnerAsync(DbConnection connection, DbTransaction? transaction,
+        IReadOnlyCollection<Guid> businessIds, CancellationToken ct);
 
     /// <summary>
     /// Those of the businesses on which someone holds an ACTIVE OWNER role, in one query (API-40.1, ST-053 slice b0a:
