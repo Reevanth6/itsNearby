@@ -24,7 +24,7 @@ public sealed class BranchRowTests
         Version = 3
     };
 
-    private static readonly BranchSchedule NoSchedule = new([], [], null);
+    private static readonly BranchSchedule NoSchedule = new([], [], null, LiveStatusTags.NoStatus);
 
     [Fact]
     public void The_editors_hours_special_hours_and_live_status_are_carried_as_read()
@@ -33,13 +33,15 @@ public sealed class BranchRowTests
         var schedule = new BranchSchedule([new RegularHoursDto("OPENING", 1, "09:00", "24:00")],
             [new ProviderSpecialHoursDto(Guid.Parse("00000000-0000-0000-0000-0000000000e1"), new DateOnly(2026, 12, 25),
                 new DateOnly(2026, 12, 25), "CLOSED", null, null, "Christmas")],
-            new BranchLiveStatusDto("BUSY", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddHours(2), false));
+            new BranchLiveStatusDto("BUSY", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddHours(2), false),
+            "sQ2hfR0mXr8nJ3k-_");
 
         var branch = Row.ToDto(null, [], [], schedule);
 
         Assert.Same(schedule.RegularHours, branch.RegularHours);
         Assert.Same(schedule.SpecialHours, branch.SpecialHours);
         Assert.Same(schedule.LiveStatus, branch.LiveStatus);
+        Assert.Equal("sQ2hfR0mXr8nJ3k-_", branch.LiveStatusTag);
     }
 
     [Fact]

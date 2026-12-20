@@ -22,6 +22,9 @@ public sealed class ProviderDashboardOptions
     /// <summary>API-40.15.</summary>
     public OperationalStatusLimits OperationalStatus { get; set; } = new();
 
+    /// <summary>The phone's offline live-status queue (ST-054 design §9.3, DEC-060 item 4).</summary>
+    public LiveStatusQueueLimits LiveStatusQueue { get; set; } = new();
+
     public static ProviderDashboardOptions From(IConfiguration configuration)
     {
         var options = new ProviderDashboardOptions();
@@ -40,6 +43,8 @@ public sealed class ProviderDashboardOptions
         if (OperationalStatus.ChangesPerDay <= 0)
             throw Invalid("OperationalStatus:ChangesPerDay must be greater than 0.");
         LiveStatus.EnsureValid();
+        if (LiveStatusQueue.AskAfterMinutes <= 0 || LiveStatusQueue.AskAfterMinutes > LiveStatus.MaxHours * 60)
+            throw Invalid("LiveStatusQueue:AskAfterMinutes must be between 1 and LiveStatus:MaxHours in minutes.");
     }
 
     private static InvalidOperationException Invalid(string message) => new($"{Section}:{message}");
@@ -64,6 +69,15 @@ public sealed class ProviderDashboardOptions
         /// <summary>DEC-054 item 6: changes a business may make in any 24 hours.</summary>
         public int ChangesPerDay { get; set; } = 10;
     }
+
+    public sealed class LiveStatusQueueLimits
+    {
+        /// <summary>
+        /// DEC-060 item 4, security S-1: a change the phone queued offline longer ago than this asks "Send now?"
+        /// instead of being sent by itself. The phone reads it from API-40.12's options.
+        /// </summary>
+        public int AskAfterMinutes { get; set; } = 15;
+    }
 }
 
 /// <summary>API-40.12's choices (DEC-054 item 2, 01 §4.7).</summary>
@@ -74,6 +88,8 @@ public sealed class LiveStatusLimits
 
     private static readonly int[] DefaultDurationsHours = [1, 2, 4];
 
+    private const int PreferredDefaultHours = 2;
+
     /// <summary>
     /// The durations a provider may choose. The binder adds configured items to a list's existing ones, so the
     /// property starts empty and the defaults apply only when nothing is configured.
@@ -82,6 +98,18 @@ public sealed class LiveStatusLimits
 
     /// <summary>01 §4.7: no status lasts longer, "until closing" included.</summary>
     public int MaxHours { get; set; } = 12;
+
+    /// <summary>
+    /// DEC-054 item 2: the duration a client preselects. Unset, it follows the durations: 2 h when they offer it,
+    /// else the first (<see cref="DefaultDuration"/>), so changing the list alone never fails the start.
+    /// </summary>
+    public int? DefaultHours { get; set; }
+
+    /// <summary>
+    /// The preselected duration: <see cref="DefaultHours"/>, or 2 h when offered, or the first duration.
+    /// </summary>
+    public int DefaultDuration => DefaultHours ?? (Durations.Contains(PreferredDefaultHours) ? PreferredDefaultHours
+        : Durations[0]);
 
     /// <summary>Security S-6: sets and clears a branch may make in one hour.</summary>
     public int WritesPerHour { get; set; } = 30;
@@ -97,6 +125,9 @@ public sealed class LiveStatusLimits
         if (Durations.Any(hours => hours <= 0 || hours > MaxHours))
             throw new InvalidOperationException(
                 $"{ProviderDashboardOptions.Section}:LiveStatus:DurationsHours must each be between 1 and MaxHours.");
+        if (!Durations.Contains(DefaultDuration))
+            throw new InvalidOperationException(
+                $"{ProviderDashboardOptions.Section}:LiveStatus:DefaultHours must be one of DurationsHours.");
         if (WritesPerHour <= 0)
             throw new InvalidOperationException(
                 $"{ProviderDashboardOptions.Section}:LiveStatus:WritesPerHour must be greater than 0.");

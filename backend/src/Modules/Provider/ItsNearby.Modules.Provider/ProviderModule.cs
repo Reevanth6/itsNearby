@@ -28,6 +28,7 @@ public sealed class ProviderModule : IModule
             .AddSingleton<EvidenceViewerDependencies>().AddSingleton<EvidenceViewer>()
             .AddSingleton<DecisionDependencies>().AddSingleton<VerificationDecider>()
             .AddSingleton(ShopLocationOptions.From(configuration)).AddSingleton<ProviderScope>()
+            .AddSingleton<IProviderOnboarding, ProviderOnboarding>()
             .AddSingleton<IGeocodeQuota, GeocodeQuota>().AddSingleton<AddressGeocoder>()
             .AddSingleton<PrivateAddresses>().AddSingleton<BranchEventWriter>().AddSingleton<BranchWriters>()
             .AddSingleton<BranchRecorders>().AddSingleton<BranchDependencies>().AddSingleton<BranchAccess>()
@@ -45,6 +46,7 @@ public sealed class ProviderModule : IModule
             // ST-053 slice a2: hours, special hours, live status and the business's operational status.
             .AddSingleton(ProviderDashboardOptions.From(configuration)).AddSingleton<BranchScheduleDependencies>()
             .AddSingleton<BranchHoursService>().AddSingleton<SpecialHoursService>().AddSingleton<LiveStatusService>()
+            .AddSingleton<BranchScheduleReadService>()
             .AddSingleton<OperationalStatusRecorders>().AddSingleton<OperationalStatusDependencies>()
             .AddSingleton<OperationalStatusService>()
             // ST-053 slice b0: the business for everyone who runs it (API-40.1, API-40.4; DEC-055).

@@ -54,7 +54,7 @@ public sealed record BranchRow
         LocationSource == LocationSources.GeocodedAddress,
         LocationReviewReason is { } reason ? new LocationReviewDto(reason, PendingOf()) : null,
         privateAddress, serviceAreas, contacts, schedule.RegularHours, schedule.SpecialHours, schedule.LiveStatus,
-        Version);
+        schedule.LiveStatusTag, Version);
 
     private PendingLocationDto? PendingOf() => PendingLat is { } latitude && PendingLon is { } longitude
         ? new PendingLocationDto(latitude, longitude, PendingAddressText, PendingLocalityId, PendingPincode,

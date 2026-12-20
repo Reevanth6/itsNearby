@@ -182,7 +182,9 @@ and this section differ, this section holds; where this section is silent, the r
    without `privateAddress` (security S-4): a provider-mode read, or a field set, that never decrypts the address. A
    scanner test asserts no `privateAddress` or `addressLine*` in any response the app reads.
 5. **The claim read (API-40.21)** returns `respondBy`, `appealUntil` and `decisionFinal` (UX M4), and the reviewer's
-   note to the claimant as plain text (S-8).
+   note to the claimant as plain text (S-8). *As built:* ST-053 f0 added the same dates first, as `respondBy`,
+   `appealBy` and `appealClosedReason` (`APPEALED`, `BUSINESS_VERIFIED`, `WINDOW_PASSED`; null while the claim isn't
+   REJECTED or may still be appealed); m3 reads those, and a final decision is a non-null `appealClosedReason`.
 6. **MeDto `hasProviderOnboarding`** (9.1).
 
 ### 9.3 The live-status queue (replaces §4.1)
@@ -242,3 +244,25 @@ and this section differ, this section holds; where this section is silent, the r
 The product owner's AC-W1..W3, AC-m1.1..10, AC-m2.1..12 and AC-m3.1..7 are the story's criteria, each cited by a test.
 AC-m1.2 and AC-m2.4 need tests that fail on §1–§8 as first written. Order: the backend additions (9.2) first, then m1,
 m2, m3; each slice is a PR.
+
+### 9.7 As built: the backend additions (branch `st-054-backend`, 2026-12-20)
+
+- Items 1 and 2: `LiveStatusTags` (the tag, the first 12 bytes of SHA-256 over the branch id and the raw row's
+  `set_at` as base64url after `s`, so it shows no time (security S-11), or `none`; `If-Match` parsed as one quoted
+  tag, else 400), checked in `LiveStatusService.LockAsync` under the branch lock and before the business's state, so a
+  stale queued change is told 412 even when the business has since closed. The tag is in API-40.12's answer
+  (`tag`), API-40.7 and API-40.6b (`liveStatusTag`) and the schedule read.
+- Item 3: `GET /v1/provider/live-status-options` from `ProviderDashboardOptions`: `DefaultHours` unset follows the
+  durations (2 h when offered, else the first), and `Provider:LiveStatusQueue:AskAfterMinutes` (15, at most the cap)
+  is `queuedChangeAskAfterMinutes`.
+- Item 4: `GET /v1/provider/branches/{id}/schedule` (`BranchScheduleReadService`), for whoever may set the live
+  status; one repeatable-read snapshot on the database's clock; `isOpenNow` from yesterday's and today's hours,
+  `untilClosingEndsAt` as a set would store it; the version as ETag; no address or point.
+- Items 5 and 6: ClaimDto's dates are ST-053 f0's (`respondBy`, `appealBy`, `appealClosedReason`, see item 5), with
+  ST-054's exact-time tests; MeDto `hasProviderOnboarding` through
+  `IProviderOnboarding` (Provider.Contracts), in `/me` and in every sign-in and refresh answer. An APPEALED claim
+  counts as open too: §9.1's list left it out, and an appeal is under review again (found by security S-13's tests).
+- The permission is checked before the tag, so an outsider's If-Match, stale or current, gets the same 404 (S-12).
+- Tests: `LiveStatusTagsTests`, `LiveStatusRulesTests`, `LiveStatusPreconditionTests`, `BranchScheduleApiTests`,
+  `ProviderOnboardingTests`.
+

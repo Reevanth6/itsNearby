@@ -16,8 +16,27 @@ public sealed record LiveStatusChoice(string Status, int? DurationHours)
     public bool IsUntilClosing => DurationHours is null;
 }
 
-/// <summary>API-40.12's answer: the status and its server times (01 §4.7).</summary>
-public sealed record LiveStatusDto(string Status, DateTimeOffset SetAt, DateTimeOffset ExpiresAt);
+/// <summary>
+/// API-40.12's answer: the status, its server times (01 §4.7) and its live-status tag (ST-054 design §9.2 item 2).
+/// </summary>
+public sealed record LiveStatusDto(string Status, DateTimeOffset SetAt, DateTimeOffset ExpiresAt, string Tag);
+
+/// <summary>
+/// <c>GET /v1/provider/live-status-options</c> (ST-054 design §9.2 item 3, architect Q7): what API-40.12 takes, so the
+/// web and the phone offer the same choices, and how old a change queued offline may get before the phone asks
+/// first (DEC-060 item 4).
+/// </summary>
+public sealed record LiveStatusOptionsDto(IReadOnlyList<int> DurationsHours, int DefaultHours, int MaxHours,
+    bool IsUntilClosingOffered, int QueuedChangeAskAfterMinutes)
+{
+    /// <summary>DEC-054 item 2: "Until closing" is always one of the choices; whether it can be taken now is the
+    /// schedule read's <c>untilClosingEndsAt</c>.</summary>
+    public const bool IsUntilClosingAlwaysOffered = true;
+
+    public static LiveStatusOptionsDto From(ProviderDashboardOptions options) =>
+        new(options.LiveStatus.Durations, options.LiveStatus.DefaultDuration, options.LiveStatus.MaxHours,
+            IsUntilClosingAlwaysOffered, options.LiveStatusQueue.AskAfterMinutes);
+}
 
 /// <summary>The <c>branch_live_status.status</c> values (03 §3.2).</summary>
 public static class LiveStatuses

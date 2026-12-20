@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using Dapper;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Provider.Contracts;
 using Npgsql;
 
 namespace ItsNearby.Modules.Identity;
@@ -10,7 +11,7 @@ namespace ItsNearby.Modules.Identity;
 /// API-10.7 and API-10.8: the signed-in user's own profile (ID-05: display name, preferred language). PATCH has no
 /// If-Match: the user is the only writer of their profile, so the last write wins (listed for ST-086).
 /// </summary>
-public sealed class MeService(IDbConnectionFactory database)
+public sealed class MeService(IDbConnectionFactory database, IProviderOnboarding onboarding)
 {
     public const int MaxDisplayNameLength = 60;
     private static readonly string[] Locales = ["en", "kn"];
@@ -77,13 +78,11 @@ public sealed class MeService(IDbConnectionFactory database)
         return await ToOutcomeAsync(connection, user, ct);
     }
 
-    private static async Task<Outcome<MeDto>> ToOutcomeAsync(NpgsqlConnection connection, UserRow? user,
-        CancellationToken ct)
-    {
-        if (user is null) return Outcome<MeDto>.Fail(IdentityErrors.SessionInvalid);
-        var roles = await UserAccounts.RolesAsync(connection, transaction: null, user.Id, ct);
-        return Outcome<MeDto>.Ok(UserAccounts.ToMe(user, roles));
-    }
+    private async Task<Outcome<MeDto>> ToOutcomeAsync(NpgsqlConnection connection, UserRow? user,
+        CancellationToken ct) =>
+        user is null
+            ? Outcome<MeDto>.Fail(IdentityErrors.SessionInvalid)
+            : Outcome<MeDto>.Ok(await UserAccounts.MeAsync(connection, transaction: null, user, onboarding, ct));
 
     /// <summary>Trims the name (<see cref="IsValidDisplayName"/>); the locale is en or kn (D013).</summary>
     private static Outcome<UpdateMeRequest> Validate(UpdateMeRequest request)

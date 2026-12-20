@@ -35,8 +35,8 @@ public sealed class ProviderRoles : IProviderRoles
             """, new { businessId, owner = ProviderRoleNames.Owner, active = RoleAssignmentStatus.Active },
             transaction, cancellationToken: ct));
 
-    public Task<bool> AnyWithoutOwnerAsync(DbConnection connection, IReadOnlyCollection<Guid> businessIds,
-        CancellationToken ct) =>
+    public Task<bool> AnyWithoutOwnerAsync(DbConnection connection, DbTransaction? transaction,
+        IReadOnlyCollection<Guid> businessIds, CancellationToken ct) =>
         connection.ExecuteScalarAsync<bool>(new CommandDefinition("""
             SELECT EXISTS (SELECT 1 FROM unnest(@businessIds) AS business(id)
                            WHERE NOT EXISTS (SELECT 1 FROM identity.role_assignments assignment
@@ -47,7 +47,7 @@ public sealed class ProviderRoles : IProviderRoles
             businessIds = businessIds.ToArray(),
             owner = ProviderRoleNames.Owner,
             active = RoleAssignmentStatus.Active
-        }, cancellationToken: ct));
+        }, transaction, cancellationToken: ct));
 
     public async Task<IReadOnlySet<Guid>> OwnedAmongAsync(DbConnection connection,
         IReadOnlyCollection<Guid> businessIds, CancellationToken ct) =>

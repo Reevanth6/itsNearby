@@ -145,9 +145,18 @@ public sealed class ProviderScope(IProviderRoles roles)
     /// drafts read are bounded like the creator's own list (API-40.1, <see cref="BusinessDraftService.MaximumDrafts"/>,
     /// newest first), and Identity answers for all of them in one query.
     /// </summary>
-    public async Task<bool> MayLocateBranchesAsync(NpgsqlConnection connection, Guid caller, CancellationToken ct)
+    public async Task<bool> MayLocateBranchesAsync(NpgsqlConnection connection, Guid caller, CancellationToken ct) =>
+        await roles.HoldsLocationRoleAsync(connection, caller, ct)
+        || await CreatedOpenDraftAsync(connection, null, caller, ct);
+
+    /// <summary>
+    /// Whether the caller created an open draft nobody owns yet: the creator rule above, for their newest drafts
+    /// (<see cref="BusinessDraftService.MaximumDrafts"/>), with Identity answering for all of them in one query; both
+    /// reads in the caller's transaction when it has one.
+    /// </summary>
+    public async Task<bool> CreatedOpenDraftAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
+        Guid caller, CancellationToken ct)
     {
-        if (await roles.HoldsLocationRoleAsync(connection, caller, ct)) return true;
         var drafts = (await connection.QueryAsync<Guid>(new CommandDefinition("""
             SELECT id FROM provider.businesses
             WHERE created_by = @caller AND archived_at IS NULL AND publication_status = @draft
@@ -159,8 +168,8 @@ public sealed class ProviderScope(IProviderRoles roles)
             caller, draft = BusinessPublicationStatuses.Draft, ending = CreatorEndingVerifications,
             limit = BusinessDraftService.MaximumDrafts
         },
-            cancellationToken: ct))).ToList();
-        return drafts.Count > 0 && await roles.AnyWithoutOwnerAsync(connection, drafts, ct);
+            transaction, cancellationToken: ct))).ToList();
+        return drafts.Count > 0 && await roles.AnyWithoutOwnerAsync(connection, transaction, drafts, ct);
     }
 
     /// <summary>

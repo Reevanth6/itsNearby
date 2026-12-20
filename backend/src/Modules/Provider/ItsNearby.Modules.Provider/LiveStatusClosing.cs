@@ -1,4 +1,5 @@
 using Dapper;
+using Npgsql;
 
 namespace ItsNearby.Modules.Provider;
 
@@ -32,14 +33,25 @@ public static class LiveStatusClosing
     public static async Task<DateTimeOffset?> EndOfOpenPeriodAsync(BranchWrite write, int maxHours,
         CancellationToken ct)
     {
-        await using var rows = await write.Connection.QueryMultipleAsync(new CommandDefinition(HoursSql,
-            new { branchId = write.BranchId }, write.Transaction, cancellationToken: ct));
+        var (now, hours) = await ReadHoursAsync(write.Connection, write.Transaction, write.BranchId, ct);
+        return EndOfOpenPeriod(hours, now, maxHours);
+    }
+
+    /// <summary>
+    /// The database's <c>now()</c> and the branch's hours around it: enough to tell whether it is open now and when
+    /// that period ends within the cap (the phone's schedule read uses it too, ST-054 design §9.2 item 4).
+    /// </summary>
+    public static async Task<(DateTimeOffset Now, OpeningHours Hours)> ReadHoursAsync(NpgsqlConnection connection,
+        NpgsqlTransaction? transaction, Guid branchId, CancellationToken ct)
+    {
+        await using var rows = await connection.QueryMultipleAsync(new CommandDefinition(HoursSql,
+            new { branchId }, transaction, cancellationToken: ct));
         var now = new DateTimeOffset(DateTime.SpecifyKind(await rows.ReadSingleAsync<DateTime>(), DateTimeKind.Utc));
         var weekly = (await rows.ReadAsync<WeeklyRow>())
             .Select(row => new WeeklyInterval(row.ScheduleKind, row.DayOfWeek, row.OpensAt, row.ClosesAt)).ToList();
         var special = (await rows.ReadAsync<SpecialRow>())
             .Select(row => new SpecialDay(row.DateFrom, row.DateTo, row.Kind, row.OpensAt, row.ClosesAt)).ToList();
-        return EndOfOpenPeriod(new OpeningHours(weekly, special), now, maxHours);
+        return (now, new OpeningHours(weekly, special));
     }
 
     /// <summary>

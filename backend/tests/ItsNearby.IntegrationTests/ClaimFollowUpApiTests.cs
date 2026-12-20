@@ -273,24 +273,9 @@ public sealed class ClaimFollowUpApiTests(PostgresFixture database) : IAsyncLife
         await transaction.CommitAsync();
     }
 
-    /// <summary>Stands in for the moderator (ST-052): the decision, its note and time, and the case's state.</summary>
-    private async Task DecideAsync(string claimId, string status, string note, TimeSpan? decidedAgo = null,
-        string caseStatus = "OPEN")
-    {
-        await using var connection = await database.DataSource.OpenConnectionAsync();
-        await connection.ExecuteAsync("""
-            UPDATE provider.claims
-            SET status = @status, decision_note = @note, decided_at = now() - @ago, updated_at = now() - @ago
-            WHERE id = @id;
-            UPDATE provider.verification_cases SET status = @caseStatus WHERE claim_id = @id;
-            INSERT INTO provider.claim_status_history (id, claim_id, from_status, to_status, occurred_at)
-            VALUES (@historyId, @id, 'IN_REVIEW', @status, now() - @ago);
-            """, new
-        {
-            id = Guid.Parse(claimId), status, note, ago = decidedAgo ?? TimeSpan.Zero, caseStatus,
-            historyId = Guid.CreateVersion7()
-        });
-    }
+    private Task DecideAsync(string claimId, string status, string note, TimeSpan? decidedAgo = null,
+        string caseStatus = "OPEN") =>
+        ClaimSteps.DecideAsync(database, claimId, status, note, decidedAgo, caseStatus);
 
     private static Task<string?> StatusOfAsync(Npgsql.NpgsqlConnection connection, string claimId) =>
         connection.ExecuteScalarAsync<string>("SELECT status FROM provider.claims WHERE id = @id",
@@ -300,26 +285,6 @@ public sealed class ClaimFollowUpApiTests(PostgresFixture database) : IAsyncLife
         await ProviderApiTestHost.JsonAsync(
             await host.SendAsync(HttpMethod.Get, $"/v1/provider/claims/{claimId}", claimant));
 
-    /// <summary>A submitted claim on "Closed Plumbing", and the id of its licence evidence.</summary>
-    private async Task<(string ClaimId, string EvidenceId)> SubmittedClaimAsync(ProviderApiTestHost host,
-        string claimant)
-    {
-        var created = await host.ClaimAsync(claimant, ClosedBusiness, "RECLAIM_UNMANAGED");
-        var claimId = (await ProviderApiTestHost.JsonAsync(created)).GetProperty("id").GetString()!;
-        var evidenceId = await AttachAsync(host, claimant, claimId, "TRADE_LICENSE", "application/pdf");
-        await AttachAsync(host, claimant, claimId, "STOREFRONT_PHOTO", "image/png");
-        Assert.Equal(HttpStatusCode.OK,
-            (await host.PostAsync($"/v1/provider/claims/{claimId}/submit", claimant)).StatusCode);
-        return (claimId, evidenceId);
-    }
-
-    private async Task<string> AttachAsync(ProviderApiTestHost host, string claimant, string claimId,
-        string evidenceType, string mimeType)
-    {
-        var mediaId = await EvidenceFiles.UploadAsync(host, database, claimant, mimeType);
-        var response = await host.SendAsync(HttpMethod.Post, $"/v1/provider/claims/{claimId}/evidence", claimant,
-            new { evidenceType, mediaAssetId = mediaId, reference = (string?)null });
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        return (await ProviderApiTestHost.JsonAsync(response)).GetProperty("id").GetString()!;
-    }
+    private Task<(string ClaimId, string EvidenceId)> SubmittedClaimAsync(ProviderApiTestHost host,
+        string claimant) => ClaimSteps.SubmittedClaimAsync(host, database, claimant);
 }
