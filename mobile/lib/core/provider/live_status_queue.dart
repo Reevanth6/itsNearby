@@ -133,23 +133,24 @@ final liveStatusQueueProvider = Provider<LiveStatusQueue>(
 /// doesn't read is deleted and reported without its content (security S-3, S-5). No operation
 /// throws: a failure is reported, and the next one goes on.
 ///
-/// Only the user whose changes were last read may change it, and nobody after a [forget] until
-/// they are read again: a change that failed to connect during a sign-out, after its removal was
-/// asked for but before the session ended, is not written after the removal.
+/// Only the account the session last adopted ([ownedBy]) may change it, and nobody after a
+/// [forget] until the session adopts one again: a change that failed to connect during a sign-out,
+/// after its removal was asked for but before the session ended, is not written after the removal,
+/// and no reader can give the queue back to an account that has gone.
 class LiveStatusQueue {
   LiveStatusQueue(this._storage);
 
   final LiveStatusQueueStorage _storage;
   Future<void> _tail = Future.value();
 
-  /// The user who may change the queue: the one whose changes were last read, until a [forget].
+  /// The account that may change the queue: the one the session last adopted, until a [forget].
   String? _owner;
 
-  /// [userId]'s queued changes; from now on [userId] may change them.
-  Future<List<QueuedLiveStatus>> entriesOf(String userId) => _inTurn(() {
-    _owner = userId;
-    return _read(userId);
-  });
+  /// The session adopted [userId]'s account: from now on it may change the queue.
+  Future<void> ownedBy(String userId) => _inTurn(() async => _owner = userId);
+
+  /// [userId]'s queued changes.
+  Future<List<QueuedLiveStatus>> entriesOf(String userId) => _inTurn(() => _read(userId));
 
   /// Keeps [entry] for [userId], in place of the one its branch had.
   Future<void> put(String userId, QueuedLiveStatus entry) => _inTurn(() async {

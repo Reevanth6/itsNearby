@@ -249,6 +249,8 @@ class LiveStatusChangesNotifier extends Notifier<Map<String, BranchChanges>> {
         isReadAgain: true,
       );
     } on ApiProblem catch (problem) {
+      // A 403 `consent_required` has ended the session by now, so the change is kept as it is (the
+      // test "403 for missing consents is kept as it is" fails if that order changes).
       if (_isStillFor(run)) await _afterRefusal(run, waiting, problem);
     }
   }

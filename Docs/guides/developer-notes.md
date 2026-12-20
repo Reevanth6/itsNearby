@@ -873,8 +873,9 @@ Remove a story's section once its items are done.
 - **m2a: live status on SCR-MP-04 and the offline queue** (`mobile/lib/features/provider/status/`,
   `mobile/lib/core/provider/live_status_queue.dart`, `mobile/lib/core/api_reach.dart`; design §9.3, UX B2, M3, M5).
   - **The queue is one secure-storage key**, `itsnearby.provider.liveStatusQueue`, holding `{v: 1, userId, entries}`
-    with one change a branch. `LiveStatusQueue` runs every operation in turn. Only the user whose changes were last
-    read may change it, and nobody after a `forget` until a read: without that, a tap that failed to connect during a
+    with one change a branch. `LiveStatusQueue` runs every operation in turn. Only the account the session last
+    adopted (`ownedBy`, in `_adoptLocked`) may change it, and nobody after a `forget` until the next adoption; a read
+    never makes anyone the owner (architect hook review, 2026-12-21). Without that, a tap that failed to connect during a
     sign-out (after the removal was asked for, before the session turned guest) was written after the removal
     (found 2026-12-21; `live_status_queue_test` "after a forget" and `live_status_changes_queue_test` "during a sign-out").
   - **What stops a gone account's work** (`LiveStatusChangesNotifier`): each build has a `_Run` (account, cancel
@@ -889,6 +890,11 @@ Remove a story's section once its items are done.
   - **SCR-MP-04 opens only from Today's "Change"**, with the options Today loaded, so it has no options states.
   - **Tests:** `live_status_changes_support.dart`'s `HeldStorage` holds the queue's reads and writes, and
     `consentsWithdrawn()` ends the account (a 403 `consent_required` on another call) without touching the queue.
+  - **The server-clock offset is taken from every answer's `Date`,** also a 4xx a proxy may have made. The architect
+    suggested taking it only from the API's own answers, or ignoring an offset over about a day (as `_lifetimeOf`
+    caps a lifetime). Not done in m2a.
+  - **The HTTP status constants are repeated** in `session.dart`, `today_text.dart`, `status_text.dart` and
+    `live_status_changes.dart` (architect NIT, not taken in m2a): a shared `core/http_status.dart` would hold them.
   - **Open for m2b:** hours and special days (AC-m2.4 to AC-m2.7, AC-m2.10); "Set status" from Today's "Recently
     ended" rows is not built. `mpStatusSignOutPending` and the m2a keys without a UX draft fall back to English
     (Kannada deferred).

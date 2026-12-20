@@ -270,6 +270,7 @@ class SessionNotifier extends Notifier<Session> {
       // The last account's queued live-status changes are never sent as the new one's (S-3).
       await ref.read(liveStatusQueueProvider).forget();
     }
+    await ref.read(liveStatusQueueProvider).ownedBy(signedIn.user.id);
     await _store.writeRefreshToken(signedIn.refreshToken);
     _access = signedIn.access;
     final isMissingConsents = state is ConsentsMissingSession && previous?.id == signedIn.user.id;

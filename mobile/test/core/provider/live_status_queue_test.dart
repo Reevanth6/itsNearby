@@ -31,8 +31,8 @@ void main() {
   setUp(() async {
     storage = FakeLiveStatusQueueStorage();
     queue = LiveStatusQueue(storage);
-    // user-1's session loaded the queue: from now on user-1 may change it.
-    await queue.entriesOf('user-1');
+    // The session adopted user-1's account: from now on user-1 may change the queue.
+    await queue.ownedBy('user-1');
   });
 
   test('keeps one change a branch: a newer one takes its place', () async {
@@ -118,7 +118,7 @@ void main() {
     expect(reported, hasLength(4), reason: 'the two reads, the write and the delete');
 
     storage.failure = null;
-    await queue.entriesOf('user-1');
+    await queue.ownedBy('user-1');
     await queue.put('user-1', queuedChange());
     expect(await queue.entriesOf('user-1'), hasLength(1));
   });
@@ -126,7 +126,7 @@ void main() {
   test('a forget asked during a write runs after it, so nothing is left (CS-45)', () async {
     final held = _HeldStorage();
     final queue = LiveStatusQueue(held);
-    await queue.entriesOf('user-1');
+    await queue.ownedBy('user-1');
 
     final putting = queue.put('user-1', queuedChange());
     final forgetting = queue.forget();
@@ -165,7 +165,7 @@ void main() {
     expect(container.read(liveStatusQueueProvider), same(container.read(liveStatusQueueProvider)));
   });
 
-  group('changes nothing for a user whose changes were not read last', () {
+  group('changes nothing for an account the session has not adopted last', () {
     final change = queuedChange();
 
     Future<void> expectUnchanged(String userId) async {
@@ -178,20 +178,24 @@ void main() {
 
     test('another user', () async {
       storage.kept = storedQueue([change], userId: 'user-2');
-      await queue.entriesOf('user-2');
+      await queue.ownedBy('user-2');
 
       await expectUnchanged('user-1');
     });
 
-    test('anyone after a forget, until a read: a change failing during a sign-out (S-3)', () async {
-      await queue.entriesOf('user-1');
-      await queue.forget();
+    test(
+      'anyone after a forget, until an adoption: a change failing during a sign-out (S-3)',
+      () async {
+        await queue.forget();
 
-      await expectUnchanged('user-1');
-      expect(storage.kept, isNull);
-    });
+        await expectUnchanged('user-1');
+        expect(storage.kept, isNull);
+        expect(await queue.entriesOf('user-1'), isEmpty, reason: 'a read gives it back to nobody');
+        await expectUnchanged('user-1');
+      },
+    );
 
-    test('anyone, before a read', () async {
+    test('anyone, before the session adopts an account', () async {
       storage.kept = storedQueue([change]);
       queue = LiveStatusQueue(storage);
 

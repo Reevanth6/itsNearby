@@ -887,3 +887,11 @@ developer got wrong, and the check that would have caught it.
   cancelled token, a rebuild) and either delete the guard or write the test that only the guard passes. *(same
   work: five account guards in the live-status notifier changed nothing, because the build's cancel token had
   already stopped the send)*
+- **Who may write a per-account store is set by the session, not by its first reader.** Check: for a store that a
+  sign-out clears, the session marks the account that may write it when it adopts one, and no read can mark one; a
+  test reads it for a gone account after the clear and expects writes still refused. *(architect hook review of
+  ST-054 m2a, 2026-12-21: the queue's first `entriesOf` made its caller the owner)*
+- **A provider is watched in the state's `build`, never in a child's builder callback.** Check: search each new
+  `ConsumerState` for `ref.watch` inside a `builder:` closure or a helper it calls, move the watch into `build`, pass
+  the value down, and test that a change of the watched value shows. *(same review: SCR-MP-04 watched "offline"
+  inside `RebuildAt`'s builder)*

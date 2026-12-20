@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:itsnearby/core/api_reach.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/test_app.dart';
@@ -108,6 +109,18 @@ void main() {
   });
 
   group('"Until closing" when it can\'t be taken (AC-m2.2, UX M3)', () {
+    testWidgets('offline while open: still shown, but it needs a connection', (tester) async {
+      final (api: _, :container) = await openStatus(tester);
+      final untilClosing = _chip(clock('Until closing (9:00 PM)'));
+      expect(tester.widget<ChoiceChip>(untilClosing).onSelected, isNotNull);
+
+      container.read(apiReachProvider.notifier).unreachable();
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<ChoiceChip>(untilClosing).onSelected, isNull);
+      expect(find.text('Needs a connection'), findsOneWidget);
+    });
+
     testWidgets('closed now: not offered, and why', (tester) async {
       await openStatus(
         tester,

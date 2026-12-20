@@ -78,6 +78,8 @@ class _LiveStatusScreenState extends ConsumerState<LiveStatusScreen> {
     final changes = ref.watch(
       liveStatusChangesProvider.select((all) => all[widget.branch.id] ?? const BranchChanges()),
     );
+    // Watched here, in the state's build: the builder below runs in a child's.
+    final isOffline = ref.watch(apiReachProvider.select((reach) => reach.isOffline));
     return RebuildAt(
       clock: ref.watch(serverClockProvider),
       nextOf: (now) => _nextChangeOf(schedule.liveStatus, changes.result, now),
@@ -91,7 +93,7 @@ class _LiveStatusScreenState extends ConsumerState<LiveStatusScreen> {
           if (changes.waiting case final waiting?)
             PendingChangeRow(waiting: waiting, isSending: changes.isSending),
           const SizedBox(height: 8),
-          ..._controls(schedule, changes, now),
+          ..._controls(schedule, changes, now, isOffline: isOffline),
           Semantics(
             container: true,
             liveRegion: true,
@@ -102,10 +104,14 @@ class _LiveStatusScreenState extends ConsumerState<LiveStatusScreen> {
     );
   }
 
-  List<Widget> _controls(BranchSchedule schedule, BranchChanges changes, DateTime now) {
+  List<Widget> _controls(
+    BranchSchedule schedule,
+    BranchChanges changes,
+    DateTime now, {
+    required bool isOffline,
+  }) {
     final strings = AppLocalizations.of(context);
     final value = widget.options;
-    final isOffline = ref.watch(apiReachProvider.select((reach) => reach.isOffline));
     final canEndAtClosing = schedule.untilClosingEndsAt != null && !isOffline;
     // "Until closing" stops being a choice once it can't be taken: the default comes back.
     final hours = !_hasChosen || (_chosenHours == null && !canEndAtClosing)
