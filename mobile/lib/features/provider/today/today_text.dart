@@ -12,7 +12,6 @@ import '../../customer/profile/hours_text.dart' show inIndia;
 const _forbiddenStatus = 403;
 const _notFoundStatus = 404;
 const _consentRequiredCode = 'consent_required';
-const _tooManyRequestsStatus = 429;
 const _minutesPerHour = 60;
 const _secondsPerMinute = 60;
 
@@ -49,18 +48,8 @@ bool isNoAccess(ApiProblem problem) =>
     problem.status == _notFoundStatus ||
     (problem.status == _forbiddenStatus && problem.code != _consentRequiredCode);
 
-/// The message for a live-status change that failed.
-String changeProblemText(AppLocalizations strings, ApiProblem problem) {
-  if (isNoAccess(problem)) return strings.mpCommonNoAccess;
-  if (problem == ApiProblem.network) return strings.mpCommonNetwork;
-  if (problem.status != _tooManyRequestsStatus) return strings.genericError;
-  final wait = problem.retryAfterSeconds;
-  if (wait == null) return strings.mpCommonTryLater;
-  return strings.mpCommonTryAgainIn(_minutesAndSeconds(wait));
-}
-
 /// "1:05" for 65 seconds (UX: the countdown is mm:ss).
-String _minutesAndSeconds(int seconds) {
+String minutesAndSeconds(int seconds) {
   final minutes = seconds ~/ _secondsPerMinute;
   final rest = (seconds % _secondsPerMinute).toString().padLeft(2, '0');
   return '$minutes:$rest';

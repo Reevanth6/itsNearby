@@ -1,6 +1,4 @@
 import 'dart:async';
-// Android and iOS only (the web has its own client, ST-013): dart:io is not on a web build.
-import 'dart:io' show HttpDate, HttpException;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
@@ -9,8 +7,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'api_answer.dart';
 import 'api_client.dart';
 import 'api_problem.dart';
+import 'api_reach.dart';
 import 'clock.dart';
 import 'error_reporting.dart';
+import 'provider/live_status_queue.dart';
 import 'search/last_results.dart';
 import 'session_store.dart';
 
@@ -91,10 +91,6 @@ const requiredConsents = ['TERMS', 'PRIVACY', 'AGE_18_PLUS'];
 // Refresh a little before expiry, so a request never leaves with a token that dies on the way.
 const _earlyRefresh = Duration(seconds: 30);
 
-/// The longest access-token lifetime believed from the answer's `Date` (the API issues 15
-/// minutes, 05 §2). A longer or non-positive one means the `Date` is wrong (architect ST-043 §9).
-const _longestBelievedLifetime = Duration(hours: 1);
-
 const _unauthorizedStatus = 401;
 const _forbiddenStatus = 403;
 const _consentRequiredCode = 'consent_required';
@@ -168,18 +164,24 @@ class SessionNotifier extends Notifier<Session> {
 
   /// [method] on [path] as the signed-in user, for a call whose answer has nothing to read (a 204);
   /// an [ApiProblem] when signed out or when the call fails.
-  Future<void> sendSignedIn(String method, String path) => _withToken(method, path);
+  Future<void> sendSignedIn(String method, String path, {CancelToken? cancelToken}) =>
+      _withToken(method, path, cancelToken: cancelToken);
 
   /// [method] on [path] as the signed-in user with a JSON [body] and extra [headers] (an
   /// `Idempotency-Key`, an `If-Match`), its answer read with [read]; an [ApiProblem] as for
   /// [readSignedIn]. A retry after a 401 sends the same headers, so the API sees one change.
+  /// [cancelToken] lets a sign-out stop a send still on its way (design ST-054 §9.3).
   Future<T> writeSignedIn<T>(
     String method,
     String path,
     T Function(Map<String, dynamic> json) read, {
     required Object body,
     Map<String, String> headers = const {},
-  }) async => readAnswer(await _withToken(method, path, data: body, headers: headers), read);
+    CancelToken? cancelToken,
+  }) async => readAnswer(
+    await _withToken(method, path, data: body, headers: headers, cancelToken: cancelToken),
+    read,
+  );
 
   /// A usable access token, refreshed first if missing or about to expire; null when signed out.
   Future<String?> accessToken() {
@@ -245,7 +247,7 @@ class SessionNotifier extends Notifier<Session> {
     }
     try {
       final answer = await _send('/v1/auth/token/refresh', data: {'refreshToken': refreshToken});
-      final signedIn = _signedInOf(answer);
+      final signedIn = _signedInFrom(answer, _now());
       await _adoptLocked(signedIn);
       return signedIn.access.token;
     } on ApiProblem catch (problem) {
@@ -265,6 +267,8 @@ class SessionNotifier extends Notifier<Session> {
     // app ended in between can't show them under the new session (ST-036 S-4).
     if (previous != null && previous.id != signedIn.user.id) {
       await ref.read(lastResultsProvider).forgetAccountResults();
+      // The last account's queued live-status changes are never sent as the new one's (S-3).
+      await ref.read(liveStatusQueueProvider).forget();
     }
     await _store.writeRefreshToken(signedIn.refreshToken);
     _access = signedIn.access;
@@ -292,6 +296,9 @@ class SessionNotifier extends Notifier<Session> {
     // awaited: a guest's start must not wait for a Keystore read, and a start without a session
     // repeats it.
     unawaited(ref.read(lastResultsProvider).forgetAccountResults());
+    // Awaited: no change queued for this session may be left for the next one (design ST-054
+    // §9.3, S-3). It never throws.
+    await ref.read(liveStatusQueueProvider).forget();
     state = const GuestSession();
   }
 
@@ -327,7 +334,11 @@ class SessionNotifier extends Notifier<Session> {
     );
     final userId = _accountId;
     final token = await accessToken();
-    if (token == null) throw const ApiProblem(_unauthorizedStatus, 'unauthenticated');
+    // A refresh it waited for may have ended in another account's session: this call was asked for
+    // the account there was (architect review of ST-054 m1, follow-up to S-1).
+    if (token == null || (userId != null && _accountId != userId)) {
+      throw const ApiProblem(_unauthorizedStatus, 'unauthenticated');
+    }
     try {
       try {
         return await sendWith(token);
@@ -358,53 +369,26 @@ class SessionNotifier extends Notifier<Session> {
     Map<String, String>? queryParameters,
     CancelToken? cancelToken,
   }) async {
+    final reach = ref.read(apiReachProvider.notifier);
     try {
-      return await _api.request<Object?>(
+      final answer = await _api.request<Object?>(
         path,
         data: data,
         queryParameters: queryParameters,
         options: Options(method: method, headers: headers),
         cancelToken: cancelToken,
       );
+      reach.answered(answer.headers.value('date'));
+      return answer;
     } on DioException catch (error) {
-      throw ApiProblem.fromDio(error);
+      final problem = ApiProblem.fromDio(error);
+      if (error.response case final response?) {
+        reach.answered(response.headers.value('date'));
+      } else if (problem == ApiProblem.network) {
+        reach.unreachable();
+      }
+      throw problem;
     }
-  }
-
-  /// API-10.3 or API-10.4's answer, with the access token's deadline on this phone's clock: the
-  /// time it arrived plus the lifetime the API gave (`accessExpiresAt` less the answer's `Date`),
-  /// so a phone clock set wrong doesn't matter (design ST-043 §2.2). Without a believable `Date`,
-  /// `accessExpiresAt` itself, compared with the phone's clock as before.
-  _SignedIn _signedInOf(Response<Object?> answer) {
-    final arrivedAt = _now();
-    return readAnswer(answer, (json) {
-      final expiresAt = DateTime.parse(json['accessExpiresAt'] as String);
-      final lifetime = _lifetimeOf(expiresAt, answer.headers.value('date'));
-      return _SignedIn(
-        (
-          token: json['accessToken'] as String,
-          deadline: lifetime == null ? expiresAt : arrivedAt.add(lifetime),
-        ),
-        json['refreshToken'] as String,
-        SessionUser.fromJson(json['user'] as Map<String, dynamic>),
-      );
-    });
-  }
-
-  /// `accessExpiresAt` less the answer's `Date`, or null when that isn't believable: no `Date`, one
-  /// that doesn't parse, or a lifetime that isn't positive or is over an hour (architect ST-043
-  /// §9).
-  static Duration? _lifetimeOf(DateTime expiresAt, String? date) {
-    if (date == null) return null;
-    final DateTime sentAt;
-    try {
-      sentAt = HttpDate.parse(date);
-    } on HttpException {
-      return null;
-    }
-    final lifetime = expiresAt.difference(sentAt);
-    if (lifetime <= Duration.zero || lifetime > _longestBelievedLifetime) return null;
-    return lifetime;
   }
 }
 

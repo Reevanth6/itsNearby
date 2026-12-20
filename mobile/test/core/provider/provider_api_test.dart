@@ -129,33 +129,105 @@ void main() {
 
       expect(options.durationsHours, [1, 2, 4]);
       expect(options.defaultHours, 2);
+      expect(options.askAfterMinutes, 15);
     });
 
     test('refuses a default that is not one of the durations', () async {
       api.answers['/v1/provider/live-status-options'] = (_) => {
+        ...optionsJson,
         'durationsHours': [1, 4],
-        'defaultHours': 2,
       };
 
       await expectLater(provider.liveStatusOptions(), throwsA(isA<ApiProblem>()));
     });
   });
 
-  test('setLiveStatus sends API-40.12 with a new Idempotency-Key a tap (API-03)', () async {
+  group('API-40.12', () {
     const path = '/v1/provider/branches/branch-1/live-status';
-    api.answers[path] = (_) => {'status': 'BUSY', 'expiresAt': '2026-12-20T14:00:00Z'};
+    const saved = {'status': 'BUSY', 'expiresAt': '2026-12-20T14:00:00Z'};
 
-    final saved = await provider.setLiveStatus('branch-1', 'BUSY', 2);
-    await provider.setLiveStatus('branch-1', 'BUSY', 2);
+    test('a tap sends its key and no If-Match: the last tap wins (architect F3)', () async {
+      api.answers[path] = (_) => saved;
 
-    final requests = api.requestsTo(path);
-    expect(requests.first.method, 'PUT');
-    expect(requests.first.data, {'status': 'BUSY', 'durationHours': 2});
-    final keys = {for (final request in requests) request.headers['Idempotency-Key']};
-    expect(keys, hasLength(2), reason: 'two taps are two changes');
-    expect(requests.first.headers['Authorization'], isNotNull, reason: 'the extra header joins it');
-    expect(saved.status, 'BUSY');
-    expect(saved.expiresAt, DateTime.utc(2026, 12, 20, 14));
+      final answer = await provider.setLiveStatus('branch-1', 'BUSY', 2, idempotencyKey: 'key-1');
+
+      final request = api.requestsTo(path).single;
+      expect(request.method, 'PUT');
+      expect(request.data, {'status': 'BUSY', 'durationHours': 2});
+      expect(request.headers['Idempotency-Key'], 'key-1');
+      expect(request.headers.containsKey('If-Match'), isFalse);
+      expect(request.headers['Authorization'], isNotNull, reason: 'the extra header joins it');
+      expect(answer.status, 'BUSY');
+      expect(answer.expiresAt, DateTime.utc(2026, 12, 20, 14));
+    });
+
+    test('"Until closing" is sent as until: CLOSING (DEC-054 item 2)', () async {
+      api.answers[path] = (_) => saved;
+
+      await provider.setLiveStatus('branch-1', 'BUSY', null, idempotencyKey: 'key-1');
+
+      expect(api.requestsTo(path).single.data, {'status': 'BUSY', 'until': 'CLOSING'});
+    });
+
+    test('every tap gets a new key (API-03)', () {
+      expect(provider.newIdempotencyKey(), isNot(provider.newIdempotencyKey()));
+    });
+
+    test('a queued change sends its first body, its key and its tag as If-Match (§9.3)', () async {
+      api.answers[path] = (_) => saved;
+
+      await provider.sendQueued(queuedChange(idempotencyKey: 'key-7', liveStatusTag: 'sAbC'));
+
+      final request = api.requestsTo(path).single;
+      expect(request.data, {'status': 'BUSY', 'durationHours': 2});
+      expect(request.headers['Idempotency-Key'], 'key-7');
+      expect(request.headers['If-Match'], '"sAbC"');
+    });
+
+    test('a clear is the DELETE', () async {
+      api.answers[path] = (_) => const FakeResponse(204);
+
+      await provider.clearLiveStatus('branch-1');
+
+      expect(api.requestsTo(path).single.method, 'DELETE');
+    });
+  });
+
+  group('the schedule read (design §9.2 item 4)', () {
+    const path = '/v1/provider/branches/branch-1/schedule';
+
+    test('reads the live status, its tag and when "Until closing" would end', () async {
+      api.answers[path] = (_) => scheduleJson(
+        liveStatus: {
+          'status': 'BUSY',
+          'setAt': '2026-12-20T05:00:00Z',
+          'expiresAt': '2026-12-20T07:00:00Z',
+          'isCurrent': true,
+        },
+        liveStatusTag: 'sAbC',
+      );
+
+      final schedule = await provider.branchSchedule('branch-1');
+
+      expect(schedule.branchId, 'branch-1');
+      expect(schedule.nameIn('kn'), 'Indiranagar', reason: 'no Kannada name: the English one');
+      expect(schedule.liveStatus?.expiresAt, DateTime.utc(2026, 12, 20, 7));
+      expect(schedule.liveStatusTag, 'sAbC');
+      expect(schedule.isOpenNow, isTrue);
+      expect(schedule.untilClosingEndsAt, DateTime.utc(2026, 12, 20, 15, 30));
+    });
+
+    test('a branch closed now, or without hours, has no "Until closing"', () async {
+      api.answers[path] = (_) =>
+          scheduleJson(nameKn: 'ಇಂದಿರಾನಗರ', isOpenNow: null, untilClosingEndsAt: null);
+
+      final schedule = await provider.branchSchedule('branch-1');
+
+      expect(schedule.nameIn('kn'), 'ಇಂದಿರಾನಗರ');
+      expect(schedule.liveStatus, isNull);
+      expect(schedule.isOpenNow, isNull);
+      expect(schedule.untilClosingEndsAt, isNull);
+    });
   });
 
   test('a write refused while another account signs in is not sent again as it (m1 S-1)', () async {
@@ -167,13 +239,31 @@ void main() {
     };
 
     await expectLater(
-      provider.setLiveStatus('branch-1', 'BUSY', 2),
+      provider.setLiveStatus('branch-1', 'BUSY', 2, idempotencyKey: 'key-1'),
       throwsA(isA<ApiProblem>().having((problem) => problem.status, 'status', 401)),
     );
 
     expect(api.requestsTo(path), hasLength(1), reason: "never with user-2's token");
     expect(container.read(sessionProvider).account?.id, 'user-2');
   });
+
+  test(
+    'a call whose token refresh ends in another account is not sent (m1 S-1 follow-up)',
+    () async {
+      // A token this short is never fresh: the next call refreshes it first.
+      api.accessLifetime = const Duration(seconds: 10);
+      await container.read(sessionProvider.notifier).refresh();
+      api.userId = 'user-2';
+
+      await expectLater(
+        provider.myBusinesses(),
+        throwsA(isA<ApiProblem>().having((problem) => problem.status, 'status', 401)),
+      );
+
+      expect(api.requestsTo('/v1/provider/businesses'), isEmpty, reason: "never as user-2's call");
+      expect(container.read(sessionProvider).account?.id, 'user-2');
+    },
+  );
 
   test('an answer it cannot read fails with an ApiProblem', () async {
     api.answers['/v1/provider/businesses'] = (_) => {

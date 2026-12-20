@@ -876,3 +876,14 @@ developer got wrong, and the check that would have caught it.
   name, make each locator `exact: true`, and run the E2E specs of every page that shows the new control before
   pushing; Playwright's `name` matches a substring, Testing Library's doesn't. *(CI on ST-054 m1, PR #161,
   2026-12-21: the sign-in E2E failed on both projects)*
+- **A store that a sign-out empties takes no write from the account that went.** Check: for each store the session
+  clears (a queue, a cache), a test starts a write that resolves after the clear was asked for but before the
+  session changed, and expects the store empty after the sign-out; "the account is still signed in" checked before
+  the write is not enough, because the account ends only once the clear is done. *(ST-054 m2a, 2026-12-21, found
+  while covering the notifier's guards: a tap that failed to connect during a sign-out was queued after the
+  removal)*
+- **A guard whose break fails no test is removed or given its test.** Check: break each new guard (an early return,
+  a "still the same account" check) and run the suite; when nothing fails, find what already stops the case (a
+  cancelled token, a rebuild) and either delete the guard or write the test that only the guard passes. *(same
+  work: five account guards in the live-status notifier changed nothing, because the build's cancel token had
+  already stopped the send)*

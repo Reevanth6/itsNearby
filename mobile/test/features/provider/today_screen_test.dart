@@ -22,8 +22,12 @@ void main() {
     expect(find.text(clock('2 hours – until 2:00 PM')), findsOneWidget);
     expect(find.text('Needs your attention (0)'), findsOneWidget);
     expect(find.text('Nothing needs your attention.'), findsOneWidget);
-    await tester.ensureVisible(find.text('Your listing is free forever'));
-    await tester.pumpAndSettle();
+    // The list builds lazily; drag it, as the ListView lesson says.
+    await tester.dragUntilVisible(
+      find.text('Your listing is free forever'),
+      find.byType(ListView),
+      const Offset(0, -200),
+    );
     expect(find.text('Your listing is free forever'), findsOneWidget);
   });
 

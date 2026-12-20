@@ -1,5 +1,9 @@
 part of 'session.dart';
 
+/// The longest access-token lifetime believed from the answer's `Date` (the API issues 15
+/// minutes, 05 §2). A longer or non-positive one means the `Date` is wrong (architect ST-043 §9).
+const _longestBelievedLifetime = Duration(hours: 1);
+
 /// API-10.1's purpose for a sign-in code (03 §4, OtpPurpose).
 const _loginPurpose = 'LOGIN';
 
@@ -66,7 +70,7 @@ extension SessionSignIn on SessionNotifier {
       },
       headers: {'X-Device-Id': deviceId},
     );
-    final signedIn = _signedInOf(answer);
+    final signedIn = _signedInFrom(answer, _now());
     await _exclusively(() => _adoptLocked(signedIn));
   }
 
@@ -115,4 +119,31 @@ extension SessionSignIn on SessionNotifier {
           versions: json['currentVersions'] as Map<String, dynamic>,
         ),
       );
+}
+
+/// API-10.3 or API-10.4's [answer], with the access token's deadline on this phone's clock: the
+/// time it [arrivedAt] plus the lifetime the API gave (`accessExpiresAt` less the answer's `Date`),
+/// so a phone clock set wrong doesn't matter (design ST-043 §2.2). Without a believable `Date`,
+/// `accessExpiresAt` itself, compared with the phone's clock as before.
+_SignedIn _signedInFrom(Response<Object?> answer, DateTime arrivedAt) => readAnswer(answer, (json) {
+  final expiresAt = DateTime.parse(json['accessExpiresAt'] as String);
+  final lifetime = _lifetimeOf(expiresAt, answer.headers.value('date'));
+  return _SignedIn(
+    (
+      token: json['accessToken'] as String,
+      deadline: lifetime == null ? expiresAt : arrivedAt.add(lifetime),
+    ),
+    json['refreshToken'] as String,
+    SessionUser.fromJson(json['user'] as Map<String, dynamic>),
+  );
+});
+
+/// `accessExpiresAt` less the answer's `Date`, or null when that isn't believable: no `Date`, one
+/// that doesn't parse, or a lifetime that isn't positive or is over an hour (architect ST-043 §9).
+Duration? _lifetimeOf(DateTime expiresAt, String? date) {
+  final sentAt = parseHttpDate(date);
+  if (sentAt == null) return null;
+  final lifetime = expiresAt.difference(sentAt);
+  if (lifetime <= Duration.zero || lifetime > _longestBelievedLifetime) return null;
+  return lifetime;
 }
