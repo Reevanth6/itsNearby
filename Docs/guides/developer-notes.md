@@ -902,6 +902,13 @@ Remove a story's section once its items are done.
 - **For ST-086 (03):** API-40.12 Idem with `liveStatusTag`/If-Match, `GET /v1/provider/live-status-options`,
   `GET /v1/provider/branches/{id}/schedule`, MeDto `hasProviderOnboarding` (ARC-07.7.1, with APPEALED). The claim's
   dates are ST-053 f0's `respondBy`, `appealBy` and `appealClosedReason`, which ST-054's m3 reads (design §9.2 item 5).
+- **Open for ST-054, from the architect hook reviewing main's ST-054 code in ST-053 c1's merges (2026-12-21), not
+  fixed there:** MINOR `ProviderOnboarding.cs:25` casts the contract's `DbConnection`/`DbTransaction?` to Npgsql
+  types unchecked (fail early with a clear message, or take the contract types as `IProviderRoles` does); MINOR
+  `BranchScheduleRead.cs:39-42` passes `null` for the transaction while the `snapshot` one is open (pass it where
+  the signatures allow); MINOR `mobile/lib/core/provider/provider_api.dart:44` `myClaims` stops after 10 pages
+  without saying so (log or report the cap); NIT `LiveStatusTags.cs:73` uses `version_conflict` for the tag's 412
+  (check API-01.3's table).
 
 ### ST-053 provider dashboard (slices a1 to f merged; c1 on `st-053-slice-c1`, 2026-12-20)
 
