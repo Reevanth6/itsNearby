@@ -245,7 +245,8 @@ m2, m3; each slice is a PR.
 
 ### 9.7 As built: the backend additions (branch `st-054-backend`, 2026-12-20)
 
-- Items 1 and 2: `LiveStatusTags` (the tag, from the raw row's `set_at`, or `none`; `If-Match` parsed as one quoted
+- Items 1 and 2: `LiveStatusTags` (the tag, the first 12 bytes of SHA-256 over the branch id and the raw row's
+  `set_at` as base64url after `s`, so it shows no time (security S-11), or `none`; `If-Match` parsed as one quoted
   tag, else 400), checked in `LiveStatusService.LockAsync` under the branch lock and before the business's state, so a
   stale queued change is told 412 even when the business has since closed. The tag is in API-40.12's answer
   (`tag`), API-40.7 and API-40.6b (`liveStatusTag`) and the schedule read.
@@ -256,7 +257,9 @@ m2, m3; each slice is a PR.
   status; one repeatable-read snapshot on the database's clock; `isOpenNow` from yesterday's and today's hours,
   `untilClosingEndsAt` as a set would store it; the version as ETag; no address or point.
 - Items 5 and 6: ClaimDto's `respondBy`, `appealUntil`, `decisionFinal`; MeDto `hasProviderOnboarding` through
-  `IProviderOnboarding` (Provider.Contracts), in `/me` and in every sign-in and refresh answer.
+  `IProviderOnboarding` (Provider.Contracts), in `/me` and in every sign-in and refresh answer. An APPEALED claim
+  counts as open too: §9.1's list left it out, and an appeal is under review again (found by security S-13's tests).
+- The permission is checked before the tag, so an outsider's If-Match, stale or current, gets the same 404 (S-12).
 - Tests: `LiveStatusTagsTests`, `LiveStatusRulesTests`, `LiveStatusPreconditionTests`, `BranchScheduleApiTests`,
   `ProviderOnboardingTests`.
 

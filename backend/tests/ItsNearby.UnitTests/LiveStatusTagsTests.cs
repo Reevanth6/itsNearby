@@ -5,14 +5,35 @@ namespace ItsNearby.UnitTests;
 /// <summary>ST-054 design §9.2 item 2: the live-status tag and API-40.12's optional If-Match.</summary>
 public sealed class LiveStatusTagsTests
 {
-    [Fact]
-    public void A_status_is_tagged_by_the_moment_it_was_set_and_none_by_a_fixed_tag()
-    {
-        var setAt = new DateTime(2026, 12, 20, 9, 30, 0, DateTimeKind.Utc).AddTicks(10);
+    private static readonly Guid Branch = Guid.Parse("00000000-0000-0000-0000-0000000000b1");
 
-        Assert.Equal($"s{setAt.Ticks}", LiveStatusTags.Of(setAt));
-        Assert.NotEqual(LiveStatusTags.Of(setAt), LiveStatusTags.Of(setAt.AddTicks(10)));
-        Assert.Equal("none", LiveStatusTags.Of(null));
+    private static readonly DateTime SetAt = new DateTime(2026, 12, 20, 9, 30, 0, DateTimeKind.Utc).AddTicks(10);
+
+    [Fact]
+    public void A_status_is_tagged_by_its_branch_and_moment_and_none_by_a_fixed_tag()
+    {
+        var tag = LiveStatusTags.Of(Branch, SetAt);
+
+        Assert.Equal(tag, LiveStatusTags.Of(Branch, SetAt));
+        Assert.NotEqual(tag, LiveStatusTags.Of(Branch, SetAt.AddTicks(10)));
+        Assert.NotEqual(tag, LiveStatusTags.Of(Guid.Parse("00000000-0000-0000-0000-0000000000b2"), SetAt));
+        Assert.Equal("none", LiveStatusTags.Of(Branch, null));
+    }
+
+    [Fact]
+    public void The_tag_does_not_show_when_the_status_was_set()
+    {
+        // Security S-11: the tag reaches a CATALOG_EDITOR and listings D037 hides, so it carries no readable time.
+        var tag = LiveStatusTags.Of(Branch, SetAt);
+
+        // The first 12 bytes of SHA-256 over the branch id's bytes and the ticks big-endian, as base64url after "s".
+        var hashed = Branch.ToByteArray().Concat(BitConverter.GetBytes(SetAt.Ticks).Reverse()).ToArray();
+        var expected = "s" + Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(hashed), 0, 12)
+            .Replace('+', '-').Replace('/', '_');
+        Assert.Equal(expected, tag);
+        Assert.Matches("^s[A-Za-z0-9_-]{16}$", tag);
+        Assert.DoesNotContain(SetAt.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture), tag);
+        Assert.Equal(tag, LiveStatusTags.Parse($"\"{tag}\"").Value!.ExpectedTag);
     }
 
     [Theory]
@@ -28,7 +49,7 @@ public sealed class LiveStatusTagsTests
 
     [Theory]
     [InlineData("\"none\"", "none")]
-    [InlineData("\"s639000000000000010\"", "s639000000000000010")]
+    [InlineData("\"sAZaz09-_AZaz09-_\"", "sAZaz09-_AZaz09-_")]
     public void One_tag_in_quotes_is_the_precondition(string ifMatch, string tag) =>
         Assert.Equal(tag, LiveStatusTags.Parse(ifMatch).Value!.ExpectedTag);
 
@@ -37,10 +58,14 @@ public sealed class LiveStatusTagsTests
     [InlineData("\"")]
     [InlineData("\"\"")]
     [InlineData("\"s\"")]
-    [InlineData("\"s-1\"")]
-    [InlineData("\"s1 \"")]
-    [InlineData("\"S1\"")]
-    [InlineData("\"s١\"")]
+    [InlineData("\"s639000000000000010\"")]
+    [InlineData("\"sAZaz09-_AZaz09-\"")]
+    [InlineData("\"sAZaz09-_AZaz09-_A\"")]
+    [InlineData("\"sAZaz09-_AZaz09+/\"")]
+    [InlineData("\"sAZaz09-_AZaz09- \"")]
+    [InlineData("\"SAZaz09-_AZaz09-_\"")]
+    [InlineData("\"sAZaz09-_AZaz09-١\"")]
+    [InlineData("\"sAZaz09-_AZaz09-е\"")]
     [InlineData("\"nonе\"")]
     [InlineData("W/\"none\"")]
     [InlineData("*")]

@@ -62,7 +62,7 @@ public static class BranchSchedules
         var special = (await results.ReadAsync<SpecialHoursEditRow>()).Select(row => row.ToDto()).ToList();
         var liveStatus = await results.ReadSingleOrDefaultAsync<LiveStatusEditRow>();
         return new BranchSchedule(regular, special, LiveStatusOf(liveStatus, now),
-            LiveStatusTags.Of(liveStatus?.SetAt));
+            LiveStatusTags.Of(branchId, liveStatus?.SetAt));
     }
 
     private static BranchLiveStatusDto? LiveStatusOf(LiveStatusEditRow? row, DateTimeOffset now)

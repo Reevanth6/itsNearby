@@ -145,7 +145,7 @@ public sealed class LiveStatusService(IDbConnectionFactory database, BranchAcces
         var setAt = await write.Connection.QuerySingleOrDefaultAsync<DateTime?>(new CommandDefinition(
             "SELECT set_at FROM provider.branch_live_status WHERE branch_id = @branchId",
             new { branchId = write.BranchId }, write.Transaction, cancellationToken: ct));
-        return LiveStatusTags.Of(setAt) == expected;
+        return LiveStatusTags.Of(write.BranchId, setAt) == expected;
     }
 
     private sealed record LockRequest(Guid BusinessId, LiveStatusPrecondition Precondition, bool IsClearing);
@@ -197,7 +197,7 @@ public sealed class LiveStatusService(IDbConnectionFactory database, BranchAcces
             durationHours = choice.DurationHours ?? 0
         }, write.Transaction, cancellationToken: ct));
         return new LiveStatusDto(saved.Status, Utc(saved.SetAt), Utc(saved.ExpiresAt),
-            LiveStatusTags.Of(saved.SetAt));
+            LiveStatusTags.Of(write.BranchId, saved.SetAt));
     }
 
     private static DateTimeOffset Utc(DateTime moment) => new(DateTime.SpecifyKind(moment, DateTimeKind.Utc));

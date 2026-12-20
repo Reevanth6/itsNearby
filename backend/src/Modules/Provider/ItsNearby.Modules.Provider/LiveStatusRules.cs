@@ -29,9 +29,13 @@ public sealed record LiveStatusDto(string Status, DateTimeOffset SetAt, DateTime
 public sealed record LiveStatusOptionsDto(IReadOnlyList<int> DurationsHours, int DefaultHours, int MaxHours,
     bool IsUntilClosingOffered, int QueuedChangeAskAfterMinutes)
 {
+    /// <summary>DEC-054 item 2: "Until closing" is always one of the choices; whether it can be taken now is the
+    /// schedule read's <c>untilClosingEndsAt</c>.</summary>
+    public const bool IsUntilClosingAlwaysOffered = true;
+
     public static LiveStatusOptionsDto From(ProviderDashboardOptions options) =>
         new(options.LiveStatus.Durations, options.LiveStatus.DefaultDuration, options.LiveStatus.MaxHours,
-            IsUntilClosingOffered: true, options.LiveStatusQueue.AskAfterMinutes);
+            IsUntilClosingAlwaysOffered, options.LiveStatusQueue.AskAfterMinutes);
 }
 
 /// <summary>The <c>branch_live_status.status</c> values (03 §3.2).</summary>

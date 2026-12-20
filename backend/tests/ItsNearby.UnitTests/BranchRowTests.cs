@@ -34,14 +34,14 @@ public sealed class BranchRowTests
             [new ProviderSpecialHoursDto(Guid.Parse("00000000-0000-0000-0000-0000000000e1"), new DateOnly(2026, 12, 25),
                 new DateOnly(2026, 12, 25), "CLOSED", null, null, "Christmas")],
             new BranchLiveStatusDto("BUSY", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddHours(2), false),
-            "s621355968000000000");
+            "sQ2hfR0mXr8nJ3k-_");
 
         var branch = Row.ToDto(null, [], [], schedule);
 
         Assert.Same(schedule.RegularHours, branch.RegularHours);
         Assert.Same(schedule.SpecialHours, branch.SpecialHours);
         Assert.Same(schedule.LiveStatus, branch.LiveStatus);
-        Assert.Equal("s621355968000000000", branch.LiveStatusTag);
+        Assert.Equal("sQ2hfR0mXr8nJ3k-_", branch.LiveStatusTag);
     }
 
     [Fact]

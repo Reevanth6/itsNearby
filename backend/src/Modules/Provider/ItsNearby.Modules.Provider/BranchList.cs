@@ -105,7 +105,7 @@ public sealed class BranchListService(IDbConnectionFactory database, BranchListS
             liveStatus is null
                 ? null
                 : new BranchListLiveStatusDto(liveStatus.Status, liveStatus.ExpiresAt, liveStatus.IsCurrent),
-            LiveStatusTags.Of(liveStatusRow?.SetAt));
+            LiveStatusTags.Of(row.Id, liveStatusRow?.SetAt));
     }
 
     private sealed record ListContext(SearchVocabulary Vocabulary, string Locale, DateTimeOffset Now);

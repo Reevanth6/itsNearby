@@ -43,7 +43,8 @@ public sealed class BranchScheduleReadService(IDbConnectionFactory database, Bra
         var (now, hours) = await LiveStatusClosing.ReadHoursAsync(connection, null, branchId, ct);
         var schedule = await BranchSchedules.ReadAsync(connection, branchId, now, ct);
         await snapshot.CommitAsync(ct);
-        // ReadAllowedAsync found the business, and the snapshot keeps it.
+        // ReadAllowedAsync found the business in this snapshot, so it is there: a null check would be a branch no
+        // test can reach, against the 100 % rule (architect NIT, declined).
         var isClosed = ProfileBuilder.IsClosed(business!.OperationalStatus);
         return Result<BranchScheduleDto>.Ok(new BranchScheduleDto(branch.Id, branch.Name, branch.NameKn,
             branch.Version, schedule.RegularHours, schedule.SpecialHours, schedule.LiveStatus, schedule.LiveStatusTag,

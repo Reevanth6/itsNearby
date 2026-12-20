@@ -53,7 +53,7 @@ public sealed class UserAccounts(IIdGenerator ids, IClock clock, OutboxWriter ou
         UserRow user, IProviderOnboarding onboarding, CancellationToken ct)
     {
         var roles = await RolesAsync(connection, transaction, user.Id, ct);
-        return ToMe(user, roles, await onboarding.IsOnboardingAsync(connection, user.Id, ct));
+        return ToMe(user, roles, await onboarding.IsOnboardingAsync(connection, transaction, user.Id, ct));
     }
 
     /// <summary>The user's ACTIVE role assignments, in a stable order.</summary>

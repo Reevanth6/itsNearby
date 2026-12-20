@@ -92,21 +92,28 @@ public static class BranchScheduleEndpoints
     private static async Task<IResult> SetLiveStatusAsync(Guid branchId, SetLiveStatusRequest request,
         HttpContext context, LiveStatusService service)
     {
-        var precondition = LiveStatusTags.Parse(context.Request.Headers.IfMatch.ToString());
-        if (!precondition.IsSuccess) return Problems.ToResult(context, precondition.Error);
-        var target = new LiveStatusTarget(Caller(context), branchId, precondition.Value);
-        return RespondLimited(context, await service.SetAsync(target, request, context.RequestAborted), Results.Ok,
-            LiveStatusWindow);
+        var target = LiveStatusTargetOf(context, branchId);
+        if (!target.IsSuccess) return Problems.ToResult(context, target.Error);
+        return RespondLimited(context, await service.SetAsync(target.Value, request, context.RequestAborted),
+            Results.Ok, LiveStatusWindow);
     }
 
     private static async Task<IResult> ClearLiveStatusAsync(Guid branchId, HttpContext context,
         LiveStatusService service)
     {
-        var precondition = LiveStatusTags.Parse(context.Request.Headers.IfMatch.ToString());
-        if (!precondition.IsSuccess) return Problems.ToResult(context, precondition.Error);
-        var target = new LiveStatusTarget(Caller(context), branchId, precondition.Value);
-        return RespondLimited(context, await service.ClearAsync(target, context.RequestAborted),
+        var target = LiveStatusTargetOf(context, branchId);
+        if (!target.IsSuccess) return Problems.ToResult(context, target.Error);
+        return RespondLimited(context, await service.ClearAsync(target.Value, context.RequestAborted),
             _ => Results.NoContent(), LiveStatusWindow);
+    }
+
+    /// <summary>The caller, the branch and the precondition its If-Match states (400 when malformed).</summary>
+    private static Result<LiveStatusTarget> LiveStatusTargetOf(HttpContext context, Guid branchId)
+    {
+        var precondition = LiveStatusTags.Parse(context.Request.Headers.IfMatch.ToString());
+        return precondition.IsSuccess
+            ? Result<LiveStatusTarget>.Ok(new LiveStatusTarget(Caller(context), branchId, precondition.Value))
+            : Result<LiveStatusTarget>.Fail(precondition.Error);
     }
 
     // API-01.3, architect §10 q5: the weekly hours are part of the branch, at the branch version the caller read.

@@ -147,13 +147,15 @@ public sealed class ProviderScope(IProviderRoles roles)
     /// </summary>
     public async Task<bool> MayLocateBranchesAsync(NpgsqlConnection connection, Guid caller, CancellationToken ct) =>
         await roles.HoldsLocationRoleAsync(connection, caller, ct)
-        || await CreatedOpenDraftAsync(connection, caller, ct);
+        || await CreatedOpenDraftAsync(connection, null, caller, ct);
 
     /// <summary>
     /// Whether the caller created an open draft nobody owns yet: the creator rule above, for their newest drafts
-    /// (<see cref="BusinessDraftService.MaximumDrafts"/>), with Identity answering for all of them in one query.
+    /// (<see cref="BusinessDraftService.MaximumDrafts"/>), with Identity answering for all of them in one query; both
+    /// reads in the caller's transaction when it has one.
     /// </summary>
-    public async Task<bool> CreatedOpenDraftAsync(NpgsqlConnection connection, Guid caller, CancellationToken ct)
+    public async Task<bool> CreatedOpenDraftAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
+        Guid caller, CancellationToken ct)
     {
         var drafts = (await connection.QueryAsync<Guid>(new CommandDefinition("""
             SELECT id FROM provider.businesses
@@ -166,8 +168,8 @@ public sealed class ProviderScope(IProviderRoles roles)
             caller, draft = BusinessPublicationStatuses.Draft, ending = CreatorEndingVerifications,
             limit = BusinessDraftService.MaximumDrafts
         },
-            cancellationToken: ct))).ToList();
-        return drafts.Count > 0 && await roles.AnyWithoutOwnerAsync(connection, drafts, ct);
+            transaction, cancellationToken: ct))).ToList();
+        return drafts.Count > 0 && await roles.AnyWithoutOwnerAsync(connection, transaction, drafts, ct);
     }
 
     /// <summary>

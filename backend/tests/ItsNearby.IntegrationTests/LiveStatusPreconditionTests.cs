@@ -45,7 +45,7 @@ public sealed class LiveStatusPreconditionTests(PostgresFixture database) : Prov
 
         var set = await OkAsync(await SetLiveAsync(host, ready.Owner.Token, ready.BranchId, Busy));
         var tag = set.GetProperty("tag").GetString()!;
-        Assert.StartsWith("s", tag);
+        Assert.Matches("^s[A-Za-z0-9_-]{16}$", tag);
         Assert.Equal([tag, tag, tag], await TagsReadAsync(host, ready));
 
         await OkAsync(await SetLiveAsync(host, ready.Owner.Token, ready.BranchId, Busy));
@@ -184,6 +184,36 @@ public sealed class LiveStatusPreconditionTests(PostgresFixture database) : Prov
         Assert.Equal(JsonValueKind.Null, branch.GetProperty("liveStatus").ValueKind);
         var tag = set.GetProperty("tag").GetString()!;
         Assert.Equal([tag, tag, tag], tags);
+    }
+
+    [Fact]
+    public async Task An_outsiders_tag_stale_or_current_gets_the_404_never_the_412()
+    {
+        // Security S-12: the permission is checked before the tag, so a 412 can't tell an outsider that the branch
+        // exists or that its status changed since a tag it holds.
+        await using var host = Host();
+        var ready = await ManagedBranchAsync(host);
+        var stale = (await OkAsync(await SetLiveAsync(host, ready.Owner.Token, ready.BranchId, Busy)))
+            .GetProperty("tag").GetString()!;
+        var current = (await OkAsync(await SetLiveAsync(host, ready.Owner.Token, ready.BranchId, Busy)))
+            .GetProperty("tag").GetString()!;
+
+        foreach (var outsider in await OutsidersAsync(host, ready))
+        {
+            foreach (var tag in new[] { stale, current })
+            {
+                await AssertNotFoundAsync(await SetLiveAsync(host, outsider, ready.BranchId, Busy, IfMatchTag(tag)),
+                    "No such branch.");
+                await AssertNotFoundAsync(await host.SendAsync(HttpMethod.Delete, LiveStatusPath(ready.BranchId),
+                    outsider, headers: IfMatchTag(tag)), "No such branch.");
+            }
+        }
+        await AssertNotFoundAsync(await SetLiveAsync(host, ready.Owner.Token, Guid.CreateVersion7(), Busy,
+            IfMatchTag("none")), "No such branch.");
+        await AssertNotFoundAsync(await host.SendAsync(HttpMethod.Delete, LiveStatusPath(Guid.CreateVersion7()),
+            ready.Owner.Token, headers: IfMatchTag("none")), "No such branch.");
+        Assert.Equal(2, (await PayloadsAsync("LiveStatusChanged", ready.BranchId)).Count);
+        Assert.Equal(current, (await TagsReadAsync(host, ready))[0]);
     }
 
     private static Dictionary<string, string> IfMatchTag(string tag) => new() { ["If-Match"] = $"\"{tag}\"" };

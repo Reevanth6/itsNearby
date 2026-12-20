@@ -27,8 +27,8 @@ public sealed class ProviderScopeTests
         public Task<bool> HoldsLocationRoleAsync(DbConnection connection, Guid userId, CancellationToken ct) =>
             throw new NotSupportedException();
 
-        public Task<bool> AnyWithoutOwnerAsync(DbConnection connection, IReadOnlyCollection<Guid> businessIds,
-            CancellationToken ct) => throw new NotSupportedException();
+        public Task<bool> AnyWithoutOwnerAsync(DbConnection connection, DbTransaction? transaction,
+            IReadOnlyCollection<Guid> businessIds, CancellationToken ct) => throw new NotSupportedException();
 
         // The staff lists' role read (ST-051 slice 5) is an integration test.
         public Task<IReadOnlyList<ProviderRoleHolding>> HoldingsAsync(DbConnection connection,
