@@ -27,10 +27,13 @@ export function AccountNav({ locale, returnTo }: { locale: Locale; returnTo: str
 
   async function signOutEverywhere() {
     setIsSending(true);
-    // signOut always ends with the local sign-out, so this component then shows "Sign in".
-    await signOut({ allDevices: true });
-    setIsSending(false);
-    setIsConfirming(false);
+    try {
+      // signOut ends with the local sign-out, so this component then shows "Sign in".
+      await signOut({ allDevices: true });
+    } finally {
+      setIsSending(false);
+      setIsConfirming(false);
+    }
   }
 
   return (

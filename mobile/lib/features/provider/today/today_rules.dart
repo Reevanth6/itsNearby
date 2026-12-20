@@ -119,10 +119,22 @@ List<AttentionItem> attentionOf(List<BranchSummary> branches) => [
   ],
 ];
 
-/// Whether [live] is current at [now]: as the server read it, and before it ends (INV-06), so a
-/// status that ends while the screen is open stops reading as current.
+/// Whether [live] is current at [now]: as the server read it, and before it ends (INV-06). Today
+/// builds again at [nextEndOf], so a status that ends while the screen is open stops reading as
+/// current.
 bool isLiveNow(BranchLiveStatus live, DateTime now) =>
     live.isCurrent && live.expiresAt.isAfter(now);
+
+/// When the first of [branches]' current live statuses ends, or null when none is current.
+DateTime? nextEndOf(List<BranchSummary> branches, DateTime now) {
+  DateTime? next;
+  for (final branch in branches) {
+    final live = branch.liveStatus;
+    if (live == null || !isLiveNow(live, now)) continue;
+    if (next == null || live.expiresAt.isBefore(next)) next = live.expiresAt;
+  }
+  return next;
+}
 
 /// The branches whose live status ended in the last day (web N6): information the heading
 /// doesn't count, read as "Not recently confirmed", never as the status it was (AC-m1.6).

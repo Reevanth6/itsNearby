@@ -853,6 +853,10 @@ Remove a story's section once its items are done.
     sign-out drops what was read (security S-3); the chosen business and branch are in memory only.
   - **Only web pages that exist are linked** (`ProviderWebPages`, AC-W2): onboarding, a business, its profile, a
     claim. "Edit branch details" and "Offers and stock" (AC-W1) join when ST-053 slices c and e build those pages.
+  - **Today builds again when a live status ends** (`RebuildAt` with `nextEndOf`, INV-06): one timer, to the
+    first current status's end; "Recently ended" dropping after 24 h waits for the next rebuild.
+  - **`myClaims` reads API-40.21 to its end** (up to 10 pages of 50): the list has no status filter, so an open
+    claim can sit behind closed ones. A status filter on API-40.21 would make this one page.
   - **m1 sends a live status online only** (the queue is m2): a tap offline says "You're offline. Connect to the
     internet and try again." The tap's duration is `live-status-options`' `defaultHours`.
   - **Kannada is deferred** (owner, 2026-12-13): keys with a draft in the UX review's copy table have it in

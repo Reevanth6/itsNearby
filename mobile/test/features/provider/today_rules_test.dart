@@ -118,6 +118,26 @@ void main() {
     });
   });
 
+  test('nextEndOf is when the first current status ends', () {
+    final now = DateTime.utc(2026, 12, 20, 12);
+    final later = branch(
+      id: 'later',
+      liveStatus: live(expiresAt: now.add(const Duration(hours: 2))),
+    );
+    final sooner = branch(
+      id: 'sooner',
+      liveStatus: live(expiresAt: now.add(const Duration(hours: 1))),
+    );
+    final ended = branch(
+      id: 'ended',
+      liveStatus: live(expiresAt: now),
+    );
+
+    expect(nextEndOf([later, sooner, ended, branch()], now), now.add(const Duration(hours: 1)));
+    expect(nextEndOf([later], now), now.add(const Duration(hours: 2)));
+    expect(nextEndOf([ended, branch()], now), isNull);
+  });
+
   test('who may set a live status (branch.status.set)', () {
     expect(maySetLiveStatus(business(roles: {})), isTrue, reason: "a draft's creator");
     expect(maySetLiveStatus(business()), isTrue);

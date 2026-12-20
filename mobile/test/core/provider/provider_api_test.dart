@@ -88,6 +88,39 @@ void main() {
     expect(claims.single.businessId, 'business-9');
   });
 
+  test('myClaims reads every page, so an open claim behind closed ones is found', () async {
+    api.answers['/v1/provider/claims'] = (request) => switch (request.queryParameters['cursor']) {
+      null => {
+        'items': [claimJson(id: 'closed', status: 'WITHDRAWN')],
+        'nextCursor': 'page-2',
+      },
+      _ => {
+        'items': [claimJson(id: 'open', status: 'INFO_REQUESTED')],
+        'nextCursor': null,
+      },
+    };
+
+    final claims = await provider.myClaims();
+
+    expect(claims.map((claim) => claim.id), ['closed', 'open']);
+    expect(api.requestsTo('/v1/provider/claims').last.queryParameters, {
+      'limit': '50',
+      'cursor': 'page-2',
+    });
+  });
+
+  test('myClaims stops after 10 pages', () async {
+    var page = 0;
+    api.answers['/v1/provider/claims'] = (_) => {
+      'items': [claimJson(id: 'claim-${page++}')],
+      'nextCursor': 'more',
+    };
+
+    final claims = await provider.myClaims();
+
+    expect(claims, hasLength(10));
+  });
+
   group('liveStatusOptions', () {
     test('reads the durations and the default', () async {
       api.answers['/v1/provider/live-status-options'] = (_) => optionsJson;

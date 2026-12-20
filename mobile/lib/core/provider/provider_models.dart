@@ -57,6 +57,10 @@ class MyBusiness {
 
   bool get isOwner => roles.contains(BusinessRole.owner);
 
+  /// A catalog editor and nothing more: Today has nothing for them to manage (UX SCR-MP-01).
+  bool get isCatalogEditorOnly =>
+      roles.isNotEmpty && roles.every((role) => role == BusinessRole.catalogEditor);
+
   /// The role the shell names (AC-m1.3): the strongest one held, or null for a draft's creator.
   BusinessRole? get mainRole => BusinessRole.values.where(roles.contains).firstOrNull;
 

@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/clock.dart';
 import '../../../core/provider/provider_models.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'today_providers.dart';
@@ -22,11 +21,15 @@ class LiveStatusControl extends ConsumerWidget {
     super.key,
     required this.business,
     required this.branch,
+    required this.now,
     required this.onNoAccess,
   });
 
   final MyBusiness business;
   final BranchSummary branch;
+
+  /// The moment the screen was built for; Today builds again when a status ends.
+  final DateTime now;
 
   /// The branch is gone or no longer the caller's (AC-m1.8).
   final VoidCallback onNoAccess;
@@ -34,7 +37,6 @@ class LiveStatusControl extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = AppLocalizations.of(context);
-    final now = ref.watch(clockProvider)();
     final quick = ref.watch(quickStatusProvider(branch.id));
     final options = ref.watch(liveStatusOptionsProvider);
     ref.listen(quickStatusProvider(branch.id), (_, next) {

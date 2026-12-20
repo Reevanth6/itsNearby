@@ -31,8 +31,10 @@ Future<TodayApp> openToday(
   WidgetTester tester, {
   Map<String, FutureOr<Object?> Function(RequestOptions request)> answers = const {},
   Locale locale = const Locale('en'),
+  DateTime Function()? clock,
 }) async {
-  final api = FakeIdentityApi(() => todayNow)..hasProviderAccess = true;
+  final now = clock ?? () => todayNow;
+  final api = FakeIdentityApi(now)..hasProviderAccess = true;
   api.answers.addAll({
     businessesPath: (_) => {
       'items': [businessJson()],
@@ -47,7 +49,7 @@ Future<TodayApp> openToday(
   final container = testContainer(
     api.adapter,
     store: FakeSessionStore(refreshToken: 'refresh-0'),
-    clock: () => todayNow,
+    clock: now,
   );
   addTearDown(container.dispose);
   await pumpApp(tester, container, locale: locale);

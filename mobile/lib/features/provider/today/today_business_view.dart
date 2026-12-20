@@ -10,6 +10,7 @@ import '../../../core/session.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'attention_list.dart';
 import 'live_status_control.dart';
+import 'rebuild_at.dart';
 import 'today_providers.dart';
 import 'today_rules.dart';
 import 'today_screen.dart';
@@ -32,16 +33,13 @@ class TodayBusinessView extends ConsumerWidget {
     final branches = ref.watch(
       branchesProvider((businessId: business.id, languageCode: languageCode)),
     );
-    final isCatalogEditorOnly =
-        business.roles.every((role) => role == BusinessRole.catalogEditor) &&
-        business.roles.isNotEmpty;
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         _RoleChip(role: business.mainRole),
         const SizedBox(height: 8),
-        if (isCatalogEditorOnly)
+        if (business.isCatalogEditorOnly)
           Text(strings.mpTodayCatalogEditor)
         else ...[
           VerificationCard(businessId: business.id, verification: verification),
@@ -73,9 +71,12 @@ class _BranchPart extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = AppLocalizations.of(context);
-    final now = ref.watch(clockProvider)();
     return switch (branches) {
-      AsyncData(:final value) => _withBranches(context, ref, value, now),
+      AsyncData(:final value) => RebuildAt(
+        clock: ref.watch(clockProvider),
+        nextOf: (now) => nextEndOf(value, now),
+        builder: (context, now) => _withBranches(context, ref, value, now),
+      ),
       AsyncError(:final error) => Column(
         children: [
           Text(
@@ -115,6 +116,7 @@ class _BranchPart extends ConsumerWidget {
             LiveStatusControl(
               business: business,
               branch: branch,
+              now: now,
               onNoAccess: () => _onNoAccess(context),
             ),
         ],

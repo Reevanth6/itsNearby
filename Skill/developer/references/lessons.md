@@ -863,3 +863,8 @@ developer got wrong, and the check that would have caught it.
   `DEC-nnn`, `BUG-nnn` or `ST-nnn` merges, fetch `main` and search it for that number; on a clash, renumber in the
   branch every reference to the new record, and only those. *(ST-054, 2026-12-20: ST-054's DEC-059 and ST-053 slice
   f's DEC-059 were written the same day on two branches; ST-054's became DEC-060 at the merge)*
+- **A screen that says "until {time}" changes at that time on its own.** Check: every widget that compares a stored
+  end time with the clock (a live status, a countdown, an offer's end) rebuilds at the next such moment (a timer
+  cancelled in `dispose`, as `RebuildAt`), and a widget test moves the clock past it and expects the ended wording
+  with nothing else happening; reading `now` once per build is not enough. *(architect hook review of ST-054 m1,
+  2026-12-20: Today kept "Busy until 2:00 PM" selected after 2:00 PM until something else rebuilt it)*

@@ -6,8 +6,13 @@ import '../random_id.dart';
 import '../session.dart';
 import 'provider_models.dart';
 
-/// Far above the most claims a person may have open (PROV-01.3), so one page holds them all.
+/// API-40.21's largest page.
 const _claimPageLimit = 50;
+
+/// API-40.21 lists claims in every status, newest first, and has no status filter, so an open
+/// claim can sit behind closed ones: the list is read to its end, up to this many pages (500
+/// claims, far above what one person makes; PROV-01.3 caps the open ones).
+const _maxClaimPages = 10;
 
 /// The provider API calls provider mode makes (ST-054 m1), as the signed-in user. Each one fails
 /// with an `ApiProblem`, also for an answer it can't read.
@@ -29,12 +34,22 @@ class ProviderApi {
         queryParameters: {'lang': languageCode},
       );
 
-  /// API-40.21's list: the caller's claims, newest first.
-  Future<List<ClaimSummary>> myClaims() => _session.readSignedIn(
-    '/v1/provider/claims',
-    (json) => _items(json, ClaimSummary.fromJson),
-    queryParameters: {'limit': '$_claimPageLimit'},
-  );
+  /// API-40.21's list: the caller's claims, newest first, every page of it.
+  Future<List<ClaimSummary>> myClaims() async {
+    final claims = <ClaimSummary>[];
+    String? cursor;
+    for (var page = 0; page < _maxClaimPages; page++) {
+      final (items, next) = await _session.readSignedIn(
+        '/v1/provider/claims',
+        (json) => (_items(json, ClaimSummary.fromJson), json['nextCursor'] as String?),
+        queryParameters: {'limit': '$_claimPageLimit', 'cursor': ?cursor},
+      );
+      claims.addAll(items);
+      if (next == null) break;
+      cursor = next;
+    }
+    return claims;
+  }
 
   /// The durations API-40.12 takes, and the one a quick tap uses.
   Future<LiveStatusOptions> liveStatusOptions() =>
