@@ -893,6 +893,10 @@ Remove a story's section once its items are done.
   caller's transaction: the claim check on `ix_claims_claimant (claimant_user_id, status)`, then the creator's drafts
   on `ix_business_created_by` (at most `MaximumDrafts`), then, only when there are drafts, Identity's owner check on
   them (`ProviderScope.CreatedOpenDraftAsync`). All indexed (architect hook review, 2026-12-20).
+- **`_withToken` reads the account before `accessToken()` returns** (`session.dart`, before m1). If another account
+  finishes signing in during that await, the first attempt goes out with the new account's token, and a
+  `consent_required` answer marks the old account. The S-1 fix covers only the retry after a 401. Fix it in m2 by
+  checking `_accountId` again once the token is known (architect hook review, 2026-12-21).
 - **Tests:** `AuthTestHost.SendSignedInAsync` adds headers without validation, so a test can send a malformed one;
   `ClaimSteps` holds the submitted-claim and decision steps the claim tests share.
 - **For ST-086 (03):** API-40.12 Idem with `liveStatusTag`/If-Match, `GET /v1/provider/live-status-options`,
