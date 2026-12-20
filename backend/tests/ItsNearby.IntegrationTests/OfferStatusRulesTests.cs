@@ -221,8 +221,8 @@ public sealed class OfferStatusRulesTests
     [Fact]
     public async Task A_handler_whose_access_filter_did_not_run_answers_404_not_500()
     {
-        // Architect review of slice 2: the confirm's branch and body, and a create's body, come from the access
-        // filter through HttpContext.Items; without them the handler answers as to a stranger.
+        // Architect review of slice 2: the confirm's branch and body, a create's body, and a copy's body and business
+        // come from the access filter through HttpContext.Items; without them the handler answers as to a stranger.
         var context = new Microsoft.AspNetCore.Http.DefaultHttpContext();
         var onlyBody = new Microsoft.AspNetCore.Http.DefaultHttpContext();
         onlyBody.Items["catalog.offer-body"] = JsonDocument.Parse("{}").RootElement;
@@ -230,9 +230,18 @@ public sealed class OfferStatusRulesTests
         var confirm = await OfferEndpoints.ConfirmAsync(Guid.NewGuid(), context, null!);
         var confirmWithoutBranch = await OfferEndpoints.ConfirmAsync(Guid.NewGuid(), onlyBody, null!);
         var create = await OfferEndpoints.CreateAsync(context, null!);
+        // A copy's body of the right shape without the business its first check found (ST-060 slice 5).
+        var copyBody = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        copyBody.Items["catalog.offer-body"] = JsonSerializer.SerializeToElement(new
+        {
+            fromBranchId = Guid.NewGuid(), toBranchId = Guid.NewGuid(), offerIds = new[] { Guid.NewGuid() }
+        });
+        var copy = await OfferEndpoints.CopyAsync(context, null!, new CatalogOptions());
+        var copyWithoutBusiness = await OfferEndpoints.CopyAsync(copyBody, null!, new CatalogOptions());
 
-        Assert.All(new[] { confirm, confirmWithoutBranch, create }, result => Assert.Equal(404,
-            Assert.IsAssignableFrom<Microsoft.AspNetCore.Http.IStatusCodeHttpResult>(result).StatusCode));
+        Assert.All(new[] { confirm, confirmWithoutBranch, create, copy, copyWithoutBusiness }, result =>
+            Assert.Equal(404,
+                Assert.IsAssignableFrom<Microsoft.AspNetCore.Http.IStatusCodeHttpResult>(result).StatusCode));
     }
 
     private static List<string> Codes(IEnumerable<ItsNearby.SharedKernel.FieldError> errors) =>

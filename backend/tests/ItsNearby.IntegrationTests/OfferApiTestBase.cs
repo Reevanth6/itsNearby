@@ -71,12 +71,35 @@ public abstract class OfferApiTestBase(PostgresFixture database) : BranchApiTest
         object? privateAddress = null)
     {
         var branch = await ManagedBranchAsync(host, privateAddress);
-        _publicBusinesses.Add(branch.BusinessId);
+        await MakePublicAsync(branch.BusinessId, branch.BranchId);
+        return branch;
+    }
+
+    /// <summary>The business and one of its branches PUBLISHED, archived again when the test ends.</summary>
+    private protected async Task MakePublicAsync(Guid businessId, Guid branchId)
+    {
+        _publicBusinesses.Add(businessId);
         await ExecuteAsync("""
             UPDATE provider.businesses SET publication_status = 'PUBLISHED' WHERE id = @businessId;
             UPDATE provider.branches SET status = 'PUBLISHED', published_at = now() WHERE id = @branchId;
-            """, new { businessId = branch.BusinessId, branchId = branch.BranchId });
-        return branch;
+            """, new { businessId, branchId });
+    }
+
+    /// <summary>
+    /// A branch and its sibling of a VERIFIED, MANAGED business with an OWNER (S-14): the sibling is made while the
+    /// draft is open, then the claim's outcome is set as <see cref="ManagedBranchAsync"/> sets it.
+    /// </summary>
+    private protected async Task<(OfferBranch Branch, Guid Sibling)> ManagedPairAsync(ProviderApiTestHost host)
+    {
+        var draft = await DraftBranchAsync(host);
+        var sibling = await SiblingBranchAsync(host, draft);
+        var owner = await host.SignInAsUserAsync();
+        await GrantAsync(owner.UserId, "OWNER", draft.BusinessIdText, null);
+        await ExecuteAsync("""
+            UPDATE provider.businesses SET verification_status = 'VERIFIED', management_status = 'MANAGED'
+            WHERE id = @id
+            """, new { id = draft.BusinessId });
+        return (draft with { Owner = owner }, sibling);
     }
 
     /// <summary>A second branch of the same business, made by its creator while the draft is open.</summary>
@@ -192,6 +215,18 @@ public abstract class OfferApiTestBase(PostgresFixture database) : BranchApiTest
         if (ifMatch is not null) headers["If-Match"] = ifMatch;
         return host.SendAsync(HttpMethod.Post, $"{Offers}/{offerId}/confirm", token, body, headers);
     }
+
+    /// <summary>
+    /// API-50.11 with a fresh Idempotency-Key unless one is given; none when <paramref name="key"/> is "".
+    /// </summary>
+    private protected static Task<HttpResponseMessage> CopyOffersAsync(ProviderApiTestHost host, string token,
+        object body, string? key = null) =>
+        host.SendAsync(HttpMethod.Post, $"{Offers}/copy", token, body, key == ""
+            ? null
+            : new Dictionary<string, string> { ["Idempotency-Key"] = key ?? Guid.NewGuid().ToString() });
+
+    private protected static object CopyBody(Guid fromBranchId, Guid toBranchId, params Guid[] offerIds) =>
+        new { fromBranchId, toBranchId, offerIds };
 
     /// <summary>
     /// The OfferingChanged events of an offer, oldest first: status, changed fields (joined by commas), version.

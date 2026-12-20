@@ -22,6 +22,9 @@ public static class OfferEndpoints
     /// <summary>Where a confirm keeps the branch its permission check found the offer in (S-1).</summary>
     private const string BranchItem = "catalog.offer-branch";
 
+    /// <summary>Where a copy keeps the business its first check found both branches in (design §23.12).</summary>
+    private const string CopyBusinessItem = "catalog.copy-business";
+
     public static void Map(IEndpointRouteBuilder app)
     {
         var provider = app.MapGroup("/v1/provider").WithTags("Catalog")
@@ -46,6 +49,15 @@ public static class OfferEndpoints
         provider.MapPost("/offers", CreateAsync).WithName("CreateOffer")
             .AddEndpointFilter(CheckBranchFirstAsync).RequireIdempotencyKey()
             .Produces<ProviderOfferDto>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status413PayloadTooLarge)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+
+        // API-50.11 (design §23.12): both branches are checked before the Idempotency-Key, as a create's.
+        provider.MapPost("/offers/copy", CopyAsync).WithName("CopyOffers")
+            .AddEndpointFilter(CheckCopyFirstAsync).RequireIdempotencyKey()
+            .Produces<OfferCopyDto>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status413PayloadTooLarge)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
@@ -191,6 +203,42 @@ public static class OfferEndpoints
         if (!body.IsSuccess) return Problems.ToResult(context, body.Error);
         context.Items[BodyItem] = body.Value;
         return await next(invocation);
+    }
+
+    /// <summary>
+    /// A copy's body is read here (64 KiB, S-11) and each branch id in it that is a uuid checked first: a stranger
+    /// to either branch, or two branches of different businesses, get the same 404 with or without a key (S-1).
+    /// </summary>
+    private static async ValueTask<object?> CheckCopyFirstAsync(EndpointFilterInvocationContext invocation,
+        EndpointFilterDelegate next)
+    {
+        var context = invocation.HttpContext;
+        var body = await OfferBodies.ReadAsync(context.Request, context.RequestAborted);
+        var access = await context.RequestServices.GetRequiredService<OfferCopier>().CheckAsync(Caller(context),
+            body.IsSuccess ? OfferCopyReader.BranchIdOf(body.Value, OfferCopyReader.FromBranchId) : null,
+            body.IsSuccess ? OfferCopyReader.BranchIdOf(body.Value, OfferCopyReader.ToBranchId) : null,
+            context.RequestAborted);
+        if (!access.IsAllowed) return Problems.ToResult(context, CatalogErrors.NotFound);
+        if (!body.IsSuccess) return Problems.ToResult(context, body.Error);
+        context.Items[BodyItem] = body.Value;
+        if (access.BusinessId is { } businessId) context.Items[CopyBusinessItem] = businessId;
+        return await next(invocation);
+    }
+
+    /// <summary>
+    /// The body's shape (400), then the copy. A shape that passed names both branches, so the first check found their
+    /// business; without it the filter didn't run, the same 404 as a stranger.
+    /// </summary>
+    internal static async Task<IResult> CopyAsync(HttpContext context, OfferCopier copier, CatalogOptions options)
+    {
+        if (!TryItem<JsonElement>(context, BodyItem, out var body))
+            return Problems.ToResult(context, CatalogErrors.NotFound);
+        var request = OfferCopyReader.Read(body, options.MaxOffersPerCopy);
+        if (!request.IsSuccess) return Problems.ToResult(context, request.Error);
+        if (!TryItem<Guid>(context, CopyBusinessItem, out var businessId))
+            return Problems.ToResult(context, CatalogErrors.NotFound);
+        return Respond(context, await copier.CopyAsync(Caller(context), request.Value, businessId,
+            context.RequestAborted), copy => Results.Json(copy, statusCode: StatusCodes.Status201Created));
     }
 
     private static Guid? BranchIdOf(JsonElement body) =>

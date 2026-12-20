@@ -90,6 +90,18 @@ public static class OfferWrites
                              AND status <> '{OfferStatuses.Removed}' AND id IS DISTINCT FROM @exceptOfferId)
             """, new { branchId, itemId, exceptOfferId }, write.Transaction, cancellationToken: ct));
 
+    /// <summary>
+    /// Which of these items the branch already offers, not REMOVED (<c>ux_offer_branch_item_active</c>), read under
+    /// the branch lock, so it decides two copies of one item (design §23.12).
+    /// </summary>
+    public static async Task<IReadOnlySet<Guid>> OfferedItemsAsync(OfferWrite write, Guid branchId,
+        IReadOnlyList<Guid> itemIds, CancellationToken ct) =>
+        (await write.Connection.QueryAsync<Guid>(new CommandDefinition($"""
+            SELECT catalog_item_id FROM catalog.offers
+            WHERE branch_id = @branchId AND catalog_item_id = ANY(@itemIds) AND status <> '{OfferStatuses.Removed}'
+            """, new { branchId, itemIds = itemIds.ToArray() }, write.Transaction, cancellationToken: ct)))
+        .ToHashSet();
+
     /// <summary>Whether another offer of the branch, not REMOVED, has the SKU (<c>ux_offer_branch_sku</c>).</summary>
     public static Task<bool> HasSkuAsync(OfferWrite write, Guid branchId, string sku, Guid? exceptOfferId,
         CancellationToken ct) =>

@@ -710,3 +710,17 @@ developer got wrong, and the check that would have caught it.
 - **A list that reads one item per call is a decision, written down.** Check: for each loop or `Promise.all` that
   calls the API once per item, the developer notes name the bound and the batch read that would replace it.
   *(architect hook review of ST-053 slice b, 2026-12-20: the profile names up to 10 categories one call each)*
+- **A second way to write a row runs the first way's checks.** Check: a path that writes rows another path already
+  validates (a copy, an import, a template) builds the same request and runs the same field and category rules on
+  the locked rows, with a test where a rule changed after the source was written. *(architect review of the ST-060
+  slice 5 design, 2026-12-19, finding 1: the draft copied stored columns as they were, so a source written before a
+  category or rule change would make a draft that create refuses)*
+- **A check across two resources reads both before it answers.** Check: when a request names two rows that must
+  belong together (two branches of one business), the first unlocked check reads both on one connection and
+  compares them before any key or shape check, and the transaction compares again before the second lock. *(architect
+  review of the ST-060 slice 5 design, 2026-12-19, finding 2: the draft checked each branch on its own, so two
+  businesses' rows could reach the transaction and be locked against §14's order)*
+- **A new limit bounded by another setting has a default that follows it.** Check: when a start-up rule ties one
+  setting to another (`MaxOffersPerCopy ≤ MaxOffersPerBranch`), lowering the other alone still starts the host, with
+  a unit test of that case, and the bounded one isn't fixed in appsettings. *(ST-060 slice 5, 2026-12-20: the full
+  gate failed in two tests that set `MaxOffersPerBranch` below the copy default of 50)*
