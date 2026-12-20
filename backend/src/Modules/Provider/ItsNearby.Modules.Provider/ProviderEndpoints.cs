@@ -158,15 +158,15 @@ public static class ProviderEndpoints
         using var lease = limiter.Acquire(Caller(context));
         if (!lease.IsAcquired) return Problems.ToResult(context, TooManyChecks);
         return Results.Json(new
-            {
-                type = $"https://errors.itsnearby.app/{ProviderErrors.DuplicateBusinessSuspected}",
-                title = "duplicate business suspected",
-                status = StatusCodes.Status409Conflict,
-                code = ProviderErrors.DuplicateBusinessSuspected,
-                detail = "This business may already exist. Claim it, or send acknowledgeDuplicates: true.",
-                correlationId = context.CorrelationId(),
-                candidates
-            }, statusCode: StatusCodes.Status409Conflict, contentType: "application/problem+json");
+        {
+            type = $"https://errors.itsnearby.app/{ProviderErrors.DuplicateBusinessSuspected}",
+            title = "duplicate business suspected",
+            status = StatusCodes.Status409Conflict,
+            code = ProviderErrors.DuplicateBusinessSuspected,
+            detail = "This business may already exist. Claim it, or send acknowledgeDuplicates: true.",
+            correlationId = context.CorrelationId(),
+            candidates
+        }, statusCode: StatusCodes.Status409Conflict, contentType: "application/problem+json");
     }
 
     private static IResult Created(HttpContext context, BusinessDto created)

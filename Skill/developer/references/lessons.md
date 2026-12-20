@@ -779,3 +779,7 @@ developer got wrong, and the check that would have caught it.
   `FOR UPDATE` or advisory lock, the comment names the locks the same transaction takes later and the paths that
   take this one, and says why no cycle forms (CS-45). *(architect hook review of ST-053 f0 1b062b2a, 2026-12-20: the
   viewer's new `FOR SHARE` gave no reason it couldn't deadlock against the removal)*
+- **A local format check proves something only when it can fail.** Check: run `dotnet format --verify-no-changes`
+  from `backend/` with `--include` paths relative to `backend/` (`src/...`, `tests/...`), and once per task, put a
+  stray space in one file and see the check fail. *(CI on PR #156, ST-053 f0, 2026-12-20: every local check had
+  passed because the `--include` paths began `../backend/` and matched no file, so CI found 9 WHITESPACE errors)*

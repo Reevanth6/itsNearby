@@ -30,6 +30,9 @@ start a task, read the entries for the areas and the story you touch (`Skill/dev
   ```powershell
   dotnet format backend/ItsNearby.slnx --verify-no-changes --include (git diff --name-only -- '*.cs')
   ```
+  `--include` paths that match no file make the check pass without checking anything (ST-053 f0, 2026-12-20:
+  `../backend/...` from inside `backend/`). From `backend/`, give paths relative to it (`src/...`), and confirm
+  the check can fail by breaking one file's spacing once.
 - To stop it for good, on a clean tree (commit or stash first, this discards uncommitted work):
   `git config core.autocrlf input`, then `git rm -r --cached -q . ; git reset --hard`.
 
