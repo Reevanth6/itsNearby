@@ -12,7 +12,7 @@ public sealed class SearchMatchShortcutTests(PostgresFixture database) : SearchA
     [Fact]
     public async Task A_text_match_skips_the_other_scores_only_when_they_cannot_beat_it()
     {
-        // 07 §4.5 f_match is the best of its parts (SearchMatchScores). With the defaults a text match (1.0 or 0.8)
+        // 07 §4.5 f_match is the best of its parts (SearchMatchScores). With the defaults a text match (0.95 or 0.8)
         // beats any similar title or category (at most 0.8), so it skips them; with Text at 0.5 it doesn't, and the
         // category's 0.72 wins. A similar title alone scores its least word similarity × 0.8.
         var inTitle = OfferAt(1, "Havells ceiling fan", Kirana);
@@ -26,11 +26,11 @@ public sealed class SearchMatchShortcutTests(PostgresFixture database) : SearchA
         var defaults = await MatchScoresAsync(new SearchMatchScores(), kirana);
         var lowText = await MatchScoresAsync(new SearchMatchScores { Text = 0.5 }, kirana);
 
-        Assert.Equal(1.0, defaults[inTitle.Id], 6);
+        Assert.Equal(0.95, defaults[inTitle.Id], 6);
         Assert.Equal(0.8, defaults[inDescription.Id], 6);
         Assert.Equal(similarity * 0.8, defaults[misspelt.Id], 6);
         Assert.Equal(0.9 * 0.8, defaults[categoryOnly.Id], 6);
-        Assert.Equal(1.0, lowText[inTitle.Id], 6);
+        Assert.Equal(0.95, lowText[inTitle.Id], 6);
         Assert.Equal(0.9 * 0.8, lowText[inDescription.Id], 6);
         Assert.Equal(similarity * 0.8, lowText[misspelt.Id], 6);
     }

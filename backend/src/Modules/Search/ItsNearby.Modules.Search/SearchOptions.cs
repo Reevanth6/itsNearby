@@ -16,6 +16,19 @@ public sealed class SearchOptions
     public int RankCandidateLimit { get; set; } = 1000;
 
     /// <summary>
+    /// 07 SR-4, ST-060 design §23.14 item 5 (B-8): the exact-model path reads at most this many offers of the query's
+    /// brand and model, nearest first; a ring may then hold up to <see cref="RankCandidateLimit"/> plus these. Unset:
+    /// <see cref="DefaultModelCandidates"/> or <see cref="RankCandidateLimit"/>, whichever is smaller, so lowering
+    /// the one lowers the other (<see cref="ModelCandidateLimit"/>).
+    /// </summary>
+    public int? MaxModelCandidates { get; set; }
+
+    public const int DefaultModelCandidates = 50;
+
+    /// <summary>What the exact-model path reads at most: <see cref="MaxModelCandidates"/> or its default.</summary>
+    public int ModelCandidateLimit => MaxModelCandidates ?? Math.Min(DefaultModelCandidates, RankCandidateLimit);
+
+    /// <summary>
     /// DEC-025 item 2: how long a search waits for a database connection before it is refused (503). The API's
     /// connections are limited (<c>Database:MaxPoolSize</c>) and given out in the order they were asked for, so this
     /// also bounds how long other requests queue behind waiting searches. Keep it under the connection string's
@@ -34,8 +47,9 @@ public sealed class SearchOptions
     public int BusyRetryAfterSeconds { get; set; } = 5;
 
     /// <summary>
-    /// 07 SR-7: how long after it got its connection a search may still count rings. Past that it answers with the
-    /// widest ring it has read, or at <see cref="SearchExpansion.ProbeFallbackKm"/> if that is wider (DEC-025).
+    /// 07 SR-7: how long after it got its connection, and read the exact-model offers (ST-060 design §23.14 item 6), a
+    /// search may still count rings. Past that it answers with the widest ring it has read, or at
+    /// <see cref="SearchExpansion.ProbeFallbackKm"/> if that is wider (DEC-025).
     /// </summary>
     public int ProbeTimeoutMs { get; set; } = 200;
 
@@ -88,6 +102,8 @@ public sealed class SearchOptions
     {
         SecretRules.EnsureStrong($"{Section}:{nameof(StateSigningKey)}", StateSigningKey);
         Require(RankCandidateLimit > 0, nameof(RankCandidateLimit), "must be greater than 0");
+        Require(ModelCandidateLimit >= 1 && ModelCandidateLimit <= RankCandidateLimit, nameof(MaxModelCandidates),
+            "must be from 1 to RankCandidateLimit");
         Require(ConnectionWaitMs > 0, nameof(ConnectionWaitMs), "must be greater than 0");
         Require(ProbeTimeoutMs > 0, nameof(ProbeTimeoutMs), "must be greater than 0");
         Require(ReadTimeoutMs > ProbeTimeoutMs, nameof(ReadTimeoutMs), "must be greater than ProbeTimeoutMs");
@@ -239,26 +255,6 @@ public sealed class CoverageTier
 {
     public double MaxAreaKm2 { get; set; }
     public double Bonus { get; set; }
-}
-
-/// <summary>
-/// The match feature (07 §4.5 f_match: "exact identifier/brand/model > name/attribute > category match"), from 0 to 1.
-/// A document's match is the best of: every keyword in its title, brand or model (<see cref="Title"/>); every keyword
-/// anywhere in its text (<see cref="Text"/>); its title resembling every keyword (the least trigram word similarity ×
-/// <see cref="SimilarScale"/>); one of the query's categories (category confidence × <see cref="CategoryScale"/>).
-/// A search with nothing to match (a category browse) gives every document <see cref="Browse"/>.
-/// </summary>
-public sealed class SearchMatchScores
-{
-    public double Title { get; set; } = 1.0;
-    public double Text { get; set; } = 0.8;
-    public double SimilarScale { get; set; } = 0.8;
-    public double CategoryScale { get; set; } = 0.8;
-    public double Browse { get; set; } = 1.0;
-
-    internal void EnsureValid() => SearchOptions.RequireFractions(nameof(SearchOptions.Match),
-        (nameof(Title), Title), (nameof(Text), Text), (nameof(SimilarScale), SimilarScale),
-        (nameof(CategoryScale), CategoryScale), (nameof(Browse), Browse));
 }
 
 /// <summary>

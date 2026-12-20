@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ItsNearby.Modules.Catalog.Contracts;
 using ItsNearby.Modules.Taxonomy.Contracts;
 using ItsNearby.SharedKernel;
 

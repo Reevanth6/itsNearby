@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # The part of the developer's self-check before review that a machine can do. It lists, for the current change:
 #   - CS-31: added lines over 120 characters (C#, SQL) or 100 (TypeScript, Dart);
-#   - CS-10: source files the change made longer that are now over 400 lines.
+#   - CS-10: source files the change made longer that are now over 400 lines;
+#   - for the author to confirm, not a failure: added start-up rules that bound one setting by another, each of
+#     which needs a default that follows the other (lessons.md, "A new limit bounded by another setting").
 # The rules are in Skill/developer/references/coding-standards.md. Run it before asking for a review, so that a
 # review round isn't spent on these. It only reads.
 #
@@ -90,6 +92,28 @@ grown_long_files() {
   done
 }
 
+# Prints "path:line: text" for each added C# line that compares a setting with another setting (`X <= Other`).
+settings_bounded_by_settings() {
+  {
+    git diff --no-color --no-ext-diff -U0 "$start" -- '*Options*.cs'
+    git ls-files --others --exclude-standard -z -- '*Options*.cs' | while IFS= read -r -d '' new_file; do
+      git diff --no-color --no-ext-diff --no-index -U0 /dev/null "$new_file" || true
+    done
+  } | awk '
+    /^diff --git / { in_header = 1; next }
+    in_header && /^\+\+\+ / { file = substr($0, 7); next }
+    /^@@ / { in_header = 0; split($3, added, ","); line = substr(added[1], 2) + 0; next }
+    !in_header && /^\+/ {
+      text = substr($0, 2)
+      sub(/\r$/, "", text)
+      sub(/^ +/, "", text)
+      # A rule naming a setting on the right of a comparison: "Require(Copy <= Branch", not "Require(Copy > 0".
+      if (text ~ /Require\(/ && text ~ /[<>]=? *[A-Z][A-Za-z]+/) printf "%s:%d: %s\n", file, line, text
+      line++
+    }
+  '
+}
+
 long_lines="$(
   long_added_lines "$wide_line_limit" '*.cs' '*.sql'
   long_added_lines "$narrow_line_limit" '*.ts' '*.tsx' '*.dart'
@@ -104,6 +128,11 @@ if [[ -n "$long_files" ]]; then
   echo "$long_files"
   echo "self-check: $(wc -l <<<"$long_files" | tr -d ' ') file(s) grew past the CS-10 limit; split each by" \
     "responsibility, or give the reason in the PR." >&2
+fi
+bounded_settings="$(settings_bounded_by_settings)"
+if [[ -n "$bounded_settings" ]]; then
+  echo "$bounded_settings"
+  echo "self-check: $(wc -l <<<"$bounded_settings" | tr -d ' ') added rule(s) bound a setting by another; confirm"     "each has a default that follows the other, with a unit test (not counted as a failure)." >&2
 fi
 if [[ -n "$long_lines" || -n "$long_files" ]]; then
   exit 1

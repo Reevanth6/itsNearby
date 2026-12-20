@@ -1588,3 +1588,195 @@ taken below. What this slice settles:
   copies, a copy and a create, copies each way, a queued verification decision, an archived target, a moved
   target), `OfferJobTests` (the expiry job skips a source a copy holds), `OfferStatusRulesTests` (the handler without
   its filter) and `UnitTests/CatalogOptionsTests`.
+
+### 23.14 Slice 6 design: the exact-model path (§13.5, A-16, B-8), before code (2026-12-20)
+
+§13.5 as corrected by A-16 and B-8. First draft reviewed by the architect (APPROVE WITH CHANGES, 11 findings, AR-1
+to AR-11) and search-relevance (APPROVE WITH CHANGES, 12 findings, SR-1 to SR-12); the second draft by both again
+(APPROVE WITH CHANGES: the architect's R2-1 to R2-5, search-relevance's R2-1 to R2-4, none blocking). Every
+finding is taken below; SR-6's catalog side is a known limit (item 11), which search-relevance accepted. What this slice settles:
+
+1. **The collation and the index (A-16, AR-1).** `postgis/postgis:16-3.4`, the image Testcontainers, compose and CI
+   run, creates its databases with `datcollate` `en_US.utf8`, so `ix_sd_identity` can't serve a `LIKE` prefix.
+   - 0062 only creates `ix_sd_identity_prefix ON search.search_documents (identity_key text_pattern_ops) WHERE
+     is_searchable AND identity_key IS NOT NULL`. 0063 only drops `ix_sd_identity`, each file with
+     `SET LOCAL lock_timeout = '5s'` as 0034, so a drop that times out under load loses no finished build.
+   - Each file is one transaction (`SqlMigrator`), so not `CONCURRENTLY`: the build holds SHARE on
+     `search_documents`. Searches read on; the worker's writers (`SearchDocumentWriter`, `BranchAvailability`,
+     `BranchOfferReindex`) wait for the build, and one cut off by `Database:CommandTimeoutSeconds` fails its job,
+     which is retried. The build reads only rows with an identity key (offers with a brand and a model). Its time
+     is measured on dataset v6 and recorded here; past 30 s of write stall the migrator first gains a per-file
+     "no transaction" marker and 0062 becomes `CONCURRENTLY`.
+   - No code reads `ix_sd_identity` today. The runbook gains the production check before the first deploy:
+     `SELECT datcollate FROM pg_database WHERE datname = current_database()` (a `C` database uses the new index too).
+2. **The key's form, shared (AR-7).** `ItemIdentity` and `ItemIdentityParts` move to `Catalog.Contracts`, which gains
+   a `ProjectReference` to `SharedKernel` (no dependencies; `ContactText`). New `ItemIdentity.ModelPrefixOf(brand,
+   model)`: `compact(brand)|compact(model)|`, null when either compacts to empty. Tests: a golden test pins `KeyOf`
+   byte for byte on existing keys (the move changes no stored key), and `KeyOf(parts)` starts with
+   `ModelPrefixOf(parts.Brand, parts.Model)`.
+3. **A brand vocabulary (SR-1).** No BRAND synonym exists in any migration or seed, so `Interpretation.Brand` is
+   always null. Migration 0064 seeds curated BRAND rows (`expands_to` = the display name): every brand in the
+   relevance documents (Havells, Crompton, Philips, Usha, Anchor, Wipro, Nandini, Bosch, Luminous, …) and the common
+   brands of the four priority clusters, each with its common misspellings as their own rows ("havels",
+   "philps"). English and Latin only (Kannada deferred, owner 2026-12-13). This changes more than the arm: a query of
+   a brand with no category becomes PRODUCT (`IntentRules`) and ST-037 starts counting searched brands, and the suggestions start offering brands (`SuggestionIndex` builds
+   BRAND targets from these rows, SRCH-01.2: ux-localization and search-relevance review them), so the corpus runs
+   before and after (item 9). Typeahead completes a misspelling to its brand ("havel" → Havells), tested. A seed test
+   checks that no brand term or misspelling matches a category, locality or filler term exactly or by sound, and
+   lists the collisions for the owner (Nandini and the locality Nandini Layout, 0016; Anchor; Usha); "nandini milk"
+   gives the brand with no place and no place suggestion, "nandini layout milk" applies the place. **Gate:** the owner approves the list
+   before 0064 reaches any shared database; migrations are forward-only, so a later change needs a new file or the
+   admin editor.
+4. **Detection** (in `QueryInterpreter`, pure; SR-3, SR-4, SR-8, SR-9, SR-12):
+   - **brand:** a BRAND synonym matched exactly or by sound (a similar match never names a brand); the first one
+     when there are two. Its forms are the synonym's canonical name and, when it compacts differently, the text
+     typed, which is the matched BRAND synonym's own term ("havels" → `havells`, `havels`; AR-8, SR-6);
+   - **model words:** free words (not taken by the place or a filler), not in the brand's phrase, not in an offered
+     place (`LocationSuggestion`), and not in any free run of up to `QueryScan.MaxPhraseWords` words that matches a
+     synonym, brand, category or locality term exactly or by sound ("sector 2" is a locality term though neither
+     word is, R2-1); of script Latin, Number or Alphanumeric. A measure is not a model word: a token that is a
+     number followed by a unit of `QueryText.Units` (typed joined, "9w", "1200mm", or joined by `JoinUnits`,
+     "1200 mm", "1.5 ton"; so "5g" and "32gb" are measures too, R2-2) or a UNIT synonym. A bare Number of 1–2 digits is one only right
+     after a Latin model word ("note 13"; "nokia 105" stays). Anything else (Kannada, Mixed, a taken word) ends a run;
+   - **windows** of 1–3 adjacent model words with a digit-bearing word, in this order, leftmost first within each:
+     (a) an Alphanumeric word alone, or a Latin word directly followed by a digit-bearing word; (b) 3-word windows;
+     (c) a digit-bearing word followed by a Latin word; (d) a bare Number alone, only when its run has no (a)
+     window (a bare number scores Identity too, so it is a key only when nothing better is, R2-3). Distinct by
+     compacted form;
+   - **keys:** brand forms × windows, brand-major (every window of the canonical form, then of the typed form), at most `Search:Query:MaxModelKeys` (3, `[1, 10]`);
+   - the interpretation gains `ModelNumbers` (the compacted windows). It goes to the interpretation sample with
+     the brand (SR-11), not to the response.
+
+   | Query | Keys |
+   |---|---|
+   | "havells hs 1200 fan" | `havells\|hs1200\|` |
+   | "havells 3 blade hs 1200" | `havells\|hs1200\|`, `havells\|bladehs1200\|` |
+   | "hs1200 havells", "havells ceiling fan hs1200" | `havells\|hs1200\|` |
+   | "havels hs1200" | `havells\|hs1200\|`, `havels\|hs1200\|` |
+   | "havells hs ೧೨೦೦" (Kannada digits fold) | `havells\|hs1200\|` |
+   | "havells 2 fans", "philips 9w bulb", "havells 1200mm fan", "havells 1200 mm fan", "lg 1.5 ton ac", "havells fan hsr sector 2", "havells fan sector 2" (place below the suggestion threshold), "hs1200" | none |
+   | "nokia 105" (test vocabulary), "exide 150ah" | `nokia\|105\|`, `exide\|150ah\|` |
+
+5. **Retrieval, once a search (AR-2, AR-5, AR-9, SR-10).** `SearchPlan.ModelPrefixes` holds the escaped prefixes
+   (`\` → `\\`, `%` → `\%`, `_` → `\_`, then `%`; B-8; compaction leaves none of the three, so this is defence in
+   depth). When it isn't empty, `CandidateFinder` runs `SearchSql.ExactModelSql` once, before the ladder, on the
+   same connection and inside the read time limit, at the fixed radius or the ladder's widest:
+   ```sql
+   SELECT {CandidateColumns}, ..., reach_meters, storefrontMeters, coversOrigin
+   FROM search.search_documents d {Reach}
+   WHERE d.is_searchable AND d.identity_key IS NOT NULL
+     AND (d.identity_key LIKE @modelPrefix0 ESCAPE '\' OR d.identity_key LIKE @modelPrefix1 ESCAPE '\' ...)
+     AND <the visitor's category filter only> AND {PassesFilters} AND {WithinRadius}
+   ORDER BY reach_meters, d.id LIMIT @maxModelCandidates
+   ```
+   - No `doc_kind` condition (only offers carry a key; `=` on `doc_kind` pulls in `gx_sd_offer_point`, DEC-024). The
+     arm is skipped when the filters leave no offers. The interpreted categories never narrow it: an HS-1200 filed
+     under another category is still found.
+   - One `LIKE` per key, written out as `WithSimilarTitle` does: Npgsql prepares nothing (no `Max Auto Prepare`), the
+     unnamed statement is planned with its values, `like_escape(@p, '\')` folds to a constant, and each key is a
+     `~>=~`/`~<~` range on the index, OR-ed in a BitmapOr. `LIKE ANY(@array)` can't use the index. A generic plan
+     (auto-prepare) would lose the range silently, so a test fails if the data source enables it.
+   - Its cost is the rows of the keys city-wide (B-tree) plus `Reach` for each, once a search, not once a ring.
+     Dataset v6 holds a popular model sold by many shops; the perf run states the rows and the time (item 10).
+   - `Search:MaxModelCandidates` (50) sits in `SearchOptions`, validated `[1, RankCandidateLimit]` at host start;
+     `MaxModelKeys` in `SearchQueryOptions`. A test for each bound.
+6. **The ladder (AR-3, AR-4, SR-7; second round R2-1, R2-4).** Each ring's exact-model rows are the arm's rows
+   within its radius, filtered in memory (the arm reads nearest first, so they are a leading run of its list), each
+   given `distanceKm` by `CandidatesSql`'s rule for that ring: the storefront's distance when it is within the ring,
+   else null (a HYBRID offer whose area covers the origin and whose storefront is 30 km away has none in a 5 km
+   ring). The arm counts against `ReadTimeoutMs`, not `ProbeTimeoutMs`, whose doc says so. A ring read at once has the arm's rows merged into its candidates; a ring counted by the probe has
+   `exactCount` and `firstPartyCount` raised to at least its arm rows (a lower bound of the union: never an
+   overcount), so a model only the arm finds 3 km away stops the climb at 5 km (07 SR-2 `exact_r`). `SearchRing`
+   carries `IsTextCut` from the text read's row count, which `IsEnoughAsync` uses in place of
+   `Candidates.Count < RankCandidateLimit`; its doc comment says a ring holds up to `RankCandidateLimit +
+   MaxModelCandidates`. A unit test: 980 text rows and 30 exact-only rows are not cut.
+7. **Merge and rank (SR-5).** A ring's candidates are its arm rows, then the text rows whose id isn't among them.
+   An arm row's match score is the new `Search:Match:Identity` (1.0), and `Match.Title` falls to 0.95, with
+   `EnsureValid` requiring `Identity > Title`: 01 §3.6 "exact identifier/brand/model > name/attribute", so
+   "Regulator for Havells HS1200" no longer ties the HS-1200. Every title match moves, so the corpus runs before
+   and after (item 9). Chosen over a position key after the tier because `ResultPosition` is in the page cursor
+   (`SearchTokens`) and a score keeps the corpus in charge. A cursor holds its page's last score, so
+   `CursorPurpose` moves to `itsnearby.search.cursor.v2`: a cursor from before the deploy, or from a replica still
+   on the old scores, answers `400 invalid_cursor` and the client starts at page 1, rather than repeating or skipping
+   results (R2-3). 01 §3.3's "EXACT_OFFER with match score ≥ exact
+   threshold" isn't built yet; it stays a follow-up, not this slice.
+8. **Metrics and logs (AR-11, SR-11).** `search_exact_model_total{outcome=hit|miss, keys=1|2|3_or_more}`, once a search that
+   ran the arm: hit when the final ring holds an arm row; nothing for a refused search. Named constants in
+   `SearchMetrics`, both outcomes in `RecordZeros`.
+9. **Tests and corpus (SR-2).**
+   - Unit: every row of item 4's table, a similar brand match (no brand), a run of 4 words, more windows than
+     `MaxModelKeys`, a Kannada word inside a Latin run, the escape, the options' bounds, `ModelPrefixOf` and the
+     golden keys, the ladder's lower bound and `IsTextCut`.
+   - Integration (Testcontainers): `hs1200` finds `HS-1200` and not `HS-12000` (B-8, both ways); an offer the text
+     misses is found and ranked first; an accessory ranks below the item; outside the radius, filtered out,
+     expired, unsearchable or of another brand: not found; past `MaxModelCandidates`: the nearest; a document
+     matched both ways once; a provider's brand typed "havels"; a model only the arm finds at 4 km is answered at
+     5 km. EXPLAIN through Npgsql with bound parameters (as the reader runs it) shows an `Index Cond` with `~>=~` on
+     `ix_sd_identity_prefix`, and `BitmapOr` for two keys. 0062 and 0063 leave one identity index. The seed's
+     brands load into the vocabulary (`QueryInterpreterSeedTests`: "havells hs1200", "havels hs1200").
+   - Corpus: `documents.json` offers with a brand and model carry their catalog parts and `seed.sql` writes their
+     `identity_key`; a unit test checks each against `ItemIdentity.KeyOf`. New documents: an HS-1200, a near-miss
+     HS-12000, an accessory "for HS1200", a lone HS-1200 4 km from anything, and models with a series name or
+     suffix (IMTT1500, GSB 500 RE, Zelio+ 1100). New queries tagged `model`: SR's list (basic, order and
+     separation, brand typo, kn-Latn, no brand, series and suffix misses, the false-positive guards, the sparse
+     area), and brand-only queries ("havells", "bosch") to watch PRODUCT intent make branches POTENTIAL_SELLER.
+     Runs in steps, each with `--note`: main; + 0064; + Identity/Title; + the arm, so a drop is pinned to one
+     change. Report the `model` tag, the existing brand queries as a group ("havells fan", "crompton ceiling fan",
+     "philips led bulb", "asian paints", "godrej lock", "kent ro service", "nandini milk" and their mixed forms),
+     and the en, kn-Latn and typo segments.
+10. **Performance.** `perf/run.sh --rates` on the 5-lakh baseline with a `brand-model` entry in the query mix;
+    dataset v6 gives offers identity keys, a popular model and the corpus's models. It and the corpus runs need a
+    stack apart from the shared one (owner).
+11. **Known limits.**
+    - A provider's own spelling of a brand ("Havells India") is keyed as typed, so the canonical query form misses
+      it; the text arm still finds it. The fix is in the catalog (key the BRAND synonym's canonical form when the
+      provider's brand is one), which changes stored keys and dedup: a follow-up for the owner, not this slice.
+    - A model typed with an accent keeps its mark in the key (`Compact`) and loses it in the query
+      (`QueryText.FoldCharacters`): it misses the arm, not the text.
+12. **For ST-086 (AR-10).** 07 §3.5 and SR-4 gain `ix_sd_identity_prefix` (`text_pattern_ops`) and `Reach` in place of
+    `ST_DWithin` (DEC-024), the `Search:MaxModelCandidates`, `Search:Query:MaxModelKeys` and `Search:Match:Identity`
+    keys, and the ladder's use of the arm's rows (item 6).
+
+### 23.15 Slice 6 as built (branch `st-060-slice6`, 2026-12-20)
+
+§23.14 as written, with these specifics:
+
+- **Code:** `ModelFinder` (item 4, called by `QueryInterpreter`), `QueryText.IsMeasure`, `ItemIdentity` in
+  `Catalog.Contracts` with `ModelPrefixOf`, `SearchPlanner.PrefixPatternOf`, `SearchSql.ExactModelSql` and
+  `WithModelPrefixes`, `ISearchDocumentReader.FindExactModelsAsync`, `ExactModels` (a ring's rows, the merge and the
+  probe's lower bound), `SearchRing.IsTextCut`, `SearchMatchScores.Identity`, `SearchMetrics.RecordExactModel` and
+  cursor v2 in `SearchTokens`. Migrations 0062 (the prefix index), 0063 (the old index dropped) and 0064 (61 BRAND
+  rows, the corpus brands and the four clusters' common brands with their misspellings).
+- **Names:** the interpretation carries `ModelKeys`, the prefixes themselves (`havells|hs1200|`), not the windows
+  item 4 called `ModelNumbers`: the keys are what the planner, the log sample and the metric's `keys` label use. The
+  brand's typed form is the matched synonym's `MatchedText`, compacted.
+- **`Search:MaxModelCandidates` is unset in appsettings:** unset, it is 50 or `RankCandidateLimit`, whichever is
+  smaller (`SearchOptions.ModelCandidateLimit`), so a lower `RankCandidateLimit` alone still starts the host (it
+  didn't, in three integration tests, until this changed;
+  `SearchOptionsTests.The_exact_model_limit_unset_follows_the_rank_limit`).
+  Set, it must be from 1 to `RankCandidateLimit`.
+- **The metric's third `keys` value is `3_or_more`:** the metric tags accept `[a-z0-9_.-]` only, and "3+" was
+  recorded as refused.
+- **Seed tests:** `BrandVocabularySeedTests` (0064's rows load, the collision list, "nandini milk" and "nandini
+  layout milk", "havel" completes to Havells) in place of item 9's `QueryInterpreterSeedTests` additions, and
+  `RelevanceSeedTests` (each corpus `identityKey` equals `ItemIdentity.KeyOf` of its parts; `seed.sql` loads them, and
+  the exact-model read from Jayanagar finds the corpus's two HS-1200s nearest first and not the HS-12000). The
+  ranking through the API is left to the corpus run: search cards need provider rows the corpus seed doesn't write.
+- **EXPLAIN:** with one keyed row the planner sometimes walked the whole partial index and filtered by the `LIKE`s
+  (seen once on a full run), so the test first adds 5,000 offers of other models and analyzes, as a city's index
+  would hold, and deletes them after.
+- **Model words and the brand:** item 4's "not in the brand's phrase" is not a check of its own; the brand's words
+  are a vocabulary term, which that rule already leaves out (the separate check was dead code, removed). A brand of
+  two words is found only as typed apart ("asian paints ap1200"): ST-031's brand match doesn't join "asianpaints" or
+  match "asain paints" by sound, so those queries make no key (a limit of the brand match, for search-relevance).
+- **Escape:** `WithModelPrefixes` writes `ESCAPE '\'`; `ExactModelSearchTests.A_wildcard_in_a_key_matches_only_itself`
+  fails without it. The one collision is "anchor" with the category
+  "Magicians & anchors" (for the owner with the list).
+- **Corpus:** 16 identity keys (13 existing model offers and three new ones), 5 new documents (an HS-1200 in
+  Jayanagar, the near-miss HS-12000, the accessory, and a Devanahalli shop far from the others with its HS-1200),
+  queries eh-055 to eh-075 tagged
+  `model` with the guards and brand-only queries, and judgments for the new documents on 16 fan queries; version
+  `a3d2c7728e5f`.
+- **Not yet run (they need a stack apart from the shared one, owner):** item 1's index build time on dataset v6, the
+  corpus in item 9's four steps and item 10's perf run with a `brand-model` entry. Until they are recorded the slice
+  stays open in the backlog.

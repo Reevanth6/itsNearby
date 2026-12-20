@@ -3,8 +3,19 @@ using Microsoft.Extensions.Logging;
 
 namespace ItsNearby.Modules.Search;
 
-/// <summary>A radius and its candidates, at most <see cref="SearchOptions.RankCandidateLimit"/>.</summary>
-internal sealed record SearchRing(int RadiusKm, IReadOnlyList<SearchCandidate> Candidates);
+/// <summary>
+/// A radius and its candidates: at most <see cref="SearchOptions.RankCandidateLimit"/> from the text, and the
+/// exact-model offers within it, up to <see cref="SearchOptions.ModelCandidateLimit"/> more
+/// (<see cref="ExactModels"/>).
+/// </summary>
+internal sealed record SearchRing(int RadiusKm, IReadOnlyList<SearchCandidate> Candidates)
+{
+    /// <summary>The text's candidates were cut at <see cref="SearchOptions.RankCandidateLimit"/>.</summary>
+    public bool IsTextCut { get; init; }
+
+    /// <summary>How many of the candidates the exact-model path found (07 SR-4).</summary>
+    public int ExactModelCount { get; init; }
+}
 
 /// <summary>
 /// Settles a search's radius and reads its candidates (LOC-03, 01 §3.4, 07 SR-2), over one connection. DEC-025: a
@@ -26,7 +37,9 @@ internal sealed class CandidateFinder(
     {
         try
         {
-            return await FindWithinLimitsAsync(plan, fixedRadiusKm, ct);
+            var ring = await FindWithinLimitsAsync(plan, fixedRadiusKm, ct);
+            if (plan.HasModelSearch) metrics.RecordExactModel(ring.ExactModelCount > 0, plan.ModelPrefixes.Count);
+            return ring;
         }
         catch (TimeoutException tooBusy)
         {
@@ -42,9 +55,23 @@ internal sealed class CandidateFinder(
         await using var reader = await TimeLimit.RunAsync("Waiting for a database connection",
             options.ConnectionWaitMs, limit => store.OpenAsync(plan, limit), ct);
         return await TimeLimit.RunAsync("Reading the search documents", options.ReadTimeoutMs,
-            limit => fixedRadiusKm is { } radiusKm
-                ? ReadAsync(reader, radiusKm, limit)
-                : ClimbLadderAsync(reader, plan, limit), ct);
+            limit => ReadRingAsync(reader, plan, fixedRadiusKm, limit), ct);
+    }
+
+    /// <summary>
+    /// 07 SR-4: the exact-model offers are read first, once, at the widest radius the search may use; every ring then
+    /// takes its own from them. Their time counts against <see cref="SearchOptions.ReadTimeoutMs"/>, not the probe's.
+    /// </summary>
+    private async Task<SearchRing> ReadRingAsync(ISearchDocumentReader reader, SearchPlan plan, int? fixedRadiusKm,
+        CancellationToken ct)
+    {
+        var models = plan.HasModelSearch
+            ? new ExactModels(await reader.FindExactModelsAsync(fixedRadiusKm ?? options.Expansion.Ladder[^1], ct),
+                options)
+            : ExactModels.None(options);
+        return fixedRadiusKm is { } radiusKm
+            ? await ReadAsync(reader, models, radiusKm, ct)
+            : await ClimbLadderAsync(reader, plan, models, ct);
     }
 
     /// <summary>
@@ -53,7 +80,8 @@ internal sealed class CandidateFinder(
     /// <see cref="SearchExpansion.ProbeFallbackKm"/> if that is wider. It doesn't cut reading a ring short: the ring is
     /// the answer, or what the search falls back to.
     /// </summary>
-    private async Task<SearchRing> ClimbLadderAsync(ISearchDocumentReader reader, SearchPlan plan, CancellationToken ct)
+    private async Task<SearchRing> ClimbLadderAsync(ISearchDocumentReader reader, SearchPlan plan, ExactModels models,
+        CancellationToken ct)
     {
         var expansion = options.Expansion;
         using var probeTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -63,14 +91,15 @@ internal sealed class CandidateFinder(
         {
             foreach (var radiusKm in expansion.Ladder.Where(radiusKm => IsReadAtOnce(plan, radiusKm)))
             {
-                widestRead = await ReadAsync(reader, radiusKm, ct);
-                if (await IsEnoughAsync(reader, widestRead, probeTimeout.Token)) return widestRead;
+                widestRead = await ReadAsync(reader, models, radiusKm, ct);
+                if (await IsEnoughAsync(reader, models, widestRead, probeTimeout.Token)) return widestRead;
             }
 
             var widerRadiiKm = expansion.Ladder.Where(radiusKm => radiusKm > widestRead.RadiusKm).ToList();
             if (widerRadiiKm.Count == 0) return widestRead;
-            var counts = await CountAsync(reader, widerRadiiKm, probeTimeout.Token);
-            return await ReadAsync(reader, counts.FirstOrDefault(expansion.IsEnough)?.RadiusKm ?? widerRadiiKm[^1], ct);
+            var counts = await CountAsync(reader, models, widerRadiiKm, probeTimeout.Token);
+            return await ReadAsync(reader, models,
+                counts.FirstOrDefault(expansion.IsEnough)?.RadiusKm ?? widerRadiiKm[^1], ct);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
@@ -79,7 +108,7 @@ internal sealed class CandidateFinder(
             logger.LogWarning("Search probe passed {ProbeTimeoutMs} ms; searching at {RadiusKm} km",
                 options.ProbeTimeoutMs, fallbackKm);
             metrics.RecordProbeFallback();
-            return widestRead.RadiusKm == fallbackKm ? widestRead : await ReadAsync(reader, fallbackKm, ct);
+            return widestRead.RadiusKm == fallbackKm ? widestRead : await ReadAsync(reader, models, fallbackKm, ct);
         }
     }
 
@@ -91,27 +120,30 @@ internal sealed class CandidateFinder(
         ? radiusKm == options.Expansion.Ladder[0]
         : radiusKm <= options.Expansion.CellBoundMaxKm;
 
-    private static async Task<SearchRing> ReadAsync(ISearchDocumentReader reader, int radiusKm, CancellationToken ct) =>
-        new(radiusKm, await reader.FindCandidatesAsync(radiusKm, ct));
+    private static async Task<SearchRing> ReadAsync(ISearchDocumentReader reader, ExactModels models, int radiusKm,
+        CancellationToken ct) =>
+        models.RingOf(radiusKm, await reader.FindCandidatesAsync(radiusKm, ct));
 
     /// <summary>
     /// 07 SR-2, from the candidates read. When they were cut, relevant ones may be missing (the cut takes offers first,
     /// whatever their match), so a ring that isn't enough by them is counted.
     /// </summary>
-    private async Task<bool> IsEnoughAsync(ISearchDocumentReader reader, SearchRing ring,
+    private async Task<bool> IsEnoughAsync(ISearchDocumentReader reader, ExactModels models, SearchRing ring,
         CancellationToken probeTimeout)
     {
         var expansion = options.Expansion;
         if (expansion.IsEnough(RingCount.Of(ring, expansion.MinRelevance))) return true;
-        if (ring.Candidates.Count < options.RankCandidateLimit) return false;
-        return (await CountAsync(reader, [ring.RadiusKm], probeTimeout)).Any(expansion.IsEnough);
+        if (!ring.IsTextCut) return false;
+        return (await CountAsync(reader, models, [ring.RadiusKm], probeTimeout)).Any(expansion.IsEnough);
     }
 
-    /// <summary>Doesn't start when the time is already used up.</summary>
-    private static Task<IReadOnlyList<RingCount>> CountAsync(ISearchDocumentReader reader, IReadOnlyList<int> radiiKm,
-        CancellationToken probeTimeout)
+    /// <summary>
+    /// Doesn't start when the time is already used up. Each count is raised by its exact-model offers.
+    /// </summary>
+    private static async Task<IReadOnlyList<RingCount>> CountAsync(ISearchDocumentReader reader, ExactModels models,
+        IReadOnlyList<int> radiiKm, CancellationToken probeTimeout)
     {
         probeTimeout.ThrowIfCancellationRequested();
-        return reader.CountRingsAsync(radiiKm, probeTimeout);
+        return (await reader.CountRingsAsync(radiiKm, probeTimeout)).Select(models.Raise).ToList();
     }
 }

@@ -1,4 +1,4 @@
-using ItsNearby.Modules.Catalog;
+using ItsNearby.Modules.Catalog.Contracts;
 
 namespace ItsNearby.UnitTests;
 
@@ -70,5 +70,36 @@ public sealed class ItemIdentityTests
     public void Kannada_letters_keep_their_vowel_signs()
     {
         Assert.Equal($"name:ಮೈಸೂರು|ಮೈಸೂರು ಸ್ಯಾಂಡಲ್|{Fans:D}|product", KeyOf("ಮೈಸೂರು ಸ್ಯಾಂಡಲ್", "ಮೈಸೂರು", null));
+    }
+
+    [Theory]
+    [InlineData("Havells", "HS-1200")]
+    [InlineData(" ＨＡＶＥＬＬＳ ", "hs ೧೨೦೦")]
+    [InlineData("Crompton Greaves", "Aura Prime 1200")]
+    public void The_model_prefix_starts_the_key_of_that_brand_and_model(string brand, string model)
+    {
+        // 07 SR-4, ST-060 design §23.14 item 2: search's prefix and the catalog's key come from one rule.
+        var prefix = ItemIdentity.ModelPrefixOf(brand, model);
+
+        Assert.NotNull(prefix);
+        Assert.EndsWith("|", prefix);
+        Assert.StartsWith(prefix, KeyOf("Fan", brand, model), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_model_prefix_of_hs1200_does_not_start_the_key_of_hs12000()
+    {
+        Assert.Equal("havells|hs1200|", ItemIdentity.ModelPrefixOf("Havells", "HS-1200"));
+        Assert.False(KeyOf("Fan", "Havells", "HS-12000").StartsWith("havells|hs1200|", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(null, "HS1200")]
+    [InlineData("Havells", null)]
+    [InlineData(" - ", "HS1200")]
+    [InlineData("Havells", "--")]
+    public void Without_a_brand_and_a_model_there_is_no_model_prefix(string? brand, string? model)
+    {
+        Assert.Null(ItemIdentity.ModelPrefixOf(brand, model));
     }
 }
