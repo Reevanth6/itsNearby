@@ -1730,7 +1730,7 @@ finding is taken below; SR-6's catalog side is a known limit (item 11), which se
 11. **Known limits.**
     - A provider's own spelling of a brand ("Havells India") is keyed as typed, so the canonical query form misses
       it; the text arm still finds it. The fix is in the catalog (key the BRAND synonym's canonical form when the
-      provider's brand is one), which changes stored keys and dedup: a follow-up for the owner, not this slice.
+      provider's brand is one), which changes stored keys and dedup: ST-065, by the owner's decision (DEC-058).
     - A model typed with an accent keeps its mark in the key (`Compact`) and loses it in the query
       (`QueryText.FoldCharacters`): it misses the arm, not the text.
 12. **For ST-086 (AR-10).** 07 §3.5 and SR-4 gain `ix_sd_identity_prefix` (`text_pattern_ops`) and `Reach` in place of
@@ -1771,7 +1771,7 @@ finding is taken below; SR-6's catalog side is a known limit (item 11), which se
   match "asain paints" by sound, so those queries make no key (a limit of the brand match, for search-relevance).
 - **Escape:** `WithModelPrefixes` writes `ESCAPE '\'`; `ExactModelSearchTests.A_wildcard_in_a_key_matches_only_itself`
   fails without it. The one collision is "anchor" with the category
-  "Magicians & anchors" (for the owner with the list).
+  "Magicians & anchors" (the owner kept it a brand, DEC-057).
 - **Corpus:** 16 identity keys (13 existing model offers and three new ones), 5 new documents (an HS-1200 in
   Jayanagar, the near-miss HS-12000, the accessory, and a Devanahalli shop far from the others with its HS-1200),
   queries eh-055 to eh-075 tagged

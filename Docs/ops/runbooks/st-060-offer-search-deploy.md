@@ -108,7 +108,6 @@ Before the first deploy that carries 0062, in each environment (design §23.14 i
    `search.search_documents` wait while it builds; searches go on. The build reads only offers with a brand and a
    model. After 5 s waiting for its lock it rolls back and the next deploy runs it again. Deploy it outside the busy
    hours until its time on dataset v6 is recorded in the design.
-3. 0064 adds the BRAND vocabulary. It may reach a shared database only once the owner has approved the brand list
-   (design §23.14 item 3).
+3. 0064 adds the BRAND vocabulary, which the owner approved (DEC-057); nothing to check.
 4. The deploy changes the cursor's purpose (`itsnearby.search.cursor.v2`): a "show more" from a page served before
    it answers `400 invalid_cursor` and the client starts again at page 1. Expected; no action.

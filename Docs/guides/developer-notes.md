@@ -961,12 +961,11 @@ Remove a story's section once its items are done.
 - **Open NIT (architect hook on 5d65996, optional):** the list's and the preview's REPEATABLE READ snapshots could
   also be `READ ONLY`, to state the intent.
 
-### ST-060 offers (slices 1–5 merged in PRs #143, #146, #147, #149, #152; slice 6 on `st-060-slice6`, 2026-12-20)
+### ST-060 offers (slices 1–6 merged in PRs #143, #146, #147, #149, #152, #153; 2026-12-20)
 
-- **Migrations 0062 to 0064 (slice 6, the exact-model path).** Until the branch merges, a local database that ran an
-  earlier copy of them must be recreated (section 2). 0064's BRAND list waits for the owner's approval before it
-  reaches any shared database (design §23.14 item 3); the one collision its seed test lists is "anchor" with the
-  category "Magicians & anchors". The deploy steps, the `datcollate` check among them, are in
+- **Migrations 0062 to 0064 (slice 6, the exact-model path).** 0064's BRAND list is approved (DEC-057), "anchor"
+  included, though it is also an alias of the category "Magicians & anchors"; a later change to the list is a new
+  migration or the admin editor. The deploy steps, the `datcollate` check among them, are in
   `Docs/ops/runbooks/st-060-offer-search-deploy.md`.
 - **The exact-model read needs Npgsql to prepare nothing** (`Max Auto Prepare` 0): each `LIKE @modelPrefixN` is
   planned with its value, which turns it into a range of `ix_sd_identity_prefix`. A generic plan would scan instead,
@@ -982,7 +981,7 @@ Remove a story's section once its items are done.
   `brand-model` entry need a stack apart from the shared one (design §23.15). The corpus run is also
   search-relevance's sign-off of `Match.Title` 0.95, which moves every title match, not only model queries
   (architect review of slice 6); a provider's own brand spelling
-  ("Havells India") is keyed as typed and missed by the arm (design §23.14 item 11, for the owner).
+  ("Havells India") is keyed as typed and missed by the arm until ST-065 (DEC-058).
 
 - **A copy (slice 5, `OfferCopier`) is a create of each source**: `OfferCopier.InputOf` builds the `OfferInput` a
   create would send, and `OfferService.Checked` and `OfferPlanner` check it. A new create rule therefore applies to
