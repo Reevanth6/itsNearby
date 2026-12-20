@@ -44,6 +44,21 @@ public sealed class SearchQueryOptionsTests
         new SearchQueryOptions { MinConfidence = 1, MinSuggestionConfidence = 1, SoundMatchScore = 1 }.EnsureValid();
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(SearchQueryOptions.ModelKeysCeiling + 1)]
+    public void Too_few_or_too_many_model_keys_stop_startup(int maxModelKeys)
+    {
+        // ST-060 design §23.14 item 4.
+        var options = new SearchQueryOptions { MaxModelKeys = maxModelKeys };
+
+        var error = Assert.Throws<InvalidOperationException>(options.EnsureValid);
+
+        Assert.Equal("Search:Query:MaxModelKeys must be from 1 to 10.", error.Message);
+        new SearchQueryOptions { MaxModelKeys = 1 }.EnsureValid();
+        new SearchQueryOptions { MaxModelKeys = SearchQueryOptions.ModelKeysCeiling }.EnsureValid();
+    }
+
     [Fact]
     public void A_suggestion_threshold_above_the_apply_threshold_stops_startup()
     {

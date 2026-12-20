@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="..\..\..\BuildingBlocks\ItsNearby.Contracts\ItsNearby.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\ItsNearby.SharedKernel\ItsNearby.SharedKernel.csproj" />
   </ItemGroup>
 </Project>

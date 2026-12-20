@@ -1,4 +1,4 @@
-# Runbook: deploying ST-060 slices 3 and 4 (offers in search and on profiles)
+# Runbook: deploying ST-060 slices 3, 4 and 6 (offers in search and on profiles, exact models)
 
 Slices 3 (offer search documents, migration 0060) and 4 (public offer reads) **deploy together** (design
 `Docs/design/ST-060-offers.md` §20, B-12): nothing about offers is public until both are live.
@@ -91,3 +91,24 @@ VALUES (gen_random_uuid(), 'search-index', 'search.reindex-branch-offers',
 ```
 
 A chain already running for that branch finds the new generation at its next batch and stops.
+
+## Slice 6 (the exact-model path, migrations 0062 to 0064)
+
+Before the first deploy that carries 0062, in each environment (design §23.14 item 1):
+
+1. Check the database's collation, so you know which index serves a model search:
+
+   ```sql
+   SELECT datcollate FROM pg_database WHERE datname = current_database();
+   ```
+
+   `en_US.utf8` (the `postgis/postgis` image's) or `C`: both use 0062's `text_pattern_ops` index. Any other value:
+   stop and ask the developer, since the measurements were made on `en_US.utf8`.
+2. 0062 builds `ix_sd_identity_prefix` without `CONCURRENTLY` (one transaction a file), so the worker's writes to
+   `search.search_documents` wait while it builds; searches go on. The build reads only offers with a brand and a
+   model. After 5 s waiting for its lock it rolls back and the next deploy runs it again. Deploy it outside the busy
+   hours until its time on dataset v6 is recorded in the design.
+3. 0064 adds the BRAND vocabulary. It may reach a shared database only once the owner has approved the brand list
+   (design §23.14 item 3).
+4. The deploy changes the cursor's purpose (`itsnearby.search.cursor.v2`): a "show more" from a page served before
+   it answers `400 invalid_cursor` and the client starts again at page 1. Expected; no action.

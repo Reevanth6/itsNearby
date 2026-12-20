@@ -690,8 +690,10 @@ developer got wrong, and the check that would have caught it.
   businesses' rows could reach the transaction and be locked against §14's order)*
 - **A new limit bounded by another setting has a default that follows it.** Check: when a start-up rule ties one
   setting to another (`MaxOffersPerCopy ≤ MaxOffersPerBranch`), lowering the other alone still starts the host, with
-  a unit test of that case, and the bounded one isn't fixed in appsettings. *(ST-060 slice 5, 2026-12-20: the full
-  gate failed in two tests that set `MaxOffersPerBranch` below the copy default of 50)*
+  a unit test of that case, and the bounded one isn't fixed in appsettings. `self-check.sh` lists every added rule
+  that bounds a setting by another, to confirm. *(ST-060 slice 5, 2026-12-20: the full gate failed in two tests that
+  set `MaxOffersPerBranch` below the copy default of 50. Repeated in slice 6, 2026-12-20: `MaxModelCandidates` (50)
+  was validated against `RankCandidateLimit` and three integration tests that lower it failed to start the host)*
 - **A design that runs on data checks the data exists.** Check: for every vocabulary, seed or setting a new path
   depends on (BRAND synonyms, a corpus field), the design names the migration or seed that holds it, found by a
   search of `infra/db/migrations`, `perf/relevance` and the test seeds, or adds one. *(search-relevance review of
@@ -701,3 +703,9 @@ developer got wrong, and the check that would have caught it.
   a search, every column that depended on the ring's radius (`distanceKm`) is worked out again for each ring, with a
   test of a document on the ring's edge. *(architect second-round review of the ST-060 slice 6 design, 2026-12-20,
   R2-1)*
+- **A backslash in code is written by the editor, not through a script's string.** Check: code that holds a
+  backslash (an escape, a pattern, a path) is written with the Edit tool or a raw string, and before the commit
+  `git diff | grep '^+' | grep -F '\'` lists every added backslash, each compared with the intent; every escape has a
+  test that fails without it. *(ST-060 slice 6, 2026-12-20, found in the self-check: a Python string turned
+  `ESCAPE '\'` into `ESCAPE ''`, which turns escaping off and which no test saw, since compaction leaves no wildcard
+  in a key; earlier in the slice one turned `\b` into a backspace)*

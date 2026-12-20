@@ -59,6 +59,23 @@ BEGIN
   END IF;
 END $$;
 
+-- ST-060 slice 6 (design §23.14 item 9): an offer with a brand and a model carries the identity key the catalog
+-- would give it (ItemIdentity.KeyOf; RelevanceDocumentKeyTests checks each in C#), and its category is the offer's.
+DO $$
+DECLARE
+  wrong_keys text;
+BEGIN
+  SELECT string_agg(document.key, ', ') INTO wrong_keys
+  FROM relevance_document document
+  WHERE document.body ? 'identityKey' AND NOT EXISTS (
+    SELECT 1 FROM taxonomy.categories category
+    WHERE category.id::text = split_part(document.body ->> 'identityKey', '|', 3)
+      AND category.slug IN (SELECT jsonb_array_elements_text(document.body -> 'categories')));
+  IF wrong_keys IS NOT NULL THEN
+    RAISE EXCEPTION 'documents.json gives these an identity key of another category: %', wrong_keys;
+  END IF;
+END $$;
+
 WITH facts AS (
   SELECT document.id, document.body ->> 'kind' AS doc_kind,
     coalesce(branch.id, document.id) AS branch_id,
@@ -73,6 +90,7 @@ WITH facts AS (
     document.body ->> 'titleTransliterated' AS title_transliterated,
     document.body ->> 'brand' AS brand,
     document.body ->> 'model' AS model,
+    document.body ->> 'identityKey' AS identity_key,
     document.body ->> 'description' AS description,
     (document.body ->> 'priceAmount')::numeric(12, 2) AS price_amount,
     document.body ->> 'priceType' AS price_type,
@@ -113,12 +131,13 @@ searchable AS (
 )
 INSERT INTO search.search_documents (
   id, doc_kind, branch_id, business_id, category_ids, region_code, location_type, public_point, coverage,
-  coverage_area_km2, geohash6, geohash7, title, title_kn, brand, model, tsv, trigram_text, search_text_translit,
+  coverage_area_km2, geohash6, geohash7, title, title_kn, brand, model, identity_key, tsv, trigram_text,
+  search_text_translit,
   price_type, price_amount, price_confirmed_at, stock_status, stock_confirmed_at, service_confirmed_at, valid_until,
   is_verified_provider, rating_avg, review_count, management_status, operational_status, quality_score,
   is_searchable, source_version)
 SELECT id, doc_kind, branch_id, branch_id, category_ids, 'BLR', location_type, public_point, coverage,
-  ST_Area(coverage) / 1e6, left(geohash7, 6), geohash7, title, title_kn, brand, model,
+  ST_Area(coverage) / 1e6, left(geohash7, 6), geohash7, title, title_kn, brand, model, identity_key,
   setweight(to_tsvector('public.itsnearby_simple', title_text), 'A')
     || setweight(to_tsvector('public.itsnearby_simple', category_text), 'B')
     || setweight(to_tsvector('public.itsnearby_simple', detail_text), 'C'),
