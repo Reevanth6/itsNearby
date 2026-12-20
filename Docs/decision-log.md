@@ -2,6 +2,14 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-061 Messaging channel for OTP, alerts and marketing: WhatsApp Business API at launch; SMS with DLT deferred   (2026-12-20)
+Status: APPROVED (by owner)
+Question: Which channel carries OTP, transactional alerts and marketing messages at launch, given that SMS in India needs DLT registration (weeks, about ₹5,000) and that WhatsApp needs no DLT or GST? This is the vendor and DLT choice that launch item C6 and OD-05 left open.
+Decision: Use the **WhatsApp Business API** as the single outbound channel for OTP (authentication templates), alerts (utility templates) and marketing (marketing templates with opt-in), from launch. Provider: Interakt or Gupshup, to be chosen by the owner after a live price check. SMS with DLT is **deferred**, not dropped: add it only when one of these is true: a meaningful share of users lacks WhatsApp or reports non-delivery; high-volume promotional sends where SMS's lower cost wins; or a need for an SMS fallback on critical OTP. When triggered, register DLT as an individual or proprietor with PAN (no GST), register a transactional and a promotional header, get the templates approved, and route OTP and critical alerts to SMS when WhatsApp delivery fails. Gupshup is the preferred provider if one vendor for both is wanted then.
+Rationale / citations: owner decision note of 2026-12-20 ("Messaging Channel for OTP, Alerts & Marketing"). Drivers: India-only users who are online, so WhatsApp reaches them; ₹0 upfront and launch in days; no DLT or GST to start; one dashboard for all three needs; higher engagement (buttons, "Copy code" on OTP). Trade-offs accepted: users without WhatsApp can't receive OTP; marketing costs about ₹0.70–0.80 a message against about ₹0.15–0.25 for SMS; marketing needs opt-in and template approval. Prices are approximate and must be checked live before committing. Related: OD-05, 01 §1.2, launch item C6, ST-080 (consent).
+Affects: **Conflicts for the product owner to resolve before build:** (1) ReqSec 01 §1.2 says OTP is "SMS primary; WhatsApp OTP fallback", and this decision reverses that order. (2) 01 §1.2 and the notifications section allow customers only OTP over SMS or WhatsApp, with no marketing; this decision adds marketing to customers, which needs its own requirement, consent under DPDP (LEG-04) and quiet-hours rules. (3) Launch item C6 (DLT SMS templates) is replaced for launch by WhatsApp templates; DLT moves to the deferred extension. (4) The provider's channel order (push, then WhatsApp, then SMS; OD-05) still holds. Not changed by this entry: the requirement documents, the launch tracker and the backlog.
+Revisit when: the first SMS trigger above is hit, or WhatsApp template approval or delivery is refused or fails for the launch.
+
 ## DEC-060 ST-054: Android provider mode's R0 scope, entry rule and safety choices   (2026-12-20)
 Status: APPROVED (by owner, "All recommended except 6 keep Option B for 6")
 Question: the ST-054 design's Q1–Q4 and the security review's S-1, S-9 and S-10 (design §8 and §9; reviews in
@@ -50,6 +58,13 @@ Affects: ST-053 slice f (web pages, `next.config.ts` or the middleware's headers
 the design's AC-f5, ST-054 (the Android twin uses the same line).
 Revisit when: slice c adds branches to the wizard; a later story adds an owner-only evidence viewer or analytics.
 
+Departures to accept (2026-12-20, security review of slice f as built; **pending the owner**):
+- **S-46, item 4.** The admin case page, `/admin/verification/{id}` and no other path, has `frame-ancestors 'self'`
+  and `object-src blob:`, because the evidence panel shows a PDF in a blob frame; browsers then ignore its
+  `X-Frame-Options: DENY`. Every other page keeps `frame-ancestors 'none'` (`middleware.test.ts`, S-46 tests).
+- **S-47, residual.** Customer pages keep `'unsafe-inline'` scripts (ISR) on the consoles' origin, so a script
+  injected there could open a console page. The nonce for customer pages, or the consoles on their own origin, is
+  backlog ST-092 and must be done before launch.
 ## DEC-058 ST-060: a provider's own spelling of a brand is fixed later, in its own story   (2026-12-20)
 Status: APPROVED (by owner, "Fix later", the recommendation)
 Question: ST-060 design §23.14 item 11. A provider who types its brand another way ("Havells India") gets an

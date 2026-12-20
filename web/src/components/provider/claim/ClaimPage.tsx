@@ -1,0 +1,148 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { readClaim, type Claim, type ClaimsOutcome } from "@/lib/claims-api";
+import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
+import type { Locale } from "@/lib/i18n";
+import type { ProviderRefusal } from "@/lib/provider-api";
+import { namedLine } from "../named-line";
+import { claimPath } from "../paths";
+import { useProviderLocale } from "../ProviderLocale";
+import { LoadingState, PlainHeader, usePageTitle } from "../ProviderParts";
+import { ProviderRefusalNotice, SignInLink } from "../ProviderRefusalNotice";
+import { useIsOnline } from "../useIsOnline";
+import { dateTimeText, statusText } from "./claim-text";
+import { ClaimPanel, ClaimSummary } from "./ClaimPanels";
+
+// SCR-WP-03, `/provider/claims/{claimId}` (ST-053 slice f; design §27.2, §28.3 U35; AC-f3, AC-f4):
+// the claim's status and the one action it needs first, then its panel, then what happened. The
+// claim is read for the signed-in person; a sign-out or another person unmounts the claim's view,
+// which stops its uploads and drops what was typed (S-36, §30 item 6).
+
+export function ClaimPage({ claimId }: { claimId: string }) {
+  const { session } = useProviderLocale();
+  const userId = session.user?.id ?? null;
+  const { read, reload, replace } = useClaim(claimId, userId);
+  return (
+    <>
+      <PlainHeader hasHomeLink />
+      <main className="provider">
+        {userId === null ? (
+          <SignInLink returnTo={claimPath(claimId)} />
+        ) : read === null ? (
+          <LoadingState onRetry={reload} />
+        ) : read.status !== "found" ? (
+          <ProviderRefusalNotice
+            refusal={readRefusalOf(read)}
+            returnTo={claimPath(claimId)}
+            onRetry={reload}
+          />
+        ) : (
+          <ClaimView
+            key={`${userId}:${claimId}`}
+            claim={read.value}
+            replace={replace}
+            reload={reload}
+          />
+        )}
+      </main>
+    </>
+  );
+}
+
+/** A read's refusal as slice b's notice says it: 403/404 one message, the rest a retry. */
+function readRefusalOf(read: Exclude<ClaimsOutcome<Claim>, { status: "found" }>): ProviderRefusal {
+  if (read.status === "not-found" || read.status === "signed-out") return { status: read.status };
+  return { status: "unavailable" };
+}
+
+/**
+ * API-40.21's item, read again for another claim or person; a late answer is dropped. A reload of
+ * the same claim keeps the page until the answer comes (UX U49): its lines ("Added", "File
+ * removed") stay to be read out, and focus stays where it was.
+ */
+function useClaim(claimId: string, userId: string | null) {
+  const [read, setRead] = useState<ClaimsOutcome<Claim> | null>(null);
+  const [reloads, setReloads] = useState(0);
+  const readFor = useRef<string | null>(null);
+  useEffect(() => {
+    const key = `${userId}:${claimId}`;
+    if (readFor.current !== key) setRead(null);
+    readFor.current = key;
+    if (userId === null) return;
+    let isCurrent = true;
+    void readClaim(claimId).then((next) => {
+      if (isCurrent) setRead(next);
+    });
+    return () => {
+      isCurrent = false;
+    };
+  }, [claimId, userId, reloads]);
+  return {
+    read,
+    reload: () => setReloads((count) => count + 1),
+    replace: (next: Claim) => setRead({ status: "found", value: next }),
+  };
+}
+
+type ViewProps = { claim: Claim; replace: (next: Claim) => void; reload: () => void };
+
+function ClaimView({ claim, replace, reload }: ViewProps) {
+  const { locale } = useProviderLocale();
+  const summary = useRef<HTMLDivElement>(null);
+  // U56: offline, every action is disabled; this says why, once, above them all (§12).
+  const isOnline = useIsOnline();
+  // Each action that succeeded puts focus on the summary and says what it did (U35, U58). The line
+  // is cleared first and set after, so a second "Sent" is announced too.
+  const [lastAction, setLastAction] = useState<{ line: ProviderCopyKey } | null>(null);
+  const [statusLine, setStatusLine] = useState<ProviderCopyKey | null>(null);
+  useEffect(() => {
+    if (lastAction === null) return;
+    summary.current?.focus();
+    setStatusLine(lastAction.line);
+  }, [lastAction]);
+  usePageTitle(
+    tp(locale, "wp.shell.pageTitle", {
+      page: tp(locale, "wp.claim.pageTitle"),
+      business: claim.target.name,
+    }),
+  );
+  const acted = (next: Claim) => {
+    replace(next);
+    setStatusLine(null);
+    setLastAction({ line: next.status === "WITHDRAWN" ? "wp.claim.withdrawn" : "wp.claim.sent" });
+  };
+  return (
+    <>
+      <h1>{namedLine(locale, "wp.claim.title", claim.target.name)}</h1>
+      <div ref={summary} tabIndex={-1}>
+        <ClaimSummary claim={claim} />
+      </div>
+      <p role="status">{statusLine === null ? "" : tp(locale, statusLine)}</p>
+      {!isOnline && <p>{tp(locale, "wp.common.offline")}</p>}
+      <ClaimPanel claim={claim} onActed={acted} onReload={reload} />
+      <Timeline claim={claim} locale={locale} />
+    </>
+  );
+}
+
+/** U35: what happened, oldest first, the latest marked. */
+function Timeline({ claim, locale }: { claim: Claim; locale: Locale }) {
+  const last = claim.history.length - 1;
+  return (
+    <section aria-labelledby="claim-history">
+      <h2 id="claim-history">{tp(locale, "wp.claim.history")}</h2>
+      <ol>
+        {claim.history.map((entry, index) => (
+          <li
+            key={`${entry.status}:${entry.at}`}
+            aria-current={index === last ? "step" : undefined}
+          >
+            {statusText(entry.status, locale)} –{" "}
+            <time dateTime={entry.at}>{dateTimeText(entry.at, locale)}</time>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
