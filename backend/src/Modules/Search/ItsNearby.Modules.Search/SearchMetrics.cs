@@ -70,7 +70,9 @@ public sealed class SearchMetrics : IStartsAtZero
 
     public void RecordRefused() => _refused.Add(1);
 
-    /// <summary>A search that ran the exact-model path, with at least one key (no key means the path didn't run).</summary>
+    /// <summary>
+    /// A search that ran the exact-model path, with at least one key (no key means the path didn't run).
+    /// </summary>
     public void RecordExactModel(bool isHit, int keyCount)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(keyCount, 1);

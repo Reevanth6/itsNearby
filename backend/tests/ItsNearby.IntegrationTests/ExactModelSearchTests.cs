@@ -175,11 +175,11 @@ public sealed class ExactModelSearchTests(PostgresFixture database) : SearchApiT
     {
         // AR-6: through Npgsql with bound parameters, as the reader runs it, not with literal SQL.
         var model = ModelAt(3, "Havells", "HS1200");
-        await SeedAsync([model]);
         var plan = PlanOf([.. new[] { "havells|hs1200|", "havells|hs12000|" }.Take(keyCount)]);
         List<string> lines;
         try
         {
+            await SeedAsync([model]);
             await AddOffersOfOtherModelsAsync(model.Id, OtherModelCount);
             await using var reader = (PostgresSearchDocumentReader)await OpenReaderAsync(plan, new SearchOptions());
             var command = reader.ExactModelsCommand(50, CancellationToken.None);
