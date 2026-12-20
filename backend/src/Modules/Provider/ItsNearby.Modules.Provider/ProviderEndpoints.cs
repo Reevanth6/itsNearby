@@ -153,9 +153,8 @@ public static class ProviderEndpoints
             context.RequestAborted);
         if (outcome.Error is { } error) return Problems.ToResult(context, error);
         if (outcome.Duplicates is not { } candidates) return Created(context, outcome.Created!);
-        // Security ST-053 S-30: candidates answer "whose business has this name" as the check does, so they take a
-        // lease of its limit; a create that names no candidate, or acknowledges them, takes none. Another request
-        // may take the last permit between the probe above and here; this one then answers 429 as well.
+        // Security ST-053 S-30: candidates take a lease of the check's limit, as the check does; a request that took
+        // the last permit after the probe above leaves none, and this answers 429.
         using var lease = limiter.Acquire(Caller(context));
         if (!lease.IsAcquired) return Problems.ToResult(context, TooManyChecks);
         return Results.Json(new

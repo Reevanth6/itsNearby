@@ -854,8 +854,8 @@ Remove a story's section once its items are done.
   - **In Git Bash, `docker run` with `/data` or `/etc/...` arguments needs `MSYS_NO_PATHCONV=1`**, or Git Bash turns
     them into Windows paths and the container exits at once (seen 2026-12-20). Compose is not affected.
   - **API-40.19b removes evidence** while the claim is DRAFT, or INFO_REQUESTED for items attached after the latest
-    request; a viewed item is kept (409). The request time is the database's, the attach time the app's: a test
-    that compares them advances `TestClock` first (lessons).
+    request; a viewed item is kept (409). Both times are the database's: an evidence row's `created_at` is
+    `clock_timestamp()` at the insert since f0, not `TestClock`, so a test can't set it by moving the test clock.
   - **API-40.3's 409 with candidates takes a duplicate-check lease** (S-30), so 30 such creates an hour use up
     API-40.2's limit too; a create that finds none takes no lease. Once the limit is used up, every create without
     `acknowledgeDuplicates` is 429, whatever its name (S-40): the wizard shows the wait, not "no match".

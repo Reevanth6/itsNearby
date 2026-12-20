@@ -1,5 +1,6 @@
 using System.Net;
 using Dapper;
+using ItsNearby.Modules.Provider;
 using static ItsNearby.IntegrationTests.ProfileSeed;
 
 namespace ItsNearby.IntegrationTests;
@@ -137,8 +138,7 @@ public sealed class ClaimEvidenceRemovalTests(PostgresFixture database) : IAsync
         var claimId = await ClaimIdAsync(host, claimant);
         var before = await AttachAsync(host, claimant, claimId, "TRADE_LICENSE", "application/pdf");
         await RequestInfoAsync(claimId);
-        // The test clock stands still and the request's time is the database's: the next file comes after it.
-        host.Auth.Clock.Advance(TimeSpan.FromMinutes(1));
+        // No test clock moves here: the request and both attach times are the database's (architect hook review).
         var since = await AttachAsync(host, claimant, claimId, "UTILITY_BILL", "application/pdf");
 
         var old = await RemoveAsync(host, claimant, claimId, before);
@@ -147,6 +147,34 @@ public sealed class ClaimEvidenceRemovalTests(PostgresFixture database) : IAsync
         Assert.Equal("invalid_state_transition", await AuthTestHost.ErrorCodeOf(old));
         Assert.Equal(HttpStatusCode.NoContent, added.StatusCode);
         Assert.Equal(1, await EvidenceCountAsync(claimId));
+    }
+
+    [Fact]
+    public async Task A_file_whose_attach_waited_out_a_request_counts_as_added_since_it()
+    {
+        // Architect hook review of f0: the attach's transaction starts, waits on the claimant lock, and a request
+        // is written meanwhile. Its time is taken after the wait (clock_timestamp), so it falls after the request.
+        await using var host = new ProviderApiTestHost(database);
+        var claimant = await host.SignInAsUserAsync();
+        var claimId = await ClaimIdAsync(host, claimant.Token);
+        await RequestInfoAsync(claimId);
+        var mediaId = await EvidenceFiles.UploadAsync(host, database, claimant.Token, "application/pdf");
+        await using var gate = await database.DataSource.OpenConnectionAsync();
+        await using var held = await gate.BeginTransactionAsync();
+        await gate.ExecuteAsync("SELECT pg_advisory_xact_lock(@lockKind, hashtext(@claimant::text))",
+            new { lockKind = ProviderLocks.ClaimantClaims, claimant = claimant.UserId }, held);
+
+        var attach = host.SendAsync(HttpMethod.Post, $"/v1/provider/claims/{claimId}/evidence", claimant.Token,
+            new { evidenceType = "UTILITY_BILL", mediaAssetId = mediaId });
+        Assert.True(await DatabaseLocks.WaitUntilWaitingAsync(database.DataSource, gate.ProcessID, waiting: 1));
+        await RequestInfoAsync(claimId, fromStatus: "INFO_REQUESTED");
+        await held.RollbackAsync();
+        var attached = await attach;
+        var evidenceId = (await ProviderApiTestHost.JsonAsync(attached)).GetProperty("id").GetString()!;
+
+        Assert.Equal(HttpStatusCode.Created, attached.StatusCode);
+        var removal = await RemoveAsync(host, claimant.Token, claimId, evidenceId);
+        Assert.Equal(HttpStatusCode.NoContent, removal.StatusCode);
     }
 
     [Fact]
@@ -218,15 +246,15 @@ public sealed class ClaimEvidenceRemovalTests(PostgresFixture database) : IAsync
     }
 
     /// <summary>Stands in for the moderator's request (ST-052), on the database clock as the decision's is.</summary>
-    private async Task RequestInfoAsync(string claimId)
+    private async Task RequestInfoAsync(string claimId, string fromStatus = "DRAFT")
     {
         await using var connection = await database.DataSource.OpenConnectionAsync();
         await connection.ExecuteAsync("""
             UPDATE provider.claims SET status = 'INFO_REQUESTED', decision_note = 'A clearer licence, please.'
             WHERE id = @id;
             INSERT INTO provider.claim_status_history (id, claim_id, from_status, to_status, occurred_at)
-            VALUES (gen_random_uuid(), @id, 'DRAFT', 'INFO_REQUESTED', now());
-            """, new { id = Guid.Parse(claimId) });
+            VALUES (gen_random_uuid(), @id, @fromStatus, 'INFO_REQUESTED', now());
+            """, new { id = Guid.Parse(claimId), fromStatus });
     }
 
     private async Task<int> EvidenceCountAsync(string claimId)

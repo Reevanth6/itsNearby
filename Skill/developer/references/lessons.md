@@ -769,3 +769,13 @@ developer got wrong, and the check that would have caught it.
   fires, usually a race, and give it a test that holds the gap open with a database lock. *(full coverage gate of
   ST-053 f0, 2026-12-20: S-40's probe left the create's lease refusal reachable only in a race, so one branch was
   missed; a `DateTime?` that SQL could never send null was the other)*
+- **Two times that are compared come from one clock.** Check: for each new comparison of two stored times, find where
+  each is written; when one is the app's clock and the other the database's `now()`, write both from the database
+  (`clock_timestamp()` when the write follows a lock wait), with a test where the second write waits on a lock
+  while the first is made. A margin is the fallback, never an argument that the times are far apart. *(architect
+  hook review of ST-053 f0 1b062b2a, 2026-12-20: an attach's app time was compared with a request's database time,
+  so an attach seconds after a request could count as before it)*
+- **A lock added to a path says, beside it, what the path locks after it.** Check: for each new `FOR SHARE`,
+  `FOR UPDATE` or advisory lock, the comment names the locks the same transaction takes later and the paths that
+  take this one, and says why no cycle forms (CS-45). *(architect hook review of ST-053 f0 1b062b2a, 2026-12-20: the
+  viewer's new `FOR SHARE` gave no reason it couldn't deadlock against the removal)*

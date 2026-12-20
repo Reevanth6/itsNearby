@@ -85,7 +85,8 @@ public sealed class EvidenceViewer(IDbConnectionFactory database, IStaffQueries 
     }
 
     // Security ST-053 S-39: FOR SHARE keeps the claimant's removal (API-40.19b) waiting until this view commits, and
-    // makes this view wait for a removal in flight, which it then finds gone (404). The two never meet half-way.
+    // makes this view wait for a removal in flight, which it then finds gone (404). After it, a view takes only its
+    // staff member's advisory lock, never the claimant lock or claim row the removal holds, so no cycle (CS-45).
     private static Task<ViewedEvidence?> FindAsync(ViewScope scope, EvidenceRef target, CancellationToken ct) =>
         scope.Connection.QuerySingleOrDefaultAsync<ViewedEvidence>(new CommandDefinition("""
             SELECT evidence.id, evidence.evidence_type AS evidenceType, evidence.media_asset_id AS mediaAssetId,

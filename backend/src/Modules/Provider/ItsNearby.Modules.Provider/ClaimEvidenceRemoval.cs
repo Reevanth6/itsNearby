@@ -51,6 +51,8 @@ public sealed class ClaimEvidenceRemoval(IDbConnectionFactory database, ClaimEvi
     /// Security ST-053 S-39: the row is locked first and its views read by a second statement. A staff view holds the
     /// row <c>FOR SHARE</c> (<c>EvidenceViewer</c>) until it commits, so this waits for it, and the second statement's
     /// snapshot, taken after the wait, sees the view: one query would have read <c>evidence_views</c> from before it.
+    /// No deadlock: after its share lock a view takes only its staff member's advisory lock, and inserts its view and
+    /// audit rows; it never waits on the claimant lock or the claim row this holds (CS-45).
     /// </summary>
     private static async Task<RemovableEvidence?> LockEvidenceAsync(DbConnection connection,
         DbTransaction transaction, Guid claimId, Guid evidenceId, CancellationToken ct)
@@ -69,9 +71,9 @@ public sealed class ClaimEvidenceRemoval(IDbConnectionFactory database, ClaimEvi
 
     /// <summary>
     /// A DRAFT's files are the claimant's to change; once asked for more, only what they added since. A file staff
-    /// have opened is refused as a conflict: it is part of the review now. The request's time is the database's and
-    /// a file's the API's; the files before a request were attached before the claim was submitted and reviewed,
-    /// hours earlier, so a skew of seconds between the clocks doesn't reorder them.
+    /// have opened is refused as a conflict: it is part of the review now. Both times are the database's: the request
+    /// is written with its <c>now()</c>, and a file's attach time with <c>clock_timestamp()</c> after the claim lock
+    /// (<c>ClaimEvidenceService</c>), so an attach made just after a request is never placed before it.
     /// </summary>
     private static Error? RemovalProblem(RemovableClaim claim, RemovableEvidence evidence)
     {

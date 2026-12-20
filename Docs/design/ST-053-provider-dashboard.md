@@ -2631,9 +2631,10 @@ What §28.4's f0 list became, and where it differs from the plan.
    a staff member has viewed (`evidence_views`) is `409 conflict`; another person's claim, or an unknown or purged
    item, is `404`. The row is deleted and `EVIDENCE_REMOVED` audited in the same transaction. The file stays in
    storage until Media's 30-day sweep, as for any file no row holds.
-   - The request time comes from the database's `now()` and the attach time from the app's clock. The two are hours
-     apart in real use, so a skew of seconds doesn't reorder them. The tests advance `TestClock` before the later
-     attach.
+   - Both times are the database's (architect hook review): the request's `now()`, and the attach's
+     `clock_timestamp()`, taken after the claim lock. An attach that waited out a request therefore falls after it
+     (`A_file_whose_attach_waited_out_a_request_counts_as_added_since_it`). `claim_evidence.created_at` and the
+     attach's `createdAt` are the database's time since f0.
 3. **S-30:** API-40.3's `409 duplicate_business_suspected` takes a lease of API-40.2's per-user limit before it
    lists candidates. When the limit is used up, it is `429 rate_limited`, the check's own answer. A create that finds
    no candidates, or acknowledges them, takes no lease. Since S-40 (item 8), an unacknowledged create is refused
