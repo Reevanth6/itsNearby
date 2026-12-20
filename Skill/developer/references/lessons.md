@@ -692,3 +692,12 @@ developer got wrong, and the check that would have caught it.
   setting to another (`MaxOffersPerCopy ≤ MaxOffersPerBranch`), lowering the other alone still starts the host, with
   a unit test of that case, and the bounded one isn't fixed in appsettings. *(ST-060 slice 5, 2026-12-20: the full
   gate failed in two tests that set `MaxOffersPerBranch` below the copy default of 50)*
+- **A design that runs on data checks the data exists.** Check: for every vocabulary, seed or setting a new path
+  depends on (BRAND synonyms, a corpus field), the design names the migration or seed that holds it, found by a
+  search of `infra/db/migrations`, `perf/relevance` and the test seeds, or adds one. *(search-relevance review of
+  the ST-060 slice 6 design, 2026-12-20, SR-1 and SR-2: the exact-model arm needed BRAND synonyms and corpus
+  identity keys, and neither existed, so the arm could never run)*
+- **A value read once for many rings is recomputed for each ring.** Check: when a read moves from per ring to once
+  a search, every column that depended on the ring's radius (`distanceKm`) is worked out again for each ring, with a
+  test of a document on the ring's edge. *(architect second-round review of the ST-060 slice 6 design, 2026-12-20,
+  R2-1)*
