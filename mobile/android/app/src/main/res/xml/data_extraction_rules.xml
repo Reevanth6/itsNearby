@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and later (security ST-054 S-10, 05 T-02): the session store never leaves the phone,
+     in a cloud backup or a device-to-device transfer. A copy could not be read without this phone's
+     Keystore key anyway; this keeps it from being copied at all. -->
+<!-- The data file and the wrapped key of flutter_secure_storage 11 (FlutterSecureStorageConfig). -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="FlutterSecureStorage.xml" />
+        <exclude domain="sharedpref" path="FlutterSecureKeyStorage.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="FlutterSecureStorage.xml" />
+        <exclude domain="sharedpref" path="FlutterSecureKeyStorage.xml" />
+    </device-transfer>
+</data-extraction-rules>

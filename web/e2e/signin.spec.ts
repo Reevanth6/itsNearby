@@ -27,7 +27,7 @@ test("a guest signs in from the home header and comes back signed in", async ({ 
   await enterCode(page, GOOD_CODE);
 
   await expect(page).toHaveURL(/\/en$/);
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
   expect(api.callsTo("POST", "/v1/auth/otp/challenges")[0].body).toEqual({
     phone: "+919999900001",
     purpose: "LOGIN",
@@ -122,8 +122,8 @@ test("two tabs opened at once both stay signed in, refreshing one at a time (DEC
 
   await Promise.all([first.goto("/en"), second.goto("/en")]);
 
-  await expect(first.getByRole("button", { name: "Sign out" })).toBeVisible();
-  await expect(second.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(first.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+  await expect(second.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
   // Overlapping refreshes would present the same cookie twice, which signs the user out everywhere
   // (DB-01.2).
   expect(mostAtOnce).toBe(1);
@@ -141,9 +141,9 @@ test("signing out ends the session on the API and in every tab", async ({ contex
   const other = await context.newPage();
   await page.goto("/en");
   await other.goto("/en");
-  await expect(other.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(other.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
 
   await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
   await expect(other.getByRole("link", { name: "Sign in" })).toBeVisible();

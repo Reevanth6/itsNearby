@@ -374,11 +374,11 @@ export function restoreSession(): Promise<void> {
 /**
  * API-10.5. Page script can't remove the HttpOnly cookie, so the API must: with an expired access
  * token this refreshes first (DEC-009). This tab and the others are signed out even if the API
- * can't be reached.
+ * can't be reached. `allDevices` ends every session of the account, this one too (DEC-060 item 6).
  */
-export async function signOut(): Promise<void> {
+export async function signOut(options: { allDevices?: boolean } = {}): Promise<void> {
   try {
-    await withToken("/v1/auth/logout");
+    await withToken("/v1/auth/logout", options.allDevices ? { body: { allDevices: true } } : {});
   } catch {
     // Already signed out on the server, or unreachable: the local sign-out below still happens.
   } finally {
