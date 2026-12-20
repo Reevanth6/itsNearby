@@ -92,6 +92,15 @@ public static class ProviderEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
+        // ST-053 §28.1 A9: a DELETE is idempotent by its nature; a repeat after success is 404.
+        provider.MapDelete("/claims/{claimId:guid}/evidence/{evidenceId:guid}", async (Guid claimId, Guid evidenceId,
+                HttpContext context, ClaimEvidenceRemoval removal) =>
+                Respond(context, await removal.RemoveAsync(Caller(context), claimId, evidenceId,
+                    context.RequestAborted), _ => Results.NoContent()))
+            .WithName("RemoveClaimEvidence").Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
         provider.MapPost("/claims/{claimId:guid}/submit", async (Guid claimId, HttpContext context,
                 ClaimEvidenceService evidence) =>
                 Respond(context, await evidence.SubmitAsync(Caller(context), claimId, context.CorrelationId(),
@@ -125,32 +134,45 @@ public static class ProviderEndpoints
     {
         var caller = Caller(context);
         using var lease = limiter.Acquire(caller);
-        if (!lease.IsAcquired)
-            return Problems.ToResult(context, new Error(ErrorCodes.RateLimited,
-                "Too many duplicate checks. Try again later.", StatusCodes.Status429TooManyRequests));
+        if (!lease.IsAcquired) return Problems.ToResult(context, TooManyChecks);
         return Respond(context, await drafts.CheckDuplicatesAsync(caller, request, context.RequestAborted),
             candidates => Results.Ok(new { candidates }));
     }
 
+    private static readonly Error TooManyChecks = new(ErrorCodes.RateLimited,
+        "Too many duplicate checks. Try again later.", StatusCodes.Status429TooManyRequests);
+
     private static async Task<IResult> CreateBusinessAsync(CreateBusinessRequest request, HttpContext context,
-        BusinessDraftService drafts)
+        BusinessDraftService drafts, DuplicateCheckLimiter limiter)
     {
+        // Security ST-053 S-40: over the limit, a lookup would still tell by 429 or 201 whether a name matches, so
+        // a create that may list candidates is refused before it looks.
+        if (!request.AcknowledgeDuplicates && !limiter.HasPermitLeft(Caller(context)))
+            return Problems.ToResult(context, TooManyChecks);
         var outcome = await drafts.CreateAsync(Caller(context), request, context.CorrelationId(),
             context.RequestAborted);
         if (outcome.Error is { } error) return Problems.ToResult(context, error);
-        if (outcome.Duplicates is { } candidates)
-            return Results.Json(new
-            {
-                type = $"https://errors.itsnearby.app/{ProviderErrors.DuplicateBusinessSuspected}",
-                title = "duplicate business suspected",
-                status = StatusCodes.Status409Conflict,
-                code = ProviderErrors.DuplicateBusinessSuspected,
-                detail = "This business may already exist. Claim it, or send acknowledgeDuplicates: true.",
-                correlationId = context.CorrelationId(),
-                candidates
-            }, statusCode: StatusCodes.Status409Conflict, contentType: "application/problem+json");
-        context.Response.Headers.ETag = ETagOf(outcome.Created!.Version);
-        return Results.Created($"/v1/provider/businesses/{outcome.Created.Id}", outcome.Created);
+        if (outcome.Duplicates is not { } candidates) return Created(context, outcome.Created!);
+        // Security ST-053 S-30: candidates take a lease of the check's limit, as the check does; a request that took
+        // the last permit after the probe above leaves none, and this answers 429.
+        using var lease = limiter.Acquire(Caller(context));
+        if (!lease.IsAcquired) return Problems.ToResult(context, TooManyChecks);
+        return Results.Json(new
+        {
+            type = $"https://errors.itsnearby.app/{ProviderErrors.DuplicateBusinessSuspected}",
+            title = "duplicate business suspected",
+            status = StatusCodes.Status409Conflict,
+            code = ProviderErrors.DuplicateBusinessSuspected,
+            detail = "This business may already exist. Claim it, or send acknowledgeDuplicates: true.",
+            correlationId = context.CorrelationId(),
+            candidates
+        }, statusCode: StatusCodes.Status409Conflict, contentType: "application/problem+json");
+    }
+
+    private static IResult Created(HttpContext context, BusinessDto created)
+    {
+        context.Response.Headers.ETag = ETagOf(created.Version);
+        return Results.Created($"/v1/provider/businesses/{created.Id}", created);
     }
 
     // API-01.3: a PATCH of a versioned resource names the version read, as If-Match; without one it is 428.

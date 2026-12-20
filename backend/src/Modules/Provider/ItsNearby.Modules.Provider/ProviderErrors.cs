@@ -38,6 +38,10 @@ public static class ProviderErrors
     public static readonly Error EvidenceAttached = new(ErrorCodes.Conflict,
         "That file is already attached to this claim.", StatusCodes.Status409Conflict);
 
+    /// <summary>API-40.19b: staff have opened the file, so it stays with the claim (ST-053 §28.1 A9).</summary>
+    public static readonly Error EvidenceReviewed = new(ErrorCodes.Conflict,
+        "That file has been opened for review and can't be removed.", StatusCodes.Status409Conflict);
+
     public static readonly Error NotFound = new(ErrorCodes.NotFound, "No such business or claim.",
         StatusCodes.Status404NotFound);
 

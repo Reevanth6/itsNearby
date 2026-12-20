@@ -5,9 +5,10 @@ using static ItsNearby.IntegrationTests.ProfileSeed;
 namespace ItsNearby.IntegrationTests;
 
 /// <summary>
-/// ST-054 design §9.1 and §9.2 items 5 and 6: MeDto's <c>hasProviderOnboarding</c> (ARC-07.7.1, DEC-059 item 3) for a
+/// ST-054 design §9.1 and §9.2 items 5 and 6: MeDto's <c>hasProviderOnboarding</c> (ARC-07.7.1, DEC-060 item 3) for a
 /// draft's creator and an open claim's claimant, in <c>/me</c> and in the sign-in answer; and the claim read's
-/// <c>respondBy</c>, <c>appealUntil</c> and <c>decisionFinal</c> from the server's settings (UX review M4).
+/// <c>respondBy</c>, <c>appealBy</c> and <c>appealClosedReason</c> (built by ST-053 f0) from the server's settings
+/// (UX review M4), to the exact time.
 /// </summary>
 [Collection(PostgresCollection.Name)]
 public sealed class ProviderOnboardingTests(PostgresFixture database) : IAsyncLifetime
@@ -175,12 +176,12 @@ public sealed class ProviderOnboardingTests(PostgresFixture database) : IAsyncLi
             """, Guid.Parse(claimId));
         Assert.Equal(new DateTimeOffset(askedAt, TimeSpan.Zero).AddDays(14),
             claim.GetProperty("respondBy").GetDateTimeOffset());
-        Assert.Equal(JsonValueKind.Null, claim.GetProperty("appealUntil").ValueKind);
-        Assert.False(claim.GetProperty("decisionFinal").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, claim.GetProperty("appealBy").ValueKind);
+        Assert.Equal(JsonValueKind.Null, claim.GetProperty("appealClosedReason").ValueKind);
     }
 
     [Fact]
-    public async Task A_rejection_says_until_when_it_may_be_appealed_and_then_that_it_is_final()
+    public async Task A_rejection_says_until_when_it_may_be_appealed_and_then_why_it_no_longer_may()
     {
         await using var host = new ProviderApiTestHost(database);
         var claimant = await host.SignInAsync();
@@ -196,15 +197,15 @@ public sealed class ProviderOnboardingTests(PostgresFixture database) : IAsyncLi
 
         // ClaimReviewOptions.AppealWindowDays, 30 by default.
         Assert.Equal(new DateTimeOffset(decidedAt, TimeSpan.Zero).AddDays(30),
-            appealable.GetProperty("appealUntil").GetDateTimeOffset());
-        Assert.False(appealable.GetProperty("decisionFinal").GetBoolean());
+            appealable.GetProperty("appealBy").GetDateTimeOffset());
+        Assert.Equal(JsonValueKind.Null, appealable.GetProperty("appealClosedReason").ValueKind);
         Assert.Equal(JsonValueKind.Null, appealable.GetProperty("respondBy").ValueKind);
-        Assert.Equal(JsonValueKind.Null, past.GetProperty("appealUntil").ValueKind);
-        Assert.True(past.GetProperty("decisionFinal").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, past.GetProperty("appealBy").ValueKind);
+        Assert.Equal("WINDOW_PASSED", past.GetProperty("appealClosedReason").GetString());
     }
 
     [Fact]
-    public async Task A_claim_in_review_has_no_dates_and_is_not_final()
+    public async Task A_claim_in_review_has_no_dates_and_no_closed_appeal()
     {
         await using var host = new ProviderApiTestHost(database);
         var claimant = await host.SignInAsync();
@@ -213,8 +214,8 @@ public sealed class ProviderOnboardingTests(PostgresFixture database) : IAsyncLi
         var claim = await ClaimAsync(host, claimant, claimId);
 
         Assert.Equal(JsonValueKind.Null, claim.GetProperty("respondBy").ValueKind);
-        Assert.Equal(JsonValueKind.Null, claim.GetProperty("appealUntil").ValueKind);
-        Assert.False(claim.GetProperty("decisionFinal").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, claim.GetProperty("appealBy").ValueKind);
+        Assert.Equal(JsonValueKind.Null, claim.GetProperty("appealClosedReason").ValueKind);
     }
 
     private static async Task<JsonElement> MeAsync(ProviderApiTestHost host, string token) =>

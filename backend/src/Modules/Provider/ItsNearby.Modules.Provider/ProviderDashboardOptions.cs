@@ -22,7 +22,7 @@ public sealed class ProviderDashboardOptions
     /// <summary>API-40.15.</summary>
     public OperationalStatusLimits OperationalStatus { get; set; } = new();
 
-    /// <summary>The phone's offline live-status queue (ST-054 design §9.3, DEC-059 item 4).</summary>
+    /// <summary>The phone's offline live-status queue (ST-054 design §9.3, DEC-060 item 4).</summary>
     public LiveStatusQueueLimits LiveStatusQueue { get; set; } = new();
 
     public static ProviderDashboardOptions From(IConfiguration configuration)
@@ -73,7 +73,7 @@ public sealed class ProviderDashboardOptions
     public sealed class LiveStatusQueueLimits
     {
         /// <summary>
-        /// DEC-059 item 4, security S-1: a change the phone queued offline longer ago than this asks "Send now?"
+        /// DEC-060 item 4, security S-1: a change the phone queued offline longer ago than this asks "Send now?"
         /// instead of being sent by itself. The phone reads it from API-40.12's options.
         /// </summary>
         public int AskAfterMinutes { get; set; } = 15;

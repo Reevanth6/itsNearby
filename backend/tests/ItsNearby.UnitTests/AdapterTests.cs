@@ -78,6 +78,9 @@ public sealed class AdapterTests
     [InlineData("AccessKey", "")]
     [InlineData("SecretKey", "")]
     [InlineData("TimeoutSeconds", "0")]
+    [InlineData("PublicServiceUrl", "not a url")]
+    [InlineData("PublicServiceUrl", "http://storage.example")]
+    [InlineData("PublicServiceUrl", "ftp://localhost")]
     public void S3_settings_must_be_complete(string setting, string value)
     {
         var settings = new Dictionary<string, string?>
@@ -91,6 +94,27 @@ public sealed class AdapterTests
 
         Assert.Throws<InvalidOperationException>(() =>
             S3StorageOptions.From(new ConfigurationBuilder().AddInMemoryCollection(settings).Build()));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("http://localhost:9000")]
+    [InlineData("http://127.0.0.1:9000")]
+    [InlineData("https://storage.example")]
+    public void A_public_storage_url_is_https_or_on_this_machine(string publicServiceUrl)
+    {
+        // Security ST-053 S-41: evidence never travels to a browser-facing host in clear text, but a local stack.
+        var options = S3StorageOptions.From(new ConfigurationBuilder().AddInMemoryCollection(
+            new Dictionary<string, string?>
+            {
+                ["Adapters:ObjectStorage:ServiceUrl"] = "http://object-storage:8333",
+                ["Adapters:ObjectStorage:PublicServiceUrl"] = publicServiceUrl,
+                ["Adapters:ObjectStorage:Bucket"] = "evidence",
+                ["Adapters:ObjectStorage:AccessKey"] = "key",
+                ["Adapters:ObjectStorage:SecretKey"] = "secret"
+            }).Build());
+
+        Assert.Equal(publicServiceUrl, options.PublicServiceUrl);
     }
 
     [Theory]

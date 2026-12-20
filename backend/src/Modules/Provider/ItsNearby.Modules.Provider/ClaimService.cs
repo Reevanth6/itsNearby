@@ -52,7 +52,9 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
         if (business.VerificationStatus == BusinessStatuses.Verified)
             return Result<ClaimDto>.Fail(ProviderErrors.TransferRequired);
         var claimType = ClaimTypeFor(business);
-        if (request.ClaimType != claimType)
+        // ST-053 §28.1 A1: a client can't tell an unmanaged listing from another, so it may leave the type out and
+        // the server's is taken; a type it does send must still be the one the business takes.
+        if (request.ClaimType is not null && request.ClaimType != claimType)
             return Result<ClaimDto>.Fail(
                 ProviderErrors.Validation($"claimType must be {claimType} for this business."));
         if (await OpenClaimProblemAsync(new ClaimantScope(connection, transaction, caller), business.Id, ct)
@@ -211,12 +213,12 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
                    CASE WHEN claim.status = 'REJECTED' THEN claim.decision_note END AS decisionNote,
                    CASE WHEN claim.status = 'INFO_REQUESTED' THEN claim.decision_note END AS infoRequested,
                    {ClaimAppeals.IsAppealableSql} AS appealable,
+                   {ClaimAppeals.AppealBySql} AS appealBy,
+                   {ClaimAppeals.AppealClosedSql} AS appealClosedReason,
                    CASE WHEN claim.status = 'INFO_REQUESTED' THEN
-                     (SELECT max(asked.occurred_at) FROM provider.claim_status_history asked
-                      WHERE asked.claim_id = claim.id AND asked.to_status = 'INFO_REQUESTED')
-                     + make_interval(days => @infoRequestDays) END AS respondBy,
-                   CASE WHEN {ClaimAppeals.IsAppealableSql}
-                     THEN claim.decided_at + make_interval(days => @appealWindowDays) END AS appealUntil
+                     (SELECT max(history.occurred_at) FROM provider.claim_status_history history
+                      WHERE history.claim_id = claim.id AND history.to_status = 'INFO_REQUESTED')
+                     + make_interval(days => @infoRequestDays) END AS respondBy
             FROM provider.claims claim
             JOIN provider.businesses business ON business.id = claim.business_id
             WHERE claim.id = @claimId AND claim.claimant_user_id = @caller;
@@ -248,8 +250,7 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
         return new ClaimDto(claim.Id, claim.Status, claim.ClaimType, claim.Relationship,
             new ClaimTargetDto(claim.BusinessId, claim.BusinessName), EvidenceRules.Required, evidence,
             claim.DecisionReasonCode, claim.DecisionNote, claim.InfoRequested, claim.Appealable,
-            UtcOrNull(claim.RespondBy), UtcOrNull(claim.AppealUntil),
-            DecisionFinal: claim.Status == ClaimStatuses.Rejected && !claim.Appealable, history,
+            UtcOrNull(claim.RespondBy), UtcOrNull(claim.AppealBy), claim.AppealClosedReason, history,
             Utc(claim.CreatedAt));
     }
 
@@ -258,7 +259,7 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
 
     private sealed record ClaimRow(Guid Id, string Status, string ClaimType, string Relationship, Guid BusinessId,
         string BusinessName, string? DecisionReasonCode, DateTime CreatedAt, string? DecisionNote,
-        string? InfoRequested, bool Appealable, DateTime? RespondBy, DateTime? AppealUntil);
+        string? InfoRequested, bool Appealable, DateTime? AppealBy, string? AppealClosedReason, DateTime? RespondBy);
 
     private sealed record SummaryRow(Guid Id, string Status, string ClaimType, Guid BusinessId, string BusinessName,
         DateTime CreatedAt);
@@ -271,7 +272,7 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
     // Npgsql reads timestamptz as a UTC DateTime.
     private static DateTimeOffset Utc(DateTime value) => new(DateTime.SpecifyKind(value, DateTimeKind.Utc));
 
-    private static DateTimeOffset? UtcOrNull(DateTime? value) => value is { } moment ? Utc(moment) : null;
+    private static DateTimeOffset? UtcOrNull(DateTime? value) => value is { } time ? Utc(time) : null;
 
     private sealed record ClaimantScope(NpgsqlConnection Connection, NpgsqlTransaction Transaction, Guid Caller);
 

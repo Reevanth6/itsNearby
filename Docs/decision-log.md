@@ -2,7 +2,7 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
-## DEC-059 ST-054: Android provider mode's R0 scope, entry rule and safety choices   (2026-12-20)
+## DEC-060 ST-054: Android provider mode's R0 scope, entry rule and safety choices   (2026-12-20)
 Status: APPROVED (by owner, "All recommended except 6 keep Option B for 6")
 Question: the ST-054 design's Q1–Q4 and the security review's S-1, S-9 and S-10 (design §8 and §9; reviews in
 `Docs/design/ST-054-review-*.md` and `Docs/security/reviews/ST-054.md`).
@@ -25,6 +25,30 @@ UX-NAV-01 and SCR-MC-15; 05 T-02; security S-1, S-9, S-10; architect Q4; product
 Affects: mobile (provider mode, the account menu, the upload), web (the account menu), Identity (MeDto), Provider
 (the claim query, API-40.12), backlog ST-054, ST-108, ST-109, ST-086.
 Revisit when: ST-108 or ST-109 starts, or providers ask for the wizard or the catalog on the phone.
+
+## DEC-059 ST-053 slice f: the web claim flow's scope, a rival claim's line, and the CSP   (2026-12-20)
+Status: APPROVED (by owner, 2026-12-20: each the recommendation, except the CSP, which the owner put in slice f)
+Question: The slice f plan (design ST-053 §27) and its reviews (§28) asked: ship the onboarding wizard without
+SCR-MP-02's location, contacts and hours steps? Keep AC-f5's "Another claim is under review for this business. Our team
+will contact you."? Offer creating a new business before branches can be added? Where does the full Content Security
+Policy go (security S-33)?
+Decision:
+1. Slice f ships without the location, contacts and hours steps; they join the wizard with slices c and d.
+2. **AC-f5 changes.** No claimant is told of another claim while claims are open (no API signal). A claim closed
+   because another was approved (REJECTED `CONFLICT_RESOLVED`) reads "This business has been verified for someone
+   else, so this claim was closed. If you run it, contact support.", with the grievance-page link. SCR-MP-02's
+   conflicting-claim state is replaced by this line.
+3. Creating a new business is offered in f. Until slice c, its approved claim and the overview say plainly
+   "Customers can't find it yet – it has no shop location". Slices b and f stay unshown to providers until the owner
+   shows them (UX §26 U7).
+4. **The full CSP is built in slice f**, with the storage origin in `connect-src` (exactly, never a wildcard), with
+   `frame-ancestors 'none'`, `X-Frame-Options: DENY` and `nosniff` (security S-33).
+Rationale / citations: design ST-053 §9 Q1 (order a → b → f → c → d → e); §28.1–§28.3 (architect, security S-30–S-38
+and Q3: telling a claimant of a rival claim is an oracle; UX U31, Q2, Q3: nobody contacts them); ReqSec/05's web
+hardening line (CSP, nosniff).
+Affects: ST-053 slice f (web pages, `next.config.ts` or the middleware's headers), ReqSec/02 SCR-MP-02's states and
+the design's AC-f5, ST-054 (the Android twin uses the same line).
+Revisit when: slice c adds branches to the wizard; a later story adds an owner-only evidence viewer or analytics.
 
 ## DEC-058 ST-060: a provider's own spelling of a brand is fixed later, in its own story   (2026-12-20)
 Status: APPROVED (by owner, "Fix later", the recommendation)

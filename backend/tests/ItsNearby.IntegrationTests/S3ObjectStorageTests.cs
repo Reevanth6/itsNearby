@@ -160,6 +160,27 @@ public sealed class S3ObjectStorageTests : IAsyncLifetime
         Assert.Equal("https", upload.UploadUrl.Scheme);
     }
 
+    [Fact]
+    public async Task An_upload_url_names_the_public_endpoint_and_is_signed_for_it()
+    {
+        // ST-053 A2: the API reaches storage at one host and the browser at another; the URL must work from the
+        // second, so it is signed for it rather than rewritten.
+        var port = _seaweed.GetMappedPublicPort(S3Port);
+        var publicHost = _seaweed.Hostname == "localhost" ? "127.0.0.1" : "localhost";
+        using var storage = new S3ObjectStorage(new S3StorageOptions
+        {
+            ServiceUrl = $"http://{_seaweed.Hostname}:{port}", PublicServiceUrl = $"http://{publicHost}:{port}",
+            Bucket = "public-url-tests", AccessKey = "tests", SecretKey = "tests-secret", CreateBucketIfMissing = true
+        });
+
+        var upload = await storage.CreateSignedUploadAsync("file", "image/png", TimeSpan.FromMinutes(5),
+            CancellationToken.None);
+        await PutAsync(upload.UploadUrl, [1, 2, 3], "image/png");
+
+        Assert.Equal(publicHost, upload.UploadUrl.Host);
+        Assert.Equal(3, (await storage.GetInfoAsync("file", CancellationToken.None))?.SizeBytes);
+    }
+
     private S3ObjectStorage StorageFor(string bucket) => new(new S3StorageOptions
     {
         ServiceUrl = $"http://{_seaweed.Hostname}:{_seaweed.GetMappedPublicPort(S3Port)}",

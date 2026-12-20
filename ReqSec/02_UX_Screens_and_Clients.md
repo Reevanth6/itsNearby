@@ -523,7 +523,7 @@ Provider mode is optimised for frequent, quick upkeep tasks (status, reconfirmat
 | Evidence | Required for claim/verification: one or more files (PDF/JPG/PNG ≤10 MB, max 5). The accepted evidence types list is pending OD-09/A-02. Build default (provisional): GST certificate, shop & establishment licence, utility bill + storefront photo, or trade licence |
 
 - **Behaviour:** the draft autosaves every step server-side as a private draft (and locally when offline). Submitting creates a ClaimCase. Rejection shows the reason codes and the Appeal action (PROV-03).
-- **States:** conflicting claim → "Another claim is under review for this business. Our team will contact you." (no claimant details are revealed).
+- **States:** a claim closed because another claim was approved (`CONFLICT_RESOLVED`) → "This business has been verified for someone else, so this claim was closed. If you run it, contact support." (no claimant details are revealed; while claims are open nothing says another exists; DEC-059).
 - **Analytics:** `claim_started`, `business_draft_created`, `claim_submitted`.
 - **Links:** D004, D016, PROV-01/02/03/04/07, LOC-05, J03, J04, J06.
 

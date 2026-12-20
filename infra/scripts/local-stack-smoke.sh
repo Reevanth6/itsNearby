@@ -7,7 +7,9 @@
 #   - /health/ready is 503 while the database is down and recovers when it is back;
 #   - the worker starts without an error (it waits for the API's migrations, BUG-006) and keeps
 #     running throughout;
-#   - object storage (SeaweedFS, ADR-15) stores and returns an object and rejects unsigned requests.
+#   - object storage (SeaweedFS, ADR-15) stores and returns an object and rejects unsigned requests;
+#   - an upload URL the API issues names the browser's storage host, and the bucket's CORS rule lets the local web's
+#     origin PUT through it and refuses another origin (ST-053 A2/Q1).
 # Usage: infra/scripts/local-stack-smoke.sh [--keep]   (--keep leaves the stack running afterwards)
 set -euo pipefail
 
@@ -43,6 +45,17 @@ trap cleanup EXIT
 
 http_status() { curl -s -o /dev/null -w '%{http_code}' "$api_base_url$1" || true; }
 http_body() { curl -s "$api_base_url$1" || true; }
+
+# POSTs JSON $3 to path $1, with bearer token $2 when it is not empty and an idempotency key; prints the body.
+api_post() {
+  local authorization=()
+  [[ -n "$2" ]] && authorization=(-H "Authorization: Bearer $2")
+  curl -s -X POST "${authorization[@]}" -H 'Content-Type: application/json' \
+    -H "Idempotency-Key: smoke-$RANDOM-$RANDOM" --data "$3" "$api_base_url$1" || true
+}
+
+# The string value of the JSON field $1 in standard input (the last one, when it appears more than once).
+json_string() { sed -n "s/.*\"$1\":\"\([^\"]*\)\".*/\1/p"; }
 
 # Signed S3 request; prints the HTTP status. Extra curl arguments follow the object path.
 signed_object_request_status() {
@@ -151,6 +164,39 @@ fi
 unsigned_status="$(curl -s -o /dev/null -w '%{http_code}' "$object_storage_url/$smoke_object" || true)"
 if [[ "$unsigned_status" == 403 ]]; then pass "ADR-15 object storage rejects unsigned requests (403)"
 else fail "ADR-15 object storage answered an unsigned request with $unsigned_status, expected 403"; fi
+
+# ST-053 A2/Q1: the browser PUTs evidence to the URL API-60.1 returns, so the URL must name a host the browser reaches
+# (PublicServiceUrl, signed for it) and the bucket's CORS rule must let only the local web's origin through.
+smoke_phone_digits="919999900001"
+challenge_id="$(api_post /v1/auth/otp/challenges "" \
+  "{\"phone\":\"+$smoke_phone_digits\",\"purpose\":\"LOGIN\",\"locale\":\"en\"}" | json_string challengeId)"
+otp_code="$(http_body /dev/otp-inbox | sed -n "s/.*$smoke_phone_digits\":\"\([0-9]*\)\".*/\1/p")"
+access_token="$(api_post /v1/auth/otp/verify "" \
+  "{\"challengeId\":\"$challenge_id\",\"code\":\"$otp_code\",\"deviceId\":\"smoke\",\"clientType\":\"ANDROID\"}" \
+  | json_string accessToken)"
+consents='{"consents":[{"type":"TERMS","granted":true,"policyVersion":"draft-2026-11"},{"type":"PRIVACY","granted":true,"policyVersion":"draft-2026-11"},{"type":"AGE_18_PLUS","granted":true,"policyVersion":"draft-2026-11"}]}'
+curl -s -o /dev/null -X PUT -H "Authorization: Bearer $access_token" -H 'Content-Type: application/json' \
+  --data "$consents" "$api_base_url/v1/me/consents" || true
+upload_url="$(api_post /v1/media/uploads "$access_token" \
+  "{\"purpose\":\"CLAIM_EVIDENCE\",\"mimeType\":\"image/png\",\"sizeBytes\":8,\"rightsAttestation\":true}" \
+  | json_string url | sed 's/\\u0026/\&/g')"
+web_origin="http://localhost:3000"
+if [[ "$upload_url" == "$object_storage_url/"* ]]; then pass "ST-053 A2 an issued upload URL names $object_storage_url"
+else fail "ST-053 A2 the issued upload URL is '${upload_url:0:80}', expected one on $object_storage_url"; fi
+preflight_origin="$(curl -s -D - -o /dev/null -X OPTIONS -H "Origin: $web_origin" \
+  -H 'Access-Control-Request-Method: PUT' -H 'Access-Control-Request-Headers: content-type' "$upload_url" \
+  | tr -d '\r' | sed -n 's/^[Aa]ccess-[Cc]ontrol-[Aa]llow-[Oo]rigin: //p' || true)"
+# The 8-byte PNG signature, as API-60.1 was told; the scan never runs, since API-60.2 isn't called.
+upload_put="$(printf '\211PNG\r\n\032\n' | curl -s -D - -o /dev/null -X PUT -H "Origin: $web_origin" \
+  -H 'Content-Type: image/png' --data-binary @- "$upload_url" | tr -d '\r' || true)"
+if [[ "$preflight_origin" == "$web_origin" && "$upload_put" == "HTTP/1.1 200"* \
+  && "$upload_put" == *"Access-Control-Allow-Origin: $web_origin"* ]]; then
+  pass "ST-053 Q1 the web's origin PUTs through an issued upload URL"
+else fail "ST-053 Q1 the PUT from $web_origin failed (preflight '$preflight_origin', put: ${upload_put:0:60})"; fi
+other_origin_status="$(curl -s -o /dev/null -w '%{http_code}' -X OPTIONS -H 'Origin: http://other.example' \
+  -H 'Access-Control-Request-Method: PUT' "$upload_url" || true)"
+if [[ "$other_origin_status" == 403 ]]; then pass "ST-053 Q1 the bucket refuses another origin's preflight (403)"
+else fail "ST-053 Q1 another origin's preflight answered $other_origin_status, expected 403"; fi
 
 "${compose[@]}" restart api >/dev/null
 if wait_for_status /health/ready 200 && [[ "$(applied_migration_count)" == "$expected_migration_count" ]]; then

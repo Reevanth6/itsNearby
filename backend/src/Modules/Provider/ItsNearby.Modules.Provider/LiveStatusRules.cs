@@ -24,7 +24,7 @@ public sealed record LiveStatusDto(string Status, DateTimeOffset SetAt, DateTime
 /// <summary>
 /// <c>GET /v1/provider/live-status-options</c> (ST-054 design §9.2 item 3, architect Q7): what API-40.12 takes, so the
 /// web and the phone offer the same choices, and how old a change queued offline may get before the phone asks
-/// first (DEC-059 item 4).
+/// first (DEC-060 item 4).
 /// </summary>
 public sealed record LiveStatusOptionsDto(IReadOnlyList<int> DurationsHours, int DefaultHours, int MaxHours,
     bool IsUntilClosingOffered, int QueuedChangeAskAfterMinutes)

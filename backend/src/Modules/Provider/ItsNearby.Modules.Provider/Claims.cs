@@ -92,10 +92,9 @@ public sealed record RequiredEvidenceDto(string Kind, IReadOnlyList<string> AnyO
 /// API-40.21 ClaimDto, as the claimant sees it: each evidence's type and status, never its file or reference
 /// (design §6). A rejected claim carries the reviewer's note to the claimant as <c>decisionNote</c> (PROV-03.1,
 /// owner 2026-12-15); a request for information carries it as <c>infoRequested</c>. Staff-only notes never appear.
-/// The dates come from the server's settings, so no client hard-codes them (ST-054 design §9.2 item 5, UX M4):
-/// <see cref="RespondBy"/>, while information is requested, is when the claim expires unanswered;
-/// <see cref="AppealUntil"/>, while it is appealable, is when the appeal window closes; <see cref="DecisionFinal"/> is
-/// a rejection that can't be appealed (the window has passed, it was appealed, or another claim won).
+/// The deadlines and why an appeal is closed come from the rules the server applies (ST-053 §28.4, UX U30, U36):
+/// <c>respondBy</c> while INFO_REQUESTED, <c>appealBy</c> while appealable, <c>appealClosedReason</c>
+/// (<see cref="AppealClosedReasons"/>) while REJECTED and not appealable.
 /// </summary>
 public sealed record ClaimDto(
     Guid Id,
@@ -110,10 +109,20 @@ public sealed record ClaimDto(
     string? InfoRequested,
     bool Appealable,
     DateTimeOffset? RespondBy,
-    DateTimeOffset? AppealUntil,
-    bool DecisionFinal,
+    DateTimeOffset? AppealBy,
+    string? AppealClosedReason,
     IReadOnlyList<ClaimHistoryDto> History,
     DateTimeOffset CreatedAt);
+
+/// <summary>
+/// Why a rejected claim can't be appealed (PROV-03.2): appealed once, its business verified, or too late.
+/// </summary>
+public static class AppealClosedReasons
+{
+    public const string Appealed = "APPEALED";
+    public const string BusinessVerified = "BUSINESS_VERIFIED";
+    public const string WindowPassed = "WINDOW_PASSED";
+}
 
 /// <summary>A claim in the claimant's list (API-40.21).</summary>
 public sealed record ClaimSummaryDto(Guid Id, string Status, string ClaimType, ClaimTargetDto Target,
