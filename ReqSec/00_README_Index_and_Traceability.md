@@ -190,7 +190,7 @@ None of the values below is confirmed. Each one must be configurable and revisit
 | OD-02 / A-11 | Priority neighborhoods, city boundary | Bengaluru boundary polygon plus buffer; city centre is the default origin; admin-managed localities | 01 §2, §16 |
 | OD-03 | Initial taxonomy | Admin-seeded categories. Priority clusters: home services, electrical/hardware, appliance repair, everyday retail | 01 §4.8; 05 §9 |
 | OD-04 / A-03 | Maps/Places vendor, caching | Third-party results ≤40% and ≤20 per query, always labelled unverified; cache TTL follows provenance; adapter plus local fake | 01 §3; 03 §1.7 |
-| OD-05 / A-04 | OTP/push/SMS/WhatsApp vendors, DLT | OTP is 6 digits, 5-minute TTL, 5 attempts, 3 resends per 15 min, 30 s between resends. Provider channel order: in-app/push, then WhatsApp, then SMS | 01 §1.2; 03 DB-01.1; 02 SCR-MC-18 |
+| OD-05 / A-04 | OTP/push/SMS/WhatsApp vendors, DLT | Decided by DEC-061: WhatsApp Business API for OTP, alerts and marketing at launch (provider Interakt or Gupshup, to choose); SMS and DLT deferred. OTP is 6 digits, 5-minute TTL, 5 attempts, 3 resends per 15 min, 30 s between resends. Provider channel order: in-app/push, then WhatsApp, then SMS (SMS only when built) | 01 §1.2; 03 DB-01.1; 02 SCR-MC-18 |
 | OD-06 / A-05 | Hosting, sizing, budget, rate limits | Rate limits per 03 §4.3; India cloud region | 03 §1.9, §4.3 |
 | OD-07 | Freshness windows, alert TTL | Freshness windows per 01 §5.4; live status default 2 h; alerts: 30-day TTL, max 20 active, radius 1–20 km | 01 §5.4, ENG-03; 03 §4.9 |
 | OD-08 / A-09 | Ranking rubric, fallback, sponsored policy | Weights per 01 §3.6; MIN_COUNT 10, MIN_EXACT 3, MIN_REL 0.5. Sponsored slot disabled (`billing.sponsored` OFF) | 01 §3.4–3.6; 04 §3.2 |
