@@ -841,7 +841,36 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
-### ST-054 Android provider mode (design reviewed, DEC-060; backend additions on `st-054-backend`, 2026-12-20)
+### ST-054 Android provider mode (design reviewed, DEC-060; backend merged; m1 on `st-054-m1`, 2026-12-20)
+
+- **m1: Today, the entry rule and "Sign out of all devices"** (`mobile/lib/features/provider/today/`,
+  `mobile/lib/core/provider/`).
+  - **Provider mode opens on `isProviderModeAvailableProvider`** (`hasProviderAccess || hasProviderOnboarding`),
+    which replaced `hasProviderAccessProvider`; tests override it through `testContainer(hasProviderAccess: true)`.
+    The mode switch is in the account menu now (both modes), so no screen has a "Provider mode" or "Sign out" button
+    any more: tests open the menu by its tooltip, "Account".
+  - **Every provider read watches `providerAccountProvider`** (the signed-in user's id), so another account or a
+    sign-out drops what was read (security S-3); the chosen business and branch are in memory only.
+  - **Only web pages that exist are linked** (`ProviderWebPages`, AC-W2): onboarding, a business, its profile, a
+    claim. "Edit branch details" and "Offers and stock" (AC-W1) join when ST-053 slices c and e build those pages.
+  - **Today builds again when a live status ends** (`RebuildAt` with `nextEndOf`, INV-06): one timer, to the
+    first current status's end; "Recently ended" dropping after 24 h waits for the next rebuild.
+  - **`myClaims` reads API-40.21 to its end** (up to 10 pages of 50): the list has no status filter, so an open
+    claim can sit behind closed ones. A status filter on API-40.21 would make this one page.
+  - **m1 sends a live status online only** (the queue is m2): a tap offline says "You're offline. Connect to the
+    internet and try again." The tap's duration is `live-status-options`' `defaultHours`.
+  - **Kannada is deferred** (owner, 2026-12-13): keys with a draft in the UX review's copy table have it in
+    `app_kn.arb`; the rest (the account menu, `mpCommonNetwork`, `mpCommonOpensInBrowser`, `mpTodayCloseBusiness`,
+    `mpShellBranchNoLocality`, the relative times) fall back to English. The web's `nav.signOutEverywhere.*` are the
+    English text in the Kannada table.
+  - **Android backup** (security S-10): `res/xml/data_extraction_rules.xml` and `backup_rules.xml` exclude
+    `FlutterSecureStorage.xml` and `FlutterSecureKeyStorage.xml` (flutter_secure_storage 11's two files). A new
+    store in another file needs its own line. This machine has no Android SDK; CI's `flutter build apk` checks them.
+  - **Widget tests of Today:** intl puts a narrow no-break space (U+202F) before AM and PM; a `Semantics(label:)`
+    without `container: true` joins the text of the rows after it into its label; `scrollUntilVisible` may scroll
+    another list, so use `ensureVisible` or `dragUntilVisible` on the `ListView`.
+  - **In a fresh checkout, run `flutter pub get` before `dart format`:** without the package config the formatter
+    can't read `analysis_options.yaml`'s 100-column width and rewraps every file at 80.
 
 - **API-40.12 PUT now needs an `Idempotency-Key`** (design §9.2 item 1). The web's live-status control (ST-053 slice
   d) must send a new key for each tap, and the same key only when it retries that tap; tests go through
@@ -864,6 +893,10 @@ Remove a story's section once its items are done.
   caller's transaction: the claim check on `ix_claims_claimant (claimant_user_id, status)`, then the creator's drafts
   on `ix_business_created_by` (at most `MaximumDrafts`), then, only when there are drafts, Identity's owner check on
   them (`ProviderScope.CreatedOpenDraftAsync`). All indexed (architect hook review, 2026-12-20).
+- **`_withToken` reads the account before `accessToken()` returns** (`session.dart`, before m1). If another account
+  finishes signing in during that await, the first attempt goes out with the new account's token, and a
+  `consent_required` answer marks the old account. The S-1 fix covers only the retry after a 401. Fix it in m2 by
+  checking `_accountId` again once the token is known (architect hook review, 2026-12-21).
 - **Tests:** `AuthTestHost.SendSignedInAsync` adds headers without validation, so a test can send a malformed one;
   `ClaimSteps` holds the submitted-claim and decision steps the claim tests share.
 - **For ST-086 (03):** API-40.12 Idem with `liveStatusTag`/If-Match, `GET /v1/provider/live-status-options`,

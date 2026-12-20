@@ -30,7 +30,7 @@ void main() {
 
       // The same home, not a new one: nothing on it was rebuilt from scratch or loaded again.
       expect(tester.element(find.byType(CustomerHomeScreen)), same(home));
-      expect(find.widgetWithText(TextButton, 'Sign out'), findsOneWidget);
+      expect(find.byTooltip('Account'), findsOneWidget);
       expect(container.read(sessionProvider), isA<SignedInSession>());
       expect(
         [for (final request in api.requests) '${request.method} ${request.path}'],
@@ -55,7 +55,9 @@ void main() {
       await toCodeStep(tester);
       await verify(tester, '123456');
 
-      expect(find.widgetWithText(TextButton, 'Provider mode'), findsOneWidget);
+      await tester.tap(find.byTooltip('Account'));
+      await tester.pumpAndSettle();
+      expect(find.text('Switch to business mode'), findsOneWidget);
     });
 
     testWidgets('a code that is not 6 digits is refused before any request', (tester) async {

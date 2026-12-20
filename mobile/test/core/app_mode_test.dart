@@ -16,22 +16,24 @@ void main() {
     addTearDown(container.dispose);
   });
 
-  Future<void> signIn({required bool hasProviderAccess}) async {
-    api.hasProviderAccess = hasProviderAccess;
+  Future<void> signIn({required bool hasProviderAccess, bool hasProviderOnboarding = false}) async {
+    api
+      ..hasProviderAccess = hasProviderAccess
+      ..hasProviderOnboarding = hasProviderOnboarding;
     await container.read(sessionProvider.notifier).verifyCode('challenge-1', '123456');
   }
 
   test('app starts in customer mode without provider access (ARC-07.7)', () {
     expect(container.read(appModeProvider), AppMode.customer);
-    expect(container.read(hasProviderAccessProvider), isFalse);
+    expect(container.read(isProviderModeAvailableProvider), isFalse);
   });
 
   test('provider access comes from the signed-in user (API-10.7 hasProviderAccess)', () async {
     await signIn(hasProviderAccess: true);
-    expect(container.read(hasProviderAccessProvider), isTrue);
+    expect(container.read(isProviderModeAvailableProvider), isTrue);
 
     await signIn(hasProviderAccess: false);
-    expect(container.read(hasProviderAccessProvider), isFalse);
+    expect(container.read(isProviderModeAvailableProvider), isFalse);
   });
 
   test('provider mode cannot be opened without a provider role', () async {
@@ -67,6 +69,25 @@ void main() {
     expect(container.read(appModeProvider), AppMode.provider);
 
     container.read(appModeProvider.notifier).switchToCustomer();
+    expect(container.read(appModeProvider), AppMode.customer);
+  });
+
+  test('a draft or an open claim alone opens provider mode (AC-m1.2, ARC-07.7.1)', () async {
+    await signIn(hasProviderAccess: false, hasProviderOnboarding: true);
+    expect(container.read(isProviderModeAvailableProvider), isTrue);
+
+    container.read(appModeProvider.notifier).switchToProvider();
+
+    expect(container.read(appModeProvider), AppMode.provider);
+  });
+
+  test('losing the role and the claim on the next refresh drops provider mode (AC-m1.9)', () async {
+    await signIn(hasProviderAccess: false, hasProviderOnboarding: true);
+    container.read(appModeProvider.notifier).switchToProvider();
+
+    api.hasProviderOnboarding = false;
+    await container.read(sessionProvider.notifier).refresh();
+
     expect(container.read(appModeProvider), AppMode.customer);
   });
 }

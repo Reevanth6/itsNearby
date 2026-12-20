@@ -42,7 +42,10 @@ developer got wrong, and the check that would have caught it.
   *(architect review, ST-036 slice 2, 2026-12-12)*
 - **Data kept for a user is written only while that user's session is still the app's.** Check: for each write
   tagged with whose data it is, a test signs out while its request runs, lets the request answer after, and asserts
-  nothing was kept. *(architect review, ST-036 slice 3a, 2026-12-12)*
+  nothing was kept. The same holds for a call retried after a 401, and for state a notifier writes after its await:
+  check the account, since Riverpod's `ref.mounted` stays true when a provider rebuilds for another one. Machine
+  check: `today_providers_test` and `provider_api_test` each sign in another account while a call waits.
+  *(architect review, ST-036 slice 3a, 2026-12-12; security review of ST-054 m1, S-1 and S-2, 2026-12-21)*
 - **A state's `copyWith` can clear every nullable field it carries.** Check: each nullable field takes the
   `_unchanged` sentinel, and the state test clears it with null. *(architect review, ST-036 slice 3a, 2026-12-12)*
 - **A mode that changes later requests ends on every way out, not only on success.** Check: for each field that
@@ -863,3 +866,13 @@ developer got wrong, and the check that would have caught it.
   `DEC-nnn`, `BUG-nnn` or `ST-nnn` merges, fetch `main` and search it for that number; on a clash, renumber in the
   branch every reference to the new record, and only those. *(ST-054, 2026-12-20: ST-054's DEC-059 and ST-053 slice
   f's DEC-059 were written the same day on two branches; ST-054's became DEC-060 at the merge)*
+- **A screen that says "until {time}" changes at that time on its own.** Check: every widget that compares a stored
+  end time with the clock (a live status, a countdown, an offer's end) rebuilds at the next such moment (a timer
+  cancelled in `dispose`, as `RebuildAt`), and a widget test moves the clock past it and expects the ended wording
+  with nothing else happening; reading `now` once per build is not enough. *(architect hook review of ST-054 m1,
+  2026-12-20: Today kept "Busy until 2:00 PM" selected after 2:00 PM until something else rebuilt it)*
+- **A new label that contains an old one breaks the old one's locators.** Check: when a control's name contains
+  another control's whole name ("Sign out of all devices" and "Sign out"), search `web/e2e` and the tests for the old
+  name, make each locator `exact: true`, and run the E2E specs of every page that shows the new control before
+  pushing; Playwright's `name` matches a substring, Testing Library's doesn't. *(CI on ST-054 m1, PR #161,
+  2026-12-21: the sign-in E2E failed on both projects)*

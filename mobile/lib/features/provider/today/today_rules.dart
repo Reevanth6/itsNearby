@@ -1,0 +1,165 @@
+import '../../../core/provider/provider_models.dart';
+
+// What SCR-MP-01 Today shows, from API-40.1, API-40.6b and API-40.21 alone (ST-054 m1; design
+// §9.4, UX review M1 and the Today spec, PO AC-m1.4 to AC-m1.7). No logic here reads a clock other
+// than the one passed in, so each rule is tested at a fixed moment.
+
+/// §12 N6 (DEC-054): an ended live status is mentioned for a day, then it is just history.
+const recentlyEndedFor = Duration(hours: 24);
+
+const _openClaimStatuses = {'SUBMITTED', 'IN_REVIEW', 'APPEALED'};
+
+/// The verification card's state (UX M1): the business's dimension (SM-03), overridden by the
+/// caller's own claim on it, and by a suspension.
+sealed class Verification {
+  const Verification();
+}
+
+/// UNVERIFIED with no claim under way: "Finish on web".
+final class NotSubmitted extends Verification {
+  const NotSubmitted();
+}
+
+final class BeingChecked extends Verification {
+  const BeingChecked();
+}
+
+/// The caller's claim waits on their answer: "Reply" (SM-02 INFO_REQUESTED).
+final class NeedsInformation extends Verification {
+  const NeedsInformation(this.claimId);
+
+  final String claimId;
+}
+
+/// Not approved; [claimId] is the caller's claim when it is theirs, for "See details".
+final class NotApproved extends Verification {
+  const NotApproved(this.claimId);
+
+  final String? claimId;
+}
+
+final class Verified extends Verification {
+  const Verified();
+}
+
+final class Revoked extends Verification {
+  const Revoked();
+}
+
+/// SUSPENDED: every control is read-only and the card says to contact support (UX M1).
+final class Suspended extends Verification {
+  const Suspended();
+}
+
+/// A verification status the app doesn't know, shown as sent, never dropped.
+final class OtherVerification extends Verification {
+  const OtherVerification(this.status);
+
+  final String status;
+}
+
+/// The newest of the caller's claims on [business] (API-40.21 lists newest first).
+ClaimSummary? claimOn(MyBusiness business, List<ClaimSummary> claims) =>
+    claims.where((claim) => claim.businessId == business.id).firstOrNull;
+
+Verification verificationOf(MyBusiness business, ClaimSummary? claim) {
+  if (business.operationalStatus == 'SUSPENDED') return const Suspended();
+  final status = business.verificationStatus;
+  if (status != 'VERIFIED') {
+    switch (claim?.status) {
+      case 'INFO_REQUESTED':
+        return NeedsInformation(claim!.id);
+      case 'REJECTED':
+        return NotApproved(claim!.id);
+      case final claimStatus when _openClaimStatuses.contains(claimStatus):
+        return const BeingChecked();
+    }
+  }
+  return switch (status) {
+    'UNVERIFIED' => const NotSubmitted(),
+    'PENDING' => const BeingChecked(),
+    'VERIFIED' => const Verified(),
+    // A rejected claim of the caller's was taken above; this one was someone else's.
+    'REJECTED' => const NotApproved(null),
+    'REVOKED' => const Revoked(),
+    _ => OtherVerification(status),
+  };
+}
+
+/// 02 PROV-02 (AC-m1.5): while a business isn't verified, the provider's changes are theirs only.
+bool isPrivateUntilVerified(MyBusiness business) => business.verificationStatus != 'VERIFIED';
+
+/// One "Needs your attention" row (AC-m1.7), in the order the web lists them.
+sealed class AttentionItem {
+  const AttentionItem(this.branch);
+
+  final BranchSummary branch;
+}
+
+final class NotPublishable extends AttentionItem {
+  const NotPublishable(super.branch);
+
+  int get missingCount => branch.publishBlockers.length;
+}
+
+final class LocationWaiting extends AttentionItem {
+  const LocationWaiting(super.branch);
+}
+
+final class NoHours extends AttentionItem {
+  const NoHours(super.branch);
+}
+
+/// The rows that need doing, branch by branch: these are what the heading counts.
+List<AttentionItem> attentionOf(List<BranchSummary> branches) => [
+  for (final branch in branches) ...[
+    if (branch.publishBlockers.isNotEmpty) NotPublishable(branch),
+    if (branch.isLocationWaiting) LocationWaiting(branch),
+    if (!branch.hasHours) NoHours(branch),
+  ],
+];
+
+/// Whether [live] is current at [now]: as the server read it, and before it ends (INV-06). Today
+/// builds again at [nextEndOf], so a status that ends while the screen is open stops reading as
+/// current.
+bool isLiveNow(BranchLiveStatus live, DateTime now) =>
+    live.isCurrent && live.expiresAt.isAfter(now);
+
+/// When the first of [branches]' current live statuses ends, or null when none is current.
+DateTime? nextEndOf(List<BranchSummary> branches, DateTime now) {
+  DateTime? next;
+  for (final branch in branches) {
+    final live = branch.liveStatus;
+    if (live == null || !isLiveNow(live, now)) continue;
+    if (next == null || live.expiresAt.isBefore(next)) next = live.expiresAt;
+  }
+  return next;
+}
+
+/// The branches whose live status ended in the last day (web N6): information the heading
+/// doesn't count, read as "Not recently confirmed", never as the status it was (AC-m1.6).
+List<BranchSummary> recentlyEndedOf(List<BranchSummary> branches, DateTime now) => [
+  for (final branch in branches)
+    if (branch.liveStatus case final live?
+        when !isLiveNow(live, now) && now.difference(live.expiresAt) <= recentlyEndedFor)
+      branch,
+];
+
+/// Whether the caller may set a branch's live status (`branch.status.set`): an owner, a branch
+/// manager on their branches (API-40.6b lists only those), and a draft's creator. A catalog
+/// editor may not (UX: no dead controls).
+bool maySetLiveStatus(MyBusiness business) =>
+    business.roles.isEmpty ||
+    business.isOwner ||
+    business.roles.contains(BusinessRole.branchManager);
+
+/// Why the live-status buttons are off for [branch] of [business], or null when they work: a
+/// suspended or temporarily closed business, or a branch customers can't see yet.
+enum LiveStatusBlock { suspended, closedBusiness, draftBranch }
+
+LiveStatusBlock? liveStatusBlockOf(MyBusiness business, BranchSummary branch) =>
+    switch (business.operationalStatus) {
+      'SUSPENDED' => LiveStatusBlock.suspended,
+      'TEMPORARILY_CLOSED' || 'PERMANENTLY_CLOSED' => LiveStatusBlock.closedBusiness,
+      _ => branch.status == 'PUBLISHED' ? null : LiveStatusBlock.draftBranch,
+    };

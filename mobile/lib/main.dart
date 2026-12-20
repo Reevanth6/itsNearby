@@ -10,7 +10,7 @@ import 'core/api_client.dart';
 import 'core/app_mode.dart';
 import 'core/session.dart';
 import 'features/customer/customer_home_screen.dart';
-import 'features/provider/provider_home_screen.dart';
+import 'features/provider/today/today_screen.dart';
 import 'l10n/generated/app_localizations.dart';
 
 /// Brand seed colour for the Material 3 colour scheme.
@@ -66,7 +66,7 @@ class _ItsNearbyAppState extends ConsumerState<ItsNearbyApp> {
       // D015 / ARC-07.7: one app with Customer and Provider modes.
       home: switch (mode) {
         AppMode.customer => const CustomerHomeScreen(),
-        AppMode.provider => const ProviderHomeScreen(),
+        AppMode.provider => const TodayScreen(),
       },
     );
   }

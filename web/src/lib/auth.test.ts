@@ -610,6 +610,21 @@ describe("sign out (API-10.5)", () => {
     expect(channel().posted.at(-1)).toEqual({ type: "signed-out" });
   });
 
+  it("with allDevices, ends every session of the account (DEC-060 item 6)", async () => {
+    await signIn("access-1");
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    await auth.signOut({ allDevices: true });
+
+    expect(requestAt(1).url).toBe(`${API}/v1/auth/logout`);
+    expect(requestAt(1).init.body).toBe(JSON.stringify({ allDevices: true }));
+    expect(headersAt(1)).toEqual({
+      Authorization: "Bearer access-1",
+      "Content-Type": "application/json",
+    });
+    expect(auth.getSession().status).toBe("guest");
+  });
+
   it("refreshes first when the access token has expired", async () => {
     await signIn("access-1", -MINUTE);
     fetchMock

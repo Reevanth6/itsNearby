@@ -20,6 +20,7 @@ class FakeIdentityApi {
 
   final answers = <String, FutureOr<Object?> Function(RequestOptions request)>{};
   var hasProviderAccess = false;
+  var hasProviderOnboarding = false;
 
   /// The account the next sign-in or refresh answers with.
   var userId = 'user-1';
@@ -104,6 +105,7 @@ class FakeIdentityApi {
       'preferredLocale': 'en',
       'roles': <Object>[],
       'hasProviderAccess': hasProviderAccess,
+      'hasProviderOnboarding': hasProviderOnboarding,
     },
     'isNewUser': false,
   };

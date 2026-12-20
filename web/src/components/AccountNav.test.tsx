@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Session } from "@/lib/auth";
 import { AccountNav } from "./AccountNav";
 
@@ -15,6 +15,19 @@ const user = { id: "u1", phoneMasked: "+91******0001", displayName: null, prefer
 beforeEach(() => {
   auth.restoreSession.mockResolvedValue(undefined);
   auth.signOut.mockResolvedValue(undefined);
+  // jsdom has the element but not its modal behaviour: stand in for the browser's.
+  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+    this.removeAttribute("open");
+  };
+});
+
+afterEach(() => {
+  cleanup();
+  Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+  Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
 });
 
 describe("header account link (ST-013)", () => {
@@ -52,6 +65,47 @@ describe("header account link (ST-013)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
 
     expect(auth.signOut).toHaveBeenCalledOnce();
+    expect(auth.signOut).toHaveBeenCalledWith();
     expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Sign out of all devices (DEC-060 item 6)", () => {
+  function openConfirm() {
+    auth.useSession.mockReturnValue({ status: "signed-in", user });
+    render(<AccountNav locale="en" returnTo="/en" />);
+    fireEvent.click(screen.getByRole("button", { name: "Sign out of all devices" }));
+  }
+
+  it("asks first, with Cancel focused, and Cancel signs nobody out", () => {
+    openConfirm();
+
+    expect(screen.getByRole("heading", { name: "Sign out of all devices?" })).toBeInTheDocument();
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    expect(cancel).toHaveFocus();
+    fireEvent.click(cancel);
+
+    expect(auth.signOut).not.toHaveBeenCalled();
+    expect(screen.queryByRole("heading", { name: "Sign out of all devices?" })).toBeNull();
+  });
+
+  it("confirmed, it ends every session of the account", async () => {
+    openConfirm();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Sign out everywhere" }));
+    });
+
+    expect(auth.signOut).toHaveBeenCalledExactlyOnceWith({ allDevices: true });
+    expect(screen.queryByRole("heading", { name: "Sign out of all devices?" })).toBeNull();
+  });
+
+  it("is offered in Kannada pages too", () => {
+    auth.useSession.mockReturnValue({ status: "signed-in", user });
+
+    render(<AccountNav locale="kn" returnTo="/kn" />);
+
+    expect(screen.getByRole("button", { name: "ಸೈನ್ ಔಟ್" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign out of all devices" })).toBeInTheDocument();
   });
 });
