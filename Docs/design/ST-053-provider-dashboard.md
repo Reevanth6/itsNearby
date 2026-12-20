@@ -3220,3 +3220,54 @@ All findings are taken; none needs the owner. What changes in §33.1–§33.6:
 9. **Headers** (S-60): `Permissions-Policy: geolocation=(self), camera=(), microphone=(), payment=(), usb=()`, in c1.
 10. **c1** now holds items 1, 2, 3, 4, 5 and 9 with the list, Add branch and the details' name, location and private
     address; **c2** items 6, 7 and 8 with service area, contacts and S-53's publish half.
+
+## 34. Slice c1 as built (2026-12-20)
+
+What §33.10's c1 half became, and where the build departs from it.
+
+1. **API (§33.10 item 1).** API-40.21's summary has `appealable`, with the claim read's rule and
+   `@appealWindowDays`. API-40.6a answers `lookupsLeft` (`GeocodeQuota` returns a `GeocodeAllowance`). API-40.7 and
+   its writes name the branch's locality (`locality: {id, name}`, `BranchLocalityNames`), and service areas name
+   theirs. The idempotency filter takes a stored shape (`IdempotencyReplayShape`); create and publish store theirs
+   without `privateAddress` (S-53), tested through both endpoints by a replay that answers `privateAddress: null`
+   and a row that holds no address (`BranchReplayTests`). A write's answer names its localities without the
+   request's token, so a client that hangs up after the commit gets the replay, not a second write (S-62).
+2. **Pages.** `/provider/b/{id}/branches` (the list), `…/branches/new` (Add branch) and `…/branches/{branchId}` (the
+   details), with "Branches" in the shell's menu. The list is a table that becomes cards under 600 px; 360 px has no
+   sideways scroll (`e2e/provider-branches.spec.ts`). A stale "Live" shows `trust.notRecentlyConfirmed`. "Add
+   branch" shows by `permissions` (m4).
+3. **Add branch** is not found without `business.profile.edit` (S-57). The type is chosen first. A storefront or
+   hybrid branch is saved through the location step, a service-area branch with its private address. One
+   Idempotency-Key per body sent, so a retry after a lost answer is the same create and a new fix is a new one. Each
+   kind keeps its own address, so a private one never becomes the shop's (S-61). A created branch opens its page.
+4. **The details page** (§33.10 item 4). Read by API-40.7, keyed on the person and the branch, late answers dropped
+   (m6, S-56); a reload keeps the page shown. Not found when the branch's `businessId` isn't the route's (S-57).
+   Sections: name, type (read only), location for storefront and hybrid, private address for service area. One
+   write at a time (`useBranchWrites`, a ref); the version is a ref synced from each answer (m1). A reload under an
+   edit keeps the draft and says it is stale (m8), and clears the section's refusal. A switcher opens another
+   branch when there are two or more; the API decides who may edit it.
+5. **Location** (§33.10 items 3 and 5). "I'm at my shop now" takes a fix (`lib/shop-fix.ts`: high accuracy, 20 s,
+   no cached fix, `Math.ceil` accuracy) and allows saving it at 100 m or better; blocked or failed offers "Use my
+   address instead", which focuses the look-up. The look-up (API-40.6a) is confirmed for the address it was asked
+   for; a changed address asks again, confidence 0 says it is too rough, and the count left is shown. The save sends
+   `OWNER_GPS` with the full-precision point or `GEOCODED_ADDRESS`, then drops the fix and the look-up and takes one
+   off the count. The point is in form state only (S-58; the e2e checks the body and that no storage holds it).
+   *Departure:* §33.10 item 5's "guard taken at the tap" is not built. Every provider page remounts when another
+   person signs in (`ProviderLocaleProvider` keys its children by user id), so a guard held from the tap always
+   equals the save's; the remount is what drops the fix (tested: "a fix that arrives after another person signed
+   in is dropped").
+6. **The private address** (S-58): line 1, landmark, pincode and locality, saved by PATCH with no look-up and no
+   point; shown with the line that customers never see it.
+7. **Fields are checked on the page** (the API's 400s name none): the rules of `BranchFieldRules`, an error under
+   each field (`aria-invalid`, `aria-describedby`; `LocalitySearch` gained `errorId`), focus on the first.
+8. **Copy (§33.10 item 2)** in `copy-branches.ts`: "{count} address checks left today"; KN DEC-031 drafts.
+9. **Headers (§33.10 item 9).** `Permissions-Policy: geolocation=(self), camera=(), microphone=(), payment=(),
+   usb=()` on every response, checked on the built site (S-60).
+10. **Home (U61):** "Your claims" lists a REJECTED claim only while `appealable`; a summary without the field reads
+    as not appealable.
+11. **Tests.** Web unit suite at 100 % (2,457 tests). Each review ID has a test named by it, and each was broken
+    and seen to fail: the S-57 mismatch, the version ref, the late read, the stale draft, the lookup key, confidence
+    0, the too-far fix, the refusal cleared on reload, no `lat` in a private-address save. The 360 px e2e was seen to
+    fail with the cards' media query removed.
+12. **Security code review** (`Docs/security/reviews/ST-053.md`, slice c1): APPROVE WITH CHANGES, S-61 to S-64
+    LOW, all fixed in c1 as that file's "how each finding was handled" says.

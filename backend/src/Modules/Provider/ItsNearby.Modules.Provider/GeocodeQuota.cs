@@ -4,11 +4,14 @@ using ItsNearby.SharedKernel;
 
 namespace ItsNearby.Modules.Provider;
 
+/// <summary>Whether the call counted is within today's limit, and how many calls are left after it.</summary>
+public sealed record GeocodeAllowance(bool IsWithinLimit, int CallsLeft);
+
 /// <summary>Whether a user may make one more call to the geocoder today (01 §4.4, ARC-06).</summary>
 public interface IGeocodeQuota
 {
-    /// <summary>Counts the call and answers true while the user is within today's limit.</summary>
-    Task<bool> TryTakeAsync(Guid userId, CancellationToken ct);
+    /// <summary>Counts the call; says whether it is within today's limit, and what is left (§33.8 Q1).</summary>
+    Task<GeocodeAllowance> TryTakeAsync(Guid userId, CancellationToken ct);
 }
 
 /// <summary>
@@ -19,7 +22,7 @@ public interface IGeocodeQuota
 public sealed class GeocodeQuota(IDbConnectionFactory database, IClock clock, ShopLocationOptions options)
     : IGeocodeQuota
 {
-    public async Task<bool> TryTakeAsync(Guid userId, CancellationToken ct)
+    public async Task<GeocodeAllowance> TryTakeAsync(Guid userId, CancellationToken ct)
     {
         await using var connection = await database.OpenAsync(ct);
         var requests = await connection.ExecuteScalarAsync<int>(new CommandDefinition("""
@@ -31,6 +34,7 @@ public sealed class GeocodeQuota(IDbConnectionFactory database, IClock clock, Sh
             RETURNING requests
             """, new { userId, day = OpeningHours.LocalDate(clock.UtcNow).ToDateTime(TimeOnly.MinValue) },
             cancellationToken: ct));
-        return requests <= options.GeocodeRequestsPerUserPerDay;
+        var limit = options.GeocodeRequestsPerUserPerDay;
+        return new GeocodeAllowance(requests <= limit, Math.Max(0, limit - requests));
     }
 }

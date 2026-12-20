@@ -123,6 +123,8 @@ export function isEvidenceViewerPath(pathname: string): boolean {
   return /^\/admin\/verification\/[^/]+\/?$/i.test(pathname);
 }
 
+const PERMISSIONS_POLICY = "geolocation=(self), camera=(), microphone=(), payment=(), usb=()";
+
 /** Headers every response gets, whatever its policy. */
 export function commonHeaders(): Header[] {
   return [
@@ -130,5 +132,8 @@ export function commonHeaders(): Header[] {
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
     { key: "X-Frame-Options", value: "DENY" },
     { key: "X-Content-Type-Options", value: "nosniff" },
+    // ST-053 security S-60: location for this site's own pages only (the shop's GPS and the
+    // customer's "Use current location"); no page uses the camera, microphone, payments or USB.
+    { key: "Permissions-Policy", value: PERMISSIONS_POLICY },
   ];
 }

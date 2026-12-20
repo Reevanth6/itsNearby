@@ -58,6 +58,10 @@ export type BranchSummary = {
   name: string;
   nameKn: string | null;
   status: string;
+  locationType: string;
+  /** The locality's name in the page's language; never an address (LOC-05). */
+  localityName: string | null;
+  version: number;
   publishBlockers: string[];
   hasHours: boolean;
   locationReview: { reason: string } | null;
@@ -262,8 +266,10 @@ function isLiveStatus(value: unknown): boolean {
 function isBranchSummary(value: unknown): value is BranchSummary {
   return (
     isObject(value) &&
-    hasTexts(value, ["id", "name", "status"]) &&
+    hasTexts(value, ["id", "name", "status", "locationType"]) &&
     isTextOrNull(value.nameKn) &&
+    isTextOrNull(value.localityName) &&
+    typeof value.version === "number" &&
     isTexts(value.publishBlockers) &&
     typeof value.hasHours === "boolean" &&
     (value.locationReview === null ||

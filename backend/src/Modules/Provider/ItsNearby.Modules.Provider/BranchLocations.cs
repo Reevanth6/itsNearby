@@ -15,8 +15,10 @@ public sealed record LocalityForAddress(Guid Id, string NameEn, double Lat, doub
 /// The server's own geocode of a typed address (security review ST-051 S-2). <see cref="IsAvailable"/> is false when
 /// the geocoder failed or the caller used up today's calls (<see cref="IsOverLimit"/>); <see cref="Point"/> is null
 /// when it answered with nothing. <see cref="Confidence"/> is the geocoder's, for its best result (design §14).
+/// <see cref="CallsLeft"/> is what the caller has left today after this call (ST-053 §33.8 Q1).
 /// </summary>
-public sealed record AddressGeocode(bool IsAvailable, GeoPoint? Point, bool IsOverLimit = false, double Confidence = 0)
+public sealed record AddressGeocode(bool IsAvailable, GeoPoint? Point, bool IsOverLimit = false, double Confidence = 0,
+    int CallsLeft = 0)
 {
     public static readonly AddressGeocode Unavailable = new(false, null);
     public static readonly AddressGeocode OverLimit = new(false, null, IsOverLimit: true);
@@ -37,7 +39,13 @@ public sealed class AddressGeocoder(IGeocoder geocoder, IGeocodeQuota quota, ILo
 
     public async Task<AddressGeocode> GeocodeAsync(AddressToGeocode address, CancellationToken ct)
     {
-        if (!await quota.TryTakeAsync(address.Caller, ct)) return AddressGeocode.OverLimit;
+        var allowance = await quota.TryTakeAsync(address.Caller, ct);
+        if (!allowance.IsWithinLimit) return AddressGeocode.OverLimit;
+        return await LookUpAsync(address, ct) with { CallsLeft = allowance.CallsLeft };
+    }
+
+    private async Task<AddressGeocode> LookUpAsync(AddressToGeocode address, CancellationToken ct)
+    {
         var locality = address.Locality;
         var text = string.Join(", ",
             new[] { address.AddressText, locality.NameEn, address.Pincode, City }.OfType<string>());

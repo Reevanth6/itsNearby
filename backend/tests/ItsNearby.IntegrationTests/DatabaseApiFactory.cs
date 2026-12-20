@@ -13,11 +13,12 @@ using ApiEntryPoint = api::Program;
 namespace ItsNearby.IntegrationTests;
 
 /// <summary>
-/// Test seams for the API host: a controllable clock, replacement OTP sender, IP geolocator and geocoder, and a
-/// client IP.
+/// Test seams for the API host: a controllable clock, replacement OTP sender, IP geolocator and geocoder, a client
+/// IP, and any other change to the host's services (applied last).
 /// </summary>
 internal sealed record TestHostOverrides(TestClock? Clock = null, IOtpSender? OtpSender = null,
-    IPAddress? ClientIpAddress = null, IIpGeolocator? IpGeolocator = null, IGeocoder? Geocoder = null);
+    IPAddress? ClientIpAddress = null, IIpGeolocator? IpGeolocator = null, IGeocoder? Geocoder = null,
+    Action<IServiceCollection>? Services = null);
 
 /// <summary>Boots the real API against the test container. Disposed by each test (no leaked parent factory).</summary>
 internal sealed class DatabaseApiFactory(
@@ -56,6 +57,7 @@ internal sealed class DatabaseApiFactory(
                 services.AddSingleton<IStartupFilter>(new ClientIpStartupFilter(clientIpAddress));
             // BUG-018: by type, so the host's services make it and dispose it with themselves.
             services.AddSingleton<IStartupFilter, RateLimiterDisposal>();
+            overrides?.Services?.Invoke(services);
         });
     }
 

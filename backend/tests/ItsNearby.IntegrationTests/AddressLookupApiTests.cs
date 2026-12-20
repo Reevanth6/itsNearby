@@ -224,6 +224,27 @@ public sealed class AddressLookupApiTests(PostgresFixture database) : BranchApiT
     }
 
     [Fact]
+    public async Task A_look_up_says_how_many_are_left_counting_saves_and_none_past_the_limit()
+    {
+        // ST-053 §33.8 (Q1, M4): `lookupsLeft` after each call; a location save takes one too.
+        await using var host = Host(new Dictionary<string, string?>
+        {
+            ["ShopLocation:GeocodeRequestsPerUserPerDay"] = "3"
+        });
+        var owner = await host.SignInAsUserAsync();
+        var businessId = await host.CreateDraftAsync(owner.Token);
+        Geocoder.Answer = AtTheShop;
+
+        var first = await LookedUpAsync(await host.PostAsync(Lookup, owner.Token, Address()));
+        await CreatedAsync(await host.PostAsync(Branches, owner.Token, Storefront(businessId, AddressOnly())));
+        var last = await LookedUpAsync(await host.PostAsync(Lookup, owner.Token, Address()));
+        var over = await host.PostAsync(Lookup, owner.Token, Address());
+
+        Assert.Equal((2, 0), (first.GetProperty("lookupsLeft").GetInt32(), last.GetProperty("lookupsLeft").GetInt32()));
+        await AssertProblemAsync(over, HttpStatusCode.TooManyRequests, "rate_limited");
+    }
+
+    [Fact]
     public async Task Look_ups_and_address_saves_share_one_daily_limit()
     {
         // 01 §4.4: one count per user and day for both (2 a day here).

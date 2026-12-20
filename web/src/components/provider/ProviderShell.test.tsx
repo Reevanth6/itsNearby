@@ -130,6 +130,11 @@ describe("ProviderShell", () => {
     expect(within(menu).getByRole("link", { name: "Business profile" })).not.toHaveAttribute(
       "aria-current",
     );
+    // Slice c1: the business's branches.
+    expect(within(menu).getByRole("link", { name: "Branches" })).toHaveAttribute(
+      "href",
+      "/provider/b/business-1/branches",
+    );
     expect(screen.getByTestId("page")).toHaveTextContent("Blouses and alterations");
   });
 

@@ -828,3 +828,21 @@ developer got wrong, and the check that would have caught it.
   line, a test runs a different action after it and sees the line go, and the same action twice and sees the line
   cleared between (a MutationObserver's records). *(architect hook review of ST-053 slice f 5d777f1f, 2026-12-20:
   "File removed" stayed beside a later "Added")*
+- **A form that switches between a private and a public kind keeps a value per kind.** Check: for each choice that
+  makes a field public (a location type, a visibility toggle), a test types into the private kind, switches, and
+  sees the public field empty, then switches back and sees the private value kept. *(security review of ST-053
+  slice c1, S-61, 2026-12-20: a home address typed under "Service area only" became the shop's public address)*
+- **After an Idem write commits, nothing on the way to the answer takes the request's token.** Check: in each Idem
+  handler, every await after the write's service call passes `CancellationToken.None` (or reads nothing), and a
+  test hangs the request up after the commit and sees the retry with the same key replayed, not written again.
+  *(security review of ST-053 slice c1, S-62, 2026-12-20: naming the localities with `RequestAborted` freed the
+  key on a hang-up, so a retry made a second branch)*
+- **A test of a stored shape goes through the endpoint and reads the store.** Check: a replay-shape or redaction
+  test sends the request and reads the stored row; calling the shape function directly is a unit test of that
+  function, not of its wiring. *(security review of ST-053 slice c1, S-63, 2026-12-20: removing the shape from
+  `PublishMyBranch` still passed)*
+- **A field added to a DTO is filled on every endpoint that answers it.** Check: grep `Produces<TheDto>` and every
+  service returning `Result<TheDto>` across all endpoint files, not only the one being changed, and run the
+  module's full integration tests before the commit. *(ST-053 slice c1, 2026-12-20: the locality names were added
+  in `BranchEndpoints` but not to API-40.10's answer in `BranchScheduleEndpoints`, so its answer no longer equalled
+  API-40.7's read; the full suite caught it)*

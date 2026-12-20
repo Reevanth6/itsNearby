@@ -20,13 +20,15 @@ type LocalitySearchProps = {
   ref: React.Ref<HTMLInputElement>;
   locale: Locale;
   onChoose: (choice: Choice) => void;
+  /** A form's error about the choice (the provider's branch form, ST-053 c1): its element's id. */
+  errorId?: string;
 };
 
 /**
  * Locality search (LOC-01, API-20.7) as the visitor types; each keystroke cancels the search before
  * it. A failed search says the area can go in the search text instead (SCR-MC-02).
  */
-export function LocalitySearch({ ref, locale, onChoose }: LocalitySearchProps) {
+export function LocalitySearch({ ref, locale, onChoose, errorId }: LocalitySearchProps) {
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<SearchResult | null>(null);
   const inputId = useId();
@@ -66,6 +68,8 @@ export function LocalitySearch({ ref, locale, onChoose }: LocalitySearchProps) {
         value={query}
         maxLength={MAX_LOCALITY_QUERY_LENGTH}
         autoComplete="off"
+        aria-invalid={errorId === undefined ? undefined : true}
+        aria-describedby={errorId}
         onChange={(event) => setQuery(event.target.value)}
       />
       <p role="status" className={current?.status === "failed" ? "error" : "muted"}>

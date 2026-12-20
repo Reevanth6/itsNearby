@@ -37,7 +37,7 @@ public sealed record SetServiceAreasRequest(IReadOnlyList<ServiceAreaInput?>? Ar
 /// locality it is drawn around, so the client can say "about 5 km around Koramangala" (UX review §12).
 /// </summary>
 public sealed record ServiceAreaDto(string Kind, double? RadiusKm, IReadOnlyList<Guid>? LocalityIds,
-    Guid? AroundLocalityId);
+    Guid? AroundLocalityId, IReadOnlyList<LocalityNameDto>? Localities = null, LocalityNameDto? AroundLocality = null);
 
 /// <summary>What the set covers after clipping to Bengaluru, and whether anything was cut (DB-02.3).</summary>
 public sealed record CoverageSummaryDto(bool Trimmed, double AreaKm2);
