@@ -6,7 +6,9 @@ export type FieldProblem = { field: string; code: string };
 
 /**
  * An API problem (03 §4.2). `status` 0 with code `network` means the API could not be reached.
- * `fieldErrors` is the problem's `errors[]`, so a form can show each under its field.
+ * `fieldErrors` is the problem's `errors[]`, so a form can show each under its field. `candidates`
+ * is API-40.3's 409 list as sent, unparsed: the caller that expects it checks its shape (ST-053
+ * design §30 item 3).
  */
 export class ApiError extends Error {
   constructor(
@@ -14,6 +16,7 @@ export class ApiError extends Error {
     readonly code: string,
     readonly retryAfterSeconds: number | null,
     readonly fieldErrors: readonly FieldProblem[] = [],
+    readonly candidates: unknown = undefined,
   ) {
     super(code);
     this.name = "ApiError";
@@ -25,10 +28,16 @@ export async function problemOf(response: Response): Promise<ApiError> {
   const retryAfter = Number.parseInt(response.headers.get("Retry-After") ?? "", 10);
   let code = "unknown";
   let fieldErrors: FieldProblem[] = [];
+  let candidates: unknown = undefined;
   try {
-    const body = (await response.json()) as { code?: unknown; errors?: unknown };
+    const body = (await response.json()) as {
+      code?: unknown;
+      errors?: unknown;
+      candidates?: unknown;
+    };
     if (typeof body.code === "string") code = body.code;
     fieldErrors = fieldProblemsOf(body.errors);
+    candidates = body.candidates;
   } catch {
     // Not problem+json (a proxy error page): keep "unknown".
   }
@@ -37,6 +46,7 @@ export async function problemOf(response: Response): Promise<ApiError> {
     code,
     Number.isNaN(retryAfter) ? null : retryAfter,
     fieldErrors,
+    candidates,
   );
 }
 

@@ -8,7 +8,7 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 
 type Props = {
   isOpen: boolean;
-  title: string;
+  title: ReactNode;
   /** The consequence, read out with the title. */
   description: string;
   /** What the action needs before it can go (a reason); shown under the description. */

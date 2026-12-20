@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { tp } from "@/lib/copy-provider";
 import { otherLocale, t } from "@/lib/i18n";
+import { PROVIDER_HOME_PATH } from "./paths";
 import { useProviderLocale } from "./ProviderLocale";
 
 // Pieces every provider page shares (ST-053 slice b; design §12 common states, §26 UX review).
@@ -41,10 +42,12 @@ export function LanguageSwitch() {
   );
 }
 
-/** A page's frame before it knows its business: the language switch only (U18). */
-export function PlainHeader() {
+/** A page's frame before it knows its business: the language switch (U18), and home (U59). */
+export function PlainHeader({ hasHomeLink = false }: { hasHomeLink?: boolean }) {
+  const { locale } = useProviderLocale();
   return (
     <header className="provider-header">
+      {hasHomeLink && <Link href={PROVIDER_HOME_PATH}>{tp(locale, "wp.shell.homeLink")}</Link>}
       <LanguageSwitch />
     </header>
   );

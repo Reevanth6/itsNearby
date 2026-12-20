@@ -841,7 +841,45 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
-### ST-053 provider dashboard (slices a1 to b merged, b in PR #151; f0 on `st-053-slice-f0`, 2026-12-20)
+### ST-053 provider dashboard (slices a1 to f0 merged, f0 in PR #156; f on `st-053-slice-f`, 2026-12-20)
+
+- **Slice f (design §31): the web's claim wizard, claim page and CSP.**
+  - **`NEXT_PUBLIC_EVIDENCE_UPLOAD_ORIGIN` is fixed at build** (default `http://localhost:9000`, the compose store).
+    It goes into the CSP's `connect-src` and the PUT's origin check, so it must be https or loopback, or
+    `next build` throws. One image can't serve two environments: each builds its own (ST-084 sets the Spaces
+    origin). `NEXT_PUBLIC_API_BASE_URL` is in the same policy.
+  - **Two CSPs.** Customer pages get a static policy from `next.config.ts` `headers()` (scripts `'unsafe-inline'`,
+    which keeps ISR). `/provider` and `/admin` get a per-request nonce policy from `middleware.ts`
+    (`'nonce-…' 'strict-dynamic'`), so `(console)/layout.tsx` is `force-dynamic`. A new console route needs nothing;
+    a new top-level console path must be added to the middleware's matcher, `isConsolePath` and the
+    `next.config.ts` source pattern that leaves it out, or it gets the customer policy (or both). Those patterns
+    ignore letter case (`headers()` matches `/Provider` too), so the matcher lists each console path as a
+    character class in any case and `isConsolePath` is `/i` (security S-45). Only the admin case page
+    (`isEvidenceViewerPath`, `/admin/verification/{id}`) allows `object-src blob:` and `frame-ancestors 'self'`
+    for the PDF viewer (S-46, pending the owner under DEC-059); browsers then ignore its `X-Frame-Options`.
+    `e2e/security-headers.spec.ts` checks one policy per response, a nonce on every script, hydration, the blob
+    PDF and the `connect-src` block.
+  - **A new third-party origin (analytics, a map tile host, fonts) is refused by `connect-src` / `img-src`** until
+    `security-headers.ts` lists it; the browser console says "Refused to connect".
+  - **Session calls can name their person** (`CallGuard {signal, userId}` in `auth.ts`): once the signal aborts, or
+    another person is signed in after the token is read, nothing is sent and the call is 401. Every write in
+    `claims-api.ts` requires one (S-48); a component gets it from `useCallGuard()`, which aborts on unmount.
+  - **API-60.1's key is made once per picked file** (`UploadRequest.ticketKey`), so a retry after a lost answer
+    reuses it; only an expired ticket or a 403 asks with a new one (S-51).
+  - **A refused send focuses the form's first `aria-invalid` field** (`use-focus-on-refusal.ts`, U51); a new form
+    marks its fields with `aria-invalid` and puts the error in the field's description (`described-by.ts`).
+  - **A name someone typed, inside our copy, goes through `namedLine`** (`named-line.tsx`): a `<bdi>`, `lang="kn"`
+    for Kannada script (U57). The copy key must have a `{business}` slot.
+  - **The upload is an XHR PUT, not `fetch`**, for progress. It can't refuse a redirect, so `connect-src` stops a
+    hop to another origin and a `responseURL` other than the URL sent counts as failed. Only 200 is success.
+  - **The claim page and the wizard key their state by the signed-in user**, so a sign-out or another person
+    unmounts them; unmounting aborts the upload and its poll.
+  - **Decided while building, not in ReqSec:** home also lists REJECTED claims (API-40.21's summary has no
+    `appealable`, so the claim's page says whether it can be appealed), and there is no withdraw while APPEALED
+    (SM-02 has no APPEALED→WITHDRAWN move, though §27.2 listed it).
+  - **Open from the UX review (§32):** U61 waits for `appealable` on API-40.21's summary (slice c); the NITs U60
+    (raw codes for unknown statuses), U62 (step 1's status region holds the list), U63 (copy) and U64 (focus after
+    Upload, Cancel and Remove) are not taken. The KN copy stays DEC-031 drafts (ST-106).
 
 - **Slice f0 (design §28.4): the backend the claim wizard (slice f) needs.**
   - **Upload URLs are signed for `Adapters:ObjectStorage:PublicServiceUrl`** when it is set (compose:
@@ -886,10 +924,10 @@ Remove a story's section once its items are done.
   - **The profile names its categories one `GET /v1/categories/{id}` each** (at most 10, again on a language
     switch; architect hook review of slice b). Fine for b. When slice c's category picker needs the list anyway,
     read it once and name the business's categories from it, or add a batch read.
-  - **Slice b is not shown to providers until slice f lands** (UX §26 U7): the verification note and the claim status
-    are f's. "Contact support" links to the grievance page (owner, 2026-12-20).
+  - **"Contact support" links to the grievance page** (owner, 2026-12-20). Slice f adds the verification note's
+    claim link and the claim status (UX §26 U7).
   - **Not built in b:** the unsaved-changes guard on leaving a page; the attention rows are plain text until slice c's
-    branch pages (U4); the INFO_REQUESTED line waits for slice f; UX U28 (the status legend repeats the heading) and
+    branch pages (U4); UX U28 (the status legend repeats the heading) and
     U29 (the sheet's description leaves out the account line) wait for slice c's screen-reader pass.
 
 - **Slice b0b (design §24; DEC-056; migration 0061).** A local database that ran 0061 must be recreated if the file

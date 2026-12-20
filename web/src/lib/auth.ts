@@ -3,7 +3,7 @@ import { apiBaseUrl } from "@/lib/api";
 import { ApiError, problemOf } from "@/lib/api-problem";
 import type { Locale } from "@/lib/i18n";
 import { randomId } from "@/lib/random-id";
-import { timeoutSignal } from "@/lib/timeout";
+import { firstSignal, timeoutSignal } from "@/lib/timeout";
 
 // Web sign-in (ST-013, ID-02, DEC-009). The API keeps the refresh token in an HttpOnly cookie that
 // page script never sees; the access token lives only in this module's memory. Every call sends
@@ -140,7 +140,18 @@ function signedInBefore(): boolean {
 
 // --- API calls ---------------------------------------------------------------------------------
 
-type CallOptions = { method?: string; body?: unknown; headers?: Record<string, string> };
+type CallOptions = {
+  method?: string;
+  body?: unknown;
+  headers?: Record<string, string>;
+  signal?: AbortSignal;
+};
+
+/**
+ * A call made for one person's task (ST-053 design §30.1 item 3): nothing is sent once `signal`
+ * aborts, nor when someone else is signed in by the time the token is read (401).
+ */
+export type CallGuard = { signal: AbortSignal; userId: string };
 
 async function call(path: string, options: CallOptions = {}): Promise<Response> {
   const headers: Record<string, string> = { ...options.headers };
@@ -153,7 +164,10 @@ async function call(path: string, options: CallOptions = {}): Promise<Response> 
       credentials: "include",
       headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
-      signal: timeoutSignal(API_TIMEOUT_MS),
+      signal:
+        options.signal === undefined
+          ? timeoutSignal(API_TIMEOUT_MS)
+          : firstSignal([options.signal, timeoutSignal(API_TIMEOUT_MS)]),
     });
   } catch {
     // Unreachable, or timed out: either way the user should check the connection and retry.
@@ -163,18 +177,26 @@ async function call(path: string, options: CallOptions = {}): Promise<Response> 
   return response;
 }
 
-async function withToken(path: string, options: CallOptions = {}): Promise<Response> {
+async function withToken(
+  path: string,
+  options: CallOptions = {},
+  guard?: CallGuard,
+): Promise<Response> {
   const token = await accessToken();
   if (token === null) throw new ApiError(401, "unauthenticated", null);
+  if (guard !== undefined && session.user?.id !== guard.userId) {
+    throw new ApiError(401, "unauthenticated", null);
+  }
   return call(path, {
+    signal: guard?.signal,
     ...options,
     headers: { ...options.headers, Authorization: `Bearer ${token}` },
   });
 }
 
 /** A signed-in GET; an ApiError as for every call, 401 `unauthenticated` when signed out. */
-export function getWithSession(path: string): Promise<Response> {
-  return withToken(path, { method: "GET" });
+export function getWithSession(path: string, guard?: CallGuard): Promise<Response> {
+  return withToken(path, { method: "GET" }, guard);
 }
 
 /**
@@ -203,8 +225,9 @@ export function sendWithSession(
   method: "DELETE" | "PUT" | "PATCH" | "POST",
   body?: unknown,
   headers?: Record<string, string>,
+  guard?: CallGuard,
 ): Promise<Response> {
-  return withToken(path, { method, body, headers });
+  return withToken(path, { method, body, headers }, guard);
 }
 
 /** The purposes a step-up grant is asked for (API-10.6); the API checks each action's own. */

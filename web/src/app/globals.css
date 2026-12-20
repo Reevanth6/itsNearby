@@ -633,7 +633,7 @@ html:lang(kn) {
 .provider button,
 .provider nav a,
 .provider-menu a,
-.provider input:not([type="radio"]),
+.provider input:not([type="radio"], [type="checkbox"]),
 .provider select,
 .provider-header button,
 .provider-header select,
@@ -642,21 +642,63 @@ html:lang(kn) {
 }
 
 .provider nav a,
-.provider-menu a {
+.provider-menu a,
+.provider-header a,
+.provider p > a:only-child,
+.provider li > a:only-child {
   display: inline-flex;
   align-items: center;
 }
 
-.provider label:has(> input[type="radio"]),
-.confirm-sheet label:has(> input[type="radio"]) {
+/* U55: a link that stands alone on its line is a target of its own. */
+.provider-header a,
+.provider p > a:only-child,
+.provider li > a:only-child {
+  min-height: 48px;
+}
+
+.provider label:has(> input:is([type="radio"], [type="checkbox"])),
+.confirm-sheet label:has(> input:is([type="radio"], [type="checkbox"])) {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   min-height: 48px;
 }
 
-.provider input[type="radio"],
-.confirm-sheet input[type="radio"] {
+.provider input:is([type="radio"], [type="checkbox"]),
+.confirm-sheet input:is([type="radio"], [type="checkbox"]) {
   inline-size: 1.25rem;
   block-size: 1.25rem;
+}
+
+/* The team's note keeps its line breaks and is never a link (ST-053 slice f, S-38, U41). */
+.provider-note {
+  white-space: pre-line;
+}
+
+/* U54: the current step is shown, not only read: bold, with a marker, not colour alone. */
+.provider-steps [aria-current="step"] {
+  font-weight: 700;
+}
+
+.provider-steps [aria-current="step"]::marker {
+  content: "▶ ";
+}
+
+.provider-step-count {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+/* The latest history entry, marked the same way (U54). */
+.provider ol [aria-current="step"] {
+  font-weight: 700;
+}
+
+/* U53: the category picker's two columns, named above them. */
+.provider-category-columns {
+  display: flex;
+  gap: 1rem;
+  font-weight: 700;
 }

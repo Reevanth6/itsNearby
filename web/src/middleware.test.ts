@@ -35,7 +35,7 @@ describe("locale redirect middleware (ARC-07.1)", () => {
     expect(`${location.pathname}${location.search}`).toBe(expected);
   });
 
-  it("only runs on customer paths without a locale and the Kannada English-only pages", () => {
+  it("runs on unlocalised customer paths, English-only Kannada pages and consoles", () => {
     expect(config.matcher).toEqual([
       "/",
       "/search",
@@ -46,6 +46,8 @@ describe("locale redirect middleware (ARC-07.1)", () => {
       "/grievance",
       "/kn/legal/:path*",
       "/kn/grievance",
+      "/:console([Pp][Rr][Oo][Vv][Ii][Dd][Ee][Rr]|[Aa][Dd][Mm][Ii][Nn])",
+      "/:console([Pp][Rr][Oo][Vv][Ii][Dd][Ee][Rr]|[Aa][Dd][Mm][Ii][Nn])/:path*",
     ]);
   });
 });
@@ -81,4 +83,47 @@ describe("English-only legal and grievance pages (ST-080, DEC-047 Q1)", () => {
       expect(new URL(response.headers.get("location")!).pathname).toBe(`/en${path}`);
     },
   );
+});
+
+describe("the consoles' policy (ST-053 design §30.1 item 2)", () => {
+  function policyOf(response: Response): string {
+    return response.headers.get("content-security-policy") ?? "";
+  }
+
+  it.each(["/provider", "/provider/claims/c-1", "/admin/verification"])(
+    "gives %s a nonce policy, on the response and to the renderer, without a redirect",
+    (path) => {
+      const response = middleware(requestFor(path, "kn"));
+      expect(response.headers.get("location")).toBeNull();
+      const policy = policyOf(response);
+      expect(policy).toMatch(/script-src 'self' 'nonce-[A-Za-z0-9+/=]+' 'strict-dynamic'/);
+      expect(response.headers.get("x-middleware-request-content-security-policy")).toBe(policy);
+    },
+  );
+
+  it("makes a new nonce for every response", () => {
+    const first = policyOf(middleware(requestFor("/provider")));
+    expect(policyOf(middleware(requestFor("/provider")))).not.toBe(first);
+  });
+
+  it("S-46: only the admin case page lets its blob frame hold a PDF and sit in its page", () => {
+    const viewer = policyOf(middleware(requestFor("/admin/verification/case-1")));
+    expect(viewer).toContain("object-src blob:");
+    expect(viewer).toContain("frame-ancestors 'self'");
+    for (const path of ["/admin", "/admin/branches", "/admin/verification", "/provider"]) {
+      expect(policyOf(middleware(requestFor(path)))).toContain("object-src 'none'");
+      expect(policyOf(middleware(requestFor(path)))).toContain("frame-ancestors 'none'");
+    }
+  });
+
+  it("S-45: gives a console path in another letter case the console policy", () => {
+    expect(policyOf(middleware(requestFor("/Provider")))).toMatch(/'nonce-/);
+    expect(policyOf(middleware(requestFor("/ADMIN/Verification/x")))).toContain("object-src blob:");
+  });
+
+  it("treats a path that only starts like a console as a customer path", () => {
+    expect(middleware(requestFor("/providers", "en")).headers.get("location")).toContain(
+      "/en/providers",
+    );
+  });
 });
